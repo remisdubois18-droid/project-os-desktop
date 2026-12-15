@@ -17,6 +17,7 @@ import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contrac
 import { methodeSuivi } from '../fixtures/mandat-ch-rd/methode';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -93,7 +94,7 @@ test('(a)(d)(f) validé avec réserves → fenêtre d’office → deux réserve
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Paie fictive', methodKey: 'test.chrd.a' })).id;
   const all = async () => api<ItemLite[]>(page, 'items.list', { projectId });
 
-  await page.getByRole('button', { name: 'Paie fictive' }).first().click();
+  await ouvrirProjet(page, 'Paie fictive');
   await ongletProjet(page, 'Étapes et jalons');
   await decidePoint(page, RESERVES);
 
@@ -181,7 +182,7 @@ test('(a)(d)(f) validé avec réserves → fenêtre d’office → deux réserve
   // (f) Relance : décision et réserves suivies retrouvées.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Paie fictive' }).first().click();
+  await ouvrirProjet(page, 'Paie fictive');
   await ongletProjet(page, 'Étapes et jalons');
   await expect(page.locator('.decision-history')).toContainText('Réserves suivies : RS-1 (ouverte), RS-2 (ouverte)');
   await expect(page.locator('.decision-history').getByRole('button', { name: 'Suivre ces réserves…' })).toBeVisible();
@@ -197,7 +198,7 @@ test('(c)(b) panne de `links.create` → « Relier à nouveau » ; « Annuler »
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Paie panne', methodKey: 'test.chrd.c' })).id;
   const all = async (includeDeleted = false) => api<ItemLite[]>(page, 'items.list', { projectId, ...(includeDeleted ? { includeDeleted: true } : {}) });
 
-  await page.getByRole('button', { name: 'Paie panne' }).first().click();
+  await ouvrirProjet(page, 'Paie panne');
   await ongletProjet(page, 'Étapes et jalons');
   await decidePoint(page, 'Former les agents ; Vérifier les droits');
   const follow = page.getByRole('dialog', { name: 'Suivre ces réserves ?' });
@@ -238,7 +239,7 @@ test('(e)(g) méthode sans type réserve : avis non modal ; clôture avec réser
   const libId = (await api<{ id: string }>(page, 'projects.create', { name: 'Messagerie fictive', methodKey: 'builtin.phases', methodVersion: '1.3.0' })).id;
   const countLib = async () => (await api<ItemLite[]>(page, 'items.list', { projectId: libId })).length;
   const before = await countLib();
-  await page.getByRole('button', { name: 'Messagerie fictive' }).first().click();
+  await ouvrirProjet(page, 'Messagerie fictive');
   await ongletProjet(page, 'Étapes et jalons');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   const dialog = page.getByRole('dialog');
@@ -290,7 +291,7 @@ test('(e)(g) méthode sans type réserve : avis non modal ; clôture avec réser
     comment: 'Bilan fictif.',
     reserves: 'Archiver les données ; Former le support',
   });
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Clôturés' }).click();
   await page.locator('.project-card', { hasText: 'Paie close' }).click();
   await ongletProjet(page, 'Fiche projet');

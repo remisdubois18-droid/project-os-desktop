@@ -15,6 +15,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { holidayDates } from '../../src/core/domain/public-holidays';
 import { setPersonCapacity } from './helpers/capacite';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 /**
  * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
@@ -74,8 +75,8 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await setPersonCapacity(page, 'Jean Martin', 5);
 
   // 1. Charge du projet avant toute fusion : deux ressources, aucune surcharge, et la fusion est proposée (jamais faite).
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Chantier' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Chantier');
   await ongletProjet(page, 'Charge', { exact: true });
   const jean = page.locator('tr[data-resource="Jean Martin"]');
   const jm = page.locator('tr[data-resource="J. Martin"]');
@@ -117,7 +118,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   expect(merged.people).toMatchObject([{ name: 'Jean Martin', accountId: null, aliases: [{ name: 'J. Martin', confirmedBy: 'Léa Test' }] }]);
 
   // 4. Charge partagée du portefeuille : la même personne sur les deux projets, 9 j pour 5 j.
-  await nav.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(nav, 'Portefeuille');
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
   const sJean = page.locator('tr[data-resource="Jean Martin"]');
   await expect(sJean.locator(`td[data-period="${W.mon}"]`)).toContainText('9 j');
@@ -159,8 +160,8 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
 
   // 6. Champ « personne » d'une action (D-319) : une liste, sans saisie libre ; « Ajouter une personne… » reconnaît une autre écriture
   //    et propose un nom voisin avant d'inscrire une fiche.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Chantier' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Chantier');
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Câblage');
   const responsable = dialog.getByLabel('Responsable', { exact: true });

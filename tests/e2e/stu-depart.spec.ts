@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function titles(page: Page, projectName: string): Promise<string[]> {
   return page.evaluate(async (name) => {
@@ -33,13 +34,13 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
   const dialog = page.getByRole('dialog');
 
   // Méthode sans éléments de départ : assistant inchangé, deux étapes.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await expect(page.getByTestId('wizard-step')).toHaveText('Étape 1 sur 2');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   // Studio : Scrum ajouté puis copié ; ses éléments de départ sont éditables ; un élément ajouté.
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   await dialog.getByRole('button', { name: 'Ajouter à l’espace « Scrum : itérations courtes »' }).first().click();
   await expect(dialog).toBeHidden();
@@ -62,7 +63,7 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
   await expect(dialog).toBeHidden();
 
   // Création d'un projet : étape 3 « Éléments de départ ».
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Scrum maison/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -94,7 +95,7 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
   );
 
   // Étape passée : le projet existe, sans aucun élément.
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Scrum maison/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

@@ -17,6 +17,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { setPersonCapacity } from './helpers/capacite';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -43,6 +44,7 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const jaures = await api<{ id: string }>(page, 'projects.create', { name: 'École Jaurès', methodKey: 'exemple.simple_pilotage', fields: {} });
   const ferry = await api<{ id: string }>(page, 'projects.create', { name: 'École Ferry', methodKey: 'exemple.simple_pilotage', fields: {} });
@@ -58,7 +60,7 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
   await setPersonCapacity(page, 'Paul', 4, 'j', 'week');
 
   // 6 j pour 4 j : Claire est en surcharge dans la charge partagée.
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
   const claire = page.locator('tr[data-resource="Claire"]');
   await expect(page.locator('[data-portfolio="surcharges"]')).toContainText('Surcharge : Claire');
@@ -134,7 +136,7 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
     ['École Jaurès', totalJ],
     ['École Ferry', totalF],
   ] as const) {
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await page.getByRole('button', { name }).first().click();
     await ongletProjet(page, 'Charge', { exact: true });
     await expect(page.locator('table.finance-workload tr[data-resource="Claire"] td').last()).toHaveText(`${total} j`);
@@ -142,7 +144,7 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
   await shot(page, 'mandat-l4-3-03-charge-ferry', { hideNotifications: true });
 
   // Panne puis « Confirmer la reprise » (EXT-C-c) : l'élément en retard change entre la simulation et la confirmation → rien n'est écrit.
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
   await claire.getByRole('button', { name: 'Simuler la reprise du retard de Claire cette semaine (j)' }).click();
   await expect(dialog.locator('[data-scenario-outcome="A"]')).toContainText(`École Jaurès · ${ancien.ref} Ancien relevé : reste en retard repris cette semaine`);

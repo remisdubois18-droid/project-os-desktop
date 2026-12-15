@@ -37,7 +37,7 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   if (prepare) await prepare(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: method }).check();
@@ -352,7 +352,7 @@ test('méthode fournie « Tableau libre » : un projet neuf montre un tableau li
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   // La méthode fournie est proposée avec sa description claire ; aucune méthode d'essai n'a été publiée.
   await expect(page.getByRole('radio', { name: /Tableau libre/ })).toBeVisible();

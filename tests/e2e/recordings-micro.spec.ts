@@ -17,6 +17,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -112,8 +113,8 @@ test('micro simulé (fichier WAV) : capture, pause, reprise, arrêt, fichier Web
     const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité de pilotage', date: '2026-10-01' });
     await api(page, 'recordings.setNotice', { notice: { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Camille Test', other: '' } });
     await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 Comité de pilotage/ }).click();
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);

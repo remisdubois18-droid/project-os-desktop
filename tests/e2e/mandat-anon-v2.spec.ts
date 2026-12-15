@@ -17,6 +17,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
@@ -115,8 +116,8 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
     await api(page, 'recordings.setNotice', { notice: NOTICE });
     await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
 
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Partenariat' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Partenariat');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
@@ -147,7 +148,7 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
 
     // Conservation des transcriptions : règle d'un jour.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Enregistrements', exact: true }).click();
+    await rubrique(nav, 'Enregistrements');
     const rule = page.locator('[data-retention="transcript"]');
     await rule.getByLabel('Durée (jours) — vide : aucune règle').fill('1');
     await rule.getByLabel('Justification (finalité)').fill('Transcription utile jusqu’au compte rendu');
@@ -164,7 +165,7 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
     await expect(page.locator('[data-retention="transcript"]')).toContainText('1 élément supprimé.');
 
     // Export anonymisé par l'écran de sauvegarde.
-    await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+    await rubrique(page, 'Sauvegarde et restauration');
     await page.getByRole('checkbox', { name: /Anonymiser les données des autres comptes/ }).check();
     await page.getByRole('radio', { name: /En clair/ }).check();
     const out = join(s.root, 'sorties', 'export-anonyme.json');

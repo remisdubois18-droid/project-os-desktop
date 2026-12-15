@@ -17,6 +17,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -38,6 +39,7 @@ async function start(page: Page, s: ReturnType<typeof sandbox>) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: { ...withRecommendedDocuments(pilotageSimpleMethod()), key: 'essai.l34', name: 'Méthode du comité' } });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Tablettes', methodKey: 'essai.l34', fields: {} });
   const action = (title: string, charge: number) => api<{ id: string; rev: number }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title, fields: { responsable: 'Claire', charge } });
@@ -47,8 +49,8 @@ async function start(page: Page, s: ReturnType<typeof sandbox>) {
   const pdf = join(s.root, 'plan.pdf');
   writeFileSync(pdf, makePdf(1));
   const doc = await api<{ item: { id: string } }>(page, 'documents.importFile', { projectId: project.id, typeKey: 'document', sourcePath: pdf, title: 'Plan de déploiement' });
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Tablettes' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Tablettes');
   await ongletProjet(page, 'Points d’avancement');
   return { project, a2, doc, pdf };
 }

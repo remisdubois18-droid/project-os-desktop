@@ -20,6 +20,8 @@ import { buildCodeExtension } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv } from '../helpers/backend';
 import { launch, sandbox, shot } from './app';
+import { rubriqueProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 /**
  * Amène le compte rendu au milieu de son cadre `.table-wrap` et de la page, sur les DEUX axes. Le tableau de l'activité
@@ -115,7 +117,7 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
   // Espace préparé sous d'autres réglages (D-315) : son mot de passe est demandé une fois sur ce poste.
   await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’espace').fill('essai-chiffrement');
   await page.locator('[data-workspace-key-prompt]').getByRole('button', { name: 'Ouvrir l’espace' }).click();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Extensions', exact: true }).click();
+  await rubrique(page, 'Extensions');
   await page.getByRole('button', { name: 'Détails de Application locale' }).click();
   const activity = page.getByRole('table', { name: 'Activité de l’extension' });
   const rows = activity.getByRole('row');
@@ -230,7 +232,7 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
   // Le lien de la planifiée mène à l'onglet « Historique » du projet, où figure la modification.
   await planned.getByRole('button', { name: 'Voir l’historique du projet' }).click();
   await expect(page.getByRole('heading', { name: 'Projet appliqué' }).first()).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Historique' })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Historique')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('Action replanifiée par l’extension').first()).toBeVisible();
   await app.close();
 });

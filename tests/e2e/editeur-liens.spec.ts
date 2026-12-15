@@ -46,13 +46,14 @@ async function setup(s: Sandbox) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet liens');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText(/Méthode simple · v/)).toBeVisible();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const item = await api<Item>(page, 'items.create', { projectId: projects[0]!.id, typeKey: 'action', title: 'Carte liens', fields: { description: TEXT } });
   await ongletProjet(page, 'Kanban');

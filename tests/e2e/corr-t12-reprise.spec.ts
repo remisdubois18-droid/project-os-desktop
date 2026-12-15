@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox, type Sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet } from './helpers/espaces';
 
 const dayOf = (page: Page, n = 0): Promise<string> =>
   page.evaluate((k) => {
@@ -22,7 +23,7 @@ async function reopen(s: Sandbox, name: string, old: { close: () => Promise<void
   // Taille de page de l'essai (1280×813) imposée, comme cal-cadence-jours et cal-echeances-jours : sous Windows, la fenêtre est ramenée à la zone de travail (1008×663 sur l'ouvrier).
   await next.page.setViewportSize({ width: 1280, height: 813 });
   await next.page.clock.install();
-  await next.page.locator('.sidebar-sub').getByRole('button', { name }).click();
+  await ouvrirProjet(next.page, name);
   await ongletProjet(next.page, 'Kanban', { exact: true });
   await expect(next.page.locator('.kanban-card')).toHaveCount(cards, { timeout: 30_000 });
   return next;

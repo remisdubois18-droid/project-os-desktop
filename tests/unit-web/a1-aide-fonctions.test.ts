@@ -1,7 +1,7 @@
 /**
  * Chantier A1-MENU-SIMPLE, étape 5 : l'Aide. Nouvel onglet « Les fonctions principales » : six sujets, chacun renvoie
  * à une rubrique ou à un écran qui existe (libellé lu au registre, jamais recopié) ; « Pour commencer » ne parle plus
- * de synchronisation entre postes et cite les trois menus et « Plus ». Texte de navigation sur la tête de départ : rien
+ * de synchronisation entre postes et cite les cinq parties (D-348). Texte de navigation sur la tête de départ : rien
  * n'est promis de ce que D1A, B1, C1 et C2 ajoutent.
  */
 import { createElement } from 'react';
@@ -59,11 +59,10 @@ describe('Aide : « Les fonctions principales »', () => {
 
 describe('Aide : « Pour commencer »', () => {
   const html = render();
-  it('cite les trois menus et « Plus », plus de synchronisation entre postes', () => {
-    expect(html).toContain('Personne seule');
-    expect(html).toContain('Essentiel');
-    expect(html).toContain('Complet');
-    expect(html).toContain('Plus');
+  it('cite les cinq parties et le menu du projet, plus de synchronisation entre postes', () => {
+    for (const partie of ['Ma journée', 'Portefeuille', 'Projet', 'Studio', 'Paramètres']) expect(html).toContain(`« ${partie} »`);
+    expect(html).toContain('« Piloter », « Gouverner » et « Produire »');
+    expect(html).not.toContain('Personnaliser le menu');
     expect(html).not.toMatch(/synchronis/i);
     expect(html).not.toContain('Deux modèles');
   });

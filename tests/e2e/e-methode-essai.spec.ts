@@ -12,6 +12,7 @@ import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { buildGuidedDraft, emptyAnswers, type GuidedAnswers } from '../../src/core/studio/guided';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -36,7 +37,7 @@ async function createWorkspace(page: Page, dir: string, name: string) {
 }
 
 async function openMethods(page: Page) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
 }
 
@@ -163,7 +164,7 @@ test('essai : deux cartes, un passage, un refus expliqué, les compteurs ; aucun
   await expect(publish).toBeHidden();
   await expect(page.getByRole('heading', { name: /Essai travaux v1\.0\.0/ })).toBeVisible();
   // La version publiée est proposée à « Nouveau projet ».
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await expect(page.getByRole('radio', { name: /Essai travaux/ })).toBeVisible();
   await app.close();

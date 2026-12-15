@@ -15,6 +15,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { setPersonCapacity } from './helpers/capacite';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -41,6 +42,7 @@ test('charge après glissement : la Fibre glisse de 2 jours de travail, Claire p
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotageSimpleMethod() });
   const create = (name: string) => api<{ id: string }>(page, 'projects.create', { name, methodKey: 'exemple.simple_pilotage', fields: {} });
   const reseau = await create('Réseau');
@@ -64,8 +66,8 @@ test('charge après glissement : la Fibre glisse de 2 jours de travail, Claire p
 
   // Geste du chef de projet : Réseau → Dépendances → « Simuler un glissement » de la Fibre, 2 jours de travail.
   const openAndSimulate = async () => {
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Réseau' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Réseau');
     await ongletProjet(page, 'Dépendances');
     await page.locator('[data-portfolio="necessaire-a"]').getByRole('button', { name: `Simuler un glissement de ${fibre.ref} Fibre` }).click();
     const dialog = page.getByRole('dialog', { name: `Simuler un glissement — ${fibre.ref} Fibre` });

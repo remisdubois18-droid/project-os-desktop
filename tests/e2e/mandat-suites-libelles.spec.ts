@@ -16,6 +16,7 @@ import { writeDocx } from '../fixtures/documents/docx-builder';
 import { methodeSuivi } from '../fixtures/mandat-ch-rd/methode';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -48,7 +49,7 @@ test('(a) fiche de l’action : la réserve reliée et la décision d’origine,
   await espace(page, s, 'Elements relies');
   await api(page, 'methods.importDefinition', { definition: methodeSuivi('test.suites.a') });
   const projectId = (await api<{ id: string }>(page, 'projects.create', { name: 'Paie fictive', methodKey: 'test.suites.a' })).id;
-  await page.getByRole('button', { name: 'Paie fictive' }).first().click();
+  await ouvrirProjet(page, 'Paie fictive');
   await ongletProjet(page, 'Étapes et jalons');
 
   const dialog = page.getByRole('dialog');
@@ -99,7 +100,7 @@ test('(b) PV de mise en production : réserves suivies remplies à la générati
   await api(page, 'items.create', { projectId, typeKey: 'reserve', title: 'Sauvegarde non vérifiée' });
   await api(page, 'items.transition', { id: rs1.id, rev: rs1.rev, to: 'bloquante' });
 
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: 'Messagerie fictive' }).click();
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await page.getByRole('button', { name: 'Créer un livrable…' }).click();
@@ -131,10 +132,8 @@ test('(c) panne : un autre circuit de visa ouvert pendant la saisie ; refus avec
   await espace(page, s, 'Espace visas');
   const p = await api<{ id: string }>(page, 'projects.create', { name: 'Projet visas', methodKey: 'builtin.simple', fields: {} });
   const doc = await api<{ item: { id: string } }>(page, 'documents.importFile', { projectId: p.id, typeKey: 'document', sourcePath: writeDocx(join(s.workspaces, 'Cahier.docx')), title: 'Cahier des charges' });
-  const choice = page.getByTestId('menu-model-choice');
-  if (await choice.isVisible()) await choice.getByRole('button', { name: 'Décider plus tard' }).click();
 
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Projet visas' }).click();
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="DOC-1"]').click();

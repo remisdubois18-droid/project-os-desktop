@@ -20,7 +20,7 @@ async function setup(s: Sandbox, projectName: string) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -302,7 +302,7 @@ test('liste du menu non coupée : dernière colonne, colonne plus haute que l’
 
 /* ------------------------------------------------------------------------------------------------------ Étape 4 : tableau */
 import { boardMenuButton as boardMenuBtn } from './helpers/tl2-menus';
-import { ongletProjet } from './helpers/onglets-projet';
+import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 
 test('menu du tableau : étiquettes sans carte, historique du projet, clôturer (bilan obligatoire) puis rouvrir (motif obligatoire), focus rendu', async () => {
   test.setTimeout(240_000);
@@ -340,7 +340,7 @@ test('menu du tableau : étiquettes sans carte, historique du projet, clôturer 
   // 2. Historique du projet : l'onglet existant.
   await menu.click();
   await page.getByRole('menuitem', { name: 'Historique du projet' }).click();
-  await expect(page.getByRole('tab', { name: 'Historique' })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Historique')).toHaveAttribute('aria-current', 'page');
   await ongletProjet(page, 'Kanban', { exact: true });
 
   // 3. Clôturer : les fenêtres de la fiche ; le bilan est obligatoire ; Annuler ne ferme rien et rend le focus au menu.

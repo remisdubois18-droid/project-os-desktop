@@ -12,6 +12,7 @@ import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -53,7 +54,7 @@ test('exemple recommandé depuis le Studio, puis registre et carte dans un proje
   });
 
   // 1. Studio : l'emplacement « Parties prenantes » de l'onglet « Types d'éléments » propose l'exemple, dit ce qu'il ajoute.
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: /^Modifier « Méthode de test parties prenantes »/ }).click();
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
@@ -78,12 +79,12 @@ test('exemple recommandé depuis le Studio, puis registre et carte dans un proje
   const sans = await api<{ id: string }>(page, 'projects.create', { name: 'Sans configuration', methodKey: 'builtin.simple', methodVersion: '1.3.0', fields: {} });
   expect(sans.id).toBeTruthy();
   await api(page, 'projects.create', { name: 'Refonte', methodKey: 'test.parties', fields: {} });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Sans configuration' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Sans configuration');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Tableau de bord');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Parties prenantes');
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte');
   await ongletProjet(page, 'Parties prenantes', { exact: true });
   const registre = page.locator('[data-stk="registre"]');
   await expect(registre).toContainText('Aucune partie prenante');

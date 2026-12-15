@@ -11,6 +11,7 @@ import { toIsoDate } from '../../src/core/domain/dates';
 import { launch, sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet } from './helpers/espaces';
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 const monthTitle = (iso: string) => `${MONTHS[monthOf(iso).m]} ${monthOf(iso).y}`;
@@ -38,6 +39,7 @@ async function start(name: string) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   return { app, page };
 }
 async function createBoard(page: Page, name: string, items: { title: string; due?: string }[]) {
@@ -204,11 +206,11 @@ test('mode et jour de repère : gardés en changeant de vue, remis à zéro en c
   // Autre projet : réglages de départ ; revenir au premier : réglages de départ aussi (règle du choix 1).
   const b = await api<{ id: string }>(page, 'projects.create', { name: 'Projet B', methodKey: 'builtin.simple' });
   await api(page, 'items.create', { projectId: b.id, typeKey: 'action', title: 'B un', fields: { echeance: today } });
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Projet B' }).click();
+  await ouvrirProjet(page, 'Projet B');
   await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(mode(page, 'Mois')).toHaveAttribute('aria-pressed', 'true');
   await expect(title(page)).toHaveText(monthTitle(today));
-  await page.locator('.sidebar-sub').getByRole('button', { name: 'Projet A' }).click();
+  await ouvrirProjet(page, 'Projet A');
   await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(mode(page, 'Mois')).toHaveAttribute('aria-pressed', 'true');
   await expect(title(page)).toHaveText(monthTitle(today));

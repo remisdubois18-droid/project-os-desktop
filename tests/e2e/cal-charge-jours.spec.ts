@@ -15,6 +15,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { setPersonCapacity } from './helpers/capacite';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 
@@ -41,6 +42,7 @@ test('charge du projet et charge partagée en jours de travail : jours de la per
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // Le calendrier posé par l'essai, ancré sur le lundi de la semaine **prochaine** (jamais sur le jour de la semaine) : depuis D-264/D-266,
   // un élément ouvert sans temps dont la fin est passée est « non planifié » et le reste part d'aujourd'hui ; toutes les dates sont donc à venir.
@@ -66,8 +68,8 @@ test('charge du projet et charge partagée en jours de travail : jours de la per
 
   const week1 = formatDateFr(d(0));
   // Onglet « Charge » du projet.
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Chantier' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Chantier');
   await ongletProjet(page, 'Charge', { exact: true });
   const claire = page.locator('tr[data-resource="Claire"]');
   const dan = page.locator('tr[data-resource="Dan"]');
@@ -89,7 +91,7 @@ test('charge du projet et charge partagée en jours de travail : jours de la per
   await shot(page, 'cal-g-charge-projet');
 
   // Charge partagée du portefeuille : mêmes jours, même capacité de période.
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await page.getByRole('tab', { name: 'Charge partagée' }).click();
   const sClaire = page.locator('tr[data-resource="Claire"]');
   const sDan = page.locator('tr[data-resource="Dan"]');

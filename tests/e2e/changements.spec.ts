@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -34,7 +35,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
 
     // Studio : copie de la méthode par phases, réglage du bloc par l'emplacement du module.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+    await rubrique(nav, 'Méthodes');
     await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
     await page.getByRole('tab', { name: 'Types d’éléments' }).click();
@@ -54,8 +55,8 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Portail usagers', methodKey: draft.key, methodVersion: draft.version });
     await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Recetter le paiement' });
 
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Portail usagers' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Portail usagers');
 
     // Demande créée à la main dans la vue de la méthode, instruite avec ses impacts.
     const dialog = page.getByRole('dialog');

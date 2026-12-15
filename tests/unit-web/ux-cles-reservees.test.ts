@@ -1,13 +1,16 @@
 /**
- * Chantier U, lot U3 (REP-20261005-1230-U, U-2) : aucune rubrique d'un module ne prend une clé réservée au cadre de
- * l'espace (`shell:*`) ; chaque entrée du cadre a son écran ; le menu résolu garde « Toutes les rubriques » et « Aide »
- * en bas pour toute disposition, et chaque rubrique déclarée est soit dans le menu, soit dans « Toutes les rubriques ».
+ * Chantier U, lot U3 (REP-20261005-1230-U, U-2) ; D-348 (cinq parties) : aucune rubrique d'un module ne prend une clé réservée
+ * au cadre de l'espace (`shell:*`) ; chaque entrée du cadre a son écran ; chaque rubrique déclarée a sa place dans une
+ * partie (« Aide » à part, toujours en bas) ; seules les rubriques inconnues du rangement vont dans « Autres rubriques ».
  */
 import { describe, expect, it } from 'vitest';
-import { resolveMenu } from '../../src/core/ui/resolve';
-import { FIXED_BOTTOM, providedMenu, SHELL_KEYS } from '../../src/core/ui/templates';
+import { DEFAULT_SPACE, SPACES, spaceMenu, spaceOfEntry } from '../../src/core/ui/spaces';
+import { SHELL_KEYS } from '../../src/core/ui/templates';
 import { workspaceSections } from '../../src/renderer/features/registry';
-import { routeOf, SHELL_ENTRIES } from '../../src/renderer/shell/menu/model';
+import { keyOfRoute, routeOf, SHELL_ENTRIES, spaceLandingRoute, spaceOfRoute } from '../../src/renderer/shell/menu/model';
+
+const available = () => [...SHELL_ENTRIES.map((e) => ({ key: e.key, label: e.label })), ...workspaceSections().map((s) => ({ key: s.key, label: s.label }))];
+const help = new Set<string>([SHELL_KEYS.help]);
 
 describe('clés réservées du cadre de l’espace', () => {
   it('aucune rubrique de module ne commence par « shell: »', () => {
@@ -20,18 +23,52 @@ describe('clés réservées du cadre de l’espace', () => {
       expect(routeOf(key).kind, key).not.toBe('section');
     }
   });
+});
 
-  it('avec les rubriques réelles, rien n’est perdu et le bas reste fixe, pour les trois modèles', () => {
-    const available = [...SHELL_ENTRIES.map((e) => ({ key: e.key, label: e.label })), ...workspaceSections().map((s) => ({ key: s.key, label: s.label }))];
-    for (const t of ['personne-seule', 'essentiel', 'complet'] as const) {
-      const r = resolveMenu(providedMenu(t), available, () => 'yes');
-      expect(r.bottom.map((e) => e.key)).toEqual([...FIXED_BOTTOM]);
-      const inMenu = r.groups.flatMap((g) => g.entries.map((e) => e.key));
-      const out = r.outOfMenu.map((e) => e.key);
-      for (const e of available.filter((x) => !(FIXED_BOTTOM as readonly string[]).includes(x.key))) expect([...inMenu, ...out], `${t} : ${e.key}`).toContain(e.key);
-    }
-    // « Complet » : toutes les rubriques réelles dans le menu.
-    const complet = resolveMenu(providedMenu('complet'), available, () => 'yes');
-    expect(complet.outOfMenu).toEqual([]);
+describe('D-348 : cinq parties', () => {
+  it('les cinq parties, dans l’ordre, et « Ma journée » à l’ouverture', () => {
+    expect(SPACES.map((s) => s.label)).toEqual(['Ma journée', 'Portefeuille', 'Projet', 'Studio', 'Paramètres']);
+    expect(DEFAULT_SPACE).toBe('journee');
+    expect(spaceOfRoute({ kind: 'my-work' })).toBe('journee');
+  });
+
+  it('chaque rubrique réelle est rangée une seule fois, sans « Autres rubriques »', () => {
+    const placed = SPACES.filter((s) => s.key !== 'projet').flatMap((s) => spaceMenu(s.key, available()).flatMap((g) => g.entries.map((e) => e.key)));
+    expect(new Set(placed).size).toBe(placed.length);
+    for (const e of available()) if (!help.has(e.key)) expect(placed, e.key).toContain(e.key);
+    expect(spaceMenu('parametres', available()).find((g) => g.key === 'autres')).toBeUndefined();
+  });
+
+  it('rangement choisi : journée, portefeuille, studio, paramètres', () => {
+    const keys = (space: Parameters<typeof spaceMenu>[0]) => spaceMenu(space, available()).flatMap((g) => g.entries.map((e) => e.key));
+    expect(keys('journee')).toEqual([SHELL_KEYS.myWork, 'assistant-ia']);
+    expect(keys('portefeuille')).toEqual([SHELL_KEYS.projects, 'requests', 'portfolio', 'decisions', 'people', SHELL_KEYS.meetings, 'recordings']);
+    expect(keys('studio')).toEqual(['studio', 'documents']);
+    expect(keys('parametres')).toEqual(expect.arrayContaining(['providers', 'connectors', 'imports', 'vault', 'backup', 'journal', 'workdays', 'extensions', 'sharing']));
+    expect(spaceMenu('projet', available())).toEqual([]);
+  });
+
+  it('une rubrique inconnue va dans « Paramètres », groupe « Autres rubriques »', () => {
+    const avec = [...available(), { key: 'extension-x', label: 'Extension X' }];
+    expect(spaceOfEntry('extension-x')).toBe('parametres');
+    expect(spaceMenu('parametres', avec).find((g) => g.key === 'autres')?.entries.map((e) => e.key)).toEqual(['extension-x']);
+  });
+
+  it('espace d’un écran ; projet et choix d’un projet dans « Projet » ; l’Aide n’en change pas', () => {
+    expect(spaceOfRoute({ kind: 'project', projectId: 'p' })).toBe('projet');
+    expect(spaceOfRoute({ kind: 'project-choice' })).toBe('projet');
+    expect(spaceOfRoute({ kind: 'projects' })).toBe('portefeuille');
+    expect(spaceOfRoute({ kind: 'meetings' })).toBe('portefeuille');
+    expect(spaceOfRoute({ kind: 'section', key: 'studio' })).toBe('studio');
+    expect(spaceOfRoute({ kind: 'section', key: 'vault' })).toBe('parametres');
+    expect(spaceOfRoute({ kind: 'section', key: 'assistant-ia' })).toBe('journee');
+    expect(spaceOfRoute({ kind: 'help' })).toBeNull();
+    expect(keyOfRoute({ kind: 'project', projectId: 'p' })).toBeNull();
+  });
+
+  it('arrivée dans une partie : sa première rubrique ; « Projet » : le choix d’un projet', () => {
+    expect(spaceLandingRoute('projet', undefined)).toEqual({ kind: 'project-choice' });
+    expect(spaceLandingRoute('studio', 'studio')).toEqual({ kind: 'section', key: 'studio' });
+    expect(spaceLandingRoute('portefeuille', SHELL_KEYS.projects)).toEqual({ kind: 'projects' });
   });
 });

@@ -11,12 +11,8 @@ export const SHELL_KEYS = {
   myWork: 'shell:my-work',
   projects: 'shell:projects',
   meetings: 'shell:meetings',
-  all: 'shell:all',
   help: 'shell:help',
 } as const;
-
-/** Entrées toujours en bas du menu, hors de toute personnalisation (jamais masquées, ADR-U1 §9). */
-export const FIXED_BOTTOM = [SHELL_KEYS.all, SHELL_KEYS.help] as const;
 
 /** Groupe où va toute rubrique inconnue des modèles (module nouveau, extension). */
 export const OTHER_GROUP = { key: 'autres', label: 'Autres rubriques' } as const;

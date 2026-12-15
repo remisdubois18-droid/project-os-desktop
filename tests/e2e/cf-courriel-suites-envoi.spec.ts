@@ -15,6 +15,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -57,7 +58,7 @@ test('messagerie du projet, page Connecteurs : aperçu exact, accord, envoi, lig
     });
     await api(page, 'connectors.mailSetSecret', { id: account.id, secret: mail.password });
 
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     const card = page.getByRole('region', { name: 'Messagerie' }).locator('[data-mail-account="Boîte du projet"]');
     await expect(card).toContainText('envoi par 127.0.0.1');
     // Aucun envoi encore : pas de liste « Envois ».

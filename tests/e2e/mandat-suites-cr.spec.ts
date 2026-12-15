@@ -19,6 +19,7 @@ import { startSimulatedRelay } from '../helpers/simulated/mandat-envois-relais';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { join } from 'node:path';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -187,8 +188,8 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
         from: 'projet@exemple.test',
       },
     });
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Tablettes' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Tablettes');
 
     // ---- Réunion planifiée.
     await ongletProjet(page, 'Réunions', { exact: true });

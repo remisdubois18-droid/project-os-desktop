@@ -19,6 +19,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -48,6 +49,7 @@ async function start(page: Page, s: ReturnType<typeof sandbox>) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: { ...withRecommendedDocuments(pilotageSimpleMethod()), key: 'essai.l35c', name: 'Méthode du comité' } });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Tablettes', methodKey: 'essai.l35c', fields: {} });
   const a1 = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Cadrer', fields: { responsable: 'Claire' } });
@@ -79,13 +81,13 @@ async function start(page: Page, s: ReturnType<typeof sandbox>) {
   return { project, point };
 }
 
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const nav = (page: Page, name: string) => rubrique(page, name);
 const globalValue = (page: Page) => page.locator('[data-total="progress"] .portfolio-total-value');
 const rowProgress = (page: Page) => page.locator('tr[data-synthese="Tablettes"] [data-portfolio-link="progress"]');
 
 async function openProject(page: Page) {
   await nav(page, 'Projets');
-  await page.getByRole('button', { name: 'Tablettes' }).first().click();
+  await ouvrirProjet(page, 'Tablettes');
 }
 
 async function portfolio(page: Page) {

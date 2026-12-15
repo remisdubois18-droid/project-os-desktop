@@ -18,6 +18,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -57,7 +58,7 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     expect(a1.ref).toBe('A-1');
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     const cfg = page.getByRole('dialog');
     await cfg.getByLabel('Adresse du point d’accès').fill(server.base.openai);
@@ -68,8 +69,8 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     const row = page.locator('tr[data-provider-config="Ollama (local)"]');
     const configs = () => api<Cfg[]>(page, 'providers.list', {});
     const openTab = async () => {
-      await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-      await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+      await rubrique(nav, 'Projets');
+      await ouvrirProjet(page, 'Refonte intranet');
       await ongletProjet(page, 'Assistant IA', { exact: true });
     };
 
@@ -82,7 +83,7 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     await openTab();
     await expect(page.getByLabel('Compte rendu (texte envoyé)')).toBeVisible();
     await expect(page.locator('[data-project-assistant]')).toHaveCount(0);
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     await row.getByRole('button', { name: 'Désactiver' }).click();
     await expect(row).toContainText('Désactivée');
 
@@ -172,7 +173,7 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     // 7. Relance : après avoir quitté l'onglet, les réponses gardées sont retrouvées (`providers.answers`).
     const keptApi = await api<{ id: string; question: string; answer: { text: string } | null }[]>(page, 'providers.answers', { projectId: project.id });
     expect(keptApi).toHaveLength(2);
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     await openTab();
     await expect(panel.locator('[data-turn]')).toHaveCount(0);
     await panel.getByText('Réponses gardées sur ce poste').click();

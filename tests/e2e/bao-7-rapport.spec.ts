@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { launch, sandbox } from './app';
+import { rubriqueProjet } from './helpers/onglets-projet';
 
 async function pdfText(file: string): Promise<{ text: string; width: number; height: number }> {
   const pdfjs = (await import('pdfjs-dist/legacy/build/pdf.mjs')) as any;
@@ -43,6 +44,7 @@ test('rapport d’un point : préparé dans « Communications », exporté en Wo
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -87,7 +89,7 @@ test('rapport d’un point : préparé dans « Communications », exporté en Wo
 
   // Préparer le rapport : l'onglet « Communications » s'ouvre ; le texte fourni y montre la météo du serveur.
   await tab.getByRole('button', { name: /Préparer le rapport du point/ }).click();
-  await expect(page.getByRole('tab', { name: 'Communications', selected: true })).toBeVisible();
+  await expect(rubriqueProjet(page, 'Communications').and(page.locator('[aria-current="page"]'))).toBeVisible();
   await page.getByLabel('Modèle standard').selectOption({ label: 'Rapport d’avancement ou de comité' });
   await page.getByRole('button', { name: 'Ajouter ce standard' }).click();
   const apercu = page.locator('[data-comm="apercu"]');

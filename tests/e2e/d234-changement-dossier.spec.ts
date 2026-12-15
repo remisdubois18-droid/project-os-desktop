@@ -18,6 +18,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
 const SECRET = 'CONTENU-TEMOIN-HORS-DES-RACINES';
@@ -94,7 +95,7 @@ test('changement de dossier avec le dossier d’un document remplacé par un lie
     // Modèle publié, puis ancien dossier partagé réglé (copie vérifiée du modèle).
     const dialog = page.getByRole('dialog');
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+    await rubrique(nav, 'Modèles de documents');
     await stubChoose(app, template);
     await page.getByRole('button', { name: 'Importer un modèle…' }).click();
     await dialog.getByRole('button', { name: 'Parcourir…' }).click();
@@ -109,7 +110,7 @@ test('changement de dossier avec le dossier d’un document remplacé par un lie
     await tpl.getByRole('button', { name: 'Publier la version 1' }).click();
     await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');
 
-    await nav.getByRole('button', { name: 'Dossier des documents', exact: true }).click();
+    await rubrique(nav, 'Dossier des documents');
     const screen = page.locator('.documents-folder');
     await stubChoose(app, oldShare);
     await screen.getByRole('button', { name: 'Choisir un dossier…' }).click();
@@ -117,8 +118,8 @@ test('changement de dossier avec le dossier d’un document remplacé par un lie
     await expect(screen.locator('code')).toHaveText(oldShare);
 
     // Un document généré : sa copie de travail et sa version 1 sont dans l'ancien dossier partagé.
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
     await page.getByRole('button', { name: 'Générer un document' }).click();
     await dialog.getByRole('button', { name: 'Générer' }).click();
@@ -138,7 +139,7 @@ test('changement de dossier avec le dossier d’un document remplacé par un lie
     const movedBefore = snapshot(moved);
 
     // 1. « Changer de dossier… » : refus, liste des éléments refusés, réglage gardé, les autres fichiers copiés.
-    await nav.getByRole('button', { name: 'Dossier des documents', exact: true }).click();
+    await rubrique(nav, 'Dossier des documents');
     await stubChoose(app, newShare);
     await screen.getByRole('button', { name: 'Changer de dossier…' }).click();
     await expect(screen.getByRole('alert')).toContainText('le réglage n’a pas été modifié');
@@ -223,7 +224,7 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
     // Modèle publié, puis ancien dossier partagé réglé (copie vérifiée du modèle).
     const dialog = page.getByRole('dialog');
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+    await rubrique(nav, 'Modèles de documents');
     await stubChoose(app, template);
     await page.getByRole('button', { name: 'Importer un modèle…' }).click();
     await dialog.getByRole('button', { name: 'Parcourir…' }).click();
@@ -238,7 +239,7 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
     await tpl.getByRole('button', { name: 'Publier la version 1' }).click();
     await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');
 
-    await nav.getByRole('button', { name: 'Dossier des documents', exact: true }).click();
+    await rubrique(nav, 'Dossier des documents');
     const screen = page.locator('.documents-folder');
     await stubChoose(app, oldShare);
     await screen.getByRole('button', { name: 'Choisir un dossier…' }).click();
@@ -246,8 +247,8 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
     await expect(screen.locator('code')).toHaveText(oldShare);
 
     // Un document généré : sa copie de travail et sa version 1 sont dans l'ancien dossier partagé.
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
     await page.getByRole('button', { name: 'Générer un document' }).click();
     await dialog.getByRole('button', { name: 'Générer' }).click();
@@ -260,7 +261,7 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
     const inSpace = () => filesUnder(join(wsDir, 'files', 'documents'));
     const refused = screen.locator('.documents-folder-refused');
     const back = screen.getByRole('button', { name: 'Ranger de nouveau les documents dans l’espace' });
-    await nav.getByRole('button', { name: 'Dossier des documents', exact: true }).click();
+    await rubrique(nav, 'Dossier des documents');
 
     // 1. La version enregistrée et la copie de travail sont remplacées par des liens : le retour est refusé (il manquerait une
     //    version dans l'espace), la liste seule, jamais le choix.

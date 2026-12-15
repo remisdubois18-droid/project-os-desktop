@@ -10,6 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 test('onglet « Documents » conservé pour un projet qui a des documents, même si la méthode ne les gère plus', async () => {
@@ -21,6 +22,7 @@ test('onglet « Documents » conservé pour un projet qui a des documents, même
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const def = documentsSimpleMethod();
   const next: MethodDefinition = {
     ...def,
@@ -49,13 +51,13 @@ test('onglet « Documents » conservé pour un projet qui a des documents, même
   );
 
   await page.reload();
-  await page.getByRole('button', { name: 'Archives' }).first().click();
+  await ouvrirProjet(page, 'Archives');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Documents');
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('Note existante').first()).toBeVisible();
   await shot(page, 'ec21-documents-conserves');
 
-  await page.getByRole('button', { name: 'Sans document' }).first().click();
+  await ouvrirProjet(page, 'Sans document');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets).join('\n')).toContain('Fiche projet');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Documents');
   await app.close();

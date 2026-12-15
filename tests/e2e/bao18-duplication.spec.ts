@@ -9,6 +9,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { rubrique } from './helpers/espaces';
 
 interface Item {
   id: string;
@@ -26,7 +27,7 @@ interface Link {
   dependencyType?: string;
   lagDays?: number;
 }
-const toProjects = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+const toProjects = (page: Page) => rubrique(page, 'Projets');
 const footprint = async (page: Page, projectId: string) => JSON.stringify([await api(page, 'items.list', { projectId }), await api(page, 'links.list', { projectId })]);
 
 test('dupliquer un projet par phases : types choisis, dates décalées, parent et dépendance réécrits ; tableau libre renvoyé ; clavier', async () => {

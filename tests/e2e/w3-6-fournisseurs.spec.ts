@@ -7,6 +7,7 @@
 import { expect, test } from '@playwright/test';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { tabUntilFocused } from './helpers/keyboard';
 import { api, aucuneEntorse, creerEspace, focusVisible, nav, petiteFenetre, sansDefilementHorizontal } from './w3-6-aide';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -83,7 +84,7 @@ test('W3-6 fournisseurs et assistants : essai, accord, refus sans accord, panne,
 
     // Assistant du projet : aperçu des données, envoi ; panne du serveur dite en français.
     await nav(page, 'Projets');
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     await page.getByLabel('Compte rendu (texte envoyé)').fill('Comité du lundi : Alice envoie le compte rendu avant le 5 octobre.');
     await page.getByRole('button', { name: 'Voir les données envoyées' }).click();
@@ -109,7 +110,7 @@ test('W3-6 fournisseurs et assistants : essai, accord, refus sans accord, panne,
     await page.locator('tr[data-provider-config="Ollama (local)"]').getByRole('button', { name: 'Désactiver' }).click();
     await expect(page.locator('tr[data-provider-config="Ollama (local)"]')).toContainText('Désactivée');
     await nav(page, 'Projets');
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await ouvrirProjet(page, 'Refonte intranet');
     // Le projet a déjà des envois : l'onglet reste (historique), mais n'offre plus d'envoi sans connexion activée.
     await ongletProjet(page, 'Assistant IA', { exact: true });
     await expect(page.getByText('Aucun assistant activé')).toBeVisible();
