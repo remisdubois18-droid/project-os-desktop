@@ -22,7 +22,10 @@ export function RaidStudioInsert({ draft, apply: applyToStudio }: StudioDraftCon
   const issues = present ? validateRaidConfig(draft.modules!.raid, draft).issues : [];
   const problemKeys = new Set((block.problems ?? []).map((p) => p.typeKey));
   const assumptions = block.assumptions ?? [];
+  const assumptionKeys = new Set(assumptions.map((a) => a.typeKey));
   const candidates = draft.objectTypes.filter((t) => !t.traits.includes('risk') && !t.traits.includes('decision'));
+  // Un type est soit problème, soit hypothèse : chaque liste écarte les types déjà cochés dans l'autre.
+  const problemCandidates = candidates.filter((t) => !assumptionKeys.has(t.key));
   const assumptionCandidates = candidates.filter((t) => !t.traits.includes('action') && !problemKeys.has(t.key));
 
   const addExample = (add: (d: MethodDefinition) => ProblemExampleResult) => {
@@ -41,10 +44,10 @@ export function RaidStudioInsert({ draft, apply: applyToStudio }: StudioDraftCon
       </p>
       <fieldset className="raid-studio-problems">
         <legend>Types de problème</legend>
-        {candidates.length === 0 ? (
-          <p className="small muted">Aucun type ne peut être un problème (un type de risque ou de décision ne le peut pas).</p>
+        {problemCandidates.length === 0 ? (
+          <p className="small muted">Aucun type ne peut être un problème (un type de risque, de décision ou d’hypothèse ne le peut pas).</p>
         ) : (
-          candidates.map((t) => (
+          problemCandidates.map((t) => (
             <label key={t.key} className="raid-check">
               <input type="checkbox" checked={problemKeys.has(t.key)} onChange={(e) => apply(setProblemType(draft, t.key, e.target.checked))} /> {t.label}
             </label>

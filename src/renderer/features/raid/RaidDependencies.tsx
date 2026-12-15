@@ -48,7 +48,7 @@ export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDepe
       {p.error && <ErrorBanner error={p.error} title="Impossible de lire les dépendances du projet." />}
       {p.denied && (
         <p className="small muted" data-raid="dependances-sans-droit">
-          Votre compte ne peut pas lire les dépendances de ce projet.
+          Les dépendances de ce projet ne peuvent pas être lues.
         </p>
       )}
       {data && data.rows.length === 0 && <p className="muted small">Aucune dépendance dans cette sélection.</p>}

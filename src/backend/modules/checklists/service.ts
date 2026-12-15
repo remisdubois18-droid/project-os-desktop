@@ -136,14 +136,16 @@ export class ChecklistService {
 
   /**
    * Élément concerné : existant, de trait `action`, ou d'un type qui a un modèle de listes dans la méthode (`modules.checklists`, audit
-   * US-037). La lecture accepte un élément supprimé (consultation).
+   * US-037), ou qui porte déjà une liste (le modèle retiré d'une version suivante de la méthode ne rend pas ses cases illisibles).
+   * La lecture accepte un élément supprimé (consultation).
    */
   private action(itemId: string): { item: Item; project: Project } {
     const item = this.s.items.get(itemId);
     const project = this.s.projects.get(item.projectId);
     const def = this.s.projects.methodOf(project);
     const type = findType(def, item.typeKey);
-    if (!type?.traits.includes('action') && !checklistTemplateOf(def, item.typeKey)) {
+    const hasLists = () => this.s.db.get<{ n: number }>('SELECT 1 AS n FROM checklist_lists WHERE item_id = ? UNION SELECT 1 FROM checklist_items WHERE item_id = ? LIMIT 1', itemId, itemId) !== undefined;
+    if (!type?.traits.includes('action') && !checklistTemplateOf(def, item.typeKey) && !hasLists()) {
       throw new PosError('VALIDATION', 'Une liste à cocher se pose sur une action, ou sur un élément dont la méthode prévoit des listes : cet élément n’en est pas un.');
     }
     return { item, project };
@@ -151,7 +153,7 @@ export class ChecklistService {
 
   private writable(itemId: string): { item: Item; project: Project } {
     const a = this.action(itemId);
-    if (a.item.deletedAt) throw new PosError('IMMUTABLE', 'Cette action a été supprimée : restaurez-la avant de modifier sa liste à cocher.');
+    if (a.item.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément a été supprimé : restaurez-le avant de modifier sa liste à cocher.');
     this.s.projects.assertWritable(a.project);
     return a;
   }
