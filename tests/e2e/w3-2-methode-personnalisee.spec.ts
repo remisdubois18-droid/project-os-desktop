@@ -518,6 +518,9 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
   await test.step('08 — nouvelle migration ; une décision reprise ôte l’annulation, et l’écran dit pourquoi', async () => {
     await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
     const migrer = dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' });
+    // D-360 : la liste se charge après l'ouverture de la fenêtre ; la parcourir avant (`.all()` ne patiente pas) la trouvait vide.
+    await expect(dialog.locator('[data-left-behind^="deliverable:"]')).not.toHaveCount(0);
+    await expect(dialog.locator('[data-left-behind^="meeting:"]')).not.toHaveCount(0);
     for (const radio of await dialog.locator('[data-left-behind]').all()) {
       if (await radio.getByRole('radio', { checked: true }).count()) continue;
       const meeting = ((await radio.getAttribute('data-left-behind')) ?? '').startsWith('meeting:');
