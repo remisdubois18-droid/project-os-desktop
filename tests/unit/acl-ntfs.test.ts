@@ -1653,7 +1653,7 @@ describe.skipIf(!WIN)("explication des refus système sous Windows (CH-102)", ()
       const f = systemFailure({ code }, 'C:\\espaces\\un', 'ouvert');
       expect(f?.reason).toContain('NTFS');
     }
-    const sqlite = systemFailure({ code: 'ERR_SQLITE_ERROR', errcode: 14 }, 'C:\\espaces\\un', 'ouvert');
+    const sqlite = systemFailure({ name: 'SqliteError', code: 'SQLITE_CANTOPEN' }, 'C:\\espaces\\un', 'ouvert');
     expect(sqlite?.reason).toContain('NTFS');
     // Un code sans rapport avec les droits ne dit rien de tel.
     expect(systemFailure({ code: 'ENOSPC' }, 'C:\\espaces\\un', 'ouvert')?.reason).not.toContain('NTFS');
