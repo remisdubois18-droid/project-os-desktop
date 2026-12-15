@@ -280,10 +280,33 @@ export function paidOverrunMessage(l: { ref: string; title: string; committed: n
  * Dépassement d'un élément relu (boîte de dialogue de l'onglet Budget, après `items.get`) : mêmes montants et même aide que
  * `computeBudget` (aucun second calcul) ; `null` si l'élément n'est pas une ligne d'un type budgétaire valide ou sans dépassement.
  */
-export function itemPaidOverrun(def: MethodDefinition, cfgs: readonly BudgetTypeConfig[], item: { typeKey: string; fields: FieldValues }): BudgetLineOutlook['paidOverrun'] {
+export function itemPaidOverrun(
+  def: MethodDefinition,
+  cfgs: readonly BudgetTypeConfig[],
+  item: { typeKey: string; fields: FieldValues },
+  counted?: CountedFromPieces,
+): BudgetLineOutlook['paidOverrun'] {
   const cfg = cfgs.find((c) => c.typeKey === item.typeKey);
   if (!cfg) return null;
-  return linePaidOverrun(cfg, item.fields, numberIn(item.fields, cfg.committedField), numberIn(item.fields, cfg.actualField), findType(def, item.typeKey));
+  // Audit US-036 (D-335) : mêmes montants comptés que la ligne du budget (pièces liées à la place de la saisie).
+  const committed = counted && 'committed' in counted ? counted.committed ?? null : numberIn(item.fields, cfg.committedField);
+  const actual = counted && 'actual' in counted ? counted.actual ?? null : numberIn(item.fields, cfg.actualField);
+  return linePaidOverrun(cfg, item.fields, committed, actual, findType(def, item.typeKey));
+}
+
+/** Montants comptés d'après les pièces liées (clé absente : la saisie compte). */
+export interface CountedFromPieces {
+  committed?: number | null;
+  actual?: number | null;
+}
+
+/** Montants que les pièces liées imposent à une ligne du budget (`BudgetLine.linked.counted`), pour `itemPaidOverrun`. */
+export function countedFromLine(line: Pick<BudgetLine, 'linked'>): CountedFromPieces {
+  const x = line.linked;
+  const out: CountedFromPieces = {};
+  if (x?.counted?.committed) out.committed = x.committed;
+  if (x?.counted?.paid) out.actual = x.paid ?? null;
+  return out;
 }
 
 /** Geste de la boîte de dialogue : écrire la cause (coût facultatif), ou marquer « vu » (cause facultative seulement). */

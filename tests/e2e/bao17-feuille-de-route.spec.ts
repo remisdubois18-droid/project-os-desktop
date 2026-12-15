@@ -42,7 +42,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await invoke(page, 'projects.create', { name: 'Vide', methodKey: ROADMAP_METHOD_KEY });
   const a1 = await invoke<{ id: string }>(page, 'items.create', { projectId: travaux.id, typeKey: 'action', title: 'Terrassement', fields: { debut: addDays(today, -20), echeance: addDays(today, 40) } });
   await invoke(page, 'items.create', { projectId: travaux.id, typeKey: 'jalon', title: 'Réception', fields: { date_jalon: addDays(today, 60) } });
-  await invoke(page, 'phases.plan', { projectId: travaux.id, phaseKey: 'cadrage', plannedEnd: addDays(today, -5) });
+  await invoke(page, 'phases.plan', { projectId: travaux.id, phaseKey: 'cadrage', plannedEnd: addDays(today, -5), previousPlannedEnd: null });
   const v1 = await invoke<{ id: string }>(page, 'items.create', { projectId: voirie.id, typeKey: 'action', title: 'Réseaux', fields: { debut: addDays(today, -60), echeance: addDays(today, 10) } });
   await invoke(page, 'links.create', { projectId: travaux.id, fromId: a1.id, toId: v1.id, kind: 'depends_on' });
   const clos = await invoke<{ id: string }>(page, 'projects.create', { name: 'Clos', methodKey: 'builtin.simple' });
