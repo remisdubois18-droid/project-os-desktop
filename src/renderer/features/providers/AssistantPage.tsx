@@ -216,7 +216,7 @@ function ClaudeSetup({ config, onChanged }: { config: ProviderConfig | null; onC
         </div>
       )}
 
-      {config && testOk && <VerificationPanel config={config} disabled={busy} onDone={() => onChanged()} />}
+      {config && testOk && <VerificationPanel config={config} disabled={busy} onBusy={setBusy} onDone={() => onChanged()} />}
 
       {active && (
         <details className="providers-details" data-claude-settings>
