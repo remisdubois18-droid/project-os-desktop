@@ -72,6 +72,8 @@ const SettingsSchema = z.object({
         .nullable(),
       autoCheck: z.boolean(),
       lastCheckDay: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
+      /** Installation prévue qui n'a pas pu être lancée à la fermeture : dite au lancement suivant. */
+      installProblem: z.string().max(1000).nullable().optional().catch(null),
     })
     .optional()
     .catch(undefined),

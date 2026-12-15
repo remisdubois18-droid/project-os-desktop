@@ -94,7 +94,7 @@ test('dossier réglé, vérifier, installer : installateur contrôlé puis lanc�
     await closed;
     const lines = readFileSync(log, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as { installer: string; args: string[] });
     const copied = join(s.userData, 'updates', '99.0.0', pub.file);
-    expect(lines).toEqual([{ installer: copied, args: ['/S', '--updated', '--force-run'] }]);
+    expect(lines).toEqual([{ installer: copied, args: ['/S', '--updated', '/currentuser', '--force-run'] }]);
     expect(readFileSync(copied)).toEqual(pub.bytes);
   });
 });

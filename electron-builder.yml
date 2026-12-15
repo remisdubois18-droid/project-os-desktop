@@ -86,8 +86,9 @@ extraResources:
       - en-US-10-1.bdic
       - NOTICE.txt
       - LICENSES-hunspell_dictionaries.txt
-# Aucune publication ni fichier de mise à jour (latest.yml) : pas de mise à jour automatique (aucune dépendance à un
-# serveur). La construction ne dépend donc plus des métadonnées git (copie de travail liée, archive ZIP des sources).
+# Aucune publication ni fichier latest.yml d'electron-updater (aucune dépendance à un serveur). La mise à jour de
+# l'application (D-338) passe par un avis de version signé, écrit à côté de l'installateur par `npm run update:sign`
+# (docs/exploitation/MISES_A_JOUR.md). La construction ne dépend donc pas des métadonnées git.
 publish: null
 win:
   target:

@@ -82,11 +82,15 @@ export interface UpdateState {
   /** Faux : cette version ne connaît aucune clé de publication (mises à jour pas encore activées pour ce logiciel). */
   enabled: boolean;
   settings: UpdateSettings;
-  /** Faux hors de l'application installée sous Windows : la vérification marche, l'installation est faite à la main. */
+  /** Faux hors de l'application installée pour ce compte sous Windows : la vérification marche, l'installation est faite à la main. */
   canInstall: boolean;
+  /** Pourquoi l'installation automatique n'est pas possible ici (`canInstall` faux). */
+  cannotInstallReason?: string;
+  /** Installation prévue qui n'a pas pu être lancée à la dernière fermeture, sinon `null`. */
+  installProblem: string | null;
   /**
    * Contrôle de la signature Windows de l'installateur : `required` quand cette version attend un éditeur signé (certificat
-   * acheté), `not_yet` tant que l'installateur n'est pas signé (l'avis de version signé reste exigé dans les deux cas).
+   * acheté, empreinte du certificat épinglée), `not_yet` tant que l'installateur n'est pas signé (l'avis de version signé reste exigé dans les deux cas).
    */
   windowsSignature: 'required' | 'not_yet';
   /** Dernière vérification de ce lancement, s'il y en a eu une. */

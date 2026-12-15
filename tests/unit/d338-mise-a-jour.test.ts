@@ -6,7 +6,7 @@
  */
 import { execFileSync } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -16,8 +16,9 @@ import { compareVersions, installerUrlOf, isSafeInstallerName, manifestUrlOf, pa
 import { SecretClipboard } from '../../src/main/secret-clipboard';
 import { createShellHandlers } from '../../src/main/shell-handlers';
 import type { TrustedUpdateKey } from '../../src/main/updates/trusted-keys';
-import { TRUSTED_UPDATE_KEYS, TRUSTED_WINDOWS_PUBLISHER } from '../../src/main/updates/trusted-keys';
-import { AppUpdater, storedUpdateSettingsOf, type StoredUpdateSettings, type UpdaterDeps } from '../../src/main/updates/updater';
+import { TRUSTED_UPDATE_KEYS, TRUSTED_WINDOWS_CERT_THUMBPRINTS } from '../../src/main/updates/trusted-keys';
+import { cannotInstallReason, NSIS_UPDATE_ARGS } from '../../src/main/updates/electron-ports';
+import { AppUpdater, sha256OfFileSync, storedUpdateSettingsOf, type StoredUpdateSettings, type UpdaterDeps } from '../../src/main/updates/updater';
 import { updateKeyIdOf, verifyUpdateManifest } from '../../src/main/updates/verify';
 
 const tmp = (p: string) => mkdtempSync(join(tmpdir(), `pos-d338-${p}-`));
@@ -50,14 +51,16 @@ function publishFolder(privateKey: KeyObject, keyId: string, version: string, by
 function harness(over: Partial<UpdaterDeps> & { stored?: StoredUpdateSettings } = {}) {
   let stored: StoredUpdateSettings = over.stored ?? { source: null, autoCheck: true, lastCheckDay: null };
   const launched: string[] = [];
+  const sources: string[] = [];
   const confirms: { version: string; notes: string; windowsSigned: boolean }[] = [];
   let quits = 0;
   const downloads = tmp('telechargements');
   const deps: UpdaterDeps = {
     currentVersion: '0.9.0',
     keys: [],
-    windowsPublisher: null,
-    canInstall: true,
+    windowsThumbprints: [],
+    platform: 'win32-x64',
+    cannotInstall: null,
     read: () => stored,
     write: (n) => void (stored = n),
     today: () => '2026-12-15',
@@ -67,6 +70,10 @@ function harness(over: Partial<UpdaterDeps> & { stored?: StoredUpdateSettings } 
       throw new Error('réseau non prévu');
     },
     downloadsDir: () => downloads,
+    confirmSource: async (location) => {
+      sources.push(location);
+      return true;
+    },
     confirm: async (info) => {
       confirms.push(info);
       return true;
@@ -75,7 +82,7 @@ function harness(over: Partial<UpdaterDeps> & { stored?: StoredUpdateSettings } 
     launchInstaller: (p) => void launched.push(p),
     ...over,
   };
-  return { u: new AppUpdater(deps), stored: () => stored, launched, confirms, quits: () => quits, downloads };
+  return { u: new AppUpdater(deps), stored: () => stored, launched, confirms, sources, quits: () => quits, downloads };
 }
 
 describe('règles pures', () => {
@@ -88,7 +95,7 @@ describe('règles pures', () => {
   it('nom d’installateur : un nom simple en .exe, aucun dossier ni « .. »', () => {
     expect(isSafeInstallerName('Project-OS-Setup-0.10.0.exe')).toBe(true);
     expect(isSafeInstallerName('Project OS Setup (1).exe')).toBe(true);
-    for (const bad of ['../x.exe', 'a/b.exe', 'a\\b.exe', 'x.msi', 'x..exe', '.exe', 'C:x.exe', '-x.exe']) expect(isSafeInstallerName(bad), bad).toBe(false);
+    for (const bad of ['CON.exe', 'nul.exe', 'COM1.exe', 'lpt9.exe', '../x.exe', 'a/b.exe', 'a\\b.exe', 'x.msi', 'x..exe', '.exe', 'C:x.exe', '-x.exe']) expect(isSafeInstallerName(bad), bad).toBe(false);
   });
   it('adresse : https seule, sans identifiant ; dossier ou avis ; installateur à côté de l’avis', () => {
     expect(manifestUrlOf('https://exemple.fr/versions')).toBe('https://exemple.fr/versions/project-os-update.json');
@@ -140,7 +147,7 @@ describe('avis de version signé', () => {
 describe('la version livrée', () => {
   it('ne connaît encore aucune clé (mises à jour désactivées) et n’exige pas encore de signature Windows', () => {
     expect(TRUSTED_UPDATE_KEYS).toEqual([]);
-    expect(TRUSTED_WINDOWS_PUBLISHER).toBeNull();
+    expect(TRUSTED_WINDOWS_CERT_THUMBPRINTS).toEqual([]);
   });
 });
 
@@ -206,15 +213,26 @@ describe('réglage de la source', () => {
   it('dossier complet exigé, adresse https exigée ; changer de source oublie la dernière vérification', async () => {
     const { trusted } = keyPair();
     const h = harness({ keys: [trusted] });
-    expect(() => h.u.setSettings({ source: { kind: 'folder', path: 'relatif/dossier' } })).toThrow(/dossier complet/);
-    expect(() => h.u.setSettings({ source: { kind: 'url', url: 'http://exemple.fr' } })).toThrow(/https/);
+    await expect(h.u.setSettings({ source: { kind: 'folder', path: 'relatif/dossier' } })).rejects.toThrow(/dossier complet/);
+    await expect(h.u.setSettings({ source: { kind: 'url', url: 'http://exemple.fr' } })).rejects.toThrow(/https/);
     const dir = tmp('src');
-    expect(h.u.setSettings({ source: { kind: 'folder', path: ` ${dir} ` } }).settings).toEqual({ source: { kind: 'folder', path: dir }, autoCheck: true });
+    expect((await h.u.setSettings({ source: { kind: 'folder', path: ` ${dir} ` } })).settings).toEqual({ source: { kind: 'folder', path: dir }, autoCheck: true });
+    expect(h.sources).toEqual([dir]);
     await h.u.check('manual');
     expect(h.u.state().lastCheck).not.toBeNull();
-    expect(h.u.setSettings({ autoCheck: false }).lastCheck).not.toBeNull();
-    expect(h.u.setSettings({ source: null }).lastCheck).toBeNull();
+    expect((await h.u.setSettings({ autoCheck: false })).lastCheck).not.toBeNull();
+    // Même source redonnée : aucune nouvelle confirmation.
+    await h.u.setSettings({ source: { kind: 'folder', path: dir } });
+    expect(h.sources).toEqual([dir]);
+    expect((await h.u.setSettings({ source: null })).lastCheck).toBeNull();
     expect(h.stored()).toEqual({ source: null, autoCheck: false, lastCheckDay: null });
+  });
+  it('nouvelle source refusée à la confirmation native : rien ne change', async () => {
+    const { trusted } = keyPair();
+    const h = harness({ keys: [trusted], confirmSource: async () => false });
+    const st = await h.u.setSettings({ source: { kind: 'folder', path: tmp('refus') } });
+    expect(st.settings.source).toBeNull();
+    expect(h.stored().source).toBeNull();
   });
 });
 
@@ -234,7 +252,7 @@ describe('installer', () => {
     expect(readFileSync(dest)).toEqual(h.src.bytes);
     expect(existsSync(`${dest}.part`)).toBe(false);
     expect(h.u.hasPending()).toBe(true);
-    expect(h.u.launchPendingAtQuit((p) => readFileSync(p))).toBe(true);
+    expect(h.u.launchPendingAtQuit()).toBe(true);
     expect(h.launched).toEqual([dest]);
     expect(h.u.hasPending()).toBe(false);
   });
@@ -244,8 +262,47 @@ describe('installer', () => {
     await h.u.install('0.10.0');
     const dest = join(h.downloads, '0.10.0', h.src.file);
     writeFileSync(dest, Buffer.from('autre programme'));
-    expect(h.u.launchPendingAtQuit((p) => readFileSync(p))).toBe(false);
+    expect(h.u.launchPendingAtQuit()).toBe(false);
     expect(h.launched).toEqual([]);
+    // Dit au lancement suivant, puis effacé par la prochaine installation prévue.
+    expect(h.u.state().installProblem).toMatch(/modifié avant d’être lancé/);
+  });
+
+  it('installateur disparu ou lancement impossible : raison gardée pour le lancement suivant', async () => {
+    const gone = folderHarness();
+    await gone.u.install('0.10.0');
+    rmSync(join(gone.downloads, '0.10.0', gone.src.file));
+    expect(gone.u.launchPendingAtQuit()).toBe(false);
+    expect(gone.u.state().installProblem).toMatch(/disparu/);
+    const broken = folderHarness('0.10.0', {
+      launchInstaller: () => {
+        throw new Error('accès refusé');
+      },
+    });
+    await broken.u.install('0.10.0');
+    expect(broken.u.launchPendingAtQuit()).toBe(false);
+    expect(broken.u.state().installProblem).toMatch(/accès refusé/);
+    expect(await broken.u.install('0.10.0')).toEqual({ outcome: 'restarting' });
+    expect(broken.u.state().installProblem).toBeNull();
+  });
+
+  it('empreinte lue par morceaux, identique à celle des octets', () => {
+    const f = join(tmp('empreinte'), 'x.bin');
+    const big = Buffer.alloc(3 * 1024 * 1024 + 17, 7);
+    writeFileSync(f, big);
+    expect(sha256OfFileSync(f)).toBe(sha(big));
+  });
+
+  it('plateforme différente annoncée : refusé ; dossier de téléchargement qui est un lien : refusé', async () => {
+    const h = folderHarness('0.10.0', { platform: 'win32-arm64' });
+    expect(await h.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/prévue pour win32-x64/) });
+    const target = tmp('cible');
+    writeFileSync(join(target, 'precieux.txt'), 'à garder');
+    const linkRoot = join(tmp('lien'), 'updates');
+    symlinkSync(target, linkRoot, 'dir');
+    const l = folderHarness('0.10.0', { downloadsDir: () => linkRoot });
+    expect(await l.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/pas un vrai dossier/) });
+    expect(readFileSync(join(target, 'precieux.txt'), 'utf8')).toBe('à garder');
   });
 
   it('« Plus tard » : rien n’est prévu ; « pas maintenant » à la fermeture : l’installation prévue est oubliée', async () => {
@@ -256,7 +313,7 @@ describe('installer', () => {
     const h2 = folderHarness();
     await h2.u.install('0.10.0');
     h2.u.cancelPending();
-    expect(h2.u.launchPendingAtQuit((p) => readFileSync(p))).toBe(false);
+    expect(h2.u.launchPendingAtQuit()).toBe(false);
   });
 
   it('installateur modifié dans le dossier (empreinte différente) : refusé, rien n’est gardé ni lancé', async () => {
@@ -282,7 +339,7 @@ describe('installer', () => {
   it('refus : version changée entre-temps, version pas plus récente, application non installée, installateur absent', async () => {
     expect(await folderHarness().u.install('0.11.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/a changé/) });
     expect(await folderHarness('0.9.0').u.install('0.9.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/pas plus récente/) });
-    expect(await folderHarness('0.10.0', { canInstall: false }).u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/installée sous Windows/) });
+    expect(await folderHarness('0.10.0', { cannotInstall: 'Lancez l’installateur à la main.' }).u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: 'Lancez l’installateur à la main.' });
     const gone = folderHarness();
     rmSync(join(gone.src.dir, gone.src.file));
     expect(await gone.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/absent/) });
@@ -314,16 +371,17 @@ describe('installer', () => {
     expect(opened).toEqual(['https://exemple.fr/v/Project-OS-Setup-1.0.0.exe']);
   });
 
-  it('signature Windows exigée : éditeur attendu et statut « Valid », sinon refus', async () => {
-    const publisher = 'CN=Éditeur, C=FR';
-    const bad = folderHarness('0.10.0', { windowsPublisher: publisher, windowsSignatureOf: async () => ({ status: 'NotSigned', subject: '' }) });
-    expect(await bad.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/pas signé par l’éditeur attendu/) });
+  it('signature Windows exigée : certificat épinglé (empreinte) et statut « Valid », sinon refus', async () => {
+    const thumb = 'AB'.repeat(20);
+    const bad = folderHarness('0.10.0', { windowsThumbprints: [thumb], windowsSignatureOf: async () => ({ status: 'NotSigned', thumbprint: '' }) });
+    expect(await bad.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/pas signé par le certificat attendu/) });
     expect(bad.confirms).toEqual([]);
-    const wrong = folderHarness('0.10.0', { windowsPublisher: publisher, windowsSignatureOf: async () => ({ status: 'Valid', subject: 'CN=Autre' }) });
+    // Certificat homonyme d'une autre autorité : empreinte différente, refusé.
+    const wrong = folderHarness('0.10.0', { windowsThumbprints: [thumb], windowsSignatureOf: async () => ({ status: 'Valid', thumbprint: 'CD'.repeat(20) }) });
     expect((await wrong.u.install('0.10.0')).outcome).toBe('failed');
-    const missing = folderHarness('0.10.0', { windowsPublisher: publisher, windowsSignatureOf: undefined });
+    const missing = folderHarness('0.10.0', { windowsThumbprints: [thumb], windowsSignatureOf: undefined });
     expect((await missing.u.install('0.10.0')).outcome).toBe('failed');
-    const ok = folderHarness('0.10.0', { windowsPublisher: publisher, windowsSignatureOf: async () => ({ status: 'Valid', subject: publisher }) });
+    const ok = folderHarness('0.10.0', { windowsThumbprints: [thumb.toLowerCase()], windowsSignatureOf: async () => ({ status: 'Valid', thumbprint: thumb }) });
     expect(await ok.u.install('0.10.0')).toEqual({ outcome: 'restarting' });
     expect(ok.confirms[0]?.windowsSigned).toBe(true);
     expect(ok.u.state().windowsSignature).toBe('required');
@@ -333,6 +391,19 @@ describe('installer', () => {
     const h = folderHarness();
     await h.u.install('0.10.0');
     expect(await h.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/déjà en cours/) });
+  });
+});
+
+describe('installation possible ici', () => {
+  it('seulement l’application installée pour ce compte sous Windows 64 bits ; arguments NSIS sans élévation', () => {
+    const env = { ProgramFiles: 'C:\\Program Files', 'ProgramFiles(x86)': 'C:\\Program Files (x86)' };
+    expect(cannotInstallReason(true, 'win32', 'x64', 'C:\\Users\\r\\AppData\\Local\\Programs\\Project OS\\Project OS.exe', env)).toBeNull();
+    expect(cannotInstallReason(true, 'win32', 'x64', 'C:\\Program Files\\Project OS\\Project OS.exe', env)).toMatch(/tous les utilisateurs/);
+    expect(cannotInstallReason(true, 'win32', 'x64', 'c:\\program files (x86)\\Project OS\\Project OS.exe', env)).toMatch(/tous les utilisateurs/);
+    expect(cannotInstallReason(false, 'win32', 'x64', 'C:\\x.exe', env)).toMatch(/à la main/);
+    expect(cannotInstallReason(true, 'linux', 'x64', '/opt/p', env)).toMatch(/à la main/);
+    expect(cannotInstallReason(true, 'win32', 'arm64', 'C:\\x.exe', env)).toMatch(/à la main/);
+    expect(NSIS_UPDATE_ARGS).toEqual(['/S', '--updated', '/currentuser', '--force-run']);
   });
 });
 
@@ -372,7 +443,7 @@ describe('réglage du poste et méthodes shell.*', () => {
   it('settings.json : absent = aucune source ; écrit puis relu ; illisible = aucune source sans perdre le reste', () => {
     const dir = tmp('reglages');
     const store = new AppSettingsStore(dir);
-    expect(storedUpdateSettingsOf(store.get().updates)).toEqual({ source: null, autoCheck: true, lastCheckDay: null });
+    expect(storedUpdateSettingsOf(store.get().updates)).toEqual({ source: null, autoCheck: true, lastCheckDay: null, installProblem: null });
     store.update((d) => void (d.updates = { source: { kind: 'folder', path: '/v' }, autoCheck: false, lastCheckDay: '2026-12-15' }));
     expect(new AppSettingsStore(dir).get().updates).toEqual({ source: { kind: 'folder', path: '/v' }, autoCheck: false, lastCheckDay: '2026-12-15' });
     const raw = JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')) as Record<string, unknown>;
@@ -389,6 +460,9 @@ describe('réglage du poste et méthodes shell.*', () => {
     expect(await handlers['shell.getUpdateState']!(undefined as never)).toMatchObject({ currentVersion: '0.9.0', enabled: true, canInstall: true, windowsSignature: 'not_yet' });
     await expect(Promise.resolve().then(() => handlers['shell.setUpdateSettings']!({ source: 'url', url: 'http://x' } as never))).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(await handlers['shell.checkForUpdate']!({ trigger: 'manual' } as never)).toMatchObject({ outcome: 'no_source' });
+    const dir = tmp('via-shell');
+    expect(await handlers['shell.setUpdateSettings']!({ source: 'folder', folderPath: dir } as never)).toMatchObject({ settings: { source: { kind: 'folder', path: dir } } });
+    expect(await handlers['shell.setUpdateSettings']!({ source: 'none' } as never)).toMatchObject({ settings: { source: null } });
     const bare = createShellHandlers(() => null, () => null, new SecretClipboard({ readText: () => '', writeText: () => undefined, clear: () => undefined }));
     expect(() => bare['shell.getUpdateState']!(undefined as never)).toThrow(/pas disponible/);
   });

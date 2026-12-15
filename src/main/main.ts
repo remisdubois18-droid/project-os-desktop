@@ -29,10 +29,9 @@ import { toIsoDate } from '../core/domain/dates';
 import { useBundledDictionaries } from './spellcheck';
 import { electronNodeProcessHost } from './node-process-host';
 import { AppUpdater, storedUpdateSettingsOf } from './updates/updater';
-import { TRUSTED_UPDATE_KEYS, TRUSTED_WINDOWS_PUBLISHER } from './updates/trusted-keys';
-import { confirmUpdate, fetchTextHttps, launchNsisInstaller, openHttps, windowsSignatureOf } from './updates/electron-ports';
+import { TRUSTED_UPDATE_KEYS, TRUSTED_WINDOWS_CERT_THUMBPRINTS } from './updates/trusted-keys';
+import { cannotInstallReason, confirmUpdate, confirmUpdateSource, fetchTextHttps, launchNsisInstaller, openHttps, windowsSignatureOf } from './updates/electron-ports';
 import { recordFakeInstall, updateDevSwitches } from './updates/dev-switches';
-import { readFileSync } from 'node:fs';
 import { registerNodeProcessHost } from '../backend/util/node-process';
 
 const APP_NAME = 'Project OS';
@@ -705,8 +704,10 @@ if (!app.requestSingleInstanceLock()) {
     updater = new AppUpdater({
       currentVersion: process.env.POS_APP_VERSION ?? app.getVersion(),
       keys: [...TRUSTED_UPDATE_KEYS, ...updateDev.extraKeys],
-      windowsPublisher: TRUSTED_WINDOWS_PUBLISHER,
-      canInstall: fakeInstallLog !== null || (app.isPackaged && process.platform === 'win32'),
+      windowsThumbprints: TRUSTED_WINDOWS_CERT_THUMBPRINTS,
+      // Installation simulée (essais) : le poste se présente comme le Windows 64 bits de l'installateur.
+      platform: fakeInstallLog !== null ? 'win32-x64' : `${process.platform}-${process.arch}`,
+      cannotInstall: fakeInstallLog !== null ? null : cannotInstallReason(app.isPackaged, process.platform, process.arch, process.execPath, process.env),
       read: () => storedUpdateSettingsOf(b.settings.get().updates),
       write: (next) => void b.settings.update((draft) => void (draft.updates = next)),
       today: () => toIsoDate(new Date()),
@@ -714,6 +715,7 @@ if (!app.requestSingleInstanceLock()) {
       fetchText: fetchTextHttps,
       openUrl: openHttps,
       downloadsDir: () => join(app.getPath('userData'), 'updates'),
+      confirmSource: (location) => (fakeInstallLog ? Promise.resolve(true) : confirmUpdateSource(mainWindow, APP_NAME, location)),
       confirm: (info) => (fakeInstallLog ? Promise.resolve(true) : confirmUpdate(mainWindow, APP_NAME, info)),
       windowsSignatureOf,
       requestQuit,
@@ -855,7 +857,7 @@ if (!app.requestSingleInstanceLock()) {
   app.on('window-all-closed', () => app.quit());
   // Mise à jour (D-338) : l'installateur contrôlé s'exécute quand l'application a fini de se fermer (base et verrous libérés).
   app.on('quit', () => {
-    updater?.launchPendingAtQuit((path) => readFileSync(path));
+    updater?.launchPendingAtQuit();
   });
   app.on('will-quit', (event) => {
     // Secret copié par `shell.copySecret` (P-8) : retiré du presse-papiers s'il y est encore (lecture asynchrone

@@ -25,7 +25,7 @@ export type UpdatePlatform = (typeof UPDATE_PLATFORMS)[number];
 /** Taille maximale de l'avis lu (octets) : au-delà, il est refusé sans être analysé. */
 export const UPDATE_MANIFEST_MAX_BYTES = 64 * 1024;
 /** Taille maximale d'un installateur annoncé (octets). */
-export const UPDATE_INSTALLER_MAX_BYTES = 2 * 1024 * 1024 * 1024;
+export const UPDATE_INSTALLER_MAX_BYTES = 1536 * 1024 * 1024;
 /** Longueur maximale des notes de version montrées à la personne. */
 export const UPDATE_NOTES_MAX = 4000;
 
@@ -56,6 +56,8 @@ export function compareVersions(a: string, b: string): number {
 export function isSafeInstallerName(name: string): boolean {
   if (name.length < 5 || name.length > 200) return false;
   if (!/^[A-Za-z0-9][A-Za-z0-9 ._()+-]*\.exe$/.test(name)) return false;
+  // Noms réservés de Windows (CON, NUL, COM1…), quelle que soit l'extension.
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name)) return false;
   return !name.includes('..');
 }
 
