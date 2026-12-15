@@ -127,6 +127,7 @@ export abstract class ImportServiceBase {
       externalSource: row.externalSource,
       rev,
       ...(row.parentIndex !== undefined ? { parentIndex: row.parentIndex } : {}),
+      ...(row.progress ? { progress: row.progress } : {}),
     };
   }
 
@@ -200,6 +201,8 @@ export abstract class ImportServiceBase {
     for (const to of w.steps) {
       item = this.s.items.transition({ id: item.id, rev: item.rev, to, comment: `Import : statut repris de ${w.sourceLabel}`, correlationId: batchId });
     }
+    // D-337 : avancement réel repris du planning, par la seule écriture du noyau (mêmes règles, même événement).
+    if (w.progress) item = this.s.items.setProgress({ id: item.id, ...w.progress, correlationId: batchId });
     const workflow = findWorkflow(def, type.key);
     const category = workflow?.states.find((s) => s.key === item.state)?.category ?? null;
     const warnings = evaluateRules(type, { title: item.title, state: item.state, fields: item.fields, category }).warnings.map((x) => `Alerte de la méthode : ${x.message}`);

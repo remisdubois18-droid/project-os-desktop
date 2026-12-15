@@ -152,7 +152,7 @@ describe('lecture bornée des plannings (MC14-R-1)', () => {
       ).join('')}</Tasks></Project>`;
     const r2 = run('xml', 'predecesseurs.xml', xml2, electronBin ? 'electron' : 'node');
     results.push({ name: 'predecesseurs', ...r2 });
-    expect(r2.cells).toBe(300 * 15);
+    expect(r2.cells).toBe(300 * 19); // D-337 : 15 colonnes + début et fin réels, début et fin de référence
     expect(r2.maxRssMb).toBeLessThan(450);
   });
 
