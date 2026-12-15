@@ -79,10 +79,10 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
               <li>« Mon travail » réunit ce qui demande votre attention dans vos projets : retards, réunions de la semaine, décisions, propositions.</li>
               <li>« Projets » liste vos projets ; « Nouveau projet » en crée un à partir d’une méthode.</li>
               <li>
-                Le menu a trois modèles : « Personne seule » (l’essentiel, le reste est sous « Plus »), « Essentiel » (les rubriques de chaque jour) et « Complet »
-                (tout). Changez-en par « Personnaliser le menu », en bas à gauche.
+                L’application a cinq parties, en haut de l’écran : « Ma journée » (votre travail du jour), « Portefeuille » (tous les projets), « Projet » (le projet
+                ouvert), « Studio » (méthodes et modèles de documents) et « Paramètres » (services d’IA, connexions, sauvegarde, apparence…).
               </li>
-              <li>Cliquez sur « Plus » dans le menu pour voir les autres rubriques. « Toutes les rubriques » les montre toutes, même celles qui ne sont pas dans votre menu.</li>
+              <li>Le menu de gauche montre les rubriques de la partie ouverte ; dans un projet, ses rubriques sont rangées en « Piloter », « Gouverner » et « Produire ».</li>
               <li>L’onglet « Les fonctions principales » explique en quelques phrases où trouver les fonctions les plus utiles.</li>
             </ul>
           </section>

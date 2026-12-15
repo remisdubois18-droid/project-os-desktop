@@ -21,6 +21,7 @@ import { launch, sandbox, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { methodeL36 } from '../fixtures/mandat-l3-6/methode';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -55,7 +56,7 @@ async function prepare(s: Sandbox) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const def: MethodDefinition = methodeL36();
   await api(page, 'methods.importDefinition', { definition: def });
   const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte du site', methodKey: def.key });
@@ -64,7 +65,7 @@ async function prepare(s: Sandbox) {
   const t2 = await tache('Recette des formulaires');
   const t3 = await tache('Ancienne bannière');
   const t4 = await tache('Mise en ligne');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Refonte du site' }).first().click();
   await ongletProjet(page, BOARD, { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(4);

@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 const FIX = join(__dirname, '..', 'fixtures', 'mandat-ti-invitation');
 const CODE = 'COPILFICTIF';
@@ -46,8 +47,8 @@ test('S18 : invitation Teams d’un partenaire importée, plateforme et message 
   try {
     await createSpace(page, 'Espace de Claire', join(s.workspaces, 'Espace de Claire'));
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Partenariat', methodKey: 'builtin.simple' });
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Partenariat' }).first().click();
+    await rubrique(page, 'Projets');
+    await ouvrirProjet(page, 'Partenariat');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('button', { name: 'Planifier une réunion' }).click();
     const dialog = page.getByRole('dialog');

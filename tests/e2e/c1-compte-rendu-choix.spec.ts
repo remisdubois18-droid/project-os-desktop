@@ -16,6 +16,7 @@ import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -58,7 +59,7 @@ async function prepare(s: ReturnType<typeof sandbox>) {
 
   // Moteur embarqué : auto-test, activation consentie (comme tests/e2e/local-stt.spec.ts).
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+  await rubrique(nav, 'Services d’IA');
   await page.locator('[data-provider="transcription-local"]').getByRole('button', { name: 'Configurer…' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Vérifier le moteur' }).click();
@@ -72,7 +73,7 @@ async function prepare(s: ReturnType<typeof sandbox>) {
   await expect(configRow).toContainText('Activée');
 
   // Import de l'audio puis transcription locale.
-  await nav.getByRole('button', { name: 'Enregistrements', exact: true }).click();
+  await rubrique(nav, 'Enregistrements');
   await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte' });
   await page.getByLabel('Réunion', { exact: true }).selectOption({ index: 1 });
   await app.evaluate(({ dialog: d }, p) => {
@@ -88,7 +89,7 @@ async function prepare(s: ReturnType<typeof sandbox>) {
 
 /** Ouvre l'onglet « Compte rendu » de R-1. */
 async function openMinutes(page: Page, nav: ReturnType<Page['getByRole']>) {
-  await page.getByRole('link', { name: /Refonte/ }).first().click().catch(() => nav.getByText('Refonte').first().click());
+  await ouvrirProjet(page, 'Refonte');
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
@@ -185,7 +186,7 @@ test('résumé par une IA (assistant simulé) : accord par assistant, aperçu ex
     await shot(page, 'c1-05-resume-grise-sans-ia');
 
     // Connexion Ollama (serveur simulé) activée avec « Réunion — résumé » (accord par assistant, jamais coché d'avance).
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     const cfg = page.getByRole('dialog');
     await cfg.getByLabel('Adresse du point d’accès').fill(server.base.openai);

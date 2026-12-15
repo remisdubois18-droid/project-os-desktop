@@ -20,6 +20,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { ensureTestVault, isoToday, launch, sandbox, type Sandbox } from './app';
 import { pretCalendars } from './helpers/cal-pret-calendrier';
 import { tabUntilFocused } from './helpers/keyboard';
+import { rubrique } from './helpers/espaces';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -27,8 +28,6 @@ const paulBox = sandbox();
 const marieBox = sandbox();
 const share = join(paulBox.root, 'partage');
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
-const section = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 const frDay = (iso: string): string => iso.split('-').reverse().join('/');
 const activeId = (page: Page): Promise<string> => page.evaluate("document.activeElement ? document.activeElement.id : ''") as Promise<string>;
 const activeLabel = (page: Page): Promise<string> =>
@@ -64,7 +63,7 @@ async function createSpace(page: Page, s: Sandbox, space: string, person: string
 }
 
 async function chooseSharedFolder(app: ElectronApplication, page: Page): Promise<void> {
-  await section(page, 'Dossier des documents').click();
+  await rubrique(page, 'Dossier des documents');
   const screen = page.locator('.documents-folder');
   await expect(screen.getByRole('heading', { name: 'Dossier des documents' })).toBeVisible();
   await stubChoose(app, share);
@@ -73,7 +72,7 @@ async function chooseSharedFolder(app: ElectronApplication, page: Page): Promise
 }
 
 async function openProject(page: Page, name: string): Promise<void> {
-  await section(page, 'Projets').click();
+  await rubrique(page, 'Projets');
   await page.getByRole('link', { name: new RegExp(name) }).or(page.getByRole('button', { name: new RegExp(`^${name}`) })).first().click();
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
@@ -109,7 +108,7 @@ async function confirmNameThenResult(page: Page, result: string, text: string): 
 /** Paul donne le projet à Marie jusqu'à `until`, par l'écran (« Voir ce qui voyage », puis « Donner le projet »), au clavier. */
 async function give(page: Page, label: string, name: string, until: string, today: string): Promise<void> {
   sameDay(today);
-  await section(page, 'Partage de projets').click();
+  await rubrique(page, 'Partage de projets');
   await page.getByLabel('Projet à donner').selectOption({ label });
   await page.getByLabel('À qui ? (facultatif)').fill('Marie');
   await page.getByLabel(/Jusqu’au/).fill(until);
@@ -125,7 +124,7 @@ async function give(page: Page, label: string, name: string, until: string, toda
 
 /** Marie reprend le projet (adressé à elle : aucun motif). */
 async function take(page: Page, name: string): Promise<void> {
-  await section(page, 'Partage de projets').click();
+  await rubrique(page, 'Partage de projets');
   // Après une première reprise, l'écran garde le détail du fichier : retour à la liste.
   const back = page.getByRole('button', { name: 'Retour à la liste' });
   if (await back.isVisible().catch(() => false)) await back.click();
@@ -171,7 +170,7 @@ test('l’échéance d’un prêt se compte avec les jours de l’équipe chez P
 
     // Chez Paul, la liste dit que la date tombe un jour non travaillé (jours de l'équipe) ; la date n'est jamais déplacée.
     sameDay(today);
-    await section(p, 'Partage de projets').click();
+    await rubrique(p, 'Partage de projets');
     await expect(rowOf(p, 'Déménagement')).toContainText(`À rendre le ${frDay(j2)} : tombe un jour non travaillé (jours de l’équipe)`);
     await expect(rowOf(p, 'Bureau')).toContainText('À rendre aujourd’hui : tombe un jour non travaillé (jours de l’équipe)');
     await expect(rowOf(p, 'Déménagement')).toContainText(`jusqu’au ${frDay(j2)}`);
@@ -190,7 +189,7 @@ test('l’échéance d’un prêt se compte avec les jours de l’équipe chez P
     await take(m, 'Bureau');
 
     sameDay(today);
-    await section(m, 'Partage de projets').click();
+    await rubrique(m, 'Partage de projets');
     await expect(rowOf(m, 'Déménagement')).toContainText(`À rendre le ${frDay(j2)} : tombe un jour non travaillé (jours du projet)`);
     await expect(rowOf(m, 'Bureau')).toContainText('À rendre aujourd’hui : tombe un jour non travaillé (jours du projet)');
     await openProject(m, 'Bureau');
@@ -198,7 +197,7 @@ test('l’échéance d’un prêt se compte avec les jours de l’équipe chez P
 
     /* ------------------------------------------------------------------ Marie prolonge « Déménagement » à J+3, au clavier */
     sameDay(today);
-    await section(m, 'Partage de projets').click();
+    await rubrique(m, 'Partage de projets');
     const extend = m.getByRole('button', { name: 'Prolonger le prêt du projet Déménagement' });
     await tabUntilFocused(m, extend);
     await m.keyboard.press('Enter');
@@ -219,7 +218,7 @@ test('l’échéance d’un prêt se compte avec les jours de l’équipe chez P
     await expect(rowOf(m, 'Déménagement')).toContainText(`À rendre le ${frDay(j3)}`);
     await expect(rowOf(m, 'Déménagement')).not.toContainText('tombe un jour non travaillé');
     // La ligne de Paul garde sa date (Prolonger est propre au poste).
-    await section(p, 'Partage de projets').click();
+    await rubrique(p, 'Partage de projets');
     await expect(rowOf(p, 'Déménagement')).toContainText(`À rendre le ${frDay(j2)} : tombe un jour non travaillé (jours de l’équipe)`);
   } finally {
     await marie.app.close();

@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -63,8 +64,8 @@ const dates = async (page: Page, id: string) => {
 };
 
 async function openCalendar(page: Page) {
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Chantier' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Chantier');
   await ongletProjet(page, 'Calendrier', { exact: true });
   const title = page.locator('.calendar-title');
   for (let k = 0; k < 120 && (await title.textContent()) !== 'mars 2027'; k += 1) {

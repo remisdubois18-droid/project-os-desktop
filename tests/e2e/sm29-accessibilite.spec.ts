@@ -16,6 +16,8 @@ import { tabUntilFocused } from './helpers/keyboard';
 import { releveContraste, releveFocus } from './helpers/sm29-releves';
 import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
+import { rubrique } from './helpers/espaces';
+import { rubriqueProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -68,16 +70,19 @@ async function choisirRadio(page: Page, groupe: Locator, cible: Locator): Promis
   throw new Error('Radio introuvable au clavier : les flèches ne mènent pas au choix visé.');
 }
 
-/** Atteint un onglet comme le fait le clavier : Tab arrive sur l'onglet actif de la liste, les flèches mènent aux autres. */
+/** Ouvre une rubrique du menu du projet au clavier (D-348 : des boutons dans l'ordre de tabulation). */
 async function onglet(page: Page, nom: string): Promise<void> {
-  const liste = page.getByRole('tablist').first();
-  appuis += await tabUntilFocused(page, liste.locator('[role="tab"][tabindex="0"]'), MAX_TAB);
-  for (let i = 0; i < 20; i++) {
-    if ((await page.evaluate(`document.activeElement && document.activeElement.textContent`)) === nom || (await liste.getByRole('tab', { name: nom, exact: true }).evaluate((el) => (el as unknown as { ownerDocument: { activeElement: unknown } }).ownerDocument.activeElement === el))) break;
-    await page.keyboard.press('ArrowRight');
-  }
-  await page.keyboard.press('Enter');
-  await expect(liste.getByRole('tab', { name: nom, exact: true })).toHaveAttribute('aria-selected', 'true');
+  const entree = rubriqueProjet(page, nom, { exact: true });
+  await clavier(page, entree);
+  await expect(entree).toHaveAttribute('aria-current', 'page');
+}
+
+/** Ouvre au clavier la partie (barre du haut) puis la rubrique de son menu de gauche (D-348). */
+async function rubriqueAuClavier(page: Page, partie: string, nom: string): Promise<void> {
+  const bouton = page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: partie, exact: true });
+  await clavier(page, bouton);
+  await expect(bouton).toHaveAttribute('aria-current', 'true');
+  await clavier(page, page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: nom, exact: true }));
 }
 
 test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouvelle version, migration voulue', async () => {
@@ -97,8 +102,7 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Clavier');
 
   // Studio → nouvelle méthode (assistant).
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await clavier(page, nav.getByRole('button', { name: 'Méthodes', exact: true }));
+  await rubriqueAuClavier(page, 'Studio', 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   await clavier(page, page.getByRole('button', { name: 'Créer avec un assistant' }));
   const dialogue = page.getByRole('dialog', { name: 'Créer ma méthode' });
@@ -151,7 +155,7 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
 
 
   // Créer un projet avec cette méthode.
-  await clavier(page, nav.getByRole('button', { name: 'Projets', exact: true }));
+  await rubriqueAuClavier(page, 'Portefeuille', 'Projets');
   await clavier(page, page.getByRole('button', { name: 'Nouveau projet' }));
   await expect(page.getByRole('radio', { name: /Méthode au clavier/ })).toBeVisible();
   await choisirRadio(page, page.getByRole('radio'), page.getByRole('radio', { name: /Méthode au clavier/ }));
@@ -161,7 +165,7 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
   await expect(page.getByText('Méthode au clavier · v1.0.0')).toBeVisible();
 
   // Faire évoluer la méthode : nouvelle version, une étape de plus, enregistrer, publier.
-  await clavier(page, nav.getByRole('button', { name: 'Méthodes', exact: true }));
+  await rubriqueAuClavier(page, 'Studio', 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   await clavier(page, page.getByRole('button', { name: /^Nouvelle version de « Méthode au clavier » v1\.0\.0/ }).first());
   await clavier(page, page.getByRole('button', { name: 'Créer le brouillon' }));
@@ -183,7 +187,7 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
   expect(projets.filter((p) => p.name === 'Projet au clavier').map((p) => p.methodVersion)).toEqual(['1.0.0']);
 
   // Migrer volontairement le projet vers la version 1.1.0.
-  await clavier(page, nav.getByRole('button', { name: 'Projets', exact: true }));
+  await rubriqueAuClavier(page, 'Portefeuille', 'Projets');
   await clavier(page, page.getByText('Projet au clavier', { exact: true }).first());
   await onglet(page, 'Fiche projet');
   await clavier(page, page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }));
@@ -245,7 +249,7 @@ test('focus visible, contraste, états en mots, erreurs claires : écrans du Stu
   };
 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   await verifier('galerie des méthodes');
 

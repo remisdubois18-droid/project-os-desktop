@@ -10,6 +10,7 @@ import { launch, sandbox, shot } from './app';
 import { dragCardToColumn } from './helpers/kanban';
 import { api, boardOf, col, colId, colMenu, header, live, orderOf, setupFree, shownOrder, dragColumn } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 test('glisser une colonne : à droite, à gauche, en première, en dernière ; relancer l’application retrouve l’ordre ; les cartes ne bougent pas', async () => {
   test.setTimeout(300_000);
@@ -59,7 +60,7 @@ test('glisser une colonne : à droite, à gauche, en première, en dernière ; r
   // Relancer l'application : l'ordre est retrouvé.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: /Glisser/ }).first().click();
   await ongletProjet(page, 'Kanban', { exact: true });
   await expect.poll(() => shownOrder(page)).toEqual(['À faire', 'En cours', 'Fait']);

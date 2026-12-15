@@ -7,6 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function nouveauProjet(page: Page, methode: RegExp, nom: string): Promise<void> {
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
@@ -44,11 +45,12 @@ test('méthodes fournies : risques dans l’onglet RAID des deux méthodes, cham
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
     await nouveauProjet(page, /Méthode simple/, 'Projet simple');
     await coterUnRisque(page, 'Retard du prestataire');
 
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await nouveauProjet(page, /Méthode par phases/, 'Projet par phases');
     await coterUnRisque(page, 'Départ d’un expert');
 

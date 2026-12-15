@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 test('UX-001 : fournisseur, connexion et nouvelle méthode conservent la saisie lors d’un départ refusé', async () => {
   const s = sandbox();
@@ -25,7 +26,7 @@ test('UX-001 : fournisseur, connexion et nouvelle méthode conservent la saisie 
     await page.getByRole('button', { name: 'Créer l’espace', exact: true }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Gardes audit');
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     let dialog = page.getByRole('dialog').first();
     await dialog.getByLabel('Nom', { exact: true }).fill('Fournisseur non enregistré');
@@ -39,17 +40,17 @@ test('UX-001 : fournisseur, connexion et nouvelle méthode conservent la saisie 
     await dialog.locator('.modal-footer').getByRole('button', { name: 'Fermer', exact: true }).click();
     await repondre('Quitter sans enregistrer');
     await expect(dialog).toHaveCount(0);
-    await nav.getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(nav, 'Connecteurs');
     await page.getByRole('button', { name: 'Nouvelle connexion', exact: true }).click();
     await page.getByLabel('Nom de la connexion').fill('Connexion non enregistrée');
-    await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
+    await rubrique(nav, 'Mon travail');
     await repondre('Continuer la saisie');
     await expect(page.getByLabel('Nom de la connexion')).toHaveValue('Connexion non enregistrée');
     expect(dialogs).toHaveLength(4);
     await page.getByRole('button', { name: 'Annuler', exact: true }).click();
     await repondre('Continuer la saisie');
     await expect(page.getByLabel('Nom de la connexion')).toHaveValue('Connexion non enregistrée');
-    await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+    await rubrique(nav, 'Méthodes');
     await repondre('Quitter sans enregistrer');
     await page.getByRole('button', { name: 'Créer une méthode vide', exact: true }).click();
     dialog = page.getByRole('dialog').first();
@@ -61,7 +62,7 @@ test('UX-001 : fournisseur, connexion et nouvelle méthode conservent la saisie 
     await repondre('Quitter sans enregistrer');
     await expect(dialog).toHaveCount(0);
     const count = dialogs.length;
-    await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
+    await rubrique(nav, 'Mon travail');
     await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
     expect(dialogs).toHaveLength(count); // aucune garde laissée après démontage
     expect(natives, 'aucune boîte du système').toEqual([]);

@@ -10,7 +10,8 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
-import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function publishTestMethod(page: Page): Promise<void> {
   const draft = await page.evaluate(async () => {
@@ -44,6 +45,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishTestMethod(page);
 
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
@@ -124,7 +126,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   // Fermer et relancer : tout est conservé.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Projet à risques' }).first().click();
+  await ouvrirProjet(page, 'Projet à risques');
   await ongletProjet(page, 'RAID', { exact: true });
   await expect(page.locator('[data-raid-section="risks"] tr[data-item-ref="RQ-1"]')).toContainText('Critique');
   await expect(page.locator('td.risks-cell[data-probability="probable"][data-impact="critique"]')).toHaveAttribute('data-count', '1');
@@ -141,6 +143,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // La méthode simple fournie (depuis la 1.7.0) a le registre des risques, échelles d'exemple (FUN-01, D-312), mais pas de budget.
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
@@ -161,7 +164,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
     const r = await b.invoke('methods.importDefinition', { definition });
     if (!r.ok) throw new Error(r.error.message);
   }, pilotageSimpleMethod());
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /exemple de pilotage/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -191,7 +194,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await expect(dialog).toBeHidden();
   await expect(page.locator('[data-finance="lignes"] tr[data-item-ref="B-1"]')).toContainText('Dépassement (commandé)');
   await ongletProjet(page, 'Charge', { exact: true });
-  await expect(page.getByRole('tab', { name: 'Charge', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Charge', { exact: true })).toHaveAttribute('aria-current', 'page');
 
   // Tableau de bord (E-4) : risque le plus critique et dépassement budgétaire, avec accès aux onglets détaillés.
   await ongletProjet(page, 'Tableau de bord');
@@ -204,10 +207,10 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await expect(budgetCard).toContainText('B-1 « Serveurs » : commandé');
   await shot(page, '15-cockpit-risques-budget');
   await risksCard.getByRole('button', { name: 'Voir la matrice et le registre' }).click();
-  await expect(page.getByRole('tab', { name: 'RAID', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'RAID', { exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('[data-risks="matrice"]')).toBeVisible();
   await ongletProjet(page, 'Tableau de bord');
   await budgetCard.getByRole('button', { name: 'Voir le budget détaillé' }).click();
-  await expect(page.getByRole('tab', { name: 'Budget', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Budget', { exact: true })).toHaveAttribute('aria-current', 'page');
   await app.close();
 });

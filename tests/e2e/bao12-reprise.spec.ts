@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { NOMS, methodeEssai } from '../fixtures/bao12/methode';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -45,8 +46,8 @@ test('reprise de parties prenantes d’un autre projet : titre et personne par d
   await pp('Riverains du chantier', { influence: 'faible', interet: 'fort' });
   const parties = async () => (await api<{ title: string; fields: Record<string, unknown> }[]>(page, 'items.list', { projectId: courant.id, typeKeys: ['partie_prenante'] })).map((i) => [i.title, i.fields]);
 
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Projet courant' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Projet courant');
   await ongletProjet(page, 'Parties prenantes', { exact: true });
 
   // 1. Choix du projet : le projet courant n'est pas proposé ; un projet sans configuration le dit.

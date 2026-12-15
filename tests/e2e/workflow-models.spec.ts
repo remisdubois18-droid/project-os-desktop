@@ -7,6 +7,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans un projet', async () => {
   const s = sandbox();
@@ -19,7 +20,7 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Modèles');
 
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.2.0' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -63,7 +64,7 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
   await expect(page.getByRole('article', { name: 'Statuts Relecture des livrables' })).toContainText('Premier jet');
 
   // Projet : une action commence à l'état initial de la copie, et la suit.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

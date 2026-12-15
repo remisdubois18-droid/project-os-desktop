@@ -24,6 +24,7 @@ import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from
 import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const BUILT = join(process.cwd(), 'build', 'engine');
 const MODEL = join(BUILT, 'models', 'whisper-small');
@@ -108,7 +109,7 @@ test('installateur allégé : modèle copié depuis un dossier au premier usage,
     await api(page, 'recordings.recordConsent', { meetingId: m, decision: 'granted', participantsInformed: true });
     const rec = await api<{ id: string }>(page, 'recordings.importAudio', { meetingId: m, sourcePath: file });
 
-    await page.getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await page.getByRole('button', { name: 'Méthode simple' }).first().click();
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();

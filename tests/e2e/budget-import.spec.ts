@@ -13,6 +13,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { EXPORT_1, EXPORT_2, writeBudgetCsv } from '../fixtures/budget/exports';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -66,7 +67,7 @@ test('budget par fichier : correspondance enregistrée, second export, mises à 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
   // 1. Premier export : destinations choisies à la main (seul le libellé est proposé), puis enregistrées sous un nom.
-  await nav.getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(nav, 'Import');
   await stubOpenDialog(app, export1);
   await page.getByRole('button', { name: 'Parcourir…' }).click();
   await page.getByLabel('Type d’élément à importer').selectOption('ligne_budgetaire');
@@ -102,7 +103,7 @@ test('budget par fichier : correspondance enregistrée, second export, mises à 
   await shot(page, 'p4a-02-budget-premier-export');
 
   // 3. Second export modifié : correspondance réappliquée par nom (colonnes réordonnées), colonne nouvelle signalée.
-  await nav.getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(nav, 'Import');
   await stubOpenDialog(app, export2);
   await page.getByRole('button', { name: 'Parcourir…' }).click();
   await page.getByLabel('Type d’élément à importer').selectOption('ligne_budgetaire');

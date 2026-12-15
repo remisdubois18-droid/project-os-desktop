@@ -16,6 +16,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -48,7 +49,7 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Envoyer le compte rendu aux participants' });
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     const cfg = page.getByRole('dialog');
     await cfg.getByLabel('Adresse du point d’accès').fill(server.base.openai);
@@ -59,12 +60,12 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     const row = page.locator('tr[data-provider-config="Ollama (local)"]');
     const configs = () => api<Cfg[]>(page, 'providers.list', {});
 
-    // 1. Les cases : une par assistant intégré (quatre depuis C1 : « Réunion — résumé »), aucune cochée, pas d'« Administration », étiquettes et descriptions reliées.
+    // 1. Les cases : une par assistant intégré (cinq depuis D-354 : « Tous les projets »), aucune cochée, pas d'« Administration », étiquettes et descriptions reliées.
     await row.getByRole('button', { name: 'Activer…' }).click();
     const consent = page.getByRole('dialog');
     const meeting = consent.getByLabel('Réunion — actions', { exact: true });
     const projet = consent.getByLabel('Projet — questions et point', { exact: true });
-    await expect(consent.getByRole('checkbox')).toHaveCount(4);
+    await expect(consent.getByRole('checkbox')).toHaveCount(5);
     await expect(meeting).not.toBeChecked();
     await expect(consent.getByLabel('Réunion — résumé', { exact: true })).not.toBeChecked();
     await expect(projet).not.toBeChecked();
@@ -106,15 +107,15 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     const before = server.requests.length;
     await expect(api(page, 'providers.preview', { configId: projetSeul.id, projectId: project.id, assistant: 'meeting-actions', targetTypeKey: 'action', text: 'Alice envoie le compte rendu.' })).rejects.toThrow(/ne couvre pas cette demande : rien n’a été envoyé/);
     expect(server.requests.length).toBe(before);
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     await expect(page.getByText('Aucune connexion activée n’est accordée à « Réunion — actions »')).toBeVisible();
     await expect(page.getByLabel('Compte rendu (texte envoyé)')).toHaveCount(0);
     await shot(page, 'ap-t4-03-onglet-projet-seul');
 
     // 4. Désactiver puis activer avec les deux cases : accord complet ; l'onglet propose l'envoi.
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     await row.getByRole('button', { name: 'Désactiver' }).click();
     await expect(row).toContainText('Désactivée');
     await row.getByRole('button', { name: 'Activer…' }).click();
@@ -129,8 +130,8 @@ test('accord par assistant : cases non cochées, refus sans case, « Projet » s
     await expect(row.getByRole('button', { name: 'Renouveler l’accord' })).toHaveCount(0);
 
     // 5. Alerte avant validation (reste de CORR-UC34-ALERTES) : doublon → « J'ai vérifié : accepter » ; sans doublon, un clic.
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Assistant IA', { exact: true });
     // Deux panneaux (« Projet » et « Réunion — actions ») portent des boutons de même nom : on borne au second.
     const meetingPanel = page.locator('section.card', { has: page.getByRole('heading', { name: 'Assistant « Réunion — actions »' }) });
@@ -193,7 +194,7 @@ test('« Modifier l’accord » : un ajout redemande l’accord, un retrait est 
     const current = async () => (await api<(Cfg & { consent: { by?: string } | null })[]>(page, 'providers.list', {})).find((c) => c.id === created.id)!;
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
+    await rubrique(nav, 'Services d’IA');
     const row = page.locator('tr[data-provider-config="Mistral"]');
     await expect(row).toContainText('Activée');
     await expect(row.getByRole('button', { name: 'Renouveler l’accord' })).toHaveCount(0);
@@ -201,7 +202,7 @@ test('« Modifier l’accord » : un ajout redemande l’accord, un retrait est 
     // 1. « Modifier l'accord » rouvre les mêmes cases, cochées comme l'accord en cours.
     await row.getByRole('button', { name: 'Modifier l’accord' }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('checkbox')).toHaveCount(4);
+    await expect(dialog.getByRole('checkbox')).toHaveCount(5);
     await expect(dialog.getByLabel('Réunion — actions', { exact: true })).toBeChecked();
     await expect(dialog.getByLabel('Projet — questions et point', { exact: true })).not.toBeChecked();
 

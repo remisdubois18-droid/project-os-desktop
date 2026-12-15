@@ -8,6 +8,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotagePhasesMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -29,7 +30,7 @@ test('référence : coût prévu capturé puis comparé à l’état actuel (éc
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('button', { name: 'Projets', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   await api(page, 'methods.importDefinition', { definition: pilotagePhasesMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte', methodKey: 'exemple.phases_pilotage', methodVersion: '1.0.0' });
@@ -37,7 +38,7 @@ test('référence : coût prévu capturé puis comparé à l’état actuel (éc
   await api(page, 'baselines.capture', { projectId: project.id, label: 'Référence initiale' });
   await api(page, 'items.update', { id: line.id, rev: line.rev, fields: { montant_prevu: 14000 } });
 
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: /Refonte/ }).first().click();
   await ongletProjet(page, 'Références');
   const budget = page.locator('[data-baseline="budget"]');

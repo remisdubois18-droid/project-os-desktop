@@ -14,6 +14,7 @@ import { writeLegacyCsv } from '../fixtures/imports/legacy';
 import { excelSerial, writeXlsx } from '../fixtures/imports/xlsx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -56,7 +57,7 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
 
   // 1. Section « Import » : nouveau projet (créé seulement à l'exécution), fichier choisi par le dialogue natif.
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(nav, 'Import');
   await expect(page.getByRole('heading', { name: 'Importer un projet déjà commencé' })).toBeVisible();
   await page.getByRole('radio', { name: /Nouveau projet/ }).check();
   await page.getByLabel('Nom du nouveau projet').fill('Reprise messagerie');
@@ -151,7 +152,7 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   // 7. Fermer, relancer : tout est conservé.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Reprise messagerie' }).first().click();
+  await ouvrirProjet(page, 'Reprise messagerie');
   await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tbody tr')).toHaveCount(4);
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Terminée');
@@ -186,7 +187,7 @@ test('projet existant : mise à jour rapprochée, annulation du lot, import de d
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Rédiger le cahier des charges', fields: { echeance: '2026-09-30', responsable: 'Alex Durand' } });
 
   // 1. Projet existant, fichier UTF-8 à virgule : rapprochement par titre, changement affiché avant/après.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(page, 'Import');
   await expect(page.getByLabel('Projet', { exact: true })).toHaveValue(project.id);
   await stubOpenDialog(app, csv);
   await page.getByRole('button', { name: 'Parcourir…' }).click();
@@ -265,7 +266,7 @@ test('classeur XLSX : choix de la feuille, dates du tableur, import', async () =
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace classeur');
   await api(page, 'projects.create', { name: 'Postes de travail', methodKey: 'builtin.simple' });
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(page, 'Import');
   await page.getByLabel('Fichier à importer').fill(xlsx);
   await page.getByRole('button', { name: 'Analyser le fichier' }).click();
   await expect(page.getByLabel('Feuille du classeur')).toHaveValue('Lisez-moi');
@@ -299,7 +300,7 @@ test('décisions déjà prises : signalées, confirmation distincte obligatoire,
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace décisions');
   await api(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(page, 'Import');
   await page.getByLabel('Fichier à importer').fill(csv);
   await page.getByLabel('Type d’élément à importer').selectOption('decision');
   await page.getByRole('button', { name: 'Analyser le fichier' }).click();
@@ -336,7 +337,7 @@ test('dates à barre oblique ambiguës : avertissement non bloquant dans l’ape
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace dates');
   await api(page, 'projects.create', { name: 'Postes de travail', methodKey: 'builtin.simple' });
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(page, 'Import');
   await page.getByLabel('Fichier à importer').fill(csv);
   await page.getByRole('button', { name: 'Analyser le fichier' }).click();
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();

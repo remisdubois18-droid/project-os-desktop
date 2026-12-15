@@ -1,7 +1,7 @@
 /**
  * UC-41, tranche ap-T7 — écran de l'assistant Administration, dans l'application assemblée (serveur simulé local par
  * protocole, aucune clé réelle, aucun réseau extérieur ; statut maximal « intégré (Linux), serveur simulé ») :
- * - modèle de menu « Essentiel » : « Services d’IA » n'est plus au menu, on l'ouvre par « Toutes les rubriques » ;
+ * - « Services d’IA » s'ouvre depuis la partie « Paramètres » (D-348) ;
  * - accord : le panneau est absent sans accord « Administration » (accord à « Projet » seul), la case « Administration »
  *   existe, non cochée d'avance ; la limite « par poste » est écrite ;
  * - question, aperçu exact (rien n'est envoyé avant la confirmation) : versions publiées, mention fixe des textes de
@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -53,12 +54,9 @@ test('assistant Administration : accord, Essentiel, question, aperçu, envoi, cl
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace administration');
 
-    // 0. Modèle « Essentiel » : « Services d’IA » quitte le menu ; on l'ouvre par « Toutes les rubriques ».
-    await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Choisir « Essentiel »' }).click();
-    await expect(nav.getByRole('button', { name: 'Services d’IA', exact: true })).toHaveCount(0);
+    // 0. « Services d’IA » : dans la partie « Paramètres » (D-348).
     const openProviders = async () => {
-      await nav.getByRole('button', { name: 'Toutes les rubriques', exact: true }).click();
-      await page.locator('.all-sections-row[data-section="providers"]').getByRole('button', { name: 'Ouvrir' }).click();
+      await rubrique(nav, 'Services d’IA');
       await expect(page.getByRole('heading', { name: 'Services d’IA', exact: true })).toBeVisible();
     };
     await openProviders();
@@ -77,8 +75,8 @@ test('assistant Administration : accord, Essentiel, question, aperçu, envoi, cl
     // 1. Accord à « Projet » seul : pas de panneau Administration.
     await row.getByRole('button', { name: 'Activer…' }).click();
     const consent = page.getByRole('dialog');
-    // Quatre cases depuis C1 (« Réunion — résumé »).
-    await expect(consent.getByRole('checkbox')).toHaveCount(4);
+    // Cinq cases depuis D-354 (« Tous les projets »).
+    await expect(consent.getByRole('checkbox')).toHaveCount(5);
     const admin = consent.getByLabel('Administration — configuration', { exact: true });
     await expect(admin).not.toBeChecked();
     await shot(page, 'ap-t7-01-cases-accord');
@@ -156,7 +154,7 @@ test('assistant Administration : accord, Essentiel, question, aperçu, envoi, cl
     expect(chats()).toHaveLength(2);
 
     // 7. Relance : en quittant la rubrique puis en y revenant, les réponses gardées sont retrouvées.
-    await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
+    await rubrique(nav, 'Mon travail');
     await openProviders();
     const list = panel.locator('[data-kept-answers] [data-kept-answer]');
     await expect(list).toHaveCount(2);

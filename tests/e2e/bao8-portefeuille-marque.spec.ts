@@ -15,6 +15,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const api = async <T>(page: Page, method: string, params: unknown): Promise<T> =>
   page.evaluate(
@@ -49,6 +50,7 @@ test('portefeuille : « Dépassement du commandé » (facultative) et « Dépass
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const optional = await publishMethod(page, 'test.bao8.marque.facultative', 'Méthode cause facultative', false);
   const required = await publishMethod(page, 'test.bao8.marque.obligatoire', 'Méthode cause obligatoire', true);
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: optional, fields: {} });
@@ -56,7 +58,7 @@ test('portefeuille : « Dépassement du commandé » (facultative) et « Dépass
   for (const p of [alpha, beta]) await api(page, 'items.create', { projectId: p.id, typeKey: 'ligne_budgetaire', title: 'Licences', fields: LICENCES });
 
   await page.reload();
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   const cell = (name: string) => page.locator(`tr[data-project="${name}"] [data-portfolio-link="budget"]`);
   const flags = (name: string) => cell(name).locator('.portfolio-flag');
@@ -82,7 +84,7 @@ test('portefeuille : « Dépassement du commandé » (facultative) et « Dépass
   await page.locator('[data-finance="lignes"] tbody tr', { hasText: 'Licences' }).getByRole('button', { name: 'Marquer vu' }).click();
   await expect(page.locator('[data-finance="lignes"] tbody tr', { hasText: 'Licences' }).locator('[data-finance="depassement-etat"]')).toHaveText('Dépassement vu');
 
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await expect(flags('Bêta')).toHaveText(['Dépassement à expliquer']);
   await expect(flags('Alpha')).toHaveCount(0);
   await expect(cell('Alpha')).toHaveAttribute('aria-label', /payé 6\s500\s€ — ouvrir le budget du projet Alpha$/);

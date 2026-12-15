@@ -10,6 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod, noteMethodRenamed } from '../fixtures/documents/method';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 test('examiner, accepter puis annuler une migration de méthode', async () => {
@@ -23,6 +24,7 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // Projet volontairement créé sur l'ancienne version 1.0.0 (paramètres avancés).
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
@@ -100,7 +102,7 @@ test('impact documentaire de la version cible affiché avant la migration (D-3)'
     },
     { v1: noteMethod(), v11: noteMethodRenamed(), path: template, bindings: NOTE_BINDINGS, key: NOTE_METHOD_KEY },
   );
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Fiche projet');
   await page.getByRole('button', { name: 'Examiner la migration vers 1.1.0' }).click();
   const impact = page.getByRole('dialog').locator('[data-migration="documents"]');
@@ -138,7 +140,7 @@ test('usage retiré d’un type utilisé : signalé sans blocage, éléments con
     await call('methods.updateDraft', { key: v2.key, version: v2.version, definition });
     await call('methods.publish', { key: v2.key, version: v2.version });
   });
-  await page.getByRole('button', { name: 'Suivi des usages' }).first().click();
+  await ouvrirProjet(page, 'Suivi des usages');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets).filter((n) => n === 'Réunions')).toHaveLength(1);
 
   await ongletProjet(page, 'Fiche projet');

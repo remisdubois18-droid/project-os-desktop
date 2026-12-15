@@ -12,6 +12,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -53,7 +54,7 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie aux coordonnées.
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   if (prepare) await prepare(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: method }).check();
@@ -196,7 +197,7 @@ test('case « Terminé » : à la souris et au clavier, barrée avec le mot « T
   await expect(card(page, 'C-4')).not.toHaveAttribute('data-done', 'true');
 
   // 6. Journal de l'espace : l'événement est libellé en français, avec l'ancien et le nouvel état et la personne.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Journal', exact: true }).click();
+  await rubrique(page, 'Journal');
   await expect(page.getByRole('heading', { name: 'Journal', exact: true })).toBeVisible();
   await expect(page.getByText('Case « Terminé » cochée').first()).toBeVisible();
   await expect(page.getByText('C-3 : case « Terminé » cochée (non → oui)').first()).toBeVisible();
@@ -235,7 +236,7 @@ test('repère du tableau, rien d’autre : le tableau de bord, la page des proje
     return last;
   };
   const projectsPage = async () => {
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await expect(page.locator('.project-card').first()).toBeVisible();
     return page.locator('.project-card').allInnerTexts();
   };
@@ -336,7 +337,7 @@ test('deux tableaux d’un même projet : la marque suit la carte, aucun état d
   await expect(doneBox(page, 'A-1', 'Carte 1')).toBeChecked();
   await expect(live(page)).toContainText('A-1 : marquée terminée.');
   // Second tableau : d'autres cartes, aucune terminée, la zone d'état est remise à zéro.
-  await page.getByRole('tab', { name: 'Idées', exact: true }).click();
+  await ongletProjet(page, 'Idées', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(2);
   await expect(page.locator('.kanban-card[data-item-ref^="I-"]')).toHaveCount(2);
   await expect(page.locator('[data-done]')).toHaveCount(0);

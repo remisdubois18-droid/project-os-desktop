@@ -15,6 +15,7 @@ import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import { isWorkday } from '../../src/core/domain/workdays';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -56,6 +57,7 @@ test('dépendance fin → début : même retard au Gantt et aux onglets « Dépe
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -84,7 +86,7 @@ test('dépendance fin → début : même retard au Gantt et aux onglets « Dépe
   await shot(page, 'mandat-l1-onglet-dependances');
 
   // Section « Portefeuille », onglet « Dépendances » : idem.
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   // Onglet de l'écran du portefeuille (« Vues du portefeuille »), pas la barre du projet.
   await page.getByRole('tablist', { name: 'Vues du portefeuille' }).getByText('Dépendances', { exact: true }).click();
@@ -93,8 +95,8 @@ test('dépendance fin → début : même retard au Gantt et aux onglets « Dépe
   // B commence le mercredi : début valide, plus aucun retard ni conflit.
   const b = await api<ItemLite>(page, 'items.get', { id: B.id });
   await api(page, 'items.update', { id: B.id, rev: b.rev, fields: { debut: mercredi } });
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Bascule' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Bascule');
   await ongletProjet(page, 'Dépendances');
   await expect(page.locator('[data-portfolio="conflits-projet"]')).toContainText('1 dépendance de ce projet, dont 0 en conflit');
   await expect(row).not.toContainText('⚠ Conflit');

@@ -11,6 +11,7 @@ import { longDate } from '../../src/core/domain/board-print';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -24,11 +25,10 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
 async function checkProject(page: Page, today: string) {
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Chantier' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Chantier');
   // Tableau de bord : « prochain jalon » rempli (le trait est lu par le calcul existant).
   const card = page.locator('[data-cockpit="prochain-jalon"]');
   await expect(card).toContainText('Mise en service');
@@ -62,9 +62,10 @@ test('type Jalon : aide du Studio, publication, prochain jalon au tableau de bor
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // 1. Studio : copie de la Méthode simple, aide « Type Jalon » (frise et calendrier cochés d'office).
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: /^Copier « Méthode simple » v/ }).first().click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode simple \(copie\)/ })).toBeVisible();

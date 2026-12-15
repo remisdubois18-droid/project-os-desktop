@@ -101,6 +101,7 @@ async function setup(platform: Plat | 'linux', noSandbox = false) {
   env = testEnv();
   const app = env.makeApp({ platform });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
+  await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
   const projectId = (await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
   const host = new FakeHost();
   host.isolation = statusFor(platform, noSandbox);

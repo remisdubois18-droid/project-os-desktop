@@ -91,6 +91,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishSeanceMethod(page);
 
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
