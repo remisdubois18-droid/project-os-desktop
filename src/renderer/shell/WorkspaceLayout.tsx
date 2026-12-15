@@ -31,7 +31,7 @@ preloadScreen(ProjectsPage);
 preloadScreen(ProjectPage);
 import { SHELL_KEYS } from '../../core/ui/templates';
 import { DEFAULT_SPACE, SPACES, spaceMenu, type SpaceKey } from '../../core/ui/spaces';
-import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, spaceLandingRoute, spaceOfRoute, type GuardedNavigator } from './menu/model';
+import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, routeToRemember, spaceLandingRoute, spaceOfRoute, type GuardedNavigator } from './menu/model';
 import { PreferencesContext, usePreferences } from './menu/usePreferences';
 import { ProjectMenuSlotContext } from './project-menu-slot';
 import { ProjectChoicePage } from './ProjectChoicePage';
@@ -80,6 +80,22 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   useEffect(() => {
     if (navOpen) sidebarRef.current?.querySelector<HTMLElement>('.nav-item')?.focus();
   }, [navOpen]);
+  const navOpenRef = useRef(navOpen);
+  navOpenRef.current = navOpen;
+  // Échap replie le menu ouvert (petite fenêtre) et rend le focus au bouton « Menu ». Écouteur du DOM, pas de React : le menu
+  // du projet est posé dans la barre par un portail, dont les événements React remontent à la page du projet, pas ici.
+  useEffect(() => {
+    const bar = sidebarRef.current;
+    if (!bar) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !navOpenRef.current) return;
+      e.stopPropagation();
+      setNavOpen(false);
+      navToggleRef.current?.focus();
+    };
+    bar.addEventListener('keydown', onKey);
+    return () => bar.removeEventListener('keydown', onKey);
+  }, []);
   const go = (next: Route) => {
     setNavOpen(false);
     void navigator.current!.go(next);
@@ -108,7 +124,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Dernier écran vu dans chaque espace, pour la session : un espace se rouvre là où on l'a laissé.
   const lastRouteOf = useRef(new Map<SpaceKey, Route>());
   const routeSpace = spaceOfRoute(route);
-  if (routeSpace) lastRouteOf.current.set(routeSpace, route);
+  if (routeSpace) lastRouteOf.current.set(routeSpace, routeToRemember(route));
   const menuGroups = spaceMenu(space, available);
   const help = available.find((e) => e.key === SHELL_KEYS.help);
   const openSpace = (target: SpaceKey) => {
@@ -118,7 +134,18 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Place du menu du projet dans la barre de gauche (espace « Projet ») : un état, pour que la page du projet s'y pose dès
   // qu'elle est en page.
   const [projectSlot, setProjectSlot] = useState<HTMLElement | null>(null);
-  const projectMenuSlot = useMemo(() => ({ element: projectSlot, closeNav: () => setNavOpen(false) }), [projectSlot]);
+  // Rubrique du projet choisie : sur petite fenêtre, le menu se replie et le focus va au contenu (il ne tombe pas sur la page).
+  const projectMenuSlot = useMemo(
+    () => ({
+      element: projectSlot,
+      closeNav: () => {
+        if (!navOpenRef.current) return;
+        setNavOpen(false);
+        focusMain();
+      },
+    }),
+    [projectSlot],
+  );
   const profile = useQuery(() => call('profile.get'), []);
   // Projets actifs, relus à chaque changement de projet ou d'espace.
   const projects = useQuery(
@@ -218,6 +245,14 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   useEffect(() => () => void (document.title = 'Project OS'), []);
   // D-336 (RGAA 12.7, WCAG 2.4.1) : lien d'évitement vers la zone principale, premier arrêt de la tabulation.
   const mainRef = useRef<HTMLElement>(null);
+  // Focalisable le temps du saut seulement : un clic dans une zone vide ne doit pas lui donner le focus.
+  function focusMain(): void {
+    const main = mainRef.current;
+    if (!main) return;
+    main.setAttribute('tabindex', '-1');
+    main.focus();
+    main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+  }
   // Entrée d'où l'on ouvre l'Aide : une rubrique qui correspond à une fonction principale ouvre l'onglet qui l'explique.
   const lastEntryBeforeHelp = useRef<string | null>(null);
   if (activeKey !== SHELL_KEYS.help) lastEntryBeforeHelp.current = activeKey;
@@ -257,11 +292,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           className="skip-link"
           onClick={() => {
             // Focalisable le temps du saut seulement : un clic dans une zone vide ne doit pas lui donner le focus.
-            const main = mainRef.current;
-            if (!main) return;
-            main.setAttribute('tabindex', '-1');
-            main.focus();
-            main.addEventListener('blur', () => main.removeAttribute('tabindex'), { once: true });
+            focusMain();
           }}
         >
           Aller au contenu
@@ -283,14 +314,6 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           id="workspace-menu"
           aria-label="Navigation de l’espace"
           ref={sidebarRef}
-          onKeyDown={(e) => {
-            // Échap replie le menu ouvert (petite fenêtre) et rend le focus au bouton « Menu ».
-            if (e.key === 'Escape' && navOpen) {
-              e.stopPropagation();
-              setNavOpen(false);
-              navToggleRef.current?.focus();
-            }
-          }}
         >
           <div className="sidebar-ws">
             <div className="sidebar-ws-head">
