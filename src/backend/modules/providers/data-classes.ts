@@ -28,8 +28,14 @@ import {
 } from '../../../core/providers/data-classes';
 import type { WorkspaceSession } from '../../workspace/session';
 
-/** Assistant dont le contexte lit des champs d'éléments : seul concerné par les classes. */
+/** Assistant dont le contexte lit des champs d'éléments : concerné par toutes les classes. */
 export const DATA_CLASS_ASSISTANT = 'project';
+/**
+ * Assistants dont l'accord de connexion permet un accord par classe : le Projet, et « Tous les projets » (D-354 : extraits
+ * de textes longs et montants).
+ */
+export const CLASS_ACCORD_ASSISTANTS: readonly string[] = [DATA_CLASS_ASSISTANT, 'portfolio'];
+const namesClassAssistant = (consent: Parameters<typeof consentAssistants>[0]) => consentAssistants(consent).some((a) => CLASS_ACCORD_ASSISTANTS.includes(a));
 /** Identifiant fixe des événements du réglage dans le journal. */
 export const DATA_CLASSES_EVENT_ID = 'data-classes';
 const SETTING_ID = 'space';
@@ -145,7 +151,7 @@ export class DataClassStore {
         return;
       }
       if (!config.enabled || config.archivedAt || !config.consent) throw new PosError('VALIDATION', 'Cette connexion n’est pas activée : donnez d’abord son accord général dans « Services d’IA ».');
-      if (!consentAssistants(config.consent).includes(DATA_CLASS_ASSISTANT)) throw new PosError('VALIDATION', 'L’accord de cette connexion ne nomme pas l’assistant « Projet » : ces données ne le concernent pas.');
+      if (!namesClassAssistant(config.consent)) throw new PosError('VALIDATION', 'L’accord de cette connexion ne nomme ni l’assistant « Projet » ni « Tous les projets » : ces données ne le concernent pas.');
       const allowed = this.setting().classes;
       const outside = classes.filter((k) => !allowed.includes(k));
       if (outside.length) throw new PosError('VALIDATION', `L’accord ne peut porter que sur des données cochées dans le réglage : ${classNouns(outside)} ne le sont pas.`);
@@ -180,7 +186,7 @@ export class DataClassStore {
   state(configs: readonly ProviderConfig[], team: boolean): DataClassesState {
     const setting = this.setting();
     const accords: DataClassAccordState[] = configs
-      .filter((c) => c.enabled && !c.archivedAt && c.consent && consentAssistants(c.consent).includes(DATA_CLASS_ASSISTANT))
+      .filter((c) => c.enabled && !c.archivedAt && c.consent && namesClassAssistant(c.consent))
       .map((c) => {
         const conn = { configId: c.id, destination: c.destination, consentAt: c.consent!.at };
         const missing = this.missing(conn, setting.classes);

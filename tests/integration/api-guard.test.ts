@@ -74,6 +74,7 @@ describe('contrôle d’accès des appels d’API (crochet guardApi)', () => {
       if (refuseMethodsList && call.method === 'methods.list') throw new PosError('FORBIDDEN', 'Permission manquante : lire les méthodes.');
     });
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+    await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
     const path = buildExtension(join(env.root, 'ext.posext'));
     const inspection = await app.call('extensions.inspect', { path });
     await app.call('extensions.install', { path, checksum: inspection.checksum });

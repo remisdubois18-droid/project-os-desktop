@@ -17,6 +17,7 @@ beforeEach(async () => {
   env = testEnv();
   app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+  await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
 });
 afterEach(() => env.cleanup());
 

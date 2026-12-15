@@ -89,7 +89,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
     // Outils offerts à tout projet depuis D-259 (intégration D-260) ; « Analyses » selon la méthode depuis D-264 (BAO-22 R-1).
     { famille: 'Piloter', onglets: ['Tableau de bord', 'Planning', 'Points d’avancement', 'Dépendances'] },
     // D-317 : la vue « Décisions » de la méthode est remplacée par le registre.
-    { famille: 'Gouverner', onglets: ['Fiche projet', 'RAID', 'Registre des décisions', 'Réunions', 'Registre des réunions', 'Communications', 'Sondages', 'Historique'] },
+    { famille: 'Gouverner', onglets: ['Fiche projet', 'RAID', 'Registre des décisions', 'Parties prenantes', 'Réunions', 'Registre des réunions', 'Communications', 'Sondages', 'Historique'] },
     { famille: 'Produire', onglets: ['Actions', 'Kanban', 'Calendrier', 'Mises en production', 'Documents', 'Schémas', 'Imports', 'Éléments supprimés'] },
   ]);
   await ongletProjet(page, 'Réunions', { exact: true });

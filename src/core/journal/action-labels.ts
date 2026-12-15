@@ -64,6 +64,8 @@ export const ACTION_LABELS: Record<string, string> = {
   password_changed: 'Mot de passe de l’espace changé',
   // Fournisseurs et connecteurs (demande M-1).
   tested: 'Test de connexion',
+  // Vérification complète d'une connexion d'assistant sur le service réel (US-043, D-346).
+  verified: 'Vérification complète',
   enabled: 'Activation',
   disabled: 'Désactivation',
   key_set: 'Clé enregistrée',

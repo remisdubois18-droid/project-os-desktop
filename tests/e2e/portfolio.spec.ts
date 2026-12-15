@@ -93,7 +93,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
     const list = await b.invoke('projects.list', undefined);
     if (!list.ok) throw new Error(list.error.message);
     const p = (list.data as { id: string; name: string; currentPhase: string }[]).find((x) => x.name === 'Messagerie')!;
-    const r = await b.invoke('phases.plan', { projectId: p.id, phaseKey: p.currentPhase, plannedEnd });
+    const r = await b.invoke('phases.plan', { projectId: p.id, phaseKey: p.currentPhase, plannedEnd, previousPlannedEnd: null });
     if (!r.ok) throw new Error(r.error.message);
   }, pastEnd);
 

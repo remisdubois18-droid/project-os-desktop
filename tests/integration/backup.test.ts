@@ -67,7 +67,7 @@ function makeApp(r: string, installation: string, modules: BackendModule[] = BAC
 /** Espace peuplé : projets, objets (champs, états, révisions, suppression), liens, propositions, brouillon, fichier. */
 async function populate(app: BackendApp, dir: string) {
   await app.call('workspace.create', { directory: dir, name: 'Espace à sauvegarder' });
-  const p1 = await app.call('projects.create', { name: 'Refonte intranet', code: 'INTRA', methodKey: 'builtin.simple', fields: { objectif: 'Moderniser' } });
+  const p1 = await app.call('projects.create', { name: 'Refonte intranet', code: 'INTRA', methodKey: 'builtin.simple', fields: { objectifs: 'Moderniser' } });
   const p2 = await app.call('projects.create', { name: 'Projet vierge', methodKey: 'builtin.blank' });
   const a1 = await app.call('items.create', { projectId: p1.id, typeKey: 'action', title: 'Recenser les besoins', fields: { responsable: 'Alex', echeance: '2026-11-02', priorite: 'haute' } });
   const a1b = await app.call('items.update', { id: a1.id, rev: a1.rev, title: 'Recenser les besoins métier' });

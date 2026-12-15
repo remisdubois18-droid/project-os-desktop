@@ -10,8 +10,8 @@
  * (`board.setIntakeColumn`, identifiant de la colonne **neuve**). Ce que l'on copie d'une carte est la recette de T5 (`copyRecipe`), déjà
  * appliquée en amont par `boardContentFromSource` : aucune règle de copie de carte n'est écrite ici.
  *
- * **Non atomique, et dit** : un échec ou un arrêt laisse un projet partiel que la personne ouvre, complète ou supprime ; le tableau d'origine
- * n'est jamais touché (cette suite ne l'appelle pas). Ne lève jamais : tout est dans le résultat.
+ * L'écran l'exécute dans un seul lot (`use-board-copy.ts`, DATA-01, D-314) : un échec ou un arrêt n'écrit rien. Sans lot (essais), un échec
+ * laisse un projet partiel, et le dit. Le tableau d'origine n'est jamais touché (cette suite ne l'appelle pas). Ne lève jamais : tout est dans le résultat.
  */
 import type { BoardArchiveState, BoardState, BoardTemplatesState } from '../../../../core/contracts/api/boards';
 import type { Checklist, ChecklistCounts } from '../../../../core/contracts/api/checklists';

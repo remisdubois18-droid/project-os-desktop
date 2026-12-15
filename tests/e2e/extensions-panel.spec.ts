@@ -19,7 +19,7 @@ import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platfor
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv } from '../helpers/backend';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, shot, autoriserExtensionsNonSignees } from './app';
 import { rubrique } from './helpers/espaces';
 
 /** Refus de la règle du produit pour ce poste, ou `null` là où le code est admis (Linux). */
@@ -63,6 +63,7 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
     const backend = env.makeApp({ settingsDir: join(s.root, 'preparation'), defaultWorkspacesDir: s.workspaces, defaultUserName: 'Préparation' });
     registerExtensionHost(backend, new FakeHost());
     await backend.call('workspace.create', { directory, name: 'Panneaux', password: 'essai-chiffrement', rememberOnStation: true });
+    await backend.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // extension de test non signée (D-350)
     const prepared = await backend.call('extensions.inspect', { path: ext });
     await backend.call('extensions.install', { path: ext, checksum: prepared.checksum, grants: [{ permission: 'ui.panel', scope: { kind: 'workspace' } }] });
     env.cleanup();
@@ -76,6 +77,7 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+    await autoriserExtensionsNonSignees(page);
     const i = await api<{ checksum: string }>(page, 'extensions.inspect', { path: ext });
     await api(page, 'extensions.install', { path: ext, checksum: i.checksum, grants });
   } else {

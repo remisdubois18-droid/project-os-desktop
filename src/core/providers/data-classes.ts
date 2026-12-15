@@ -14,8 +14,9 @@
  *   le même accord général de la connexion (`classAccordCovers`). Fonction pure, appelée avant toute lecture de donnée
  *   et relue après la réponse.
  *
- * Portée : seul l'assistant « Projet — questions et point » lit des champs d'éléments ; les autres assistants ne sont
- * pas concernés par ces classes (leur accord décrit ce qu'ils envoient).
+ * Portée : l'assistant « Projet — questions et point » lit des champs d'éléments ; « Tous les projets » (D-354) n'en
+ * reprend que les textes longs (extraits trouvés) et les montants ; les autres assistants ne sont pas concernés par ces
+ * classes (leur accord décrit ce qu'ils envoient).
  */
 import { PosError } from '../contracts/errors';
 
@@ -152,10 +153,10 @@ export function checkClassAccord(accord: ClassAccord | null | undefined, conn: C
 
 /**
  * Phrases de portée du réglage, montrées par le panneau « Données envoyées à l’IA » et reprises par le guide (ch. 12).
- * Elles ne parlent que de l'assistant « Projet » : les trois autres chemins d'envoi sont nommés, parce qu'ils envoient
+ * Elles parlent de l'assistant « Projet » (et de « Tous les projets », D-354) : les trois autres chemins d'envoi sont nommés, parce qu'ils envoient
  * des données personnelles que ce réglage ne retire pas (une transcription entière, un enregistrement audio).
  */
 export const DATA_SETTINGS_NEVER =
   'L’assistant « Projet » n’envoie jamais, quel que soit ce réglage : transcriptions, enregistrements, fichiers et contenu des documents, historique, éléments supprimés, autres projets, secrets, cotation des risques, et tout nombre qui n’est pas un montant de ligne budgétaire.';
 export const DATA_SETTINGS_SCOPE =
-  'Ce réglage ne concerne que l’assistant « Projet ». Il ne retire rien des autres envois : « Réunion — résumé » et « Réunion — actions » envoient la transcription entière (ou le texte) que vous leur donnez, noms et propos compris ; la transcription par un service extérieur envoie l’enregistrement audio. Chacun de ces envois a son propre accord, montré avant l’envoi.';
+  'Ce réglage concerne l’assistant « Projet » et l’assistant « Tous les projets » (qui n’en reprend que les textes longs, pour les extraits des descriptions et notes trouvées, et les montants). Il ne retire rien des autres envois : « Réunion — résumé » et « Réunion — actions » envoient la transcription entière (ou le texte) que vous leur donnez, noms et propos compris ; la transcription par un service extérieur envoie l’enregistrement audio. Chacun de ces envois a son propre accord, montré avant l’envoi.';
