@@ -106,7 +106,7 @@ describe('frontières : bibliothèques reprises sur décision Q-23, permises seu
     ['lucide-react dans le fichier des icônes', 'src/renderer/components/icons.tsx', "import { Calendar } from 'lucide-react';\nexport const I = Calendar;\n"],
     ['node-diff3 dans le noyau', 'src/core/meetings/merge.ts', "import { diff3Merge } from 'node-diff3';\nexport const m = diff3Merge;\n"],
     ['node-diff3 dans le backend', 'src/backend/modules/meetings/merge.ts', "import { diff3Merge } from 'node-diff3';\nexport const m = diff3Merge;\n"],
-    ['imapflow et nodemailer dans les connecteurs', 'src/backend/modules/connectors/mail-wire.ts', "import { ImapFlow } from 'imapflow';\nimport nodemailer from 'nodemailer';\nexport const x = [ImapFlow, nodemailer];\n"],
+    ['imapflow dans les connecteurs', 'src/backend/modules/connectors/mail-wire.ts', "import { ImapFlow } from 'imapflow';\nexport const x = [ImapFlow];\n"],
   ])('%s : accepté', (_label, path, text) => {
     expect(check({ [path]: text }).status).toBe(0);
   });
@@ -117,7 +117,8 @@ describe('frontières : bibliothèques reprises sur décision Q-23, permises seu
     ['node-diff3 dans le processus principal', 'src/main/merge.ts', "import { diff3Merge } from 'node-diff3';\n", /« node-diff3 » n'est permis que dans core\/ ou backend\//],
     ['node-diff3 dans l’interface', 'src/renderer/components/merge.ts', "import { diff3Merge } from 'node-diff3';\n", /« node-diff3 » n'est permis que dans core\/ ou backend\//],
     ['imapflow hors des connecteurs', 'src/backend/modules/meetings/mail.ts', "import { ImapFlow } from 'imapflow';\n", /« imapflow » n'est permis que dans backend\/modules\/connectors\//],
-    ['nodemailer dans le noyau', 'src/core/mail.ts', "import nodemailer from 'nodemailer';\n", /« nodemailer » n'est permis que dans backend\/modules\/connectors\//],
+    // US-021 (D-353) : nodemailer, jamais employé, est retiré des dépendances ; il n'est plus permis nulle part.
+    ['nodemailer, retiré, même dans les connecteurs', 'src/backend/modules/connectors/mail-wire.ts', "import nodemailer from 'nodemailer';\n", /dépendance « nodemailer » non autorisée/],
   ])('%s : refusé', (_label, path, text, message) => {
     const r = check({ [path]: text });
     expect(r.status).toBe(1);
@@ -128,7 +129,7 @@ describe('frontières : bibliothèques reprises sur décision Q-23, permises seu
 describe('frontières : formes d’import et import nominatif des icônes (revue Q23-3, Q23-9)', () => {
   it.each([
     ['import dynamique avec espace', 'src/backend/modules/meetings/a.ts', "export const x = () => import ('imapflow');\n"],
-    ['require avec espace', 'src/backend/modules/meetings/b.ts', "const x = require ('nodemailer');\n"],
+    ['require avec espace', 'src/backend/modules/meetings/b.ts', "const x = require ('imapflow');\n"],
     ['import après une instruction sur la même ligne', 'src/backend/modules/meetings/c.ts', "const y = 1; import { ImapFlow } from 'imapflow';\n"],
     ['fichier .mts', 'src/backend/modules/meetings/d.mts', "import { ImapFlow } from 'imapflow';\n"],
     ['fichier .js', 'src/backend/modules/meetings/e.js', "import { ImapFlow } from 'imapflow';\n"],

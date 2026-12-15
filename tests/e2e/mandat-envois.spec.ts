@@ -134,7 +134,9 @@ test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais re
     await panel.getByLabel('Destinataires').fill('');
     await first.getByRole('button', { name: 'Reprendre ces destinataires' }).click();
     await expect(panel.getByLabel('Destinataires')).toHaveValue('claire@exemple.test, marie.martin@exemple.test');
-    await expect(block.locator('[data-send-reused]')).toContainText('Destinataires repris dans : Envoyer le compte rendu (messagerie du projet).');
+    // US-021 (D-353) : le panneau « Inviter par la messagerie du projet » reprend aussi les destinataires (invités).
+    await expect(block.locator('[data-send-reused]')).toContainText('Destinataires repris dans : Inviter par la messagerie du projet, Envoyer le compte rendu (messagerie du projet).');
+    await expect(page.locator('[data-mailsend-invite]').getByLabel('Invités')).toHaveValue('claire@exemple.test, marie.martin@exemple.test');
     await expect(panel.getByLabel('Message exact')).toHaveCount(0);
     expect(relay.received).toHaveLength(1);
     // Rien n'est gardé par l'écran.
