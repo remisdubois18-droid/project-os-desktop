@@ -13,6 +13,7 @@ import { accessStatus } from './access';
 import { odbStatus } from './odb';
 import { PosError } from '../../../core/contracts/errors';
 import { SavedMappingService } from './mappings';
+import { configureMppReplacement } from './mpp';
 import { createHash, randomBytes } from 'node:crypto';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
@@ -39,6 +40,8 @@ export const importsModule: BackendModule = {
     const guests = (): GuestPort => ctx.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null;
     const mappings = () => ctx.requireSession().service('imports.mappings', (x) => new SavedMappingService(x));
     const svc = () => service(ctx.requireSession(), ctx.requireSession, guests());
+    // MPXJ de remplacement déposé par la personne (LGPL-2.1 § 6, D-341) : dossier des réglages du poste.
+    configureMppReplacement(ctx.app.opts?.settingsDir ?? null);
     /**
      * SEC-4A : réponse d'un identifiant de lot inconnu pour le compte de l'appel, relevée par l'API elle-même — même appel
      * (mêmes paramètres) sur un identifiant de sonde qui ne désigne aucun lot : refus du contrôle d'accès (neutre), refus
