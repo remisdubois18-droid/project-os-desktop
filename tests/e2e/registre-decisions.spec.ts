@@ -55,6 +55,8 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
 
   // Onglet du projet : la vue « Décisions » de la méthode n'est plus dans la barre, le registre est dans « Pilotage ».
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  // La barre des onglets paraît une fois l'écran du projet lu (chargé à la demande, US-018) : attendre avant de la lire.
+  await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(0);
   const familles = await ongletsProjet(page);
   expect(familles.flatMap((f) => f.onglets)).not.toContain('Décisions');
   expect(familles.find((f) => f.famille === 'Pilotage')!.onglets).toContain('Registre des décisions');
