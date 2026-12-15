@@ -3,6 +3,14 @@
 Ce guide explique, en français simple, comment se servir de Project OS Desktop. Il s’adresse à une personne qui n’a
 jamais vu l’application.
 
+> **Mise à jour du 2026-12-15 (D-359)** : le guide suit les **cinq parties** de l’application (D-348) : **Ma journée**,
+> **Portefeuille**, **Projet**, **Studio** et **Paramètres**, choisies en haut de l’écran, et le menu du projet rangé en
+> **Piloter**, **Gouverner** et **Produire**. Les chapitres 1 et 4 décrivent cette navigation (captures `d348-*` du parcours
+> `d348-cinq-parties.spec.ts`) ; dans tous les chapitres, une ancienne « onglet » d’un projet est devenue une **rubrique**
+> du menu du projet, et chaque rubrique générale est située dans sa partie. Le menu personnalisable, « Toutes les
+> rubriques » et le menu « Plus », décrits par les versions précédentes, n’existent plus. Les captures des autres chapitres,
+> faites avant D-348, montrent encore l’ancienne barre latérale ; le contenu des écrans qu’elles illustrent n’a pas changé.
+>
 > **Version du guide** : états recopiés de `docs/STATUS.md` au commit `a7e7ec32` de l’assemblage
 > `claude/scr-integration`, le 2026-11-13 ; texte relu et mis à jour sur cet assemblage, qui comprend les lots U1
 > et U3 du chantier U (arrivée sur **Mon travail**, menu rangé et personnalisable, **Toutes les rubriques**, **Aide**)

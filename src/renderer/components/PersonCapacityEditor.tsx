@@ -11,7 +11,7 @@ import { periodWordOf, useSavePersonCapacity } from './person-capacity';
 import { Button, ErrorBanner } from './ui';
 
 export const CAPACITY_SHARED_RULE =
-  'Une seule capacité par personne, par unité et par période : la même dans l’onglet « Charge » de chaque projet et dans la charge partagée du portefeuille. Elle n’est jamais convertie d’une unité ou d’une période à l’autre.';
+  'Une seule capacité par personne, par unité et par période : la même dans la rubrique « Charge » de chaque projet et dans la charge partagée du portefeuille. Elle n’est jamais convertie d’une unité ou d’une période à l’autre.';
 
 export function capacityText(c: Pick<PersonCapacity, 'capacity' | 'unit' | 'period'>): string {
   return `${formatAmount(c.capacity)} ${c.unit} par ${periodWordOf(c.period)}`;

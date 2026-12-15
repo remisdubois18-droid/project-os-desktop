@@ -352,6 +352,9 @@ const CONSERVES: Record<string, Record<string, string>> = {
   'src/renderer/features/help/HelpPage.tsx': {
     '« Studio »': 'nom de la partie de la barre du haut, choisi par le propriétaire le 2026-12-15 (D-348)',
   },
+  'src/renderer/features/help/functions-help.tsx': {
+    '« Studio »': 'nom de la partie où se trouvent « Méthodes » et « Modèles de documents » (D-348), cité par l’aide pour situer ces rubriques (D-359)',
+  },
   'src/backend/modules/backup/audit.ts': {
     'Type d’objet': 'en-tête de colonne du CSV exporté du Journal : format d’export (EC-59), non renommé (décision d’ORCH du 2026-10-29, « Demandes » 8)',
   },

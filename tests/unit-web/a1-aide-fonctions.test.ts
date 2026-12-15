@@ -50,6 +50,15 @@ describe('Aide : « Les fonctions principales »', () => {
     expect(tout).not.toMatch(/bient[ôo]t|prochainement|sera disponible|D1A|B1|C1|C2/);
   });
 
+  it('D-359 : situe chaque rubrique dans sa partie ou dans le menu du projet ; plus d’onglet de projet ni de compte', () => {
+    const PARTIES = /« (Ma journée|Portefeuille|Projet|Studio|Paramètres) »|« (Piloter|Gouverner|Produire) »/;
+    // Le Kanban (texte figé par `klibre-ecrans`) se rejoint par « Y aller » ; tous les autres sujets nomment la partie.
+    for (const t of FUNCTION_TOPICS.filter((x) => x.id !== 'kanban')) expect(t.text, t.id).toMatch(PARTIES);
+    const tout = FUNCTION_TOPICS.map((t) => t.text).join(' ');
+    expect(tout).not.toContain('onglet « Documents »');
+    expect(tout).not.toMatch(/votre compte/);
+  });
+
   it('s’ouvre d’emblée quand on vient d’une rubrique qui y correspond', () => {
     for (const t of FUNCTION_TOPICS) expect(panelFor(t.entry), t.entry).toBe('fonctions');
     expect(panelFor('journal')).toBe('start');

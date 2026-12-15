@@ -74,7 +74,7 @@ describe('mêmes chiffres dans Finance et dans le Portefeuille', () => {
     expect([await capacityIn(alpha), await capacityIn(beta), (await portfolioResource('Claire'))!.capacity]).toEqual([8, 8, 8]);
     expect((await portfolioResource('Claire'))!.cells.find((c) => c.period === '2026-10-05')).toMatchObject({ load: 7, overload: false });
     const w = await app.call('portfolio.workload', { period: 'week' });
-    expect(w.explanations.join(' ')).toContain('la même que dans l’onglet « Charge » de chaque projet');
+    expect(w.explanations.join(' ')).toContain('la même que dans la rubrique « Charge » de chaque projet');
   });
 });
 

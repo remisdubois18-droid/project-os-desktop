@@ -111,7 +111,7 @@ function TodayIndicators({ set }: { set: CommitteeIndicators }) {
     <details className="cockpit-indicators" data-testid="indicateurs-comite">
       <summary>Unité, date d’arrêté, exclusions et sources</summary>
       <p className="small muted" data-indicators-title="">
-        Aujourd’hui, arrêté au {formatDateFr(set.asOf)} : pilotage du jour. Un point d’avancement garde sa propre photographie (onglet « Points d’avancement »).
+        Aujourd’hui, arrêté au {formatDateFr(set.asOf)} : pilotage du jour. Un point d’avancement garde sa propre photographie (rubrique « Points d’avancement »).
       </p>
       {/* Liste, et non `dl` : les quatre libellés des mesures (`.cockpit-measures dt`) restent les seuls de l'encart. */}
       <ul className="small" data-indicators-list="">
