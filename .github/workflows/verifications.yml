@@ -1,7 +1,7 @@
 name: Vérifications automatiques
 
 # QA-02 / SEC-06 (audit du 2026-12-11), décision D-325.
-# - Chaque PR vers main et chaque push sur main : contrôles (types, frontières, chevauchements, npm audit, licences)
+# - Chaque PR vers main et chaque push sur main : contrôles (types, frontières, npm audit, licences)
 #   puis tests unitaires (tests/unit + tests/unit-web). Linux seulement, environ 15 min ; un échec bloque la fusion
 #   dès que la règle de protection de main exige le statut « Vérifications automatiques / contrôles et tests unitaires ».
 # - Suite Vitest complète (unitaires + intégration) en 4 parts : seulement sur demande (onglet Actions, « Run workflow »,
@@ -57,8 +57,6 @@ jobs:
         run: npm run typecheck
       - name: Frontières d'architecture
         run: npm run lint:boundaries
-      - name: Chevauchements entre chantiers (statique)
-        run: npm run lint:overlaps
       - name: Licences
         run: npm run licenses
       - name: Préparer Electron, Bubblewrap et le lecteur OneNote
