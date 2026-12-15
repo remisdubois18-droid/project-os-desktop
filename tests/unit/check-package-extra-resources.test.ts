@@ -146,7 +146,10 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
     ]);
     const r = run(dir);
     expect(r.status).toBe(1);
-    expect(r.stderr).toContain('sherpa-onnx');
+    // Le contrôle complet (CLI) n'inspecte le reste du paquet qu'après un inventaire des formats valide : sans lecteur
+    // OneNote WebAssembly préparé ici (D-341), il refuse d'abord pour ce motif (D-349).
+    if (existsSync(join(root, 'build/one/win32-x64'))) expect(r.stderr).toContain('sherpa-onnx');
+    else expect(r.stderr).toContain('ONE : lecteur OneNote absent du paquet Windows');
   });
 
   it('reliquats de téléchargement : dossier dl/, archive tar.bz2 et WAV de test refusés, sortie 1', () => {
