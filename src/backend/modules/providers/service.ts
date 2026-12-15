@@ -17,6 +17,7 @@ import type {
   ProviderOptions,
   ProvidersCatalog,
   ProviderTestResult,
+  ProviderVerification,
 } from '../../../core/contracts/api/providers';
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { ClaudeConnection, TranscribeResult } from '../../../core/contracts/api/providers';
@@ -111,6 +112,8 @@ import { startTranscriptionRun } from '../../util/transcription-run';
 import { engineTimeoutMs } from '../../../core/recordings/transcription-plan';
 import type { LocalEngineState } from '../../../core/contracts/api/providers';
 import { plural } from '../../../core/domain/text';
+import { verifiedLabel } from '../../../core/providers/status';
+import { lastVerification, runVerification, verifiedProviders } from './verification';
 
 export const PROVIDER_ENTITY = 'provider';
 export const PROVIDER_RUN_ENTITY = 'provider_run';
@@ -317,6 +320,7 @@ interface Prepared {
 
 const catalogEntry = (d: ProviderDescriptor): ProviderCatalogEntry => ({
   ...d,
+  verification: null,
   // Moteur embarqué sans serveur : son état testé se lit « testé (tests automatisés du dépôt) » (status.ts).
   statusLabel: d.transcriptionProtocol === LOCAL_STT_PROTOCOL && d.status === 'simulated' ? LOCAL_TESTED_LABEL : PROVIDER_STATUS_LABELS[d.status],
   activatable: isActivatable(d.status),
@@ -366,12 +370,21 @@ export class ProviderService {
 
   catalog(): ProvidersCatalog {
     return {
-      providers: PROVIDER_CATALOG.map(catalogEntry),
+      providers: this.#withVerifications(PROVIDER_CATALOG.map(catalogEntry)),
       assistants: [...ASSISTANTS],
       askAssistants: ASK_ASSISTANTS.map((a) => ({ ...a, tasks: a.tasks.map((t) => ({ ...t, kinds: [...t.kinds] })) })),
       capabilityLabels: MODEL_CAPABILITY_LABELS,
       capabilitySourceLabels: CAPABILITY_SOURCE_LABELS,
     };
+  }
+
+  /** État « vérifié sur un compte réel » tiré des vérifications réussies de l'espace (D-346), jamais du catalogue du dépôt. */
+  #withVerifications(entries: ProviderCatalogEntry[]): ProviderCatalogEntry[] {
+    const proofs = verifiedProviders(this.s);
+    return entries.map((e) => {
+      const proof = proofs.get(e.id);
+      return proof ? { ...e, status: 'verified', statusLabel: verifiedLabel(proof.date), verification: proof } : e;
+    });
   }
 
   /* ------------------------------------------------------------------------------ Connexions */
@@ -456,13 +469,16 @@ export class ProviderService {
     const lastTest = this.lastTest(r);
     // Une seule lecture déchiffrée du coffre par réglage affiché (R2-M-7).
     const key = this.#keyOf(r);
+    // Vérification complète réussie sur le réglage courant (D-346) : la connexion est « vérifiée sur un compte réel ».
+    const verification = lastVerification(this.s, r.id, scopeOf(r, o));
+    const verified = !!verification?.ok && verification.current;
     return {
       id: r.id,
       providerId: d.id,
       providerLabel: d.label,
       capability: d.capability,
-      status: d.status,
-      statusLabel: embedded ? LOCAL_TESTED_LABEL : PROVIDER_STATUS_LABELS[d.status],
+      status: verified ? 'verified' : d.status,
+      statusLabel: verified ? verifiedLabel(verification.at) : embedded ? LOCAL_TESTED_LABEL : PROVIDER_STATUS_LABELS[d.status],
       label: r.label,
       baseUrl: r.base_url,
       model: r.model,
@@ -476,6 +492,7 @@ export class ProviderService {
       enabled: r.enabled === 1,
       consent: parseJson(r.consent ?? 'null', null),
       lastTest,
+      verification,
       activationBlockers: this.blockers(r, d, o, lastTest, key),
       rev: Number(r.rev),
       createdAt: r.created_at,
@@ -773,6 +790,43 @@ export class ProviderService {
     const saved = this.toTest(this.s.db.get<TestRow>('SELECT * FROM provider_tests WHERE id = ?', testId)!, this.row(id));
     // Réponse de l'appel seulement (rien n'est stocké) : étapes et erreur avec le message du fournisseur, épurés.
     return { ...saved, steps: shownSteps, error: errorShown };
+  }
+
+  /**
+   * Vérification complète sur le service réel (US-043, D-346 ; `verification.ts`) : test de connexion puis trois demandes
+   * fictives contrôlées. Connexion d'assistant seulement ; aucune donnée de l'espace n'est envoyée, aucun accord exigé
+   * (comme le test).
+   */
+  async verify(id: string): Promise<ProviderVerification> {
+    const r = this.row(id);
+    if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée.');
+    const d = this.descriptor(r);
+    if (!d.protocol) throw new PosError('UNSUPPORTED', 'La vérification complète concerne les connexions d’assistant ; une connexion de transcription se contrôle par son test.');
+    if (!r.model) throw new PosError('VALIDATION', 'Choisissez un modèle, puis lancez la vérification.');
+    const o = this.options(r);
+    const endpoint = r.base_url ? checkEndpoint(r.base_url, o.allowInsecure ?? false) : null;
+    return runVerification({
+      session: this.s,
+      config: { id, providerId: d.id, label: r.label, model: r.model, destination: endpoint ? destinationLabel(endpoint) : 'adresse à saisir', scope: scopeOf(r, o), maxTokens: o.maxTokens ?? DEFAULT_MAX_TOKENS },
+      test: async () => {
+        const t = await this.test(id);
+        return { ok: t.ok, error: this.lastTest(this.row(id))?.error ?? null };
+      },
+      send: (request) => this.#sendFixed(id, request),
+      record: (summary, data) => this.record(id, 'verified', summary, data),
+    });
+  }
+
+  /** Envoi d'une demande fixe (sans donnée de l'espace) au modèle de la connexion, avec la clé liée à l'adresse ; texte de la réponse. */
+  async #sendFixed(id: string, request: AssistantRequest): Promise<string> {
+    const r = this.row(id);
+    const d = this.descriptor(r);
+    const o = this.options(r);
+    const endpoint = checkEndpoint(r.base_url ?? '', o.allowInsecure ?? false);
+    if (!d.protocol || !endpoint.ok || !r.model) throw new AssistantError('bad_request', 'Réglage de la connexion incomplet.');
+    const spec = buildChatRequest(d.protocol, { baseUrl: endpoint.url!, model: r.model, apiVersion: o.apiVersion ?? null }, this.#secretFor(r, d), request);
+    const res = await sendHttp(spec, (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000);
+    return parseChatResponse(d.protocol, res.status, res.text, r.model).text;
   }
 
   /* ------------------------------------------------------------------ Connexion simplifiée à Claude */
