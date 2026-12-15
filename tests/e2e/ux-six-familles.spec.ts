@@ -89,13 +89,17 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
     // Outils offerts à tout projet depuis D-259 (intégration D-260) ; « Analyses » selon la méthode depuis D-264 (BAO-22 R-1).
     { famille: 'Piloter', onglets: ['Tableau de bord', 'Planning', 'Points d’avancement', 'Dépendances'] },
     // D-317 : la vue « Décisions » de la méthode est remplacée par le registre.
-    { famille: 'Gouverner', onglets: ['Fiche projet', 'RAID', 'Registre des décisions', 'Parties prenantes', 'Réunions', 'Registre des réunions', 'Communications', 'Sondages', 'Historique'] },
+    // D-363 : « Registre des réunions » est un onglet de l'écran « Réunions », plus une rubrique.
+    { famille: 'Gouverner', onglets: ['Fiche projet', 'RAID', 'Registre des décisions', 'Parties prenantes', 'Réunions', 'Communications', 'Sondages', 'Historique'] },
     { famille: 'Produire', onglets: ['Actions', 'Kanban', 'Calendrier', 'Mises en production', 'Documents', 'Schémas', 'Imports', 'Éléments supprimés'] },
   ]);
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(rubriqueProjet(page, 'Réunions', { exact: true })).toHaveAttribute('aria-current', 'page');
-  await ongletProjet(page, 'Registre des réunions');
-  await expect(rubriqueProjet(page, 'Registre des réunions')).toHaveAttribute('aria-current', 'page');
+  const registre = page.locator('[data-register-tabs="meetings"]').getByRole('tab', { name: 'Registre des réunions' });
+  await registre.click();
+  await expect(registre).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-project-panel] .view-list')).toBeVisible();
+  await expect(rubriqueProjet(page, 'Réunions', { exact: true })).toHaveAttribute('aria-current', 'page');
 
   // UI-10 : liste filtrée → fiche → fermeture → filtre conservé.
   await ongletProjet(page, 'Actions');

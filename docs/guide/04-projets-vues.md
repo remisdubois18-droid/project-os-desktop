@@ -24,7 +24,7 @@ Il n’a plus de barre d’onglets : ses rubriques forment le **menu de gauche**
 | Famille | Ce qu’elle réunit | Rubriques possibles (selon la méthode et les modules du projet) |
 |---|---|---|
 | **Piloter** | Suivre et décider de la marche du projet. | **Tableau de bord**, **Étapes et jalons** (si la méthode a des étapes), les vues de planning de la méthode (**Planning**…), **Références**, puis **Points d’avancement**, **Impacts et fins réelles**, **Budget**, **Charge**, **Ressources**, **Lissage**, **Temps**, **Marchés et achats**, **Suivi des sprints**, **Analyses**, **Dépendances** |
-| **Gouverner** | Le cadre et les instances du projet. | **Fiche projet**, **RAID**, **Registre des décisions**, **Propositions** (quand des propositions attendent), **Parties prenantes**, **Réunions** et les vues de réunions de la méthode (**Registre des réunions**…), **Communications**, **Sondages**, **Recette**, et **Historique**, toujours en dernier |
+| **Gouverner** | Le cadre et les instances du projet. | **Fiche projet**, **RAID**, **Registre des décisions**, **Propositions** (quand des propositions attendent), **Parties prenantes**, **Réunions** (la liste des réunions de la méthode, **Registre des réunions**, y est un onglet à côté de « Suivi des réunions »), **Communications**, **Sondages**, **Recette**, et **Historique**, toujours en dernier |
 | **Produire** | Le travail et ses livrables. | Les vues de travail de la méthode (**Actions**, **Kanban**, **Calendrier**…), **Documents** et les vues de documents, **Schémas**, **Assistant IA**, **Imports**, **Connecteurs**, **Éléments supprimés** |
 
 Une famille vide n’est pas affichée, et une rubrique n’apparaît que si la méthode du projet la prévoit : un projet de la

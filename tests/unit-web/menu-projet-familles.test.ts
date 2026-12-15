@@ -57,12 +57,13 @@ describe('D-348 — Piloter, Gouverner, Produire', () => {
   it('méthode simple : planning dans Piloter, réunions dans Gouverner, travail dans Produire', () => {
     const groups = groupsOf(simpleMethod, { moduleTabs: [MEETINGS, DEPENDENCIES, IMPORTS, RAID, FINANCE, DOCUMENTS, TRASH] });
     expect(keys(family(groups, 'piloter'))).toEqual(['cockpit', 'view:planning', 'tab:finance', 'tab:dependencies']);
-    expect(keys(family(groups, 'gouverner'))).toEqual(['sheet', 'tab:raid', 'view:decisions', 'tab:meetings', 'view:reunions', 'history']);
+    // D-363 : « Registre des réunions » est un onglet interne de « Réunions », plus une rubrique.
+    expect(keys(family(groups, 'gouverner'))).toEqual(['sheet', 'tab:raid', 'view:decisions', 'tab:meetings', 'history']);
     expect(keys(family(groups, 'produire'))).toEqual(['view:actions', 'view:kanban', 'view:calendrier', 'view:mises_en_production', 'tab:documents', 'tab:imports', 'tab:trash']);
     // Liens existants conservés : les clés ne changent pas, seule la famille.
     expect(familyOfTab(groups, 'tab:meetings')).toBe('gouverner');
     expect(familyOfTab(groups, 'tab:dependencies')).toBe('piloter');
-    expect(familyOfTab(groups, 'view:reunions')).toBe('gouverner');
+    expect(familyOfTab(groups, 'view:reunions')).toBeUndefined();
     expect(familyOfTab(groups, 'cockpit')).toBe('piloter');
   });
 
