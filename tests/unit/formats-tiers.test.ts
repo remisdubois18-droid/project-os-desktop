@@ -38,7 +38,7 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
     expect(pkg['build'], 'clé build de package.json').toBeUndefined();
     // `extraResources` : transcription, Access, passerelle/sondes ODB et module SQLite chiffrant (D-315), liste exhaustive des
     // seules ressources hors asar autorisées (modèles, worker, runtime sherpa-onnx — aucun fichier d'essai possible).
-    const ALLOWED_EXTRA = new Set(['build/sheetjs', 'build/one/linux-x64', 'build/engine', 'build/engine-complet', 'dist/stt-worker.js', 'build/access', 'resources/odb', 'scripts/odb/project_os_odb.py', 'node_modules/sherpa-onnx-node', 'node_modules/sherpa-onnx-win-x64', 'resources/dictionaries', 'node_modules/better-sqlite3-multiple-ciphers/prebuilds/win32-x64.node', 'node_modules/better-sqlite3-multiple-ciphers/prebuilds/linux-x64.node', 'build/one/win32-x64', 'build/java/win32-x64', 'build/java/linux-x64', 'build/mpp', 'resources/mpp/REMPLACER-MPXJ.txt']);
+    const ALLOWED_EXTRA = new Set(['build/sheetjs', 'build/one/linux-x64', 'build/engine', 'build/engine-complet', 'dist/stt-worker.js', 'build/access', 'resources/odb', 'scripts/odb/project_os_odb.py', 'node_modules/sherpa-onnx-node', 'node_modules/sherpa-onnx-win-x64', 'resources/dictionaries', 'node_modules/better-sqlite3-multiple-ciphers/prebuilds/win32-x64.node', 'node_modules/better-sqlite3-multiple-ciphers/prebuilds/linux-x64.node', 'build/one/win32-x64', 'build/java/win32-x64', 'build/java/linux-x64', 'build/mpp', 'resources/mpp/REMPLACER-MPXJ.txt', 'build/libreoffice']);
     const extras: unknown[] = [];
     const collectExtras = (value: unknown) => {
       if (Array.isArray(value)) value.forEach(collectExtras);
@@ -70,6 +70,9 @@ describe('fichiers d’essai tiers repris sous licence libre (R-44)', () => {
       { from: 'build/mpp', to: 'mpp', filter: ['project-os-mpp.jar', 'component.json', 'lib/*.jar', 'sources/mpxj-16.11.0-sources.jar', 'src/ProjectOsMpp.java', 'LICENSE-LGPL-2.1.txt', 'LICENSE-APACHE-2.0-POI.txt', 'NOTICE-POI.txt', 'THIRD_PARTY_NOTICES.txt'] },
       { from: 'resources/mpp/REMPLACER-MPXJ.txt', to: 'mpp/REMPLACER-MPXJ.txt' },
     ]);
+    // LibreOffice (D-341) : le MSI officiel, son manifeste et son avis, rien d'autre de build/libreoffice.
+    const lo = extras.flat().filter((e) => e && typeof e === 'object' && (e as Record<string, unknown>)['from'] === 'build/libreoffice');
+    expect(lo).toEqual([{ from: 'build/libreoffice', to: 'libreoffice', filter: ['LibreOffice.msi', 'component.json', 'LISEZMOI-LIBREOFFICE.txt'] }]);
     const access = extras.flat().filter((e) => e && typeof e === 'object' && (e as Record<string, unknown>)['from'] === 'build/access');
     expect(access).toEqual([{ from: 'build/access', to: 'access', filter: ['jackcess-5.0.3.jar', 'project-os-access.jar', 'component.json', 'LICENSE-2.0.txt', 'THIRD_PARTY_NOTICES.txt'] }]);
     const odb = extras.flat().filter((e) => e && typeof e === 'object' && ['resources/odb', 'scripts/odb/project_os_odb.py'].includes(String((e as Record<string, unknown>)['from'])));

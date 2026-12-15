@@ -7,13 +7,14 @@
  * seulement s'il est présent, pour garder les usages ad hoc du script).
  */
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { EXPECTED_FUSES, RECETTE_FUSES, inspectExtraResources, inspectFuses, inspectJavaComponent, inspectMppComponent, MPP_LIBRARY_HASHES, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
+import { EXPECTED_FUSES, RECETTE_FUSES, inspectExtraResources, inspectFuses, inspectJavaComponent, inspectLibreOfficeComponent, inspectMppComponent, MPP_LIBRARY_HASHES, inspectSqliteComponent, inspectUnpacked, isRecetteBuild, testFingerprints } from '../../scripts/check-package.mjs';
 // @ts-expect-error Script de préparation hors ligne en JavaScript.
 import { prepareSheetjs } from '../../scripts/sheetjs/prepare.mjs';
+import { LIBREOFFICE } from '../../scripts/prepare-libreoffice.mjs';
 import { MPP_LIBRARY_HASHES as SRC_MPP_HASHES } from '../../src/backend/modules/imports/mpp';
 
 const root = join(__dirname, '..', '..');
@@ -49,7 +50,14 @@ const preparedAccess = join(root, 'build', 'access');
 const ACCESS_ABSENT = 'access : composant absent.';
 const preparedMpp = join(root, 'build', 'mpp');
 const MPP_ABSENT = 'mpp : lecteur .mpp absent du paquet Windows (npm run prepare:mpp, D-341).';
-const sansAccessNonPrepare = (problems: string[]) => problems.filter((p) => (p !== ACCESS_ABSENT || existsSync(preparedAccess)) && (p !== MPP_ABSENT || existsSync(preparedMpp)));
+const preparedLibreOffice = join(root, 'build', 'libreoffice');
+const LO_ABSENT = 'libreoffice : installateur de LibreOffice absent du paquet Windows (node scripts/prepare-libreoffice.mjs, D-341).';
+const sansAccessNonPrepare = (problems: string[]) => problems.filter((p) => (p !== ACCESS_ABSENT || existsSync(preparedAccess)) && (p !== MPP_ABSENT || existsSync(preparedMpp)) && (p !== LO_ABSENT || existsSync(preparedLibreOffice)));
+/** LibreOffice préparé, relié (lien physique : fichier ordinaire, sans copier ≈ 360 Mio) dans un paquet d'essai. */
+function linkLibreOffice(target: string): void {
+  mkdirSync(target, { recursive: true });
+  for (const name of ['LibreOffice.msi', 'component.json', 'LISEZMOI-LIBREOFFICE.txt']) linkSync(join(preparedLibreOffice, name), join(target, name));
+}
 /** Copie du lecteur .mpp préparé telle qu'electron-builder la fait (filtre de `electron-builder.yml`, D-341). */
 function copyMpp(target: string): void {
   for (const rel of ['project-os-mpp.jar', 'component.json', 'sources/mpxj-16.11.0-sources.jar', 'src/ProjectOsMpp.java', 'LICENSE-LGPL-2.1.txt', 'LICENSE-APACHE-2.0-POI.txt', 'NOTICE-POI.txt', 'THIRD_PARTY_NOTICES.txt', ...Object.keys(MPP_LIBRARY_HASHES).map((f) => `lib/${f}`)]) {
@@ -102,6 +110,7 @@ function unpacked(opts: Opts = {}): string {
     }
     if (existsSync(preparedAccess)) cpSync(preparedAccess, join(dir, 'resources', 'access'), { recursive: true });
     if (existsSync(preparedMpp)) copyMpp(join(dir, 'resources', 'mpp'));
+    if (existsSync(preparedLibreOffice)) linkLibreOffice(join(dir, 'resources', 'libreoffice'));
   }
   if (opts.engine !== false) {
     const engine: Record<string, Buffer> = {
@@ -145,7 +154,7 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
     expect(inspectExtraResources(dir, { win: true, required: true })).toEqual([]);
     expect(sansAccessNonPrepare(inspectUnpacked(dir, prints))).toEqual([]);
     // Contrôle complet (CLI) : exige aussi le lecteur OneNote WebAssembly préparé (D-341), copié par `run`.
-    if (existsSync(preparedAccess) && existsSync(preparedMpp) && existsSync(join(root, 'build/one/win32-x64'))) expect(run(dir).status).toBe(0);
+    if (existsSync(preparedAccess) && existsSync(preparedMpp) && existsSync(preparedLibreOffice) && existsSync(join(root, 'build/one/win32-x64'))) expect(run(dir).status).toBe(0);
   });
 
   it('paquet Windows sans runtime sherpa-onnx : refusé (addon .node et module JS exigés), sortie 1', () => {
@@ -249,6 +258,7 @@ describe('D-341 : composants de formats exigés dans un paquet Windows (Java liv
     const problems = inspectUnpacked(win, prints);
     expect(problems).toContain(ACCESS_ABSENT);
     expect(problems).toContain(MPP_ABSENT);
+    expect(problems).toContain(LO_ABSENT);
     expect(problems).toContainEqual(expect.stringContaining('resources/java : runtime Java absent'));
     expect(run(win).status).toBe(1);
     // Paquet Windows complet sauf le lecteur OneNote (non copié) : refusé et nommé.
@@ -257,7 +267,7 @@ describe('D-341 : composants de formats exigés dans un paquet Windows (Java liv
     const r = spawnSync(process.execPath, [join(root, 'scripts/check-package.mjs'), sansOne], { encoding: 'utf8' });
     expect(r.status).toBe(1);
     expect(r.stderr).toMatch(/lecteur OneNote absent du paquet Windows|ONE : composant préparé absent du paquet/);
-    expect(inspectUnpacked(unpacked({ real: true }), prints).filter((p) => p.startsWith('access') || p.startsWith('mpp') || p.startsWith('resources/java'))).toEqual([]);
+    expect(inspectUnpacked(unpacked({ real: true }), prints).filter((p) => p.startsWith('access') || p.startsWith('mpp') || p.startsWith('libreoffice') || p.startsWith('resources/java'))).toEqual([]);
   });
 
   it('lecteur .mpp : empreintes identiques à celles du lecteur ; bibliothèque altérée, entrée en trop ou notice de remplacement absente refusées', () => {
@@ -282,6 +292,23 @@ describe('D-341 : composants de formats exigés dans un paquet Windows (Java liv
     cpSync(join(root, 'tests/fixtures/formats/tiers/apache-poi/LICENSE'), join(dir, 'NOTICE-POI.txt'));
     writeFileSync(join(dir, 'sources', 'mpxj-16.11.0-sources.jar'), 'pas la source');
     expect(inspectMppComponent(dir, true)).toEqual(['mpp/NOTICE-POI.txt : empreinte incorrecte.', 'mpp/sources/mpxj-16.11.0-sources.jar : empreinte incorrecte.']);
+  });
+
+  it('LibreOffice : MSI officiel exigé à son empreinte ; autre fichier, entrée en trop ou avis sans licence refusés', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'lo-paquet-'));
+    dirs.push(dir);
+    writeFileSync(join(dir, 'LibreOffice.msi'), 'pas le MSI officiel');
+    writeFileSync(join(dir, 'component.json'), JSON.stringify({ protocol: 1, version: LIBREOFFICE.version, sha256: LIBREOFFICE.sha256, license: 'MPL-2.0' }));
+    writeFileSync(join(dir, 'LISEZMOI-LIBREOFFICE.txt'), 'sans licence');
+    expect(inspectLibreOfficeComponent(dir, true)).toEqual([
+      'libreoffice/LibreOffice.msi : empreinte incorrecte (installateur officiel attendu).',
+      'libreoffice/LISEZMOI-LIBREOFFICE.txt : licence ou sources non dites.',
+    ]);
+    writeFileSync(join(dir, 'setup.exe'), 'x');
+    expect(inspectLibreOfficeComponent(dir, true)).toEqual(['libreoffice/setup.exe : entrée inattendue.']);
+    expect(inspectLibreOfficeComponent(join(dir, 'absent'), false)).toEqual([]);
+    expect(inspectLibreOfficeComponent(join(dir, 'absent'), true)).toEqual([LO_ABSENT]);
+    if (existsSync(preparedLibreOffice)) expect(inspectLibreOfficeComponent(preparedLibreOffice, true)).toEqual([]);
   });
 
   it('runtime Java : outil de développement, manifeste d’une autre cible ou lien symbolique refusés', () => {

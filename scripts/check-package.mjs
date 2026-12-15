@@ -20,6 +20,7 @@ import { basename, join, relative, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inspectOneComponent, oneManifestPins } from './one-manifest-pins.mjs';
 import { MODEL_FILES } from './fetch-local-stt.mjs';
+import { LIBREOFFICE, LIBREOFFICE_FILES } from './prepare-libreoffice.mjs';
 
 const MIN_COMPARED = 64;
 const ASAR_ROOT = new Set(['dist', 'package.json']);
@@ -154,6 +155,7 @@ export function inspectUnpacked(dir, prints) {
   problems.push(...inspectAccessComponent(join(dir, 'resources', 'access'), win));
   problems.push(...inspectJavaComponent(join(dir, 'resources', 'java'), { win, required: win }));
   problems.push(...inspectMppComponent(join(dir, 'resources', 'mpp'), win));
+  problems.push(...inspectLibreOfficeComponent(join(dir, 'resources', 'libreoffice'), win));
   problems.push(...inspectSqliteComponent(join(dir, 'resources', 'sqlite'), win ? 'win32-x64.node' : 'linux-x64.node', win || basename(dir).endsWith('-unpacked')));
   problems.push(...inspectFuses(dir, basename(dir).endsWith('-unpacked')));
   return problems;
@@ -511,6 +513,43 @@ export function inspectMppComponent(dir, required = false) {
   const notices = readFileSync(join(dir, 'THIRD_PARTY_NOTICES.txt'), 'utf8');
   if (!notices.includes('MPXJ 16.11.0') || !notices.includes('REMPLACER-MPXJ.txt') || notices.includes('empreintes sont figées')) problems.push('mpp : avis de tiers incomplets ou périmés (npm run prepare:mpp).');
   return problems;
+}
+
+/**
+ * LibreOffice livré (D-341, `scripts/prepare-libreoffice.mjs`) : exactement le MSI officiel épinglé, son manifeste et son
+ * avis. `required` (paquet Windows réel) : absent = refus. L'empreinte du MSI (≈ 360 Mio) est calculée en flux.
+ */
+export function inspectLibreOfficeComponent(dir, required = false) {
+  if (!existsSync(dir)) return required ? ['libreoffice : installateur de LibreOffice absent du paquet Windows (node scripts/prepare-libreoffice.mjs, D-341).'] : [];
+  if (!lstatSync(dir).isDirectory() || lstatSync(dir).isSymbolicLink()) return ['libreoffice : dossier ordinaire attendu.'];
+  const problems = [];
+  for (const { path: f, link } of walk(dir)) {
+    const rel = relative(dir, f).split(sep).join('/');
+    if (link) problems.push(`libreoffice/${rel} : lien symbolique.`);
+    else if (!LIBREOFFICE_FILES.includes(rel)) problems.push(`libreoffice/${rel} : entrée inattendue.`);
+  }
+  for (const name of LIBREOFFICE_FILES) if (!existsSync(join(dir, name)) || !lstatSync(join(dir, name)).isFile()) problems.push(`libreoffice/${name} : fichier ordinaire absent.`);
+  if (problems.length) return problems;
+  let manifest;
+  try { manifest = JSON.parse(readFileSync(join(dir, 'component.json'), 'utf8')); }
+  catch { return ['libreoffice/component.json : manifeste illisible.']; }
+  if (manifest?.protocol !== 1 || manifest.version !== LIBREOFFICE.version || manifest.sha256 !== LIBREOFFICE.sha256 || manifest.license !== 'MPL-2.0') problems.push('libreoffice/component.json : identité invalide.');
+  const msi = join(dir, 'LibreOffice.msi');
+  if (statSync(msi).size !== LIBREOFFICE.size || sha256File(msi) !== LIBREOFFICE.sha256) problems.push('libreoffice/LibreOffice.msi : empreinte incorrecte (installateur officiel attendu).');
+  const readme = readFileSync(join(dir, 'LISEZMOI-LIBREOFFICE.txt'), 'utf8');
+  if (!readme.includes('Mozilla Public License 2.0') || !readme.includes(LIBREOFFICE.sources)) problems.push('libreoffice/LISEZMOI-LIBREOFFICE.txt : licence ou sources non dites.');
+  return problems;
+}
+
+/** Empreinte d'un gros fichier sans le charger en entier. */
+function sha256File(path) {
+  const hash = createHash('sha256');
+  const fd = openSync(path, 'r');
+  try {
+    const buf = Buffer.alloc(8 * 1024 * 1024);
+    for (let n; (n = readSync(fd, buf, 0, buf.length, null)) > 0;) hash.update(buf.subarray(0, n));
+  } finally { closeSync(fd); }
+  return hash.digest('hex');
 }
 
 /**

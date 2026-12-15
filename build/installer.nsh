@@ -33,6 +33,137 @@
 
 !include LogicLib.nsh
 !include Win\COM.nsh
+!include nsDialogs.nsh
+!include FileFunc.nsh
+
+; -----------------------------------------------------------------------------
+; LibreOffice embarqué (D-341, décision du propriétaire du 2026-12-15) : le MSI
+; officiel est livré dans resources\libreoffice ; une page de l'installation
+; propose de l'installer pour ce compte (case cochée par défaut, choix gardé pour
+; les mises à jour). Installation sans droits d'administrateur : extraction
+; administrative du MSI (msiexec /a) dans le dossier ci-dessous, puis copie
+; locale du runtime Visual C++ fourni par le MSI (sinon destiné à System32).
+; En mode silencieux : /LIBREOFFICE=0 ou /LIBREOFFICE=1, sinon le dernier choix
+; (1 la première fois). Version : celle de scripts/prepare-libreoffice.mjs.
+; -----------------------------------------------------------------------------
+!define POS_LO_VERSION "26.8.3.1"
+!define POS_LO_DIR "$LOCALAPPDATA\Programs\Project OS LibreOffice"
+!define POS_LO_SOFFICE "${POS_LO_DIR}\LibreOffice\program\soffice.exe"
+!define POS_LO_MARK "${POS_LO_DIR}\project-os-libreoffice.txt"
+!define POS_LO_REG "Software\Project OS"
+
+!ifndef BUILD_UNINSTALLER
+Var posLoChoice
+Var posLoCheckbox
+
+; Choix initial : option de ligne de commande, sinon le dernier choix gardé, sinon « oui ».
+Function posLibreOfficeInitChoice
+  StrCpy $posLoChoice "1"
+  ReadRegStr $0 HKCU "${POS_LO_REG}" "LibreOffice"
+  ${If} $0 == "0"
+    StrCpy $posLoChoice "0"
+  ${EndIf}
+  ${GetParameters} $1
+  ClearErrors
+  ${GetOptions} $1 "/LIBREOFFICE=" $2
+  ${IfNot} ${Errors}
+    ${If} $2 == "0"
+      StrCpy $posLoChoice "0"
+    ${ElseIf} $2 == "1"
+      StrCpy $posLoChoice "1"
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
+Function posLibreOfficePage
+  !insertmacro MUI_HEADER_TEXT "LibreOffice" "Aperçu fidèle des documents, export PDF et diapositives en séance"
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+  ${NSD_CreateLabel} 0 0 100% 64u "Project OS emploie LibreOffice pour afficher fidèlement les documents Word, Excel et PowerPoint, les exporter en PDF et projeter les diapositives en séance. Sans LibreOffice, Word, Excel et PowerPoint du poste prennent le relais s'ils sont installés.$\r$\n$\r$\nLibreOffice ${POS_LO_VERSION} est fourni avec cette installation ; il s'installe pour votre compte seulement, sans droits d'administrateur (environ 1 Go sur le disque). La désinstallation de Project OS le retire."
+  Pop $0
+  ${NSD_CreateCheckbox} 0 74u 100% 12u "Installer LibreOffice ${POS_LO_VERSION}"
+  Pop $posLoCheckbox
+  ${If} $posLoChoice == "1"
+    ${NSD_Check} $posLoCheckbox
+  ${EndIf}
+  nsDialogs::Show
+FunctionEnd
+
+Function posLibreOfficeLeave
+  ${NSD_GetState} $posLoCheckbox $0
+  ${If} $0 == ${BST_CHECKED}
+    StrCpy $posLoChoice "1"
+  ${Else}
+    StrCpy $posLoChoice "0"
+  ${EndIf}
+FunctionEnd
+
+; Rend dans $0 la version inscrite par une installation précédente ("" sinon).
+Function posLibreOfficeInstalledVersion
+  StrCpy $0 ""
+  ${If} ${FileExists} "${POS_LO_SOFFICE}"
+  ${AndIf} ${FileExists} "${POS_LO_MARK}"
+    ClearErrors
+    FileOpen $1 "${POS_LO_MARK}" r
+    ${IfNot} ${Errors}
+      FileRead $1 $0
+      FileClose $1
+    ${EndIf}
+  ${EndIf}
+FunctionEnd
+
+Function posLibreOfficeInstall
+  StrCpy $R0 "$INSTDIR\resources\libreoffice\LibreOffice.msi"
+  ${If} $posLoChoice == "1"
+    Call posLibreOfficeInstalledVersion
+    ${If} $0 == "${POS_LO_VERSION}"
+      DetailPrint "LibreOffice ${POS_LO_VERSION} déjà installé pour ce compte : conservé."
+    ${ElseIf} ${FileExists} $R0
+      RMDir /r "${POS_LO_DIR}"
+      CreateDirectory "${POS_LO_DIR}"
+      DetailPrint "Installation de LibreOffice ${POS_LO_VERSION} pour ce compte (quelques minutes)…"
+      ExecWait '"$SYSDIR\msiexec.exe" /a "$R0" /qn TARGETDIR="${POS_LO_DIR}"' $1
+      ${If} $1 == 0
+      ${AndIf} ${FileExists} "${POS_LO_SOFFICE}"
+        ; Runtime Visual C++ fourni par le MSI pour System32 : déployé à côté de soffice.exe (déploiement local).
+        CopyFiles /SILENT "${POS_LO_DIR}\System64\*.dll" "${POS_LO_DIR}\LibreOffice\program"
+        RMDir /r "${POS_LO_DIR}\System64"
+        RMDir /r "${POS_LO_DIR}\System"
+        Delete "${POS_LO_DIR}\*.msi"
+        FileOpen $2 "${POS_LO_MARK}" w
+        FileWrite $2 "${POS_LO_VERSION}"
+        FileClose $2
+        DetailPrint "LibreOffice ${POS_LO_VERSION} installé : ${POS_LO_DIR}"
+      ${Else}
+        RMDir /r "${POS_LO_DIR}"
+        DetailPrint "LibreOffice n'a pas pu être installé (code $1) ; Project OS fonctionne sans lui."
+        ${IfNot} ${Silent}
+          MessageBox MB_OK|MB_ICONEXCLAMATION "LibreOffice n'a pas pu être installé (code $1).$\r$\n$\r$\nProject OS est installé et fonctionne sans lui : Word, Excel et PowerPoint du poste prennent le relais s'ils sont présents. Vous pourrez relancer cette installation plus tard."
+        ${EndIf}
+      ${EndIf}
+    ${EndIf}
+  ${Else}
+    ${If} ${FileExists} "${POS_LO_MARK}"
+      DetailPrint "LibreOffice non choisi : la copie installée par Project OS est retirée."
+      RMDir /r "${POS_LO_DIR}"
+    ${EndIf}
+  ${EndIf}
+  WriteRegStr HKCU "${POS_LO_REG}" "LibreOffice" $posLoChoice
+  ; L'installateur de LibreOffice ne sert plus une fois le choix appliqué : il ne reste pas sur le disque.
+  Delete $R0
+FunctionEnd
+!endif
+
+!macro customPageAfterChangeDir
+  Page custom posLibreOfficePage posLibreOfficeLeave
+!macroend
+
+!macro customInstall
+  Call posLibreOfficeInstall
+!macroend
 
 !macro customInit
   !ifndef INSTALL_MODE_PER_ALL_USERS
@@ -54,6 +185,9 @@
         Quit
       ${EndIf}
     ${EndIf}
+  !endif
+  !ifndef BUILD_UNINSTALLER
+    Call posLibreOfficeInitChoice
   !endif
 !macroend
 
@@ -137,6 +271,11 @@ FunctionEnd
   ; Run du compte (`app.setLoginItemSettings`, nom fixé dans src/main/background.ts) ; la désinstallation la retire, avec son
   ; état « approuvé » du gestionnaire des tâches. Une mise à jour ne la touche pas (choix de la personne gardé, entrée
   ; désactivée comprise) : le chemin de l'exécutable ne change pas.
+  ; LibreOffice installé par Project OS (D-341) : retiré avec lui, gardé pour une mise à jour.
+  ${IfNot} ${isUpdated}
+    RMDir /r "${POS_LO_DIR}"
+    DeleteRegValue HKCU "${POS_LO_REG}" "LibreOffice"
+  ${EndIf}
   ${IfNot} ${isUpdated}
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Project OS"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Project OS"
