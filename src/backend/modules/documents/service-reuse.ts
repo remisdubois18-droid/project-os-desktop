@@ -19,6 +19,7 @@ import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/contracts/api/documents';
 import { type CarryOverParam, DOCUMENT_ENTITY, REUSE_SOURCE_LIMITS, type ReferenceValues, projectDeletedAt, restrictionMap, storedRestriction } from './service-support';
 import { DocumentNative } from './service-native';
+import { storedMerge } from '../../../core/documents/merge-list';
 
 /** Couche de la reprise et des divergences du service des documents (voir `service.ts`). */
 export abstract class DocumentReuse extends DocumentNative {
@@ -292,7 +293,9 @@ export abstract class DocumentReuse extends DocumentNative {
       else {
         divergences = report.divergences;
         const base = rows.filter((r) => r.source === 'generated' && Number(r.version) <= Number(row.version)).pop();
-        sourceBindings = parseJson<Binding[]>(base?.bindings ?? null, []);
+        // D-345 : un emplacement rempli par une ligne de liste ne porte pas la donnée du projet : jamais « déjà identique ».
+        const merged = storedMerge(parseJson<Record<string, unknown> | null>(base?.report ?? null, null));
+        sourceBindings = parseJson<Binding[]>(base?.bindings ?? null, []).filter((b) => !(merged && b.slot in merged.values));
       }
     }
     const slots = planSlots({ targetBindings: bindings, sourceBindings, divergences, availability });

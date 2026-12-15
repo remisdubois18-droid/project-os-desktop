@@ -17,6 +17,7 @@ import type { z } from 'zod';
 import { documentsParams } from '../../../core/contracts/api/documents';
 import type { ListRestriction } from '../../../core/contracts/api/documents';
 import type { StagedFile } from './copy-io';
+import { MERGE_REPORT_KEY } from '../../../core/documents/merge-list';
 
 /** Type « document Word sans macros » (le seul que l'éditeur natif réécrit). */
 export const NATIVE_DOCUMENT_MAIN = `application/vnd.openxmlformats-officedocument.wordprocessingml.${'document'}` + '.main+xml';
@@ -213,8 +214,9 @@ export function writtenIds(bindings: readonly Binding[], ctx: DataContext, typeK
 
 /** Compte rendu tel que rendu par une réponse : sans la clé interne de la restriction. */
 export function publicReport(report: GenerationReport | null): GenerationReport | null {
-  if (!report || !(RESTRICTION_REPORT_KEY in report)) return report;
-  const { [RESTRICTION_REPORT_KEY]: _kept, ...rest } = report as GenerationReport & Record<string, unknown>;
+  if (!report || !(RESTRICTION_REPORT_KEY in report || MERGE_REPORT_KEY in report)) return report;
+  // D-345 : les valeurs d'une ligne de liste (publipostage) restent rangées, jamais rendues.
+  const { [RESTRICTION_REPORT_KEY]: _kept, [MERGE_REPORT_KEY]: _merged, ...rest } = report as GenerationReport & Record<string, unknown>;
   return rest as GenerationReport;
 }
 
