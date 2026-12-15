@@ -23,6 +23,7 @@ import { fileCalendarEntries } from './catalog/file-calendar';
 import { fileSpreadsheetEntries } from './catalog/file-spreadsheet';
 import { githubEntries } from './catalog/github';
 import { gitlabEntries } from './catalog/gitlab';
+import { glpiEntries } from './catalog/glpi';
 import { googleEntries } from './catalog/google';
 import { imapSmtpEntries } from './catalog/imap-smtp';
 import { jiraEntries } from './catalog/jira';
@@ -132,6 +133,7 @@ const BY_TOOL: readonly (readonly ConnectorCatalogDescriptor[])[] = [
   confluenceEntries,
   notionEntries,
   redmineEntries,
+  glpiEntries,
   openprojectEntries,
   azureDevopsServerEntries,
 ];

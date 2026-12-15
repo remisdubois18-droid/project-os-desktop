@@ -7,6 +7,7 @@ Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 | Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connexion directe en lecture seule : Redmine | **Simulé seulement** : testé sur serveur simulé, aucun Redmine réel essayé (e2e `connectors-sources.spec.ts`, `STATUS.md` UC-39) |
+| Connexion directe en lecture seule : GLPI (versions 10 à 12), tickets d’un projet | **Simulé seulement** : testé sur GLPI simulé écrit d’après le code de GLPI (test d’intégration `connectors-glpi.test.ts`, e2e `conn-glpi.spec.ts`) ; aucun GLPI réel essayé (D-347) |
 | Connexion directe en lecture seule : GitLab auto-hébergé, OpenProject | **Simulé seulement** : tests d’intégration sur serveur simulé (`connectors-gitlab.test.ts`, `connectors-openproject.test.ts`), sans e2e ; aucune instance réelle essayée |
 | Connexion directe en lecture seule : GitHub (github.com et GitHub Enterprise Server), tickets d’un dépôt | **Simulé seulement** : testé sur serveur simulé (test d’intégration `connectors-github.test.ts`, e2e `conn-github.spec.ts`), demandes de fusion écartées ; aucun GitHub réel essayé |
 | Connexion directe en lecture seule : Azure DevOps Server (sur site) | **Simulé seulement** : test d’intégration sur serveur simulé écrit d’après les clients publics de Microsoft (`connectors-azure-devops-server.test.ts`), sans e2e ; aucun serveur réel essayé |
@@ -121,6 +122,36 @@ de l’API sur l’instance. Si l’analyse d’une connexion « Depuis un outil
 ou est illisible sur ce poste (coffre des secrets remplacé, autre session, poste restauré), une personne qui administre l’espace
 peut choisir **Réinitialiser la comparaison de cette connexion…** puis confirmer : aucun lien n’est supprimé ni aucun objet
 modifié, et les champs dont la valeur diffère entre l’outil et le projet sont rendus en conflit, à arbitrer.
+
+## GLPI (auto-hébergé, versions 10 à 12) — simulé seulement
+
+Les **tickets d’un projet GLPI** deviennent des objets du projet, sans export de fichier, en **lecture seule** : rien n’est
+jamais renvoyé à GLPI. État : **testé sur GLPI simulé** (écrit d’après le code de GLPI 10, 11 et 12) ; aucun GLPI réel
+essayé (D-347). L’import d’un fichier CSV exporté de GLPI reste possible (guide 10).
+
+1. **À demander à l’administrateur de GLPI** (Configuration, Générale, onglet API) : « Activer l’API Rest » et « Activer la
+   connexion avec un jeton externe » ; un client d’API qui accepte l’adresse de votre poste ; s’il a fixé un **jeton
+   d’application** pour ce client, demandez-le.
+2. **Votre clé** : dans GLPI, Mes préférences, onglet « Clés d’accès distant », « Jeton d’API » (Régénérer, puis copier). Elle
+   donne **les droits de votre compte GLPI** : gardez-la comme un mot de passe.
+3. **Connecteurs, Nouvelle connexion**, « Depuis un outil », connecteur **GLPI : tickets d’un projet** : numéro du projet GLPI
+   (l’« ID » de sa fiche), adresse de GLPI telle qu’elle s’ouvre dans le navigateur (par exemple
+   `https://glpi.ma-collectivite.fr`), authentification **Clé d’accès personnelle**.
+4. Après la création, saisissez la clé et, s’il en faut un, le jeton d’application, puis « Enregistrer dans le coffre » : ils
+   sont gardés ensemble (en ressaisissant la clé, ressaisissez aussi le jeton d’application). **Tester la connexion** ouvre une
+   session GLPI, lit la première page, puis ferme la session.
+5. **Analyser** puis **Appliquer** : colonnes Titre, Statut, Priorité, Urgence, Type, Catégorie, Ouverture, Échéance,
+   Résolution, Clôture, Mis à jour, Entité. Statut, priorité, urgence et type sont écrits avec les mots de GLPI (« Nouveau »,
+   « En cours (Attribué) », « En attente », « Résolu », « Clos »…). Aucune colonne de personne (demandeur, technicien) ni de
+   texte libre n’est lue.
+
+À chaque lecture, une session GLPI est ouverte avec la clé puis **fermée**, même en cas d’échec ; la clé ne part qu’à
+l’ouverture, jamais dans une adresse ; le jeton de session n’est jamais gardé. Un refus de GLPI est expliqué par un texte de
+Project OS (connexion par jeton désactivée, clé non reconnue, jeton d’application exigé, droit manquant…). Limites : GLPI 9.5
+ne permet pas de chercher les tickets par projet (refus qui le dit) ; un numéro de projet inconnu donne 0 ticket ; 2 500 tickets
+au plus par projet (50 pages de 50) ; si l’administrateur a baissé le nombre de lignes par page sous 50, la lecture s’arrête
+avec un message qui le dit. La connexion par la page de GLPI dans le navigateur (GLPI 11 et suivants, D-285) n’est pas encore
+réalisée.
 
 **Changer d’outil** : retirez l’ancienne connexion, puis créez la nouvelle. À son premier échange, les éléments déjà repris sont retrouvés par leur titre (ligne « rapprochée … par son titre ») : ni doublon ni perte ; ils sont ensuite suivis par le numéro du nouvel outil, et leur fiche dit « suivi aujourd’hui par <outil>, numéro … ». Ce n’est pas le même élément ? Choisissez « Créer l’objet dans Project OS » sur la ligne. Un titre porté par plusieurs éléments ou enregistrements n’est rapproché de rien : la ligne le dit et est ignorée, sauf si vous choisissez de créer l’élément. Si l’ancienne connexion n’est pas retirée, rien n’est rapproché. Ce rapprochement n’a lieu qu’au premier échange. État : **testé sur outils simulés** (Redmine puis OpenProject).
 
