@@ -130,7 +130,8 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
     const dir = unpacked({ win: true, real: true });
     expect(inspectExtraResources(dir, { win: true, required: true })).toEqual([]);
     expect(sansAccessNonPrepare(inspectUnpacked(dir, prints))).toEqual([]);
-    if (existsSync(preparedAccess)) expect(run(dir).status).toBe(0);
+    // Contrôle complet (CLI) : exige aussi le lecteur OneNote WebAssembly préparé (D-341), copié par `run`.
+    if (existsSync(preparedAccess) && existsSync(join(root, 'build/one/win32-x64'))) expect(run(dir).status).toBe(0);
   });
 
   it('paquet Windows sans runtime sherpa-onnx : refusé (addon .node et module JS exigés), sortie 1', () => {
@@ -219,6 +220,12 @@ describe('D-341 : composants de formats exigés dans un paquet Windows (Java liv
     expect(problems).toContain(ACCESS_ABSENT);
     expect(problems).toContainEqual(expect.stringContaining('resources/java : runtime Java absent'));
     expect(run(win).status).toBe(1);
+    // Paquet Windows complet sauf le lecteur OneNote (non copié) : refusé et nommé.
+    const sansOne = unpacked({ win: true, real: true });
+    prepareSheetjs(join(sansOne, 'resources/sheetjs'));
+    const r = spawnSync(process.execPath, [join(root, 'scripts/check-package.mjs'), sansOne], { encoding: 'utf8' });
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/lecteur OneNote absent du paquet Windows|ONE : composant préparé absent du paquet/);
     expect(inspectUnpacked(unpacked({ real: true }), prints).filter((p) => p.startsWith('access') || p.startsWith('resources/java'))).toEqual([]);
   });
 

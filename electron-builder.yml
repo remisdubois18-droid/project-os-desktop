@@ -108,6 +108,12 @@ win:
     # lecteurs Access et .mpp sans Java installé sur le poste. Exigé par scripts/check-package.mjs dans un paquet Windows.
     - from: build/java/win32-x64
       to: java
+    # Lecteur OneNote WebAssembly (décision D-57, activé par D-341) : module sans import, sources, licences, sonde ;
+    # préparé par scripts/one/build.mjs --target wasm. Exigé par scripts/check-package.mjs dans un paquet Windows.
+    - from: build/one/win32-x64
+      to: one/win32-x64
+      filter:
+        - '**/*'
   # Pas de signature ni d'édition des métadonnées de l'exécutable tant que la politique de
   # distribution n'est pas décidée (permet aussi la construction depuis Linux sans Wine).
   signAndEditExecutable: false
