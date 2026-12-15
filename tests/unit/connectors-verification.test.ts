@@ -240,7 +240,7 @@ describe('CF-V : attribut de vérification et libellé qualifié', () => {
       return { caldavEntries: real.caldavEntries.map((e) => ({ ...e, verification: COMPLETE })) };
     });
     try {
-      const svc = await import('../../src/backend/modules/connectors/service');
+      const svc = await import('../../src/backend/modules/connectors/service-support');
       const served = svc.connectorCatalog();
       const e = served.find((c) => c.id === 'caldav');
       expect(e?.verification).toEqual(COMPLETE); // témoin : l'attribut est bien posé et transmis
