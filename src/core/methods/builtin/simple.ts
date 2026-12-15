@@ -12,6 +12,7 @@
  * 1.8.0 : RAID complet (hypothèses, problèmes) et mise en production avec check-list de bascule (audit, US-035 et US-037, D-335).
  * 1.9.0 : parties prenantes (registre, carte, RACI, plan de communication) et champs de cadrage de la fiche, repris par la note de
  *         cadrage (audit, US-026 FUN-01 et US-027 FUN-04, D-352).
+ * 1.10.0 : mots de la navigation en cinq parties (rubriques du menu du projet, Piloter / Gouverner / Produire), sans autre changement (D-362).
  *
  * Versions 1.4.0 et 1.5.0 : proposées (risques, budget et charge avec échelles et seuils d'exemple ; type
  * « Document » d'exemple) puis RETIRÉES AVANT TOUTE DIFFUSION, en attente d'une décision humaine (registre de
@@ -19,9 +20,9 @@
  * celle-ci sera au moins 1.7.0. Les configurations proposées restent applicables explicitement :
  * `src/core/risks/recommended.ts`, `src/core/finance/recommended.ts`, `src/core/documents/recommended.ts`.
  *
- * Version courante : 1.9.0 (définition autonome dans `simple-1.9.0.ts`) ; la 1.3.0, la 1.6.0, la 1.7.0 et la 1.8.0 restent
- * figées dans leurs fichiers.
+ * Version courante : 1.10.0 (définition autonome dans `simple-1.10.0.ts`) ; la 1.3.0, la 1.6.0, la 1.7.0, la 1.8.0 et la 1.9.0
+ * restent figées dans leurs fichiers.
  */
-import { simpleMethod_1_9_0 } from './simple-1.9.0';
+import { simpleMethod_1_10_0 } from './simple-1.10.0';
 
-export const simpleMethod = simpleMethod_1_9_0;
+export const simpleMethod = simpleMethod_1_10_0;
