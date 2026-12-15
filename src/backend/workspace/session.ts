@@ -119,6 +119,8 @@ export class WorkspaceSession {
   private pending: ChangeNotice[] = [];
   /** Lot atomique ouvert (DATA-01) : transaction de premier niveau tenue entre plusieurs appels. */
   private batchOpen = false;
+  /** D-345 : nettoyages des fichiers écrits pendant le lot ouvert, faits seulement s'il est annulé. */
+  private batchCleanups: (() => void)[] = [];
   private readonly listeners = new Set<(notices: ChangeNotice[]) => void>();
   private readonly services = new Map<string, unknown>();
   private closed = false;
@@ -427,9 +429,11 @@ export class WorkspaceSession {
     } catch (e) {
       this.batchOpen = false;
       this.pending = [];
+      this.batchCleanups = [];
       throw e;
     }
     this.batchOpen = false;
+    this.batchCleanups = [];
     const notices = this.pending;
     this.pending = [];
     if (notices.length > 0) {
@@ -447,7 +451,25 @@ export class WorkspaceSession {
     if (!this.batchOpen) return;
     this.batchOpen = false;
     this.pending = [];
+    const cleanups = this.batchCleanups;
+    this.batchCleanups = [];
     this.db.rollback();
+    // D-345 : fichiers écrits par les appels du lot annulé, retirés après l'annulation de la base (jamais avant).
+    for (const fn of cleanups) {
+      try {
+        fn();
+      } catch {
+        /* un fichier verrouillé reste en place, sans ligne qui le référence */
+      }
+    }
+  }
+
+  /**
+   * D-345 : à appeler par un service qui écrit un fichier pendant un lot ouvert (`inBatch`) ; `fn` le retire si le lot est
+   * annulé, et est oubliée à la validation. Sans lot : sans effet.
+   */
+  onBatchAbort(fn: () => void): void {
+    if (this.batchOpen) this.batchCleanups.push(fn);
   }
 
   /** Nombre cumulé de lignes modifiées par la connexion (SQLite `total_changes()`). */

@@ -5,7 +5,7 @@
 import type { Binding } from '../contracts/api/documents';
 // Forme de comparaison de tout le noyau (`normalizeLabel`) : jamais une seconde règle.
 import { normalizeLabel, plural, stripAccents } from '../domain/text';
-import { isRedactionSource } from './sources';
+import { isListColumnSource, isRedactionSource } from './sources';
 
 /** Emplacement détecté dans un fichier : nom et nature (valeur simple ou liste). */
 export interface SlotShape {
@@ -46,7 +46,7 @@ interface ScalarSource {
  * Un nom est comparable quand sa forme normalisée n'est pas vide et qu'aucune de ses lettres n'a été perdue : `normalizeLabel`
  * ne garde que `a-z` et `0-9` (`идентификатор`, `日本語` donnent une clé vide ; `straße` donne « stra e » ; `øre` donne « re »).
  */
-function comparable(name: string): string | null {
+export function comparable(name: string): string | null {
   const folded = stripAccents(name).replace(/œ/gi, 'oe').replace(/æ/gi, 'ae').toLowerCase();
   // Une lettre ou un chiffre que la normalisation perdrait (autre alphabet, ß, ø, ł…) : nom non comparable. La ponctuation, elle, est réduite.
   if (/(?![a-z0-9])[\p{L}\p{N}]/u.test(folded)) return null;
@@ -59,7 +59,7 @@ function comparable(name: string): string | null {
  * rédiger dans le document » (Doc-B3) n'en a aucun : elle n'est jamais reliée par le nom, seulement choisie.
  */
 function namesOf(source: ScalarSource): string[] {
-  if (isRedactionSource(source.source)) return [];
+  if (isRedactionSource(source.source) || isListColumnSource(source.source)) return [];
   const key = source.source.split('.').at(-1) ?? '';
   const part = source.label.includes(' — ') ? source.label.slice(source.label.lastIndexOf(' — ') + 3) : source.label;
   return [key, part].map(comparable).filter((n): n is string => n !== null);
