@@ -4,7 +4,7 @@
  * (commentaires exclus) des fichiers d'A1, ni dans les libellés des rubriques du registre.
  * Seuls les mots « validés » sont contrôlés : « pack », « jeton », « coffre », « fournisseur » restent proposés (le
  * propriétaire n'a pas tranché), donc ni appliqués ni contrôlés ; les trois libellés de rubrique qui les portent
- * (« Packs d’éléments », « Fournisseurs », « Coffre des secrets ») sont reportés à la « Demande » 2 de la fiche.
+ * (« Packs d’éléments », « Services d’IA », « Coffre à mots de passe ») sont reportés à la « Demande » 2 de la fiche.
  * La liste d'exceptions connues est donc vide ; l'essai échoue si une exception listée n'est plus nécessaire.
  */
 import { describe, expect, it } from 'vitest';

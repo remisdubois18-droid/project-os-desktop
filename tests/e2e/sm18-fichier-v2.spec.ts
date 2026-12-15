@@ -11,7 +11,7 @@ import { checksumOf } from '../../src/backend/util/hash';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { launch, sandbox } from './app';
+import { launch, sandbox, choisirFichier } from './app';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -63,8 +63,7 @@ test('fichier de méthode v2 : texte d’export, aperçu « Ce qui change », im
     const retour = page.getByRole('button', { name: 'Retour aux méthodes' });
     if (await retour.isVisible()) await retour.click();
     await page.getByRole('button', { name: 'Importer un fichier' }).click();
-    await dialog.getByLabel('Fichier du pack').fill(fichier);
-    await dialog.getByRole('button', { name: 'Lire le pack' }).click();
+    await choisirFichier(dialog, fichier, 'open');
   };
 
   // (ii) première version : aperçu avec la note, rien à comparer ; l'import ajoute la version.
@@ -101,7 +100,7 @@ test('fichier de méthode v2 : texte d’export, aperçu « Ce qui change », im
   await expect(dialog).toContainText('porte le nom de la personne qui exporte');
   await expect(dialog).not.toContainText(/aucun nom/i);
   const cible = join(s.root, 'sortie.json');
-  await dialog.getByLabel('Fichier de destination').fill(cible);
+  await choisirFichier(dialog, cible, 'save');
   await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
   await expect(dialog).toBeHidden();
   expect(existsSync(cible)).toBe(true);

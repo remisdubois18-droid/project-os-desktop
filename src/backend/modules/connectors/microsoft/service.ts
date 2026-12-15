@@ -434,7 +434,7 @@ export class MicrosoftService {
     const r = this.active(p.id);
     this.assertMine(r);
     if (!this.secrets.available()) {
-      throw new PosError('UNSUPPORTED', 'Le coffre des secrets de ce poste n’est pas utilisable : la connexion n’est pas ouverte, car les jetons ne sont jamais conservés en clair.');
+      throw new PosError('UNSUPPORTED', 'Le coffre à mots de passe de ce poste n’est pas utilisable : la connexion n’est pas ouverte, car les jetons ne sont jamais conservés en clair.', { vaultMissing: true });
     }
     // Coffre verrouillé : dit avant d'ouvrir quoi que ce soit (l'erreur dédiée invite à déverrouiller).
     try {

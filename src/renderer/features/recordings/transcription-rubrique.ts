@@ -1,5 +1,5 @@
 /**
- * Libellé d'une rubrique du menu, lu dans le registre (A1 : le menu peut renommer « Fournisseurs »). Un texte qui renvoie
+ * Libellé d'une rubrique du menu, lu dans le registre (A1 : le menu peut renommer « Services d’IA »). Un texte qui renvoie
  * à une autre rubrique ne recopie jamais son nom (C2).
  */
 import { workspaceSections } from '../registry';

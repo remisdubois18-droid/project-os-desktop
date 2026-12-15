@@ -20,10 +20,10 @@ test('W3-6 fournisseurs et assistants : essai, accord, refus sans accord, panne,
     await creerEspace(page, s, 'Espace assistants');
     await api(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
 
-    await nav(page, 'Fournisseurs');
-    await expect(page.getByRole('heading', { name: 'Fournisseurs', exact: true })).toBeVisible();
-    await aucuneEntorse(page, 'Fournisseurs');
-    await sansDefilementHorizontal(page, 'Fournisseurs');
+    await nav(page, 'Services d’IA');
+    await expect(page.getByRole('heading', { name: 'Services d’IA', exact: true })).toBeVisible();
+    await aucuneEntorse(page, 'Services d’IA');
+    await sansDefilementHorizontal(page, 'Services d’IA');
 
     // Clavier : « Configurer… » s'atteint par Tab (focus visible), Entrée ouvre, Échap ferme.
     const configurer = page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' });
@@ -78,7 +78,7 @@ test('W3-6 fournisseurs et assistants : essai, accord, refus sans accord, panne,
     await app.close();
     ({ app, page } = await launch(s));
     await petiteFenetre(app);
-    await nav(page, 'Fournisseurs');
+    await nav(page, 'Services d’IA');
     await expect(page.locator('tr[data-provider-config="Ollama (local)"]')).toContainText('Activée');
 
     // Assistant du projet : aperçu des données, envoi ; panne du serveur dite en français.
@@ -105,7 +105,7 @@ test('W3-6 fournisseurs et assistants : essai, accord, refus sans accord, panne,
     await page.locator('[data-proposal="Préparer le budget révisé"]').getByRole('button', { name: 'Rejeter' }).click();
 
     // Retrait : désactivation ; l'onglet « Assistants » disparaît.
-    await nav(page, 'Fournisseurs');
+    await nav(page, 'Services d’IA');
     await page.locator('tr[data-provider-config="Ollama (local)"]').getByRole('button', { name: 'Désactiver' }).click();
     await expect(page.locator('tr[data-provider-config="Ollama (local)"]')).toContainText('Désactivée');
     await nav(page, 'Projets');

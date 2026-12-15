@@ -1,7 +1,7 @@
 /**
  * UC-41, tranche ap-T7 — écran de l'assistant Administration, dans l'application assemblée (serveur simulé local par
  * protocole, aucune clé réelle, aucun réseau extérieur ; statut maximal « intégré (Linux), serveur simulé ») :
- * - modèle de menu « Essentiel » : « Fournisseurs » n'est plus au menu, on l'ouvre par « Toutes les rubriques » ;
+ * - modèle de menu « Essentiel » : « Services d’IA » n'est plus au menu, on l'ouvre par « Toutes les rubriques » ;
  * - accord : le panneau est absent sans accord « Administration » (accord à « Projet » seul), la case « Administration »
  *   existe, non cochée d'avance ; la limite « par poste » est écrite ;
  * - question, aperçu exact (rien n'est envoyé avant la confirmation) : versions publiées, mention fixe des textes de
@@ -53,13 +53,13 @@ test('assistant Administration : accord, Essentiel, question, aperçu, envoi, cl
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace administration');
 
-    // 0. Modèle « Essentiel » : « Fournisseurs » quitte le menu ; on l'ouvre par « Toutes les rubriques ».
+    // 0. Modèle « Essentiel » : « Services d’IA » quitte le menu ; on l'ouvre par « Toutes les rubriques ».
     await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Choisir « Essentiel »' }).click();
-    await expect(nav.getByRole('button', { name: 'Fournisseurs', exact: true })).toHaveCount(0);
+    await expect(nav.getByRole('button', { name: 'Services d’IA', exact: true })).toHaveCount(0);
     const openProviders = async () => {
       await nav.getByRole('button', { name: 'Toutes les rubriques', exact: true }).click();
       await page.locator('.all-sections-row[data-section="providers"]').getByRole('button', { name: 'Ouvrir' }).click();
-      await expect(page.getByRole('heading', { name: 'Fournisseurs', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Services d’IA', exact: true })).toBeVisible();
     };
     await openProviders();
 

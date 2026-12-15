@@ -7,7 +7,7 @@
  * 4. « Enregistrer comme version 2 » : V1 et V2 listées ; le fichier de V2 porte le nouveau texte, V1 intacte.
  * 5. Classeur : la cellule à formule reste verrouillée avec son motif ; une valeur modifiée. Panne : une version concurrente
  *    arrive pendant la saisie → refus, brouillon gardé, « Comparer et fusionner » absent (réservé au DOCX) ; reprise en V3.
- * 6. « Formats pris en charge » : XLSX et PPTX « partiellement pris en charge », « Aucun écart bloquant ».
+ * 6. « Types de fichiers lus » : XLSX et PPTX « partiellement pris en charge », « Aucun écart bloquant ».
  * 7. Fermer puis rouvrir l'application : la V2 de la présentation est retrouvée et relue.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -155,8 +155,8 @@ test('fichiers reçus : présentation et classeur corrigés dans Project OS, per
   expect(readZipPart(afterXlsx.versions[1]!.absolutePath, 'xl/worksheets/sheet2.xml')).toContain('<v>1500</v>');
   await sheetEditor.getByRole('button', { name: 'Fermer', exact: true }).click();
 
-  // 6. « Formats pris en charge » : XLSX et PPTX partiellement pris en charge ; aucun écart bloquant.
-  await nav.getByRole('button', { name: 'Formats pris en charge', exact: true }).click();
+  // 6. « Types de fichiers lus » : XLSX et PPTX partiellement pris en charge ; aucun écart bloquant.
+  await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
   for (const format of ['xlsx', 'pptx']) {
     const edit = page.locator(`.documents-formats-table tr[data-format="${format}"][data-module="documents"] td[data-operation="edit"]`);
     await expect(edit.locator('.badge')).toHaveText('partiellement pris en charge');
