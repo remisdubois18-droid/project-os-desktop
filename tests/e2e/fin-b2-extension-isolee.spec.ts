@@ -17,7 +17,7 @@ import { join, resolve } from 'node:path';
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
-import { sandbox } from './app';
+import { sandbox, autoriserExtensionsNonSignees } from './app';
 import { launchIsolated } from './helpers/fin-b2-lancement';
 import { rubrique } from './helpers/espaces';
 
@@ -74,6 +74,8 @@ test('UC-38 : extension à code isolé — installation, accord, exécution, ref
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+    await autoriserExtensionsNonSignees(page);
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Extensions isolées');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet accordé', methodKey: 'builtin.simple' });
     const neighbour = await api<{ id: string }>(page, 'projects.create', { name: 'Projet voisin', methodKey: 'builtin.simple' });

@@ -16,7 +16,8 @@
  * sort jamais du registre (`spec` va tel quel à `send`) ; une trace ne garde que le texte fixe `kept`, jamais le message
  * du fournisseur, la question ni la réponse.
  *
- * Données choisies par l'administrateur (tranche T15) : pour l'assistant Projet, les classes cochées dans le réglage
+ * Données choisies par l'administrateur (tranche T15) : pour l'assistant Projet (et « Tous les projets », D-354, qui n'en
+ * reprend que les textes longs et les montants), les classes cochées dans le réglage
  * (`data-classes.ts`) sont lues à chaque aperçu et à chaque envoi ; une classe cochée que l'accord de la connexion ne
  * couvre pas refuse la demande avant toute lecture de donnée et avant tout réseau ; les classes entrent dans l'empreinte
  * (un réglage changé depuis l'aperçu refuse l'envoi) ; le réglage, l'accord général et l'accord par classe sont **relus
@@ -37,6 +38,7 @@ import { keptFailureText, readAnswer } from './answer';
 import { contextBuilder, type AskContext, type ContextCall } from './contexts';
 import { ADMIN_SYSTEM } from './contexts/admin';
 import { MEETING_SUMMARY_SYSTEM } from './contexts/meeting';
+import { PORTFOLIO_SYSTEM } from './contexts/portfolio';
 import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service-support';
 import { AnswerStore, ANSWER_NOT_KEPT, ANSWERS_PICK_ACCOUNT } from './answers';
@@ -48,6 +50,7 @@ import { DATA_CLASS_ASSISTANT, DataClassStore, SETTING_CHANGED_DURING_SEND, type
 import type { Proposal } from '../../../core/contracts/entities';
 import { askProposalExcerpt, readAskProposals, type AskProposalDraft } from '../../../core/providers/ask-proposals';
 import { plural } from '../../../core/domain/text';
+import { toIsoDate } from '../../../core/domain/dates';
 
 export const ASK_PICK_ACCOUNT = ANSWERS_PICK_ACCOUNT;
 export const ASK_IN_FLIGHT = 'Une demande est déjà en cours.';
@@ -61,9 +64,18 @@ const NOT_KEPT = 'aucune réponse gardée';
 const RUNS_MAX = 200;
 
 /** Consigne système fixe de chaque assistant. */
-const SYSTEMS: Readonly<Record<AskAssistantKind, string>> = { project: PROJECT_SYSTEM, administration: ADMIN_SYSTEM, 'meeting-summary': MEETING_SUMMARY_SYSTEM };
-/** Projet de la demande ; `null` pour l'Administration (l'espace). */
-const projectIdOf = (p: AskInput): string | null => (p.assistant === 'administration' ? null : p.projectId);
+const SYSTEMS: Readonly<Record<AskAssistantKind, string>> = { project: PROJECT_SYSTEM, administration: ADMIN_SYSTEM, 'meeting-summary': MEETING_SUMMARY_SYSTEM, portfolio: PORTFOLIO_SYSTEM };
+/** Projet de la demande ; `null` pour l'Administration et « Tous les projets » (l'espace). */
+const projectIdOf = (p: AskInput): string | null => ('projectId' in p ? p.projectId : null);
+/**
+ * Assistants dont le contexte suit le réglage des données (T15) : le Projet, et « Tous les projets » (D-354 : extraits de
+ * textes longs et montants seulement si leurs classes sont cochées et couvertes par l'accord de la connexion).
+ */
+const usesClasses = (assistant: string): boolean => assistant === DATA_CLASS_ASSISTANT || assistant === 'portfolio';
+/** Classes du réglage qui concernent cet assistant : toutes pour le Projet ; textes longs et montants pour « Tous les projets » (aucun champ personne n'y part). */
+const PORTFOLIO_CLASSES: readonly DataClassKey[] = ['project.long-text', 'project.amounts'];
+const classesFor = (assistant: string, setting: readonly DataClassKey[]): DataClassKey[] =>
+  !usesClasses(assistant) ? [] : assistant === 'portfolio' ? setting.filter((k) => PORTFOLIO_CLASSES.includes(k)) : [...setting];
 type AskRunFilter = { projectId?: string | undefined; configId?: string | undefined; assistant?: string | undefined };
 
 /** Ligne de `provider_runs` d'une demande, avec le libellé de sa connexion. */
@@ -171,21 +183,21 @@ export class AskService {
     else checkPreviewConsent(conn.consent, { assistant: p.assistant, task: p.task });
     // Classes cochées par l'administrateur (T15), pour le seul assistant Projet : l'accord de la connexion doit les
     // couvrir toutes, avant toute lecture de donnée ; sinon refus (jamais un envoi réduit en silence).
-    const classes = p.assistant === DATA_CLASS_ASSISTANT ? this.dataClasses.setting().classes : [];
+    const classes = classesFor(p.assistant, this.dataClasses.setting().classes);
     this.dataClasses.check(accordTarget(conn), classes);
-    const context = await contextBuilder(p.assistant).build(p, this.call as unknown as ContextCall, { ...(token ? { token } : {}), classes });
+    const context = await contextBuilder(p.assistant).build(p, this.call as unknown as ContextCall, { ...(token ? { token } : {}), classes, today: toIsoDate(new Date(this.session.clockNow())) });
     // Masquage avant l'envoi (chantier IA-ANON, étape 1) : pour une connexion hors du poste, le texte entier (données et
     // question) part sous étiquettes ; les références citées et les balises restent. La table n'est jamais gardée : elle
     // est recalculée à l'envoi (étiquettes déterministes). L'Administration envoie des clés et des libellés de méthode
     // **et la question libre de la personne** : seule la question est masquée (relance 2 ; le paquet de méthode est de la
     // structure, comme pour la formule et le remplissage), sans projet (noms de la liste des personnes et des comptes,
     // courriels, téléphones, adresses, IBAN, montants avec devise).
-    const masked = await maskIfOutside(this.session, this.call as unknown as ContextCall, { sendsOutside: conn.sendsOutside, projectId: projectIdOf(p) }, context.text, context.entries.map((e) => `[${e.ref}]`), { questionOnly: p.assistant === 'administration' });
+    const masked = await maskIfOutside(this.session, this.call as unknown as ContextCall, { sendsOutside: conn.sendsOutside, projectId: context.projectIds ?? projectIdOf(p) }, context.text, context.entries.map((e) => `[${e.ref}]`), { questionOnly: p.assistant === 'administration' });
     const built = this.ledger.chatRequest(conn, { system: SYSTEMS[p.assistant], messages: [{ role: 'user', content: masked ? masked.text : context.text }], maxTokens: conn.maxTokens });
     const retention = retentionNotice(built.shown.body, conn.sendsOutside);
     const definition = ASK_ASSISTANTS.find((a) => a.kind === p.assistant)!;
     const taskKinds = askTask(p.task)!.kinds;
-    const fingerprint = checksumOf({ config: [conn.configId, conn.rev], url: built.shown.url, body: built.shown.body, projectId: projectIdOf(p), task: p.task, ...(p.assistant === DATA_CLASS_ASSISTANT ? { classes } : {}) });
+    const fingerprint = checksumOf({ config: [conn.configId, conn.rev], url: built.shown.url, body: built.shown.body, projectId: projectIdOf(p), task: p.task, ...(usesClasses(p.assistant) ? { classes } : {}) });
     const preview: AskPreview = {
       config: { id: conn.configId, label: conn.label, providerLabel: conn.providerLabel, model: conn.model, destination: conn.destination, sendsOutside: conn.sendsOutside },
       assistant: { kind: p.assistant, label: definition.label },
@@ -251,7 +263,7 @@ export class AskService {
       sent_sha256: sha256(body),
       usage: null,
       // Résumé d'historique d'un échec : les classes du réglage jointes à cet envoi y sont nommées (assistant Projet).
-      labels: { assistant: preview.assistant.label, config: conn.label, nothingKept: p.assistant === DATA_CLASS_ASSISTANT ? `${NOT_KEPT} ; ${classesSentLabel(context.classes ?? [])}` : NOT_KEPT },
+      labels: { assistant: preview.assistant.label, config: conn.label, nothingKept: usesClasses(p.assistant) ? `${NOT_KEPT} ; ${classesSentLabel(context.classes ?? [])}` : NOT_KEPT },
     };
     const fail = (raw: AssistantError, usage: string | null = null): AskResult => {
       const { shown } = this.ledger.recordFailedRun({ ...base, usage }, raw);
@@ -262,11 +274,11 @@ export class AskService {
     // attendu des lectures. Connexion, accord général, réglage et accord par classe sont relus ici, sans aucune attente
     // jusqu'à l'appel du registre : un réglage qui n'est plus celui du contexte (classe décochée, ou cochée en plus), ou
     // un accord qui ne le couvre plus, et rien ne part.
-    if (p.assistant === DATA_CLASS_ASSISTANT) {
+    if (usesClasses(p.assistant)) {
       const fresh = this.ledger.connection(conn.configId);
       checkConsent(fresh.consent, { assistant: p.assistant, task: p.task });
       const sentClasses = context.classes ?? [];
-      if (!this.ledger.unchanged(conn) || !sameClasses(this.dataClasses.setting().classes, sentClasses)) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
+      if (!this.ledger.unchanged(conn) || !sameClasses(classesFor(p.assistant, this.dataClasses.setting().classes), sentClasses)) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
       this.dataClasses.check(accordTarget(fresh), sentClasses);
     }
 
@@ -390,7 +402,7 @@ export class AskService {
             warnings: JSON.stringify(keptWarnings),
             usage,
           });
-          if (p.assistant === DATA_CLASS_ASSISTANT) this.session.db.run('UPDATE provider_runs SET classes = ? WHERE id = ?', JSON.stringify(DATA_CLASS_KEYS.filter((k) => applied.includes(k))), runId);
+          if (usesClasses(p.assistant)) this.session.db.run('UPDATE provider_runs SET classes = ? WHERE id = ?', JSON.stringify(DATA_CLASS_KEYS.filter((k) => applied.includes(k))), runId);
         });
       if (changes.drafts.length) {
         const label = `Assistant IA (${conn.providerLabel}, modèle ${conn.model})`;

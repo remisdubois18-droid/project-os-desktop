@@ -33,7 +33,8 @@ const current = (assistants: string[], kinds: string[]): StoredConsent => ({ ...
 
 describe('genres de données à clé stable', () => {
   it('liste figée des clés de T0 (une clé n’est jamais retirée ni réutilisée) et un libellé par clé', () => {
-    expect([...DATA_KINDS]).toEqual(['meeting.text', 'meeting.transcription', 'instructions.fixed', 'project.summary', 'project.items', 'methods.published']);
+    // D-354 : `portfolio.projects` et `portfolio.found` ajoutés en fin (assistant « Tous les projets »).
+    expect([...DATA_KINDS]).toEqual(['meeting.text', 'meeting.transcription', 'instructions.fixed', 'project.summary', 'project.items', 'methods.published', 'portfolio.projects', 'portfolio.found']);
     expect(Object.keys(DATA_KIND_LABELS).sort()).toEqual([...DATA_KINDS].sort());
     for (const k of DATA_KINDS) expect(DATA_KIND_LABELS[k].trim().length, k).toBeGreaterThan(0);
   });
@@ -143,8 +144,9 @@ describe('tranche T3 : checkConsent, checkPreviewConsent, genres écrits par pro
     }
   };
 
-  it('assistants et genres d’un accord : quatre assistants connus ; genres de toutes les tâches et sources, ordre de DATA_KINDS', () => {
-    expect([...CONSENT_ASSISTANTS].sort()).toEqual(['administration', 'meeting-actions', 'meeting-summary', 'project']);
+  it('assistants et genres d’un accord : cinq assistants connus ; genres de toutes les tâches et sources, ordre de DATA_KINDS', () => {
+    expect([...CONSENT_ASSISTANTS].sort()).toEqual(['administration', 'meeting-actions', 'meeting-summary', 'portfolio', 'project']);
+    expect(assistantConsentKinds('portfolio')).toEqual(['instructions.fixed', 'portfolio.projects', 'portfolio.found']);
     expect(assistantConsentKinds('meeting-actions')).toEqual(['meeting.text', 'meeting.transcription', 'instructions.fixed']);
     expect(assistantConsentKinds('project')).toEqual(['instructions.fixed', 'project.summary', 'project.items']);
     expect(assistantConsentKinds('administration')).toEqual(['instructions.fixed', 'methods.published']);

@@ -216,7 +216,7 @@ describe('migration providers.0008_runs_classes : une base d’avant reste lisib
         'd'.repeat(64),
       );
       const before = legacy.all<Record<string, unknown>>('SELECT * FROM provider_runs ORDER BY id');
-      expect(migrate(legacy, modules(), '0.0.0-test', AT)).toEqual(['providers.0008_runs_classes']);
+      expect(migrate(legacy, modules(), '0.0.0-test', AT)).toEqual(['providers.0008_runs_classes', 'providers.0009_verifications']);
       const after = legacy.all<Record<string, unknown>>('SELECT * FROM provider_runs AS apres ORDER BY id');
       expect(after).toHaveLength(1);
       const { classes, ...rest } = after[0]!;

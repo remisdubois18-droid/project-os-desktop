@@ -9,7 +9,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { codeExtensionsDisabledMessage } from '../../src/core/extensions/platform';
 import { buildCodeExtension, buildExtension, neutralDocx, publisherKey } from '../fixtures/extensions/builder';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, shot, autoriserExtensionsNonSignees } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { api, aucuneEntorse, creerEspace, focusVisible, nav, petiteFenetre, sansDefilementHorizontal, stubOpenDialog } from './w3-6-aide';
 
@@ -21,6 +21,7 @@ test('W3-6 extensions : installer, accorder, retirer, au clavier, 1366 × 768, a
   let { app, page } = await launch(s);
   await petiteFenetre(app);
   await creerEspace(page, s, 'Espace extensions');
+  await autoriserExtensionsNonSignees(page);
   await api<{ id: string }>(page, 'projects.create', { name: 'Projet témoin', methodKey: 'builtin.simple' });
 
   await nav(page, 'Extensions');

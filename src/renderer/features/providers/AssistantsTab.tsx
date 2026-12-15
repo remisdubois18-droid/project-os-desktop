@@ -37,7 +37,7 @@ export function assistantProposalAlerts(p: Proposal, ctx: ProjectContext, pendin
 
 const MEETING_ACTIONS = 'meeting-actions';
 const PROJECT_ASSISTANT = 'project';
-const ASSISTANT_NAMES: Record<string, string> = { 'meeting-actions': 'Réunion — actions', project: 'Projet', administration: 'Administration' };
+const ASSISTANT_NAMES: Record<string, string> = { 'meeting-actions': 'Réunion — actions', project: 'Projet', administration: 'Administration', 'meeting-summary': 'Réunion — résumé', portfolio: 'Tous les projets' };
 
 /** Connexions d'assistant activées dont l'accord nomme « Réunion — actions » (accord ancien sans liste compris). */
 export function meetingActionsConnections(configs: readonly ProviderConfig[]): ProviderConfig[] {

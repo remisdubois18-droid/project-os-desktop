@@ -7,7 +7,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { EXT_ID, buildExtension, neutralDocx } from '../fixtures/extensions/builder';
-import { launch, sandbox } from './app';
+import { launch, sandbox, autoriserExtensionsNonSignees } from './app';
 import { rubrique } from './helpers/espaces';
 
 const nav = (page: Page, name: string) => rubrique(page, name);
@@ -34,6 +34,8 @@ test('origine « extension » visible dans les méthodes, l’assistant de proje
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  await autoriserExtensionsNonSignees(page);
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Origines');
 
   // Installation confirmée par l'API (le parcours d'installation à l'écran est couvert par extensions.spec.ts).
