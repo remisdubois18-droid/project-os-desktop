@@ -2,7 +2,7 @@
  * D-352 (audit du 2026-12-11, US-026 FUN-01 et US-027 FUN-04), par l'API réelle du produit, sur les méthodes fournies courantes
  * (aucune méthode d'essai) :
  *  - les blocs de modules des deux méthodes passent le contrôle des modules installés (`methods.validate`) ;
- *  - Méthode simple 1.9.0 et Méthode par phases 1.7.0 : une partie prenante cotée et une communication prévue se créent ;
+ *  - Méthode simple et Méthode par phases courantes (1.10.0 et 1.8.0 depuis D-362, mêmes types que 1.9.0 et 1.7.0) : une partie prenante cotée et une communication prévue se créent ;
  *  - Méthode par phases 1.7.0 : un marché, une commande et une facture comptent dans `procurement.summary` ; une campagne de
  *    recette compte une exécution réussie, une en échec et l'anomalie qui en découle ;
  *  - la note de cadrage générée pour un projet dont la fiche est remplie ne porte aucune « [Valeur absente : …] » ni section
@@ -70,8 +70,8 @@ describe('D-352 — modules des méthodes fournies courantes', () => {
   });
 
   for (const [label, key, version] of [
-    ['Méthode simple', 'builtin.simple', '1.9.0'],
-    ['Méthode par phases', 'builtin.phases', '1.7.0'],
+    ['Méthode simple', 'builtin.simple', '1.10.0'],
+    ['Méthode par phases', 'builtin.phases', '1.8.0'],
   ] as const) {
     it(`${label} : projet neuf en ${version}, partie prenante et communication prévue, note de cadrage complète`, async () => {
       const p = await app.call('projects.create', { name: 'Demandes', code: 'DEM', methodKey: key, fields: { ...CADRAGE, chef_projet: 'Camille Exemple' } });
