@@ -14,7 +14,7 @@ import { readBoundedFile } from '../../util/bounded-file';
 import { runExternal } from '../../util/external-process';
 import { sha256 } from '../../util/hash';
 import { buildOneIsolationPlan, inspectOneSandbox, isSandboxExecFailure, isSandboxSetupFailure, locateOneSandbox, oneSandboxMissingMessage, type OneSandboxMode, type OneSandboxRuntime } from '../../util/one-isolation';
-import type { PreparedPieceContent } from './service';
+import type { PreparedPieceContent } from './service-support';
 import { ONE_WASM_FILE, oneWasmModuleProblem, runOneWasm } from '../../util/one-wasm-host';
 import { plural } from '../../../core/domain/text';
 

@@ -244,6 +244,12 @@ interface Entree {
 const cercle = (c: Entree['cercle'], mots: Mot[], fichiers: string[]): [string, Entree][] => fichiers.map((f) => [f, { cercle: c, mots }]);
 
 /** Fichiers de « Fichiers attribués » (identique à la fiche : un autre essai plus bas le lit) et fichiers lus sans être modifiés. */
+/** Fichiers de service découpés par sous-domaine (US-053, D-343) : le fichier de la fiche → les fichiers qui portent son texte. */
+const DECOUPES = new Map<string, string[]>([
+  ['src/backend/modules/documents/service.ts', ['service', 'service-base', 'service-templates', 'service-rendering', 'service-versions', 'service-sync', 'service-native', 'service-reuse', 'service-support', 'copy-io'].map((f) => `src/backend/modules/documents/${f}.ts`)],
+]);
+const decoupe = (f: string): string[] => DECOUPES.get(f) ?? [f];
+
 const PERIMETRE = new Map<string, Entree>([
   ...cercle(1, MOTS_BASE, [
     'src/core/domain/workflow.ts',
@@ -293,7 +299,7 @@ const PERIMETRE = new Map<string, Entree>([
     'src/renderer/features/backup/BackupPage.tsx',
     'src/renderer/features/backup/common.tsx',
     'src/core/documents/sources.ts',
-    'src/backend/modules/documents/service.ts',
+    ...decoupe('src/backend/modules/documents/service.ts'),
     'src/renderer/features/documents/TemplateView.tsx',
     'src/renderer/features/documents/DocumentView.tsx',
     'src/core/meetings/minutes-docx.ts',
@@ -447,7 +453,7 @@ describe('extracteur de texte visible (auto-essai)', () => {
 
 describe('périmètre : identique à « Fichiers attribués » de la fiche', () => {
   const section = fiche.slice(fiche.indexOf('## Fichiers attribués'), fiche.indexOf('**Lus sans être modifiés'));
-  const attribues = new Set([...section.matchAll(/`(src\/[^`]+\.(?:ts|tsx))`/g)].map((m) => m[1]!).filter((f) => !RETIRES.has(f)).map((f) => DEPLACES.get(f) ?? f));
+  const attribues = new Set([...section.matchAll(/`(src\/[^`]+\.(?:ts|tsx))`/g)].map((m) => m[1]!).filter((f) => !RETIRES.has(f)).map((f) => DEPLACES.get(f) ?? f).flatMap(decoupe));
 
   it('chaque fichier de code attribué est dans la table, et la table n’en contient pas d’autre (hors fichiers lus)', () => {
     const table = [...PERIMETRE.entries()].filter(([, e]) => e.cercle !== 'lecture').map(([f]) => f);
