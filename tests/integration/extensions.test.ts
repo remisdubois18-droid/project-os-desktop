@@ -27,6 +27,7 @@ beforeEach(async () => {
   app = env.makeApp();
   ws = join(env.workspacesDir, 'espace');
   await app.call('workspace.create', { directory: ws, name: 'Espace' });
+  await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
 });
 afterEach(() => env.cleanup());
 
@@ -256,6 +257,7 @@ describe('création d’une extension depuis l’espace (partage)', () => {
 
     await app.call('workspace.close');
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre' });
+    await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
     const { inspection } = await install(target);
     expect(inspection.contributions[1]!.template!.identifying).toEqual([]);
     const source = (await app.call('methods.list')).find((m) => m.key === 'partage.suivi')!;
@@ -578,6 +580,7 @@ describe('relance 4 du moment C', () => {
     expect(again.manifest.contributions[0]!.id).toBe(id);
     await app.call('workspace.close');
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre' });
+    await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
     const inspection = await app.call('extensions.inspect', { path: created.path });
     expect(inspection.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
     expect(inspection.installable).toBe(true);
@@ -770,6 +773,7 @@ describe('relance 5 du moment C', () => {
     expect(ids).toEqual([bounded(a), `${bounded(a).slice(0, 78)}-2`]);
     await app.call('workspace.close');
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'collision'), name: 'Collision' });
+    await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
     const inspection = await app.call('extensions.inspect', { path: created.path });
     expect(inspection.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
     expect(inspection.installable).toBe(true);
@@ -802,6 +806,7 @@ describe('relance 5 du moment C', () => {
     // À l'installation, le plan invite à relire le contenu visible du modèle ajouté.
     await app.call('workspace.close');
     await app.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre' });
+    await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
     const inspection = await app.call('extensions.inspect', { path: file('meta.posext') });
     const tplLine = inspection.contributions.find((c) => c.kind === 'template')!;
     expect(tplLine.message).toMatch(/Relisez son contenu visible \(texte, noms, logos, images\) : il est copié tel quel/);
