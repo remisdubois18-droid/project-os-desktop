@@ -1,0 +1,165 @@
+/**
+ * Planning d'un projet → XML de projet de Microsoft Project (MSPDI ; D-337, suite de D-323, D-329 et D-333 ; UC-16, UC-19, UC-21) : noyau pur, sans
+ * base ni horloge. Construit le modèle écrit par `mspdiXml` à partir de ce que montre le Gantt : mêmes éléments (types de la vue), même arbre
+ * (`buildWbsTree`, barre d'un parent calculée par `computeWbsRollups`), mêmes dates (`planningSpan`), mêmes dépendances (`depends_on` d'un même projet,
+ * type et décalage), avancement réel saisi (D-333) et, si une référence est choisie, ses dates (`referenceSpans`, D-329) en référence n° 0.
+ *
+ * Choix (réversibles) :
+ * - une tâche feuille non commencée porte une contrainte « Ne pas commencer avant » sa date écrite : Microsoft Project replanifie à l'ouverture, la
+ *   contrainte garde chaque tâche où elle est (règle « seulement repousser » du recalcul de Project OS) ; une tâche commencée suit son réel ;
+ * - durée en jours de travail du calendrier de l'équipe, comptée en jours de 8 h (calendrier « Standard » de Microsoft Project) ; sans calendrier lu,
+ *   aucune durée (Microsoft Project la déduit du début et de la fin) ;
+ * - tâche annulée : écrite inactive (`Active` 0) ; un parent n'a ni pourcentage ni réel propres (Microsoft Project les calcule) ;
+ * - ressource : la personne en charge (rôle « responsable ») ; le numéro hiérarchique est recalculé dans l'ordre du Gantt.
+ * Non écrit : calendriers des personnes, charge, coûts, liens vers un autre projet (comptés), notes.
+ */
+import type { Item, Link } from '../contracts/entities';
+import type { MethodDefinition } from '../contracts/method';
+import { isMilestoneType } from '../domain/link-timing';
+import { stateCategory } from '../domain/method-model';
+import type { ReferenceSpan } from '../domain/reference-spans';
+import { computeWbsRollups } from '../domain/wbs-rollup';
+import { buildWbsTree, type WbsNode } from '../domain/wbs-tree';
+import { planningSpan } from '../domain/workday-spans';
+import { countWorkdays, type WorkCalendar } from '../domain/workdays';
+import { DEPENDENCY_KIND } from '../portfolio/dependencies';
+import { assigneeOf } from '../reminders/work';
+import type { MspdiResource } from '../imports/mspdi';
+import type { MspdiWriteTask } from './mspdi-writer';
+
+export interface PlanningExportInput {
+  def: MethodDefinition;
+  /** Éléments du Planning (types de la vue), non supprimés. */
+  viewItems: readonly Item[];
+  /** Tous les éléments du projet (un parent hors de la vue n'est pas un parent du planning). */
+  projectItems: readonly Item[];
+  links: readonly Link[];
+  /** Jours de l'équipe ; `null` : non lus (aucune durée écrite). */
+  calendar: WorkCalendar | null;
+  /** Dates de la référence choisie par élément (`referenceSpans`) ; `null` : aucune référence écrite. */
+  reference: ReadonlyMap<string, ReferenceSpan> | null;
+}
+
+export interface PlanningExport {
+  tasks: MspdiWriteTask[];
+  resources: MspdiResource[];
+  /** Début du projet : la date la plus tôt du planning ; `null` sans tâche datée. */
+  startDate: string | null;
+  /** Éléments de la vue sans date (non écrits). */
+  unplanned: number;
+  /** Dépendances écrites, et ignorées (vers un autre projet ou un élément non écrit). */
+  links: number;
+  ignoredLinks: number;
+  /** Tâches écrites avec des dates de référence. */
+  withReference: number;
+}
+
+const refNumber = (ref: string): number => {
+  const m = /(\d+)\s*$/.exec(ref);
+  return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
+};
+const byRef = (x: Item, y: Item) => refNumber(x.ref) - refNumber(y.ref) || (x.ref < y.ref ? -1 : x.ref > y.ref ? 1 : 0);
+
+export function planningToMspdi(a: PlanningExportInput): PlanningExport {
+  const viewIds = new Set(a.viewItems.map((i) => i.id));
+  const tree = buildWbsTree(a.viewItems, { outsideIds: new Set(a.projectItems.filter((i) => !viewIds.has(i.id)).map((i) => i.id)) });
+  const roll = computeWbsRollups(a.def, tree.roots);
+  type Row = { item: Item; level: number; outline: string; start: string; end: string; summary: boolean; milestone: boolean };
+  const rows: Row[] = [];
+  let unplanned = 0;
+  const walk = (nodes: readonly WbsNode<Item>[], level: number, prefix: string) => {
+    let k = 0;
+    for (const n of [...nodes].sort((x, y) => byRef(x.item, y.item))) {
+      const hasKids = n.children.length > 0;
+      const computed = hasKids ? roll.byId.get(n.item.id)?.dates : undefined;
+      const span = computed ? { start: computed.start, end: computed.end } : planningSpan(a.def, n.item);
+      if (!span) {
+        // Sans période (ni propre ni calculée) : non écrit ; ses sous-éléments datés restent au niveau du parent écrit le plus proche (comme le Gantt).
+        unplanned += 1;
+        walk(n.children, level, prefix);
+        continue;
+      }
+      k += 1;
+      const outline = prefix ? `${prefix}.${k}` : String(k);
+      const milestone = !hasKids && isMilestoneType(a.def, n.item.typeKey);
+      rows.push({ item: n.item, level, outline, start: milestone ? span.end : span.start, end: span.end, summary: hasKids, milestone });
+      if (hasKids) walk(n.children, level + 1, outline);
+    }
+  };
+  walk(tree.roots, 1, '');
+
+  const uidOf = new Map(rows.map((r, i) => [r.item.id, String(i + 1)]));
+  const preds = new Map<string, { uid: string; type: string; lagDays?: number }[]>();
+  let links = 0;
+  let ignoredLinks = 0;
+  const seen = new Set<string>();
+  for (const l of a.links) {
+    if (l.kind !== DEPENDENCY_KIND) continue;
+    // `fromId` dépend de `toId` : `toId` est le prédécesseur.
+    const pred = uidOf.get(l.toId);
+    const succ = uidOf.get(l.fromId);
+    const key = `${l.toId}\u0000${l.fromId}`;
+    if (!pred || !succ || seen.has(key)) {
+      ignoredLinks += 1;
+      continue;
+    }
+    seen.add(key);
+    links += 1;
+    preds.set(l.fromId, [...(preds.get(l.fromId) ?? []), { uid: pred, type: (l.dependencyType ?? 'fs').toUpperCase(), ...(l.lagDays ? { lagDays: l.lagDays } : {}) }]);
+  }
+
+  const resources: MspdiResource[] = [];
+  const resourceOf = new Map<string, string>();
+  let withReference = 0;
+  const tasks: MspdiWriteTask[] = rows.map((r, i) => {
+    const item = r.item;
+    const cancelled = stateCategory(a.def, item.typeKey, item.state) === 'cancelled';
+    // Durée en heures de travail (8 h par jour ouvré du calendrier du projet) ; jalon : 0 ; sans calendrier lisible : non écrite.
+    const hoursOf = (start: string, end: string): number | null => {
+      if (r.milestone) return 0;
+      if (!a.calendar) return null;
+      try {
+        return Math.max(1, countWorkdays(a.calendar, start, end)) * 8;
+      } catch {
+        return null;
+      }
+    };
+    const durationHours = hoursOf(r.start, r.end);
+    const assignee = r.summary ? null : assigneeOf(a.def, item);
+    if (assignee && !resourceOf.has(assignee)) {
+      const uid = String(resources.length + 1);
+      resourceOf.set(assignee, uid);
+      resources.push({ uid, id: uid, name: assignee, initials: '', group: '', email: '' });
+    }
+    const ref = a.reference?.get(item.id);
+    const span = ref && ref !== 'absent' ? ref : null;
+    if (span) withReference += 1;
+    const actualStart = r.summary ? null : (item.actualStart ?? null);
+    return {
+      uid: String(i + 1),
+      id: String(i + 1),
+      name: item.title || item.ref,
+      outlineLevel: r.level,
+      outlineNumber: r.outline,
+      wbs: r.outline,
+      start: r.start,
+      finish: r.end,
+      durationHours,
+      milestone: r.milestone,
+      summary: r.summary,
+      percentComplete: r.summary ? null : (item.percentComplete ?? 0),
+      notes: '',
+      predecessors: preds.get(item.id) ?? [],
+      resourceNames: assignee ? [assignee] : [],
+      actualStart,
+      actualFinish: r.summary ? null : (item.actualEnd ?? null),
+      baselineStart: span ? (r.milestone ? span.end : span.start) : null,
+      baselineFinish: span ? span.end : null,
+      baselineDurationHours: span ? hoursOf(span.start, span.end) : null,
+      constraintStart: r.summary || actualStart ? null : r.start,
+      ...(cancelled ? { inactive: true } : {}),
+    };
+  });
+  const startDate = rows.reduce<string | null>((m, r) => (m === null || r.start < m ? r.start : m), null);
+  return { tasks, resources, startDate, unplanned, links, ignoredLinks, withReference };
+}

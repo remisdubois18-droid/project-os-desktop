@@ -142,6 +142,42 @@ export class BaselineService {
   }
 
   /**
+   * Référence reprise d'un planning importé (D-337, `imports.execute` avec `keepProgress`) : l'état actuel du projet, où les éléments de `spans` portent
+   * les dates de référence du fichier (début sur le rôle « début », fin sur le rôle « échéance », une seule date sur le rôle « date »). Rien n'est
+   * enregistré (rend `null`) si la référence la plus récente a déjà ces dates pour tous ces éléments : réimporter le même fichier n'empile pas de
+   * références. Même chemin d'écriture que la capture (`insert`) ; aucun journal propre.
+   */
+  captureWithSpans(params: { projectId: string; label: string; spans: ReadonlyMap<string, { start: string; end: string }>; correlationId?: string | undefined }): Baseline | null {
+    return this.s.tx(() => {
+      const project = this.s.projects.get(params.projectId);
+      this.s.projects.assertWritable(project);
+      this.s.authorizeServiceWrite('capture', 'baselines.capture', { projectId: project.id });
+      const def = this.s.projects.methodOf(project);
+      const items = snapshotItems(def, this.s.items.list({ projectId: project.id })).map((b) => {
+        const span = params.spans.get(b.id);
+        if (!span) return b;
+        const roles = findType(def, b.typeKey)?.roles ?? {};
+        return {
+          ...b,
+          start: roles.start ? span.start : roles.date ? span.end : b.start,
+          due: roles.due ? span.end : roles.date ? span.end : b.due,
+        };
+      });
+      const latest = this.s.db.get<BaselineRow>('SELECT * FROM project_baselines WHERE project_id = ? ORDER BY number DESC LIMIT 1', project.id);
+      if (latest) {
+        const before = new Map(parseJson<{ items: BaselineItem[] }>(latest.snapshot, { items: [] }).items.map((b) => [b.id, b]));
+        const same = items.filter((b) => params.spans.has(b.id)).every((b) => before.get(b.id)?.start === b.start && before.get(b.id)?.due === b.due);
+        if (same) return null;
+      }
+      const milestones = def.phases.length > 0 ? snapshotMilestones(this.s.phases.overview(project.id).phases) : [];
+      const label = params.label.trim();
+      const snapshot: BaselineSnapshotParams = { methodVersion: project.methodVersion, items, milestones, budget: this.currentBudget(project, def) };
+      // Pas de journal propre : le lot d'import qui l'appelle porte la référence (`imports.apply`, champ `reference`) et la refait au rejeu.
+      return this.insert(project, this.s.newEntityId(), label, undefined, snapshot);
+    });
+  }
+
+  /**
    * Déclare que la capture se journalise sous `baselines.apply` (instantané compris), avant la première écriture validée
    * de l'opération. Hors de l'équipe ou sans point, rien n'est journalisé : ni borne ni droit de rejeu à vérifier ; la
    * déclaration reste faite (la couche de capture voit la même opération) et son refus éventuel ne bloque pas.

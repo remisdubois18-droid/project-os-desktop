@@ -26,6 +26,7 @@ import { AMBIGUOUS_DATES_PREFIX } from '../../../core/imports/plan';
 import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
 import { ImportHierarchyField } from '../projects/wbs/ImportHierarchyField';
+import { ImportProgressField, referenceRowsText, rowProgressText } from '../projects/wbs/ImportProgressField';
 import { SavedMappingBar, ToolProfileBar } from './SavedMappingBar';
 
 export const STATUS_LABELS: Record<ImportRowStatus, string> = {
@@ -363,6 +364,7 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
               </FormField>
             )}
             <ImportHierarchyField preview={preview} settings={settings} onChange={onChange} />
+            <ImportProgressField preview={preview} settings={settings} onChange={onChange} />
             <FormField label="Encodage" htmlFor="imports-encoding" hint={!unread && s.encodingDetected && s.encoding ? `Détecté : ${ENCODING_LABELS[s.encoding]}${s.bom ? ' (avec BOM)' : ''}` : undefined}>
               <select
                 id="imports-encoding"
@@ -680,6 +682,11 @@ function PreviewStep({
                   <Badge tone={STATUS_TONES[r.status]}>{STATUS_LABELS[r.status]}</Badge>
                   {r.duplicateOf !== null && <div className="small">Doublon de la ligne {r.duplicateOf}</div>}
                   {r.parentLine !== undefined && <div className="small" data-imports="sous-la-ligne">sous la ligne {r.parentLine}</div>}
+                  {r.status === 'create' && r.progress && (
+                    <div className="small" data-imports="avancement">
+                      avancement : {rowProgressText(r.progress)}
+                    </div>
+                  )}
                   {r.decisionTaken && (
                     <div>
                       <Badge tone="warning">Décision importée comme prise</Badge>
@@ -745,6 +752,11 @@ function PreviewStep({
           {preview.project.isNew ? ' (créé à cette occasion)' : ''}, en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas
           importées. Le fichier est conservé dans l’espace comme provenance.
         </p>
+        {preview.referenceRows !== undefined && (
+          <p className="small" data-testid="imports-reference-rows">
+            {referenceRowsText(preview.referenceRows)}
+          </p>
+        )}
         {preview.decisionsTaken > 0 && (
           <div className="banner banner-warning imports-decisions-confirm">
             <input id="imports-confirm-decisions" type="checkbox" checked={decisionsConfirmed} onChange={(e) => setDecisionsConfirmed(e.target.checked)} />
