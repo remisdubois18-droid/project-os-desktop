@@ -69,7 +69,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
   });
 
   it('base SQLite impossible à ouvrir : message de la base ; longueur citée pour un chemin long', () => {
-    const cantOpen = Object.assign(new Error('unable to open database file'), { code: 'ERR_SQLITE_ERROR', errcode: 14 });
+    const cantOpen = Object.assign(new Error('unable to open database file'), { name: 'SqliteError', code: 'SQLITE_CANTOPEN' });
     const short = explainWorkspaceFsFailure(cantOpen, 'C:\\Espaces\\Court', 'créé');
     expect(PosError.is(short)).toBe(true);
     // Sous Windows (CH-102, SEC-D-5) : l'indice « droits NTFS d'un espace copié d'un autre poste » est joint.
@@ -140,7 +140,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       'L’espace n’a pas pu être créé dans ce dossier. Chemin trop long pour le système. Choisissez un emplacement plus proche de la racine du disque ou un nom plus court.',
     );
     expect(enoent.details).toMatchObject({ code: 'ENAMETOOLONG', systemCode: 'ENOENT', length: dir.length });
-    const cantOpen = Object.assign(new Error('unable to open database file'), { code: 'ERR_SQLITE_ERROR', errcode: 14 });
+    const cantOpen = Object.assign(new Error('unable to open database file'), { name: 'SqliteError', code: 'SQLITE_CANTOPEN' });
     expect((explainWorkspaceFsFailure(cantOpen, dir, 'ouvert') as PosError).details).toMatchObject({ code: 'ENAMETOOLONG', systemCode: 'SQLITE_CANTOPEN' });
     const tooLong = explainWorkspaceFsFailure(Object.assign(new Error('ENAMETOOLONG'), { code: 'ENAMETOOLONG' }), dir, 'créé') as PosError;
     expect(tooLong.details).not.toHaveProperty('systemCode');
@@ -152,26 +152,27 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
   });
 
   it('autres refus du système rendus par SQLite (lecture seule, disque plein, entrée-sortie) expliqués ; base endommagée non (MC78-CO-1)', () => {
-    const sqlite = (errcode: number, message: string) => Object.assign(new Error(message), { code: 'ERR_SQLITE_ERROR', errcode });
-    const readOnly = explainWorkspaceFsFailure(sqlite(8, 'attempt to write a readonly database'), '/Espaces/E', 'ouvert') as PosError;
+    const sqlite = (code: string, message: string) => Object.assign(new Error(message), { name: 'SqliteError', code });
+    const readOnly = explainWorkspaceFsFailure(sqlite('SQLITE_READONLY', 'attempt to write a readonly database'), '/Espaces/E', 'ouvert') as PosError;
     expect(readOnly.message).toBe(
       'L’espace n’a pas pu être ouvert dans ce dossier. La base de données de l’espace est en lecture seule : vérifiez l’attribut « Lecture seule » du fichier workspace.sqlite et les droits sur le dossier.',
     );
     expect(readOnly.details).toMatchObject({ code: 'SQLITE_READONLY', message: 'attempt to write a readonly database' });
-    // Code étendu (SQLITE_READONLY_DBMOVED = 1032) : même famille.
-    expect((explainWorkspaceFsFailure(sqlite(1032, 'x'), '/Espaces/E', 'ouvert') as PosError).details).toMatchObject({ code: 'SQLITE_READONLY' });
-    const full = explainWorkspaceFsFailure(sqlite(13, 'database or disk is full'), '/Espaces/E', 'créé') as PosError;
+    // Code étendu (SQLITE_READONLY_DBMOVED) : même famille.
+    expect((explainWorkspaceFsFailure(sqlite('SQLITE_READONLY_DBMOVED', 'x'), '/Espaces/E', 'ouvert') as PosError).details).toMatchObject({ code: 'SQLITE_READONLY' });
+    const full = explainWorkspaceFsFailure(sqlite('SQLITE_FULL', 'database or disk is full'), '/Espaces/E', 'créé') as PosError;
     expect(full.message).toBe('L’espace n’a pas pu être créé dans ce dossier. Espace disque insuffisant à l’emplacement choisi. Libérez de la place ou choisissez un autre support.');
     expect(full.details).toMatchObject({ code: 'SQLITE_FULL' });
     const longDir = join(env.root, ...Array<string>(12).fill('Dossier très long'), 'Espace');
-    const io = explainWorkspaceFsFailure(sqlite(266, 'disk I/O error'), longDir, 'ouvert') as PosError;
+    const io = explainWorkspaceFsFailure(sqlite('SQLITE_IOERR_READ', 'disk I/O error'), longDir, 'ouvert') as PosError;
     expect(io.message).toContain('Erreur de lecture ou d’écriture sur le support');
     expect(io.message).toContain(`Le chemin du dossier est long (${longDir.length} caractères)`);
     expect(io.details).toMatchObject({ code: 'SQLITE_IOERR' });
-    // Base lue mais endommagée (SQLITE_CORRUPT = 11, SQLITE_NOTADB = 26) : défaut de contenu, rendu tel quel ; manque
-    // de mémoire (SQLITE_IOERR_NOMEM = 3082) : pas une faute du support (MC79-CO-7).
-    for (const errcode of [11, 26, 3082]) {
-      const corrupt = sqlite(errcode, 'file is not a database');
+    // Base lue mais endommagée (SQLITE_CORRUPT, SQLITE_NOTADB) : défaut de contenu, rendu tel quel ; manque de mémoire
+    // (SQLITE_IOERR_NOMEM) : pas une faute du support (MC79-CO-7). Un code qui ne fait que commencer comme un code connu
+    // (SQLITE_IOERRX) n'est pas reconnu.
+    for (const code of ['SQLITE_CORRUPT', 'SQLITE_NOTADB', 'SQLITE_IOERR_NOMEM', 'SQLITE_CORRUPT_INDEX', 'SQLITE_IOERRX']) {
+      const corrupt = sqlite(code, 'file is not a database');
       expect(explainWorkspaceFsFailure(corrupt, '/Espaces/E', 'ouvert')).toBe(corrupt);
     }
   });
@@ -195,7 +196,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     it('sauvegarde préalable refusée par le système sur un chemin long : expliquée, rien laissé', async () => {
       const dir = longDir();
       mkdirSync(join(dir, 'files'), { recursive: true });
-      const cantOpen = Object.assign(new Error('unable to open database file'), { code: 'ERR_SQLITE_ERROR', errcode: 14 });
+      const cantOpen = Object.assign(new Error('unable to open database file'), { name: 'SqliteError', code: 'SQLITE_CANTOPEN' });
       const err = await backupBeforeMigrate({ directory: dir, db: failing(cantOpen), pending: ['demo.0001_table'], appVersion: '0.0.0-test', secrets: secrets() }).then(
         () => null,
         (e: unknown) => e as PosError,
@@ -286,7 +287,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     it('lecture seule rendue par SQLite pendant l’instantané : erreur interne (SQLITE_READONLY hors des raisons)', async () => {
       const dir = join(env.root, 'Espace');
       mkdirSync(join(dir, 'files'), { recursive: true });
-      const readOnly = Object.assign(new Error('attempt to write a readonly database'), { code: 'ERR_SQLITE_ERROR', errcode: 8 });
+      const readOnly = Object.assign(new Error('attempt to write a readonly database'), { name: 'SqliteError', code: 'SQLITE_READONLY' });
       await expect(backupBeforeMigrate({ directory: dir, db: failing(readOnly), pending: ['demo.0001_table'], appVersion: '0.0.0-test', secrets: secrets() })).rejects.toMatchObject({
         code: 'INTERNAL',
         message: expect.stringContaining('readonly'),
@@ -336,8 +337,8 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
     });
   });
 
-  it('code SQLite étendu (SQLITE_CANTOPEN_ISDIR = 526) reconnu par son octet bas', () => {
-    const isdir = Object.assign(new Error('unable to open database file'), { code: 'ERR_SQLITE_ERROR', errcode: 526 });
+  it('code SQLite étendu (SQLITE_CANTOPEN_ISDIR) reconnu par son code primaire', () => {
+    const isdir = Object.assign(new Error('unable to open database file'), { name: 'SqliteError', code: 'SQLITE_CANTOPEN_ISDIR' });
     expect(PosError.is(explainWorkspaceFsFailure(isdir, '/x', 'ouvert'))).toBe(true);
   });
 
@@ -370,7 +371,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
   it('défaut du logiciel ou refus déjà expliqué : rendus tels quels', () => {
     const bug = new TypeError('Cannot read properties of undefined');
     expect(explainWorkspaceFsFailure(bug, '/x', 'créé')).toBe(bug);
-    const sqliteOther = Object.assign(new Error('no such table'), { code: 'ERR_SQLITE_ERROR', errcode: 1 });
+    const sqliteOther = Object.assign(new Error('no such table'), { name: 'SqliteError', code: 'SQLITE_ERROR' });
     expect(explainWorkspaceFsFailure(sqliteOther, '/x', 'créé')).toBe(sqliteOther);
     const pos = new PosError('WORKSPACE_EXISTS', 'Un espace de travail existe déjà dans ce dossier.');
     expect(explainWorkspaceFsFailure(pos, '/x', 'créé')).toBe(pos);
