@@ -401,7 +401,7 @@ personne dans `<réglages du poste>/composants/mpp/` remplace le MPXJ livré ; s
 lecture qui l’emploie la note au journal technique). Les bibliothèques Java ne sont pas des paquets npm : hors de la liste `SHIPPED` de
 `scripts/licences-lib.mjs`, contrôlées par `scripts/check-package.mjs` (`inspectMppComponent`). Les droits
 de modification et d’ingénierie inverse pour déboguer (LGPL 2.1 § 6) sont accordés par l’avis `LOGICIELS-LIBRES.txt` livré
-(D-360), à reprendre dans la licence de Project OS (D-29).
+(D-361), à reprendre dans la licence de Project OS (D-29).
 Sans le composant (paquet Linux), le produit refuse un `.mpp` avec la conduite à tenir (enregistrer en XML).
 
 Alternatives : XML de projet et MPX déjà lus sans dépendance ; écarter MPXJ (Q1,
@@ -418,7 +418,7 @@ permise avec les textes, copiés par `jlink` dans `legal/` et contrôlés par `s
 49 Mo sous Windows. **Distribué** dans `resources/java` ; il ne sert qu'aux lecteurs Access et `.mpp`, lancés dans un
 processus séparé. Alternative écartée : réécrire la lecture Access en JavaScript (`mdb-reader`, MIT) : un lecteur à
 requalifier, et `.mpp` aurait gardé besoin de Java. Sources (GPLv2 § 3) : publiées au même endroit que l'installateur
-(voir « Sources des logiciels libres livrés — D-360 » ci-dessous).
+(voir « Sources des logiciels libres livrés — D-361 » ci-dessous).
 
 ## Lecteur Access — revue du 2026-10-12
 
@@ -460,9 +460,9 @@ composants sous d'autres licences libres (textes installés avec LibreOffice). *
 de l'installateur Windows avec `LISEZMOI-LIBREOFFICE.txt` (licence, lien des sources, marque « LibreOffice » de la
 Document Foundation, absence d'approbation) ; installé au choix de la personne (case de l'installation), puis le MSI est
 retiré du disque. Contrôlé par `scripts/check-package.mjs` (`inspectLibreOfficeComponent`). Sources : publiées au même
-endroit que l'installateur (D-360, ci-dessous).
+endroit que l'installateur (D-361, ci-dessous).
 
-## Sources des logiciels libres livrés — D-360 (2026-12-15)
+## Sources des logiciels libres livrés — D-361 (2026-12-15)
 
 Décision du propriétaire (carte du 2026-12-15, « Oui, fais les deux » ; consigne : « rester dans les règles et ne pas être
 attaquable juridiquement »).

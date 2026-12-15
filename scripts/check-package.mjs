@@ -542,11 +542,11 @@ export function inspectLibreOfficeComponent(dir, required = false) {
   return problems;
 }
 
-/** Avis des logiciels libres (D-360) : à la racine de `resources`, au contenu exact de `resources/LOGICIELS-LIBRES.txt` du dépôt. */
+/** Avis des logiciels libres (D-361) : à la racine de `resources`, au contenu exact de `resources/LOGICIELS-LIBRES.txt` du dépôt. */
 export const FREE_SOFTWARE_NOTICE = 'LOGICIELS-LIBRES.txt';
 export function inspectFreeSoftwareNotice(resourcesDir, required = false) {
   const f = join(resourcesDir, FREE_SOFTWARE_NOTICE);
-  if (!existsSync(f)) return required ? [`${FREE_SOFTWARE_NOTICE} : avis des logiciels libres absent du paquet Windows (sources et droits LGPL, D-360).`] : [];
+  if (!existsSync(f)) return required ? [`${FREE_SOFTWARE_NOTICE} : avis des logiciels libres absent du paquet Windows (sources et droits LGPL, D-361).`] : [];
   if (!lstatSync(f).isFile() || lstatSync(f).isSymbolicLink()) return [`${FREE_SOFTWARE_NOTICE} : fichier ordinaire attendu.`];
   const expected = readFileSync(fileURLToPath(new URL(`../resources/${FREE_SOFTWARE_NOTICE}`, import.meta.url)));
   return readFileSync(f).equals(expected) ? [] : [`${FREE_SOFTWARE_NOTICE} : contenu différent de resources/${FREE_SOFTWARE_NOTICE} du dépôt.`];
