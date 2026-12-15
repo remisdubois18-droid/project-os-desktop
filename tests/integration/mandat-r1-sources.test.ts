@@ -18,6 +18,7 @@ import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { PosError } from '../../src/core/contracts/errors';
 import { DEFAULT_REPLY, DEFAULT_TRANSCRIPT, startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+import { TEAMS_RECENT, teamsDocx } from '../helpers/teams-docx';
 
 const KEY = 'sk-transcription-SIMULEE-QXZW-0345';
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
@@ -235,6 +236,39 @@ describe('RD-1e — import d’une transcription fournie par un tiers', () => {
     const pv = await app.call('recordings.previewExtraction', input);
     const r = await app.call('recordings.extractActions', { ...input, fingerprint: pv.assistant.fingerprint });
     expect(r.run.outcome).toBe('proposed');
+  });
+});
+
+describe('US-041 — transcription Teams en Word (.docx), D-355', () => {
+  it('import puis propositions : locuteurs repris, aucune copie du fichier, Journal', async () => {
+    await granted();
+    const docx = join(root, 'sources', 'COPIL du partenaire.docx');
+    writeFileSync(docx, teamsDocx(TEAMS_RECENT));
+    const rec = await importVtt({ sourcePath: docx });
+    expect(rec).toMatchObject({ source: 'transcript', fileName: 'COPIL du partenaire.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    expect(rec.transcripts[0]).toMatchObject({ version: 1, providerLabel: 'Import (Teams)', model: 'docx', destination: 'aucune (fichier importé)' });
+    const t = await app.call('recordings.transcript', { id: rec.transcripts[0]!.id });
+    expect(t.segments.map((x) => x.speaker)).toEqual([null, 'Marie Martin', 'Paul Durand', 'Marie Martin']);
+    expect(t.segments[2]).toMatchObject({ startMs: 41000, text: 'Le budget révisé est prêt.\nJe l’enverrai avant vendredi.' });
+    expect(filesUnder(wsDir).filter((f) => f.endsWith('.docx'))).toEqual([]);
+    // Critère d'acceptation : la transcription devient une source de propositions.
+    let c = await app.call('providers.create', { providerId: 'openai', baseUrl: server.base.openai, model: 'modele-simule-a' });
+    c = await app.call('providers.setKey', { id: c.id, key: KEY });
+    await app.call('providers.test', { id: c.id });
+    c = await app.call('providers.get', { id: c.id });
+    const assistant = await app.call('providers.enable', { id: c.id, rev: c.rev, consent: true });
+    const input = { transcriptId: t.id, configId: assistant.id, targetTypeKey: 'action' };
+    const pv = await app.call('recordings.previewExtraction', input);
+    const r = await app.call('recordings.extractActions', { ...input, fingerprint: pv.assistant.fingerprint });
+    expect(r.run.outcome).toBe('proposed');
+  });
+
+  it('un .docx qui n’est pas un document Word : refus, rien n’est écrit', async () => {
+    await granted();
+    const bad = join(root, 'sources', 'faux.docx');
+    writeFileSync(bad, 'pas une archive');
+    await expect(importVtt({ sourcePath: bad })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/pas un document Word lisible/) });
+    expect(db().all('SELECT id FROM recordings')).toEqual([]);
   });
 });
 
