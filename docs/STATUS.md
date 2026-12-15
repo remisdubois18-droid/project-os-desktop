@@ -95,7 +95,8 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   les préparer. D-341 : l'installateur Windows embarque le lecteur OneNote, le lecteur Access et un runtime Java réduit
   (le paquet est refusé s'ils manquent) ; sans LibreOffice, Word, Excel et PowerPoint du poste font l'aperçu fidèle et
   l'export PDF (lanceur d'essai, jamais essayé avec un vrai Office). Rien de cela n'est encore essayé sous Windows.
-- `.mpp` binaire non pris en charge (message clair à l'import) ; l'échange de l'avancement avec MS Project passe par le XML
+- `.mpp` binaire : lecteur MPXJ livré dans l'installateur Windows (D-341, MPXJ remplaçable), jamais essayé sous
+  Windows ; sans lui (paquet Linux), message clair à l'import ; l'échange de l'avancement avec MS Project passe par le XML
   de projet ou le MPX (D-337).
 - Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage.
 - Partie locale séparée (D-331) : processus séparé et clé du poste (DPAPI) non encore éprouvés sur un vrai poste Windows.
