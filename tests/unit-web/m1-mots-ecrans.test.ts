@@ -10,7 +10,6 @@
  * fichier (une exception devenue inutile fait échouer l'essai). Elle est vide à l'étape 6, sauf ce que la fiche écrit en « Limites ».
  */
 import { describe, expect, it } from 'vitest';
-import fiche from '../../docs/chantiers/M1-MOTS-MOTEUR.md?raw';
 import glossaireA1 from '../../docs/ergonomie/GLOSSAIRE.md?raw';
 import glossaireE1 from '../../docs/ergonomie/GLOSSAIRE_METHODES.md?raw';
 
@@ -243,7 +242,6 @@ interface Entree {
 }
 const cercle = (c: Entree['cercle'], mots: Mot[], fichiers: string[]): [string, Entree][] => fichiers.map((f) => [f, { cercle: c, mots }]);
 
-/** Fichiers de « Fichiers attribués » (identique à la fiche : un autre essai plus bas le lit) et fichiers lus sans être modifiés. */
 /** Fichiers de service découpés par sous-domaine (US-053, D-343) : le fichier de la fiche → les fichiers qui portent son texte. */
 const DECOUPES = new Map<string, string[]>([
   ['src/backend/modules/documents/service.ts', ['service', 'service-base', 'service-templates', 'service-rendering', 'service-versions', 'service-sync', 'service-native', 'service-reuse', 'service-support', 'copy-io'].map((f) => `src/backend/modules/documents/${f}.ts`)],
@@ -252,6 +250,7 @@ const DECOUPES = new Map<string, string[]>([
 ]);
 const decoupe = (f: string): string[] => DECOUPES.get(f) ?? [f];
 
+/** Fichiers contrôlés (anciens « Fichiers attribués » de la fiche M1, archivée) et fichiers lus sans être modifiés. */
 const PERIMETRE = new Map<string, Entree>([
   ...cercle(1, MOTS_BASE, [
     'src/core/domain/workflow.ts',
@@ -365,14 +364,6 @@ const AVEC_SANS_OBJET = ['src/renderer/features/finance/WorkloadTab.tsx'];
  * `remote-history.tsx`, retiré avec D-313) dit « exception justifiée ». */
 const HISTORY_TABLE = { fichier: 'src/renderer/features/projects/history-events-table.tsx', mot: 'dérogation' as Mot };
 
-/** Fichiers attribués par la fiche et retirés du code depuis (V1 individuelle, D-313) : hors de la comparaison. */
-const RETIRES = new Set(['src/backend/modules/sync/index.ts']);
-/** Fichiers attribués par la fiche et déplacés depuis (audit US-020 : le module « packs » fusionné dans « studio ») : ancien → nouveau chemin. */
-const DEPLACES = new Map([
-  ['src/renderer/features/packs/LibraryPage.tsx', 'src/renderer/features/studio/ElementPacksPage.tsx'],
-  ['src/renderer/features/packs/StudioInsert.tsx', 'src/renderer/features/studio/ElementPackInserts.tsx'],
-]);
-
 /* --------------------------------------------------------------------------------------------------------- Essais */
 
 describe('liste de mots : identique aux glossaires', () => {
@@ -453,21 +444,14 @@ describe('extracteur de texte visible (auto-essai)', () => {
   });
 });
 
-describe('périmètre : identique à « Fichiers attribués » de la fiche', () => {
-  const section = fiche.slice(fiche.indexOf('## Fichiers attribués'), fiche.indexOf('**Lus sans être modifiés'));
-  const attribues = new Set([...section.matchAll(/`(src\/[^`]+\.(?:ts|tsx))`/g)].map((m) => m[1]!).filter((f) => !RETIRES.has(f)).map((f) => DEPLACES.get(f) ?? f).flatMap(decoupe));
-
-  it('chaque fichier de code attribué est dans la table, et la table n’en contient pas d’autre (hors fichiers lus)', () => {
-    const table = [...PERIMETRE.entries()].filter(([, e]) => e.cercle !== 'lecture').map(([f]) => f);
-    expect([...attribues].sort()).toEqual(table.sort());
-  });
-
+// Fiche du chantier M1 archivée (US-023, 2026-12-15) : la table PERIMETRE ci-dessus fait foi pour les fichiers contrôlés.
+describe('périmètre des fichiers contrôlés', () => {
   it('chaque fichier existe', () => {
     for (const f of PERIMETRE.keys()) expect(() => lire(f), f).not.toThrow();
   });
 
-  it('history-events-table.tsx n’est pas attribué à M1 ; l’exception est levée (SM-29) : il dit « exception justifiée », plus « dérogation »', () => {
-    expect(attribues.has(HISTORY_TABLE.fichier)).toBe(false);
+  it('history-events-table.tsx n’est pas contrôlé par M1 ; l’exception est levée (SM-29) : il dit « exception justifiée », plus « dérogation »', () => {
+    expect(PERIMETRE.has(HISTORY_TABLE.fichier)).toBe(false);
     const texte = visible(lire(HISTORY_TABLE.fichier));
     expect(EXPRESSIONS[HISTORY_TABLE.mot].test(texte), 'le mot est revenu').toBe(false);
     expect(texte).toContain('exception justifiée');

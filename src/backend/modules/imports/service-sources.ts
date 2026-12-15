@@ -7,6 +7,7 @@ import type { ImportDelimiter, ImportPreview, ImportSettings, ImportSource, Impo
 import { IMPORT_APPLY_LIMITS, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { toIsoDate } from '../../../core/domain/dates';
 import { assignHierarchy, buildPlan, countStatuses, dateStyles, decodeBytes, hasNulBytes, type DecodedText, detectDelimiter, isBlankRecord, parseCsv, readSheet, sharedStrings, tableFromRecords, toPreviewRow, workbookSheets, type CsvParseResult, type CsvTable, type PlanInput, type PlannedRow } from '../../../core/imports';
 import { ZipReader } from '../../util/zip';
 import { checksumOf, sha256 } from '../../util/hash';
@@ -20,7 +21,7 @@ import { readBoundedFile } from '../../util/bounded-file';
 import { parseVCards, vcardTable } from '../../../core/imports/vcard';
 import { mppResourceTable, mppTaskTable, type MppResult } from '../../../core/imports/mpp';
 import { readMpp } from './mpp';
-import { type Analysis, CSV_MAX_RECORDS, type PreparedDatabase, RollbackSignal, UNREAD_PROJECT_NAME, fr, isLeftover, planForPartialAccount, withLeftoverNotice } from './service-support';
+import { type Analysis, CSV_MAX_RECORDS, type PreparedDatabase, RollbackSignal, UNREAD_PROJECT_NAME, fr, isLeftover, planForPartialAccount, referenceRowsOf, withLeftoverNotice } from './service-support';
 import { ImportServiceBase } from './service-base';
 
 /** Couche de la lecture et de l'analyse du service des imports (voir `service.ts`). */
@@ -335,7 +336,18 @@ export abstract class ImportSources extends ImportServiceBase {
     const account = project ? this.partialAccount(project.id, def) : null;
     const partial = !!account?.partial;
     const existing = partial ? all.filter((i) => account!.reads.row(i)) : all;
-    const planInput: PlanInput = { table, def, type, existing, currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null, settings, fileName, retainedKeys: project ? this.retainedKeys(project.id) : [] };
+    const planInput: PlanInput = {
+      table,
+      def,
+      type,
+      existing,
+      currentPhase: project?.currentPhase ?? def.phases[0]?.key ?? null,
+      settings,
+      fileName,
+      retainedKeys: project ? this.retainedKeys(project.id) : [],
+      // D-337 : jour local du poste, auquel l'avancement repris est contrôlé (comme `items.setProgress`).
+      ...(settings.keepProgress === true ? { today: toIsoDate(new Date(this.s.now())) } : {}),
+    };
     const plan = partial ? planForPartialAccount(planInput) : buildPlan(planInput);
 
     if (database) {
@@ -445,6 +457,7 @@ export abstract class ImportSources extends ImportServiceBase {
       counts: countStatuses(rows),
       decisionsTaken: rows.filter((r) => r.decisionTaken).length,
       problems,
+      ...referenceRowsOf(plan.rows),
     };
     // Empreinte : l'aperçu tel qu'affiché + l'état des objets du projet (révisions) au moment de l'aperçu ; pour un
     // compte partiel, des seuls objets qu'il lit (SEC-1 : un objet caché modifié ne provoque pas de `CONFLICT`).
