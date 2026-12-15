@@ -10,7 +10,9 @@ export async function ouvrirReglagesDetailles(page: Page): Promise<void> {
   // SM-12 (passage accordé) : la recherche est bornée à l'éditeur ouvert. La galerie (absente quand l'éditeur est affiché) et les
   // fenêtres de création (`role="dialog"`) ont aussi un résumé « Plus d’options » : on ne retient que celui qui n'est dans aucune
   // fenêtre. « Réglages détaillés » n'existe qu'une fois « Plus d’options » ouvert, et seulement dans l'éditeur.
-  const plus = 'details.studio-more:not([role="dialog"] *)';
+  // D-360 : la galerie reste affichée un instant après « Créer le brouillon » ; son « Plus d’options » (classe studio-gallery-more)
+  // était alors ouvert à la place de celui de l'éditeur, puis remplacé par l'éditeur au rendu suivant (essai instable, ~1 fois sur 2).
+  const plus = 'details.studio-more:not(.studio-gallery-more):not([role="dialog"] *)';
   const niveaux = [
     { resume: page.locator(`${plus} > summary`, { hasText: /^Plus d’options$/ }), ouvert: page.locator(`${plus}[open] > summary`, { hasText: /^Plus d’options$/ }) },
     { resume: page.locator(`${plus} details.studio-reglages > summary`, { hasText: /^Réglages détaillés$/ }), ouvert: page.locator(`${plus} details.studio-reglages[open] > summary`, { hasText: /^Réglages détaillés$/ }) },
