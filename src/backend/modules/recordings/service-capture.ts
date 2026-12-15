@@ -16,6 +16,7 @@ import { copyFileAtomic, createAppendWriter, PARTIAL_SUFFIX, publishPartialFile 
 import { sha256 } from '../../util/hash';
 import { CAPTURE_ARM_MS, CAPTURE_LATE_MS, CAPTURE_SIGNATURES, type CaptureRow, type ConsentRow, RECORDING_CAPTURE_ENTITY, RECORDING_CONSENT_ENTITY, RECORDING_ENTITY, type RecordingRow, assertMeetingDirId, endMicrophoneTest, microphoneTests, returnToPartial } from './service-support';
 import { RecordingServiceBase } from './service-base';
+import { readDocxBody } from './transcript-docx-reader';
 
 /** Couche de la captation du service des enregistrements (voir `service.ts`). */
 export abstract class RecordingCapture extends RecordingServiceBase {
@@ -650,7 +651,7 @@ export abstract class RecordingCapture extends RecordingServiceBase {
       throw new PosError('VALIDATION', 'Le fichier n’a pas pu être lu : rien n’a été importé.');
     }
     const original = p.sourcePath.split(/[\\/]/).pop() ?? 'transcription';
-    const parsed = parseTranscriptFile(original, bytes);
+    const parsed = parseTranscriptFile(original, bytes, readDocxBody);
     if (!parsed.ok) throw new PosError('VALIDATION', parsed.message, parsed.line === null ? undefined : { line: parsed.line });
     const name = audioStoredName(original, extname(original), 120);
     const id = newId();

@@ -1,6 +1,6 @@
 # État — cas d'usage, état, preuve
 
-Mis à jour le 2026-12-15 (US-022 de l'audit du 2026-12-11 ; D-352). Ce tableau se tient à jour **à chaque fusion** qui change
+Mis à jour le 2026-12-15 (US-022 de l'audit du 2026-12-11 ; D-355). Ce tableau se tient à jour **à chaque fusion** qui change
 l'état d'un cas d'usage : la PR modifie la ligne concernée. L'historique détaillé des livraisons de septembre à
 novembre 2026 (l'ancien contenu de ce fichier) est archivé : `git show 36ebb85d1:docs/LIVRAISONS.md`.
 
@@ -43,7 +43,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-28 | Divergence documentaire | vérifié (Linux) pour DOCX, ODT, XLSX et ODS ; présentations : limite dite à l’écran (non prises en charge) | `fin-d-divergence-formats.spec.ts` |
 | UC-29 | Préparer une réunion | vérifié (Linux) | `meetings.spec.ts`, `studio-2.spec.ts`, `meetings-invite.spec.ts` |
 | UC-30 | Tenir une réunion | vérifié (Linux) sans audio ; enregistrement et capture du micro intégrés (Linux et Windows hébergé, faux périphérique Chromium ; micro réel non vérifié) | `meetings-public-screen.spec.ts`, `meetings-slides.spec.ts`, `meetings-slide-page.spec.ts` |
-| UC-31 | Transcrire | moteur externe vérifié (Linux, serveur simulé) ; moteur local : parcours vérifié (Linux) avec travailleur factice ; moteur réel sans essai reproductible | `fin-b2-transcription-externe.spec.ts`, `providers.spec.ts`, `fin-b2-transcription-locale.spec.ts` |
+| UC-31 | Transcrire | moteur externe vérifié (Linux, serveur simulé) ; moteur local : parcours vérifié (Linux) avec travailleur factice ; moteur réel sans essai reproductible ; transcription d'un tiers importée en `.vtt`, `.srt`, `.txt` ou Word Teams `.docx` (D-355, jamais essayé sur un vrai fichier Teams) | `fin-b2-transcription-externe.spec.ts`, `providers.spec.ts`, `fin-b2-transcription-locale.spec.ts`, `us041-transcription-teams-docx.spec.ts` |
 | UC-32 | Compte rendu par type | vérifié (Linux), manuel | `scr-seance-compte-rendu.spec.ts`, `meetings.spec.ts`, `studio-2.spec.ts` |
 | UC-33 | Examiner les propositions | vérifié (Linux) | `scr-seance-compte-rendu.spec.ts`, `meetings.spec.ts`, `proposals.spec.ts` |
 | UC-34 | Source, doublons, contradictions | vérifié (Linux) | `meetings.spec.ts` |
@@ -86,6 +86,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 50 | Fichiers de code géants découpés par sous-domaine, garde de taille (1 500 lignes) | D-343 |
 | 60 | Méthodes fournies complètes : parties prenantes, marchés, recette, note de cadrage remplie, un parcours e2e par méthode | D-352 |
 | 58 | Gestes en plusieurs écritures enregistrés d'un bloc ; date d'un jalon protégée contre l'écrasement | D-351 |
+| — | Transcription Teams téléchargée en Word importée (source de propositions) | D-355 |
 | 63 | Assistant pour tous les projets, avec recherche par le sens (22/22 au jeu d’évaluation) | D-354 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
