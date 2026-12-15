@@ -18,6 +18,8 @@ import type { BackendModule, Handlers } from '../types';
 import { AskService } from './ask-service';
 import { providersMigrations } from './migrations';
 import { hasAssistantData, ProviderService } from './service';
+import { configureStationModels, localTranscriptionBusy } from './localEngine';
+import { cancelModelInstall, downloadModel, importModel, LocalModelError, modelInstallProgress } from './localModel';
 import { AnswerStore } from './answers';
 import { DataClassStore } from './data-classes';
 import { FillService } from './fill';
@@ -73,6 +75,22 @@ export const providersModule: BackendModule = {
     // Appels imbriqués par le dispatcher (contrôles compris) : jamais le service d'un autre module (D2-6, D2-7).
     const call: NonNullable<ConstructorParameters<typeof ProviderService>[2]> = (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<never>)(method, params);
     const svc = () => service(ctx.requireSession(), ctx.secrets, call);
+    // Modèle de transcription rangé sur le poste (D-334) : dossier des réglages du poste, jamais l'espace.
+    // (Lu à l'appel : un contexte d'essai sans options d'application crée aussi ses gestionnaires.)
+    const settingsDir = (): string => {
+      const dir = ctx.app.opts.settingsDir;
+      configureStationModels(dir);
+      return dir;
+    };
+    if (ctx.app.opts?.settingsDir) configureStationModels(ctx.app.opts.settingsDir);
+    /** Erreur lisible de l'installation du modèle (annulation : `CANCELLED`). */
+    const notWhileTranscribing = (): void => {
+      if (localTranscriptionBusy()) throw new PosError('CONFLICT', 'Une transcription est en cours sur ce poste : le modèle s’installe une fois qu’elle est finie.', { kind: 'busy' });
+    };
+    const modelError = (e: unknown): never => {
+      if (e instanceof LocalModelError) throw new PosError(e.kind === 'cancelled' ? 'CANCELLED' : 'CONFLICT', e.message, { kind: e.kind });
+      throw e;
+    };
     const check = (method: string, params: unknown) => (ctx.app.checkAccess as (m: string, p: unknown) => Promise<void>)(method, params);
     const answers = () => answerStore(ctx.requireSession(), call, check);
     const ask = () => askService(ctx.requireSession(), ctx.secrets, call);
@@ -116,6 +134,20 @@ export const providersModule: BackendModule = {
       'providers.catalog': () => svc().catalog(),
       'providers.list': (p) => svc().list(p ?? {}),
       'providers.localEngine': () => svc().localEngine(),
+      'providers.localModelDownload': async () => {
+        ctx.requireSession();
+        notWhileTranscribing();
+        await downloadModel(settingsDir()).catch(modelError);
+        return svc().localEngine();
+      },
+      'providers.localModelImport': async (p) => {
+        ctx.requireSession();
+        notWhileTranscribing();
+        await importModel(settingsDir(), p.directory).catch(modelError);
+        return svc().localEngine();
+      },
+      'providers.localModelProgress': () => modelInstallProgress(),
+      'providers.localModelCancel': () => ({ cancelled: cancelModelInstall() }),
       'providers.get': (p) => svc().get(p.id),
       'providers.create': (p) => svc().create(p),
       'providers.update': (p) => svc().update(p),
