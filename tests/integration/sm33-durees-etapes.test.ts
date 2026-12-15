@@ -117,7 +117,7 @@ describe('SM-33 critère (4) : aucune date enregistrée ne bouge', () => {
     const workId = await projectOn('test.apres', 'work');
     const snap = async (id: string) => (await app.call('phases.overview', { projectId: id })).phases.map((p) => [p.key, p.status, p.enteredAt === null, p.plannedEnd]);
     expect(await snap(workId)).toEqual(await snap(calId));
-    await app.call('phases.plan', { projectId: workId, phaseKey: 'cadrage', plannedEnd: '2027-03-01' });
+    await app.call('phases.plan', { projectId: workId, phaseKey: 'cadrage', plannedEnd: '2027-03-01', previousPlannedEnd: null });
     const o = await app.call('phases.overview', { projectId: workId });
     expect(o.phases[0]!.plannedEnd).toBe('2027-03-01');
     // La suivante part de la date prévue, en jours de travail.

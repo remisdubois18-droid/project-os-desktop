@@ -11,7 +11,7 @@ import type { ExpectedObligationView, Item } from '../../../core/contracts/entit
 import type { MethodModel } from '../../../core/domain/method-reader';
 import { becameRequiredText, meetingObligationsFromViews, meetingStatuses, type MeetingStatus } from '../../../core/domain/obligations';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { withBatch, call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -68,9 +68,13 @@ export function ExpectedMeetings({ ctx, phaseKey }: { ctx: ProjectContext; phase
     setError(null);
     try {
       const date = dates[m.id];
-      const item = await call('items.create', { projectId: ctx.project.id, typeKey: kind.key, title: m.label, methodElement: m.id, ...(dateKey && date ? { fields: { [dateKey]: date } } : {}) });
-      // Le type de réunion cité par la méthode est repris ; sans lui, le type par défaut du module s'applique.
-      if (m.meetingType) await call('meetings.setMeetingType', { meetingId: item.id, meetingType: m.meetingType });
+      // Un seul lot (DATA-01, D-351) : la réunion naît avec son type, ou n'est pas créée.
+      const item = await withBatch(async (c) => {
+        const made = await c('items.create', { projectId: ctx.project.id, typeKey: kind.key, title: m.label, methodElement: m.id, ...(dateKey && date ? { fields: { [dateKey]: date } } : {}) });
+        // Le type de réunion cité par la méthode est repris ; sans lui, le type par défaut du module s'applique.
+        if (m.meetingType) await c('meetings.setMeetingType', { meetingId: made.id, meetingType: m.meetingType });
+        return made;
+      });
       toast.success(`Réunion « ${m.label} » planifiée`);
       ctx.openItem(item.id);
     } catch (e) {

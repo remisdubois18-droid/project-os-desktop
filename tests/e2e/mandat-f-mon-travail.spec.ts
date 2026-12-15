@@ -62,7 +62,7 @@ test('X-F1 — « Mon travail » : décisions et fin d’étape à décider, dé
   await api(page, 'methods.importDefinition', { definition: rolesMethod() });
   const travaux = await api<{ id: string }>(page, 'projects.create', { name: 'Travaux de la médiathèque', methodKey: 'exemple.decideurs', methodVersion: '1.0.0', fields: {} });
   await api(page, 'phases.assignRole', { projectId: travaux.id, roleKey: 'sponsor', person: 'Bruno Morel' });
-  await api(page, 'phases.plan', { projectId: travaux.id, phaseKey: 'cadrage', plannedEnd: '2031-03-20' });
+  await api(page, 'phases.plan', { projectId: travaux.id, phaseKey: 'cadrage', plannedEnd: '2031-03-20', previousPlannedEnd: null });
   await api(page, 'items.create', { projectId: travaux.id, typeKey: 'decision', title: 'Choisir le prestataire', fields: { decideur: 'Bruno Morel', date_decision: '2031-03-15' } });
   await api(page, 'items.create', { projectId: travaux.id, typeKey: 'decision', title: 'Valider le budget', fields: { decideur: 'Carla Petit' } });
 
@@ -96,7 +96,7 @@ test('X-F1 — « Mon travail » : décisions et fin d’étape à décider, dé
   // 2. Donnée manquante : rôle retiré, date prévue effacée — dit sur la ligne.
   await nav.getByRole('button', { name: 'Aide', exact: true }).click();
   await api(page, 'phases.assignRole', { projectId: travaux.id, roleKey: 'sponsor', person: null });
-  await api(page, 'phases.plan', { projectId: travaux.id, phaseKey: 'cadrage', plannedEnd: null });
+  await api(page, 'phases.plan', { projectId: travaux.id, phaseKey: 'cadrage', plannedEnd: null, previousPlannedEnd: '2031-03-20' });
   await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
   await page.getByRole('button', { name: 'Tous mes projets' }).click();
   await expect(decisions.locator('li[data-stage-exit]')).toContainText('décideur : Sponsor, non attribué · date non planifiée');
