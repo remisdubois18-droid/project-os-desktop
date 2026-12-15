@@ -4,6 +4,40 @@
 chaque composant facultatif se prépare, où il existe, et comment la matrice des formats traite une preuve que le poste ne peut
 pas produire. Il ne qualifie aucun format sous Windows.
 
+## D-341 (2026-12-15) : ce que l'installateur Windows livre désormais
+
+Constat INT-02 de l'audit du 2026-12-11 (US-040) : sur un poste Windows de collectivité, Access, OneNote et l'aperçu
+fidèle des fichiers Office étaient souvent indisponibles faute de composant installé à part.
+
+| Format ou fonction | Avant | Depuis D-341 | Vérifié |
+|---|---|---|---|
+| Access `.mdb`, `.accdb` | Java 21 à installer, lecteur à préparer | lecteur Access **et runtime Java 21 réduit** (`resources/java`, Temurin 21.0.13+9, `jlink`, 49 Mo) livrés ; Java du poste en second recours | Linux : essais réels avec le seul runtime livré, Java du poste masqué (`d341-java-embarque.test.ts`), e2e `imports-access.spec.ts` ; Windows : non exécuté |
+| OneNote `.one` | inactif sous Windows (W3d) | module WebAssembly (D-57) **actif et livré** (`resources/one/win32-x64`) | même module essayé sous Linux par l'hôte WebAssembly (`one-wasm-component.test.ts`) ; Windows : non exécuté |
+| Aperçu fidèle, export PDF, diapositives d'un `.pptx`, exports 97–2003, import `.doc`/`.xls`/`.ppt` | LibreOffice à installer | LibreOffice s'il est là, **sinon Word, Excel, PowerPoint du poste** (`documents/office-converter.ts`) | chemin du produit prouvé avec un lanceur d'essai (`d341-office-convertisseur.test.ts`, e2e `d341-diapositives-office.spec.ts`) ; script exécuté par PowerShell 7 sous Linux ; Office réel : non exécuté |
+| `.mpp` | lecteur à préparer + Java | runtime livré prêt ; lecteur MPXJ **hors installateur** tant que la question LGPL (IMP-MPP-Q1, carte du 2026-12-15) n'a pas de réponse | — |
+| ODB, dessins (`.odg`, Visio, Publisher) | LibreOffice | inchangé (LibreOffice) | — |
+
+Préparation avant `npm run dist:win` : `npm run prepare:composants` (runtime Java des deux cibles et lecteur Access,
+compilé avec le JDK téléchargé : aucun Java à installer sur le poste de construction) et `node scripts/one/build.mjs
+--target wasm` (après `prepare-wasm.mjs`). `scripts/check-package.mjs` refuse un paquet Windows sans runtime Java, sans
+lecteur Access ou sans lecteur OneNote.
+
+Conduite du convertisseur Office (relecture indépendante du 2026-12-15) : document copié dans un dossier de travail,
+ouvert en lecture seule, macros coupées (`AutomationSecurity = 3`), alertes coupées, une conversion à la fois ; seule
+l'application lancée pour la conversion (nouveau processus de la session Windows de la personne) est fermée, et
+seulement si aucun document n'y est ouvert, réussite comme échec ; réglages remis ; présentation protégée par mot de
+passe refusée avant tout lancement ; au-delà du délai, l'application lancée pour la conversion est arrêtée.
+
+Points ouverts pour le propriétaire :
+- **Mode protégé d'Office non appliqué** : l'automation ouvre le document hors du mode protégé. Un document reçu de
+  l'extérieur peut alors appeler un modèle distant (requête réseau, voire identifiants Windows envoyés à un serveur
+  tiers). Les macros restent coupées. Atténuations possibles : n'utiliser Office que pour les documents créés dans
+  Project OS, ou installer LibreOffice (prioritaire quand il est présent).
+- **Arrêt au-delà du délai** : si la personne ouvre un document dans la même application PowerPoint pendant une
+  conversion bloquée, l'arrêt ferme aussi ce document.
+- **Offre de sources GPLv2 (Java)** : le runtime est un binaire Temurin non modifié dont les sources sont publiées par
+  Adoptium ; une offre écrite de sources (GPLv2 §3) ou une copie des sources à côté de l'installateur reste à décider.
+
 ## Décisions confirmées (rappel)
 
 - Lecteur ONE : même profil Bubblewrap que le lecteur ODB (décision 11A du propriétaire, 2026-10-15,
