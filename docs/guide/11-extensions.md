@@ -63,8 +63,11 @@ sont retirées, mais **cela ne rend pas un modèle anonyme** : l’application v
 
 À l’inspection, l’application affiche la **signature** (« Signée par … » ou « Non signée — non vérifiée ») et les
 **permissions demandées**. Vous accordez chaque permission une à une ; celles qui en ont une demandent une **Portée** (tout
-l’espace, un projet, un type d’objet ou un objet), et l’installation reste impossible tant qu’elle n’est pas choisie. Une extension non signée exige
-une case d’acceptation supplémentaire.
+l’espace, un projet, un type d’objet ou un objet), et l’installation reste impossible tant qu’elle n’est pas choisie.
+
+**Par défaut, une extension non signée est refusée** (D-350). Pour en installer une, décochez « Exiger une signature
+valide » dans la **Politique de signature de l’espace** ; elle exige alors une case d’acceptation supplémentaire et reste
+marquée « non vérifiée ».
 
 ![Accord des permissions](images/extensions-code-01-accord.webp)
 
