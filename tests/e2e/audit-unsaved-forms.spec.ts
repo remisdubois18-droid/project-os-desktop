@@ -25,7 +25,7 @@ test('UX-001 : fournisseur, connexion et nouvelle méthode conservent la saisie 
     await page.getByRole('button', { name: 'Créer l’espace', exact: true }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Gardes audit');
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Fournisseurs', exact: true }).click();
+    await nav.getByRole('button', { name: 'Services d’IA', exact: true }).click();
     await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
     let dialog = page.getByRole('dialog').first();
     await dialog.getByLabel('Nom', { exact: true }).fill('Fournisseur non enregistré');

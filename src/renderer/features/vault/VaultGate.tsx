@@ -1,8 +1,11 @@
 /**
  * Porte du coffre (CH-87) : montée au niveau de l'application, visible à l'accueil comme dans
- * l'espace. Deux rôles :
- * - bannière persistante quand le coffre demande attention (applicatif verrouillé, aucun coffre) — jamais
- *   masquée silencieusement ;
+ * l'espace. Rôles :
+ * - bannière persistante quand le coffre demande attention (applicatif verrouillé, fichier du coffre introuvable) —
+ *   jamais masquée silencieusement. « Aucun coffre » n'a plus de bannière (US-045, D-340) : le coffre est proposé au
+ *   moment où un secret doit être gardé (création paresseuse ci-dessous) ;
+ * - création paresseuse : une opération de secret rendant `details.vaultMissing` ouvre « Créer le coffre à mots de
+ *   passe » (`onVaultSetupRequest`), puis l'appel est rejoué si un coffre est prêt ;
  * - bannière des anomalies des réglages de sécurité relevées au lancement (`storageWarnings` : droits NTFS du dossier
  *   des réglages non durcis, CH-102 et revue du 2026-10-14 zone 1 M-3 ; déclaration du coffre illisible, m-7) :
  *   masquable par l'utilisateur jusqu'au lancement suivant seulement ;
@@ -10,7 +13,7 @@
  *   de mot de passe (`onVaultUnlockRequest` dans `api/client.ts`), puis l'appel est rejoué.
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { call, onAppEvent, onVaultUnlockRequest, toApiError } from '../../api/client';
+import { call, onAppEvent, onVaultSetupRequest, onVaultUnlockRequest, toApiError } from '../../api/client';
 import { Button, FormField, Modal } from '../../components/ui';
 import { chainUnlock, refreshVaultStatus, useVaultStatus, vaultMutate, type PendingUnlock } from './vault-state';
 import { VaultPanel } from './VaultPanel';
@@ -24,11 +27,14 @@ export function VaultGate() {
   const [busy, setBusy] = useState(false);
   const [panelOpen, setPanelOpen] = useState(false);
   const [storageDismissed, setStorageDismissed] = useState(false);
+  // Création paresseuse (US-045) : une seule fenêtre à la fois ; les demandes suivantes attendent la même réponse.
+  const [setup, setSetup] = useState<PendingUnlock | null>(null);
+  const setupRef = useRef<PendingUnlock | null>(null);
+  setupRef.current = setup;
   const pendingRef = useRef<PendingUnlock | null>(null);
   pendingRef.current = pending;
 
-  // État initial, puis relecture aux changements d'espace (ouverture, fermeture) : un `vaultRequired`
-  // de la sauvegarde automatique entre-temps s'y reflète.
+  // État initial, puis relecture aux changements d'espace (ouverture, fermeture).
   useEffect(() => {
     void refreshVaultStatus();
     return onAppEvent('workspace.changed', () => void refreshVaultStatus());
@@ -54,6 +60,38 @@ export function VaultGate() {
       pendingRef.current?.resolve(false);
     };
   }, []);
+
+  useEffect(() => {
+    onVaultSetupRequest(
+      () =>
+        new Promise<boolean>((resolve) => {
+          const next = chainUnlock(setupRef.current, resolve);
+          setupRef.current = next;
+          setSetup(next);
+        }),
+    );
+    return () => {
+      onVaultSetupRequest(null);
+      setupRef.current?.resolve(false);
+    };
+  }, []);
+
+  // La demande reprend d'elle-même dès qu'un coffre est créé ou déclaré dans la fenêtre (sans clic sur « Fermer »).
+  const setupOpen = setup !== null;
+  const setupStatus = status?.status;
+  useEffect(() => {
+    if (setupOpen && setupStatus !== undefined && setupStatus !== 'none') void finishSetup();
+  }, [setupOpen, setupStatus]);
+
+  const finishSetup = async () => {
+    const after = await refreshVaultStatus();
+    // Coffre déclaré verrouillé : prêt aussi, le rejeu passera par le déverrouillage paresseux.
+    const ready = after !== null && after.status !== 'none';
+    const p = setupRef.current;
+    setupRef.current = null;
+    setSetup(null);
+    p?.resolve(ready);
+  };
 
   const finishUnlock = (ok: boolean) => {
     pendingRef.current = null;
@@ -82,7 +120,7 @@ export function VaultGate() {
 
   const s = status?.status;
   const storageWarnings = !loading && !storageDismissed ? (status?.storageWarnings ?? []) : [];
-  const showBanner = !loading && status !== null && (s === 'app-vault-locked' || s === 'none' || (s !== 'os-keyring' && status.vaultPath !== null && !status.vaultExists));
+  const showBanner = !loading && status !== null && (s === 'app-vault-locked' || (s !== 'os-keyring' && s !== 'none' && status.vaultPath !== null && !status.vaultExists));
 
   return (
     <>
@@ -105,21 +143,11 @@ export function VaultGate() {
               </Button>
             </>
           )}
-          {s === 'none' && (
-            <>
-              <strong>Aucun coffre n’est prêt sur ce poste.</strong> Le coffre est l’endroit chiffré où ce logiciel range vos mots de
-              passe et vos accès aux services ; sans lui, il ne peut pas les garder. Vous pouvez créer un coffre protégé par un mot de
-              passe, ou rouvrir un coffre déjà créé (fichier dont le nom se termine par « .posvault »).{' '}
-              <Button size="sm" variant="secondary" onClick={() => setPanelOpen(true)}>
-                Coffre des secrets…
-              </Button>
-            </>
-          )}
           {s === 'app-vault-unlocked' && status.vaultPath !== null && !status.vaultExists && (
             <>
               <strong>Fichier du coffre introuvable.</strong> « {status.vaultPath} » n’existe plus.{' '}
               <Button size="sm" variant="secondary" onClick={() => setPanelOpen(true)}>
-                Coffre des secrets…
+                Coffre à mots de passe…
               </Button>
             </>
           )}
@@ -167,8 +195,18 @@ export function VaultGate() {
         </Modal>
       )}
 
+      {setup && (
+        <Modal title="Créer le coffre à mots de passe" onClose={() => void finishSetup()} wide>
+          <p data-testid="vault-setup-intro">
+            Pour garder ce mot de passe ou cette clé, Project OS a besoin d’un coffre protégé sur cet ordinateur. Choisissez le mot de passe du
+            coffre : il vous sera demandé pour l’ouvrir. Ensuite, votre demande reprend d’elle-même.
+          </p>
+          <VaultPanel onDone={() => void finishSetup()} />
+        </Modal>
+      )}
+
       {panelOpen && (
-        <Modal title="Coffre des secrets" onClose={() => setPanelOpen(false)} wide>
+        <Modal title="Coffre à mots de passe" onClose={() => setPanelOpen(false)} wide>
           <VaultPanel onDone={() => setPanelOpen(false)} />
         </Modal>
       )}

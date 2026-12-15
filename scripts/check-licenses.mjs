@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isPermissive, shippedClosure } from './licences-lib.mjs';
-import { inspectAccessComponent, inspectOdbComponent, inspectSheetjsComponent } from './check-package.mjs';
+import { inspectAccessComponent, inspectJavaComponent, inspectOdbComponent, inspectSheetjsComponent } from './check-package.mjs';
 import { prepareSheetjs } from './sheetjs/prepare.mjs';
 import { oneManifestPins } from './one-manifest-pins.mjs';
 
@@ -36,6 +36,14 @@ try {
 const accessProblems = inspectAccessComponent('build/access');
 if (accessProblems.length) { failed = true; console.error(accessProblems.join('\n')); }
 else console.log(existsSync('build/access') ? 'Lecteur Access préparé : Jackcess 5.0.3, Apache-2.0 ; avis et empreintes vérifiés.' : 'Lecteur Access facultatif non préparé ; aucune bibliothèque Access distribuée.');
+// Runtime Java livré (D-341) : Temurin, GPLv2 avec l'exception « Classpath » (redistribution permise, textes gardés
+// dans legal/ par jlink).
+for (const target of ['win32-x64', 'linux-x64']) {
+  const dir = join('build', 'java', target);
+  const javaProblems = inspectJavaComponent(dir, { win: target === 'win32-x64' });
+  if (javaProblems.length) { failed = true; console.error(javaProblems.join('\n')); }
+  else if (existsSync(dir)) console.log(`Runtime Java ${target} préparé : Temurin 21.0.13+9, GPL-2.0 avec exception Classpath ; textes de licence présents.`);
+}
 const odbProblems = inspectOdbComponent('resources/odb', { source: true });
 if (odbProblems.length) { failed = true; console.error(odbProblems.join('\n')); }
 else console.log(existsSync('resources/odb')

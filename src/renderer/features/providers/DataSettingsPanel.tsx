@@ -1,5 +1,5 @@
 /**
- * Panneau « Données envoyées à l’IA » de la section « Fournisseurs » (UC-41, tranche T15 ; décision D3 du
+ * Panneau « Données envoyées à l’IA » de la section « Services d’IA » (UC-41, tranche T15 ; décision D3 du
  * propriétaire). L'administrateur coche les données qui peuvent partir vers un service d'IA **en plus du minimum** :
  * textes longs, personnes, montants — aucune cochée d'avance. Une donnée cochée ne part vers une connexion qu'après un
  * accord donné ici pour cette connexion (case décochée d'avance, destination nommée). Le panneau dit aussi ce que

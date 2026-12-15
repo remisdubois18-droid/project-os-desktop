@@ -1,5 +1,5 @@
 /**
- * Coffre des secrets du poste (CH-87, SEC-01, décision propriétaire) — intégration : `vault.*` par
+ * Coffre à mots de passe du poste (CH-87, SEC-01, décision propriétaire) — intégration : `vault.*` par
  * l'API réelle, journal de l'espace (`security.vault.*`), sauvegarde automatique avant migration
  * conditionnée à l'état du coffre (chiffrée, erreur « verrouillé », échec « coffre requis » ; jamais de
  * repli en clair : le mode « sans coffre » n'existe plus, D-325).
