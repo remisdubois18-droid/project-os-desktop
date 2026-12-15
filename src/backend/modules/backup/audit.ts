@@ -68,7 +68,6 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   link: 'Lien',
   proposal: 'Proposition',
   meeting: 'Réunion',
-  finance_capacity: 'Capacité',
   communication: 'Communication',
   // BAO-7 (D8) : points d'avancement.
   report: 'Point d’avancement',
@@ -77,7 +76,6 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   document_proof: 'Preuve d’un jalon',
   document_template: 'Modèle de document',
   document_review: 'Visa d’un document',
-  portfolio_capacity: 'Capacité partagée',
   // BAO-17 (DEM-BAO17-5) : priorités du portefeuille.
   portfolio_criterion: 'Critère de priorité',
   portfolio_request: 'Demande',
@@ -119,6 +117,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   analysis: 'Analyse',
   timesheet: 'Temps passés',
   timesheet_remaining: 'Reste à faire réestimé',
+  resource_capacity: 'Capacité d’une personne',
   resource_rate: 'Taux d’une personne',
   resource_assignment: 'Affectation des personnes',
 };

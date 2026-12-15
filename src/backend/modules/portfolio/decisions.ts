@@ -7,7 +7,7 @@
  *   sans projet ne paraît qu'au registre de l'espace. « Reporter » reste « à prendre » tant que c'est la dernière décision d'une
  *   demande encore reportée ; une fois la demande reprise ou décidée à nouveau, ce report est une décision passée.
  */
-import type { DecisionEntry, DecisionOutcome } from '../../../core/decisions';
+import { arbitrationDecisionAnchor, type DecisionEntry, type DecisionOutcome } from '../../../core/decisions';
 import type { RequestOutcome } from '../../../core/contracts/api/portfolio-demand';
 import { dayOfInstant } from '../../../core/domain/obligations';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -77,7 +77,7 @@ export function portfolioDecisions(s: WorkspaceSession, scope: { projectIds: rea
       reason: textOrNull(a.rationale),
       reserves: null,
       meetings: [],
-      target: { kind: 'section', section: 'portfolio', anchor: `arbitrage:${a.id}` },
+      target: { kind: 'section', section: 'portfolio', anchor: arbitrationDecisionAnchor(a.id) },
     });
   }
 

@@ -1,7 +1,7 @@
 /**
  * Ressources et charge (UC-18). Hypothèse réversible (faute de comptes, UC-36 / arbitrage A5) : une ressource
- * est la valeur d'un champ `person` (nom libre, comparé après suppression des espaces de bord) ; la capacité par
- * période est saisie dans le module.
+ * est la valeur d'un champ `person` (nom d'une fiche de la liste des personnes, D-319) ; la capacité par période est celle
+ * de la fiche de la personne (D-328 : une seule par personne, commune aux projets et au portefeuille).
  *
  * Jours de travail (CAL-g, D-132 (2), D-136 Q1, Q3 (1), Q6 (a), D-170) : la charge d'un élément est répartie entre ses dates de début et de fin au prorata du
  * **poids de travail** de chaque période pour sa ressource (journée 1, demi-journée 0,5, jour non travaillé 0), avec le calendrier de la ressource
@@ -39,7 +39,7 @@ import { plural } from '../domain/text';
 import { DEPARTURE_DAYS } from '../domain/workday-words';
 import { calendarFor, sameName, type WorkcalCalendars } from '../domain/workcal-resolve';
 import { createWorkCalendar, MAX_DATE, MIN_DATE, workWeightBetween, type WorkCalendar } from '../domain/workdays';
-import { chooseCapacity, groupedText, personResolver, type PeopleDirectory, type PersonResolver } from '../people';
+import { groupedText, personResolver, type PeopleDirectory, type PersonResolver } from '../people';
 import { formatAmount, roundAmount } from './format';
 
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
@@ -410,27 +410,6 @@ export function workloadDateKeys(def: MethodDefinition, config: Pick<WorkloadCon
   return out;
 }
 
-/**
- * Capacités par personne (RES-PERS) : les capacités saisies sous le nom d'une personne ou sous un de ses alias, ramenées à une seule par personne
- * (`chooseCapacity` : jamais additionnées). Sans liste des personnes : les capacités telles quelles.
- */
-export function capacitiesByPerson(capacities: Record<string, number>, resolver: PersonResolver): { applied: Record<string, number>; notes: string[] } {
-  if (!resolver.hasAliases) return { applied: capacities, notes: [] };
-  const groups = new Map<string, { resource: string; capacity: number }[]>();
-  for (const [resource, capacity] of Object.entries(capacities)) {
-    const name = resolver.canonical(resource);
-    groups.set(name, [...(groups.get(name) ?? []), { resource, capacity }]);
-  }
-  const applied: Record<string, number> = {};
-  const notes: string[] = [];
-  for (const [name, entries] of [...groups.entries()].sort(([a], [b]) => a.localeCompare(b, 'fr'))) {
-    const choice = chooseCapacity(name, entries);
-    if (choice.capacity !== null) applied[name] = choice.capacity;
-    notes.push(...choice.notes);
-  }
-  return { applied, notes };
-}
-
 /** Surcharge d'une période (CH-261, une seule règle) : la charge dépasse la capacité ; une capacité absente n'est jamais dépassée. */
 export function isOverload(load: number, capacity: number | null): boolean {
   return capacity !== null && load > capacity + 1e-9;
@@ -489,9 +468,7 @@ export function computeWorkloadDetailed(
     if (name !== written) grouped.set(written, name);
     return name;
   };
-  const byPerson = capacitiesByPerson(capacities, resolver);
-  for (const written of Object.keys(capacities)) personOf(written.trim());
-  capacities = byPerson.applied;
+  // D-328 : les capacités arrivent déjà par fiche (sous le nom de la personne) : aucune écriture à ramener, aucun choix entre alias.
   const daysOf = workloadDaysResolver(days, resolver);
   // Clés des dates : la même aide que les propositions de date de l'onglet « Temps » (R-a, R-d).
   const dateKeys = workloadDateKeys(def, config);
@@ -584,9 +561,9 @@ export function computeWorkloadDetailed(
     periods = periodsBetween(kind, starts[0]!, starts[starts.length - 1]!);
   }
 
-  /* Ressources : celles qui ont une charge, plus celles qui ont une capacité saisie. */
+  /* Ressources : celles qui ont une charge dans ce projet (D-328 : la capacité est celle de la personne, commune à tous les projets ; une
+     personne sans charge ici n'a pas de ligne). */
   const names = new Set<string | null>(entries.map((e) => e.resource));
-  for (const name of Object.keys(capacities)) names.add(name);
   const alerts: WorkloadSummary['alerts'] = [];
   let reduced = false;
   const resources: WorkloadResource[] = [...names]
@@ -614,7 +591,7 @@ export function computeWorkloadDetailed(
             period: p.key,
             message: isReduced
               ? `Surcharge : ${name} — ${p.label} : ${formatAmount(load)} ${unit} pour une capacité de la période de ${formatAmount(judged!)} ${unit} (${formatAmount(capacity!)} ${unit} saisis, réduits des jours non travaillés) (dépassement de ${formatAmount(load - judged!)} ${unit}).`
-              : `Surcharge : ${name} — ${p.label} : ${formatAmount(load)} ${unit} pour une capacité du projet de ${formatAmount(judged!)} ${unit} (dépassement de ${formatAmount(load - judged!)} ${unit}).`,
+              : `Surcharge : ${name} — ${p.label} : ${formatAmount(load)} ${unit} pour une capacité de ${formatAmount(judged!)} ${unit} (dépassement de ${formatAmount(load - judged!)} ${unit}).`,
           });
         }
         const available = periodAvailable(load, judged);
@@ -664,7 +641,6 @@ export function computeWorkloadDetailed(
       ...(fallbackText ? [fallbackText] : []),
       ...(unusableText ? [unusableText] : []),
       ...[...grouped.entries()].sort(([a], [b]) => a.localeCompare(b, 'fr')).map(([alias, name]) => groupedText(alias, name)),
-      ...byPerson.notes,
       `${typeTexts.join(' ; ')}.`,
       // R-a (D-265) : une seule phrase, que la méthode coche ou non « compter les terminés » (`includeDone` sans effet sur cet onglet).
       remainingRule !== null
@@ -672,8 +648,8 @@ export function computeWorkloadDetailed(
         : `Seule la charge saisie des éléments non terminés compte, en entier (pas de « reste à faire » calculé) : ${doneText}`,
       ...(lateText ? [lateText] : []),
       days === null
-        ? `Surcharge = charge de la période supérieure à la capacité du projet, saisie dans cet onglet pour la ressource (en ${unit} par ${periodWord}). La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`
-        : `Surcharge = charge de la période supérieure à la capacité du projet de cette période : la capacité saisie dans cet onglet pour la ressource (en ${unit} par ${periodWord}), réduite de ses jours non travaillés. La capacité partagée saisie dans le portefeuille (charge de tous les projets) n’est pas appliquée ici. Ressource = valeur libre du champ, faute de comptes utilisateurs.`,
+        ? `Surcharge = charge de ce projet sur la période supérieure à la capacité de la personne (en ${unit} par ${periodWord}). La capacité est celle de la fiche de la personne : une seule, la même dans tous les projets et dans la charge partagée du portefeuille, qui additionne la charge de tous les projets.`
+        : `Surcharge = charge de ce projet sur la période supérieure à la capacité de la personne pour cette période : sa capacité (en ${unit} par ${periodWord}), réduite de ses jours non travaillés. La capacité est celle de la fiche de la personne : une seule, la même dans tous les projets et dans la charge partagée du portefeuille, qui additionne la charge de tous les projets.`,
     ],
   };
   return { summary, calendarFallback, unusableDates, grouped, lateItems };

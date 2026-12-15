@@ -14,6 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { setCapacity } from '../helpers/capacite';
 
 let env: TestEnv | undefined;
 afterEach(() => vi.useRealTimers()); // R5-D1 (a), BAO-4 relance 6 : horloge rendue après chaque essai.
@@ -127,33 +128,30 @@ describe('B3 : une fusion ne déplace que l’écriture confirmée', () => {
   });
 });
 
-describe('I2 : capacité appliquée depuis une autre écriture', () => {
-  it('la charge dit sous quelle écriture la capacité est saisie ; l’effacer sous le nom est sans effet et c’est dit ; saisie sous le nom, elle la remplace', async () => {
+describe('I2 → D-328 : la capacité suit la fiche, jamais une écriture', () => {
+  it('fusion : la capacité de la fiche absorbée passe à la fiche gardée si elle n’en a pas ; sinon celle de la fiche gardée vaut ; mêmes valeurs projet et portefeuille', async () => {
     const { a, alpha, action } = await world();
     await action(alpha.id, 'Serveurs', { responsable: 'Jean Martin', charge: 3, echeance: '2026-10-07' });
-    await a.call('finance.setCapacity', { projectId: alpha.id, resource: 'J. Martin', capacity: 4 });
+    const set = (name: string, c: number | null) => setCapacity((m, p) => a.call(m as never, p as never) as Promise<unknown>, name, c);
+    await set('J. Martin', 4);
     await a.call('people.merge', { keep: 'Jean Martin', absorb: 'J. Martin', confirmed: true });
-    const jean = async () => {
-      const w = await a.call('finance.workload', { projectId: alpha.id });
-      return { capacity: w.resources.find((r) => r.resource === 'Jean Martin')!.capacity, notes: w.explanations.filter((x) => x.includes('capacité') && x.startsWith('Liste des personnes')) };
-    };
-    const SOURCE =
-      'Liste des personnes : la capacité appliquée à « Jean Martin » est celle saisie sous son autre écriture « J. Martin ». L’effacer sur la ligne de « Jean Martin » est sans effet : saisissez une capacité sous « Jean Martin » (elle la remplace), ou défaites la fusion pour modifier ou effacer celle de « J. Martin ».';
-    expect(await jean()).toEqual({ capacity: 4, notes: [SOURCE] });
-    // Effacer sous le nom de la personne : rien n'est saisi sous ce nom, rien ne change, et l'écran le dit toujours.
-    await a.call('finance.setCapacity', { projectId: alpha.id, resource: 'Jean Martin', capacity: null });
-    expect(await jean()).toEqual({ capacity: 4, notes: [SOURCE] });
-    // Saisie sous le nom : elle vaut, celle de l'alias est dite non appliquée.
-    await a.call('finance.setCapacity', { projectId: alpha.id, resource: 'Jean Martin', capacity: 6 });
-    expect(await jean()).toEqual({ capacity: 6, notes: ['Liste des personnes : la capacité saisie sous « J. Martin » n’est pas appliquée, celle saisie sous « Jean Martin » vaut pour la personne.'] });
-    // Effacée sous le nom : celle de l'alias s'applique de nouveau, et c'est dit.
-    await a.call('finance.setCapacity', { projectId: alpha.id, resource: 'Jean Martin', capacity: null });
-    expect(await jean()).toEqual({ capacity: 4, notes: [SOURCE] });
-    // Même phrase à la charge partagée.
-    await a.call('portfolio.setCapacity', { resource: 'J. Martin', unit: 'j', period: 'week', capacity: 5 });
+    const jean = async () => (await a.call('finance.workload', { projectId: alpha.id })).resources.find((r) => r.resource === 'Jean Martin')!.capacity;
+    expect(await jean()).toBe(4);
+    expect((await a.call('resources.capacities')).map((c) => [c.name, c.capacity])).toEqual([['Jean Martin', 4]]);
+    // Une seule capacité, modifiable et effaçable sous la fiche.
+    await set('Jean Martin', 6);
+    expect(await jean()).toBe(6);
     const shared = await a.call('portfolio.workload', { period: 'week' });
-    expect(shared.groups[0]!.resources.map((r) => [r.resource, r.capacity])).toEqual([['Jean Martin', 5]]);
-    expect(shared.explanations).toContain(SOURCE);
+    expect(shared.groups[0]!.resources.map((r) => [r.resource, r.capacity])).toEqual([['Jean Martin', 6]]);
+    await set('Jean Martin', null);
+    expect(await jean()).toBeNull();
+    expect(await a.call('resources.capacities')).toEqual([]);
+    // Fusion quand les deux fiches ont une capacité : celle de la fiche gardée vaut.
+    await set('Jean Martin', 5);
+    await a.call('people.add', { name: 'Martin Jean' });
+    await set('Martin Jean', 2);
+    await a.call('people.merge', { keep: 'Jean Martin', absorb: 'Martin Jean', confirmed: true });
+    expect((await a.call('resources.capacities')).map((c) => [c.name, c.capacity])).toEqual([['Jean Martin', 5]]);
   });
 });
 
@@ -165,8 +163,8 @@ describe('jours de travail notés sous le nom et sous un alias', () => {
     const { a, alpha, beta, action } = await world();
     await action(alpha.id, 'Recette', { responsable: 'Jean Martin', charge: 2, echeance: '2026-10-06' });
     await action(beta.id, 'Bascule', { responsable: 'J. Martin', charge: 2, echeance: '2026-10-08' });
-    await a.call('finance.setCapacity', { projectId: alpha.id, resource: 'Jean Martin', capacity: 5 });
-    await a.call('portfolio.setCapacity', { resource: 'Jean Martin', unit: 'j', period: 'week', capacity: 5 });
+    await setCapacity((m, p) => a.call(m as never, p as never) as Promise<unknown>, 'Jean Martin', 5);
+    await setCapacity((m, p) => a.call(m as never, p as never) as Promise<unknown>, 'Jean Martin', 5);
     // Sous le nom : le lundi 5 non travaillé (capacité 4) ; sous l'alias : mercredi 7 et jeudi 8 (capacité 3 si c'étaient eux).
     await a.call('workcal.setPerson', { account: null, name: 'Jean Martin', rhythms: [], off: [{ from: '2026-10-05', to: '2026-10-05', part: 'day' }], worked: [] });
     await a.call('workcal.setPerson', { account: null, name: 'J. Martin', rhythms: [], off: [{ from: '2026-10-07', to: '2026-10-08', part: 'day' }], worked: [] });

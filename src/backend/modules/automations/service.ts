@@ -38,6 +38,8 @@ import { isIsoDate } from '../../../core/domain/dates';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { ACTION_DELETED, ACTION_DUE_CHANGED, ACTION_NOT_CARRIER, hasDoneState, isStatusType, NO_DONE_STATE, NOT_AT_DONE_STATE, UNKNOWN_TYPE } from '../../../core/domain/status-repeat';
 import type { WorkspaceSession } from '../../workspace/session';
+import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder } from '../../../core/people/fields';
+import { sameName } from '../../../core/domain/workcal-resolve';
 
 interface ButtonRow {
   id: string;
@@ -281,7 +283,15 @@ export class AutomationService {
       const spec = validateSpec(p.spec, p.scope);
       if (!spec.ok) throw new PosError('VALIDATION', spec.message, [{ path: 'spec', message: spec.message }]);
       this.checkReferences(project, p.viewKey, spec);
-      const text = serializeSpec(spec.value);
+      // D-328 : la personne d'une étape « responsable » est une fiche de la liste des personnes (comme un champ « personne », D-319).
+      const registry = this.s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY);
+      const steps = spec.value.steps.map((st) => {
+        if (st.kind !== 'assignee' || st.who !== 'person' || st.name === undefined) return st;
+        const settled = settlePersonName(registry, st.name, 'Responsable donné par le bouton', { lenient: this.replayed });
+        if (!settled.ok) throw new PosError('VALIDATION', settled.message, [{ path: 'spec', message: settled.message }]);
+        return { ...st, name: settled.name };
+      });
+      const text = serializeSpec({ ...spec.value, steps });
       const now = this.s.now();
       const who = this.s.actor.name;
       if (p.id !== undefined) {
@@ -726,5 +736,48 @@ export class AutomationService {
 
   private record(projectId: string, entityId: string, action: string, summary: string, extra: Record<string, unknown>): void {
     this.s.record({ projectId, entityKind: 'board', entityId, action, data: { summary, ...extra } });
+  }
+}
+
+/**
+ * D-328 : personnes des étapes « responsable » des boutons de tableau — comptées avant le retrait d'une fiche, réécrites au renommage et à
+ * la fusion (un événement par projet touché ; une copie rendue garde le nom de l'époque).
+ */
+export class ButtonPersonNames implements PersonNameHolder {
+  readonly what = ['bouton de tableau', 'boutons de tableau'] as const;
+  constructor(private readonly s: WorkspaceSession) {}
+
+  private rows(): { id: string; project_id: string; scope: ButtonScope; steps: string; title: string }[] {
+    return this.s.db.all<{ id: string; project_id: string; scope: ButtonScope; steps: string; title: string }>('SELECT id, project_id, scope, steps, title FROM automation_buttons ORDER BY project_id, id');
+  }
+
+  private static rewritten(row: { scope: ButtonScope; steps: string }, from: string, to: string | null): string | null {
+    const spec = readSpec(row.steps, row.scope);
+    if (!spec) return null;
+    let hit = false;
+    const steps = spec.steps.map((st) => {
+      if (st.kind !== 'assignee' || st.who !== 'person' || st.name === undefined || !sameName(st.name, from)) return st;
+      hit = true;
+      return to === null ? st : { ...st, name: to };
+    });
+    return hit ? serializeSpec({ ...spec, steps }) : null;
+  }
+
+  usage(name: string): number {
+    return this.rows().filter((r) => ButtonPersonNames.rewritten(r, name, null) !== null).length;
+  }
+
+  replace(from: string, to: string, correlationId: string): number {
+    let n = 0;
+    const now = this.s.now();
+    for (const r of this.rows()) {
+      const text = ButtonPersonNames.rewritten(r, from, to);
+      if (text === null || text === r.steps || this.s.handedBack(r.project_id)) continue;
+      this.s.projects.assertLentConfirmed({ id: r.project_id });
+      this.s.db.run('UPDATE automation_buttons SET steps = ?, updated_at = ?, updated_by = ? WHERE id = ?', text, now, this.s.actor.name, r.id);
+      this.s.record({ projectId: r.project_id, entityKind: 'board', entityId: r.project_id, action: 'automation.button_saved', data: { summary: `Bouton « ${r.title} » : « ${from} » renommée « ${to} »`, Bouton: r.title }, correlationId });
+      n += 1;
+    }
+    return n;
   }
 }

@@ -44,7 +44,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     }
     if (src.includes('readProjectRights')) return q({ can: () => true });
     if (src.includes('finance.workload')) return q(workload);
-    if (src.includes('portfolio.capacities')) return q([]);
+    if (src.includes('resources.capacities')) return q([]);
     return q(undefined);
   },
 }));

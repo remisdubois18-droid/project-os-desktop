@@ -11,6 +11,7 @@ import { BoardService } from './service';
 import { BoardTemplateService } from './templates';
 import { BoardSortCopyService } from './sort-copy';
 import { BoardStatusChoiceService } from './status-choice';
+import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & string> {
   const b = () => ctx.requireSession().service('boards', (s) => new BoardService(s));
@@ -51,6 +52,8 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
 
 export const boardsModule: BackendModule = {
   id: 'boards',
+  /** Suppression définitive (D-326) : place, état « terminée » et archivage de la carte d'un élément effacé. */
+  purgeItemData: (session, { itemIds }) => owned(...['board_placements', 'board_done', 'board_archived_cards'].map((t) => deleteRowsWhere(session.db, t, 'item_id', itemIds))),
   migrations: boardsMigrations,
   createHandlers: createBoardHandlers,
   /**

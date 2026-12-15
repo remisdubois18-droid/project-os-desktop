@@ -104,7 +104,8 @@ import { UNSHARED_RECORDING_MENTION } from '../../../core/contracts/api/recordin
 import { closeSync, openSync, readFileSync, readSync, realpathSync, statSync } from 'node:fs';
 import { join, relative, isAbsolute } from 'node:path';
 import { engineReadiness, LocalSttError, localSelfTest, runLocalTranscription } from './localEngine';
-import { localWavHeaderProblem, LOCAL_STT_MAX_SECONDS } from '../../../core/providers/localStt';
+import { modelInstallProgress } from './localModel';
+import { localWavHeaderProblem, LOCAL_STT_MAX_SECONDS, LOCAL_STT_MODEL_BYTES } from '../../../core/providers/localStt';
 import { startTranscriptionRun } from '../../util/transcription-run';
 import { engineTimeoutMs } from '../../../core/recordings/transcription-plan';
 import type { LocalEngineState } from '../../../core/contracts/api/providers';
@@ -1388,6 +1389,7 @@ export class ProviderService {
     const configs = this.list().filter((c) => findProvider(c.providerId)?.transcriptionProtocol === LOCAL_STT_PROTOCOL);
     const config = configs.find((c) => c.enabled) ?? configs[0] ?? null;
     const configId = config?.id ?? null;
+    if (!ready.ok && ready.runtime) return { state: 'model_missing', detail: ready.detail, configId, modelBytes: LOCAL_STT_MODEL_BYTES, modelInstall: modelInstallProgress() };
     if (!ready.ok) return { state: 'not_installed', detail: ready.detail, configId };
     if (!config) return { state: 'to_prepare', detail: 'Aucune connexion au moteur du poste : elle se crée au premier usage.', configId };
     const t = config.lastTest;

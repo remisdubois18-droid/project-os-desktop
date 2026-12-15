@@ -17,6 +17,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { periodOf } from '../../src/core/finance/workload';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
+import { setPersonCapacity } from './helpers/capacite';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -54,8 +55,8 @@ test('simuler un arbitrage : report et reprise du retard (A) contre réaffectati
   const point = await api<{ id: string; ref: string }>(page, 'items.create', { projectId: ferry.id, typeKey: 'reunion', title: 'Point d’étape des baies', fields: { date_reunion: today } });
   await api(page, 'links.create', { projectId: ferry.id, fromId: point.id, toId: baies.id, kind: 'depends_on' });
   await api(page, 'links.create', { projectId: jaures.id, fromId: cablage.id, toId: baies.id, kind: 'depends_on' });
-  await api(page, 'portfolio.setCapacity', { resource: 'Claire', unit: 'j', period: 'week', capacity: 4 });
-  await api(page, 'portfolio.setCapacity', { resource: 'Paul', unit: 'j', period: 'week', capacity: 4 });
+  await setPersonCapacity(page, 'Claire', 4, 'j', 'week');
+  await setPersonCapacity(page, 'Paul', 4, 'j', 'week');
   const sharedBefore = await api<SharedWorkload>(page, 'portfolio.workload', { period: 'week' });
   const itemsBefore = JSON.stringify(await Promise.all([cablage, ancien, baies, point].map((x) => api<{ fields: unknown; rev: number }>(page, 'items.get', { id: x.id }))));
 

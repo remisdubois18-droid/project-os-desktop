@@ -16,7 +16,6 @@ vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => Promise<unknown>) => {
     const src = fn.toString();
     const q = (data: unknown) => ({ data, error: null, loading: false, reload: () => undefined });
-    if (src.includes('portfolio.setCapacity')) return q('yes');
     if (src.includes('portfolio.workload')) return q(shared);
     return q(undefined);
   },
