@@ -1,6 +1,6 @@
 # État — cas d'usage, état, preuve
 
-Mis à jour le 2026-12-15 (US-022 de l'audit du 2026-12-11 ; D-356, D-358). Ce tableau se tient à jour **à chaque fusion** qui change
+Mis à jour le 2026-12-15 (US-022 de l'audit du 2026-12-11 ; D-356, D-358, D-362). Ce tableau se tient à jour **à chaque fusion** qui change
 l'état d'un cas d'usage : la PR modifie la ligne concernée. L'historique détaillé des livraisons de septembre à
 novembre 2026 (l'ancien contenu de ce fichier) est archivé : `git show 36ebb85d1:docs/LIVRAISONS.md`.
 
@@ -92,6 +92,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 63 | Assistant pour tous les projets, avec recherche par le sens (22/22 au jeu d’évaluation) | D-354 |
 | — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
 | — | Méthodes prêtes à l’emploi proposées dans « Nouveau projet » ; modèles de documents fournis face à une méthode, au Studio | D-356 |
+| — | Méthodes fournies simple 1.10.0 et par phases 1.8.0 : descriptions rangées par Piloter / Gouverner / Produire, « rubrique » au lieu de « onglet » (passage sans perte) | D-362 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -120,5 +121,5 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   (`acc-ecrans-principaux.spec.ts`) ; aucun audit RGAA complet ni parcours avec lecteur d'écran par une personne.
 - Cinq parties (D-348, remplace le menu par activité de D-340) : le critère de l'audit (5 tâches trouvées en moins de 30 s)
   demande un test avec de vraies personnes, non mené ; guides et textes d'aide mis à jour (D-359 : chapitres 1 et 4
-  réécrits, « rubrique » du menu du projet partout ; les captures des autres chapitres montrent encore l'ancienne barre) ;
+  réécrits, « rubrique » du menu du projet partout, y compris dans les méthodes fournies depuis D-362 ; les captures des autres chapitres montrent encore l'ancienne barre) ;
   les réglages de menu de la partie locale (module `ui`) ne servent plus à l'écran.

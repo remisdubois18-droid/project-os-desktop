@@ -52,6 +52,6 @@ describe('F3 point 3 : « Météo » à l’export du portefeuille', () => {
     const rows = xlsxRows(x.path);
     const head = rows.findIndex((r) => r[0] === 'Projet' && r[1] === 'Météo');
     expect(head).toBeGreaterThan(-1);
-    expect(rows.slice(head + 1, head + 3).map((r) => r.slice(0, 3))).toEqual([['ALP — Alpha', '⛅ À surveiller', 'Méthode simple v1.9.0'], ['BET — Beta', '—', 'Méthode simple v1.9.0']]);
+    expect(rows.slice(head + 1, head + 3).map((r) => r.slice(0, 3))).toEqual([['ALP — Alpha', '⛅ À surveiller', 'Méthode simple v1.10.0'], ['BET — Beta', '—', 'Méthode simple v1.10.0']]);
   });
 });
