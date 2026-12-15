@@ -12,6 +12,7 @@ import { sha256 } from '../../util/hash';
 import { runExternal } from '../../util/external-process';
 import { readBoundedFile } from '../../util/bounded-file';
 import { runInWorkDirectory } from '../../util/files';
+import { locateJava } from '../../util/java-runtime';
 
 const ENGINE_HASH = 'e2b74b2b5bec1a0bef7673161660a6d85ed52f2815fbc51a80ed1a66ec06b6af';
 const identitySchema = z.object({ protocol: z.literal(1), engineVersion: z.literal('5.0.3'), engineSha256: z.literal(ENGINE_HASH), bridgeSha256: z.string().regex(/^[a-f0-9]{64}$/), javaMin: z.literal(21) });
@@ -43,13 +44,8 @@ function loadComponent(): Component {
 function javaExecutable(): string | null {
   const override = appIsPackaged() ? undefined : process.env.PROJECT_OS_ACCESS_JAVA;
   if (override?.toLowerCase() === 'none') return null;
-  const names = process.platform === 'win32' ? ['java.exe'] : ['java'];
-  const candidates = override ? [override] : [
-    ...(process.env.JAVA_HOME ? names.map((n) => join(process.env.JAVA_HOME!, 'bin', n)) : []),
-    ...(process.env.PATH ?? '').split(delimiter).filter((d) => d && isAbsolute(d)).flatMap((d) => names.map((n) => join(d, n))),
-    ...(process.platform === 'win32' ? [] : ['/usr/bin/java', '/usr/local/bin/java']),
-  ];
-  for (const path of candidates) try { if (isAbsolute(path) && statSync(path).isFile()) { accessSync(path, process.platform === 'win32' ? constants.F_OK : constants.X_OK); return path; } } catch { /* next installed location */ }
+  if (!override) return locateJava(); // runtime livré d'abord, puis Java du poste (D-341)
+  try { if (isAbsolute(override) && statSync(override).isFile()) { accessSync(override, process.platform === 'win32' ? constants.F_OK : constants.X_OK); return override; } } catch { /* essai : Java désigné inutilisable */ }
   return null;
 }
 function javaEnvironment(): NodeJS.ProcessEnv {

@@ -32,7 +32,7 @@ function configHistorique(plateforme: NodeJS.Platform) {
       pool: 'forks',
       maxWorkers: plateforme === 'win32' ? 4 : undefined,
       testTimeout: 20_000,
-      execArgv: ['--disable-warning=ExperimentalWarning', '--expose-gc'],
+      execArgv: ['--expose-gc'],
     },
   };
 }

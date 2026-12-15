@@ -35,10 +35,12 @@ const ordinary = { noFollow: true, checkMtime: true };
 /**
  * Plateforme d'un composant : `process` pour le produit ; un paramètre seulement pour les essais du chemin WebAssembly
  * (jamais une variable d'environnement). Linux x64 : binaire natif sous Bubblewrap (décision 11A, inchangée) ; Windows
- * x64 : module WebAssembly sans import dans un processus séparé (décision D-57), non activé dans le produit (W3d).
+ * x64 : module WebAssembly sans import dans un processus séparé (décision D-57), activé dans le produit par D-341 (W3d :
+ * livré dans l'installateur Windows pour que les sections OneNote s'ouvrent sans rien installer ; confinement et parité du
+ * parseur inchangés, essais du même module sous Linux, recette sous Windows à faire par le propriétaire).
  */
 export interface OneTarget { platform: NodeJS.Platform; arch: string }
-const ACTIVE_TARGETS: readonly string[] = ['linux-x64'];
+const ACTIVE_TARGETS: readonly string[] = ['linux-x64', 'win32-x64'];
 const targetKey = (target: OneTarget) => `${target.platform}-${target.arch}`;
 const processTarget = (): OneTarget => ({ platform: process.platform, arch: process.arch });
 type ComponentKind = 'native' | 'wasm';
@@ -253,7 +255,7 @@ export async function oneStatus(_refresh = false, verification?: OneReaderVerifi
   return statusFor(processTarget(), true, verification);
 }
 
-/** Port interne des essais : une plateforme donnée, sans la condition d'activation du produit (W3d). */
+/** Port interne des essais : une plateforme donnée, sans la condition d'activation du produit (plateformes actives). */
 export async function oneStatusForTarget(target: OneTarget, verification?: OneReaderVerification): Promise<OneReaderStatus> {
   return statusFor(target, false, verification);
 }

@@ -61,21 +61,21 @@ const INTERNAL_MESSAGE = 'Erreur interne inattendue. L’opération n’a pas é
 const CASES = [
   {
     label: 'erreur SQLite (disque plein)',
-    error: () => Object.assign(new Error('database or disk is full'), { code: 'ERR_SQLITE_ERROR' }),
+    error: () => Object.assign(new Error('database or disk is full'), { name: 'SqliteError', code: 'SQLITE_FULL' }),
     code: 'INTERNAL',
     message: INTERNAL_MESSAGE,
-    details: { systemCode: 'ERR_SQLITE_ERROR' },
+    details: { systemCode: 'SQLITE_FULL' },
   },
   {
     label: 'contrainte d’unicité',
-    error: () => Object.assign(new Error('UNIQUE constraint failed: items.id'), { code: 'ERR_SQLITE_ERROR' }),
+    error: () => Object.assign(new Error('UNIQUE constraint failed: items.id'), { name: 'SqliteError', code: 'SQLITE_CONSTRAINT_UNIQUE' }),
     code: 'CONFLICT',
     message: 'Cette valeur est déjà utilisée.',
     details: { message: 'UNIQUE constraint failed: items.id' },
   },
   {
     label: 'donnée figée (déclencheur IMMUTABLE)',
-    error: () => Object.assign(new Error('IMMUTABLE: version figée'), { code: 'ERR_SQLITE_ERROR' }),
+    error: () => Object.assign(new Error('IMMUTABLE: version figée'), { name: 'SqliteError', code: 'SQLITE_CONSTRAINT_TRIGGER' }),
     code: 'IMMUTABLE',
     message: 'Cette donnée est figée et ne peut pas être modifiée.',
     details: { message: 'IMMUTABLE: version figée' },
@@ -131,11 +131,11 @@ describe('import Access : dossier de lecture resté et erreur qui n’est pas un
   }, 90_000);
 
   it('aperçu, erreur de l’analyse qui n’est pas une PosError : INTERNAL suivi de l’avertissement, code système seul en détail', async () => {
-    const original = Object.assign(new Error('disk I/O error'), { code: 'ERR_SQLITE_ERROR' });
+    const original = Object.assign(new Error('disk I/O error'), { name: 'SqliteError', code: 'SQLITE_IOERR' });
     throwFrom('analyse', original);
     fault.remaining = 1000;
     const err = await failure(app.call('imports.preview', params()));
-    expect(err).toMatchObject({ code: 'INTERNAL', details: { systemCode: 'ERR_SQLITE_ERROR' } });
+    expect(err).toMatchObject({ code: 'INTERNAL', details: { systemCode: 'SQLITE_IOERR' } });
     expect(err!.message.startsWith(`${INTERNAL_MESSAGE} `)).toBe(true);
     expect(err!.message).toContain(READ_LEFTOVER);
     expect(err!.message).not.toContain('disk I/O error');

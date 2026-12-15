@@ -65,7 +65,7 @@ extraResources:
       - 'models/whisper-small/*.txt'
   - from: dist/stt-worker.js
     to: engine/stt-worker.js
-  # Composant facultatif préparé par npm run prepare:access ; Java installé séparément.
+  # Lecteur Access préparé par npm run prepare:composants (D-341) ; Java fourni par le runtime livré (resources/java).
   # Seuls le moteur, la passerelle et leurs avis sont livrés, aucun corpus de bases.
   - from: build/access
     to: access
@@ -111,6 +111,16 @@ win:
     # SQLite chiffrant (D-315) : module natif N-API de better-sqlite3-multiple-ciphers, chargé par src/main/main.ts.
     - from: node_modules/better-sqlite3-multiple-ciphers/prebuilds/win32-x64.node
       to: sqlite/win32-x64.node
+    # Runtime Java 21 réduit (D-341, scripts/prepare-java.mjs : Temurin 21.0.13+9, jlink, textes de licence dans legal/) :
+    # lecteurs Access et .mpp sans Java installé sur le poste. Exigé par scripts/check-package.mjs dans un paquet Windows.
+    - from: build/java/win32-x64
+      to: java
+    # Lecteur OneNote WebAssembly (décision D-57, activé par D-341) : module sans import, sources, licences, sonde ;
+    # préparé par scripts/one/build.mjs --target wasm. Exigé par scripts/check-package.mjs dans un paquet Windows.
+    - from: build/one/win32-x64
+      to: one/win32-x64
+      filter:
+        - '**/*'
   # Pas de signature ni d'édition des métadonnées de l'exécutable tant que la politique de
   # distribution n'est pas décidée (permet aussi la construction depuis Linux sans Wine).
   signAndEditExecutable: false
@@ -137,3 +147,5 @@ linux:
         - '**/*'
     - from: node_modules/better-sqlite3-multiple-ciphers/prebuilds/linux-x64.node
       to: sqlite/linux-x64.node
+    - from: build/java/linux-x64
+      to: java
