@@ -62,7 +62,7 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
   await expect(page.locator('[data-cockpit="prochaine-action"]')).toContainText('A-1');
   await expect(page.locator('[data-cockpit="decisions"]')).toContainText('D-1');
   await expect(page.locator('[data-cockpit="prochaine-reunion"]')).toContainText('R-1');
-  await expect(page.locator('[data-cockpit="prochain-jalon"]')).toContainText('ne définit pas de jalons');
+  await expect(page.locator('[data-cockpit="prochain-jalon"]')).toContainText('Aucun jalon à venir.');
   await expect(page.locator('[data-cockpit="avancement"]')).toContainText('0 terminé sur 3');
   await shot(page, '09-cockpit');
 

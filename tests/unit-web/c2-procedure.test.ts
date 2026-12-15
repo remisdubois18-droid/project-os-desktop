@@ -14,8 +14,8 @@ const SOURCES = import.meta.glob(
     '../../src/core/recordings/*.ts',
     '../../src/core/journal/action-labels.ts',
     '../../src/core/providers/catalog.ts',
-    '../../src/backend/modules/recordings/service.ts',
-    '../../src/backend/modules/providers/service.ts',
+    '../../src/backend/modules/recordings/service*.ts',
+    '../../src/backend/modules/providers/service*.ts',
   ],
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;

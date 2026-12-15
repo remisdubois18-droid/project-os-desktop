@@ -282,7 +282,8 @@ describe('BAO-8 — paramètre extra (demande BAO-10-1)', () => {
     const withExtra = computeBudget(def, st, items, { enveloppe_budgetaire: 2000 }, {
       lines: { [A.id]: { committed: 900, sources: [{ itemId: 'cmd-1' }, { itemId: 'cmd-2' }] }, 'id-inconnu': { actual: 5, sources: [] } },
     });
-    expect(line(withExtra, 'B-1').linked).toEqual({ committed: 900, actual: null, sources: [{ itemId: 'cmd-1' }, { itemId: 'cmd-2' }] });
+    // Sources sans sorte (ni commande ni facture) : rien n'est compté à la place de la saisie (audit US-036, D-335).
+    expect(line(withExtra, 'B-1').linked).toMatchObject({ committed: 900, actual: null, counted: { committed: false, paid: false }, sources: [{ itemId: 'cmd-1' }, { itemId: 'cmd-2' }] });
     expect(line(withExtra, 'B-1').committed).toBe(600);
     const strip = (x: BudgetSummary) => ({ ...x, lines: x.lines.map(({ linked: _l, ...l }) => l) });
     expect(strip(withExtra)).toEqual(without);

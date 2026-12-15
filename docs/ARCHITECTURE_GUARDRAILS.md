@@ -20,6 +20,7 @@ Ces frontières sont une hypothèse d'architecture à vérifier par prototype. A
 - Toute extension demande uniquement les capacités dont elle a besoin et ne peut contourner le contrôle des permissions du noyau.
 - Les données, documents et définitions sont sauvegardables, exportables et restaurables avec vérification d'intégrité.
 - Un échec de fournisseur externe ou IA ne corrompt pas le projet et ne bloque pas les parcours essentiels.
+- Aucun fichier de code de `src/` ne dépasse 1 500 lignes (`npm run lint:taille`, D-343) : un service qui grossit se découpe par sous-domaine, en couches qui s'héritent et n'appellent que les couches au-dessous d'elles.
 
 ## Interfaces à spécifier avant développement parallèle
 

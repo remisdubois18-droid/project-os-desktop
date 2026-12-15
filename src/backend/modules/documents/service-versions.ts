@@ -1,0 +1,808 @@
+/**
+ * Documents — versions : lecture, écriture des fichiers de version, originaux gardés, copie de travail à ouvrir (US-053).
+ */
+import { randomUUID } from 'node:crypto';
+import { existsSync, lstatSync } from 'node:fs';
+import { basename, dirname, extname, join } from 'node:path';
+import type { Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
+import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
+import { PosError } from '../../../core/contracts/errors';
+import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
+import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
+import { TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
+import { sha256 } from '../../util/hash';
+import { parseJson } from '../../util/json';
+import { adapterFor } from './adapters';
+import { whereMissing } from './folder';
+import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES } from './package';
+import { PackageDigestRefusal, packageDigests } from './package';
+import { packageDiff, packageFormatOf } from '../../../core/documents/package-diff';
+import { PACKAGE_DIFF_LIMITS, type VersionChanges, type VersionMerge, type VersionOriginal } from '../../../core/contracts/api/documents';
+import { readerFor } from './readers';
+import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
+import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
+import type { FileRef } from '../../../core/contracts/capture';
+import { type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type RecordCreationParams, type RecordVersionParams, type RecordedVersion, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, publicReport, safeFileName } from './service-support';
+import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
+import { DocumentRendering } from './service-rendering';
+
+/** Couche des versions du service des documents (voir `service.ts`). */
+export abstract class DocumentVersions extends DocumentRendering {
+  /**
+   * État de la copie de travail par rapport à la dernière version. `reuse` : empreinte mémorisée admise (voir
+   * `checkFile`) — affichage (fiche, liste, recherche) et relevé automatique au retour (`oneExternalSnapshot` en mode
+   * `automatic`) ; sans `reuse` : décision prise sur les octets relus (demande de la personne, conservation). Une copie présente mais illisible est montrée absente (le contrat n'a pas d'autre état) : une décision
+   * qui doit l'en distinguer lit `checkFile` (`syncOne`).
+   */
+  protected workingStatus(details: DetailsRow | undefined, latest: VersionRow | undefined, reuse: boolean): WorkingCopyStatus {
+    if (!details || !latest) return 'unchanged';
+    // Copie remplacée par un lien, ou dans un dossier remplacé par un lien : jamais lue ; recréée à l'ouverture si seule la
+    // copie est un lien (sinon l'ouverture est refusée : bandeau alors inexact, limite dite).
+    if (this.copyLink(details.working_path)) return 'missing';
+    const check = this.checkFile(this.abs(details.working_path), this.copyReference(details.document_id, latest), reuse);
+    return check === 'same' ? 'unchanged' : check === 'different' ? 'modified' : 'missing';
+  }
+
+  protected toVersion(r: VersionRow): DocumentVersion {
+    const path = this.abs(r.relative_path);
+    return {
+      id: r.id,
+      documentId: r.document_id,
+      version: Number(r.version),
+      source: r.source,
+      fileName: r.file_name,
+      relativePath: r.relative_path,
+      absolutePath: path,
+      size: Number(r.size),
+      sha256: r.sha256,
+      templateVersionId: r.template_version_id,
+      report: publicReport(parseJson<GenerationReport | null>(r.report, null)),
+      stateAtCreation: r.state_at_creation,
+      note: r.note,
+      createdAt: r.created_at,
+      createdBy: r.created_by,
+      // Affichage (marque « fichier altéré », boutons) : empreinte mémorisée admise ; ouverture, aperçu et exports
+      // passent par `pathToOpen`/`versionFile`, les divergences et la recréation de la copie de travail par un contrôle
+      // propre, qui relisent les octets. Aucun code du serveur ne décide sur `intact`.
+      intact: this.checkFile(path, r, true) === 'same',
+      // D-288 (Doc-F, ajout) : fichier d'origine gardé d'une version importée par conversion.
+      ...this.originalField(r.document_id, r.id),
+      // D-288 (doc-h2, ajout) : provenance d'une version fusionnée (deux versions de départ, version commune).
+      ...this.mergeField(r.document_id, r.id),
+    };
+  }
+
+  protected summary(item: Item, def: MethodDefinition, details: DetailsRow | undefined, versions: VersionRow[]): DocumentSummary {
+    const type = findType(def, item.typeKey);
+    const latest = versions[versions.length - 1];
+    const template = details?.template_id ? this.s.db.get<TemplateRow>('SELECT * FROM document_templates WHERE id = ?', details.template_id) : undefined;
+    const category = stateCategory(def, item.typeKey, item.state);
+    const validated = category === 'done' ? this.lastValidatedVersion(item, def, versions) : null;
+    return {
+      item,
+      typeLabel: type?.label ?? item.typeKey,
+      stateLabel: findState(findWorkflow(def, item.typeKey), item.state)?.label ?? item.state,
+      category,
+      templateId: details?.template_id ?? null,
+      templateName: template?.name ?? null,
+      currentVersion: latest ? Number(latest.version) : null,
+      archived: !!details?.archived_at,
+      workingCopy: this.workingStatus(details, latest, true),
+      awaitingReview: validated !== null && latest !== undefined && Number(latest.version) > validated,
+      updatedAt: latest && latest.created_at > item.updatedAt ? latest.created_at : item.updatedAt,
+    };
+  }
+
+  list(projectId: string, includeArchived = false): DocumentSummary[] {
+    const project = this.s.projects.get(projectId);
+    const def = this.s.projects.methodOf(project);
+    const typeKeys = typesWithTrait(def, 'document').map((t) => t.key);
+    // Conservation : un document déjà géré reste listé même si son type n'a plus le trait « document ».
+    const managed = new Set(this.s.db.all<{ document_id: string }>('SELECT document_id FROM document_details WHERE project_id = ?', projectId).map((r) => r.document_id));
+    if (typeKeys.length === 0 && managed.size === 0) return [];
+    return this.s.items
+      .list({ projectId })
+      .filter((i) => typeKeys.includes(i.typeKey) || managed.has(i.id))
+      .map((item) => this.summary(item, def, this.details(item.id), this.versionRows(item.id)))
+      .filter((d) => includeArchived || !d.archived)
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  get(documentId: string): DocumentDetail {
+    const c = this.docContext(documentId);
+    const rows = this.versionRows(documentId);
+    const base = this.summary(c.item, c.def, c.details, rows);
+    return {
+      ...base,
+      archivedAt: c.details?.archived_at ?? null,
+      archivedBy: c.details?.archived_by ?? null,
+      workingPath: c.details ? this.abs(c.details.working_path) : null,
+      versions: rows.map((r) => this.toVersion(r)),
+      lastValidatedVersion: this.lastValidatedVersion(c.item, c.def, rows),
+      lastValidatedStateLabel: this.lastValidation(c.item, c.def, rows)?.stateLabel ?? null,
+      ...this.staleBase(documentId, base.workingCopy, rows),
+    };
+  }
+
+  /**
+   * Port de lecture de la preuve exigée au jalon (mandat D-288, L2.4-c, L2.4-d ; `provideDocumentEvidence` du noyau) : pour chaque
+   * élément cité qui est un document géré, nombre de versions, version courante et version validée, par les mêmes règles que la fiche
+   * du document (`get`). Lecture seule : ni copie de travail relue, ni fichier touché ; un élément qui n'est pas un document est absent.
+   */
+  evidenceFacts(documentIds: readonly string[]): Map<string, { versions: number; currentVersion: number | null; lastValidatedVersion: number | null }> {
+    const out = new Map<string, { versions: number; currentVersion: number | null; lastValidatedVersion: number | null }>();
+    for (const id of documentIds) {
+      let c: ReturnType<DocumentVersions['docContext']>;
+      try {
+        c = this.docContext(id);
+      } catch (e) {
+        if (e instanceof PosError) continue;
+        throw e;
+      }
+      const rows = this.versionRows(id);
+      out.set(id, { versions: rows.length, currentVersion: rows.length > 0 ? Number(rows[rows.length - 1]!.version) : null, lastValidatedVersion: this.lastValidatedVersion(c.item, c.def, rows) });
+    }
+    return out;
+  }
+
+  /**
+   * Copie de travail **modifiée** qui part d'une version plus ancienne que la dernière (une version est arrivée d'un autre
+   * poste depuis) : « votre copie part de la version N ; la version M est arrivée ». Sans objet (champ absent) pour une copie
+   * intacte (rafraîchie à l'ouverture) ou qui part de la dernière version.
+   */
+  protected staleBase(documentId: string, status: WorkingCopyStatus, rows: VersionRow[]): { workingCopyBase: { version: number; latestVersion: number } } | Record<string, never> {
+    const latest = rows[rows.length - 1];
+    const base = status === 'modified' && latest ? this.baseOf(documentId) : null;
+    const from = base ? rows.find((r) => r.id === base.versionId) : undefined;
+    return from && latest && Number(from.version) < Number(latest.version) ? { workingCopyBase: { version: Number(from.version), latestVersion: Number(latest.version) } } : {};
+  }
+
+  /**
+   * Version validée : la plus récente version en place lorsque le document est entré dans un état de catégorie
+   * « terminé » (d'après l'historique des transitions). Une version validée reste consultable (UC-27).
+   */
+  protected lastValidatedVersion(item: Item, def: MethodDefinition, rows: VersionRow[]): number | null {
+    return this.lastValidation(item, def, rows)?.version ?? null;
+  }
+
+  /** Dernière validation : version en place au passage à un état de catégorie `done`, et libellé de cet état. */
+  protected lastValidation(item: Item, def: MethodDefinition, rows: VersionRow[]): { version: number; stateLabel: string } | null {
+    const wf = findWorkflow(def, item.typeKey);
+    if (!wf || rows.length === 0) return null;
+    const doneStates = new Set(wf.states.filter((s) => s.category === 'done').map((s) => s.key));
+    const events = this.s.history.list({ entityId: item.id, limit: 100_000 });
+    let validated: { version: number; stateLabel: string } | null = null;
+    for (const e of events) {
+      if (e.action !== 'transitioned') continue;
+      const to = e.changes.find((ch) => ch.field === 'state')?.after;
+      if (typeof to !== 'string' || !doneStates.has(to)) continue;
+      const current = rows.filter((r) => r.created_at <= e.at).pop();
+      if (current && (validated === null || Number(current.version) > validated.version)) {
+        validated = { version: Number(current.version), stateLabel: wf.states.find((st) => st.key === to)?.label ?? to };
+      }
+    }
+    return validated;
+  }
+
+  /** Crée l'objet document (noyau) et ses compléments ; retourne l'objet. */
+  protected createDocumentItem(
+    project: Project,
+    type: ObjectTypeDef,
+    title: string,
+    fields: FieldValues | undefined,
+    templateId: string | null,
+    extension: string,
+    origin?: Provenance,
+    /** Nom de la copie de travail imposé (rejeu : celui de l'origine) ; sinon dérivé de la référence et du titre. */
+    workingName?: string,
+  ): Item {
+    const item = this.s.items.create({ projectId: project.id, typeKey: type.key, title, fields: fields ?? {}, ...(origin ? { origin } : {}) });
+    const workingPath = `files/documents/${item.id}/${workingName ?? `${safeFileName(`${item.ref} ${title}`)}${extension}`}`;
+    this.s.db.run(
+      `INSERT INTO document_details (document_id, project_id, template_id, working_path, archived_at, archived_by, created_at, created_by)
+       VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)`,
+      item.id,
+      project.id,
+      templateId,
+      workingPath,
+      this.s.now(),
+      this.s.actor.name,
+    );
+    return item;
+  }
+
+  protected nextVersion(documentId: string): number {
+    const row = this.s.db.get<{ v: number | null }>('SELECT MAX(version) AS v FROM document_versions WHERE document_id = ?', documentId);
+    return Number(row?.v ?? 0) + 1;
+  }
+
+  protected versionPath(details: DetailsRow, version: number): { relativePath: string; fileName: string } {
+    const working = basename(details.working_path);
+    const fileName = `v${version}-${working}`;
+    return { relativePath: `files/documents/${details.document_id}/versions/${fileName}`, fileName };
+  }
+
+  protected insertVersion(v: {
+    id: string;
+    documentId: string;
+    version: number;
+    source: VersionSource;
+    fileName: string;
+    relativePath: string;
+    /** Taille et empreinte des octets du fichier de version, tels qu'écrits. */
+    stored: { size: number; sha256: string };
+    templateVersionId: string | null;
+    bindings: Binding[] | null;
+    referenceValues: ReferenceValues | null;
+    report: GenerationReport | null;
+    text: string;
+    state: string | null;
+    note: string | null;
+    projectId: string;
+  }): void {
+    this.s.db.run(
+      `INSERT INTO document_versions (id, document_id, version, source, file_name, relative_path, size, sha256, template_version_id, bindings, reference_values, report,
+        content_text, state_at_creation, note, created_at, created_by, project_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      v.id,
+      v.documentId,
+      v.version,
+      v.source,
+      v.fileName,
+      v.relativePath,
+      v.stored.size,
+      v.stored.sha256,
+      v.templateVersionId,
+      v.bindings ? JSON.stringify(v.bindings) : null,
+      v.referenceValues ? JSON.stringify(v.referenceValues) : null,
+      v.report ? JSON.stringify(v.report) : null,
+      v.text,
+      v.state,
+      v.note,
+      this.s.now(),
+      this.s.actor.name,
+      v.projectId,
+    );
+  }
+
+  /**
+   * Aperçu du texte d'une version de document (mission 4 de L) : paragraphes lus par l'adaptateur de son format ou par
+   * un lecteur en lecture seule ; format sans lecture : refus expliqué.
+   */
+  previewFile(
+    documentId: string,
+    versionId?: string,
+    /** Version déjà résolue (`versionFile`) : l'empreinte n'est pas recalculée (MC20-L-9). */
+    resolved?: { path: string; version: number; fileName: string },
+  ): { version: number; fileName: string; paragraphs: string[] } {
+    const v = resolved ?? this.versionFile(documentId, versionId);
+    if (extname(v.fileName).toLowerCase() === '.one') throw new PosError('UNSUPPORTED', 'L’aperçu OneNote nécessite le lecteur asynchrone ; aucun texte partiel n’est affiché.');
+    const reader = readerFor(v.fileName);
+    let adapter;
+    if (!reader) {
+      try {
+        adapter = adapterFor(v.fileName);
+      } catch {
+        // `.mpp` binaire : non pris en charge par décision (UC-06) ; la conduite est dite, pas seulement l'absence de lecteur.
+        if (extname(v.fileName).toLowerCase() === '.mpp') {
+          throw new PosError('UNSUPPORTED', `Aperçu indisponible : le format .mpp (Microsoft Project binaire) n’est pas pris en charge. Enregistrez le planning en XML de projet ou en MPX depuis l’outil de planification, puis ajoutez ce fichier (le fichier « ${v.fileName} » est conservé tel quel).`, { fileName: v.fileName });
+        }
+        throw new PosError('UNSUPPORTED', `Aperçu indisponible : le format de « ${v.fileName} » n’est pas lu par Project OS (voir « Types de fichiers lus »). Ouvrez le fichier dans l’éditeur du poste.`, { fileName: v.fileName });
+      }
+    }
+    // Capacité de l'outil de lecture (D-SD-5 : celle de l'outil, jamais celle du document) : aperçu indisponible, dit
+    // avant toute lecture ; le document reste entier.
+    if (fileSize(v.path) > READ_TOOL_MAX_BYTES) throw previewTooLarge(v.fileName);
+    let paragraphs: string[];
+    try {
+      paragraphs = reader ? reader.paragraphs(v.path) : adapter!.read(v.path).text.split('\n');
+    } catch (e) {
+      if (isToolCapacityError(e)) throw previewTooLarge(v.fileName);
+      throw e;
+    }
+    return { version: v.version, fileName: v.fileName, paragraphs };
+  }
+
+  /**
+   * Contenu d'un document importé : octets préparés par un lecteur asynchrone (`.one`), ou fichier choisi copié **en flux**
+   * dans l'espace (`StagedFile`, jamais chargé en mémoire), sans borne de taille (D-SD-5 : aucune limite de taille d'un
+   * document en usage individuel). La capacité d'un outil de lecture ne refuse jamais le document : au-delà, son texte
+   * est vide et la note de version le dit (`capacityNote`). Un `.one` garde son texte vérifié par le lecteur jusqu'à sa
+   * capacité (16 Mio) : de 16 Mio au plus, il n'est accepté qu'avec les octets préparés par le lecteur ; au-delà (D-SD-14 A,
+   * T2c), il est copié en flux sans lecteur, sans texte, avec la note de la décision (`ONE_TOO_LARGE_NOTE`), à condition
+   * que la taille relevée avant la copie **et** celle des octets copiés dépassent 16 Mio. Des octets préparés de plus de
+   * 16 Mio restent refusés : le lecteur ne peut pas les avoir lus. L'appelant retire le fichier copié s'il n'est pas
+   * publié (`removeTemp`).
+   * D234-IMPORT-DOCUMENT-SANS-LIEN (décision du propriétaire, section D-226, point 16, option (a)) : un fichier choisi sous le
+   * dossier des documents ou celui de l'espace, par son chemin ou son chemin réel, est copié sur le descripteur contrôlé, jamais
+   * à travers un lien, une jonction hors de sa place ni un second nom (`stageChosenImport`), et son texte de recherche est tiré de
+   * la copie écrite. Un fichier choisi ailleurs est copié et lu comme avant, lien compris (point 17 (d) : le choix de la personne).
+   */
+  protected importedContent(sourcePath: string, converted?: ConvertedPieceText | PreparedPieceContent, original?: string): { content: Buffer | StagedFile; text: string; note: string | null; original: KeptOriginal | null } {
+    // D-288 (Doc-F, ajout) : fichier d'origine d'un ancien format converti (D-305), copié tel quel avant tout le reste ; retiré
+    // par l'appelant (`discard`) s'il n'est pas gardé, et ici si l'import échoue avant de rendre la main.
+    const kept = original === undefined ? null : this.stageOriginal(original);
+    try {
+      return { ...this.importedBody(sourcePath, converted), original: kept };
+    } catch (e) {
+      if (kept) removeTemp(kept.path);
+      throw e;
+    }
+  }
+
+  protected importedBody(sourcePath: string, converted?: ConvertedPieceText | PreparedPieceContent): { content: Buffer | StagedFile; text: string; note: string | null } {
+    if (converted && 'bytes' in converted) {
+      if (converted.sourceName !== basename(sourcePath) || sha256(converted.bytes) !== converted.sha256) throw new PosError('CONFLICT', 'Les octets préparés du document ne correspondent plus à la lecture. Relancez l’import.');
+      if (extname(sourcePath).toLowerCase() === '.one' && converted.bytes.length > MAX_ONE_INPUT_BYTES) {
+        throw new PosError(
+          'VALIDATION',
+          `Le fichier OneNote pèse ${Math.ceil(converted.bytes.length / 1024 / 1024)} Mio, au-delà de la capacité du lecteur OneNote (${MAX_ONE_INPUT_BYTES / 1024 / 1024} Mio) : il ne peut pas être enregistré sans texte vérifié. Aucun document n’a été créé.`,
+          { size: converted.bytes.length, maxBytes: MAX_ONE_INPUT_BYTES },
+        );
+      }
+      return { content: converted.bytes, text: converted.text, note: converted.note };
+    }
+    // Un appel direct ne doit pas contourner le lecteur asynchrone et enregistrer un ONE lisible sans index vérifié : seul
+    // un fichier ordinaire de plus de 16 Mio, relevé sans suivre les liens, prend le chemin « trop gros pour le lecteur ».
+    const isOne = extname(sourcePath).toLowerCase() === '.one';
+    const oneRefusal = () => new PosError('UNSUPPORTED', 'L’import OneNote nécessite le lecteur asynchrone. Aucun document n’a été créé.');
+    if (isOne && (converted || !oneBeyondReader(sourcePath))) throw oneRefusal();
+    // D234-IMPORT-DOCUMENT-SANS-LIEN : source choisie sous une racine (par le texte ou le chemin réel), copiée sur le descripteur
+    // contrôlé, jamais lue à travers un lien ni un second nom (`stageChosenImport`) ; hors des racines (`null`), rien ne change.
+    const newTemp = (): string => join(this.absWrite('files/documents'), `.import-${randomUUID()}${TEMP_SUFFIX}`);
+    const notRead = () => new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
+    if (isOne) {
+      let staged = this.stageChosenImport(sourcePath, newTemp, false);
+      if (staged === null) {
+        const temp = newTemp();
+        const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé', { noFollow: true });
+        if (typeof copied !== 'object') throw notRead();
+        staged = { path: temp, ...copied };
+      }
+      // Fichier remplacé par un plus petit entre le relevé et la copie : il relève du lecteur, refus comme avant.
+      if (staged.size <= MAX_ONE_INPUT_BYTES) {
+        removeTemp(staged.path);
+        throw oneRefusal();
+      }
+      return { content: staged, text: '', note: ONE_TOO_LARGE_NOTE };
+    }
+    const controlled = this.stageChosenImport(sourcePath, newTemp, true);
+    let staged: StagedFile;
+    if (controlled !== null) staged = controlled;
+    else {
+      fileSize(sourcePath);
+      const temp = newTemp();
+      const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé');
+      if (typeof copied !== 'object') throw notRead();
+      staged = { path: temp, ...copied };
+    }
+    try {
+      // Sous une racine, le texte de recherche est tiré de la copie écrite, jamais d'une relecture du chemin choisi (même forme que
+      // le relevé d'une copie de travail, `prepareReleve`).
+      const text = converted?.text ?? (controlled !== null ? this.textOf(staged.path, sourcePath) : this.textOf(sourcePath));
+      return { content: staged, text, note: converted ? converted.note : capacityNote(sourcePath, staged.size) };
+    } catch (e) {
+      removeTemp(staged.path);
+      throw e;
+    }
+  }
+
+  /**
+   * Version décidée avant toute écriture : numéro, chemin (dérivé), identifiant (`newEntityId()`, imposé au rejeu, C2),
+   * empreinte. `content` : octets en mémoire, ou fichier déjà copié en flux (`StagedFile`).
+   */
+  protected planFileVersion(item: Item, details: DetailsRow, content: Buffer | StagedFile, source: VersionSource, text: string, note: string | null, number: number): VersionPlan {
+    const { relativePath, fileName } = this.versionPath(details, number);
+    return {
+      id: this.s.newEntityId(),
+      number,
+      source,
+      fileName,
+      relativePath,
+      stored: Buffer.isBuffer(content) ? { size: content.length, sha256: sha256(content) } : { size: content.size, sha256: content.sha256 },
+      content,
+      templateVersionId: null,
+      bindings: null,
+      referenceValues: null,
+      report: null,
+      text,
+      state: item.state,
+      note: this.recordableNote(note),
+    };
+  }
+
+  /**
+   * Note de version telle que l'opération « enregistrer » la porte (rognée, bornée à `DOCUMENT_RECORD_LIMITS.note`) : la
+   * ligne locale est écrite avec cette même valeur, pour qu'elle soit identique à l'octet sur tous les postes (C9).
+   */
+  protected recordableNote(note: string | null): string | null {
+    const trimmed = note?.trim().slice(0, DOCUMENT_RECORD_LIMITS.note).trim();
+    return trimmed ? trimmed : null;
+  }
+
+  /**
+   * Écrit une version décidée : fichier de version, puis copie de travail (sauf relevé `external`, dont la copie est la
+   * source) et sa base, puis la ligne. `oneUndo` (import d'un `.one`) : la copie de travail précédente est d'abord
+   * copiée en flux à côté d'elle, pour être rétablie si la transaction échoue (`undo`) ; ce double est retiré dans tous
+   * les cas par l'appelant (`discard`).
+   */
+  protected writeVersion(plan: VersionPlan, details: DetailsRow, written: string[], oneUndo?: { undo: (() => void)[]; discard: string[] }): void {
+    // Rien n'est écrit à travers un lien de dossier (version, copie de travail ; D229-COPIES-SANS-LIEN (4)).
+    this.assertFolderInPlace(details.document_id, dirname(plan.relativePath));
+    const target = this.absWrite(plan.relativePath);
+    const { content, stored } = plan;
+    if (Buffer.isBuffer(content)) writeFileAtomic(target, content, { readOnly: true, failure: WRITE_FAILURE });
+    else publishVersionFile(content, target);
+    written.push(target);
+    if (plan.source !== 'external') {
+      const workingPath = this.absWrite(details.working_path);
+      if (oneUndo) {
+        let previous: string | null = null;
+        if (existsSync(workingPath)) {
+          previous = tempBeside(workingPath);
+          oneUndo.discard.push(previous);
+          const kept = copyToNewFile(workingPath, previous, 'la copie de travail n’a pas été remplacée', { noFollow: true });
+          if (typeof kept !== 'object') throw new PosError('CONFLICT', 'La copie de travail n’a pas pu être relue avant d’être remplacée (fichier verrouillé ou modifié pendant la lecture ?) : rien n’a été remplacé. Réessayez.', { path: workingPath });
+        }
+        const kept = previous;
+        oneUndo.undo.push(() => {
+          if (kept) {
+            try {
+              replaceWithFile(kept, workingPath);
+            } catch {
+              /* le double reste à côté de la copie jusqu'à son retrait : le refus d'origine prime */
+            }
+          } else removeQuietly(workingPath);
+          this.digests.delete(workingPath);
+        });
+      }
+      if (Buffer.isBuffer(content)) writeFileAtomic(workingPath, content, { readOnly: false, replaceReadOnly: true, failure: WRITE_FAILURE });
+      else {
+        copyCheckedTo(target, workingPath, stored, 'la copie de travail n’a pas été remplacée', {
+          missing: () => new PosError('INTERNAL', WRITE_FAILURE, { path: target }),
+          altered: () => new PosError('WORKSPACE_INVALID', 'Le fichier de la nouvelle version a changé sur le disque pendant sa recopie : la copie de travail n’a pas été remplacée.', { path: target }),
+        });
+      }
+      this.digests.delete(workingPath);
+    }
+    // La copie de travail vient de cette version (relevé : elle en est la source) : c'est sa nouvelle base.
+    this.setBase(details.document_id, { id: plan.id, size: stored.size, sha256: stored.sha256 });
+    this.insertVersion({
+      id: plan.id,
+      documentId: details.document_id,
+      version: plan.number,
+      source: plan.source,
+      fileName: plan.fileName,
+      relativePath: plan.relativePath,
+      stored,
+      templateVersionId: plan.templateVersionId,
+      bindings: plan.bindings,
+      referenceValues: plan.referenceValues,
+      report: plan.report,
+      text: plan.text,
+      state: plan.state,
+      note: plan.note,
+      projectId: details.project_id,
+    });
+  }
+
+  /* ------------------------------------------------------------ Réplication : déclarer, rejouer */
+
+  /**
+   * Versions décidées → forme de l'opération « enregistrer » : aucun chemin, aucun octet (le contenu est désigné par
+   * `fileRefs`, au premier niveau). Texte de recherche > 1 Mio : `null`, recalculé par le récepteur.
+   */
+  protected recordedVersions(plans: readonly VersionPlan[]): { versions: RecordedVersion[]; fileRefs: FileRef[] } {
+    const fileRefs: FileRef[] = [];
+    const versions = plans.map((v): RecordedVersion => {
+      const common = {
+        versionId: v.id,
+        number: v.number,
+        source: v.source,
+        fileName: v.fileName,
+        templateVersionId: v.templateVersionId,
+        bindings: v.bindings,
+        referenceValues: v.referenceValues,
+        report: v.report as Record<string, unknown> | null,
+        text: v.text.length <= DOCUMENT_RECORD_LIMITS.textBytes ? v.text : null,
+        stateAtCreation: v.state,
+        note: v.note,
+      };
+      fileRefs.push({ sha256: v.stored.sha256, size: v.stored.size, fileName: v.fileName });
+      return { ...common, contentIndex: fileRefs.length - 1 };
+    });
+    return { versions, fileRefs };
+  }
+
+  /** Nouveau document : objet du noyau (déjà créé), ses compléments et ses versions décidées. */
+  protected declareCreation(projectId: string, item: Item, typeKey: string, title: string, fields: FieldValues | undefined, origin: Provenance | undefined, templateId: string | null, details: DetailsRow, plans: readonly VersionPlan[]): void {
+    const params: RecordCreationParams = {
+      projectId,
+      documentId: item.id,
+      typeKey,
+      title,
+      ...(fields ? { fields } : {}),
+      ...(origin && origin.kind === 'import' ? { origin } : {}),
+      templateId,
+      workingName: basename(details.working_path),
+      ...this.recordedVersions(plans),
+    };
+    this.declareRecord('documents.recordCreation', params);
+  }
+
+  /** Document existant : versions décidées (relevé éventuel puis nouvelle version) et archivage éventuel. */
+  protected declareVersions(projectId: string, documentId: string, plans: readonly VersionPlan[], archived?: boolean): void {
+    const rows = this.versionRows(documentId);
+    const params: RecordVersionParams = {
+      projectId,
+      documentId,
+      baseVersionId: rows[rows.length - 1]?.id ?? null,
+      ...this.recordedVersions(plans),
+      ...(archived !== undefined ? { archived } : {}),
+    };
+    this.declareRecord('documents.recordVersion', params);
+  }
+
+  /**
+   * D-288 (doc-h2) : provenance d'une fusion de deux versions enregistrées (`documents.saveNativeVersion`, `merge`). La version de
+   * départ (`source`, gardée à l'octet) et `other` sont deux versions distinctes existantes ; `common` est plus ancienne que les deux ;
+   * document Word seulement. Sinon `VALIDATION`, rien n'est écrit.
+   */
+  protected mergeProvenance(documentId: string, ext: string, source: number, latest: number, m: { other: number; common: number }): VersionMerge {
+    const refuse = (why: string) => new PosError('VALIDATION', `Fusion impossible : ${why} Rien n’a été enregistré.`, { merge: m });
+    if (ext !== '.docx') throw refuse('seules deux versions d’un document Word (.docx) se fusionnent dans Project OS.');
+    if (m.other === source) throw refuse(`la version ${source} ne se fusionne pas avec elle-même.`);
+    if (m.other > latest) throw refuse(`la version ${m.other} n’existe pas (dernière version : ${latest}).`);
+    if (m.common >= Math.min(source, m.other)) throw refuse(`la version commune ${m.common} doit être plus ancienne que les versions ${Math.min(source, m.other)} et ${Math.max(source, m.other)}.`);
+    const numbers = new Set(this.versionRows(documentId).map((r) => Number(r.version)));
+    for (const n of [m.other, m.common]) if (!numbers.has(n)) throw new PosError('NOT_FOUND', `La version ${n} est introuvable : rien n’a été enregistré.`);
+    return { versions: [Math.min(source, m.other), Math.max(source, m.other)], common: m.common };
+  }
+
+  /** D-288 (doc-h2) : champ `merged` d'une version (affichage) : provenance lue dans l'événement qui l'a créée, sinon rien. */
+  protected mergeField(documentId: string, versionId: string): { merged?: VersionMerge } {
+    const rows = this.s.db.all<{ data: string | null }>(
+      `SELECT data FROM events WHERE entity_id = ? AND action = 'documents.version_imported' AND data LIKE ? ORDER BY seq`,
+      documentId,
+      `%"versionId":"${versionId}"%`,
+    );
+    for (const r of rows) {
+      const m = parseJson<{ merge?: { versionId?: unknown; versions?: unknown; common?: unknown } } | null>(r.data, null)?.merge;
+      if (!m || m.versionId !== versionId) continue;
+      const ok = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1;
+      if (!Array.isArray(m.versions) || m.versions.length !== 2 || !m.versions.every(ok) || !ok(m.common)) return {};
+      return { merged: { versions: [m.versions[0]!, m.versions[1]!], common: m.common } };
+    }
+    return {};
+  }
+
+  /** Dossier des originaux gardés d'un document ; manifeste et fichier d'une version (identifiant immuable). */
+  protected originalPaths(documentId: string, versionId: string): { dir: string; file: (name: string) => string } {
+    const dir = `files/documents/${documentId}/originals`;
+    // Nom sur le disque court et sûr (`original.<ext>`, extension bornée) : le nom d'origine n'est gardé que dans le manifeste
+    // (relecture, point 6 : chemin trop long sous Windows, nom portant « \ »).
+    return { dir, file: (name) => `${dir}/${versionId}/original${/^\.[a-z0-9]{1,8}$/i.test(extname(name)) ? extname(name).toLowerCase() : ''}` };
+  }
+
+  /**
+   * Copie tel quel le fichier d'origine `source` (ancien format, avant conversion) dans un temporaire du dossier des documents :
+   * copie en flux, empreinte relevée au passage (même copie que l'import, `copyToNewFile`). Le gestionnaire passe la copie
+   * contrôlée qu'il a faite sous une racine, ou le fichier choisi ailleurs (même règle que l'import).
+   */
+  protected stageOriginal(source: string): KeptOriginal {
+    const temp = join(this.absWrite('files/documents'), `.original-${randomUUID()}${TEMP_SUFFIX}`);
+    const copied = copyToNewFile(source, temp, 'le document n’a pas été importé');
+    if (typeof copied !== 'object') throw new PosError('NOT_FOUND', 'Le fichier d’origine est introuvable ou illisible : rien n’a été importé.', { path: source });
+    return { path: temp, ...copied, fileName: basename(source) };
+  }
+
+  /**
+   * Range l'original d'une version, dans la transaction de la version (R-41 : jamais remplacé) : fichier publié en lecture seule
+   * sous `originals/<version>/original.<ext>`. Rien n'est écrit à travers un lien de dossier ; le fichier est retiré par l'appelant si
+   * la transaction échoue (`written`). Rend l'ancre à porter dans les données de l'événement d'import (relance 1, point 3) : nom
+   * d'origine, taille et empreinte, gardés **en base** (historique en ajout seul), jamais sur le disque seul.
+   */
+  protected keepOriginal(documentId: string, versionId: string, original: KeptOriginal, written: string[]): OriginalAnchor {
+    const relative = this.originalPaths(documentId, versionId).file(original.fileName);
+    this.assertFolderInPlace(documentId, dirname(relative));
+    const target = this.absWrite(relative);
+    publishVersionFile(original, target);
+    written.push(target);
+    return { versionId, fileName: original.fileName, size: original.size, sha256: original.sha256 };
+  }
+
+  /**
+   * Ancre de l'original d'une version, lue dans l'historique (événement `documents.imported` ou `documents.version_imported` du
+   * document, données `original`) ; `null` sans ancre valide. Un fichier posé dans le dossier sans événement n'est jamais montré.
+   */
+  protected originalAnchor(documentId: string, versionId: string): OriginalAnchor | null {
+    const rows = this.s.db.all<{ data: string | null }>(
+      `SELECT data FROM events WHERE entity_id = ? AND action IN ('documents.imported', 'documents.version_imported') AND data LIKE ? ORDER BY seq`,
+      documentId,
+      `%"versionId":"${versionId}"%`,
+    );
+    for (const r of rows) {
+      const o = parseJson<{ original?: Partial<OriginalAnchor> } | null>(r.data, null)?.original;
+      if (!o || o.versionId !== versionId) continue;
+      const { fileName, size, sha256: digest } = o;
+      if (typeof fileName !== 'string' || !fileName || fileName.length > 255 || /[\\/\u0000]/.test(fileName) || typeof size !== 'number' || typeof digest !== 'string' || !/^[0-9a-f]{64}$/.test(digest)) return null;
+      return { versionId, fileName, size, sha256: digest };
+    }
+    return null;
+  }
+
+  /**
+   * Original gardé d'une version : ancre lue en base (`originalAnchor`), fichier relevé sans suivre de lien, à la taille ancrée ;
+   * `null` sinon. L'empreinte ancrée est contrôlée à l'export, sur les octets relus.
+   */
+  protected keptOriginal(documentId: string, versionId: string): { path: string; fileName: string; size: number; sha256: string } | null {
+    const anchor = this.originalAnchor(documentId, versionId);
+    if (!anchor) return null;
+    const at = this.originalPaths(documentId, versionId);
+    if (this.copyLink(at.dir) !== null) return null;
+    const relative = at.file(anchor.fileName);
+    if (this.copyLink(dirname(relative)) !== null) return null;
+    const path = this.abs(relative);
+    const f = lstatSync(path, { throwIfNoEntry: false });
+    if (!f?.isFile() || f.size !== anchor.size) return null;
+    return { path, fileName: anchor.fileName, size: anchor.size, sha256: anchor.sha256 };
+  }
+
+  /** Champ `original` d'une version (affichage) : présent seulement si un original est gardé. */
+  protected originalField(documentId: string, versionId: string): { original?: VersionOriginal } {
+    let kept: ReturnType<DocumentVersions['keptOriginal']>;
+    try {
+      kept = this.keptOriginal(documentId, versionId);
+    } catch {
+      // Champ d'affichage seulement : un relevé du disque qui échoue (droits, partage injoignable) ne fait pas échouer la fiche.
+      return {};
+    }
+    return kept ? { original: { fileName: kept.fileName, size: kept.size } } : {};
+  }
+
+  /**
+   * `documents.versionChanges` : relevé de préservation d'une version par rapport à la précédente (règle `packageDiff` du noyau),
+   * et original gardé. Octets des deux versions relus et comparés à leur empreinte (`versionFile`) ; lecture bornée
+   * (`PACKAGE_DIFF_LIMITS`, échéance comprise) ; tout refus est rendu comme motif (`available: false`). Rien n'est écrit.
+   */
+  versionChanges(p: { documentId: string; versionId: string }, now: () => number = Date.now): VersionChanges {
+    const rows = this.versionRows(p.documentId);
+    this.docContext(p.documentId);
+    const index = rows.findIndex((r) => r.id === p.versionId);
+    if (index < 0) throw new PosError('NOT_FOUND', 'Version introuvable.', { versionId: p.versionId });
+    const row = rows[index]!;
+    const previous = index > 0 ? rows[index - 1]! : null;
+    const format = packageFormatOf(row.file_name);
+    const kept = this.keptOriginal(p.documentId, row.id);
+    const base = { documentId: p.documentId, versionId: row.id, version: Number(row.version), previousVersion: previous ? Number(previous.version) : null, format, original: kept ? { fileName: kept.fileName, size: kept.size } : null };
+    const refused = (reason: string): VersionChanges => ({ ...base, available: false, reason, categories: [] });
+    if (!format) return refused('Le relevé partie par partie ne porte que sur un document Word (.docx), un classeur Excel (.xlsx) ou une présentation PowerPoint (.pptx).');
+    if (!previous) return refused('Première version : il n’y a pas de version précédente à comparer.');
+    if (packageFormatOf(previous.file_name) !== format) return refused(`La version ${previous.version} n’est pas du même format : rien à comparer partie par partie.`);
+    // Taille enregistrée relevée d'abord (relecture, point 1) : un fichier hors borne n'est ni relu ni haché (D-SD-5 : aucune
+    // limite d'un document ; la borne est celle du relevé).
+    for (const r of [previous, row]) {
+      if (Number(r.size) > PACKAGE_DIFF_LIMITS.fileBytes) return refused(`Relevé impossible : version ${r.version} : le fichier dépasse ${PACKAGE_DIFF_LIMITS.fileBytes / 1024 / 1024} Mio, borne du relevé. Rien n’a été lu ; le document est intact.`);
+    }
+    const deadline = now() + PACKAGE_DIFF_LIMITS.millis;
+    const digestsOf = (r: VersionRow) => {
+      let file: { path: string };
+      try {
+        file = this.versionFile(p.documentId, r.id);
+      } catch (e) {
+        if (!PosError.is(e)) throw e;
+        throw new PackageDigestRefusal(`le fichier de la version ${r.version} n’est pas lisible (${e.message})`);
+      }
+      try {
+        return packageDigests(file.path, PACKAGE_DIFF_LIMITS, deadline, now);
+      } catch (e) {
+        if (e instanceof PackageDigestRefusal) throw new PackageDigestRefusal(`version ${r.version} : ${e.message}`);
+        throw e;
+      }
+    };
+    try {
+      const before = digestsOf(previous);
+      const after = digestsOf(row);
+      return { ...base, available: true, reason: null, categories: packageDiff(before, after) };
+    } catch (e) {
+      if (e instanceof PackageDigestRefusal) return refused(`Relevé impossible : ${e.message}. Rien n’a été lu au-delà ; le document est intact.`);
+      throw e;
+    }
+  }
+
+  /** `documents.exportOriginal` : original gardé d'une version (chemin, nom, empreinte gardée) ; `NOT_FOUND` s'il n'y en a pas. */
+  originalFile(documentId: string, versionId: string): { path: string; version: number; fileName: string; sha256: string } {
+    const rows = this.versionRows(documentId);
+    this.docContext(documentId);
+    const row = rows.find((r) => r.id === versionId);
+    if (!row) throw new PosError('NOT_FOUND', 'Version introuvable.', { versionId });
+    const kept = this.keptOriginal(documentId, row.id);
+    if (!kept) throw new PosError('NOT_FOUND', `La version ${row.version} n’a pas de fichier d’origine gardé (elle n’a pas été importée depuis un ancien format, ou l’a été avant que Project OS ne le garde).`, { versionId });
+    return { path: kept.path, version: Number(row.version), fileName: kept.fileName, sha256: kept.sha256 };
+  }
+
+  /**
+   * Fichier d'une version de document (dernière par défaut), contrôlé par son empreinte, pour un export dérivé (PDF,
+   * mission 4 de L) : lecture seule, jamais la copie de travail.
+   */
+  versionFile(documentId: string, versionId?: string): { path: string; version: number; fileName: string; sha256: string } {
+    const rows = this.versionRows(documentId);
+    this.docContext(documentId);
+    const r = versionId ? rows.find((x) => x.id === versionId) : rows[rows.length - 1];
+    if (!r) throw new PosError(versionId ? 'NOT_FOUND' : 'VALIDATION', versionId ? 'Version introuvable.' : 'Ce document n’a pas encore de fichier : générez-le ou importez-le d’abord.', { versionId });
+    const { path } = this.pathToOpen(documentId, r.id);
+    return { path, version: r.version, fileName: r.file_name, sha256: r.sha256 };
+  }
+
+  pathToOpen(documentId: string, versionId?: string): { path: string; readOnly: boolean } {
+    const c = this.docContext(documentId);
+    const rows = this.versionRows(documentId);
+    if (versionId) {
+      const r = rows.find((x) => x.id === versionId);
+      if (!r) throw new PosError('NOT_FOUND', 'Version introuvable.', { versionId });
+      const path = this.abs(r.relative_path);
+      // Contrôle avant ouverture, aperçu ou export (`versionFile`) : octets relus, jamais une empreinte mémorisée.
+      const check = this.checkFile(path, r, false);
+      if (check === 'missing' || check === 'unreadable') throw new PosError('NOT_FOUND', `Le fichier de la version ${r.version} est ${check === 'missing' ? 'introuvable' : 'illisible'} ${whereMissing(this.s.db)}.`, { path });
+      if (check !== 'same') throw new PosError('WORKSPACE_INVALID', `Le fichier de la version ${r.version} a été altéré sur le disque : il ne correspond plus à son empreinte.`, { path });
+      return { path, readOnly: true };
+    }
+    if (!c.details || rows.length === 0) throw new PosError('VALIDATION', 'Ce document n’a pas encore de fichier : générez-le ou importez-le d’abord.');
+    const path = this.abs(c.details.working_path);
+    if (c.details.archived_at || c.item.deletedAt || c.project.status !== 'active' || this.s.handedBack(c.project.id)) {
+      // Document figé (F3D : copie rendue comprise) : consultation de la dernière version, en lecture seule.
+      return this.pathToOpen(documentId, rows[rows.length - 1]!.id);
+    }
+    const latest = rows[rows.length - 1]!;
+    // Dernière version joignable seulement à travers un lien de dossier (dossier du document ou `versions/`,
+    // D229-COPIES-SANS-LIEN, décision (3) d'ORCH) : le retirer rendrait toutes les versions introuvables ; ouverture
+    // refusée, lien gardé. Limite dite : le bandeau de la copie montrée absente (« recréée à la prochaine ouverture ») est
+    // alors inexact.
+    this.assertFolderInPlace(documentId, dirname(latest.relative_path), true);
+    // Copie seule remplacée par un lien (décision (B)) : traitée comme absente ; le lien lui-même est retiré, jamais ce
+    // qu'il vise, puis la copie recréée sans lui : rien n'est lu ni écrit à travers lui.
+    const link = this.copyLink(c.details.working_path);
+    if (link) removeLink(link);
+    if (link || !existsSync(path)) {
+      // Copie de travail supprimée hors application : recréée depuis la dernière version (aucune donnée perdue), sur ses
+      // octets relus et contrôlés. Des octets altérés recopiés ici deviendraient, au relevé suivant, une version « hors
+      // application » en règle.
+      this.restoreWorkingCopy(latest, path, 'la copie de travail n’en est pas recréée');
+      this.digests.delete(path);
+    } else {
+      // Version arrivée d'un autre poste (§3.4) : copie **intacte** (octets de sa base) rafraîchie à l'ouverture ; copie
+      // **modifiée** gardée telle quelle (son relevé créera une version de base antérieure, jamais une fausse version).
+      const base = this.baseOf(documentId);
+      if (base && base.versionId !== latest.id && this.checkFile(path, base, false) === 'same') {
+        this.restoreWorkingCopy(latest, path, 'la copie de travail n’en est pas rafraîchie');
+        this.digests.delete(path);
+      }
+    }
+    return { path, readOnly: false };
+  }
+
+  search(projectId: string, query: string, includeArchived = false): SearchHit[] {
+    const q = normSearch(query.trim());
+    const docs = this.list(projectId, includeArchived);
+    if (!q) return docs.map((d) => ({ document: d, matchedIn: [], excerpt: null }));
+    const hits: SearchHit[] = [];
+    for (const d of docs) {
+      const matchedIn: SearchHit['matchedIn'] = [];
+      if (normSearch(d.item.title).includes(q)) matchedIn.push('title');
+      if (normSearch(d.item.ref).includes(q)) matchedIn.push('ref');
+      if (d.stateLabel && normSearch(d.stateLabel).includes(q)) matchedIn.push('state');
+      let excerpt: string | null = null;
+      const latest = this.s.db.get<{ content_text: string }>('SELECT content_text FROM document_versions WHERE document_id = ? ORDER BY version DESC LIMIT 1', d.item.id);
+      const text = latest?.content_text ?? '';
+      const at = normSearch(text).indexOf(q);
+      if (at >= 0) {
+        matchedIn.push('text');
+        const start = Math.max(0, at - 60);
+        excerpt = `${start > 0 ? '…' : ''}${text.slice(start, at + q.length + 60).replace(/\s+/g, ' ').trim()}${at + q.length + 60 < text.length ? '…' : ''}`;
+      }
+      if (matchedIn.length) hits.push({ document: d, matchedIn, excerpt });
+    }
+    return hits;
+  }
+}

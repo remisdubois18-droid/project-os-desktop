@@ -4,6 +4,7 @@
  */
 import type { RiskLevelRef, RiskRegister, RiskRow } from '../../../core/contracts/api/risks';
 import type { Link } from '../../../core/contracts/entities';
+import type { DependencyOverview } from '../../../core/contracts/api/portfolio';
 import { toIsoDate } from '../../../core/domain/dates';
 import { DECIDED_IN } from '../../../core/raid/decisions';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
@@ -139,4 +140,14 @@ export async function loadTreatments(projectId: string, writable: boolean): Prom
   const create = (await canWrite('items.create', projectId)) && (await canWrite('links.create', projectId));
   const undo = create && (await canWrite('items.delete', projectId)) && (await canWrite('links.delete', projectId));
   return { links, create, undo };
+}
+
+/* ------------------------------------------------------------------ Audit US-035 : dépendances dans le RAID */
+
+/**
+ * Dépendances du projet, par la règle unique `portfolio.dependencies` (conflits compris), lue sans trace (`callIfAllowed`) ;
+ * `null` : droit absent, rien appelé.
+ */
+export async function loadDependencies(projectId: string, today: string): Promise<DependencyOverview | null> {
+  return callIfAllowed('portfolio.dependencies', { today, projectId }, projectId);
 }

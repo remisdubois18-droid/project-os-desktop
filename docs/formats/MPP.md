@@ -57,7 +57,7 @@ Aucune dépendance sous GPL ou AGPL. Seul MPXJ est sous copyleft faible (LGPL).
   correspondante de MPXJ (`sources/mpxj-16.11.0-sources.jar`, SHA-256 épinglé) ; texte LGPL, texte Apache-2.0 et
   avis de POI (`LICENSE-LGPL-2.1.txt`, `LICENSE-APACHE-2.0-POI.txt`, `NOTICE-POI.txt`) et `THIRD_PARTY_NOTICES.txt` dans
   le composant.
-- [V] **Remplaçabilité non assurée** (relance 1, constat I1) : le lecteur fige dans son code les empreintes SHA-256 des
+- [V] **Remplaçabilité non assurée** (relance 1, constat I1 ; **dépassé par D-341**, voir [D] ci-dessous) : le lecteur fige dans son code les empreintes SHA-256 des
   neuf JAR (`MPP_LIBRARY_HASHES`, `src/backend/modules/imports/mpp.ts`) et refuse tout composant dont une empreinte
   diffère ; un JAR de MPXJ **modifié** par l'utilisateur est donc refusé (« L’empreinte du lecteur .mpp ne correspond pas à
   son manifeste »). Ce contrôle protège le poste contre un composant altéré, mais il **empêche la remplaçabilité** que la
@@ -73,6 +73,12 @@ Aucune dépendance sous GPL ou AGPL. Seul MPXJ est sous copyleft faible (LGPL).
   (processus séparé, échange par fichiers) ou le produit entier, et comment l'articuler avec la licence propriétaire
   (D-29). Question au propriétaire (fiche, « Questions au propriétaire », IMP-MPP-Q1). **En conséquence, l'étape 2 a été
   conduite dans le seul mode « préparé sur le poste »**, qui ne porte pas ce doute.
+- [D] **Réponse du propriétaire (2026-12-15, D-341)** : livrer le lecteur dans l'installateur Windows avec remplacement
+  possible. Un `mpxj.jar` déposé dans `<réglages du poste>/composants/mpp/` remplace le MPXJ livré (l'empreinte de ce seul
+  fichier n'est pas figée ; chaque lecture qui l'emploie est notée avec son empreinte au journal technique ; les autres
+  bibliothèques restent figées, la passerelle contrôlée par son manifeste) ; la source de MPXJ, celle de
+  la passerelle et `REMPLACER-MPXJ.txt` sont livrées dans `resources/mpp`. Reste ouvert pour le propriétaire : la clause
+  de sa licence (D-29) qui autorise modification et ingénierie inverse pour déboguer.
 
 ## 2. Architecture (étape 2)
 

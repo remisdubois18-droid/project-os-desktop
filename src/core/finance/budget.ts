@@ -83,8 +83,36 @@ const finite = (x: number | undefined): number | null => (typeof x === 'number' 
  * montants saisis est calculé : `committed` = commandé saisi − commandes liées ; `paid` = payé saisi − payé selon les pièces
  * (un montant saisi vide compte 0) ; chaque part vaut `null` en cas d'égalité, si le type ne suit pas la mesure, si le
  * montant des pièces manque, ou, pour `paid`, dès qu'une facture liée est d'un type sans date de paiement (payé non connu).
- * L'écart est dit sur la ligne seulement : il n'entre dans aucun total et ne produit aucune alerte.
+ * L'écart est dit sur la ligne. Audit US-036 (D-335) : la ligne compte les pièces à la place de la saisie (`countedAmounts`) ; `counted` et
+ * `entered` le disent.
  */
+/**
+ * Audit US-036 (DATA-07, D-335) — une seule source par montant d'une ligne : quand des pièces d'achat y sont liées, le commandé
+ * compté est celui des commandes liées (au moins une commande liée) et le payé compté celui des factures liées (au moins une
+ * facture liée, toutes d'un type qui désigne la date de paiement : sinon le payé n'est pas connu et la saisie compte, avec une
+ * alerte). Sans pièce de la sorte, la saisie compte. Une mesure que le type ne suit pas n'est jamais comptée.
+ */
+export function countedAmounts(
+  x: NonNullable<BudgetExtra['lines']>[string] | undefined,
+  cfg: Pick<BudgetTypeConfig, 'committedField' | 'actualField'>,
+  entered: { committed: number | null; actual: number | null },
+): { committed: number | null; actual: number | null; counted: { committed: boolean; paid: boolean }; paidUnknown: boolean } {
+  const sources = x?.sources ?? [];
+  const orders = sources.filter((s) => s.kind === 'order').length;
+  const invoices = sources.filter((s) => s.kind === 'invoice').length;
+  const unknown = typeof x?.paidUnknownCount === 'number' && Number.isFinite(x.paidUnknownCount) ? x.paidUnknownCount : 0;
+  const ordered = finite(x?.committed);
+  const paid = finite(x?.paid);
+  const countCommitted = !!cfg.committedField && orders > 0 && ordered !== null;
+  const countPaid = !!cfg.actualField && invoices > 0 && unknown === 0 && paid !== null;
+  return {
+    committed: countCommitted ? ordered : entered.committed,
+    actual: countPaid ? paid : entered.actual,
+    counted: { committed: countCommitted, paid: countPaid },
+    paidUnknown: !!cfg.actualField && invoices > 0 && unknown > 0,
+  };
+}
+
 function linkedAmounts(x: NonNullable<BudgetExtra['lines']>[string], cfg: BudgetTypeConfig, committed: number | null, actual: number | null): NonNullable<BudgetLine['linked']> {
   const pieces = { committed: finite(x.committed), actual: finite(x.actual) };
   const paid = finite(x.paid);
@@ -100,6 +128,8 @@ function linkedAmounts(x: NonNullable<BudgetExtra['lines']>[string], cfg: Budget
     ...(x.paidUnknownCount !== undefined ? { paidUnknownCount: unknown } : {}),
     ...(typeof x.explanation === 'string' ? { explanation: x.explanation } : {}),
     ...(paid !== null ? { gap: { committed: part(!!cfg.committedField, committed, pieces.committed), paid: unknown > 0 ? null : part(!!cfg.actualField, actual, paid) } } : {}),
+    counted: countedAmounts(x, cfg, { committed, actual }).counted,
+    entered: { committed, actual },
     sources: (x.sources ?? []).map((src) => ({
       itemId: src.itemId,
       ...(src.kind !== undefined ? { kind: src.kind } : {}),
@@ -119,12 +149,54 @@ function linkedAmounts(x: NonNullable<BudgetExtra['lines']>[string], cfg: Budget
 export function linkedPiecesText(l: Pick<BudgetLine, 'linked' | 'committed' | 'actual' | 'excluded'>, money: (n: number) => string): { explanation: string | null; gap: string | null } | null {
   const x = l.linked;
   if (!x) return null;
+  // Audit US-036 : montants saisis (gardés dans `entered`) ; avant ce lot, la ligne portait toujours la saisie.
+  const entered = x.entered ?? { committed: l.committed, actual: l.actual };
   const parts: string[] = [];
   if (!l.excluded && x.gap) {
-    if (x.gap.committed !== null && x.committed !== null) parts.push(`commandé saisi ${money(l.committed ?? 0)}, commandes liées ${money(x.committed)}`);
-    if (x.gap.paid !== null && x.paid !== undefined) parts.push(`payé saisi ${money(l.actual ?? 0)}, factures liées payées ${money(x.paid)}`);
+    if (x.gap.committed !== null && x.committed !== null) {
+      parts.push(
+        x.counted?.committed
+          ? `commandé compté d’après les commandes liées ${money(x.committed)} (saisi sur la ligne ${money(entered.committed ?? 0)}, non compté)`
+          : `commandé saisi ${money(entered.committed ?? 0)}, commandes liées ${money(x.committed)}`,
+      );
+    }
+    if (x.gap.paid !== null && x.paid !== undefined) {
+      parts.push(
+        x.counted?.paid
+          ? `payé compté d’après les factures liées ${money(x.paid)} (saisi sur la ligne ${money(entered.actual ?? 0)}, non compté)`
+          : `payé saisi ${money(entered.actual ?? 0)}, factures liées payées ${money(x.paid)}`,
+      );
+    }
   }
   return { explanation: x.explanation ?? null, gap: parts.length ? `Écart avec les pièces : ${parts.join(' ; ')}` : null };
+}
+
+/**
+ * D-335 (réponse du propriétaire du 2026-12-15) : écart entre le réel des pièces liées (compté) et le montant saisi sur la ligne, dit
+ * en une phrase ; `null` sans écart, sans pièce comptée ou sur une ligne annulée.
+ */
+export function piecesGapText(l: Pick<BudgetLine, 'linked' | 'excluded'>, money: (n: number) => string): string | null {
+  const x = l.linked;
+  if (!x || l.excluded || !x.gap) return null;
+  const entered = x.entered ?? { committed: null, actual: null };
+  const parts: string[] = [];
+  if (x.counted?.committed && x.gap.committed !== null && x.committed !== null) {
+    parts.push(`commandé d’après les pièces ${money(x.committed)}, saisi ${money(entered.committed ?? 0)} (écart ${money(Math.abs(x.gap.committed))})`);
+  }
+  if (x.counted?.paid && x.gap.paid !== null && x.paid !== undefined) {
+    parts.push(`payé d’après les pièces ${money(x.paid)}, saisi ${money(entered.actual ?? 0)} (écart ${money(Math.abs(x.gap.paid))})`);
+  }
+  return parts.length ? `${parts.join(' ; ')}. Les pièces sont comptées : corrigez la saisie ou reprenez le montant des pièces.` : null;
+}
+
+/** Valeurs à écrire pour aligner la saisie de la ligne sur les pièces comptées (geste « Reprendre le montant des pièces ») ; `{}` sans écart. */
+export function alignWithPiecesFields(l: Pick<BudgetLine, 'linked' | 'excluded'>, cfg: Pick<BudgetTypeConfig, 'committedField' | 'actualField'>): Record<string, number> {
+  const x = l.linked;
+  const out: Record<string, number> = {};
+  if (!x || l.excluded || !x.gap) return out;
+  if (cfg.committedField && x.counted?.committed && x.gap.committed !== null && x.committed !== null) out[cfg.committedField] = x.committed;
+  if (cfg.actualField && x.counted?.paid && x.gap.paid !== null && x.paid !== undefined) out[cfg.actualField] = x.paid;
+  return out;
 }
 
 /**
@@ -149,12 +221,14 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
       const cat = catField ? i.fields[catField.key] : undefined;
       const catKey = typeof cat === 'string' ? cat : null;
       const planned = num(i.fields, cfg.plannedField);
-      const committed = num(i.fields, cfg.committedField);
-      const actual = num(i.fields, cfg.actualField);
+      const linked = extra?.lines?.[i.id];
+      const enteredCommitted = num(i.fields, cfg.committedField);
+      const enteredActual = num(i.fields, cfg.actualField);
+      // Audit US-036 : pièces liées comptées à la place de la saisie (une seule source par montant).
+      const { committed, actual } = countedAmounts(linked, cfg, { committed: enteredCommitted, actual: enteredActual });
       const overruns: BudgetLine['overruns'] = [];
       if (planned !== null && committed !== null && committed > planned) overruns.push('committed');
       if (planned !== null && actual !== null && actual > planned) overruns.push('actual');
-      const linked = extra?.lines?.[i.id];
       return {
         id: i.id,
         ref: i.ref,
@@ -174,7 +248,7 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
         ...lineOutlook({ type, cfg, fields: i.fields, planned, committed, actual }),
         // Sous-étapes 4c-2 et 4c-3 : fin, prévu par année, payé et commandé par année ; pièces datées d'`extra` (pièces d'achat liées) rangées à leurs années.
         ...lineYearsOutlook({ type, cfg, fields: i.fields, planned, committed, actual, ...(linked?.sources ? { sources: linked.sources } : {}) }),
-        ...(linked ? { linked: linkedAmounts(linked, cfg, committed, actual) } : {}),
+        ...(linked ? { linked: linkedAmounts(linked, cfg, enteredCommitted, enteredActual) } : {}),
       };
     })
     .sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
@@ -267,6 +341,21 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     if (l.planned === null && cfgOf.get(l.typeKey)?.plannedField && ((l.committed ?? 0) > 0 || (l.actual ?? 0) > 0)) {
       alerts.push({ level: 'warning', itemId: l.id, message: `${l.ref} « ${l.title} » : montant commandé ou payé sans montant prévu.` });
     }
+    // Audit US-036 : factures liées d'un type sans date de paiement : le payé des pièces n'est pas connu, la saisie compte ; on le dit.
+    const lcfg = cfgOf.get(l.typeKey);
+    if (lcfg && countedAmounts(extra?.lines?.[l.id], lcfg, { committed: l.committed, actual: l.actual }).paidUnknown) {
+      alerts.push({
+        level: 'warning',
+        itemId: l.id,
+        message:
+          l.actual === null
+            ? `${l.ref} « ${l.title} » : payé non connu d’après les factures liées (type sans date de paiement), et aucun payé n’est saisi sur la ligne.`
+            : `${l.ref} « ${l.title} » : payé non connu d’après les factures liées (type sans date de paiement) ; le payé saisi sur la ligne (${money(l.actual)}) est compté.`,
+      });
+    }
+    // D-335 (réponse du propriétaire, 2026-12-15) : le réel des pièces compte ; tout écart avec la saisie est une alerte, à corriger ou à valider.
+    const gapText = piecesGapText(l, money);
+    if (gapText) alerts.push({ level: 'warning', itemId: l.id, kind: 'pieces_gap', message: `${l.ref} « ${l.title} » : ${gapText}` });
     // BAO-8, étape 4 et relance 1 (D-270, D-271) : payé au-delà du commandé non traité, toujours en alerte ; reconnue par `kind`, jamais par son texte.
     const paidKind = paidOverrunAlertKind(l.paidOverrun);
     if (l.paidOverrun && paidKind) alerts.push({ level: 'warning', itemId: l.id, kind: paidKind, message: paidOverrunMessage(l, l.paidOverrun, money) });

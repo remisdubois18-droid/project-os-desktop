@@ -242,6 +242,14 @@ interface Entree {
 }
 const cercle = (c: Entree['cercle'], mots: Mot[], fichiers: string[]): [string, Entree][] => fichiers.map((f) => [f, { cercle: c, mots }]);
 
+/** Fichiers de service découpés par sous-domaine (US-053, D-343) : le fichier de la fiche → les fichiers qui portent son texte. */
+const DECOUPES = new Map<string, string[]>([
+  ['src/backend/modules/documents/service.ts', ['service', 'service-base', 'service-templates', 'service-rendering', 'service-versions', 'service-sync', 'service-native', 'service-reuse', 'service-support', 'copy-io'].map((f) => `src/backend/modules/documents/${f}.ts`)],
+  ['src/backend/modules/imports/service.ts', ['service', 'service-base', 'service-sources', 'service-support'].map((f) => `src/backend/modules/imports/${f}.ts`)],
+  ['src/backend/modules/providers/service.ts', ['service', 'service-support'].map((f) => `src/backend/modules/providers/${f}.ts`)],
+]);
+const decoupe = (f: string): string[] => DECOUPES.get(f) ?? [f];
+
 /** Fichiers contrôlés (anciens « Fichiers attribués » de la fiche M1, archivée) et fichiers lus sans être modifiés. */
 const PERIMETRE = new Map<string, Entree>([
   ...cercle(1, MOTS_BASE, [
@@ -286,19 +294,19 @@ const PERIMETRE = new Map<string, Entree>([
     'src/renderer/features/meetings/GuestCopyPanel.tsx',
     'src/renderer/features/recordings/RecordingsPage.tsx',
     'src/renderer/features/providers/AssistantsTab.tsx',
-    'src/backend/modules/providers/service.ts',
+    ...decoupe('src/backend/modules/providers/service.ts'),
     'src/renderer/features/history/JournalPage.tsx',
     'src/backend/modules/backup/audit.ts',
     'src/renderer/features/backup/BackupPage.tsx',
     'src/renderer/features/backup/common.tsx',
     'src/core/documents/sources.ts',
-    'src/backend/modules/documents/service.ts',
+    ...decoupe('src/backend/modules/documents/service.ts'),
     'src/renderer/features/documents/TemplateView.tsx',
     'src/renderer/features/documents/DocumentView.tsx',
     'src/core/meetings/minutes-docx.ts',
   ]),
   ...cercle(4, ['workflow'], [
-    'src/backend/modules/imports/service.ts',
+    ...decoupe('src/backend/modules/imports/service.ts'),
     'src/core/imports/plan.ts',
     'src/core/connectors/spreadsheet.ts',
     'src/renderer/features/imports/ImportWizard.tsx',

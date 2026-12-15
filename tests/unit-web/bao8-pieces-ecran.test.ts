@@ -81,7 +81,7 @@ const row = (html: string, ref: string) => html.match(new RegExp(`<tr data-item-
 const part = (html: string, name: string) => plain(html.match(new RegExp(`<p[^>]*data-finance="${name}"[^>]*>([\\s\\S]*?)</p>`))?.[1] ?? '');
 const section = (html: string, name: string) => html.match(new RegExp(`<section[^>]*data-finance="${name}"[\\s\\S]*?</section>`))?.[0] ?? '';
 const EXPLANATION_B1 =
-  'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis de la ligne inchangés.';
+  'Commandé selon les pièces : 1 commande non annulée liée ; facturé selon les pièces : 3 000 € (2 factures non annulées liées), dont payé : 2 000 € ; champ lu : « Montant ». Montants saisis gardés sur la ligne ; les pièces liées comptent à leur place.';
 
 describe('BAO-8 4c-3 — pièces d’achat sous la ligne, à l’écran', () => {
   const html = render(summary);
@@ -94,19 +94,20 @@ describe('BAO-8 4c-3 — pièces d’achat sous la ligne, à l’écran', () => 
   });
 
   it('écart : « Écart avec les pièces : … », commandé et payé dans la même forme ; rien sans écart ; rien sur une ligne annulée', () => {
-    expect(part(row(html, 'B-1'), 'ecart-pieces')).toBe('Écart avec les pièces : payé saisi 3 000 €, factures liées payées 2 000 €');
-    expect(part(row(html, 'B-2'), 'ecart-pieces')).toBe('Écart avec les pièces : commandé saisi 6 000 €, commandes liées 5 000 €');
+    // Audit US-036 (D-335) : les pièces comptent à la place de la saisie, qui est dite « non comptée ».
+    expect(part(row(html, 'B-1'), 'ecart-pieces')).toBe('Écart avec les pièces : payé compté d’après les factures liées 2 000 € (saisi sur la ligne 3 000 €, non compté)');
+    expect(part(row(html, 'B-2'), 'ecart-pieces')).toBe('Écart avec les pièces : commandé compté d’après les commandes liées 5 000 € (saisi sur la ligne 6 000 €, non compté)');
     expect(row(html, 'B-3')).not.toContain('data-finance="ecart-pieces"');
     expect(row(html, 'B-4')).not.toContain('data-finance="ecart-pieces"');
     expect(part(row(html, 'B-5'), 'pieces')).toContain('1 commande non annulée liée');
     expect(row(html, 'B-5')).not.toContain('data-finance="ecart-pieces"');
   });
 
-  it('aucune alerte nouvelle : alertes du budget et de la prévision égales à celles du même budget sans pièce', () => {
-    expect(summary.alerts).toEqual(bare.alerts);
+  it('D-335 : seule alerte nouvelle, l’écart entre le réel des pièces et la saisie (B-1 et B-2) ; prévision inchangée', () => {
+    expect(summary.alerts.filter((a) => a.kind !== 'pieces_gap')).toEqual(bare.alerts.filter((a) => a.kind !== 'pieces_gap'));
+    expect(summary.alerts.filter((a) => a.kind === 'pieces_gap').map((a) => a.message.slice(0, 3))).toEqual(['B-1', 'B-2']);
     expect(summary.outlook!.alerts).toEqual(bare.outlook!.alerts);
-    expect(section(html, 'alertes')).toBe(section(render(bare), 'alertes'));
-    expect(plain(section(html, 'alertes'))).not.toMatch(/Écart avec les pièces|pièce/);
+    expect(plain(section(html, 'alertes'))).toMatch(/corrigez la saisie ou reprenez le montant des pièces/);
   });
 
   it('la phrase « Le réel par année des pièces d’achat viendra… » est retirée ; la règle des pièces datées est dite', () => {
@@ -135,7 +136,7 @@ describe('BAO-8 4c-3 — pièces d’achat à l’export : mêmes mots qu’à l
     const cell = (ref: string, i: number) => plain(String(t.rows.find((r) => r[iRef] === ref)![i]));
     for (const ref of ['B-1', 'B-2', 'B-3', 'B-5']) expect(cell(ref, iPieces)).toBe(part(row(html, ref), 'pieces'));
     expect(cell('B-1', iGap)).toBe(part(row(html, 'B-1'), 'ecart-pieces'));
-    expect(cell('B-2', iGap)).toBe('Écart avec les pièces : commandé saisi 6 000 €, commandes liées 5 000 €');
+    expect(cell('B-2', iGap)).toBe('Écart avec les pièces : commandé compté d’après les commandes liées 5 000 € (saisi sur la ligne 6 000 €, non compté)');
     for (const ref of ['B-3', 'B-4', 'B-5']) expect(cell(ref, iGap)).toBe('—');
     expect(cell('B-4', iPieces)).toBe('—');
   });
@@ -146,6 +147,9 @@ describe('BAO-8 4c-3 — pièces d’achat à l’export : mêmes mots qu’à l
     expect(t.columns).not.toContain('Écart avec les pièces');
     expect(t.columns[t.columns.length - 1]).toBe('Alerte');
     const alerts = (s: typeof summary) => budgetExportDocument({ ...input, summary: s }).doc.tables.find((x) => /^Alertes/.test(x.heading ?? ''));
-    expect(alerts(summary)).toEqual(alerts(bare));
+    // D-335 : les seules lignes d'alerte en plus sont les écarts avec les pièces.
+    const rows = (s: typeof summary) => JSON.stringify(alerts(s)?.rows ?? []);
+    expect(rows(summary)).toMatch(/d’après les pièces/);
+    expect(rows(bare)).not.toMatch(/d’après les pièces/);
   });
 });

@@ -1,0 +1,19 @@
+Lecteur des plannings .mpp de Project OS : employer votre propre version de MPXJ
+
+Le lecteur .mpp emploie la bibliothèque MPXJ 16.11.0 (https://www.mpxj.org), sous licence GNU Lesser General Public
+License 2.1 ou ultérieure (LICENSE-LGPL-2.1.txt). Le fichier lib/mpxj-16.11.0.jar est le JAR officiel, non modifié ;
+sa source correspondante est dans sources/mpxj-16.11.0-sources.jar. La passerelle de Project OS qui l'appelle
+(project-os-mpp.jar) est lancée dans un processus Java séparé ; sa source est dans src/ProjectOsMpp.java.
+
+Vous pouvez modifier MPXJ et employer votre version à la place de celle-ci :
+
+1. Construisez votre MPXJ en un seul fichier .jar, compatible avec l'interface de MPXJ 16.11.0 appelée par la
+   passerelle (src/ProjectOsMpp.java).
+2. Nommez-le mpxj.jar et déposez-le dans le dossier des réglages de Project OS sur ce poste, sous-dossier
+   composants\mpp (sous Windows : %APPDATA%\Project OS\composants\mpp\mpxj.jar).
+3. Importez un planning .mpp : votre fichier est employé dès la lecture suivante, et chaque lecture qui l'emploie est
+   notée avec son empreinte dans le journal technique de Project OS.
+
+Pour revenir à la version livrée, retirez ce fichier. Les autres bibliothèques (Apache License 2.0) restent celles de
+l'installation, contrôlées par leurs empreintes, et la passerelle celle de l'installation, contrôlée par son manifeste. Vous pouvez examiner et déboguer la passerelle pour
+mettre au point vos modifications de MPXJ.

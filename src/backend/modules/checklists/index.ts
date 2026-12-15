@@ -9,6 +9,7 @@ import { checklistsMigrations } from './migrations';
 import { ChecklistAssigneeNames, ChecklistService } from './service';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import { clearColumnWhere, deleteRowsWhere, owned } from '../../util/purge-rows';
+import { validateChecklistsBlock } from '../../../core/domain/checklist-templates';
 
 function createChecklistHandlers(ctx: ModuleContext): Handlers<keyof ChecklistApi & string> {
   const c = () => ctx.requireSession().service('checklists', (s) => new ChecklistService(s));
@@ -31,6 +32,8 @@ function createChecklistHandlers(ctx: ModuleContext): Handlers<keyof ChecklistAp
 
 export const checklistsModule: BackendModule = {
   id: 'checklists',
+  /** Audit US-037 : bloc `modules.checklists` (modèles de listes par type, par exemple la bascule d'une mise en production). */
+  validateMethodBlock: (block, definition) => validateChecklistsBlock(block, definition),
   /** Suppression définitive (D-326) : cases et listes d'un élément effacé ; une case convertie en élément effacé perd ce lien. */
   purgeItemData: (session, { itemIds }) => {
     clearColumnWhere(session.db, 'checklist_items', 'converted_item_id', itemIds);

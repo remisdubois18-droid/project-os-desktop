@@ -14,7 +14,7 @@ import { z } from 'zod';
 import type { Issue } from '../contracts/errors';
 import { KEY_PATTERN, type FieldDef, type FieldType, type MethodDefinition, type ObjectTypeDef } from '../contracts/method';
 import { readDeclared } from '../domain/method-reader';
-import { TRAIT_LABELS } from '../domain/method-model';
+import { findWorkflow, TRAIT_LABELS } from '../domain/method-model';
 import { resolveRisksConfig } from '../risks/config';
 
 export const RAID_MODULE_ID = 'raid';
@@ -22,6 +22,12 @@ export const RAID_MODULE_ID = 'raid';
 const keySchema = z.string().regex(KEY_PATTERN, 'Clé invalide : minuscules, chiffres et « _ », commençant par une lettre.');
 
 export const RaidProblemConfigSchema = z.strictObject({ typeKey: keySchema });
+
+/**
+ * Registre des hypothèses (audit US-035, FUN-06) : type d'élément tenu pour une hypothèse, et, facultatif, le statut qui dit
+ * « invalidée » (le geste « Transformer en risque » n'est proposé que dans ce statut ; absent : proposé sur toute hypothèse).
+ */
+export const RaidAssumptionConfigSchema = z.strictObject({ typeKey: keySchema, invalidState: keySchema.optional() });
 
 export const RaidRiskReviewConfigSchema = z.strictObject({
   typeKey: keySchema,
@@ -44,11 +50,13 @@ export const RaidDecisionConfigSchema = z.strictObject({
 
 export const RaidConfigSchema = z.strictObject({
   problems: z.array(RaidProblemConfigSchema).max(20).optional(),
+  assumptions: z.array(RaidAssumptionConfigSchema).max(20).optional(),
   riskReviews: z.array(RaidRiskReviewConfigSchema).max(20).optional(),
   decisions: z.array(RaidDecisionConfigSchema).max(20).optional(),
 });
 
 export type RaidProblemConfig = z.infer<typeof RaidProblemConfigSchema>;
+export type RaidAssumptionConfig = z.infer<typeof RaidAssumptionConfigSchema>;
 export type RaidRiskReviewConfig = z.infer<typeof RaidRiskReviewConfigSchema>;
 export type RaidDecisionConfig = z.infer<typeof RaidDecisionConfigSchema>;
 export type RaidConfig = z.infer<typeof RaidConfigSchema>;
@@ -108,6 +116,7 @@ function duplicateTypes<T extends { typeKey: string }>(list: readonly T[] | unde
 export function crossCheckRaidConfig(config: RaidConfig, def: MethodDefinition): Issue[] {
   const issues: Issue[] = [];
   duplicateTypes(config.problems, 'problems', 'Type de problème', issues);
+  duplicateTypes(config.assumptions, 'assumptions', 'Type d’hypothèse', issues);
   duplicateTypes(config.riskReviews, 'riskReviews', 'Revue du type de risque', issues);
   duplicateTypes(config.decisions, 'decisions', 'Type de décision', issues);
 
@@ -117,6 +126,23 @@ export function crossCheckRaidConfig(config: RaidConfig, def: MethodDefinition):
     if (!type) return void issues.push({ path: p, message: `Type d’élément inconnu : ${cfg.typeKey}.` });
     for (const trait of ['risk', 'decision'] as const) {
       if (type.traits.includes(trait)) issues.push({ path: p, message: `Le type « ${type.label} » porte déjà l’usage « ${TRAIT_LABELS[trait]} » : il ne peut pas être aussi un type de problème.` });
+    }
+  });
+
+  const problemKeys = new Set((config.problems ?? []).map((p) => p.typeKey));
+  (config.assumptions ?? []).forEach((cfg, i) => {
+    const p = `${PREFIX}.assumptions.${i}`;
+    const type = typeOf(def, cfg.typeKey);
+    if (!type) return void issues.push({ path: `${p}.typeKey`, message: `Type d’élément inconnu : ${cfg.typeKey}.` });
+    for (const trait of ['risk', 'decision', 'action'] as const) {
+      if (type.traits.includes(trait)) issues.push({ path: `${p}.typeKey`, message: `Le type « ${type.label} » porte déjà l’usage « ${TRAIT_LABELS[trait]} » : il ne peut pas être aussi un type d’hypothèse.` });
+    }
+    if (problemKeys.has(cfg.typeKey)) issues.push({ path: `${p}.typeKey`, message: `Le type « ${type.label} » est déjà un type de problème : il ne peut pas être aussi un type d’hypothèse.` });
+    if (cfg.invalidState) {
+      const wf = findWorkflow(def, type.key);
+      if (!wf?.states.some((st) => st.key === cfg.invalidState)) {
+        issues.push({ path: `${p}.invalidState`, message: `Statut « ${cfg.invalidState} » inconnu dans le suivi du type « ${type.label} ».` });
+      }
     }
   });
 
