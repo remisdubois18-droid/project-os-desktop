@@ -79,6 +79,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 33 | Registre : ouvrir la décision elle-même ; responsable proposé par l'assistant | D-332 |
 | 37 | Accessibilité mesurée des écrans principaux (axe, clair et sombre) | D-336 |
 | 41 | La fenêtre ne se fige plus : partie locale dans un processus séparé | D-331 |
+| 39 | Planning : avancement et référence échangés avec MS Project, retard reporté, avancement dans la fiche | D-337 |
 | 45 | Mise à jour de l'application : avis de version signé, installateur contrôlé (désactivée tant qu'aucune clé n'est posée) | D-338 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
@@ -92,7 +93,8 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 - Composants facultatifs : OneNote (lecteur WebAssembly à construire), Access (Jackcess), ODB (Debian 13 seulement),
   LibreOffice. Sans eux, les essais concernés sont **ignorés avec leur motif** ; `docs/DEVELOPMENT.md` dit comment
   les préparer.
-- `.mpp` binaire non pris en charge (message clair à l'import).
+- `.mpp` binaire non pris en charge (message clair à l'import) ; l'échange de l'avancement avec MS Project passe par le XML
+  de projet ou le MPX (D-337).
 - Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage ; mise à jour de l'application (D-338) à activer (clé de publication) et à éprouver sous Windows.
 - Partie locale séparée (D-331) : processus séparé et clé du poste (DPAPI) non encore éprouvés sur un vrai poste Windows.
 - Accessibilité (D-336) : mesure automatique axe (WCAG 2.1 A/AA) verte sur les écrans principaux, clair et sombre
