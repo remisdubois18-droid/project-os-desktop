@@ -452,7 +452,7 @@ describe('outils de publication', () => {
     const installer = join(dir, 'Project-OS-Setup-0.10.0.exe');
     writeFileSync(installer, Buffer.from('installateur de test'));
     writeFileSync(join(dir, 'notes.txt'), 'Ligne 1\r\nLigne 2\r\n');
-    // Sources des logiciels libres (D-360) : signature refusée sans le dossier sources-tierces à côté des installateurs.
+    // Sources des logiciels libres (D-361) : signature refusée sans le dossier sources-tierces à côté des installateurs.
     const refused = spawnSync(process.execPath, ['scripts/update/sign-release.mjs', installer, '--key', keyFile, '--version', '0.10.0'], { encoding: 'utf8' });
     expect(refused.status).toBe(1);
     expect(refused.stderr).toMatch(/Sources des logiciels libres incomplètes[\s\S]*dossier des sources tierces absent/);

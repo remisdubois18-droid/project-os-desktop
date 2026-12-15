@@ -1,4 +1,4 @@
-// Sources des logiciels libres livrés avec Project OS (D-360, décision du propriétaire du 2026-12-15 : « rester dans les
+// Sources des logiciels libres livrés avec Project OS (D-361, décision du propriétaire du 2026-12-15 : « rester dans les
 // règles et ne pas être attaquable juridiquement »).
 //
 // L'installateur Windows livre des logiciels sous licence à réciprocité dont le code source doit être fourni : runtime

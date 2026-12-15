@@ -1,5 +1,5 @@
 /**
- * D-360 (décision du propriétaire du 2026-12-15 : « rester dans les règles et ne pas être attaquable ») — sources des
+ * D-361 (décision du propriétaire du 2026-12-15 : « rester dans les règles et ne pas être attaquable ») — sources des
  * logiciels libres livrés (runtime Java GPLv2, LibreOffice MPL/LGPL) publiées avec l'installateur, avis « logiciels
  * libres » livré dans le paquet Windows avec les droits dus aux utilisateurs des bibliothèques LGPL (LGPL 2.1 § 6).
  */
@@ -173,7 +173,7 @@ describe('avis des logiciels libres livré (LOGICIELS-LIBRES.txt)', () => {
   it('contrôle du paquet : exigé sous Windows, au contenu exact du dépôt', () => {
     const dir = join(scratch, 'resources');
     mkdirSync(dir, { recursive: true });
-    expect(inspectFreeSoftwareNotice(dir, true)).toEqual([`${FREE_SOFTWARE_NOTICE} : avis des logiciels libres absent du paquet Windows (sources et droits LGPL, D-360).`]);
+    expect(inspectFreeSoftwareNotice(dir, true)).toEqual([`${FREE_SOFTWARE_NOTICE} : avis des logiciels libres absent du paquet Windows (sources et droits LGPL, D-361).`]);
     expect(inspectFreeSoftwareNotice(dir, false)).toEqual([]);
     writeFileSync(join(dir, FREE_SOFTWARE_NOTICE), notice.replace('ingénierie inverse', 'rien'));
     expect(inspectFreeSoftwareNotice(dir, true)).toEqual([`${FREE_SOFTWARE_NOTICE} : contenu différent de resources/${FREE_SOFTWARE_NOTICE} du dépôt.`]);

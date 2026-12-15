@@ -26,7 +26,7 @@ export const MPP_LIBRARY_HASHES: Readonly<Record<string, string>>;
 export const MPP_PINNED_FILES: Readonly<Record<string, string>>;
 /** LibreOffice livré (D-341) : MSI officiel épinglé, manifeste et avis. */
 export function inspectLibreOfficeComponent(dir: string, required?: boolean): string[];
-/** Avis des logiciels libres livré à la racine de `resources` (D-360). */
+/** Avis des logiciels libres livré à la racine de `resources` (D-361). */
 export const FREE_SOFTWARE_NOTICE: string;
 export function inspectFreeSoftwareNotice(resourcesDir: string, required?: boolean): string[];
 /** Options de `inspectExtraResources` (garde SEC-H-3) : `win` paquet Windows (sherpa-onnx exigé), `required` moteur

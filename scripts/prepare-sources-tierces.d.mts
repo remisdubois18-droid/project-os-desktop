@@ -1,4 +1,4 @@
-/** Sources des logiciels libres livrés, publiées avec l'installateur (D-360). */
+/** Sources des logiciels libres livrés, publiées avec l'installateur (D-361). */
 export type SourceTierce = { path: string; url: string; size?: number | null; sha256?: string; contentSha256?: string };
 export const SOURCES_TIERCES: ReadonlyArray<SourceTierce>;
 export const LO_SOURCE_TARBALL: string;
