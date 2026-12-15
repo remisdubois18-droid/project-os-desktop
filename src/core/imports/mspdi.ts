@@ -34,7 +34,7 @@ export interface MspdiTask {
   notes: string;
   /**
    * UID des prédécesseurs, avec le type de lien (`FS`, `SS`, `FF`, `SF`) ; D-337 : `lagDays`, décalage en jours de travail (8 h) quand le fichier en
-   * donne un non nul (`LinkLag` en dixièmes de minute ; un décalage en pourcentage, `LagFormat` 19 ou 20, n'est pas lu).
+   * donne un non nul (`LinkLag` en dixièmes de minute ; un décalage en pourcentage ou en temps écoulé n'est pas lu, voir `lagOf`).
    */
   predecessors: { uid: string; type: string; lagDays?: number }[];
   resourceNames: string[];
@@ -88,11 +88,15 @@ const text = (e: XmlElement | undefined, name: string) => {
 const dateOf = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
 const numOf = (v: string) => (v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
-/** Décalage d'un lien en jours de travail de 8 h (D-337) : `LinkLag` en dixièmes de minute ; absent, nul, illisible ou en pourcentage : rien. */
+/**
+ * Décalage d'un lien en jours de travail de 8 h (D-337) : `LinkLag` en dixièmes de minute ; absent, nul, illisible, en pourcentage (`LagFormat` 19, 20)
+ * ou en temps écoulé (4, 6, 8, 10, 12 : compté en heures du calendrier civil, pas en heures de travail) : rien (limite écrite).
+ */
+const UNREAD_LAG_FORMATS = new Set(['4', '6', '8', '10', '12', '19', '20']);
 function lagOf(l: XmlElement): { lagDays?: number } {
   const raw = numOf(text(l, 'LinkLag'));
   const format = text(l, 'LagFormat');
-  if (raw === null || raw === 0 || format === '19' || format === '20') return {};
+  if (raw === null || raw === 0 || UNREAD_LAG_FORMATS.has(format)) return {};
   // 4 800 dixièmes de minute = 8 h = 1 jour de travail ; arrondi au centième de jour.
   return { lagDays: Math.round((raw / 4800) * 100) / 100 };
 }

@@ -18,6 +18,7 @@
 import type { ImportRowPreview } from '../contracts/api/imports';
 import type { Item } from '../contracts/entities';
 import { checkProgress, progressOf, suggestProgress, type ActualProgress } from '../domain/actual-progress';
+import { isIsoDate } from '../domain/dates';
 import type { CsvTable } from './csv';
 
 export const PERCENT_HEADER = '% achevé';
@@ -31,10 +32,13 @@ export const SUMMARY_HEADER = 'Récapitulative';
 export const PROGRESS_CHANGE_LABEL = 'Avancement';
 export const progressNotTaken = (why: string): string => `Avancement non repris : ${why}`;
 
-const iso = (v: string | undefined): string | null => {
+/** Date lue : vide → `null` ; une vraie date de 2000 à 2999 → elle-même ; autre chose → `undefined` (illisible, signalé). */
+const iso = (v: string | undefined): string | null | undefined => {
   const t = (v ?? '').trim();
-  return /^\d{4}-\d{2}-\d{2}$/.test(t) ? t : null;
+  if (t === '') return null;
+  return isIsoDate(t) && t >= '2000-01-01' && t <= '2999-12-31' ? t : undefined;
 };
+const unreadableDate = (label: string, v: string | undefined) => `la date « ${(v ?? '').trim().slice(0, 20)} » de la colonne « ${label} » n’est pas une date lisible (2000 à 2999).`;
 
 /** Texte d'un avancement : « 40 %, commencée le 2027-01-04 » ; « — » sans rien. */
 export function progressText(p: ActualProgress): string {
@@ -49,34 +53,46 @@ export function progressColumns(table: Pick<CsvTable, 'headers'>): { percent: nu
   return c.percent < 0 && c.start < 0 && c.end < 0 && c.bStart < 0 && c.bEnd < 0 ? null : c;
 }
 
-/** Avancement lu d'une ligne ; `null` : tâche récapitulative (rien de propre) ; `{ why }` : pourcentage illisible. */
+/**
+ * Avancement lu d'une ligne ; `null` : rien à reprendre (tâche récapitulative, ou cellules d'avancement absentes ou toutes vides : une ligne vide
+ * n'efface jamais l'avancement déjà saisi) ; `{ why }` : pourcentage ou date illisible.
+ */
 export function readProgressCells(cells: readonly string[], c: NonNullable<ReturnType<typeof progressColumns>>): ActualProgress | null | { why: string } {
   if (c.summary >= 0 && /^(oui|yes|1|true)$/i.test((cells[c.summary] ?? '').trim())) return null;
-  const raw = c.percent >= 0 ? (cells[c.percent] ?? '').trim().replace(/\s*%$/, '').replace(',', '.') : '';
+  const cell = (i: number) => (i >= 0 ? (cells[i] ?? '').trim() : '');
+  if (cell(c.percent) === '' && cell(c.start) === '' && cell(c.end) === '') return null;
+  const raw = cell(c.percent).replace(/\s*%$/, '').replace(',', '.');
   const n = raw === '' ? 0 : Number(raw);
   if (!Number.isFinite(n) || n < 0 || n > 100) return { why: `le pourcentage achevé « ${raw.slice(0, 20)} » n’est pas un nombre de 0 à 100.` };
-  const read: ActualProgress = { percentComplete: Math.round(n), actualStart: c.start >= 0 ? iso(cells[c.start]) : null, actualEnd: c.end >= 0 ? iso(cells[c.end]) : null };
+  const actualStart = iso(cell(c.start));
+  if (actualStart === undefined) return { why: unreadableDate(ACTUAL_START_HEADER, cell(c.start)) };
+  const actualEnd = iso(cell(c.end));
+  if (actualEnd === undefined) return { why: unreadableDate(ACTUAL_END_HEADER, cell(c.end)) };
+  const read: ActualProgress = { percentComplete: Math.round(n), actualStart, actualEnd };
   // Fin réelle sans pourcentage : 100 % (comme Microsoft Project) ; rien d'autre n'est proposé (aucune date inventée).
   return suggestProgress(read, null, '9999-12-31');
 }
 
-type Row = ImportRowPreview & { progress?: ActualProgress; reference?: { start: string; end: string } };
+type Row = ImportRowPreview & { progress?: ActualProgress; reference?: { start: string; end: string }; parentIndex?: number };
 
 /**
  * Pose `progress` et `reference` sur chaque ligne (création, mise à jour, inchangée) ; une ligne inchangée dont l'avancement diffère devient une mise à
  * jour. `current(id)` : l'élément rapproché. Rend le nombre de lignes qui portent une référence.
  */
-export function assignProgress(rows: Row[], table: CsvTable, current: (itemId: string) => Item | undefined, today: string): number {
+export function assignProgress(rows: Row[], table: CsvTable, current: (itemId: string) => Item | undefined, today: string, hasChildren: (itemId: string) => boolean = () => false): number {
   const c = progressColumns(table);
   if (!c) return 0;
   let referenceRows = 0;
+  // Lignes qui deviennent parentes par l'import (BAO-2) : leur avancement se calcule, comme celui d'un élément qui a déjà des sous-éléments.
+  const plannedParents = new Set(rows.flatMap((r) => (r.parentIndex === undefined ? [] : [r.parentIndex])));
   rows.forEach((row, i) => {
     delete row.progress;
     delete row.reference;
     if (row.status !== 'create' && row.status !== 'update' && row.status !== 'unchanged') return;
     const cells = table.rows[i]!.cells;
-    const bs = c.bStart >= 0 ? iso(cells[c.bStart]) : null;
-    const be = c.bEnd >= 0 ? iso(cells[c.bEnd]) : null;
+    // Date de référence illisible : ignorée (comme une cellule vide ; la ligne n'a alors pas de référence si les deux le sont).
+    const bs = (c.bStart >= 0 ? iso(cells[c.bStart]) : null) ?? null;
+    const be = (c.bEnd >= 0 ? iso(cells[c.bEnd]) : null) ?? null;
     if (bs || be) {
       const s = bs ?? be!;
       const e = be ?? bs!;
@@ -90,6 +106,10 @@ export function assignProgress(rows: Row[], table: CsvTable, current: (itemId: s
       row.warnings = row.warningDetails.map((w) => w.message);
     };
     if ('why' in read) return warn(progressNotTaken(read.why));
+    const matched = row.status === 'create' ? undefined : row.match?.itemId;
+    if (plannedParents.has(i) || (matched !== undefined && hasChildren(matched))) {
+      return warn(progressNotTaken('cette tâche a des sous-tâches : son avancement se calcule depuis elles.'));
+    }
     const verdict = checkProgress(read, today);
     if (!verdict.ok) return warn(progressNotTaken(verdict.message));
     const item = row.status === 'create' ? undefined : row.match ? current(row.match.itemId) : undefined;

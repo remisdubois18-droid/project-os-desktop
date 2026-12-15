@@ -114,15 +114,17 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
   const tasks: MspdiWriteTask[] = rows.map((r, i) => {
     const item = r.item;
     const cancelled = stateCategory(a.def, item.typeKey, item.state) === 'cancelled';
-    let durationHours: number | null = null;
-    if (r.milestone) durationHours = 0;
-    else if (a.calendar) {
+    // Durée en heures de travail (8 h par jour ouvré du calendrier du projet) ; jalon : 0 ; sans calendrier lisible : non écrite.
+    const hoursOf = (start: string, end: string): number | null => {
+      if (r.milestone) return 0;
+      if (!a.calendar) return null;
       try {
-        durationHours = Math.max(1, countWorkdays(a.calendar, r.start, r.end)) * 8;
+        return Math.max(1, countWorkdays(a.calendar, start, end)) * 8;
       } catch {
-        durationHours = null;
+        return null;
       }
-    }
+    };
+    const durationHours = hoursOf(r.start, r.end);
     const assignee = r.summary ? null : assigneeOf(a.def, item);
     if (assignee && !resourceOf.has(assignee)) {
       const uid = String(resources.length + 1);
@@ -153,6 +155,7 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
       actualFinish: r.summary ? null : (item.actualEnd ?? null),
       baselineStart: span ? (r.milestone ? span.end : span.start) : null,
       baselineFinish: span ? span.end : null,
+      baselineDurationHours: span ? hoursOf(span.start, span.end) : null,
       constraintStart: r.summary || actualStart ? null : r.start,
       ...(cancelled ? { inactive: true } : {}),
     };

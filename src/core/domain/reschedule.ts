@@ -21,6 +21,10 @@
  *   réelle**, elle finit ce jour-là ; sans fin réelle, elle garde sa durée en jours de travail depuis son début réel. Ses dates écrites sont alignées
  *   sur le réel (déplacement `actual`, même vers le passé) et ses successeurs partent du réel ; un lien ne la repousse jamais (dite `actual` s'il
  *   voudrait). Une tâche dont les dates ne s'écrivent pas (`locked`) n'est pas déplacée, mais ses successeurs partent aussi de son réel ;
+ * - travail en retard (D-337, « Replanifier le travail » de Microsoft Project), seulement avec un jour d'état `statusDate` : une tâche commencée non
+ *   finie (ni « terminée ») dont le reste, `ceil(durée × (1 − % / 100))` jours de travail, ne tient plus avant sa fin finit le jour de travail qui suit
+ *   le jour d'état + ce reste ; une tâche non commencée dont le début est passé part du jour de travail qui suit le jour d'état (durée gardée) ;
+ *   déplacements marqués `late`, successeurs qui suivent ; une tâche à venir n'est jamais avancée ;
  * - tâche annulée ou sans dates : hors du calcul (comme le chemin critique) ; liens vers un autre projet, vers une tâche hors du calcul, ou en double
  *   entre les deux mêmes tâches : ignorés et comptés ;
  * - placement : le jour qui porte la tâche est calé sur un jour de travail de son calendrier, sa durée en jours de travail est gardée (au moins 1) ;
@@ -335,7 +339,7 @@ export function reschedule(a: RescheduleInput): ReschedulePlan {
     let real = actualSpan(task, d, cal, d.milestone ? 0 : Math.max(1, countWorkdays(cal, d.start, d.end)));
     // D-337 : reste d'une tâche commencée, non finie, reporté après le jour d'état (la fin seule bouge : le début réel est acquis).
     let late = false;
-    if (real !== null && resume !== null && !real.milestone && !(isIsoDate(task.actualEnd) && task.actualEnd >= real.start)) {
+    if (real !== null && resume !== null && !real.milestone && task.category !== 'done' && !(isIsoDate(task.actualEnd) && task.actualEnd >= real.start)) {
       const days = Math.max(1, countWorkdays(cal, d.start, d.end));
       const remaining = Math.max(1, Math.ceil(days * (1 - Math.min(99, Math.max(0, task.percentComplete ?? 0)) / 100)));
       const from = calResume(cal);

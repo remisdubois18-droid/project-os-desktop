@@ -101,7 +101,7 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   const xml = readFileSync(target, 'utf8');
   expect(xml).toContain('<Name>Inventorier</Name>');
   expect(xml).toContain('<PercentComplete>40</PercentComplete><ActualStart>2025-10-13T08:00:00</ActualStart>');
-  expect(xml).toContain('<Baseline><Number>0</Number><Start>2025-10-13T08:00:00</Start><Finish>2025-10-17T17:00:00</Finish></Baseline>');
+  expect(xml).toContain('<Baseline><Number>0</Number><Start>2025-10-13T08:00:00</Start><Finish>2025-10-17T17:00:00</Finish><Duration>PT40H0M0S</Duration><DurationFormat>7</DurationFormat></Baseline>');
   expect(xml).toMatch(/<PredecessorLink><PredecessorUID>\d+<\/PredecessorUID><Type>1<\/Type><\/PredecessorLink>/);
 
   // 4. Le fichier revient de Microsoft Project avec 60 % : import dans un nouveau projet, avancement et référence repris.
