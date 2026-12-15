@@ -146,7 +146,8 @@ export function inspectUnpacked(dir, prints) {
   // que s'il contient un `resources/engine`.
   const win = readdirSync(dir).some((n) => n.toLowerCase().endsWith('.exe'));
   problems.push(...inspectExtraResources(dir, { win, required: win || basename(dir).endsWith('-unpacked') }));
-  problems.push(...inspectAccessComponent(join(dir, 'resources', 'access')));
+  problems.push(...inspectAccessComponent(join(dir, 'resources', 'access'), win));
+  problems.push(...inspectJavaComponent(join(dir, 'resources', 'java'), { win, required: win }));
   problems.push(...inspectSqliteComponent(join(dir, 'resources', 'sqlite'), win ? 'win32-x64.node' : 'linux-x64.node', win || basename(dir).endsWith('-unpacked')));
   problems.push(...inspectFuses(dir, basename(dir).endsWith('-unpacked')));
   return problems;
@@ -359,6 +360,37 @@ export function inspectOdbComponent(dir, { required = false, source = false } = 
       if (!isOdbMime(bytes)) problems.push(`odb/probes/${engine}.odb : signature ZIP/MIME ODB incorrecte.`);
     }
   } catch (e) { problems.push(e instanceof Error ? e.message : 'odb : composant illisible.'); }
+  return problems;
+}
+
+/**
+ * Runtime Java livré (D-341, `scripts/prepare-java.mjs`) pour les lecteurs Access et `.mpp` : Temurin 21.0.13+9 réduit
+ * par jlink. `required` (paquet Windows réel) : absent = refus, car Access et `.mpp` y deviendraient indisponibles sans
+ * Java installé. Présent : exécutable de la plateforme du paquet, textes de licence (`legal/java.base`), manifeste à la
+ * version et aux modules attendus, aucun outil de développement (`jdk.compiler`, `jmods`, `include`), taille bornée.
+ */
+export const JAVA_RUNTIME_MAX_BYTES = 90 * 1024 * 1024;
+export function inspectJavaComponent(dir, { win, required = false }) {
+  if (!existsSync(dir)) return required ? ['resources/java : runtime Java absent (lecteurs Access et .mpp indisponibles sans Java installé).'] : [];
+  if (!lstatSync(dir).isDirectory() || lstatSync(dir).isSymbolicLink()) return ['resources/java : dossier ordinaire attendu.'];
+  const problems = [];
+  const exe = join(dir, 'bin', win ? 'java.exe' : 'java');
+  if (!existsSync(exe) || !lstatSync(exe).isFile()) problems.push(`resources/java/bin/${win ? 'java.exe' : 'java'} : exécutable absent.`);
+  if (!existsSync(join(dir, 'legal', 'java.base', 'LICENSE'))) problems.push('resources/java/legal/java.base/LICENSE : texte de licence absent.');
+  for (const forbidden of ['jmods', 'include', 'demo']) if (existsSync(join(dir, forbidden))) problems.push(`resources/java/${forbidden} : entrée de développement inattendue.`);
+  let manifest;
+  try { manifest = JSON.parse(readFileSync(join(dir, 'component.json'), 'utf8')); }
+  catch { return [...problems, 'resources/java/component.json : manifeste illisible.']; }
+  if (manifest?.protocol !== 1 || manifest.version !== '21.0.13+9' || manifest.target !== (win ? 'win32-x64' : 'linux-x64') || !String(manifest.license ?? '').includes('Classpath-exception')) problems.push('resources/java/component.json : identité du runtime invalide.');
+  let release = '';
+  try { release = readFileSync(join(dir, 'release'), 'utf8'); } catch { problems.push('resources/java/release : absent.'); }
+  if (release && (!release.includes('JAVA_VERSION="21.0.13"') || /\bjdk\.compiler\b|\bjdk\.jdwp/.test(release))) problems.push('resources/java/release : version ou modules inattendus.');
+  let total = 0;
+  for (const { path: f, link } of walk(dir)) {
+    if (link) { problems.push(`resources/java : lien symbolique ${basename(f)}.`); continue; }
+    total += statSync(f).size;
+  }
+  if (total > JAVA_RUNTIME_MAX_BYTES) problems.push(`resources/java : ${Math.round(total / 1048576)} Mio, au-delà de ${JAVA_RUNTIME_MAX_BYTES / 1048576} Mio.`);
   return problems;
 }
 

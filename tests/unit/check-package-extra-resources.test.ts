@@ -36,7 +36,17 @@ function asar(): Buffer {
   return Buffer.concat([size, header, Buffer.alloc(8, 1)]);
 }
 
-type Opts = { win?: boolean; engine?: boolean; real?: boolean; sqlite?: boolean; extra?: Record<string, Buffer> };
+type Opts = { win?: boolean; engine?: boolean; real?: boolean; sqlite?: boolean; components?: boolean; extra?: Record<string, Buffer> };
+
+/** Lecteur Access préparé ici (`npm run prepare:composants`) : exigé dans un paquet Windows (D-341). */
+const preparedAccess = join(root, 'build', 'access');
+/**
+ * Sans lecteur Access préparé sur ce poste, un paquet Windows factice ne peut pas le contenir (moteur à empreinte figée) :
+ * seul ce constat est alors retiré de la liste comparée ; l'essai « D-341 » plus bas le prouve à part, et la CI le
+ * prépare (`scripts/ci/preparer-linux.sh`).
+ */
+const ACCESS_ABSENT = 'access : composant absent.';
+const sansAccessNonPrepare = (problems: string[]) => (existsSync(preparedAccess) ? problems : problems.filter((p) => p !== ACCESS_ABSENT));
 
 /**
  * Dossier dépaqueté factice : resources/app.asar (+ `Project OS.exe` si `win`, ce qui marque un paquet Windows)
@@ -64,6 +74,20 @@ function unpacked(opts: Opts = {}): string {
     const name = opts.win ? 'win32-x64.node' : 'linux-x64.node';
     mkdirSync(join(dir, 'resources', 'sqlite'), { recursive: true });
     cpSync(join(root, 'node_modules/better-sqlite3-multiple-ciphers/prebuilds', name), join(dir, 'resources', 'sqlite', name));
+  }
+  // Composants de formats d'un paquet Windows (D-341) : runtime Java factice conforme, lecteur Access s'il est préparé.
+  if (opts.win && opts.components !== false) {
+    const java = join(dir, 'resources', 'java');
+    for (const [p, content] of Object.entries({
+      'bin/java.exe': 'exe',
+      'legal/java.base/LICENSE': 'GPLv2 + Classpath',
+      release: 'JAVA_VERSION="21.0.13"\nMODULES="java.base java.sql"\n',
+      'component.json': JSON.stringify({ protocol: 1, version: '21.0.13+9', target: 'win32-x64', license: 'GPL-2.0-only WITH Classpath-exception-2.0' }),
+    })) {
+      mkdirSync(join(java, p, '..'), { recursive: true });
+      writeFileSync(join(java, p), content);
+    }
+    if (existsSync(preparedAccess)) cpSync(preparedAccess, join(dir, 'resources', 'access'), { recursive: true });
   }
   if (opts.engine !== false) {
     const engine: Record<string, Buffer> = {
@@ -105,14 +129,14 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
   it('paquet Windows complet : moteur, VAD, worker et runtime sherpa-onnx acceptés, sortie 0', () => {
     const dir = unpacked({ win: true, real: true });
     expect(inspectExtraResources(dir, { win: true, required: true })).toEqual([]);
-    expect(inspectUnpacked(dir, prints)).toEqual([]);
-    expect(run(dir).status).toBe(0);
+    expect(sansAccessNonPrepare(inspectUnpacked(dir, prints))).toEqual([]);
+    if (existsSync(preparedAccess)) expect(run(dir).status).toBe(0);
   });
 
   it('paquet Windows sans runtime sherpa-onnx : refusé (addon .node et module JS exigés), sortie 1', () => {
     const dir = unpacked({ win: true, real: true });
     rmSync(join(dir, 'resources', 'engine', 'node_modules'), { recursive: true, force: true });
-    const problems = inspectUnpacked(dir, prints);
+    const problems = sansAccessNonPrepare(inspectUnpacked(dir, prints));
     expect(problems).toEqual([
       'resources/engine/node_modules/sherpa-onnx-win-x64/sherpa-onnx.node : fichier absent ou vide (produit par fetch-local-stt / la construction, embarqué par extraResources).',
       "resources/engine/node_modules/sherpa-onnx-node : module JavaScript sherpa-onnx absent ou vide (liaison de l'addon natif non embarquée).",
@@ -134,7 +158,7 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
     });
     // `dl/` est signalé avant la boucle de fichiers (un dossier vide serait déjà refusé) ; les fichiers suivent
     // ensuite l'ordre de `walk` (noms triés : autre.tar.bz2, puis le contenu de dl/).
-    const problems = inspectUnpacked(dir, prints);
+    const problems = sansAccessNonPrepare(inspectUnpacked(dir, prints));
     expect(problems).toEqual([
       'resources/engine/dl/ : dossier de téléchargement brut livré (reliquat à supprimer de build/engine avant la construction).',
       "resources/engine/autre.tar.bz2 : archive ou téléchargement brut (n'appartient pas au paquet).",
@@ -160,7 +184,7 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
     const dir = unpacked({ win: true, real: true });
     rmSync(join(dir, 'resources', 'engine', 'stt-worker.js'));
     writeFileSync(join(dir, 'resources', 'engine', 'vad', 'silero_vad.onnx'), Buffer.alloc(0));
-    expect(inspectUnpacked(dir, prints)).toEqual([
+    expect(sansAccessNonPrepare(inspectUnpacked(dir, prints))).toEqual([
       'resources/engine/vad/silero_vad.onnx : fichier absent ou vide (produit par fetch-local-stt / la construction, embarqué par extraResources).',
       'resources/engine/stt-worker.js : fichier absent ou vide (produit par fetch-local-stt / la construction, embarqué par extraResources).',
     ]);
@@ -182,9 +206,34 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
 
   it('paquet inattendu sous engine/node_modules : refusé (seuls les deux sherpa-onnx sont embarqués)', () => {
     const dir = unpacked({ win: true, real: true, extra: { 'node_modules/autre/index.js': Buffer.from('x') } });
-    expect(inspectUnpacked(dir, prints)).toEqual([
+    expect(sansAccessNonPrepare(inspectUnpacked(dir, prints))).toEqual([
       'resources/engine/node_modules/autre : paquet inattendu (seuls sherpa-onnx-node et sherpa-onnx-win-x64 sont embarqués).',
     ]);
+  });
+});
+
+describe('D-341 : composants de formats exigés dans un paquet Windows (Java livré, lecteur Access)', () => {
+  it('sans runtime Java ni lecteur Access : refusé et nommé ; un paquet Linux d’essai ne les exige pas', () => {
+    const win = unpacked({ win: true, real: true, components: false });
+    const problems = inspectUnpacked(win, prints);
+    expect(problems).toContain(ACCESS_ABSENT);
+    expect(problems).toContainEqual(expect.stringContaining('resources/java : runtime Java absent'));
+    expect(run(win).status).toBe(1);
+    expect(inspectUnpacked(unpacked({ real: true }), prints).filter((p) => p.startsWith('access') || p.startsWith('resources/java'))).toEqual([]);
+  });
+
+  it('runtime Java : outil de développement, manifeste d’une autre cible ou lien symbolique refusés', () => {
+    const dir = unpacked({ win: true, real: true });
+    const java = join(dir, 'resources', 'java');
+    mkdirSync(join(java, 'jmods'));
+    writeFileSync(join(java, 'component.json'), JSON.stringify({ protocol: 1, version: '21.0.13+9', target: 'linux-x64', license: 'GPL-2.0-only WITH Classpath-exception-2.0' }));
+    writeFileSync(join(java, 'release'), 'JAVA_VERSION="21.0.13"\nMODULES="java.base jdk.compiler"\n');
+    const problems = inspectUnpacked(dir, prints);
+    expect(problems).toEqual(expect.arrayContaining([
+      'resources/java/jmods : entrée de développement inattendue.',
+      'resources/java/component.json : identité du runtime invalide.',
+      'resources/java/release : version ou modules inattendus.',
+    ]));
   });
 });
 
