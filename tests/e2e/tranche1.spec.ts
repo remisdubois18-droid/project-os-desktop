@@ -45,7 +45,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await page.getByLabel('Objectif').fill('Moderniser l’intranet municipal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
-  await expect(page.getByText('Méthode simple · v1.8.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.9.0')).toBeVisible();
   await kanbanSansStatut(page, { name: 'Refonte intranet' }); // le parcours vérifie le rangement libre (K-LIBRE) ; le mode « Oui », par défaut depuis D-321, a ses propres essais
   await expect(page.getByRole('tab', { name: 'Tableau de bord', selected: true })).toBeVisible();
   await ongletProjet(page, 'Actions');
@@ -133,7 +133,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await applyHostedDisplay(app);
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
-  await expect(page.getByText('Méthode simple · v1.8.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.9.0')).toBeVisible();
   await ongletProjet(page, 'Actions');
   const rowAfter = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(rowAfter).toContainText('Recenser les besoins des services');

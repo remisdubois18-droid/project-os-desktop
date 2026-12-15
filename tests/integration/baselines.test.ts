@@ -51,14 +51,14 @@ describe('changements majeurs et références (UC-19)', () => {
   });
 
   it('capture les dates prévues des jalons de phase et en montre les écarts (EC-27)', async () => {
-    await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-11-15' });
+    await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-11-15', previousPlannedEnd: null });
     const b = await app.call('baselines.capture', { projectId, label: 'Référence initiale' });
     let cmp = await app.call('baselines.compare', { projectId, baselineId: b.id });
     expect(cmp).toMatchObject({ milestonesCaptured: true, milestones: [] });
 
     // Jalon replanifié, autre jalon planifié après la référence.
-    await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-11-30' });
-    await app.call('phases.plan', { projectId, phaseKey: 'realisation', plannedEnd: '2027-03-01' });
+    await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-11-30', previousPlannedEnd: '2026-11-15' });
+    await app.call('phases.plan', { projectId, phaseKey: 'realisation', plannedEnd: '2027-03-01', previousPlannedEnd: null });
     cmp = await app.call('baselines.compare', { projectId, baselineId: b.id });
     expect(cmp.milestones).toEqual([
       { phaseKey: 'cadrage', label: expect.any(String), baseline: '2026-11-15', current: '2026-11-30', days: 15 },
@@ -79,7 +79,7 @@ describe('changements majeurs et références (UC-19)', () => {
       JSON.stringify(snapshot),
       b.id,
     );
-    await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-12-01' });
+    await app.call('phases.plan', { projectId, phaseKey: 'cadrage', plannedEnd: '2026-12-01', previousPlannedEnd: null });
     const cmp = await app.call('baselines.compare', { projectId, baselineId: 'ancienne' });
     expect(cmp).toMatchObject({ milestonesCaptured: false, milestones: [] });
   });

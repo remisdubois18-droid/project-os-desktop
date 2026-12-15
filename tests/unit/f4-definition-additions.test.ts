@@ -4,7 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { simpleMethod } from '../../src/core/methods/builtin';
+// Méthode simple 1.8.0 : sans champ « Budget envisagé » sur la fiche (la 1.9.0 de D-352 l'a déjà).
+import { simpleMethod_1_8_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { definitionAdditions, recommendedAdditions } from '../../src/core/studio/module-blocks';
 
 function withAdditions(def: MethodDefinition): MethodDefinition {

@@ -1,10 +1,11 @@
 /**
  * Suite « Créer une tâche depuis une branche » (chantier SCHEMAS, **T2b : ajout de la coordination, retirable sans reprise du
  * reste**), sans React. Modèle : `features/projects/views/case-convert-run.ts` — `call` injecté, ne lève jamais, tout échec est
- * dans `failures`. Deux opérations existantes, **non atomiques** (dit à la personne) :
+ * dans `failures`. Deux opérations existantes, écrites **en un seul lot** par l'écran (DATA-01, D-351 : `runAtomically` dans `TaskFromBranch.tsx`) :
  *   (a) `items.create` : un seul chemin de création d'une tâche ; type choisi par la personne, titre = libellé de la branche ;
  *   (b) `documents.saveDiagramVersion` : nouvelle version du schéma, la branche portant l'identifiant de la tâche.
- * Si (b) échoue, la tâche existe quand même : le modèle relié est rendu à l'écran, qui peut encore l'enregistrer.
+ * Si (b) échoue, le lot est annulé : la tâche n'est pas créée et le schéma ne change pas. Sans lot (essais), la tâche existe quand même : le
+ * modèle relié est rendu à l'écran, qui peut encore l'enregistrer.
  * Aucune hiérarchie : une branche « fille » ne crée pas de sous-tâche.
  *
  * Pour retirer T2b : supprimer ce fichier, `TaskFromBranch.tsx`, la ligne `nodeActions` de `extras.tsx`, leurs essais
@@ -96,6 +97,7 @@ export function taskFromBranchSentence(r: TaskFromBranchResult): string {
   const failure = r.failures[0];
   if (r.item && r.linked) return `Tâche ${r.item.ref} créée et reliée à la branche ; version ${r.version} du schéma enregistrée.`;
   if (r.item) return `La tâche ${r.item.ref} a été créée, mais le schéma n’a pas pu être enregistré avec son lien : ${failure?.message ?? 'échec inattendu.'} La tâche existe dans le projet ; la branche est reliée à l’écran seulement.`;
+  if (failure?.stage === 'save') return `Rien n’a été écrit : le schéma n’a pas pu être enregistré avec le lien de la tâche (${failure.message.replace(/[.\s]+$/, '')}). La tâche n’a pas été créée ; le schéma n’a pas changé.`;
   return `La tâche n’a pas été créée : ${failure?.message ?? 'échec inattendu.'} Le schéma n’a pas changé.`;
 }
 
