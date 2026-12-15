@@ -171,7 +171,7 @@ describe('SEC-H-3 : garde des extraResources (resources/engine)', () => {
     // OneNote WebAssembly préparé ici (D-341), il refuse d'abord pour ce motif (D-349).
     // Composants préparés ailleurs (Access, .mpp, LibreOffice ; D-341) : un composant non préparé ici est refusé à son tour,
     // avec son propre motif, avant l'inspection du moteur de transcription.
-    const absent = [[preparedAccess, ACCESS_ABSENT], [preparedMpp, MPP_ABSENT], [preparedLibreOffice, LO_ABSENT]].filter(([d]) => !existsSync(d)).map(([, m]) => m);
+    const absent = ([[preparedAccess, ACCESS_ABSENT], [preparedMpp, MPP_ABSENT], [preparedLibreOffice, LO_ABSENT]] as const).filter(([d]) => !existsSync(d)).map(([, m]) => m);
     if (!existsSync(join(root, 'build/one/win32-x64'))) expect(r.stderr).toContain('ONE : lecteur OneNote absent du paquet Windows');
     else if (absent.length === 0) expect(r.stderr).toContain('sherpa-onnx');
     else expect(absent.some((m) => r.stderr.includes(m)), r.stderr).toBe(true);
