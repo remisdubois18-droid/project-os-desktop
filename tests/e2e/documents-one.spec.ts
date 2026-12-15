@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
+import { MOTIF_LECTEUR_ONE, lecteurOnePret } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
@@ -19,6 +20,10 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 
 test('ONE réel : import de dossier, refus, pages et pertes visibles, original et recherche après relance', async () => {
   test.skip(process.platform !== 'linux' || process.arch !== 'x64', 'Le composant ONE de ce parcours n’est qualifié que sous Linux x64.');
+  // US-025 (même garde que tests/integration/documents-one.test.ts) : lecteur non préparé (clone propre), le parcours s'ignore
+  // avec son motif ; PROJECT_OS_REQUIRE_ONE=1 (vérification qui l'a construit) le fait échouer à la place. Le lecteur doit
+  // être construit AVANT l'application (`node scripts/build.mjs`), qui en embarque l'empreinte de confiance.
+  test.skip(!lecteurOnePret(), MOTIF_LECTEUR_ONE);
   const s = sandbox(), directory = join(s.root, 'Notes fictives');
   mkdirSync(directory);
   const source = resolve('tests/fixtures/formats/one/multipage.one');
