@@ -1,7 +1,7 @@
 /**
  * SCR-P (UC-13, UC-30, UC-32) : pack de méthode « réunions de projet » — BROUILLON à valider par le propriétaire.
  *
- * Le pack `docs/packs/reunions-projet-brouillon.pack.json` est construit ici à partir de la méthode fournie `builtin.simple` 1.3.0
+ * Le pack `tests/fixtures/packs/reunions-projet-brouillon.pack.json` est construit ici à partir de la méthode fournie `builtin.simple` 1.3.0
  * (lecture seule) : types Réserve et Remarque, type de réunion à sections `items`, conditions de clôture `linked`.
  * Pour le régénérer après une modification de `construire()` : `SCR_P_REGEN=1 npx vitest run tests/integration/scr-p-pack.test.ts`.
  * Aucun code du noyau n'est touché ; le pack n'est pas dans la bibliothèque (importé sur demande).
@@ -18,7 +18,7 @@ import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0'
 import { buildPack, parsePack, serializePack } from '../../src/core/studio/pack';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-const PACK_FILE = resolve(__dirname, '../../docs/packs/reunions-projet-brouillon.pack.json');
+const PACK_FILE = resolve(__dirname, '../../tests/fixtures/packs/reunions-projet-brouillon.pack.json');
 const KEY = 'pack.reunions_projet_brouillon';
 const AVALIDER = 'à valider par le propriétaire';
 
@@ -163,7 +163,7 @@ describe('SCR-P : pack brouillon « réunions de projet »', () => {
     const type = (m.modules!.meetings as MeetingsConfig).meetingTypes[0]!;
     expect(type.label).toContain(AVALIDER);
     expect(type.description).toContain(AVALIDER);
-    const note = readFileSync(resolve(__dirname, '../../docs/packs/LISEZ-MOI.md'), 'utf8');
+    const note = readFileSync(resolve(__dirname, '../../tests/fixtures/packs/LISEZ-MOI.md'), 'utf8');
     expect(note).toContain(AVALIDER);
     for (const [, label] of ACTEURS) expect(note).toContain(label);
     expect(note).toMatch(/non inclus par défaut/i);

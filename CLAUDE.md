@@ -1,6 +1,6 @@
 # Consignes communes — Project OS Desktop
 
-Lis `README.md`, `docs/PRODUCT_VISION.md`, `docs/DECISIONS.md`, `docs/USE_CASES.md`, `docs/ARCHITECTURE_GUARDRAILS.md` et `docs/DELIVERY_PLAN.md` avant une décision d'architecture ou un développement.
+Lis `README.md`, `docs/STATUS.md`, `docs/PRODUCT_VISION.md`, `docs/DECISIONS.md`, `docs/USE_CASES.md`, `docs/ARCHITECTURE_GUARDRAILS.md` et `docs/DELIVERY_PLAN.md` avant une décision d'architecture ou un développement.
 
 ## Vérité et traçabilité
 
@@ -16,7 +16,7 @@ Lis `README.md`, `docs/PRODUCT_VISION.md`, `docs/DECISIONS.md`, `docs/USE_CASES.
 - Favorise des tranches fonctionnelles exécutables, persistantes et testées.
 - Stabilise les contrats partagés avant de déléguer des modules dépendants. Un seul responsable modifie un contrat à la fois.
 - Chaque chantier parallèle possède des fichiers et interfaces attribués. Travaille sur une branche isolée et intègre régulièrement.
-- Avant de lancer, d'élargir ou d'intégrer un chantier, applique la procédure de contrôle des chevauchements (`docs/chantiers/controle/PROCEDURE.md`) ; chaque fonction a un seul responsable, inscrit au registre (`docs/chantiers/controle/REGISTRE_RESPONSABILITES.md`) ; cherche aussi dans les branches non intégrées avant d'affirmer qu'une fonction manque. (Décision CTRL-5 du propriétaire, 2026-09-27.)
+- Avant d'affirmer qu'une fonction manque ou de la réécrire, cherche-la dans le code de `main` et dans les PR ouvertes. Le registre des responsabilités, les fiches de chantier et leur contrôle automatique (ancienne règle CTRL-5) sont archivés depuis le 2026-12-15 (choix du propriétaire, US-023) : chaque chantier a son fil et sa PR, et `docs/STATUS.md` dit l'état.
 - Aucune dépendance obligatoire à un serveur, un cloud, un abonnement ou un modèle IA pour les fonctions essentielles.
 - Évalue les composants open source et leurs licences avant adoption ; ne présume pas qu'un projet gratuit est librement redistribuable.
 - N'exécute pas une validation officielle ou une décision métier à la place d'un humain.
