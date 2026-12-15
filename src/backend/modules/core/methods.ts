@@ -439,7 +439,7 @@ export class MethodService {
         definition = initial
           ? { ...structuredClone(initial), key, version, name }
           : source
-            ? // Copie d'une méthode complète de la bibliothèque : elle garde l'onglet « Analyses » (BAO-22, relance R-1, demande D1).
+            ? // Copie d'une méthode complète de la bibliothèque : elle garde la rubrique « Analyses » (BAO-22, relance R-1, demande D1).
               withAnalysesTabOnCopy({ ...structuredClone(source.definition), key, version, name }, source.key)
             : emptyDefinition(key, version, name);
       }

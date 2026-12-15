@@ -5,7 +5,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 
 export const TITLE = 'Lisser la charge';
 export const INTRO =
-  'Le lissage cherche, pour chaque période en surcharge de l’onglet « Charge », des éléments à repousser pour que la charge de chaque personne tienne dans sa capacité. Il ne fait que proposer : cochez ce que vous acceptez, puis appliquez en une seule action, qu’un « Annuler » défait.';
+  'Le lissage cherche, pour chaque période en surcharge de la rubrique « Charge », des éléments à repousser pour que la charge de chaque personne tienne dans sa capacité. Il ne fait que proposer : cochez ce que vous acceptez, puis appliquez en une seule action, qu’un « Annuler » défait.';
 export const PROPOSE = 'Proposer un lissage';
 export const APPLY = 'Appliquer les propositions cochées';
 export const WORKING = 'Enregistrement…';
@@ -22,7 +22,7 @@ export const NONE_FOUND = 'Aucune proposition : aucun élément ne peut être re
 export const LINKS_UNREAD = 'Les dépendances ne sont pas lues pour votre compte : aucun lissage n’est proposé (les tâches qui suivent ne seraient pas vérifiées).';
 export const STALE = 'La charge ou les éléments ont changé depuis la proposition : proposez un nouveau lissage.';
 export const NOTHING_CHECKED = 'Cochez au moins une proposition.';
-export const AFTER_APPLY = 'La charge est recalculée dans l’onglet « Charge ».';
+export const AFTER_APPLY = 'La charge est recalculée dans la rubrique « Charge ».';
 
 export const span = (s: { start: string; end: string }): string => (s.start === s.end ? `le ${formatDateFr(s.start)}` : `du ${formatDateFr(s.start)} au ${formatDateFr(s.end)}`);
 export const workdays = (n: number): string => `${n} ${n > 1 ? 'jours' : 'jour'} de travail`;

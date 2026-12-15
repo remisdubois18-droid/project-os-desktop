@@ -347,7 +347,7 @@ describe('BAO-4 : Journal et tables propres au poste', () => {
     };
     expect(lateItems(await candidates(), s.asOf).map((r) => [r.ref, r.remaining])).toEqual([[late.ref, 6]]);
     // L'onglet « Charge » renvoie à la section « À replanifier ».
-    expect((await app.call('finance.workload', { projectId: alpha })).explanations.join(' ')).toContain('Voir l’onglet « Temps », section « À replanifier ».');
+    expect((await app.call('finance.workload', { projectId: alpha })).explanations.join(' ')).toContain('Voir la rubrique « Temps », section « À replanifier ».');
     // La date validée : une modification ordinaire de l'élément (Journal d'un élément), pas une écriture du module.
     const item = await app.call('items.get', { id: late.id });
     await app.call('items.update', { id: late.id, rev: item.rev, fields: { echeance: '2031-03-14' } });

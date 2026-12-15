@@ -20,7 +20,7 @@ demandé au noyau. Depuis le tableau, l’entrée **Historique du projet** du Me
 
 ## Le journal de l’espace
 
-Menu **Journal** : tous les événements de l’espace, y compris les sauvegardes, restaurations, extensions, refus
+Rubrique **Journal** (partie **Paramètres**) : tous les événements de l’espace, y compris les sauvegardes, restaurations, extensions, refus
 d’accès. Filtres : **Projet**, type, **Auteur**, période, texte. **Détail** montre l’ancienne et la nouvelle valeur.
 
 ![Journal filtré](images/a-03-journal-filtre.webp)

@@ -24,8 +24,8 @@ Cas d’usage : UC-29 à UC-35. [Retour au sommaire](README.md)
 Tout ce chapitre fonctionne **sans IA et sans réseau**, sauf deux usages facultatifs que vous déclenchez vous-même : la
 transcription par un moteur externe et, pour le compte rendu, le résumé rédigé par une IA.
 
-L’entrée **Réunions** du menu latéral liste aussi, hors d’un projet, les réunions de tous les projets actifs que
-votre compte peut lire, et ouvre la réunion choisie dans son projet (voir le [chapitre 1](01-installer-demarrer.md)).
+La rubrique **Réunions** de la partie **Portefeuille** liste aussi, hors d’un projet, les réunions de tous les projets
+actifs, et ouvre la réunion choisie dans son projet (voir le [chapitre 1](01-installer-demarrer.md)).
 
 ![Réunions de tous les projets](images/s-01-reunions-globales.webp)
 
@@ -45,7 +45,7 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
 
 ## Préparer une réunion
 
-1. Ouvrez le projet, onglet **Réunions**, puis **Planifier une réunion**.
+1. Ouvrez le projet, rubrique **Réunions**, puis **Planifier une réunion**.
 2. Donnez un **Objet** (par exemple « Comité de suivi ») ; la **Date de la réunion** est proposée à aujourd’hui.
    Facultatif : la **Modalité** (En salle, À distance, Hybride) et le **Lien d’accès** (lien Teams, Zoom ou Meet collé).
    Seules les adresses `https://` et `http://` sont acceptées ; un autre lien est refusé avant l’envoi et **Planifier**
@@ -77,8 +77,8 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
    dans Documents). **Répéter** ouvre chaque pièce projetable comme en séance (diapositives, notes, effets non restitués,
    motif d’un échec), puis **Essayer l’écran de projection** sur l’écran choisi parmi ceux du poste.
 
-**Depuis un point d’avancement.** Dans l’onglet « Points d’avancement », **Préparer la réunion de comité…** sur un point
-ouvre l’onglet « Réunions » : si la méthode a un type de réunion de comité, la prochaine réunion de comité ouverte à venir est
+**Depuis un point d’avancement.** Dans la rubrique « Points d’avancement », **Préparer la réunion de comité…** sur un point
+ouvre la rubrique « Réunions » : si la méthode a un type de réunion de comité, la prochaine réunion de comité ouverte à venir est
 proposée ; sinon, la prochaine réunion ouverte à venir (une réunion terminée ou annulée ne l’est jamais). À défaut, une
 **Nouvelle réunion**, dont vous réglez l’objet, la
 date et le type. **Préparer la réunion** ajoute les décisions attendues du point à l’ordre du jour et joint ses pièces au
@@ -343,7 +343,7 @@ Le choix **Un résumé rédigé par une IA** ajoute au brouillon une section « 
 envoyé tant que vous ne le décidez pas. Il est grisé, avec la raison dite, s’il n’y a **aucune transcription**, en **espace
 d’équipe**, ou si **aucun service d’IA n’est activé pour les résumés**.
 
-- **L’accord se donne par assistant.** Dans « Fournisseurs », la case **Réunion — résumé** est distincte de « Réunion —
+- **L’accord se donne par assistant.** Dans « Services d’IA », la case **Réunion — résumé** est distincte de « Réunion —
   actions » : une connexion accordée à « Réunion — actions » ne couvre pas le résumé. Pour une connexion **déjà activée**, il
   faut la désactiver puis la réactiver en cochant « Réunion — résumé » (l’écran le rappelle).
 - **Ce qui part.** **Voir ce qui serait envoyé** montre la destination, la taille, si le texte quitte ce poste ou y reste,
@@ -434,7 +434,7 @@ texte retenu ; sinon « passage non retrouvé ».
 
 ### Propositions de l’assistant, point par point (facultatif)
 
-Un assistant reste facultatif : sans lui, tout ce qui précède se fait à la main. Avec lui (onglet **Assistant IA** du projet,
+Un assistant reste facultatif : sans lui, tout ce qui précède se fait à la main. Avec lui (rubrique **Assistant IA** du projet,
 **Réunion source** choisie, ou extraction depuis la transcription), le compte rendu envoyé revient sous forme de propositions de
 quatre natures : **action**, **décision**, **réserve** et **question**. Elles apparaissent dans l’onglet **Propositions** de la
 réunion, section **Propositions de l’assistant, point par point**, rangées sous le point de l’ordre du jour d’où elles viennent
@@ -453,7 +453,7 @@ réunion, section **Propositions de l’assistant, point par point**, rangées s
 - **Date remplacée** : la carte montre la date retenue, relevée dans le texte (« à confirmer : date remplacée, date retenue
   « jeudi » »). Si l’assistant a aussi proposé une échéance, un avertissement le dit à l’envoi : vérifiez-la avant d’accepter.
 - **Accepter** crée l’élément ; pour une proposition « à confirmer », un second geste est demandé (**Je confirme : accepter**),
-  ici comme dans l’onglet **Assistant IA**. Un doublon possible d’un élément ou d’une autre proposition est signalé ; accepter
+  ici comme dans la rubrique **Assistant IA**. Un doublon possible d’un élément ou d’une autre proposition est signalé ; accepter
   demande alors **J’ai vérifié : accepter**. **Corriger puis accepter** ouvre la fiche à corriger. **Écarter** la retire, avec
   un motif facultatif.
 - Tant qu’elle n’est pas acceptée, une proposition « à confirmer » figure au compte rendu dans la section des points à confirmer
@@ -467,7 +467,7 @@ réunion, section **Propositions de l’assistant, point par point**, rangées s
 La justesse de ce relevé sur de vrais comptes rendus en français n’a pas encore été mesurée : relisez chaque proposition.
 
 L’élément accepté apparaît sous **la même référence** dans les onglets Actions, Kanban, Planning et Calendrier ; sa
-fiche indique « validée par … » et « modifiée avant validation ». L’onglet **Propositions** du projet regroupe aussi
+fiche indique « validée par … » et « modifiée avant validation ». La rubrique **Propositions** du projet regroupe aussi
 les propositions venant d’autres sources (assistants, extensions) ; une proposition devenue périmée (objet modifié
 depuis) ne peut plus être acceptée, seulement rejetée.
 
@@ -494,7 +494,7 @@ parcours n’a été joué qu’avec un faux moteur et un faux micro (voir « Tr
 
 ### Régler la conservation et la notice
 
-Rubrique **Enregistrements** du menu latéral :
+Rubrique **Enregistrements** (partie **Portefeuille**) :
 
 - **Conservation** : l’en-tête de la page l’indique, aucune durée de conservation n’est réglée par défaut (rien n’est
   supprimé). Le responsable de
@@ -672,7 +672,7 @@ La ligne d’état du panneau dit l’une de ces phrases :
   enregistrer et relire vos réunions.
 
 En équipe, préparer le moteur est un droit d’administration : un compte qui ne l’a pas voit « Demandez à un responsable de
-préparer la transcription. ». La rubrique **Fournisseurs** garde le réglage détaillé du moteur (bouton **Vérifier le moteur**).
+préparer la transcription. ». La rubrique **Services d’IA** (partie **Paramètres**) garde le réglage détaillé du moteur (bouton **Vérifier le moteur**).
 Un service de transcription en ligne, s’il est activé, garde l’aperçu des données envoyées et sa case d’accord à chaque envoi.
 
 ### Annuler
@@ -716,7 +716,7 @@ au plus, aucun envoi, aucune synchronisation). Activer ou effacer la mesure lais
 
 ## Sondages et questionnaires
 
-L’onglet **Sondages** d’un projet (famille « Pilotage ») sert à recueillir des avis : satisfaction après une réunion, retour
+La rubrique **Sondages** d’un projet (famille « Gouverner » du menu du projet) sert à recueillir des avis : satisfaction après une réunion, retour
 d’expérience, choix d’une date, vote. Tout se fait sur le poste, sans serveur ni service en ligne.
 
 Un résultat de sondage est une **information** : il n’écrit jamais une décision. Une décision reste à saisir par une personne,
@@ -932,7 +932,7 @@ Pour une personne qui répond **depuis un autre poste**, sans compte de votre é
    (`.possondage`). Le fichier porte le titre, la consigne et les questions ; aucun identifiant du projet ni du sondage.
 2. **Copier l’invitation** donne un texte prêt à coller dans votre courriel ou votre message (texte, mail, Teams ou Word).
    L’application n’envoie rien : vous joignez vous-même le fichier.
-3. La personne, dans son application : onglet **Sondages** d’un de ses projets, **Répondre à un questionnaire reçu**. Elle
+3. La personne, dans son application : rubrique **Sondages** d’un de ses projets, **Répondre à un questionnaire reçu**. Elle
    ouvre le fichier, saisit son nom et ses réponses, puis **enregistre son fichier de réponse** (`.posreponse`) et vous le
    renvoie. Rien n’est enregistré dans son espace : seul ce fichier est écrit.
 4. Vous importez le fichier reçu par **Importer un fichier de réponse**. Le même fichier ne s’importe pas deux fois. Si une
@@ -946,7 +946,7 @@ Limites :
 - le **nom** porté par un fichier de réponse est **libre** : la personne l’écrit elle-même, rien ne le vérifie, et quiconque
   détient le fichier de questionnaire peut répondre sous le nom de son choix. Le nom du fichier lui-même est libre aussi
   (la personne le choisit en l’enregistrant). C’est vous qui savez de qui vous avez reçu le fichier ;
-- la personne doit avoir l’application, et au moins un projet pour atteindre l’onglet « Sondages » ; sinon, recopiez sa
+- la personne doit avoir l’application, et au moins un projet pour atteindre la rubrique « Sondages » ; sinon, recopiez sa
   réponse vous-même (**Saisir une réponse**) ;
 - un fichier n’est refusé au second import que tant que sa réponse est dans le sondage : si vous retirez ou remplacez cette
   réponse, le même fichier peut être importé de nouveau ;
@@ -958,14 +958,14 @@ Dans l’écran d’une réunion, le panneau **Sondages de la réunion** rattach
 le compte rendu. Il n’apparaît qu’à qui peut lire les sondages du projet.
 
 1. **Nouveau sondage pour cette réunion** : choisissez un modèle et un mode (nominatif ou anonyme). Le sondage est créé en
-   brouillon, rattaché à la réunion. Le questionnaire se règle, s’ouvre et se clôt dans l’onglet **Sondages** du projet
-   (bouton **Ouvrir l’onglet « Sondages »**) : rien de cela n’est refait dans le panneau.
+   brouillon, rattaché à la réunion. Le questionnaire se règle, s’ouvre et se clôt dans la rubrique **Sondages** du projet
+   (bouton **Ouvrir la rubrique « Sondages »**) : rien de cela n’est refait dans le panneau.
 2. **Sondage nominatif ouvert** : les participants notés **présents** sont proposés. Pour chacun, le panneau dit « a répondu »
    ou « pas encore », et **Saisir sa réponse** ouvre le questionnaire sous son nom ; **Saisir une réponse sous un autre nom**
    reste possible. Cette liste n’est montrée qu’à qui peut lire les réponses une à une, c’est-à-dire à qui peut modifier le
    projet.
 3. **Sondage anonyme** : le panneau ne montre **aucun nom**, aucune liste de présents et aucun décompte. Rien ne rapproche la
-   liste des présents et les bulletins ; l’urne, la recopie d’un bulletin et la clôture se font dans l’onglet **Sondages**,
+   liste des présents et les bulletins ; l’urne, la recopie d’un bulletin et la clôture se font dans la rubrique **Sondages**,
    sur le poste de l’urne.
 4. **Sondage clos** : **Ajouter la synthèse au compte rendu**. Le bouton n’existe que si le brouillon du compte rendu a été
    généré et si vous pouvez l’enregistrer ; pour un sondage nominatif, il faut aussi pouvoir lire les réponses une à une. Une
@@ -976,7 +976,7 @@ le compte rendu. Il n’apparaît qu’à qui peut lire les sondages du projet.
    méthode du projet déclare un type d'exigence). La synthèse s'ouvre ; chaque réponse choisie porte un bouton du même nom. Il ouvre
    la fenêtre **Proposer** de la réunion, avec l'extrait déjà rempli : le sondage, la question et la réponse choisie, sans le nom
    des répondants. Rien n'est enregistré tant que vous n'avez pas cliqué **Enregistrer la proposition** ; la proposition attend ensuite
-   son examen dans l'onglet « Propositions ». Le bouton n'existe que si vous pouvez proposer depuis cette réunion. Une décision ne peut
+   son examen dans la rubrique « Propositions ». Le bouton n'existe que si vous pouvez proposer depuis cette réunion. Une décision ne peut
    pas être proposée ainsi : un résultat de sondage n'est pas une décision.
 
 Ce que le texte contient :
@@ -1003,7 +1003,7 @@ Limites :
 
 - un commentaire repris dans l’extrait d’une proposition est lisible par qui lit les propositions de la réunion, même sans lire les
   sondages ; raccourcissez l’extrait dans la fenêtre si besoin ;
-- **le compte rendu sort plus loin que l’onglet « Sondages »**. Tant que la section « Sondages » est dans le brouillon, les
+- **le compte rendu sort plus loin que la rubrique « Sondages »**. Tant que la section « Sondages » est dans le brouillon, les
   invités de la réunion ne reçoivent pas le brouillon ; ils reçoivent le compte rendu une fois publié, qui sort aussi en Word,
   en page web, par courriel et avec le fichier du projet. Les textes des commentaires en font partie — avec le nom de leur
   auteur pour un sondage nominatif. Relisez l’aperçu avant de confirmer ;
@@ -1029,11 +1029,11 @@ Limites :
   l’ajout une fois ; s’il change encore, un message vous demande de recommencer ;
 - un sondage ne se rattache à une réunion qu’à sa création, depuis ce panneau ; la copie d’un sondage n’est rattachée à
   aucune réunion ;
-- qui ne peut pas lire la réunion voit le sondage dans l’onglet « Sondages », sans rien savoir de la réunion ; si la réunion
-  est supprimée, le sondage reste dans l’onglet « Sondages », sans mention de la réunion ;
+- qui ne peut pas lire la réunion voit le sondage dans la rubrique « Sondages », sans rien savoir de la réunion ; si la réunion
+  est supprimée, le sondage reste dans la rubrique « Sondages », sans mention de la réunion ;
 - lire la réunion, ici, c’est pouvoir lire **à la fois** les réunions et les objets du projet. Un compte qui lit les réunions
   sans lire les objets du projet (ou l’inverse) ne voit pas les sondages rattachés à la réunion et ne peut pas en rattacher un ;
   ce réglage relève de l’équipe et de ses droits ;
-- le panneau ouvre l’onglet « Sondages », pas directement le sondage choisi ;
+- le panneau ouvre la rubrique « Sondages », pas directement le sondage choisi ;
 - aucun rappel de sondage à clore, aucun export PDF du compte rendu, aucune réponse d’un compte depuis un autre poste : ces
   fonctions ne font pas partie de cette version.

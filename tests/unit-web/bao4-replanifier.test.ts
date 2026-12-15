@@ -159,7 +159,7 @@ describe('R-d — liste « À replanifier » (pure)', () => {
 
     it('charge du projet non lue : « capacité non lue », jamais « aucune capacité saisie »', () => {
       const e = buildReplan({ def, summary: summary('2026-10-08'), items: alias, workload: null, calendars, people }).entries[0]!;
-      expect(e.capacity).toEqual({ date: null, text: 'Selon la capacité : pas de proposition, capacité non lue (la charge du projet, onglet « Charge », n’est pas lisible par ce compte).' });
+      expect(e.capacity).toEqual({ date: null, text: 'Selon la capacité : pas de proposition, capacité non lue (la charge du projet, rubrique « Charge », n’est pas lisible par ce compte).' });
     });
 
     it('« plusieurs affectés » vient de l’affectation réelle : une part à la personne en charge elle-même n’en fait pas deux ; sans affectations lues, rien n’est dit', () => {

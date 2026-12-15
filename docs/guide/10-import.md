@@ -66,7 +66,7 @@ Onglet **Imports** du projet : chaque lot est listé avec son auteur. **Annuler 
 les créations et mises à jour du lot.
 
 En équipe, les lots ne sont montrés qu’à un compte qui **lit tout le projet** (sa fiche et tous ses éléments, sans
-condition). Un compte qui n’en lit qu’une partie garde l’onglet **Imports**, mais sa liste reste vide, même pour un
+condition). Un compte qui n’en lit qu’une partie garde la rubrique **Imports**, mais sa liste reste vide, même pour un
 lot qu’il a lancé lui-même : il ne peut donc ni le revoir, ni l’annuler à l’écran, ni en exporter le compte rendu.
 Demandez-le à une personne qui lit tout le projet.
 
@@ -106,9 +106,9 @@ extension** sont proposés ensemble : un `.doc` et un `.docx`, ou un `.docx` et 
   n’ajoute jamais de version à un document qui existait avant lui. Si vous les cochez quand même, un **nouveau** document de
   ce titre est créé avec ces versions ; le document existant ne change pas.
 - **Annuler le lot** : un lot d’import de documents s’annule depuis la liste des imports ; chaque document créé est retiré
-  (il passe dans l’onglet **Éléments supprimés**, d’où il se restaure avec ses versions). L’annulation est refusée si un document a été modifié ou a reçu une
+  (il passe dans la rubrique **Éléments supprimés**, d’où il se restaure avec ses versions). L’annulation est refusée si un document a été modifié ou a reçu une
   nouvelle version depuis l’import, pour un lot ancien dont les documents ne portent pas la provenance du lot, et en équipe
-  avec un point de partage (l’annulation ne serait pas partagée : supprimez les documents depuis l’onglet **Documents**).
+  avec un point de partage (l’annulation ne serait pas partagée : supprimez les documents depuis la rubrique **Documents**).
 
 Limite : essayé sur des fichiers fabriqués et des `.doc` écrits par LibreOffice, pas sur un poste Windows ni sur des
 fichiers Word réels.

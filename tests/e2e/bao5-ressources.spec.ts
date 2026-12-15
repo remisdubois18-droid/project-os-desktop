@@ -89,7 +89,7 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
   await expect(card.locator('[data-resources="identite"]')).toContainText('Marie Durand');
   // D-328 : la capacité de la personne (une seule) se lit et se saisit sur sa fiche.
   await expect(card.locator('[data-resources="capacite"] [data-person-capacity="aucune"]')).toHaveText('Aucune capacité saisie.');
-  await expect(card.locator('[data-resources="capacite"]')).toContainText('la même dans l’onglet « Charge » de chaque projet et dans la charge partagée du portefeuille');
+  await expect(card.locator('[data-resources="capacite"]')).toContainText('la même dans la rubrique « Charge » de chaque projet et dans la charge partagée du portefeuille');
   await expect(card.locator('[data-resources="fiche-projets"] tr[data-project="Chantier"]')).toContainText('10 j');
   await card.getByLabel('Taux (montant)').fill('450');
   await expect(card.getByLabel('Devise')).toHaveValue('€');

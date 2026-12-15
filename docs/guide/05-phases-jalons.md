@@ -64,7 +64,7 @@ jamais l’appliquer d’office : **Utiliser cette date** (à côté de la date 
 
 Dans le Studio, onglet **Étapes** : **Libellé du nouveau rôle de projet**, puis **Ajouter le rôle** (par exemple « Chef
 de projet », « Sponsor »). Chaque étape peut désigner un **Rôle pilote** et un **Rôle décideur du jalon**. Dans le
-projet, onglet **Étapes et jalons**, attribuez une personne à chaque rôle (**Personne du rôle …**, **Enregistrer**) :
+projet, rubrique **Étapes et jalons**, attribuez une personne à chaque rôle (**Personne du rôle …**, **Enregistrer**) :
 l’étape rappelle alors le décideur attendu du jalon et le pilote. L’attribution est inscrite à l’historique.
 Le panneau d’une étape, sous **Décideurs attendus**, désigne aussi le **Rôle décideur du point « … »** de chaque point de validation
 et, sur la dernière étape, le **Rôle décideur du jalon de clôture**. En espace d’équipe, l’écart entre l’auteur d’une décision et le
@@ -149,7 +149,7 @@ réserves**. Chaque ligne cochée donne :
   elle vient (« Réserve de la décision « Validé avec réserves » du 08/12/2026 à 14:32:05 (Claire Martin), point « Go MEP » de
   l’étape « Recette » ») ;
 - une **action** « Lever la réserve : … », à l’état initial, sans personne ni échéance, visible au tableau et reliée à la
-  réserve. Le lien se lit dans l’onglet **Recette**, sous la décision : « RS-1 (ouverte) — 1 action : A-1 » ; la description de
+  réserve. Le lien se lit dans la rubrique **Recette**, sous la décision : « RS-1 (ouverte) — 1 action : A-1 » ; la description de
   l’action nomme aussi sa réserve et la décision.
 
 Si un enregistrement échoue, la fenêtre s’arrête et dit ce qui n’a pas abouti ; **Reprendre** (ou **Relier à nouveau** pour un
@@ -174,9 +174,9 @@ ouvre son historique (**Étapes et jalons**, ou **Fiche projet** pour la clôtur
 Management de projet, Scrum, Kanban, Cycle en V, Services et changements) et 1.3.0 (Agile itératif, Agile à échéance fixe,
 Équipes d’équipes agiles, Hybride) : l’administrateur les ajoute à l’espace par **Méthodes prêtes à l’emploi…**, jamais
 d’office. Un projet existant garde sa version : s’il est en cours, l’avis le dit, avec le geste, par exemple « La version 1.4.0 de cette méthode a
-un type « Réserve » : changez de version depuis l’onglet « Fiche projet », section « Version de la méthode », bouton
+un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton
 « Examiner la migration vers 1.4.0 », pour suivre vos réserves. » Si la version n’est pas encore dans l’espace, l’avis dit que
-l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ». Avec ce type, l’onglet **Recette** apparaît (réserves
+l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ». Avec ce type, la rubrique **Recette** apparaît (réserves
 et réserves des décisions de jalon ; ni campagnes ni matrice), **Réserve** s’ajoute à « Créer un autre type d’élément », et une
 réserve **Bloquante** compte dans les blocages du tableau de bord, des rapports et du portefeuille. Une réserve ne compte pas
 dans l’**avancement** (tableau de bord, portefeuille, points d’avancement, documents) : l’action qui la lève y compte déjà
@@ -212,7 +212,7 @@ Chaque point a l’un de **deux niveaux** :
   exception justifiée). Pour être validé, ses prérequis doivent être remplis ; l’**exception justifiée** n’est possible que si la
   méthode la permet **pour ce point** (motif obligatoire, tracé). Un point refusé ne permet pas le passage.
 
-Dans l’onglet **Étapes et jalons** du projet, la liste **Points de validation de l’étape** montre pour chaque point son niveau,
+Dans la rubrique **Étapes et jalons** du projet, la liste **Points de validation de l’étape** montre pour chaque point son niveau,
 son état (Non décidé, Validé, Validé avec réserves, Refusé, Passé par exception justifiée), la personne et la date de la dernière
 décision, et les prérequis. **Décider le point « … »…** (le nom du point est repris dans le bouton) enregistre une décision (jamais modifiable ; la dernière fait l’état, les
 précédentes restent dans l’historique). Quand « Validé » n’est pas proposé, la fenêtre de décision dit pourquoi, sous
@@ -238,7 +238,7 @@ Une méthode peut **nommer des documents attendus**, à une étape ou à la fin 
 « Validé »). « Abandonné », « Annulé », un document encore en cours, la coche « Terminé » d’une carte du tableau et l’archivage d’une
 carte **ne comptent jamais**.
 
-Dans l’onglet **Étapes et jalons**, la liste **Documents à fournir** montre chaque document de l’étape : son obligation, sa catégorie,
+Dans la rubrique **Étapes et jalons**, la liste **Documents à fournir** montre chaque document de l’étape : son obligation, sa catégorie,
 où il est contrôlé et s’il est fourni. **Créer ce document** crée l’élément qui le porte ; rien n’est créé d’office à la création du
 projet. Un document obligatoire est contrôlé au point de validation qui le demande, sinon à la sortie de l’étape, et à la clôture
 pour un document de la fin du projet : le passage est refusé tant qu’il manque, sauf **exception justifiée** si le point la permet
@@ -289,7 +289,7 @@ des **rôles** attendus et une **obligation** (« Obligatoire » ou « Facultati
 qui la porte est dans un statut « fait » (par exemple « Tenue »). Une réunion « Annulée », une réunion seulement planifiée, la coche
 « Terminé » d’une carte du tableau et l’archivage d’une carte **ne comptent jamais**.
 
-Dans l’onglet **Étapes et jalons**, la liste **Réunions à tenir** montre chaque réunion de l’étape : son obligation, où elle est contrôlée
+Dans la rubrique **Étapes et jalons**, la liste **Réunions à tenir** montre chaque réunion de l’étape : son obligation, où elle est contrôlée
 et si elle est tenue. **Planifier cette réunion** crée la réunion (avec la date, si la méthode en demande une) ; une réunion annulée peut
 être planifiée de nouveau. Rien n’est créé d’office à la création du projet. Une réunion obligatoire est contrôlée au point de
 validation qui la demande, sinon à la sortie de l’étape, et à la clôture pour une réunion de la fin du projet : le passage est refusé
@@ -346,7 +346,7 @@ Quelques précisions de lecture :
   et le message le dit.
 - Onglet **Changements**, **+ Demande de changement** : titre et justification. Après **Instruire**,
   **Approuver** exige au moins un impact (délai, coût ou périmètre) et un commentaire.
-- L’onglet **Références** compare l’état actuel à une référence : écarts de dates en **jours de travail de l’équipe**
+- La rubrique **Références** compare l’état actuel à une référence : écarts de dates en **jours de travail de l’équipe**
   (« +10 jours de travail » pour deux semaines lundi à vendredi ; les dates restent celles du calendrier, et une demi-journée
   compte pour un jour), éléments ajoutés ou retirés, jalons. Si les jours de travail ne se lisent pas depuis votre poste,
   les écarts restent en jours du calendrier et la page le dit.
@@ -355,7 +355,7 @@ Quelques précisions de lecture :
 
 ## La recette
 
-L’onglet **Recette** apparaît quand la méthode du projet dit quels types jouent les rôles de la recette (exigences, cas de
+La rubrique **Recette** apparaît quand la méthode du projet dit quels types jouent les rôles de la recette (exigences, cas de
 test, campagnes, exécutions, anomalies, réserves). Rien n’y est imposé : chaque méthode déclare ses propres types et ses
 propres états « réussi » et « en échec ».
 
@@ -467,7 +467,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   projet, puis, au Studio, dans la partie des parties prenantes de la copie, **Partir de l’exemple recommandé** (il met
   les demandes de changement dans les lignes de la matrice RACI, sans poser de lettre) et publiez. Un projet déjà créé
   garde sa méthode : dans sa **Fiche projet**, **Changer pour une copie de cette méthode**, **Examiner le passage à
-  « … »**, puis **Passer à « … »** (voir le guide 03). Enfin, dans l’onglet **Parties prenantes** du projet, **Matrice
+  « … »**, puis **Passer à « … »** (voir le guide 03). Enfin, dans la rubrique **Parties prenantes** du projet, **Matrice
   RACI**, posez la lettre « A » à la personne qui approuve chaque demande. Tant que ces gestes ne sont pas faits, la
   comparaison dit « La matrice RACI ne couvre pas ce type de demande » (ou « Aucun « A » » si seule la lettre manque).
   Limite : une méthode dont la matrice RACI est déjà réglée garde ses lignes ; l’exemple recommandé n’y ajoute pas les
@@ -496,7 +496,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   nouvelle** : titre « Changement <référence> : <titre de la demande> », **montant prévu = impact**, aucun autre montant
   (ni commandé, ni payé, ni devis) et aucune date, sauf un champ que le type rend obligatoire, demandé dans l’aperçu.
   Si la méthode a plusieurs types de lignes qui suivent le prévu, vous choisissez le type. **Confirmer le report au
-  budget** crée la ligne et dit « Ligne budgétaire créée : prévu 1 000 € » ; elle est comptée par l’onglet **Budget**
+  budget** crée la ligne et dit « Ligne budgétaire créée : prévu 1 000 € » ; elle est comptée par la rubrique **Budget**
   comme toute autre ligne. Les autres lignes ne changent jamais ; l’enveloppe monte du même montant (voir plus bas). Une économie (impact négatif) n’est
   jamais reportée en ligne nouvelle : son effet se choisit à part (voir « Effet d’une économie approuvée ») ; un impact nul est
   montré, jamais reporté. **Annuler** met la ligne à la corbeille (restaurable ; l’historique garde tout)
@@ -531,7 +531,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   son prévu ne change pas, sauf si vous cochez **Baisser aussi le prévu de …** (case décochée par défaut). Une économie de 500 €, une
   enveloppe de 11 000 € et une ligne « Licences » prévue à 2 000 € donnent « Enveloppe : 11 000 € → 10 500 € » et, case cochée,
   « B-1 Licences : prévu 2 000 € → 1 500 € ». Si cette ligne est répartie par année, l’aperçu annonce le signal « Répartition supérieure
-  au prévu » que l’onglet **Budget** montrera ; la répartition n’est pas changée. **Réaffecter** baisse le prévu d’une ligne qui couvre
+  au prévu » que la rubrique **Budget** montrera ; la répartition n’est pas changée. **Réaffecter** baisse le prévu d’une ligne qui couvre
   l’économie et monte d’autant une autre ligne existante ; l’enveloppe et le prévu total ne changent pas. L’aperçu dit chaque montant avant
   toute écriture ; seul **Confirmer l’effet** écrit. Aucun montant ne devient négatif : **Libérer** n’est pas offert sans enveloppe dans
   la méthode, avec une enveloppe non saisie, sans le droit de modifier la fiche du projet, ou avec une enveloppe inférieure à l’économie,

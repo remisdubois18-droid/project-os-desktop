@@ -11,7 +11,7 @@ brouillons à valider par le propriétaire.
 
 ## À quoi ça sert
 
-L’onglet **Communications** d’un projet prépare des textes **prêts à copier** : point d’avancement, relance, alerte de
+La rubrique **Communications** d’un projet prépare des textes **prêts à copier** : point d’avancement, relance, alerte de
 retard, alerte de risque, demande de décision, compte rendu. Vous choisissez un modèle, l’application remplit les valeurs
 réelles du projet, vous cliquez sur **Copier**, puis vous collez dans votre messagerie, Teams ou Word.
 
@@ -57,7 +57,7 @@ La copie est faite par l’application elle-même (pas par la page). Le texte co
 
 ## Demande de décision d’un jalon
 
-Pour demander une décision de jalon (par exemple le **Go MEP** à Marie Martin), ouvrez l’onglet **Étapes et jalons** du
+Pour demander une décision de jalon (par exemple le **Go MEP** à Marie Martin), ouvrez la rubrique **Étapes et jalons** du
 projet et cliquez sur **Préparer la demande de décision…** : sous le jalon de l’étape, sur chaque point de validation qui a
 un décideur, ou dans **Clôture du projet**. La fenêtre **Demande de décision** part du modèle standard « Demande de
 décision » et le remplit avec :
@@ -175,7 +175,7 @@ ou archiver demande le droit de **modification** du projet. Sans ce droit, les b
 Chantier BAO-12. **État** : livré sur la branche du chantier, étape par étape ; rien n’est annoncé ici comme terminé tant que
 l’intégration n’est pas vérifiée sur le produit assemblé. Preuves : essais unitaires, d’intégration et parcours e2e `bao12-*`.
 
-L’onglet **Parties prenantes** d’un projet (groupe « Pilotage ») n’apparaît que si la **méthode du projet est configurée**
+La rubrique **Parties prenantes** d’un projet (famille « Gouverner » du menu du projet) n’apparaît que si la **méthode du projet est configurée**
 pour cela. Aucune méthode installée d’office ne l’est : c’est voulu. Pour la configurer : **Méthodes** → ouvrir un brouillon →
 **Réglages détaillés** → **Types d’éléments** → bloc **Parties prenantes** → **Partir de l’exemple recommandé**. L’exemple
 ajoute seulement ce qui manque (le type « Partie prenante », ses statuts, le champ « Personne », la configuration) et ne
@@ -210,7 +210,7 @@ Limites de cette étape :
 
 ### Matrice RACI
 
-Sous-onglet **Matrice RACI** de l’onglet « Parties prenantes », présent si la configuration de la méthode désigne des types
+Sous-onglet **Matrice RACI** de la rubrique « Parties prenantes », présent si la configuration de la méthode désigne des types
 d’activité (l’exemple recommandé prend les types d’action, de livrable et de demande de changement de la méthode ; il ne
 remplit aucune lettre).
 
@@ -243,9 +243,9 @@ Limites de cette étape :
 
 ### Plan de communication
 
-Le plan s’affiche **en tête de l’onglet « Communications »**, au-dessus de vos textes : un seul endroit pour communiquer. Il est
+Le plan s’affiche **en tête de la rubrique « Communications »**, au-dessus de vos textes : un seul endroit pour communiquer. Il est
 présent si la configuration de la méthode désigne un type pour le plan (l’exemple recommandé ajoute le type « Communication
-prévue »). L’onglet « Parties prenantes » garde le registre, la carte et la matrice RACI, avec un lien vers le plan.
+prévue »). La rubrique « Parties prenantes » garde le registre, la carte et la matrice RACI, avec un lien vers le plan.
 
 - Une **ligne du plan** dit quoi communiquer, **à qui** (une partie prenante du registre) et **pour quand** (une échéance).
   « Nouvel élément : Communication prévue » propose les parties prenantes du projet et les **communications du projet**
@@ -335,7 +335,7 @@ Ces quatre valeurs sont calculées par le logiciel à partir des points enregist
 restent « à compléter ». Chacun n’y voit que les éléments qu’il peut lire, et les écarts seulement s’il peut lire la
 référence ou le budget.
 
-Depuis un point de l’onglet « Points d’avancement », **Préparer le rapport** ouvre cet onglet sur ce point : un bandeau dit « Rapport du point du JJ/MM/AAAA », votre copie de « Rapport d’avancement ou de comité » est sélectionnée (sans copie, « Ajouter ce standard » est déjà réglé sur ce modèle), et un point supprimé entre-temps est dit introuvable, jamais remplacé par le dernier ; ouvert directement, l’onglet reprend le dernier point. Le point garde le nom de la personne responsable de chaque élément en retard, tel qu’il était écrit le jour du point : le texte « Relance d’éléments en retard » propose donc cette personne dans « Responsable à relancer », même si l’élément a été réaffecté depuis. Un point fait avant cette règle ne garde aucun nom : la liste des retards du responsable y reste « à compléter ».
+Depuis un point de la rubrique « Points d’avancement », **Préparer le rapport** ouvre cette rubrique sur ce point : un bandeau dit « Rapport du point du JJ/MM/AAAA », votre copie de « Rapport d’avancement ou de comité » est sélectionnée (sans copie, « Ajouter ce standard » est déjà réglé sur ce modèle), et un point supprimé entre-temps est dit introuvable, jamais remplacé par le dernier ; ouvert directement, l’onglet reprend le dernier point. Le point garde le nom de la personne responsable de chaque élément en retard, tel qu’il était écrit le jour du point : le texte « Relance d’éléments en retard » propose donc cette personne dans « Responsable à relancer », même si l’élément a été réaffecté depuis. Un point fait avant cette règle ne garde aucun nom : la liste des retards du responsable y reste « à compléter ».
 **Exporter en Word** écrit le rapport du point dans un fichier `.docx`, à l’endroit que vous choisissez hors du dossier de
 l’espace ; si votre projet a sa propre copie du modèle, c’est elle qui est utilisée.
 **Exporter en PDF** écrit le même rapport, mot pour mot, dans un fichier `.pdf` (A4 portrait), au même genre d’endroit ; il
