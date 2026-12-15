@@ -10,7 +10,7 @@
  * toute réponse) : une régénération les réapplique, comme la restriction des listes.
  */
 import type { Binding, TemplateSlot } from '../contracts/api/documents';
-import { MERGE_VALUE_MAX, type MergeMatch, type MergePlan } from '../contracts/api/documents-merge';
+import type { MergeMatch, MergePlan } from '../contracts/api/documents-merge';
 import { plural } from '../domain/text';
 import { comparable } from './auto-bindings';
 import { isListColumnSource, type BuiltModel } from './sources';
@@ -58,7 +58,7 @@ export function planMerge(headers: readonly string[], slots: readonly Pick<Templ
 /** Valeurs d'une ligne pour les emplacements reliés (cellule absente → texte vide). */
 export function mergeRowValues(cells: readonly string[], plan: Pick<MergePlan, 'matches'>): Record<string, string> {
   const out: Record<string, string> = {};
-  for (const m of plan.matches) out[m.slot] = (cells[m.index] ?? '').slice(0, MERGE_VALUE_MAX);
+  for (const m of plan.matches) out[m.slot] = cells[m.index] ?? '';
   return out;
 }
 
@@ -69,11 +69,12 @@ export function mergeTitle(templateName: string, cells: readonly string[], title
 }
 
 /**
- * Applique les valeurs d'une ligne au modèle de rendu : chaque emplacement simple du modèle reçoit sa valeur (relié ou non) ;
- * sa valeur de référence (donnée du projet) est retirée, car le document ne la reprend plus ; une cellule vide est signalée
- * absente. Un emplacement que le modèle n'a pas (ou plus, à la régénération) est ignoré.
+ * Applique les valeurs d'une ligne au modèle de rendu : chaque emplacement simple du modèle reçoit sa valeur ; sa valeur de
+ * référence (donnée du projet) est retirée, car le document ne la reprend plus. Une cellule vide garde la donnée du projet
+ * reliée à l'emplacement (rien n'est effacé par un vide) ; sans donnée reliée, elle est signalée absente. Un emplacement que
+ * le modèle n'a pas (ou plus, à la régénération) est ignoré.
  */
-export function applyMergedValues(built: BuiltModel, slots: readonly Pick<TemplateSlot, 'slot' | 'kind'>[], merge: StoredMerge): BuiltModel {
+export function applyMergedValues(built: BuiltModel, slots: readonly Pick<TemplateSlot, 'slot' | 'kind'>[], merge: StoredMerge, bindings: readonly Binding[] = []): BuiltModel {
   const scalars = { ...built.model.scalars };
   const values = { ...built.values };
   const applied = new Set<string>();
@@ -81,6 +82,7 @@ export function applyMergedValues(built: BuiltModel, slots: readonly Pick<Templa
   for (const s of slots) {
     if (s.kind !== 'scalar' || !(s.slot in merge.values)) continue;
     const text = merge.values[s.slot]!;
+    if (text.trim() === '' && bindings.some((b) => b.kind === 'scalar' && b.slot === s.slot && !isListColumnSource(b.source))) continue;
     const label = `${s.slot} (liste « ${merge.list} », ligne ${merge.line})`;
     scalars[s.slot] = { text: text.trim() === '' ? null : text, label };
     delete values[s.slot];

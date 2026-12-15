@@ -258,8 +258,8 @@ export function sourceCatalog(def: MethodDefinition, docType: ObjectTypeDef): { 
     ...derivedOptions('budget'),
     // Doc-B3 : à la fin, après le catalogue d'avant.
     { source: REDACTION_SOURCE, label: REDACTION_LABEL, group: REDACTION_GROUP },
-    // D-345 : à la fin, après le catalogue d'avant.
-    { source: LIST_COLUMN_SOURCE, label: LIST_COLUMN_LABEL, group: 'Liste' },
+    // D-345 : à la fin, après le catalogue d'avant ; seulement pour un type de document (seul servi par « Générer depuis une liste »).
+    ...(docType.traits.includes('document') ? [{ source: LIST_COLUMN_SOURCE, label: LIST_COLUMN_LABEL, group: 'Liste' }] : []),
   ];
   // x-e (P-1) : colonnes d'élément relié à la fin des colonnes de chaque liste, après celles d'avant.
   const lists: ListSourceOption[] = def.objectTypes

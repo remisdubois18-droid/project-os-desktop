@@ -95,7 +95,8 @@ export function MergeDialog({ ctx, onClose, onDone }: { ctx: ProjectContext; onC
     setErrors({});
     setError(null);
     const fields = Object.keys(checked.values).length ? checked.values : undefined;
-    let current = 0;
+    /** Ligne en cours d'envoi ; `null` hors de la boucle (ouverture ou validation du lot). */
+    let current: number | null = null;
     setProgress({ done: 0, total: list.rows.length });
     try {
       // Un seul lot : toutes les lignes sont enregistrées, ou aucune (D-314).
@@ -113,13 +114,14 @@ export function MergeDialog({ ctx, onClose, onDone }: { ctx: ProjectContext; onC
           out.push(r.document.item.id);
           setProgress({ done: out.length, total: list.rows.length });
         }
+        current = null;
         return out;
       });
       toast.success(`${plural(ids.length, 'document généré', 'documents générés')} depuis « ${list.fileName} ».`);
       onDone(ids[0]!);
     } catch (err) {
       const apiError = toApiError(err);
-      setError(new ApiError(apiError.code, `Ligne ${current} : ${apiError.message} Aucun document n’a été enregistré.`, apiError.details));
+      setError(new ApiError(apiError.code, `${current !== null ? `Ligne ${current} : ` : ''}${apiError.message} Aucun document n’a été enregistré.`, apiError.details));
       const byField = issuesByField(apiError.issues);
       if (Object.keys(byField).length) setErrors(byField);
     } finally {
@@ -203,7 +205,7 @@ export function MergeDialog({ ctx, onClose, onDone }: { ctx: ProjectContext; onC
                 {list.plan.matches.map((m) => (
                   <li key={m.slot}>
                     Colonne « {m.column} » → emplacement {`{{${m.slot}}}`}
-                    {m.replaces ? ` (à la place de « ${m.replaces} »)` : ''}
+                    {m.replaces ? ` (à la place de « ${m.replaces} » ; une cellule vide garde « ${m.replaces} »)` : ''}
                   </li>
                 ))}
               </ul>

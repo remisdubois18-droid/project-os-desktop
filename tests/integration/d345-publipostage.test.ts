@@ -2,7 +2,7 @@
  * D-345 (audit du 2026-12-11, US-052 / FUN-12) : générer un document par ligne d'une liste (publipostage), par l'API réelle.
  * Critère d'acceptation : 20 documents d'un modèle sur une liste en une action (un seul lot, toutes les lignes ou aucune).
  */
-import { writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -161,6 +161,9 @@ describe('génération en lot', () => {
     expect(refused.ok ? '' : refused.error.message).toMatch(/pas d’emplacement simple nommé « Inconnu »/);
     await app.invoke('batch.abort', { id: lot.data.id }, { batch: lot.data.id });
     expect(await app.call('documents.list', { projectId })).toEqual([]);
+    // Les fichiers des deux documents annulés sont retirés du disque (aucune donnée de la liste ne reste).
+    const dir = join(env.workspacesDir, 'ws', 'files', 'documents');
+    expect(existsSync(dir) ? readdirSync(dir).filter((n) => n !== 'modeles') : []).toEqual([]);
   });
 
   it('cellule vide : valeur signalée absente, jamais inventée ; régénération qui garde les valeurs de la ligne', async () => {
@@ -191,6 +194,27 @@ describe('génération en lot', () => {
     const d = await app.call('documents.get', { documentId: r.ids[0]! });
     expect(readPart(d.versions[0]!.absolutePath)).toContain('Projet de la liste');
     expect((await app.call('documents.divergences', { documentId: r.ids[0]! })).divergences).toEqual([]);
+  });
+
+  it('cellule vide d’une colonne qui remplace une donnée du projet : la donnée est gardée', async () => {
+    const path = join(env.root, 'vide.csv');
+    writeFileSync(path, 'Nom;projet\nMartin;\n');
+    const r = await generateAll(await app.call('documents.readMergeList', { projectId, templateId, sourcePath: path }));
+    const d = await app.call('documents.get', { documentId: r.ids[0]! });
+    expect(readPart(d.versions[0]!.absolutePath)).toContain('Refonte');
+    expect(d.versions[0]!.report!.missing.map((m) => m.slot)).not.toContain('projet');
+  });
+
+  it('refus avant tout lot : projet clos, valeur trop longue, binaire renommé en CSV', async () => {
+    const long = join(env.root, 'long.csv');
+    writeFileSync(long, `Nom\n${'x'.repeat(10_001)}\n`);
+    await expect(app.call('documents.readMergeList', { projectId, templateId, sourcePath: long })).rejects.toThrow(/Ligne 2, colonne « Nom » : plus de 10000 signes/);
+    const bin = join(env.root, 'binaire.csv');
+    writeFileSync(bin, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x00, 0x00, 0x0d, 0x00, 0x00, 0x01, 0x02, 0x00, 0x00, 0x00, 0x00, 0x4e, 0x6f, 0x6d]));
+    await expect(app.call('documents.readMergeList', { projectId, templateId, sourcePath: bin })).rejects.toThrow(/texte ordinaire/);
+    const pr = await app.call('projects.get', { id: projectId });
+    await app.call('projects.close', { id: projectId, rev: pr.project.rev, kind: 'approved', comment: 'Fin' });
+    await expect(app.call('documents.readMergeList', { projectId, templateId, sourcePath: xlsxList([person(1)]) })).rejects.toBeTruthy();
   });
 
   it('contrat : un chemin à la place du nom de la liste est refusé', async () => {
