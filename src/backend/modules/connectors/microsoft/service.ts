@@ -45,11 +45,12 @@ import type {
   M365State,
   SyncChoices,
 } from '../../../../core/contracts/api/connectors';
+import type { DocumentDetail } from '../../../../core/contracts/api/documents';
 import type { MeetingDetail, MinutesExport } from '../../../../core/contracts/api/meetings';
 import { PosError, errorMessages } from '../../../../core/contracts/errors';
-import { M365_DEFAULT_AUTHORITY, M365_DEFAULT_GRAPH, m365ConfigProblems, m365Endpoints, m365Scopes, type M365Uses } from '../../../../core/connectors/microsoft/config';
+import { M365_DEFAULT_AUTHORITY, M365_DEFAULT_GRAPH, m365ConfigProblems, m365Endpoints, m365Scopes, m365UsesOf, type M365Uses } from '../../../../core/connectors/microsoft/config';
 import { M365_ICS_PRODID, graphEventsToIcs, readGraphEvent, selectAgendaEvents, type GraphEvent } from '../../../../core/connectors/microsoft/events';
-import { invitationProblems, invitationRequest, invitationTransactionId, type InvitationInput } from '../../../../core/connectors/microsoft/invitation';
+import { invitationProblems, invitationRequest, invitationTransactionId, teamsJoinUrl, type InvitationInput } from '../../../../core/connectors/microsoft/invitation';
 import { addDays } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
 import { findType, typesWithTrait } from '../../../../core/domain/method-model';
@@ -66,7 +67,7 @@ import { requireRev } from '../../core/errors';
 import { OUTCOME_UNKNOWN, buildMessage, buildMessageWithAttachment, validAddress } from '../mail-wire';
 import { MINUTES_CONTENT_TYPES, minutesPiece } from '../minutes-piece';
 import { OAuthError, refreshTokens, startAuthorization, type OAuthProvider, type OAuthTokens, type PendingAuthorization } from '../oauth';
-import { openAuthorization } from '../oauth-browser';
+import { openAuthorization, type OAuthBrowser } from '../oauth-browser';
 import { oauthSecretsOf, readOAuthRecord, writeOAuthRecord, type OAuthRecord } from '../oauth-store';
 import { ConnectorService } from '../service';
 import { GraphTransportFailure, graphJson, graphProblem, graphSend, type GraphRequest } from './graph';
@@ -101,11 +102,18 @@ export interface MicrosoftPorts {
   meeting(meetingId: string): Promise<MeetingDetail>;
   /** Fichier d'une version publiée du compte rendu, écrit à `targetPath` (`meetings.exportMinutes`). */
   exportMinutes(p: { meetingId: string; version: number; format: 'docx' | 'html'; targetPath: string }): Promise<MinutesExport>;
+  /** D-358 : document du projet et ses versions (`documents.get`), pour un dépôt OneDrive ou SharePoint. */
+  document(documentId: string): Promise<DocumentDetail>;
+  /**
+   * D-358 (US-039, critère « connexion en 3 clics sans copier d'adresse ») : ouverture du navigateur du système, demandée
+   * au processus principal (`shell.openExternal` : adresse rejugée, confirmation « Ouvrir <hôte> ? »). `null` : aucune.
+   */
+  browser: OAuthBrowser | null;
 }
 
 const MINUTES_FORMAT_LABELS = { docx: 'document Word', html: 'page web' } as const;
 
-interface AccountRow {
+export interface AccountRow {
   id: string;
   label: string;
   tenant: string;
@@ -140,6 +148,7 @@ interface SendRow {
   error: string | null;
   event_id: string | null;
   event_ical_uid: string | null;
+  join_url: string | null;
   attachment_name: string | null;
   attachment_size: number | null;
   attachment_sha256: string | null;
@@ -180,6 +189,8 @@ interface Outgoing {
   minute: string;
   /** Pièce jointe du courriel, pour la trace et le résumé (jamais son contenu). */
   attachment?: M365MailAttachment | undefined;
+  /** D-358 : invitation avec réunion Teams. */
+  teams?: boolean | undefined;
 }
 
 /**
@@ -204,28 +215,27 @@ export class MicrosoftService {
   private readonly generation = new Map<string, number>();
 
   constructor(
-    private readonly s: WorkspaceSession,
-    private readonly secrets: SecretStore,
-    private readonly ports: MicrosoftPorts,
+    protected readonly s: WorkspaceSession,
+    protected readonly secrets: SecretStore,
+    protected readonly ports: MicrosoftPorts,
   ) {}
 
   /* ------------------------------------------------------------------------------------------ Comptes */
 
-  private row(id: string): AccountRow {
+  protected row(id: string): AccountRow {
     const r = this.s.db.get<AccountRow>('SELECT * FROM connector_m365_accounts WHERE id = ?', id);
     if (!r) throw new PosError('NOT_FOUND', 'Compte Microsoft 365 introuvable.');
     return r;
   }
 
-  private active(id: string): AccountRow {
+  protected active(id: string): AccountRow {
     const r = this.row(id);
     if (r.archived_at) throw new PosError('IMMUTABLE', 'Ce compte Microsoft 365 est retiré.');
     return r;
   }
 
-  private usesOf(r: AccountRow): M365Uses {
-    const u = parseJson<Partial<M365Uses>>(r.uses, {});
-    return { invitation: u.invitation === true, mail: u.mail === true };
+  protected usesOf(r: AccountRow): M365Uses {
+    return m365UsesOf(parseJson<Partial<M365Uses>>(r.uses, {}));
   }
 
   private providerOf(r: AccountRow): OAuthProvider {
@@ -248,7 +258,7 @@ export class MicrosoftService {
     return { apiOrigin: originOf(r.graph) ?? '', tokenOrigin: originOf(r.authority) ?? '', clientId: r.client_id };
   }
 
-  private apiBase(r: AccountRow): string {
+  protected apiBase(r: AccountRow): string {
     return m365Endpoints({ tenant: r.tenant, authority: r.authority, graph: r.graph }).api;
   }
 
@@ -297,7 +307,7 @@ export class MicrosoftService {
    * **libellé** du compte (relance 1 de CONN-M365-2, réponse « Seulement le sien ») : ni l'adresse, ni le nom de la
    * personne, ni l'application, ni l'annuaire — ils restent dans la table, rendue par `list` à qui en a le droit.
    */
-  private record(r: AccountRow, action: string, summary: string): void {
+  protected record(r: AccountRow, action: string, summary: string): void {
     this.s.record({ projectId: null, entityKind: M365_ENTITY, entityId: r.id, action, data: { ref: 'Microsoft 365', title: r.label, summary } });
   }
 
@@ -318,7 +328,7 @@ export class MicrosoftService {
     return rows.filter((r) => all || r.owner_id === me).map((r) => this.toAccount(r));
   }
 
-  create(p: { label: string; clientId: string; tenant: string; uses: M365Uses; authority?: string | undefined; graph?: string | undefined }): M365Account {
+  create(p: { label: string; clientId: string; tenant: string; uses: Partial<M365Uses>; authority?: string | undefined; graph?: string | undefined }): M365Account {
     const config = {
       clientId: p.clientId.trim().toLowerCase(),
       tenant: p.tenant.trim().toLowerCase(),
@@ -339,7 +349,7 @@ export class MicrosoftService {
         config.clientId,
         config.authority,
         config.graph,
-        JSON.stringify({ invitation: p.uses.invitation, mail: p.uses.mail }),
+        JSON.stringify(m365UsesOf(p.uses)),
         this.s.actor.id,
         now,
         who,
@@ -424,7 +434,7 @@ export class MicrosoftService {
    * Compte personnel : seul le compte Project OS qui l'a relié s'en sert (connexion, lecture, envoi). Sur un poste
    * partagé, un autre compte — même administrateur — n'agit jamais au nom de cette personne chez Microsoft.
    */
-  private assertMine(r: AccountRow): void {
+  protected assertMine(r: AccountRow): void {
     if (r.owner_id !== this.s.actor.id) {
       throw new PosError('FORBIDDEN', `Ce compte Microsoft 365 a été relié par ${r.created_by} : lui seul peut s’en servir sur ce poste. Rien n’a été lu ni envoyé.`);
     }
@@ -464,7 +474,7 @@ export class MicrosoftService {
     );
     // L'adresse est rendue à l'appelant dans tous les cas ; le navigateur n'est ouvert que par l'interface injectée,
     // et seulement sur l'hôte du point de connexion du compte.
-    entry.opened = await openAuthorization(flow.url, [new URL(provider.authorizationEndpoint).host]);
+    entry.opened = await openAuthorization(flow.url, [new URL(provider.authorizationEndpoint).host], this.ports.browser);
     return this.toAccount(this.row(r.id));
   }
 
@@ -544,7 +554,7 @@ export class MicrosoftService {
    * marque le compte « à reconnecter » dans l'espace le temps de l'échange (voir `renew`) : on attend sa fin, puis on
    * relit la ligne — sans quoi un aperçu demandé à cet instant serait refusé à tort.
    */
-  private async ready(id: string): Promise<AccountRow> {
+  protected async ready(id: string): Promise<AccountRow> {
     const r = this.active(id);
     this.assertMine(r);
     const running = this.refreshing.get(id);
@@ -625,7 +635,7 @@ export class MicrosoftService {
   }
 
   /** Secrets à masquer dans tout message né d'un échange de ce compte. */
-  private secretsOf(id: string, extra: readonly string[] = []): string[] {
+  protected secretsOf(id: string, extra: readonly string[] = []): string[] {
     let stored: string | null = null;
     try {
       stored = this.secrets.get(secretKey(id));
@@ -637,7 +647,7 @@ export class MicrosoftService {
   }
 
   /** Un échange avec Graph au nom du compte ; un 401 déclenche un seul renouvellement et une seule reprise. */
-  private async graph(id: string, req: GraphRequest, known?: OAuthRecord): Promise<{ status: number; res: Awaited<ReturnType<typeof graphSend>>; secrets: string[] }> {
+  protected async graph(id: string, req: GraphRequest, known?: OAuthRecord): Promise<{ status: number; res: Awaited<ReturnType<typeof graphSend>>; secrets: string[] }> {
     const r = this.active(id);
     const base = this.apiBase(r);
     let rec = known ?? (await this.token(id));
@@ -800,17 +810,17 @@ export class MicrosoftService {
   /* ------------------------------------------------------------------------------- Invitation, courriel */
 
   /** Minute de l'aperçu : un même contenu donne le même accord dans la minute (comme la messagerie). */
-  private minute(): string {
+  protected minute(): string {
     return `${this.s.now().slice(0, 16)}:00.000Z`;
   }
 
-  private nextMinute(): string {
+  protected nextMinute(): string {
     const next = new Date(Date.parse(this.minute()) + 60_000);
     return `${next.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}, heure du poste`;
   }
 
   /** Compte connecté, usage coché, projet et réunion contrôlés : avant tout aperçu comme avant tout envoi. */
-  private async sender(p: { id: string; projectId: string; meetingId?: string | undefined }, use: keyof M365Uses): Promise<{ r: AccountRow; from: string }> {
+  private async sender(p: { id: string; projectId: string; meetingId?: string | undefined }, use: 'invitation' | 'mail'): Promise<{ r: AccountRow; from: string }> {
     const r = await this.ready(p.id);
     if (!this.usesOf(r)[use]) {
       throw new PosError('VALIDATION', use === 'mail' ? 'Ce compte Microsoft 365 n’a pas été connecté pour l’envoi de courriels (permission « Mail.Send » non demandée). Rien n’a été envoyé.' : 'Ce compte Microsoft 365 n’a pas été connecté pour les invitations (permission « Calendars.ReadWrite » non demandée). Rien n’a été envoyé.');
@@ -865,19 +875,19 @@ export class MicrosoftService {
 
   private async inviteOutgoing(p: InviteInput): Promise<{ r: AccountRow; from: string; out: Outgoing }> {
     const { r, from } = await this.sender(p, 'invitation');
-    const input: InvitationInput = { subject: p.subject, body: p.body, start: p.start, end: p.end, timeZone: p.timeZone, location: p.location ?? '', attendees: p.attendees.map((a) => a.trim()) };
+    const input: InvitationInput = { subject: p.subject, body: p.body, start: p.start, end: p.end, timeZone: p.timeZone, location: p.location ?? '', attendees: p.attendees.map((a) => a.trim()), ...(p.teams ? { teams: true } : {}) };
     const issues = invitationProblems(input);
     if (issues.length) throw new PosError('VALIDATION', `${issues.map((i) => i.replace(/[\r\n]+/g, ' ')).join(' ')} Rien n’a été envoyé.`);
     const minute = this.minute();
     const fingerprint = checksumOf({ kind: 'invitation', account: [r.id, r.client_id, r.graph, from], project: p.projectId, meeting: p.meetingId ?? null, input, minute });
     const body = invitationRequest(input, invitationTransactionId(fingerprint));
     const request: GraphRequest = { method: 'POST', target: 'me/events', headers: { 'content-type': 'application/json' }, body };
-    return { r, from, out: { kind: 'invitation', recipients: input.attendees, subject: input.subject.trim(), bodySha256: sha256(new TextEncoder().encode(p.body)), size: Buffer.byteLength(body, 'utf8'), fingerprint, request, minute } };
+    return { r, from, out: { kind: 'invitation', recipients: input.attendees, subject: input.subject.trim(), bodySha256: sha256(new TextEncoder().encode(p.body)), size: Buffer.byteLength(body, 'utf8'), fingerprint, request, minute, teams: input.teams === true } };
   }
 
   async invitePreview(p: InviteInput): Promise<M365InvitePreview> {
     const { r, from, out } = await this.inviteOutgoing(p);
-    return { destination: new URL(this.apiBase(r)).host, from, attendees: out.recipients, subject: out.subject, start: p.start, end: p.end, timeZone: p.timeZone, request: out.request.body ?? '', size: out.size, fingerprint: out.fingerprint };
+    return { destination: new URL(this.apiBase(r)).host, from, attendees: out.recipients, subject: out.subject, start: p.start, end: p.end, timeZone: p.timeZone, teams: p.teams === true, request: typeof out.request.body === 'string' ? out.request.body : '', size: out.size, fingerprint: out.fingerprint };
   }
 
   async mailSend(p: MailInput & { fingerprint: string }): Promise<M365SendTrace> {
@@ -920,10 +930,10 @@ export class MicrosoftService {
     const id = newId();
     const what = out.kind === 'mail' ? 'Envoi du courriel' : 'Envoi de l’invitation';
     // Invitation aboutie : identifiants de l'événement créé dans Outlook, lus dans la réponse de Graph.
-    let created: { id: string | null; iCalUId: string | null } = { id: null, iCalUId: null };
+    let created: { id: string | null; iCalUId: string | null; joinUrl: string | null } = { id: null, iCalUId: null, joinUrl: null };
     const trace = (outcome: 'sent' | 'failed', error: string | null) =>
       this.s.db.run(
-        'INSERT INTO connector_m365_sends (id, account_id, project_id, meeting_id, kind, at, by_name, recipients, subject, body_sha256, size, fingerprint, outcome, error, event_id, event_ical_uid, attachment_name, attachment_size, attachment_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO connector_m365_sends (id, account_id, project_id, meeting_id, kind, at, by_name, recipients, subject, body_sha256, size, fingerprint, outcome, error, event_id, event_ical_uid, join_url, attachment_name, attachment_size, attachment_sha256) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id,
         r.id,
         p.projectId,
@@ -940,6 +950,7 @@ export class MicrosoftService {
         error,
         outcome === 'sent' ? created.id : null,
         outcome === 'sent' ? created.iCalUId : null,
+        outcome === 'sent' ? created.joinUrl : null,
         out.attachment?.fileName ?? null,
         out.attachment?.size ?? null,
         out.attachment?.sha256 ?? null,
@@ -954,7 +965,7 @@ export class MicrosoftService {
           // Identifiants opaques, bornés ; une réponse sans eux laisse la trace sans lien (l'envoi reste abouti).
           const body = graphJson(res);
           const text = (v: unknown) => (typeof v === 'string' && v.trim() !== '' && v.length <= 1000 ? v : null);
-          created = { id: text(body.id), iCalUId: text(body.iCalUId) };
+          created = { id: text(body.id), iCalUId: text(body.iCalUId), joinUrl: teamsJoinUrl(body) };
         }
       } catch (e) {
         if (isVaultLockedError(e)) throw e;
@@ -987,7 +998,7 @@ export class MicrosoftService {
           out.subject,
           out.kind === 'mail'
             ? `Courriel « ${out.subject} » envoyé à ${out.recipients.join(', ')} depuis ${r.username ?? 'le compte'} par Microsoft 365${out.attachment ? `, avec le compte rendu joint « ${out.attachment.fileName} » (version ${out.attachment.version}, ${MINUTES_FORMAT_LABELS[out.attachment.format]})` : ''} (accord explicite ; texte non conservé)`
-            : `Invitation « ${out.subject} » envoyée par Outlook à ${out.recipients.join(', ')} depuis ${r.username ?? 'le compte'} (accord explicite ; texte non conservé)`,
+            : `Invitation « ${out.subject} » envoyée par Outlook à ${out.recipients.join(', ')} depuis ${r.username ?? 'le compte'}${out.teams ? (created.joinUrl ? ', réunion Teams créée' : ', réunion Teams demandée (Microsoft n’a pas rendu de lien : vérifiez dans Outlook)') : ''} (accord explicite ; texte non conservé)`,
           p.meetingId,
         );
       });
@@ -1003,6 +1014,6 @@ export class MicrosoftService {
     this.s.projects.get(p.projectId);
     return this.s.db
       .all<SendRow>('SELECT * FROM connector_m365_sends WHERE project_id = ? ORDER BY at DESC, id DESC', p.projectId)
-      .map((x) => ({ id: x.id, accountId: x.account_id, projectId: x.project_id, meetingId: x.meeting_id, kind: x.kind, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error, eventId: x.event_id ?? null, eventICalUId: x.event_ical_uid ?? null, attachment: x.attachment_name ? { fileName: x.attachment_name, size: Number(x.attachment_size ?? 0), sha256: x.attachment_sha256 ?? '' } : null }));
+      .map((x) => ({ id: x.id, accountId: x.account_id, projectId: x.project_id, meetingId: x.meeting_id, kind: x.kind, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error, eventId: x.event_id ?? null, eventICalUId: x.event_ical_uid ?? null, joinUrl: x.join_url ?? null, attachment: x.attachment_name ? { fileName: x.attachment_name, size: Number(x.attachment_size ?? 0), sha256: x.attachment_sha256 ?? '' } : null }));
   }
 }

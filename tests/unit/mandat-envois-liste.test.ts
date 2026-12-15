@@ -31,6 +31,7 @@ const outlook = (over: Partial<M365SendTrace> = {}): M365SendTrace => ({
   meetingId: 'r1',
   eventId: null,
   eventICalUId: null,
+  joinUrl: null,
   attachment: null,
   ...over,
 });

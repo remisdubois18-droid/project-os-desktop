@@ -398,6 +398,8 @@ const INTEGRATED: Record<string, string> = {
   'portfolio.0004_drop_capacities': '6b7f1e785d58e1dbaade26b934ee0ceba99b1c94b0d333a6b24093429796a8c1',
   // Audit du 2026-12-11, INT-04 (US-021, D-353) : nature d'un envoi par la messagerie du projet (`kind`, valeur par défaut 'mail'), DDL seul.
   'connectors.0012_mail_invitation': '5fa22f1b4d1cfe9c175496f513dd463cafca7003502d56285e3b5c7a6737d432',
+  // D-358 (US-039) : lien de la réunion Teams gardé dans la trace d'une invitation Microsoft 365.
+  'connectors.0013_m365_teams': '993d4ff45c91ac798824a7e193f8ecabed190155e2b3ffcb89c0b745f27fde0a',
 };
 
 /**

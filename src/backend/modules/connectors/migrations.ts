@@ -296,4 +296,15 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0013_m365_teams',
+    description: 'Connecteurs (audit du 2026-12-11, US-039, D-358) : lien pour rejoindre la réunion Teams d’une invitation Microsoft 365, gardé dans la trace',
+    up(db) {
+      db.exec(`
+        -- Lien rendu par Microsoft à la création d'une réunion Teams (https). NULL : courriel, invitation sans Teams, échec,
+        -- et toute ligne d'avant. Colonne ajoutée, aucune ligne réécrite, déclencheurs inchangés (trace non modifiable).
+        ALTER TABLE connector_m365_sends ADD COLUMN join_url TEXT;
+      `);
+    },
+  },
 ];

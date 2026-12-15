@@ -4,6 +4,10 @@
  * d'un événement avec invités, envoi d'un courriel MIME), sur deux origines `http://127.0.0.1:<port>` distinctes.
  * Aucun compte réel, aucune donnée réelle. Chaque requête est enregistrée (en-tête `authorization`, corps), pour
  * prouver ce qui est parti et ce qui n'est jamais parti.
+ *
+ * D-358 (US-039) : réunion Teams (lien rendu à la création d'un événement en ligne), bibliothèques OneDrive et SharePoint
+ * (sites trouvés par leur nom, dossiers paginés, dépôt sans remplacement, téléchargement par une adresse pré-autorisée
+ * servie par une **autre origine** que Graph — celle du fournisseur d'identité —, sans jeton), plans et tâches Planner.
  */
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer, request, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -23,6 +27,35 @@ export interface SimulatedEvent {
   lastModifiedDateTime?: string;
   /** `normal`, `personal`, `private` ou `confidential` ; rendu seulement si la demande le sélectionne (`$select`). */
   sensitivity?: string;
+}
+
+/** Élément d'une bibliothèque simulée (dossier ou fichier). */
+export interface SimulatedDriveItem {
+  id: string;
+  name: string;
+  /** Dossier parent (`null` : racine). */
+  parent: string | null;
+  folder: boolean;
+  content?: Buffer;
+  modified?: string;
+}
+
+export interface SimulatedDrive {
+  id: string;
+  name: string;
+  /** Site SharePoint de la bibliothèque ; absent : OneDrive de la personne. */
+  siteId?: string;
+  items: SimulatedDriveItem[];
+}
+
+export interface SimulatedPlannerTask {
+  id: string;
+  planId: string;
+  title: string;
+  bucketId?: string;
+  percentComplete?: number;
+  dueDateTime?: string;
+  startDateTime?: string;
 }
 
 export interface IdpLogEntry {
@@ -51,6 +84,14 @@ export interface SimulatedM365 {
   graphLog: GraphLogEntry[];
   events: SimulatedEvent[];
   created: Record<string, unknown>[];
+  /** D-358 : bibliothèques (OneDrive : sans `siteId`), sites SharePoint, plans, compartiments et tâches Planner. */
+  drives: SimulatedDrive[];
+  sites: { id: string; displayName: string }[];
+  plans: { id: string; title: string }[];
+  buckets: { id: string; planId: string; name: string }[];
+  tasks: SimulatedPlannerTask[];
+  /** Téléchargements servis par l'adresse pré-autorisée : en-tête `authorization` reçu (jamais attendu). */
+  downloads: { path: string; authorization: string | undefined }[];
   /** Courriels reçus : message MIME décodé. */
   mails: string[];
   revoked: string[];
@@ -73,6 +114,10 @@ export interface SimulatedM365 {
     tokenDelayMs: number;
     /** Création d'événement : réponse sans identifiants (forme inattendue). */
     omitEventIds: boolean;
+    /** Création d'une réunion Teams : réponse sans lien pour rejoindre. */
+    omitJoinUrl: boolean;
+    /** Adresse de téléchargement imposée (autre origine refusée, par exemple). */
+    downloadUrl: string | null;
   };
   /** Jetons d'accès acceptés par Graph. */
   validAccess: Set<string>;
@@ -101,6 +146,15 @@ export function rawGet(url: string, host?: string, rawPath?: string): Promise<{ 
   });
 }
 
+function readRaw(req: IncomingMessage): Promise<Buffer> {
+  return new Promise((resolve) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (c: Buffer) => chunks.push(c));
+    req.on('end', () => resolve(Buffer.concat(chunks)));
+    req.on('error', () => resolve(Buffer.alloc(0)));
+  });
+}
+
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve) => {
     const chunks: Buffer[] = [];
@@ -125,7 +179,7 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
   const codes = new Map<string, { challenge: string; redirectUri: string; scope: string }>();
   const refreshTokens = new Map<string, string>();
   let counter = 0;
-  const defaults = (): SimulatedM365['options'] => ({ expiresIn: 3600, tokenError: null, graphRespond: [], graphCut: null, pageSize: 100, nextLink: null, grantedScope: null, omitRefresh: false, tokenDelayMs: 0, omitEventIds: false });
+  const defaults = (): SimulatedM365['options'] => ({ expiresIn: 3600, tokenError: null, graphRespond: [], graphCut: null, pageSize: 100, nextLink: null, grantedScope: null, omitRefresh: false, tokenDelayMs: 0, omitEventIds: false, omitJoinUrl: false, downloadUrl: null });
 
   const sim = {
     tenant,
@@ -135,6 +189,12 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
     graphLog: [] as GraphLogEntry[],
     events: [] as SimulatedEvent[],
     created: [] as Record<string, unknown>[],
+    drives: [] as SimulatedDrive[],
+    sites: [] as { id: string; displayName: string }[],
+    plans: [] as { id: string; title: string }[],
+    buckets: [] as { id: string; planId: string; name: string }[],
+    tasks: [] as SimulatedPlannerTask[],
+    downloads: [] as { path: string; authorization: string | undefined }[],
     mails: [] as string[],
     revoked: [] as string[],
     options: defaults(),
@@ -209,6 +269,20 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
       }
       return json(res, 400, { error: 'unsupported_grant_type' });
     }
+    // Adresse de téléchargement pré-autorisée (autre origine que Graph, comme SharePoint) : aucun jeton attendu.
+    const dl = /^\/download\/([^/]+)\/([^/]+)$/.exec(u.pathname);
+    if (req.method === 'GET' && dl) {
+      sim.downloads.push({ path: u.pathname, authorization: req.headers.authorization });
+      const item = sim.drives.find((d) => d.id === decodeURIComponent(dl[1]!))?.items.find((i) => i.id === decodeURIComponent(dl[2]!));
+      if (!item?.content || u.searchParams.get('t') !== 'pre-autorise') {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'application/octet-stream' });
+      res.end(item.content);
+      return;
+    }
     if (req.method === 'POST' && u.pathname === '/revoke') {
       sim.revoked.push(params.token ?? '');
       refreshTokens.delete(params.token ?? '');
@@ -222,7 +296,8 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
 
   const graph = createServer(async (req, res) => {
     const u = new URL(req.url ?? '/', 'http://x');
-    const body = await readBody(req);
+    const raw = await readRaw(req);
+    const body = raw.toString('utf8');
     const auth = req.headers.authorization;
     sim.graphLog.push({ method: req.method ?? 'GET', path: `${u.pathname}${u.search}`, authorization: auth, prefer: req.headers.prefer as string | undefined, contentType: req.headers['content-type'], body });
     if (sim.options.graphCut && u.pathname === sim.options.graphCut) {
@@ -267,8 +342,10 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
         sim.events.push({ id: `evenement-${n}`, iCalUId: `uid-cree-${n}`, subject: String(event.subject ?? ''), start: { dateTime: at('start') }, end: { dateTime: at('end') } });
       }
       const n = same ? sim.created.indexOf(same) + 1 : sim.created.length;
-      if (sim.options.omitEventIds) return json(res, 201, { webLink: 'https://outlook.exemple.test/evenement' });
-      return json(res, 201, { id: `evenement-${n}`, iCalUId: `uid-cree-${n}`, webLink: 'https://outlook.exemple.test/evenement' });
+      // Réunion Teams (D-358) : Microsoft crée la réunion en ligne et rend le lien pour la rejoindre.
+      const online = event.isOnlineMeeting === true && event.onlineMeetingProvider === 'teamsForBusiness' && !sim.options.omitJoinUrl ? { onlineMeeting: { joinUrl: `https://teams.exemple.test/l/meetup-join/reunion-${n}` } } : {};
+      if (sim.options.omitEventIds) return json(res, 201, { webLink: 'https://outlook.exemple.test/evenement', ...online });
+      return json(res, 201, { id: `evenement-${n}`, iCalUId: `uid-cree-${n}`, webLink: 'https://outlook.exemple.test/evenement', ...online });
     }
     if (req.method === 'POST' && u.pathname === '/v1.0/me/sendMail') {
       if (!String(req.headers['content-type'] ?? '').startsWith('text/plain')) return json(res, 400, { error: { code: 'BadRequest', message: 'MIME attendu en text/plain' } });
@@ -277,8 +354,90 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
       res.end();
       return;
     }
+    const files = filesRoute(req.method ?? 'GET', u, raw);
+    if (files) return json(res, files.status, files.body);
+    const planner = plannerRoute(req.method ?? 'GET', u);
+    if (planner) return json(res, planner.status, planner.body);
     return json(res, 404, { error: { code: 'NotFound', message: 'inconnu' } });
   });
+
+  /* ---------------------------------------------------- D-358 : OneDrive, SharePoint, Planner (réponses de Graph) */
+  const page = (u: URL, all: unknown[]) => {
+    const skip = Number(u.searchParams.get('$skip') ?? '0');
+    const more = skip + sim.options.pageSize < all.length;
+    const next = new URL(`${sim.graph}${u.pathname}${u.search}`);
+    next.searchParams.set('$skip', String(skip + sim.options.pageSize));
+    return { value: all.slice(skip, skip + sim.options.pageSize), ...(more ? { '@odata.nextLink': next.toString() } : {}) };
+  };
+  const rootId = (d: SimulatedDrive) => `racine-${d.id}`;
+  const itemJson = (d: SimulatedDrive, i: SimulatedDriveItem | 'root') => {
+    if (i === 'root') return { id: rootId(d), name: 'root', root: {}, folder: { childCount: d.items.filter((x) => x.parent === null).length }, webUrl: `https://exemple.sharepoint.test/${d.id}` };
+    return {
+      id: i.id,
+      name: i.name,
+      lastModifiedDateTime: i.modified ?? '2026-12-01T10:00:00Z',
+      webUrl: `https://exemple.sharepoint.test/${d.id}/${encodeURIComponent(i.name)}`,
+      parentReference: { id: i.parent ?? rootId(d), driveId: d.id },
+      ...(i.folder ? { folder: { childCount: d.items.filter((x) => x.parent === i.id).length } } : { file: { mimeType: 'application/octet-stream' }, size: i.content?.byteLength ?? 0 }),
+      ...(!i.folder ? { '@microsoft.graph.downloadUrl': sim.options.downloadUrl ?? `${sim.authority}/download/${encodeURIComponent(d.id)}/${encodeURIComponent(i.id)}?t=pre-autorise` } : {}),
+    };
+  };
+  const notFound = { status: 404, body: { error: { code: 'itemNotFound', message: 'élément introuvable' } } };
+  function filesRoute(method: string, u: URL, raw: Buffer): { status: number; body: unknown } | null {
+    const path = u.pathname;
+    if (method === 'GET' && path === '/v1.0/me/drive') {
+      const d = sim.drives.find((x) => !x.siteId);
+      return d ? { status: 200, body: { id: d.id, name: d.name, webUrl: `https://exemple-my.sharepoint.test/${d.id}` } } : notFound;
+    }
+    if (method === 'GET' && path === '/v1.0/sites') {
+      const q = (u.searchParams.get('search') ?? '').toLowerCase();
+      return { status: 200, body: page(u, sim.sites.filter((x) => x.displayName.toLowerCase().includes(q)).map((x) => ({ id: x.id, displayName: x.displayName, webUrl: `https://exemple.sharepoint.test/sites/${x.id}` }))) };
+    }
+    const siteDrives = /^\/v1\.0\/sites\/([^/]+)\/drives$/.exec(path);
+    if (method === 'GET' && siteDrives) {
+      const site = decodeURIComponent(siteDrives[1]!);
+      if (!sim.sites.some((x) => x.id === site)) return notFound;
+      return { status: 200, body: page(u, sim.drives.filter((d) => d.siteId === site).map((d) => ({ id: d.id, name: d.name, webUrl: `https://exemple.sharepoint.test/sites/${site}/${d.id}` }))) };
+    }
+    const m = /^\/v1\.0\/drives\/([^/]+)\/(root|items\/([^/:]+))(?::\/([^:]+)(:\/content)?)?(\/children)?$/.exec(path);
+    if (!m) return null;
+    const d = sim.drives.find((x) => x.id === decodeURIComponent(m[1]!));
+    if (!d) return notFound;
+    const folderRef = m[2] === 'root' ? rootId(d) : decodeURIComponent(m[3]!);
+    const parent = folderRef === rootId(d) ? null : folderRef;
+    const target = parent === null ? 'root' : d.items.find((i) => i.id === parent);
+    if (!target) return notFound;
+    const named = m[4] !== undefined ? decodeURIComponent(m[4]) : null;
+    if (named !== null) {
+      const existing = d.items.find((i) => i.parent === parent && i.name.toLowerCase() === named.toLowerCase());
+      if (method === 'PUT' && m[5]) {
+        if (existing && (u.searchParams.get('@microsoft.graph.conflictBehavior') ?? 'replace') === 'fail') return { status: 409, body: { error: { code: 'nameAlreadyExists', message: 'Un élément de ce nom existe déjà.' } } };
+        const item: SimulatedDriveItem = { id: `fichier-${d.items.length + 1}-${randomBytes(3).toString('hex')}`, name: named, parent, folder: false, content: Buffer.from(raw) };
+        if (existing) d.items.splice(d.items.indexOf(existing), 1, { ...item, id: existing.id });
+        else d.items.push(item);
+        return { status: existing ? 200 : 201, body: itemJson(d, existing ? { ...item, id: existing.id } : item) };
+      }
+      if (method === 'GET') return existing ? { status: 200, body: itemJson(d, existing) } : notFound;
+      return null;
+    }
+    if (method === 'GET' && m[6]) {
+      if (target !== 'root' && !target.folder) return { status: 400, body: { error: { code: 'invalidRequest', message: 'pas un dossier' } } };
+      return { status: 200, body: page(u, d.items.filter((i) => i.parent === parent).map((i) => itemJson(d, i))) };
+    }
+    if (method === 'GET') return { status: 200, body: itemJson(d, target) };
+    return null;
+  }
+  function plannerRoute(method: string, u: URL): { status: number; body: unknown } | null {
+    if (method !== 'GET') return null;
+    if (u.pathname === '/v1.0/me/planner/plans') return { status: 200, body: page(u, sim.plans) };
+    const m = /^\/v1\.0\/planner\/plans\/([^/]+)(\/tasks|\/buckets)?$/.exec(u.pathname);
+    if (!m) return null;
+    const plan = sim.plans.find((x) => x.id === decodeURIComponent(m[1]!));
+    if (!plan) return notFound;
+    if (m[2] === '/tasks') return { status: 200, body: page(u, sim.tasks.filter((t) => t.planId === plan.id)) };
+    if (m[2] === '/buckets') return { status: 200, body: page(u, sim.buckets.filter((b) => b.planId === plan.id)) };
+    return { status: 200, body: plan };
+  }
 
   const [idpPort, graphPort] = [await listen(idp), await listen(graph)];
   (sim as { authority: string }).authority = `http://127.0.0.1:${idpPort}`;
@@ -300,6 +459,12 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
     sim.graphLog.length = 0;
     sim.events.length = 0;
     sim.created.length = 0;
+    sim.drives.length = 0;
+    sim.sites.length = 0;
+    sim.plans.length = 0;
+    sim.buckets.length = 0;
+    sim.tasks.length = 0;
+    sim.downloads.length = 0;
     sim.mails.length = 0;
     sim.revoked.length = 0;
     sim.issued.length = 0;
