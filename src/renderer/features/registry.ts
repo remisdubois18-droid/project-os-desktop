@@ -35,6 +35,8 @@ import { mailsendFeature } from './mailsend';
 import { docReviewsFeature } from './docreviews';
 // Registre unique des décisions (audit du 2026-12-11, FUN-07, D-317).
 import { decisionsFeature } from './decisions';
+// Mise à jour de l'application (audit du 2026-12-11, SEC-04, D-338).
+import { updatesFeature } from './updates';
 import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -73,6 +75,7 @@ export const FEATURES: FeatureModule[] = [
   mailsendFeature,
   docReviewsFeature,
   decisionsFeature,
+  updatesFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {

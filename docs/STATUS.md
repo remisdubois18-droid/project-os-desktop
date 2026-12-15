@@ -53,7 +53,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-38 | Extensions | vérifié (Linux), code isolé compris (bac à sable réel, compte non root) | `fin-b2-extension-isolee.spec.ts`, `extensions.spec.ts`, `extension-origin.spec.ts` |
 | UC-39 | Connecteurs | vérifié (Linux) | `connectors-sources.spec.ts`, `connectors.spec.ts`, `connectors-webdav.spec.ts` |
 | UC-40 | Fournisseurs | vérifié (Linux) sur serveur simulé | `fin-b2-fournisseurs.spec.ts`, `providers.spec.ts`, `vault.spec.ts` |
-| UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) | `assistant-ia-claude.spec.ts`, `assistant-ia-actions.spec.ts`, `fin-b2-fournisseurs.spec.ts` |
+| UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) ; masquage mesuré, rappel 100 % sur 387 cas (77,3 % avant), aperçu exigé avant tout envoi (D-344, `docs/qualite/MESURE_ANONYMISATION.md`) | `assistant-ia-claude.spec.ts`, `assistant-ia-actions.spec.ts`, `fin-b2-fournisseurs.spec.ts` |
 | UC-42 | Collaboration à plusieurs postes | retiré de la V1 (D-312, D-313) | Ni synchronisation ni point partagé ; un projet s'échange par fichier (`projectfile`). |
 
 ## Fusionné depuis l'audit du 2026-12-11
@@ -81,6 +81,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 41 | La fenêtre ne se fige plus : partie locale dans un processus séparé | D-331 |
 | 39 | Planning : avancement et référence échangés avec MS Project, retard reporté, avancement dans la fiche | D-337 |
 | 43 | Menu par activité, mots simples, coffre proposé au premier secret, fichiers choisis par dialogue | D-340 |
+| 45 | Mise à jour de l'application : avis de version signé, installateur contrôlé (désactivée tant qu'aucune clé n'est posée) | D-338 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -92,10 +93,12 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   serveurs simulés dans les essais.
 - Composants facultatifs : OneNote (lecteur WebAssembly à construire), Access (Jackcess), ODB (Debian 13 seulement),
   LibreOffice. Sans eux, les essais concernés sont **ignorés avec leur motif** ; `docs/DEVELOPMENT.md` dit comment
-  les préparer.
+  les préparer. D-341 : l'installateur Windows embarque le lecteur OneNote, le lecteur Access et un runtime Java réduit
+  (le paquet est refusé s'ils manquent) ; sans LibreOffice, Word, Excel et PowerPoint du poste font l'aperçu fidèle et
+  l'export PDF (lanceur d'essai, jamais essayé avec un vrai Office). Rien de cela n'est encore essayé sous Windows.
 - `.mpp` binaire non pris en charge (message clair à l'import) ; l'échange de l'avancement avec MS Project passe par le XML
   de projet ou le MPX (D-337).
-- Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage.
+- Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage ; mise à jour de l'application (D-338) à activer (clé de publication) et à éprouver sous Windows.
 - Partie locale séparée (D-331) : processus séparé et clé du poste (DPAPI) non encore éprouvés sur un vrai poste Windows.
 - Accessibilité (D-336) : mesure automatique axe (WCAG 2.1 A/AA) verte sur les écrans principaux, clair et sombre
   (`acc-ecrans-principaux.spec.ts`) ; aucun audit RGAA complet ni parcours avec lecteur d'écran par une personne.
