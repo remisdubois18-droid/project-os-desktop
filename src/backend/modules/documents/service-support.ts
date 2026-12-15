@@ -313,7 +313,7 @@ export interface PlaceRefusal {
 
 /** Morceau de lecture d'une empreinte : un seul tampon, réutilisé (le service est synchrone, aucune lecture imbriquée). */
 export const DIGEST_CHUNK_BYTES = 256 * 1024;
-export let digestChunk: Buffer | undefined;
+let digestChunk: Buffer | undefined;
 
 export type FileIdentity = Pick<BigIntStats, 'dev' | 'ino' | 'size' | 'mtimeNs' | 'ctimeNs'>;
 
