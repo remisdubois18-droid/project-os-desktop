@@ -10,13 +10,15 @@
 import { typesWithTrait } from '../../../core/domain/method-model';
 import type { FeatureModule } from '../types';
 import { DocumentsCockpitCard } from './DocumentsCockpitCard';
-import { DocumentsTab } from './DocumentsTab';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const DocumentsTab = lazyScreen(() => import('./DocumentsTab'), 'DocumentsTab');
 import { ExportViewAction } from './ExportViewAction';
 import { FolderSettings } from './FolderSettings';
-import { FormatsPage } from './FormatsPage';
+const FormatsPage = lazyScreen(() => import('./FormatsPage'), 'FormatsPage');
 import { GenerateDialog } from './GenerateDialog';
-import { TemplatesPage } from './TemplatesPage';
+const TemplatesPage = lazyScreen(() => import('./TemplatesPage'), 'TemplatesPage');
 import './documents.css';
+import { lazyScreen } from '../../components/lazy-screen';
 
 export const documentsFeature: FeatureModule = {
   id: 'documents',
