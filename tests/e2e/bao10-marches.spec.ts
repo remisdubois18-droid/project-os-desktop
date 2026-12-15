@@ -15,7 +15,7 @@ import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { withRecommendedProcurement } from '../../src/core/procurement/recommended';
 import { isoToday, launch, sandbox, shot } from './app';
-import { ongletProjet } from './helpers/onglets-projet';
+import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -158,8 +158,11 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await shot(page, 'bao10-03-rappels-preavis');
   await page.keyboard.press('Escape');
 
-  // Registre des marchés : vue liste générique du type (impression et exports des vues).
-  await ongletProjet(page, 'Registre des marchés');
+  // Registre des marchés : vue liste générique du type (impression et exports des vues), onglet de l'écran « Marchés et achats »
+  // depuis D-363 (plus une rubrique du menu).
+  expect((await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Registre des marchés');
+  await ongletProjet(page, 'Marchés et achats', { exact: true });
+  await page.locator('[data-register-tabs="procurement"]').getByRole('tab', { name: 'Registre des marchés' }).click();
   const register = page.locator('[data-project-panel]');
   await expect(register.getByRole('table')).toContainText('Marché de maintenance');
   await expect(register.getByRole('table')).toContainText('M-2026-01');
@@ -171,6 +174,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   // La page du projet reste ouverte (un projet clos n'est plus dans la liste des projets actifs).
   await expect(page.getByRole('heading', { level: 1, name: 'Projet achats' })).toBeVisible();
   await ongletProjet(page, 'Marchés et achats', { exact: true });
+  await page.locator('[data-register-tabs="procurement"]').getByRole('tab', { name: 'Suivi des marchés' }).click();
   await expect(card.locator('[data-procurement="actuel"]')).toContainText(eur('1 100'));
   await expect(page.getByRole('button', { name: /^Ajouter : / })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Nouvel élément : / })).toHaveCount(0);

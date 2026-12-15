@@ -63,6 +63,10 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   // Douze encarts : l'encart ajouté, dernier, monte de onze places (intégration D-260 : « Météo du projet » en plus).
   for (let i = 0; i < 11; i++) await page.getByRole('button', { name: 'Monter l’encart Actions en cours' }).click();
   await expect(list.locator(':scope > li').first()).toHaveAttribute('data-dashboard-card', 'view:actions');
+  // D-363 : encart d'une vue reprise par l'écran « Réunions » (son lien ouvre cet écran, sur l'onglet de la vue).
+  await page.getByLabel('Encart à ajouter au tableau de bord').selectOption({ label: 'Liste de la vue « Registre des réunions »' });
+  await page.getByRole('button', { name: 'Ajouter l’encart' }).click();
+  await expect(list.locator('li[data-dashboard-card="view:reunions"]')).toHaveCount(1);
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
   await shot(page, 'ec13-01-studio');
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
@@ -98,6 +102,11 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await shot(page, 'ec13-02-projet');
   await first.getByRole('button', { name: 'Ouvrir la vue « Actions »' }).click();
   await expect(rubriqueProjet(page, 'Actions', { exact: true })).toHaveAttribute('aria-current', 'page');
+  await rubriqueProjet(page, 'Tableau de bord', { exact: true }).click();
+  await page.getByRole('button', { name: 'Ouvrir la vue « Registre des réunions »' }).click();
+  await expect(rubriqueProjet(page, 'Réunions', { exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('[data-register-tabs="meetings"]').getByRole('tab', { name: 'Registre des réunions' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('[data-project-panel] .view-list[data-view="reunions"]')).toBeVisible();
 
   // Relance : même composition.
   await app.close();

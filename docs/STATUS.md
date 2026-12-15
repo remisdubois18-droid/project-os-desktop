@@ -90,6 +90,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 52 | GLPI : tickets d'un projet lus sans fichier (clé d'accès personnelle, GLPI 10 à 12, simulé) | D-347 |
 | — | Transcription Teams téléchargée en Word importée (source de propositions) | D-355 |
 | 63 | Assistant pour tous les projets, avec recherche par le sens (22/22 au jeu d’évaluation) | D-354 |
+| 71 | Registres des réunions et des marchés dans leur écran (plus en double dans le menu du projet) | D-363 |
 | — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
 | — | Méthodes prêtes à l’emploi proposées dans « Nouveau projet » ; modèles de documents fournis face à une méthode, au Studio | D-356 |
 | — | Méthodes fournies simple 1.10.0 et par phases 1.8.0 : descriptions rangées par Piloter / Gouverner / Produire, « rubrique » au lieu de « onglet » (passage sans perte) | D-362 |

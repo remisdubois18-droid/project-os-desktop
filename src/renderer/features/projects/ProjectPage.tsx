@@ -48,6 +48,7 @@ import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { projectWritable } from '../../../core/domain/project-writable';
+import { absorbingModule } from '../../../core/ui/register-views';
 
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
  *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
@@ -301,7 +302,12 @@ export function ProjectPage({
       })
     : [];
   const tabs = groups.flatMap((g) => g.tabs);
-  const active = tabs.length === 0 ? null : tab && tabs.some((t) => t.key === tab) ? tab : tabs[0]!.key;
+  // D-363 : une vue reprise par l'écran d'un module (lien d'un encart, `showView`, lien profond, repère de session) ouvre cet écran,
+  // sur l'onglet interne de la vue.
+  // L'écran du module est montré tout de suite ; l'état est ensuite remis sur sa clé, avec la vue en paramètre d'ouverture.
+  const absorbedBy = ctx && tab?.startsWith('view:') ? absorbingModule(ctx.method.definition, tab.slice('view:'.length), moduleTabs.map((t) => t.key)) : null;
+  const shownTab = absorbedBy ? `tab:${absorbedBy}` : tab;
+  const active = tabs.length === 0 ? null : shownTab && tabs.some((t) => t.key === shownTab) ? shownTab : tabs[0]!.key;
 
   // UI-10 : le dernier sous-onglet ouvert est mémorisé et repris à la prochaine ouverture dans la session.
   useEffect(() => {
@@ -311,6 +317,10 @@ export function ProjectPage({
   useEffect(() => {
     if (opening && active !== null && opening.tab !== active) setOpening(null);
   }, [opening, active]);
+  // D-363 (déclaré après l'effet précédent : son ouverture n'est pas effacée dans le même passage).
+  useEffect(() => {
+    if (absorbedBy && tab) goTab(`tab:${absorbedBy}`, { view: tab.slice('view:'.length) });
+  }, [absorbedBy, tab]);
 
   if (detail.error) return <div className="page"><ErrorBanner error={detail.error} /></div>;
   if (items.error) return <div className="page"><ErrorBanner error={items.error} /></div>;

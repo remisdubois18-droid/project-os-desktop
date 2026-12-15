@@ -31,6 +31,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { AccessFields, accessLinkProblem, HoursFields, hoursProblem, hoursText, hoursToSend, PlatformLine } from './BeforeSession';
 import { INVITATION_MAX_BYTES, INVITATION_REFUSALS, invitationTimeSentence, MEETING_PLATFORM_LABELS, readInvitation, type MeetingInvitation } from '../../../core/meetings/invitation';
 import { prefillFromReport, prefillSentence, requestSeanceReport } from './PreparationPanel';
+import { RegisterTabs } from '../projects/RegisterTabs';
 
 /* ------------------------------------------------------------------ Réunion de comité depuis un point (seance-points) */
 
@@ -534,7 +535,16 @@ function MeetingRow({ m, ctx, selected, onSelect }: { m: MeetingSummary; ctx: Pr
   );
 }
 
+/** Rubrique « Réunions » du projet ; D-363 : la vue liste des réunions de la méthode (« Registre des réunions ») y est un onglet. */
 export function MeetingsTab({ ctx }: { ctx: ProjectContext }) {
+  return (
+    <RegisterTabs ctx={ctx} holder="meetings" mainLabel="Suivi des réunions" label="Réunions du projet">
+      <MeetingsScreen ctx={ctx} />
+    </RegisterTabs>
+  );
+}
+
+function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const list = useQuery(() => call('meetings.list', { projectId: ctx.project.id }), [ctx.project.id], concernsProject(ctx.project.id));
   // Réunion demandée par la rubrique « Réunions » (lot U5), une seule fois.
   const [selected, setSelected] = useState<string | null>(() => takeRequestedMeeting(ctx.project.id));
