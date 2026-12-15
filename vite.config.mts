@@ -17,10 +17,65 @@ const productionCsp: Plugin = {
   },
 };
 
+/**
+ * Écrans chargés à la demande (US-018, D-327) : le code d'un écran déclaré par `lazyScreen(() => import('./X'), 'X')` est un
+ * morceau à part, mais ses feuilles de style restent lues au démarrage, **à la place qu'avait l'import de l'écran** : la
+ * déclaration remplace l'ancien `import { X } from './X'` à la même ligne, et une importation de ses seules feuilles y est
+ * ajoutée. L'ordre de la cascade est ainsi celui du paquet unique d'avant (aucun rendu ne change, aucune classe n'est sans
+ * style le temps de lire un morceau). Les feuilles sont prises dans les imports statiques de l'écran et de ses modules, en
+ * profondeur et dans l'ordre (comme les rangeait le paquet unique) ; un import dynamique reste un morceau à part.
+ */
+const LAZY_SCREEN_CALL = /^const \w+ = lazyScreen\(\(\) => import\('([^']+)'\)/gm;
+const STYLES_OF = '\0project-os-styles-of:';
+const isCss = (id: string) => /\.css(\?|$)/.test(id);
+const lazyScreenStyles: Plugin = {
+  name: 'project-os-lazy-screen-styles',
+  apply: 'build',
+  // Sur le source tel qu'écrit (avant la transformation TypeScript/JSX), où chaque déclaration est seule sur sa ligne.
+  enforce: 'pre',
+  async transform(code, id) {
+    if (!id.includes('/src/renderer/') || !/\.tsx?$/.test(id) || !code.includes('lazyScreen(')) return null;
+    // Insertions en tête de la ligne de la déclaration : les numéros de ligne ne bougent pas (carte des sources gardée).
+    const inserts: { at: number; text: string }[] = [];
+    for (const m of code.matchAll(LAZY_SCREEN_CALL)) {
+      const target = await this.resolve(m[1]!, id);
+      if (!target) this.error(`Écran chargé à la demande introuvable : ${m[1]} (depuis ${id}).`);
+      inserts.push({ at: m.index, text: `import ${JSON.stringify(STYLES_OF + target.id)}; ` });
+    }
+    let next = code;
+    for (const { at, text } of inserts.reverse()) next = next.slice(0, at) + text + next.slice(at);
+    return { code: next, map: null };
+  },
+  resolveId(id) {
+    return id.startsWith(STYLES_OF) ? id : null;
+  },
+  async load(id) {
+    if (!id.startsWith(STYLES_OF)) return null;
+    const sheets: string[] = [];
+    const seen = new Set<string>();
+    const visit = async (moduleId: string): Promise<void> => {
+      if (seen.has(moduleId)) return;
+      seen.add(moduleId);
+      if (isCss(moduleId)) {
+        sheets.push(moduleId);
+        return;
+      }
+      // Écran déclaré dans le sous-arbre : ses feuilles sont prises à leur place (sans attendre son module de feuilles, qui
+      // peut être en cours de chargement : attente circulaire).
+      if (moduleId.startsWith(STYLES_OF)) return visit(moduleId.slice(STYLES_OF.length));
+      if (moduleId.startsWith('\0') || moduleId.includes('/node_modules/')) return;
+      const info = await this.load({ id: moduleId });
+      for (const child of info.importedIds) await visit(child);
+    };
+    await visit(id.slice(STYLES_OF.length));
+    return sheets.map((sheet) => `import ${JSON.stringify(sheet)};`).join('\n') || 'export {};';
+  },
+};
+
 export default defineConfig({
   root: 'src/renderer',
   base: './',
-  plugins: [react(), productionCsp],
+  plugins: [react(), productionCsp, lazyScreenStyles],
   build: {
     outDir: '../../dist/renderer',
     emptyOutDir: true,
