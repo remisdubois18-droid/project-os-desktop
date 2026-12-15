@@ -59,6 +59,21 @@ export function onVaultUnlockRequest(handler: VaultUnlockHandler | null): void {
 }
 
 /**
+ * Aucun coffre sur le poste (US-045, D-340) : une opération qui doit garder un secret rend `details.vaultMissing`. Le geste
+ * installé par l'interface (`VaultGate`) propose alors de créer le coffre — au moment où il sert, jamais d'avance — et rend
+ * vrai si un coffre est prêt ensuite : l'appel est rejoué une fois. Rend faux si la personne renonce.
+ */
+export type VaultSetupHandler = () => Promise<boolean>;
+let vaultSetupHandler: VaultSetupHandler | null = null;
+export function onVaultSetupRequest(handler: VaultSetupHandler | null): void {
+  vaultSetupHandler = handler;
+}
+/** Ouvre la création du coffre depuis un écran (bouton « Créer le coffre… ») ; vrai si un coffre est prêt ensuite. */
+export function requestVaultSetup(): Promise<boolean> {
+  return vaultSetupHandler ? vaultSetupHandler() : Promise.resolve(false);
+}
+
+/**
  * Projet donné (F3B, D-87 (2)) : une écriture chez celui qui a donné le projet est refusée par le service (`FORBIDDEN`,
  * `details.reason = 'lent_confirmation_required'`, `details.token`). Le geste installé par l'interface (`LentConfirmGate`)
  * montre la fenêtre et rend vrai (« Modifier quand même ») ou faux (« Ne rien modifier ») ; vrai : le client confirme
@@ -123,6 +138,7 @@ function askLent(refusal: LentRefusal, trigger: HTMLElement | null): Promise<boo
 
 const isVaultLocked = (code: ErrorCode, details: unknown): boolean =>
   code === 'VALIDATION' && (details as { vaultLocked?: unknown } | undefined)?.vaultLocked === true;
+const isVaultMissing = (details: unknown): boolean => (details as { vaultMissing?: unknown } | undefined)?.vaultMissing === true;
 
 
 export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Promise<ApiResult<M>> {
@@ -172,13 +188,17 @@ export async function callFor<M extends ApiMethod>(_account: AccountPin, method:
   return callOnce(method, args, true);
 }
 
-async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLent: boolean, batch?: string): Promise<ApiResult<M>> {
+async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLent: boolean, batch?: string, mayAskVault = true): Promise<ApiResult<M>> {
   const trigger = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const r = await bridge().invoke(method, args[0], batch === undefined ? undefined : { batch });
   if (!r.ok) {
     // Jamais pour les méthodes du coffre elles-mêmes (vault.unlock échouant ne doit pas se relancer).
     if (isVaultLocked(r.error.code, r.error.details) && vaultUnlockHandler && !method.startsWith('vault.')) {
       if (await vaultUnlockHandler()) return callOnce(method, args, true, batch);
+    }
+    // Aucun coffre (US-045) : création proposée au moment où elle sert, puis un seul rejeu (le rejeu ne repropose pas).
+    if (mayAskVault && isVaultMissing(r.error.details) && vaultSetupHandler && !method.startsWith('vault.')) {
+      if (await vaultSetupHandler()) return callOnce(method, args, mayAskLent, batch, false);
     }
     // Projet donné (F3B) : jamais pour une méthode du relais, jamais en rejeu (pas de boucle), jamais sans fenêtre installée.
     const lent = mayAskLent && lentConfirmHandler && !method.startsWith('projectfile.') ? lentRefusalOf(r.error.code, r.error.details) : null;

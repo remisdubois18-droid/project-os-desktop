@@ -1,5 +1,5 @@
 /**
- * Rubrique « Disques montés dans un dossier » (D233-DISQUE-SANS-LETTRE, 1b-β ; UC-42, UC-26) : ce que Project OS a refusé
+ * Rubrique « Dossiers à autoriser » (D233-DISQUE-SANS-LETTRE, 1b-β ; UC-42, UC-26) : ce que Project OS a refusé
  * depuis son lancement parce qu'un dossier qu'il a créé est un disque monté sans lettre de lecteur, et ce que la personne a
  * autorisé sur ce poste. Réglage du poste : jamais dans l'espace, jamais sauvegardé ni synchronisé. Le refus ne vaut que
  * pour le dossier en cause ; la personne le lève pour ce dossier (case à cocher, jamais par défaut).

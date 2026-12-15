@@ -1,5 +1,5 @@
 /**
- * Panneau « Coffre des secrets » (CH-87, SEC-01, décision propriétaire) : état du coffre du poste et
+ * Panneau « Coffre à mots de passe » (CH-87, SEC-01, décision propriétaire) : état du coffre du poste et
  * ses choix — trousseau du système quand il existe, coffre applicatif `.posvault` chiffré par mot de
  * passe (créé à l'emplacement choisi, ou déclaré/incorporé depuis un fichier existant). Aucun mode
  * « sans coffre » (D-325) : les secrets ne sont jamais gardés en clair. Aucune valeur de secret ne transite ici ;
