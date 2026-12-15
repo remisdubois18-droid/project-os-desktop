@@ -13,8 +13,8 @@ Les autres branches et leur historique sont présents ; une fonction peut existe
 Lire `CLAUDE.md` puis `docs/DEVIN_LOCAL.md`. Les règles métier et d'architecture existantes restent applicables.
 Cette préparation concerne le poste de développement et le lancement local ; elle n'ajoute aucune fonction métier.
 Avant un développement ou une décision d'architecture, lire les documents demandés dans `CLAUDE.md`.
-Avant une nouvelle mission fonctionnelle ou une intégration, appliquer
-`docs/chantiers/controle/PROCEDURE.md` et examiner les branches non intégrées.
+Avant une nouvelle mission fonctionnelle ou une intégration, examiner `main` et les PR ouvertes (le registre des
+responsabilités et sa procédure sont archivés depuis le 2026-12-15, voir `README.md`).
 Ne fusionner aucune branche automatiquement au seul motif qu'elle contient davantage de fichiers ou de commits.
 
 ## Environnement Windows
@@ -38,10 +38,10 @@ Ne jamais utiliser les espaces personnels du propriétaire pour les tests ; ne p
 ## Relance automatique (hook Stop)
 
 Un hook Devin CLI `Stop` (`.devin/hooks.v1.json` → `.devin/hooks/relance.mjs`) relance la session quand Devin s'arrête.
-Il lit `docs/coordination/FILE_ATTENTE.md` : `- [ ]` = lot en attente, `- [x]` = fait, `- [!]` = bloqué (décision humaine requise).
+Il lit `docs/coordination/FILE_ATTENTE.md` (archivé le 2026-12-15 avec `docs/coordination/` : sans ce fichier, aucune relance) : `- [ ]` = lot en attente, `- [x]` = fait, `- [!]` = bloqué (décision humaine requise).
 La relance est limitée à 5 passages par session (env `DEVIN_RELANCE_MAX`), compteur dans `.git/devin-local/relance/<session_id>.count`.
 Elle s'interrompt aussi dès qu'une ligne `- [!]` existe, ou si le fichier `.git/devin-local/relance/STOP` existe (coupe-circuit manuel).
-Avant d'ouvrir un lot : consigner le lot clos dans `SUIVI_LOCAL.md`, cocher sa ligne `- [x]`, appliquer `docs/chantiers/controle/PROCEDURE.md`.
+Avant d'ouvrir un lot : consigner le lot clos dans `SUIVI_LOCAL.md` et cocher sa ligne `- [x]`.
 
 ## Restitution
 
