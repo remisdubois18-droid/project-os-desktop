@@ -16,7 +16,8 @@
  * sort jamais du registre (`spec` va tel quel à `send`) ; une trace ne garde que le texte fixe `kept`, jamais le message
  * du fournisseur, la question ni la réponse.
  *
- * Données choisies par l'administrateur (tranche T15) : pour l'assistant Projet, les classes cochées dans le réglage
+ * Données choisies par l'administrateur (tranche T15) : pour l'assistant Projet (et « Tous les projets », D-354, qui n'en
+ * reprend que les textes longs et les montants), les classes cochées dans le réglage
  * (`data-classes.ts`) sont lues à chaque aperçu et à chaque envoi ; une classe cochée que l'accord de la connexion ne
  * couvre pas refuse la demande avant toute lecture de donnée et avant tout réseau ; les classes entrent dans l'empreinte
  * (un réglage changé depuis l'aperçu refuse l'envoi) ; le réglage, l'accord général et l'accord par classe sont **relus
@@ -71,6 +72,10 @@ const projectIdOf = (p: AskInput): string | null => ('projectId' in p ? p.projec
  * textes longs et montants seulement si leurs classes sont cochées et couvertes par l'accord de la connexion).
  */
 const usesClasses = (assistant: string): boolean => assistant === DATA_CLASS_ASSISTANT || assistant === 'portfolio';
+/** Classes du réglage qui concernent cet assistant : toutes pour le Projet ; textes longs et montants pour « Tous les projets » (aucun champ personne n'y part). */
+const PORTFOLIO_CLASSES: readonly DataClassKey[] = ['project.long-text', 'project.amounts'];
+const classesFor = (assistant: string, setting: readonly DataClassKey[]): DataClassKey[] =>
+  !usesClasses(assistant) ? [] : assistant === 'portfolio' ? setting.filter((k) => PORTFOLIO_CLASSES.includes(k)) : [...setting];
 type AskRunFilter = { projectId?: string | undefined; configId?: string | undefined; assistant?: string | undefined };
 
 /** Ligne de `provider_runs` d'une demande, avec le libellé de sa connexion. */
@@ -178,7 +183,7 @@ export class AskService {
     else checkPreviewConsent(conn.consent, { assistant: p.assistant, task: p.task });
     // Classes cochées par l'administrateur (T15), pour le seul assistant Projet : l'accord de la connexion doit les
     // couvrir toutes, avant toute lecture de donnée ; sinon refus (jamais un envoi réduit en silence).
-    const classes = usesClasses(p.assistant) ? this.dataClasses.setting().classes : [];
+    const classes = classesFor(p.assistant, this.dataClasses.setting().classes);
     this.dataClasses.check(accordTarget(conn), classes);
     const context = await contextBuilder(p.assistant).build(p, this.call as unknown as ContextCall, { ...(token ? { token } : {}), classes, today: toIsoDate(new Date(this.session.clockNow())) });
     // Masquage avant l'envoi (chantier IA-ANON, étape 1) : pour une connexion hors du poste, le texte entier (données et
@@ -273,7 +278,7 @@ export class AskService {
       const fresh = this.ledger.connection(conn.configId);
       checkConsent(fresh.consent, { assistant: p.assistant, task: p.task });
       const sentClasses = context.classes ?? [];
-      if (!this.ledger.unchanged(conn) || !sameClasses(this.dataClasses.setting().classes, sentClasses)) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
+      if (!this.ledger.unchanged(conn) || !sameClasses(classesFor(p.assistant, this.dataClasses.setting().classes), sentClasses)) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
       this.dataClasses.check(accordTarget(fresh), sentClasses);
     }
 
