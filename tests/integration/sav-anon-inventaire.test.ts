@@ -208,6 +208,8 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     attachment_size: SHA,
     attachment_sha256: SHA,
     meeting_id: ID,
+    // US-021 (D-353) : message ou invitation.
+    kind: ETAT,
   },
   people: {
     id: ID,
