@@ -21,6 +21,7 @@
  */
 import { useState } from 'react';
 import { isDecisionListView } from '../../../core/decisions';
+import { registerHolderOf } from '../../../core/ui/register-views';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
@@ -143,7 +144,14 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   // `decision` seuls) fait double emploi et n'est plus proposée ; le registre crée et ouvre aussi ces éléments.
   const modules = copy ? [] : input.moduleTabs;
   const register = modules.some((t) => t.key === 'decisions');
-  const views = (copy ? def.views.filter((v) => v.kind !== 'kanban') : def.views).filter((v) => !(register && isDecisionListView(def, v)));
+  // D-363 : une vue liste des seules réunions (ou des seuls marchés) devient un onglet interne de l'écran « Réunions » (ou « Marchés et
+  // achats ») quand cet écran est là ; sans lui, elle reste une rubrique.
+  const moduleKeys = new Set(modules.map((t) => t.key));
+  const absorbed = (v: ViewDef) => {
+    const holder = registerHolderOf(def, v);
+    return holder !== null && moduleKeys.has(holder);
+  };
+  const views = (copy ? def.views.filter((v) => v.kind !== 'kanban') : def.views).filter((v) => !(register && isDecisionListView(def, v)) && !absorbed(v));
   const viewTabs = (nature: ViewNature) => views.filter((v) => viewNature(def, v) === nature).map((v) => ({ key: `view:${v.key}`, label: v.label }));
   const moduleTab = (key: string) => modules.find((t) => t.key === key);
   const pushModules = (family: ProjectNavFamily, keys: readonly string[]) => {

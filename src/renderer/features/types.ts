@@ -59,6 +59,8 @@ export interface TabOpening {
   reportId?: string;
   /** D-332 : repère de la ligne à montrer à l'arrivée (décision de jalon ouverte depuis le registre des décisions, `useAnchorFocus`). */
   anchor?: string;
+  /** D-363 : vue liste de la méthode reprise par l'écran du module (« Registre des réunions »…), à montrer à l'arrivée. */
+  view?: string;
 }
 
 /** D-274 (demande 5 de BAO-14) : demande d'ouverture de la fenêtre de génération (modèle choisi d'avance, listes restreintes). */
