@@ -3383,6 +3383,22 @@ export class DocumentService {
     return { version: v.version, fileName: v.fileName, paragraphs };
   }
 
+  /**
+   * D-345 : contrôles de `generate` pour un nouveau document, sans rien écrire (lecture d'une liste avant un lot) : modèle non
+   * archivé, rattaché, publié et servant la méthode du projet ; projet modifiable. Rend la dernière version publiée.
+   */
+  checkNewGeneration(projectId: string, templateId: string): { name: string; version: number; slots: TemplateSlot[]; bindings: Binding[] } {
+    const t = this.templateRow(templateId);
+    if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le pour l’utiliser de nouveau.');
+    this.requireAssociation(t, 'générer un document');
+    const tv = this.templateVersions(t.id).filter((v) => v.status === 'published').pop();
+    if (!tv) throw new PosError('VALIDATION', `Le modèle « ${t.name} » n’a aucune version publiée.`);
+    const project = this.s.projects.get(projectId);
+    this.s.projects.assertWritable(project);
+    if (!this.serving(t, project)) throw new PosError('VALIDATION', `Le modèle « ${t.name} » est rattaché à une autre méthode que celle du projet.`);
+    return { name: t.name, version: Number(tv.version), slots: parseJson<TemplateSlot[]>(tv.slots, []), bindings: parseJson<Binding[]>(tv.bindings, []) };
+  }
+
   generate(p: {
     projectId: string;
     templateId: string;
@@ -3493,7 +3509,7 @@ export class DocumentService {
           merge = last ? storedMerge(parseJson<Record<string, unknown> | null>(last.report, null)) : null;
         }
         const linked = buildRenderModel(bindings, ctx);
-        const built = merge ? applyMergedValues(linked, slots, merge) : linked;
+        const built = merge ? applyMergedValues(linked, slots, merge, bindings) : linked;
         // UC08-REGEN : création (document créé dans cette transaction, annulé avec elle) ou régénération dont les
         // sources n'ont pas été résolues avant la conservation — avant le premier fichier écrit.
         if (!readsChecked) this.assertReadsEveryUsedItem(bindings, ctx);
@@ -3539,7 +3555,7 @@ export class DocumentService {
           templateVersionId: tv.id,
           bindings,
           referenceValues: built.values,
-          report: kept || mergedSlots.length ? ({ ...report, ...(kept ? { [RESTRICTION_REPORT_KEY]: kept } : {}), ...(mergedSlots.length ? { [MERGE_REPORT_KEY]: merge } : {}) } as GenerationReport) : report,
+          report: kept || merge ? ({ ...report, ...(kept ? { [RESTRICTION_REPORT_KEY]: kept } : {}), ...(merge ? { [MERGE_REPORT_KEY]: merge } : {}) } as GenerationReport) : report,
           text: readBack.text,
           state: item.state,
           note: null,
@@ -3572,8 +3588,14 @@ export class DocumentService {
         }
         // D4 (BAO-13, D-274 réponse 6) : totaux demandés par le modèle et non repris pour ce compte (droit du compte, jamais l'existence d'une ligne).
         const budgetUnread = bindings.some((b) => b.kind === 'scalar' && parseDerivedSource(b.source)?.scope === 'budget') && ctx.budget?.() === null;
-        return { documentId: item.id, versionId, report, budgetUnread };
+        // D-345 : dossier du document créé, retiré si le lot qui l'a créé est annulé (la ligne disparaît avec la base).
+        const createdDir = creating ? dirname(this.abs(details.working_path)) : null;
+        return { documentId: item.id, versionId, report, budgetUnread, createdDir };
       });
+      if (result.createdDir) {
+        const dir = result.createdDir;
+        this.s.onBatchAbort(() => rmSync(dir, { recursive: true, force: true }));
+      }
       const document = this.get(result.documentId);
       // Phrase dite au seul compte qui génère : sur une copie du compte rendu de la réponse, jamais dans le compte rendu rangé (`plans[].report`).
       const report = result.budgetUnread ? { ...result.report, notices: [...(result.report.notices ?? []), 'Totaux du budget non repris : votre compte ne lit pas tout le budget du projet.'] } : result.report;
@@ -5661,7 +5683,9 @@ export class DocumentService {
       else {
         divergences = report.divergences;
         const base = rows.filter((r) => r.source === 'generated' && Number(r.version) <= Number(row.version)).pop();
-        sourceBindings = parseJson<Binding[]>(base?.bindings ?? null, []);
+        // D-345 : un emplacement rempli par une ligne de liste ne porte pas la donnée du projet : jamais « déjà identique ».
+        const merged = storedMerge(parseJson<Record<string, unknown> | null>(base?.report ?? null, null));
+        sourceBindings = parseJson<Binding[]>(base?.bindings ?? null, []).filter((b) => !(merged && b.slot in merged.values));
       }
     }
     const slots = planSlots({ targetBindings: bindings, sourceBindings, divergences, availability });

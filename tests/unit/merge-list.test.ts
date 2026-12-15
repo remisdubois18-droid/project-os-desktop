@@ -61,6 +61,10 @@ describe('applyMergedValues', () => {
     expect(out.model.scalars.inconnu).toBeUndefined();
     expect(out.values).toEqual({});
     expect(out.missing).toEqual([{ slot: 'Ville', rowKey: null, column: null, label: 'Ville (liste « l.xlsx », ligne 3)', reason: MERGE_EMPTY_REASON }]);
+    // Cellule vide d'une colonne qui remplace une donnée reliée : la donnée du projet est gardée.
+    const kept = applyMergedValues(built, slots, { list: 'l.xlsx', line: 4, values: { projet: '' } }, bindings);
+    expect(kept.model.scalars.projet!.text).toBe('Refonte');
+    expect(kept.values.projet).toBeDefined();
     // Le modèle d'origine n'est pas modifié.
     expect(built.model.scalars.Nom!.text).toBeNull();
   });
@@ -85,10 +89,9 @@ describe('source « Colonne de la liste »', () => {
 
 describe('contrat', () => {
   const ok = { projectId: 'p1', templateId: 't1', title: 'T', merge: { list: 'l.xlsx', line: 2, values: { Nom: 'x' } } };
-  it('nom de fichier seulement, au moins une valeur, nom d’emplacement valide', () => {
+  it('nom de fichier seulement, nom d’emplacement valide', () => {
     expect(documentsMergeParams['documents.generateMerged'].safeParse(ok).success).toBe(true);
     expect(documentsMergeParams['documents.generateMerged'].safeParse({ ...ok, merge: { ...ok.merge, list: '/tmp/l.xlsx' } }).success).toBe(false);
-    expect(documentsMergeParams['documents.generateMerged'].safeParse({ ...ok, merge: { ...ok.merge, values: {} } }).success).toBe(false);
     expect(documentsMergeParams['documents.generateMerged'].safeParse({ ...ok, merge: { ...ok.merge, values: { '1abc': 'x' } } }).success).toBe(false);
   });
 });

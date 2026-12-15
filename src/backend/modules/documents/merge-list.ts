@@ -11,10 +11,10 @@ import { statSync, readFileSync } from 'node:fs';
 import { basename, extname } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import type { ApiParsedParams } from '../../../core/contracts/api';
-import { MERGE_LIST_EXTENSIONS, MERGE_MAX_ROWS, type DocumentsMergeApi, type MergeList } from '../../../core/contracts/api/documents-merge';
+import { MERGE_LIST_EXTENSIONS, MERGE_MAX_ROWS, MERGE_MAX_SLOTS, MERGE_VALUE_MAX, type DocumentsMergeApi, type MergeList } from '../../../core/contracts/api/documents-merge';
 import { IMPORT_MAX_BYTES, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
 import { detectDelimiter, parseCsv, tableFromRecords, type CsvParseResult } from '../../../core/imports/csv';
-import { decodeBytes } from '../../../core/imports/encoding';
+import { decodeBytes, hasNulBytes } from '../../../core/imports/encoding';
 import { dateStyles, readSheet, sharedStrings, workbookSheets } from '../../../core/imports/xlsx';
 import { readOdsSheets } from '../../../core/spreadsheets/ods';
 import { parseXml } from '../../../core/documents/xml';
@@ -53,7 +53,12 @@ export function readListRecords(sourcePath: string, sheet: string | undefined): 
   }
   if (size > IMPORT_MAX_BYTES) throw new PosError('VALIDATION', `La liste dépasse la taille maximale de ${IMPORT_MAX_BYTES / 1024 / 1024} Mo.`);
   if (ext === '.csv' || ext === '.txt') {
-    const decoded = decodeBytes(new Uint8Array(readFileSync(sourcePath)));
+    const bytes = new Uint8Array(readFileSync(sourcePath));
+    const decoded = decodeBytes(bytes);
+    // Même refus que l'import : un fichier binaire renommé n'est pas lu comme du texte.
+    if (!decoded.encoding.startsWith('utf-16') && hasNulBytes(bytes)) {
+      throw new PosError('VALIDATION', 'Ce fichier ne ressemble pas à du texte ordinaire (peut-être un autre format). Ouvrez-le dans votre tableur, puis enregistrez-le en « CSV UTF-8 ».');
+    }
     if (sheet !== undefined) throw new PosError('VALIDATION', 'Le choix d’une feuille ne s’applique qu’à un classeur.');
     const problems = decoded.text.includes('�') ? ['Des caractères sont illisibles : enregistrez la liste en « CSV UTF-8 » depuis votre tableur.'] : [];
     return { parsed: parseCsv(decoded.text, detectDelimiter(decoded.text).delimiter, { maxRecords: MAX_RECORDS }), sheets: [], sheet: null, problems };
@@ -77,10 +82,12 @@ export function readListRecords(sourcePath: string, sheet: string | undefined): 
     };
     try {
       if (ext === '.ods') {
+        // Toutes les feuilles sont lues (borne commune de cellules de `readOdsSheets`) ; la liste est la feuille choisie.
         const sheets = readOdsSheets(parseXml(part('content.xml')!));
         const chosen = chooseSheet(sheets, sheet);
+        const over = chosen.result.records.length > MAX_RECORDS;
         const records = chosen.result.records.slice(0, MAX_RECORDS);
-        return { parsed: { ...chosen.result, records }, sheets: sheets.map((s) => s.name), sheet: chosen.name, problems: [] };
+        return { parsed: { ...chosen.result, records, ...(over ? { truncated: true as const } : {}) }, sheets: sheets.map((s) => s.name), sheet: chosen.name, problems: [] };
       }
       const { sheets, date1904 } = workbookSheets(part('xl/workbook.xml')!, part('xl/_rels/workbook.xml.rels')!);
       const chosen = chooseSheet(sheets, sheet);
@@ -99,25 +106,32 @@ export function readListRecords(sourcePath: string, sheet: string | undefined): 
 
 /** Liste lue et rapprochée de la dernière version publiée du modèle. */
 export function readMergeList(documents: DocumentService, p: ApiParsedParams<'documents.readMergeList'>): MergeList {
-  const template = documents.getTemplate(p.templateId);
-  const published = template.versions.filter((v) => v.status === 'published').sort((a, b) => a.version - b.version);
-  const tv = published[published.length - 1];
-  if (!tv) throw new PosError('VALIDATION', `Le modèle « ${template.name} » n’a aucune version publiée.`);
+  // Mêmes contrôles que la génération, avant tout lot : un refus prévisible est dit ici, jamais au milieu des lignes.
+  const tv = documents.checkNewGeneration(p.projectId, p.templateId);
   const read = readListRecords(p.sourcePath, p.sheet);
   const table = tableFromRecords(read.parsed);
   if (table.headers.length === 0) throw new PosError('VALIDATION', 'La liste est vide : la première ligne doit donner les noms des colonnes, puis une ligne par document.');
-  const tooMany = table.rows.length > MERGE_MAX_ROWS || (read.parsed.truncated && !read.parsed.blankTail);
-  if (tooMany) throw new PosError('VALIDATION', `La liste compte plus de ${MERGE_MAX_ROWS} lignes : la limite est de ${MERGE_MAX_ROWS} documents par génération. Découpez la liste.`);
+  if (table.rows.length > MERGE_MAX_ROWS) throw new PosError('VALIDATION', `La liste compte plus de ${MERGE_MAX_ROWS} lignes : la limite est de ${MERGE_MAX_ROWS} documents par génération. Découpez la liste.`);
+  if (read.parsed.truncated && !read.parsed.blankTail) {
+    throw new PosError('VALIDATION', `La feuille compte plus de ${MAX_RECORDS} lignes écrites (vides ou mises en forme comprises) avec des valeurs au-delà : retirez la mise en forme ou les valeurs sous le tableau, ou copiez le tableau dans un nouveau classeur.`);
+  }
   if (table.rows.length === 0) throw new PosError('VALIDATION', 'La liste ne contient aucune ligne sous les noms des colonnes.');
-  const problems = [...read.problems, ...table.issues.map((i) => `Ligne ${i.line} : ${i.message}`), ...table.rows.filter((r) => r.issue).map((r) => `Ligne ${r.line} : ${r.issue}`)];
+  const plan = planMerge(table.headers, tv.slots, tv.bindings);
+  if (plan.matches.length > MERGE_MAX_SLOTS) throw new PosError('VALIDATION', `Plus de ${MERGE_MAX_SLOTS} colonnes remplissent un champ du modèle : la limite est de ${MERGE_MAX_SLOTS}.`);
+  // Une valeur n'est jamais coupée : une cellule utilisée trop longue est refusée avant le lot.
+  for (const r of table.rows) {
+    const long = plan.matches.find((m) => (r.cells[m.index] ?? '').length > MERGE_VALUE_MAX);
+    if (long) throw new PosError('VALIDATION', `Ligne ${r.line}, colonne « ${long.column} » : plus de ${MERGE_VALUE_MAX} signes. Raccourcissez la valeur dans le tableur.`);
+  }
+  const problems = [...read.problems, ...table.issues.map((i) => i.message), ...table.rows.flatMap((r) => (r.issue ? [r.issue] : []))];
   return {
     fileName: basename(p.sourcePath),
     sheets: read.sheets,
     sheet: read.sheet,
     headers: table.headers,
     rows: table.rows.map((r) => ({ line: r.line, cells: r.cells })),
-    plan: planMerge(table.headers, tv.slots, tv.bindings),
-    template: { name: template.name, version: tv.version },
+    plan,
+    template: { name: tv.name, version: tv.version },
     problems,
   };
 }

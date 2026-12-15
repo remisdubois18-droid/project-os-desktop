@@ -68,7 +68,7 @@ export const documentsMergeParams = {
       line: z.number().int().min(1).max(10_000_000),
       values: z
         .record(slotName, z.string().max(MERGE_VALUE_MAX))
-        .refine((v) => Object.keys(v).length >= 1 && Object.keys(v).length <= MERGE_MAX_SLOTS, `Une ligne remplit de 1 à ${MERGE_MAX_SLOTS} emplacements.`),
+        .refine((v) => Object.keys(v).length <= MERGE_MAX_SLOTS, `Une ligne remplit ${MERGE_MAX_SLOTS} emplacements au plus.`),
     }),
   }),
 };
