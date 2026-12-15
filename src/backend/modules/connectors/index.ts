@@ -15,7 +15,8 @@ import { connectorsMigrations } from './migrations';
 import { MailService } from './mail-service';
 import { M365_STATION_EVENT_KINDS, microsoftHandlers, ports } from './microsoft/handlers';
 import type { MinutesPiecePorts } from './minutes-piece';
-import { connectorCatalog, ConnectorService } from './service';
+import { connectorCatalog } from './service-support';
+import { ConnectorService } from './service';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 const service = (s: WorkspaceSession, secrets: SecretStore) => s.service('connectors', (x) => new ConnectorService(x, secrets));
