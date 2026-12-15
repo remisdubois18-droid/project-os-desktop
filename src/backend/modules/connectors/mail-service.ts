@@ -22,6 +22,10 @@
  *   sont refusées. Sans identifiant d'envoi (relais ouvert à ce poste), aucun mot de passe n'est demandé.
  * - **Réunion de l'envoi** (tranche envois, L2bis-E7) : la trace garde la réunion de l'envoi (`meeting_id`,
  *   `connectors.0011`), réussi ou en échec, avec ou sans pièce.
+ * - **Invitation** (audit du 2026-12-11, INT-04, US-021, D-353) : le message peut porter une invitation iCalendar
+ *   (`text/calendar; method=REQUEST`, `invitation-ics.ts`) au lieu d'une pièce jointe ; les destinataires sont les
+ *   invités, l'expéditeur l'organisateur. Identifiant de l'événement stable par compte et réunion (un nouvel envoi met à
+ *   jour l'événement reçu), révision croissante sans rien garder. La trace dit sa nature (`kind`, `connectors.0012`).
  */
 import type { MailAccount, MailListing, MailProposalResult, MailSendPreview, MailSendTrace, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
@@ -34,7 +38,10 @@ import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from '../core/errors';
-import { OUTCOME_UNKNOWN, buildMessage, buildMessageWithAttachment, imapList, imapProbe, mailServerProblems, secretForms, smtpProbe, smtpSend, validAddress, type MailServer, type OutgoingMail } from './mail-wire';
+import { OUTCOME_UNKNOWN, imapList, imapProbe, mailServerProblems, secretForms, smtpProbe, smtpSend, validAddress, messageOf, type MailServer, type OutgoingMail } from './mail-wire';
+import { invitationIcs, invitationSequence } from '../../../core/connectors/invitation-ics';
+import { invitationProblems } from '../../../core/connectors/microsoft/invitation';
+import { isKnownTimeZone } from '../../../core/connectors/ics';
 import { plural } from '../../../core/domain/text';
 import { mailNeedsSecret } from '../../../core/connectors/send-choice';
 import { MINUTES_CONTENT_TYPES, minutesPiece, type MinutesPiecePorts, type Piece } from './minutes-piece';
@@ -88,7 +95,18 @@ interface SendRow {
   attachment_sha256: string | null;
   /** Réunion de l'envoi (tranche envois, `connectors.0011`) : `NULL` sans réunion et pour les lignes d'avant. */
   meeting_id: string | null;
+  /** Nature de l'envoi (US-021, `connectors.0012`) : `mail` pour les lignes d'avant. */
+  kind: 'mail' | 'invitation';
 }
+
+/** Invitation demandée avec l'envoi (US-021, D-353). */
+interface InvitationAsk {
+  start: string;
+  end: string;
+  timeZone: string;
+  location?: string | undefined;
+}
+type SendAsk = { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; format: 'docx' | 'html' } | undefined; invitation?: InvitationAsk | undefined };
 
 /** Origine à laquelle le mot de passe est lié ; `-` pour le serveur absent (boîte d'un compte d'envoi seul, ou envoi). */
 const originOf = (imap: ImapConfig | null, smtp: SmtpConfig | null) => `mail:${imap ? `${imap.host}:${imap.port}` : '-'}|${smtp ? `${smtp.host}:${smtp.port}` : '-'}`;
@@ -336,7 +354,7 @@ export class MailService {
     return { proposalId, key: p.key };
   }
 
-  private outgoing(r: AccountRow, p: { to: string[]; subject: string; body: string }, stamp: { date: string; messageId: string; boundary: string }, piece: Piece | null = null): { smtp: SmtpConfig; mail: OutgoingMail } {
+  private outgoing(r: AccountRow, p: { to: string[]; subject: string; body: string; meetingId?: string | undefined; invitation?: InvitationAsk | undefined }, stamp: { date: string; messageId: string; boundary: string }, piece: Piece | null = null): { smtp: SmtpConfig; mail: OutgoingMail } {
     const smtp = this.smtpOf(r);
     if (!smtp) throw new PosError('VALIDATION', 'Ce compte n’a pas de serveur d’envoi (SMTP).');
     const to = p.to.map((x) => x.trim());
@@ -345,13 +363,28 @@ export class MailService {
     if (/[\r\n]/.test(p.subject)) throw new PosError('VALIDATION', 'Objet invalide (retour à la ligne) : rien n’a été envoyé.');
     // Avec une pièce : `multipart/mixed` (texte, puis la pièce), frontière tirée du même cachet (stable dans la minute).
     const joined = piece ? { attachment: { fileName: piece.info.fileName, contentType: MINUTES_CONTENT_TYPES[piece.info.format], content: piece.content }, boundary: stamp.boundary } : {};
-    return { smtp, mail: { from: smtp.from, to, subject: p.subject.trim(), body: p.body, date: stamp.date, messageId: stamp.messageId, ...joined } };
+    const calendar = p.invitation ? { calendar: this.calendarOf(r, smtp, { ...p, to }, p.invitation, stamp.date), boundary: stamp.boundary } : {};
+    return { smtp, mail: { from: smtp.from, to, subject: p.subject.trim(), body: p.body, date: stamp.date, messageId: stamp.messageId, ...joined, ...calendar } };
   }
 
-  private stampOf(r: AccountRow, p: { to: string[]; subject: string; body: string }, piece: Piece | null = null): { date: string; messageId: string; boundary: string } {
+  /**
+   * Invitation iCalendar (US-021, D-353) : mêmes contrôles que l'invitation Outlook (`invitationProblems` : objet, heures,
+   * fin après le début, invités valides et sans doublon), fuseau connu de ce poste. Identifiant de l'événement stable
+   * pour ce compte et cette réunion : un nouvel envoi met à jour l'événement déjà reçu au lieu d'en créer un second.
+   */
+  private calendarOf(r: AccountRow, smtp: SmtpConfig, p: { to: string[]; subject: string; body: string; meetingId?: string | undefined }, inv: InvitationAsk, minute: string): string {
+    const problems = invitationProblems({ subject: p.subject, body: p.body, start: inv.start, end: inv.end, timeZone: inv.timeZone, location: inv.location ?? '', attendees: p.to });
+    if (!problems.length && !isKnownTimeZone(inv.timeZone)) problems.push('Fuseau horaire inconnu de ce poste.');
+    if (problems.length) throw new PosError('VALIDATION', `${problems.join(' ')} Rien n’a été envoyé.`);
+    const domain = (smtp.from.split('@')[1] ?? 'project-os.local').replace(/[^A-Za-z0-9.-]/g, '');
+    const uid = `pos-${checksumOf({ account: r.id, meeting: p.meetingId ?? null, subject: p.meetingId ? null : p.subject.trim(), start: p.meetingId ? null : inv.start }).slice(0, 32)}@${domain}`;
+    return invitationIcs({ uid, sequence: invitationSequence(minute), stamp: minute, organizer: smtp.from, attendees: p.to, subject: p.subject, body: p.body, start: inv.start, end: inv.end, timeZone: inv.timeZone, location: inv.location ?? '' });
+  }
+
+  private stampOf(r: AccountRow, p: { to: string[]; subject: string; body: string; invitation?: InvitationAsk | undefined }, piece: Piece | null = null): { date: string; messageId: string; boundary: string } {
     // Horodatage et identifiant stables pour un même contenu dans la minute : l'aperçu et l'envoi remettent le même message.
     const minute = this.s.now().slice(0, 16) + ':00.000Z';
-    const h = checksumOf({ a: r.id, to: p.to, s: p.subject, b: sha256(new TextEncoder().encode(p.body)), minute, ...(piece ? { piece: piece.info.sha256 } : {}) }).slice(0, 24);
+    const h = checksumOf({ a: r.id, to: p.to, s: p.subject, b: sha256(new TextEncoder().encode(p.body)), minute, ...(piece ? { piece: piece.info.sha256 } : {}), ...(p.invitation ? { invitation: p.invitation } : {}) }).slice(0, 24);
     const domain = (this.smtpOf(r)?.from.split('@')[1] ?? 'project-os.local').replace(/[^A-Za-z0-9.-]/g, '');
     return { date: minute, messageId: `<${h}@${domain}>`, boundary: `=_ProjectOS_${h}` };
   }
@@ -361,8 +394,9 @@ export class MailService {
    * **projet du compte** (contrôle sans lecture par l'API, même phrase pour une réunion inconnue) ; puis seulement la
    * pièce, lue avec les droits du compte de l'appel (`minutes-piece.ts`). Le message montré est celui qui sera remis.
    */
-  private async prepared(p: { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; format: 'docx' | 'html' } | undefined }): Promise<{ preview: MailSendPreview; ready: { smtp: SmtpConfig; mail: OutgoingMail; piece: Piece | null } }> {
+  private async prepared(p: SendAsk): Promise<{ preview: MailSendPreview; ready: { smtp: SmtpConfig; mail: OutgoingMail; piece: Piece | null } }> {
     const r = this.active(p.id);
+    if (p.invitation && p.minutes) throw new PosError('VALIDATION', 'Une invitation ne porte pas de compte rendu en pièce jointe : envoyez-les séparément. Rien n’a été envoyé.');
     const plain = this.outgoing(r, p, this.stampOf(r, p));
     if (p.meetingId) {
       let project: string | null = null;
@@ -375,7 +409,7 @@ export class MailService {
     }
     const piece = p.minutes ? await minutesPiece(this.ports, p.meetingId, p.minutes) : null;
     const { smtp, mail } = piece ? this.outgoing(r, p, this.stampOf(r, p, piece), piece) : plain;
-    const message = mail.attachment ? buildMessageWithAttachment(mail, mail.attachment, mail.boundary ?? '') : buildMessage(mail);
+    const message = messageOf(mail);
     const preview: MailSendPreview = {
       destination: `${smtp.host}:${smtp.port}`,
       from: mail.from,
@@ -398,11 +432,11 @@ export class MailService {
     return { preview, ready: { smtp, mail, piece } };
   }
 
-  async previewSend(p: { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; format: 'docx' | 'html' } | undefined }): Promise<MailSendPreview> {
+  async previewSend(p: SendAsk): Promise<MailSendPreview> {
     return (await this.prepared(p)).preview;
   }
 
-  async send(p: { id: string; to: string[]; subject: string; body: string; meetingId?: string | undefined; minutes?: { version: number; format: 'docx' | 'html' } | undefined; fingerprint: string; consent: true }): Promise<MailSendTrace> {
+  async send(p: SendAsk & { fingerprint: string; consent: true }): Promise<MailSendTrace> {
     const { preview, ready } = await this.prepared(p);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', 'Le message ou le compte a changé depuis l’aperçu (ou l’aperçu date de plus d’une minute) : revoyez l’aperçu. Rien n’a été envoyé.');
     const held = RESERVED.get(p.fingerprint);
@@ -463,23 +497,25 @@ export class MailService {
     const base = { id, account_id: r.id, at: this.s.now(), by_name: this.s.actor.name, recipients: JSON.stringify(mail.to), subject: mail.subject, body_sha256: sha256(new TextEncoder().encode(p.body)), size: preview.size };
     // Pièce de l'envoi (BAO-9-D11) : nom, taille et empreinte du fichier joint, jamais son contenu ; `NULL` sans pièce.
     // Réunion de l'envoi (tranche envois, L2bis-E7) : contrôlée par `prepared` (réunion du projet du compte), avec ou sans pièce.
-    const joined = { attachment_name: piece?.info.fileName ?? null, attachment_size: piece?.info.size ?? null, attachment_sha256: piece?.info.sha256 ?? null, meeting_id: p.meetingId ?? null };
+    const joined = { attachment_name: piece?.info.fileName ?? null, attachment_size: piece?.info.size ?? null, attachment_sha256: piece?.info.sha256 ?? null, meeting_id: p.meetingId ?? null, kind: mail.calendar !== undefined ? 'invitation' : 'mail' };
+    const invitation = mail.calendar !== undefined;
     const INSERT_SEND =
-      'INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error, attachment_name, attachment_size, attachment_sha256, meeting_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+      'INSERT INTO connector_mail_sends (id, account_id, at, by_name, recipients, subject, body_sha256, size, outcome, error, attachment_name, attachment_size, attachment_sha256, meeting_id, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
     try {
       await smtpSend(smtp, secret, mail);
     } catch (e) {
       const error = this.scrub(r.id, errorMessages(e).join(' '));
       this.s.tx(() => {
         this.s.db.run(INSERT_SEND, ...Object.values({ ...base, outcome: 'failed', error, ...joined }));
-        this.record(r, 'send_failed', `Envoi « ${mail.subject} » à ${plural(mail.to.length, 'destinataire', 'destinataires')} : échec (${error})`, { sendId: id });
+        this.record(r, 'send_failed', `${invitation ? 'Invitation' : 'Envoi'} « ${mail.subject} » à ${plural(mail.to.length, 'destinataire', 'destinataires')} : échec (${error})`, { sendId: id });
       });
       throw new PosError(PosError.is(e) ? e.code : 'CONFLICT', error);
     }
     this.s.tx(() => {
       this.s.db.run(INSERT_SEND, ...Object.values({ ...base, outcome: 'sent', error: null, ...joined }));
-      this.record(r, 'sent', `Message « ${mail.subject} » envoyé à ${mail.to.join(', ')} par ${smtp.host} (accord explicite ; texte non conservé)`, {
+      this.record(r, 'sent', `${invitation ? 'Invitation' : 'Message'} « ${mail.subject} » envoyé${invitation ? 'e' : ''} à ${mail.to.join(', ')} par ${smtp.host} (accord explicite ; texte non conservé)`, {
         sendId: id,
+        ...(invitation ? { kind: 'invitation' } : {}),
         // BAO-9, étape 2 : la pièce jointe (nom, version, format, empreinte) et sa réunion ; jamais son contenu.
         // Tranche envois : la réunion de l'envoi, avec ou sans pièce (comme la trace).
         ...(p.meetingId ? { meetingId: p.meetingId } : piece ? { meetingId: null } : {}),
@@ -493,6 +529,6 @@ export class MailService {
     this.row(id);
     return this.s.db
       .all<SendRow>('SELECT * FROM connector_mail_sends WHERE account_id = ? ORDER BY at DESC, id DESC', id)
-      .map((x) => ({ id: x.id, accountId: x.account_id, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error, attachment: x.attachment_name ? { fileName: x.attachment_name, size: Number(x.attachment_size ?? 0), sha256: x.attachment_sha256 ?? '' } : null, meetingId: x.meeting_id ?? null }));
+      .map((x) => ({ id: x.id, accountId: x.account_id, at: x.at, by: x.by_name, recipients: parseJson<string[]>(x.recipients, []), subject: x.subject, bodySha256: x.body_sha256, size: Number(x.size), outcome: x.outcome, error: x.error, attachment: x.attachment_name ? { fileName: x.attachment_name, size: Number(x.attachment_size ?? 0), sha256: x.attachment_sha256 ?? '' } : null, meetingId: x.meeting_id ?? null, kind: x.kind ?? 'mail' }));
   }
 }

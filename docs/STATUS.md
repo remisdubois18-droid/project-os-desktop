@@ -41,7 +41,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-26 | Ouvrir avec un éditeur | vérifié (Linux) avec ouverture système simulée | `fin-b1-editeur.spec.ts`, `documents.spec.ts` |
 | UC-27 | Statut, version, recherche | vérifié (Linux) | `documents-dossier-partage.spec.ts`, `module-data.spec.ts` |
 | UC-28 | Divergence documentaire | vérifié (Linux) pour DOCX, ODT, XLSX et ODS ; présentations : limite dite à l’écran (non prises en charge) | `fin-d-divergence-formats.spec.ts` |
-| UC-29 | Préparer une réunion | vérifié (Linux) | `meetings.spec.ts`, `studio-2.spec.ts`, `meetings-invite.spec.ts` |
+| UC-29 | Préparer une réunion | vérifié (Linux) ; invitation par Outlook ou par la messagerie du projet (D-353) | `meetings.spec.ts`, `studio-2.spec.ts`, `meetings-invite.spec.ts`, `us021-invitation-smtp.spec.ts` |
 | UC-30 | Tenir une réunion | vérifié (Linux) sans audio ; enregistrement et capture du micro intégrés (Linux et Windows hébergé, faux périphérique Chromium ; micro réel non vérifié) | `meetings-public-screen.spec.ts`, `meetings-slides.spec.ts`, `meetings-slide-page.spec.ts` |
 | UC-31 | Transcrire | moteur externe vérifié (Linux, serveur simulé) ; moteur local : parcours vérifié (Linux) avec travailleur factice ; moteur réel sans essai reproductible | `fin-b2-transcription-externe.spec.ts`, `providers.spec.ts`, `fin-b2-transcription-locale.spec.ts` |
 | UC-32 | Compte rendu par type | vérifié (Linux), manuel | `scr-seance-compte-rendu.spec.ts`, `meetings.spec.ts`, `studio-2.spec.ts` |

@@ -355,7 +355,7 @@ export function minutesVersionOf(fileName: string | null | undefined): number | 
 export function meetingSends(meetingId: string, mail: readonly { account: { id: string; label: string }; sends: readonly MailSendTrace[] }[], outlook: readonly M365SendTrace[]): MeetingSend[] {
   const common = (t: MailSendTrace) => ({ id: t.id, at: t.at, by: t.by, recipients: [...t.recipients], subject: t.subject, outcome: t.outcome, error: t.error, attachment: t.attachment?.fileName ?? null, minutesVersion: minutesVersionOf(t.attachment?.fileName) });
   const rows: MeetingSend[] = [
-    ...mail.flatMap(({ account, sends }) => sends.filter((t) => t.meetingId === meetingId).map((t): MeetingSend => ({ ...common(t), route: 'smtp', kind: 'mail', via: `Messagerie du projet — ${account.label}` }))),
+    ...mail.flatMap(({ account, sends }) => sends.filter((t) => t.meetingId === meetingId).map((t): MeetingSend => ({ ...common(t), route: 'smtp', kind: t.kind ?? 'mail', via: `Messagerie du projet — ${account.label}` }))),
     ...outlook.filter((t) => t.meetingId === meetingId).map((t): MeetingSend => ({ ...common(t), route: 'outlook', kind: t.kind, via: 'Outlook' })),
   ];
   return rows.sort((x, y) => (x.at === y.at ? (x.id < y.id ? 1 : x.id > y.id ? -1 : 0) : x.at < y.at ? 1 : -1));
