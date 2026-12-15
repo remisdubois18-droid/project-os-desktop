@@ -4,7 +4,7 @@
  * `descriptors/<id>.ts` par descripteur), une tranche à la fois. Un descripteur n'est offert que si une entrée **activable** du catalogue porte son identifiant
  * et sa version (`descriptor-source.ts` côté service, `source-choice.ts` côté écran).
  */
-export const PROVIDED_DESCRIPTORS: readonly RestSourceDescriptor[] = [REDMINE_DESCRIPTOR, GITLAB_DESCRIPTOR, OPENPROJECT_DESCRIPTOR, AZURE_DEVOPS_SERVER_DESCRIPTOR, JIRA_DESCRIPTOR, JIRA_JQL_DESCRIPTOR, TRELLO_CARDS_DESCRIPTOR, TRELLO_LISTS_DESCRIPTOR, TRELLO_BOARDS_DESCRIPTOR, GITHUB_DESCRIPTOR];
+export const PROVIDED_DESCRIPTORS: readonly RestSourceDescriptor[] = [REDMINE_DESCRIPTOR, GITLAB_DESCRIPTOR, OPENPROJECT_DESCRIPTOR, AZURE_DEVOPS_SERVER_DESCRIPTOR, JIRA_DESCRIPTOR, JIRA_JQL_DESCRIPTOR, TRELLO_CARDS_DESCRIPTOR, TRELLO_LISTS_DESCRIPTOR, TRELLO_BOARDS_DESCRIPTOR, GITHUB_DESCRIPTOR, GLPI_DESCRIPTOR];
 
 import type { RestSourceDescriptor } from '../descriptor';
 import { REDMINE_DESCRIPTOR } from './redmine';
@@ -17,3 +17,4 @@ import { TRELLO_CARDS_DESCRIPTOR } from './trello-cards';
 import { TRELLO_LISTS_DESCRIPTOR } from './trello-lists';
 import { TRELLO_BOARDS_DESCRIPTOR } from './trello-boards';
 import { GITHUB_DESCRIPTOR } from './github';
+import { GLPI_DESCRIPTOR } from './glpi';
