@@ -1,12 +1,12 @@
 /**
  * « Créer une tâche depuis cette branche » (chantier SCHEMAS, **T2b : ajout de la coordination, retirable**). Bouton du panneau
  * du nœud, pour une branche libre : la personne choisit le type parmi ceux de la méthode ; la suite `runTaskFromBranch` crée la
- * tâche puis enregistre le schéma avec son lien. Les deux opérations ne sont pas atomiques : l'écran le dit avant et après.
+ * tâche puis enregistre le schéma avec son lien, en un seul lot (DATA-01, D-351) : si l'enregistrement échoue, rien n'est écrit.
  * Le droit de créer est lu sans trace (`permissionFor`) : sans lui, l'action n'est pas proposée et aucun appel n'est fait.
  */
 import { useEffect, useState } from 'react';
 import type { DiagramModel } from '../../../core/diagrams';
-import { call } from '../../api/client';
+import { atomicWhy, call, notSavedSentence, runAtomically, withBatch, type Atomic } from '../../api/client';
 import { permissionFor } from '../../components/permissions';
 import { Button, FormField } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -55,14 +55,27 @@ export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, docume
     if (!base) return;
     setBusy(true);
     try {
-      const result = await runTaskFromBranch(call as unknown as BranchCall, { projectId, documentId, baseVersion, model: base, nodeId: selectedId, typeKey });
+      // Lot (DATA-01, D-351) : la tâche et la version du schéma qui la relie, en entier ou pas du tout.
+      const { result: got, rolledBack, why } = await runAtomically(
+        withBatch as unknown as Atomic<BranchCall>,
+        call as unknown as BranchCall,
+        (c) => runTaskFromBranch(c, { projectId, documentId, baseVersion, model: base, nodeId: selectedId, typeKey }),
+        (r) => !!r.item && r.linked,
+      );
+      if (rolledBack && got.failures.length === 0) {
+        announce(notSavedSentence(why ?? 'échec inattendu'));
+        return;
+      }
+      const result = rolledBack ? { ...got, item: null, linked: false, version: null, model: null } : got;
       if (result.item && result.linked && result.model && result.version !== null) saved(result.model, result.version);
       else {
-        // Tâche créée mais schéma non enregistré : la branche est reliée à l'écran (sur la base fondue), la personne peut encore enregistrer.
+        // Sans lot seulement (jamais à l'écran) : tâche créée mais schéma non enregistré, la branche est reliée à l'écran.
         const link = unsavedLink(result, base, selectedId);
         if (link) apply(link.op, link.base);
       }
       announce(taskFromBranchSentence(result));
+    } catch (e) {
+      announce(notSavedSentence(atomicWhy(e)));
     } finally {
       setBusy(false);
     }
@@ -72,8 +85,8 @@ export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, docume
     <details className="diagrams-task-from-branch" data-testid="diagram-task-from-branch">
       <summary className="small">Créer une tâche depuis cette branche</summary>
       <p className="muted small">
-        Deux opérations se suivent : la tâche est créée dans le projet, avec le libellé de la branche pour titre, puis le schéma est enregistré avec son lien{dirty ? ' (et vos changements en cours)' : ''}. Si la seconde échoue, la tâche existe
-        quand même.
+        La tâche est créée dans le projet, avec le libellé de la branche pour titre, et le schéma est enregistré avec son lien{dirty ? ' (et vos changements en cours)' : ''}, en une seule fois : si l’un des deux
+        échoue, rien n’est écrit.
       </p>
       {types.length > 1 && (
         <FormField label="Type de la tâche" htmlFor="diagrams-task-type">

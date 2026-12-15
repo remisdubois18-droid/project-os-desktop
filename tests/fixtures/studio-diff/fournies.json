@@ -35,6 +35,51 @@
       "~ Réglages des modules : modification"
     ]
   },
+  "builtin.simple@1.7.0→1.8.0": {
+    "synthese": "+ 3 nouveaux types d’éléments, + 1 nouvelle vue, ~ 2 vues modifiées, + 3 nouveaux réglages, ~ 2 réglages modifiés",
+    "detail": [
+      "+ Type d’élément « Hypothèse » ajouté",
+      "+ Type d’élément « Problème » ajouté",
+      "+ Type d’élément « Mise en production » ajouté",
+      "+ Vue « Mises en production » ajoutée",
+      "~ Vue « Planning » modifiée : types d’éléments montrés modifiés",
+      "~ Vue « Calendrier » modifiée : types d’éléments montrés modifiés",
+      "+ Statuts de « Suivi des hypothèses » : ajout",
+      "+ Statuts de « Suivi des problèmes » : ajout",
+      "+ Statuts de « Suivi des mises en production » : ajout",
+      "~ Description de la méthode : modification",
+      "~ Réglages des modules : modification"
+    ]
+  },
+  "builtin.simple@1.8.0→1.9.0": {
+    "synthese": "+ 2 nouveaux types d’éléments, + 15 nouveaux champs, − 2 champs supprimés, + 2 nouveaux réglages, ~ 3 réglages modifiés",
+    "detail": [
+      "+ Type d’élément « Partie prenante » ajouté",
+      "+ Type d’élément « Communication prévue » ajouté",
+      "+ Champ « Objectifs » ajouté (Fiche du projet)",
+      "+ Champ « Responsable du projet » ajouté (Fiche du projet)",
+      "+ Champ « Contexte » ajouté (Fiche du projet)",
+      "+ Champ « Besoin » ajouté (Fiche du projet)",
+      "+ Champ « Périmètre » ajouté (Fiche du projet)",
+      "+ Champ « Exclusions » ajouté (Fiche du projet)",
+      "+ Champ « Parties prenantes » ajouté (Fiche du projet)",
+      "+ Champ « Contraintes » ajouté (Fiche du projet)",
+      "+ Champ « Hypothèses » ajouté (Fiche du projet)",
+      "+ Champ « Jalons envisagés » ajouté (Fiche du projet)",
+      "+ Champ « Budget envisagé » ajouté (Fiche du projet)",
+      "+ Champ « Moyens » ajouté (Fiche du projet)",
+      "+ Champ « Organisation » ajouté (Fiche du projet)",
+      "+ Champ « Décisions attendues » ajouté (Fiche du projet)",
+      "+ Champ « Critères de réussite » ajouté (Fiche du projet)",
+      "− Champ « Objectif » supprimé (Fiche du projet)",
+      "− Champ « Responsable du projet » supprimé (Fiche du projet)",
+      "+ Statuts de « Suivi des parties prenantes » : ajout",
+      "+ Statuts de « Suivi du plan de communication » : ajout",
+      "~ Description de la méthode : modification",
+      "~ Mise en page de la fiche du projet : modification",
+      "~ Réglages des modules : modification"
+    ]
+  },
   "builtin.phases@1.0.0→1.3.0": {
     "synthese": "+ 1 nouveau type d’élément, + 1 nouveau réglage, ~ 1 réglage modifié",
     "detail": [
@@ -75,6 +120,53 @@
       "+ Statuts de « Suivi des risques » : ajout",
       "~ Description de la méthode : modification",
       "~ Mise en page de la fiche du projet : modification",
+      "~ Réglages des modules : modification"
+    ]
+  },
+  "builtin.phases@1.5.0→1.6.0": {
+    "synthese": "~ 1 étape modifiée, + 3 nouveaux types d’éléments, + 1 nouvelle vue, ~ 2 vues modifiées, ~ 1 validation modifiée, + 3 nouveaux réglages, ~ 2 réglages modifiés",
+    "detail": [
+      "~ Étape « Clôture » modifiée : types d’éléments attendus modifiés",
+      "+ Type d’élément « Hypothèse » ajouté",
+      "+ Type d’élément « Problème » ajouté",
+      "+ Type d’élément « Mise en production » ajouté",
+      "+ Vue « Mises en production » ajoutée",
+      "~ Vue « Planning » modifiée : types d’éléments montrés modifiés",
+      "~ Vue « Calendrier » modifiée : types d’éléments montrés modifiés",
+      "~ Validation « Clôture du projet » modifiée : 1 prérequis ajouté",
+      "+ Statuts de « Suivi des hypothèses » : ajout",
+      "+ Statuts de « Suivi des problèmes » : ajout",
+      "+ Statuts de « Suivi des mises en production » : ajout",
+      "~ Description de la méthode : modification",
+      "~ Réglages des modules : modification"
+    ]
+  },
+  "builtin.phases@1.6.0→1.7.0": {
+    "synthese": "+ 12 nouveaux types d’éléments, + 1 nouveau champ, + 1 nouvelle vue, + 8 nouveaux réglages, ~ 2 réglages modifiés",
+    "detail": [
+      "+ Type d’élément « Partie prenante » ajouté",
+      "+ Type d’élément « Communication prévue » ajouté",
+      "+ Type d’élément « Fournisseur » ajouté",
+      "+ Type d’élément « Marché ou contrat » ajouté",
+      "+ Type d’élément « Avenant » ajouté",
+      "+ Type d’élément « Devis » ajouté",
+      "+ Type d’élément « Commande » ajouté",
+      "+ Type d’élément « Facture » ajouté",
+      "+ Type d’élément « Cas de test » ajouté",
+      "+ Type d’élément « Campagne de recette » ajouté",
+      "+ Type d’élément « Exécution » ajouté",
+      "+ Type d’élément « Anomalie » ajouté",
+      "+ Champ « Campagne de recette » ajouté (type d’élément « Réserve »)",
+      "+ Vue « Registre des marchés » ajoutée",
+      "+ Statuts de « Suivi des parties prenantes » : ajout",
+      "+ Statuts de « Suivi du plan de communication » : ajout",
+      "+ Statuts de « Cycle du marché » : ajout",
+      "+ Statuts de « Cycle d’une pièce d’achat » : ajout",
+      "+ Statuts de « Suivi des cas de test » : ajout",
+      "+ Statuts de « Suivi des campagnes de recette » : ajout",
+      "+ Statuts de « Résultat d’une exécution » : ajout",
+      "+ Statuts de « Suivi des anomalies » : ajout",
+      "~ Description de la méthode : modification",
       "~ Réglages des modules : modification"
     ]
   },

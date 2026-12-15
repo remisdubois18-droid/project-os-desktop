@@ -9,7 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { AskService } from '../../src/backend/modules/providers/ask-service';
-import type { RunLedger } from '../../src/backend/modules/providers/service';
+import type { RunLedger } from '../../src/backend/modules/providers/service-support';
 import type { AskInput } from '../../src/core/contracts/api/providers';
 import { startEchoAssistantServer, type EchoAssistantServer } from '../helpers/simulated/assistant-echo';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
