@@ -227,7 +227,7 @@ Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace 
    responsable, dates), affichés directement ; **Paramètres avancés** ne garde que le **Code du projet** et la
    **Version de la méthode**.
 5. **Créer le projet**. Le projet s’ouvre sur son **Tableau de bord** ; un badge rappelle la méthode et sa version (par
-   exemple « Méthode simple · v1.9.0 »). Le projet reste sur cette version tant que vous n’acceptez pas une migration.
+   exemple « Méthode simple · v1.10.0 »). Le projet reste sur cette version tant que vous n’acceptez pas une migration.
    Tant que le projet est vide, le tableau de bord propose **Commencez par** : ajouter un premier élément, planifier
    une réunion, compléter la fiche du projet.
 
