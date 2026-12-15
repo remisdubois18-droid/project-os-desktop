@@ -50,6 +50,8 @@ const REGLAGES_OUTILS = [
   'disques-montes',
   'journal',
   'vault',
+  // Mises à jour de l'application (D-338).
+  'updates',
 ];
 
 const COMPLET: GroupDef[] = [QUOTIDIEN, PROJETS, REUNIONS_DOCUMENTS, { key: 'reglages', label: 'Réglages et outils', entries: REGLAGES_OUTILS }];

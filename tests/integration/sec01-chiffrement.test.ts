@@ -6,11 +6,11 @@
  * autre poste, changement du mot de passe, espace antérieur en clair chiffré à l'ouverture, sauvegarde chiffrée
  * restaurable ailleurs avec son seul mot de passe, clé jamais écrite en clair dans le dossier.
  */
-import { DatabaseSync } from 'node:sqlite';
+import Database from 'better-sqlite3-multiple-ciphers';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { SqliteDb } from '../../src/backend/db/sqlite';
@@ -77,9 +77,9 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
     const raw = readFileSync(join(dir, DB_FILE));
     expect(raw.subarray(0, 16).toString('latin1')).not.toBe('SQLite format 3\0');
     expect(raw.includes(Buffer.from(MARQUE, 'utf8'))).toBe(false);
-    // Un client SQLite quelconque (ici celui de Node) ne lit rien.
+    // Un client SQLite sans la clé (le moteur lui-même, ouvert directement) ne lit rien.
     expect(() => {
-      const d = new DatabaseSync(join(dir, DB_FILE), { readOnly: true });
+      const d = new Database(join(dir, DB_FILE), { readonly: true });
       try {
         d.prepare('SELECT name FROM sqlite_master').all();
       } finally {
@@ -228,9 +228,9 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
     // Conversion précédente interrompue (revue B1) : copie de travail abandonnée, et un processus arrêté en pleine écriture
     // laisse un journal de reprise. La conversion travaille sur une copie : la base d'origine reste lisible jusqu'au bout.
     writeFileSync(join(dir, `${DB_FILE}.chiffrement`), 'copie abandonnée');
-    const killed = spawnSync(process.execPath, ['--disable-warning=ExperimentalWarning', '-e', `
-      const { DatabaseSync } = require('node:sqlite');
-      const db = new DatabaseSync(${JSON.stringify(join(dir, DB_FILE))});
+    const killed = spawnSync(process.execPath, ['-e', `
+      const Database = require(${JSON.stringify(resolve('node_modules/better-sqlite3-multiple-ciphers'))});
+      const db = new Database(${JSON.stringify(join(dir, DB_FILE))});
       db.exec("PRAGMA cache_size = 1; BEGIN; UPDATE projects SET name = 'écrasé'; CREATE TABLE lest (x); INSERT INTO lest SELECT randomblob(4096) FROM (WITH RECURSIVE c(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM c WHERE n < 500) SELECT n FROM c);");
       process.exit(9);
     `]);

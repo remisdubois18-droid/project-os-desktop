@@ -1,0 +1,294 @@
+/**
+ * Documents — relevé des copies modifiées hors application et documents OneNote (US-053).
+ */
+import { randomUUID } from 'node:crypto';
+import { basename, extname } from 'node:path';
+import { PosError } from '../../../core/contracts/errors';
+import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
+import { TEMP_SUFFIX } from '../../util/files';
+import { sha256 } from '../../util/hash';
+import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
+import { projectWriteRefusal } from '../../../core/domain/project-trash';
+import { DOCUMENT_ENTITY, type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal, type OneExternalSnapshot, type PreparedPieceContent, type ReleveStaging, type SyncMode, syncModeOf } from './service-support';
+import { type StagedFile, capacityNote, copyReadRefusal, copyToNewFile, folderLinkRefusal, readOneCopy, removeQuietly, removeTemp } from './copy-io';
+import { DocumentVersions } from './service-versions';
+
+/** Couche du relevé des copies du service des documents (voir `service.ts`). */
+export abstract class DocumentSync extends DocumentVersions {
+  /**
+   * *Préparer* le relevé de la copie de travail modifiée hors application (premier des trois temps, C3) : décision prise
+   * sur les octets relus, copie en flux à côté des versions, empreinte et texte calculés ; **aucune écriture** dans la base
+   * ni sur les versions. `null` si inchangée ou absente. Le temporaire (`staged.path`) est à retirer par l'appelant.
+   * La copie se compare à **sa base** (de quelle version elle vient), plus à la dernière version (C4) : une version arrivée
+   * d'un autre poste ne fait pas passer une copie intacte pour une modification. Copie OneNote : relue par le lecteur
+   * asynchrone (gestionnaire du module) jusqu'à 16 Mio ; au-delà, relevée ici sans lecteur, sans texte, avec la note de la
+   * décision (T2c, D-SD-14 A).
+   */
+  protected prepareReleve(documentId: string, mode: SyncMode): ReleveStaging | null {
+    const details = this.details(documentId);
+    if (!details) return null;
+    const rows = this.versionRows(documentId);
+    const latest = rows[rows.length - 1];
+    if (!latest) return null;
+    const workingPath = this.abs(details.working_path);
+    // Décision déjà prise à l'instant par le relevé d'un projet (octets relus, `needsRelease`) : la copie à côté, validée
+    // par son empreinte ci-dessous, tranche — la copie n'est pas relue une seconde fois.
+    const vouched = this.vouched.delete(documentId);
+    const isOne = extname(workingPath).toLowerCase() === '.one';
+    // Lien à la place de la copie ou d'un dossier au-dessus d'elle (D229-COPIES-SANS-LIEN, décisions (A) et (C)) : jamais
+    // lu. Relevé automatique : passé, comme une copie verrouillée ; relevé demandé ou conservation : refusé ; l'ouverture
+    // recrée une copie remplacée par un lien (`pathToOpen`).
+    const workingLink = this.copyLink(details.working_path);
+    if (workingLink) {
+      if (mode === 'automatic') return null;
+      // Cause « disque monté sans lettre » : le texte de la règle (quoi faire, où) ; sinon le refus d'origine (`copyReadRefusal` inchangée).
+      const mount = this.placeRefusalOf(workingLink);
+      if (mount) throw folderLinkRefusal(workingLink, this.abs(`files/documents/${details.document_id}`), false, mount);
+      throw copyReadRefusal(isOne, 'ELOOP');
+    }
+    // Dossier où le relevé écrit (`versions/`) remplacé par un lien (décision (4)) : rien n'y est écrit, avant même de
+    // relire la copie ; relevé automatique : passé.
+    const folderLink = this.copyLink(`files/documents/${details.document_id}/versions`);
+    if (folderLink) {
+      if (mode === 'automatic') return null;
+      throw folderLinkRefusal(folderLink, this.abs(`files/documents/${details.document_id}`), false, this.placeRefusalOf(folderLink));
+    }
+    const check = vouched ? 'different' : this.checkFile(workingPath, this.copyReference(documentId, latest), mode === 'automatic');
+    if (check === 'unreadable' && mode === 'refuse') {
+      throw new PosError('INTERNAL', 'La copie de travail est présente mais n’a pas pu être relue (fichier verrouillé par l’éditeur, droits ?) : rien n’a été remplacé ni figé. Fermez-la ou rétablissez sa lecture, puis réessayez.', { path: workingPath });
+    }
+    if (check !== 'different') return null;
+    const oneRefusal = () => new PosError('UNSUPPORTED', 'Cette copie OneNote a changé. Actualisez les documents pour la relire avant de créer une version ; la copie modifiée est conservée.');
+    if (isOne && !oneBeyondReader(workingPath)) throw oneRefusal();
+    // Copie en flux à côté des versions (même volume : publiée ensuite par lien, sans recopie).
+    const temp = this.absWrite(`files/documents/${details.document_id}/versions/.releve-${randomUUID()}${TEMP_SUFFIX}`);
+    // Lien jamais suivi, quel que soit le format (D229-COPIES-SANS-LIEN).
+    const copied = copyToNewFile(workingPath, temp, 'la modification n’a pas été enregistrée comme version et reste sur le disque', { noFollow: true });
+    if (typeof copied !== 'object') {
+      // Verrou posé entre le contrôle et la lecture (éditeur qui enregistre), copie disparue ou changée pendant la
+      // lecture, lien posé dans l'intervalle : le relevé passe la copie, relevée une fois lisible (un lien y est alors
+      // refusé, ci-dessus).
+      if (mode !== 'refuse') return null;
+      throw new PosError('INTERNAL', 'La copie de travail modifiée n’a pas pu être lue (fichier encore verrouillé par l’éditeur ?). Réessayez après l’avoir fermée.', { path: workingPath });
+    }
+    const staged: StagedFile = { path: temp, ...copied };
+    try {
+      // Décision validée par les octets lus : une copie revenue au contenu de la dernière version ne crée pas de version.
+      if (staged.sha256 === latest.sha256) {
+        this.digests.delete(workingPath);
+        removeTemp(temp);
+        return null;
+      }
+      // Copie OneNote revenue à 16 Mio au plus entre le relevé de sa taille et sa copie : elle relève du lecteur.
+      if (isOne && staged.size <= MAX_ONE_INPUT_BYTES) throw oneRefusal();
+      // Texte lu sur les octets copiés, jamais sur la copie (un lien posé pendant la copie, D229-COPIES-SANS-LIEN (D)).
+      const text = isOne ? '' : this.textOf(staged.path, workingPath);
+      const note = isOne ? ONE_TOO_LARGE_NOTE : capacityNote(workingPath, staged.size);
+      return { documentId, staged, text, note };
+    } catch (e) {
+      removeTemp(temp);
+      throw e;
+    }
+  }
+
+  /**
+   * Enregistre la copie de travail modifiée hors application comme nouvelle version ; `null` si inchangée ou absente.
+   * Ce relevé crée une version (« Relire », « Vérifier les fichiers modifiés », retour dans l'application) ; `mode` dit
+   * lequel (`SyncMode`). Décision prise sur les octets relus, jamais sur une empreinte mémorisée, sauf en mode
+   * `automatic` (relevé d'un projet au retour dans l'application, que personne n'a demandé) : une copie dont l'identité
+   * complète n'a pas bougé depuis une lecture faite plus de `DIGEST_REUSE.recentChangeMs` après ses deux dates n'est pas
+   * relue (`reusableStamp`). Une modification manquée ainsi (dates remises à dessein) n'est que différée. Copie présente
+   * mais illisible (droits, verrou d'un éditeur) : passée par le relevé, refus en mode `refuse`. Aucune borne de taille
+   * (D-SD-5) : la copie est copiée en flux (`copyToNewFile`), jamais chargée en mémoire. Une opération « enregistrer une
+   * version » (`documents.recordVersion`), une seule transaction.
+   */
+  protected syncOne(documentId: string, mode: SyncMode): ExternalChange | null {
+    const prep = this.prepareReleve(documentId, mode);
+    if (!prep) return null;
+    const written: string[] = [];
+    try {
+      return this.inOneInstant(() => {
+        const c = this.docContext(documentId);
+        // Un document archivé, supprimé ou d'un projet clôturé n'accepte pas de nouvelle version : signalé tel quel.
+        if (c.item.deletedAt || !c.details || c.details.archived_at || projectWriteRefusal(c.project) !== null || this.s.handedBack(c.project.id)) return null; // F3D : une copie rendue se traite comme un projet clos
+        const plan = this.planFileVersion(c.item, c.details, prep.staged, 'external', prep.text, prep.note, this.nextVersion(documentId));
+        this.declareVersions(c.project.id, c.item.id, [plan]);
+        this.writeVersion(plan, c.details, written);
+        this.digests.delete(this.abs(c.details.working_path));
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plan.number}`, { ref: c.item.ref, version: plan.number });
+        return { documentId, ref: c.item.ref, version: plan.number };
+      });
+    } catch (e) {
+      for (const f of written) removeQuietly(f);
+      throw e;
+    } finally {
+      removeTemp(prep.staged.path);
+    }
+  }
+
+  /**
+   * Vrai si le relevé de ce projet doit créer une version pour ce document (même décision que `prepareReleve`, sans rien
+   * copier ni écrire) : le relevé d'un projet n'ouvre une opération que pour les documents modifiés (une opération par
+   * document, chacune rejouée sur les autres postes).
+   */
+  /**
+   * Le relevé d'un projet garantit l'avis de `needsRelease` pour l'opération « un document » qu'il lance aussitôt
+   * (`vouch`), puis le retire (`false`) : l'avis ne survit jamais à cette opération.
+   */
+  vouchForRelease(documentId: string, vouch: boolean): void {
+    if (vouch) this.vouched.add(documentId);
+    else this.vouched.delete(documentId);
+  }
+
+  needsRelease(documentId: string, mode: SyncMode): boolean {
+    const details = this.details(documentId);
+    const rows = this.versionRows(documentId);
+    const latest = rows[rows.length - 1];
+    if (!details || !latest || details.archived_at) return false;
+    // Copie-lien, ou dossier des versions remplacé par un lien : relevé demandé, le document est relevé pour que son refus
+    // soit dit (`prepareReleve`) ; automatique, passé.
+    if (this.copyLink(details.working_path) || this.copyLink(`files/documents/${documentId}/versions`)) return mode !== 'automatic';
+    return this.checkFile(this.abs(details.working_path), this.copyReference(documentId, latest), mode === 'automatic') === 'different';
+  }
+
+  /**
+   * Relevé des modifications hors application (copies OneNote : gestionnaire du module, lecteur asynchrone). « Relire »
+   * un document et « Vérifier les fichiers modifiés » relisent chaque copie en entier ; le relevé automatique au retour
+   * dans l'application (`automatic`) ne relit que les copies dont l'identité a bougé ou est trop récente (`syncOne`). Une
+   * copie illisible, ou verrouillée pendant sa lecture, est passée sans erreur : le relevé d'un projet ne s'arrête pas
+   * sur un document ouvert dans un éditeur qui le verrouille ; un document refusé (copie trop volumineuse, sur demande)
+   * ne l'arrête pas non plus, il est signalé à la fin (`externalSyncResult`). `ids` : documents déjà énumérés par
+   * l'appelant (`externalSyncIds`), pour ne pas parcourir le projet deux fois.
+   */
+  syncExternal(p: ExternalSyncParams, ids = this.externalSyncIds(p)): ExternalChange[] {
+    const mode = syncModeOf(p);
+    const recorded: ExternalChange[] = [];
+    const refused: ExternalSyncRefusal[] = [];
+    for (const id of ids) {
+      try {
+        const r = this.syncOne(id, mode);
+        if (r) recorded.push(r);
+      } catch (e) {
+        if (!PosError.is(e)) throw e;
+        refused.push({ documentId: id, error: e });
+      }
+    }
+    return this.externalSyncResult(p, recorded, refused);
+  }
+
+  /** Relevé d'un document ordinaire dans un relevé qui compte des copies OneNote (gestionnaire) : règle de `syncExternal`. */
+  syncExternalDocument(documentId: string, p: ExternalSyncParams): ExternalChange | null {
+    return this.syncOne(documentId, syncModeOf(p));
+  }
+
+  /**
+   * Issue du relevé : les versions enregistrées, ou le refus. « Relire » un document rend le refus de ce document tel
+   * quel. Le relevé d'un projet a continué après un document refusé (copie OneNote que le lecteur refuse, copie trop
+   * volumineuse sur demande) : il rend alors un seul refus, qui nomme chaque document en cause avec son motif, puis les
+   * versions enregistrées pour les autres — rien n'est tu, et ces versions restent (la liste les montre aussi).
+   */
+  externalSyncResult(p: ExternalSyncParams, recorded: ExternalChange[], refused: ExternalSyncRefusal[]): ExternalChange[] {
+    const first = refused[0];
+    if (!first) return recorded;
+    if ('documentId' in p) throw first.error;
+    const label = (id: string) => {
+      const item = this.s.items.get(id);
+      return `${item.ref} « ${item.title} »`;
+    };
+    const head = refused.length === 1 ? 'Un document n’a pas été relevé' : `${refused.length} documents n’ont pas été relevés`;
+    const reasons = refused.map((r) => `${label(r.documentId)} : ${r.error.message}`).join(' ');
+    const kept = recorded.length ? ` Modifications enregistrées pour les autres documents : ${recorded.map((r) => `${r.ref} (version ${r.version})`).join(', ')}.` : '';
+    throw new PosError(first.error.code, `${head} — ${reasons}${kept}`, { recorded, refused: refused.map((r) => ({ documentId: r.documentId, code: r.error.code })) });
+  }
+
+  /**
+   * Documents d'un projet que le relevé parcourt : ceux de `list` qui ont une copie de travail (non archivés ni
+   * supprimés), dans le même ordre (le plus récent d'abord), sans calculer leur résumé — `list` contrôlait chaque copie,
+   * que le relevé contrôle ensuite lui-même (une copie tout juste enregistrée était ainsi relue trois fois par retour).
+   */
+  externalSyncIds(p: ExternalSyncParams): string[] {
+    if ('documentId' in p) return [p.documentId];
+    const rows = this.s.db.all<{ id: string; latest: string | null }>(
+      'SELECT d.document_id AS id, (SELECT MAX(v.created_at) FROM document_versions v WHERE v.document_id = d.document_id) AS latest FROM document_details d WHERE d.project_id = ? AND d.archived_at IS NULL',
+      p.projectId,
+    );
+    const latest = new Map(rows.map((r) => [r.id, r.latest]));
+    return this.s.items
+      .list({ projectId: p.projectId, ids: [...latest.keys()] })
+      .map((item) => {
+        const at = latest.get(item.id);
+        return { id: item.id, updatedAt: at && at > item.updatedAt ? at : item.updatedAt };
+      })
+      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+      .map((d) => d.id);
+  }
+
+  isOneDocument(documentId: string): boolean {
+    const details = this.details(documentId);
+    return !!details && extname(details.working_path).toLowerCase() === '.one';
+  }
+
+  /**
+   * Copie de travail OneNote au-delà de la capacité du lecteur (taille relevée sans suivre les liens, avant toute
+   * lecture ; T2c, D-SD-14 A) : le relevé la prend par le chemin « trop gros pour le lecteur » (`syncOne`), sans lecteur.
+   */
+  oneCopyBeyondReader(documentId: string): boolean {
+    const details = this.details(documentId);
+    return !!details && extname(details.working_path).toLowerCase() === '.one' && oneBeyondReader(this.abs(details.working_path));
+  }
+
+  /**
+   * Capture une copie ONE ; aucun traitement externe ni écriture ici. `p` : relevé qui la demande (« Relire » par défaut) ;
+   * seul le relevé automatique au retour admet l'identité réutilisable, comme pour les autres copies (`syncOne`).
+   */
+  oneExternalSnapshot(documentId: string, p: ExternalSyncParams = { documentId }): OneExternalSnapshot | null {
+    const c = this.docContext(documentId);
+    if (!c.details || extname(c.details.working_path).toLowerCase() !== '.one') return null;
+    if (c.item.deletedAt || c.details.archived_at || projectWriteRefusal(c.project) !== null || this.s.handedBack(c.project.id)) return null; // F3D : se tait, ne lève pas
+    const rows = this.versionRows(documentId), latest = rows[rows.length - 1];
+    // Relevé qui décide de créer une version : octets relus (hors relevé automatique, sur une identité qui n'a pas bougé) ;
+    // les octets capturés sont comparés à la dernière version ci-dessous, puis dans la transaction.
+    // Copie-lien (D229-COPIES-SANS-LIEN) : passée au relevé automatique ; sur demande, refus d'origine du lecteur borné
+    // (`readOneCopy`, lien jamais suivi : ELOOP), ou le même texte pour un lien de dossier, que l'ouverture suivrait.
+    const link = latest ? this.copyLink(c.details.working_path) : null;
+    if (link && syncModeOf(p) === 'automatic') return null;
+    if (!latest || (!link && this.workingStatus(c.details, latest, syncModeOf(p) === 'automatic') !== 'modified')) return null;
+    this.assertDocWritable(c);
+    const path = this.abs(c.details.working_path);
+    if (link && link !== path) throw copyReadRefusal(true, 'ELOOP');
+    const bytes = readOneCopy(path);
+    const sha = sha256(bytes);
+    // Décision validée par les octets lus : une copie revenue au contenu de la dernière version n'est pas relue.
+    if (sha === latest.sha256) {
+      this.digests.delete(path);
+      return null;
+    }
+    return { documentId, relativePath: c.details.working_path, previousVersionId: latest.id, source: { bytes, sha256: sha, sourceName: basename(path) } };
+  }
+
+  /** Le handler a revalidé session, acteur et droits après lecture ; la transaction revalide la copie/version. */
+  syncPreparedOne(snapshot: OneExternalSnapshot, read: PreparedPieceContent): ExternalChange {
+    const written: string[] = [];
+    try {
+      return this.inOneInstant(() => {
+        const c = this.docContext(snapshot.documentId);
+        this.assertDocWritable(c);
+        const rows = this.versionRows(snapshot.documentId), latest = rows[rows.length - 1];
+        if (!c.details || c.details.working_path !== snapshot.relativePath || latest?.id !== snapshot.previousVersionId) throw new PosError('CONFLICT', 'La version du document a changé pendant la lecture OneNote. Actualisez les documents.');
+        const path = this.abs(c.details.working_path);
+        const current = readOneCopy(path);
+        if (sha256(current) !== snapshot.source.sha256 || read.sha256 !== snapshot.source.sha256) throw new PosError('CONFLICT', 'La copie OneNote a changé pendant sa lecture. Aucune version n’a été créée ; actualisez les documents.');
+        const { content, text } = this.importedContent(path, read);
+        const plan = this.planFileVersion(c.item, c.details, content, 'external', text, read.note, this.nextVersion(c.item.id));
+        this.declareVersions(c.project.id, c.item.id, [plan]);
+        this.writeVersion(plan, c.details, written);
+        this.digests.delete(path);
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plan.number}`, { ref: c.item.ref, version: plan.number });
+        return { documentId: c.item.id, ref: c.item.ref, version: plan.number };
+      });
+    } catch (e) {
+      for (const path of written) removeQuietly(path);
+      throw e;
+    }
+  }
+}

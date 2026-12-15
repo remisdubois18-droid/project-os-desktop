@@ -57,7 +57,8 @@ describe('cockpit (UC-15)', () => {
     expect(c.pendingDecisions.map((e) => e.ref)).toEqual(['D-8']);
     expect(c.nextMeeting?.ref).toBe('R-11');
     expect(c.nextMilestone).toBeNull();
-    expect(c.noMilestoneType).toBe(true);
+    // Méthode simple 1.8.0 (audit US-037) : le type « Mise en production » est un jalon ; aucune ici.
+    expect(c.noMilestoneType).toBe(false);
     expect(c.noMeetingType).toBe(false);
     // Alertes de contrôle (méthode simple 1.2.0) : actions en cours ou bloquées sans responsable.
     expect(c.warnings.map((w) => w.ref)).toEqual(['A-3', 'A-4']);
