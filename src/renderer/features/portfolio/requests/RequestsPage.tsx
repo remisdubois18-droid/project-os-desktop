@@ -23,10 +23,12 @@ import { call, toApiError, type ApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { plural } from '../../../components/text';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../../components/ui';
-import { NewProjectWizard } from '../../projects/NewProjectWizard';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const NewProjectWizard = lazyScreen(() => import('../../projects/NewProjectWizard'), 'NewProjectWizard');
 import { Rules, useOpenProject } from '../shared';
 import { sectionAnchorOf, useNavigation } from '../../../shell/navigation';
 import '../demand.css';
+import { lazyScreen } from '../../../components/lazy-screen';
 
 type StatusFilter = 'open' | 'all' | RequestStatus;
 const OPEN: ReadonlySet<RequestStatus> = new Set(['new', 'qualifying', 'postponed', 'accepted']);

@@ -6,9 +6,11 @@
 import { typesWithTrait } from '../../../core/domain/method-model';
 import type { FeatureModule } from '../types';
 import { BudgetCockpitCard } from './BudgetCockpitCard';
-import { BudgetTab } from './BudgetTab';
-import { WorkloadTab } from './WorkloadTab';
+// Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
+const BudgetTab = lazyScreen(() => import('./BudgetTab'), 'BudgetTab');
+const WorkloadTab = lazyScreen(() => import('./WorkloadTab'), 'WorkloadTab');
 import './finance.css';
+import { lazyScreen } from '../../components/lazy-screen';
 
 const hasWorkloadBlock = (modules: Record<string, unknown> | undefined): boolean => {
   const block = modules?.finance;
