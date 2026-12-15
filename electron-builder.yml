@@ -121,6 +121,24 @@ win:
       to: one/win32-x64
       filter:
         - '**/*'
+    # Lecteur .mpp (IMP-MPP, livré depuis D-341 : réponse du propriétaire à IMP-MPP-Q1, 2026-12-15) : MPXJ 16.11.0 non
+    # modifié (LGPL-2.1) avec sa source, la passerelle et sa source, les bibliothèques Apache et leurs avis ; MPXJ
+    # remplaçable par la personne (src/backend/modules/imports/mpp.ts, REMPLACER-MPXJ.txt). Préparé par
+    # scripts/prepare-mpp.mjs ; exigé par scripts/check-package.mjs dans un paquet Windows.
+    - from: build/mpp
+      to: mpp
+      filter:
+        - project-os-mpp.jar
+        - component.json
+        - lib/*.jar
+        - sources/mpxj-16.11.0-sources.jar
+        - src/ProjectOsMpp.java
+        - LICENSE-LGPL-2.1.txt
+        - LICENSE-APACHE-2.0-POI.txt
+        - NOTICE-POI.txt
+        - THIRD_PARTY_NOTICES.txt
+    - from: resources/mpp/REMPLACER-MPXJ.txt
+      to: mpp/REMPLACER-MPXJ.txt
   # Pas de signature ni d'édition des métadonnées de l'exécutable tant que la politique de
   # distribution n'est pas décidée (permet aussi la construction depuis Linux sans Wine).
   signAndEditExecutable: false

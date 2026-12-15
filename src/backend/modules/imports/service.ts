@@ -329,8 +329,10 @@ export class ImportService {
     this.currentMpp = undefined;
     const source = this.readSource(p.sourcePath);
     // Une ligne de plus que la limite d'un import : le dépassement est refusé avec le message commun.
-    const { result, leftover } = await readMpp(source.content, IMPORT_MAX_ROWS + 1);
+    const { result, leftover, replacement } = await readMpp(source.content, IMPORT_MAX_ROWS + 1);
     if (leftover) console.error(`[imports] ${leftover}`);
+    // MPXJ déposé par la personne (D-341) : chaque lecture qui l'emploie est notée au journal technique.
+    if (replacement) console.error(`[imports] lecteur .mpp : MPXJ de remplacement du poste employé (mpxj.jar, sha256 ${replacement}).`);
     this.mppReads.set(p, { ...source, result });
   }
 

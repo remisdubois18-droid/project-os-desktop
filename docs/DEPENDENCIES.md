@@ -390,16 +390,17 @@ composant facultatif retenu pour lire les plannings `.mpp` binaires de MS Projec
 Dépendances Java retenues, toutes Apache-2.0 : POI 5.5.1, commons-io 2.21.0,
 commons-collections4 4.5.0, commons-math3 3.6.1, SparseBitSet 1.3, log4j-api 2.24.3,
 commons-codec 1.20.0, rtfparserkit 1.16.0. Le lecteur tourne dans un **processus Java
-séparé** (Java 21+ installé séparément sur le poste) ; le produit ne lit qu’un fichier
+séparé** (runtime Java 21 livré depuis D-341, sinon Java 21+ du poste) ; le produit ne lit qu’un fichier
 JSON, sans lien avec le code de MPXJ.
 
-**Non distribué** : préparé sur le poste par `npm run prepare:mpp` (JAR épinglés par
-SHA-256), jamais dans l’installateur, donc hors de la liste `SHIPPED` de
-`scripts/licences-lib.mjs` (lue par `scripts/check-licenses.mjs`). Les empreintes sont figées dans le code du produit : un
-MPXJ modifié est refusé. Une livraison dans l’installateur exigerait donc d’abord de
-revoir ce point (remplaçabilité de la bibliothèque, LGPL § 6) et un avis juridique :
-question IMP-MPP-Q1 au propriétaire. Sans le composant, le produit refuse un `.mpp` avec
-la conduite à tenir (enregistrer en XML depuis MS Project).
+**Distribué depuis D-341** (réponse du propriétaire à IMP-MPP-Q1, 2026-12-15) dans `resources/mpp` de
+l’installateur Windows : JAR épinglés par SHA-256, source de MPXJ (`sources/`), source de la passerelle (`src/`), textes
+LGPL-2.1 et Apache-2.0, avis de tiers et `REMPLACER-MPXJ.txt`. Remplaçabilité (LGPL § 6) : un `mpxj.jar` déposé par la
+personne dans `<réglages du poste>/composants/mpp/` remplace le MPXJ livré ; seule son empreinte n’est pas figée (chaque
+lecture qui l’emploie la note au journal technique). Les bibliothèques Java ne sont pas des paquets npm : hors de la liste `SHIPPED` de
+`scripts/licences-lib.mjs`, contrôlées par `scripts/check-package.mjs` (`inspectMppComponent`). Reste au propriétaire :
+la clause de sa licence (D-29) qui permet la modification et l’ingénierie inverse pour déboguer (LGPL 2.1 § 6).
+Sans le composant (paquet Linux), le produit refuse un `.mpp` avec la conduite à tenir (enregistrer en XML).
 
 Alternatives : XML de projet et MPX déjà lus sans dépendance ; écarter MPXJ (Q1,
 option c). Détail : `docs/formats/MPP.md`, § 1.

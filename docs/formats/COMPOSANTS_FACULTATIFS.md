@@ -14,13 +14,13 @@ fidèle des fichiers Office étaient souvent indisponibles faute de composant in
 | Access `.mdb`, `.accdb` | Java 21 à installer, lecteur à préparer | lecteur Access **et runtime Java 21 réduit** (`resources/java`, Temurin 21.0.13+9, `jlink`, 49 Mo) livrés ; Java du poste en second recours | Linux : essais réels avec le seul runtime livré, Java du poste masqué (`d341-java-embarque.test.ts`), e2e `imports-access.spec.ts` ; Windows : non exécuté |
 | OneNote `.one` | inactif sous Windows (W3d) | module WebAssembly (D-57) **actif et livré** (`resources/one/win32-x64`) | même module essayé sous Linux par l'hôte WebAssembly (`one-wasm-component.test.ts`) ; Windows : non exécuté |
 | Aperçu fidèle, export PDF, diapositives d'un `.pptx`, exports 97–2003, import `.doc`/`.xls`/`.ppt` | LibreOffice à installer | LibreOffice s'il est là, **sinon Word, Excel, PowerPoint du poste** (`documents/office-converter.ts`) | chemin du produit prouvé avec un lanceur d'essai (`d341-office-convertisseur.test.ts`, e2e `d341-diapositives-office.spec.ts`) ; script exécuté par PowerShell 7 sous Linux ; Office réel : non exécuté |
-| `.mpp` | lecteur à préparer + Java | runtime livré prêt ; lecteur MPXJ **hors installateur** tant que la question LGPL (IMP-MPP-Q1, carte du 2026-12-15) n'a pas de réponse | — |
+| `.mpp` | lecteur à préparer + Java | lecteur MPXJ **livré** (`resources/mpp`, réponse du propriétaire à IMP-MPP-Q1 le 2026-12-15) avec le runtime Java ; MPXJ remplaçable par la personne (`mpxj.jar` dans `<réglages du poste>/composants/mpp/`, `REMPLACER-MPXJ.txt`) | Linux : `d341-mpp-remplacement.test.ts` (application installée, remplacement, remplacement incompatible, lien refusé), e2e `imp-mpp-import.spec.ts` (composant de `build/mpp`, pas un paquet installé) ; Windows : non exécuté |
 | ODB, dessins (`.odg`, Visio, Publisher) | LibreOffice | inchangé (LibreOffice) | — |
 
 Préparation avant `npm run dist:win` : `npm run prepare:composants` (runtime Java des deux cibles et lecteur Access,
 compilé avec le JDK téléchargé : aucun Java à installer sur le poste de construction) et `node scripts/one/build.mjs
 --target wasm` (après `prepare-wasm.mjs`). `scripts/check-package.mjs` refuse un paquet Windows sans runtime Java, sans
-lecteur Access ou sans lecteur OneNote.
+lecteur Access, sans lecteur OneNote ou sans lecteur `.mpp` (`npm run prepare:mpp`).
 
 Conduite du convertisseur Office (relecture indépendante du 2026-12-15) : document copié dans un dossier de travail,
 ouvert en lecture seule, macros coupées (`AutomationSecurity = 3`), alertes coupées, une conversion à la fois ; seule
