@@ -226,12 +226,48 @@ const restSourceObject = z.strictObject({
       id: pointer,
       skipIf: z.array(pointer).max(10).optional(),
       columns: z
-        .array(z.strictObject({ label: z.string().trim().min(1).max(100), pointer, as: z.enum(COLUMN_KINDS), listItem: pointer.optional() }))
+        .array(
+          z.strictObject({
+            label: z.string().trim().min(1).max(100),
+            pointer,
+            as: z.enum(COLUMN_KINDS),
+            listItem: pointer.optional(),
+            /**
+             * Libellés d'une valeur codée (D-347 : GLPI rend son statut, sa priorité ou son type en nombre) : valeur lue
+             * (texte ou nombre, comparée en texte) → libellé écrit dans la colonne ; une valeur absente de la liste reste
+             * telle quelle. Seulement pour une colonne `text`, et seulement pour des codes **fixés par le code de l'outil**,
+             * jamais des noms qu'un administrateur peut changer (ceux-là sont lus, jamais codés).
+             */
+            labels: z
+              .record(z.string().regex(/^[A-Za-z0-9_.-]{1,40}$/, 'Code de valeur invalide : 40 lettres, chiffres, « . _ - » au plus.'), z.string().trim().min(1).max(100))
+              .refine((l) => Object.keys(l).length >= 1 && Object.keys(l).length <= 60, 'De 1 à 60 libellés de valeur.')
+              .optional(),
+          }),
+        )
         .min(1)
         .max(50),
+      /**
+       * Liste absente acceptée comme vide **seulement** si la valeur à ce pointeur vaut le nombre 0 (D-347 : la recherche
+       * de GLPI omet la liste quand rien ne répond, et dit `totalcount: 0`). Toute autre réponse sans liste reste un refus :
+       * une réponse inattendue n'est jamais lue comme « plus rien dans l'outil ».
+       */
+      absentIfZero: pointer.optional(),
     }),
     docsUrl: z.string().max(500),
     checkedAgainst: z.string().max(200),
+    /**
+     * Codes d'erreur de l'outil (D-347, facultatif) : pointeur du code dans le corps d'une réponse en échec, et texte
+     * **écrit par le descripteur** pour chaque code connu (liste fermée). Le texte de l'outil n'est jamais repris ; un code
+     * inconnu laisse le motif ordinaire (statut HTTP).
+     */
+    errorCodes: z
+      .strictObject({
+        pointer,
+        messages: z
+          .record(z.string().regex(/^[A-Z][A-Z0-9_]{0,63}$/, 'Code d’erreur invalide : majuscules, chiffres et « _ ».'), z.string().trim().min(1).max(400).regex(/^[^\r\n]*$/, 'Texte sur une seule ligne.'))
+          .refine((m) => Object.keys(m).length >= 1 && Object.keys(m).length <= 40, 'De 1 à 40 codes d’erreur.'),
+      })
+      .optional(),
     /** Accès par session (E7-0, facultatif) : seulement avec `auth = ['session-key']`, descripteur fourni. */
     session: sessionBlock.optional(),
     /** Accès OAuth (E7-0, facultatif) : seulement avec `auth = ['oauth2']`, descripteur fourni, jamais en http. */
@@ -266,6 +302,9 @@ function refineDescriptor(d: DescriptorShape, ctx: z.RefinementCtx, provided: bo
       if (labels.has(l)) ctx.addIssue({ code: 'custom', path: ['records', 'columns'], message: `Colonne « ${c.label} » en double (ou nommée comme la colonne des identifiants).` });
       labels.add(l);
     }
+    d.records.columns.forEach((c, i) => {
+      if (c.labels !== undefined && c.as !== 'text') ctx.addIssue({ code: 'custom', path: ['records', 'columns', i, 'labels'], message: `Colonne « ${c.label} » : des libellés de valeur ne valent que pour une colonne « text ».` });
+    });
     if (d.pagination.kind === 'body-cursor' && !d.pagination.cursorPointer) ctx.addIssue({ code: 'custom', path: ['pagination'], message: 'Pagination par curseur : `cursorPointer` est obligatoire.' });
     if (d.pagination.kind === 'offset-total' && !d.pagination.totalPointer) ctx.addIssue({ code: 'custom', path: ['pagination'], message: 'Pagination par décalage : `totalPointer` est obligatoire.' });
   }
@@ -481,9 +520,13 @@ function scalarText(v: unknown): string {
   return canonicalJson(v);
 }
 
-function cellOf(value: unknown, as: (typeof COLUMN_KINDS)[number], listItem: string | undefined): string {
+function cellOf(value: unknown, as: (typeof COLUMN_KINDS)[number], listItem: string | undefined, labels?: Record<string, string>): string {
   if (value === undefined || value === null) return '';
   switch (as) {
+    case 'text': {
+      const s = scalarText(value);
+      return labels !== undefined && Object.prototype.hasOwnProperty.call(labels, s.trim()) ? labels[s.trim()]! : s;
+    }
     case 'list': {
       const items = Array.isArray(value) ? value : [value];
       return items
@@ -507,7 +550,9 @@ function cellOf(value: unknown, as: (typeof COLUMN_KINDS)[number], listItem: str
  * forme canonique). Réponse sans liste ou enregistrement sans identifiant : refus `VALIDATION` (rien n'est conclu).
  */
 export function recordsOfPage(d: Pick<RestSourceDescriptor, 'records'>, body: unknown, linked: readonly string[]): PageRecords {
-  const list = pointerGet(body, d.records.at);
+  const found = pointerGet(body, d.records.at);
+  // D-347 : liste absente lue comme vide seulement si l'outil dit lui-même « 0 » au pointeur du descripteur.
+  const list = found === undefined && d.records.absentIfZero !== undefined && pointerGet(body, d.records.absentIfZero) === 0 ? [] : found;
   if (!Array.isArray(list)) throw new PosError('VALIDATION', `Réponse de la source inattendue : aucune liste d’enregistrements à « ${d.records.at || '/'} ». Rien n’est conclu ni écrit.`);
   const rows: string[][] = [];
   let skipped = 0;
@@ -531,7 +576,7 @@ export function recordsOfPage(d: Pick<RestSourceDescriptor, 'records'>, body: un
     if (id === '' || id.length > SOURCE_ID_MAX) {
       throw new PosError('VALIDATION', `Réponse de la source inattendue : un enregistrement n’a pas d’identifiant lisible à « ${d.records.id} ». Rien n’est conclu ni écrit.`);
     }
-    rows.push([id, ...d.records.columns.map((c, i) => bound(cellOf(pointerGet(rec, c.pointer), c.as, c.listItem), i))]);
+    rows.push([id, ...d.records.columns.map((c, i) => bound(cellOf(pointerGet(rec, c.pointer), c.as, c.listItem, c.labels), i))]);
   }
   return { rows, skipped, cut };
 }

@@ -71,6 +71,7 @@ test('activité : écritures appliquées sans confirmation signalées ; rien pou
   const host = new FakeHost();
   registerExtensionHost(backend, host);
   await backend.call('workspace.create', { directory, name: 'Appliquées', password: 'essai-chiffrement', rememberOnStation: true });
+  await backend.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // extension de test non signée (D-350)
   const p1 = (await backend.call('projects.create', { name: 'Projet appliqué', methodKey: 'builtin.simple' })).id;
   const action = (await backend.call('items.create', { projectId: p1, typeKey: 'action', title: 'Action à reformuler' })).id;
   const ext = buildCodeExtension(join(s.root, 'appliquer.posext'), 'return 1;', {

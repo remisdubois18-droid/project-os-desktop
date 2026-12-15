@@ -21,6 +21,7 @@ beforeEach(async () => {
   env = testEnv();
   app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+  await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
   projectId = (await app.call('projects.create', { name: 'Projet', code: 'PT', methodKey: 'builtin.simple' })).id;
 });
 afterEach(() => env.cleanup());

@@ -1,6 +1,6 @@
 # État — cas d'usage, état, preuve
 
-Mis à jour le 2026-12-14 (US-022 de l'audit du 2026-12-11). Ce tableau se tient à jour **à chaque fusion** qui change
+Mis à jour le 2026-12-15 (US-022 de l'audit du 2026-12-11 ; D-355). Ce tableau se tient à jour **à chaque fusion** qui change
 l'état d'un cas d'usage : la PR modifie la ligne concernée. L'historique détaillé des livraisons de septembre à
 novembre 2026 (l'ancien contenu de ce fichier) est archivé : `git show 36ebb85d1:docs/LIVRAISONS.md`.
 
@@ -29,8 +29,8 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-14 | Migration de méthode | vérifié (Linux) | `stu-migration-copie.spec.ts`, `migration.spec.ts` |
 | UC-15 | Cockpit | vérifié (Linux) | `cockpit.spec.ts`, `phases.spec.ts`, `risks.spec.ts` |
 | UC-16 | Actions multi-vues | vérifié (Linux) | `kanban-scroll.spec.ts` |
-| UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur méthode configurée | `view-columns.spec.ts`, `risks.spec.ts`, `d335-raid-mep.spec.ts` |
-| UC-18 | Budget, achats, ressources | vérifié (Linux), sur méthode configurée | `budget-import.spec.ts`, `finance.spec.ts`, `finance-capacity-unit.spec.ts` |
+| UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur les méthodes fournies simple et par phases (D-352) | `view-columns.spec.ts`, `risks.spec.ts`, `d335-raid-mep.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
+| UC-18 | Budget, achats, ressources | vérifié (Linux) ; marchés et achats dans la Méthode par phases fournie (D-352), budget sur méthode configurée | `budget-import.spec.ts`, `finance.spec.ts`, `finance-capacity-unit.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
 | UC-19 | Changement majeur | vérifié (Linux), coût dans les références compris | `fin-b1-cout-references.spec.ts`, `baselines.spec.ts`, `baselines-cost.spec.ts` |
 | UC-20 | Valider un jalon | vérifié (Linux) | `mandat-l2-preuve-jalon.spec.ts`, `bao26-jalons.spec.ts` |
 | UC-21 | Portefeuille | vérifié (Linux) | `portfolio.spec.ts`, `history-amont.spec.ts`, `portfolio-export-vsdx.spec.ts` |
@@ -43,7 +43,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-28 | Divergence documentaire | vérifié (Linux) pour DOCX, ODT, XLSX et ODS ; présentations : limite dite à l’écran (non prises en charge) | `fin-d-divergence-formats.spec.ts` |
 | UC-29 | Préparer une réunion | vérifié (Linux) | `meetings.spec.ts`, `studio-2.spec.ts`, `meetings-invite.spec.ts` |
 | UC-30 | Tenir une réunion | vérifié (Linux) sans audio ; enregistrement et capture du micro intégrés (Linux et Windows hébergé, faux périphérique Chromium ; micro réel non vérifié) | `meetings-public-screen.spec.ts`, `meetings-slides.spec.ts`, `meetings-slide-page.spec.ts` |
-| UC-31 | Transcrire | moteur externe vérifié (Linux, serveur simulé) ; moteur local : parcours vérifié (Linux) avec travailleur factice ; moteur réel sans essai reproductible | `fin-b2-transcription-externe.spec.ts`, `providers.spec.ts`, `fin-b2-transcription-locale.spec.ts` |
+| UC-31 | Transcrire | moteur externe vérifié (Linux, serveur simulé) ; moteur local : parcours vérifié (Linux) avec travailleur factice ; moteur réel sans essai reproductible ; transcription d'un tiers importée en `.vtt`, `.srt`, `.txt` ou Word Teams `.docx` (D-355, jamais essayé sur un vrai fichier Teams) | `fin-b2-transcription-externe.spec.ts`, `providers.spec.ts`, `fin-b2-transcription-locale.spec.ts`, `us041-transcription-teams-docx.spec.ts` |
 | UC-32 | Compte rendu par type | vérifié (Linux), manuel | `scr-seance-compte-rendu.spec.ts`, `meetings.spec.ts`, `studio-2.spec.ts` |
 | UC-33 | Examiner les propositions | vérifié (Linux) | `scr-seance-compte-rendu.spec.ts`, `meetings.spec.ts`, `proposals.spec.ts` |
 | UC-34 | Source, doublons, contradictions | vérifié (Linux) | `meetings.spec.ts` |
@@ -51,9 +51,9 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-36 | Comptes, rôles, droits | retiré de la V1 (D-312, D-313) | Un seul utilisateur par poste : comptes, rôles et droits retirés avec le travail en équipe. |
 | UC-37 | Historique | vérifié (Linux) | `resilience.spec.ts`, `history-amont.spec.ts` |
 | UC-38 | Extensions | vérifié (Linux), code isolé compris (bac à sable réel, compte non root) | `fin-b2-extension-isolee.spec.ts`, `extensions.spec.ts`, `extension-origin.spec.ts` |
-| UC-39 | Connecteurs | vérifié (Linux) | `connectors-sources.spec.ts`, `connectors.spec.ts`, `connectors-webdav.spec.ts` |
+| UC-39 | Connecteurs | vérifié (Linux) | `connectors-sources.spec.ts`, `connectors.spec.ts`, `connectors-webdav.spec.ts`, `conn-glpi.spec.ts` |
 | UC-40 | Fournisseurs | vérifié (Linux) sur serveur simulé | `fin-b2-fournisseurs.spec.ts`, `providers.spec.ts`, `vault.spec.ts` |
-| UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) ; masquage mesuré, rappel 100 % sur 387 cas (77,3 % avant), aperçu exigé avant tout envoi (D-344, `docs/qualite/MESURE_ANONYMISATION.md`) | `assistant-ia-claude.spec.ts`, `assistant-ia-actions.spec.ts`, `fin-b2-fournisseurs.spec.ts` |
+| UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) ; masquage mesuré, rappel 100 % sur 387 cas (77,3 % avant), aperçu exigé avant tout envoi (D-344, `docs/qualite/MESURE_ANONYMISATION.md`) ; vérification complète sur le vrai service, à lancer avec sa clé (D-346) | `d346-verification-reelle.spec.ts`, `assistant-ia-claude.spec.ts`, `assistant-ia-actions.spec.ts`, `fin-b2-fournisseurs.spec.ts` |
 | UC-42 | Collaboration à plusieurs postes | retiré de la V1 (D-312, D-313) | Ni synchronisation ni point partagé ; un projet s'échange par fichier (`projectfile`). |
 
 ## Fusionné depuis l'audit du 2026-12-11
@@ -84,6 +84,12 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 55 | Générer un document par ligne d'une liste XLSX, ODS ou CSV, en une action | D-345 |
 | 45 | Mise à jour de l'application : avis de version signé, installateur contrôlé (désactivée tant qu'aucune clé n'est posée) | D-338 |
 | 50 | Fichiers de code géants découpés par sous-domaine, garde de taille (1 500 lignes) | D-343 |
+| 57 | Extensions non signées refusées par défaut ; correcteur sans réseau dans toutes les fenêtres | D-350 |
+| 60 | Méthodes fournies complètes : parties prenantes, marchés, recette, note de cadrage remplie, un parcours e2e par méthode | D-352 |
+| 58 | Gestes en plusieurs écritures enregistrés d'un bloc ; date d'un jalon protégée contre l'écrasement | D-351 |
+| 52 | GLPI : tickets d'un projet lus sans fichier (clé d'accès personnelle, GLPI 10 à 12, simulé) | D-347 |
+| — | Transcription Teams téléchargée en Word importée (source de propositions) | D-355 |
+| 63 | Assistant pour tous les projets, avec recherche par le sens (22/22 au jeu d’évaluation) | D-354 |
 | — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
@@ -92,8 +98,11 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 
 ## Limites connues
 
-- Rien n'est vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par des
-  serveurs simulés dans les essais.
+- Rien n'est encore vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par
+  des serveurs simulés dans les essais (aucun compte réel dans les sessions de développement). Pour les IA, la
+  vérification complète (D-346, bouton « Vérifier les réponses ») se lance dans l'application avec sa propre clé : elle
+  seule fait passer un fournisseur à « vérifié sur un compte réel », avec sa date. Courriel, Microsoft 365 et autres
+  connecteurs : pas encore de vérification équivalente.
 - Composants facultatifs : OneNote (lecteur WebAssembly à construire), Access (Jackcess), ODB (Debian 13 seulement),
   LibreOffice. Sans eux, les essais concernés sont **ignorés avec leur motif** ; `docs/DEVELOPMENT.md` dit comment
   les préparer. D-341 : l'installateur Windows embarque le lecteur OneNote, le lecteur Access et un runtime Java réduit

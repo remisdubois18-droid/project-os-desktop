@@ -27,6 +27,7 @@ beforeEach(async () => {
   env = testEnv();
   app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'espace'), name: 'Espace' });
+  await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // essais d'extensions non signées (D-350 : refusées par défaut)
   p1 = (await app.call('projects.create', { name: 'Projet 1', methodKey: 'builtin.simple' })).id;
   a1 = (await app.call('items.create', { projectId: p1, typeKey: 'action', title: 'Action 1' })).id;
   host = new FakeHost();

@@ -1,17 +1,16 @@
 /**
- * Chantier BAO-12 — écriture d'une case de la matrice RACI. Chaque appel (relecture des liens, création, retrait) part
- * **épinglé au compte de la décision de droit** (`callFor`, D-116) : si le compte du poste a changé depuis que l'écran a lu les
- * droits, le noyau refuse sans rien lire ni écrire, et rien n'est fait au nom d'un autre compte.
+ * Chantier BAO-12 — écriture d'une case de la matrice RACI. La relecture des liens part épinglée au compte de la décision de droit
+ * (`callFor`, D-116 ; sans comptes en V1, D-312) ; créations et retraits partent dans un seul lot (`withBatch`, DATA-01, D-351).
  *
  * Le plan part de l'état réel : les liens sont relus, et la case est cherchée dans les éléments que l'écran tient au moment
  * d'écrire. Si l'activité ou la partie prenante n'y est plus (supprimée, type sorti de la matrice, plus lue), **rien n'est
  * écrit et c'est dit** — jamais un changement qui disparaît en silence. Création d'abord, retraits ensuite ; un plan qui demande
- * un retrait n'est pas lancé sans le droit de retirer ; le premier refus arrête le changement.
+ * un retrait n'est pas lancé sans le droit de retirer ; les écritures forment un seul lot (DATA-01, D-351) : le premier refus annule tout.
  */
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { computeRaciMatrix, isRaciKind, planRaciChange, type RaciLetter, type StakeholdersConfig } from '../../../core/stakeholders';
-import { callFor, type AccountPin } from '../../api/client';
+import { callFor, withBatch, type AccountPin } from '../../api/client';
 
 export interface RaciWriteInput {
   projectId: string;
@@ -61,21 +60,23 @@ export async function applyRaciChange(input: RaciWriteInput): Promise<RaciWriteR
     if (!input.mayRemove && steps.some((s) => s.op === 'delete')) {
       return { done, total, failure: `${NOT_DONE}il demande de retirer une lettre, et il vous manque le droit de supprimer un lien.` };
     }
-    for (const s of steps) {
-      if (s.op === 'create') await callFor(account, 'links.create', { projectId, fromId: s.fromId, toId: s.toId, kind: s.kind });
-      else await callFor(account, 'links.delete', { id: s.linkId });
-      done++;
-    }
+    // Un seul lot (DATA-01, D-351) : la case change en entier ou pas du tout (jamais deux lettres laissées par une écriture à moitié).
+    if (steps.length > 0)
+      await withBatch(async (c) => {
+        for (const s of steps) {
+          if (s.op === 'create') await c('links.create', { projectId, fromId: s.fromId, toId: s.toId, kind: s.kind });
+          else await c('links.delete', { id: s.linkId });
+        }
+      });
+    done = steps.length;
     return { done, total, failure: null };
   } catch (e) {
     const reason = (e as { message?: string }).message ?? 'erreur inconnue';
     return {
       done,
       total,
-      failure:
-        done > 0
-          ? `Le changement n’a été fait qu’en partie (${done} écriture sur ${total}) : ${reason} La matrice montre l’état réel ; une case peut porter deux lettres, à corriger.`
-          : `${NOT_DONE}${reason}`,
+      // Lot annulé : rien n'est écrit, quelle que soit l'étape refusée.
+      failure: `${NOT_DONE}${reason}`,
     };
   }
 }

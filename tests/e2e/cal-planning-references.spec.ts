@@ -108,10 +108,10 @@ test('Planning et Références en jours de travail : en-tête grisé, barres hac
   // Références, dans un projet `builtin.phases` (seule méthode intégrée qui a un type « changement », donc l'onglet).
   const beta = await api<{ id: string }>(page, 'projects.create', { name: 'Portail', methodKey: 'builtin.phases', fields: {} });
   const livrable = await api<{ id: string; rev: number }>(page, 'items.create', { projectId: beta.id, typeKey: 'livrable', title: 'Maquettes validées', fields: { echeance: '2031-03-03' } });
-  await api(page, 'phases.plan', { projectId: beta.id, phaseKey: 'cadrage', plannedEnd: '2031-01-13' });
+  await api(page, 'phases.plan', { projectId: beta.id, phaseKey: 'cadrage', plannedEnd: '2031-01-13', previousPlannedEnd: null });
   await api(page, 'baselines.capture', { projectId: beta.id, label: 'Référence initiale' });
   await api(page, 'items.update', { id: livrable.id, rev: livrable.rev, fields: { echeance: '2031-03-17' } });
-  await api(page, 'phases.plan', { projectId: beta.id, phaseKey: 'cadrage', plannedEnd: '2031-01-27' });
+  await api(page, 'phases.plan', { projectId: beta.id, phaseKey: 'cadrage', plannedEnd: '2031-01-27', previousPlannedEnd: '2031-01-13' });
   await ouvrirProjet(page, 'Portail');
   await ongletProjet(page, 'Références', { exact: true });
   const dueGap = page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]');

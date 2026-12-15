@@ -465,6 +465,6 @@ describe('refus d’accord des assistants Administration (T2) et Projet (T1b)', 
     // Paramètres invalides : refusés par le contrat avant le moteur.
     await expect(app.call('providers.askPreview', { ...admin, projectId } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
     const catalog = await app.call('providers.catalog');
-    expect(catalog.askAssistants.map((a) => a.kind)).toEqual(['project', 'administration', 'meeting-summary']);
+    expect(catalog.askAssistants.map((a) => a.kind)).toEqual(['project', 'administration', 'meeting-summary', 'portfolio']);
   });
 });

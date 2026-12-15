@@ -86,7 +86,7 @@ describe('SM-07 (2) : mêmes valeurs avant et après la réparation par un geste
     const portfolioBefore = withoutActivity(await app.call('portfolio.overview', { today: TODAY }));
     // Un geste d'écriture (planification) répare les lignes ; les lectures ne changent pas d'une virgule.
     const first = seenOld.overview.phases[0] as unknown as { key: string };
-    await app.call('phases.plan', { projectId: old.id, phaseKey: first.key, plannedEnd: null }).catch(() => undefined);
+    await app.call('phases.plan', { projectId: old.id, phaseKey: first.key, plannedEnd: null, previousPlannedEnd: null }).catch(() => undefined);
     const s = app.requireSession();
     s.phases.sync(s.projects.get(old.id), s.projects.methodOf(s.projects.get(old.id)));
     expect(num(app, `SELECT COUNT(*) AS n FROM project_phases WHERE project_id = '${old.id}'`)).toBeGreaterThan(0);

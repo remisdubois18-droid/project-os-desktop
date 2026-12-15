@@ -11,14 +11,16 @@
  * 1.5.0 : champs du cadrage sur la fiche (repris par la note de cadrage) et registre des risques d'exemple (audit du
  *         2026-12-11, FUN-01 et FUN-04).
  * 1.6.0 : RAID complet (hypothèses, problèmes) et mise en production avec check-list de bascule (audit, US-035 et US-037, D-335).
+ * 1.7.0 : parties prenantes (registre, carte, RACI, plan de communication), marchés et achats, recette complète (cas de test,
+ *         campagnes, exécutions, anomalies, réserves) (audit, US-026 FUN-01, D-352).
  *
  * Versions 1.1.0 et 1.2.0 : proposées (risques, budget, charge et type « Document » d'exemple) puis RETIRÉES AVANT
  * TOUTE DIFFUSION, en attente d'une décision humaine (registre de décisions). Numéros réservés (contrôlé par
  * tests/unit/builtin-frozen.test.ts) : la version suivante de celle-ci sera au moins 1.4.0.
  *
- * Version courante : 1.6.0 (définition autonome dans `phases-1.6.0.ts`) ; la 1.0.0, la 1.3.0, la 1.4.0 et la 1.5.0 restent
- * figées dans leurs fichiers.
+ * Version courante : 1.7.0 (définition autonome dans `phases-1.7.0.ts`) ; la 1.0.0, la 1.3.0, la 1.4.0, la 1.5.0 et la 1.6.0
+ * restent figées dans leurs fichiers.
  */
-import { phasesMethod_1_6_0 } from './phases-1.6.0';
+import { phasesMethod_1_7_0 } from './phases-1.7.0';
 
-export const phasesMethod = phasesMethod_1_6_0;
+export const phasesMethod = phasesMethod_1_7_0;

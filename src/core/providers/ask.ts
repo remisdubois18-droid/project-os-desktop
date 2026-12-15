@@ -17,7 +17,7 @@ import type { DataKind } from './consent';
  * « Réunion — résumé » (C1, D-59), rédige un résumé de la transcription d'une réunion : réponse en texte brut non
  * officielle, jamais gardée hors du brouillon du compte rendu.
  */
-export const ASK_ASSISTANT_KINDS = ['project', 'administration', 'meeting-summary'] as const;
+export const ASK_ASSISTANT_KINDS = ['project', 'administration', 'meeting-summary', 'portfolio'] as const;
 export type AskAssistantKind = (typeof ASK_ASSISTANT_KINDS)[number];
 
 /** Tâches de l'assistant Projet (D1 = B : questions sourcées et point ; propositions de création en T9). */
@@ -26,10 +26,16 @@ export const PROJECT_ASK_TASKS = ['project.question', 'project.status'] as const
 export const ADMIN_ASK_TASKS = ['admin.question'] as const;
 /** Tâche de l'assistant « Réunion — résumé » (C1). */
 export const MEETING_SUMMARY_TASKS = ['meeting.summary'] as const;
+/**
+ * Tâche de l'assistant « Tous les projets » (US-049, D-354) : une question sur l'ensemble des projets en cours, avec
+ * l'état de chaque projet et les éléments trouvés pour la question par la recherche par le sens.
+ */
+export const PORTFOLIO_ASK_TASKS = ['portfolio.question'] as const;
 export type ProjectAskTask = (typeof PROJECT_ASK_TASKS)[number];
 export type AdminAskTask = (typeof ADMIN_ASK_TASKS)[number];
 export type MeetingSummaryTask = (typeof MEETING_SUMMARY_TASKS)[number];
-export type AskTaskKey = ProjectAskTask | AdminAskTask | MeetingSummaryTask;
+export type PortfolioAskTask = (typeof PORTFOLIO_ASK_TASKS)[number];
+export type AskTaskKey = ProjectAskTask | AdminAskTask | MeetingSummaryTask | PortfolioAskTask;
 
 /**
  * Taille maximale du texte envoyé pour un résumé (caractères) : une seule demande, jamais découpée (résumer des
@@ -77,6 +83,8 @@ export const ASK_TASKS: readonly AskTaskDefinition[] = [
   { key: 'admin.question', assistant: 'administration', label: 'Question sur la configuration', kinds: ['instructions.fixed', 'methods.published'] },
   // « Réunion — résumé » (C1) : consignes fixes et la transcription retenue de la réunion, rien d'autre.
   { key: 'meeting.summary', assistant: 'meeting-summary', label: 'Résumé d’une réunion', kinds: ['instructions.fixed', 'meeting.transcription'] },
+  // « Tous les projets » (US-049, D-354) : l'état de chaque projet en cours et les éléments trouvés pour la question.
+  { key: 'portfolio.question', assistant: 'portfolio', label: 'Question sur tous les projets', kinds: ['instructions.fixed', 'portfolio.projects', 'portfolio.found'] },
 ];
 
 /** Tâche par clé, `undefined` si inconnue de cette version. */
@@ -119,5 +127,13 @@ export const ASK_ASSISTANTS: readonly AskAssistantDefinition[] = [
     description: 'Rédige un résumé de la transcription d’une réunion ; ce résumé est une proposition non officielle, à relire, et n’entre dans le compte rendu que si vous le reprenez.',
     scope: 'project',
     tasks: MEETING_SUMMARY_TASKS.map(taskEntry),
+  },
+  {
+    kind: 'portfolio',
+    label: 'Tous les projets — questions',
+    description:
+      'Répond à une question sur l’ensemble de vos projets en cours, à partir de l’état de chaque projet et des éléments trouvés pour la question, en citant ses sources ; la réponse n’est pas officielle et rien n’est modifié.',
+    scope: 'workspace',
+    tasks: PORTFOLIO_ASK_TASKS.map(taskEntry),
   },
 ];

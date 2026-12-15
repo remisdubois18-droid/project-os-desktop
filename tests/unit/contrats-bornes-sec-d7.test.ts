@@ -70,7 +70,7 @@ describe('listes et clés des requêtes bornées', () => {
     expect(parse('items.create', { projectId: 'p', typeKey: 'tache', title: 'T', phase: chars(201) })).toBe(false);
     expect(parse('items.transition', { id: 'i', rev: 1, to: chars(201) })).toBe(false);
     expect(parse('phases.decide', { projectId: 'p', rev: 1, phaseKey: chars(201), kind: 'approved' })).toBe(false);
-    expect(parse('phases.plan', { projectId: 'p', phaseKey: chars(201), plannedEnd: null })).toBe(false);
+    expect(parse('phases.plan', { projectId: 'p', phaseKey: chars(201), plannedEnd: null, previousPlannedEnd: null })).toBe(false);
     expect(parse('proposals.create', { projectId: 'p', sourceKind: 'import', targetTypeKey: chars(201), payload: { title: 'T' } })).toBe(false);
     expect(parse('items.transition', { id: 'i', rev: 1, to: 'en_cours' })).toBe(true);
     expect(parse('phases.decide', { projectId: 'p', rev: 1, phaseKey: 'cadrage', kind: 'approved' })).toBe(true);
