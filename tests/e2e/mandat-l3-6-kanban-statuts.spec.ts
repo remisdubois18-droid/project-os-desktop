@@ -17,6 +17,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { TERMINER_MESSAGE, methodeL36 } from '../fixtures/mandat-l3-6/methode';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -43,12 +44,12 @@ async function createSpace(s: Sandbox, name: string) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   return { app, page };
 }
 
 async function openProject(page: Page, name: string, tab = BOARD) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: name }).first().click();
   await ongletProjet(page, tab, { exact: true });
 }

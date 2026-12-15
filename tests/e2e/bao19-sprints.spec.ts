@@ -12,6 +12,7 @@ import { iterationsCourtes_2_0_0 } from '../../src/core/methods/library/iteratio
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -57,7 +58,7 @@ test('Suivi agile : bloc écrit dans le Studio, onglet « Suivi des sprints », 
   const draft = await api<{ key: string; version: string }>(page, 'methods.createDraft', { from: { key: 'pret.iterations_courtes', version: '2.0.0' }, key: 'essai.agile', name: 'Agile d’essai' });
 
   // 1. Studio : emplacement « Suivi agile », choix de la personne, rien d'enregistré avant « Enregistrer le brouillon ».
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: `Modifier « Agile d’essai » v${draft.version}` }).click();
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
@@ -105,12 +106,12 @@ test('Suivi agile : bloc écrit dans le Studio, onglet « Suivi des sprints », 
   await walk(page, s2, ['en_cours']);
 
   // 3. Onglet « Suivi des sprints » : absent sans bloc, présent avec.
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Tous', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Sans suivi agile' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sans suivi agile' })).toBeVisible();
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Suivi des sprints');
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Tous', exact: true }).click();
   await page.locator('.project-card', { hasText: 'Portail citoyen' }).click();
   await ongletProjet(page, 'Suivi des sprints', { exact: true });

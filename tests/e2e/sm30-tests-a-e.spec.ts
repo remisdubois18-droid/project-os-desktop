@@ -17,6 +17,7 @@ import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contrac
 import { atelier } from '../helpers/sm22-atelier';
 import { atelierE09 } from '../helpers/sm24-methodes';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -31,7 +32,6 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
     { method, params },
   ) as Promise<T>;
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const frise = (page: Page) => page.getByRole('region', { name: 'Frise des étapes' });
 
 async function creerEspace(page: Page, dossier: string, nom: string) {
@@ -44,7 +44,7 @@ async function creerEspace(page: Page, dossier: string, nom: string) {
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }
 async function ouvrirMethodes(page: Page) {
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
 }
 async function installerEspion(app: ElectronApplication): Promise<void> {

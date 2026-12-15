@@ -19,6 +19,7 @@ import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contrac
 import { INTERVENTION_RESEAU_KEY } from '../fixtures/methods/intervention-reseau';
 import { launch, sandbox, choisirFichier } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -62,16 +63,15 @@ async function installerEspion(app: ElectronApplication): Promise<void> {
 const viderEspion = (app: ElectronApplication) => app.evaluate(() => void ((globalThis as unknown as { __appels: string[] }).__appels = []));
 const appels = (app: ElectronApplication): Promise<string[]> => app.evaluate(() => (globalThis as unknown as { __appels: string[] }).__appels.slice());
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const frise = (page: Page) => page.getByRole('region', { name: 'Frise des étapes' });
 const NOM = 'Intervention réseau';
 
 async function ouvrirMethodes(page: Page) {
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
 }
 async function ouvrirProjets(page: Page) {
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
 }
 async function ouvrirProjet(page: Page, nom: string) {
   await ouvrirProjets(page);

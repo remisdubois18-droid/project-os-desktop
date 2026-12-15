@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -36,8 +37,8 @@ for (const paused of [false, true]) for (const keep of [true, false]) {
       const { meeting } = await api<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Réunion fictive', date: '2026-10-12' });
       await api(page, 'recordings.setNotice', { notice: { purpose: 'Test interruption', controller: 'Test', recipients: 'Test', contact: 'test@example.invalid', other: '' } });
       await api(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
-      await page.getByRole('button', { name: 'Projets', exact: true }).click();
-      await page.getByRole('button', { name: 'Test interruption', exact: true }).first().click();
+      await rubrique(page, 'Projets');
+      await ouvrirProjet(page, 'Test interruption', { exact: true });
       await ongletProjet(page, 'Réunions', { exact: true });
       await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 Réunion fictive/ }).click();
       await page.evaluate(() => {

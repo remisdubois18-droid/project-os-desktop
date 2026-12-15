@@ -14,6 +14,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox } from './app';
 import { releveContraste } from './helpers/sm29-releves';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const HOSTILE = '<img src=x onerror=alert(1)>';
 const THEME_KEY = 'projectos.ui.theme';
@@ -44,7 +45,7 @@ async function publishTestMethod(page: Page): Promise<void> {
 }
 
 async function createProject(page: Page, name: string): Promise<void> {
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode de test graphiques/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -119,6 +120,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishTestMethod(page);
 
   // Au démarrage : aucun graphique affiché, ECharts pas chargé.
@@ -273,7 +275,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
     for (const to of ['en_cours', 'terminee']) await call('items.transition', { id: item.id, rev: (await call<{ rev: number }>('items.get', { id: item.id })).rev, to });
   }, HOSTILE);
 
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   const progress = page.locator('[data-chart="avancement"]');
   await ready(progress);

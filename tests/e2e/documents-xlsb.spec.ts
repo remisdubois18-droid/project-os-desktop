@@ -11,6 +11,7 @@ import { simpleSheet, xlsbFixture } from '../../scripts/sheetjs/fixtures';
 import { noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -95,8 +96,8 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     const formulaVersion = formula.versions[0]!.absolutePath, formulaHash = sha256(readFileSync(formulaVersion));
     const numbersVersion = numbers.versions[0]!.absolutePath, numbersHash = sha256(readFileSync(numbersVersion));
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Projet XLSB fictif', exact: true }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Projet XLSB fictif', { exact: true });
     await ongletProjet(page, 'Documents', { exact: true });
     await page.locator('.documents-row[data-item-ref="N-1"]').click();
     const exportButton = page.getByRole('button', { name: 'Exporter la version 1 dans un autre format', exact: true });

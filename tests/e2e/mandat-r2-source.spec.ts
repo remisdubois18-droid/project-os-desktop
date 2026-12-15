@@ -21,6 +21,7 @@ import { LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../src/core/provid
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
 
@@ -48,7 +49,7 @@ async function createSpace(page: Page, name: string, dir: string): Promise<void>
 }
 
 async function openMeeting(page: Page, projectName: string, ref: string): Promise<void> {
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: projectName }).first().click();
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: new RegExp(`${ref} `) }).click();

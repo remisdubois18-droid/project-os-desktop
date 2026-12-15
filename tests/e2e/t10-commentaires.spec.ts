@@ -44,8 +44,7 @@ test('commentaires et notes de réunion : trouvés par « Rechercher », un clic
   await api(page, 'meetings.updateNotes', { meetingId: reunion.meeting.id, generalNotes: 'Décision sur le calendrier de bascule.' });
 
   // Le choix du menu se propose à la création de l'espace (on le remet à plus tard).
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
-  await expect(page.getByTestId('menu-model-choice')).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // Le compte qui lit tout : le commentaire et les notes sont trouvés ; un clic ouvre la carte.
   await searchButton(page).click();

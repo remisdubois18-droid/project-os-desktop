@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>;
 
@@ -25,7 +26,6 @@ async function api<T = Json>(page: Page, method: string, params?: unknown): Prom
     { method, params },
   ) as Promise<T>;
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const frise = (page: Page) => page.getByRole('region', { name: 'Frise des étapes' });
 const sansDefilementHorizontal = async (page: Page) => expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
 
@@ -49,7 +49,7 @@ test('réunions attendues : saisie au clavier, « À tenir », « Planifier cett
   const cree = await api(page, 'methods.createDraft', { key, version: '1.0.0', name: source.name, definition: source });
   expect(cree.definition.formatVersion).toBe(1);
 
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.locator(`tr[data-method="${key}@1.0.0"]`).getByRole('button', { name: /Modifier/ }).click();
   await expect(page.getByRole('heading', { name: /Méthode à réunions v1\.0\.0/ })).toBeVisible();
 
@@ -86,7 +86,7 @@ test('réunions attendues : saisie au clavier, « À tenir », « Planifier cett
   await expect(dialog).toBeHidden();
 
   // Projet créé sur la version : aucune réunion créée d'office (ARB-R-05).
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode à réunions/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

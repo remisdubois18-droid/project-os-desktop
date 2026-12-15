@@ -13,6 +13,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -61,6 +62,7 @@ test('portefeuille : « Exporter… » des projets affichés en PDF réel et en 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publish(page, 'test.eur', 'Méthode en euros', '€');
   await publish(page, 'test.usd', 'Méthode en dollars', 'USD');
   const mk = async (name: string, code: string, methodKey: string) => (await api<{ id: string }>(page, 'projects.create', { name, code, methodKey })).id;
@@ -72,7 +74,7 @@ test('portefeuille : « Exporter… » des projets affichés en PDF réel et en 
   await api(page, 'items.create', { projectId: usd, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 200 } });
   const seq = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
 
-  await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+  await rubrique(page, 'Portefeuille');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   const open = page.locator('[data-export="portfolio"]');
   await expect(open).toHaveText('Exporter…');

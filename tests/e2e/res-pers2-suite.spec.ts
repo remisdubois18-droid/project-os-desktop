@@ -13,6 +13,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { holidayDates } from '../../src/core/domain/public-holidays';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 /**
  * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
@@ -80,13 +81,13 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
   await createSpace(page, join(s.workspaces, 'Refus'), 'Refus', 'Léa Test');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   const openCharge = async () => {
-    await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-    await page.getByRole('button', { name: 'Chantier' }).first().click();
+    await rubrique(nav, 'Projets');
+    await ouvrirProjet(page, 'Chantier');
     await ongletProjet(page, 'Charge', { exact: true });
     await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('3 j');
   };
   const openShared = async () => {
-    await nav.getByRole('button', { name: 'Portefeuille', exact: true }).click();
+    await rubrique(nav, 'Portefeuille');
     await page.getByRole('tab', { name: 'Charge partagée' }).click();
     await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('3 j');
   };

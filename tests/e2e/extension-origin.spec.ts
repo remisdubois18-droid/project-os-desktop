@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { EXT_ID, buildExtension, neutralDocx } from '../fixtures/extensions/builder';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const nav = (page: Page, name: string) => rubrique(page, name);
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(

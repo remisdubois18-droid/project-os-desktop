@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
     const result = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
@@ -35,7 +36,7 @@ test('Access : table choisie, NULL visible, exclusions explicites, import et ann
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Access fictif');
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+    await rubrique(page, 'Import');
     await expect(page.getByText(/Lecteur Access disponible/)).toBeVisible();
     await page.getByRole('radio', { name: /Nouveau projet/ }).check();
     await page.getByLabel('Nom du nouveau projet').fill('Projet Access');

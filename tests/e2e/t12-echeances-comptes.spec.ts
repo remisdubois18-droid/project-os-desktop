@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { api } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const dayOf = (page: Page, n = 0): Promise<string> =>
   page.evaluate((k) => {
@@ -22,8 +23,6 @@ const comments = async (page: Page, itemId: string) => (await api<{ comments: { 
 
 const paulBox = sandbox();
 const share = join(paulBox.root, 'partage');
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
-const section = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 async function invoke<T = unknown>(page: Page, method: string, params: unknown = {}): Promise<T> {
   return page.evaluate(
     async ([m, p]) => {
@@ -54,7 +53,7 @@ test('projet prêté depuis ce poste : la règle d’échéance n’agit pas, la
     await invoke(page, 'board.createColumns', { projectId: project.id, viewKey: 'kanban', columns: [{ label: 'À faire', rank: '00000001V' }, { label: 'Fait', rank: '00000002V' }] });
     const card = await invoke<{ id: string }>(page, 'items.create', { projectId: project.id, typeKey: 'carte', title: 'Carte du jour', fields: { echeance: await dayOf(page, 0) } });
     await invoke(page, 'rule.create', { projectId: project.id, viewKey: 'kanban', name: 'Du jour', spec: { when: { kind: 'dueToday' }, only: [], then: [{ kind: 'comment', text: 'Pour aujourd’hui' }] } });
-    await section(page, 'Dossier des documents').click();
+    await rubrique(page, 'Dossier des documents');
     const screen = page.locator('.documents-folder');
     await app.evaluate(({ dialog }, dir) => {
       (dialog as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [dir] });
@@ -63,7 +62,7 @@ test('projet prêté depuis ce poste : la règle d’échéance n’agit pas, la
     await expect(screen.getByRole('status')).toContainText('Réglage enregistré');
     await invoke(page, 'projectfile.give', { projectId: project.id, plain: true, to: 'Marie', until: await dayOf(page, 10) });
     // Ouvrir le projet : le tableau est monté, le tour de l'ouverture a lieu.
-    await section(page, 'Projets').click();
+    await rubrique(page, 'Projets');
     await page.getByRole('link', { name: /Prêté/ }).or(page.getByRole('button', { name: /^Prêté/ })).first().click();
     await ongletProjet(page, 'Kanban', { exact: true });
     await expect(page.getByText('Règles d’échéance non appliquées sur 1 carte : le projet est prêté depuis ce poste, les règles d’échéance reprendront quand il sera rendu.')).toBeVisible({ timeout: 30_000 });

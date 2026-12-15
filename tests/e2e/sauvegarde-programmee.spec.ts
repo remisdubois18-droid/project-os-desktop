@@ -9,11 +9,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 /** Réglages du poste : `userData` de l'essai sur les sources ; en empaqueté `PROJECT_OS_USER_DATA` est ignoré, c'est le profil simulé (CH-88). */
 const reglagesDuPoste = (p: Sandbox): string => (process.env.PROJECT_OS_E2E_EXECUTABLE ? join(p.profile, 'AppData', 'Roaming', 'Project OS') : p.userData);
 const PW = 'mot-de-passe-programme-e2e';
-const nav = (page: Page, name: string) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name, exact: true }).click();
+const nav = (page: Page, name: string) => rubrique(page, name);
 
 test('réglage → passage forcé → fichier chiffré → bandeau après 7 jours → bandeau levé', async () => {
   const poste = sandbox();
@@ -31,7 +32,7 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace programmé');
     await ensureTestVault(page);
 
-    await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+    await rubrique(page, 'Sauvegarde et restauration');
     const card = page.getByTestId('backup-schedule');
     await expect(card).toContainText('Aucune sauvegarde programmée sur ce PC');
     // Rythme par défaut proposé : vendredi 12:00.
@@ -96,14 +97,14 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
       e.files[0]!.createdAt = new Date(Date.now() + 30 * 86_400_000).toISOString();
     }
     writeFileSync(fichier, JSON.stringify(etat));
-    await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+    await rubrique(page, 'Sauvegarde et restauration');
     await expect(page.getByTestId('backup-schedule-frozen')).toContainText('1 ancienne sauvegarde ne sera pas effacée automatiquement');
     await expect(page.getByTestId('backup-schedule-list-full')).toHaveCount(0);
     for (const e of Object.values(etat.workspaces)) e.keep = null;
     writeFileSync(fichier, JSON.stringify(etat));
 
     // Nouvelle sauvegarde forcée : le bandeau disparaît.
-    await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+    await rubrique(page, 'Sauvegarde et restauration');
     await page.getByTestId('backup-schedule').getByRole('button', { name: 'Sauvegarder maintenant' }).click();
     await expect(page.getByTestId('backup-schedule-state').getByTestId('backup-schedule-last')).not.toHaveText(/aucune/);
     await expect.poll(() => readdirSync(cle).filter((n) => n.endsWith('.posbackup')).length).toBe(2);

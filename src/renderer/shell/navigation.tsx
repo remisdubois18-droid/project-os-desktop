@@ -13,12 +13,12 @@ export type Route =
   | { kind: 'project'; projectId: string; tab?: string | undefined; itemId?: string | undefined; returnTo?: 'my-work' | undefined; anchor?: string | undefined }
   /** `anchor` (D-332) : repère de la ligne à montrer à l'arrivée dans la rubrique (`useSectionAnchor`) ; sans lui, la rubrique s'ouvre en tête. */
   | { kind: 'section'; key: string; anchor?: string | undefined }
-  /** Entrées propres au cadre de l'espace (chantier U, lot U3 ; ajouts) : « Mon travail », « Réunions », « Toutes les
-   * rubriques », « Aide ». */
+  /** Entrées propres au cadre de l'espace (chantier U, lot U3 ; ajouts) : « Mon travail », « Réunions », « Aide ». */
   | { kind: 'my-work' }
   | { kind: 'meetings' }
-  | { kind: 'all-sections' }
-  | { kind: 'help' };
+  | { kind: 'help' }
+  /** Espace « Projet » sans projet choisi (D-348) : liste des projets actifs à ouvrir. */
+  | { kind: 'project-choice' };
 
 /**
  * Garde de sortie (MC71-UA-5 ; ajout) : appelée avant de quitter l'écran courant (autre rubrique, projet, nouveau clic

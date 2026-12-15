@@ -9,7 +9,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
-import { ongletProjet } from './helpers/onglets-projet';
+import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -99,9 +100,9 @@ test('bouton, Ctrl + K, un mot de chaque famille, ouverture de la bonne fiche, f
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
   await expect(dialog(page)).toBeHidden();
-  await expect(page.getByRole('tab', { name: 'Réunions', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Réunions', { exact: true })).toHaveAttribute('aria-current', 'page');
   // Un projet : la page du projet s'ouvre.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Mon travail' }).click();
+  await rubrique(page, 'Mon travail');
   await searchButton(page).click();
   await field(page).fill('dem');
   await announces(page, /résultats?$/);
@@ -223,7 +224,7 @@ test('la barre de gauche et les colonnes du Kanban ne changent pas ; le bouton t
   const col = page.locator('.kanban-col').first();
   await expect(col).toBeVisible();
   const h1 = (await col.boundingBox())!.height;
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Rechercher', exact: true }).click();
+  await rubrique(page, 'Rechercher');
   await page.keyboard.press('Escape');
   expect((await col.boundingBox())!.height).toBe(h1);
   await app.close();

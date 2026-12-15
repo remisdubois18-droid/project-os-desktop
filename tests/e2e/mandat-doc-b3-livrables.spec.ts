@@ -23,6 +23,7 @@ import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { rubrique } from './helpers/espaces';
 
 /** Marqueur d'une section « à rédiger » : il nomme la section (relecture R2). */
 const MARK = (slot: string) => `[Valeur absente : À rédiger — ${slot}]`;
@@ -58,7 +59,7 @@ async function stubSaveDialog(app: ElectronApplication, path: string): Promise<v
 const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
 
 async function documentsDuProjet(page: Page, nom: string) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: nom }).click();
   // Onglet du module (une méthode peut avoir une vue « Documents » homonyme).
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });

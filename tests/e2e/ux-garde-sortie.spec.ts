@@ -12,7 +12,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
-import { ongletProjet } from './helpers/onglets-projet';
+import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 
 const CONFIRM = (page: Page) => page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
 const WIZARD = (page: Page) => page.getByRole('dialog', { name: /Nouveau projet/ });
@@ -100,23 +100,20 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await WIZARD(page).getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Projet garde/ })).toBeVisible();
 
-  // ---------------------------------------------------------------- Onglets du projet au clavier (UI-04)
-  // Flèche droite : le focus passe à l'onglet suivant de la liste sans l'activer ; Entrée l'active (activation manuelle).
-  const firstTab = page.locator('[role="tablist"] [data-tab]').first();
-  const secondTab = page.locator('[role="tablist"] [data-tab]').nth(1);
+  // ---------------------------------------------------------------- Menu du projet au clavier (UI-04, D-348)
+  // Les rubriques du projet sont des boutons dans l'ordre de tabulation : Tab passe à la suivante sans l'ouvrir ; Entrée
+  // l'ouvre ; le panneau montre la rubrique ouverte.
+  const entrees = page.getByRole('navigation', { name: 'Menu du projet' }).locator('[data-tab]');
+  const firstTab = entrees.first();
+  const secondTab = entrees.nth(1);
+  await expect(firstTab).toHaveAttribute('aria-current', 'page');
   await firstTab.focus();
-  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Tab');
   await expect(secondTab).toBeFocused();
-  await expect(firstTab).toHaveAttribute('aria-selected', 'true');
+  await expect(firstTab).toHaveAttribute('aria-current', 'page');
   await page.keyboard.press('Enter');
-  await expect(secondTab).toHaveAttribute('aria-selected', 'true');
-  // Fin va au dernier ; un seul onglet dans la séquence Tab ; le panneau est relié à l'onglet actif.
-  await page.keyboard.press('End');
-  await expect(page.locator('[role="tablist"] [data-tab]').last()).toBeFocused();
-  await expect(firstTab).toHaveAttribute('tabindex', '-1');
-  const secondId = await secondTab.getAttribute('id');
-  expect(secondId).toBeTruthy();
-  await expect(page.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', secondId!);
+  await expect(secondTab).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('[data-project-panel]')).toHaveAttribute('data-project-panel', (await secondTab.getAttribute('data-tab'))!);
 
   // ---------------------------------------------------------------- Fiche d'un objet : création
   // Saisie puis « Annuler » : dialogue ; « Continuer la saisie » garde le titre.
@@ -184,15 +181,15 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await sheetName.fill('Projet gardé');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   // Autre onglet refusé : on reste, saisie gardée ; accepté : on part, rien n'est enregistré.
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await rubriqueProjet(page, 'Actions').click();
   await fenetre('Continuer la saisie');
   expect(seen).toHaveLength(1);
-  await expect(page.getByRole('tab', { name: 'Fiche projet' })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Fiche projet')).toHaveAttribute('aria-current', 'page');
   await expect(sheetName).toHaveValue('Projet gardé');
-  await page.getByRole('tab', { name: 'Actions' }).click();
+  await rubriqueProjet(page, 'Actions').click();
   await fenetre('Quitter sans enregistrer');
   expect(seen).toHaveLength(2);
-  await expect(page.getByRole('tab', { name: 'Actions' })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
   // La saisie n'a pas été enregistrée au passage (jamais d'enregistrement automatique).
   await ongletProjet(page, 'Fiche projet');
   await expect(page.getByLabel('Nom du projet')).toHaveValue('Projet garde');
@@ -201,7 +198,7 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   await ongletProjet(page, 'Actions');
-  await expect(page.getByRole('tab', { name: 'Actions' })).toHaveAttribute('aria-selected', 'true');
+  await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
   await expect(CONFIRM(page)).toHaveCount(0);
   expect(seen).toHaveLength(2);
 

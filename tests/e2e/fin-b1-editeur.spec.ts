@@ -15,6 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { editDocx, readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -131,7 +132,7 @@ test('ouvrir avec l’éditeur : copie de travail ouverte, retour modifié → v
   // Relance : trois versions, la dernière relue sur les octets, l'ouverture rouvre toujours la copie de travail.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Projet éditeur' }).first().click();
+  await ouvrirProjet(page, 'Projet éditeur');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const apres = page.locator('.documents-document[data-document-ref="N-1"]');

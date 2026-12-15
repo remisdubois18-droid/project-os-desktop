@@ -14,6 +14,7 @@ import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { editDocx, readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -80,7 +81,7 @@ test('mandat-doc-h — deux brouillons concurrents : refus, « Comparer et fusio
   const ref = g.document.item.ref;
 
   // 1. Mon brouillon : décision, signataires, réserve corrigée.
-  await page.getByRole('button', { name: 'Paie agents' }).first().click();
+  await ouvrirProjet(page, 'Paie agents');
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await page.locator(`.documents-row[data-item-ref="${ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${ref}"]`);
@@ -187,7 +188,7 @@ test('mandat-doc-h — panne : version arrivée pendant la fusion, refus sans é
   const documentId = g.document.item.id;
   const ref = g.document.item.ref;
 
-  await page.getByRole('button', { name: 'Paie agents' }).first().click();
+  await ouvrirProjet(page, 'Paie agents');
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await page.locator(`.documents-row[data-item-ref="${ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${ref}"]`);
@@ -278,7 +279,7 @@ test('mandat-doc-h — version reçue : « Comparer avec la version 1 » en lect
   editDocx(received, (xml, name) => (name === 'word/document.xml' ? xml.replace('Bulletin de décembre à revoir', 'Bulletin de décembre refait par le prestataire') : xml));
   await api(page, 'documents.importVersion', { documentId, sourcePath: received, note: 'Retour du prestataire' });
 
-  await page.getByRole('button', { name: 'Paie agents' }).first().click();
+  await ouvrirProjet(page, 'Paie agents');
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await page.locator(`.documents-row[data-item-ref="${ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${ref}"]`);

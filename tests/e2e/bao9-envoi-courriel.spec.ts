@@ -19,6 +19,7 @@ import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -50,7 +51,7 @@ async function awayFromMinuteEnd(): Promise<void> {
 }
 
 async function openCommunications(page: Page, projectName: string) {
-  await page.locator('.sidebar-sub').getByRole('button', { name: projectName }).click();
+  await ouvrirProjet(page, projectName);
   await ongletProjet(page, 'Communications');
 }
 

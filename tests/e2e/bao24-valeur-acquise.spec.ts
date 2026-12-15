@@ -17,6 +17,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -52,6 +53,7 @@ test('budget : section « Valeur acquise » (4 j sur 4, plafond à 5 j, compte s
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: 'builtin.simple', version: '1.3.0' }, key: 'test.bao24e', name: 'Méthode valeur acquise' });
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: withRecommendedFinance(draft.definition) });
   await api(page, 'methods.publish', { key: draft.key, version: draft.version });
@@ -76,7 +78,7 @@ test('budget : section « Valeur acquise » (4 j sur 4, plafond à 5 j, compte s
   const top = () => section.locator('h2').first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
   const open = async () => {
     await page.reload();
-    await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+    await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Budget');
   };
 

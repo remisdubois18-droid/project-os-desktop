@@ -18,6 +18,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -81,8 +82,8 @@ async function start(page: Page, s: ReturnType<typeof sandbox>) {
 }
 
 async function openProject(page: Page) {
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Tablettes' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Tablettes');
 }
 
 const progressText = (page: Page) => page.locator('[data-cockpit="avancement"]').innerText();

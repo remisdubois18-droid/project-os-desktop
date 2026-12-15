@@ -17,6 +17,7 @@ import { buildPack, serializePack } from '../../src/core/studio/pack';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { ensureTestVault, launch, sandbox, choisirFichier } from './app';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -53,7 +54,7 @@ test('fichier de méthode signé : export par la fenêtre, signataire montré, n
   await api(page, 'methods.publish', { key: 'user.atelier_sig', version: '1.0.0' });
 
   // Export signé par la fenêtre.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   const dialog = page.getByRole('dialog');
   await cartesCompletes(page);
   const c = carte(page, 'Atelier signé');

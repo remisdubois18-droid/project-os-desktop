@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot, choisirFichier } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -21,10 +22,9 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   );
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 /** Audit US-020 : les packs d'éléments s'ouvrent depuis la page « Méthodes » (plus de rubrique du menu). */
 async function openElementPacks(page: Page): Promise<void> {
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.locator('.page-header').getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Packs d’éléments', exact: true })).toBeVisible();
 }
@@ -167,7 +167,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await expect(page.getByRole('region', { name: 'Pack Suivi des tâches v1.0.0' })).not.toContainText('extension');
 
   // 4. Studio : nouvelle méthode avec un type « Action », insertion du formulaire puis du workflow.
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: 'Créer une méthode vide' }).click();
   await dialog.getByLabel('Nom de la méthode').fill('Méthode cible');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -210,7 +210,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await expect(page.getByRole('heading', { name: /Méthode cible v1\.0\.0/ })).toBeVisible();
 
   // 6. Projet : la fiche d'une action présente les sections du pack ; le workflow du pack bloque sans responsable.
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode cible/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

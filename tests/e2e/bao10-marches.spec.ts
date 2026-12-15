@@ -16,6 +16,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { withRecommendedProcurement } from '../../src/core/procurement/recommended';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -66,6 +67,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await sevenDays(page);
   await publishMethod(page);
 
@@ -158,7 +160,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
 
   // Registre des marchés : vue liste générique du type (impression et exports des vues).
   await ongletProjet(page, 'Registre des marchés');
-  const register = page.getByRole('tabpanel', { name: 'Registre des marchés' });
+  const register = page.locator('[data-project-panel]');
   await expect(register.getByRole('table')).toContainText('Marché de maintenance');
   await expect(register.getByRole('table')).toContainText('M-2026-01');
   await expect(register.getByRole('button', { name: 'Exporter…' })).toBeVisible();
@@ -186,7 +188,8 @@ test('Studio : « Partir de l’exemple recommandé » et réglage guidé du blo
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: 'Créer une méthode vide' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom de la méthode').fill('Méthode achats');

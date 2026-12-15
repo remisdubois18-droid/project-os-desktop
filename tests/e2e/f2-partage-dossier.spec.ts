@@ -20,6 +20,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { signedMessage } from '../../src/core/domain/project-signature';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
+import { rubrique } from './helpers/espaces';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -28,8 +29,6 @@ const marieBox = sandbox();
 const share = join(paulBox.root, 'partage');
 const reserved = join(share, 'projets-partages');
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
-const section = (page: Page, name: string) => nav(page).getByRole('button', { name, exact: true });
 
 async function stubChoose(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, dir) => {
@@ -67,7 +66,7 @@ async function createSpace(page: Page, s: Sandbox, space: string, person: string
 async function chooseSharedFolderThroughScreen(app: ElectronApplication, page: Page, from: 'sharing' | 'direct'): Promise<void> {
   if (from === 'sharing') {
     await page.getByRole('button', { name: 'Choisir le dossier partagé' }).click();
-  } else await section(page, 'Dossier des documents').click();
+  } else await rubrique(page, 'Dossier des documents');
   const screen = page.locator('.documents-folder');
   await expect(screen.getByRole('heading', { name: 'Dossier des documents' })).toBeVisible();
   await stubChoose(app, share);
@@ -130,7 +129,7 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
     await expect(page.getByText(/Vous êtes : Paul(?! D)/)).toBeVisible();
 
     // La rubrique est sous « Plus » : « Aucun dossier partagé n'est choisi », on le choisit par la rubrique existante.
-    await section(page, 'Partage de projets').click();
+    await rubrique(page, 'Partage de projets');
     await expect(page.getByRole('heading', { name: 'Partage de projets', level: 1 })).toBeVisible();
     await expect(page.getByText('Aucun dossier partagé n’est choisi sur ce poste.').first()).toBeVisible();
     await chooseSharedFolderThroughScreen(paul.app, page, 'sharing');
@@ -138,7 +137,7 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
     const doc = join(paulBox.root, 'plan.txt');
     writeFileSync(doc, 'Plan du camion\n');
     await invoke(page, 'documents.importFile', { projectId: project.id, typeKey: 'document', sourcePath: doc, title: 'Plan du camion' });
-    await section(page, 'Partage de projets').click();
+    await rubrique(page, 'Partage de projets');
     await expect(page.getByText(`Dossier partagé de ce poste : ${share}`)).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Dossier partagé' }).locator('..').getByText('joignable', { exact: true })).toBeVisible();
 
@@ -173,7 +172,7 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
     expect((await invoke(page, 'profile.nameStatus')).changesLeft).toBe(1);
 
     // Deuxième enregistrement, au clavier seul : « déjà enregistré tel quel, rien n'a été écrit ».
-    await section(page, 'Partage de projets').click();
+    await rubrique(page, 'Partage de projets');
     const select = page.getByLabel('Projet à enregistrer');
     await tabUntilFocused(page, select);
     await page.keyboard.type('Dé');
@@ -222,7 +221,7 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
     // Le dossier de Paul contient déjà <identifiant>/ (le document de Paul), projets-partages/ : la vraie rubrique l'accepte.
     expect(readdirSync(share).filter((n) => n !== 'projets-partages').length).toBeGreaterThan(0);
     await chooseSharedFolderThroughScreen(marie.app, page, 'direct');
-    await section(page, 'Partage de projets').click();
+    await rubrique(page, 'Partage de projets');
     await expect(page.getByRole('heading', { name: 'Partage de projets', level: 1 })).toBeVisible();
 
     // Geste 2 : la liste, le plus récent d'abord, « enregistré par Paul ».
@@ -309,7 +308,7 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
     expect(history.filter((e: any) => e.entityKind === 'project_file_out')).toEqual([]); // la trace du dépôt de Paul est propre à son poste
 
     // Le même fichier de nouveau : « déjà sur ce poste », rien d'autre n'est proposé.
-    await section(page, 'Partage de projets').click();
+    await rubrique(page, 'Partage de projets');
     await expect(entries.nth(1)).toContainText('Déjà sur ce poste');
     await openA.click();
     await expect(page.getByText('Ce projet est déjà sur ce poste. Project OS ne le remplace pas.').first()).toBeVisible();
@@ -384,7 +383,7 @@ test('refus : un dossier partagé truqué n’empêche rien, chaque entrée dit 
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace de Marie');
     // « Léa », qui signe les fichiers forgés ci-dessus, est reconnue par Marie dans cet espace (les personnes reconnues sont propres à chaque espace) : sa signature est juste.
     await invoke(page, 'projectfile.recognize', { filePath: join(reserved, 'autre-version.posprojet'), name: 'Léa' });
-    await section(page, 'Partage de projets').click();
+    await rubrique(page, 'Partage de projets');
     const region = page.getByRole('region', { name: 'Ouvrir un projet du dossier partagé' });
     const entries = region.getByRole('list', { name: 'Fichiers de projet du dossier partagé' }).getByRole('listitem');
     await expect(entries.filter({ hasText: 'Fichier incomplet' })).toHaveCount(1);

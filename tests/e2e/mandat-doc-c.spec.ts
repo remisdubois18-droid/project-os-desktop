@@ -18,6 +18,7 @@ import { noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -76,8 +77,8 @@ test('copie à l’identique de toute version et commentaire rattaché à une ve
   const envoi = join(s.root, 'envoi');
   mkdirSync(envoi, { recursive: true });
 
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Archives' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Archives');
   await ongletProjet(page, 'Documents', { exact: true });
 
   // 1. Classeur : « Exporter une copie (.xlsx)… » sur la ligne de la version 1.

@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { sourceCreateRequest } from '../../src/renderer/features/connectors/sources/source-choice';
 import { REDMINE_API_KEY, redmineIssues, startSimulatedRedmine } from '../helpers/simulated/rest-profiles/redmine';
 import { ensureTestVault, launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -57,7 +58,7 @@ test('réinitialiser la comparaison d’une source Redmine après un coffre remp
     await api(page, 'connectors.setSecret', { id: conn.id, secret: REDMINE_API_KEY });
 
     // Première synchronisation, appliquée à l'écran.
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     await page.getByRole('button', { name: 'Synchroniser « Demandes Redmine »' }).click();
     await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'appliquée' })).toBeVisible();

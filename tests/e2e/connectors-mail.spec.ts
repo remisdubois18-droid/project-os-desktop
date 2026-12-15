@@ -11,6 +11,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 test('messagerie : compte créé depuis l’écran ; mot de passe selon le coffre du poste ; rien n’est lu ni envoyé', async () => {
   const mail = await startSimulatedMail();
@@ -34,7 +35,7 @@ test('messagerie : compte créé depuis l’écran ; mot de passe selon le coffr
       return r.ok ? r.data?.vaultAvailable : undefined;
     });
     expect(typeof vaultAvailable).toBe('boolean');
-    await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+    await rubrique(page, 'Connecteurs');
     const section = page.getByRole('region', { name: 'Messagerie' });
     await expect(section).toContainText('Aucun compte de messagerie');
     await section.getByRole('button', { name: 'Nouveau compte de messagerie' }).click();

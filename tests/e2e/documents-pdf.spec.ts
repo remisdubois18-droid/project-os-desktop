@@ -13,6 +13,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -45,12 +46,13 @@ async function setUp(page: Page, name: string, dir: string): Promise<void> {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', code: 'PRJ', methodKey: 'test.documents' });
   await api(page, 'documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: join(CORPUS_DIR, 'texte', 'note.docx'), title: 'Note de cadrage' });
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
 }
@@ -89,7 +91,7 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
     expect(readFileSync(opened!).subarray(0, 5).toString('latin1')).toBe('%PDF-');
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+    await rubrique(nav, 'Types de fichiers lus');
     await expect(page.locator('[data-converter-state="available"]')).toContainText('disponible');
     await expect(page.locator('.documents-formats-table tr[data-format="pdf"][data-module="documents"] td[data-operation="export"]')).toHaveText('pris en charge avec convertisseur');
     await expect(page.locator('.documents-formats-tech tr[data-format="pdf"][data-module="documents"] td[data-operation="export"]')).toHaveText('couvert F3 avec convertisseur');
@@ -109,7 +111,7 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
     await doc2.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en PDF…' }).click();
     await expect(doc2.getByText(/Export PDF : à faire sur ce poste, faute de convertisseur pour les textes/)).toBeVisible();
     expect(existsSync(refused)).toBe(false);
-    await second.page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+    await rubrique(second.page, 'Types de fichiers lus');
     await expect(second.page.locator('[data-converter-state="absent"]')).toContainText('aucun');
     await second.app.close();
   } finally {

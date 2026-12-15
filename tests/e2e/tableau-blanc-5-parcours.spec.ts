@@ -52,6 +52,7 @@ async function openProject(page: Page, s: Sandbox, name: string): Promise<string
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -124,6 +125,7 @@ test('tableau blanc : créer, poser une note au clavier, dessiner à la souris, 
   await page.getByTestId('whiteboard-tool-pen').click();
   await expect(page.getByTestId('whiteboard-tool-pen')).toHaveAttribute('aria-pressed', 'true');
   const capture = page.getByTestId('whiteboard-ink-capture');
+  await capture.scrollIntoViewIfNeeded(); // la zone de dessin peut commencer sous le bas de la fenêtre
   const box = (await capture.boundingBox())!;
   const x0 = box.x + box.width * 0.2;
   const y0 = box.y + box.height * 0.75;

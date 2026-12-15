@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import { isoToday, launch, sandbox, shot } from './app';
 import { appelPont as appel } from './helpers/pont';
 import { controlerEcran, fenetre, fenetreOuverteVisible, focusVisible } from './helpers/w3-1-ecran';
-import { ongletProjet } from './helpers/onglets-projet';
+import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   test.setTimeout(420_000);
@@ -18,7 +19,6 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   const dialog = () => page.getByRole('dialog');
   let { app, page } = await launch(s);
   await fenetre(app);
-  const nav = () => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
   // 1. Premier lancement : accueil, espace neuf.
   await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
@@ -33,9 +33,6 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Cabinet DSI');
   await controlerEcran(page, 'Mon travail (espace neuf)');
   await expect(page.getByText('Aucun projet pour l’instant')).toBeVisible();
-  // Choix du menu : « Personne seule », au clavier.
-  await page.getByRole('button', { name: 'Choisir « Personne seule »' }).click();
-  await controlerEcran(page, 'Mon travail après le choix du menu');
   await shot(page, 'w3-1-02-espace-neuf');
 
   // 2. Choisir une méthode fournie, créer un projet guidé.
@@ -216,7 +213,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await fenetre(app);
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Cabinet DSI');
   await controlerEcran(page, 'Mon travail après la relance');
-  await page.getByRole('button', { name: 'Déploiement messagerie' }).first().click();
+  await ouvrirProjet(page, 'Déploiement messagerie');
   await expect(etapes.locator('[aria-current="step"]')).toContainText('Réalisation');
   await ongletProjet(page, 'Registre des décisions', { exact: true });
   await expect(page.locator('tr[data-item-ref="D-1"]')).toContainText('Prise');
@@ -233,27 +230,27 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   // Balayage des onglets du projet et des rubriques du menu, à 1366 × 768 : mots, débordement, focus visible.
   for (const nom of ['Tableau de bord', 'Livrables', 'Changements', 'Références', 'Dépendances', 'Registre des réunions', 'Fiche projet', 'Historique', 'Éléments supprimés', 'Imports', 'Communications']) {
     await ongletProjet(page, nom, { exact: true });
-    await expect(page.getByRole('tab', { name: nom, exact: true })).toHaveAttribute('aria-selected', 'true');
+    await expect(rubriqueProjet(page, nom, { exact: true })).toHaveAttribute('aria-current', 'page');
     await controlerEcran(page, `Onglet « ${nom} »`);
   }
   await ongletProjet(page, 'Tableau de bord', { exact: true });
-  await page.getByRole('tab', { name: 'Tableau de bord', exact: true, selected: true }).focus();
+  await rubriqueProjet(page, 'Tableau de bord', { exact: true }).and(page.locator('[aria-current="page"]')).focus();
   await page.keyboard.press('Tab');
   await focusVisible(page, 'Onglets du projet');
-  for (const rubrique of ['Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration', 'Portefeuille', 'Types de fichiers lus', 'Mes jours de travail', 'Aide']) {
-    await nav().getByRole('button', { name: rubrique, exact: true }).click();
-    await expect(page.getByRole('heading', { name: rubrique, level: 1 }).or(page.getByRole('heading', { name: rubrique }).first())).toBeVisible();
+  for (const nom of ['Réunions', 'Enregistrements', 'Modèles de documents', 'Méthodes', 'Sauvegarde et restauration', 'Portefeuille', 'Types de fichiers lus', 'Mes jours de travail', 'Aide']) {
+    await rubrique(page, nom);
+    await expect(page.getByRole('heading', { name: nom, level: 1 }).or(page.getByRole('heading', { name: nom }).first())).toBeVisible();
     // « Méthodes » est l'écran des auteurs de méthodes (audité par AUD-1) : sa colonne « Clé » montre la clé de la méthode.
-    await controlerEcran(page, `Rubrique « ${rubrique} »`, { tolere: rubrique === 'Méthodes' ? [/builtin\./] : [] });
+    await controlerEcran(page, `Rubrique « ${nom} »`, { tolere: nom === 'Méthodes' ? [/builtin\./] : [] });
   }
   // « Mon travail » avec un projet actif : la réunion de la semaine y figure (rien n'est attribué à Camille : tous les projets).
-  await nav().getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(page, 'Mon travail');
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await expect(page.getByText('R-1 Comité de bascule')).toBeVisible();
   await controlerEcran(page, 'Mon travail (projet actif)');
   await shot(page, 'w3-1-17-mon-travail');
-  await nav().getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Déploiement messagerie' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Déploiement messagerie');
 
   // 8. Jalon passé par exception justifiée (une action reste ouverte), puis jalon de clôture validé.
   await ongletProjet(page, 'Étapes et jalons', { exact: true });
@@ -300,14 +297,14 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   // Sur un projet archivé, l'écran offre « Sortir des archives » (seule personne du poste : aucun droit à refuser).
   await expect(cloture.getByRole('button', { name: 'Sortir des archives' })).toBeVisible();
   await expect(cloture.getByText('Vous n’avez pas le droit de sortir le projet des archives.')).toHaveCount(0);
-  await nav().getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await expect(page.locator('.project-card', { hasText: 'Déploiement messagerie' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Archivés', exact: true }).click();
   await expect(page.locator('.project-card', { hasText: 'Déploiement messagerie' })).toContainText('Archivé');
   await controlerEcran(page, 'Liste des projets archivés');
 
   const titre = 'Chercher dans les projets, les cartes et les réunions';
-  await nav().getByRole('button', { name: 'Rechercher', exact: true }).click();
+  await rubrique(page, 'Rechercher');
   const recherche = page.getByRole('dialog', { name: titre });
   await recherche.getByRole('combobox', { name: titre }).fill('bascule');
   await expect(recherche.getByRole('listbox').getByRole('option').first()).toBeVisible();
@@ -315,7 +312,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await shot(page, 'w3-1-15-recherche');
   await page.keyboard.press('Escape');
 
-  await nav().getByRole('button', { name: 'Journal', exact: true }).click();
+  await rubrique(page, 'Journal');
   await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
   // Le Journal dit « issu de la réunion » pour le lien de la réunion (g47) : plus aucune tolérance sur l'écran principal.
   await controlerEcran(page, 'Journal');
@@ -334,7 +331,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   expect(n, 'des détails du Journal sont ouverts').toBeGreaterThan(0);
   await controlerEcran(page, 'Journal, détails ouverts des trente derniers événements', { ignorer: '.history-audit-json, .history-audit-detail-body > p.muted.small:last-child', tolere: [/agenda\.[0-9a-f-]+\.notes/, /status|closed|archived|a_faire|terminee|a_instruire|currentPhase|date_decision/] });
   await shot(page, 'w3-1-18-journal-details');
-  await nav().getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(page, 'Mon travail');
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await controlerEcran(page, 'Mon travail (projet archivé)');
 
@@ -390,7 +387,7 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   await quitter.getByRole('button', { name: /Quitter|Abandonner|Oui/ }).click();
   await expect(dialog()).toBeHidden();
   // Code de projet déjà pris.
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -403,7 +400,7 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   await page.keyboard.press('Escape');
   await page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Abandonner les modifications' }).click();
   // Réunion sans objet ; recherche d'une seule lettre.
-  await page.getByRole('button', { name: 'Projet d’essai' }).first().click();
+  await ouvrirProjet(page, 'Projet d’essai');
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   await dialog().getByLabel('Objet').fill('');
@@ -411,7 +408,7 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   await dialog().getByRole('button', { name: 'Annuler' }).click();
   await expect(dialog()).toBeHidden();
   const titre = 'Chercher dans les projets, les cartes et les réunions';
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Rechercher', exact: true }).click();
+  await rubrique(page, 'Rechercher');
   const recherche = page.getByRole('dialog', { name: titre });
   await recherche.getByRole('combobox', { name: titre }).fill('e');
   await expect(recherche).toContainText('Tapez au moins deux lettres.');
@@ -499,7 +496,7 @@ test('Demande 1 : « Mon travail » ne dit pas « Aucun projet » ni « premier 
   // Corrigé par W4-6 (D-222). Seuls deux essais épinglent le titre « Aucun projet pour l’instant » (tranche1.spec.ts:29 et
   // ux-personnalisation.spec.ts:45), tous deux sur un espace sans aucun projet : ils restent verts.
   const { app, page } = await espaceAvecProjetArchive('Un projet archivé');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(page, 'Mon travail');
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await expect(page.getByText('Aucun projet pour l’instant')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Créer mon premier projet' })).toHaveCount(0);
@@ -514,7 +511,7 @@ test('Demande 1 : « Mon travail » ne dit pas « Aucun projet » ni « premier 
 test('Demande 2 : le détail d’un événement du Journal écrit « Statut closed → archived », pas « Clôturé → Archivé »', async () => {
   // Corrigé par W4-1 (D-222) : `JournalPage.tsx` libelle champs et valeurs avec la méthode du projet (`journal-labels.ts`).
   const { app, page } = await espaceAvecProjetArchive('Journal brut');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Journal', exact: true }).click();
+  await rubrique(page, 'Journal');
   await expect(page.getByRole('heading', { name: 'Journal' })).toBeVisible();
   const ligne = page.locator('tbody tr').filter({ hasText: 'Archivage' }).first();
   await ligne.getByRole('button', { name: /Détail/ }).click();

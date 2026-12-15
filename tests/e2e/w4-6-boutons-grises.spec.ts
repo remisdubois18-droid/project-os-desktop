@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { fenetre } from './helpers/w3-1-ecran';
+import { rubrique } from './helpers/espaces';
 
 test('W4-6 : « Créer le projet » sans nom dit pourquoi, puis redevient actif avec un nom', async () => {
   const s = sandbox();
@@ -18,7 +19,7 @@ test('W4-6 : « Créer le projet » sans nom dit pourquoi, puis redevient actif 
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace boutons');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
   await page.getByRole('button', { name: 'Continuer' }).click();
   const creer = page.getByRole('button', { name: 'Créer le projet' });

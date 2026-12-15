@@ -10,6 +10,7 @@ import { editDocx, readPart, setControlText, writeDocx } from '../fixtures/docum
 import { NOTE_BINDINGS, NOTE_METHOD_KEY } from '../fixtures/documents/method';
 import { repriseMethod } from '../fixtures/reprise/method';
 import { launch, sandbox, shot, type Sandbox } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 
@@ -50,7 +51,7 @@ async function typeInFile(page: Page, documentId: string, objectif: string, save
 }
 
 async function openDocuments(page: Page) {
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
 }
 

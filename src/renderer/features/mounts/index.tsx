@@ -2,8 +2,8 @@
  * Module d'interface « mounts » — responsable : D233-DISQUE-SANS-LETTRE (UC-42, UC-26), session 1b-β.
  * Rubrique d'espace « Dossiers à autoriser » : les dossiers refusés depuis le lancement (disque monté sans lettre
  * de lecteur) et ceux que la personne a autorisés sur ce poste. Aucun contrat à soi : `workspace.mounts`, `workspace.allowMount`
- * et `workspace.forgetMount` (api/core.ts). Rangée dans « Plus » du modèle « Personne seule », dans « Autres rubriques » du
- * modèle « Complet », et toujours dans « Toutes les rubriques ». Pas d'icône propre : repli neutre du menu.
+ * et `workspace.forgetMount` (api/core.ts). Rangée dans la partie « Paramètres », groupe « Fichiers » (D-348). Pas d'icône
+ * propre : repli neutre du menu.
  */
 import type { FeatureModule } from '../types';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.

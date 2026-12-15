@@ -17,6 +17,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { addDays, formatDateFr } from '../../src/core/domain/dates';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0';
 import { isoToday, launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -65,7 +66,7 @@ test('X-F2 — « Jalons à surveiller » : dépassés, proches, menacés, avec 
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Aide', exact: true }).click();
+  await rubrique(nav, 'Aide');
   await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
 
   const today = isoToday();
@@ -83,7 +84,7 @@ test('X-F2 — « Jalons à surveiller » : dépassés, proches, menacés, avec 
   await api(page, 'links.create', { projectId: travaux.id, fromId: service.id, toId: bornes.id, kind: 'depends_on' });
 
   // 1. Bruno arrive sur ce qui le concerne : ses jalons à surveiller.
-  await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(nav, 'Mon travail');
   await expect(page.getByRole('button', { name: 'Ce qui me concerne' })).toHaveAttribute('aria-pressed', 'true');
   const encart = page.locator('[data-cockpit="my-work-milestones"]');
   await expect(encart.getByRole('heading', { name: /Jalons à surveiller/ })).toBeVisible();
@@ -116,10 +117,10 @@ test('X-F2 — « Jalons à surveiller » : dépassés, proches, menacés, avec 
   await page.keyboard.press('Escape');
 
   // 2. Donnée manquante : responsable retiré, date effacée.
-  await nav.getByRole('button', { name: 'Aide', exact: true }).click();
+  await rubrique(nav, 'Aide');
   await api(page, 'items.update', { id: reception.id, rev: reception.rev, fields: { porteur: null } });
   await api(page, 'items.update', { id: ouverture.id, rev: ouverture.rev, fields: { date_jalon: null } });
-  await nav.getByRole('button', { name: 'Mon travail', exact: true }).click();
+  await rubrique(nav, 'Mon travail');
   await page.getByRole('button', { name: 'Tous mes projets' }).click();
   await expect(ligne('Réception du lot 1')).toContainText('Travaux de la médiathèque · responsable non renseigné · dépassé');
   await expect(ligne('Ouverture au public')).toContainText('menacé par un prédécesseur en retard · date non planifiée');

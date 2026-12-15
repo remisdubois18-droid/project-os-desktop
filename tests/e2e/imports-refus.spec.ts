@@ -9,6 +9,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { IMPORT_FICHIER_ILLISIBLE } from '../helpers/w4-6-textes';
+import { rubrique } from './helpers/espaces';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -27,7 +28,8 @@ test('aperçu d’un fichier refusé (octets nuls) : seul le refus est affiché'
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  await rubrique(page, 'Import');
   await page.getByRole('radio', { name: /Nouveau projet/ }).check();
   await page.getByLabel('Nom du nouveau projet').fill('Reprise refusée');
   await page.getByLabel('Méthode').selectOption('builtin.simple');
@@ -59,7 +61,8 @@ test('MC18-R-9 : CSV de plus de 5 000 lignes refusé, sans « Détecté : … »
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Import', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  await rubrique(page, 'Import');
   await page.getByRole('radio', { name: /Nouveau projet/ }).check();
   await page.getByLabel('Nom du nouveau projet').fill('Reprise longue');
   await page.getByLabel('Méthode').selectOption('builtin.simple');

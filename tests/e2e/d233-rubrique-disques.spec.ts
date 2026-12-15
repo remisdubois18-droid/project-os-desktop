@@ -15,6 +15,7 @@ import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { motsInterdits } from './helpers/w4-3-mots';
 import { join } from 'node:path';
+import { entreeRubrique, rubrique } from './helpers/espaces';
 
 async function stubChoose(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, dir) => {
@@ -22,7 +23,7 @@ async function stubChoose(app: ElectronApplication, path: string): Promise<void>
   }, path);
 }
 
-test('rubrique « Dossiers à autoriser » : s’ouvre depuis « Plus », listes vides, un geste de document marche', async () => {
+test('rubrique « Dossiers à autoriser » : s’ouvre depuis « Paramètres », listes vides, un geste de document marche', async () => {
   const s = sandbox();
   const template = writeDocx(join(s.root, 'Compte rendu.docx'), [p('Projet : {{projet}}')].join(''));
   let { app, page } = await launch(s);
@@ -44,7 +45,7 @@ test('rubrique « Dossiers à autoriser » : s’ouvre depuis « Plus », listes
     const dialog = page.getByRole('dialog');
 
     // Un geste de document : importer puis publier un modèle (un fichier est écrit dans les documents de l'espace).
-    await nav.getByRole('button', { name: 'Modèles de documents', exact: true }).click();
+    await rubrique(nav, 'Modèles de documents');
     await stubChoose(app, template);
     await page.getByRole('button', { name: 'Importer un modèle…' }).click();
     await dialog.getByRole('button', { name: 'Parcourir…' }).click();
@@ -58,8 +59,8 @@ test('rubrique « Dossiers à autoriser » : s’ouvre depuis « Plus », listes
     await tpl.getByRole('button', { name: 'Publier la version 1' }).click();
     await expect(tpl.locator('.documents-header')).toContainText('Publiée v1');
 
-    // La rubrique : depuis « Plus » (le harnais l'ouvre ; son repliement réel est éprouvé par a1-menu-simple).
-    const entree = nav.getByRole('button', { name: 'Dossiers à autoriser', exact: true });
+    // La rubrique : dans la partie « Paramètres » (D-348).
+    const entree = await entreeRubrique(page, 'Dossiers à autoriser');
     await expect(entree).toBeVisible();
     await entree.click();
     const ecran = page.getByTestId('mounts-page');
@@ -88,15 +89,11 @@ test('rubrique « Dossiers à autoriser » : s’ouvre depuis « Plus », listes
     await expect(page.getByTestId('mounts-refused')).toContainText('Aucun dossier refusé depuis le lancement de Project OS.');
     await expect(ecran.getByRole('alert')).toHaveCount(0);
 
-    // « Toutes les rubriques » la liste aussi.
-    await nav.getByRole('button', { name: 'Toutes les rubriques', exact: true }).click();
-    await expect(page.locator('.all-sections-row[data-section="disques-montes"]')).toBeVisible();
-
     // Relance : la rubrique est toujours là, listes vides (rien n'est écrit par une simple visite).
     await app.close();
     ({ app, page } = await launch(s));
     const nav2 = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav2.getByRole('button', { name: 'Dossiers à autoriser', exact: true }).click();
+    await rubrique(nav2, 'Dossiers à autoriser');
     await expect(page.getByTestId('mounts-refused')).toContainText('Aucun dossier refusé depuis le lancement de Project OS.');
     await expect(page.getByTestId('mounts-allowed')).toContainText('Aucun dossier autorisé sur ce poste.');
   } finally {
@@ -155,7 +152,7 @@ test('rubrique « Dossiers à autoriser » : « Autoriser » puis « Retirer » 
     }, IPC_INVOKE_CHANNEL);
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-    await nav.getByRole('button', { name: 'Dossiers à autoriser', exact: true }).click();
+    await rubrique(nav, 'Dossiers à autoriser');
     const ecran = page.getByTestId('mounts-page');
     const refuses = page.getByTestId('mounts-refused');
     const autorises = page.getByTestId('mounts-allowed');

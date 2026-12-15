@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>;
 
@@ -34,7 +35,6 @@ async function createWorkspace(page: Page, dir: string, name: string) {
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(name);
 }
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
 test('criticité du projet : choisie, renommée, publiée, retirée — au clavier, sans nom court à l’écran', async () => {
   const s = sandbox();
@@ -52,7 +52,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   const cree = await api(page, 'methods.createDraft', { key, version: '1.0.0', name: d.name, definition: d });
   expect(cree.definition.formatVersion).toBe(1);
 
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.locator(`tr[data-method="${key}@1.0.0"]`).getByRole('button', { name: /Modifier/ }).click();
   await expect(page.getByRole('heading', { name: /Méthode à criticité v1\.0\.0/ })).toBeVisible();
   await ouvrirReglagesDetailles(page);
@@ -106,7 +106,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   await dialog.getByRole('button', { name: /Publier définitivement la version 1\.0\.0/ }).click();
   await expect(dialog).toBeHidden();
   expect((await api(page, 'methods.get', { key, version: '1.0.0' })).status).toBe('published');
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode à criticité/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -124,7 +124,7 @@ test('criticité du projet : choisie, renommée, publiée, retirée — au clavi
   // (6) Une nouvelle version : la criticité décochée, au clavier ; le brouillon revient au format 1.
   const suite = await api(page, 'methods.createDraft', { from: { key, version: '1.0.0' } });
   expect(suite.definition.formatVersion).toBe(2);
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.locator(`tr[data-method="${key}@${suite.version}"]`).getByRole('button', { name: /Modifier/ }).click();
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Champs du projet' }).click();

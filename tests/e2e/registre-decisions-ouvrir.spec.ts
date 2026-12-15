@@ -7,7 +7,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
-import { ongletProjet } from './helpers/onglets-projet';
+import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api(page: Page, steps: [string, unknown][]): Promise<unknown[]> {
   return page.evaluate(async (steps) => {
@@ -22,7 +23,6 @@ async function api(page: Page, steps: [string, unknown][]): Promise<unknown[]> {
   }, steps);
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
 test('registre des décisions : chaque ligne ouvre la demande, l’arbitrage ou la décision de jalon concernés', async () => {
   const s = sandbox();
@@ -49,7 +49,7 @@ test('registre des décisions : chaque ligne ouvre la demande, l’arbitrage ou 
   ]);
 
   const openRegister = async () => {
-    await nav(page).getByRole('button', { name: 'Registre des décisions', exact: true }).click();
+    await rubrique(page, 'Registre des décisions');
     await expect(page.getByRole('heading', { level: 1, name: 'Registre des décisions' })).toBeVisible();
     return page.locator('.decision-register-table');
   };
@@ -77,7 +77,7 @@ test('registre des décisions : chaque ligne ouvre la demande, l’arbitrage ou 
   // Jalon, depuis la rubrique de l'espace : « Étapes et jalons » du projet, sur la décision.
   table = await openRegister();
   await table.locator('tr[data-decision-source="milestone"]').getByRole('button', { name: / — ouvrir$/ }).click();
-  await expect(page.getByRole('tab', { name: 'Étapes et jalons', selected: true })).toBeVisible();
+  await expect(rubriqueProjet(page, 'Étapes et jalons').and(page.locator('[aria-current="page"]'))).toBeVisible();
   const line = page.locator('.decision-history li[data-anchor^="milestone:"]');
   await expect(line).toBeFocused();
   await expect(line).toContainText('Urgence réglementaire');
@@ -88,7 +88,7 @@ test('registre des décisions : chaque ligne ouvre la demande, l’arbitrage ou 
   await ongletProjet(page, 'Registre des décisions', { exact: true });
   const tab = page.locator('.decision-register-table');
   await tab.locator('tr[data-decision-source="milestone"]').getByRole('button', { name: / — ouvrir$/ }).click();
-  await expect(page.getByRole('tab', { name: 'Étapes et jalons', selected: true })).toBeVisible();
+  await expect(rubriqueProjet(page, 'Étapes et jalons').and(page.locator('[aria-current="page"]'))).toBeVisible();
   await expect(page.locator('.decision-history li[data-anchor^="milestone:"]')).toBeFocused();
   await ongletProjet(page, 'Registre des décisions', { exact: true });
   await tab.locator('tr[data-decision-source="arbitrage"]').getByRole('button', { name: /Comité de décembre/ }).click();
@@ -100,7 +100,7 @@ test('registre des décisions : chaque ligne ouvre la demande, l’arbitrage ou 
   await api(page, [['projects.close', { id: beta!.id, rev: beta!.rev, kind: 'approved', comment: 'Objectifs atteints' }]]);
   table = await openRegister();
   await table.locator('tr[data-decision-source="milestone"]').filter({ hasText: 'Objectifs atteints' }).getByRole('button', { name: / — ouvrir$/ }).click();
-  await expect(page.getByRole('tab', { name: 'Fiche projet', selected: true })).toBeVisible();
+  await expect(rubriqueProjet(page, 'Fiche projet').and(page.locator('[aria-current="page"]'))).toBeVisible();
   const closure = page.locator('.decision-history li[data-anchor^="milestone:"]');
   await expect(closure).toBeFocused();
   await expect(closure).toContainText('Objectifs atteints');

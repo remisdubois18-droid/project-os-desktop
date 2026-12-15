@@ -2,7 +2,7 @@
  * Accessibilité mesurée des écrans principaux (US-047, constat ACC-01 de l'audit du 2026-12-11 ; D-336), sur l'application
  * assemblée : axe-core (règles WCAG 2.0 et 2.1, A et AA, base du RGAA 4.1) sur chaque écran, en thème clair puis sombre :
  * accueil, assistant « Nouveau projet », tous les onglets d'un projet de la méthode simple, une fiche ouverte, la recherche,
- * et toutes les rubriques du menu (« Plus » ouvert par le harnais). Critère : aucune violation « serious » ni « critical ».
+ * et chaque rubrique de chaque partie de l’application (D-348). Critère : aucune violation « serious » ni « critical ».
  * Clavier : le lien d'évitement est le premier arrêt de la tabulation et porte le focus dans la zone principale ; le titre
  * de la fenêtre nomme l'écran.
  *
@@ -16,8 +16,8 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { decrire, graves, mesurerAccessibilite, type Mesure } from './helpers/accessibilite';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { partie, rubrique } from './helpers/espaces';
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
 /** Mesure l'écran en clair puis en sombre ; les violations graves échouent en fin d'essai (toutes relevées d'abord). */
 async function mesurer(page: Page, ecran: string, releve: Record<string, Mesure>): Promise<void> {
@@ -65,7 +65,7 @@ test('écrans principaux : aucune violation axe grave ou critique, en clair et e
   await expect.poll(() => page.title()).toBe('Mon travail — Espace accessible — Project OS');
 
   // Assistant « Nouveau projet », méthode simple, puis le projet.
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await expect(page.getByRole('radio', { name: /Méthode simple/ })).toBeChecked();
   await mesurer(page, 'Nouveau projet, choix de la méthode', releve);
@@ -110,14 +110,22 @@ test('écrans principaux : aucune violation axe grave ou critique, en clair et e
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  // Toutes les rubriques du menu (le harnais ouvre « Plus »), sauf les gestes qui ne sont pas des écrans.
-  const gestes = new Set(['Personnaliser le menu', 'Modifier mon nom', 'Changer d’espace', 'Rechercher', 'Projet accessible']);
-  const rubriques = (await nav(page).locator('button.nav-item .nav-label').allInnerTexts()).map((t) => t.trim()).filter((t) => t && !gestes.has(t));
-  expect(rubriques.length, 'rubriques du menu lues').toBeGreaterThan(15);
-  for (const rubrique of rubriques) {
-    await nav(page).getByRole('button', { name: rubrique, exact: true }).click();
-    await mesurer(page, `Rubrique › ${rubrique}`, releve);
+  // D-348 : chaque partie de l'application, puis chaque rubrique de son menu (sauf les gestes qui ne sont pas des écrans).
+  const gestes = new Set(['Modifier mon nom', 'Changer d’espace', 'Rechercher', 'Changer de projet']);
+  let vues = 0;
+  for (const nomPartie of ['Ma journée', 'Portefeuille', 'Studio', 'Paramètres'] as const) {
+    await partie(page, nomPartie);
+    await mesurer(page, `Partie › ${nomPartie}`, releve);
+    const noms = (await page.locator('[data-space-menu] button.nav-item .nav-label').allInnerTexts()).map((t) => t.trim()).filter((t) => t && !gestes.has(t));
+    for (const nom of noms) {
+      await rubrique(page, nom);
+      await mesurer(page, `${nomPartie} › ${nom}`, releve);
+      vues += 1;
+    }
   }
+  expect(vues, 'rubriques des parties lues').toBeGreaterThan(15);
+  await partie(page, 'Projet');
+  await mesurer(page, 'Partie › Projet (choix d’un projet)', releve);
 
   mkdirSync('test-results/accessibilite', { recursive: true });
   writeFileSync('test-results/accessibilite/releve.json', `${JSON.stringify(releve, null, 1)}\n`);

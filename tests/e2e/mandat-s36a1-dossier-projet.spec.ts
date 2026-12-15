@@ -26,6 +26,7 @@ import { visaLine } from '../../src/core/doc-reviews';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -131,11 +132,9 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       expect(v1Path.startsWith(share)).toBe(true);
       const opened = await api<{ circuits: { reviewers: { id: string }[] }[] }>(page, 'docReview.open', { documentId: doc.item.id, versionId: detail.versions[1]!.id, version: 2, reviewers: [{ accountId: null, name: 'Marie Martin' }] });
       await api(page, 'docReview.inscribeVisa', { reviewerId: opened.circuits[0]!.reviewers[0]!.id, verdict: 'favorable', source: 'courriel du 3 décembre' });
-      const choice = page.getByTestId('menu-model-choice');
-      if (await choice.isVisible().catch(() => false)) await choice.getByRole('button', { name: 'Décider plus tard' }).click();
 
       // Carte « Exporter le dossier d'un projet », sous « Exporter les données ».
-      await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+      await rubrique(page, 'Sauvegarde et restauration');
       const card = page.getByTestId('backup-dossier');
       await expect(card.getByRole('heading', { name: 'Exporter le dossier d’un projet' })).toBeVisible();
       await expect(card.getByRole('radio', { name: /Dossier chiffré par un mot de passe/ })).toBeChecked();
@@ -228,9 +227,7 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       await expect(reopened.or(home).first()).toBeVisible();
       if (!(await reopened.isVisible())) await home.click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Services numériques');
-      const choice = page.getByTestId('menu-model-choice');
-      if (await choice.isVisible().catch(() => false)) await choice.getByRole('button', { name: 'Décider plus tard' }).click();
-      await page.getByRole('button', { name: 'Sauvegarde et restauration' }).click();
+      await rubrique(page, 'Sauvegarde et restauration');
       const card = page.getByTestId('backup-dossier');
       await card.getByLabel('Projet').selectOption({ label: 'Intranet' });
       await card.getByRole('radio', { name: /Dossier en clair, lisible sans Project OS/ }).check();

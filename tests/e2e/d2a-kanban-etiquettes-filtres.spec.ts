@@ -13,6 +13,7 @@ import { applyHostedDisplay, dragCardToColumn, dragCardToPosition, START_COLUMN 
 import { columnMenuButton, openLimitDialog } from './helpers/tl2-menus';
 import { existsSync, readFileSync } from 'node:fs';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -38,7 +39,7 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   if (prepare) await prepare(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: method }).check();
@@ -248,7 +249,7 @@ test('étiquettes : glisser une carte étiquetée, ajout rapide inchangé, proje
   await expect(card(page, 'A-4').getByTestId('kanban-labels')).toHaveCount(0);
 
   // Journal de l'espace : le genre s'écrit « Étiquette », jamais le mot brut ; le filtre « Type d'élément » aussi.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Journal', exact: true }).click();
+  await rubrique(page, 'Journal');
   await expect(page.getByRole('heading', { name: 'Journal', exact: true })).toBeVisible();
   const kinds = page.getByLabel('Type d’élément');
   await expect(kinds.locator('option', { hasText: 'Étiquette' })).toHaveCount(1);
@@ -259,8 +260,8 @@ test('étiquettes : glisser une carte étiquetée, ajout rapide inchangé, proje
   await shot(page, 'd2a-journal-etiquette');
 
   // Projet clôturé : aucune commande d'étiquette, pastilles visibles.
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Projet glisser' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Projet glisser');
   await ongletProjet(page, 'Kanban');
   await expect(page.getByTestId('kanban-labels-open').first()).toBeVisible();
   const p = (await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId })).project;

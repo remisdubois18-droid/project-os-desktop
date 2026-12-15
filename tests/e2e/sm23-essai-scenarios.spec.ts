@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { atelier } from '../helpers/sm22-atelier';
+import { rubrique } from './helpers/espaces';
 
 async function api<T = unknown>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -76,7 +77,7 @@ test('essai par scénarios : maquette, écarts écrits, 300 ms, aucun appel, auc
   const key = 'user.atelier_sm23';
   await api(page, 'methods.createDraft', { key, version: '1.0.0', name: 'Méthode Atelier', definition: atelier(key) });
   await page.reload();
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: 'Modifier « Méthode Atelier » v1.0.0' }).click();
   await expect(page.getByRole('heading', { name: /Méthode Atelier v1\.0\.0/ })).toBeVisible();
 

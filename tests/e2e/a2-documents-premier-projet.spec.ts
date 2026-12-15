@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -161,8 +162,8 @@ test('premier projet : onglet « Documents », ajout d’un PDF et d’une image
   // Après relance de l'application, les documents sont là et « Voir » marche encore.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Premier projet' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Premier projet');
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.locator('.documents-row')).toHaveCount(2);
   await row(page, 'Plan de projet').click();
@@ -240,6 +241,7 @@ test('méthode vierge : onglet et ajout de fichier, mais pas de carte « modèle
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode vierge/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -279,8 +281,8 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   let { app, page } = await launch(s);
   await firstProject(page, s);
   await twoActions(page);
-  // L'onglet « Documents » est dans la famille « Documents ».
-  await expect.poll(async () => (await ongletsProjet(page)).map((f) => f.famille)).toContain('Documents');
+  // La rubrique « Documents » est dans la famille « Produire » (D-348).
+  await expect.poll(async () => (await ongletsProjet(page)).find((f) => f.famille === 'Produire')?.onglets ?? []).toContain('Documents');
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('« Voir » affiche tout de suite un PDF ou une image').first()).toBeVisible();
   await page.getByRole('button', { name: 'Ajouter un document…' }).click();
@@ -310,8 +312,8 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   await app.close();
 
   ({ app, page } = await launch(s));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Premier projet' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Premier projet');
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.locator('.documents-row')).toHaveCount(2);
   await row(page, 'Suivi').click();
@@ -372,6 +374,7 @@ test('projet resté en 1.3.0 : pas d’onglet « Documents » ; la migration de 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

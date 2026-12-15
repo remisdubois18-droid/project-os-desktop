@@ -6,8 +6,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { isoToday, launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const addDays = (iso: string, n: number): string => {
   const d = new Date(`${iso}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
@@ -29,8 +29,8 @@ test('mes jours de travail : enregistrer sans changement ne laisse aucune fausse
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
-  await nav(page).getByRole('button', { name: 'Mes jours de travail', exact: true }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
+  await rubrique(page, 'Mes jours de travail');
   const off = page.getByTestId('workdays-off');
   await off.getByRole('button', { name: 'Ajouter une ligne' }).click();
   await off.getByLabel('Jours non travaillés : début 1').fill(addDays(isoToday(), 3));
@@ -40,7 +40,7 @@ test('mes jours de travail : enregistrer sans changement ne laisse aucune fausse
   await off.getByRole('button', { name: 'Ajouter une ligne' }).click();
   await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
   await expect(page.getByTestId('workdays-saved')).toHaveText('Jours enregistrés.');
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await expect(page.getByRole('heading', { name: 'Mes jours de travail', exact: true })).toHaveCount(0);
   expect(dialogs).toEqual([]);
   await app.close();

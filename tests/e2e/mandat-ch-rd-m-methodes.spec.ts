@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -130,7 +131,7 @@ test('(a)(c) méthode par phases : fenêtre d’office dans un projet neuf ; pro
   const ancien = await api<{ id: string; methodVersion: string }>(page, 'projects.create', { name: 'Paie fictive', methodKey: 'builtin.phases', methodVersion: '1.3.0' });
   expect(ancien.methodVersion).toBe('1.3.0');
   await livrableValide(page, ancien.id);
-  await page.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Paie fictive' }).click();
   await ongletProjet(page, 'Étapes et jalons');
   await decideWithReserves(page, 'Décider le jalon…', 'Former le support');
@@ -174,12 +175,12 @@ test('(b) méthode de la bibliothèque : avis « Méthodes prêtes à l’emploi
   const POINT = 'Décider le point « Adaptation de la méthode décidée »…';
 
   // Ajout de la 2.2.0 seulement : un projet y reste ; la 2.3.0 n'est pas dans l'espace (donnée manquante).
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   await dialog.getByRole('button', { name: `Ajouter à l’espace « ${NOM} » v2.2.0`, exact: true }).click();
   await expect(dialog).toBeHidden();
   const avant = await api<{ id: string }>(page, 'projects.create', { name: 'Recette fictive', methodKey: 'pret.etapes', methodVersion: '2.2.0', fields: { adaptation: 'Méthode adaptée (exemple)' } });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.locator('.project-card', { hasText: 'Recette fictive' }).click();
   await ongletProjet(page, 'Étapes et jalons');
   await decideWithReserves(page, POINT, 'Former les agents');
@@ -188,14 +189,14 @@ test('(b) méthode de la bibliothèque : avis « Méthodes prêtes à l’emploi
   expect((await api<ItemLite[]>(page, 'items.list', { projectId: avant.id })).filter((i) => i.typeKey === 'reserve')).toEqual([]);
 
   // L'administrateur ajoute la 2.3.0 par « Méthodes prêtes à l’emploi… ».
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   await dialog.getByRole('button', { name: `Ajouter à l’espace « ${NOM} » v2.3.0`, exact: true }).click();
   await expect(dialog).toBeHidden();
 
   // Projet neuf en 2.3.0 : même geste, la fenêtre s'ouvre d'office.
   const neuf = await api<{ id: string }>(page, 'projects.create', { name: 'Paie fictive', methodKey: 'pret.etapes', methodVersion: '2.3.0', fields: { adaptation: 'Méthode adaptée (exemple)' } });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.locator('.project-card', { hasText: 'Paie fictive' }).click();
   await ongletProjet(page, 'Étapes et jalons');
   await decideWithReserves(page, POINT, 'Former les agents ; Corriger le libellé');

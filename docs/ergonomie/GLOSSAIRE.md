@@ -51,7 +51,7 @@ par le chantier de cet écran ; « poste » reste le mot de l'ordinateur (tablea
 
 | Mot ou tournure | Remplacement | Où A1 l'applique | Statut |
 |---|---|---|---|
-| Studio | Méthodes | aide, accueil | validé (provisoire) |
+| Studio | Méthodes | aide, accueil ; sauf le nom de la partie « Studio » de la barre du haut, choisi par le propriétaire le 2026-12-15 (D-348) | validé (provisoire) |
 | workflow, workflows | statuts | aide, textes du menu | validé (provisoire) |
 | dérogation | exception justifiée | aide | validé (provisoire) |
 | clé technique | nom court de la méthode | aide | validé (provisoire) |
@@ -67,7 +67,7 @@ par le chantier de cet écran ; « poste » reste le mot de l'ordinateur (tablea
 | Coffre des secrets | Coffre à mots de passe | menu, accueil, messages (D-340) | proposé |
 | Formats pris en charge | Types de fichiers lus | menu, messages (D-340) | proposé |
 | Disques montés dans un dossier | Dossiers à autoriser | menu, messages (D-340) | proposé |
-| Plus (groupe du menu) | Réglages et outils | menu « Personne seule » (D-340) | proposé |
+| Plus (groupe du menu) | Réglages et outils | menu « Personne seule » (D-340) ; sans objet depuis les cinq parties (D-348) | proposé |
 
 
 ## Mots du partage de projet (F2-DEPOT-DOSSIER, rubrique « Partage de projets »)

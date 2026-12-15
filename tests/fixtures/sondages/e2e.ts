@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../../src/core/contracts/bridge';
 import { launch, sandbox } from '../../e2e/app';
 import { ongletProjet } from '../../e2e/helpers/onglets-projet';
+import { rubrique } from '../../e2e/helpers/espaces';
 
 export async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -40,7 +41,7 @@ export async function ouvrirSondages(nom: string) {
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Chantier', methodKey: 'builtin.simple', fields: {} });
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Chantier' }).first().click();
   // Règle d'essai (docs/DEVELOPMENT.md, D-261) : un onglet de la barre du projet s'ouvre par l'aide commune, même rangé dans « Plus ».
   await ongletProjet(page, 'Sondages', { exact: true });

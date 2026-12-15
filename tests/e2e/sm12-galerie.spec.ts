@@ -17,6 +17,7 @@ import { buildPack, serializePack } from '../../src/core/studio/pack';
 import { launch, sandbox, type Sandbox, choisirFichier } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { carte, cartesCompletes, ouvrirToutesLesVersions, rubrique } from './helpers/studio-galerie';
+import { rubrique as ouvrirRubrique } from './helpers/espaces';
 
 const RESTORE_NOTE = 'La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.';
 const ADD_NOTE = 'L’ajout est définitif (une version ajoutée peut ensuite être archivée) ; en équipe, il est partagé avec les autres postes.';
@@ -34,7 +35,6 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const bouton = (scope: Page | Locator, name: string) => scope.getByRole('button', { name, exact: true });
 
 async function espace(s: Sandbox, nom: string, equipe = false): Promise<{ app: ElectronApplication; page: Page }> {
@@ -51,7 +51,7 @@ async function espace(s: Sandbox, nom: string, equipe = false): Promise<{ app: E
 }
 
 async function ouvrirMethodes(page: Page) {
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await ouvrirRubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   await cartesCompletes(page);
 }
@@ -134,7 +134,7 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
   await expect(page.locator('[data-method^="pret."]')).toHaveCount(0);
 
   // Témoin : « Nouveau projet » ne propose aucune méthode de référence non ajoutée ; « Méthode simple » d'abord.
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await ouvrirRubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await expect(page.getByRole('radio', { name: /Méthode simple/ })).toBeChecked();
   await expect(page.getByRole('radio', { name: /Scrum : itérations courtes|Kanban : flux continu|Cycle en V|Étapes contrôlées|Management de projet|Services et changements/ })).toHaveCount(0);
@@ -590,7 +590,7 @@ test('(viii) 1024×640 et 1366×768 : aucune barre de défilement horizontale', 
     expect(mesure.page, `${largeur}×${hauteur} : page`).toBeLessThanOrEqual(mesure.fenetre + 1);
     expect(mesure.zone, `${largeur}×${hauteur} : zone principale`).toBeLessThanOrEqual(mesure.zoneVisible + 1);
     expect(mesure.hors, `${largeur}×${hauteur} : contrôles hors de la fenêtre`).toEqual([]);
-    await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+    await ouvrirRubrique(page, 'Projets');
   }
   await app.close();
 });

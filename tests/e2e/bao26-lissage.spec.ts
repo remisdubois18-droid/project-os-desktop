@@ -19,6 +19,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { setPersonCapacity } from './helpers/capacite';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 
@@ -42,8 +43,8 @@ const dates = async (page: Page, id: string) => {
 };
 
 async function openProject(page: Page) {
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Chantier' }).first().click();
+  await rubrique(page, 'Projets');
+  await ouvrirProjet(page, 'Chantier');
 }
 
 test('lisser la charge : proposer, cocher, appliquer en une action, « Annuler », onglet Charge sans surcharge, relance', async () => {

@@ -81,6 +81,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 41 | La fenêtre ne se fige plus : partie locale dans un processus séparé | D-331 |
 | 39 | Planning : avancement et référence échangés avec MS Project, retard reporté, avancement dans la fiche | D-337 |
 | 43 | Menu par activité, mots simples, coffre proposé au premier secret, fichiers choisis par dialogue | D-340 |
+| — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -101,5 +102,6 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 - Partie locale séparée (D-331) : processus séparé et clé du poste (DPAPI) non encore éprouvés sur un vrai poste Windows.
 - Accessibilité (D-336) : mesure automatique axe (WCAG 2.1 A/AA) verte sur les écrans principaux, clair et sombre
   (`acc-ecrans-principaux.spec.ts`) ; aucun audit RGAA complet ni parcours avec lecteur d'écran par une personne.
-- Menu par activité (D-340) : le critère de l'audit (5 tâches trouvées en moins de 30 s) demande un test avec de vraies
-  personnes, non mené.
+- Cinq parties (D-348, remplace le menu par activité de D-340) : le critère de l'audit (5 tâches trouvées en moins de 30 s)
+  demande un test avec de vraies personnes, non mené ; les guides 01 et 04 et leurs captures décrivent encore l'ancien menu ;
+  les réglages de menu de la partie locale (module `ui`) ne servent plus à l'écran.

@@ -6,6 +6,7 @@ import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox, choisirFichier } from './app';
+import { rubrique } from './helpers/espaces';
 
 test('export d’un pack avec puis sans mon nom', async () => {
   const s = sandbox();
@@ -19,7 +20,7 @@ test('export d’un pack avec puis sans mon nom', async () => {
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Export');
   const dialog = page.getByRole('dialog');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await page.locator('tr[data-method="builtin.simple@1.3.0"]').getByRole('button', { name: /^Consulter/ }).click();
 
   const exportTo = async (file: string, anonymous: boolean) => {

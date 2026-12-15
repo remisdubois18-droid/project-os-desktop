@@ -17,6 +17,7 @@ import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const api = async <T>(page: Page, method: string, params: unknown): Promise<T> =>
   page.evaluate(
@@ -39,7 +40,7 @@ async function publishMethod(page: Page): Promise<{ key: string; committedLabel:
 }
 
 async function openProject(page: Page, name: string) {
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name }).first().click();
 }
 
@@ -56,6 +57,7 @@ test('espace des dépassements : exemple de la réponse 14 dans l’onglet Budge
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const method = await publishMethod(page);
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Projet espace', methodKey: method.key, fields: {} });
   const licences = await api<{ id: string; ref: string }>(page, 'items.create', { projectId: project.id, typeKey: 'ligne_budgetaire', title: 'Licences', fields: { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 } });

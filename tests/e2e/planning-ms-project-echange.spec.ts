@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -58,8 +59,8 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   await api(page, 'baselines.capture', { projectId, label: 'Planning validé' });
 
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
-  await page.getByRole('button', { name: 'Migration' }).first().click();
+  await rubrique(nav, 'Projets');
+  await ouvrirProjet(page, 'Migration');
   await ongletProjet(page, 'Planning');
   await page.getByRole('radiogroup', { name: 'Affichage du planning' }).getByRole('radio', { name: 'Gantt' }).check();
   const view = page.getByTestId('gantt-view');
@@ -107,7 +108,7 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   // 4. Le fichier revient de Microsoft Project avec 60 % : import dans un nouveau projet, avancement et référence repris.
   const back = join(s.root, 'migration-suivi.xml');
   writeFileSync(back, xml.replace('<PercentComplete>40</PercentComplete>', '<PercentComplete>60</PercentComplete>'));
-  await nav.getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(nav, 'Import');
   await page.getByRole('radio', { name: /Nouveau projet/ }).check();
   await page.getByLabel('Nom du nouveau projet').fill('Migration (suivi)');
   await page.getByLabel('Méthode').selectOption('builtin.simple');

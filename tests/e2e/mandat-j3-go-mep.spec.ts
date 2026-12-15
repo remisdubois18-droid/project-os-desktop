@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>;
 
@@ -53,7 +54,7 @@ test('Go MEP strict : réservé au Studio, panne de saisie corrigée à l’écr
   source.phases[0].exit = { ...source.phases[0].exit, deciderRole: 'sponsor', approval: 'reserved', delegateRoles: ['suppleant'] };
   await api(page, 'methods.createDraft', { key, version: '1.0.0', name: source.name, definition: source });
 
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.locator(`tr[data-method="${key}@1.0.0"]`).getByRole('button', { name: /Modifier/ }).click();
   await expect(page.getByRole('heading', { name: /Go MEP strict v1\.0\.0/ })).toBeVisible();
   const frise = page.getByRole('region', { name: 'Frise des étapes' });
@@ -99,7 +100,7 @@ test('poste seul : la personne du poste décide le Go MEP réservé ; l’histor
   definition.phases[0].points = [{ id: 'pt_go', label: 'Go MEP', level: 'info', deciderRole: 'sponsor', approval: 'reserved', checks: [] }];
   await api(page, 'methods.importDefinition', { definition });
   await api(page, 'projects.create', { name: 'Projet du poste', methodKey: key, methodVersion: '1.0.0' });
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.locator('.project-card', { hasText: 'Projet du poste' }).click();
   await ongletProjet(page, 'Étapes et jalons');
   const point = page.locator('li[data-point="pt_go"]');

@@ -34,7 +34,8 @@ test('changer d’écran avec une saisie non enregistrée : fenêtre de l’appl
   await nom.fill('Nom non enregistré');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
 
-  const menu = page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Mon travail', exact: true });
+  // D-348 : le départ vers « Ma journée » (barre des parties), où « Mon travail » est l'écran d'arrivée.
+  const menu = page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: 'Ma journée', exact: true });
   const FENETRE = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
 
   // Deux clics sur l'entrée : une seule fenêtre ; rien ne change avant la réponse.

@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
+import { rubrique } from './helpers/espaces';
 
 test('espace ouvert sur un autre poste : reprise confirmée, tracée, puis réouverture normale', async () => {
   const s = sandbox();
@@ -44,7 +45,7 @@ test('espace ouvert sur un autre poste : reprise confirmée, tracée, puis réou
   await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toContainText('Espace partagé');
 
   // La reprise est inscrite au journal.
-  await page.getByRole('button', { name: 'Journal', exact: true }).click();
+  await rubrique(page, 'Journal');
   const journal = page.locator('.history-audit-table');
   const row = journal.locator('tr', { hasText: 'Reprise de l’espace' });
   await expect(row).toHaveCount(1);

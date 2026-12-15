@@ -13,6 +13,7 @@ import { applyHostedDisplay, dragCardToPosition, START_COLUMN } from './helpers/
 import { tabUntilFocused } from './helpers/keyboard';
 import { boardMenuEntries } from './helpers/tl2-menus';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -36,7 +37,7 @@ async function setup(s: Sandbox, projectName: string, method: RegExp, prepare?: 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   if (prepare) await prepare(page);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: method }).check();
@@ -51,11 +52,11 @@ async function setup(s: Sandbox, projectName: string, method: RegExp, prepare?: 
 /** La méthode prête à l'emploi « Hybride » (deux tableaux de types différents, mêmes étapes) est ajoutée à l'espace par l'écran. */
 async function addHybrid(page: Page): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Ajouter à l’espace « Hybride : jalons et itérations » v1.0.0', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
 }
 
 const addButton = (page: Page, column: string) => page.locator(`.kanban-col[aria-label="Colonne ${START_COLUMN[column] ?? column}"] .kanban-add`);

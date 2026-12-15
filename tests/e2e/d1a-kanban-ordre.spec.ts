@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { kanbanSansStatut, launch, sandbox, shot, type Sandbox } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { applyHostedDisplay, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -33,6 +34,7 @@ async function setup(s: Sandbox, projectName: string, count: number) {
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -40,7 +42,7 @@ async function setup(s: Sandbox, projectName: string, count: number) {
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByText(/Méthode simple · v/)).toBeVisible();
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;
   await kanbanSansStatut(page, projectId); // ces essais portent sur le rangement libre (K-LIBRE)
@@ -97,7 +99,7 @@ test('glisser une carte à une position précise, dans sa colonne et dans une au
   await app.close();
   ({ app, page } = await launch(s));
   await applyHostedDisplay(app);
-  await page.getByRole('button', { name: 'Projet ordre' }).first().click();
+  await ouvrirProjet(page, 'Projet ordre');
   await ongletProjet(page, 'Kanban');
   await expect.poll(() => column(page, 'en_cours')).toEqual(['A-2', 'A-3', 'A-1']);
   expect(await column(page, 'a_faire')).toEqual(['A-4', 'A-5']);
@@ -230,7 +232,7 @@ async function setupWithMethod(s: Sandbox, variant: 'transitions' | 'required' |
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishTestMethod(page, variant);
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: variant === 'transitions' ? /Méthode d’essai étapes imposées/ : variant === 'refus' ? /Méthode d’essai refus/ : /Méthode d’essai champ obligatoire/ }).check();
@@ -306,7 +308,7 @@ test('ajout rapide : titre + Entrée au bas de n’importe quelle colonne, champ
   await app.close();
   ({ app, page } = await launch(s));
   await applyHostedDisplay(app);
-  await page.getByRole('button', { name: 'Projet ajout' }).first().click();
+  await ouvrirProjet(page, 'Projet ajout');
   await ongletProjet(page, 'Kanban');
   await expect.poll(() => column(page, 'a_faire')).toEqual(['A-1', 'A-2', 'A-3']);
   expect(await column(page, 'en_cours')).toEqual(['A-4', 'A-5']);

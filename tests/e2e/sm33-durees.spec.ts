@@ -10,6 +10,7 @@ import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import { addWorkdays } from '../../src/core/domain/workdays';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 test('choisir « jours de travail » au Studio : la date proposée compte les jours de travail, sans rien écrire', async () => {
   const s = sandbox();
@@ -23,7 +24,7 @@ test('choisir « jours de travail » au Studio : la date proposée compte les jo
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Durées');
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
-  await nav.getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -47,7 +48,7 @@ test('choisir « jours de travail » au Studio : la date proposée compte les jo
   await expect(dialog).toBeHidden();
 
   // Projet créé sur cette version : la date proposée compte les jours de travail (calendrier de l'équipe : lundi à vendredi, fériés d'office).
-  await nav.getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(nav, 'Projets');
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode par phases \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();

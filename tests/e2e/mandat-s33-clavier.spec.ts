@@ -17,6 +17,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0';
 import { isoToday, launch, sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
+import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -77,7 +78,7 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Aide', exact: true }).click();
+  await rubrique(nav, 'Aide');
 
   // Dossier repris (données fictives) : une décision incomplète et une décision complète dont Léa est décideuse, une action en retard
   // dont elle est responsable, un jalon qu'elle porte, menacé par cette action.
@@ -92,6 +93,7 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
 
   // Arrivée au clavier sur « Mon travail ».
   await page.locator('body').click({ position: { x: 1, y: 1 } }); // départ en haut de la page (seul geste de souris : poser le point de départ)
+  await clavier(page, page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: 'Ma journée', exact: true }));
   await clavier(page, nav.getByRole('button', { name: 'Mon travail', exact: true }));
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Ce qui me concerne' })).toHaveAttribute('aria-pressed', 'true');
@@ -133,6 +135,7 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   await expect(fiche).toBeHidden();
 
   // Erreur : la décision incomplète. Le bouton d'enregistrement est désactivé, et son motif est sa description accessible.
+  await clavier(page, page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: 'Ma journée', exact: true }));
   await clavier(page, nav.getByRole('button', { name: 'Mon travail', exact: true }));
   await clavier(page, boutonBudget);
   const ficheBudget = page.getByRole('dialog', { name: /Valider le budget/ });
@@ -165,6 +168,7 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   expect(relu.title).toBe('Valider le budget');
 
   // Geste permis : la décision complète dont Léa est décideuse est enregistrée au clavier.
+  await clavier(page, page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: 'Ma journée', exact: true }));
   await clavier(page, nav.getByRole('button', { name: 'Mon travail', exact: true }));
   await clavier(page, boutonPrestataire);
   const fichePrestataire = page.getByRole('dialog', { name: /Choisir le prestataire/ });
@@ -173,6 +177,7 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   await expect.poll(async () => (await api<{ state: string }>(page, 'items.get', { id: prestataire.id })).state).toBe('prise');
   await page.keyboard.press('Escape');
   await expect(fichePrestataire).toBeHidden();
+  await clavier(page, page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: 'Ma journée', exact: true }));
   await clavier(page, nav.getByRole('button', { name: 'Mon travail', exact: true }));
   await expect(decisions).not.toContainText('Choisir le prestataire');
   await expect(boutonJalon).toBeVisible();

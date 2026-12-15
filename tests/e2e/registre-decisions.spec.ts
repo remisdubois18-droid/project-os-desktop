@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
-import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api(page: Page, steps: [string, unknown][]): Promise<unknown[]> {
   return page.evaluate(async (steps) => {
@@ -24,7 +25,6 @@ async function api(page: Page, steps: [string, unknown][]): Promise<unknown[]> {
   }, steps);
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 
 test('registre des décisions : une seule liste pour les décisions, les jalons et les visas, par projet et pour l’espace', async () => {
   const s = sandbox();
@@ -53,13 +53,13 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
     ['items.create', { projectId: beta!.id, typeKey: 'decision', title: 'Garder l’ancien serveur six mois' }],
   ]);
 
-  // Onglet du projet : la vue « Décisions » de la méthode n'est plus dans la barre, le registre est dans « Pilotage ».
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  // Rubrique du projet : la vue « Décisions » de la méthode n'est plus au menu du projet, le registre est dans « Gouverner » (D-348).
+  await ouvrirProjet(page, 'Refonte intranet');
   // La barre des onglets paraît une fois l'écran du projet lu (chargé à la demande, US-018) : attendre avant de la lire.
   await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(0);
   const familles = await ongletsProjet(page);
   expect(familles.flatMap((f) => f.onglets)).not.toContain('Décisions');
-  expect(familles.find((f) => f.famille === 'Pilotage')!.onglets).toContain('Registre des décisions');
+  expect(familles.find((f) => f.famille === 'Gouverner')!.onglets).toContain('Registre des décisions');
   await ongletProjet(page, 'Registre des décisions', { exact: true });
   const table = page.locator('.decision-register-table');
   await expect(table.locator('tbody tr')).toHaveCount(2);
@@ -105,12 +105,12 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
 
   // Le jalon s'ouvre sur l'onglet « Étapes et jalons ».
   await table.locator('tr[data-decision-source="milestone"]').getByRole('button').click();
-  await expect(page.getByRole('tab', { name: 'Étapes et jalons', selected: true })).toBeVisible();
+  await expect(rubriqueProjet(page, 'Étapes et jalons').and(page.locator('[aria-current="page"]'))).toBeVisible();
 
   // Rubrique de l'espace : les décisions des deux projets, filtrables par projet ; relance comprise.
   await app.close();
   ({ app, page } = await launch(s));
-  await nav(page).getByRole('button', { name: 'Registre des décisions', exact: true }).click();
+  await rubrique(page, 'Registre des décisions');
   await expect(page.getByRole('heading', { level: 1, name: 'Registre des décisions' })).toBeVisible();
   const all = page.locator('.decision-register-table');
   await expect(all.locator('tbody tr')).toHaveCount(4);

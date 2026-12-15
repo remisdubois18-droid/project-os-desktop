@@ -42,8 +42,7 @@ test('cases à cocher : trouvées par « Rechercher », un clic ouvre la fiche',
   const carte = await api<{ id: string }>(page, 'items.create', { projectId: p.id, typeKey: 'action', title: 'Plan des cartons' });
   await api(page, 'checklist.add', { itemId: carte.id, text: 'Réserver le camion de déménagement' });
 
-  await page.getByTestId('menu-model-choice').getByRole('button', { name: 'Décider plus tard' }).click();
-  await expect(page.getByTestId('menu-model-choice')).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // Le compte qui lit tout : la case est trouvée ; un clic ouvre la carte.
   await searchButton(page).click();

@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const FIXTURES = join(__dirname, '..', 'fixtures', 'imports');
 
@@ -32,7 +33,7 @@ async function stubOpenDialog(app: ElectronApplication, path: string): Promise<v
 /** Ouvre l'assistant sur `file`, pour le projet `project`, et applique le profil `profile`. */
 async function openWithProfile(app: ElectronApplication, page: Page, projectId: string, file: string, profile: string): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  await nav.getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(nav, 'Import');
   await page.getByLabel('Projet', { exact: true }).selectOption(projectId);
   await stubOpenDialog(app, file);
   await page.getByRole('button', { name: 'Parcourir…' }).click();
@@ -110,7 +111,7 @@ test('profils d’outils : Jira puis Asana, second export, mises à jour sans do
   await expect(page.locator('.imports-batch[data-batch="export-2.csv"]').getByRole('button', { name: 'Annuler ce lot…' })).toBeDisabled();
 
   // 3b. Troisième export (échéance changée, ligne ajoutée, aucun statut changé) : le lot s'annule.
-  await nav(page).getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(page, 'Import');
   await openWithProfile(app, page, projectJira, join(FIXTURES, 'jira', 'export-3.csv'), jiraProfile);
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
   await expect(counts(page).locator('[data-count="update"]')).toHaveText('1 à mettre à jour');
@@ -273,7 +274,7 @@ test('profil Redmine (CONN-S1a2) : numéro « # » en clé externe, second expor
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
   await ongletProjet(page, 'Imports');
   await expect(page.locator('.imports-batch[data-batch="export-2.csv"]').getByRole('button', { name: 'Annuler ce lot…' })).toBeDisabled();
-  await nav(page).getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(page, 'Import');
   await openWithProfile(app, page, project, join(FIXTURES, 'redmine', 'export-3.csv'), redmine);
   await page.getByRole('button', { name: 'Voir l’aperçu' }).click();
   await expect(counts(page).locator('[data-count="update"]')).toHaveText('1 à mettre à jour');

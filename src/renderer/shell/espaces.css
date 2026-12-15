@@ -1,0 +1,28 @@
+/* D-348 — cinq parties de l'application choisies en haut de l'écran ; menu de gauche selon la partie ; menu du projet.
+   Feuille neuve : les feuilles antérieures à 990da057 ne changent pas (garde du thème clair). Couleurs de la barre latérale. */
+.layout { grid-template-rows: auto minmax(0, 1fr); }
+.spaces-bar { grid-column: 1 / -1; background: var(--sidebar-bg); color: var(--sidebar-text); border-bottom: 1px solid var(--sidebar-border); padding: 6px 10px; overflow-x: auto; scrollbar-width: thin; }
+.spaces-list { display: flex; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.space-tab { background: none; border: none; color: inherit; font: inherit; font-weight: 600; font-size: 0.95rem; padding: 7px 14px; border-radius: 6px; cursor: pointer; white-space: nowrap; }
+.space-tab:hover { background: var(--sidebar-hover); }
+.space-tab.active { background: var(--sidebar-active); color: var(--sidebar-active-text); box-shadow: inset 0 -3px 0 var(--sidebar-accent); }
+.space-tab:focus-visible { outline: 2px solid var(--sidebar-focus); outline-offset: 2px; }
+.sidebar-empty { margin: 4px 10px; font-size: 0.9rem; color: var(--sidebar-muted); }
+
+/* Menu du projet dans la barre de gauche. */
+.project-menu-head { padding: 2px 10px 8px; display: grid; gap: 2px; }
+.project-menu-name { font-size: 1rem; overflow-wrap: anywhere; }
+.project-menu .nav-item { font-weight: 500; }
+.project-menu .sidebar-group-entries { list-style: none; margin: 0; padding: 0; }
+/* Hors du cadre (essais de composants) : le menu du projet est en tête de page, sur fond clair. */
+.page-project > .project-menu { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 12px; }
+
+/* Choix d'un projet (espace « Projet » sans projet ouvert). */
+.project-choice-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 640px; }
+.project-choice-open { width: 100%; display: flex; justify-content: space-between; gap: 12px; text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px; font: inherit; color: inherit; cursor: pointer; }
+.project-choice-open:hover { background: var(--surface-2); }
+.project-choice-name { font-weight: 600; }
+
+@media (max-width: 720px) {
+  .spaces-bar { grid-column: 1; }
+}

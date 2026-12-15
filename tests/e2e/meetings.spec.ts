@@ -10,6 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isoToday, launch, sandbox, shot } from './app';
+import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 
@@ -29,6 +30,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -236,7 +238,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   // 10. Fermer et relancer l'application : tout est conservé.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('button', { name: 'Refonte intranet' }).first().click();
+  await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.locator('.meetings-row[data-item-ref="R-2"]')).toBeVisible();
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
@@ -286,6 +288,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -347,7 +350,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
 
   ({ app, page } = await launch(s));
   dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: 'Projet limites' }).first().click();
+  await ouvrirProjet(page, 'Projet limites');
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
@@ -421,6 +424,7 @@ test('réunion : pièce jointe supprimée du dossier est signalée, rétablie, e
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -450,7 +454,7 @@ test('réunion : pièce jointe supprimée du dossier est signalée, rétablie, e
 
   // L'état est relevé à la lecture : recharger puis relire la réunion.
   await page.reload();
-  await page.getByRole('button', { name: 'Projet pièces' }).first().click();
+  await ouvrirProjet(page, 'Projet pièces');
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');

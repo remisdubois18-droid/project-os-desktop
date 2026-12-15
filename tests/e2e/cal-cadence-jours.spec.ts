@@ -20,6 +20,7 @@ import { cadenceCalendars } from './helpers/cal-l-calendriers';
 import { tabUntilFocused } from './helpers/keyboard';
 import { api, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 interface Item {
   id: string;
@@ -55,7 +56,7 @@ async function reopen(s: Sandbox, name: string, old: { close: () => Promise<void
   await old.close();
   const next = await launch(s);
   await next.page.setViewportSize({ width: 1280, height: 813 });
-  await next.page.locator('.sidebar-sub').getByRole('button', { name }).click();
+  await ouvrirProjet(next.page, name);
   await ongletProjet(next.page, 'Kanban', { exact: true });
   return next;
 }
@@ -209,10 +210,7 @@ test('carte qui se répète « tous les 2 jours de travail » : quatre unités, 
   expect((await items(run.page, projectId)).filter((i) => i.title === 'Point')).toHaveLength(1);
 
   /* ---------------------------------------------------------------- Journal : le résumé, sans date */
-  const nav = run.page.getByRole('navigation', { name: 'Navigation de l’espace' });
-  const journal = nav.getByRole('button', { name: 'Journal', exact: true });
-  if (!(await journal.isVisible())) await nav.locator('details.sidebar-more summary').click();
-  await journal.click();
+  await rubrique(run.page, 'Journal');
   const line = run.page.locator('tbody tr').filter({ hasText: 'Carte qui se répète : compte désormais en jours du calendrier' }).first();
   await expect(line).toBeVisible();
   const subject = line.locator('td').nth(4); // le sujet : le genre de l'élément puis le résumé ; ni l'horodatage ni la colonne de l'action

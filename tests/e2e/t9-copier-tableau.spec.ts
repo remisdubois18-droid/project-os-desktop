@@ -9,6 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox, shot } from './app';
 import { api, col, colId, header, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
+import { rubrique } from './helpers/espaces';
 
 const menu = (page: Page) => page.getByTestId('kanban-board-menu');
 async function openCopy(page: Page) {
@@ -78,7 +79,7 @@ test('le tableau avec ses cartes : cartes dans leurs colonnes et leur ordre ; re
   // Relancer l'application : la copie est toujours là, avec ses cartes.
   await app.close();
   ({ app, page } = await launch(s));
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: /Ma copie/ }).first().click();
   await ongletProjet(page, 'Kanban', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(3);
@@ -136,7 +137,7 @@ test('changer de tableau remet la fenêtre à zéro ; un projet clos propose enc
   await dialog.getByTestId('board-copy-name').fill('Nom saisi');
   // Quitter la page des projets ferme la fenêtre (le composant est démonté) ; au retour, le nom proposé est celui du projet.
   await page.keyboard.press('Escape');
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Nouveau tableau' }).click();
   await page.getByLabel('Nom du tableau').fill('Second');
   await page.keyboard.press('Enter');
@@ -146,7 +147,7 @@ test('changer de tableau remet la fenêtre à zéro ; un projet clos propose enc
   await page.keyboard.press('Escape');
   const detail = await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId });
   await api(page, 'projects.close', { id: projectId, rev: detail.project.rev, kind: 'approved', comment: 'Bilan' });
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Clôturés' }).click();
   await page.getByRole('button', { name: /Premier/ }).first().click();
   await ongletProjet(page, 'Kanban', { exact: true });
