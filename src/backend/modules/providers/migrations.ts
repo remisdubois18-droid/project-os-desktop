@@ -262,4 +262,29 @@ export const providersMigrations: Migration[] = [
       db.exec(`ALTER TABLE provider_runs ADD COLUMN classes TEXT`);
     },
   },
+  {
+    id: 'providers.0009_verifications',
+    description:
+      'US-043 (D-346) : vérifications complètes d’une connexion d’assistant sur le service réel — table propre au poste, ajout seul, sans aucun texte du fournisseur (contrôles en textes fixes), preuve datée de l’état « vérifié sur un compte réel »',
+    up(db) {
+      // `scope` : réglage vérifié (adresse, modèle, version d'API, liaison), comme `provider_tests.scope`.
+      db.exec(`
+        CREATE TABLE provider_verifications (
+          id TEXT PRIMARY KEY,
+          config_id TEXT NOT NULL REFERENCES provider_configs (id),
+          provider_id TEXT NOT NULL,
+          scope TEXT NOT NULL,
+          model TEXT NOT NULL,
+          destination TEXT NOT NULL,
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          ok INTEGER NOT NULL CHECK (ok IN (0, 1)),
+          checks TEXT NOT NULL,
+          duration_ms INTEGER NOT NULL
+        );
+        CREATE INDEX provider_verifications_config ON provider_verifications (config_id, at);
+        CREATE INDEX provider_verifications_provider ON provider_verifications (provider_id, ok, at);
+      `);
+    },
+  },
 ];

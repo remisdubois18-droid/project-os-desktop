@@ -10,6 +10,7 @@ import { call, requestVaultSetup, toApiError, type ApiError } from '../../api/cl
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { badgeText, splitTechnical } from './technical';
+import { VerificationPanel } from './VerificationPanel';
 
 export function TestSteps({ test }: { test: ProviderTestResult }) {
   return (
@@ -345,6 +346,17 @@ export function ProviderDialog({
           </Button>
           {test && <TestSteps test={test} />}
         </fieldset>
+        {current && descriptor.protocol && !current.archivedAt && (
+          <VerificationPanel
+            config={current}
+            disabled={busy}
+            onDone={(fresh) => {
+              setCurrent(fresh);
+              if (fresh.lastTest) setTest(fresh.lastTest);
+              onSaved(fresh);
+            }}
+          />
+        )}
       </div>
     </Modal>
   );

@@ -5,8 +5,9 @@
  * - `designed` : **conçu** — décrit, jamais activable ;
  * - `simulated` : **testé sur serveur simulé** — un test automatisé du dépôt l'exerce contre un serveur local simulé,
  *   sans identifiant réel ; activable, mais la compatibilité avec le service réel reste **à vérifier** ;
- * - `verified` : **vérifié sur un compte réel** — seulement après une recette consignée avec le propriétaire (jamais
- *   par un chantier).
+ * - `verified` : **vérifié sur un compte réel** — seulement après une vérification complète réussie, lancée par la
+ *   personne sur son propre compte depuis l'application (`providers.verify`, D-346) et gardée datée dans l'espace ;
+ *   jamais écrit dans ce catalogue ni par un chantier.
  *
  * Un connecteur par fichier local n'a pas de serveur : son état testé se dit « testé (tests automatisés du dépôt) ».
  */
@@ -22,12 +23,20 @@ export const PROVIDER_STATUS_LABELS: Record<ProviderStatus, string> = {
 /** Libellé de l'état testé d'un connecteur sans serveur (fichier local). */
 export const LOCAL_TESTED_LABEL = 'testé (tests automatisés du dépôt)';
 
+/** Libellé de l'état vérifié avec sa date, au jour du poste (JJ/MM/AAAA). */
+export function verifiedLabel(at: string): string {
+  const t = new Date(at);
+  const two = (n: number) => String(n).padStart(2, '0');
+  const day = Number.isNaN(t.getTime()) ? at.slice(0, 10) : `${two(t.getDate())}/${two(t.getMonth() + 1)}/${t.getFullYear()}`;
+  return `${PROVIDER_STATUS_LABELS.verified} le ${day}`;
+}
+
 /** Seul un état testé permet l'activation ; un fournisseur « conçu » ne l'est jamais. */
 export function isActivatable(status: ProviderStatus): boolean {
   return status === 'simulated' || status === 'verified';
 }
 
-/** Recette consignée sur un compte réel (état `verified`) : jamais inventée, fournie par le propriétaire. */
+/** Preuve d'une vérification sur un compte réel (état `verified`) : jamais inventée, tirée d'une vérification réussie (D-346). */
 export interface RealAccountVerification {
   date: string;
   by: string;
