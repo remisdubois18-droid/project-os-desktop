@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
-import { isoToday, launch, sandbox, type Sandbox } from './app';
+import { isoToday, launch, reglerRappels, sandbox, type Sandbox } from './app';
 
 // D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
 // le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
@@ -32,6 +32,8 @@ async function prepareWorkspaceWithOverdue(s: Sandbox): Promise<void> {
   await dialog.getByLabel('Échéance').fill(addDays(isoToday(), -3));
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
+  // EP-14 (D-316) : par défaut, rappel quotidien à 9 h ; ce parcours éprouve le rappel « au lancement ».
+  await reglerRappels(page, { frequency: 'launch', background: false });
   await app.close();
 }
 
