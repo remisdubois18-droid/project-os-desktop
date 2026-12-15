@@ -5,17 +5,22 @@
  * que le code d'erreur de Graph et un début de message masqué (`scrubSecrets`).
  */
 import { PosError } from '../../../../core/contracts/errors';
+import { isLoopbackHost } from '../../../../core/providers/endpoint';
 import { TransportError, boundedFetch, scrubSecrets, type BoundedResponse } from '../../../../core/providers/transport';
 
 export const GRAPH_TIMEOUT_MS = 30_000;
 export const GRAPH_MAX_BYTES = 4 * 1024 * 1024;
 
 export interface GraphRequest {
-  method: 'GET' | 'POST';
+  /** `PUT` : dépôt d'un fichier OneDrive ou SharePoint (D-358). */
+  method: 'GET' | 'POST' | 'PUT';
   /** Chemin relatif à la base (`me`, `me/events`…) ou adresse complète (page suivante). */
   target: string;
   headers?: Record<string, string>;
-  body?: string;
+  /** Texte, ou octets d'un fichier déposé (D-358). */
+  body?: string | Uint8Array;
+  /** Transfert de fichier : délai `GRAPH_FILE_TIMEOUT_MS` au lieu de `GRAPH_TIMEOUT_MS` (D-358). */
+  long?: boolean;
 }
 
 /** Adresse permise : même origine que la base et chemin sous elle (limite de segment) ; `null` sinon. */
@@ -53,7 +58,7 @@ export async function graphSend(base: string, accessToken: string, req: GraphReq
     return await boundedFetch(
       fetch,
       { method: req.method, url, headers: { accept: 'application/json', ...(req.headers ?? {}), authorization: `Bearer ${accessToken}` }, ...(req.body !== undefined ? { body: req.body } : {}) },
-      { timeoutMs: GRAPH_TIMEOUT_MS, maxBytes: GRAPH_MAX_BYTES },
+      { timeoutMs: req.long ? GRAPH_FILE_TIMEOUT_MS : GRAPH_TIMEOUT_MS, maxBytes: GRAPH_MAX_BYTES },
     );
   } catch (e) {
     if (e instanceof TransportError) {
@@ -86,4 +91,35 @@ export function graphProblem(res: BoundedResponse, what: string, secrets: readon
     return new PosError('CONFLICT', `${what} : Microsoft Graph limite les demandes${Number.isFinite(after) && after > 0 ? ` ; réessayez dans ${Math.ceil(after)} s` : ' ; réessayez plus tard'}${tail}.`);
   }
   return new PosError('CONFLICT', `${what} : réponse ${res.status} de Microsoft Graph${tail}.`);
+}
+
+/** Délai d'un transfert de fichier (dépôt ou reprise, D-358) : plus long qu'un échange ordinaire. */
+export const GRAPH_FILE_TIMEOUT_MS = 300_000;
+
+/**
+ * Lecture d'un fichier par son adresse de téléchargement **pré-autorisée** rendue par Graph
+ * (`@microsoft.graph.downloadUrl`, D-358) : adresse courte durée, sur un autre hôte que Graph (SharePoint), qui porte
+ * elle-même l'autorisation. Le jeton du compte n'y est **jamais** envoyé ; https seulement (http sur la boucle locale :
+ * essais), sans identifiant, aucune redirection suivie ; taille et délai bornés. L'adresse n'est jamais rendue ni
+ * écrite : un message d'erreur ne cite que l'hôte.
+ */
+export async function downloadPreauthorized(url: string, maxBytes: number): Promise<Uint8Array> {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    throw new PosError('CONFLICT', 'Microsoft 365 a rendu une adresse de téléchargement illisible. Rien n’a été écrit.');
+  }
+  if (u.username || u.password || !(u.protocol === 'https:' || (u.protocol === 'http:' && isLoopbackHost(u.hostname)))) {
+    throw new PosError('CONFLICT', `Microsoft 365 a rendu une adresse de téléchargement refusée (${u.protocol}//${u.host}) : rien n’a été lu ni écrit.`);
+  }
+  let res: BoundedResponse;
+  try {
+    res = await boundedFetch(fetch, { method: 'GET', url: u.toString(), headers: { accept: '*/*' } }, { timeoutMs: GRAPH_FILE_TIMEOUT_MS, maxBytes });
+  } catch (e) {
+    const why = e instanceof TransportError ? scrubSecrets(e.message, [url]) : 'pas de réponse';
+    throw new PosError('CONFLICT', `Le fichier n’a pas pu être lu depuis ${u.host} : ${why}. Rien n’a été écrit.`);
+  }
+  if (res.status !== 200) throw new PosError('CONFLICT', `Le fichier n’a pas pu être lu depuis ${u.host} (réponse ${res.status}). Rien n’a été écrit.`);
+  return res.body;
 }
