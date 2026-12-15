@@ -1,0 +1,66 @@
+/**
+ * Module d'interface « updates » — mise à jour de l'application (audit du 2026-12-11, SEC-04, US-006 ; D-338). Réglage du
+ * poste : la section d'espace montre l'écran, l'action d'accueil y mène sans espace ouvert, et un bandeau en tête de tout
+ * écran annonce une nouvelle version trouvée par la vérification au lancement (une fois par jour au plus).
+ */
+import { useEffect, useState } from 'react';
+import type { UpdateCheck } from '../../../core/contracts/api/shell';
+import { Button, Modal } from '../../components/ui';
+import type { FeatureModule } from '../types';
+import { lazyScreen } from '../../components/lazy-screen';
+import { currentUpdateCheck, onUpdateCheck, startupUpdateCheck } from './update-check';
+
+// Écran chargé à la demande (D-327) ; le bandeau, toujours monté, ne dépend que de `update-check.ts`.
+const UpdatesPanel = lazyScreen(() => import('./UpdatesPanel'), 'UpdatesPanel');
+
+export const UPDATES_SECTION_KEY = 'updates';
+
+function UpdatesWelcomeAction() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="updates-welcome">
+      <p>Voir la version installée et régler les mises à jour de Project OS.</p>
+      <Button variant="secondary" onClick={() => setOpen(true)}>
+        Mises à jour…
+      </Button>
+      {open && (
+        <Modal title="Mises à jour" onClose={() => setOpen(false)} wide>
+          <UpdatesPanel />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+/** Bandeau « nouvelle version disponible » : seulement après un avis signé vérifié, plus récent que la version installée. */
+function UpdateBanner() {
+  const [check, setCheck] = useState<UpdateCheck | null>(currentUpdateCheck());
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void startupUpdateCheck().then((c) => {
+      if (live) setCheck(c);
+    });
+    const off = onUpdateCheck((c) => setCheck(c));
+    return () => {
+      live = false;
+      off();
+    };
+  }, []);
+  if (hidden || check?.outcome !== 'available' || !check.available) return null;
+  return (
+    <div className="banner banner-info" role="status" data-update-banner>
+      <strong>Nouvelle version de Project OS disponible ({check.available.version}).</strong> Ouvrez « Mises à jour » dans le menu pour l’installer.{' '}
+      <Button variant="ghost" size="sm" onClick={() => setHidden(true)}>
+        Plus tard
+      </Button>
+    </div>
+  );
+}
+
+export const updatesFeature: FeatureModule = {
+  id: 'updates',
+  sections: [{ key: UPDATES_SECTION_KEY, label: 'Mises à jour', order: 92, render: () => <UpdatesPanel /> }],
+  welcomeActions: [{ key: 'updates', order: 25, render: () => <UpdatesWelcomeAction /> }],
+  moduleBanners: [{ key: 'update-available', order: 20, render: () => <UpdateBanner /> }],
+};
