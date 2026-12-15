@@ -38,6 +38,8 @@ describe('aide LibreOffice — LibreOffice absent', () => {
     expect(items).toHaveLength(4);
     expect(html).toContain('Téléchargez LibreOffice (choisissez Windows, ou votre système), puis lancez le fichier téléchargé.');
     expect(html).toContain('Gardez les choix proposés par l’installation.');
+    // D-341 : l'installation de Project OS sait installer LibreOffice (case de l'installateur Windows).
+    expect(html).toContain('relancez l’installation de Project OS et laissez cochée la case « Installer LibreOffice »');
     expect(html).toContain('Revenez ici et cliquez sur « Vérifier de nouveau ». Il n’est pas nécessaire de fermer Project OS.');
   });
   it('l’adresse s’écrit en clair, sélectionnable d’un clic, sans aucun lien', () => {
