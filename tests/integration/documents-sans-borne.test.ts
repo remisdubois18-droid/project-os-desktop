@@ -30,7 +30,7 @@ import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import { PosError } from '../../src/core/contracts/errors';
 import * as one from '../../src/backend/modules/documents/one';
 import { CONVERTER_ENV, resetConverterCache } from '../../src/backend/modules/documents/converter';
-import * as service from '../../src/backend/modules/documents/service';
+import * as service from '../../src/backend/modules/documents/copy-io';
 import { DocumentService } from '../../src/backend/modules/documents/service';
 import { sha256 } from '../../src/backend/util/hash';
 import { ZipWriter } from '../../src/backend/util/zip';

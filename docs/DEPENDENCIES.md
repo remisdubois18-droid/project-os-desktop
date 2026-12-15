@@ -390,21 +390,39 @@ composant facultatif retenu pour lire les plannings `.mpp` binaires de MS Projec
 Dépendances Java retenues, toutes Apache-2.0 : POI 5.5.1, commons-io 2.21.0,
 commons-collections4 4.5.0, commons-math3 3.6.1, SparseBitSet 1.3, log4j-api 2.24.3,
 commons-codec 1.20.0, rtfparserkit 1.16.0. Le lecteur tourne dans un **processus Java
-séparé** (Java 21+ installé séparément sur le poste) ; le produit ne lit qu’un fichier
+séparé** (runtime Java 21 livré depuis D-341, sinon Java 21+ du poste) ; le produit ne lit qu’un fichier
 JSON, sans lien avec le code de MPXJ.
 
-**Non distribué** : préparé sur le poste par `npm run prepare:mpp` (JAR épinglés par
-SHA-256), jamais dans l’installateur, donc hors de la liste `SHIPPED` de
-`scripts/licences-lib.mjs` (lue par `scripts/check-licenses.mjs`). Les empreintes sont figées dans le code du produit : un
-MPXJ modifié est refusé. Une livraison dans l’installateur exigerait donc d’abord de
-revoir ce point (remplaçabilité de la bibliothèque, LGPL § 6) et un avis juridique :
-question IMP-MPP-Q1 au propriétaire. Sans le composant, le produit refuse un `.mpp` avec
-la conduite à tenir (enregistrer en XML depuis MS Project).
+**Distribué depuis D-341** (réponse du propriétaire à IMP-MPP-Q1, 2026-12-15) dans `resources/mpp` de
+l’installateur Windows : JAR épinglés par SHA-256, source de MPXJ (`sources/`), source de la passerelle (`src/`), textes
+LGPL-2.1 et Apache-2.0, avis de tiers et `REMPLACER-MPXJ.txt`. Remplaçabilité (LGPL § 6) : un `mpxj.jar` déposé par la
+personne dans `<réglages du poste>/composants/mpp/` remplace le MPXJ livré ; seule son empreinte n’est pas figée (chaque
+lecture qui l’emploie la note au journal technique). Les bibliothèques Java ne sont pas des paquets npm : hors de la liste `SHIPPED` de
+`scripts/licences-lib.mjs`, contrôlées par `scripts/check-package.mjs` (`inspectMppComponent`). Reste au propriétaire :
+la clause de sa licence (D-29) qui permet la modification et l’ingénierie inverse pour déboguer (LGPL 2.1 § 6).
+Sans le composant (paquet Linux), le produit refuse un `.mpp` avec la conduite à tenir (enregistrer en XML).
 
 Alternatives : XML de projet et MPX déjà lus sans dépendance ; écarter MPXJ (Q1,
 option c). Détail : `docs/formats/MPP.md`, § 1.
 
+## Runtime Java livré — D-341 (2026-12-15)
+
+Eclipse Temurin **21.0.13+9** (Adoptium), binaires officiels non modifiés puis réduits par `jlink` (sélection de modules), archives Windows x64 et Linux x64 téléchargées depuis
+les publications GitHub d'Adoptium et épinglées par SHA-256 (`scripts/prepare-java.mjs`, identiques aux `.sha256.txt`
+publiés). Licence : GPLv2 avec l'exception « Classpath » (et l'« Assembly Exception » d'OpenJDK) : redistribution
+permise avec les textes, copiés par `jlink` dans `legal/` et contrôlés par `scripts/check-package.mjs`. Runtime réduit à
+9 modules (`java.base`, `java.desktop`, `java.logging`, `java.prefs`, `java.scripting`, `java.sql`, `java.xml`,
+`jdk.charsets`, `jdk.unsupported`, relevés par `jdeps` sur Jackcess, MPXJ et POI), sans compilateur ni débogueur :
+49 Mo sous Windows. **Distribué** dans `resources/java` ; il ne sert qu'aux lecteurs Access et `.mpp`, lancés dans un
+processus séparé. Alternative écartée : réécrire la lecture Access en JavaScript (`mdb-reader`, MIT) : un lecteur à
+requalifier, et `.mpp` aurait gardé besoin de Java. Point ouvert : offre écrite de sources GPLv2 §3 (voir
+`docs/formats/COMPOSANTS_FACULTATIFS.md`, D-341).
+
 ## Lecteur Access — revue du 2026-10-12
+
+**Depuis D-341** : le lecteur est livré dans l'installateur Windows avec le runtime Java ci-dessus ; « Java installé
+séparément » ci-dessous ne vaut plus que pour les sources sans `npm run prepare:composants`.
+
 
 Jackcess **5.0.3**, Apache-2.0, JAR officiel Maven Central inchangé (1 383 603 octets),
 est le composant facultatif retenu pour lire les tables locales MDB/ACCDB. Java 21+
@@ -430,3 +448,14 @@ Composant non préparé ou Java absent : import Access indisponible, affiché co
 par le diagnostic de capacité. Aucun téléchargement ni installation à l’import.
 Les bases vides techniques du JAR officiel sont conservées ; aucun corpus Project OS
 ni générateur de fixture n’est embarqué. Essais Windows encore non réalisés.
+
+## LibreOffice livré — D-341 (2026-12-15)
+
+LibreOffice **26.8.3.1** (The Document Foundation), installateur officiel Windows x64 (`LibreOffice_26.8.3.1_Win_x86-64.msi`,
+376 311 808 octets), **non modifié**, épinglé par SHA-256 (`0e6918c2…e015bf94`, identique au `.sha256` publié) par
+`scripts/prepare-libreoffice.mjs` (source : downloadarchive.documentfoundation.org). Licence : MPL-2.0, avec des
+composants sous d'autres licences libres (textes installés avec LibreOffice). **Distribué** dans `resources/libreoffice`
+de l'installateur Windows avec `LISEZMOI-LIBREOFFICE.txt` (licence, lien des sources, marque « LibreOffice » de la
+Document Foundation, absence d'approbation) ; installé au choix de la personne (case de l'installation), puis le MSI est
+retiré du disque. Contrôlé par `scripts/check-package.mjs` (`inspectLibreOfficeComponent`). Point ouvert : offre écrite
+de sources pour les composants GPL/LGPL de LibreOffice (voir `docs/formats/COMPOSANTS_FACULTATIFS.md`).

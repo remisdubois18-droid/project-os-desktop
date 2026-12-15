@@ -26,7 +26,7 @@ import {
   type HandoverCandidate,
   type HandoverPlan,
 } from '../../../core/resources/handover';
-import { call } from '../../api/client';
+import { atomicWhy, call, undoNotSavedSentence, withBatch, type Atomic } from '../../api/client';
 import { PersonInput } from '../../components/PersonInput';
 import type { PersonChoice } from '../../components/people-context';
 import { decisionFor } from '../../components/permissions';
@@ -258,7 +258,7 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
     messageGeneration.current += 1;
     setMessages(null);
     setCopied({});
-    const r = await reassignActions(appCall, decide, { from: focus, to, candidates: selected });
+    const r = await reassignActions(appCall, decide, { from: focus, to, candidates: selected }, withBatch as unknown as Atomic<HandoverCall>);
     setBusy(false);
     setMessage(r.text);
     if (!r.ok) return;
@@ -274,7 +274,16 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
     if (!done?.undo || focus === null) return;
     setBusy(true);
     messageGeneration.current += 1;
-    const u = await undoHandover(appCall, done.undo);
+    let u: Awaited<ReturnType<typeof undoHandover>>;
+    try {
+      // « Annuler » en un seul lot (DATA-01, D-351) : une coupure ne remet rien à moitié.
+      const pending = done.undo;
+      u = await withBatch((c) => undoHandover(c as unknown as HandoverCall, pending));
+    } catch (e) {
+      setBusy(false);
+      setMessage(undoNotSavedSentence(atomicWhy(e)));
+      return;
+    }
     setBusy(false);
     setMessage(`Relève annulée. ${u.text}`);
     setDone(null);

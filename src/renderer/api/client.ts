@@ -145,7 +145,7 @@ export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Pr
   return callOnce(method, args, true);
 }
 
-export { runAtomically, type Atomic } from './atomic';
+export { atomicWhy, notSavedSentence, runAtomically, undoNotSavedSentence, type Atomic } from './atomic';
 
 /** Appel typé injecté dans un geste en plusieurs appels (`call`, ou l'appel d'un lot rendu par `withBatch`). */
 export type CallFn = <M extends ApiMethod>(method: M, ...args: Args<M>) => Promise<ApiResult<M>>;

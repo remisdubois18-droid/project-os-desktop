@@ -1,6 +1,6 @@
 /** AUD-5 : les modèles lus chez un fournisseur respectent les bornes du contrat (500 entrées, id et libellé de 200 signes), sinon tout enregistrement suivant de la connexion échoue. */
 import { describe, expect, it } from 'vitest';
-import { mergeModels } from '../../src/backend/modules/providers/service';
+import { mergeModels } from '../../src/backend/modules/providers/service-support';
 
 describe('AUD-5 : mergeModels bornée', () => {
   it('600 modèles lus, un id de 300 signes, un libellé de 300 signes : le résultat reste accepté par le contrat des options', () => {

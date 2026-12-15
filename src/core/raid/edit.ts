@@ -16,7 +16,7 @@ export function raidBlockOf(def: MethodDefinition): RaidConfig {
 /** Remplace le bloc ; les listes vides sont retirées, un bloc vide est retiré de la définition. */
 export function withRaidBlock(def: MethodDefinition, block: RaidConfig): MethodDefinition {
   const next: Record<string, unknown> = { ...block };
-  for (const k of ['problems', 'riskReviews', 'decisions'] as const) if (Array.isArray(next[k]) && (next[k] as unknown[]).length === 0) delete next[k];
+  for (const k of ['problems', 'assumptions', 'riskReviews', 'decisions'] as const) if (Array.isArray(next[k]) && (next[k] as unknown[]).length === 0) delete next[k];
   return setModuleBlock(def, RAID_MODULE_ID, Object.keys(next).length ? next : undefined);
 }
 
@@ -25,6 +25,20 @@ export function setProblemType(def: MethodDefinition, typeKey: string, on: boole
   const block = raidBlockOf(def);
   const list = (block.problems ?? []).filter((p) => p.typeKey !== typeKey);
   return withRaidBlock(def, { ...block, problems: on ? [...list, { typeKey }] : list });
+}
+
+/**
+ * Désigne (`on`), règle ou retire un type comme type d'hypothèse (audit US-035) ; `invalidState` : statut « invalidée » (vide :
+ * aucun, le geste « Transformer en risque » est alors proposé sur toute hypothèse). L'ordre des hypothèses est gardé.
+ */
+export function setAssumptionType(def: MethodDefinition, typeKey: string, on: boolean, invalidState?: string): MethodDefinition {
+  const block = raidBlockOf(def);
+  const current = block.assumptions ?? [];
+  if (!on) return withRaidBlock(def, { ...block, assumptions: current.filter((a) => a.typeKey !== typeKey) });
+  const entry = invalidState ? { typeKey, invalidState } : { typeKey };
+  const at = current.findIndex((a) => a.typeKey === typeKey);
+  const next = at < 0 ? [...current, entry] : current.map((a, i) => (i === at ? entry : a));
+  return withRaidBlock(def, { ...block, assumptions: next });
 }
 
 /** Remplace (ou retire, `undefined`) le réglage de revue d'un type de risque ; les propriétés vides sont retirées. */

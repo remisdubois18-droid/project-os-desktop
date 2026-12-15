@@ -53,7 +53,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await shot(page, 'u1-r11-tableau-de-bord-vide');
   await start.getByRole('button', { name: 'compléter la fiche du projet' }).click();
   await expect(page.getByRole('tab', { name: 'Fiche projet' })).toHaveAttribute('aria-selected', 'true');
-  await expect(page.getByText(/Méthode : Méthode simple, version 1\.7\.0/)).toBeVisible();
+  await expect(page.getByText(/Méthode : Méthode simple, version 1\.9\.0/)).toBeVisible();
   await expect(page.getByText('Méthode Méthode')).toHaveCount(0);
   await ongletProjet(page, 'Tableau de bord');
   await start.getByRole('button', { name: /ajouter un élément « Action »/ }).click();
@@ -159,7 +159,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expect(page.locator('.project-card [data-overdue="true"]')).toContainText('1 élément en retard');
   await shot(page, 'u1-r1-carte-projet', { hideNotifications: true });
 
-  // Portefeuille (MC73-UB-10) : la Méthode simple 1.7.0 a le registre des risques (FUN-01, D-312), son projet n'est donc
+  // Portefeuille (MC73-UB-10) : la Méthode simple (1.7.0 et suivantes) a le registre des risques (FUN-01, D-312), son projet n'est donc
   // plus exclu de la synthèse des risques (l'exclusion elle-même reste éprouvée par les essais du portefeuille).
   await page.getByRole('button', { name: 'Portefeuille', exact: true }).click();
   await expect(page.locator('.portfolio-total .portfolio-exclusion', { hasText: '1 projet est exclu' })).toHaveCount(0);

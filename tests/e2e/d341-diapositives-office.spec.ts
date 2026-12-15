@@ -1,0 +1,69 @@
+/**
+ * D-341 (audit US-040, critère « Sous Windows avec Office, un .pptx joint s'affiche en séance sans LibreOffice ») —
+ * application assemblée : la présentation jointe à une réunion est rendue en diapositives par le convertisseur Microsoft
+ * Office du poste, sans LibreOffice. Aucun Office sous Linux : Windows PowerShell est remplacé par le lanceur d'essai
+ * (`tests/fixtures/formats/fake-office.ts`), qui rend un PDF de deux pages. Prouvé : le chemin du produit jusqu'à
+ * l'écran (choix d'Office, copie privée, PDF contrôlé, rendu des diapositives). Non prouvé : PowerPoint réel (recette
+ * Windows du propriétaire).
+ */
+import { expect, test } from '@playwright/test';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { writeFakeOffice } from '../fixtures/formats/fake-office';
+import { writePptx } from '../fixtures/formats/pptx-builder';
+import { makePdf } from '../fixtures/visionneuse/pdf-builder';
+import { isoToday, launch, sandbox, shot } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
+
+test('séance : .pptx joint rendu en diapositives par PowerPoint du poste, sans LibreOffice', async () => {
+  test.setTimeout(180_000);
+  const dir = mkdtempSync(join(tmpdir(), 'd341-office-e2e-'));
+  const pdf = join(dir, 'office.pdf');
+  writeFileSync(pdf, makePdf(2));
+  const saved = { ...process.env };
+  Object.assign(process.env, { PROJECT_OS_CONVERTER: `office:${writeFakeOffice(dir)}`, FAKE_OFFICE_PDF: pdf });
+  try {
+    const s = sandbox();
+    const { app, page } = await launch(s);
+    await page.getByLabel('Nom de l’espace').fill('Espace Office');
+    await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace Office'));
+    await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.locator('#ws-password').fill('essai-chiffrement');
+    await page.locator('#ws-password2').fill('essai-chiffrement');
+    await page.locator('#ws-remember').check();
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await page.getByRole('radio', { name: /Méthode simple/ }).check();
+    await page.getByRole('button', { name: 'Continuer' }).click();
+    await page.getByLabel('Nom du projet').fill('Comité Office');
+    await page.getByRole('button', { name: 'Créer le projet' }).click();
+    const dialog = page.getByRole('dialog');
+    await ongletProjet(page, 'Réunions', { exact: true });
+    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await dialog.getByLabel('Objet').fill('Comité de suivi');
+    await expect(dialog.getByLabel('Date de la réunion')).toHaveValue(isoToday());
+    await dialog.getByRole('button', { name: 'Planifier' }).click();
+    await expect(dialog).toBeHidden();
+    const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+    await r1.getByLabel('Nouveau point').fill('Hébergement');
+    await r1.getByRole('button', { name: 'Ajouter le point' }).click();
+    await r1.getByRole('tab', { name: 'Tenue' }).click();
+    const deck = writePptx(join(s.root, 'comite.pptx'), {});
+    await r1.getByLabel('Chemin du fichier à joindre').fill(deck);
+    await r1.getByRole('button', { name: 'Joindre', exact: true }).click();
+    await expect(r1.locator('[data-attachment="comite.pptx"]')).toBeVisible();
+
+    const slides = r1.locator('[data-slides]');
+    await slides.locator('[data-slides-open]').click();
+    await expect(slides.locator('[data-slide-current]')).toBeVisible({ timeout: 60_000 });
+    await expect(slides.locator('[data-slide-number]')).toHaveText('Diapositive 1 sur 2');
+    expect((await slides.locator('[data-slide-current]').getAttribute('src'))!.startsWith('data:image/jpeg;base64,')).toBe(true);
+    await shot(page, 'd341-diapositives-par-office');
+    const calls = readFileSync(join(dir, 'journal.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
+    expect(calls.some((c) => c.mode === 'convert' && c.family === 'presentation' && c.format === '32' && c.inputExists === true)).toBe(true);
+    await app.close();
+  } finally {
+    for (const k of ['PROJECT_OS_CONVERTER', 'FAKE_OFFICE_PDF']) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
+  }
+});
