@@ -47,6 +47,10 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'connectors.list',
   'connectors.m365Accounts',
   'connectors.m365Sends',
+  // D-358 : lectures Microsoft 365 (bibliothèques, dossier, plans), rien n'est écrit.
+  'connectors.m365Places',
+  'connectors.m365Folder',
+  'connectors.m365Plans',
   'connectors.mailAccounts',
   'connectors.mailSends',
   'connectors.syncs',
