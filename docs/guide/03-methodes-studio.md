@@ -37,7 +37,7 @@ formulaires, états et transitions, étapes, vues, tableau de bord et modules. L
 > Chantier SM-12 : essais automatiques sous Linux (`sm12-galerie`, e2e `sm12-galerie.spec.ts`) ; **jamais regardé par une
 > personne ni essayé sous Windows**. L’image ci-dessous montre l’ancien écran (un tableau) : elle est à refaire.
 
-Menu **Méthodes**. Chaque méthode a **une carte**, rangée dans une rubrique :
+Rubrique **Méthodes** (partie **Studio**). Chaque méthode a **une carte**, rangée dans une rubrique :
 
 - **Fournies avec Project OS** : les méthodes fournies (Méthode simple, Méthode par phases, Méthode vierge, Tableau libre),
   puis les méthodes de référence (voir « Méthodes prêtes à l’emploi ») ;
@@ -196,7 +196,7 @@ dont vous n’avez pas besoin, renseignez la date d’une réunion ou une person
 éléments cochés**. Le projet est déjà créé à cette étape : **Passer cette étape** ne crée rien de plus. Un élément qui ne peut
 pas être créé (droit manquant, valeur refusée) est signalé avec sa raison, sans annuler le projet ni les autres éléments ;
 **Réessayer les éléments en échec** le recrée. Une méthode sans éléments de départ garde un assistant en deux étapes.
-Une réunion de départ absente du projet (étape quittée sur un échec, décochée, ou projet créé avant) reste proposée dans le projet, onglet **Réunions**,
+Une réunion de départ absente du projet (étape quittée sur un échec, décochée, ou projet créé avant) reste proposée dans le projet, rubrique **Réunions**,
 **Planifier une réunion**, champ **Réunion prévue par la méthode** : elle y est créée dans son étape prévue, et jamais une seconde
 fois, même si une réponse s’est perdue (la réunion déjà créée est retrouvée).
 
@@ -226,7 +226,7 @@ exemple multiplier un texte) et montre un **aperçu** avec des valeurs d’exemp
 ![Formule et aperçu](images/studio-09-formule.webp)
 
 **Onglet « Analyses »** : dans le même onglet, la case **« Onglet « Analyses » dans les projets de cette méthode »** donne aux projets de
-la méthode l’onglet « Analyses » (SWOT, Ishikawa, Pareto, matrice de décision ; voir le chapitre 6, « Analyses du projet »). Elle est utile
+la méthode la rubrique « Analyses » (SWOT, Ishikawa, Pareto, matrice de décision ; voir le chapitre 6, « Analyses du projet »). Elle est utile
 pour une méthode complète et peut alourdir une méthode simple. La **copie** d’une méthode prête à l’emploi garde l’onglet : la case y
 arrive cochée ; décochez-la si les projets de la copie n’en ont pas besoin. La copie d’une autre méthode reprend la case telle quelle.
 
@@ -489,8 +489,7 @@ s’enregistre pas : corrigez-le d’abord.
 une confirmation demande si l’on quitte sans enregistrer. **Fermer la fenêtre** de l’application avec un brouillon modifié
 ouvre un dialogue à trois choix : **Enregistrer** (la fenêtre se ferme seulement si l’enregistrement réussit ; sinon le dialogue se ferme, la fenêtre reste ouverte et l’erreur s’affiche dans l’éditeur), **Quitter sans enregistrer** (le brouillon
 enregistré reste tel qu’il était) ou **Annuler** (on reste) ; pendant l’enregistrement, les trois boutons sont grisés et Échap, la croix ou un clic à côté ne ferment pas le dialogue. Après **Annuler** ou Échap, le focus revient au champ que vous aviez quitté. Rien n’est jamais enregistré automatiquement. Sans modification,
-la fenêtre se ferme directement. Les autres formulaires gardés (les fiches, l’assistant « Nouveau projet »,
-« Personnaliser le menu »…) posent la même question à la fermeture de la fenêtre, dans un autre dialogue, « Quitter sans enregistrer ? », avec
+la fenêtre se ferme directement. Les autres formulaires gardés (les fiches, l’assistant « Nouveau projet »…) posent la même question à la fermeture de la fenêtre, dans un autre dialogue, « Quitter sans enregistrer ? », avec
 d’autres boutons : **Continuer la saisie**, **Abandonner les modifications** et, si chaque saisie sait s’enregistrer, **Enregistrer et fermer**. Les libellés
 diffèrent donc de ceux du Studio (Enregistrer, Quitter sans enregistrer, Annuler). Limite : ce parcours n’a pas été essayé sous Windows.
 
@@ -596,7 +595,7 @@ nouveaux projets, ou ceux que vous migrez.
 
 ## Migrer un projet vers une nouvelle version
 
-Dans le projet, onglet **Fiche projet**, **Examiner la migration vers …** présente l’impact : nouveaux champs, statuts à
+Dans le projet, rubrique **Fiche projet**, **Examiner la migration vers …** présente l’impact : nouveaux champs, statuts à
 faire correspondre, valeurs perdues à confirmer, usages retirés (les éléments sont conservés), modèles de documents
 à revoir.
 
@@ -719,7 +718,7 @@ estimé » (nombre) ; chaque projet y répond à sa création (60 000 pour le sq
 10. **Publier…**, puis, dans « Square des Tilleuls » seul, **Fiche projet**, **Examiner la migration vers 1.1.0** et **Migrer vers
     la version 1.1.0**. « Rue des Écoles » reste en 1.0.0, sans le point ni le type « Contribution ».
 
-Dans « Square des Tilleuls », onglet **Étapes et jalons** : Claire écrit Marie Martin pour « Responsable du budget » et Luc Petit
+Dans « Square des Tilleuls », rubrique **Étapes et jalons** : Claire écrit Marie Martin pour « Responsable du budget » et Luc Petit
 pour « Suppléant » (**Enregistrer** sur chaque ligne). Elle crée la délibération depuis sa ligne (**Créer ce document**), y dépose
 la version 1 et la passe à « Terminé ». Tant que le visa manque, le point dit « visa de Marie Martin (« Responsable du budget »)
 manquant sur la version 1 » et sa décision ne propose que « Refusé ». Dans la fiche de la délibération, elle ouvre un circuit de

@@ -120,7 +120,7 @@ export function nameWarnings(group: SharedWorkloadGroup, people?: PeopleDirector
 
 /** Phrases d'un projet emprunté (CAL-l) : jamais de date, jamais un motif ; apostrophe typographique (U+2019). */
 const carriedText = (name: string): string =>
-  `Projet emprunté « ${name} » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans son onglet « Charge » ; les jours dits sous chaque nom sont ceux de votre espace : ils réduisent la capacité de chaque période, pas la charge de ce projet.`;
+  `Projet emprunté « ${name} » : sa charge est répartie avec les jours de travail portés par le prêt, comme dans sa rubrique « Charge » ; les jours dits sous chaque nom sont ceux de votre espace : ils réduisent la capacité de chaque période, pas la charge de ce projet.`;
 const carriedUnreadableText = (name: string): string =>
   `Projet emprunté « ${name} » : les jours de travail portés par le prêt ne se lisent pas ; sa charge est répartie en jours du calendrier, jamais avec les jours de votre espace.`;
 
@@ -282,7 +282,7 @@ export function computeSharedWorkload(
     alerts,
     nameWarnings: out.flatMap((g) => nameWarnings(g, people)),
     explanations: [
-      `Charge d’une ressource par ${periodWord} = somme, sur ${plural(configured, 'projet dont la méthode configure', 'projets dont la méthode configure')} la charge, de la charge calculée par la règle de l’onglet « Charge » de chaque projet (${days === null ? 'répartition au prorata des jours du calendrier (jours de travail non lus)' : 'répartition au prorata des jours de travail de la ressource'} entre début et fin ; une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
+      `Charge d’une ressource par ${periodWord} = somme, sur ${plural(configured, 'projet dont la méthode configure', 'projets dont la méthode configure')} la charge, de la charge calculée par la règle de la rubrique « Charge » de chaque projet (${days === null ? 'répartition au prorata des jours du calendrier (jours de travail non lus)' : 'répartition au prorata des jours de travail de la ressource'} entre début et fin ; une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
       // Phrase de la capacité : seulement si une capacité s'applique au tableau rendu (même unité, même période ; D-174), comme le recalcul du filtre d'accès.
       ...(days === null ? [] : [WORKLOAD_DAYS_TEXT, ...(reduced || capacities.some((c) => c.period === period && groups.has(c.unit)) ? [WORKLOAD_CAPACITY_TEXT] : [])]),
       ...carriedNotes,
@@ -293,17 +293,17 @@ export function computeSharedWorkload(
       // R-a (D-265) : la règle de l'onglet « Charge » (`computeWorkloadDetailed`) exclut toujours les terminés ; `includeDone` n'y a plus d'effet.
       // BAO-4 (relance 6, R5-D1 b) : avec le jour du serveur, la règle du retard de l'onglet « Charge » ; BAO-5 étape 2 (D15) : et ses restes à faire.
       day !== null
-        ? `Seuls les objets non terminés comptent : un objet qui a des temps passés ou un reste à faire réestimé (onglet « Temps ») compte pour son reste à faire, les autres pour leur charge saisie, en entier ; objets terminés et annulés exclus ; un objet non terminé dont la fin (ou la seule date) est avant le ${formatDateFr(day)} est compté « non planifié », comme dans l’onglet « Charge » du projet.`
+        ? `Seuls les objets non terminés comptent : un objet qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire, les autres pour leur charge saisie, en entier ; objets terminés et annulés exclus ; un objet non terminé dont la fin (ou la seule date) est avant le ${formatDateFr(day)} est compté « non planifié », comme dans la rubrique « Charge » du projet.`
         : 'Seule la charge saisie des objets non terminés compte, en entier (pas de « reste à faire » calculé) : objets terminés et annulés exclus.',
       // Mandat D-288, tranche l4-1 (EXT-C-a, L4.9-e) : disponible de la période et reste en retard, dits à part.
       ...(day !== null
         ? [
-            `Disponible = capacité de la période moins la charge prévue sur le plan (négatif : surcharge) ; « ${period === 'week' ? 'cette semaine' : 'ce mois-ci'} » est la période du ${formatDateFr(day)}. Le reste en retard (fin passée) n’y est pas compté : il est dit à part, « à replanifier », et attend un arbitrage dans l’onglet « Temps » de son projet, section « À replanifier ». La charge sans date reste « non planifiée ».`,
+            `Disponible = capacité de la période moins la charge prévue sur le plan (négatif : surcharge) ; « ${period === 'week' ? 'cette semaine' : 'ce mois-ci'} » est la période du ${formatDateFr(day)}. Le reste en retard (fin passée) n’y est pas compté : il est dit à part, « à replanifier », et attend un arbitrage dans la rubrique « Temps » de son projet, section « À replanifier ». La charge sans date reste « non planifiée ».`,
           ]
         : []),
       'Les charges d’unités différentes ne sont jamais additionnées : un tableau par unité.',
-      `Surcharge = charge de la période supérieure à la capacité ${days === null ? 'de la personne' : 'de la personne pour la période : sa capacité, réduite de ses jours non travaillés'} (dans l’unité du tableau, par ${periodWord}). La capacité est celle de la fiche de la personne, la même que dans l’onglet « Charge » de chaque projet.`,
-      'Charge d’une cellule = somme des cellules affichées dans l’onglet « Charge » de chaque projet (mêmes arrondis au centième).',
+      `Surcharge = charge de la période supérieure à la capacité ${days === null ? 'de la personne' : 'de la personne pour la période : sa capacité, réduite de ses jours non travaillés'} (dans l’unité du tableau, par ${periodWord}). La capacité est celle de la fiche de la personne, la même que dans la rubrique « Charge » de chaque projet.`,
+      'Charge d’une cellule = somme des cellules affichées dans la rubrique « Charge » de chaque projet (mêmes arrondis au centième).',
       'Ressource = valeur libre du champ, comparée à l’écriture exacte après suppression des espaces de bord, faute de comptes utilisateurs : un même nom dans plusieurs projets est additionné (homonymie possible) et des écritures voisines ne le sont pas ; les deux cas sont signalés.',
     ],
   };

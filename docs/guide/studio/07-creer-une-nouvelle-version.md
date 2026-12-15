@@ -11,7 +11,7 @@
 3. Vérifiez le champ **Version** (proposé : 1.1.0), puis cliquez sur **Créer le brouillon**.
 4. Modifiez le brouillon : étapes, documents, règles. La version publiée ne bouge pas.
 5. Cliquez sur **Enregistrer le brouillon**, puis publiez comme à la page [Publier](06-publier.md). La fenêtre montre **Ce qui change**.
-6. Ouvrez un projet, onglet **Fiche projet** : « Ce projet suit la version 1.0.0 … rien ne change pour ce projet tant que vous ne changez pas de version. »
+6. Ouvrez un projet, rubrique **Fiche projet** : « Ce projet suit la version 1.0.0 … rien ne change pour ce projet tant que vous ne changez pas de version. »
 
 ## Capture
 

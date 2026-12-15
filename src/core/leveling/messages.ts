@@ -10,7 +10,7 @@ export const LEVEL_RULES: readonly string[] = [
   'Un élément déjà commencé (début avant aujourd’hui, ou état de la catégorie « en cours ») n’est proposé que dans sa marge libre : aucune tâche qui suit ne bouge et la fin du projet non plus ; une tâche qui suit déjà commencée, ou un jalon, n’est jamais repoussée.',
   'Il cherche d’abord dans la marge libre de l’élément (aucune autre tâche ne bouge), puis dans sa marge totale (les tâches qui suivent sont repoussées juste assez, la fin du projet ne bouge pas).',
   'Au-delà, la proposition repousse la fin du projet : elle est montrée à part et décochée ; vous choisissez.',
-  'La durée d’un élément repoussé est gardée en jours de travail de sa personne responsable, sinon de l’équipe ; la charge et la capacité sont comptées comme dans l’onglet « Charge ».',
+  'La durée d’un élément repoussé est gardée en jours de travail de sa personne responsable, sinon de l’équipe ; la charge et la capacité sont comptées comme dans la rubrique « Charge ».',
 ];
 
 /** Borne du nombre d'éléments déplacés atteinte. */
