@@ -193,13 +193,14 @@ describe('sources : lectures sans trace, voies existantes, rien de gardé, une l
     expect(panelSource).toContain('if (smtp.length === 0) return null;');
   });
 
-  it('le module n’apporte qu’un panneau de réunion, après « Outlook » ; une ligne d’import et une ligne de liste au registre', () => {
+  it('le module apporte ses panneaux de réunion après « Outlook » (compte rendu ; invitation depuis US-021) ; une ligne d’import et une ligne de liste au registre', () => {
     expect(mailsendFeature.id).toBe('mailsend');
     expect(mailsendFeature.sections ?? []).toEqual([]);
     expect(mailsendFeature.projectTabs ?? []).toEqual([]);
     const keys = meetingPanels().map((p) => p.key);
     expect(keys).toContain('mailsend-minutes');
     expect(keys.indexOf('mailsend-minutes')).toBeGreaterThan(keys.indexOf('connectors-m365'));
+    expect(mailsendFeature.meetingPanels?.map((p) => p.key)).toEqual(['mailsend-invite', 'mailsend-minutes']);
     const registry = SOURCES['../../src/renderer/features/registry.ts']!;
     expect(registry.match(/mailsend/g)).toHaveLength(3);
   });
