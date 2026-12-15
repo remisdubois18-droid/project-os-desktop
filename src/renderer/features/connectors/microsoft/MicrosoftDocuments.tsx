@@ -24,8 +24,10 @@ function Deposit({ account, folder, onDone }: { account: M365Account; folder: M3
   const [preview, setPreview] = useState<M365DepositPreview | null>(null);
   const [consent, setConsent] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [remoteName, setRemoteName] = useState('');
   const [busy, error, run] = useRun();
-  const input = { id: account.id, projectId: chosen, documentId: doc, driveId: folder.driveId, folderId: folder.folderId };
+  const named = remoteName.trim();
+  const input = { id: account.id, projectId: chosen, documentId: doc, driveId: folder.driveId, folderId: folder.folderId, ...(named ? { remoteName: named } : {}) };
   const reset = () => {
     setPreview(null);
     setConsent(false);
@@ -43,7 +45,7 @@ function Deposit({ account, folder, onDone }: { account: M365Account; folder: M3
         </select>
       </FormField>
       <FormField label="Document" htmlFor={`${uid}-doc`} hint="La dernière version du document est déposée.">
-        <select id={`${uid}-doc`} value={doc} onChange={(e) => { setDocumentId(e.target.value); reset(); }}>
+        <select id={`${uid}-doc`} value={doc} onChange={(e) => { setDocumentId(e.target.value); setRemoteName(''); reset(); }}>
           {(documents.data ?? [])
             .filter((d) => d.currentVersion !== null)
             .map((d) => (
@@ -52,6 +54,9 @@ function Deposit({ account, folder, onDone }: { account: M365Account; folder: M3
               </option>
             ))}
         </select>
+      </FormField>
+      <FormField label="Nom du fichier dans Microsoft 365" htmlFor={`${uid}-name`} hint="Laisser vide : titre du document et extension de la version.">
+        <input id={`${uid}-name`} value={remoteName} maxLength={255} onChange={(e) => { setRemoteName(e.target.value); reset(); }} />
       </FormField>
       <Button disabled={busy || !chosen || !doc} onClick={() => void run(async () => { reset(); setNotice(null); setPreview(await call('connectors.m365DepositPreview', input)); })}>
         Voir ce qui sera déposé
@@ -64,7 +69,7 @@ function Deposit({ account, folder, onDone }: { account: M365Account; folder: M3
           </p>
           {preview.nameTaken ? (
             <p role="alert" className="small">
-              Un fichier « {preview.fileName} » existe déjà dans ce dossier : il ne sera pas remplacé. Renommez le document ou choisissez un autre dossier.
+              Un fichier « {preview.fileName} » existe déjà dans ce dossier : il ne sera pas remplacé. Donnez-lui un autre nom ci-dessus ou choisissez un autre dossier.
             </p>
           ) : (
             <>
@@ -78,7 +83,7 @@ function Deposit({ account, folder, onDone }: { account: M365Account; folder: M3
                   void run(async () => {
                     const done = await call('connectors.m365DepositSend', { ...input, fingerprint: preview.fingerprint, consent: true });
                     reset();
-                    setNotice(`« ${done.fileName} » déposé dans « ${preview.folderName} ».`);
+                    setNotice(`« ${done.fileName} » déposé dans « ${preview.folderName} ».${done.traced ? '' : ' Sa trace n’a pas pu être écrite dans l’historique du projet.'}`);
                     onDone();
                   })
                 }
@@ -208,7 +213,7 @@ export function MicrosoftDocuments({ account }: { account: M365Account }) {
               </tbody>
             </table>
           )}
-          <Deposit account={account} folder={folder} onDone={() => void open(folder.driveId, folder.folderId)} />
+          <Deposit key={`${folder.driveId}:${folder.folderId}`} account={account} folder={folder} onDone={() => void open(folder.driveId, folder.folderId)} />
         </div>
       )}
       {notice && (
