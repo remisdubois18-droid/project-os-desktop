@@ -13,6 +13,11 @@ export interface InvitationInput {
   timeZone: string;
   location: string;
   attendees: string[];
+  /**
+   * D-358 (US-039) : réunion Teams. Outlook crée la réunion en ligne avec l'événement et ajoute le lien pour rejoindre à
+   * l'invitation de chaque invité (`isOnlineMeeting`, fournisseur `teamsForBusiness`) ; aucune permission de plus.
+   */
+  teams?: boolean | undefined;
 }
 
 const LOCAL_MINUTE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
@@ -54,6 +59,7 @@ export function invitationRequest(p: InvitationInput, transactionId: string): st
     end: { dateTime: `${p.end}:00`, timeZone: p.timeZone },
     ...(p.location.trim() ? { location: { displayName: p.location.trim() } } : {}),
     attendees: p.attendees.map((address) => ({ emailAddress: { address }, type: 'required' })),
+    ...(p.teams ? { isOnlineMeeting: true, onlineMeetingProvider: 'teamsForBusiness' } : {}),
     transactionId,
   };
   return JSON.stringify(event, null, 2);
@@ -75,4 +81,20 @@ export function invitationDefaults(value: unknown): { date: string; start: strin
   const minutes = Math.min(Number(m[2]) * 60 + Number(m[3]) + 60, 23 * 60 + 59);
   const pad = (n: number) => String(n).padStart(2, '0');
   return { date: m[1]!, start: `${m[2]}:${m[3]}`, end: `${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}` };
+}
+
+/**
+ * Lien pour rejoindre la réunion Teams, lu dans la réponse de Graph (`onlineMeeting.joinUrl`) : une adresse https
+ * seulement, sans identifiant, bornée ; `null` sinon (jamais deviné).
+ */
+export function teamsJoinUrl(event: Record<string, unknown>): string | null {
+  const online = event.onlineMeeting;
+  const raw = online && typeof online === 'object' ? (online as Record<string, unknown>).joinUrl : undefined;
+  if (typeof raw !== 'string' || raw.length > 2048) return null;
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' && !u.username && !u.password ? u.toString() : null;
+  } catch {
+    return null;
+  }
 }
