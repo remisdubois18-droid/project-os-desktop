@@ -86,7 +86,7 @@ test('UI-06/UI-10 — six familles, liens directs conservés, liste filtrée rep
   // Onglets : mêmes clés et libellés, rangés — le lien « tab:meetings » mène à la famille Réunions.
   await expect.poll(async () => ongletsProjet(page)).toEqual([
     { famille: 'Synthèse', onglets: ['Tableau de bord'] },
-    { famille: 'Travail', onglets: ['Actions', 'Kanban', 'Planning', 'Calendrier'] }, // D-317 : « Décisions » remplacée par le registre
+    { famille: 'Travail', onglets: ['Actions', 'Kanban', 'Planning', 'Calendrier', 'Mises en production'] }, // D-317 : « Décisions » remplacée par le registre ; D-335 : vue « Mises en production » de la méthode simple 1.8.0
     // Outils offerts à tout projet depuis D-259 (intégration D-260) ; « Analyses » selon la méthode depuis D-264 (BAO-22 R-1).
     { famille: 'Pilotage', onglets: ['Points d’avancement', 'RAID', 'Registre des décisions', 'Dépendances', 'Sondages'] },
     { famille: 'Réunions', onglets: ['Réunions', 'Registre des réunions'] },

@@ -9,13 +9,12 @@ import { compareBaseline, compareMilestones, snapshotItems, snapshotMilestones }
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import {
   compareBudgetSnapshots,
-  computeBudget,
   readBudgetSnapshot,
-  resolveFinanceConfig,
   snapshotBudget,
   type BaselineBudgetComparison,
 } from '../../../core/finance';
 import { plural } from '../../../core/domain/text';
+import { projectBudget } from '../../../core/finance/project-budget';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
@@ -224,7 +223,8 @@ export class BaselineService {
   }
 
   private currentBudget(project: Project, def: MethodDefinition) {
-    return snapshotBudget(computeBudget(def, resolveFinanceConfig(def), this.s.items.list({ projectId: project.id }), project.fields));
+    // Audit US-036 (D-335) : la recette unique du budget (pièces d'achat liées comptées), comme le module Finance.
+    return snapshotBudget(projectBudget(def, this.s.items.list({ projectId: project.id }), project.fields));
   }
 
   /**

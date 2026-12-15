@@ -28,6 +28,7 @@ import { callIfAllowed, permissionFor, type Permission } from '../../components/
 import { plural } from '../../components/text';
 import { FIELDS_HELP_TITLE, FieldsHelpModal, fieldsHelpApplies } from './fields-help';
 import { ChecklistPanel } from './ChecklistPanel';
+import { checklistTemplateOf } from '../../../core/domain/checklist-templates';
 import { CardAutomations } from './CardAutomations';
 import { StatusRepeatSection } from './status-repeat/StatusRepeatSection';
 import { publishStatusReached } from './status-repeat/status-events';
@@ -658,7 +659,7 @@ export function ItemEditor({
               </section>
             )}
             {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
-            {type.traits.includes('action') && <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} convert={{ item, def: method.definition, items, onOpenItem }} />}
+            {(type.traits.includes('action') || checklistTemplateOf(method.definition, type.key)) && <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} template={checklistTemplateOf(method.definition, type.key)} convert={{ item, def: method.definition, items, onOpenItem }} />}
             <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
             <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
             <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />

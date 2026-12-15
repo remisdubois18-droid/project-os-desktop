@@ -10,6 +10,7 @@ import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
 import { concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS, formatSize, useRunner } from './common';
 import { autoBind, type AutoBindResult } from '../../../core/documents/auto-bindings';
+import { LIST_COLUMN_LABEL, LIST_COLUMN_SOURCE } from '../../../core/documents/sources';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import { controlSummary, describeField } from '../../../core/documents/field-controls';
 import { AutoBindSummary, FieldControlsPanel, useDocFields } from './FieldControlsPanel';
@@ -76,6 +77,13 @@ function BindingsEditor({ t, version, catalog, issues, editable, onSaved }: { t:
       setBindings(r.bindings);
       setDirty(true);
     }
+  };
+
+  /** D-345 (US-052) : les valeurs simples encore non reliées seront remplies par « Générer depuis une liste » ; rien n'est enregistré ici. */
+  const unboundScalars = version.slots.filter((s) => s.kind === 'scalar' && !bindings.some((b) => b.slot === s.slot));
+  const linkToList = () => {
+    setBindings((cur) => [...cur, ...unboundScalars.map((s) => ({ slot: s.slot, kind: 'scalar' as const, source: LIST_COLUMN_SOURCE, label: LIST_COLUMN_LABEL }))]);
+    setDirty(true);
   };
 
   const applySuggestion = (i: BindingIssue) => {
@@ -227,6 +235,11 @@ function BindingsEditor({ t, version, catalog, issues, editable, onSaved }: { t:
           <Button onClick={linkByName} data-auto-bind-button="true">
             Relier automatiquement les champs de même nom
           </Button>
+          {unboundScalars.length > 0 && (
+            <Button onClick={linkToList} data-list-bind-button="true" title="Chaque champ sera rempli par la colonne du même nom, avec « Générer depuis une liste ».">
+              Remplir les autres champs depuis une liste
+            </Button>
+          )}
         </div>
       )}
       {proposal && <AutoBindSummary result={proposal} />}

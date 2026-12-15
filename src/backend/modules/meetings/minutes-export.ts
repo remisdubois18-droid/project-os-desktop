@@ -17,7 +17,7 @@ import { MINUTES_TEMPLATE_NAME_MAX } from '../../../core/contracts/api/meetings'
 import { ZipWriter } from '../../util/zip';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
-import { safeFileName } from './service';
+import { safeFileName } from './service-support';
 
 /**
  * Date fixe des entrées du paquet Word (CH-154, demande D8 de BAO-9) : 1980-01-01 00:00, point de départ des dates ZIP.

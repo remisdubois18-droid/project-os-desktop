@@ -95,8 +95,9 @@ describe('indicateurs du portefeuille exportés', () => {
     const priority = rows.find((x) => x[0] === 'NB — Sans budget')!;
     expect(priority[2]).toBe('—');
     expect(rows.flat()).not.toContain('0 €');
-    // Raison déjà préfixée par le noyau (« Sans objet : … ») : écrite telle quelle, jamais « Sans objet (Sans objet … ».
-    expect(priority[7]).toBe('Sans objet : la méthode n’a pas de jalons.');
+    // Méthode simple 1.8.0 (D-335) : le type « Mise en production » est un jalon ; aucun ici. Raison préfixée par le noyau
+    // (« Sans objet : … ») ailleurs : jamais « Sans objet (Sans objet … ».
+    expect(priority[7]).toBe('Aucun');
     expect(JSON.stringify(rows)).not.toContain('Sans objet (Sans objet');
   });
 

@@ -1,11 +1,13 @@
 /**
  * Emplacement du module RAID dans le brouillon de méthode du Studio (`studioInserts`, onglet « Types d'objets ») :
- * réglage du bloc `modules.raid` (types de problème) et ajout, sur demande, de l'exemple « Problème » (à valider).
+ * réglage du bloc `modules.raid` (types de problème et d'hypothèse) et ajout, sur demande, des exemples « Problème » et
+ * « Hypothèse » (audit US-035).
  * Le brouillon complet modifié est transmis à `apply` : rien n'est enregistré avant « Enregistrer ».
  */
 import { useState } from 'react';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
-import { checkedDraft, newRiskReview, raidBlockOf, setDecisionReason, setProblemType, setRiskReview, validateRaidConfig, withProblemExample, type RaidRiskReviewConfig } from '../../../core/raid';
+import { checkedDraft, newRiskReview, raidBlockOf, setAssumptionType, setDecisionReason, setProblemType, setRiskReview, validateRaidConfig, withAssumptionExample, withProblemExample, type ProblemExampleResult, type RaidRiskReviewConfig } from '../../../core/raid';
+import { findWorkflow } from '../../../core/domain/method-model';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import { Button } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
@@ -19,10 +21,15 @@ export function RaidStudioInsert({ draft, apply: applyToStudio }: StudioDraftCon
   const present = draft.modules?.raid !== undefined;
   const issues = present ? validateRaidConfig(draft.modules!.raid, draft).issues : [];
   const problemKeys = new Set((block.problems ?? []).map((p) => p.typeKey));
+  const assumptions = block.assumptions ?? [];
+  const assumptionKeys = new Set(assumptions.map((a) => a.typeKey));
   const candidates = draft.objectTypes.filter((t) => !t.traits.includes('risk') && !t.traits.includes('decision'));
+  // Un type est soit problème, soit hypothèse : chaque liste écarte les types déjà cochés dans l'autre.
+  const problemCandidates = candidates.filter((t) => !assumptionKeys.has(t.key));
+  const assumptionCandidates = candidates.filter((t) => !t.traits.includes('action') && !problemKeys.has(t.key));
 
-  const addExample = () => {
-    const r = withProblemExample(draft);
+  const addExample = (add: (d: MethodDefinition) => ProblemExampleResult) => {
+    const r = add(draft);
     setRefusal(r.refusal);
     setDone(r.definition ? r.additions : null);
     if (r.definition) applyToStudio(r.definition); // déjà jugé par `withProblemExample`
@@ -30,27 +37,59 @@ export function RaidStudioInsert({ draft, apply: applyToStudio }: StudioDraftCon
 
   return (
     <section className="raid-studio" aria-labelledby="raid-studio-title" data-raid="studio">
-      <h3 id="raid-studio-title">Module RAID : risques, actions, problèmes, décisions</h3>
+      <h3 id="raid-studio-title">Module RAID : risques, hypothèses, problèmes, dépendances, décisions, actions</h3>
       <p className="small muted">
-        Réglages du bloc « modules.raid ». Sans bloc, l’onglet « RAID » d’un projet montre les risques, les décisions et les actions, sans section
-        « Problèmes ».
+        Réglages du bloc « modules.raid ». Sans bloc, l’onglet « RAID » d’un projet montre les risques, les dépendances, les décisions et les actions, sans
+        sections « Hypothèses » ni « Problèmes ».
       </p>
       <fieldset className="raid-studio-problems">
         <legend>Types de problème</legend>
-        {candidates.length === 0 ? (
-          <p className="small muted">Aucun type ne peut être un problème (un type de risque ou de décision ne le peut pas).</p>
+        {problemCandidates.length === 0 ? (
+          <p className="small muted">Aucun type ne peut être un problème (un type de risque, de décision ou d’hypothèse ne le peut pas).</p>
         ) : (
-          candidates.map((t) => (
+          problemCandidates.map((t) => (
             <label key={t.key} className="raid-check">
               <input type="checkbox" checked={problemKeys.has(t.key)} onChange={(e) => apply(setProblemType(draft, t.key, e.target.checked))} /> {t.label}
             </label>
           ))
         )}
       </fieldset>
+      <fieldset className="raid-studio-assumptions">
+        <legend>Types d’hypothèse</legend>
+        {assumptionCandidates.length === 0 ? (
+          <p className="small muted">Aucun type ne peut être une hypothèse (un type de risque, de décision, d’action ou de problème ne le peut pas).</p>
+        ) : (
+          assumptionCandidates.map((t) => {
+            const cfg = assumptions.find((a) => a.typeKey === t.key);
+            const states = findWorkflow(draft, t.key)?.states ?? [];
+            return (
+              <div key={t.key} className="raid-review-type">
+                <label className="raid-check">
+                  <input type="checkbox" checked={!!cfg} onChange={(e) => apply(setAssumptionType(draft, t.key, e.target.checked, cfg?.invalidState))} /> {t.label}
+                </label>
+                {cfg && states.length > 0 && (
+                  <span className="raid-field">
+                    <label htmlFor={`raid-invalid-${t.key}`}>Statut « invalidée » (propose « Transformer en risque »)</label>{' '}
+                    <select id={`raid-invalid-${t.key}`} value={cfg.invalidState ?? ''} onChange={(e) => apply(setAssumptionType(draft, t.key, true, e.target.value || undefined))}>
+                      <option value="">— tous les statuts —</option>
+                      {states.map((st) => (
+                        <option key={st.key} value={st.key}>
+                          {st.label}
+                        </option>
+                      ))}
+                    </select>
+                  </span>
+                )}
+              </div>
+            );
+          })
+        )}
+      </fieldset>
       <RiskReviewSettings draft={draft} apply={apply} />
       <DecisionSettings draft={draft} apply={apply} />
       <div className="raid-studio-example">
-        <Button onClick={addExample}>Ajouter un registre des problèmes (exemple à valider)</Button>
+        <Button onClick={() => addExample(withProblemExample)}>Ajouter un registre des problèmes (exemple à valider)</Button>{' '}
+        <Button onClick={() => addExample(withAssumptionExample)}>Ajouter un registre des hypothèses (exemple)</Button>
         {refusal && (
           <p className="banner banner-error" role="alert">
             {refusal}

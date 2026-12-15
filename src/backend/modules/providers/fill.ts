@@ -52,7 +52,7 @@ import { checkedWithoutMask, knownData, maskIfOutside, type AnonymizeCall, type 
 import { PreviewMemory } from './preview-memory';
 import { buildFillContext, cutListLines, FILLABLE_TYPES, FILL_LIST_HEADING, FILL_LIST_MAX, FILL_OPTIONS_HEADING, FILL_SYSTEM, fillText, sentListLines, sentOptions } from './contexts/fill';
 import { convertFillReply, currentAsText, currentReference, FILL_CURRENT_OUTSIDE, optionReply, referenceReply, type SentCandidate } from './fill-value';
-import type { LedgerConnection, LedgerRequest, RunLedger } from './service';
+import type { LedgerConnection, LedgerRequest, RunLedger } from './service-support';
 
 export const FILL_TEAM_REFUSAL = 'Espace d’équipe : le remplissage d’un champ par l’assistant n’est proposé qu’en espace individuel dans cette version : rien n’a été lu ni envoyé.';
 export const FILL_COMPUTED_REFUSAL = 'Ce champ est calculé par la méthode : l’assistant ne le remplit pas, personne ne le saisit.';

@@ -90,6 +90,19 @@ const REDACTION_GROUP = 'Rédaction';
 export const FILL_LIST = '@a_remplir';
 const FILL_LIST_LABEL = 'Tableau à remplir dans le document';
 
+/**
+ * Valeur simple remplie par une colonne de liste (publipostage, US-052, D-345) : la colonne du même nom que l'emplacement,
+ * à « Générer depuis une liste » (`merge-list.ts`). Hors de ce geste, **toujours absente** (marqueur visible, motif dit), jamais
+ * une valeur de référence ; aucune lecture. Jamais reliée par le nom : choisie.
+ */
+export const LIST_COLUMN_SOURCE = 'liste.colonne';
+export const LIST_COLUMN_LABEL = 'Colonne de la liste (Générer depuis une liste)';
+const LIST_COLUMN_REASON = 'Remplie par « Générer depuis une liste »';
+
+export function isListColumnSource(source: SourcePath): boolean {
+  return source === LIST_COLUMN_SOURCE;
+}
+
 /** Vrai pour la source « à rédiger dans le document » (valeur simple ou colonne d'un tableau à remplir). */
 export function isRedactionSource(source: SourcePath): boolean {
   return source === REDACTION_SOURCE;
@@ -245,6 +258,8 @@ export function sourceCatalog(def: MethodDefinition, docType: ObjectTypeDef): { 
     ...derivedOptions('budget'),
     // Doc-B3 : à la fin, après le catalogue d'avant.
     { source: REDACTION_SOURCE, label: REDACTION_LABEL, group: REDACTION_GROUP },
+    // D-345 : à la fin, après le catalogue d'avant ; seulement pour un type de document (seul servi par « Générer depuis une liste »).
+    ...(docType.traits.includes('document') ? [{ source: LIST_COLUMN_SOURCE, label: LIST_COLUMN_LABEL, group: 'Liste' }] : []),
   ];
   // x-e (P-1) : colonnes d'élément relié à la fin des colonnes de chaque liste, après celles d'avant.
   const lists: ListSourceOption[] = def.objectTypes
@@ -343,7 +358,7 @@ export interface ValidationTarget {
 
 /** Contrôle d'une source simple dans une version de méthode ; `null` si elle est valide. */
 function checkScalarSource(b: { slot: string; source: SourcePath; label: string }, def: MethodDefinition, docType: ObjectTypeDef): BindingIssue | null {
-  if (isRedactionSource(b.source)) return null;
+  if (isRedactionSource(b.source) || isListColumnSource(b.source)) return null;
   const d = parseDerivedSource(b.source);
   if (d) {
     if (d.scope === 'phases' && def.phases.length === 0) return { slot: b.slot, severity: 'error', message: `« ${b.slot} » : la méthode ${def.key} ${def.version} ne déclare aucune étape (${b.source}).` };
@@ -650,6 +665,7 @@ function resolveDerived(d: DerivedSource, source: SourcePath, ctx: DataContext):
 export function resolveScalar(source: SourcePath, ctx: DataContext): ResolvedValue {
   // Doc-B3 : toujours absente (la personne rédige dans le document) ; aucune lecture.
   if (isRedactionSource(source)) return absent(REDACTION_LABEL, REDACTION_LABEL);
+  if (isListColumnSource(source)) return absent(LIST_COLUMN_REASON, LIST_COLUMN_LABEL);
   const d = parseDerivedSource(source);
   if (d) return resolveDerived(d, source, ctx);
   const p = parseSource(source);
@@ -787,6 +803,11 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
       // Doc-B3 : « à rédiger » est signalée à compléter, jamais une valeur de référence (aucun écart, aucune écriture vers le projet).
       if (isRedactionSource(b.source)) {
         out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: r.reason ?? REDACTION_LABEL });
+        continue;
+      }
+      // D-345 : colonne de liste hors « Générer depuis une liste » : absente, jamais une valeur de référence.
+      if (isListColumnSource(b.source)) {
+        out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: r.reason ?? LIST_COLUMN_REASON });
         continue;
       }
       out.values[b.slot] = { text: r.text, raw: r.raw, source: b.source, provenance: r.provenance, itemId: r.itemId, label, reason: r.reason };
