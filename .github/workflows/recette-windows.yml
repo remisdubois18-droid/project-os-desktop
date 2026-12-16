@@ -42,7 +42,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: recette-windows
+  # Passage de la nuit dans son propre groupe : il n'annule jamais un lancement manuel en attente (un seul en attente par groupe).
+  group: recette-windows-${{ github.event_name == 'schedule' && 'nuit' || 'manuelle' }}
   cancel-in-progress: false
 
 env:
