@@ -678,9 +678,14 @@ jobs:
           if ($code -eq 0) { 'PROJECT_OS_REQUIRE_ACCESS=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
           exit $code
       - name: Local transcription engine files (pinned SHA-256, needed by the package inspection)
-        timeout-minutes: 20
+        # 2026-12-16 (run 49764895201) : l'archive GitHub de 610 Mio n'était pas finie au bout de 20 min. Les trois fichiers
+        # seuls (358 Mio, mêmes empreintes) sont pris chez Hugging Face d'abord, l'archive GitHub restant le recours.
+        timeout-minutes: 45
         shell: pwsh
         run: |
+          node scripts/fetch-local-stt.mjs --source=hf
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          Write-Host '[recette] Hugging Face en échec : archive officielle GitHub'
           node scripts/fetch-local-stt.mjs
           exit $LASTEXITCODE
       - name: Build the NSIS installer (not uploaded, never signed)
