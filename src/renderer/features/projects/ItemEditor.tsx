@@ -2,6 +2,7 @@
  * Fiche d'un objet (création ou modification) : champs configurés, statut et transitions
  * expliquées, provenance et historique. Même fiche quelle que soit la vue d'origine (UC-16).
  */
+import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from './status-texts';
 import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, TransitionOption } from '../../../core/contracts/entities';
@@ -48,11 +49,16 @@ import { itemFieldMarks } from '../registry';
 
 /**
  * Section « Éléments reliés » de la fiche (mandat D-288, tranche suites-libelles, suite de ch-rd) : les éléments reliés par le lien
- * simple (`CHAIN_LINK_KIND`, `relates`, dans les deux sens), chacun avec un lien vers sa fiche ; puis, pour une réserve suivie (la fiche
+ * simple (`CHAIN_LINK_KIND`, `relates`) ou le lien livrable → document (`DELIVERABLE_LINK_KIND`, D-366), dans les deux sens, chacun avec un lien vers sa fiche ; puis, pour une réserve suivie (la fiche
  * elle-même ou un élément relié), la décision « Validé avec réserves » dont elle vient (règle unique `followedFrom`). Seuls les éléments
  * déjà lus par la fiche sont montrés (un élément relié hors de la vue du compte n'est jamais nommé). Rien n'est écrit.
  */
 export const RELATED_TITLE = 'Éléments reliés';
+/**
+ * Ce que le champ « Étape » change pour les jalons (audit du 16/12/2026, FUN-N14, D-366) : le jalon de l'étape compte l'élément, et un
+ * élément resté ouvert après le jalon de son étape est compté par le jalon de l'étape en cours (`isCarriedOver`).
+ */
+export const PHASE_FIELD_HINT = 'Le jalon de cette étape compte l’élément ; s’il reste ouvert une fois l’étape passée, le jalon de l’étape suivante le compte aussi.';
 export const RELATED_UNREAD = 'Les éléments reliés n’ont pas pu être lus. Rouvrez la fiche pour réessayer.';
 export const RELATED_DECISION_HINT = 'onglet « Étapes et jalons », historique des décisions';
 /** Décision de clôture : son historique est dans la fiche du projet. */
@@ -123,7 +129,7 @@ function TakenFrom({ item, projectId }: { item: Item; projectId: string }) {
 export function relatedOf(item: Item, links: readonly Link[], items: readonly Item[], def: MethodDefinition, decisions: readonly MilestoneDecision[]): { entries: RelatedEntry[]; decisions: RelatedDecision[] } {
   const ids = new Set<string>();
   for (const l of links) {
-    if (l.kind !== CHAIN_LINK_KIND) continue;
+    if (l.kind !== CHAIN_LINK_KIND && l.kind !== DELIVERABLE_LINK_KIND) continue;
     if (l.fromId === item.id) ids.add(l.toId);
     else if (l.toId === item.id) ids.add(l.fromId);
   }
@@ -187,9 +193,10 @@ export function RelatedItemsView(p: { entries: RelatedEntry[]; decisions: Relate
 
 /** Section branchée : liens lus sans trace (droit acquis d'abord), décisions lues seulement si une réserve suivie est en jeu. */
 export function RelatedItemsSection({ item, def, projectId, items, onOpenItem, onShowDecisions }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; onOpenItem?: ((id: string) => void) | undefined; onShowDecisions?: ((closure: boolean) => void) | undefined }) {
-  const links = useQuery(() => callIfAllowed('links.list', { projectId, itemId: item.id, kind: CHAIN_LINK_KIND }, projectId), [projectId, item.id]);
+  // Lien simple et lien livrable → document (D-366) : tous les liens de l'élément, triés par `relatedOf`.
+  const links = useQuery(() => callIfAllowed('links.list', { projectId, itemId: item.id }, projectId), [projectId, item.id]);
   const reserveKey = resolveQualityConfig(def).config?.reserves?.typeKey;
-  const involved = !!reserveKey && (item.typeKey === reserveKey || (links.data ?? []).some((l) => items.some((i) => i.typeKey === reserveKey && (i.id === l.fromId || i.id === l.toId) && i.id !== item.id)));
+  const involved = !!reserveKey && (item.typeKey === reserveKey || (links.data ?? []).some((l) => l.kind === CHAIN_LINK_KIND && items.some((i) => i.typeKey === reserveKey && (i.id === l.fromId || i.id === l.toId) && i.id !== item.id)));
   const overview = useQuery(() => (involved && def.phases.length > 0 ? callIfAllowed('phases.overview', { projectId }, projectId) : Promise.resolve(null)), [projectId, involved]);
   // Relance 1 (R3) : `phases.overview` ne rend pas les décisions de clôture ; elles se lisent dans `projects.closureOverview` (même droit lu
   // sans trace d'abord), avec ou sans étapes.
@@ -529,7 +536,7 @@ export function ItemEditor({
             <input id="item-title" value={currentTitle} onChange={(e) => setTitle(e.target.value)} maxLength={500} required />
           </FormField>
           {method.definition.phases.length > 0 && (
-            <FormField label="Étape" htmlFor="item-phase" hint={target.mode === 'create' ? 'Par défaut : l’étape en cours du projet.' : undefined}>
+            <FormField label="Étape" htmlFor="item-phase" hint={`${target.mode === 'create' ? 'Par défaut : l’étape en cours du projet. ' : ''}${PHASE_FIELD_HINT}`}>
               <select
                 id="item-phase"
                 value={phase === undefined ? (item ? item.phase ?? '' : '') : phase ?? ''}
