@@ -33,9 +33,15 @@ actifs, et ouvre la réunion choisie dans son projet (voir le [chapitre 1](01-in
 
 L’écran d’une réunion range ses onglets sous **trois zones nommées**, dans l’ordre du déroulement :
 
-- **Avant — préparation** : ordre du jour, dossier ;
-- **Pendant — notes** : la tenue (participants, notes, pièces jointes, propositions) ;
-- **Après — compte rendu et suites** : propositions à examiner et compte rendu.
+- **Avant** : la préparation (ordre du jour, dossier) ;
+- **Pendant** : la tenue (participants, notes, pièces jointes, propositions) ;
+- **Après** : propositions à examiner et compte rendu.
+
+Ces trois zones viennent juste sous l’en-tête de la réunion : l’ordre du jour se lit dès l’ouverture (D-370). Les outils
+des modules, **enregistrement et transcription**, **sondages de la réunion**, **invitation et envoi du compte rendu**, sont
+rangés dessous, dans le bloc **Enregistrement, transcription, sondages et envois**. Il est ouvert par défaut ; un clic sur son
+titre le replie, et ce choix est gardé sur ce poste. Replié, un enregistrement en cours continue. La liste des réunions du
+projet, à gauche, reste en vue quand vous descendez dans une réunion.
 
 L’en-tête de la réunion résume l’essentiel sans ouvrir une zone : type, date, état, nombre de participants, marque
 « compte rendu publié », lecture seule éventuelle. Passer d’une zone à l’autre reste votre choix — aucune transition
