@@ -15,7 +15,7 @@ import { ACL_MARKER_FILE, aclJournalAction, aclStatusMessage, hardenDirectory } 
 import { TEMP_SUFFIX, writeFileAtomic } from '../util/files';
 import { explainWorkspaceFsFailure } from './fs-failure';
 import { WorkspaceLock, type LockTakeOver } from './lock';
-import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, requireDataIntegrity, setDamagedFiles } from './integrity';
+import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
 import { isNetworkDirectory } from './network';
 import {
   MANIFEST_FILE,
@@ -388,6 +388,10 @@ export class WorkspaceManager {
       if (missingDocument && documentsFolder === null && !opts.withoutMissingDocuments && documentsRangedOutside(db)) throw fileProblemError(missingDocument);
       setDamagedFiles(db, inspected.problems);
       const pending = pendingMigrations(db, this.migrations());
+      // Mise à jour de l'espace : elle exige une sauvegarde de sécurité complète, qui ne garde jamais une pièce abîmée comme
+      // bonne. Refus net, avec les pièces nommées et quoi faire, avant toute sauvegarde ou modification (relecture D-372).
+      const blocking = inspected.problems.filter((p) => p.table !== 'card_files' && p.table !== 'meeting_attachments');
+      if (pending.length > 0 && blocking.length > 0) throw damagedBeforeUpdateError(blocking);
       if (pending.length > 0) {
         const report = (step: BeforeMigrateStep, cancellable = true) => opts.onProgress?.({ ...step, cancellable });
         report({ phase: 'Préparation de la mise à jour de l’espace', detail: null, doneBytes: 0, totalBytes: 0, currentEntry: null });
@@ -486,6 +490,20 @@ export class WorkspaceManager {
  */
 export const DAMAGED_DATABASE_MESSAGE =
   'La base de données de l’espace est endommagée ou illisible. Ne modifiez pas le dossier de l’espace : faites-en d’abord une copie complète, puis restaurez votre dernière sauvegarde (« Restaurer une sauvegarde » sur l’accueil). La copie garde les données d’origine si une récupération est tentée plus tard.';
+
+/**
+ * Espace à mettre à jour alors que des pièces conservées sont absentes ou abîmées : la sauvegarde de sécurité qui précède la
+ * mise à jour est impossible sans les enregistrer comme bonnes. Rien n'est modifié ; les pièces sont nommées.
+ */
+function damagedBeforeUpdateError(problems: readonly FileProblem[]): PosError {
+  const names = [...new Set(problems.map((p) => expectedFileName(p.path.startsWith(DOCUMENTS_FILES_PREFIX) ? p.path.slice(DOCUMENTS_FILES_PREFIX.length) : p.path)))];
+  const shown = names.slice(0, 3).map((n) => `« ${n} »`).join(', ') + (names.length > 3 ? ` et ${names.length - 3} autre${names.length - 3 > 1 ? 's' : ''}` : '');
+  return new PosError(
+    'WORKSPACE_INVALID',
+    `Cette version du logiciel doit mettre à jour l’espace, après une sauvegarde de sécurité complète. Or ${names.length > 1 ? 'des fichiers conservés sont absents ou modifiés' : 'un fichier conservé est absent ou modifié'} : ${shown}. L’espace n’a pas été modifié. Remettez le fichier d’origine à sa place dans le dossier de l’espace (par exemple depuis la quarantaine de l’antivirus), ou rouvrez l’espace avec la version précédente du logiciel pour le remplacer par « Fichiers à vérifier », ou restaurez une sauvegarde.`,
+    { integrity: 'damaged_before_update', files: problems.slice(0, 20).map((p) => ({ path: p.path, problem: p.problem })), count: problems.length },
+  );
+}
 
 /** Nom lisible d'un fichier de document manquant : sans identifiant de document ni préfixe de version interne (`v<N>-`). */
 export function expectedFileName(relative: string): string {

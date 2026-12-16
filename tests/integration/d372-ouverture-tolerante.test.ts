@@ -10,6 +10,9 @@ import { appendFileSync, chmodSync, closeSync, copyFileSync, existsSync, openSyn
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DAMAGED_DATABASE_MESSAGE } from '../../src/backend/workspace/manager';
+import { BACKEND_MODULES } from '../../src/backend/modules/registry';
+import type { BackendModule } from '../../src/backend/modules/types';
+import { readdirSync } from 'node:fs';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -191,5 +194,49 @@ describe('D-372 : ouverture tolérante', () => {
     await expect(app.call('workspace.open', { directory })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', message: DAMAGED_DATABASE_MESSAGE });
     expect(DAMAGED_DATABASE_MESSAGE).toMatch(/copie complète/);
     expect(DAMAGED_DATABASE_MESSAGE).toMatch(/Restaurer une sauvegarde/);
+  });
+
+  it('relecture : mise à jour de l’espace en attente avec une pièce abîmée : refus net, pièce nommée, rien modifié', async () => {
+    const { app, directory, damagedPath } = await workspaceWithDocuments();
+    await app.call('workspace.close');
+    appendByte(join(directory, damagedPath));
+    const demo: BackendModule = { id: 'demo', migrations: [{ id: 'demo.0001_table', description: 'table de démonstration', up: (db) => db.exec('CREATE TABLE demo_x (id TEXT)') }] };
+    const updated = env.makeApp({ modules: [...BACKEND_MODULES, demo] });
+    await expect(updated.call('workspace.open', { directory })).rejects.toMatchObject({
+      code: 'WORKSPACE_INVALID',
+      message: expect.stringMatching(/doit mettre à jour l’espace.*« N-1 Compte rendu abîmé\.docx ».*n’a pas été modifié/),
+      details: { integrity: 'damaged_before_update', count: 1 },
+    });
+    // Aucune sauvegarde de sécurité commencée, aucune migration appliquée : l'ancienne version rouvre et répare.
+    await app.call('workspace.open', { directory });
+    expect(app.requireSession().db.get("SELECT 1 AS x FROM _migrations WHERE id = 'demo.0001_table'")).toBeUndefined();
+    expect(await app.call('backup.filesToCheck')).toHaveLength(1);
+  });
+
+  it('relecture : fichier trop long refusé avant copie ; aucun fichier provisoire laissé', async () => {
+    const { app, directory, damagedPath } = await workspaceWithDocuments();
+    await app.call('workspace.close');
+    appendByte(join(directory, damagedPath));
+    await app.call('workspace.open', { directory });
+    const big = join(env.root, 'gros.bin');
+    writeFileSync(big, Buffer.alloc(5 * 1024 * 1024, 1));
+    await expect(app.call('backup.replaceDamagedFile', { path: damagedPath, from: 'file', source: big })).rejects.toMatchObject({ code: 'VALIDATION', details: { mismatch: true } });
+    const folder = join(directory, ...damagedPath.split('/').slice(0, -1));
+    expect(readdirSync(folder).filter((n) => n.includes('remplacement'))).toEqual([]);
+  });
+
+  it('relecture : pièce de carte reposée modifiable (retrait possible sous Windows), version de document en lecture seule', async () => {
+    const { app, directory } = await workspaceWithDocuments();
+    const simple = await app.call('projects.create', { name: 'Simple', methodKey: 'builtin.simple' });
+    const card = await app.call('items.create', { projectId: simple.id, typeKey: 'action', title: 'Carte' });
+    const source = join(env.root, 'piece2.txt');
+    writeFileSync(source, 'Autre pièce');
+    await app.call('cardfile.add', { itemId: card.id, sourcePath: source });
+    const row = app.requireSession().db.get<{ relative_path: string }>('SELECT relative_path FROM card_files WHERE item_id = ?', card.id)!;
+    await app.call('workspace.close');
+    rmSync(join(directory, row.relative_path), { force: true });
+    await app.call('workspace.open', { directory });
+    await app.call('backup.replaceDamagedFile', { path: row.relative_path, from: 'file', source });
+    expect(statSync(join(directory, row.relative_path)).mode & 0o200).toBe(0o200);
   });
 });
