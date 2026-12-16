@@ -9,8 +9,12 @@ Code : `src/backend/workspace/keys.ts`, `src/backend/db/sqlite.ts`.
   (`better-sqlite3-multiple-ciphers`, schéma SQLCipher 4 : AES-256-CBC et HMAC-SHA512 par page, clé brute de 32 octets).
   Sans la clé, le fichier n'est pas une base SQLite lisible (`SQLITE_NOTADB`).
 - Les copies faites par le logiciel (sauvegardes, `VACUUM INTO`) sont chiffrées avec la même clé.
-- **Ne sont pas chiffrés** : les documents du dossier `fichiers/`, les enregistrements, les fichiers d'échange de projet
-  (`.posprojet`) et les sorties produites pour d'autres logiciels. Ils doivent rester lisibles par Word et les autres outils.
+- **Ne sont pas chiffrés** : les documents du dossier `files/` (copie de travail et versions), les enregistrements, les
+  fichiers d'échange de projet (`.posprojet`) et les sorties produites pour d'autres logiciels. Ils doivent rester lisibles
+  par Word et les autres outils. L'écran le dit à la création de l'espace, à la protection d'un espace antérieur et dans
+  « Chiffrement de l'espace » (constat SEC-N03 de l'audit du 2026-12-16, `src/renderer/components/protection-scope.ts`) ;
+  il conseille le chiffrement du disque de Windows (BitLocker). Le chiffrement de ces fichiers reste une option à décider
+  par le propriétaire (option C9 du plan de l'audit).
 
 ## Les deux exemplaires de la clé
 
@@ -70,10 +74,37 @@ Ordre de recherche de la clé :
 4. sinon : erreur `WORKSPACE_KEY_NEEDED`, détails `{ directory, passwordSet, wrongPassword }`. L'accueil demande alors le
    mot de passe si l'espace en a un ; sinon il explique que l'espace ne s'ouvre que sur le poste qui garde sa clé.
 
-Un espace dont la base est encore en clair (créé avant D-315) est chiffré à sa première ouverture : clé tirée,
-`project-os-key.json` écrit sans mot de passe, journal `encrypted`. La conversion ouvre d'abord la base en clair (un journal
-de reprise laissé par un arrêt est rejoué), chiffre une copie (`workspace.sqlite.chiffrement`), la contrôle, puis la renomme
-à la place de la base : un arrêt pendant la conversion laisse la base en clair intacte.
+### Base en clair (constat SEC-N02 de l'audit du 2026-12-16)
+
+Une base en clair n'est jamais prise pour celle d'un espace chiffré. Le tri se fait avant le verrou et le durcissement du
+dossier : un refus n'écrit rien dans l'espace.
+
+- **Fichier de clé présent** (`project-os-key.json`) à côté d'une base en clair : la base a pu être remplacée par quelqu'un
+  qui peut écrire dans le dossier. Refus `WORKSPACE_INVALID`, détails `{ directory, replacedDatabase: true }`, message qui
+  propose de restaurer une sauvegarde.
+- **Espace déjà ouvert chiffré sur ce poste** : chaque poste inscrit les espaces qu'il a créés ou ouverts chiffrés dans
+  `protected-workspaces.json` (réglages du poste, privé au compte : identifiant de l'espace, chemin de son dossier et
+  date ; ni clé ni nom d'espace), dès que la base chiffrée a été ouverte. Pour eux, une base en clair est refusée de la
+  même façon, même si le fichier de clé a été retiré ou si le manifeste a été réécrit avec un autre identifiant (le dossier
+  compte aussi), et aucun fichier de clé n'est recréé. Cette liste ne bloque jamais une ouverture normale : illisible,
+  elle fait seulement refuser par prudence toute base en clair ; une écriture impossible est ignorée. La restauration,
+  demandée par la personne, d'une sauvegarde antérieure au chiffrement (base en clair) retire l'inscription de l'espace
+  restauré : son ouverture demande alors un mot de passe pour le protéger (accueil et fenêtre de restauration).
+- **Sinon** (espace créé avant D-315, ou poste qui ne connaît pas l'espace) : refus `WORKSPACE_NOT_PROTECTED`, rien n'est
+  modifié. L'accueil explique que l'espace n'est pas protégé, avertit que si la personne l'avait déjà protégé sa base a pu
+  être remplacée, et propose de choisir un mot de passe. `workspace.open` avec `protectWithPassword` (8 caractères au
+  moins) le protège alors : clé tirée, enveloppée par ce mot de passe, journal `encrypted`.
+
+La clé tirée à la conversion n'est gardée (sur le poste si la case est cochée, sinon en mémoire) qu'une fois la base
+ouverte avec elle ; si le chiffrement échoue et que la base est restée en clair, le fichier de clé provisoire est retiré.
+
+Ordre de la conversion : fichier de clé provisoire `project-os-key.json.conversion`, puis base chiffrée (la base en clair
+est ouverte, un journal de reprise laissé par un arrêt est rejoué, une copie `workspace.sqlite.chiffrement` est chiffrée,
+contrôlée, puis renommée à la place de la base), puis renommage du fichier de clé provisoire en `project-os-key.json`.
+Un arrêt avant le renommage de la base laisse un espace antérieur intact (accord redemandé) ; un arrêt entre les deux
+renommages laisse une base chiffrée et le fichier provisoire, qui sert de fichier de clé (mot de passe demandé) et devient
+définitif une fois la base ouverte avec lui. Un fichier de clé définitif à côté d'une base en clair ne peut donc venir que
+d'un remplacement.
 
 La clé ouverte par un mot de passe, ou jointe à une sauvegarde, n'est gardée (sur le poste si la case est cochée, sinon en
 mémoire) qu'après l'ouverture réussie de la base (ouverture de l'espace, restauration) ; une simple vérification de sauvegarde n'écrit rien sur le poste. Les tables
@@ -98,8 +129,9 @@ temporaires de SQLite sont gardées en mémoire (`temp_store = MEMORY`) : aucun 
 - Des restes en clair d'avant la conversion peuvent subsister sur le disque (anciens fichiers, secteurs non réécrits).
 - Changer le mot de passe ne change pas la clé de la base : une ancienne copie de `project-os-key.json` s'ouvre encore avec
   l'ancien mot de passe.
-- Une base en clair déposée à la place de la base chiffrée est acceptée et chiffrée comme un espace d'avant D-315 (journal
-  `encrypted`).
+- Base en clair déposée et fichier de clé retiré, ouverte sur un poste qui n'a jamais ouvert l'espace : ce poste ne peut pas
+  la distinguer d'un espace d'avant D-315 ; il ne l'ouvre qu'après accord, en avertissant d'un remplacement possible
+  (SEC-N02). Le manifeste reste en clair et non scellé.
 - Une version du logiciel antérieure à D-315 voit un espace chiffré comme endommagé.
 - Case décochée : pendant que l'espace est ouvert, sa clé est dans la mémoire du logiciel ; un poste laissé ouvert et
   déverrouillé donne accès à l'espace (comme KeePass ouvert). La fermeture de l'espace ou du logiciel l'oublie.

@@ -94,6 +94,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Thème sombre : menus déroulants et calendrier lisibles ; la page ne défile plus, seule la zone de contenu (audit du 16/12, B1) | D-367 |
 | — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
 | — | Méthodes prêtes à l’emploi proposées dans « Nouveau projet » ; modèles de documents fournis face à une méthode, au Studio | D-356 |
+| 78 | Espace protégé : base en clair refusée, fichiers non chiffrés dits à l’écran | D-368 |
 | — | Méthodes fournies simple 1.10.0 et par phases 1.8.0 : descriptions rangées par Piloter / Gouverner / Produire, « rubrique » au lieu de « onglet » (passage sans perte) | D-362 |
 | — | Jalons : éléments restés ouverts dans une étape passée comptés, cités et reportables en un geste ; « Créer un livrable… » crée le livrable, validé avec son document | D-366 |
 | — | Version 0.9.1 traçable (construction dans « À propos » et l’aide, onglet Nouveautés, étiquette par installateur remis), Electron 44.13.0, Dependabot hebdomadaire, consignes des agents à jour | D-369 |
@@ -125,6 +126,10 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   Windows ; sans lui (paquet Linux), message clair à l'import ; l'échange de l'avancement avec MS Project passe par le XML
   de projet ou le MPX (D-337).
 - Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage ; mise à jour de l'application (D-338) à activer (clé de publication) et à éprouver sous Windows.
+- Espace protégé (D-368) : le mot de passe chiffre les données des projets, **pas les fichiers** du dossier de l'espace
+  (documents et versions, pièces jointes, enregistrements, imports et exports) : l'écran le dit et conseille BitLocker ;
+  chiffrer ces fichiers reste à décider (option C9 de l'audit du 16/12). Une base en clair est refusée dans un espace
+  connu comme protégé ; un poste qui n'a jamais ouvert l'espace demande l'accord, avec un avertissement.
 - Partie locale séparée (D-331) : processus séparé et clé du poste (DPAPI) non encore éprouvés sur un vrai poste Windows.
 - Recette Windows sur machine GitHub (16/12/2026, Windows Server 2022, compte administrateur, sans Office, antivirus ni
   micro) : suite Vitest verte (6 parts) ; parcours sur les sources : 882 verts et 26 rouges à la première passe, les 26
