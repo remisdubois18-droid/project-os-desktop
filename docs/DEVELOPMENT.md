@@ -69,7 +69,11 @@ Pour repartir de zéro sans toucher à vos données : `PROJECT_OS_USER_DATA=/tmp
 Règle (OPS-N01) : 0.9.N, N augmente à chaque installateur remis à quelqu'un ; 1.0.0 à la première diffusion. Les versions
 déjà remises sont aussi listées dans `scripts/distributed-versions.mjs`. Pour remettre un installateur : vérifier que
 `docs/guide/NOUVEAUTES.md` décrit la version de `package.json`, lancer `npm run dist:win` (ou `dist:win:complet`) sur une
-copie propre, publier l'étiquette, puis monter la version et ouvrir son entrée « ## 0.9.N+1 — en préparation ».
+copie propre, publier l'étiquette (`git push origin v<version>`), puis monter la version et ouvrir son entrée
+« ## 0.9.N+1 — en préparation » (la mention « en préparation » n'empêche pas la construction : la remplacer par la date de
+remise est recommandé). Toute construction propre hors recette pose l'étiquette locale : après un essai d'installateur
+jamais remis, la retirer par `git tag -d v<version>` pour pouvoir reconstruire ce numéro sur un autre commit. Le contrôle
+ne voit que les étiquettes du clone : lancer `git fetch --tags` avant de construire un installateur à remettre.
 
 ## Conventions
 

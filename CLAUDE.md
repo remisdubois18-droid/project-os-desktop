@@ -28,7 +28,7 @@ Pour chaque tranche, indique les UC couverts, les fichiers modifiés, la command
 
 Version et nouveautés (OPS-N01) : un changement visible par la personne qui utilise l'application ajoute une ligne en français simple à `docs/guide/NOUVEAUTES.md`, sous la version en préparation (celle de `package.json`). Numérotation 0.9.N, N augmente à chaque installateur remis à quelqu'un ; `npm run dist:win` refuse une version sans entrée ou déjà étiquetée sur un autre commit, puis pose l'étiquette `v<version>`. Après une remise : monter la version et ouvrir son entrée.
 
-Composants (OPS-N03) : versions fixées exactement ; Dependabot ouvre une demande groupée par semaine (`.github/dependabot.yml`), à relire comme une autre. Une montée d'Electron met aussi en phase `scripts/prepare-sources-tierces.mjs` et `resources/LOGICIELS-LIBRES.txt`. Ne pas lancer `npm audit fix` (il rétrograde electron-builder).
+Composants (OPS-N03) : Electron et les composants livrés ont une version fixée exactement ; Dependabot ouvre une demande groupée par semaine (`.github/dependabot.yml`), à relire comme une autre. Une montée d'Electron met aussi en phase `scripts/prepare-sources-tierces.mjs` et `resources/LOGICIELS-LIBRES.txt`. Ne pas lancer `npm audit fix` (il rétrograde electron-builder).
 
 
 

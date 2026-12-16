@@ -1,6 +1,6 @@
 # État — cas d'usage, état, preuve
 
-Mis à jour le 2026-12-16 (US-022 de l'audit du 2026-12-11 ; D-356, D-358, D-362 ; chantier B8 de l'audit du 2026-12-16). Ce tableau se tient à jour **à chaque fusion** qui change
+Mis à jour le 2026-12-16 (US-022 de l'audit du 2026-12-11 ; D-356, D-358, D-362 ; D-369, chantier B8 de l'audit du 2026-12-16). Ce tableau se tient à jour **à chaque fusion** qui change
 l'état d'un cas d'usage : la PR modifie la ligne concernée. L'historique détaillé des livraisons de septembre à
 novembre 2026 (l'ancien contenu de ce fichier) est archivé : `git show 36ebb85d1:docs/LIVRAISONS.md`.
 
@@ -94,6 +94,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
 | — | Méthodes prêtes à l’emploi proposées dans « Nouveau projet » ; modèles de documents fournis face à une méthode, au Studio | D-356 |
 | — | Méthodes fournies simple 1.10.0 et par phases 1.8.0 : descriptions rangées par Piloter / Gouverner / Produire, « rubrique » au lieu de « onglet » (passage sans perte) | D-362 |
+| — | Version 0.9.1 traçable (construction dans « À propos » et l’aide, onglet Nouveautés, étiquette par installateur remis), Electron 44.13.0, Dependabot hebdomadaire, consignes des agents à jour | D-369 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

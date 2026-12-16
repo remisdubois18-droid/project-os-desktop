@@ -86,7 +86,11 @@ export function verifier(fx) {
   }
   const tag = tagOf(version);
   const existing = tagged(fx, tag);
-  if (existing && existing !== commit) problems.push(`L'étiquette ${tag} existe déjà sur un autre commit (${existing.slice(0, 9)}) : montez la version (package.json) et ajoutez son entrée dans ${CHANGELOG}.`);
+  if (existing && existing !== commit)
+    problems.push(
+      `L'étiquette ${tag} existe déjà sur un autre commit (${existing.slice(0, 9)}) : montez la version (package.json) et ajoutez son entrée dans ${CHANGELOG}. ` +
+        `Si cette étiquette vient d'un essai jamais remis ni publié, retirez-la : git tag -d ${tag}`,
+    );
   if (dirty(fx)) warnings.push(`Modifications non enregistrées dans la copie de travail : l'installateur sera construit mais pas étiqueté ; ne le remettez à personne.`);
   return { problems, warnings };
 }
@@ -97,7 +101,12 @@ export function verifier(fx) {
  */
 export function etiqueter(fx) {
   if (isRecetteBuild(fx.env)) return { code: 0, messages: ['Paquet de recette : aucune étiquette (il n’est jamais remis).'] };
-  const version = versionOf(fx);
+  let version;
+  try {
+    version = versionOf(fx);
+  } catch (e) {
+    return { code: 1, messages: [`package.json illisible (${e instanceof Error ? e.message : String(e)}) : aucune étiquette posée.`] };
+  }
   const tag = tagOf(version);
   const commit = head(fx);
   if (!commit) return { code: 1, messages: ['Commit courant introuvable : aucune étiquette posée.'] };
