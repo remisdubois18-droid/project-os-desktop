@@ -21,17 +21,27 @@ export const OFFER_RHYTHM = { kind: 'weekly', day: 5, time: '12:00' } as const;
 /** Repères de l'écran « Sauvegarde et restauration » (`anchor` de la route) : carte à montrer à l'arrivée. */
 export const BACKUP_ANCHORS = { save: 'backup-save', schedule: 'backup-schedule' } as const;
 
+/** Relecture périodique : les seuils (7 et 30 jours, fin d'un report) passent aussi quand l'application reste ouverte. */
+const REREAD_MS = 60 * 60 * 1000;
+
 export function BackupReminder() {
   const { allowed, account } = useScheduleAccess('backup.freshness');
   const fresh = useQuery(() => (allowed ? callFor(account, 'backup.freshness') : Promise.resolve(null)), [allowed, account], (n) => n.some((x) => x.entityKind === 'workspace'));
-  const [answered, setAnswered] = useState<BackupFreshness | null>(null);
-  // Une réponse rend la fraîcheur recalculée : elle vaut jusqu'à la lecture suivante (sauvegarde faite, réglage…).
-  useEffect(() => setAnswered(null), [fresh.data]);
-  const f = answered ?? fresh.data;
+  const reload = fresh.reload;
+  useEffect(() => {
+    const t = setInterval(reload, REREAD_MS);
+    return () => clearInterval(t);
+  }, [reload]);
+  const f = fresh.data;
+  // Proposition retirée (réponse, sauvegarde faite, programmation réglée ailleurs, 7 jours passés) : le mot de passe tenu
+  // depuis la création ne reste pas en mémoire.
+  useEffect(() => {
+    if (f && !f.offer) dropCreationPassword();
+  }, [f]);
   if (!allowed || !f) return null;
   if (f.configured) return f.stale ? <StaleBanner f={f} /> : null;
-  if (f.offer) return <CopyOffer account={account} onAnswered={setAnswered} />;
-  if (f.unscheduled) return <UnscheduledBanner reminder={f.unscheduled} account={account} onAnswered={setAnswered} />;
+  if (f.offer) return <CopyOffer account={account} onAnswered={reload} />;
+  if (f.unscheduled) return <UnscheduledBanner reminder={f.unscheduled} account={account} onAnswered={reload} />;
   return null;
 }
 
@@ -53,7 +63,7 @@ function plural(n: number, word: string): string {
 }
 
 /** Bandeau discret sans programmation : jamais sauvegardé, ou dernière sauvegarde faite à la main ancienne. */
-function UnscheduledBanner({ reminder, account, onAnswered }: { reminder: UnscheduledReminder; account: AccountPin; onAnswered: (f: BackupFreshness) => void }) {
+function UnscheduledBanner({ reminder, account, onAnswered }: { reminder: UnscheduledReminder; account: AccountPin; onAnswered: () => void }) {
   const nav = useContext(NavigationContext);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +71,8 @@ function UnscheduledBanner({ reminder, account, onAnswered }: { reminder: Unsche
     setBusy(true);
     setError(null);
     try {
-      onAnswered(await callFor(account, 'backup.reminderAnswer', { answer: 'snooze' }));
+      await callFor(account, 'backup.reminderAnswer', { answer: 'snooze' });
+      onAnswered();
     } catch (e) {
       setError(toApiError(e));
     } finally {
@@ -74,12 +85,12 @@ function UnscheduledBanner({ reminder, account, onAnswered }: { reminder: Unsche
       <p>
         {reminder.kind === 'never' ? (
           <>
-            <strong>Cet espace n’a jamais été sauvegardé.</strong> Il existe depuis {plural(reminder.days, 'jour')} sur ce PC seulement : une panne, un vol ou un fichier
-            abîmé ferait tout perdre.
+            <strong>Cet espace n’a jamais été sauvegardé.</strong> Il existe depuis {plural(reminder.days, 'jour')} : une panne, un vol ou un fichier abîmé ferait tout
+            perdre.
           </>
         ) : (
           <>
-            <strong>Dernière sauvegarde il y a {plural(reminder.days, 'jour')}.</strong> Aucune sauvegarde n’est programmée : le travail fait depuis n’est que sur ce PC.
+            <strong>Dernière sauvegarde il y a {plural(reminder.days, 'jour')}.</strong> Aucune sauvegarde n’est programmée : le travail fait depuis n’a pas de copie.
           </>
         )}
       </p>
@@ -108,7 +119,7 @@ function UnscheduledBanner({ reminder, account, onAnswered }: { reminder: Unsche
  * réseau) suffit ; la copie chiffrée y est écrite chaque semaine, protégée par le mot de passe de l'espace quand il vient
  * d'être saisi (sinon un mot de passe est demandé ici). Pas une fenêtre : rien n'est bloqué, « Plus tard » la retire.
  */
-function CopyOffer({ account, onAnswered }: { account: AccountPin; onAnswered: (f: BackupFreshness) => void }) {
+function CopyOffer({ account, onAnswered }: { account: AccountPin; onAnswered: () => void }) {
   const toast = useToast();
   const info = useQuery(() => call('app.info'), []);
   const ws = useQuery(() => call('workspace.current'), []);
@@ -140,7 +151,7 @@ function CopyOffer({ account, onAnswered }: { account: AccountPin; onAnswered: (
       dropCreationPassword();
       toast.success(`Copie programmée chaque vendredi à 12 h 00 dans « ${view.settings?.destination ?? destination} » (réglage dans « Sauvegarde et restauration »)`);
       if (view.synced) toast.info(`Ce dossier est synchronisé par ${view.synced.service} : une copie sur un disque externe protège mieux d’une panne du PC.`);
-      onAnswered(await callFor(account, 'backup.freshness'));
+      onAnswered();
     });
   const choose = () =>
     act(async () => {
@@ -150,9 +161,12 @@ function CopyOffer({ account, onAnswered }: { account: AccountPin; onAnswered: (
   const later = () =>
     act(async () => {
       dropCreationPassword();
-      onAnswered(await callFor(account, 'backup.reminderAnswer', { answer: 'later' }));
+      await callFor(account, 'backup.reminderAnswer', { answer: 'later' });
+      onAnswered();
     });
 
+  // Espace pas encore lu : on ne sait pas si le mot de passe est tenu (pas de champs montrés puis retirés).
+  if (!ws.data || !info.data) return null;
   return (
     <section className="card backup-offer" aria-labelledby={titleId} data-testid="backup-offer">
       <h2 id={titleId}>Où garder une copie de cet espace ?</h2>
@@ -161,7 +175,10 @@ function CopyOffer({ account, onAnswered }: { account: AccountPin; onAnswered: (
         12 h 00, tant que l’application est ouverte.
       </p>
       {held ? (
-        <p className="muted small">La copie est protégée par le mot de passe de l’espace que vous venez de choisir.</p>
+        <p className="muted small">
+          La copie est protégée par le mot de passe actuel de l’espace, que vous venez de choisir ; il est gardé dans le coffre de ce PC pour les copies. Si vous changez
+          plus tard le mot de passe de l’espace, les copies gardent celui-ci.
+        </p>
       ) : (
         <>
           <div className="form-field">
@@ -173,7 +190,7 @@ function CopyOffer({ account, onAnswered }: { account: AccountPin; onAnswered: (
             <input id="backup-offer-pw2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
           </div>
           {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-          <p className="muted small">8 caractères minimum. Sans lui, la copie est illisible : notez-le en lieu sûr.</p>
+          <p className="muted small">8 caractères minimum, gardé dans le coffre de ce PC pour les copies. Sans lui, la copie est illisible : notez-le en lieu sûr.</p>
         </>
       )}
       <ErrorBanner error={error} title={error ? 'La copie n’a pas été programmée' : undefined} />

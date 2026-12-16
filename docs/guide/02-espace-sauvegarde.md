@@ -146,9 +146,11 @@ sauvegarde). Il invite à brancher le support puis à ouvrir **Sauvegarde et res
 
 **Où garder une copie ? (sans programmation).** Juste après la création d’un espace, un cadre **Où garder une copie de
 cet espace ?** s’affiche en haut de l’écran. **Choisir le dossier de la copie…** puis le choix d’un dossier (clé USB,
-disque externe, lecteur réseau) suffisent : une sauvegarde programmée est réglée chaque vendredi à 12 h 00, protégée par
-le mot de passe de l’espace que vous venez de choisir (gardé dans le coffre de ce PC, comme tout mot de passe de
-programmation). Si l’application a été relancée entre-temps, le cadre demande un mot de passe pour la copie. Le rythme
+disque externe, lecteur réseau) suffisent : une sauvegarde programmée est réglée chaque vendredi à 12 h 00. Si vous avez
+coché **Se souvenir sur ce poste**, elle est protégée par le mot de passe de l’espace que vous venez de choisir (gardé
+dans le coffre de ce PC, comme tout mot de passe de programmation) ; si vous changez plus tard le mot de passe de
+l’espace, les copies gardent l’ancien. Sinon, ou si l’application a été relancée entre-temps, le cadre demande un mot de
+passe pour la copie. Le rythme
 et le dossier se changent ensuite dans **Sauvegarde et restauration**. **Plus tard** retire le cadre. Il ne bloque rien
 et disparaît aussi de lui-même dès qu’une sauvegarde chiffrée est faite à la main, ou 7 jours après la création.
 

@@ -57,7 +57,7 @@ import {
   type ScheduleWrittenFile,
 } from './schedule-store';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
-import { ReminderStore, SNOOZE_DAYS, unscheduledState } from './reminder';
+import { ReminderStore, SNOOZE_DAYS, createdInFuture, unscheduledState } from './reminder';
 
 /** Délai avant la première nouvelle tentative après un échec, application ouverte ; doublé à chaque échec de la série. */
 export const SCHEDULE_RETRY_MS = 30 * 60 * 1000;
@@ -966,12 +966,18 @@ export class ScheduleRunner {
     if (!entry) {
       // Sans programmation (D-371) : proposition de création et rappel « jamais sauvegardé » / « il y a N jours ».
       const now = this.now();
-      const reminder = unscheduledState({
-        now: now.getTime(),
-        createdAt: session.info.createdAt,
-        lastManual: lastManualEncryptedBackup(session, now)?.t ?? null,
-        answers: this.reminders().get(session.info.id),
-      });
+      const reminders = this.reminders();
+      let answers = reminders.get(session.info.id);
+      // Création datée dans le futur (horloge du poste avancée à la création) : première vue notée une fois, sur ce poste.
+      if (createdInFuture(session.info.createdAt, now.getTime()) && !answers.firstSeenAt) {
+        answers = { ...answers, firstSeenAt: now.toISOString() };
+        try {
+          reminders.set(session.info.id, { firstSeenAt: answers.firstSeenAt });
+        } catch {
+          /* réglages non inscriptibles : recompté à la lecture suivante, jamais bloquant */
+        }
+      }
+      const reminder = unscheduledState({ now: now.getTime(), createdAt: session.info.createdAt, lastManual: lastManualEncryptedBackup(session, now)?.t ?? null, answers });
       return { configured: false, lastSuccessAt: null, daysSince: null, thresholdDays: FRESHNESS_DAYS, stale: false, ...reminder };
     }
     const now = this.now();
@@ -1049,6 +1055,12 @@ export class ScheduleRunner {
     }
     // Ni dossier ni chemin au journal (fiche SAV, § 4.A 13) : le dossier reste dans le réglage, lisible par `scheduleGet` seulement.
     this.record(s, 'backup.schedule_set', { rhythm: p.rhythm, keep: p.keep, passwordChanged: p.password !== undefined });
+    // D-371 : une programmation réglée répond à la proposition « Où garder une copie ? » (pas de retour si elle est retirée).
+    try {
+      if (!this.reminders().get(s.info.id).offerAnsweredAt) this.reminders().set(s.info.id, { offerAnsweredAt: at });
+    } catch {
+      /* réponse non notée : sans effet tant que la programmation reste réglée */
+    }
     return this.view();
   }
 

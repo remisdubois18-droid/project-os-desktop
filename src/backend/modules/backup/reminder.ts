@@ -10,6 +10,7 @@
  * - **bandeau « dernière sauvegarde il y a N jours »** : sans programmation, dernière sauvegarde chiffrée faite à la main
  *   de plus de 30 jours ;
  * - « Me le rappeler dans 30 jours » masque l'un ou l'autre bandeau 30 jours ;
+ * - régler une programmation vaut réponse à la proposition (elle ne revient pas si la programmation est retirée) ;
  * - avec une programmation réglée, rien de tout cela : le rappel « Sauvegarde ancienne » de D-251 reste seul.
  *
  * Les réponses (« Plus tard », report) sont propres au **poste**, comme la programmation : fichier `backup/rappels.json`
@@ -34,8 +35,8 @@ export const SNOOZE_DAYS = 30;
 const SLACK_MS = 10 * 60 * 1000;
 export const REMINDER_FILE = 'rappels.json';
 
-const answerSchema = z.object({ offerAnsweredAt: z.string().optional(), snoozedUntil: z.string().optional() });
-const fileSchema = z.object({ version: z.literal(1), workspaces: z.record(z.string(), answerSchema) });
+const answerSchema = z.object({ offerAnsweredAt: z.string().optional(), snoozedUntil: z.string().optional(), firstSeenAt: z.string().optional() });
+const fileSchema = z.object({ version: z.literal(1), workspaces: z.record(z.string(), z.unknown()) });
 export type ReminderAnswers = z.infer<typeof answerSchema>;
 
 /** Réponses du poste aux rappels sans programmation. */
@@ -48,7 +49,14 @@ export class ReminderStore {
   private load(): Record<string, ReminderAnswers> {
     try {
       const parsed = fileSchema.safeParse(JSON.parse(readFileSync(this.file, 'utf8')));
-      return parsed.success ? parsed.data.workspaces : {};
+      if (!parsed.success) return {};
+      // Entrée par entrée : une entrée abîmée ne fait pas perdre les réponses des autres espaces.
+      const out: Record<string, ReminderAnswers> = {};
+      for (const [id, value] of Object.entries(parsed.data.workspaces)) {
+        const entry = answerSchema.safeParse(value);
+        if (entry.success) out[id] = entry.data;
+      }
+      return out;
     } catch {
       return {};
     }
@@ -88,7 +96,9 @@ export function snoozeActive(answers: ReminderAnswers, now: number): boolean {
  * (millisecondes), déjà filtrée comme pour D-251.
  */
 export function unscheduledState(p: { now: number; createdAt: string; lastManual: number | null; answers: ReminderAnswers }): { offer: boolean; unscheduled: UnscheduledReminder | null } {
-  const created = Math.min(pastTime(p.createdAt, p.now) ?? p.now, p.now);
+  // Création datée au-delà de l'heure du poste (horloge avancée puis corrigée) : la première fois que ce poste a vu l'espace
+  // (`firstSeenAt`, noté par l'appelant) en tient lieu, pour que le rappel ne se taise pas jusqu'à cette date.
+  const created = Math.min(pastTime(p.createdAt, p.now) ?? pastTime(p.answers.firstSeenAt, p.now) ?? p.now, p.now);
   const age = p.now - created;
   const snoozed = snoozeActive(p.answers, p.now);
   if (p.lastManual === null) {
@@ -98,4 +108,10 @@ export function unscheduledState(p: { now: number; createdAt: string; lastManual
   }
   const since = Math.max(0, p.now - p.lastManual);
   return { offer: false, unscheduled: since > OLD_MANUAL_DAYS * DAY_MS && !snoozed ? { kind: 'old', days: Math.floor(since / DAY_MS) } : null };
+}
+
+/** Date de création de l'espace au-delà de l'heure du poste (marge comprise) : à remplacer par la première vue du poste. */
+export function createdInFuture(createdAt: string, now: number): boolean {
+  const t = Date.parse(createdAt);
+  return Number.isFinite(t) && t > now + SLACK_MS;
 }
