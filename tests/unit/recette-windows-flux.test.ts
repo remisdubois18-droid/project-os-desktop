@@ -221,14 +221,6 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
       expect(r.sorties.autorise).toBeUndefined();
     }
   });
-  it('passage de la nuit (B7) : suite Vitest complète en 6 parts, sans lire la demande versionnée', () => {
-    for (const demande of [{}, { cost_authorized: false, scope: 'installateur', vitest_shards: 2, vitest_files: ['tests/unit/a.test.ts'] }]) {
-      const r = lireDemande(demande, 'schedule');
-      expect(r.code).toBe(0);
-      expect(r.sorties).toMatchObject({ autorise: 'true', etendue: 'tests', vitest_files: '', nb_parts: '6', parts: '[1,2,3,4,5,6]' });
-    }
-    expect(FLUX).toMatch(/\n  schedule:\n    - cron: '[0-9*, ]+'\n/);
-  });
   it('lancement manuel : une part, révision vérifiée comme avant', () => {
     expect(lireDemande({}, 'workflow_dispatch').sorties).toMatchObject({ autorise: 'true', etendue: 'tests', nb_parts: '1', parts: '[1]' });
   });

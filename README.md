@@ -2,7 +2,6 @@
 
 [![Vérifications automatiques](https://github.com/remisdubois18-droid/project-os-desktop/actions/workflows/verifications.yml/badge.svg?branch=main)](https://github.com/remisdubois18-droid/project-os-desktop/actions/workflows/verifications.yml)
 [![Parcours d'écran](https://github.com/remisdubois18-droid/project-os-desktop/actions/workflows/parcours-ecran.yml/badge.svg?branch=main)](https://github.com/remisdubois18-droid/project-os-desktop/actions/workflows/parcours-ecran.yml)
-[![Recette Windows (nuit)](https://github.com/remisdubois18-droid/project-os-desktop/actions/workflows/recette-windows.yml/badge.svg?event=schedule)](https://github.com/remisdubois18-droid/project-os-desktop/actions/workflows/recette-windows.yml)
 
 Logiciel de bureau de gestion de projets, **local et réservé au chef de projet** : tout tient sur le poste, sans
 serveur, sans abonnement ni service obligatoire. Des méthodes prêtes à l'emploi permettent de démarrer vite ; le

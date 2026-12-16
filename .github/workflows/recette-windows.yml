@@ -1,4 +1,4 @@
-name: Recette Windows (nuit et diagnostic manuel)
+name: Recette Windows (diagnostic manuel)
 
 # Lancement manuel par la coordination, avec l'accord du propriétaire (2026-10-15, « go pour les github actions »).
 # Machine hébergée jetable (Windows Server 2022, compte administrateur) : elle ne remplace NI la recette sur Windows 11
@@ -12,10 +12,6 @@ on:
       - claude/cool-curie-c6snmd
     paths:
       - .github/recette-windows.demande.json
-  # Chantier B7 (audit du 16/12, QA-N05) : chaque nuit, la suite Vitest complète sous Windows (portée « tests », 6 parts),
-  # sur la branche par défaut seulement (règle de GitHub). Dépôt public : minutes Windows gratuites, sans demande ni accord.
-  schedule:
-    - cron: '30 0 * * *'
   workflow_dispatch:
     inputs:
       source_sha:
@@ -42,8 +38,7 @@ permissions:
   contents: read
 
 concurrency:
-  # Passage de la nuit dans son propre groupe : il n'annule jamais un lancement manuel en attente (un seul en attente par groupe).
-  group: recette-windows-${{ github.event_name == 'schedule' && 'nuit' || 'manuelle' }}
+  group: recette-windows
   cancel-in-progress: false
 
 env:
@@ -88,10 +83,7 @@ jobs:
           REF_SHA: ${{ github.sha }}
         run: |
           nb_parts=1
-          if [ "$EVENT" = "schedule" ]; then
-            # B7 : passage de la nuit, toujours la suite Vitest complète en 6 parts (la demande versionnée n'est pas lue).
-            autorise=true; etendue=tests; nb_parts=6
-          elif [ "$EVENT" = "workflow_dispatch" ]; then
+          if [ "$EVENT" = "workflow_dispatch" ]; then
             autorise="$IN_AUTH"; etendue="$IN_SCOPE"
             [ "$IN_SHA" = "$REF_SHA" ] || autorise=false
           else
