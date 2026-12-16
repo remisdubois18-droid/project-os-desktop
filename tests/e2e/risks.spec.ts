@@ -176,6 +176,8 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   const dialog = page.getByRole('dialog');
   await ongletProjet(page, 'RAID', { exact: true });
   await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
+  // D-373 : le focus entre dans le titre, comme pour une action, malgré le lien d'aide des champs placé avant lui.
+  await expect(dialog.getByLabel('Titre')).toBeFocused();
   await dialog.getByLabel('Titre').fill('Indisponibilité du prestataire');
   await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
   await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Critique' });

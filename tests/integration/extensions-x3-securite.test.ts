@@ -9,8 +9,8 @@
  * serveurs locaux (TCP, HTTPS à certificat de test) et une résolution simulée, jamais Internet. La durée suspendue avec
  * l'hôte isolé réel est vérifiée par `tests/e2e/extensions-host.spec.ts` (choix en 12 s).
  */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer as createHttpsServer } from 'node:https';
 import { createServer, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -23,6 +23,14 @@ import { CHOICE_WAIT_MAX_MS, DEFAULT_RUN_LIMITS, NETWORK_REQUEST_BODY_MAX_BYTES 
 import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv, type TestEnv } from '../helpers/backend';
+
+/** openssl du PATH, sinon celui de Git pour Windows, sinon `null` (certificat de test de M2-N-9). */
+const OPENSSL: string | null = (() => {
+  if (spawnSync('openssl', ['version'], { stdio: 'ignore' }).status === 0) return 'openssl';
+  if (process.platform !== 'win32') return null;
+  const roots = [process.env['ProgramFiles'], process.env['ProgramW6432'], 'C:\\Program Files'].filter((x): x is string => !!x);
+  return roots.map((r) => join(r, 'Git', 'usr', 'bin', 'openssl.exe')).find((p) => existsSync(p)) ?? null;
+})();
 
 let env: TestEnv;
 let app: BackendApp;
@@ -257,10 +265,12 @@ describe('M2-N-5, M2-N-9, M2-N-10, MX22, MX24 : requêtes réseau par le courtie
     expect(JSON.stringify(act)).not.toContain('secret');
   });
 
-  it('M2-N-9 : longueur du corps annoncée par le transport réel (HTTPS, certificat de test), jamais « par morceaux »', async () => {
+  // D-373 (poste de rémis) : openssl n'est pas toujours dans le PATH sous Windows ; celui de Git pour Windows est cherché
+  // ensuite. Sans aucun openssl, l'essai s'ignore avec ce motif (il tourne sous Linux et sur les machines GitHub).
+  it.skipIf(!OPENSSL)('M2-N-9 : longueur du corps annoncée par le transport réel (HTTPS, certificat de test), jamais « par morceaux »', async () => {
     const dir = file('tls');
     mkdirSync(dir);
-    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k.pem'), '-out', join(dir, 'c.pem'), '-days', '1', '-subj', '/CN=nas.exemple.org', '-addext', 'subjectAltName=DNS:nas.exemple.org'], { stdio: 'ignore' });
+    execFileSync(OPENSSL!, ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k.pem'), '-out', join(dir, 'c.pem'), '-days', '1', '-subj', '/CN=nas.exemple.org', '-addext', 'subjectAltName=DNS:nas.exemple.org'], { stdio: 'ignore' });
     const cert = readFileSync(join(dir, 'c.pem'));
     const got: { headers: Record<string, unknown>; body: string }[] = [];
     const server = createHttpsServer({ key: readFileSync(join(dir, 'k.pem')), cert }, (req, res) => {

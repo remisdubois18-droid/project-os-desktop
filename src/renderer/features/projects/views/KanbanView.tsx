@@ -90,6 +90,7 @@ import { KanbanRulesDialog } from './KanbanRulesDialog';
 import './kanban-select.css';
 import { CREATED, dragCarriesColumn, effectiveFolded, foldRules, intakeAfterSteps, neighbourPlacement, planArrangement, rankAfterSource, runArrangement, type ArrangeAction } from '../../../../core/domain/board-arrange';
 import { columnArrowKey, useColumnDrag } from './use-column-drag';
+import { useColumnMoves } from './use-column-moves';
 import { useFoldState } from './use-fold-state';
 import { InsertColumnDialog, KanbanFoldedColumn } from './KanbanFoldedColumn';
 import { KanbanSortBar, KanbanSortDialog } from './KanbanSortDialog';
@@ -288,6 +289,8 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const uiFocus = useRef<{ selector: string; until: number } | null>(null);
   const dropColumn = useRef<(id: string, index: number) => void>(() => undefined);
   const visibleIds = [...(visibleBoard?.columns ?? [])].sort(compareFreeColumns).map((c) => c.id);
+  // D-373 : déplacements de colonne mis en file (use-column-moves.ts).
+  const columnMoves = useColumnMoves();
   const columnDrag = useColumnDrag({ boardRef, visibleIds, viewKey: view.key, onDropAt: (id, index) => dropColumn.current(id, index) });
   // Projet clos ou archivé par un autre poste, repli en lecture seule, droit retiré : un renommage ou un ajout en tête ouvert se referme
   // (rien n'est écrit) au lieu de rester armé pour une réouverture ; le focus passe à un contrôle visible.
@@ -809,15 +812,17 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (movedId && opts.focus !== false) focusUi(headerSelector(movedId));
     return null;
   };
-  /** Déplace la colonne d'une place (menu ou clavier) ; au bord, une phrase le dit. */
-  const moveByKey = async (id: string, delta: -1 | 1) => {
+  /** Déplace la colonne d'une place (menu ou clavier) ; au bord, une phrase le dit. Calculé sur l'ordre affiché à jour. */
+  const moveNow = async (id: string, delta: -1 | 1): Promise<string | null> => {
     const target = neighbourPlacement(visibleIds, id, delta);
     if (!target) {
       setLive(delta < 0 ? NO_EDGE_LEFT : NO_EDGE_RIGHT);
-      return;
+      return null;
     }
-    await arrangeColumns({ kind: 'move', id, anchorId: target.anchorId, side: target.side });
+    return arrangeColumns({ kind: 'move', id, anchorId: target.anchorId, side: target.side });
   };
+  columnMoves.latest.current = { ids: visibleIds, busy: arrangeBusy, move: moveNow };
+  const moveByKey = columnMoves.moveByKey;
   // Glisser une colonne : l'index est celui parmi les autres colonnes visibles ; déposée à sa place, rien n'est écrit.
   dropColumn.current = (id, index) => {
     if (!canRangeColumns) return;

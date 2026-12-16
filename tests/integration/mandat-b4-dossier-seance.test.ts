@@ -22,7 +22,7 @@ import { slide1, slide2, writePptx } from '../fixtures/formats/pptx-builder';
 import { makeGif, makeJpeg, makePng } from '../fixtures/visionneuse/image-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+import { estLibreOffice, exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 
 let env: TestEnv | undefined;
 afterEach(() => {
@@ -177,7 +177,7 @@ describe('B-4 · L2bis-D10 : effets non restitués relevés avant la séance', (
   it('transition, animation, vidéo par diapositive montrée (masquée ignorée, rang = page du PDF) ; présentation sans effet : liste vide', async (context) => {
     const { app, meetingId } = await setup();
     const status = await converterStatus(true);
-    if (!exigerLibreOffice(!!status.path && status.families.presentation, status.detail)) context.skip(`LibreOffice (Impress) absent : ${status.detail}`);
+    if (!exigerLibreOffice(estLibreOffice(status.path) && status.families.presentation, status.detail)) context.skip(`LibreOffice (Impress) absent : ${status.detail}`);
     const src = join(env!.root, 'effets.pptx');
     // Diapositive 2 masquée (porte une vidéo, ignorée) ; la 3 devient la page 2 et porte une vidéo et une animation.
     writePptx(src, { slides: [withTail(slide1(), transition), video(slide2()), withTail(video(slide1()), timing)], hidden: [2] });
