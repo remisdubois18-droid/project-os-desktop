@@ -51,6 +51,14 @@ autres éléments sont rattachés à une étape.
 Onglet **Étapes et jalons** : chaque étape se termine par un **jalon**, avec des **prérequis** contrôlés (par exemple
 « Au moins un livrable du cadrage est validé. ») ; les éléments en cause sont cités.
 
+**Éléments restés ouverts dans une étape passée (D-366).** Un élément est rattaché à l’étape en cours au moment de sa
+création (champ **Étape** de sa fiche). S’il n’est ni terminé ni annulé quand son étape est passée, le jalon de l’étape en
+cours le compte avec les siens pour les prérequis « tous les éléments… » : une action créée pendant le cadrage et restée
+ouverte empêche **Validé** au jalon « Fin de réalisation ». L’onglet les cite sous **Éléments ouverts restés dans une étape
+passée**. Pour décider le jalon sans eux, **Reporter les N éléments ouverts à l’étape « … »…** rattache d’un geste, à
+l’étape suivante, tous les éléments encore ouverts que ce jalon regarde (leur statut ne change pas) ; le jalon suivant, puis
+la clôture du projet, les comptent.
+
 **Date prévue** du jalon (colonne de l’onglet) : facultative, modifiable, tracée. Une date dépassée est signalée au tableau de bord et au
 portefeuille. Si la méthode donne une **durée indicative** à l’étape, l’application **suggère** une date, sans
 jamais l’appliquer d’office : **Utiliser cette date** (à côté de la date suggérée), puis modifiez-la librement.
