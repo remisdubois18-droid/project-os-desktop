@@ -2,7 +2,8 @@
  * Livrable porté par un document (audit du 16/12/2026, FUN-N15, D-366), en logique pure.
  *
  * « Créer un livrable… » (rubrique Documents) produit un document ; le jalon, lui, compte les éléments « Livrable » (trait
- * `deliverable`). Le lien entre les deux est le lien simple du noyau (`relates`, montré dans « Éléments reliés » des deux fiches) :
+ * `deliverable`). Le lien entre les deux est un lien propre (`delivered_by`, du livrable vers le document, montré dans « Éléments reliés » des deux
+ * fiches) :
  * - à la génération, l'écran relie le document à l'élément « Livrable » du même nom encore ouvert, ou en crée un (`planDeliverableItem`) ;
  * - quand un document passe à un état de catégorie « terminé » (sa validation), chaque livrable ouvert qui lui est relié et dont tous
  *   les documents reliés sont terminés passe au premier état « terminé » de son cycle (`deliverablesValidatedBy`), avec une trace qui
@@ -11,10 +12,12 @@
 import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { findState, findType, findWorkflow, stateCategory, typesWithTrait } from '../domain/method-model';
-import { CHAIN_LINK_KIND } from '../raid/treatments';
 
-/** Genre du lien livrable ↔ document : le lien simple du noyau (montré par la fiche, suivi par la traçabilité). */
-export const DELIVERABLE_LINK_KIND = CHAIN_LINK_KIND;
+/**
+ * Genre du lien livrable → document, propre à ce geste : un lien simple (`relates`) posé à la main ne valide jamais un livrable. Montré
+ * par la fiche dans « Éléments reliés » (`ItemEditor.tsx`), nommé au Journal (`backup/audit.ts`).
+ */
+export const DELIVERABLE_LINK_KIND = 'delivered_by';
 
 const hasTrait = (def: MethodDefinition, item: Item, trait: ObjectTypeDef['traits'][number]): boolean => !!findType(def, item.typeKey)?.traits.includes(trait);
 
@@ -24,7 +27,7 @@ export const sameTitle = (a: string, b: string): boolean => {
   return norm(a) === norm(b);
 };
 
-/** Éléments reliés à `itemId` par le lien simple, dans les deux sens. */
+/** Éléments reliés à `itemId` par le lien livrable → document, dans les deux sens. */
 function linkedIds(itemId: string, links: readonly Link[]): Set<string> {
   const ids = new Set<string>();
   for (const l of links) {
@@ -68,7 +71,7 @@ export function planDeliverableItem(def: MethodDefinition, items: readonly Item[
 }
 
 /**
- * Livrables que la validation du document `document` valide : reliés par le lien simple, ouverts (catégorie « à faire » ou « en
+ * Livrables que la validation du document `doc` valide : reliés par le lien `delivered_by`, ouverts (catégorie « à faire » ou « en
  * cours »), dont **tous** les documents reliés (non supprimés) sont terminés. `to` : premier état « terminé » du cycle du livrable ;
  * un cycle qui n'en a pas : livrable laissé tel quel.
  */

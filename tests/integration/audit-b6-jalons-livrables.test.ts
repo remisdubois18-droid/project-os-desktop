@@ -107,7 +107,7 @@ describe('FUN-N15 — « Créer un livrable… » donne un livrable que la valid
     expect(r.kind).toBe('create');
     const livrables = (await app.call('items.list', { projectId: p.id, typeKeys: ['livrable'] })) as Item[];
     expect(livrables.map((l) => [l.title, l.phase, l.state])).toEqual([['Note de cadrage', 'cadrage', 'a_produire']]);
-    const links = await app.call('links.list', { projectId: p.id, itemId: livrables[0]!.id, kind: 'relates' });
+    const links = await app.call('links.list', { projectId: p.id, itemId: livrables[0]!.id, kind: 'delivered_by' });
     expect(links.map((l) => [l.fromId, l.toId])).toEqual([[livrables[0]!.id, doc.id]]);
 
     // Rejouer le geste ne crée rien de plus.
@@ -135,12 +135,21 @@ describe('FUN-N15 — « Créer un livrable… » donne un livrable que la valid
     const r = await attachDeliverable(call(), await lotOf<AttachCall>(app), { def, projectId: p.id, documentId: d1.id, title: 'Note de cadrage' });
     expect(r).toMatchObject({ kind: 'link', item: { id: l.id } });
     expect(((await app.call('items.list', { projectId: p.id, typeKeys: ['livrable'] })) as Item[]).length).toBe(1);
-    await app.call('links.create', { projectId: p.id, fromId: l.id, toId: d2.id, kind: 'relates' });
+    await app.call('links.create', { projectId: p.id, fromId: l.id, toId: d2.id, kind: 'delivered_by' });
     await app.call('items.transition', { id: d1.id, rev: d1.rev, to: 'termine' });
     expect((await app.call('items.get', { id: l.id })).state).toBe('a_produire');
     const d2b = await app.call('items.get', { id: d2.id });
     await app.call('items.transition', { id: d2b.id, rev: d2b.rev, to: 'termine' });
     expect((await app.call('items.get', { id: l.id })).state).toBe('valide');
+  });
+
+  it('un lien simple posé à la main ne valide jamais un livrable', async () => {
+    const p = await newProject();
+    const l = await app.call('items.create', { projectId: p.id, typeKey: 'livrable', title: 'Plan de formation' });
+    const d = await app.call('items.create', { projectId: p.id, typeKey: 'document', title: 'Compte rendu' });
+    await app.call('links.create', { projectId: p.id, fromId: l.id, toId: d.id, kind: 'relates' });
+    await app.call('items.transition', { id: d.id, rev: d.rev, to: 'termine' });
+    expect((await app.call('items.get', { id: l.id })).state).toBe('a_produire');
   });
 
   it('un livrable déjà validé ou abandonné n’est pas repris ; échec du lot : rien n’est créé', async () => {
