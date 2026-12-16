@@ -2,7 +2,7 @@
  * Compte rendu (UC-32) : brouillon généré par sections selon le type de réunion, corrigeable,
  * publié en version figée ; une correction publiée crée une nouvelle version motivée.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 import type { MeetingDetail, MinutesDraft, MinutesRegenerationConflictDetail, MinutesVersion } from '../../../core/contracts/api/meetings';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import { changedSections } from '../../../core/meetings/minutes';
@@ -41,7 +41,7 @@ function recoveredBodies(key: string, draft: MinutesDraft): { copy: LocalCopy; b
  * `reason` (motif de la correction) est tenu par `MinutesPanel` : l'éditeur est remonté à chaque révision du brouillon
  * (`key`), et un motif saisi pendant l'enregistrement des corrections était perdu (recette Windows du 2026-12-16).
  */
-function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDetail; draft: MinutesDraft; reason: string; setReason: (v: string) => void }) {
+function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDetail; draft: MinutesDraft; reason: string; setReason: Dispatch<SetStateAction<string>> }) {
   const meetingId = detail.meeting.id;
   const localKey = `minutes:${meetingId}`;
   const [bodies, setBodiesState] = useState<Record<string, string>>({});
@@ -126,8 +126,10 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
   };
   const publish = async () => {
     if (changed.length > 0 && !(await save())) return;
-    const r = await run(() => call('meetings.publishMinutes', { meetingId, ...(reason.trim() ? { reason } : {}) }), (v) => `Compte rendu publié : version ${v.version}`);
-    if (r) setReason('');
+    const sent = reason;
+    const r = await run(() => call('meetings.publishMinutes', { meetingId, ...(sent.trim() ? { reason: sent } : {}) }), (v) => `Compte rendu publié : version ${v.version}`);
+    // Vidé seulement si le motif n'a pas été retouché pendant l'envoi.
+    if (r) setReason((t) => (t === sent ? '' : t));
   };
 
   return (
