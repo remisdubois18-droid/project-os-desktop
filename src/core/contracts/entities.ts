@@ -78,6 +78,18 @@ export interface AppInfo {
   platform: string;
   /** Vrai si l'application tourne dans le shell desktop (dialogues natifs disponibles). */
   desktop: boolean;
+  /** Construction d'où vient l'application (OPS-N01) ; `null` hors application construite (essais, développement sans build). */
+  build: AppBuild | null;
+}
+
+/** Empreinte de la construction, inscrite par `scripts/build.mjs` (OPS-N01, audit du 2026-12-16). */
+export interface AppBuild {
+  /** Empreinte courte du commit construit. */
+  commit: string;
+  /** Vrai si la copie de travail avait des modifications non enregistrées : construction d'essai, jamais remise. */
+  dirty: boolean;
+  /** Date et heure de la construction (ISO 8601, UTC). */
+  builtAt: string;
 }
 
 /* ---------------------------------------------------------------- Méthodes */
