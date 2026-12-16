@@ -45,8 +45,14 @@ Au premier lancement, l’écran **Créer un espace de travail** s’affiche. Au
 
 Renseignez **Nom de l’espace**, **Dossier de l’espace** (un dossier est proposé) et, si vous le souhaitez, **Votre
 nom** (il signe l’historique ; modifiable plus tard par « Modifier mon nom »). Choisissez aussi le **Mot de passe de l’espace** et retapez-le dans **Confirmer le
-mot de passe** (il chiffre l’espace : sans lui, aucune récupération n’est possible ; la case **Se souvenir sur ce poste** est
-décochée par défaut), puis cliquez **Créer l’espace**. Le nom de l’espace apparaît
+mot de passe** (sans lui, aucune récupération n’est possible ; la case **Se souvenir sur ce poste** est
+décochée par défaut), puis cliquez **Créer l’espace**. Ce mot de passe chiffre les données de vos projets (projets,
+actions, décisions, notes, journal). Il **ne chiffre pas les fichiers** rangés dans le dossier de l’espace : documents
+importés et leurs versions, enregistrements des réunions, fichiers échangés ou exportés restent lisibles par qui ouvre ce
+dossier. Pour eux, activez le chiffrement du disque de Windows (BitLocker) et ne rangez pas l’espace dans un dossier
+synchronisé. Un espace créé avant que Project OS ne protège les espaces n’est protégé qu’avec votre accord : à son
+ouverture, l’accueil demande de lui choisir un mot de passe. Une base de données sans mot de passe trouvée dans un espace
+déjà protégé est refusée (elle a pu être remplacée) : restaurez alors une sauvegarde. Le nom de l’espace apparaît
 en haut de la barre de gauche et l’application s’ouvre dans la partie **Ma journée**, sur l’écran **Mon travail** (voir
 ci-dessous). L’espace
 est détaillé au [chapitre 2](02-espace-sauvegarde.md).

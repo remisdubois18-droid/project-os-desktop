@@ -14,7 +14,7 @@
 //                         scripts/sources-tierces-libreoffice.json ; outils d'essai odfvalidator, officeotron et veraPDF
 //                         écartés, jamais livrés) ;
 //   electron/             FFmpeg de Chromium 152.0.7977.169 (révision 2b68d2ba fixée par le DEPS de Chromium, configuration
-//                         de construction comprise) et ce qu'Electron v44.10.2 y change (correctif, réglages de construction) ;
+//                         de construction comprise) et ce qu'Electron v44.13.0 y change (correctifs, réglages de construction) ;
 //   dictionnaires/        dictionnaires Hunspell de Chromium (révision cccf64a8) dont sont tirés les `.bdic` livrés.
 // Les archives tirées de chromium.googlesource.com ne sont pas identiques à l'octet d'un téléchargement à l'autre : elles
 // sont contrôlées par l'empreinte de leur CONTENU (fichiers et liens, triés), pas du fichier compressé.
@@ -37,7 +37,25 @@ import { LIBREOFFICE } from './prepare-libreoffice.mjs';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const LO_SRC = `https://downloadarchive.documentfoundation.org/libreoffice/old/${LIBREOFFICE.version}/src/`;
 const JAVA_RELEASE = 'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13%2B9/';
-const ELECTRON_RAW = 'https://raw.githubusercontent.com/electron/electron/v44.10.2/';
+/**
+ * Version d'Electron livrée : doit être celle de package.json (contrôlé par tests/unit/d361-sources-tierces.test.ts). À chaque
+ * montée, relever le DEPS d'Electron (chromium_version), la révision de FFmpeg fixée par le DEPS de Chromium, puis la liste
+ * `patches/ffmpeg/.patches` et les fichiers ci-dessous (taille, empreinte).
+ */
+export const ELECTRON_VERSION = '44.13.0';
+export const CHROMIUM_VERSION = '152.0.7977.169';
+const ELECTRON_RAW = `https://raw.githubusercontent.com/electron/electron/v${ELECTRON_VERSION}/`;
+/** Correctifs qu'Electron applique à FFmpeg (dans l'ordre de `.patches`) et réglages de construction : [chemin, taille, SHA-256]. */
+const ELECTRON_FILES = [
+  ['patches/ffmpeg/.patches', 229, 'a535d3fdbf8758c2b3149b53a67da53d21272a16caad6fe0d72191b350e8f3a8'],
+  ['patches/ffmpeg/link_with_loader_path.patch', 1219, 'bc6cdc29ad4ec2641dd59b4c3a25375b9166c35e202e5122cb73190885ec647d'],
+  ['patches/ffmpeg/avformat_mov_keep_frag_index_current_on_its_fragment_in.patch', 1183, '674980513978a4586b4792f19cfaca297c88a9dc6784877e104e9381b517c8e7'],
+  ['patches/ffmpeg/avcodec_h264_slice_reset_next_output_pic.patch', 1904, 'f7005ec45a85dd9a9f32b3814bac7e43e9da08c4954dffd6fb40b31eea8e7a4b'],
+  ['patches/ffmpeg/avformat_mov_zero_uninitialized_tts_data_realloc_slack.patch', 3506, 'af98a92c7b19a3ab9242595dc7b7b1430f0de62493e858e03e8d101a2e5b2889'],
+  ['patches/ffmpeg/cherry-pick-42a2a7a2b2ce.patch', 2884, 'b12751781fd75accd298bb60b0fa8e0cd165d6926b39ae67c808f84183bfb4a9'],
+  ['build/args/all.gn', 5123, '3d9ce9e16f7fe8237d7c6c2ea9570f09cc883fda80d7ad462430df7052717a60'],
+  ['build/args/release.gn', 902, 'b4490cee911e0ed136a6d095c69a7914cb3f4aa2d5517e3f987a2b5f45d3cd56'],
+];
 const GITILES = 'https://chromium.googlesource.com/';
 const LO_EXTERNALS = JSON.parse(readFileSync(join(root, 'scripts', 'sources-tierces-libreoffice.json'), 'utf8'));
 
@@ -52,10 +70,7 @@ export const SOURCES_TIERCES = Object.freeze([
   { path: `libreoffice/libreoffice-translations-${LIBREOFFICE.version}.tar.xz`, url: `${LO_SRC}libreoffice-translations-${LIBREOFFICE.version}.tar.xz`, size: 236_367_940, sha256: '22c191a11907d1c449f27aa2ca976e02abdd98eaf59f823ecf8b35609bf838f0' },
   ...LO_EXTERNALS.externals.map((e) => ({ path: `libreoffice/externes/${e.file}`, url: e.url, size: null, sha256: e.sha256 })),
   { path: 'electron/chromium-ffmpeg-2b68d2babae73714846961fb0ee47e3b3d2e39a9.tar.gz', url: `${GITILES}chromium/third_party/ffmpeg/+archive/2b68d2babae73714846961fb0ee47e3b3d2e39a9.tar.gz`, contentSha256: '735f2a5b475e1b658f24663ecd0e72a203294d7001aac49b8235c60349df7386' },
-  { path: 'electron/electron-v44.10.2/patches/ffmpeg/.patches', url: `${ELECTRON_RAW}patches/ffmpeg/.patches`, size: 28, sha256: 'eb2ff86699f3aa0f6ac1b484a8c8a117a3149465273699e136e132024e38e7c6' },
-  { path: 'electron/electron-v44.10.2/patches/ffmpeg/link_with_loader_path.patch', url: `${ELECTRON_RAW}patches/ffmpeg/link_with_loader_path.patch`, size: 1219, sha256: 'bc6cdc29ad4ec2641dd59b4c3a25375b9166c35e202e5122cb73190885ec647d' },
-  { path: 'electron/electron-v44.10.2/build/args/all.gn', url: `${ELECTRON_RAW}build/args/all.gn`, size: 4812, sha256: 'd4ba5836bdadee7d07368351d49feebf1169db2ab49e800903f693b95fc517d8' },
-  { path: 'electron/electron-v44.10.2/build/args/release.gn', url: `${ELECTRON_RAW}build/args/release.gn`, size: 902, sha256: 'b4490cee911e0ed136a6d095c69a7914cb3f4aa2d5517e3f987a2b5f45d3cd56' },
+  ...ELECTRON_FILES.map(([file, size, sha256]) => ({ path: `electron/electron-v${ELECTRON_VERSION}/${file}`, url: `${ELECTRON_RAW}${file}`, size, sha256 })),
   { path: 'dictionnaires/chromium-hunspell_dictionaries-cccf64a8acc951afe3f47fee023908e55699bc58.tar.gz', url: `${GITILES}chromium/deps/hunspell_dictionaries/+archive/cccf64a8acc951afe3f47fee023908e55699bc58.tar.gz`, contentSha256: 'b1333548f83d568df1b057a3a5083d41ec516ca76903e2627cc59f612b96ab46' },
 ]);
 export const LO_SOURCE_TARBALL = SOURCES_TIERCES[1].path;
@@ -189,10 +204,10 @@ export function index() {
     `  libreoffice/externes/ : ${LO_EXTERNALS.externals.length} bibliothèques que la construction de LibreOffice emploie selon la`,
     '  plateforme, nommées par le fichier download.lst de ses sources, chacune à l’empreinte que ce fichier donne.',
     '',
-    'FFmpeg (ffmpeg.dll, livré avec Electron v44.10.2 / Chromium 152.0.7977.169), LGPL-2.1 ou ultérieure :',
+    `FFmpeg (ffmpeg.dll, livré avec Electron v${ELECTRON_VERSION} / Chromium ${CHROMIUM_VERSION}), LGPL-2.1 ou ultérieure :`,
     '  electron/chromium-ffmpeg-<révision>.tar.gz : arbre chromium/third_party/ffmpeg à la révision fixée par Chromium,',
     '  configuration de construction (BUILD.gn, chromium/config) comprise ;',
-    '  electron/electron-v44.10.2/ : correctif qu’Electron applique à FFmpeg et réglages de construction (is_component_ffmpeg).',
+    `  electron/electron-v${ELECTRON_VERSION}/ : correctifs qu’Electron applique à FFmpeg et réglages de construction (is_component_ffmpeg).`,
     '',
     'Dictionnaires du correcteur (resources\\dictionaries, fr-FR et en-US au format .bdic de Chromium) :',
     '  dictionnaires/chromium-hunspell_dictionaries-<révision>.tar.gz (fichiers fr_FR et en_US d’origine et leurs licences).',

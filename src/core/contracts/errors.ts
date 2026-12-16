@@ -15,6 +15,7 @@ export const ERROR_CODES = [
   'WORKSPACE_LOCKED', // espace ouvert par une autre instance
   'WORKSPACE_TOO_NEW', // espace créé par une version plus récente du logiciel
   'WORKSPACE_KEY_NEEDED', // espace chiffré dont la clé n'est pas sur ce poste : mot de passe de l'espace à saisir (D-315)
+  'WORKSPACE_NOT_PROTECTED', // espace antérieur au chiffrement : mot de passe à choisir pour le protéger avant ouverture (SEC-N02)
   'FORBIDDEN', // opération refusée par le contrôle des droits
   'UNSUPPORTED', // opération non disponible dans ce contexte (ex. sans shell desktop)
   'CANCELLED', // opération longue annulée à la demande de la personne (aucun résultat partiel conservé)

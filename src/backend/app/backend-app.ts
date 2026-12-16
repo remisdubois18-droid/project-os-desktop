@@ -9,7 +9,7 @@ import type { InvokeOptions } from '../../core/contracts/bridge';
 import { PARAMS_WITHHELD } from '../../core/contracts/capture';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
 import { BatchGate } from './batch-gate';
-import type { Actor, AppInfo, ChangeNotice, RecentWorkspace, WorkspaceInfo, WorkspaceOpening } from '../../core/contracts/entities';
+import type { Actor, AppBuild, AppInfo, ChangeNotice, RecentWorkspace, WorkspaceInfo, WorkspaceOpening } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
 import { ApiDispatcher, toErrorData } from '../api/dispatcher';
 import { BACKEND_MODULES } from '../modules/registry';
@@ -42,6 +42,8 @@ export interface BackendAppOptions {
   settingsDir: string;
   appName: string;
   appVersion: string;
+  /** Construction d'où vient l'application (OPS-N01) ; absente : `null` (essais). */
+  appBuild?: AppBuild | null;
   platform: string;
   desktop: boolean;
   /** Dossier proposé par défaut pour les nouveaux espaces (ex. Documents/Project OS). */
@@ -326,7 +328,7 @@ export class BackendApp {
   /* ------------------------------------------------------------ Profil */
 
   info(): AppInfo {
-    return { name: this.opts.appName, version: this.opts.appVersion, platform: this.opts.platform, desktop: this.opts.desktop };
+    return { name: this.opts.appName, version: this.opts.appVersion, platform: this.opts.platform, desktop: this.opts.desktop, build: this.opts.appBuild ?? null };
   }
 
   profile(): Actor {
@@ -669,7 +671,7 @@ export class BackendApp {
    * Ouvre un espace (UC-02). Asynchrone (EC-25) : une ouverture qui met l'espace à jour annonce sa progression
    * (`onWorkspaceOpening`, `app.startup`) et s'annule pendant la sauvegarde de sécurité (`cancelOpening`).
    */
-  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string; rememberOnStation?: boolean } = {}): Promise<WorkspaceInfo> {
+  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string; rememberOnStation?: boolean; withoutMissingDocuments?: boolean; protectWithPassword?: string } = {}): Promise<WorkspaceInfo> {
     // Refus avant tout : l'espace courant n'est pas fermé pour un dossier sans chemin complet.
     const target = resolve(requireFullPath(directory));
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
@@ -686,6 +688,8 @@ export class BackendApp {
         ...(opts.documentsFolderPath ? { documentsFolderPath: opts.documentsFolderPath } : {}),
         ...(opts.password !== undefined ? { password: opts.password } : {}),
         ...(opts.rememberOnStation ? { rememberOnStation: true } : {}),
+        ...(opts.withoutMissingDocuments ? { withoutMissingDocuments: true } : {}),
+        ...(opts.protectWithPassword !== undefined ? { protectWithPassword: opts.protectWithPassword } : {}),
         signal: opening.controller.signal,
         onProgress: (step) => this.reportOpening(opening, step),
       });

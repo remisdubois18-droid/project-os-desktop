@@ -1,0 +1,23 @@
+# Nouveautés
+
+Ce qui change pour vous d'une version à l'autre de Project OS, la plus récente en premier. Le numéro de la version
+installée et sa construction sont rappelés en tête de l'onglet « Nouveautés » de l'aide et dans « Aide > À propos ».
+
+Règle de numérotation : 0.9.N, le dernier nombre augmente à chaque installateur remis à quelqu'un ; 1.0.0 à la première
+diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
+
+## 0.9.1 — en préparation
+
+- Un document (ou une autre pièce conservée) abîmé ou disparu n'empêche plus d'ouvrir l'espace : un panneau « Fichiers à
+  vérifier » le nomme, et vous pouvez le remplacer depuis une sauvegarde ou par une copie du fichier d'origine.
+- Le numéro de version, l'empreinte de la construction et sa date sont affichés dans « Aide > À propos » et dans le
+  nouvel onglet « Nouveautés » de l'aide.
+- Moteur d'affichage mis à jour (Electron 44.13.0) : correctifs de sécurité parus depuis novembre, dont quatre dans la
+  lecture des fichiers audio et vidéo.
+- À la création d'un espace, le nom que vous tapez dans « Votre nom » est gardé : sur un poste lent, il pouvait être
+  remplacé par le nom du compte Windows, qui apparaissait alors dans l'historique.
+
+## 0.9.0
+
+- Version des recettes Windows d'octobre à décembre 2026. Les changements de cette période ne sont pas détaillés ici :
+  l'état de chaque fonction est dans l'onglet « État de vérification ».

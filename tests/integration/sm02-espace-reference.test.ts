@@ -72,7 +72,7 @@ if (ecrire !== undefined && ecrire !== '') {
       for (const cible of [vide, join(env.root, 'parent', 'neuf')]) {
         const r = await app.call('backup.restore', { path: ARCHIVE, directory: cible });
         expect(r.directory).toBe(cible);
-        await app.call('workspace.open', { directory: cible });
+        await app.call('workspace.open', { directory: cible, protectWithPassword: 'mot-de-passe-essai', rememberOnStation: true });
         // Projets : mêmes noms, méthodes, versions, nombres d'éléments et états d'étapes.
         const projets = [];
         for (const p of await app.call('projects.list', {})) {

@@ -8,13 +8,13 @@
  */
 import Database from 'better-sqlite3-multiple-ciphers';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { SqliteDb } from '../../src/backend/db/sqlite';
-import { KEY_FILE, readKeyFile, STATION_KEYS_FILE, StationKeyStore, type KeyCipher } from '../../src/backend/workspace/keys';
+import { KEY_FILE, PENDING_KEY_FILE, readKeyFile, STATION_KEYS_FILE, StationKeyStore, type KeyCipher } from '../../src/backend/workspace/keys';
 import { DB_FILE, MANIFEST_FILE } from '../../src/backend/workspace/layout';
 import { removeTreeSync } from '../../src/backend/util/files';
 
@@ -211,7 +211,7 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
     await p3.call('workspace.open', { directory: dir, password: 'nouveau-mot-de-passe' });
   });
 
-  it('espace antérieur en clair : chiffré à l’ouverture, une fois, et inscrit au journal', async () => {
+  it('espace antérieur en clair : protégé seulement avec l’accord de la personne et un mot de passe, une fois, inscrit au journal (SEC-N02)', async () => {
     const r = root();
     const dir = join(r, 'espaces', 'd');
     const p1 = makeApp(r, 'p1');
@@ -237,19 +237,45 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
     expect(killed.status).toBe(9);
     expect(existsSync(join(dir, `${DB_FILE}-journal`)), 'journal de reprise laissé').toBe(true);
 
+    // Poste qui ne connaît pas l'espace : jamais protégé sans accord ; rien n'est écrit dans l'espace.
     const p2 = makeApp(r, 'p2');
-    await p2.call('workspace.open', { directory: dir });
+    const before = readdirSync(dir).sort();
+    await expect(p2.call('workspace.open', { directory: dir })).rejects.toMatchObject({ code: 'WORKSPACE_NOT_PROTECTED', details: { directory: dir } });
+    await expect(p2.call('workspace.open', { directory: dir, protectWithPassword: 'court' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(readdirSync(dir).sort()).toEqual(before);
+    expect(existsSync(join(dir, KEY_FILE))).toBe(false);
+    await p2.call('workspace.open', { directory: dir, protectWithPassword: PW });
     expect(readFileSync(join(dir, DB_FILE)).includes(Buffer.from(MARQUE))).toBe(false);
-    expect(existsSync(join(dir, KEY_FILE))).toBe(true);
+    expect(readKeyFile(dir)!.password).not.toBeNull();
     expect(readdirSync(dir).filter((n) => n.startsWith(DB_FILE) && n !== DB_FILE)).toEqual([]);
+    expect(readdirSync(dir).filter((n) => n.startsWith(KEY_FILE) && n !== KEY_FILE)).toEqual([]);
     // Écriture interrompue annulée (journal rejoué avant la copie), puis base chiffrée.
     expect((await p2.call('projects.list', {})).map((p) => p.name)).toContain(MARQUE);
     expect((await p2.call('history.list', { limit: 5 })).map((e) => e.action)).toContain('encrypted');
-    expect(await p2.call('workspace.keyStatus')).toMatchObject({ passwordSet: false });
+    expect(await p2.call('workspace.keyStatus')).toMatchObject({ passwordSet: true, remembered: false });
     p2.dispose();
+    // Case « Se souvenir » décochée : le mot de passe choisi est demandé à la réouverture ; conversion faite une seule fois.
     const p2bis = makeApp(r, 'p2');
-    await p2bis.call('workspace.open', { directory: dir });
+    await expect(p2bis.call('workspace.open', { directory: dir })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED', details: { passwordSet: true } });
+    await p2bis.call('workspace.open', { directory: dir, password: PW });
     expect((await p2bis.call('history.list', { limit: 50 })).filter((e) => e.action === 'encrypted')).toHaveLength(1);
+  });
+
+  it('conversion interrompue après le chiffrement de la base : la clé est retrouvée dans le fichier provisoire (SEC-N02)', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'e');
+    const p1 = makeApp(r, 'p1');
+    await createWithProject(p1, dir, PW);
+    p1.dispose();
+    // État laissé par un arrêt entre le renommage de la base chiffrée et celui de son fichier de clé.
+    renameSync(join(dir, KEY_FILE), join(dir, PENDING_KEY_FILE));
+    const p2 = makeApp(r, 'p2');
+    await expect(p2.call('workspace.open', { directory: dir })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED' });
+    expect(existsSync(join(dir, KEY_FILE))).toBe(false);
+    await p2.call('workspace.open', { directory: dir, password: PW });
+    expect(existsSync(join(dir, KEY_FILE))).toBe(true);
+    expect(existsSync(join(dir, PENDING_KEY_FILE))).toBe(false);
+    expect((await p2.call('projects.list', {})).map((p) => p.name)).toContain(MARQUE);
   });
 
   it('sauvegarde chiffrée : restaurée sur un autre poste avec son seul mot de passe ; la clé n’est pas écrite dans l’espace restauré', async () => {

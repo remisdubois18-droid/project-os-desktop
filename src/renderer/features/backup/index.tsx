@@ -12,6 +12,7 @@ import type { FeatureModule } from '../types';
 const BackupPage = lazyScreen(() => import('./BackupPage'), 'BackupPage');
 import { BackupReminder } from './ReminderBanner';
 import { ScheduledProgressBanner } from './ScheduledBanner';
+import { FilesToCheckPanel } from './FilesToCheck';
 import './backup.css';
 
 import { ProjectDossierShortcut } from './ProjectDossierExport';
@@ -34,5 +35,7 @@ export const backupFeature: FeatureModule = {
     // Rappel « Sauvegarde ancienne » (D-251) et, sans programmation, proposition de copie puis rappel (D-371).
     { key: 'backup-freshness', order: 10, render: () => <BackupReminder /> },
     { key: 'backup-scheduled-progress', order: 5, render: () => <ScheduledProgressBanner /> },
+    // D-372 : pièces conservées absentes ou endommagées trouvées à l'ouverture, avant tout autre bandeau.
+    { key: 'backup-files-to-check', order: 1, render: () => <FilesToCheckPanel /> },
   ],
 };
