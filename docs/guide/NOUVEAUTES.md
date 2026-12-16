@@ -23,6 +23,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - À la réouverture d'un espace protégé par mot de passe, seule la demande du mot de passe s'affiche, sans bandeau rouge.
 - Le formulaire d'un nouveau risque place le curseur dans le titre, comme celui d'une action.
 - La fenêtre se rouvre à la taille et à la place où vous l'avez laissée, agrandie si elle l'était.
+- Déplacer une colonne du tableau plusieurs fois de suite au clavier (Alt + Maj + flèche) ne perd plus d'appui.
+- Dans un sondage, ce que vous commencez à taper pendant l'enregistrement de la réponse précédente n'est plus effacé.
 
 ## 0.9.0
 

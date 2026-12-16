@@ -288,6 +288,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const uiFocus = useRef<{ selector: string; until: number } | null>(null);
   const dropColumn = useRef<(id: string, index: number) => void>(() => undefined);
   const visibleIds = [...(visibleBoard?.columns ?? [])].sort(compareFreeColumns).map((c) => c.id);
+  /**
+   * D-373 (recette Windows du 16/12/2026) : déplacements de colonne au clavier ou au menu mis en file. Un appui arrivé avant que
+   * le tableau ait relu le déplacement précédent se calculait sur l'ancien ordre et se perdait : chaque déplacement attend
+   * le tableau relu (`latest`, renseigné à chaque rendu) avant le suivant.
+   */
+  const columnMoves = useRef<{ queue: Promise<void>; latest: { ids: readonly string[]; busy: boolean; move: (id: string, delta: -1 | 1) => Promise<string | null> } | null }>({ queue: Promise.resolve(), latest: null });
   const columnDrag = useColumnDrag({ boardRef, visibleIds, viewKey: view.key, onDropAt: (id, index) => dropColumn.current(id, index) });
   // Projet clos ou archivé par un autre poste, repli en lecture seule, droit retiré : un renommage ou un ajout en tête ouvert se referme
   // (rien n'est écrit) au lieu de rester armé pour une réouverture ; le focus passe à un contrôle visible.
@@ -809,14 +815,40 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     if (movedId && opts.focus !== false) focusUi(headerSelector(movedId));
     return null;
   };
-  /** Déplace la colonne d'une place (menu ou clavier) ; au bord, une phrase le dit. */
-  const moveByKey = async (id: string, delta: -1 | 1) => {
+  /** Déplace la colonne d'une place (menu ou clavier) ; au bord, une phrase le dit. Calculé sur l'ordre affiché à jour. */
+  const moveNow = async (id: string, delta: -1 | 1): Promise<string | null> => {
     const target = neighbourPlacement(visibleIds, id, delta);
     if (!target) {
       setLive(delta < 0 ? NO_EDGE_LEFT : NO_EDGE_RIGHT);
-      return;
+      return null;
     }
-    await arrangeColumns({ kind: 'move', id, anchorId: target.anchorId, side: target.side });
+    return arrangeColumns({ kind: 'move', id, anchorId: target.anchorId, side: target.side });
+  };
+  columnMoves.current.latest = { ids: visibleIds, busy: arrangeBusy, move: moveNow };
+  /** Attend que le tableau ait relu l'ordre écrit (et que l'écran ne soit plus occupé), 5 s au plus. */
+  const settled = (before: readonly string[]) =>
+    new Promise<void>((resolve) => {
+      const until = Date.now() + 5_000;
+      const look = () => {
+        const l = columnMoves.current.latest;
+        const changed = !!l && (l.ids.length !== before.length || l.ids.some((x, i) => x !== before[i]));
+        if ((changed && !l.busy) || Date.now() > until) resolve();
+        else window.setTimeout(look, 16);
+      };
+      look();
+    });
+  const moveByKey = (id: string, delta: -1 | 1): Promise<void> => {
+    const run = async () => {
+      const l = columnMoves.current.latest;
+      if (!l) return;
+      const before = l.ids;
+      const failed = await l.move(id, delta);
+      // Déplacement écrit (et pas au bord) : le suivant attend l'ordre relu ; un échec ou le bord ne retient rien.
+      if (failed === null && l.ids.indexOf(id) !== (delta < 0 ? 0 : l.ids.length - 1)) await settled(before);
+    };
+    const next = columnMoves.current.queue.then(run, run);
+    columnMoves.current.queue = next.catch(() => undefined);
+    return next;
   };
   // Glisser une colonne : l'index est celui parmi les autres colonnes visibles ; déposée à sa place, rien n'est écrit.
   dropColumn.current = (id, index) => {
