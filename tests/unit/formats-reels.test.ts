@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { adapterFor } from '../../src/backend/modules/documents/adapters';
 import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
+import { estLibreOffice } from '../helpers/exigence-composants.mjs';
 
 /**
  * Dossier des modèles livrés avec LibreOffice : sous Linux, celui d'avant ; ailleurs (D-228), à côté du LibreOffice retenu
@@ -22,7 +23,9 @@ function modelesLibreOffice(): string {
   const saved = process.env[CONVERTER_ENV];
   delete process.env[CONVERTER_ENV];
   try {
-    const exe = locateConverter().path;
+    // D-373 : seul LibreOffice compte (Office du poste, `office:…`, n'a pas de modèles).
+    const found = locateConverter().path;
+    const exe = estLibreOffice(found) ? found : null;
     return exe ? join(dirname(dirname(realpathSync(exe))), 'share', 'template', 'common') : join(tmpdir(), 'pas-de-libreoffice');
   } finally {
     if (saved !== undefined) process.env[CONVERTER_ENV] = saved;

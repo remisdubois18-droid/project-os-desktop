@@ -159,6 +159,24 @@ Il s’affiche **en haut de chaque écran** de l’espace, sans prendre la main 
 comptes dont le rôle permet de voir la fraîcheur de la sauvegarde le voient (c’est le cas d’un rôle qui administre la
 sauvegarde). Il invite à brancher le support puis à ouvrir **Sauvegarde et restauration**.
 
+**Où garder une copie ? (sans programmation).** Juste après la création d’un espace, un cadre **Où garder une copie de
+cet espace ?** s’affiche en haut de l’écran. **Choisir le dossier de la copie…** puis le choix d’un dossier (clé USB,
+disque externe, lecteur réseau) suffisent : une sauvegarde programmée est réglée chaque vendredi à 12 h 00. Si vous avez
+coché **Se souvenir sur ce poste**, elle est protégée par le mot de passe de l’espace que vous venez de choisir (gardé
+dans le coffre de ce PC, comme tout mot de passe de programmation) ; si vous changez plus tard le mot de passe de
+l’espace, les copies gardent l’ancien. Sinon, ou si l’application a été relancée entre-temps, le cadre demande un mot de
+passe pour la copie. Le rythme
+et le dossier se changent ensuite dans **Sauvegarde et restauration**. **Plus tard** retire le cadre. Il ne bloque rien
+et disparaît aussi de lui-même dès qu’une sauvegarde chiffrée est faite à la main, ou 7 jours après la création.
+
+**Rappel « jamais sauvegardé » (sans programmation).** Un espace qui existe depuis au moins 7 jours, sans programmation
+ni sauvegarde chiffrée faite à la main, affiche en haut de chaque écran **Cet espace n’a jamais été sauvegardé.** Après
+une sauvegarde faite à la main sans programmation, le rappel devient **Dernière sauvegarde il y a N jours.** au-delà de
+30 jours. Trois boutons : **Sauvegarder maintenant** (ouvre la carte **Sauvegarder cet espace**), **Programmer** (ouvre
+la carte **Sauvegarde programmée**) et **Me le rappeler dans 30 jours**. Une sauvegarde chiffrée faite à la main
+l’éteint aussitôt ; un export ou l’instantané en clair ne comptent pas. Les réponses (**Plus tard**, report) sont
+propres à ce PC.
+
 ## Restaurer
 
 Depuis l’accueil (nouvelle installation) ou le rubrique **Sauvegarde et restauration** (partie **Paramètres**) : **Restaurer une sauvegarde…**,
