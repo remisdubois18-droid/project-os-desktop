@@ -12,7 +12,7 @@ import { gzipSync } from 'node:zlib';
 import { afterAll, describe, expect, it } from 'vitest';
 import { FREE_SOFTWARE_NOTICE, inspectFreeSoftwareNotice } from '../../scripts/check-package.mjs';
 import { LIBREOFFICE } from '../../scripts/prepare-libreoffice.mjs';
-import { LO_SOURCE_TARBALL, SOURCES_TIERCES, checkSourcesTierces, externalsFromDownloadList, index, readDownloadList, tarContentDigest } from '../../scripts/prepare-sources-tierces.mjs';
+import { CHROMIUM_VERSION, ELECTRON_VERSION, LO_SOURCE_TARBALL, SOURCES_TIERCES, checkSourcesTierces, externalsFromDownloadList, index, readDownloadList, tarContentDigest } from '../../scripts/prepare-sources-tierces.mjs';
 
 const scratch = mkdtempSync(join(tmpdir(), 'd360-'));
 afterAll(() => rmSync(scratch, { recursive: true, force: true }));
@@ -168,6 +168,21 @@ describe('avis des logiciels libres livré (LOGICIELS-LIBRES.txt)', () => {
     expect(notice).toContain('au même endroit, dans le dossier « sources-tierces »');
     expect(notice).toContain('pendant au moins trois ans');
     expect(notice).toContain('FFmpeg');
+  });
+
+  it('Electron livré (OPS-N03, chantier B8) : même version dans package.json, les sources de FFmpeg et l’avis', () => {
+    const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as { devDependencies?: Record<string, string>; dependencies?: Record<string, string> };
+    expect(pkg.devDependencies?.electron ?? pkg.dependencies?.electron).toBe(ELECTRON_VERSION);
+    expect(notice).toContain(`(version ${ELECTRON_VERSION})`);
+    expect(notice).toContain(`(Chromium ${CHROMIUM_VERSION})`);
+    const electronFiles = SOURCES_TIERCES.filter((s) => s.path.startsWith('electron/electron-v'));
+    expect(electronFiles.length).toBeGreaterThan(0);
+    for (const f of electronFiles) {
+      expect(f.path.startsWith(`electron/electron-v${ELECTRON_VERSION}/`)).toBe(true);
+      expect(f.url).toContain(`/electron/electron/v${ELECTRON_VERSION}/`);
+    }
+    // Correctifs publiés avec les sources : 5 pour Electron 44.13.0 (liste `.patches`) ; à relever à chaque montée.
+    expect(electronFiles.filter((f) => f.path.endsWith('.patch')).length).toBe(5);
   });
 
   it('contrôle du paquet : exigé sous Windows, au contenu exact du dépôt', () => {

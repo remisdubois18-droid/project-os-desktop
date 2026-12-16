@@ -10,7 +10,7 @@
  * `data.changed`, `workspace.changed`, `workspace.opening`, `ext.stop`, `ext.pause`, `ext.resume`, `node.fork`, `node.kill`.
  */
 import type { IsolationStatus } from '../../core/contracts/api/extensions';
-import type { WorkspaceInfo } from '../../core/contracts/entities';
+import type { AppBuild, WorkspaceInfo } from '../../core/contracts/entities';
 import type { MicrophoneState } from '../app/media-gate';
 import type { AppSettings } from '../app/settings';
 import type { NodeForkOptions } from '../util/node-process';
@@ -19,6 +19,8 @@ export interface BackendInit {
   settingsDir: string;
   appName: string;
   appVersion: string;
+  /** Construction d'où vient l'application (OPS-N01), lue par le principal ; `null` hors application construite. */
+  appBuild: AppBuild | null;
   platform: string;
   desktop: boolean;
   defaultWorkspacesDir: string;
