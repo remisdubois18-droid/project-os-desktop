@@ -9,7 +9,7 @@
  * Mandat D-288, suites-cr (D-310 Q6) : adresse électronique **facultative** d'un participant, reprise par le geste « Ajouter
  * les participants » de l'envoi du compte rendu. Aucune adresse n'est exigée.
  */
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { ATTENDANCES, PARTICIPANT_EMAIL_MAX, type Attendance, type MeetingDetail, type Participant } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -19,6 +19,8 @@ import { ATTENDANCE_LABELS, useRunner } from './common';
 
 export function Participants({ detail }: { detail: MeetingDetail }) {
   const [name, setName] = useState('');
+  const nameRef = useRef(name);
+  nameRef.current = name;
   const [role, setRole] = useState('');
   const [email, setEmail] = useState('');
   const [attendance, setAttendance] = useState<Attendance>('present');
@@ -27,8 +29,11 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    const r = await run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name, attendance, ...(role.trim() ? { role } : {}), ...(email.trim() ? { email: email.trim() } : {}) }));
-    if (r) {
+    const sent = name;
+    const r = await run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name: sent, attendance, ...(role.trim() ? { role } : {}), ...(email.trim() ? { email: email.trim() } : {}) }));
+    // Formulaire remis à zéro seulement si le nom n'a pas changé pendant l'envoi : le participant suivant, commencé avant
+    // la réponse, est gardé (recette Windows du 2026-12-16).
+    if (r && nameRef.current === sent) {
       setName('');
       setRole('');
       setEmail('');
