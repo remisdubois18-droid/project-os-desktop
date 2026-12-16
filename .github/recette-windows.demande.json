@@ -3,5 +3,5 @@
   "scope": "tout",
   "vitest_shards": 6,
   "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows (dépôt public depuis le 2026-12-15 : minutes Windows gratuites). Remettre à false après la recette.",
-  "demande": "2026-12-16, recette complète demandée par rémis : suite Vitest en 6 parts, parcours e2e sur les sources, installateur et parcours sur l'application installée."
+  "demande": "2026-12-16, seconde passe complète après corrections (essais en 6 parts, parcours sur les sources, installateur et parcours sur l'application installée)."
 }
