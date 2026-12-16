@@ -8,15 +8,15 @@
  * chemins de la liste relevée à l'ouverture peuvent être écrits ; jamais un autre fichier de l'espace.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, renameSync, unlinkSync, writeSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { chmodSync, closeSync, fstatSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, realpathSync, renameSync, unlinkSync, writeSync } from 'node:fs';
+import { dirname, isAbsolute, join, relative } from 'node:path';
 import type { FileToCheck, FileToCheckKind } from '../../../core/contracts/api/backup';
 import { BACKUP_MANIFEST_ENTRY } from '../../../core/backup/format';
 import { PosError } from '../../../core/contracts/errors';
 import type { Db } from '../../db/sqlite';
 import { openNoFollowSync, READ_NONBLOCK } from '../../util/bounded-file';
-import { makeWritable } from '../../util/files';
-import { checkFileOnDisk, damagedFilesOf, setDamagedFiles, type FileProblem } from '../../workspace/integrity';
+import { makeWritable, requireConfinedPath, TEMP_SUFFIX } from '../../util/files';
+import { checkFileOnDisk, damagedFilesOf, DOCUMENTS_FILES_PREFIX, documentsFolderOf, setDamagedFiles, type FileProblem } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { openArchiveSource, readManifestEntry } from './archive';
 
@@ -73,13 +73,23 @@ function labelOf(db: Db, p: FileProblem): Label {
   };
 }
 
+/**
+ * Liste relevée à l'ouverture, sans les documents si un dossier des documents a été réglé depuis sur ce poste (leur contrôle
+ * relève alors de ce dossier, et ils ne s'écrivent plus dans l'espace).
+ */
+const current = (db: Db): readonly FileProblem[] =>
+  documentsFolderOf(db) === null ? damagedFilesOf(db) : damagedFilesOf(db).filter((p) => !p.path.startsWith(DOCUMENTS_FILES_PREFIX));
+
+/** Versions immuables (documents, modèles) en lecture seule ; les autres pièces restent modifiables pour pouvoir être retirées (Windows). */
+const modeOf = (table: string): number => (table === 'document_versions' || table === 'document_template_versions' ? 0o444 : 0o644);
+
 const describe = (db: Db, p: FileProblem): FileToCheck => ({ path: p.path, kind: KIND_OF_TABLE[p.table] ?? 'other', problem: p.problem, ...labelOf(db, p) });
 
 /** Liste « Fichiers à vérifier » de l'espace ouvert : une ligne par chemin, dans l'ordre du relevé. */
 export function filesToCheck(db: Db): FileToCheck[] {
   const seen = new Set<string>();
   const out: FileToCheck[] = [];
-  for (const p of damagedFilesOf(db)) {
+  for (const p of current(db)) {
     if (seen.has(p.path)) continue;
     seen.add(p.path);
     out.push(describe(db, p));
@@ -93,11 +103,13 @@ class Staged {
   private fd: number;
   private readonly hash = createHash('sha256');
   size = 0;
-  constructor(target: string) {
-    this.path = join(dirname(target), `.pos-remplacement-${randomUUID()}.tmp`);
+  constructor(target: string, private readonly limit: number | null, private readonly onTooLong: () => PosError) {
+    this.path = join(dirname(target), `.remplacement-${randomUUID()}${TEMP_SUFFIX}`);
     this.fd = openSync(this.path, 'wx', 0o600);
   }
   write(chunk: Buffer): void {
+    // Plus long que la pièce attendue : arrêt immédiat, jamais un disque rempli par un fichier choisi par erreur.
+    if (this.limit !== null && this.size + chunk.length > this.limit) throw this.onTooLong();
     this.hash.update(chunk);
     let done = 0;
     while (done < chunk.length) done += writeSync(this.fd, chunk, done, chunk.length - done);
@@ -114,6 +126,11 @@ class Staged {
       try { closeSync(this.fd); } catch { /* déjà fermé */ }
       this.fd = -1;
     }
+    try {
+      chmodSync(this.path, 0o600);
+    } catch {
+      /* absent */
+    }
     try { unlinkSync(this.path); } catch { /* absent */ }
   }
 }
@@ -127,26 +144,6 @@ const notTheSameFile = (title: string, from: 'file' | 'backup') =>
       : `Le fichier choisi n’est pas la pièce « ${title} » telle qu’elle a été enregistrée : son empreinte ou sa taille diffère. Rien n’a été remplacé.`,
     { mismatch: true },
   );
-
-/** Aucun dossier du chemin de la cible ne doit être un lien : le remplacement n'écrit jamais à travers un lien. */
-function refuseLinkInParents(directory: string, relative: string): void {
-  let path = directory;
-  const segments = relative.split('/');
-  for (const segment of segments.slice(0, -1)) {
-    path = join(path, segment);
-    let link = false;
-    try {
-      const st = lstatSync(path);
-      link = st.isSymbolicLink();
-      if (!link && !st.isDirectory()) throw new PosError('VALIDATION', `Un élément qui n’est pas un dossier a pris la place du dossier « ${segment} » : retirez-le, puis réessayez. Rien n’a été remplacé.`, { path: relative });
-    } catch (e) {
-      if (PosError.is(e)) throw e;
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return;
-      throw e;
-    }
-    if (link) throw new PosError('VALIDATION', `Un lien a pris la place du dossier « ${segment} » : Project OS ne le suit pas. Retirez-le, puis réessayez. Rien n’a été remplacé.`, { path: relative });
-  }
-}
 
 export interface ReplaceInput {
   path: string;
@@ -163,33 +160,41 @@ export interface ReplaceInput {
 export async function replaceDamagedFile(session: WorkspaceSession, input: ReplaceInput): Promise<{ replaced: FileToCheck; remaining: FileToCheck[] }> {
   const db = session.db;
   const directory = session.info.directory;
-  const entries = damagedFilesOf(db).filter((p) => p.path === input.path);
+  const entries = current(db).filter((p) => p.path === input.path);
   const expected = entries[0];
   if (!expected) throw new PosError('NOT_FOUND', 'Cette pièce n’est pas dans la liste des fichiers à vérifier : rien n’a été remplacé.', { path: input.path });
   const label = describe(db, expected);
-  // Cible dans le dossier de l'espace, chemin relu de la base (déjà validé par le relevé : `files/…`, sans « .. »).
+  // Cible dans le dossier de l'espace, chemin relu de la base (déjà validé par le relevé : `files/…`, sans « .. » ni « : »).
   const target = join(directory, ...expected.path.split('/'));
-  refuseLinkInParents(directory, expected.path);
   try {
     if (lstatSync(target).isDirectory()) throw new PosError('VALIDATION', `Un dossier a pris la place de la pièce « ${label.title} » : retirez-le, puis réessayez. Rien n’a été remplacé.`, { path: expected.path });
   } catch (e) {
     if (PosError.is(e)) throw e;
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
   }
+  const sizes = new Set(entries.map((e) => e.size));
+  const limit = sizes.size === 1 && entries[0]!.size !== null ? entries[0]!.size : null;
+  const tooLong = () => notTheSameFile(label.title, input.from);
+  // Ancêtres et racine contrôlés avant toute création (fonction commune : aucun lien ni jonction dans l'espace).
+  const probe = join(dirname(target), `.remplacement${TEMP_SUFFIX}`);
+  requireConfinedPath(probe, directory);
   mkdirSync(dirname(target), { recursive: true });
-  const staged = new Staged(target);
+  requireConfinedPath(probe, directory);
+  const staged = new Staged(target, limit, tooLong);
   try {
-    if (input.from === 'file') await copyFromFile(input.source, staged);
-    else if (!(await copyFromBackup(input, expected, staged))) throw notTheSameFile(label.title, 'backup');
+    if (input.from === 'file') await copyFromFile(input.source, staged, limit, tooLong);
+    else if (!(await copyFromBackup(input, expected, staged, limit, tooLong))) throw notTheSameFile(label.title, 'backup');
     const sha256 = staged.finish();
     const same = entries.every((e) => (e.size === null || e.size === staged.size) && (e.sha256 === null || e.sha256 === sha256));
     if (!same) throw notTheSameFile(label.title, input.from);
-    chmodSync(staged.path, 0o444);
-    // Ancienne pièce (modifiée, ou lien qui ne sera jamais suivi) retirée, puis la copie conforme prend sa place.
+    // Juste avant de poser : le dossier réel est toujours sous le dossier réel de l'espace (course avec un lien posé entre-temps).
+    requireConfinedPath(staged.path, directory);
+    const realRoot = realpathSync(directory);
+    const rel = relative(realRoot, realpathSync(dirname(target)));
+    if (rel.startsWith('..') || isAbsolute(rel)) throw new PosError('VALIDATION', 'Le dossier de la pièce sort de l’espace : rien n’a été remplacé.', { path: expected.path });
+    // Ancienne pièce rendue modifiable (Windows refuse de remplacer un fichier en lecture seule), puis remplacée d'un geste.
     try {
-      const st = lstatSync(target);
-      if (!st.isSymbolicLink()) makeWritable(target);
-      unlinkSync(target);
+      if (!lstatSync(target).isSymbolicLink()) makeWritable(target);
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
     }
@@ -197,6 +202,11 @@ export async function replaceDamagedFile(session: WorkspaceSession, input: Repla
   } catch (e) {
     staged.discard();
     throw e;
+  }
+  try {
+    chmodSync(target, modeOf(expected.table));
+  } catch {
+    /* droits : sans effet sur le contrôle d'empreinte ci-dessous */
   }
   // Contrôle après coup, comme à l'ouverture : la pièce ne sort de la liste que si elle est désormais conforme.
   const still = entries.some((e) => checkFileOnDisk(directory, e) !== null);
@@ -219,7 +229,7 @@ export async function replaceDamagedFile(session: WorkspaceSession, input: Repla
 }
 
 /** Copie d'un fichier choisi, sans suivre de lien. */
-async function copyFromFile(source: string, staged: Staged): Promise<void> {
+async function copyFromFile(source: string, staged: Staged, limit: number | null, tooLong: () => PosError): Promise<void> {
   let fd: number;
   try {
     fd = openNoFollowSync(source, READ_NONBLOCK);
@@ -228,6 +238,7 @@ async function copyFromFile(source: string, staged: Staged): Promise<void> {
     throw new PosError('NOT_FOUND', 'Le fichier choisi est introuvable ou illisible : rien n’a été remplacé.', { code: (e as NodeJS.ErrnoException).code ?? null });
   }
   try {
+    if (limit !== null && fstatSync(fd).size !== limit) throw tooLong();
     const buffer = Buffer.allocUnsafe(1024 * 1024);
     for (;;) {
       const n = readSync(fd, buffer, 0, buffer.length, null);
@@ -243,7 +254,7 @@ async function copyFromFile(source: string, staged: Staged): Promise<void> {
  * Extraction d'une seule pièce d'une sauvegarde : l'entrée du même chemin, sinon une entrée dont le manifeste annonce la même
  * empreinte (pièce renommée entre-temps). `false` : aucune entrée candidate.
  */
-async function copyFromBackup(input: ReplaceInput, expected: FileProblem, staged: Staged): Promise<boolean> {
+async function copyFromBackup(input: ReplaceInput, expected: FileProblem, staged: Staged, limit: number | null, tooLong: () => PosError): Promise<boolean> {
   const opened = await openArchiveSource(input.source, {
     ...(input.password !== undefined ? { password: input.password } : {}),
     ...(input.resolveKey ? { resolveKey: input.resolveKey } : {}),
@@ -253,6 +264,7 @@ async function copyFromBackup(input: ReplaceInput, expected: FileProblem, staged
     const declared = manifest.entries.find((e) => e.path === expected.path) ?? (expected.sha256 ? manifest.entries.find((e) => e.sha256 === expected.sha256 && e.path !== BACKUP_MANIFEST_ENTRY) : undefined);
     const entry = declared ? opened.reader.find(declared.path) : undefined;
     if (!entry) return false;
+    if (limit !== null && entry.size !== limit) throw tooLong();
     await opened.reader.readEntry(entry, (chunk) => staged.write(chunk));
     return true;
   } finally {

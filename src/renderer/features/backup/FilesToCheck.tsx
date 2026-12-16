@@ -25,7 +25,7 @@ const KIND_LABEL: Record<FileToCheck['kind'], string> = {
   other: 'Fichier',
 };
 
-export const problemLabel = (p: FileToCheck['problem']): string => (p === 'missing' ? 'pièce absente' : 'pièce endommagée');
+export const problemLabel = (p: FileToCheck['problem']): string => (p === 'missing' ? 'pièce absente' : p === 'unreadable' ? 'pièce illisible (accès refusé ou fichier retenu par un autre programme)' : 'pièce endommagée');
 
 /** Nom lisible d'une pièce : genre, référence, titre, version, projet. */
 export function pieceName(f: FileToCheck): string {
@@ -100,9 +100,12 @@ export function FilesToCheckPanel() {
       <h2 id="files-to-check-title">Fichiers à vérifier</h2>
       <p>
         L’espace est ouvert, mais {list.length === 1 ? 'une pièce conservée ne correspond plus' : `${list.length} pièces conservées ne correspondent plus`} à ce qui
-        a été enregistré (fichier absent, modifié ou mis en quarantaine par un antivirus). Le reste de votre travail est intact.
-        Une pièce signalée ne s’ouvre pas tant qu’elle n’est pas remplacée : depuis une sauvegarde, ou par une copie du fichier.
-        D’ici là, la sauvegarde de l’espace est refusée, pour ne jamais enregistrer une pièce abîmée comme bonne.
+        a été enregistré (fichier absent, modifié, illisible ou mis en quarantaine par un antivirus). Le reste de votre travail est
+        intact. Remplacez chaque pièce depuis une sauvegarde, ou par une copie du fichier d’origine : elle n’est acceptée que si
+        son empreinte est exactement celle enregistrée.
+        {list.some((f) => f.kind !== 'card' && f.kind !== 'meeting')
+          ? ' D’ici là, un document, modèle, enregistrement, fichier importé ou extension signalé ne s’ouvre pas, et la sauvegarde de l’espace est refusée, pour ne jamais enregistrer une pièce abîmée comme bonne.'
+          : ''}
       </p>
       <ul className="files-to-check-list">
         {list.map((f) => (

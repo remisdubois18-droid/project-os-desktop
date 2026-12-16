@@ -566,12 +566,15 @@ export interface AuditIntegrity {
 /** Genre d'une pièce de « Fichiers à vérifier » (D-372). */
 export type FileToCheckKind = 'document' | 'template' | 'recording' | 'import' | 'extension' | 'card' | 'meeting' | 'other';
 
-/** Pièce conservée trouvée absente (`missing`) ou modifiée (`altered`, `link`, `not_file`) à l'ouverture de l'espace (D-372). */
+/**
+ * Pièce conservée trouvée absente (`missing`), modifiée (`altered`, `link`, `not_file`) ou illisible (`unreadable` : accès
+ * refusé, fichier retenu par un antivirus) à l'ouverture de l'espace (D-372).
+ */
 export interface FileToCheck {
   /** Chemin relatif dans l'espace : identifiant de la pièce pour `backup.replaceDamagedFile`, jamais montré tel quel. */
   path: string;
   kind: FileToCheckKind;
-  problem: 'missing' | 'altered' | 'link' | 'not_file';
+  problem: 'missing' | 'altered' | 'link' | 'not_file' | 'unreadable';
   /** Titre du document, nom du modèle ou nom du fichier. */
   title: string;
   project: string | null;
