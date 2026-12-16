@@ -84,6 +84,8 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   // Relance : comme KeePass, le mot de passe est redemandé ; cette fois la case est cochée.
   ({ app, page } = await launch(autre));
   await expect(page.locator('[data-workspace-key-prompt]')).toBeVisible();
+  // D-373 : la demande du mot de passe est le cas normal, sans bandeau d'échec de réouverture.
+  await expect(page.getByText('Le dernier espace utilisé n’a pas pu être rouvert.')).toHaveCount(0);
   await page.locator('[data-workspace-key-prompt]').getByLabel('Mot de passe de l’espace').fill('second-mot-de-passe');
   await page.locator('[data-workspace-key-prompt]').getByLabel('Se souvenir sur ce poste').check();
   await page.locator('[data-workspace-key-prompt]').getByRole('button', { name: 'Ouvrir l’espace' }).click();
