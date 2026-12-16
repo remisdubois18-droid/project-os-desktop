@@ -8,6 +8,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Nouvelle apparence, plus claire et plus moderne : barres claires, police Inter, cartes et boutons plus légers, Kanban
+  plus lisible (responsable et échéance en pastilles, boutons « Étiquettes » et « Archiver » visibles au survol), thème
+  sombre revu.
 - Un document (ou une autre pièce conservée) abîmé ou disparu n'empêche plus d'ouvrir l'espace : un panneau « Fichiers à
   vérifier » le nomme, et vous pouvez le remplacer depuis une sauvegarde ou par une copie du fichier d'origine.
 - Le numéro de version, l'empreinte de la construction et sa date sont affichés dans « Aide > À propos » et dans le
