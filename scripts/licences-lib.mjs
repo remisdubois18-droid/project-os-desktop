@@ -12,7 +12,16 @@ export const PERMISSIVE = new Set(['MIT', 'MIT-0', 'Apache-2.0', 'BSD-2-Clause',
 // `sherpa-onnx-node` (R-34) n'est pas regroupé : chargé à l'exécution par le processus de travail de la transcription
 // locale (`createRequire` depuis resources/engine/node_modules) — listé ici car distribué et à inventaire de licences.
 // `better-sqlite3-multiple-ciphers` (D-315, MIT) : JavaScript regroupé, binaire N-API précompilé livré dans resources/sqlite/.
-export const SHIPPED = ['electron', 'better-sqlite3-multiple-ciphers', 'react', 'react-dom', 'scheduler', 'zod', 'lucide-react', 'node-diff3', 'imapflow', 'sherpa-onnx-node', 'pdfjs-dist', 'echarts', '@svar-ui/react-gantt', 'lexical', '@lexical/rich-text', '@lexical/list', '@lexical/history', '@xyflow/react', '@dagrejs/dagre'];
+export const SHIPPED = ['electron', 'better-sqlite3-multiple-ciphers', 'react', 'react-dom', 'scheduler', 'zod', 'lucide-react', 'node-diff3', 'imapflow', 'sherpa-onnx-node', 'pdfjs-dist', 'echarts', '@svar-ui/react-gantt', 'lexical', '@lexical/rich-text', '@lexical/list', '@lexical/history', '@xyflow/react', '@dagrejs/dagre', '@fontsource-variable/inter'];
+// Police de l'interface (refonte visuelle, D-374) : Inter, sous licence SIL Open Font License 1.1. Licence propre aux
+// polices : redistribution permise avec le logiciel, texte de licence joint (fichier d'avis tiers) ; seule restriction, ne
+// pas vendre la police seule ni réutiliser son nom pour une version modifiée. Reconnue pour ce seul paquet, jamais ajoutée
+// à PERMISSIVE.
+export const FONT_OFL = new Set(['@fontsource-variable/inter']);
+/** Licence acceptée pour un composant distribué : permissive, ou OFL-1.1 pour une police de `FONT_OFL`. */
+export function licenceAcceptee(name, license) {
+  return isPermissive(license) || (FONT_OFL.has(name) && license === 'OFL-1.1');
+}
 export const RUNTIME_ONLY = new Set(['electron']);
 // Dépendance facultative installée mais jamais regroupée ni livrée (SCR-E5c, demande 2 de E5a) : `@napi-rs/canvas`
 // (binaires natifs) ne sert à pdf.js que sous Node ; le rendu de l'interface utilise le canvas du navigateur. Exclue

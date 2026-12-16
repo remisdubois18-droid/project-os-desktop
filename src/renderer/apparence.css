@@ -1,0 +1,274 @@
+/*
+ * Apparence moderne (refonte visuelle, D-374) : direction « clair et aéré » choisie sur maquettes. Feuille neuve, chargée
+ * après styles.css et accessibilite.css : les feuilles antérieures à 990da057 ne changent pas (garde du thème clair), cette
+ * feuille les recouvre.
+ *
+ * - Jetons : `html:root` (clair) puis `html:root[data-theme='dark']` (sombre). Le bloc clair l'emporte sur le `:root` de
+ *   styles.css mais pas sur son bloc sombre ; le bloc sombre l'emporte sur les deux. Tout jeton de ce bloc clair est donc
+ *   redéfini dans ce bloc sombre (contrôlé par tests/unit-web/ui-sombre-couleurs.test.ts, avec les contrastes AA).
+ * - Règles : préfixées par `html` pour passer devant les feuilles des écrans chargés à la demande, quel que soit l'ordre
+ *   de chargement. Aucune couleur écrite en dur hors des deux blocs de jetons.
+ * - Police : Inter (OFL-1.1), importée dans main.tsx ; repli Segoe UI.
+ */
+html:root {
+  --font-ui: 'Inter Variable', 'Segoe UI Variable Text', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #f1f2f4;
+  --border: #e4e6eb;
+  --border-strong: #838995;
+  --text: #16181d;
+  --text-2: #4a4f5a;
+  --muted: #5f6470;
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --primary-soft: #eef0fe;
+  --focus: #4f46e5;
+  --info: #4f46e5;
+  --info-soft: #eef0fe;
+  --info-border: #c7cbf6;
+  --info-text: #312e81;
+  --row-hover: #f7f7fb;
+  --timeline-todo: #5b55d6;
+  --chart-planned: #4f46e5;
+  --chart-progress: #4f46e5;
+  --chart-grid: #eceef1;
+  --chart-border: #e4e6eb;
+  --radius: 10px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.05);
+  --shadow-lg: 0 16px 40px rgba(16, 24, 40, 0.16);
+  --shadow-pop: 0 10px 28px rgba(16, 24, 40, 0.14);
+  /* Barre de gauche et barre du haut claires. */
+  --sidebar-bg: #fbfbfc;
+  --sidebar-text: #1f2329;
+  --sidebar-subtext: #4a4f5a;
+  --sidebar-muted: #636877;
+  --sidebar-hover: #eef0f3;
+  --sidebar-active: #e8e9fd;
+  --sidebar-active-text: #3730a3;
+  --sidebar-accent: #4f46e5;
+  --sidebar-border: #e4e6eb;
+  --sidebar-link: #4338ca;
+  --sidebar-focus: #4f46e5;
+  --topbar-bg: #ffffff;
+  --topbar-text: #16181d;
+  --topbar-muted: #4a4f5a;
+  --topbar-border: #e8e9ee;
+  --topbar-hover: #f1f2f4;
+  --topbar-active: #eef0fe;
+  --topbar-active-text: #3730a3;
+  /* Surfaces : cartes sans bordure dure, boutons légers. */
+  --line: #eceef1;
+  --card-border: #e8e9ee;
+  --card-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.05);
+  --card-shadow-hover: 0 6px 18px rgba(16, 24, 40, 0.1);
+  --btn-border: #d7dae0;
+  --btn-border-hover: #c0c5ce;
+  --btn-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --btn-primary-shadow: 0 1px 2px rgba(79, 70, 229, 0.25);
+  --column-bg: #f1f2f4;
+  --row-weekend: #eef0f3;
+  --ref-bg: #eef0fe;
+  --ref-text: #3f37c9;
+  --radius-lg: 14px;
+  --radius-btn: 9px;
+}
+
+html:root[data-theme='dark'] {
+  --bg: #0f1014;
+  --surface: #17181d;
+  --surface-2: #212228;
+  --border: #2c2e36;
+  --border-strong: #80838f;
+  --text: #ececf1;
+  --text-2: #c3c5cd;
+  --muted: #9da0ad;
+  --primary: #8b93f8;
+  --primary-hover: #a5b4fc;
+  --primary-soft: #24254a;
+  --focus: #8b93f8;
+  --info: #8b93f8;
+  --info-soft: #24254a;
+  --info-border: #3f418a;
+  --info-text: #c7d2fe;
+  --row-hover: #1c1d23;
+  --timeline-todo: #8b93f8;
+  --chart-planned: #8b93f8;
+  --chart-progress: #8b93f8;
+  --chart-grid: #2a2b33;
+  --chart-border: #2c2e36;
+  --on-accent: #0f1014;
+  --accent: #8b93f8;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.5);
+  --shadow-pop: 0 10px 28px rgba(0, 0, 0, 0.45);
+  --sidebar-bg: #121318;
+  --sidebar-text: #ececf1;
+  --sidebar-subtext: #c3c5cd;
+  --sidebar-muted: #8f92a1;
+  --sidebar-hover: #1d1e25;
+  --sidebar-active: #24254a;
+  --sidebar-active-text: #c7d2fe;
+  --sidebar-accent: #8b93f8;
+  --sidebar-border: #24252c;
+  --sidebar-link: #a5b4fc;
+  --sidebar-focus: #a5b4fc;
+  --topbar-bg: #121318;
+  --topbar-text: #ececf1;
+  --topbar-muted: #b4b7c2;
+  --topbar-border: #1f2027;
+  --topbar-hover: #1d1e25;
+  --topbar-active: #24254a;
+  --topbar-active-text: #c7d2fe;
+  --line: #24252c;
+  --card-border: #26272f;
+  --card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --card-shadow-hover: 0 6px 18px rgba(0, 0, 0, 0.45);
+  --btn-border: #34363f;
+  --btn-border-hover: #474a55;
+  --btn-shadow: none;
+  --btn-primary-shadow: none;
+  --column-bg: #131418;
+  --row-weekend: #1d1e24;
+  --ref-bg: #24254a;
+  --ref-text: #c7d2fe;
+}
+
+/* ---------- Texte ---------- */
+html:root { font-family: var(--font-ui); -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11'; }
+html h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
+html h2 { font-weight: 650; letter-spacing: -0.01em; }
+html .page { padding: 28px 36px 40px; }
+html .page-header { margin-bottom: 20px; align-items: center; }
+
+/* ---------- Barre du haut (cinq parties) ---------- */
+html .spaces-bar { background: var(--topbar-bg); color: var(--topbar-text); border-bottom: 1px solid var(--topbar-border); padding: 8px 16px; }
+html .space-tab { color: var(--topbar-muted); font-weight: 560; border-radius: 999px; padding: 7px 16px; }
+html .space-tab:hover { background: var(--topbar-hover); color: var(--topbar-text); }
+html .space-tab.active { background: var(--topbar-active); color: var(--topbar-active-text); box-shadow: none; }
+
+/* Bouton « Rappels » rangé à droite de la barre du haut (constat UI-N06) : il ne défile plus avec la page et ne prend plus
+   une ligne au-dessus de chaque écran. En petite fenêtre (barre de gauche repliée), il reste à sa place d'avant. */
+@media (min-width: 721px) {
+  html .reminders { position: fixed; top: 10px; right: 16px; z-index: 40; margin: 0; }
+  html .spaces-bar { padding-right: 150px; }
+}
+html .reminders-button { border-radius: 999px; }
+
+/* ---------- Barre de gauche ---------- */
+html .sidebar { border-right: 1px solid var(--sidebar-border); padding: 14px 10px; }
+html .sidebar-ws { border-bottom: none; padding-bottom: 10px; }
+html .sidebar-ws-label { font-size: 0.72rem; font-weight: 650; letter-spacing: 0.08em; }
+html .sidebar-ws-name { font-weight: 700; }
+html .sidebar-link { text-decoration: none; font-weight: 560; font-size: 0.86rem; justify-self: start; text-align: left; }
+html .sidebar-link:hover { text-decoration: underline; }
+html .project-menu-head { padding-bottom: 12px; }
+html .nav-item, html .nav-sub { border-radius: 8px; padding-top: 7px; padding-bottom: 7px; }
+html .nav-item { font-weight: 520; }
+html .nav-item.active, html .nav-sub.active { background: var(--sidebar-active); color: var(--sidebar-active-text); box-shadow: none; font-weight: 620; }
+
+/* ---------- Boutons et champs ---------- */
+html .btn { border-radius: var(--radius-btn); font-weight: 580; border-color: var(--btn-border); box-shadow: var(--btn-shadow); }
+html .btn:hover:not(:disabled) { border-color: var(--btn-border-hover); }
+html .btn-primary { border-color: var(--primary); box-shadow: var(--btn-primary-shadow); }
+html .btn-primary:hover:not(:disabled) { border-color: var(--primary-hover); }
+html .btn-ghost { border-color: transparent; box-shadow: none; }
+html .btn-danger { border-color: var(--danger-border-strong); }
+html .btn-sm { border-radius: calc(var(--radius-btn) - 2px); }
+html input:not([type='checkbox']):not([type='radio']):not([type='range']), html select, html textarea { border-radius: var(--radius-btn); padding-top: 7px; padding-bottom: 7px; }
+html input:focus-visible, html select:focus-visible, html textarea:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
+@media (prefers-reduced-motion: reduce) { html .kanban-card { transition: none; } }
+
+/* ---------- Surfaces ---------- */
+html .card, html .cockpit-card, html .project-card, html .sheet, html .timeline-scroll, html .table-wrap, html .opening-card, html .method-choice { border-radius: var(--radius-lg); border-color: var(--card-border); box-shadow: var(--card-shadow); }
+html .cockpit-card { padding: 18px 20px; }
+html .cockpit-card h2 { font-size: 0.95rem; }
+/* Repère d'alerte à gauche, sans bordure épaisse : un trait intérieur. */
+html .cockpit-danger { border-left-width: 1px; box-shadow: var(--card-shadow), inset 3px 0 0 var(--danger); }
+html .cockpit-warning { border-left-width: 1px; box-shadow: var(--card-shadow), inset 3px 0 0 var(--warning-accent); }
+html .cockpit-count, html .kanban-col-header .count { background: var(--surface-2); font-weight: 650; }
+html .progress { height: 8px; border-color: transparent; }
+html .progress-bar { background: var(--primary); border-radius: 999px; }
+html .badge { padding: 1px 9px; font-weight: 560; font-size: 0.8rem; }
+html .ref { background: var(--ref-bg); color: var(--ref-text); border-radius: 6px; padding: 1px 6px; font-size: max(0.78em, 11px); font-weight: 600; }
+html .table th { background: var(--surface); color: var(--muted); font-size: 0.78rem; letter-spacing: 0.03em; font-weight: 650; }
+html .table th, html .table td { padding: 10px 14px; border-bottom-color: var(--line); }
+html .modal { border-radius: 16px; }
+html .toast { border-radius: 12px; }
+html .tabs { border-bottom-color: var(--line); }
+html .tab { border-bottom-width: 2px; }
+html .empty { border-radius: var(--radius-lg); border-color: var(--btn-border); }
+
+/* ---------- Kanban : cartes aérées, informations en pastilles, gestes au survol ---------- */
+html .kanban { gap: 14px; grid-auto-columns: minmax(min(240px, 100%), 1fr); }
+html .kanban-col { background: var(--column-bg); border-radius: var(--radius-lg); padding: 12px; }
+html .kanban-col-header { align-items: center; font-size: 0.9rem; }
+html .kanban-col-header .count { background: var(--surface); color: var(--text-2); }
+html .kanban-col-header .btn { border-color: transparent; background: transparent; box-shadow: none; color: var(--text-2); padding: 3px 8px; font-size: 0.82rem; }
+html .kanban-col-header .btn:hover:not(:disabled) { background: var(--surface); }
+html .kanban-cards { gap: 10px; }
+html .kanban-card { position: relative; border-radius: 12px; border-color: var(--card-border); box-shadow: var(--card-shadow); padding: 12px 14px; transition: box-shadow 0.15s; }
+html .kanban-card:hover { box-shadow: var(--card-shadow-hover); }
+html .kanban-card.is-overdue { border-left: 1px solid var(--card-border); box-shadow: var(--card-shadow), inset 3px 0 0 var(--danger); }
+html .kanban-card-title { font-weight: 620; line-height: 1.35; margin-top: 4px; }
+html .kanban-card-meta { gap: 6px; margin-top: 10px; }
+html .kanban-card-meta > span:not(.badge):not(.kanban-card-step):not(.prio-haute):not([class*='module-cell']) { background: var(--surface-2); border-radius: 999px; padding: 1px 8px; font-size: 0.78rem; color: var(--text-2); }
+html .kanban-card-meta > .prio-haute { background: var(--danger-soft); color: var(--danger); border-radius: 999px; padding: 1px 8px; font-size: 0.78rem; }
+/* Redites cachées à l'œil mais lues : le statut est celui de la colonne, la priorité « normale » ou « basse » est le cas courant. */
+html .kanban-card-step, html .kanban-card-meta > .prio-normale, html .kanban-card-meta > .prio-basse { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+/* Étiquettes et Archiver : petits boutons discrets alignés à droite, sous la carte (jamais par-dessus le titre). */
+html .kanban-card-labels { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; }
+html .kanban-card-actions { display: flex; gap: 2px; margin-left: auto; }
+html .kanban-card-actions .btn, html .kanban-card-actions .link-button { border-color: transparent; box-shadow: none; background: transparent; color: var(--muted); padding: 2px 6px; font-size: 0.76rem; font-weight: 560; border-radius: 6px; }
+html .kanban-card-actions .btn:hover:not(:disabled), html .kanban-card-actions .link-button:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
+
+/* ---------- Planning (frise) ---------- */
+html .timeline-header { background: var(--surface); }
+html .timeline-row { border-bottom-color: var(--line); min-height: 40px; }
+html .timeline-track { height: 40px; }
+html .timeline-bar { top: 8px; height: 24px; line-height: 24px; border-radius: 8px; font-weight: 560; padding: 0 10px; }
+html .timeline-today { background: var(--primary); opacity: 0.9; }
+
+/* ---------- Calendrier ---------- */
+html .calendar-grid { border-collapse: separate; border-spacing: 0; border: 1px solid var(--card-border); border-radius: var(--radius-lg); overflow: hidden; box-shadow: var(--card-shadow); }
+html .calendar-grid th { background: var(--surface); color: var(--muted); border: none; border-bottom: 1px solid var(--line); font-weight: 650; }
+html .calendar-grid td { border: none; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+html .calendar-chip { border-radius: 6px; padding: 2px 6px; }
+
+/* ---------- Phases ---------- */
+html .phase-step { border-color: var(--card-border); }
+
+/* ---------- Mouvement discret (« dynamique sans en faire trop ») : position seulement, jamais couleur ni opacité, pour
+   que les contrastes mesurés juste après un changement de thème restent justes. Coupé si le système le demande. ---------- */
+@keyframes apparence-entree { from { transform: translateY(6px); } to { transform: none; } }
+html main.content > .page, html main.content > .app-content > .page { animation: apparence-entree 0.18s ease-out; }
+html .project-card, html .cockpit-card { transition: transform 0.15s ease-out, box-shadow 0.15s ease-out; }
+html .project-card:hover { transform: translateY(-2px); box-shadow: var(--card-shadow-hover); }
+html .btn:active:not(:disabled) { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) {
+  html main.content > .page, html main.content > .app-content > .page { animation: none; }
+  html .project-card, html .cockpit-card, html .kanban-card { transition: none; }
+  html .project-card:hover, html .btn:active:not(:disabled) { transform: none; }
+}
+
+/* Kanban : la ligne « Vos colonnes… » et « Déplacer une carte change son statut » sur une seule ligne. */
+html .kanban-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 24px; margin-bottom: 4px; }
+html .kanban-mode > p { flex-basis: 100%; }
+
+/* Fenêtres : fond légèrement flouté derrière. */
+html .modal-backdrop { backdrop-filter: blur(2px); }
+html .modal-header { padding: 18px 22px; }
+html .modal-footer { padding: 14px 22px; }
+
+/* Cadre « Où garder une copie ? » et bandeaux de sauvegarde (B5) : alignés sur la page, champs à largeur lisible. */
+html .card.backup-offer { margin: 20px 36px 0; max-width: 820px; }
+html .card.backup-offer h2 { margin-top: 0; }
+html .card.backup-offer input[type='password'],
+html .card.backup-offer input[type='text'] { max-width: 440px; }
+html .backup-fresh-banner,
+html .backup-unscheduled-banner { margin: 16px 36px 0; border-radius: var(--radius); }
+@media (max-width: 720px) {
+  html .card.backup-offer,
+  html .backup-fresh-banner,
+  html .backup-unscheduled-banner { margin: 12px 12px 0; }
+}

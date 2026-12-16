@@ -31,6 +31,7 @@ import { projectWritable } from '../../../../core/domain/project-writable';
 import { workParts, type WorkCalendar } from '../../../../core/domain/workdays';
 import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { useThemeName } from '../../../shell/use-theme-name';
 import { callIfAllowed, decisionFor } from '../../../components/permissions';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
@@ -351,6 +352,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const busy0 = () => busyRef.current;
   const live = useRef({ model, can, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0 });
   live.current = { model, can, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0 };
+  // SVAR dessine le quadrillage d'après la couleur de bordure lue au montage : le remonter quand le thème change.
+  const themeName = useThemeName();
   const init = useCallback((api: IApi) => {
     api.intercept('update-task', (ev: { id: string | number; task: Partial<ITask>; diff?: number; inProgress?: boolean }) => {
       if (ev.inProgress) return false;
@@ -754,6 +757,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             {readonly ? readOnlySentence : M.GANTT_CHART_HINT} {M.REF_LEGEND} {M.PROGRESS_LEGEND}
           </p>
           <Gantt
+            key={themeName}
             tasks={tasks}
             links={svarLinks}
             scales={scales}

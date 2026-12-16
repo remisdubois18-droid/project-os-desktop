@@ -5,7 +5,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { isPermissive, shippedClosure } from './licences-lib.mjs';
+import { isPermissive, licenceAcceptee, shippedClosure } from './licences-lib.mjs';
 import { inspectAccessComponent, inspectJavaComponent, inspectOdbComponent, inspectSheetjsComponent } from './check-package.mjs';
 import { prepareSheetjs } from './sheetjs/prepare.mjs';
 import { oneManifestPins } from './one-manifest-pins.mjs';
@@ -67,7 +67,7 @@ const shown = new Set();
 for (const e of shippedClosure()) {
   const [, p] = e;
   const key = `${p.name}@${p.version}`;
-  const ok = p.dir !== null && isPermissive(p.license);
+  const ok = p.dir !== null && licenceAcceptee(p.name, p.license);
   if (!ok) failed = true;
   if (shown.has(key) && ok) continue;
   shown.add(key);
