@@ -2,7 +2,7 @@ name: Vérifications automatiques
 
 # QA-02 / SEC-06 (audit du 2026-12-11), décision D-325 ; QA-N02 (audit du 2026-12-16, chantier B7, D-365).
 # - Chaque PR vers main et chaque push sur main : contrôles (types, frontières, npm audit, licences), tests unitaires
-#   (tests/unit + tests/unit-web) PUIS la suite Vitest complète (unitaires + intégration) en 4 parts parallèles.
+#   (tests/unit + tests/unit-web) ET, en parallèle, la suite Vitest complète (unitaires + intégration) en 4 parts parallèles.
 #   Linux ; dépôt public depuis le 2026-12-15 : minutes gratuites. Un échec bloque la fusion dès que la règle de protection
 #   de main exige ces statuts (réglage GitHub du propriétaire, QA-N01).
 # - Parcours d'écran (e2e) : workflow « Parcours d'écran » (chaque nuit et à chaque fusion) ; Vitest sous Windows :
