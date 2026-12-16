@@ -671,7 +671,7 @@ export class BackendApp {
    * Ouvre un espace (UC-02). Asynchrone (EC-25) : une ouverture qui met l'espace à jour annonce sa progression
    * (`onWorkspaceOpening`, `app.startup`) et s'annule pendant la sauvegarde de sécurité (`cancelOpening`).
    */
-  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string; rememberOnStation?: boolean } = {}): Promise<WorkspaceInfo> {
+  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string; rememberOnStation?: boolean; protectWithPassword?: string } = {}): Promise<WorkspaceInfo> {
     // Refus avant tout : l'espace courant n'est pas fermé pour un dossier sans chemin complet.
     const target = resolve(requireFullPath(directory));
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
@@ -688,6 +688,7 @@ export class BackendApp {
         ...(opts.documentsFolderPath ? { documentsFolderPath: opts.documentsFolderPath } : {}),
         ...(opts.password !== undefined ? { password: opts.password } : {}),
         ...(opts.rememberOnStation ? { rememberOnStation: true } : {}),
+        ...(opts.protectWithPassword !== undefined ? { protectWithPassword: opts.protectWithPassword } : {}),
         signal: opening.controller.signal,
         onProgress: (step) => this.reportOpening(opening, step),
       });
