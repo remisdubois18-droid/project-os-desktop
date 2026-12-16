@@ -19,6 +19,7 @@ import { exportOfficeFile, exportVersionCopy, identicalVersionCopy } from './off
 import { documentsMergeHandlers } from './merge-list';
 import type { DocumentsMergeApi } from '../../../core/contracts/api/documents-merge';
 import { DocumentService } from './service';
+import { validateLinkedDeliverables } from './deliverable-validation';
 import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service-support';
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
@@ -485,6 +486,11 @@ export const documentsModule: BackendModule = {
       deleteRowsWhere(db, 'document_details', 'document_id', itemIds, { fileColumns: ['working_path'] }),
     );
   },
+  /**
+   * Validation d'un document = validation de son livrable (audit du 16/12/2026, FUN-N15, D-366) : dans la transaction de la transition,
+   * les livrables reliés dont tous les documents sont terminés passent à « terminé ». Un refus (règle du cycle) laisse le livrable tel quel.
+   */
+  afterItemTransition: (session, e) => validateLinkedDeliverables(session, e.item),
   // Documents gérés du projet, même si le type a perdu le trait `document` (EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM document_details WHERE project_id = ? LIMIT 1', projectId),
   // Colonne « À examiner » des vues génériques (EC-16) : même signal que l'encart du tableau de bord.
