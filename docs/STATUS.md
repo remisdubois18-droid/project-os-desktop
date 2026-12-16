@@ -15,7 +15,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 |---|---|---|---|
 | UC-01 | Installer et lancer | vérifié (Linux) | `tranche1.spec.ts` |
 | UC-02 | Espace local | vérifié (Linux) ; ouverture malgré un fichier conservé abîmé (D-372) | `d372-fichiers-a-verifier.spec.ts`, `documents-dossier-accueil.spec.ts`, `documents-dossier-poste-neuf.spec.ts`, `documents-dossier-partage.spec.ts` |
-| UC-03 | Sauvegarde, export, restauration | vérifié (Linux) | `documents-dossier-poste-neuf.spec.ts`, `sauvegarde-programmee.spec.ts`, `resilience.spec.ts` |
+| UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un espace, rappel « jamais sauvegardé » sans programmation (D-371) | `documents-dossier-poste-neuf.spec.ts`, `sauvegarde-programmee.spec.ts`, `resilience.spec.ts`, `d371-rappel-sauvegarde.spec.ts` |
 | UC-04 | Choisir une méthode | vérifié (Linux) ; méthodes prêtes à l’emploi proposées dans « Nouveau projet » (D-356) | `tranche1.spec.ts`, `d356-methodes-nouveau-projet.spec.ts` |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | `ux-six-familles.spec.ts`, `tranche1.spec.ts` |
 | UC-06 | Importer un projet | vérifié (Linux) pour CSV et XLSX ; `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés ; `.mpp` binaire non pris en charge, dit clairement (pièce et assistant d’import, vérifié Linux) | `fin-d-mpp-non-pris-en-charge.spec.ts`, `imports-profils.spec.ts`, `documents-one.spec.ts` |
@@ -100,6 +100,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Jalons : éléments restés ouverts dans une étape passée comptés, cités et reportables en un geste ; « Créer un livrable… » crée le livrable, validé avec son document | D-366 |
 | — | Version 0.9.1 traçable (construction dans « À propos » et l’aide, onglet Nouveautés, étiquette par installateur remis), Electron 44.13.0, Dependabot hebdomadaire, consignes des agents à jour | D-369 |
 | — | Un fichier conservé absent ou modifié n’empêche plus d’ouvrir l’espace : « Fichiers à vérifier » le nomme et le remplace depuis une sauvegarde ou une copie, à empreinte égale (audit du 16/12, B4) | D-372 |
+| — | Sauvegarde : « Où garder une copie ? » à la création d’un espace (programmation en deux clics), puis rappel « jamais sauvegardé » après 7 jours, reportable de 30 jours (audit du 16/12, B5) | D-371 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
