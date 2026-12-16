@@ -13,13 +13,13 @@ import { workspaceSections } from '../../src/renderer/features/registry';
 import { SHELL_ENTRIES } from '../../src/renderer/shell/menu/model';
 
 describe('icônes du menu et des états', () => {
-  it('une icône par entrée principale du menu ; repli neutre accepté et signalé pour une rubrique d’un autre module', () => {
+  it('une icône par entrée principale du menu ; aucun repli neutre (D-375)', () => {
     for (const e of SHELL_ENTRIES) expect(hasMenuIcon(e.key)).toBe(true);
     const fallback = workspaceSections()
       .map((s) => s.key)
       .filter((k) => !hasMenuIcon(k));
-    if (fallback.length) console.warn(`Rubriques avec le repli neutre (icône à déclarer dans components/icons.tsx) : ${fallback.join(', ')}`);
-    for (const k of fallback) expect(renderToStaticMarkup(createElement(MenuIcon, { entryKey: k }))).toContain('<svg');
+    // D-375 : plus aucun repli neutre (un rond vide se lit comme un oubli) ; toute nouvelle rubrique déclare son icône.
+    expect(fallback, 'rubriques sans icône déclarée dans components/icons.tsx').toEqual([]);
   });
 
   it('cachée aux lecteurs d’écran, couleur du texte, un trait, deux tailles', () => {

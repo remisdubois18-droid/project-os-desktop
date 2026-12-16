@@ -37,11 +37,13 @@ export const vaultFeature: FeatureModule = {
       label: 'Coffre à mots de passe',
       order: 91,
       render: () => (
-        <>
+        // D-375 : une page comme les autres rubriques (marges, titre), plus deux cartes collées en haut à gauche.
+        <div className="page vault-page">
+          <h1>Coffre à mots de passe</h1>
           {/* Chiffrement de l'espace ouvert (SEC-01, D-315), au-dessus du coffre du poste. */}
           <EncryptionPanel />
           <VaultPanel />
-        </>
+        </div>
       ),
     },
   ],

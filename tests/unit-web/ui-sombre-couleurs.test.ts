@@ -65,8 +65,11 @@ describe('aucune couleur codée en dur', () => {
     expect(Object.keys(tokens(APP_DARK)).length, 'jetons sombres de apparence.css').toBeGreaterThan(30);
     expect(Object.keys(tokens(DARK)).length).toBeGreaterThan(30);
   });
+  // Seule exception (D-375) : l'aperçu des thèmes de la rubrique « Apparence » (`.theme-preview…`) dessine les deux thèmes
+  // tels qu'ils sont, quel que soit le thème affiché ; ses couleurs sont donc fixes par nature.
+  const sansApercuDesThemes = (css: string) => css.replace(/[^{}]*\.theme-preview[^{}]*\{[^}]*\}/g, '');
   it.each(files)('%s', (path, css) => {
-    const bad = strip(css).split('\n').filter((l) => COLOR.test(l));
+    const bad = strip(sansApercuDesThemes(css)).split('\n').filter((l) => COLOR.test(l));
     expect(bad, bad.join('\n')).toEqual([]);
   });
 });
