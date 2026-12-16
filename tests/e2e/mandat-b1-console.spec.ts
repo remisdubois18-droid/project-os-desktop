@@ -112,6 +112,7 @@ test('mandat-b1 : PDF et image du projet projetés, clavier et télécommande, �
   test.setTimeout(120_000);
   const s = sandbox();
   const { app, page } = await launch(s);
+  await unSeulEcran(app);
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   const { pdfId, pngId } = await preparer(page, s);
@@ -217,6 +218,21 @@ test('mandat-b1 : PDF et image du projet projetés, clavier et télécommande, �
   await app.close();
 });
 
+/**
+ * Un seul écran vu par le principal, sans événement (D-373, recette du 16/12/2026 : le poste de rémis a deux écrans et la
+ * projection partait sur le second, alors que ces parcours partent d'un poste sans second écran).
+ */
+async function unSeulEcran(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ screen }) => {
+    const s = screen as unknown as Record<string, unknown>;
+    const g = globalThis as unknown as { __posEcrans?: { all: () => unknown[]; matching: (r: unknown) => unknown } };
+    if (!g.__posEcrans) g.__posEcrans = { all: (screen.getAllDisplays as () => unknown[]).bind(screen), matching: (screen.getDisplayMatching as (r: unknown) => unknown).bind(screen) };
+    const principal = g.__posEcrans.all()[0];
+    s.getAllDisplays = () => [principal];
+    s.getDisplayMatching = () => principal;
+  });
+}
+
 /** Écrans simulés dans le principal : `screen.getAllDisplays` et `getDisplayMatching` remplacés, événement émis. */
 async function ecrans(app: ElectronApplication, avecProjecteur: boolean, evenement: 'display-added' | 'display-removed'): Promise<void> {
   await app.evaluate(({ screen }, [avec, ev]) => {
@@ -246,6 +262,7 @@ test('mandat-b1 : écran de projection branché, débranché puis rebranché pen
   const positionJugee = process.platform !== 'win32';
   const s = sandbox();
   const { app, page } = await launch(s);
+  await unSeulEcran(app);
   await preparer(page, s);
   const r1 = reunion(page);
   const pub = await project(app, r1);

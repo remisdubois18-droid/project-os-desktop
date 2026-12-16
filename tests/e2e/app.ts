@@ -40,6 +40,15 @@ export function sandbox(): Sandbox {
 }
 
 /**
+ * Dossier des espaces proposé par défaut à l'accueil et à la restauration : celui du bac à sable (`PROJECT_OS_WORKSPACES_DIR`)
+ * sur les sources ; en empaqueté, cette variable est ignorée (SEC-A-1) et l'application propose « Documents\Project OS » du
+ * profil simulé (D-373, recette Windows du 16/12/2026 : sav-6b attendait le dossier du bac à sable).
+ */
+export function defaultWorkspacesDir(s: Sandbox): string {
+  return process.env.PROJECT_OS_E2E_EXECUTABLE ? join(s.profile, 'Documents', 'Project OS') : s.workspaces;
+}
+
+/**
  * Options de lancement. `fakeMedia` (pré-câblage P3-3) : source audio simulée de Chromium
  * (`--use-fake-device-for-media-stream`), pour prouver la capture du micro sans micro réel ; la permission reste décidée
  * par l'application (micro accordé seulement pendant une capture armée par le module d'enregistrement).

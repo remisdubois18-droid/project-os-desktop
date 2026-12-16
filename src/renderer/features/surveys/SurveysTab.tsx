@@ -6,7 +6,7 @@
  * Journal en équipe) ; les gestes d'écriture ne sont proposés qu'à qui peut modifier le projet (`survey.create`).
  * Un bulletin anonyme n'écrit aucun événement : l'écran recharge lui-même le nombre de bulletins après un dépôt.
  */
-import { useContext, useId, useState, type FormEvent } from 'react';
+import { useContext, useId, useRef, useState, type FormEvent } from 'react';
 import { surveyDefinition, type Survey, type SurveyExportContent, type SurveyExportFormat, type SurveyListEntry } from '../../../core/contracts/api/surveys';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import {
@@ -218,16 +218,32 @@ export function EntryForm({
   const [busy, setBusy] = useState(false);
   const [cancelled, setCancelled] = useState(false);
 
-  const reset = () => {
-    setName(start?.name ?? '');
-    setValues({});
+  /**
+   * D-373 (recette du 16/12/2026) : saisies faites depuis le début de l'envoi. Le formulaire n'est vidé après
+   * l'enregistrement que si rien n'a été tapé entre-temps : une nouvelle saisie commencée pendant l'écriture est gardée.
+   */
+  const edits = useRef(0);
+  const editName = (v: string) => {
+    edits.current += 1;
+    setName(v);
+  };
+  const editValues = (v: Answers) => {
+    edits.current += 1;
+    setValues(v);
+  };
+  const reset = (editsAtSubmit: number) => {
+    if (edits.current === editsAtSubmit) {
+      setName(start?.name ?? '');
+      setValues({});
+      setTurn((n) => n + 1);
+    }
     setIssues({});
     setError(null);
-    setTurn((n) => n + 1);
   };
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (busy) return;
+    const editsAtSubmit = edits.current;
     const checked = checkAnswers(survey.questions, values);
     if (checked.issues.length) {
       setIssues(issuesByPath(checked.issues));
@@ -256,7 +272,7 @@ export function EntryForm({
         }
         toast.success('Réponse enregistrée');
       }
-      reset();
+      reset(editsAtSubmit);
       onRecorded();
     } catch (err) {
       const api = toApiError(err);
@@ -275,10 +291,10 @@ export function EntryForm({
       {!anonymous && (
         <div className="form-field">
           <label htmlFor={`${id}-name`}>Nom du répondant</label>
-          <input id={`${id}-name`} type="text" autoComplete="off" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
+          <input id={`${id}-name`} type="text" autoComplete="off" maxLength={200} value={name} onChange={(e) => editName(e.target.value)} />
         </div>
       )}
-      <AnswerForm key={turn} idPrefix={`${id}-q`} questions={survey.questions} layout={survey.layout} values={values} onChange={setValues} issues={issues} disabled={busy} />
+      <AnswerForm key={turn} idPrefix={`${id}-q`} questions={survey.questions} layout={survey.layout} values={values} onChange={editValues} issues={issues} disabled={busy} />
       {error && (
         <p className="banner banner-error" role="alert">
           {error}

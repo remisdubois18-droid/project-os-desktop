@@ -53,10 +53,11 @@ const FAMILY_LABELS: Record<ConverterFamily, string> = { text: 'textes', spreads
 
 /**
  * LibreOffice installé par l'installateur de Project OS pour le compte (D-341, `build/installer.nsh`) : extraction du MSI
- * officiel dans `%LOCALAPPDATA%\\Programs\\Project OS LibreOffice`. Retenu avant un LibreOffice installé à part ou trouvé dans le PATH.
+ * officiel dans `%LOCALAPPDATA%\\Programs\\Project OS LibreOffice`, programme dans son dossier `program` (D-373 : l'extraction
+ * ne crée pas de sous-dossier `LibreOffice`). Retenu avant un LibreOffice installé à part ou trouvé dans le PATH.
  */
 export function bundledLibreOffice(env: NodeJS.ProcessEnv = process.env): string | null {
-  return env['LOCALAPPDATA'] ? join(env['LOCALAPPDATA'], 'Programs', 'Project OS LibreOffice', 'LibreOffice', 'program', 'soffice.exe') : null;
+  return env['LOCALAPPDATA'] ? join(env['LOCALAPPDATA'], 'Programs', 'Project OS LibreOffice', 'program', 'soffice.exe') : null;
 }
 
 /** Chemins usuels, dans l'ordre (le premier exécutable trouvé est retenu). */
@@ -398,8 +399,10 @@ async function convertWithOfficeNow(path: string, source: string, target: string
       mkdirSync(inputDir);
       mkdirSync(outputDir);
       const input = join(inputDir, `source${ext}`);
-      copyFileSync(source, input);
-      makeInputWritable(input);
+      // D-373 : copie par les octets, pas par copyFileSync : sous Windows, CopyFile reprend les flux secondaires, dont la
+      // « marque du web » (Zone.Identifier) d'un fichier téléchargé ; PowerPoint ouvre alors la copie en mode protégé et
+      // l'automation échoue. Une copie neuve n'a aucune marque.
+      writeFileSync(input, readFileSync(source), { mode: 0o600 });
       const expected = join(outputDir, `source.${format.ext}`);
       const pidFile = join(root, 'application.pid');
       const r = await runExternal({ executable: officeShell(path), args: officeArgs(), env: officeConvertEnv(converterProcess.env, input, expected, family, format, pidFile), timeoutMs: converterLimits.timeoutMs, maxStdoutBytes: 16_384, maxStderrBytes: 65_536 }, converterProcess);
@@ -416,9 +419,9 @@ async function convertWithOfficeNow(path: string, source: string, target: string
         let reason = '';
         try {
           const error = (JSON.parse(r.stdout.split(/\r?\n/).find((l) => l.trim().startsWith('{')) ?? '{}') as { error?: unknown }).error;
-          if (typeof error === 'string') reason = error.slice(0, 300);
+          if (typeof error === 'string') reason = error.slice(0, 500);
         } catch { /* sortie illisible */ }
-        throw new PosError('VALIDATION', `${what} : Microsoft Office n’a produit aucun fichier${reason ? ` (${reason})` : ''}.`, { exitCode: r.code });
+        throw new PosError('VALIDATION', `${what} : Microsoft Office n’a produit aucun fichier${reason ? ` (${reason})` : ''}.`, { exitCode: r.code, ...(reason ? { officeReason: reason } : {}) });
       }
       const size = statSync(expected).size;
       if (size > converterLimits.maxBytes) throw new PosError('VALIDATION', `${what} : le fichier converti dépasse la taille maximale de ${Math.round(converterLimits.maxBytes / 1024 / 1024)} Mo ; il n’a pas été gardé.`, { size, toolCapacity: true, maxBytes: converterLimits.maxBytes });

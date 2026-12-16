@@ -15,6 +15,7 @@ import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { absenceDeConvertisseurImpossible, OFFICE_DU_POSTE } from './helpers/office-poste';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -323,6 +324,7 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
 });
 
 test('sans LibreOffice : le Word généré dit quoi faire ; le PDF et l’image s’affichent quand même', async () => {
+  test.skip(absenceDeConvertisseurImpossible(), OFFICE_DU_POSTE);
   test.setTimeout(240_000);
   const saved = process.env['PROJECT_OS_CONVERTER'];
   process.env['PROJECT_OS_CONVERTER'] = 'none';
