@@ -34,15 +34,18 @@ describe('installateur Windows : page LibreOffice (D-341)', () => {
   it('version du script = version du MSI préparé ; dossier par compte ; programme retenu en premier par le convertisseur', () => {
     expect(nsh).toContain(`!define POS_LO_VERSION "${LIBREOFFICE.version}"`);
     expect(nsh).toContain('!define POS_LO_DIR "$LOCALAPPDATA\\Programs\\Project OS LibreOffice"');
-    expect(bundledLibreOffice({ LOCALAPPDATA: 'C:\\Users\\x\\AppData\\Local' })).toBe(join('C:\\Users\\x\\AppData\\Local', 'Programs', 'Project OS LibreOffice', 'LibreOffice', 'program', 'soffice.exe'));
+    expect(bundledLibreOffice({ LOCALAPPDATA: 'C:\\Users\\x\\AppData\\Local' })).toBe(join('C:\\Users\\x\\AppData\\Local', 'Programs', 'Project OS LibreOffice', 'program', 'soffice.exe'))
+    // D-373 : même emplacement dans le script NSIS (l'extraction ne crée pas de sous-dossier « LibreOffice »).
+    expect(nsh).toContain('!define POS_LO_SOFFICE "${POS_LO_PROGRAM}\\soffice.exe"');
+    expect(nsh).toContain('!define POS_LO_PROGRAM "${POS_LO_DIR}\\program"');
     expect(bundledLibreOffice({})).toBeNull();
   });
 
   it('installation : extraction administrative sans fenêtre, runtime Visual C++ local, MSI retiré, échec dit sans bloquer', () => {
     expect(nsh).toContain(`ExecWait '"$SYSDIR\\msiexec.exe" /a "$R0" /qn /l*v "$TEMP\\project-os-libreoffice.log" TARGETDIR="\${POS_LO_DIR}"' $1`);
     // System64 contient aussi des copies ARM64 de mêmes noms : seules les DLL x64 (machine PE 8664) sont copiées.
-    expect(nsh).toMatch(/Call posPeMachine\r?\n {10}Pop \$0\r?\n {10}\$\{If\} \$0 == "8664"\r?\n {12}CopyFiles \/SILENT "\$\{POS_LO_DIR\}\\System64\\\$3" "\$\{POS_LO_DIR\}\\LibreOffice\\program"/);
-    expect(nsh).toContain('CopyFiles /SILENT "${POS_LO_DIR}\\Fonts\\*.*" "${POS_LO_DIR}\\LibreOffice\\share\\fonts\\truetype"');
+    expect(nsh).toMatch(/Call posPeMachine\r?\n {10}Pop \$0\r?\n {10}\$\{If\} \$0 == "8664"\r?\n {12}CopyFiles \/SILENT "\$\{POS_LO_DIR\}\\System64\\\$3" "\$\{POS_LO_PROGRAM\}"/);
+    expect(nsh).toContain('CopyFiles /SILENT "${POS_LO_DIR}\\Fonts\\*.*" "${POS_LO_DIR}\\share\\fonts\\truetype"');
     expect(nsh).toMatch(/WriteRegStr HKCU "\$\{POS_LO_REG\}" "LibreOffice" \$posLoChoice\r?\n {2}\$\{EndIf\}\r?\n {2}; L'installateur de LibreOffice ne sert plus[^\n]*\r?\n {2}Delete \$R0/);
     expect(nsh).toContain("LibreOffice n'a pas pu être installé (code $1, journal : $TEMP\\project-os-libreoffice.log) ; Project OS fonctionne sans lui.");
     // Case décochée : seule la copie installée par Project OS (témoin présent) est retirée.

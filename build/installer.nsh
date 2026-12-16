@@ -45,10 +45,15 @@
 ; locale du runtime Visual C++ fourni par le MSI (sinon destiné à System32).
 ; En mode silencieux : /LIBREOFFICE=0 ou /LIBREOFFICE=1, sinon le dernier choix
 ; (1 la première fois). Version : celle de scripts/prepare-libreoffice.mjs.
+; D-373 (recette sur le poste de rémis, 16/12/2026) : l'extraction du MSI dépose le programme directement sous le
+; dossier (…\Project OS LibreOffice\program\soffice.exe), pas sous un sous-dossier « LibreOffice » : l'ancien chemin
+; attendu faisait tout effacer (« code 0 »). Si une autre version du MSI rangeait tout sous « LibreOffice », son contenu
+; est remonté d'un niveau : un seul emplacement, celui que cherche converter.ts (bundledLibreOffice).
 ; -----------------------------------------------------------------------------
 !define POS_LO_VERSION "26.8.3.1"
 !define POS_LO_DIR "$LOCALAPPDATA\Programs\Project OS LibreOffice"
-!define POS_LO_SOFFICE "${POS_LO_DIR}\LibreOffice\program\soffice.exe"
+!define POS_LO_PROGRAM "${POS_LO_DIR}\program"
+!define POS_LO_SOFFICE "${POS_LO_PROGRAM}\soffice.exe"
 !define POS_LO_MARK "${POS_LO_DIR}\project-os-libreoffice.txt"
 !define POS_LO_REG "Software\Project OS"
 
@@ -200,6 +205,22 @@ Function posLibreOfficeInstall
       CreateDirectory "${POS_LO_DIR}"
       DetailPrint "Installation de LibreOffice ${POS_LO_VERSION} pour ce compte (quelques minutes)…"
       ExecWait '"$SYSDIR\msiexec.exe" /a "$R0" /qn /l*v "$TEMP\project-os-libreoffice.log" TARGETDIR="${POS_LO_DIR}"' $1
+      ; Rangement sous un sous-dossier « LibreOffice » : remonté d'un niveau (D-373), un seul emplacement possible.
+      ${If} $1 == 0
+      ${AndIfNot} ${FileExists} "${POS_LO_SOFFICE}"
+      ${AndIf} ${FileExists} "${POS_LO_DIR}\LibreOffice\program\soffice.exe"
+        DetailPrint "LibreOffice extrait sous « LibreOffice » : contenu remonté dans ${POS_LO_DIR}."
+        FindFirst $2 $3 "${POS_LO_DIR}\LibreOffice\*.*"
+        ${DoWhile} $3 != ""
+          ${If} $3 != "."
+          ${AndIf} $3 != ".."
+            Rename "${POS_LO_DIR}\LibreOffice\$3" "${POS_LO_DIR}\$3"
+          ${EndIf}
+          FindNext $2 $3
+        ${Loop}
+        FindClose $2
+        RMDir "${POS_LO_DIR}\LibreOffice"
+      ${EndIf}
       ${If} $1 == 0
       ${AndIf} ${FileExists} "${POS_LO_SOFFICE}"
         ; Runtime Visual C++ (prévu pour System32 par le MSI) : copies x64 seulement, à côté de soffice.exe.
@@ -209,20 +230,20 @@ Function posLibreOfficeInstall
           Call posPeMachine
           Pop $0
           ${If} $0 == "8664"
-            CopyFiles /SILENT "${POS_LO_DIR}\System64\$3" "${POS_LO_DIR}\LibreOffice\program"
+            CopyFiles /SILENT "${POS_LO_DIR}\System64\$3" "${POS_LO_PROGRAM}"
           ${Else}
             DetailPrint "Runtime Visual C++ : $3 ignoré (machine $0, pas x64)."
           ${EndIf}
           FindNext $2 $3
         ${Loop}
         FindClose $2
-        ${IfNot} ${FileExists} "${POS_LO_DIR}\LibreOffice\program\vcruntime140.dll"
+        ${IfNot} ${FileExists} "${POS_LO_PROGRAM}\vcruntime140.dll"
         ${AndIfNot} ${FileExists} "$SYSDIR\vcruntime140.dll"
           DetailPrint "Runtime Visual C++ x64 introuvable : LibreOffice pourrait ne pas démarrer (journal : $TEMP\project-os-libreoffice.log)."
         ${EndIf}
         ; Polices fournies par LibreOffice (prévues pour le dossier Fonts de Windows) : rangées dans ses polices propres.
-        CreateDirectory "${POS_LO_DIR}\LibreOffice\share\fonts\truetype"
-        CopyFiles /SILENT "${POS_LO_DIR}\Fonts\*.*" "${POS_LO_DIR}\LibreOffice\share\fonts\truetype"
+        CreateDirectory "${POS_LO_DIR}\share\fonts\truetype"
+        CopyFiles /SILENT "${POS_LO_DIR}\Fonts\*.*" "${POS_LO_DIR}\share\fonts\truetype"
         RMDir /r "${POS_LO_DIR}\Fonts"
         RMDir /r "${POS_LO_DIR}\System64"
         RMDir /r "${POS_LO_DIR}\System"

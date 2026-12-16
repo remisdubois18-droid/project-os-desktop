@@ -278,7 +278,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         </p>
       </header>
 
+      {/* D-373 : un espace chiffré dont la clé n'est pas gardée sur ce poste demande son mot de passe à chaque réouverture :
+          c'est le cas normal, dit par l'invite du mot de passe seule, sans bandeau d'échec. */}
       {startupError &&
+        !(startupDirectory && keyNeeded(startupError)?.passwordSet && !keyNeeded(startupError)?.wrong) &&
         (isCancelled(startupError) ? (
           <p className="banner banner-warning" role="status" data-startup-cancelled>
             Réouverture du dernier espace annulée à votre demande : l’espace n’a pas été modifié. Sa mise à jour et la sauvegarde de

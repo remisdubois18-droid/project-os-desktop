@@ -142,7 +142,9 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
     await before.getByRole('button', { name: 'Jouer un son d’essai' }).click();
     await expect(before.locator('[data-test-tone]')).toHaveAttribute('data-test-tone', 'played', { timeout: 10_000 });
     // Moteur de transcription : même vue que le panneau Transcription.
-    await expect(before.locator('[data-before-engine]')).toContainText('Moteur de transcription');
+    // D-373 : application installée avec le moteur mais sans le modèle (téléchargé au premier usage) : le titre dit
+    // « Transcription sur ce poste : modèle à installer » ; tout état du moteur convient ici.
+    await expect(before.locator('[data-before-engine] [data-engine-action]')).toContainText(/Moteur de transcription|Transcription sur ce poste/);
     // Rien n'a été écrit par la lecture du bloc ni par le test : aucun accord, aucune capture.
     const st = await api<{ recordingConsent: unknown; captures: unknown[] }>(page, 'recordings.meeting', { meetingId: copil.id });
     expect(st.recordingConsent).toBeNull();
