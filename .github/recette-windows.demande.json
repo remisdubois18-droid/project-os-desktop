@@ -1,7 +1,7 @@
 {
-  "cost_authorized": true,
-  "scope": "installateur",
+  "cost_authorized": false,
+  "scope": "tout",
   "vitest_shards": 6,
   "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows (dépôt public depuis le 2026-12-15 : minutes Windows gratuites). Remettre à false après la recette.",
-  "demande": "2026-12-16, troisième passe : installateur seul, avec les composants de D-341 (Java, Access, .mpp, LibreOffice, OneNote) préparés avant la construction."
+  "demande": "2026-12-16 : recette complète (runs 49764895201, 49798645356, 49813382617) ; remise à false après la recette."
 }
