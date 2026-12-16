@@ -6,6 +6,7 @@ import { useQuery } from '../api/hooks';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../components/ui';
 import { RestoreBackupDialog } from '../features/backup';
 import { isCancelled } from '../features/backup/common';
+import { bindCreationPassword, dropCreationPassword, holdCreationPassword } from '../features/backup/creation-password';
 import { SyncedFolderNotice, useSyncedFolderCheck } from '../features/backup/SyncedFolderNotice';
 import { foreignLockOf, LockTakeOverPanel, type ForeignLock } from './LockTakeOver';
 import { welcomeActions } from '../features/registry';
@@ -87,6 +88,9 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   /** Nom de session confirmé au premier partage de projet (F2) : il ne se change plus ici, mais par la rubrique « Partage de projets » (une seule fois). */
   const [nameConfirmed, setNameConfirmed] = useState(false);
 
+  // Accueil affiché : aucun espace ouvert, le mot de passe d'une création précédente ne reste pas en mémoire (D-371).
+  useEffect(() => dropCreationPassword(), []);
+
   useEffect(() => {
     // Nom du poste proposé seulement si la personne n'a encore rien saisi : arrivé après sa saisie (poste lent), il la
     // remplaçait en silence et l'historique portait le nom du compte Windows (vu sur une machine GitHub, D-365).
@@ -124,7 +128,16 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       if (wsPassword.length < WORKSPACE_PASSWORD_MIN) throw new ApiError('VALIDATION', `Le mot de passe de l’espace fait au moins ${WORKSPACE_PASSWORD_MIN} caractères.`);
       if (wsPassword !== wsPassword2) throw new ApiError('VALIDATION', 'Les deux saisies du mot de passe de l’espace ne sont pas identiques.');
       if (!nameConfirmed && userName.trim()) await call('profile.update', { name: userName.trim() });
-      await call('workspace.create', { directory: directory.trim(), name: name.trim(), password: wsPassword, ...(wsRemember ? { rememberOnStation: true } : {}) });
+      // D-371 : le mot de passe protège aussi la copie proposée à l'arrivée dans l'espace (« Où garder une copie ? »),
+      // seulement si la personne accepte qu'il reste sur ce poste (« Se souvenir sur ce poste ») : la programmation le garde
+      // au coffre du PC. Sinon la proposition demande un mot de passe propre à la copie.
+      if (wsRemember) holdCreationPassword(wsPassword);
+      try {
+        bindCreationPassword((await call('workspace.create', { directory: directory.trim(), name: name.trim(), password: wsPassword, ...(wsRemember ? { rememberOnStation: true } : {}) })).id);
+      } catch (e) {
+        dropCreationPassword();
+        throw e;
+      }
     });
   };
 
