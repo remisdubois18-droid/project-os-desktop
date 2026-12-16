@@ -46,6 +46,15 @@ export function exigerLibreOffice(present: boolean, detail: string, env: Environ
   return exiger(EXIGER_LIBREOFFICE, 'LibreOffice', present, detail, env);
 }
 
+/**
+ * D-373 (essais unitaires sur le poste de rémis, Windows avec Office 2024 et sans LibreOffice) : sans LibreOffice, le produit
+ * retient Word, Excel et PowerPoint du poste (D-341), désignés par un chemin `office:<powershell>`. Les essais « LibreOffice
+ * réel » ne visent que LibreOffice : ce chemin ne compte pas comme LibreOffice présent.
+ */
+export function estLibreOffice(path: string | null | undefined): path is string {
+  return !!path && !path.startsWith('office:');
+}
+
 /** Garde des essais du composant OneNote WebAssembly : même règle que `exigerLibreOffice`. */
 export function exigerComposantOne(present: boolean, detail: string, env: Environnement = process.env): boolean {
   return exiger(EXIGER_ONE_WASM, 'le composant OneNote WebAssembly (build/one/win32-x64)', present, detail, env);
