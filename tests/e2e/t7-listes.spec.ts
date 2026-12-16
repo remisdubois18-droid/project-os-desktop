@@ -116,12 +116,12 @@ test('listes à cocher : deux listes, cinq cases, « Cases 2/5 », renommer, dé
   await expect(dialog.getByTestId('checklist-counter')).toHaveText('1/3');
   await expect(block.getByLabel('Nom de la nouvelle liste')).toBeFocused();
   // Remise : la liste retirée est recréée avec ses cases, pour la suite (cinq cases en tout).
+  // Chaque ajout constaté avant le suivant (recette Windows du 2026-12-16 : une Entrée donnée pendant l'enregistrement
+  // du précédent était perdue).
   await block.getByLabel('Nom de la nouvelle liste').fill('Suites');
   await page.keyboard.press('Enter');
-  await listBox(dialog, 'Suites').getByLabel(/Nouvelle case/).fill('Envoyer le compte rendu');
-  await page.keyboard.press('Enter');
-  await listBox(dialog, 'Suites').getByLabel(/Nouvelle case/).fill('Archiver les notes');
-  await page.keyboard.press('Enter');
+  await expect(listBox(dialog, 'Suites')).toBeVisible();
+  await fill('Suites', ['Envoyer le compte rendu', 'Archiver les notes']);
   await block.getByRole('checkbox', { name: 'Case « Envoyer le compte rendu »' }).click();
   await expect(block.getByRole('checkbox', { name: 'Case « Envoyer le compte rendu »' })).toBeChecked();
   await expect(dialog.getByTestId('checklist-counter')).toHaveText('2/5');

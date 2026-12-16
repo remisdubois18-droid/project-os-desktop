@@ -71,7 +71,9 @@ test('réinitialiser la comparaison d’une source Redmine après un coffre remp
     // Coffre du poste remplacé : déclaration retirée, coffre neuf (la clé de comparaison n'y est plus) ; jeton ressaisi.
     await api(page, 'vault.forget', undefined);
     const status = await api<{ status: string }>(page, 'vault.status', undefined);
-    if (status.status === 'none') await api(page, 'vault.create', { path: join(s.root, 'coffre-neuf.posvault'), password: 'mot-de-passe-coffre-neuf-QA-T1' });
+    // Sous Windows, le coffre du système (« os-keyring ») reste disponible après le retrait : le coffre neuf de
+    // l'application le remplace de même (recette Windows du 2026-12-16).
+    if (status.status === 'none' || status.status === 'os-keyring') await api(page, 'vault.create', { path: join(s.root, 'coffre-neuf.posvault'), password: 'mot-de-passe-coffre-neuf-QA-T1' });
     await api(page, 'connectors.setSecret', { id: conn.id, secret: REDMINE_API_KEY });
 
     // Analyse refusée, sortie proposée.

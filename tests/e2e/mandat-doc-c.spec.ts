@@ -125,6 +125,8 @@ test('copie à l’identique de toute version et commentaire rattaché à une ve
   await stubSaveDialog(app, pptx);
   await copieDeck.click();
   await expect(page.getByText(/Version 1 copiée à l’identique, sans programme tiers/).last()).toBeVisible();
+  // Le message de la première copie peut encore être affiché : attendre le fichier lui-même (recette Windows du 2026-12-16).
+  await expect.poll(() => existsSync(pptx)).toBe(true);
   expect(sha(pptx)).toBe(comite.versions[0]!.sha256);
 
   // 4 bis. Rattachement choisi par la personne (présentation à deux versions) : la version 1, qui n'est pas la dernière, puis

@@ -126,7 +126,12 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await panel(page).getByLabel('Nom de la colonne').fill('Je m’en occupe');
   await panel(page).getByRole('button', { name: 'Enregistrer' }).click();
   await expect(rowOf(page, 'Je m’en occupe')).toBeVisible();
-  for (let i = 0; i < 5; i++) await rowOf(page, 'Revue').getByRole('button', { name: /^Monter/ }).click();
+  // Un clic à la fois, chacun constaté : un clic donné pendant l'enregistrement du précédent est ignoré (recette Windows
+  // du 2026-12-16, plus lente : une montée perdue sur cinq).
+  for (let i = 0; i < 5; i++) {
+    await rowOf(page, 'Revue').getByRole('button', { name: /^Monter/ }).click();
+    await expect.poll(async () => (await headers(page)).indexOf('Revue')).toBe(4 - i);
+  }
   await expect.poll(() => headers(page)).toEqual(['Revue', 'À faire', 'Je m’en occupe', 'Bloquée', 'Terminée', 'Annulée']);
   // T4b (D-87) : « Retirer » n'existe plus. « Archiver la colonne » range « Bloquée » avec sa carte, sans rien perdre.
   await expect(panel(page).getByRole('button', { name: /^Retirer/ })).toHaveCount(0);

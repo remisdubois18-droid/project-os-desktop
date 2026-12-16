@@ -2,9 +2,9 @@
  * Mission 4 de L, part de L dans FMT-6 : lecteurs en lecture seule des formats importés comme pièce
  * (`backend/modules/documents/readers.ts`, `core/documents/mail.ts`) : texte d'aperçu, refus expliqués, bornes.
  */
-import { closeSync, ftruncateSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, ftruncateSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { MAX_SOURCE_CUTS_SHOWN, mpxParagraphs, mspdiParagraphs, PLANNING_TEXT_LIMITS, planningParagraphs, READERS, readerFor } from '../../src/backend/modules/documents/readers';
 import { PLANNING_LIMITS } from '../../src/core/imports/mpx';
@@ -47,13 +47,19 @@ describe('lecteurs : chaque déclaration a son lecteur (et ses extensions)', () 
     expect(FORMAT_INVENTORY.find((format) => format.key === 'one')!.extensions).toContain('.one');
   });
 
-  it.skipIf(lecteurAbsent)(`ONE passe par le vrai lecteur asynchrone, qualifié seulement sur Linux x64${lecteurAbsent ? ` — ignoré : ${MOTIF_LECTEUR_ONE}` : ''}`, async () => {
+  it.skipIf(lecteurAbsent)(`ONE passe par le vrai lecteur asynchrone, qualifié sous Linux x64 et Windows x64${lecteurAbsent ? ` — ignoré : ${MOTIF_LECTEUR_ONE}` : ''}`, async () => {
     const path = join(CORPUS_DIR, 'one', 'probe.one');
     const source = snapshotOne(path);
     const pending = readOne(source);
     expect(pending).toBeInstanceOf(Promise);
-    if (process.platform !== 'linux' || process.arch !== 'x64') {
+    // D-341 : lecteur actif sous Linux x64 (natif) et Windows x64 (WebAssembly) ; ailleurs, plateforme non qualifiée.
+    const cible = `${process.platform}-${process.arch}`;
+    if (cible !== 'linux-x64' && cible !== 'win32-x64') {
       await expect(pending).rejects.toMatchObject({ code: 'UNSUPPORTED', details: { one: { reason: 'UNSUPPORTED_PLATFORM' } } });
+      return;
+    }
+    if (cible === 'win32-x64' && !existsSync(join(process.env.PROJECT_OS_ONE_DIR ? resolve(process.env.PROJECT_OS_ONE_DIR) : join(process.cwd(), 'build', 'one', 'win32-x64'), 'manifest.json'))) {
+      await expect(pending).rejects.toMatchObject({ code: 'UNSUPPORTED', details: { one: { reason: 'COMPONENT_MISSING' } } });
       return;
     }
     const result = await pending;

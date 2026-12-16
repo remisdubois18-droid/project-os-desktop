@@ -13,7 +13,7 @@
  * espace d'équipe simulé (D-291 Q25 : pas de comptes en V1).
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { copyFileSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { writeDocx } from '../fixtures/documents/docx-builder';
@@ -160,7 +160,8 @@ test('rejouer le diagnostic des pièces : partage injoignable, rétabli incomple
 
     // 5. La DSI restaure les pièces : plus rien ne manque, plus de date.
     copyFileSync(join(keep, 'PV de recette'), paths['PV de recette']!);
-    copyFileSync(join(keep, 'Plan de câblage'), paths['Plan de câblage']!);
+    // Le plan est resté en place, rangé en lecture seule : copyFileSync dessus est refusé sous Windows (EPERM).
+    overwriteFile(paths['Plan de câblage']!, readFileSync(join(keep, 'Plan de câblage')));
     await replay.click();
     await expect(card.getByTestId('restore-diagnostic')).toContainText('2 pièces présentes dans le dossier partagé');
     await expect(card.getByTestId('restore-diagnostic')).toContainText('0 pièce manquante ou différente');

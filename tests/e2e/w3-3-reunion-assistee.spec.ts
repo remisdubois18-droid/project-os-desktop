@@ -169,6 +169,8 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await expect(r1).toBeVisible();
     await r1.getByRole('button', { name: 'Ajouter A-1 à l’ordre du jour' }).click();
+    // Entrée ne soumet rien tant que le bouton d'ajout est désactivé (ajout de A-1 en cours, plus long sous Windows).
+    await expect(r1.locator('.meetings-agenda > li')).toHaveCount(1);
     for (const point of ['Hébergement', 'Planning de déploiement']) {
       await r1.getByLabel('Nouveau point').fill(point);
       await r1.getByLabel('Nouveau point').press('Enter'); // clavier : Entrée ajoute le point

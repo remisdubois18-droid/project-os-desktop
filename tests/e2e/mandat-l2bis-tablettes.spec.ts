@@ -30,6 +30,7 @@
  * `docs/chantiers/mandat-autonomie/recette-tablettes.md`.
  */
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,6 +43,7 @@ import { withRecommendedDocuments } from '../../src/core/documents/recommended';
 import { readZipPart } from '../fixtures/formats/odf-builder';
 import { writeRecuPptx } from '../fixtures/formats/recus-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
+import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { startSimulatedRelay } from '../helpers/simulated/mandat-envois-relais';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -189,8 +191,30 @@ const ouvrirReunion = async (page: Page, ref: string): Promise<Locator> => {
   return m;
 };
 
+/**
+ * LibreOffice du poste, exigé par les diapositives du parcours (rendu du .pptx reçu). Absent, le parcours s'ignore avec
+ * motif et la seconde passe de la recette Windows (avec LibreOffice, `scripts/windows/parcours-libreoffice-plan.mjs`, qui
+ * retient les parcours citant hasSoffice()) le joue ; recette Windows du 2026-12-16 : il échouait sans LibreOffice.
+ */
+function hasSoffice(): boolean {
+  let present = true;
+  try {
+    execFileSync('soffice', ['--version'], { stdio: 'ignore', timeout: 120_000 });
+  } catch {
+    present = false;
+  }
+  return annoterLibreOffice(exigerLibreOffice(present, 'soffice --version en échec ou introuvable dans le PATH'));
+}
+
+/** LibreOffice trouvé pendant le parcours : annotation « libreoffice » relue par la seconde passe de la recette Windows. */
+function annoterLibreOffice(present: boolean): boolean {
+  if (present) test.info().annotations.push({ type: 'libreoffice', description: 'LibreOffice trouvé par hasSoffice()' });
+  return present;
+}
+
 test('recette Tablettes sur un poste : deux comités d’un trait, support daté, PPTX reçu corrigé, PV PDF, second écran, noir et reprise, réserve suivie, CR V1 puis V2 envoyés par le relais simulé', async () => {
   test.setTimeout(600_000);
+  test.skip(!hasSoffice(), 'LibreOffice (soffice) absent : les diapositives du .pptx reçu ne peuvent pas être rendues.');
   const relay = await startSimulatedRelay();
   relay.open = true;
   let app: ElectronApplication | undefined;

@@ -318,7 +318,8 @@ test('notification des cartes : deux lignes distinctes au lancement (texte exist
   writeFileSync(join(dossierReglages(s), 'settings.json'), JSON.stringify({ ...saved, boardReminderDays: { [workspace]: addDays(isoToday(), -1) } }));
   ({ app, page } = await launchWithFake(s, file));
   await expect.poll(() => cardLines(file).length, { timeout: 30_000 }).toBe(2);
-  expect((settingsOf(s).boardReminderDays as Record<string, string>)[workspace]).toBe(isoToday());
+  // Jour inscrit par la partie locale (processus séparé), parfois après la notification (recette Windows du 2026-12-16).
+  await expect.poll(() => (settingsOf(s).boardReminderDays as Record<string, string>)[workspace]).toBe(isoToday());
   await shot(page, 'tl1b-rappels-05-notification', { hideNotifications: true });
   await app.close();
 });

@@ -5,7 +5,7 @@
  */
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
@@ -27,6 +27,10 @@ test('espace ouvert sur un autre poste : reprise confirmée, tracée, puis réou
 
   // Un autre poste a laissé un verrou au protocole nonce (arrêt brutal, fermeture oubliée).
   const nonce = randomUUID();
+  // L'espace se ferme dans la partie locale (processus séparé) : son verrou disparaît un peu après l'accueil, plus
+  // tard sous Windows (recette du 2026-12-16 : EEXIST sans cette attente).
+  await expect(page.locator('.recent-open', { hasText: 'Espace partagé' })).toBeVisible();
+  await expect.poll(() => existsSync(join(wsDir, '.project-os.lock')), { timeout: 15_000 }).toBe(false);
   mkdirSync(join(wsDir, ".project-os.lock"));
   writeFileSync(
     join(wsDir, '.project-os.lock', `${nonce}.json`),

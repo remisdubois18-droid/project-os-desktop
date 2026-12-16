@@ -4,6 +4,7 @@
  * `PROJECT_OS_CONVERTER=office:<chemin>` (sources seulement). Variables d'essai : `FAKE_OFFICE_APPS` (familles présentes,
  * par défaut les trois), `FAKE_OFFICE_PDF` et `FAKE_OFFICE_OOXML` (fichiers rendus), `FAKE_OFFICE_FAIL` (échec d'Office).
  */
+import { spawnSync } from 'node:child_process';
 import { chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -28,8 +29,32 @@ console.log(JSON.stringify({ ok: true }));
 `);
   chmodSync(path, 0o755);
   if (process.platform !== 'win32') return path;
-  // Windows ne lit pas la ligne « #! » : une enveloppe .cmd lance le même script avec Node.
-  const cmd = join(directory, 'faux-powershell.cmd');
-  writeFileSync(cmd, `@"${process.execPath}" "${path}" %*\r\n`);
-  return cmd;
+  return windowsLauncher(directory, path);
+}
+
+/**
+ * Windows ne lit pas la ligne « #! ». Une enveloppe .cmd ne convient pas : le script encodé (`-EncodedCommand`, ≈ 12 500
+ * caractères) dépasse la ligne de commande de cmd.exe (8 191 caractères), qui la tronque, et la détection lit alors
+ * « absent » (recette Windows du 2026-12-16). Un petit programme .exe, compilé avec le compilateur C# du .NET Framework
+ * livré avec Windows, relance Node sur le script en lui passant la ligne de commande telle quelle (limite 32 767).
+ */
+function windowsLauncher(directory: string, script: string): string {
+  const csc = join(process.env.SystemRoot ?? 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
+  const exe = join(directory, 'faux-powershell.exe');
+  const source = join(directory, 'faux-powershell.cs');
+  const lit = (text: string) => JSON.stringify(text);
+  writeFileSync(source, `using System.Diagnostics;
+static class Lanceur {
+  static int Main() {
+    string line = System.Environment.CommandLine.TrimStart();
+    int end = line.StartsWith("\\"") ? line.IndexOf('"', 1) + 1 : line.IndexOf(' ');
+    string rest = end <= 0 || end >= line.Length ? "" : line.Substring(end);
+    var info = new ProcessStartInfo(${lit(process.execPath)}, "\\"" + ${lit(script)} + "\\"" + rest) { UseShellExecute = false };
+    using (var p = Process.Start(info)) { p.WaitForExit(); return p.ExitCode; }
+  }
+}
+`);
+  const built = spawnSync(csc, ['/nologo', '/target:exe', `/out:${exe}`, source], { encoding: 'utf8', windowsHide: true });
+  if (built.status !== 0) throw new Error(`Lanceur d'essai Office non compilé (${csc}) : ${built.stdout}${built.stderr}`);
+  return exe;
 }

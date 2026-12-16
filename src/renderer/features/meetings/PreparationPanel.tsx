@@ -624,7 +624,10 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
 
   const addFree = async (e: FormEvent) => {
     e.preventDefault();
-    if (await run(() => call('meetings.addAgendaPoint', { meetingId, title }), 'Point ajouté à l’ordre du jour')) setTitle('');
+    const sent = title;
+    // Champ vidé seulement s'il n'a pas changé pendant l'envoi : la saisie suivante, commencée avant la réponse, est gardée
+    // (recette Windows du 2026-12-16).
+    if (await run(() => call('meetings.addAgendaPoint', { meetingId, title: sent }), 'Point ajouté à l’ordre du jour')) setTitle((t) => (t === sent ? '' : t));
   };
   const addEntry = (entry: PreparationEntry) =>
     run(

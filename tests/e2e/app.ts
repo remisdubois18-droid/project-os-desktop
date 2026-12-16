@@ -3,7 +3,7 @@ import { _electron as electron, type ElectronApplication, type Locator, type Pag
 import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -222,6 +222,16 @@ export async function kanbanSansStatut(page: Page, project: string | { name: str
  * 2026-12-13). Un plantage réel emporte toute l'application : l'arbre entier est donc terminé (`taskkill /T /F`).
  */
 export async function arretBrutal(app: ElectronApplication): Promise<void> {
+  // Sous Windows, la clé du poste est scellée par safeStorage (DPAPI), dont la clé est rangée par Chromium dans « Local
+  // State » quelques secondes après sa création seulement. Un arrêt brutal plus tôt la perd : au lancement suivant, la clé du
+  // poste ne s'ouvre plus et le mot de passe de l'espace est redemandé (recette Windows du 2026-12-16, limite écrite dans
+  // docs/STATUS.md). Les parcours d'arrêt brutal éprouvent autre chose : ils attendent que la clé soit rangée.
+  if (process.platform === 'win32') {
+    const userData = await app.evaluate(({ app: a }) => a.getPath('userData'));
+    const localState = join(userData, 'Local State');
+    const deadline = Date.now() + 30_000;
+    while (Date.now() < deadline && !(existsSync(localState) && readFileSync(localState, 'utf8').includes('encrypted_key'))) await new Promise((r) => setTimeout(r, 250));
+  }
   const child = app.process();
   if (process.platform === 'win32' && child.pid !== undefined) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
   else child.kill('SIGKILL');

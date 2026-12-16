@@ -117,7 +117,8 @@ test('la croix cache la fenêtre (message une fois), « Quitter » quitte ; case
   await expect.poll(() => lines(notifications)).toEqual([
     { title: 'Project OS', body: 'Project OS reste ouvert dans la zone de notification pour vos rappels. Pour le quitter : clic droit sur son icône, puis « Quitter ».' },
   ]);
-  expect(settingsOf(s).backgroundNoticeShown).toBe(true);
+  // Réglage écrit par la partie locale (processus séparé), parfois après la notification (recette Windows du 2026-12-16).
+  await expect.poll(() => settingsOf(s).backgroundNoticeShown).toBe(true);
   // Relancer l'application (seconde instance) montre la fenêtre cachée.
   await app.evaluate(({ app: a }) => a.emit('second-instance'));
   await expect.poll(() => visible(app)).toBe(true);
