@@ -37,6 +37,7 @@ import { choiceNamed, usePeople } from '../../components/people-context';
 import { NoRightNote, usePilotRights, type PilotRights } from '../../components/pilot-rights';
 import type { ProjectContext } from '../types';
 import { DecisionRequestButton, DecisionRequestDialog, missingPointsText, type DecisionRequestTarget } from './DecisionRequestDialog';
+import { CarriedOverItems } from './CarriedOverItems';
 import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
 import { StateBadge } from './StateBadge';
@@ -739,6 +740,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               )}
             </>
           )}
+          <CarriedOverItems ctx={ctx} phaseKey={phaseDef.key} canReport={ctx.project.status === 'active' && !!can?.('phases.decide')} />
           <ExpectedDocuments ctx={ctx} phaseKey={phaseDef.key} />
           <ExpectedMeetings ctx={ctx} phaseKey={phaseDef.key} />
           {(() => {
