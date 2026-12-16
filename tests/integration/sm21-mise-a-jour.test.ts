@@ -97,7 +97,7 @@ describe('SM-21 (2) — l’espace « avant Studio » est mis à jour sans perte
     expect(avant.lignes.items!.length).toBeGreaterThan(0);
     expect(avant.lignes.method_versions!.length).toBeGreaterThan(0);
 
-    await app.call('workspace.open', { directory });
+    await app.call('workspace.open', { directory, protectWithPassword: 'mot-de-passe-essai', rememberOnStation: true });
     app.dispose();
     const apres = lireBase(directory);
     const attendu = BACKEND_MODULES.flatMap((m) => m.migrations.map((x) => x.id));
@@ -126,7 +126,7 @@ describe('SM-21 (2) — l’espace « avant Studio » est mis à jour sans perte
 
   it('copie de sécurité « before-migration » valide, sans les migrations du Studio ; contenu.json retrouvé par l’API', async () => {
     const { app, directory } = await copieAvantStudio('avant');
-    await app.call('workspace.open', { directory });
+    await app.call('workspace.open', { directory, protectWithPassword: 'mot-de-passe-essai', rememberOnStation: true });
     const autos = await app.call('backup.listAutomatic');
     expect(autos).toHaveLength(1);
     expect(autos[0]!.valid).toBe(true);
@@ -151,7 +151,7 @@ describe('SM-21 (4) — migration forcée à échouer sur une copie de l’espac
   it('ouverture refusée, base inchangée, sauvegarde de sécurité présente et valide ; l’espace s’ouvre ensuite normalement', async () => {
     const { app, directory } = await copieAvantStudio('copie', registreEchouant);
     const avant = lireBase(directory);
-    const refus = await app.invoke('workspace.open', { directory });
+    const refus = await app.invoke('workspace.open', { directory, protectWithPassword: 'mot-de-passe-essai', rememberOnStation: true });
     expect(refus.ok).toBe(false);
     // La sauvegarde de sécurité, faite avant la migration, est là et se relit (par le poste qui l'a produite : sa clé d'espace est dans son coffre).
     const dossierAuto = join(directory, ...AUTO_BACKUP_DIR.split('/'));
@@ -199,7 +199,7 @@ describe('SM-21 (4) — migration forcée à échouer sur une copie de l’espac
     const logDir = join(env.root, 'logs');
     configureTechLog(logDir);
     const { app, directory } = await copieAvantStudio('copie', registreEchouant);
-    const refus = await app.invoke('workspace.open', { directory });
+    const refus = await app.invoke('workspace.open', { directory, protectWithPassword: 'mot-de-passe-essai', rememberOnStation: true });
     expect(refus.ok).toBe(false);
     const lignes = readTechLog().trim().split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(lignes.filter((l) => l.method === 'workspace.open' || /MIGRAT/.test(String(l.code))), 'ligne de la migration échouée').toHaveLength(1);
@@ -217,7 +217,7 @@ describe('SM-21 (5) — (J) la sauvegarde de sécurité échouée avant une mise
     // Un fichier tient la place du dossier « files/backup » : la sauvegarde de sécurité ne peut pas s'y écrire (ENOTDIR).
     mkdirSync(join(directory, 'files'), { recursive: true });
     writeFileSync(join(directory, 'files', 'backup'), 'obstacle');
-    const refus = await app.invoke('workspace.open', { directory });
+    const refus = await app.invoke('workspace.open', { directory, protectWithPassword: 'mot-de-passe-essai', rememberOnStation: true });
     expect(refus.ok).toBe(false);
     expect((refus as { error?: { code?: string } }).error?.code).toBe('VALIDATION'); // expliqué, non INTERNAL
     app.dispose();
