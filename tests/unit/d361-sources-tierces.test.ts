@@ -181,7 +181,7 @@ describe('avis des logiciels libres livré (LOGICIELS-LIBRES.txt)', () => {
       expect(f.path.startsWith(`electron/electron-v${ELECTRON_VERSION}/`)).toBe(true);
       expect(f.url).toContain(`/electron/electron/v${ELECTRON_VERSION}/`);
     }
-    // Chaque correctif nommé par `.patches` est publié avec les sources.
+    // Correctifs publiés avec les sources : 5 pour Electron 44.13.0 (liste `.patches`) ; à relever à chaque montée.
     expect(electronFiles.filter((f) => f.path.endsWith('.patch')).length).toBe(5);
   });
 
