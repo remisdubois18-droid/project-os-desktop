@@ -45,6 +45,11 @@ export const FAMILY_LABELS: Record<ProjectNavFamily, string> = {
 export interface NavTab {
   key: string;
   label: string;
+  /**
+   * B2 (UX-N01, D-370) : rubrique d'usage plus rare, rangée derrière « Plus » de sa famille dans le menu du projet (repli gardé
+   * sur le poste). Toujours présente dans la liste : seul le menu affiché la replie.
+   */
+  secondary?: true;
 }
 
 /** Un groupe de rubriques du menu du projet : famille connue ou repli `groupe:<groupe>`. */
@@ -84,6 +89,13 @@ const GOUVERNER_MODULES_HEAD = ['raid', 'decisions'];
 const GOUVERNER_MODULES_TAIL = ['stakeholders', 'meetings'];
 const GOUVERNER_MODULES_END = ['communications', 'surveys', 'quality'];
 const PRODUIRE_MODULES = ['documents', 'diagrams', 'assistants', 'imports', 'connectors', 'trash'];
+/**
+ * B2 (UX-N01, D-370) : onglets de modules montrés d'emblée dans le menu du projet — le travail de tous les jours (RAID, décisions,
+ * réunions, documents, sprints). Les autres modules connus du rangement, « Références » et « Historique » sont rangés derrière
+ * « Plus » de leur famille ; les vues de la méthode, le tableau de bord, les étapes, la fiche projet, les propositions et les
+ * modules inconnus du rangement (extensions) restent toujours visibles.
+ */
+const EVERYDAY_MODULES: ReadonlySet<string> = new Set(['raid', 'decisions', 'meetings', 'documents', 'agile']);
 const KNOWN_MODULES: ReadonlySet<string> = new Set([...PILOTER_MODULES, ...GOUVERNER_MODULES_HEAD, ...GOUVERNER_MODULES_TAIL, ...GOUVERNER_MODULES_END, ...PRODUIRE_MODULES]);
 
 /** Famille d'un onglet de module inconnu du rangement : d'après son groupe déclaré, sinon repli `groupe:<groupe>`. */
@@ -157,7 +169,7 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   const pushModules = (family: ProjectNavFamily, keys: readonly string[]) => {
     for (const k of keys) {
       const t = moduleTab(k);
-      if (t) push(family, { key: `tab:${t.key}`, label: t.label });
+      if (t) push(family, { key: `tab:${t.key}`, label: t.label, ...(EVERYDAY_MODULES.has(t.key) ? {} : { secondary: true as const }) });
     }
   };
 
@@ -165,7 +177,7 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   if (!copy) push('piloter', { key: 'cockpit', label: 'Tableau de bord' });
   if (!copy && def.phases.length > 0) push('piloter', { key: 'phases', label: 'Étapes et jalons' });
   for (const t of viewTabs('planning')) push('piloter', t);
-  if (!copy && input.baselines) push('piloter', { key: 'baselines', label: 'Références' });
+  if (!copy && input.baselines) push('piloter', { key: 'baselines', label: 'Références', secondary: true });
   pushModules('piloter', PILOTER_MODULES);
 
   // Gouverner : fiche projet (aussi pour une copie : lecture seule, côté écran), RAID, décisions, propositions, parties
@@ -189,7 +201,7 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   // Modules inconnus du rangement, dans l'ordre déclaré (registre déjà trié), selon leur groupe déclaré.
   for (const t of modules) if (!KNOWN_MODULES.has(t.key)) push(declaredGroupFamily(t), { key: `tab:${t.key}`, label: t.label });
 
-  push('gouverner', { key: 'history', label: 'Historique' });
+  push('gouverner', { key: 'history', label: 'Historique', secondary: true });
 
   // Trois familles dans l'ordre prévu, replis ensuite dans leur ordre d'apparition ; familles vides masquées.
   const fallbacks = [...buckets.keys()].filter((k) => !(FAMILY_ORDER as readonly string[]).includes(k));
