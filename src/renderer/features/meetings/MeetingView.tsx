@@ -3,8 +3,13 @@
  * « après » (compte rendu et suites). Les zones sont les intitulés de groupe des onglets (`TabGroups`,
  * tranche A) : aucune transition forcée — la zone active ne change que sur choix de la personne ; l'état,
  * la date, les participants et l'état de saisie (modifiable / lecture seule) restent visibles en en-tête.
+ *
+ * B2 de l'audit du 16/12 (UX-N02, D-370) : les trois temps viennent juste après l'en-tête et ses bandeaux d'état ; les panneaux des
+ * modules (transcription, sondages, envois…) sont rangés dessous, dans un bloc repliable (`MeetingTools`). Intitulés courts des
+ * zones : « Avant », « Pendant », « Après » (une seule ligne d'onglets).
  */
-import { Fragment, useState } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
+import './meeting-tools.css';
 import type { MeetingDetail, MeetingTypeConfig } from '../../../core/contracts/api/meetings';
 import type { Item } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -97,6 +102,53 @@ function MarkHeldSuggestion({ meeting: m, ctx }: { meeting: Item; ctx: ProjectCo
   );
 }
 
+/** Clé de la préférence du poste : « 1 » quand la personne a replié les outils de la réunion (B2, UX-N02). */
+export const MEETING_TOOLS_FOLDED_KEY = 'project-os.reunion.outils-replies';
+
+function toolsFolded(): boolean {
+  try {
+    return window.localStorage.getItem(MEETING_TOOLS_FOLDED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * B2 de l'audit du 16/12 (UX-N02, D-370) : panneaux des modules de la réunion (pré-câblage P3-3), sous les trois temps de la
+ * réunion, dans un bloc repliable. Ouvert par défaut ; le repli choisi est gardé sur le poste. Replié, son contenu reste monté :
+ * un enregistrement en cours continue. Sans panneau : la prise de notes manuelle est dite, comme avant.
+ */
+export function MeetingTools({ empty, children }: { empty: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(() => !toolsFolded());
+  if (empty)
+    return (
+      <p className="meetings-no-audio small" role="note">
+        Prise de notes manuelle : aucun enregistrement audio ni transcription n’est réalisé.
+      </p>
+    );
+  return (
+    <details
+      className="meetings-tools"
+      open={open}
+      onToggle={(e) => {
+        const next = e.currentTarget.open;
+        if (next === open) return;
+        setOpen(next);
+        try {
+          window.localStorage.setItem(MEETING_TOOLS_FOLDED_KEY, next ? '0' : '1');
+        } catch {
+          // Préférence d'affichage seulement.
+        }
+      }}
+    >
+      <summary>Enregistrement, transcription, sondages et envois</summary>
+      <section className="meetings-panels" aria-label="Panneaux de la réunion">
+        {children}
+      </section>
+    </details>
+  );
+}
+
 /**
  * Corps de l'écran de réunion, données déjà chargées : en-tête (état, date, participants, type, saisie)
  * puis les trois zones avant / pendant / après en onglets groupés. Exporté pour les essais statiques.
@@ -175,21 +227,6 @@ export function MeetingContent({
           </Button>
         </div>
       </header>
-      {panels.length === 0 ? (
-        <p className="meetings-no-audio small" role="note">
-          Prise de notes manuelle : aucun enregistrement audio ni transcription n’est réalisé.
-        </p>
-      ) : (
-        // Panneaux des modules (pré-câblage P3-3 : enregistrement, chantier M), sous l'en-tête de la réunion.
-        <section className="meetings-panels" aria-label="Panneaux de la réunion">
-          {panels.map((p) => (
-            <Fragment key={p.key}>{p.render({ project: ctx, meetingId, category: d.category, editable: d.editable.content, ...(propose ? { propose } : {}) })}</Fragment>
-          ))}
-        </section>
-      )}
-      {/* Mandat D-288, tranche envois (L2bis-E7) : liste unique des envois de la réunion (messagerie du projet et Outlook),
-          sous les panneaux d'envoi ; rien n'est rendu sans envoi rattaché. */}
-      <MeetingSends projectId={ctx.project.id} meetingId={meetingId} />
       {proposing && (
         <ProposalDialog
           ctx={ctx}
@@ -225,11 +262,11 @@ export function MeetingContent({
         active={step}
         onChange={setStep}
         groups={[
-          { key: 'avant', label: 'Avant — préparation', tabs: [{ key: 'preparation', label: `Préparation (${d.agenda.length})` }] },
-          { key: 'pendant', label: 'Pendant — notes', tabs: [{ key: 'session', label: 'Tenue' }] },
+          { key: 'avant', label: 'Avant', tabs: [{ key: 'preparation', label: `Préparation (${d.agenda.length})` }] },
+          { key: 'pendant', label: 'Pendant', tabs: [{ key: 'session', label: 'Tenue' }] },
           {
             key: 'apres',
-            label: 'Après — compte rendu et suites',
+            label: 'Après',
             tabs: [
               { key: 'review', label: `Propositions${pending ? ` (${pending} en attente)` : ''}` },
               { key: 'minutes', label: 'Compte rendu' },
@@ -249,6 +286,15 @@ export function MeetingContent({
         {/* Sous le compte rendu, là où l'on vient de publier (R3). */}
         {suggestHeld && step === 'minutes' && <MarkHeldSuggestion meeting={m} ctx={ctx} />}
       </TabGroups>
+      {/* B2 de l'audit du 16/12 (UX-N02, D-370) : les outils des modules (enregistrement et transcription, propositions des
+          services, Outlook et messagerie, sondages) viennent après les trois temps de la réunion, dans un bloc repliable dont
+          l'état est gardé sur le poste ; la liste des envois de la réunion (L2bis-E7) les suit. */}
+      <MeetingTools empty={panels.length === 0}>
+        {panels.map((p) => (
+          <Fragment key={p.key}>{p.render({ project: ctx, meetingId, category: d.category, editable: d.editable.content, ...(propose ? { propose } : {}) })}</Fragment>
+        ))}
+      </MeetingTools>
+      <MeetingSends projectId={ctx.project.id} meetingId={meetingId} />
     </article>
   );
 }
