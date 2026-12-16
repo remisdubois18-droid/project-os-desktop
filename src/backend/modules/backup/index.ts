@@ -548,6 +548,7 @@ export const backupModule: BackendModule = {
       'backup.scheduleClear': () => schedule.clear(),
       'backup.scheduleRunNow': () => schedule.runNow(),
       'backup.freshness': () => schedule.freshness(),
+      'backup.reminderAnswer': (p) => schedule.answerReminder(p.answer),
 
       'backup.auditQuery': (p) => audit(ctx, ctx.requireSession()).query(p),
       'backup.auditFacets': () => audit(ctx, ctx.requireSession()).facets(),

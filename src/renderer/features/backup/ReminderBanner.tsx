@@ -1,0 +1,202 @@
+/**
+ * Rappels de sauvegarde en tête de tout écran de l'espace (emplacement `moduleBanners`, D-3) :
+ * - avec une programmation réglée, le bandeau « Sauvegarde ancienne » de D-251 (inchangé) ;
+ * - sans programmation (D-371, constat DATA-N03) : la proposition « Où garder une copie ? » d'un espace tout juste créé
+ *   (sauvegarde programmée réglée en deux clics, ou « Plus tard »), puis le bandeau « jamais sauvegardé » (après 7 jours)
+ *   ou « dernière sauvegarde il y a N jours » (au-delà de 30 jours), avec « Sauvegarder maintenant », « Programmer » et
+ *   « Me le rappeler dans 30 jours ». Le calcul est dans la partie locale (`backup.freshness`).
+ */
+import { useContext, useEffect, useId, useState } from 'react';
+import type { BackupFreshness, UnscheduledReminder } from '../../../core/contracts/api/backup';
+import { call, callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { Button, ErrorBanner } from '../../components/ui';
+import { useToast } from '../../components/toast';
+import { NavigationContext } from '../../shell/navigation';
+import { useScheduleAccess } from './common';
+import { creationPasswordFor, dropCreationPassword } from './creation-password';
+
+/** Rythme de la copie proposée à la création : chaque semaine, le vendredi à midi (même défaut que l'écran de sauvegarde). */
+export const OFFER_RHYTHM = { kind: 'weekly', day: 5, time: '12:00' } as const;
+/** Repères de l'écran « Sauvegarde et restauration » (`anchor` de la route) : carte à montrer à l'arrivée. */
+export const BACKUP_ANCHORS = { save: 'backup-save', schedule: 'backup-schedule' } as const;
+
+export function BackupReminder() {
+  const { allowed, account } = useScheduleAccess('backup.freshness');
+  const fresh = useQuery(() => (allowed ? callFor(account, 'backup.freshness') : Promise.resolve(null)), [allowed, account], (n) => n.some((x) => x.entityKind === 'workspace'));
+  const [answered, setAnswered] = useState<BackupFreshness | null>(null);
+  // Une réponse rend la fraîcheur recalculée : elle vaut jusqu'à la lecture suivante (sauvegarde faite, réglage…).
+  useEffect(() => setAnswered(null), [fresh.data]);
+  const f = answered ?? fresh.data;
+  if (!allowed || !f) return null;
+  if (f.configured) return f.stale ? <StaleBanner f={f} /> : null;
+  if (f.offer) return <CopyOffer account={account} onAnswered={setAnswered} />;
+  if (f.unscheduled) return <UnscheduledBanner reminder={f.unscheduled} account={account} onAnswered={setAnswered} />;
+  return null;
+}
+
+/** Bandeau « Sauvegarde ancienne » d'une programmation réglée (D-251) : texte et comportement inchangés. */
+function StaleBanner({ f }: { f: BackupFreshness }) {
+  return (
+    <div className="banner banner-warning backup-fresh-banner" role="status" data-testid="backup-fresh-banner">
+      <strong>Sauvegarde ancienne.</strong>{' '}
+      {f.lastSuccessAt
+        ? `La dernière sauvegarde réussie date de plus de ${f.thresholdDays} jours (${f.daysSince} jours).`
+        : `Aucune sauvegarde n’a réussi depuis le réglage de la programmation, il y a ${f.daysSince} jours.`}{' '}
+      Ouvrez « Sauvegarde et restauration » pour lancer « Sauvegarder maintenant » (support branché) ou voir la cause d’un échec.
+    </div>
+  );
+}
+
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n > 1 ? 's' : ''}`;
+}
+
+/** Bandeau discret sans programmation : jamais sauvegardé, ou dernière sauvegarde faite à la main ancienne. */
+function UnscheduledBanner({ reminder, account, onAnswered }: { reminder: UnscheduledReminder; account: AccountPin; onAnswered: (f: BackupFreshness) => void }) {
+  const nav = useContext(NavigationContext);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const snooze = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      onAnswered(await callFor(account, 'backup.reminderAnswer', { answer: 'snooze' }));
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const open = (anchor: string) => nav?.navigate({ kind: 'section', key: 'backup', anchor });
+  return (
+    <div className="banner banner-warning backup-unscheduled-banner" role="status" data-testid="backup-unscheduled-banner">
+      <p>
+        {reminder.kind === 'never' ? (
+          <>
+            <strong>Cet espace n’a jamais été sauvegardé.</strong> Il existe depuis {plural(reminder.days, 'jour')} sur ce PC seulement : une panne, un vol ou un fichier
+            abîmé ferait tout perdre.
+          </>
+        ) : (
+          <>
+            <strong>Dernière sauvegarde il y a {plural(reminder.days, 'jour')}.</strong> Aucune sauvegarde n’est programmée : le travail fait depuis n’est que sur ce PC.
+          </>
+        )}
+      </p>
+      <ErrorBanner error={error} />
+      <div className="input-row">
+        {nav && (
+          <>
+            <Button size="sm" variant="primary" onClick={() => open(BACKUP_ANCHORS.save)} disabled={busy}>
+              Sauvegarder maintenant
+            </Button>
+            <Button size="sm" onClick={() => open(BACKUP_ANCHORS.schedule)} disabled={busy}>
+              Programmer
+            </Button>
+          </>
+        )}
+        <Button size="sm" variant="ghost" onClick={() => void snooze()} disabled={busy}>
+          Me le rappeler dans 30 jours
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Proposition « Où garder une copie ? » d'un espace tout juste créé : un dossier choisi (clé USB, disque externe, lecteur
+ * réseau) suffit ; la copie chiffrée y est écrite chaque semaine, protégée par le mot de passe de l'espace quand il vient
+ * d'être saisi (sinon un mot de passe est demandé ici). Pas une fenêtre : rien n'est bloqué, « Plus tard » la retire.
+ */
+function CopyOffer({ account, onAnswered }: { account: AccountPin; onAnswered: (f: BackupFreshness) => void }) {
+  const toast = useToast();
+  const info = useQuery(() => call('app.info'), []);
+  const ws = useQuery(() => call('workspace.current'), []);
+  const held = creationPasswordFor(ws.data?.id);
+  const [pw, setPw] = useState('');
+  const [pw2, setPw2] = useState('');
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState<ApiError | null>(null);
+  const [busy, setBusy] = useState(false);
+  const titleId = useId();
+  const desktop = info.data?.desktop ?? false;
+  const password = held ?? (pw.length >= 8 && pw === pw2 ? pw : null);
+
+  const act = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (e) {
+      setError(toApiError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const schedule = (destination: string) =>
+    act(async () => {
+      if (!password) return;
+      const view = await callFor(account, 'backup.scheduleSet', { destination, rhythm: OFFER_RHYTHM, keep: null, password });
+      dropCreationPassword();
+      toast.success(`Copie programmée chaque vendredi à 12 h 00 dans « ${view.settings?.destination ?? destination} » (réglage dans « Sauvegarde et restauration »)`);
+      if (view.synced) toast.info(`Ce dossier est synchronisé par ${view.synced.service} : une copie sur un disque externe protège mieux d’une panne du PC.`);
+      onAnswered(await callFor(account, 'backup.freshness'));
+    });
+  const choose = () =>
+    act(async () => {
+      const dir = await call('shell.chooseDirectory', { title: 'Dossier de la copie de l’espace (clé USB, disque externe…)' });
+      if (dir) await schedule(dir);
+    });
+  const later = () =>
+    act(async () => {
+      dropCreationPassword();
+      onAnswered(await callFor(account, 'backup.reminderAnswer', { answer: 'later' }));
+    });
+
+  return (
+    <section className="card backup-offer" aria-labelledby={titleId} data-testid="backup-offer">
+      <h2 id={titleId}>Où garder une copie de cet espace ?</h2>
+      <p>
+        L’espace n’existe que sur ce PC. Choisissez un dossier ailleurs (clé USB, disque externe, lecteur réseau) : une copie chiffrée y sera écrite chaque vendredi à
+        12 h 00, tant que l’application est ouverte.
+      </p>
+      {held ? (
+        <p className="muted small">La copie est protégée par le mot de passe de l’espace que vous venez de choisir.</p>
+      ) : (
+        <>
+          <div className="form-field">
+            <label htmlFor="backup-offer-pw">Mot de passe de la copie</label>
+            <input id="backup-offer-pw" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
+          </div>
+          <div className="form-field">
+            <label htmlFor="backup-offer-pw2">Confirmer le mot de passe de la copie</label>
+            <input id="backup-offer-pw2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+          </div>
+          {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
+          <p className="muted small">8 caractères minimum. Sans lui, la copie est illisible : notez-le en lieu sûr.</p>
+        </>
+      )}
+      <ErrorBanner error={error} title={error ? 'La copie n’a pas été programmée' : undefined} />
+      {!desktop && (
+        <div className="form-field">
+          <label htmlFor="backup-offer-dir">Dossier de la copie</label>
+          <input id="backup-offer-dir" type="text" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="E:\Sauvegardes Project OS" autoComplete="off" />
+        </div>
+      )}
+      <div className="input-row">
+        {desktop ? (
+          <Button variant="primary" onClick={() => void choose()} disabled={busy || !password}>
+            Choisir le dossier de la copie…
+          </Button>
+        ) : (
+          <Button variant="primary" onClick={() => void schedule(typed.trim())} disabled={busy || !password || !typed.trim()}>
+            Programmer la copie
+          </Button>
+        )}
+        <Button variant="ghost" onClick={() => void later()} disabled={busy}>
+          Plus tard
+        </Button>
+      </div>
+    </section>
+  );
+}
