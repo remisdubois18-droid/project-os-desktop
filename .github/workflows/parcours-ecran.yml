@@ -1,0 +1,68 @@
+name: Parcours d'écran
+
+# QA-N02 (audit du 2026-12-16, chantier B7, D-365) : les parcours de bout en bout (tests/e2e, ≈ 500 fichiers) dans
+# l'application Electron assemblée, sous Linux, en 8 tâches parallèles (`playwright test --shard=i/8` derrière xvfb).
+# - Chaque nuit (01 h 00 UTC, 02 h 00 à Paris en hiver) et à chaque fusion dans main ; à la demande (onglet Actions, « Run workflow ») ;
+#   sur une PR seulement si elle modifie ce workflow (pour l'éprouver avant fusion).
+# - Dépôt public : minutes gratuites. Le dernier résultat est le badge « Parcours d'écran » du README.
+# - Aucun artefact déposé (quota de stockage atteint le 2026-12-13) : un parcours rouge imprime son error-context.md de
+#   Playwright dans le journal de la tâche.
+on:
+  schedule:
+    - cron: '0 1 * * *'
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - .github/workflows/parcours-ecran.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Une nouvelle fusion dans main remplace le passage encore en cours de la précédente ; la nuit garde le sien.
+  group: parcours-ecran-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'schedule' }}
+
+env:
+  NODE_VERSION: '24.21.0'
+  RUST_TOOLCHAIN: '1.90.0'
+
+jobs:
+  parcours:
+    name: parcours d'écran (part ${{ matrix.part }}/8)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # même révision que les autres workflows
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # même révision que les autres workflows
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - name: Dépendances exactes (sans scripts d'installation)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Préparer Electron, Bubblewrap et le lecteur OneNote
+        run: ./scripts/ci/preparer-linux.sh
+      - name: Construire l'application
+        run: node scripts/build.mjs
+      - name: Parcours d'écran, part ${{ matrix.part }}/8
+        # run-e2e.mjs : dossier temporaire propre au passage et xvfb-run (écran virtuel 1440x900).
+        # Traces coupées : elles coûtent du temps de calcul et ne seraient pas conservées (pas d'artefact).
+        run: node scripts/run-e2e.mjs --shard=${{ matrix.part }}/8 --trace off
+      - name: Contexte des parcours rouges
+        if: ${{ failure() }}
+        run: |
+          find test-results -name error-context.md -print0 2>/dev/null | while IFS= read -r -d '' f; do
+            echo "::group::$f"
+            head -c 20000 "$f"
+            echo
+            echo "::endgroup::"
+          done
