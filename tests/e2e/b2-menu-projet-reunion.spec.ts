@@ -62,6 +62,10 @@ async function creerEspaceEtProjet(page: Page, s: ReturnType<typeof sandbox>): P
   await page.getByLabel('Nom du projet').fill('Refonte B2');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte B2/ })).toBeVisible();
+  // D-371 (B5) : la question « Où garder une copie de cet espace ? » s'affiche une fois après la création ; on la remet à plus tard.
+  const plusTard = page.getByRole('button', { name: 'Plus tard', exact: true });
+  if (await plusTard.waitFor({ timeout: 5_000 }).then(() => true, () => false)) await plusTard.click();
+  await expect(plusTard).toBeHidden();
 }
 
 test('B2 : rubriques du quotidien visibles sans défiler, réunion ouverte sur ses trois temps', async () => {
