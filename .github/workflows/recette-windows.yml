@@ -10,8 +10,6 @@ on:
   push:
     branches:
       - claude/cool-curie-c6snmd
-      # Recette complète du 2026-12-16 demandée par le propriétaire (dépôt public : minutes Windows gratuites).
-      - claude/project-thread-al7um9
     paths:
       - .github/recette-windows.demande.json
   workflow_dispatch:
