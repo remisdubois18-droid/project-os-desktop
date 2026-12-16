@@ -20,6 +20,7 @@ import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { absenceDeConvertisseurImpossible, OFFICE_DU_POSTE, officeDuPoste } from './helpers/office-poste';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -343,6 +344,7 @@ test('présentation, Word et Excel par LibreOffice réel : diapositives, vignett
 });
 
 test('sans LibreOffice : présentation, Word et Excel disent quoi faire ; le PDF et l’image s’affichent quand même', async () => {
+  test.skip(absenceDeConvertisseurImpossible(), OFFICE_DU_POSTE);
   test.setTimeout(180_000);
   const saved = process.env['PROJECT_OS_CONVERTER'];
   process.env['PROJECT_OS_CONVERTER'] = 'none';
@@ -499,6 +501,7 @@ test('LibreOffice installé pendant que l’application tourne : « Vérifier de
 });
 
 test('cas réel sans la variable : LibreOffice absent de tous les dossiers cherchés (à lancer avec B1_SANS_LIBREOFFICE=1, soffice déplacé par le script)', async () => {
+  test.skip(officeDuPoste(), 'Word, Excel ou PowerPoint sur ce poste : ils prennent le relais de LibreOffice (D-341), l’absence de convertisseur ne peut pas y être constatée');
   test.skip(process.env['B1_SANS_LIBREOFFICE'] !== '1', 'à lancer par le script qui déplace soffice (voir le journal de la fiche)');
   test.setTimeout(120_000);
   const saved = process.env['PROJECT_OS_CONVERTER'];

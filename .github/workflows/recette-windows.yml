@@ -734,6 +734,33 @@ jobs:
           $asarInstalled = (Get-FileHash (Join-Path $exe.DirectoryName 'resources/app.asar') -Algorithm SHA256).Hash
           Write-Host "[recette] app.asar built=$asarBuilt installed=$asarInstalled"
           if ($asarBuilt -ne $asarInstalled) { throw 'INSTALLED_CODE_DIFFERS_FROM_BUILT_CODE' }
+      - name: LibreOffice installed by the installer (default choice, where the product looks for it)
+        # D-373 (recette sur le poste de rémis, 16/12/2026) : l'installateur effaçait LibreOffice faute de le trouver au
+        # chemin attendu, sans rien dire en mode /S. Ici l'échec est bruyant : programme absent de l'emplacement que
+        # cherche converter.ts (bundledLibreOffice), témoin de version absent ou soffice.com --version muet ou différent.
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\Project OS LibreOffice'
+          $soffice = Join-Path $dir 'program\soffice.exe'
+          $console = Join-Path $dir 'program\soffice.com'
+          $attendue = (Select-String -Path build/installer.nsh -Pattern '^!define POS_LO_VERSION "([^"]+)"').Matches[0].Groups[1].Value
+          if (-not (Test-Path -LiteralPath $soffice -PathType Leaf)) {
+            $journal = Join-Path $env:TEMP 'project-os-libreoffice.log'
+            if (Test-Path $journal) { Get-Content -LiteralPath $journal -Tail 40 }
+            if (Test-Path $dir) { Get-ChildItem -LiteralPath $dir -Depth 1 | Select-Object -First 40 | ForEach-Object { Write-Host $_.FullName } }
+            throw "LIBREOFFICE_NOT_INSTALLED : $soffice absent après l'installation silencieuse"
+          }
+          $marque = (Get-Content -LiteralPath (Join-Path $dir 'project-os-libreoffice.txt') -Raw -ErrorAction SilentlyContinue)
+          if ("$marque".Trim() -ne $attendue) { throw "LIBREOFFICE_MARK_MISMATCH : « $marque », attendu $attendue" }
+          $profil = Join-Path $env:RUNNER_TEMP 'profil-lo-installateur'
+          $sortie = Join-Path $env:RUNNER_TEMP 'version-lo-installateur.txt'
+          $profilUrl = ([Uri](New-Item -ItemType Directory -Force -Path $profil).FullName).AbsoluteUri
+          $sonde = Start-Process -FilePath $console -ArgumentList @("-env:UserInstallation=$profilUrl", '--version') -PassThru -NoNewWindow -RedirectStandardOutput $sortie
+          $null = $sonde.Handle
+          if (-not $sonde.WaitForExit(120000)) { Stop-Process -Id $sonde.Id -Force -ErrorAction SilentlyContinue; throw 'LIBREOFFICE_VERSION_TIMEOUT' }
+          $lu = "$(Get-Content -LiteralPath $sortie -Raw -ErrorAction SilentlyContinue)".Trim()
+          Write-Host "[recette] LibreOffice de l'installateur : « $lu » (code $($sonde.ExitCode))"
+          if ($lu -notmatch "^LibreOffice $([regex]::Escape($attendue))(\s|$)") { throw "LIBREOFFICE_VERSION_MISMATCH : « $lu », attendu LibreOffice $attendue" }
       - name: Fuses of the installed executable
         shell: pwsh
         run: |
@@ -759,9 +786,11 @@ jobs:
           $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
           $setup = Get-Item (Join-Path (Get-Location) "release/Project-OS-Setup-$version.exe")
           if ($setup.LastWriteTime -lt $started) { throw 'INSTALLER_OLDER_THAN_BUILD' }
-          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S' -WindowStyle Hidden -Wait -PassThru
+          # D-227 : passe principale SANS LibreOffice ; /LIBREOFFICE=0 retire la copie posée par la première installation (D-373).
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S', '/LIBREOFFICE=0' -WindowStyle Hidden -Wait -PassThru
           Write-Host "[recette] installer (paquet de recette) exit=$($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "INSTALLER_EXIT_$($p.ExitCode)" }
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Project OS LibreOffice\program\soffice.exe')) { throw 'LIBREOFFICE_NOT_REMOVED_BY_CHOICE_0' }
           $exe = Get-Item (Join-Path $env:LOCALAPPDATA 'Programs/Project OS/Project OS.exe')
           $asarBuilt = (Get-FileHash 'release/win-unpacked/resources/app.asar' -Algorithm SHA256).Hash
           $asarInstalled = (Get-FileHash (Join-Path $exe.DirectoryName 'resources/app.asar') -Algorithm SHA256).Hash
