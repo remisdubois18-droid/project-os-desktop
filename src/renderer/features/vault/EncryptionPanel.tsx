@@ -10,6 +10,7 @@ import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../../components/protection-scope';
 
 const PASSWORD_MIN = 8;
 
@@ -68,11 +69,14 @@ export function EncryptionPanel() {
       {s && (
         <>
           <p>
-            <Badge tone="ok">Base chiffrée</Badge>{' '}
-            {s.passwordSet ? <Badge tone="ok">Mot de passe choisi</Badge> : <Badge tone="warn">Sans mot de passe</Badge>}
+            <Badge tone="ok">Données des projets chiffrées</Badge>{' '}
+            {s.passwordSet ? <Badge tone="ok">Mot de passe choisi</Badge> : <Badge tone="warn">Sans mot de passe</Badge>}{' '}
+            <Badge tone="warn">Fichiers non chiffrés</Badge>
+          </p>
+          <p data-protection-scope>
+            {PROTECTED_SCOPE} {UNPROTECTED_FILES}
           </p>
           <p className="muted">
-            Les données de l’espace sont illisibles hors de Project OS.{' '}
             {!s.remembered
               ? 'Ce poste ne garde pas la clé de l’espace : le mot de passe est demandé à chaque ouverture.'
               : s.protection === 'os'
