@@ -30,6 +30,7 @@ import { exportProjectDossier, verifyProjectDossier } from './project-dossier';
 import { DIAGNOSTIC_PHASE, replayDocumentsDiagnostic } from '../../workspace/shared-documents-diagnostic';
 import { DOSSIER_CHECK_PHASES, DOSSIER_PHASES, hasEncryptedExtension } from '../../../core/backup/dossier';
 import { ScheduleRunner, attachSchedule } from './schedule';
+import { filesToCheck, replaceDamagedFile } from './damaged-files';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
 
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
@@ -548,6 +549,11 @@ export const backupModule: BackendModule = {
       'backup.scheduleClear': () => schedule.clear(),
       'backup.scheduleRunNow': () => schedule.runNow(),
       'backup.freshness': () => schedule.freshness(),
+      'backup.filesToCheck': () => filesToCheck(ctx.requireSession().db),
+      'backup.replaceDamagedFile': (p) => {
+        const s = ctx.requireSession();
+        return replaceDamagedFile(s, { path: p.path, from: p.from, source: resolve(p.source), ...(p.password !== undefined ? { password: p.password } : {}), resolveKey: resolveAutoKey(ctx) });
+      },
 
       'backup.auditQuery': (p) => audit(ctx, ctx.requireSession()).query(p),
       'backup.auditFacets': () => audit(ctx, ctx.requireSession()).facets(),

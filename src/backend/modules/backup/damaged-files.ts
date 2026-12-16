@@ -1,0 +1,261 @@
+/**
+ * Fichiers à vérifier (D-372, DATA-N01) : pièces conservées trouvées absentes ou modifiées à l'ouverture de l'espace, et leur
+ * remplacement depuis une sauvegarde ou depuis un fichier choisi.
+ *
+ * Règle unique du remplacement : les octets candidats sont copiés dans un fichier provisoire voisin, leur empreinte et leur
+ * taille sont calculées sur ce qui a été écrit, puis comparées à celles que la base a enregistrées pour la pièce. Un écart
+ * et rien n'est remplacé. La provenance (sauvegarde ou fichier) n'a donc pas à être crue : seule l'empreinte compte. Seuls les
+ * chemins de la liste relevée à l'ouverture peuvent être écrits ; jamais un autre fichier de l'espace.
+ */
+import { createHash, randomUUID } from 'node:crypto';
+import { chmodSync, closeSync, fsyncSync, lstatSync, mkdirSync, openSync, readSync, renameSync, unlinkSync, writeSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import type { FileToCheck, FileToCheckKind } from '../../../core/contracts/api/backup';
+import { BACKUP_MANIFEST_ENTRY } from '../../../core/backup/format';
+import { PosError } from '../../../core/contracts/errors';
+import type { Db } from '../../db/sqlite';
+import { openNoFollowSync, READ_NONBLOCK } from '../../util/bounded-file';
+import { makeWritable } from '../../util/files';
+import { checkFileOnDisk, damagedFilesOf, setDamagedFiles, type FileProblem } from '../../workspace/integrity';
+import type { WorkspaceSession } from '../../workspace/session';
+import { openArchiveSource, readManifestEntry } from './archive';
+
+const KIND_OF_TABLE: Readonly<Record<string, FileToCheckKind>> = {
+  document_versions: 'document',
+  document_template_versions: 'template',
+  recordings: 'recording',
+  import_batches: 'import',
+  extension_versions: 'extension',
+  card_files: 'card',
+  meeting_attachments: 'meeting',
+};
+
+type Label = Pick<FileToCheck, 'title' | 'project' | 'reference' | 'version' | 'date'>;
+
+/** Requête de libellé tolérante : une table ou une colonne absente (base ancienne) ne donne aucun libellé, jamais un échec. */
+function rows<T>(db: Db, sql: string, ...args: unknown[]): T[] {
+  try {
+    return db.all<T>(sql, ...args);
+  } catch {
+    return [];
+  }
+}
+
+/** Libellé lisible d'une pièce : nom du document, du modèle, de l'élément ou du fichier ; projet ; version ; date. */
+function labelOf(db: Db, p: FileProblem): Label {
+  type Row = { title: string | null; project: string | null; reference: string | null; version: number | string | null; date: string | null };
+  const queries: Record<string, string> = {
+    document_versions: `SELECT i.title AS title, pr.name AS project, i.ref AS reference, v.version AS version, v.created_at AS date
+      FROM document_versions v LEFT JOIN items i ON i.id = v.document_id LEFT JOIN projects pr ON pr.id = i.project_id WHERE v.relative_path = ?`,
+    document_template_versions: `SELECT t.name AS title, NULL AS project, NULL AS reference, v.version AS version, v.created_at AS date
+      FROM document_template_versions v LEFT JOIN document_templates t ON t.id = v.template_id WHERE v.relative_path = ?`,
+    recordings: `SELECT r.file_name AS title, pr.name AS project, NULL AS reference, NULL AS version, r.created_at AS date
+      FROM recordings r LEFT JOIN projects pr ON pr.id = r.project_id WHERE r.file_path = ?`,
+    import_batches: `SELECT b.file_name AS title, pr.name AS project, NULL AS reference, NULL AS version, b.created_at AS date
+      FROM import_batches b LEFT JOIN projects pr ON pr.id = b.project_id WHERE b.stored_path = ?`,
+    extension_versions: `SELECT e.extension_id AS title, NULL AS project, NULL AS reference, e.version AS version, e.installed_at AS date
+      FROM extension_versions e WHERE 'files/' || e.stored_path = ?`,
+    card_files: `SELECT c.file_name AS title, pr.name AS project, i.ref AS reference, NULL AS version, c.added_at AS date
+      FROM card_files c LEFT JOIN items i ON i.id = c.item_id LEFT JOIN projects pr ON pr.id = c.project_id
+      WHERE 'files/cards/' || c.item_id || '/' || c.id || '-' || c.file_name = ?`,
+    meeting_attachments: `SELECT a.file_name AS title, pr.name AS project, i.ref AS reference, NULL AS version, a.added_at AS date
+      FROM meeting_attachments a LEFT JOIN items i ON i.id = a.meeting_id LEFT JOIN projects pr ON pr.id = i.project_id WHERE a.relative_path = ?`,
+  };
+  const sql = queries[p.table];
+  const r = sql ? rows<Row>(db, sql, p.path)[0] : undefined;
+  const fallback = p.path.split('/').pop() ?? p.path;
+  return {
+    title: r?.title ?? fallback,
+    project: r?.project ?? null,
+    reference: r?.reference ?? null,
+    version: r?.version === null || r?.version === undefined ? null : String(r.version),
+    date: r?.date ?? null,
+  };
+}
+
+const describe = (db: Db, p: FileProblem): FileToCheck => ({ path: p.path, kind: KIND_OF_TABLE[p.table] ?? 'other', problem: p.problem, ...labelOf(db, p) });
+
+/** Liste « Fichiers à vérifier » de l'espace ouvert : une ligne par chemin, dans l'ordre du relevé. */
+export function filesToCheck(db: Db): FileToCheck[] {
+  const seen = new Set<string>();
+  const out: FileToCheck[] = [];
+  for (const p of damagedFilesOf(db)) {
+    if (seen.has(p.path)) continue;
+    seen.add(p.path);
+    out.push(describe(db, p));
+  }
+  return out;
+}
+
+/** Copie en cours : fichier provisoire voisin de la cible, empreinte et taille des octets réellement écrits. */
+class Staged {
+  readonly path: string;
+  private fd: number;
+  private readonly hash = createHash('sha256');
+  size = 0;
+  constructor(target: string) {
+    this.path = join(dirname(target), `.pos-remplacement-${randomUUID()}.tmp`);
+    this.fd = openSync(this.path, 'wx', 0o600);
+  }
+  write(chunk: Buffer): void {
+    this.hash.update(chunk);
+    let done = 0;
+    while (done < chunk.length) done += writeSync(this.fd, chunk, done, chunk.length - done);
+    this.size += chunk.length;
+  }
+  finish(): string {
+    fsyncSync(this.fd);
+    closeSync(this.fd);
+    this.fd = -1;
+    return this.hash.digest('hex');
+  }
+  discard(): void {
+    if (this.fd >= 0) {
+      try { closeSync(this.fd); } catch { /* déjà fermé */ }
+      this.fd = -1;
+    }
+    try { unlinkSync(this.path); } catch { /* absent */ }
+  }
+}
+
+/** Refus commun d'un candidat dont l'empreinte ou la taille diffère de la pièce enregistrée. */
+const notTheSameFile = (title: string, from: 'file' | 'backup') =>
+  new PosError(
+    'VALIDATION',
+    from === 'backup'
+      ? `La sauvegarde choisie ne contient pas la pièce « ${title} » telle qu’elle a été enregistrée (empreinte différente ou pièce absente de la sauvegarde). Rien n’a été remplacé. Essayez une sauvegarde plus ancienne.`
+      : `Le fichier choisi n’est pas la pièce « ${title} » telle qu’elle a été enregistrée : son empreinte ou sa taille diffère. Rien n’a été remplacé.`,
+    { mismatch: true },
+  );
+
+/** Aucun dossier du chemin de la cible ne doit être un lien : le remplacement n'écrit jamais à travers un lien. */
+function refuseLinkInParents(directory: string, relative: string): void {
+  let path = directory;
+  const segments = relative.split('/');
+  for (const segment of segments.slice(0, -1)) {
+    path = join(path, segment);
+    let link = false;
+    try {
+      const st = lstatSync(path);
+      link = st.isSymbolicLink();
+      if (!link && !st.isDirectory()) throw new PosError('VALIDATION', `Un élément qui n’est pas un dossier a pris la place du dossier « ${segment} » : retirez-le, puis réessayez. Rien n’a été remplacé.`, { path: relative });
+    } catch (e) {
+      if (PosError.is(e)) throw e;
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return;
+      throw e;
+    }
+    if (link) throw new PosError('VALIDATION', `Un lien a pris la place du dossier « ${segment} » : Project OS ne le suit pas. Retirez-le, puis réessayez. Rien n’a été remplacé.`, { path: relative });
+  }
+}
+
+export interface ReplaceInput {
+  path: string;
+  from: 'file' | 'backup';
+  source: string;
+  password?: string;
+  resolveKey?: (keyId: string) => string | null | Promise<string | null>;
+}
+
+/**
+ * Remplace une pièce de la liste par des octets d'empreinte identique, puis la contrôle de nouveau. Trace au Journal de
+ * l'espace (`file_replaced`). Rend la pièce remplacée et la liste restante.
+ */
+export async function replaceDamagedFile(session: WorkspaceSession, input: ReplaceInput): Promise<{ replaced: FileToCheck; remaining: FileToCheck[] }> {
+  const db = session.db;
+  const directory = session.info.directory;
+  const entries = damagedFilesOf(db).filter((p) => p.path === input.path);
+  const expected = entries[0];
+  if (!expected) throw new PosError('NOT_FOUND', 'Cette pièce n’est pas dans la liste des fichiers à vérifier : rien n’a été remplacé.', { path: input.path });
+  const label = describe(db, expected);
+  // Cible dans le dossier de l'espace, chemin relu de la base (déjà validé par le relevé : `files/…`, sans « .. »).
+  const target = join(directory, ...expected.path.split('/'));
+  refuseLinkInParents(directory, expected.path);
+  try {
+    if (lstatSync(target).isDirectory()) throw new PosError('VALIDATION', `Un dossier a pris la place de la pièce « ${label.title} » : retirez-le, puis réessayez. Rien n’a été remplacé.`, { path: expected.path });
+  } catch (e) {
+    if (PosError.is(e)) throw e;
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+  }
+  mkdirSync(dirname(target), { recursive: true });
+  const staged = new Staged(target);
+  try {
+    if (input.from === 'file') await copyFromFile(input.source, staged);
+    else if (!(await copyFromBackup(input, expected, staged))) throw notTheSameFile(label.title, 'backup');
+    const sha256 = staged.finish();
+    const same = entries.every((e) => (e.size === null || e.size === staged.size) && (e.sha256 === null || e.sha256 === sha256));
+    if (!same) throw notTheSameFile(label.title, input.from);
+    chmodSync(staged.path, 0o444);
+    // Ancienne pièce (modifiée, ou lien qui ne sera jamais suivi) retirée, puis la copie conforme prend sa place.
+    try {
+      const st = lstatSync(target);
+      if (!st.isSymbolicLink()) makeWritable(target);
+      unlinkSync(target);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+    }
+    renameSync(staged.path, target);
+  } catch (e) {
+    staged.discard();
+    throw e;
+  }
+  // Contrôle après coup, comme à l'ouverture : la pièce ne sort de la liste que si elle est désormais conforme.
+  const still = entries.some((e) => checkFileOnDisk(directory, e) !== null);
+  if (still) throw new PosError('INTERNAL', `La pièce « ${label.title} » a été copiée mais ne passe pas le contrôle : elle reste dans la liste.`, { path: expected.path });
+  setDamagedFiles(db, damagedFilesOf(db).filter((p) => p.path !== expected.path));
+  session.tx(() =>
+    session.record({
+      projectId: null,
+      entityKind: 'workspace',
+      entityId: session.info.id,
+      action: 'file_replaced',
+      data: {
+        path: expected.path,
+        from: input.from,
+        summary: `Pièce ${expected.problem === 'missing' ? 'absente' : 'endommagée'} remplacée ${input.from === 'backup' ? 'depuis une sauvegarde' : 'par un fichier choisi'} : « ${label.title} »${label.version ? ` (version ${label.version})` : ''} — empreinte conforme`,
+      },
+    }),
+  );
+  return { replaced: label, remaining: filesToCheck(db) };
+}
+
+/** Copie d'un fichier choisi, sans suivre de lien. */
+async function copyFromFile(source: string, staged: Staged): Promise<void> {
+  let fd: number;
+  try {
+    fd = openNoFollowSync(source, READ_NONBLOCK);
+  } catch (e) {
+    if (PosError.is(e)) throw e;
+    throw new PosError('NOT_FOUND', 'Le fichier choisi est introuvable ou illisible : rien n’a été remplacé.', { code: (e as NodeJS.ErrnoException).code ?? null });
+  }
+  try {
+    const buffer = Buffer.allocUnsafe(1024 * 1024);
+    for (;;) {
+      const n = readSync(fd, buffer, 0, buffer.length, null);
+      if (!n) break;
+      staged.write(buffer.subarray(0, n));
+    }
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/**
+ * Extraction d'une seule pièce d'une sauvegarde : l'entrée du même chemin, sinon une entrée dont le manifeste annonce la même
+ * empreinte (pièce renommée entre-temps). `false` : aucune entrée candidate.
+ */
+async function copyFromBackup(input: ReplaceInput, expected: FileProblem, staged: Staged): Promise<boolean> {
+  const opened = await openArchiveSource(input.source, {
+    ...(input.password !== undefined ? { password: input.password } : {}),
+    ...(input.resolveKey ? { resolveKey: input.resolveKey } : {}),
+  });
+  try {
+    const manifest = await readManifestEntry(opened.reader);
+    const declared = manifest.entries.find((e) => e.path === expected.path) ?? (expected.sha256 ? manifest.entries.find((e) => e.sha256 === expected.sha256 && e.path !== BACKUP_MANIFEST_ENTRY) : undefined);
+    const entry = declared ? opened.reader.find(declared.path) : undefined;
+    if (!entry) return false;
+    await opened.reader.readEntry(entry, (chunk) => staged.write(chunk));
+    return true;
+  } finally {
+    opened.reader.close();
+  }
+}
