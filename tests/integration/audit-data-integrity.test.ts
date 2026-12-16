@@ -108,12 +108,13 @@ describe('ARCH-001 : intégrité référentielle et fichiers conservés', () => 
     expect(await app.call('backup.listAutomatic')).toMatchObject([{ valid: false, error: expect.stringContaining('fichier conservé') }]);
   });
 
-  it('une version absente bloque sauvegarde et réouverture ; la source reste récupérable', async () => {
+  it('une version absente bloque la sauvegarde ; la réouverture la signale sans fermer l’espace (D-372) ; la source reste récupérable', async () => {
     const { app, directory, versionPath, source } = await document();
     rmSync(join(directory, versionPath));
     await expect(app.call('backup.create', { destination: join(env.root, 'absente.zip') })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', details: { integrity: 'missing_file', path: versionPath } });
     await app.call('workspace.close');
-    await expect(app.call('workspace.open', { directory })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', details: { integrity: 'missing_file' } });
+    await app.call('workspace.open', { directory });
+    expect(await app.call('backup.filesToCheck')).toMatchObject([{ path: versionPath, kind: 'document', problem: 'missing' }]);
     expect(existsSync(source)).toBe(true);
   });
 

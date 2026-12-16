@@ -35,7 +35,7 @@ describe('(9) l’espace « avant Studio » est mis à jour par core.0014, copie
     const app = env.makeApp();
     const dir = join(env.root, 'restaure');
     await app.call('backup.restore', { path: join(DOSSIER, NOM_ARCHIVE), directory: dir });
-    await app.call('workspace.open', { directory: dir });
+    await app.call('workspace.open', { directory: dir, protectWithPassword: 'mot-de-passe-essai', rememberOnStation: true });
     const autos = await app.call('backup.listAutomatic');
     expect(autos).toHaveLength(1);
     expect(autos[0]!.valid).toBe(true);
@@ -75,7 +75,7 @@ describe('(9) un poste « avant Studio » refuse le fichier du projet d’un pos
     const ancien = env.makeApp({ settingsDir: join(env.root, 'reglages-ancien'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Ancien', modules: sansStudio });
     const dir = join(env.root, 'ancien');
     await ancien.call('backup.restore', { path: join(DOSSIER, NOM_ARCHIVE), directory: dir });
-    await ancien.call('workspace.open', { directory: dir });
+    await ancien.call('workspace.open', { directory: dir, protectWithPassword: 'mot-de-passe-essai', rememberOnStation: true });
     expect(ancien.requireSession().db.all<{ id: string }>('SELECT id FROM _migrations').some((m) => m.id.startsWith('core.0014_'))).toBe(false);
     await recognizes(ancien, fichier).catch(() => undefined);
     const err = await call(ancien, 'projectfile.inspect', { filePath: fichier })

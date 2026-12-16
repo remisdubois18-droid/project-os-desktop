@@ -8,10 +8,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Un document (ou une autre pièce conservée) abîmé ou disparu n'empêche plus d'ouvrir l'espace : un panneau « Fichiers à
+  vérifier » le nomme, et vous pouvez le remplacer depuis une sauvegarde ou par une copie du fichier d'origine.
 - Le numéro de version, l'empreinte de la construction et sa date sont affichés dans « Aide > À propos » et dans le
   nouvel onglet « Nouveautés » de l'aide.
 - Moteur d'affichage mis à jour (Electron 44.13.0) : correctifs de sécurité parus depuis novembre, dont quatre dans la
   lecture des fichiers audio et vidéo.
+- À la création d'un espace, le nom que vous tapez dans « Votre nom » est gardé : sur un poste lent, il pouvait être
+  remplacé par le nom du compte Windows, qui apparaissait alors dans l'historique.
 - Menu d'un projet plus court : chaque famille montre d'abord les rubriques de tous les jours ; les autres (Budget,
   Charge, Historique…) sont derrière « Plus », qui se souvient de votre choix.
 - Réunion ouverte : « Avant », « Pendant », « Après » et l'ordre du jour tout en haut ; enregistrement, transcription,

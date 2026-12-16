@@ -1,12 +1,12 @@
 name: Vérifications automatiques
 
-# QA-02 / SEC-06 (audit du 2026-12-11), décision D-325.
-# - Chaque PR vers main et chaque push sur main : contrôles (types, frontières, npm audit, licences)
-#   puis tests unitaires (tests/unit + tests/unit-web). Linux seulement, environ 15 min ; un échec bloque la fusion
-#   dès que la règle de protection de main exige le statut « Vérifications automatiques / contrôles et tests unitaires ».
-# - Suite Vitest complète (unitaires + intégration) en 4 parts : seulement sur demande (onglet Actions, « Run workflow »,
-#   case « complete »). Le dépôt est privé : chaque minute au-delà du quota gratuit de GitHub est facturable, d'où ce choix.
-# - Aucun runner Windows ici : les workflows Windows restent manuels avec accord de coût (cost_authorized).
+# QA-02 / SEC-06 (audit du 2026-12-11), décision D-325 ; QA-N02 (audit du 2026-12-16, chantier B7, D-365).
+# - Chaque PR vers main et chaque push sur main : contrôles (types, frontières, npm audit, licences), tests unitaires
+#   (tests/unit + tests/unit-web) ET, en parallèle, la suite Vitest complète (unitaires + intégration) en 4 parts parallèles.
+#   Linux ; dépôt public depuis le 2026-12-15 : minutes gratuites. Un échec bloque la fusion dès que la règle de protection
+#   de main exige ces statuts (réglage GitHub du propriétaire, QA-N01).
+# - Parcours d'écran (e2e) : workflow « Parcours d'écran », à la demande ; Windows : workflow « Recette Windows », à la
+#   demande. Aucun passage programmé (choix du propriétaire, 16/12/2026).
 on:
   pull_request:
     branches: [main]
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       complete:
-        description: Lancer aussi la suite Vitest complète (unitaires + intégration, 4 parts, environ 4 x 25 min)
+        description: Lancer aussi la suite Vitest complète (unitaires + intégration, 4 parts, environ 25 min chacune)
         required: false
         default: false
         type: boolean
@@ -72,7 +72,8 @@ jobs:
 
   complet:
     name: suite Vitest complète (part ${{ matrix.part }}/4)
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.complete }}
+    # Toujours, sauf un lancement manuel sans la case « complete ».
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.complete }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
@@ -91,9 +92,16 @@ jobs:
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Préparer Electron, Bubblewrap et le lecteur OneNote
         run: ./scripts/ci/preparer-linux.sh
+      # tests/integration/b1-visionneuse-api.test.ts (f) exige LibreOffice (il échoue sans, ne s'ignore pas) : paquets
+      # d'Ubuntu 24.04 (LibreOffice 24.2, même version que les sessions Cloud où la suite complète est passée) ; python3-uno :
+      # module uno exigé par fmt-pptx-libreoffice.
+      - name: LibreOffice (convertisseur facultatif du produit, exigé par la suite complète)
+        run: sudo apt-get install -y -qq libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw python3-uno
       - name: Vitest, part ${{ matrix.part }}/4
         env:
           # Lecteurs OneNote construits par la préparation : un lecteur absent ou cassé fait échouer les essais (US-025, D-330).
           PROJECT_OS_REQUIRE_ONE: '1'
           PROJECT_OS_REQUIRE_ONE_WASM: '1'
+          # LibreOffice installé ci-dessus : un essai qui ne le trouverait pas échoue, jamais ignoré (D-228).
+          PROJECT_OS_REQUIRE_LIBREOFFICE: '1'
         run: xvfb-run -a npx vitest run --shard=${{ matrix.part }}/4

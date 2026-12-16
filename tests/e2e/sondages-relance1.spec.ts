@@ -60,6 +60,9 @@ test('doublon de nom : Échap, la croix et « Annuler l’envoi » n’enregistr
   await entry.getByRole('button', { name: 'Enregistrer cette réponse' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Garder les deux', exact: true }).click();
   await expect.poll(async () => (await responses(page, draft.id)).map((r) => r.answers.note).sort()).toEqual([1, 5]);
+  // La saisie est vidée après l'écriture : attendre ce retour avant de ressaisir (sinon, sur une machine lente, il effaçait
+  // la nouvelle saisie et l'envoi suivant s'arrêtait sur « réponses à compléter », sans fenêtre de doublon).
+  await expect(entry.getByLabel('Nom du répondant')).toHaveValue('');
   // « Remplacer la réponse » : une seule reste, la nouvelle.
   dialog = await saisir('3');
   await dialog.getByRole('button', { name: 'Remplacer la réponse', exact: true }).click();

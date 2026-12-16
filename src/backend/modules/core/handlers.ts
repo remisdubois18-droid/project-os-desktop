@@ -44,6 +44,8 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
         ...(p.documentsFolderPath ? { documentsFolderPath: p.documentsFolderPath } : {}),
         ...(p.password !== undefined ? { password: p.password } : {}),
         ...(p.rememberOnStation ? { rememberOnStation: true } : {}),
+        ...(p.withoutMissingDocuments ? { withoutMissingDocuments: true } : {}),
+        ...(p.protectWithPassword !== undefined ? { protectWithPassword: p.protectWithPassword } : {}),
       }),
     'workspace.keyStatus': () => ctx.app.keyStatus(),
     'workspace.setPassword': (p) => ctx.app.setWorkspacePassword(p.current, p.password),

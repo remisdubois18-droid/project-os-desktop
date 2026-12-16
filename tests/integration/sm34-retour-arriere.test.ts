@@ -88,8 +88,9 @@ describe('SM-34 (2) et (3) — mise à jour depuis « avant Studio » puis retou
     expect(avant.migrations.some((m) => STUDIO.test(m))).toBe(false);
     expect(avant.lignes.projects).toHaveLength(contenu().projets.length);
 
-    // 2. mise à jour : l'ouverture applique les migrations, après une copie de sécurité
-    await app.call('workspace.open', { directory });
+    // 2. mise à jour : l'ouverture applique les migrations, après une copie de sécurité ; espace d'avant le chiffrement,
+    // protégé par un mot de passe avec l'accord de la personne (SEC-N02, D-368)
+    await app.call('workspace.open', { directory, protectWithPassword: 'mot-de-passe-essai', rememberOnStation: true });
     const autos = await app.call('backup.listAutomatic');
     expect(autos).toHaveLength(1);
     expect(autos[0]!.valid).toBe(true);

@@ -1,6 +1,6 @@
 # État — cas d'usage, état, preuve
 
-Mis à jour le 2026-12-16 (US-022 de l'audit du 2026-12-11 ; D-356, D-358, D-362 ; D-369, chantier B8 de l'audit du 2026-12-16). Ce tableau se tient à jour **à chaque fusion** qui change
+Mis à jour le 2026-12-16 (US-022 de l'audit du 2026-12-11 ; D-356, D-358, D-362 ; D-365 et D-369, chantiers B7 et B8 de l'audit du 2026-12-16). Ce tableau se tient à jour **à chaque fusion** qui change
 l'état d'un cas d'usage : la PR modifie la ligne concernée. L'historique détaillé des livraisons de septembre à
 novembre 2026 (l'ancien contenu de ce fichier) est archivé : `git show 36ebb85d1:docs/LIVRAISONS.md`.
 
@@ -14,7 +14,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC | Intitulé | État | Preuve (parcours e2e) |
 |---|---|---|---|
 | UC-01 | Installer et lancer | vérifié (Linux) | `tranche1.spec.ts` |
-| UC-02 | Espace local | vérifié (Linux) | `documents-dossier-accueil.spec.ts`, `documents-dossier-poste-neuf.spec.ts`, `documents-dossier-partage.spec.ts` |
+| UC-02 | Espace local | vérifié (Linux) ; ouverture malgré un fichier conservé abîmé (D-372) | `d372-fichiers-a-verifier.spec.ts`, `documents-dossier-accueil.spec.ts`, `documents-dossier-poste-neuf.spec.ts`, `documents-dossier-partage.spec.ts` |
 | UC-03 | Sauvegarde, export, restauration | vérifié (Linux) | `documents-dossier-poste-neuf.spec.ts`, `sauvegarde-programmee.spec.ts`, `resilience.spec.ts` |
 | UC-04 | Choisir une méthode | vérifié (Linux) ; méthodes prêtes à l’emploi proposées dans « Nouveau projet » (D-356) | `tranche1.spec.ts`, `d356-methodes-nouveau-projet.spec.ts` |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | `ux-six-familles.spec.ts`, `tranche1.spec.ts` |
@@ -95,9 +95,12 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Menu du projet : rubriques du quotidien d'emblée, les autres derrière « Plus » ; réunion ouverte sur Avant / Pendant / Après, outils repliables dessous (audit du 16/12, B2) | D-370 |
 | — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
 | — | Méthodes prêtes à l’emploi proposées dans « Nouveau projet » ; modèles de documents fournis face à une méthode, au Studio | D-356 |
+| 78 | Espace protégé : base en clair refusée, fichiers non chiffrés dits à l’écran | D-368 |
 | — | Méthodes fournies simple 1.10.0 et par phases 1.8.0 : descriptions rangées par Piloter / Gouverner / Produire, « rubrique » au lieu de « onglet » (passage sans perte) | D-362 |
+| — | Vérifications : Vitest complet (4 parts) sur chaque PR, parcours d'écran Linux (8 parts) lançables d'un clic et rendus verts sur GitHub, recette manuelle Windows 11 écrite (`docs/exploitation/RECETTE_WINDOWS_11.md`) ; aucun passage programmé | D-365 |
 | — | Jalons : éléments restés ouverts dans une étape passée comptés, cités et reportables en un geste ; « Créer un livrable… » crée le livrable, validé avec son document | D-366 |
 | — | Version 0.9.1 traçable (construction dans « À propos » et l’aide, onglet Nouveautés, étiquette par installateur remis), Electron 44.13.0, Dependabot hebdomadaire, consignes des agents à jour | D-369 |
+| — | Un fichier conservé absent ou modifié n’empêche plus d’ouvrir l’espace : « Fichiers à vérifier » le nomme et le remplace depuis une sauvegarde ou une copie, à empreinte égale (audit du 16/12, B4) | D-372 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -105,6 +108,10 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 
 ## Limites connues
 
+- **Dernier résultat des vérifications automatiques** (D-365) : badges en tête du README, ou onglet Actions de GitHub
+  (« Vérifications automatiques » sur chaque PR ; « Parcours d'écran » et « Recette Windows » à la demande, aucun passage
+  programmé par choix du propriétaire). Ces vérifications ne bloquent une fusion qu'une fois les statuts exigés dans la
+  règle de protection de `main` (réglage GitHub du propriétaire, QA-N01).
 - Moteur (OPS-N03) : Electron **44.13.0** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
@@ -126,6 +133,10 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   Windows ; sans lui (paquet Linux), message clair à l'import ; l'échange de l'avancement avec MS Project passe par le XML
   de projet ou le MPX (D-337).
 - Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage ; mise à jour de l'application (D-338) à activer (clé de publication) et à éprouver sous Windows.
+- Espace protégé (D-368) : le mot de passe chiffre les données des projets, **pas les fichiers** du dossier de l'espace
+  (documents et versions, pièces jointes, enregistrements, imports et exports) : l'écran le dit et conseille BitLocker ;
+  chiffrer ces fichiers reste à décider (option C9 de l'audit du 16/12). Une base en clair est refusée dans un espace
+  connu comme protégé ; un poste qui n'a jamais ouvert l'espace demande l'accord, avec un avertissement.
 - Partie locale séparée (D-331) : processus séparé et clé du poste (DPAPI) non encore éprouvés sur un vrai poste Windows.
 - Recette Windows sur machine GitHub (16/12/2026, Windows Server 2022, compte administrateur, sans Office, antivirus ni
   micro) : suite Vitest verte (6 parts) ; parcours sur les sources : 882 verts et 26 rouges à la première passe, les 26

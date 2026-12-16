@@ -14,7 +14,8 @@ import { PosError } from '../../../core/contracts/errors';
 import { logTech } from '../../app/tech-log';
 import type { SecretStore } from '../../app/secrets';
 import { isVaultLockedError, vaultLockedError } from '../../app/secrets';
-import { keepWorkspaceKey, readKeyFile, resolveWorkspaceKey, stationKeyOf, type WorkspaceKeyFile } from '../../workspace/keys';
+import { workspacePaths } from '../../workspace/layout';
+import { keepWorkspaceKey, plainDatabase, readKeyFile, resolveWorkspaceKey, stationKeyOf, type WorkspaceKeyFile } from '../../workspace/keys';
 import { checkNewStationFolder, rangesDocumentsInSharedFolder, storeStationFolder } from '../../workspace/station-folder';
 import { prepareExportTarget } from '../../util/export-target';
 import { refuseInsideDirectory } from '../../util/paths';
@@ -30,6 +31,7 @@ import { exportProjectDossier, verifyProjectDossier } from './project-dossier';
 import { DIAGNOSTIC_PHASE, replayDocumentsDiagnostic } from '../../workspace/shared-documents-diagnostic';
 import { DOSSIER_CHECK_PHASES, DOSSIER_PHASES, hasEncryptedExtension } from '../../../core/backup/dossier';
 import { ScheduleRunner, attachSchedule } from './schedule';
+import { filesToCheck, replaceDamagedFile } from './damaged-files';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
 
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
@@ -378,6 +380,10 @@ export const backupModule: BackendModule = {
           // l'espace n'a pas de mot de passe, sinon tenue en mémoire pour l'ouverture qui suit (case « Se souvenir sur ce
           // poste » décochée par défaut : cochable ensuite dans le Coffre à mots de passe).
           const restoredKey = readKeyFile(r.directory);
+          // Sauvegarde antérieure au chiffrement (base en clair, sans fichier de clé), restaurée à la demande de la personne :
+          // ce poste ne la prend pas pour une base remplacée (SEC-N02) ; l'ouverture qui suit demande un mot de passe pour la
+          // protéger (`WORKSPACE_NOT_PROTECTED`).
+          if (!restoredKey && plainDatabase(workspacePaths(r.directory).db)) ctx.app.keys.forgetProtected(r.workspace.id, r.directory);
           if (restoredKey && r.dbKey && !ctx.app.keys.get(restoredKey.keyId)) {
             keepWorkspaceKey(ctx.app.keys, restoredKey, r.dbKey, false);
             if (!ctx.app.keys.remembered(restoredKey.keyId)) ctx.app.holdRestoredKey(restoredKey.keyId);
@@ -548,6 +554,11 @@ export const backupModule: BackendModule = {
       'backup.scheduleClear': () => schedule.clear(),
       'backup.scheduleRunNow': () => schedule.runNow(),
       'backup.freshness': () => schedule.freshness(),
+      'backup.filesToCheck': () => filesToCheck(ctx.requireSession().db),
+      'backup.replaceDamagedFile': (p) => {
+        const s = ctx.requireSession();
+        return replaceDamagedFile(s, { path: p.path, from: p.from, source: resolve(p.source), ...(p.password !== undefined ? { password: p.password } : {}), resolveKey: resolveAutoKey(ctx) });
+      },
 
       'backup.auditQuery': (p) => audit(ctx, ctx.requireSession()).query(p),
       'backup.auditFacets': () => audit(ctx, ctx.requireSession()).facets(),

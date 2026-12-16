@@ -85,7 +85,8 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   // 2. Saisie puis version 2.
   await editor.getByLabel('Titre du document', { exact: true }).fill('Steering committee — 3 November');
   await editor.getByLabel('Owner', { exact: true }).fill('Marie Martin');
-  await editor.getByLabel('Paragraphe 5', { exact: true }).fill('Next meeting in February.');
+  // Paragraphe libre : éditeur riche chargé à la demande ; tant qu'il charge, une zone d'attente (role=group) porte le même nom.
+  await editor.getByRole('textbox', { name: 'Paragraphe 5', exact: true }).fill('Next meeting in February.');
   await editor.getByLabel('Owner — ligne 1 du tableau 7', { exact: true }).fill('Claire');
   await editor.getByLabel('Note de version').fill('Compte rendu relu');
   await shot(page, 'word-langue-01-edition');
@@ -106,14 +107,14 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   editor = page.getByTestId('native-editor');
   await expect(editor).toHaveAttribute('data-native-version', '2');
   await editor.getByTestId('native-start').click();
-  await editor.getByLabel('Paragraphe 5', { exact: true }).fill('Next meeting in March.');
+  await editor.getByRole('textbox', { name: 'Paragraphe 5', exact: true }).fill('Next meeting in March.');
   const read2 = await api<{ blocks: Block[] }>(page, 'documents.readNative', { documentId });
   const other = read2.blocks.map((b, i) => (b.kind === 'field' && b.label === 'Owner' ? { kind: 'field', label: 'Owner', text: 'Lucie Bernard', from: i } : { kind: 'keep', from: i }));
   await api(page, 'documents.saveNativeVersion', { documentId, baseVersion: 2, blocks: other });
   await editor.getByTestId('native-save').click();
   const conflict = editor.locator('[data-native-conflict="3"]');
   await expect(conflict).toContainText('rien n’a été enregistré');
-  await expect(editor.getByLabel('Paragraphe 5', { exact: true })).toHaveText('Next meeting in March.');
+  await expect(editor.getByRole('textbox', { name: 'Paragraphe 5', exact: true })).toHaveText('Next meeting in March.');
   expect((await api<Detail>(page, 'documents.get', { documentId })).versions).toHaveLength(3);
   await shot(page, 'word-langue-02-concurrente');
   await conflict.getByRole('button', { name: 'Enregistrer mon brouillon comme version 4' }).click();

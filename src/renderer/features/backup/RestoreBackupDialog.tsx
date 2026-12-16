@@ -10,6 +10,7 @@ import type { BackupInspection, RestoreResult } from '../../../core/contracts/ap
 import { call, joinPath, toApiError, type ApiError } from '../../api/client';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { notProtected, ProtectWorkspacePrompt } from '../../components/protect-workspace';
 import { RestoreDiagnostic } from './RestoreDiagnostic';
 import { SyncedFolderNotice, useSyncedFolderCheck } from './SyncedFolderNotice';
 import { BACKUP_FILTERS, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, isCancelled, useBackupProgress } from './common';
@@ -254,10 +255,24 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
     });
   };
 
+  /** Sauvegarde antérieure au chiffrement restaurée : mot de passe à choisir avant de l'ouvrir (SEC-N02). */
+  const [protect, setProtect] = useState(false);
   const openRestored = () =>
     run('Ouverture de l’espace restauré…', async () => {
       if (!done) return;
-      await call('workspace.open', { directory: done.directory });
+      try {
+        await call('workspace.open', { directory: done.directory });
+      } catch (e) {
+        if (!notProtected(toApiError(e))) throw e;
+        setProtect(true);
+        return;
+      }
+      onClose();
+    });
+  const openProtected = (password: string, remember: boolean) =>
+    run('Protection et ouverture de l’espace restauré…', async () => {
+      if (!done) return;
+      await call('workspace.open', { directory: done.directory, protectWithPassword: password, ...(remember ? { rememberOnStation: true } : {}) });
       onClose();
     });
 
@@ -276,6 +291,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
         }
       >
         <RestoredWorkspace done={done} />
+        {protect && <ProtectWorkspacePrompt directory={done.directory} busy={!!busy} onProtect={(pw, remember) => void openProtected(pw, remember)} onCancel={() => setProtect(false)} />}
         {busy && <OperationProgress key={busy} label={busy} progress={progress} />}
         <ErrorBanner error={error} />
       </Modal>

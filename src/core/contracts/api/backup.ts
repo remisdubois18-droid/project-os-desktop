@@ -192,6 +192,22 @@ export const backupParams = {
   'backup.scheduleRunNow': noParams,
   /** Fraîcheur de la dernière sauvegarde réussie, programmée ou chiffrée faite à la main (bandeau « sauvegarde ancienne », D-251). */
   'backup.freshness': noParams,
+  /**
+   * D-372 (DATA-N01) : pièces conservées trouvées absentes ou modifiées à l'ouverture de l'espace (« Fichiers à vérifier »).
+   * L'espace est ouvert ; ces pièces sont refusées à la lecture tant qu'elles ne sont pas remplacées.
+   */
+  'backup.filesToCheck': noParams,
+  /**
+   * Remplace une pièce de « Fichiers à vérifier » : depuis une sauvegarde (`from: 'backup'`, `source` = fichier `.posbackup`,
+   * `password` si elle est chiffrée par mot de passe) ou par un fichier choisi (`from: 'file'`). Accepté seulement si
+   * l'empreinte et la taille correspondent à celles enregistrées ; sinon `VALIDATION` et rien n'est remplacé.
+   */
+  'backup.replaceDamagedFile': z.strictObject({
+    path: filePath,
+    from: z.enum(['file', 'backup']),
+    source: filePath,
+    password: z.string().min(1).max(1024).optional(),
+  }),
 
   /** Journal de l'espace, filtré et paginé (plus récents d'abord). */
   'backup.auditQuery': z.strictObject({
@@ -547,6 +563,28 @@ export interface AuditIntegrity {
   messages: string[];
 }
 
+/** Genre d'une pièce de « Fichiers à vérifier » (D-372). */
+export type FileToCheckKind = 'document' | 'template' | 'recording' | 'import' | 'extension' | 'card' | 'meeting' | 'other';
+
+/**
+ * Pièce conservée trouvée absente (`missing`), modifiée (`altered`, `link`, `not_file`) ou illisible (`unreadable` : accès
+ * refusé, fichier retenu par un antivirus) à l'ouverture de l'espace (D-372).
+ */
+export interface FileToCheck {
+  /** Chemin relatif dans l'espace : identifiant de la pièce pour `backup.replaceDamagedFile`, jamais montré tel quel. */
+  path: string;
+  kind: FileToCheckKind;
+  problem: 'missing' | 'altered' | 'link' | 'not_file' | 'unreadable';
+  /** Titre du document, nom du modèle ou nom du fichier. */
+  title: string;
+  project: string | null;
+  /** Référence de l'élément (document, carte, réunion), s'il y en a une. */
+  reference: string | null;
+  version: string | null;
+  /** Date d'enregistrement de la pièce (ISO). */
+  date: string | null;
+}
+
 /** Réponse de `backup.checkDirectory` (SAV-6b). */
 export interface DirectoryCheck {
   /** Service et racine synchronisée reconnus, ou `null` (dossier du PC, chemin relatif ou service non reconnu). */
@@ -572,6 +610,8 @@ export interface BackupResults {
   'backup.scheduleClear': ScheduleView;
   'backup.scheduleRunNow': ScheduleView;
   'backup.freshness': BackupFreshness;
+  'backup.filesToCheck': FileToCheck[];
+  'backup.replaceDamagedFile': { replaced: FileToCheck; remaining: FileToCheck[] };
   'backup.auditQuery': AuditPage;
   'backup.auditFacets': AuditFacets;
   /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). Enveloppe POSENC. */
