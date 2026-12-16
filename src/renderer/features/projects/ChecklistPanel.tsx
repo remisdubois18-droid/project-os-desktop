@@ -333,7 +333,10 @@ function ListSection({ itemId, list, index, last, editable, canAddCase, busy, ru
   const [asking, setAsking] = useState(false);
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    if (await run(() => call('checklist.add', { itemId, text, listId: list.id }), { selector: `[data-focus="new-case-${list.id}"]` })) setText('');
+    const sent = text;
+    // Champ vidé seulement s'il n'a pas changé pendant l'envoi : la saisie suivante, commencée avant la réponse, est gardée
+    // (recette Windows du 2026-12-16).
+    if (await run(() => call('checklist.add', { itemId, text: sent, listId: list.id }), { selector: `[data-focus="new-case-${list.id}"]` })) setText((t) => (t === sent ? '' : t));
   };
   const cancelAsk = () => {
     setAsking(false);
@@ -456,11 +459,17 @@ export function ChecklistPanel({
   };
   const addFirst = async (e: FormEvent) => {
     e.preventDefault();
-    if (await run(() => call('checklist.add', { itemId, text }))) setText('');
+    const sent = text;
+    // Champ vidé seulement s'il n'a pas changé pendant l'envoi : la saisie suivante, commencée avant la réponse, est gardée
+    // (recette Windows du 2026-12-16).
+    if (await run(() => call('checklist.add', { itemId, text: sent }))) setText((t) => (t === sent ? '' : t));
   };
   const addList = async (e: FormEvent) => {
     e.preventDefault();
-    if (await run(() => call('checklist.addList', { itemId, title }), { selector: '[data-focus="new-list"]' })) setTitle('');
+    const sent = title;
+    // Champ vidé seulement s'il n'a pas changé pendant l'envoi : la saisie suivante, commencée avant la réponse, est gardée
+    // (recette Windows du 2026-12-16).
+    if (await run(() => call('checklist.addList', { itemId, title: sent }), { selector: '[data-focus="new-list"]' })) setTitle((t) => (t === sent ? '' : t));
   };
 
   const data = list.data;

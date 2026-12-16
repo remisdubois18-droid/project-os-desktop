@@ -1,11 +1,9 @@
-tests/integration/d341-office-convertisseur.test.ts
-tests/unit/formats-pieces.test.ts
 tests/e2e/b2-modeles-champs.spec.ts:249
 tests/e2e/connectors-reinitialiser-comparaison.spec.ts
 tests/e2e/d341-diapositives-office.spec.ts
 tests/e2e/ep14-rappels-arriere-plan.spec.ts:103
 tests/e2e/klibre-kanban-colonnes.spec.ts:97
-tests/e2e/mandat-b1-console.spec.ts:111
+tests/e2e/mandat-b1-console.spec.ts
 tests/e2e/mandat-doc-c.spec.ts
 tests/e2e/mandat-l2bis-tablettes.spec.ts
 tests/e2e/mandat-r1-public.spec.ts:128

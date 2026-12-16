@@ -37,7 +37,11 @@ function recoveredBodies(key: string, draft: MinutesDraft): { copy: LocalCopy; b
   }
 }
 
-function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesDraft }) {
+/**
+ * `reason` (motif de la correction) est tenu par `MinutesPanel` : l'éditeur est remonté à chaque révision du brouillon
+ * (`key`), et un motif saisi pendant l'enregistrement des corrections était perdu (recette Windows du 2026-12-16).
+ */
+function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDetail; draft: MinutesDraft; reason: string; setReason: (v: string) => void }) {
   const meetingId = detail.meeting.id;
   const localKey = `minutes:${meetingId}`;
   const [bodies, setBodiesState] = useState<Record<string, string>>({});
@@ -62,7 +66,6 @@ function DraftEditor({ detail, draft }: { detail: MeetingDetail; draft: MinutesD
     }
   }, [conflicts]);
   const toast = useToast();
-  const [reason, setReason] = useState('');
   const { run, error, busy } = useRunner();
   const editable = detail.editable.content;
   const body = (key: string) => bodies[key] ?? draft.sections.find((s) => s.key === key)?.body ?? '';
@@ -415,6 +418,7 @@ function VersionExport({ detail, version }: { detail: MeetingDetail; version: Mi
 
 export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
   const { run, error, busy } = useRunner();
+  const [reason, setReason] = useState('');
   // Le choix du compte rendu et les repères sont propres au poste et sans événement : après un changement, le bandeau
   // « Données modifiées » est relu ici (même révision de brouillon seulement).
   const [stamp, setStamp] = useState(0);
@@ -432,7 +436,7 @@ export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
       <MinutesProcessing detail={detail} />
       <MinutesMode detail={detail} onChanged={() => setStamp((n) => n + 1)} />
       {draft ? (
-        <DraftEditor key={`${draft.rev}`} detail={detail} draft={draft} />
+        <DraftEditor key={`${draft.rev}`} detail={detail} draft={draft} reason={reason} setReason={setReason} />
       ) : (
         <EmptyState
           title="Aucun brouillon de compte rendu"
