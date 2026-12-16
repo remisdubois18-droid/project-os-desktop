@@ -48,6 +48,13 @@ export function CreateDeliverableDialog({ ctx, onClose, onReady }: { ctx: Projec
         Le livrable est préparé à partir du modèle fourni (rangé dans « Modèles de documents »), relié par le nom aux données du projet, puis généré. Une section sans donnée de même nom est
         laissée « à rédiger » dans le document et une valeur absente y est signalée, jamais inventée ; le document s’ouvre ensuite dans Project OS pour que vous le complétiez et l’enregistriez
         comme nouvelle version.
+        {typesWithTrait(def, 'deliverable')[0] && (
+          <>
+            {' '}
+            Un élément « {typesWithTrait(def, 'deliverable')[0]!.label} » du même nom est aussi créé (ou retrouvé, s’il est encore ouvert) dans la rubrique «{' '}
+            {typesWithTrait(def, 'deliverable')[0]!.pluralLabel} » et relié au document : passer le document à « terminé » le valide pour le jalon.
+          </>
+        )}
       </p>
       {docTypes.length > 1 && (
         <FormField label="Type de document" htmlFor="deliverable-doc-type">
