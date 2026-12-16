@@ -1,0 +1,87 @@
+/*
+ * Relecture du nouveau design (D-375), après la refonte « clair et aéré » (D-374, apparence.css). Feuille neuve chargée
+ * après apparence.css : les feuilles antérieures ne changent pas. Règles préfixées par `html` (même raison que
+ * apparence.css : passer devant les feuilles des écrans chargés à la demande). Couleurs : jetons seulement, sauf l'aperçu
+ * des thèmes de la rubrique « Apparence », qui dessine volontairement les deux thèmes tels qu'ils sont.
+ */
+
+/* ---------- Apparence : le thème se choisit sur un aperçu, pas sur un simple bouton radio ---------- */
+html .theme-choice { border: none; padding: 0; margin: 0; }
+html .theme-choice > legend { font-weight: 650; font-size: 1rem; margin-bottom: 10px; padding: 0; }
+html .theme-cards { display: flex; flex-wrap: wrap; gap: 14px; }
+html .theme-card {
+  display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 200px; padding: 10px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--card-border); border-radius: var(--radius-lg); box-shadow: var(--card-shadow);
+  transition: box-shadow 0.15s ease-out;
+}
+html .theme-card:hover { box-shadow: var(--card-shadow-hover); }
+html .theme-card.is-chosen, html .theme-card:has(input:checked) { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-soft), var(--card-shadow); }
+html .theme-card:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+html .theme-card-label { display: flex; align-items: center; gap: 8px; font-weight: 580; }
+html .theme-preview { display: flex; width: 100%; height: 92px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+html .theme-preview-side { width: 28%; }
+html .theme-preview-main { flex: 1; display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+html .theme-preview-line { height: 8px; width: 60%; border-radius: 4px; }
+html .theme-preview-card { flex: 1; border-radius: 6px; }
+html .theme-preview-clair .theme-preview-side { background: #fbfbfc; border-right: 1px solid #e4e6eb; }
+html .theme-preview-clair .theme-preview-main { background: #f7f7f8; }
+html .theme-preview-clair .theme-preview-line { background: #4f46e5; }
+html .theme-preview-clair .theme-preview-card { background: #ffffff; box-shadow: 0 1px 3px rgba(16, 24, 40, 0.12); }
+html .theme-preview-sombre .theme-preview-side { background: #141519; border-right: 1px solid #2c2e36; }
+html .theme-preview-sombre .theme-preview-main { background: #0f1014; }
+html .theme-preview-sombre .theme-preview-line { background: #8b85f8; }
+html .theme-preview-sombre .theme-preview-card { background: #17181d; border: 1px solid #2c2e36; }
+html .theme-preview-systeme { background: linear-gradient(135deg, #f7f7f8 0 50%, #0f1014 50% 100%); }
+html .theme-preview-systeme .theme-preview-side { background: linear-gradient(135deg, #fbfbfc 0 50%, #141519 50% 100%); border-right: 1px solid #838995; }
+html .theme-preview-systeme .theme-preview-line { background: linear-gradient(90deg, #4f46e5, #8b85f8); }
+html .theme-preview-systeme .theme-preview-card { background: linear-gradient(135deg, #ffffff 0 50%, #17181d 50% 100%); border: 1px solid #838995; }
+html .appearance-page .theme-choice .hint { margin-top: 12px; }
+
+/* ---------- Mes jours de travail : même largeur de lecture et mêmes blocs que les autres pages ---------- */
+html .workdays-block { border-radius: var(--radius-lg); border-color: var(--card-border); box-shadow: var(--card-shadow); padding: 16px 18px; }
+html .workdays-rhythm { border-radius: var(--radius-btn); border-color: var(--line); }
+html .workdays-note { border-left-width: 3px; border-radius: 0 var(--radius-btn) var(--radius-btn) 0; background: var(--surface-2); padding: 10px 14px; }
+
+@media (prefers-reduced-motion: reduce) { html .theme-card { transition: none; } }
+
+/* ---------- Commandes natives : cases, boutons radio et curseurs à la couleur de l'accent ; barres de défilement fines ---------- */
+html { accent-color: var(--primary); scrollbar-color: var(--border-strong) transparent; }
+html main.content, html .modal-body, html .table-wrap, html .timeline-scroll { scrollbar-width: thin; }
+
+/* ---------- Groupes de champs : plus de cadre gris en relief (aspect « formulaire des années 2000 ») ----------
+   `:where` garde une spécificité nulle : un écran qui règle lui-même ses groupes garde son réglage. */
+:where(html) :where(fieldset) { border: 1px solid var(--line); border-radius: var(--radius-btn); padding: 10px 14px 12px; margin-inline: 0; }
+:where(html) :where(fieldset) > :where(legend) { font-weight: 620; padding: 0 6px; }
+
+/* ---------- Studio (méthodes, packs, éditeur) : cartes du nouveau design, hiérarchie titre / état / description ---------- */
+html .studio-gallery-paths, html .studio-gallery-card, html .studio-card { border-radius: var(--radius-lg); border-color: var(--card-border); box-shadow: var(--card-shadow); }
+html .studio-gallery-paths { padding: 6px 18px 16px; }
+html .studio-gallery-cards { gap: 14px; }
+html .studio-gallery-card { padding: 16px 18px; gap: 6px; transition: transform 0.15s ease-out, box-shadow 0.15s ease-out; }
+html .studio-gallery-card:hover { transform: translateY(-2px); box-shadow: var(--card-shadow-hover); }
+html .studio-gallery-card h3 { font-size: 1.02rem; font-weight: 650; }
+html .studio-gallery-state { font-weight: 560; font-size: 0.84rem; color: var(--text-2); }
+html .studio-gallery-line { font-size: 0.86rem; line-height: 1.45; color: var(--text-2); }
+html .studio-gallery h2, html .studio-gallery-versions h2 { font-size: 1.02rem; font-weight: 650; margin-top: 22px; }
+html .studio-gallery-menu { border-radius: 12px; border-color: var(--card-border); box-shadow: var(--shadow-pop); }
+html .studio-card { padding: 14px 18px 16px; }
+@media (prefers-reduced-motion: reduce) { html .studio-gallery-card { transition: none; } html .studio-gallery-card:hover { transform: none; } }
+
+/* ---------- Écrans laissés hors de la refonte (connecteurs, imports, temps, budget, analyses, sondages, personnes,
+   dossiers, partage, documents, qualité, assistant) : mêmes cartes que le reste de l'application ---------- */
+html :is(.connectors-card, .imports-card, .imports-batch, .timesheets-block, .sharing-block, .documents-block, .documents-list,
+  .finance-kpi, .finance-block, .analyses-family, .analyses-side, .analyses-swot-box, .survey-templates, .survey-meeting-preview,
+  .quality-block, .people-proposals, .providers-proposal, .assistant-pending, .mounts-page section, .people-page section, .workdays-block) {
+  border-radius: var(--radius-lg); border-color: var(--card-border); box-shadow: var(--card-shadow);
+}
+html :is(.connectors-card, .imports-card, .timesheets-block, .sharing-block, .documents-block, .finance-block, .quality-block, .mounts-page section, .people-page section) { padding: 16px 20px; }
+/* Groupes internes (anciens cadres gris) : un trait fin, coins du bouton. */
+html :is(.connectors-fieldset, .recordings-box, .survey-edit-options, .survey-edit-question, .providers-key, .providers-assistant-choices, .stk-fieldset, .wizard-group) {
+  border-color: var(--line); border-radius: var(--radius-btn);
+}
+/* Indicateurs du budget : le chiffre d'abord, lisible d'un coup d'œil. */
+html .finance-kpi { padding: 16px 18px; }
+html .finance-kpi h2 { font-size: 0.78rem; letter-spacing: 0.03em; text-transform: uppercase; font-weight: 650; color: var(--muted); }
+html .finance-kpi-value { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+/* Liste des sondages : éléments de liste du nouveau design. */
+html .surveys-item { border-radius: var(--radius-btn); border-color: var(--card-border); padding: 10px 12px; }
