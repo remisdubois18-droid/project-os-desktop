@@ -7,6 +7,8 @@
  * - `ongletProjet(page, nom)` : ouvre la rubrique et attend qu'elle soit la rubrique affichée ;
  * - `ongletsProjet(page)` : liste des familles (Piloter, Gouverner, Produire) et de leurs rubriques, dans l'ordre ;
  * - `rubriqueProjet(page, nom)` : la rubrique (bouton) du menu, pour une assertion (`aria-current`, visibilité).
+ * - `deplierMenuProjet(page)` : déplie chaque famille dont des rubriques sont rangées derrière « Plus » (B2, UX-N01, D-370) ;
+ *   `ongletProjet` et `ongletsProjet` le font d'eux-mêmes, `rubriqueProjet` non (assertion sur l'état affiché).
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -32,6 +34,15 @@ export function rubriqueProjet(page: Page, nom: string, options: { exact?: boole
   return options.cle ? menu(page).locator(`[data-tab="${options.cle}"]`).and(parNom) : parNom;
 }
 
+/**
+ * B2 (UX-N01, D-370) : déplie toutes les familles du menu du projet qui rangent des rubriques derrière « Plus » (bouton
+ * `data-plus`, `aria-expanded="false"`). Le choix est gardé sur le poste de l'essai, comme pour une personne.
+ */
+export async function deplierMenuProjet(page: Page): Promise<void> {
+  const plus = menu(page).locator('[data-plus][aria-expanded="false"]');
+  for (let n = await plus.count(); n > 0; n = await plus.count()) await plus.first().click();
+}
+
 /** Erreur levée sans nouvel essai (nom ambigu) : `toPass` ne recommence pas sur elle. */
 class ErreurDefinitive extends Error {}
 
@@ -55,7 +66,11 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
         definitive = new ErreurDefinitive(`${cherche} : nom ambigu, ${trouves} rubriques du projet y répondent (${noms}) ; préciser le nom ou passer { exact: true }.`);
         return;
       }
-      if (trouves === 0) throw new Error(`${cherche} : la rubrique n’est pas (encore) dans le menu du projet.`);
+      if (trouves === 0) {
+        // Rubrique rangée derrière « Plus » de sa famille : le menu est déplié, le tour suivant la relit.
+        await deplierMenuProjet(page);
+        throw new Error(`${cherche} : la rubrique n’est pas (encore) dans le menu du projet.`);
+      }
       await entree.click({ timeout: CLIC_MS });
     }).toPass({ timeout: ATTENTE_ONGLET_MS });
   } catch (e) {
@@ -69,12 +84,13 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
 }
 
 /**
- * Liste complète des rubriques du menu du projet, par famille et dans l'ordre : `{ famille, onglets }[]`. Rien n'est
- * activé, rien n'est attendu : sans menu affiché, la liste est vide. Pour attendre, l'essai enveloppe l'appel dans
+ * Liste complète des rubriques du menu du projet, par famille et dans l’ordre : `{ famille, onglets }[]` ; les familles repliées sont d’abord dépliées (B2). Aucune rubrique n’est
+ * activée, rien n'est attendu : sans menu affiché, la liste est vide. Pour attendre, l'essai enveloppe l'appel dans
  * `expect.poll(…)`.
  */
 export async function ongletsProjet(page: Page): Promise<FamilleOnglets[]> {
   if ((await menu(page).count()) === 0) return [];
+  await deplierMenuProjet(page);
   const lus = await menu(page)
     .locator('[data-tab]')
     .evaluateAll((els) =>
