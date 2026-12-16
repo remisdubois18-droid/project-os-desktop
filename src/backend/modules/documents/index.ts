@@ -467,7 +467,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
           entityKind: 'workspace',
           entityId: s.info.id,
           action: 'documents.folder.changed',
-          data: { summary: p.folderPath === null ? 'Dossier des documents retiré sur un poste : les documents sont dans l’espace' : 'Dossier des documents réglé sur un poste : les documents sont rangés hors de l’espace', copied: change.copied, refused: change.refusedCount ?? 0, accepted },
+          data: { summary: p.folderPath === null ? 'Dossier des documents retiré sur un poste : les documents sont dans l’espace' : 'Dossier des documents réglé sur un poste : les documents sont rangés hors de l’espace', outside: p.folderPath !== null, copied: change.copied, refused: change.refusedCount ?? 0, accepted },
         }),
       );
       return change;
