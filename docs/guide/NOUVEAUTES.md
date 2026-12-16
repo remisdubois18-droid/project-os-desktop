@@ -12,6 +12,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   nouvel onglet « Nouveautés » de l'aide.
 - Moteur d'affichage mis à jour (Electron 44.13.0) : correctifs de sécurité parus depuis novembre, dont quatre dans la
   lecture des fichiers audio et vidéo.
+- Menu d'un projet plus court : chaque famille montre d'abord les rubriques de tous les jours ; les autres (Budget,
+  Charge, Historique…) sont derrière « Plus », qui se souvient de votre choix.
+- Réunion ouverte : « Avant », « Pendant », « Après » et l'ordre du jour tout en haut ; enregistrement, transcription,
+  sondages et envois rangés dessous, dans un bloc que vous pouvez replier.
 
 ## 0.9.0
 
