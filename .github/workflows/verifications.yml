@@ -93,9 +93,10 @@ jobs:
       - name: Préparer Electron, Bubblewrap et le lecteur OneNote
         run: ./scripts/ci/preparer-linux.sh
       # tests/integration/b1-visionneuse-api.test.ts (f) exige LibreOffice (il échoue sans, ne s'ignore pas) : paquets
-      # d'Ubuntu 24.04 (LibreOffice 24.2, même version que les sessions Cloud où la suite complète est passée).
+      # d'Ubuntu 24.04 (LibreOffice 24.2, même version que les sessions Cloud où la suite complète est passée) ; python3-uno :
+      # module uno exigé par fmt-pptx-libreoffice.
       - name: LibreOffice (convertisseur facultatif du produit, exigé par la suite complète)
-        run: sudo apt-get install -y -qq --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw
+        run: sudo apt-get install -y -qq libreoffice-writer libreoffice-calc libreoffice-impress libreoffice-draw python3-uno
       - name: Vitest, part ${{ matrix.part }}/4
         env:
           # Lecteurs OneNote construits par la préparation : un lecteur absent ou cassé fait échouer les essais (US-025, D-330).
