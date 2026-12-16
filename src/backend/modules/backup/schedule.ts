@@ -57,6 +57,7 @@ import {
   type ScheduleWrittenFile,
 } from './schedule-store';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
+import { ReminderStore, SNOOZE_DAYS, createdInFuture, unscheduledState } from './reminder';
 
 /** Délai avant la première nouvelle tentative après un échec, application ouverte ; doublé à chaque échec de la série. */
 export const SCHEDULE_RETRY_MS = 30 * 60 * 1000;
@@ -856,6 +857,7 @@ export class ScheduleRunner {
   private readonly unsaved = new Map<string, { at: number; streak: number }>();
 
   private now = (): Date => this.ctx.app.opts.clock?.() ?? new Date();
+  private reminders = (): ReminderStore => new ReminderStore(this.ctx.app.opts.settingsDir);
   private store = (): ScheduleStore => new ScheduleStore(this.ctx.app.opts.settingsDir, this.now, this.host);
 
   /* ---------------------------------------------------------------- contexte */
@@ -961,7 +963,23 @@ export class ScheduleRunner {
   freshness(): BackupFreshness {
     const session = this.ctx.requireSession();
     const entry = this.store().get(session.info.id, session.info.createdAt).entry;
-    if (!entry) return { configured: false, lastSuccessAt: null, daysSince: null, thresholdDays: FRESHNESS_DAYS, stale: false };
+    if (!entry) {
+      // Sans programmation (D-371) : proposition de création et rappel « jamais sauvegardé » / « il y a N jours ».
+      const now = this.now();
+      const reminders = this.reminders();
+      let answers = reminders.get(session.info.id);
+      // Création datée dans le futur (horloge du poste avancée à la création) : première vue notée une fois, sur ce poste.
+      if (createdInFuture(session.info.createdAt, now.getTime()) && !answers.firstSeenAt) {
+        answers = { ...answers, firstSeenAt: now.toISOString() };
+        try {
+          reminders.set(session.info.id, { firstSeenAt: answers.firstSeenAt });
+        } catch {
+          /* réglages non inscriptibles : recompté à la lecture suivante, jamais bloquant */
+        }
+      }
+      const reminder = unscheduledState({ now: now.getTime(), createdAt: session.info.createdAt, lastManual: lastManualEncryptedBackup(session, now)?.t ?? null, answers });
+      return { configured: false, lastSuccessAt: null, daysSince: null, thresholdDays: FRESHNESS_DAYS, stale: false, ...reminder };
+    }
     const now = this.now();
     const scheduledAt = stateTime(entry.lastSuccessAt, now);
     const scheduled = scheduledAt === null ? null : { at: new Date(scheduledAt).toISOString(), t: scheduledAt };
@@ -970,7 +988,26 @@ export class ScheduleRunner {
     const lastSuccessAt = last?.at ?? null;
     const reference = last?.t ?? Math.min(Date.parse(entry.configuredAt), now.getTime());
     const days = Math.max(0, Math.floor((now.getTime() - reference) / 86_400_000));
-    return { configured: true, lastSuccessAt, daysSince: days, thresholdDays: FRESHNESS_DAYS, stale: now.getTime() - reference > FRESHNESS_DAYS * 86_400_000 };
+    return {
+      configured: true,
+      lastSuccessAt,
+      daysSince: days,
+      thresholdDays: FRESHNESS_DAYS,
+      stale: now.getTime() - reference > FRESHNESS_DAYS * 86_400_000,
+      offer: false,
+      unscheduled: null,
+    };
+  }
+
+  /** Réponse au rappel sans programmation (D-371) : « Plus tard » (proposition) ou report de 30 jours (bandeau), sur ce poste. */
+  answerReminder(answer: 'later' | 'snooze'): BackupFreshness {
+    const session = this.ctx.requireSession();
+    const now = this.now();
+    this.reminders().set(
+      session.info.id,
+      answer === 'later' ? { offerAnsweredAt: now.toISOString() } : { snoozedUntil: new Date(now.getTime() + SNOOZE_DAYS * 86_400_000).toISOString() },
+    );
+    return this.freshness();
   }
 
   /* ---------------------------------------------------------------- réglage */
@@ -1018,6 +1055,12 @@ export class ScheduleRunner {
     }
     // Ni dossier ni chemin au journal (fiche SAV, § 4.A 13) : le dossier reste dans le réglage, lisible par `scheduleGet` seulement.
     this.record(s, 'backup.schedule_set', { rhythm: p.rhythm, keep: p.keep, passwordChanged: p.password !== undefined });
+    // D-371 : une programmation réglée répond à la proposition « Où garder une copie ? » (pas de retour si elle est retirée).
+    try {
+      if (!this.reminders().get(s.info.id).offerAnsweredAt) this.reminders().set(s.info.id, { offerAnsweredAt: at });
+    } catch {
+      /* réponse non notée : sans effet tant que la programmation reste réglée */
+    }
     return this.view();
   }
 

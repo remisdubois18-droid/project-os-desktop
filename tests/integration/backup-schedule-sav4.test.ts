@@ -253,7 +253,8 @@ describe('fraîcheur (SAV-4, § 4.A 8 et § 4.D)', () => {
 
   it('sauvegarde chiffrée faite à la main : compte pour le rappel, sans décaler la programmation (décision D-251)', async () => {
     const c = await setup();
-    // Sans programmation, une sauvegarde à la main n'allume ni n'éteint rien : le rappel reste lié au réglage.
+    // Sans programmation, le rappel « Sauvegarde ancienne » reste lié au réglage (le rappel sans programmation, D-371,
+    // est couvert par `backup-rappel-sans-programmation.test.ts`).
     await c.app.call('backup.create', { destination: join(env.root, 'avant-reglage.posbackup'), password: PW });
     expect(await c.app.call('backup.freshness')).toMatchObject({ configured: false, lastSuccessAt: null, stale: false });
     c.clock.t += 2 * DAY;
@@ -264,7 +265,7 @@ describe('fraîcheur (SAV-4, § 4.A 8 et § 4.D)', () => {
     expect(await c.app.call('backup.freshness')).toMatchObject({ stale: true, daysSince: 8 });
     await c.app.call('backup.create', { destination: join(env.root, 'main.posbackup'), password: PW });
     const manual = new Date(c.clock.t).toISOString();
-    expect(await c.app.call('backup.freshness')).toEqual({ configured: true, lastSuccessAt: manual, daysSince: 0, thresholdDays: 7, stale: false });
+    expect(await c.app.call('backup.freshness')).toEqual({ configured: true, lastSuccessAt: manual, daysSince: 0, thresholdDays: 7, stale: false, offer: false, unscheduled: null });
     // La programmation n'est pas décalée : l'échéance manquée est faite au passage suivant.
     c.clock.t += 5 * MIN;
     expect(await runScheduleTick(c.app)).toBe('ran');
