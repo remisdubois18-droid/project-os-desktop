@@ -326,7 +326,9 @@ test('détection câblée et économe (lectures comptées côté processus princ
     await creerEspace(page, poste, 'Espace lectures');
     await ensureTestVault(page);
     await api(page, 'backup.scheduleSet', { destination: cle, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
-    poserLest(poste, 'Espace lectures');
+    // D-373 : 1 000 Mo ici (≈ 15 s sur le poste d'essai) : sur un PC rapide (recette du 16/12), 300 Mo étaient sauvegardés
+    // avant la fin de la fenêtre de 2 s, et le passage n'était plus « en cours » quand l'essai le vérifiait.
+    poserLest(poste, 'Espace lectures', 1_000);
     // Enveloppe du gestionnaire IPC (précédent : `d233-rubrique-disques.spec.ts`) : instant de chaque `backup.progress` reçu.
     await app.evaluate(({ ipcMain }, channel) => {
       const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (event: unknown, payload: unknown) => Promise<unknown>> })._invokeHandlers;

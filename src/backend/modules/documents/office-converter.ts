@@ -124,13 +124,19 @@ try {
     # FileName, ReadOnly (msoTrue), Untitled (msoFalse), WithWindow (msoFalse : aucune fenêtre). Une présentation
     # protégée par mot de passe est refusée par le produit avant ce lancement (aucune fenêtre de mot de passe).
     $doc = $app.Presentations.Open($in, -1, 0, 0)
-    $doc.SaveAs($out, $code)
+    # D-373 (recette du 16/12/2026 : .pptx refusé par PowerPoint, Word converti) : si SaveAs en PDF échoue, second essai
+    # par ExportAsFixedFormat (Path, FixedFormatType 2 = PDF) ; les deux motifs sont rendus si les deux échouent.
+    try { $doc.SaveAs($out, $code) } catch {
+      if (-not $pdf) { throw }
+      $first = $_.Exception.Message
+      try { $doc.ExportAsFixedFormat($out, 2) } catch { throw ('SaveAs : ' + $first + ' ; ExportAsFixedFormat : ' + $_.Exception.Message) }
+    }
   }
   Out-Json @{ ok = $true }
 } catch {
   $failed = $true
   $message = ($_.Exception.Message -replace '\s+', ' ')
-  Out-Json @{ ok = $false; error = $message.Substring(0, [Math]::Min(300, $message.Length)) }
+  Out-Json @{ ok = $false; error = $message.Substring(0, [Math]::Min(500, $message.Length)) }
 } finally {
   if ($doc -ne $null) { try { $doc.Close($false) } catch { try { $doc.Close() } catch {} } }
   if ($app -ne $null) {

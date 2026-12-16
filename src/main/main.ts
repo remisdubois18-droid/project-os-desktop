@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { BackendClient } from './backend-client';
 import { forkBackendProcess, type BackendProcess } from './backend-host';
 import { loadStationKey } from './station-key';
+import { initialBounds, loadWindowState, MIN_SIZE, trackWindowState } from './window-state';
 import { displayMediaGrant } from '../backend/app/media-gate';
 import { configureTechLog, logTech } from '../backend/app/tech-log';
 import { safeStorageCipher } from '../backend/app/secrets';
@@ -451,11 +452,13 @@ function buildMenu(): void {
 }
 
 function createWindow(): void {
+  // Taille, position et état agrandi du dernier lancement (D-373), position gardée seulement sur un écran encore branché.
+  const settingsDir = app.getPath('userData');
+  const savedWindow = loadWindowState(settingsDir);
   mainWindow = new BrowserWindow({
-    width: 1280,
-    height: 840,
-    minWidth: 960,
-    minHeight: 600,
+    ...initialBounds(savedWindow, screen.getAllDisplays().map((d) => d.workArea)),
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
     title: APP_NAME,
     show: false,
     backgroundColor: '#f5f6f8',
@@ -475,8 +478,15 @@ function createWindow(): void {
   });
   // Lancement à l'ouverture de session (EP-14) : la fenêtre reste cachée si le mode arrière-plan est actif.
   mainWindow.once('ready-to-show', () => {
-    if (!startHidden) mainWindow?.show();
+    if (startHidden) return;
+    // show() d'abord : la réouverture du dernier espace attend l'événement « show », que maximize() seul n'émet pas
+    // forcément sur une fenêtre cachée ; l'état agrandi est rendu juste après.
+    mainWindow?.show();
+    if (savedWindow?.maximized) mainWindow?.maximize();
   });
+  // Lancement caché (arrière-plan) : l'état agrandi est rendu à la première apparition.
+  if (startHidden && savedWindow?.maximized) mainWindow.once('show', () => mainWindow?.maximize());
+  const saveWindowNow = trackWindowState(mainWindow, settingsDir);
   const wc = mainWindow.webContents;
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   wc.on('will-navigate', (e) => {
@@ -517,6 +527,7 @@ function createWindow(): void {
   // Fin de session Windows (arrêt, redémarrage, déconnexion) : Electron n'émet ni `before-quit` ni `will-quit`. L'application
   // reste désormais ouverte toute la journée (arrière-plan, EP-14) : l'espace est fermé ici, verrou et base libérés.
   mainWindow.on('session-end', () => {
+    saveWindowNow();
     appQuitting = true;
     extensionHost?.dispose();
     background?.dispose();

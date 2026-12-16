@@ -174,11 +174,15 @@ export async function derivePdf(source: { path: string; fileName: string }, what
     // Phrase pour la personne (le message d'origine, technique, reste dans `details.cause`) ; le code d'origine est gardé.
     if (e instanceof PosError && (e.code === 'VALIDATION' || e.code === 'INTERNAL')) {
       const slow = /délai/.test(e.message);
+      // D-373 : motif rendu par Word, Excel ou PowerPoint (`details.officeReason`), dit à la personne : sans lui, un refus vu
+      // sur un poste ne se diagnostique pas.
+      const reason = (e.details as { officeReason?: unknown } | undefined)?.officeReason;
+      const motif = isOfficeConverter(converter.path) && typeof reason === 'string' && reason ? reason : undefined;
       throw new PosError(
         e.code,
         slow
           ? `${what} : la conversion par ${engineName(converter.path)} a pris trop de temps et a été arrêtée. Ouvrez le fichier dans l’éditeur du poste.`
-          : `${what} : ${engineName(converter.path)} n’a pas réussi à convertir ce fichier. Ouvrez-le dans l’éditeur du poste.`,
+          : `${what} : ${engineName(converter.path)} n’a pas réussi à convertir ce fichier${motif ? ` (motif donné : ${motif})` : ''}. Ouvrez-le dans l’éditeur du poste.`,
         { fileName: source.fileName, cause: e.message },
       );
     }

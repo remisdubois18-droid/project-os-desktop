@@ -18,6 +18,7 @@ import { contentXml, writeOdt, writeZip, zipEntries } from '../fixtures/formats/
 import { pptxEntries, slide1, slide2 } from '../fixtures/formats/pptx-builder';
 import { ic, model, row, sheetXml, writeXlsxFile } from '../fixtures/formats/xlsx-files';
 import { scaledBound } from '../fixtures/formats/timing';
+import { estLibreOffice } from '../helpers/exigence-composants.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'formats-robustesse-7-'));
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
@@ -203,7 +204,9 @@ function modelesLibreOffice(): string {
   const saved = process.env[CONVERTER_ENV];
   delete process.env[CONVERTER_ENV];
   try {
-    const exe = locateConverter().path;
+    // D-373 : seul LibreOffice compte (Office du poste, `office:…`, n'a pas de modèles).
+    const found = locateConverter().path;
+    const exe = estLibreOffice(found) ? found : null;
     return exe ? join(dirname(dirname(realpathSync(exe))), 'share', 'template', 'common') : join(tmpdir(), 'pas-de-libreoffice');
   } finally {
     if (saved !== undefined) process.env[CONVERTER_ENV] = saved;
