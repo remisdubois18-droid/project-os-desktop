@@ -88,7 +88,9 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [nameConfirmed, setNameConfirmed] = useState(false);
 
   useEffect(() => {
-    void call('profile.get').then((p) => setUserName(p.name));
+    // Nom du poste proposé seulement si la personne n'a encore rien saisi : arrivé après sa saisie (poste lent), il la
+    // remplaçait en silence et l'historique portait le nom du compte Windows (vu sur une machine GitHub, D-365).
+    void call('profile.get').then((p) => setUserName((saisi) => (saisi === '' ? p.name : saisi)));
     void call('profile.nameStatus').then((s) => setNameConfirmed(s.confirmed), () => undefined);
   }, []);
 

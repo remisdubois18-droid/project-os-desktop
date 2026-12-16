@@ -115,7 +115,11 @@ test('documents attendus : saisie au clavier, « À fournir », « Créer ce doc
   const item = (await api<Json[]>(page, 'items.list', { projectId: projet.id }))[0]!;
   expect(item.methodElement).toBe(enregistre.deliverables[0].id);
   expect(item.title).toBe('Procès-verbal de recette');
+  // La fiche de l'élément créé s'ouvre après l'écriture : Échap pressé avant son ouverture la laissait ouverte (passage GitHub).
+  const fiche = page.getByRole('dialog').filter({ hasText: 'Procès-verbal de recette' });
+  await expect(fiche).toBeVisible();
   await page.keyboard.press('Escape');
+  await expect(fiche).toHaveCount(0);
   await api(page, 'items.transition', { id: item.id, rev: item.rev, to: 'abandonne' });
   await expect(documents.locator('[data-expected-document="missing"]')).toHaveCount(1);
   const abandonne = (await api<Json[]>(page, 'items.list', { projectId: projet.id }))[0]!;

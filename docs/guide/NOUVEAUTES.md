@@ -14,6 +14,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   nouvel onglet « Nouveautés » de l'aide.
 - Moteur d'affichage mis à jour (Electron 44.13.0) : correctifs de sécurité parus depuis novembre, dont quatre dans la
   lecture des fichiers audio et vidéo.
+- À la création d'un espace, le nom que vous tapez dans « Votre nom » est gardé : sur un poste lent, il pouvait être
+  remplacé par le nom du compte Windows, qui apparaissait alors dans l'historique.
 
 ## 0.9.0
 
