@@ -100,6 +100,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Jalons : éléments restés ouverts dans une étape passée comptés, cités et reportables en un geste ; « Créer un livrable… » crée le livrable, validé avec son document | D-366 |
 | — | Version 0.9.1 traçable (construction dans « À propos » et l’aide, onglet Nouveautés, étiquette par installateur remis), Electron 44.13.0, Dependabot hebdomadaire, consignes des agents à jour | D-369 |
 | — | Un fichier conservé absent ou modifié n’empêche plus d’ouvrir l’espace : « Fichiers à vérifier » le nomme et le remplace depuis une sauvegarde ou une copie, à empreinte égale (audit du 16/12, B4) | D-372 |
+| — | Défauts de la recette Windows du 16/12 : LibreOffice de l'installateur rangé où l'application le cherche (contrôlé par la recette GitHub), PowerPoint du poste plus robuste avec motif affiché, pas de bandeau d'échec quand un espace protégé demande son mot de passe, focus dans le titre d'un risque, taille et état agrandi de la fenêtre gardés | D-373 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
