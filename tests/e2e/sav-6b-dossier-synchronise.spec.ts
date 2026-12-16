@@ -9,7 +9,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox, type Sandbox } from './app';
+import { defaultWorkspacesDir, launch, sandbox, type Sandbox } from './app';
 
 const PW = 'mot-de-passe-sav-6b-e2e';
 
@@ -54,7 +54,7 @@ test('accueil : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC> » 
     const dossier = page.getByLabel('Dossier de l’espace');
     await page.getByLabel('Nom de l’espace').fill('Mon espace');
     // Dossier proposé par défaut (dossier des espaces du bac à sable) : aucun avis.
-    await expect(dossier).toHaveValue(join(poste.workspaces, 'Mon espace'));
+    await expect(dossier).toHaveValue(join(defaultWorkspacesDir(poste), 'Mon espace'));
     await page.waitForTimeout(800);
     await expect(avis(page)).toHaveCount(0);
 
@@ -112,7 +112,7 @@ test('restauration : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC
     await restore.getByRole('button', { name: 'Vérifier la sauvegarde' }).click();
     await expect(restore.getByText('Sauvegarde valide.')).toBeVisible();
     const dossier = restore.getByLabel('Dossier du nouvel espace');
-    await expect(dossier).toHaveValue(join(poste.workspaces, 'Espace DSI (restauré)'));
+    await expect(dossier).toHaveValue(join(defaultWorkspacesDir(poste), 'Espace DSI (restauré)'));
     await page.waitForTimeout(800);
     await expect(avis(restore)).toHaveCount(0);
 
