@@ -117,43 +117,149 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
 export function requireFileInventory(required: readonly RequiredFile[], actual: ReadonlyMap<string, { size: number; sha256: string }>): void {
   for (const file of required) {
     const found = actual.get(file.path);
-    if (!found) throw invalid('Un fichier conservé référencé par la base est absent.', { integrity: 'missing_file', table: file.table, path: file.path });
-    if ((file.size !== null && file.size !== found.size) || (file.sha256 !== null && file.sha256 !== found.sha256)) {
-      throw invalid('Un fichier conservé ne correspond plus à son empreinte ou à sa taille enregistrée.', { integrity: 'altered_file', table: file.table, path: file.path });
-    }
+    if (!found) throw fileProblemError({ ...file, problem: 'missing' });
+    if ((file.size !== null && file.size !== found.size) || (file.sha256 !== null && file.sha256 !== found.sha256)) throw fileProblemError({ ...file, problem: 'altered' });
   }
 }
 
-/** Lecture bornée (256 Kio), sans suivre de lien dans le chemin d'un contenu conservé. */
-export function requireFilesOnDisk(db: Db, directory: string, skipDocuments?: SkippedDocuments): void {
-  const required = requiredFiles(db, skipDocuments);
-  const actual = new Map<string, { size: number; sha256: string }>();
-  for (const file of required) {
-    if (actual.has(file.path)) continue;
-    let path = directory;
-    try {
-      for (const segment of file.path.split('/')) {
-        path = join(path, segment);
-        if (lstatSync(path).isSymbolicLink()) throw invalid('Un fichier conservé est remplacé par un lien.', { integrity: 'file_link', path: file.path });
-      }
-      const st = lstatSync(path);
-      if (!st.isFile()) throw invalid('Un fichier conservé est remplacé par un élément non régulier.', { integrity: 'file_type', path: file.path });
-      const fd = openSync(path, 'r');
-      const hash = createHash('sha256');
-      try {
-        const buffer = Buffer.allocUnsafe(256 * 1024);
-        for (;;) {
-          const n = readSync(fd, buffer, 0, buffer.length, null);
-          if (!n) break;
-          hash.update(buffer.subarray(0, n));
-        }
-      } finally { closeSync(fd); }
-      actual.set(file.path, { size: st.size, sha256: hash.digest('hex') });
-    } catch (e) {
-      if (PosError.is(e)) throw e;
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
-      // Le diagnostic commun précise la table et le chemin, sans perdre les octets SQL.
+/**
+ * Écart d'un fichier conservé (D-372, DATA-N01) : `missing` absent ; `altered` autre taille ou autre empreinte ; `link`
+ * remplacé par un lien (jamais suivi) ; `not_file` remplacé par un élément qui n'est pas un fichier ordinaire.
+ */
+export type FileProblemKind = 'missing' | 'altered' | 'link' | 'not_file';
+export interface FileProblem extends RequiredFile { problem: FileProblemKind }
+
+/**
+ * Pièces jointes des cartes et des réunions (D-372) : contrôlées à l'ouverture comme les autres fichiers conservés, mais
+ * hors de `requiredFiles` (la sauvegarde et le dossier de projet gardent leur règle). Chemin d'une pièce de carte dérivé
+ * comme le module `cardfiles` (`files/cards/<carte>/<pièce>-<nom>`), jamais lu tel quel.
+ */
+export function attachmentFiles(db: Db): RequiredFile[] {
+  const out: RequiredFile[] = [];
+  const valid = (rel: string) => rel.startsWith('files/') && !rel.includes('\\') && !rel.includes('\0') && !rel.split('/').some((p) => !p || p === '.' || p === '..');
+  if (columnsOf(db, 'card_files').has('sha256')) {
+    for (const r of db.all<{ item_id: string; id: string; file_name: string; size: number; sha256: string }>('SELECT item_id, id, file_name, size, sha256 FROM card_files')) {
+      const rel = `files/cards/${r.item_id}/${r.id}-${r.file_name}`;
+      if (valid(rel)) out.push({ path: rel, sha256: r.sha256, size: Number(r.size), table: 'card_files' });
     }
   }
-  requireFileInventory(required, actual);
+  if (columnsOf(db, 'meeting_attachments').has('sha256')) {
+    for (const r of db.all<{ path: string; size: number; sha256: string }>('SELECT relative_path AS path, size, sha256 FROM meeting_attachments')) {
+      if (valid(r.path)) out.push({ path: r.path, sha256: r.sha256, size: Number(r.size), table: 'meeting_attachments' });
+    }
+  }
+  return out;
 }
+
+/** Empreinte et taille d'un fichier ordinaire, lu par blocs de 256 Kio. */
+function hashFile(path: string, size: number): { size: number; sha256: string } {
+  const fd = openSync(path, 'r');
+  const hash = createHash('sha256');
+  try {
+    const buffer = Buffer.allocUnsafe(256 * 1024);
+    for (;;) {
+      const n = readSync(fd, buffer, 0, buffer.length, null);
+      if (!n) break;
+      hash.update(buffer.subarray(0, n));
+    }
+  } finally { closeSync(fd); }
+  return { size, sha256: hash.digest('hex') };
+}
+
+/** État d'un fichier conservé sur le disque : élément refusé, ou taille et empreinte lues. */
+type DiskState = { kind: 'missing' | 'link' | 'not_file' } | { kind: 'file'; size: number; sha256: string };
+
+/**
+ * Lecture d'un fichier conservé sans suivre de lien dans son chemin. Une erreur du système autre que l'absence (accès
+ * refusé…) remonte telle quelle.
+ */
+function diskStateOf(directory: string, relative: string): DiskState {
+  let path = directory;
+  try {
+    for (const segment of relative.split('/')) {
+      path = join(path, segment);
+      if (lstatSync(path).isSymbolicLink()) return { kind: 'link' };
+    }
+    const st = lstatSync(path);
+    if (!st.isFile()) return { kind: 'not_file' };
+    return { kind: 'file', ...hashFile(path, st.size) };
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return { kind: 'missing' };
+    throw e;
+  }
+}
+
+function problemOf(file: RequiredFile, state: DiskState): FileProblemKind | null {
+  if (state.kind !== 'file') return state.kind;
+  return (file.size !== null && file.size !== state.size) || (file.sha256 !== null && file.sha256 !== state.sha256) ? 'altered' : null;
+}
+
+/** Contrôle d'un seul fichier conservé (après son remplacement) : `null` s'il est conforme. */
+export function checkFileOnDisk(directory: string, file: RequiredFile): FileProblemKind | null {
+  return problemOf(file, diskStateOf(directory, file.path));
+}
+
+/**
+ * Relevé de tous les écarts des fichiers conservés (D-372) : ne refuse rien, rend la liste. `withAttachments` ajoute les pièces
+ * des cartes et des réunions (ouverture de l'espace) ; un même chemin n'est lu qu'une fois.
+ */
+export function inspectFilesOnDisk(db: Db, directory: string, skipDocuments?: SkippedDocuments, withAttachments = false): { required: RequiredFile[]; problems: FileProblem[] } {
+  const required = [...requiredFiles(db, skipDocuments), ...(withAttachments ? attachmentFiles(db) : [])];
+  const states = new Map<string, DiskState>();
+  const problems: FileProblem[] = [];
+  for (const file of required) {
+    let state = states.get(file.path);
+    if (!state) {
+      state = diskStateOf(directory, file.path);
+      states.set(file.path, state);
+    }
+    const problem = problemOf(file, state);
+    if (problem) problems.push({ ...file, problem });
+  }
+  return { required, problems };
+}
+
+/** Nom de fichier montré dans un refus (D-372) : dernier segment, sans le préfixe de version interne (`v<N>-`). */
+const shownName = (relative: string): string => (relative.split('/').pop() ?? relative).replace(/^v\d+-/, '');
+
+/** Refus historique au premier écart : message et détails inchangés (dossier des documents proposé, P4D). */
+export function fileProblemError(p: FileProblem): PosError {
+  switch (p.problem) {
+    case 'link': return invalid('Un fichier conservé est remplacé par un lien.', { integrity: 'file_link', path: p.path });
+    case 'not_file': return invalid('Un fichier conservé est remplacé par un élément non régulier.', { integrity: 'file_type', path: p.path });
+    case 'missing': return invalid(`Un fichier conservé référencé par la base est absent (« ${shownName(p.path)} »).`, { integrity: 'missing_file', table: p.table, path: p.path });
+    default: return invalid(`Un fichier conservé ne correspond plus à son empreinte ou à sa taille enregistrée (« ${shownName(p.path)} »).`, { integrity: 'altered_file', table: p.table, path: p.path });
+  }
+}
+
+/** Lecture bornée (256 Kio), sans suivre de lien dans le chemin d'un contenu conservé : refus au premier écart. */
+export function requireFilesOnDisk(db: Db, directory: string, skipDocuments?: SkippedDocuments): void {
+  const { problems } = inspectFilesOnDisk(db, directory, skipDocuments);
+  if (problems[0]) throw fileProblemError(problems[0]);
+}
+
+/**
+ * Documents rangés hors de l'espace (dossier partagé, P4B) d'après le dernier réglage tracé au Journal
+ * (`documents.folder.changed`, champ `outside` ; résumé pour une trace plus ancienne). Sert à l'ouverture (D-372) : sans dossier
+ * réglé sur ce poste, un document absent d'un tel espace peut être dans le partage, et l'accueil propose de régler le dossier.
+ */
+export function documentsRangedOutside(db: Db): boolean {
+  const row = db.get<{ outside: number | null; summary: string | null }>(
+    `SELECT json_extract(data, '$.outside') AS outside, json_extract(data, '$.summary') AS summary FROM events
+      WHERE action = 'documents.folder.changed' AND json_valid(data) ORDER BY seq DESC LIMIT 1`,
+  );
+  if (!row) return false;
+  if (row.outside !== null) return row.outside === 1;
+  return typeof row.summary === 'string' && row.summary.startsWith('Dossier des documents réglé');
+}
+
+/**
+ * Écarts relevés à l'ouverture de l'espace (D-372), par base ouverte : l'espace s'ouvre, les pièces touchées sont listées dans
+ * « Fichiers à vérifier » jusqu'à leur remplacement. Propre à la session, jamais écrit dans la base.
+ */
+const damaged = new WeakMap<Db, FileProblem[]>();
+export function setDamagedFiles(db: Db, problems: readonly FileProblem[]): void {
+  damaged.set(db, [...problems]);
+}
+export const damagedFilesOf = (db: Db): readonly FileProblem[] => damaged.get(db) ?? [];
