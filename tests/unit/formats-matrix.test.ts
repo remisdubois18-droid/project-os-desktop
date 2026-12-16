@@ -144,7 +144,8 @@ describe('déclarations et preuves (formats:matrice)', () => {
       const missing = proofVerdicts().filter((p) => p.verdict === 'manquante').map(({ file, tag }) => ({ file, tag }));
       expect(missing).toEqual([]);
     },
-    600_000,
+    // Exécution des fichiers de preuve : plus de 10 min sur une part de la recette Windows (2026-12-16, run 49764895201).
+    1_200_000,
   );
 
   it(

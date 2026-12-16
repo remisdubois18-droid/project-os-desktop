@@ -27,12 +27,16 @@ export function Participants({ detail }: { detail: MeetingDetail }) {
 
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    const r = await run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name, attendance, ...(role.trim() ? { role } : {}), ...(email.trim() ? { email: email.trim() } : {}) }));
+    const sent = { name, role, email, attendance };
+    const r = await run(() => call('meetings.addParticipant', { meetingId: detail.meeting.id, name: sent.name, attendance: sent.attendance, ...(sent.role.trim() ? { role: sent.role } : {}), ...(sent.email.trim() ? { email: sent.email.trim() } : {}) }));
+    // Chaque champ n'est remis à zéro que s'il n'a pas changé pendant l'envoi : le participant suivant, commencé avant la
+    // réponse, est gardé (recette Windows du 2026-12-16) ; la présence choisie pour ce participant ne se reporte pas sur le
+    // suivant (W3-3).
     if (r) {
-      setName('');
-      setRole('');
-      setEmail('');
-      setAttendance('present'); // la présence choisie pour ce participant ne se reporte pas sur le suivant (W3-3)
+      setName((v) => (v === sent.name ? '' : v));
+      setRole((v) => (v === sent.role ? '' : v));
+      setEmail((v) => (v === sent.email ? '' : v));
+      setAttendance((v) => (v === sent.attendance ? 'present' : v));
     }
   };
   return (

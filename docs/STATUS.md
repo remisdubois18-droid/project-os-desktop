@@ -118,6 +118,14 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   de projet ou le MPX (D-337).
 - Points ouverts de l'audit : signature de l'installateur, recette Windows détaillée par cas d'usage ; mise à jour de l'application (D-338) à activer (clé de publication) et à éprouver sous Windows.
 - Partie locale séparée (D-331) : processus séparé et clé du poste (DPAPI) non encore éprouvés sur un vrai poste Windows.
+- Recette Windows sur machine GitHub (16/12/2026, Windows Server 2022, compte administrateur, sans Office, antivirus ni
+  micro) : suite Vitest verte (6 parts) ; parcours sur les sources : 882 verts et 26 rouges à la première passe, les 26
+  corrigés et rejoués verts sous Windows (dont trois défauts de saisie perdue pendant un enregistrement) ; installateur
+  construit avec les composants de D-341, installé en silence, désinstallé proprement ; passe avec LibreOffice verte
+  (15 parcours) ; parcours sur l'application installée : 845 verts, 20 rouges, encore à trier (la plupart reposent sur des
+  réglages d'essai que l'application installée ignore). Limite trouvée : un arrêt brutal dans les ~10 s qui suivent le
+  tout premier lancement perd la clé de safeStorage (Chromium la range plus tard dans « Local State ») ; le mot de passe
+  de l'espace est alors redemandé et les secrets du poste sont à ressaisir. Aucune donnée de projet perdue.
 - Accessibilité (D-336) : mesure automatique axe (WCAG 2.1 A/AA) verte sur les écrans principaux, clair et sombre
   (`acc-ecrans-principaux.spec.ts`) ; aucun audit RGAA complet ni parcours avec lecteur d'écran par une personne.
 - Cinq parties (D-348, remplace le menu par activité de D-340) : le critère de l'audit (5 tâches trouvées en moins de 30 s)

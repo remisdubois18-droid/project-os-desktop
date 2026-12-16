@@ -1,12 +1,7 @@
 {
   "cost_authorized": false,
-  "scope": "tests",
-  "vitest_shards": 1,
-  "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows facturable (accord du propriétaire exigé à chaque passage). Remis à false après la recette de décembre 2026.",
-  "demande": "2026-12-13, reprise ciblée : les 3 fichiers encore rouges au run 49091485208 (4 essais sur 948), corrigés, plus les témoins des composants, une part.",
-  "vitest_files": [
-    "tests/integration/mandat-s36a2-relecture.test.ts",
-    "tests/integration/mandat-x-b4-rejeu.test.ts",
-    "tests/unit/mandat-suites-v2.test.ts"
-  ]
+  "scope": "tout",
+  "vitest_shards": 6,
+  "note": "Passer cost_authorized à true dans un commit de la branche de travail lance la recette Windows (dépôt public depuis le 2026-12-15 : minutes Windows gratuites). Remettre à false après la recette.",
+  "demande": "2026-12-16 : recette complète (runs 49764895201, 49798645356, 49813382617) ; remise à false après la recette."
 }
