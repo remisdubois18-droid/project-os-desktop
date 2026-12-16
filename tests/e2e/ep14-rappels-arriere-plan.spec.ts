@@ -76,14 +76,17 @@ test('lancement à l’ouverture de session : fenêtre cachée, espace rouvert, 
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Rappels', { timeout: 30_000 });
   expect(await visible(app)).toBe(false);
 
-  // Horloge de l'écran : aujourd'hui, 8 h 59 (heure locale) ; notification rallumée, écran rechargé (comme au matin du jour J).
+  // Horloge de l'écran : aujourd'hui, 8 h 50 (heure locale) ; notification rallumée, écran rechargé (comme au matin du jour J),
+  // puis horloge arrêtée à 8 h 59 pile : sur une machine lente (passage GitHub), le rechargement et ses attentes duraient plus
+  // de 30 s réelles, et l'horloge, qui continuait d'avancer, dépassait 9 h avant le contrôle « rien à 8 h 59 ».
   const [y, m, d] = isoToday().split('-').map(Number) as [number, number, number];
-  await page.clock.install({ time: new Date(y, m - 1, d, 8, 59, 0) });
+  await page.clock.install({ time: new Date(y, m - 1, d, 8, 50, 0) });
   await reglerRappels(page, { enabled: true });
   expect(settingsOf(s)).toMatchObject({ reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true });
   await page.reload();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Rappels', { timeout: 30_000 });
   await expect(page.getByTestId('reminders-button')).toHaveAccessibleName('Rappels du jour : 1', { timeout: 20_000 });
+  await page.clock.pauseAt(new Date(y, m - 1, d, 8, 59, 0));
   await page.clock.runFor(30_000);
   await page.waitForTimeout(2_000);
   expect(lines(notifications)).toEqual([]); // 8 h 59 : rien

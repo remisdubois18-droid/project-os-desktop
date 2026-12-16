@@ -51,6 +51,12 @@ jobs:
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Préparer Electron, Bubblewrap et le lecteur OneNote
         run: ./scripts/ci/preparer-linux.sh
+      - name: Polices de l'interface (Inter, proche de Segoe UI de Windows)
+        run: |
+          sudo apt-get install -y -qq --no-install-recommends fonts-inter fonts-liberation fonts-noto-color-emoji
+          sudo cp scripts/ci/polices-ecran.conf /etc/fonts/conf.d/56-polices-ecran.conf
+          fc-cache -f
+          echo "system-ui -> $(fc-match system-ui)"
       - name: Construire l'application
         run: node scripts/build.mjs
       - name: Parcours d'écran, part ${{ matrix.part }}/8
