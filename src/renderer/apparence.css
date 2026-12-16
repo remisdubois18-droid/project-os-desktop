@@ -259,3 +259,16 @@ html .kanban-mode > p { flex-basis: 100%; }
 html .modal-backdrop { backdrop-filter: blur(2px); }
 html .modal-header { padding: 18px 22px; }
 html .modal-footer { padding: 14px 22px; }
+
+/* Cadre « Où garder une copie ? » et bandeaux de sauvegarde (B5) : alignés sur la page, champs à largeur lisible. */
+html .card.backup-offer { margin: 20px 36px 0; max-width: 820px; }
+html .card.backup-offer h2 { margin-top: 0; }
+html .card.backup-offer input[type='password'],
+html .card.backup-offer input[type='text'] { max-width: 440px; }
+html .backup-fresh-banner,
+html .backup-unscheduled-banner { margin: 16px 36px 0; border-radius: var(--radius); }
+@media (max-width: 720px) {
+  html .card.backup-offer,
+  html .backup-fresh-banner,
+  html .backup-unscheduled-banner { margin: 12px 12px 0; }
+}
