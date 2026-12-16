@@ -192,6 +192,11 @@ export const backupParams = {
   'backup.scheduleRunNow': noParams,
   /** Fraîcheur de la dernière sauvegarde réussie, programmée ou chiffrée faite à la main (bandeau « sauvegarde ancienne », D-251). */
   'backup.freshness': noParams,
+  /**
+   * Réponse de la personne au rappel sans programmation (D-371), gardée sur ce poste : `later` — « Plus tard » à la
+   * proposition de création ; `snooze` — « Me le rappeler dans 30 jours » au bandeau. Rend la fraîcheur recalculée.
+   */
+  'backup.reminderAnswer': z.strictObject({ answer: z.enum(['later', 'snooze']) }),
 
   /** Journal de l'espace, filtré et paginé (plus récents d'abord). */
   'backup.auditQuery': z.strictObject({
@@ -509,8 +514,24 @@ export interface BackupFreshness {
   /** Jours entiers écoulés depuis la dernière réussite (ou depuis le réglage s'il n'y en a pas) ; `null` sans réglage. */
   daysSince: number | null;
   thresholdDays: number;
-  /** Faux sans réglage : le bandeau ne s'affiche que pour une programmation voulue. */
+  /** Faux sans réglage : le bandeau « Sauvegarde ancienne » ne vaut que pour une programmation voulue (D-251). */
   stale: boolean;
+  /**
+   * Sans programmation (D-371) : proposer « Où garder une copie ? » (espace de moins de 7 jours, aucune sauvegarde chiffrée
+   * faite à la main, ni « Plus tard » ni programmation encore). Toujours faux avec une programmation réglée.
+   */
+  offer: boolean;
+  /** Sans programmation (D-371) : rappel à montrer, ou `null` (rien à dire, report en cours, programmation réglée). */
+  unscheduled: UnscheduledReminder | null;
+}
+
+/**
+ * Rappel sans programmation (D-371) : `never` — espace d'au moins 7 jours jamais sauvegardé (`days` = âge de l'espace) ;
+ * `old` — dernière sauvegarde chiffrée faite à la main de plus de 30 jours (`days` = jours depuis elle).
+ */
+export interface UnscheduledReminder {
+  kind: 'never' | 'old';
+  days: number;
 }
 
 export interface AuditEvent extends HistoryEvent {
@@ -572,6 +593,7 @@ export interface BackupResults {
   'backup.scheduleClear': ScheduleView;
   'backup.scheduleRunNow': ScheduleView;
   'backup.freshness': BackupFreshness;
+  'backup.reminderAnswer': BackupFreshness;
   'backup.auditQuery': AuditPage;
   'backup.auditFacets': AuditFacets;
   /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). Enveloppe POSENC. */

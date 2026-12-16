@@ -1,0 +1,101 @@
+/**
+ * Rappel de sauvegarde **sans programmation** (D-371, rouvre D-251 ; constat DATA-N03 de l'audit du 16/12/2026).
+ *
+ * Choix du propriétaire (16/12/2026) : « À la création d'un espace, un écran court propose où garder une copie. Sans
+ * sauvegarde, un bandeau discret le signale après 7 jours et se reporte de 30 jours d'un clic. » Règles :
+ * - **proposition** « Où garder une copie ? » : espace de moins de 7 jours, sans programmation, sans aucune sauvegarde
+ *   chiffrée faite à la main, tant que la personne n'a ni programmé ni répondu « Plus tard » ;
+ * - **bandeau « jamais sauvegardé »** : espace d'au moins 7 jours (comptés depuis sa création), sans programmation ni
+ *   sauvegarde chiffrée faite à la main ;
+ * - **bandeau « dernière sauvegarde il y a N jours »** : sans programmation, dernière sauvegarde chiffrée faite à la main
+ *   de plus de 30 jours ;
+ * - « Me le rappeler dans 30 jours » masque l'un ou l'autre bandeau 30 jours ;
+ * - avec une programmation réglée, rien de tout cela : le rappel « Sauvegarde ancienne » de D-251 reste seul.
+ *
+ * Les réponses (« Plus tard », report) sont propres au **poste**, comme la programmation : fichier `backup/rappels.json`
+ * des réglages, par identifiant d'espace. Un fichier illisible n'empêche rien : il vaut « aucune réponse » (au pire le
+ * rappel revient), et il est réécrit à la réponse suivante.
+ */
+import { mkdirSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { z } from 'zod';
+import type { UnscheduledReminder } from '../../../core/contracts/api/backup';
+import { writePrivateFileDurable } from '../../util/files';
+import { SCHEDULE_DIR } from './schedule-store';
+
+const DAY_MS = 86_400_000;
+/** Âge de l'espace à partir duquel « jamais sauvegardé » est dit ; la proposition de création vaut avant. */
+export const NEVER_SAVED_DAYS = 7;
+/** Âge de la dernière sauvegarde faite à la main au-delà duquel elle est rappelée (sans programmation). */
+export const OLD_MANUAL_DAYS = 30;
+/** Durée du report « Me le rappeler dans 30 jours ». */
+export const SNOOZE_DAYS = 30;
+/** Marge des dates du poste (même valeur que `FUTURE_SLACK_MS` de la programmation, sans dépendance circulaire). */
+const SLACK_MS = 10 * 60 * 1000;
+export const REMINDER_FILE = 'rappels.json';
+
+const answerSchema = z.object({ offerAnsweredAt: z.string().optional(), snoozedUntil: z.string().optional() });
+const fileSchema = z.object({ version: z.literal(1), workspaces: z.record(z.string(), answerSchema) });
+export type ReminderAnswers = z.infer<typeof answerSchema>;
+
+/** Réponses du poste aux rappels sans programmation. */
+export class ReminderStore {
+  readonly file: string;
+  constructor(settingsDir: string) {
+    this.file = join(settingsDir, SCHEDULE_DIR, REMINDER_FILE);
+  }
+
+  private load(): Record<string, ReminderAnswers> {
+    try {
+      const parsed = fileSchema.safeParse(JSON.parse(readFileSync(this.file, 'utf8')));
+      return parsed.success ? parsed.data.workspaces : {};
+    } catch {
+      return {};
+    }
+  }
+
+  get(workspaceId: string): ReminderAnswers {
+    return this.load()[workspaceId] ?? {};
+  }
+
+  set(workspaceId: string, answers: ReminderAnswers): void {
+    const workspaces = this.load();
+    workspaces[workspaceId] = { ...workspaces[workspaceId], ...answers };
+    mkdirSync(dirname(this.file), { recursive: true, mode: 0o700 });
+    writePrivateFileDurable(this.file, `${JSON.stringify({ version: 1, workspaces }, null, 2)}\n`);
+  }
+}
+
+/** Date lisible et pas au-delà de l'heure du poste (marge comprise) ; sinon `null`. */
+function pastTime(value: string | undefined | null, now: number): number | null {
+  if (!value) return null;
+  const t = Date.parse(value);
+  return Number.isFinite(t) && t <= now + SLACK_MS ? t : null;
+}
+
+/**
+ * Report en cours : date à venir, et jamais plus loin que la durée d'un report (une date écrite pendant que l'horloge du
+ * poste avançait ne fait pas taire le rappel pour des années).
+ */
+export function snoozeActive(answers: ReminderAnswers, now: number): boolean {
+  const t = answers.snoozedUntil ? Date.parse(answers.snoozedUntil) : NaN;
+  return Number.isFinite(t) && t > now && t - now <= SNOOZE_DAYS * DAY_MS + SLACK_MS;
+}
+
+/**
+ * Calcul pur, sans programmation réglée : proposition de création et rappel. `createdAt` : création de l'espace (une date
+ * illisible ou à venir compte comme maintenant) ; `lastManual` : dernière sauvegarde chiffrée faite à la main de cet espace
+ * (millisecondes), déjà filtrée comme pour D-251.
+ */
+export function unscheduledState(p: { now: number; createdAt: string; lastManual: number | null; answers: ReminderAnswers }): { offer: boolean; unscheduled: UnscheduledReminder | null } {
+  const created = Math.min(pastTime(p.createdAt, p.now) ?? p.now, p.now);
+  const age = p.now - created;
+  const snoozed = snoozeActive(p.answers, p.now);
+  if (p.lastManual === null) {
+    const offer = age < NEVER_SAVED_DAYS * DAY_MS && !p.answers.offerAnsweredAt;
+    const unscheduled = age >= NEVER_SAVED_DAYS * DAY_MS && !snoozed ? { kind: 'never' as const, days: Math.floor(age / DAY_MS) } : null;
+    return { offer, unscheduled };
+  }
+  const since = Math.max(0, p.now - p.lastManual);
+  return { offer: false, unscheduled: since > OLD_MANUAL_DAYS * DAY_MS && !snoozed ? { kind: 'old', days: Math.floor(since / DAY_MS) } : null };
+}

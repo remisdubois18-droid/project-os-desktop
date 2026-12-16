@@ -57,6 +57,7 @@ import {
   type ScheduleWrittenFile,
 } from './schedule-store';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
+import { ReminderStore, SNOOZE_DAYS, unscheduledState } from './reminder';
 
 /** Délai avant la première nouvelle tentative après un échec, application ouverte ; doublé à chaque échec de la série. */
 export const SCHEDULE_RETRY_MS = 30 * 60 * 1000;
@@ -856,6 +857,7 @@ export class ScheduleRunner {
   private readonly unsaved = new Map<string, { at: number; streak: number }>();
 
   private now = (): Date => this.ctx.app.opts.clock?.() ?? new Date();
+  private reminders = (): ReminderStore => new ReminderStore(this.ctx.app.opts.settingsDir);
   private store = (): ScheduleStore => new ScheduleStore(this.ctx.app.opts.settingsDir, this.now, this.host);
 
   /* ---------------------------------------------------------------- contexte */
@@ -961,7 +963,17 @@ export class ScheduleRunner {
   freshness(): BackupFreshness {
     const session = this.ctx.requireSession();
     const entry = this.store().get(session.info.id, session.info.createdAt).entry;
-    if (!entry) return { configured: false, lastSuccessAt: null, daysSince: null, thresholdDays: FRESHNESS_DAYS, stale: false };
+    if (!entry) {
+      // Sans programmation (D-371) : proposition de création et rappel « jamais sauvegardé » / « il y a N jours ».
+      const now = this.now();
+      const reminder = unscheduledState({
+        now: now.getTime(),
+        createdAt: session.info.createdAt,
+        lastManual: lastManualEncryptedBackup(session, now)?.t ?? null,
+        answers: this.reminders().get(session.info.id),
+      });
+      return { configured: false, lastSuccessAt: null, daysSince: null, thresholdDays: FRESHNESS_DAYS, stale: false, ...reminder };
+    }
     const now = this.now();
     const scheduledAt = stateTime(entry.lastSuccessAt, now);
     const scheduled = scheduledAt === null ? null : { at: new Date(scheduledAt).toISOString(), t: scheduledAt };
@@ -970,7 +982,26 @@ export class ScheduleRunner {
     const lastSuccessAt = last?.at ?? null;
     const reference = last?.t ?? Math.min(Date.parse(entry.configuredAt), now.getTime());
     const days = Math.max(0, Math.floor((now.getTime() - reference) / 86_400_000));
-    return { configured: true, lastSuccessAt, daysSince: days, thresholdDays: FRESHNESS_DAYS, stale: now.getTime() - reference > FRESHNESS_DAYS * 86_400_000 };
+    return {
+      configured: true,
+      lastSuccessAt,
+      daysSince: days,
+      thresholdDays: FRESHNESS_DAYS,
+      stale: now.getTime() - reference > FRESHNESS_DAYS * 86_400_000,
+      offer: false,
+      unscheduled: null,
+    };
+  }
+
+  /** Réponse au rappel sans programmation (D-371) : « Plus tard » (proposition) ou report de 30 jours (bandeau), sur ce poste. */
+  answerReminder(answer: 'later' | 'snooze'): BackupFreshness {
+    const session = this.ctx.requireSession();
+    const now = this.now();
+    this.reminders().set(
+      session.info.id,
+      answer === 'later' ? { offerAnsweredAt: now.toISOString() } : { snoozedUntil: new Date(now.getTime() + SNOOZE_DAYS * 86_400_000).toISOString() },
+    );
+    return this.freshness();
   }
 
   /* ---------------------------------------------------------------- réglage */
