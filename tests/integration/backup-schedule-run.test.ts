@@ -371,9 +371,10 @@ describe('messages de rotation à l’écran (D-30, O-8 et O-11)', () => {
 });
 
 describe('fraîcheur (bandeau)', () => {
-  it('muette sans réglage ; s’allume après plus de 7 jours sans réussite ; s’éteint à la réussite', async () => {
+  it('« Sauvegarde ancienne » muette sans réglage ; s’allume après plus de 7 jours sans réussite ; s’éteint à la réussite', async () => {
     const c = await setup();
-    expect(await c.app.call('backup.freshness')).toEqual({ configured: false, lastSuccessAt: null, daysSince: null, thresholdDays: 7, stale: false });
+    // Sans réglage : pas de « Sauvegarde ancienne » ; la proposition de copie d'un espace neuf (D-371) est à part.
+    expect(await c.app.call('backup.freshness')).toEqual({ configured: false, lastSuccessAt: null, daysSince: null, thresholdDays: 7, stale: false, offer: true, unscheduled: null });
     await set(c);
     c.clock.t += 7 * DAY - MIN;
     expect(await c.app.call('backup.freshness')).toMatchObject({ configured: true, stale: false });
