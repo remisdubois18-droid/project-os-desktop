@@ -12,6 +12,7 @@ import { call, callFor, toApiError, type AccountPin, type ApiError } from '../..
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { plural } from '../../components/text';
 import { NavigationContext } from '../../shell/navigation';
 import { useScheduleAccess } from './common';
 import { creationPasswordFor, dropCreationPassword } from './creation-password';
@@ -58,10 +59,6 @@ function StaleBanner({ f }: { f: BackupFreshness }) {
   );
 }
 
-function plural(n: number, word: string): string {
-  return `${n} ${word}${n > 1 ? 's' : ''}`;
-}
-
 /** Bandeau discret sans programmation : jamais sauvegardé, ou dernière sauvegarde faite à la main ancienne. */
 function UnscheduledBanner({ reminder, account, onAnswered }: { reminder: UnscheduledReminder; account: AccountPin; onAnswered: () => void }) {
   const nav = useContext(NavigationContext);
@@ -85,12 +82,12 @@ function UnscheduledBanner({ reminder, account, onAnswered }: { reminder: Unsche
       <p>
         {reminder.kind === 'never' ? (
           <>
-            <strong>Cet espace n’a jamais été sauvegardé.</strong> Il existe depuis {plural(reminder.days, 'jour')} : une panne, un vol ou un fichier abîmé ferait tout
+            <strong>Cet espace n’a jamais été sauvegardé.</strong> Il existe depuis {plural(reminder.days, 'jour', 'jours')} : une panne, un vol ou un fichier abîmé ferait tout
             perdre.
           </>
         ) : (
           <>
-            <strong>Dernière sauvegarde il y a {plural(reminder.days, 'jour')}.</strong> Aucune sauvegarde n’est programmée : le travail fait depuis n’a pas de copie.
+            <strong>Dernière sauvegarde il y a {plural(reminder.days, 'jour', 'jours')}.</strong> Aucune sauvegarde n’est programmée : le travail fait depuis n’a pas de copie.
           </>
         )}
       </p>
