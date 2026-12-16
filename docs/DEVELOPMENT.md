@@ -2,7 +2,7 @@
 
 ## Prérequis
 
-- Node.js **22.13 ou plus** (24 LTS recommandé, version embarquée par Electron 44) et npm.
+- Node.js **22.13 ou plus** (24 LTS recommandé, version embarquée par Electron 44) et npm ; git (la construction inscrit le commit).
 - Linux sans écran (sessions Cloud) : `xvfb-run` pour les tests de bout en bout (présent dans l'image Cloud).
 - Construction de l'installateur Windows depuis Linux : Wine 32/64 bits (`scripts/cloud/install-wine.sh`).
 
@@ -11,7 +11,7 @@
 | Commande | Effet |
 |---|---|
 | `npm ci` | Installe les dépendances exactes du `package-lock.json` (avec `--ignore-scripts`, le binaire d'Electron n'est pas téléchargé : `node scripts/ensure-electron.mjs` le prépare, de façon idempotente ; `npm test` — par `pretest` — et `scripts/run-e2e.mjs` l'appellent avant les essais) |
-| `npm run build` | Construit `dist/` (processus principal, preload, interface) |
+| `npm run build` | Construit `dist/` (processus principal, preload, interface) ; inscrit la version, le commit court et la date de construction (« Aide > À propos », `app.info`) |
 | `npm start` | Lance l'application construite (`npm run dev` = build + lancement) |
 | `npm run typecheck` | Contrôle des types (Node et interface) |
 | `npm run lint:boundaries` | Frontières d'architecture et isolement des modules |
@@ -23,14 +23,16 @@
 | `npm run verify` | `check` + e2e — **à passer avant toute demande d'intégration** |
 | `npm run licenses` | Inventaire des licences ; échoue si un composant distribué n'est pas permissif |
 | `npm run dist:linux` | Application empaquetée Linux (`release/linux-unpacked`) |
-| `npm run dist:win` | Installateur Windows `release/Project-OS-Setup-<version>.exe` |
+| `npm run dist:win` | Installateur Windows `release/Project-OS-Setup-<version>.exe` ; refuse une version sans entrée dans `docs/guide/NOUVEAUTES.md` ou déjà étiquetée sur un autre commit, puis pose l'étiquette locale `v<version>` (à publier par `git push origin v<version>` quand l'installateur est remis). Le paquet de recette (`POS_DIST_RECETTE=1`) n'est ni contrôlé ni étiqueté |
 | `node scripts/split-installer.mjs` | Découpe l'installateur en morceaux < 30 Mo + script Windows de réassemblage vérifié |
 
 Vérifications automatiques (D-325) : `.github/workflows/verifications.yml` passe sous Linux, à chaque PR vers `main` et à chaque
 push sur `main`, types, frontières, chevauchements, `npm audit` (aucune vulnérabilité haute ni critique, aucune dans les
 dépendances livrées), licences puis `tests/unit` et `tests/unit-web` (préparation : `scripts/ci/preparer-linux.sh`). La suite
-Vitest complète (4 parts) se lance à la main depuis l'onglet Actions (« Run workflow », case « complete ») : le dépôt est privé
-et les minutes au-delà du quota gratuit sont facturables. Les parcours e2e restent à lancer en session (`npm run verify`).
+Vitest complète (4 parts) se lance à la main depuis l'onglet Actions (« Run workflow », case « complete »). Le dépôt est public
+depuis le 2026-12-15 : les minutes des machines standard de GitHub ne sont plus facturées. Les parcours e2e restent à lancer en
+session (`npm run verify`). Dependabot (`.github/dependabot.yml`) ouvre chaque lundi une demande groupée de mises à jour
+correctives et mineures des composants npm, et une pour les actions GitHub ; les sauts de version majeure se planifient à la main.
 
 Variables utiles :
 - `PROJECT_OS_USER_DATA` : dossier des réglages du poste (isolement des tests, profil portable) ;
@@ -40,7 +42,6 @@ Variables utiles :
 
 Sous Linux en `root` (Cloud), Electron exige `--no-sandbox` : les tests l'ajoutent automatiquement.
 Composants facultatifs (OneNote, Access, LibreOffice, ODB) : sur un clone propre, leurs essais **s'ignorent avec leur motif** au lieu d'échouer (US-025) ; une vérification qui a construit un composant pose sa variable d'exigence (`PROJECT_OS_REQUIRE_ONE=1` pour le lecteur OneNote de Linux, `PROJECT_OS_REQUIRE_ONE_WASM`, `PROJECT_OS_REQUIRE_LIBREOFFICE`, `PROJECT_OS_REQUIRE_ACCESS`, `PROJECT_OS_REQUIRE_ODB`), et l’absence du composant devient alors un échec (gardes de `tests/helpers/exigence-composants.mts` et de `tests/unit/formats-matrix.test.ts`) ; leur préparation en session Cloud (Bubblewrap, Rust 1.90.0, `scripts/one/build.mjs`, `npm run prepare:access`) est décrite dans `docs/formats/COMPOSANTS_FACULTATIFS.md`. L'ODB réel n'est pas préparable en session Cloud.
-Le message « SQLite is an experimental feature » de Node 22 est attendu et sans conséquence.
 
 ## Organisation du dépôt
 
@@ -62,6 +63,13 @@ docs/           référentiel, architecture, contrats, statut, formats, guide de
 `npm run dev` ouvre l'application ; les données de développement vont dans le dossier utilisateur standard
 (`~/.config/Project OS` sous Linux, `%APPDATA%\Project OS` sous Windows) et les espaces dans `Documents/Project OS`.
 Pour repartir de zéro sans toucher à vos données : `PROJECT_OS_USER_DATA=/tmp/pos npm start`.
+
+## Numéro de version
+
+Règle (OPS-N01) : 0.9.N, N augmente à chaque installateur remis à quelqu'un ; 1.0.0 à la première diffusion. Les versions
+déjà remises sont aussi listées dans `scripts/distributed-versions.mjs`. Pour remettre un installateur : vérifier que
+`docs/guide/NOUVEAUTES.md` décrit la version de `package.json`, lancer `npm run dist:win` (ou `dist:win:complet`) sur une
+copie propre, publier l'étiquette, puis monter la version et ouvrir son entrée « ## 0.9.N+1 — en préparation ».
 
 ## Conventions
 

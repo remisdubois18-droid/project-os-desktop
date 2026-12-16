@@ -100,6 +100,7 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
           settingsDir: init.settingsDir,
           appName: init.appName,
           appVersion: init.appVersion,
+          appBuild: init.appBuild,
           platform: init.platform,
           desktop: init.desktop,
           defaultWorkspacesDir: init.defaultWorkspacesDir,
