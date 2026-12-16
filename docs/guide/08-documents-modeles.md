@@ -253,6 +253,13 @@ la méthode du projet ; sinon **Créer ce livrable** s’arrête, sans rien écr
 *Paragraphe du mandat D-288, tranche Doc-B3 (L2.3-a, L2.3-l) : livré sur sa branche et vérifié sous Linux ; pas encore
 intégré au produit assemblé ; Windows et Word réel non vérifiés.*
 
+**Le livrable et son jalon (D-366).** Quand la méthode du projet a un type « Livrable » (Méthode par phases, par exemple),
+**Créer ce livrable** crée aussi, dans la rubrique **Livrables**, un élément du même nom (« Note de cadrage »), rattaché à
+l’étape en cours et relié au document (section **Éléments reliés** des deux fiches) ; s’il existe déjà un livrable ouvert du
+même nom, c’est lui qui est relié. Passer le document à **Terminé** valide le livrable, avec une trace qui nomme le document :
+le prérequis du jalon (« au moins un livrable validé ») est rempli sans rien ressaisir. Un livrable relié à plusieurs documents
+attend qu’ils soient tous terminés ; un document rouvert ne rouvre pas le livrable.
+
 **Dossier d'exploitation.** « Créer ce livrable » propose aussi le **dossier d'exploitation**, à remettre au support : service
 remis, contacts, exploitation courante, réserves suivies avec, sur la ligne de chaque réserve, l'action qui la lève, son
 responsable et son échéance, pièces à remettre. Une action que votre compte ne lit pas n'est pas reprise : la cellule reste vide
