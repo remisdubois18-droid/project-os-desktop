@@ -465,7 +465,9 @@ const INTEGRATED_HELPERS: Record<string, { fn: () => string; hash: string }> = {
   'boards.0004_free_columns → startColumnId': { fn: () => startColumnId.toString(), hash: '7f15e405c27052f4d6c25068aa4c626dbc5becd7f837d1c0ec56583859dde6b4' },
   'boards.0004_free_columns → cutStartName': { fn: () => cutStartName.toString(), hash: '7a1b064a5ed6c75cba72df5a2f3ef939bd2fa8acda36e489f0fc4cbec5056483' },
   // T7a : la copie figée de la dérivation de l'identifiant de la liste par défaut, écrite par `checklists.0002_lists`.
-  'checklists.0002_lists → frozenDefaultListId': { fn: () => frozenDefaultListId.toString(), hash: '063a0c8c99a94e4edea4d8a7b540bd7ec0221cc5cbb7ca43b0a3fdbdf717c4b3' },
+  // Empreinte du texte transpilé : relevée de nouveau au passage à Vite 8.4.4 (2026-12-16, D-369), dont le transpileur écrit
+  // `0x01000193` en décimal ; source inchangée (git log de checklists/migrations.ts) et valeur égale à celle du noyau (t7-migration).
+  'checklists.0002_lists → frozenDefaultListId': { fn: () => frozenDefaultListId.toString(), hash: 'e12f261b916be5b210eb32b8e6bead7ae222315f796b11365a1c7180165bafdb' },
   'boards.0004_free_columns → planStartColumns': { fn: () => planStartColumns.toString(), hash: '30b08e7f6deb5c86a53bac39e4465eaac2cf8f48721ac8772e64e380f5a168bb' },
 };
 
