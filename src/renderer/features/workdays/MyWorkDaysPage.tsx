@@ -69,7 +69,7 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
   const withdrawn = target ? withdrawnOf(view.state.withdrawn, target) : [];
   const writable = target !== null;
   return (
-    <div className="workdays-page" data-testid="workdays-page">
+    <div className="page workdays-page" data-testid="workdays-page">
       <h1 tabIndex={-1}>{MY_DAYS_TITLE}</h1>
       <p>{MY_DAYS_LEAD}</p>
       <p className="workdays-note" data-testid="workdays-only-recorded">

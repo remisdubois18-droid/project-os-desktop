@@ -6,6 +6,8 @@ import './accessibilite.css';
 // Refonte visuelle (D-374) : police de l'interface (Inter, OFL-1.1) puis l'apparence moderne, chargées en dernier.
 import '@fontsource-variable/inter/wght.css';
 import './apparence.css';
+// Relecture du nouveau design (D-375) : après apparence.css.
+import './relecture.css';
 import { installTheme } from './shell/theme';
 
 installTheme();
