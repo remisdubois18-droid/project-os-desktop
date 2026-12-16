@@ -39,3 +39,23 @@
 main.content:focus {
   outline: none;
 }
+
+/*
+ * Thème sombre (ACC-N01, audit du 16/12/2026) : un bouton sans couleur propre gardait le noir du navigateur
+ * (« .menu button », « .calendar-chip »… : 1,28:1 et 1,49:1 en sombre). Règle générale de poids nul (`:where`) :
+ * tout bouton prend la couleur du texte qui l'entoure, et toute règle qui fixe déjà une couleur garde la main.
+ */
+:where(button) {
+  color: inherit;
+}
+
+/*
+ * Une seule zone qui défile (UI-N01, audit du 16/12/2026) : les textes réservés aux lecteurs d'écran (`.sr-only`, en
+ * position absolue) se plaçaient par rapport à la page et l'agrandissaient (deux barres verticales, barre du haut qui
+ * sortait de l'écran, barre horizontale en petite fenêtre). Rattachés à la zone principale, ils restent dans ce qui défile ;
+ * rattachés au cadre d'un tableau (titre masqué d'un tableau large), ils n'élargissent plus la zone principale.
+ */
+main.content,
+.table-wrap {
+  position: relative;
+}
