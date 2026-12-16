@@ -40,6 +40,7 @@ const LINK_KIND_LABELS: Record<string, string> = {
   depends_on: 'dépendance',
   produced_by: 'issu de la réunion',
   decided_in: 'décision prise en réunion',
+  delivered_by: 'livrable porté par le document',
 };
 
 /** Lecture d'un lien dont le genre n'est pas connu du noyau. */
