@@ -33,8 +33,13 @@ const tokens = (b: string): Record<string, string> => {
   for (const m of b.matchAll(/(--[\w-]+):\s*([^;]+);/g)) out[m[1]!] = m[2]!.trim();
   return out;
 };
-const light = tokens(LIGHT);
-const dark = { ...light, ...tokens(DARK) };
+// Apparence moderne (D-374) : seconde source de jetons, `apparence.css`, chargée après styles.css. Spécificités : son bloc
+// clair (`html:root`) passe devant le `:root` de styles.css mais derrière son bloc sombre ; son bloc sombre passe devant tout.
+const apparence = sheets['src/renderer/apparence.css']!;
+const APP_LIGHT = block(nocomment(apparence), 'html:root');
+const APP_DARK = block(nocomment(apparence), "html:root[data-theme='dark']");
+const light = { ...tokens(LIGHT), ...tokens(APP_LIGHT) };
+const dark = { ...tokens(LIGHT), ...tokens(APP_LIGHT), ...tokens(DARK), ...tokens(APP_DARK) };
 
 /** Retire le repli des `var(--x, repli)` (parenthèses équilibrées) : un repli est la valeur d'avant le chantier, gardée à l'identique en clair. */
 const sansReplis = (css: string): string => {
@@ -49,13 +54,15 @@ const sansReplis = (css: string): string => {
   }
   return out;
 };
-const strip = (css: string) => sansReplis(nocomment(css).replace(LIGHT, '').replace(DARK, ''));
+const strip = (css: string) => sansReplis(nocomment(css).replace(LIGHT, '').replace(DARK, '').replace(APP_LIGHT, '').replace(APP_DARK, ''));
 
 describe('aucune couleur codée en dur', () => {
   const files = Object.entries(sheets).filter(([p]) => !p.includes('/features/backup/'));
   it('le relevé voit les feuilles', () => {
     expect(files.length).toBeGreaterThan(25);
-    expect(Object.keys(light).length).toBeGreaterThan(30);
+    expect(Object.keys(tokens(LIGHT)).length).toBeGreaterThan(30);
+    expect(Object.keys(tokens(APP_LIGHT)).length, 'jetons clairs de apparence.css').toBeGreaterThan(30);
+    expect(Object.keys(tokens(APP_DARK)).length, 'jetons sombres de apparence.css').toBeGreaterThan(30);
     expect(Object.keys(tokens(DARK)).length).toBeGreaterThan(30);
   });
   it.each(files)('%s', (path, css) => {
@@ -68,25 +75,33 @@ describe('le thème sombre redéfinit les jetons de couleur', () => {
   const isColor = (v: string) => COLOR.test(v) && !/^\d/.test(v);
   // Identiques dans les deux thèmes, volontairement : barre latérale déjà sombre, pages de document toujours claires.
   const SAME = /^--(sidebar-(text|subtext|muted|active-text|accent|link|focus)|paper(-text)?)$/;
-  const colorTokens = Object.entries(light).filter(([k, v]) => isColor(v) && !SAME.test(k)).map(([k]) => k);
+  const colorTokens = Object.entries(tokens(LIGHT)).filter(([k, v]) => isColor(v) && !SAME.test(k)).map(([k]) => k);
   it.each(colorTokens)('%s', (k) => {
     expect(tokens(DARK)[k], `${k} absent du thème sombre`).toBeDefined();
   });
   // Jetons définis seulement en sombre : en clair, leur emploi garde le repli d'avant (clair strictement inchangé).
   const DARK_ONLY = ['--accent'];
   it("n'invente aucun jeton absent du thème clair, hors jetons à repli", () => {
-    for (const k of Object.keys(tokens(DARK))) if (!DARK_ONLY.includes(k)) expect(light[k], k).toBeDefined();
+    for (const k of Object.keys(tokens(DARK))) if (!DARK_ONLY.includes(k)) expect(tokens(LIGHT)[k], k).toBeDefined();
   });
   it.each(DARK_ONLY)('%s : défini seulement en sombre, chaque emploi garde un repli', (k) => {
-    expect(light[k], `${k} ne doit pas être défini en clair`).toBeUndefined();
+    expect(tokens(LIGHT)[k], `${k} ne doit pas être défini en clair`).toBeUndefined();
     expect(tokens(DARK)[k]).toBeDefined();
     for (const [path, css] of Object.entries(sheets)) {
       for (const m of nocomment(css).matchAll(new RegExp(`var\\(${k}([,)])`, 'g'))) {
-        if (path.endsWith('/styles.css') && css.includes(`${k}:`) && m[1] === ')') continue;
+        if ((path.endsWith('/styles.css') || path.endsWith('/apparence.css')) && css.includes(`${k}:`) && m[1] === ')') continue;
         expect(m[1], `${path} : var(${k}) sans repli`).toBe(',');
       }
     }
   });
+});
+
+describe('apparence.css : son bloc sombre redéfinit chaque jeton de couleur de son bloc clair', () => {
+  // Sans cela, la valeur claire de apparence.css passerait devant le bloc sombre de styles.css (spécificité plus forte).
+  const isColor = (v: string) => COLOR.test(v) && !/^\d/.test(v);
+  const ids = Object.entries(tokens(APP_LIGHT)).filter(([, v]) => isColor(v) || /rgba\(/.test(v)).map(([k]) => k);
+  it('le relevé voit des jetons', () => expect(ids.length).toBeGreaterThan(30));
+  it.each(ids)('%s', (k) => expect(tokens(APP_DARK)[k], `${k} absent du bloc sombre de apparence.css`).toBeDefined());
 });
 
 function rgb(v: string): [number, number, number] {
@@ -119,6 +134,15 @@ const TEXT_ON: [string, string[]][] = [
   ['--sidebar-active-text', ['--sidebar-active']],
   ['--sidebar-link', ['--sidebar-bg']],
   ['--paper-text', ['--paper']],
+  // Apparence moderne (D-374) : barre du haut, références, texte des colonnes et cartes du Kanban.
+  ['--topbar-text', ['--topbar-bg', '--topbar-hover']],
+  ['--topbar-muted', ['--topbar-bg', '--topbar-hover']],
+  ['--topbar-active-text', ['--topbar-active']],
+  ['--ref-text', ['--ref-bg']],
+  ['--text-2', ['--column-bg', '--surface-2']],
+  ['--text', ['--column-bg']],
+  ['--danger', ['--danger-soft']],
+  ['--sidebar-subtext', ['--sidebar-active']],
 ];
 
 describe.each([['clair', light], ['sombre', dark]] as const)('contrastes AA — thème %s', (n, t) => {
