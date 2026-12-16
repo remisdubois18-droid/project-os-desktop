@@ -1,0 +1,78 @@
+name: Diagnostic e2e Windows (temporaire)
+
+# Recette Windows du 2026-12-16 (run 49764895201) : rejoue sous Windows les seuls parcours rouges et imprime leur
+# contexte d'erreur (arbre de la page au moment de l'échec), les artefacts n'étant pas lisibles depuis la session de
+# correction. Fichier temporaire, retiré avant la fusion.
+on:
+  push:
+    branches:
+      - claude/project-thread-al7um9
+    paths:
+      - .github/diagnostic-e2e-windows.txt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: diagnostic-e2e-windows
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: windows-2022
+    timeout-minutes: 90
+    steps:
+      - name: Preserve verified source bytes
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24.21.0'
+          check-latest: false
+      - name: Install
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          npm.cmd ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node node_modules/electron/install.js
+          exit $LASTEXITCODE
+      - name: Build
+        shell: pwsh
+        run: |
+          node scripts/build.mjs
+          exit $LASTEXITCODE
+      - name: Screen size (1440x900)
+        shell: pwsh
+        run: |
+          try { Set-DisplayResolution -Width 1440 -Height 900 -Force -ErrorAction Stop } catch { Write-Host "taille d'écran non modifiée : $($_.Exception.Message)" }
+      - name: Vitest (fichiers listés)
+        if: ${{ always() }}
+        timeout-minutes: 20
+        shell: pwsh
+        run: |
+          $files = @(Get-Content .github/diagnostic-e2e-windows.txt | Where-Object { $_ -match '^tests/(unit|integration)/' })
+          if ($files.Count -eq 0) { exit 0 }
+          cmd /c "node node_modules/vitest/vitest.mjs run $($files -join ' ') 2>&1"
+          exit $LASTEXITCODE
+      - name: Parcours listés
+        if: ${{ always() }}
+        timeout-minutes: 60
+        shell: pwsh
+        run: |
+          $files = @(Get-Content .github/diagnostic-e2e-windows.txt | Where-Object { $_ -match '^tests/e2e/' })
+          if ($files.Count -eq 0) { exit 0 }
+          cmd /c "node scripts/run-e2e.mjs $($files -join ' ') --reporter=line 2>&1"
+          exit $LASTEXITCODE
+      - name: Contextes d'erreur
+        if: ${{ always() }}
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse -Filter error-context.md -Path test-results -ErrorAction SilentlyContinue | ForEach-Object {
+            Write-Host "########## $($_.Directory.Name)"
+            Get-Content -LiteralPath $_.FullName | Select-Object -First 400 | ForEach-Object { Write-Host $_ }
+          }
