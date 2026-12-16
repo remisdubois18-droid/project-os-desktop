@@ -1,6 +1,6 @@
 # État — cas d'usage, état, preuve
 
-Mis à jour le 2026-12-15 (US-022 de l'audit du 2026-12-11 ; D-356, D-358, D-362). Ce tableau se tient à jour **à chaque fusion** qui change
+Mis à jour le 2026-12-16 (US-022 de l'audit du 2026-12-11 ; D-356, D-358, D-362, D-365). Ce tableau se tient à jour **à chaque fusion** qui change
 l'état d'un cas d'usage : la PR modifie la ligne concernée. L'historique détaillé des livraisons de septembre à
 novembre 2026 (l'ancien contenu de ce fichier) est archivé : `git show 36ebb85d1:docs/LIVRAISONS.md`.
 
@@ -94,6 +94,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
 | — | Méthodes prêtes à l’emploi proposées dans « Nouveau projet » ; modèles de documents fournis face à une méthode, au Studio | D-356 |
 | — | Méthodes fournies simple 1.10.0 et par phases 1.8.0 : descriptions rangées par Piloter / Gouverner / Produire, « rubrique » au lieu de « onglet » (passage sans perte) | D-362 |
+| — | Filet automatique : Vitest complet (4 parts) sur chaque PR, parcours d'écran Linux (8 parts) chaque nuit et à chaque fusion, Vitest Windows (6 parts) chaque nuit, recette manuelle Windows 11 écrite (`docs/exploitation/RECETTE_WINDOWS_11.md`) | D-365 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -101,6 +102,11 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 
 ## Limites connues
 
+- **Dernier résultat des vérifications automatiques** (D-365) : badges en tête du README, ou onglet Actions de GitHub
+  (« Vérifications automatiques » sur chaque PR, « Parcours d'écran » et « Recette Windows » chaque nuit). Ces vérifications
+  ne bloquent une fusion qu'une fois les statuts exigés dans la règle de protection de `main` (réglage GitHub du
+  propriétaire, QA-N01, non posé). Parcours d'écran : Linux seulement ; sous Windows, Vitest seulement chaque nuit, les
+  parcours restent à la demande (recette D-364).
 - Rien n'est encore vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par
   des serveurs simulés dans les essais (aucun compte réel dans les sessions de développement). Pour les IA, la
   vérification complète (D-346, bouton « Vérifier les réponses ») se lance dans l'application avec sa propre clé : elle
