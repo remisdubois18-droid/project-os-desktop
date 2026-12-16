@@ -4,7 +4,7 @@ Lis `README.md`, `docs/STATUS.md`, `docs/PRODUCT_VISION.md`, `docs/DECISIONS.md`
 
 ## Vérité et traçabilité
 
-- Ce dépôt est un référentiel de conception **sans code applicatif initial**. Inspecte l'état réel avant d'affirmer qu'une fonction existe.
+- Ce dépôt porte le produit complet (application Electron, essais, documentation) ; `main` à jour est la base de tout travail. Inspecte l'état réel avant d'affirmer qu'une fonction existe.
 - Sépare dans tes rapports : décision confirmée, hypothèse, proposition, résultat vérifié, point ouvert.
 - Le catalogue UC-01 à UC-42 est le périmètre cible, pas la preuve que tout doit être construit dans une seule session.
 - N'invente pas de règle métier Montluçon à partir d'une ancienne archive. La méthodologie Montluçon est un pack facultatif, jamais une règle codée dans le noyau.
@@ -25,6 +25,10 @@ Lis `README.md`, `docs/STATUS.md`, `docs/PRODUCT_VISION.md`, `docs/DECISIONS.md`
 ## Restitution
 
 Pour chaque tranche, indique les UC couverts, les fichiers modifiés, la commande ou le parcours de vérification exécuté, les résultats, les limites et les décisions encore ouvertes. Mets à jour la documentation si l'architecture ou le statut change. N'annonce jamais « terminé » sans preuve d'intégration sur le produit assemblé.
+
+Version et nouveautés (OPS-N01) : un changement visible par la personne qui utilise l'application ajoute une ligne en français simple à `docs/guide/NOUVEAUTES.md`, sous la version en préparation (celle de `package.json`). Numérotation 0.9.N, N augmente à chaque installateur remis à quelqu'un ; `npm run dist:win` refuse une version sans entrée ou déjà étiquetée sur un autre commit, puis pose l'étiquette `v<version>`. Après une remise : monter la version et ouvrir son entrée.
+
+Composants (OPS-N03) : Electron et les composants livrés ont une version fixée exactement ; Dependabot ouvre une demande groupée par semaine (`.github/dependabot.yml`), à relire comme une autre. Une montée d'Electron met aussi en phase `scripts/prepare-sources-tierces.mjs` et `resources/LOGICIELS-LIBRES.txt`. Ne pas lancer `npm audit fix` (il rétrograde electron-builder).
 
 
 
