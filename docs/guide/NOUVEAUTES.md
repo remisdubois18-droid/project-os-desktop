@@ -11,6 +11,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Nouvelle apparence, plus claire et plus moderne : barres claires, police Inter, cartes et boutons plus légers, Kanban
   plus lisible (responsable et échéance en pastilles, boutons « Étiquettes » et « Archiver » visibles au survol), thème
   sombre revu.
+- Toutes les rubriques du menu ont leur icône ; le thème se choisit dans « Apparence » sur un aperçu ; « Mes jours de
+  travail », le Studio, les connecteurs, les imports, le budget, les sondages et la liste des personnes prennent le même
+  aspect que le reste ; les cases à cocher et les groupes de champs sont modernisés.
 - Un document (ou une autre pièce conservée) abîmé ou disparu n'empêche plus d'ouvrir l'espace : un panneau « Fichiers à
   vérifier » le nomme, et vous pouvez le remplacer depuis une sauvegarde ou par une copie du fichier d'origine.
 - Le numéro de version, l'empreinte de la construction et sa date sont affichés dans « Aide > À propos » et dans le
