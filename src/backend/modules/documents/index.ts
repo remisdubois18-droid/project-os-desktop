@@ -490,7 +490,7 @@ export const documentsModule: BackendModule = {
    * Validation d'un document = validation de son livrable (audit du 16/12/2026, FUN-N15, D-366) : dans la transaction de la transition,
    * les livrables reliés dont tous les documents sont terminés passent à « terminé ». Un refus (règle du cycle) laisse le livrable tel quel.
    */
-  afterItemTransition: (session, e) => validateLinkedDeliverables(session, e.item),
+  afterItemTransition: (session, e) => validateLinkedDeliverables(session, e.item, e.from),
   // Documents gérés du projet, même si le type a perdu le trait `document` (EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM document_details WHERE project_id = ? LIMIT 1', projectId),
   // Colonne « À examiner » des vues génériques (EC-16) : même signal que l'encart du tableau de bord.

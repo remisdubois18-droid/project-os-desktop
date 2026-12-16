@@ -50,6 +50,8 @@ export function isOpenItem(def: MethodDefinition, item: Item): boolean {
  */
 export function isCarriedOver(def: MethodDefinition, item: Item, phaseKey: string): boolean {
   if (item.deletedAt || item.phase === null || item.phase === phaseKey) return false;
+  // Un type sans statuts n'est jamais « terminé » : il n'est pas repris d'une étape à l'autre.
+  if (!findWorkflow(def, item.typeKey)) return false;
   const at = def.phases.findIndex((p) => p.key === phaseKey);
   const from = def.phases.findIndex((p) => p.key === item.phase);
   return at >= 0 && from >= 0 && from < at && isOpenItem(def, item);
@@ -70,12 +72,13 @@ function candidates(check: Extract<PhaseCheck, { typeKeys: string[] }>, ctx: Che
 
 /**
  * Éléments ouverts que le jalon de l'étape `phaseKey` regarde (FUN-N14) : types des contrôles « tous terminés » de portée `phase` de sa
- * sortie, rattachés à l'étape (`current`) ou restés dans une étape passée (`carried`). Sert l'écran « Étapes et jalons » : citer les
+ * sortie et de ses points, rattachés à l'étape (`current`) ou restés dans une étape passée (`carried`). Sert l'écran « Étapes et jalons » : citer les
  * éléments restés en arrière et proposer de les reporter à l'étape suivante en un geste.
  */
 export function openItemsForMilestone(def: MethodDefinition, items: readonly Item[], phaseKey: string): { current: Item[]; carried: Item[] } {
   const phase = def.phases.find((p) => p.key === phaseKey);
-  const typeKeys = new Set((phase?.exit?.checks ?? []).flatMap((c) => (c.kind === 'all_items' && c.scope === 'phase' ? c.typeKeys : [])));
+  const checks = [...(phase?.exit?.checks ?? []), ...(phase?.points ?? []).flatMap((p) => p.checks ?? [])];
+  const typeKeys = new Set(checks.flatMap((c) => (c.kind === 'all_items' && c.scope === 'phase' ? c.typeKeys : [])));
   const byRef = (a: Item, b: Item) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
   const watched = items.filter((i) => !i.deletedAt && typeKeys.has(i.typeKey));
   return {

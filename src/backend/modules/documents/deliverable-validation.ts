@@ -6,13 +6,15 @@
  */
 import type { Item } from '../../../core/contracts/entities';
 import { deliverablesValidatedBy, DELIVERABLE_LINK_KIND, validatedByComment } from '../../../core/documents/deliverable-item';
-import { typesWithTrait } from '../../../core/domain/method-model';
+import { findType, stateCategory, typesWithTrait } from '../../../core/domain/method-model';
 import type { WorkspaceSession } from '../../workspace/session';
 
-export function validateLinkedDeliverables(session: WorkspaceSession, document: Item): void {
+export function validateLinkedDeliverables(session: WorkspaceSession, document: Item, from: string | null): void {
   const project = session.projects.get(document.projectId);
   const def = session.projects.methodOf(project);
-  if (typesWithTrait(def, 'deliverable').length === 0 || typesWithTrait(def, 'document').length === 0) return;
+  if (!findType(def, document.typeKey)?.traits.includes('document') || typesWithTrait(def, 'deliverable').length === 0) return;
+  // Seulement l'entrée dans « terminé » : passer d'un état terminé à un autre ne revalide pas un livrable qu'une personne a rouvert.
+  if (stateCategory(def, document.typeKey, from) === 'done' || stateCategory(def, document.typeKey, document.state) !== 'done') return;
   const links = session.links.list({ projectId: project.id, kind: DELIVERABLE_LINK_KIND });
   const items = session.items.list({ projectId: project.id });
   const comment = validatedByComment(def, document);
@@ -20,7 +22,8 @@ export function validateLinkedDeliverables(session: WorkspaceSession, document: 
     try {
       session.tx(() => session.items.transition({ id: item.id, rev: item.rev, to, comment }));
     } catch {
-      // Transition refusée par le cycle du livrable (condition, champ obligatoire) ou par les droits : la personne le validera elle-même.
+      // Transition refusée par le cycle du livrable (condition, champ obligatoire, projet en lecture seule) : la personne le validera
+      // elle-même. Limite : cet appel interne ne repasse pas par les gardes d'appel de l'API (comme le crochet des réunions).
     }
   }
 }
