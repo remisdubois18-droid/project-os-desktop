@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DocumentSummary, SearchHit } from '../../../core/contracts/api/documents';
 import { HANDOVER_DELIVERABLE } from '../../../core/documents/library-deliverables';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
-import { call } from '../../api/client';
+import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
@@ -15,6 +15,7 @@ import { AddDocumentDialog } from './AddDocumentDialog';
 import { concernsDocuments } from './common';
 // D-288 (Doc-B2) : point d'entrée « Créer un livrable » ; le reste est dans CreateDeliverableDialog.tsx.
 import { CreateDeliverableDialog } from './CreateDeliverableDialog';
+import { attachDeliverable, attachSentence, type AttachCall, type AttachResult } from './deliverable-attach';
 import { DocumentView } from './DocumentView';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
@@ -112,6 +113,9 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
    * (`DocumentView`, `openNative`) ouvre d'office son éditeur natif (un seul, avec ses gardes).
    */
   const [deliverable, setDeliverable] = useState<{ step: 'choose' } | { step: 'generate'; title: string; key: string } | { step: 'generated'; documentId: string; title: string; key: string } | null>(null);
+  /** FUN-N15 (D-366) : élément « Livrable » relié au document généré par « Créer un livrable… » (créé ou retrouvé), ou la panne. */
+  const [attached, setAttached] = useState<{ documentId: string; result: AttachResult } | null>(null);
+  const doneLabel = (typeKey: string) => findWorkflow(ctx.method.definition, typeKey)?.states.find((st) => st.category === 'done')?.label ?? 'Terminé';
   const canAdd = writable && typesWithTrait(ctx.method.definition, 'document').length > 0;
   const hits = list.data ?? [];
   const current = hits.some((h) => h.document.item.id === selected) || (selected && !query) ? selected : null;
@@ -187,6 +191,15 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
                   « {deliverable.title} » est généré et ouvert ci-dessous dans Project OS. Pour rédiger les sections « À rédiger — … » et compléter les valeurs signalées « [Valeur absente : …] », cliquez « Modifier dans Project OS » dans l’éditeur ci-dessous, juste au-dessus du texte du document, puis enregistrez une nouvelle version.
                 </p>
               )}
+              {deliverable?.step === 'generated' && deliverable.documentId === current && attached?.documentId === current && (() => {
+                const doc = hits.find((h) => h.document.item.id === current)?.document.item;
+                const text = attachSentence(attached.result, doneLabel(doc?.typeKey ?? ''));
+                return text ? (
+                  <p className={`banner ${attached.result.kind === 'failed' ? 'banner-warning' : 'banner-info'} small`} role="status" data-deliverable-item={attached.result.kind}>
+                    {text}
+                  </p>
+                ) : null;
+              })()}
               {deliverable?.step === 'generated' && deliverable.documentId === current && isHandover(deliverable.key) && (
                 <p className="banner banner-info small" data-handover-hint>
                   {HANDOVER_HINT}
@@ -260,7 +273,14 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
             setGenerateWith(null);
             setQuery('');
             setSelected(id);
-            setDeliverable((d) => (d?.step === 'generate' ? { step: 'generated', documentId: id, title: d.title, key: d.key } : null));
+            const from = deliverable?.step === 'generate' ? deliverable : null;
+            setDeliverable(from ? { step: 'generated', documentId: id, title: from.title, key: from.key } : null);
+            setAttached(null);
+            if (from) {
+              void attachDeliverable(call as unknown as AttachCall, withBatch as unknown as Atomic<AttachCall>, { def: ctx.method.definition, projectId: ctx.project.id, documentId: id, title: from.title }).then((result) =>
+                setAttached({ documentId: id, result }),
+              );
+            }
           }}
         />
       )}
