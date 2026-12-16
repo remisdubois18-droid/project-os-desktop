@@ -140,9 +140,10 @@ describe('UI-13 — zones avant / pendant / après de la réunion', () => {
     expect(html).toContain('data-group="avant"');
     expect(html).toContain('data-group="pendant"');
     expect(html).toContain('data-group="apres"');
-    expect(html).toContain('Avant — préparation');
-    expect(html).toContain('Pendant — notes');
-    expect(html).toContain('Après — compte rendu et suites');
+    // B2 (UX-N02, D-370) : intitulés courts, une seule ligne d'onglets.
+    expect(html).toMatch(/data-group="avant"[^>]*>Avant</);
+    expect(html).toMatch(/data-group="pendant"[^>]*>Pendant</);
+    expect(html).toMatch(/data-group="apres"[^>]*>Après</);
     // Onglets inchangés et rangés : Préparation, Tenue, puis Propositions et Compte rendu.
     const order = ['Préparation (2)', 'Tenue', 'Propositions (1 en attente)', 'Compte rendu'];
     const at = order.map((t) => html.indexOf(`>${t}<`));

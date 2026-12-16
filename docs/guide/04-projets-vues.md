@@ -32,6 +32,15 @@ Une famille vide n’est pas affichée, et une rubrique n’apparaît que si la 
 « Piloter ». Le nom des vues (**Actions**, **Kanban**…) vient de la méthode ; la rubrique **Actions** du texte ci-dessous
 est la vue qui liste les actions. Une rubrique ajoutée par une extension suit la famille qu’elle déclare.
 
+**Rubriques montrées d’emblée et bouton « Plus »** (D-370). Pour que le travail de tous les jours tienne dans la fenêtre sans
+faire défiler le menu, chaque famille montre d’abord ses rubriques courantes : **Tableau de bord**, **Étapes et jalons**, les
+vues de planning ; **Fiche projet**, **RAID**, **Registre des décisions**, **Propositions**, **Réunions** ; toutes les vues de
+la méthode (**Actions**, **Kanban**, **Calendrier**…) et **Documents** ; **Suivi des sprints** et les rubriques ajoutées par une
+extension. Les autres (**Budget**, **Charge**, **Points d’avancement**, **Références**, **Parties prenantes**, **Historique**,
+**Schémas**, **Imports**, **Éléments supprimés**…) sont rangées derrière le bouton **Plus (n)** en bas de leur famille. Il
+déplie toute la famille, dans son ordre, et devient **Moins**. Ce choix est gardé sur ce poste. La rubrique affichée reste
+toujours visible dans le menu, même quand sa famille est repliée (par exemple après un lien vers **Budget**).
+
 Cliquer une rubrique l’affiche à droite ; la rubrique affichée est marquée dans le menu (elle est annoncée comme « page
 actuelle » par les lecteurs d’écran). Si vous avez une saisie commencée et pas enregistrée, l’application demande avant de
 changer de rubrique. Les liens qui mènent à une rubrique (une ligne de « Mon travail », un encart du tableau de bord, un

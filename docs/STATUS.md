@@ -92,6 +92,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 63 | Assistant pour tous les projets, avec recherche par le sens (22/22 au jeu d’évaluation) | D-354 |
 | 71 | Registres des réunions et des marchés dans leur écran (plus en double dans le menu du projet) | D-363 |
 | — | Thème sombre : menus déroulants et calendrier lisibles ; la page ne défile plus, seule la zone de contenu (audit du 16/12, B1) | D-367 |
+| — | Menu du projet : rubriques du quotidien d'emblée, les autres derrière « Plus » ; réunion ouverte sur Avant / Pendant / Après, outils repliables dessous (audit du 16/12, B2) | D-370 |
 | — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
 | — | Méthodes prêtes à l’emploi proposées dans « Nouveau projet » ; modèles de documents fournis face à une méthode, au Studio | D-356 |
 | — | Méthodes fournies simple 1.10.0 et par phases 1.8.0 : descriptions rangées par Piloter / Gouverner / Produire, « rubrique » au lieu de « onglet » (passage sans perte) | D-362 |

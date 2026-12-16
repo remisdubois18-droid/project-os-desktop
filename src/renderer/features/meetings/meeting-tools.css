@@ -1,0 +1,8 @@
+/* B2 de l'audit du 16/12/2026 (UX-N02, D-370) : outils de la réunion repliables sous les trois temps, liste des réunions qui
+   reste en vue quand on descend dans une réunion. Feuille neuve : les feuilles antérieures gardent leurs valeurs. */
+.meetings-tools { margin-top: 18px; border-top: 1px solid var(--border); padding-top: 10px; }
+.meetings-tools > summary { cursor: pointer; font-weight: 600; padding: 4px 2px; }
+.meetings-tools > .meetings-panels { margin-top: 10px; }
+@media (min-width: 1101px) {
+  .meetings-layout > .meetings-list { position: sticky; top: 0; max-height: calc(100vh - 120px); overflow: auto; }
+}
