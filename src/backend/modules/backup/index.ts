@@ -559,6 +559,7 @@ export const backupModule: BackendModule = {
         const s = ctx.requireSession();
         return replaceDamagedFile(s, { path: p.path, from: p.from, source: resolve(p.source), ...(p.password !== undefined ? { password: p.password } : {}), resolveKey: resolveAutoKey(ctx) });
       },
+      'backup.reminderAnswer': (p) => schedule.answerReminder(p.answer),
 
       'backup.auditQuery': (p) => audit(ctx, ctx.requireSession()).query(p),
       'backup.auditFacets': () => audit(ctx, ctx.requireSession()).facets(),
