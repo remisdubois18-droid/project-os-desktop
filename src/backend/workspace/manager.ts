@@ -2,20 +2,21 @@
  * Création et ouverture d'espaces de travail (UC-02). Un espace invalide, verrouillé ou trop
  * récent est refusé sans être modifié.
  */
-import { chmodSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readSync, rmSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
 import { migrate, pendingMigrations, type ModuleMigrations } from '../db/migrations';
-import { encryptPlainDatabase, isPlainDatabaseHeader, SqliteDb, type Db } from '../db/sqlite';
+import { DB_KEY_BYTES, encryptPlainDatabase, SqliteDb, type Db } from '../db/sqlite';
+import { randomBytes } from 'node:crypto';
 import type { SecretStore } from '../app/secrets';
 import type { BackendModule, BeforeMigrateStep } from '../modules/types';
 import { ACL_MARKER_FILE, aclJournalAction, aclStatusMessage, hardenDirectory } from '../util/acl';
 import { TEMP_SUFFIX, writeFileAtomic } from '../util/files';
 import { explainWorkspaceFsFailure } from './fs-failure';
 import { WorkspaceLock, type LockTakeOver } from './lock';
-import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, requireDataIntegrity, requireFilesOnDisk } from './integrity';
+import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
 import { isNetworkDirectory } from './network';
 import {
   MANIFEST_FILE,
@@ -27,7 +28,21 @@ import {
 } from './layout';
 import { WorkspaceSession, type Clock } from './session';
 import { checkNewStationFolder, folderHoldsDocument } from './station-folder';
-import { KEY_FILE, keepWorkspaceKey, newWorkspaceKey, readKeyFile, resolveWorkspaceKey, workspacePasswordNeededError, writeKeyFile, type StationKeyStore } from './keys';
+import {
+  KEY_FILE,
+  PENDING_KEY_FILE,
+  sealKeyFile,
+  keepWorkspaceKey,
+  newWorkspaceKey,
+  readKeyFile,
+  plainDatabase,
+  readPendingKeyFile,
+  requireWorkspacePassword,
+  resolveWorkspaceKey,
+  workspacePasswordNeededError,
+  writeKeyFile,
+  type StationKeyStore,
+} from './keys';
 
 /** Étape d'une ouverture qui met l'espace à jour (EC-25). */
 export type OpeningStep = BeforeMigrateStep & { cancellable: boolean };
@@ -51,7 +66,36 @@ export interface OpenOptions {
    * suivantes. Faux ou absent : elle n'est tenue qu'en mémoire jusqu'à la fermeture de l'espace.
    */
   rememberOnStation?: boolean;
+  /**
+   * D-372 : ouvrir l'espace même si aucun fichier de document n'est dans son dossier et qu'aucun dossier des documents n'est
+   * réglé sur ce poste (choix « Ouvrir sans ces documents » de l'accueil) : les pièces absentes vont dans « Fichiers à vérifier ».
+   */
+  withoutMissingDocuments?: boolean;
+  /**
+   * Accord de la personne pour protéger un espace antérieur au chiffrement (SEC-N02) : mot de passe choisi pour lui. Sans
+   * lui, un tel espace est refusé `WORKSPACE_NOT_PROTECTED` et rien n'est modifié.
+   */
+  protectWithPassword?: string;
 }
+
+/**
+ * Base en clair dans un espace connu comme chiffré (fichier de clé présent, ou espace déjà ouvert chiffré sur ce poste) :
+ * elle a pu être remplacée par quelqu'un qui peut écrire dans le dossier (SEC-N02). Refusée, rien n'est écrit.
+ */
+export const replacedDatabaseError = (directory: string) =>
+  new PosError(
+    'WORKSPACE_INVALID',
+    'Cet espace est protégé par un mot de passe, mais sa base de données ne l’est pas : elle a pu être remplacée par quelqu’un qui a accès à son dossier. Par précaution, elle n’a pas été ouverte et rien n’a été modifié. Restaurez une sauvegarde de l’espace (« Restaurer une sauvegarde »).',
+    { directory, replacedDatabase: true },
+  );
+
+/** Espace antérieur au chiffrement (base en clair, aucun fichier de clé) : protection à accepter, avec un mot de passe (SEC-N02). */
+export const notProtectedError = (directory: string) =>
+  new PosError(
+    'WORKSPACE_NOT_PROTECTED',
+    'Cet espace n’est pas protégé par un mot de passe : ses données se lisent sans lui. Choisissez un mot de passe pour le protéger avant de l’ouvrir. Si vous l’aviez déjà protégé, ne l’ouvrez pas : sa base a pu être remplacée, restaurez plutôt une sauvegarde.',
+    { directory },
+  );
 
 export const openingCancelledError = () =>
   new PosError('CANCELLED', 'Ouverture annulée à votre demande : l’espace n’a pas été modifié.', { cancelled: true });
@@ -95,24 +139,6 @@ export function workspaceInfo(db: Db, directory: string): WorkspaceInfo {
     modules,
     networkShare: isNetworkDirectory(directory),
   };
-}
-
-/** Vrai si la base `path` existe et est en clair (espace créé avant le chiffrement, ou conversion interrompue). */
-function plainDatabase(path: string): boolean {
-  // Pas un fichier ordinaire lisible (absent, dossier, accès refusé) : l'ouverture par SQLite dira pourquoi, expliqué (EC-60).
-  let fd: number;
-  try {
-    if (!statSync(path).isFile()) return false;
-    fd = openSync(path, 'r');
-  } catch {
-    return false;
-  }
-  try {
-    const head = Buffer.alloc(16);
-    return readSync(fd, head, 0, 16, 0) === 16 && isPlainDatabaseHeader(head);
-  } finally {
-    closeSync(fd);
-  }
 }
 
 /** Même phrase que l'écran d'accueil (`FULL_PATH_NEEDED`) : un dossier relatif se lirait depuis le dossier de travail du processus. */
@@ -242,6 +268,7 @@ export class WorkspaceManager {
       writeFileAtomic(paths.manifest, JSON.stringify(manifest, null, 2), { failure: 'Le manifeste de l’espace n’a pas pu être écrit : l’espace n’a pas été créé.' });
       chmodSync(paths.manifest, 0o600);
       manifestWritten = true;
+      this.markProtected(manifest.id, directory, now);
       // SEC-D-5 (CH-102) : sous Windows, durcissement NTFS de l'espace à la création — accès limité au compte
       // courant et à SYSTEM ; la descendance (dont `files/backup/`) hérite les deux attributions. Jamais
       // bloquant, mais le résultat est tracé dans le journal (`security.acl.*`), jamais ignoré en silence.
@@ -290,6 +317,18 @@ export class WorkspaceManager {
   }
 
   /**
+   * Inscrit l'espace comme chiffré sur ce poste (SEC-N02). Jamais bloquant : une liste illisible ou impossible à écrire
+   * n'empêche ni d'ouvrir ni de créer un espace ; elle fait refuser par prudence toute base en clair (`knownProtected`).
+   */
+  private markProtected(workspaceId: string, directory: string, now: string): void {
+    try {
+      this.opts.keys.markProtected(workspaceId, directory, now);
+    } catch {
+      /* liste des espaces protégés illisible ou réglages du poste en lecture seule : voir ci-dessus */
+    }
+  }
+
+  /**
    * Ouvre un espace existant. Asynchrone (EC-25, réponse A-9) : si des migrations sont en attente, les crochets
    * `beforeMigrate` (sauvegarde de sécurité) sont attendus avec progression et annulation, avant toute modification.
    */
@@ -300,6 +339,13 @@ export class WorkspaceManager {
     let lock: WorkspaceLock;
     try {
       manifest = readManifest(directory);
+      // SEC-N02 : une base en clair n'est jamais prise pour celle d'un espace chiffré. Tri fait avant le verrou et le
+      // durcissement du dossier : un refus n'écrit rien dans l'espace.
+      if (plainDatabase(paths.db)) {
+        if (existsSync(join(directory, KEY_FILE)) || this.opts.keys.knownProtected(manifest.id, directory)) throw replacedDatabaseError(directory);
+        if (opts.protectWithPassword === undefined) throw notProtectedError(directory);
+        requireWorkspacePassword(opts.protectWithPassword);
+      }
       lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, this.now(), {
         user: actor.name,
         ...(opts.takeOverLock ? { takeOver: opts.takeOverLock } : {}),
@@ -319,25 +365,46 @@ export class WorkspaceManager {
     let heldKeyId: string | null = null;
     try {
       // Clé de l'espace (D-315) : gardée sur ce poste, sinon ouverte par le mot de passe saisi, sinon refus
-      // `WORKSPACE_KEY_NEEDED` (rien n'est modifié). Un espace créé avant le chiffrement est chiffré ici, une fois.
-      const keyFile = readKeyFile(directory);
+      // `WORKSPACE_KEY_NEEDED` (rien n'est modifié). Base en clair : déjà triée avant le verrou (SEC-N02, refus ou accord
+      // demandé) ; ici seulement un espace antérieur dont la protection est acceptée.
+      let keyFile = readKeyFile(directory);
+      let pendingKey = false;
       let key: Uint8Array;
       let keepKey = false;
+      if (!keyFile && !plainDatabase(paths.db)) {
+        // Conversion interrompue entre le chiffrement de la base et le renommage de son fichier de clé : la clé est dans
+        // le fichier de conversion ; il ne devient définitif qu'une fois la base ouverte avec elle.
+        keyFile = readPendingKeyFile(directory);
+        pendingKey = keyFile !== null;
+        if (!keyFile) {
+          throw new PosError('WORKSPACE_INVALID', 'Le fichier de clé de l’espace (project-os-key.json) est absent : sa base chiffrée ne peut pas être ouverte. Restaurez une sauvegarde de l’espace.', { directory });
+        }
+      }
       if (keyFile) {
         const resolved = resolveWorkspaceKey(keyFile, this.opts.keys, directory, opts.password);
         key = resolved.key;
         keepKey = resolved.keep;
       } else {
-        if (!plainDatabase(paths.db)) {
-          throw new PosError('WORKSPACE_INVALID', 'Le fichier de clé de l’espace (project-os-key.json) est absent : sa base chiffrée ne peut pas être ouverte. Restaurez une sauvegarde de l’espace.', { directory });
+        // Espace antérieur au chiffrement, protection acceptée par la personne avec un mot de passe (contrôlée avant le verrou).
+        // Base remise en clair entre ce contrôle et le verrou sans accord : même refus qu'avant le verrou.
+        if (opts.protectWithPassword === undefined) throw notProtectedError(directory);
+        const now = this.now();
+        key = randomBytes(DB_KEY_BYTES);
+        // Clé gardée (poste ou mémoire) seulement une fois la base ouverte avec elle, comme une clé ouverte par mot de passe.
+        keyFile = sealKeyFile(key, opts.protectWithPassword, now);
+        keepKey = true;
+        // Ordre sûr (SEC-N02) : fichier de clé provisoire, base chiffrée (copie puis renommage), puis fichier de clé définitif.
+        // Un arrêt avant le renommage de la base laisse un espace antérieur intact (accord redemandé) ; après, la clé est
+        // retrouvée dans le fichier provisoire. Jamais de fichier de clé définitif à côté d'une base en clair.
+        writeKeyFile(directory, keyFile, PENDING_KEY_FILE);
+        try {
+          encryptPlainDatabase(paths.db, key);
+        } catch (e) {
+          // Base restée en clair (échec avant le renommage) : le fichier provisoire ne sert à rien, il est retiré.
+          if (plainDatabase(paths.db)) rmSync(join(directory, PENDING_KEY_FILE), { force: true });
+          throw e;
         }
-        const sealed = newWorkspaceKey(this.opts.keys, this.now(), null);
-        writeKeyFile(directory, sealed.file);
-        key = sealed.key;
-      }
-      // Base encore en clair (espace antérieur, ou conversion interrompue après l'écriture du fichier de clé) : chiffrée en place.
-      if (plainDatabase(paths.db)) {
-        encryptPlainDatabase(paths.db, key);
+        renameSync(join(directory, PENDING_KEY_FILE), join(directory, KEY_FILE));
         encryptedNow = true;
       }
       try {
@@ -350,6 +417,11 @@ export class WorkspaceManager {
           keepWorkspaceKey(this.opts.keys, keyFile, key, opts.rememberOnStation === true);
           if (!this.opts.keys.remembered(keyFile.keyId)) heldKeyId = keyFile.keyId;
         }
+        // Fichier de clé de la conversion interrompue : il ouvre la base, il devient définitif.
+        if (pendingKey) renameSync(join(directory, PENDING_KEY_FILE), join(directory, KEY_FILE));
+        // Base chiffrée ouverte : ce poste refusera désormais pour cet espace et ce dossier une base en clair (SEC-N02),
+        // même si l'ouverture échoue plus loin (document absent, mise à jour annulée).
+        this.markProtected(manifest.id, directory, this.now());
       } catch (e) {
         if (PosError.is(e)) throw e;
         // Clé de ce `keyId` (gardée ou ouverte par le mot de passe) qui n'ouvre pas la base : les identifiants de clé sont
@@ -359,7 +431,7 @@ export class WorkspaceManager {
         // une base lue mais endommagée reste `WORKSPACE_INVALID`.
         const explained = explainWorkspaceFsFailure(e, directory, 'ouvert');
         if (explained !== e) throw explained;
-        throw new PosError('WORKSPACE_INVALID', 'La base de données de l’espace est endommagée ou illisible.', {
+        throw new PosError('WORKSPACE_INVALID', DAMAGED_DATABASE_MESSAGE, {
           directory,
           message: e instanceof Error ? e.message : String(e),
         });
@@ -375,8 +447,18 @@ export class WorkspaceManager {
         documentsFolder = proposedFolder;
       }
       attachDocumentsFolder(db, documentsFolder);
-      requireFilesOnDisk(db, directory, documentsFolder !== null);
+      // D-372 (DATA-N01) : un fichier conservé absent ou modifié ne ferme plus l'espace ; il est signalé dans « Fichiers à
+      // vérifier ». Seul cas encore refusé : un document absent d'un espace qui range ses documents dans un dossier partagé
+      // (Journal) non réglé sur ce poste (P4D) ; l'accueil propose alors ce dossier, ou d'ouvrir sans ces documents.
+      const inspected = inspectFilesOnDisk(db, directory, documentsFolder !== null, true);
+      const missingDocument = inspected.problems.find((p) => p.problem === 'missing' && p.path.startsWith(DOCUMENTS_FILES_PREFIX));
+      if (missingDocument && documentsFolder === null && !opts.withoutMissingDocuments && documentsRangedOutside(db)) throw fileProblemError(missingDocument);
+      setDamagedFiles(db, inspected.problems);
       const pending = pendingMigrations(db, this.migrations());
+      // Mise à jour de l'espace : elle exige une sauvegarde de sécurité complète, qui ne garde jamais une pièce abîmée comme
+      // bonne. Refus net, avec les pièces nommées et quoi faire, avant toute sauvegarde ou modification (relecture D-372).
+      const blocking = inspected.problems.filter((p) => p.table !== 'card_files' && p.table !== 'meeting_attachments');
+      if (pending.length > 0 && blocking.length > 0) throw damagedBeforeUpdateError(blocking);
       if (pending.length > 0) {
         const report = (step: BeforeMigrateStep, cancellable = true) => opts.onProgress?.({ ...step, cancellable });
         report({ phase: 'Préparation de la mise à jour de l’espace', detail: null, doneBytes: 0, totalBytes: 0, currentEntry: null });
@@ -430,7 +512,7 @@ export class WorkspaceManager {
             entityKind: 'workspace',
             entityId: session.info.id,
             action: 'encrypted',
-            data: { summary: 'Base de l’espace chiffrée sur ce poste (elle était en clair) ; mot de passe de l’espace à choisir dans les réglages (Coffre à mots de passe)' },
+            data: { summary: 'Espace protégé par un mot de passe à la demande de la personne : sa base, jusque-là en clair, est maintenant chiffrée' },
           }),
         );
       }
@@ -470,6 +552,26 @@ export class WorkspaceManager {
   }
 }
 
+/**
+ * Base réellement endommagée (D-372, point 5) : refus maintenu, avec la marche à suivre. Texte vérifié par les essais.
+ */
+export const DAMAGED_DATABASE_MESSAGE =
+  'La base de données de l’espace est endommagée ou illisible. Ne modifiez pas le dossier de l’espace : faites-en d’abord une copie complète, puis restaurez votre dernière sauvegarde (« Restaurer une sauvegarde » sur l’accueil). La copie garde les données d’origine si une récupération est tentée plus tard.';
+
+/**
+ * Espace à mettre à jour alors que des pièces conservées sont absentes ou abîmées : la sauvegarde de sécurité qui précède la
+ * mise à jour est impossible sans les enregistrer comme bonnes. Rien n'est modifié ; les pièces sont nommées.
+ */
+function damagedBeforeUpdateError(problems: readonly FileProblem[]): PosError {
+  const names = [...new Set(problems.map((p) => expectedFileName(p.path.startsWith(DOCUMENTS_FILES_PREFIX) ? p.path.slice(DOCUMENTS_FILES_PREFIX.length) : p.path)))];
+  const shown = names.slice(0, 3).map((n) => `« ${n} »`).join(', ') + (names.length > 3 ? ` et ${names.length - 3} autre${names.length - 3 > 1 ? 's' : ''}` : '');
+  return new PosError(
+    'WORKSPACE_INVALID',
+    `Cette version du logiciel doit mettre à jour l’espace, après une sauvegarde de sécurité complète. Or ${names.length > 1 ? 'des fichiers conservés sont absents ou modifiés' : 'un fichier conservé est absent ou modifié'} : ${shown}. L’espace n’a pas été modifié. Remettez le fichier d’origine à sa place dans le dossier de l’espace (par exemple depuis la quarantaine de l’antivirus), ou rouvrez l’espace avec la version précédente du logiciel pour le remplacer par « Fichiers à vérifier », ou restaurez une sauvegarde.`,
+    { integrity: 'damaged_before_update', files: problems.slice(0, 20).map((p) => ({ path: p.path, problem: p.problem })), count: problems.length },
+  );
+}
+
 /** Nom lisible d'un fichier de document manquant : sans identifiant de document ni préfixe de version interne (`v<N>-`). */
 export function expectedFileName(relative: string): string {
   const parts = relative.split('/');
@@ -483,15 +585,10 @@ export function expectedFileName(relative: string): string {
  * réglé » de « fichiers perdus » ; le dossier doit donc contenir réellement le fichier manquant relevé, sinon refus.
  */
 async function acceptProposedDocumentsFolder(db: Db, directory: string, proposed: string): Promise<string | null> {
-  let missing: string;
-  try {
-    requireFilesOnDisk(db, directory);
-    return null;
-  } catch (e) {
-    const details = PosError.is(e) ? (e.details as { integrity?: unknown; path?: unknown } | undefined) : undefined;
-    if (details?.integrity !== 'missing_file' || typeof details.path !== 'string' || !details.path.startsWith(DOCUMENTS_FILES_PREFIX)) throw e;
-    missing = details.path;
-  }
+  // Premier fichier de document absent relevé : le dossier proposé doit le contenir (les autres écarts vont dans « Fichiers à vérifier »).
+  const first = inspectFilesOnDisk(db, directory).problems.find((p) => p.problem === 'missing' && p.path.startsWith(DOCUMENTS_FILES_PREFIX));
+  if (!first) return null;
+  const missing = first.path;
   const folder = await checkNewStationFolder(proposed, directory);
   if (!folderHoldsDocument(folder, missing)) {
     throw new PosError('VALIDATION', `Ce dossier ne contient pas les documents de cet espace (fichier attendu : ${expectedFileName(missing.slice(DOCUMENTS_FILES_PREFIX.length))}). Choisissez le dossier partagé où ils sont rangés. Rien n’a été réglé.`, { folder });

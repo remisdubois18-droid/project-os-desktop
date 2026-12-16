@@ -58,6 +58,8 @@ export const ACTION_LABELS: Record<string, string> = {
   // Mandat D-288, s36a1 : dossier complet d'un projet (événement d'espace ; forme, projet et nom du fichier dans les données).
   'dossier.exported': 'Export du dossier d’un projet',
   lock_taken_over: 'Reprise de l’espace',
+  // D-372 : pièce absente ou endommagée remplacée (« Fichiers à vérifier »), empreinte conforme.
+  file_replaced: 'Pièce conservée remplacée',
   // Chiffrement de l'espace (D-315).
   encrypted: 'Chiffrement de l’espace',
   password_set: 'Mot de passe de l’espace choisi',

@@ -4,7 +4,7 @@
  * de s'arrêter dans l'impasse de P4B. Garde-fou : le dossier proposé doit contenir réellement un fichier manquant, sinon refus
  * et rien n'est écrit. Backend réel ; le « poste » est une autre application (autres réglages).
  */
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -100,5 +100,33 @@ describe('ouverture à l’accueil d’un espace dont les documents sont dans un
     await solo.call('workspace.close', {});
     await solo.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: soloDir, documentsFolderPath: shared });
     expect(solo.settings.get().documentsFolders).toEqual({});
+  });
+
+  it('D-372 : « Ouvrir sans ces documents » ouvre l’espace, rien n’est réglé, les pièces absentes sont à vérifier', async () => {
+    const station = otherStation();
+    const info = await station.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir, withoutMissingDocuments: true });
+    expect(info.id).toBe(workspaceId);
+    expect(station.settings.get().documentsFolders).toEqual({});
+    const list = await station.call('backup.filesToCheck');
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.every((f) => f.problem === 'missing' && f.path.startsWith('files/documents/'))).toBe(true);
+    expect(list.map((f) => f.title)).toContain('Doc');
+  });
+
+  it('D-372 : document absent d’un espace qui n’a jamais rangé ses documents ailleurs : ouvert sans question', async () => {
+    const solo = otherStation();
+    const soloDir = join(env.workspacesDir, 'solo-perdu');
+    await solo.call('workspace.create', { password: 'essai-chiffrement', rememberOnStation: true, directory: soloDir, name: 'Solo' });
+    await solo.call('methods.importDefinition', { definition: noteMethod() });
+    const projectId = (await solo.call('projects.create', { name: 'P', code: 'P', methodKey: NOTE_METHOD_KEY })).id;
+    const t = await solo.call('documents.importTemplate', { sourcePath: join(CORPUS_DIR, 'texte', 'note.odt'), name: 'Note', methodKey: NOTE_METHOD_KEY, typeKey: 'note' });
+    await solo.call('documents.setBindings', { versionId: t.versions[0]!.id, bindings: NOTE_BINDINGS as unknown as Binding[] });
+    await solo.call('documents.publishTemplateVersion', { versionId: t.versions[0]!.id });
+    await solo.call('documents.generate', { projectId, templateId: t.id, title: 'Perdu' });
+    const rel = solo.requireSession().db.get<{ p: string }>("SELECT relative_path AS p FROM document_versions")!.p;
+    await solo.call('workspace.close', {});
+    rmSync(join(soloDir, ...rel.split('/')), { force: true });
+    await solo.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: soloDir });
+    expect(await solo.call('backup.filesToCheck')).toMatchObject([{ path: rel, problem: 'missing', title: 'Perdu' }]);
   });
 });
