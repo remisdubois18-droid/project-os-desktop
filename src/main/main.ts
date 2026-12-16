@@ -31,6 +31,7 @@ import { TRUSTED_UPDATE_KEYS, TRUSTED_WINDOWS_CERT_THUMBPRINTS } from './updates
 import { cannotInstallReason, confirmUpdate, confirmUpdateSource, fetchTextHttps, launchNsisInstaller, openHttps, windowsSignatureOf } from './updates/electron-ports';
 import { recordFakeInstall, updateDevSwitches } from './updates/dev-switches';
 import { existsSync } from 'node:fs';
+import { appBuildFromStamp, buildLine } from './build-info';
 
 const APP_NAME = 'Project OS';
 // En mode empaqueté, aucune variable d'environnement n'aiguille la page chargée ni les dossiers de données
@@ -440,7 +441,7 @@ function buildMenu(): void {
               type: 'info',
               title: `À propos de ${APP_NAME}`,
               message: `${APP_NAME} ${process.env.POS_APP_VERSION ?? app.getVersion()}`,
-              detail: 'Gestion de projets locale et configurable. Nom de produit provisoire.',
+              detail: `${buildLine(appBuildFromStamp())}\nMoteur Electron ${process.versions.electron}.\nGestion de projets locale et configurable. Nom de produit provisoire.`,
             }),
         },
       ],
@@ -725,6 +726,7 @@ if (!app.requestSingleInstanceLock()) {
         settingsDir: app.getPath('userData'),
         appName: APP_NAME,
         appVersion: process.env.POS_APP_VERSION ?? app.getVersion(),
+        appBuild: appBuildFromStamp(),
         platform: process.platform,
         desktop: true,
         // `PROJECT_OS_WORKSPACES_DIR` est un aiguillage de développement (SEC-A-1) : ignoré en empaqueté.
