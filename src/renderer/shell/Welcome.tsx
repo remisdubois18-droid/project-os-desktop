@@ -10,6 +10,8 @@ import { SyncedFolderNotice, useSyncedFolderCheck } from '../features/backup/Syn
 import { foreignLockOf, LockTakeOverPanel, type ForeignLock } from './LockTakeOver';
 import { welcomeActions } from '../features/registry';
 import { WelcomeActionList } from './welcome-actions';
+import { notProtected, ProtectWorkspacePrompt, RememberOnStation } from '../components/protect-workspace';
+import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../components/protection-scope';
 
 /** Ouverture refusée parce qu'un fichier de document manque dans l'espace (P4D) : peut être un dossier partagé non réglé. */
 function missingDocumentsFile(e: ApiError): boolean {
@@ -68,9 +70,12 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [openPassword, setOpenPassword] = useState('');
   const [openRemember, setOpenRemember] = useState(false);
   const keyId = useId();
+  /** Espace antérieur au chiffrement : protection par un mot de passe à accepter avant de l'ouvrir (SEC-N02). */
+  const [protectPrompt, setProtectPrompt] = useState<{ directory: string } | null>(null);
   // Réouverture du démarrage refusée faute de clé sur ce poste (D-315) : même saisie, pour le dernier espace.
   useEffect(() => {
     if (startupDirectory && keyNeeded(startupError)?.passwordSet) setKeyPrompt({ directory: startupDirectory });
+    if (startupDirectory && notProtected(startupError)) setProtectPrompt({ directory: startupDirectory });
   }, [startupError, startupDirectory]);
   /** Dossier synchronisé par un service de nuage (SAV-6b) : dit sous le champ, avec un dossier du PC proposé. */
   const synced = useSyncedFolderCheck(directory);
@@ -130,6 +135,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     setAttempted(directory);
     setDocsPrompt(null);
     setKeyPrompt(null);
+    setProtectPrompt(null);
+    setProtecting(null);
     try {
       return await call('workspace.open', { directory });
     } catch (e) {
@@ -139,6 +146,11 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         setOpenPassword('');
         setOpenRemember(false);
         setKeyPrompt({ directory });
+        return null;
+      }
+      // Espace antérieur au chiffrement (SEC-N02) : jamais protégé sans accord ; mot de passe à choisir.
+      if (notProtected(err)) {
+        setProtectPrompt({ directory });
         return null;
       }
       // Au lieu de l'impasse : l'invite du dossier partagé ; le message d'origine reste lisible dans l'invite.
@@ -163,6 +175,29 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         setKeyPrompt(null);
         setDocumentsFolder('');
         setDocsPrompt({ directory: keyPrompt.directory, original: e, password: openPassword, remember: openRemember });
+      }
+    });
+  };
+
+  /** Mot de passe choisi pour protéger un espace antérieur, gardé pour une reprise de verrou demandée ensuite (même dossier). */
+  const [protecting, setProtecting] = useState<{ directory: string; password: string; remember: boolean } | null>(null);
+  const openProtected = (password: string, remember: boolean) => {
+    if (!protectPrompt) return;
+    const { directory } = protectPrompt;
+    setAttempted(directory);
+    setProtecting({ directory, password, remember });
+    void run(async () => {
+      try {
+        await call('workspace.open', { directory, protectWithPassword: password, ...(remember ? { rememberOnStation: true } : {}) });
+        setProtectPrompt(null);
+        setProtecting(null);
+      } catch (err) {
+        // Espace protégé ; reste le dossier partagé des documents : même invite, qui renverra le nouveau mot de passe.
+        const e = toApiError(err);
+        if (!missingDocumentsFile(e)) throw err;
+        setProtectPrompt(null);
+        setDocumentsFolder('');
+        setDocsPrompt({ directory, original: e, password, remember });
       }
     });
   };
@@ -204,7 +239,14 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 
   const foreignLock = foreignLockOf(error, attempted) ?? (error ? null : foreignLockOf(startupError, startupDirectory));
   const takeOver = (lock: ForeignLock) =>
-    void run(() => call('workspace.open', { directory: lock.directory, takeOverLock: { host: lock.host, since: lock.since } }));
+    void run(() =>
+      call('workspace.open', {
+        directory: lock.directory,
+        takeOverLock: { host: lock.host, since: lock.since },
+        // Espace antérieur dont la protection était demandée (SEC-N02) : le mot de passe choisi suit la reprise.
+        ...(protecting?.directory === lock.directory ? { protectWithPassword: protecting.password, ...(protecting.remember ? { rememberOnStation: true } : {}) } : {}),
+      }),
+    );
 
   const desktop = info.data?.desktop ?? false;
 
@@ -247,6 +289,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           </form>
         </section>
       )}
+      {protectPrompt && <ProtectWorkspacePrompt directory={protectPrompt.directory} busy={busy} onProtect={openProtected} onCancel={() => setProtectPrompt(null)} />}
       {docsPrompt && (
         <section className="card" aria-labelledby="docs-folder-title">
           <h2 id="docs-folder-title">Les documents de cet espace sont-ils dans un dossier partagé de l’entreprise ?</h2>
@@ -325,7 +368,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               label="Mot de passe de l’espace"
               htmlFor="ws-password"
               required
-              hint="Il chiffre l’espace et sert à le rouvrir sur un autre poste ou après une réinstallation de Windows. Notez-le en lieu sûr : sans lui, aucune récupération n’est possible."
+              hint={`${PROTECTED_SCOPE} ${UNPROTECTED_FILES} Il sert aussi à rouvrir l’espace sur un autre poste ou après une réinstallation de Windows. Notez-le en lieu sûr : sans lui, aucune récupération n’est possible.`}
             >
               <input id="ws-password" type="password" autoComplete="new-password" value={wsPassword} onChange={(e) => setWsPassword(e.target.value)} required minLength={WORKSPACE_PASSWORD_MIN} />
             </FormField>
@@ -402,24 +445,5 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
         {info.data && `${info.data.name} ${info.data.version} · fonctionne hors ligne · nom de produit provisoire`}
       </footer>
     </main>
-  );
-}
-
-/**
- * Case « Se souvenir sur ce poste » (D-315, choix du propriétaire du 2026-12-14) : décochée par défaut, comme KeePass.
- * Cochée, la clé de l'espace est gardée sur ce poste (protégée par Windows) et le mot de passe n'est plus demandé ici ;
- * décochée, il est demandé à chaque ouverture et rien ne reste sur un poste prêté.
- */
-function RememberOnStation({ id, checked, onChange }: { id: string; checked: boolean; onChange: (v: boolean) => void }) {
-  return (
-    <div>
-      <label className="checkbox" htmlFor={id}>
-        <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> Se souvenir sur ce poste
-      </label>
-      <p className="muted">
-        Cochée, le mot de passe ne sera plus demandé sur ce poste. Ne la cochez pas sur un poste prêté ou partagé : le mot de passe est alors
-        demandé à chaque ouverture et rien ne reste sur le poste.
-      </p>
-    </div>
   );
 }
