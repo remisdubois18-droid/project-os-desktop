@@ -13,6 +13,7 @@ import type { FeatureModule } from '../types';
 const BackupPage = lazyScreen(() => import('./BackupPage'), 'BackupPage');
 import { useScheduleAccess } from './common';
 import { ScheduledProgressBanner } from './ScheduledBanner';
+import { FilesToCheckPanel } from './FilesToCheck';
 import './backup.css';
 
 import { ProjectDossierShortcut } from './ProjectDossierExport';
@@ -55,5 +56,7 @@ export const backupFeature: FeatureModule = {
   moduleBanners: [
     { key: 'backup-freshness', order: 10, render: () => <FreshnessBanner /> },
     { key: 'backup-scheduled-progress', order: 5, render: () => <ScheduledProgressBanner /> },
+    // D-372 : pièces conservées absentes ou endommagées trouvées à l'ouverture, avant tout autre bandeau.
+    { key: 'backup-files-to-check', order: 1, render: () => <FilesToCheckPanel /> },
   ],
 };

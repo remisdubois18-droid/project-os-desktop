@@ -16,7 +16,7 @@ import { ACL_MARKER_FILE, aclJournalAction, aclStatusMessage, hardenDirectory } 
 import { TEMP_SUFFIX, writeFileAtomic } from '../util/files';
 import { explainWorkspaceFsFailure } from './fs-failure';
 import { WorkspaceLock, type LockTakeOver } from './lock';
-import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, requireDataIntegrity, requireFilesOnDisk } from './integrity';
+import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
 import { isNetworkDirectory } from './network';
 import {
   MANIFEST_FILE,
@@ -66,6 +66,11 @@ export interface OpenOptions {
    * suivantes. Faux ou absent : elle n'est tenue qu'en mémoire jusqu'à la fermeture de l'espace.
    */
   rememberOnStation?: boolean;
+  /**
+   * D-372 : ouvrir l'espace même si aucun fichier de document n'est dans son dossier et qu'aucun dossier des documents n'est
+   * réglé sur ce poste (choix « Ouvrir sans ces documents » de l'accueil) : les pièces absentes vont dans « Fichiers à vérifier ».
+   */
+  withoutMissingDocuments?: boolean;
   /**
    * Accord de la personne pour protéger un espace antérieur au chiffrement (SEC-N02) : mot de passe choisi pour lui. Sans
    * lui, un tel espace est refusé `WORKSPACE_NOT_PROTECTED` et rien n'est modifié.
@@ -426,7 +431,7 @@ export class WorkspaceManager {
         // une base lue mais endommagée reste `WORKSPACE_INVALID`.
         const explained = explainWorkspaceFsFailure(e, directory, 'ouvert');
         if (explained !== e) throw explained;
-        throw new PosError('WORKSPACE_INVALID', 'La base de données de l’espace est endommagée ou illisible.', {
+        throw new PosError('WORKSPACE_INVALID', DAMAGED_DATABASE_MESSAGE, {
           directory,
           message: e instanceof Error ? e.message : String(e),
         });
@@ -442,8 +447,18 @@ export class WorkspaceManager {
         documentsFolder = proposedFolder;
       }
       attachDocumentsFolder(db, documentsFolder);
-      requireFilesOnDisk(db, directory, documentsFolder !== null);
+      // D-372 (DATA-N01) : un fichier conservé absent ou modifié ne ferme plus l'espace ; il est signalé dans « Fichiers à
+      // vérifier ». Seul cas encore refusé : un document absent d'un espace qui range ses documents dans un dossier partagé
+      // (Journal) non réglé sur ce poste (P4D) ; l'accueil propose alors ce dossier, ou d'ouvrir sans ces documents.
+      const inspected = inspectFilesOnDisk(db, directory, documentsFolder !== null, true);
+      const missingDocument = inspected.problems.find((p) => p.problem === 'missing' && p.path.startsWith(DOCUMENTS_FILES_PREFIX));
+      if (missingDocument && documentsFolder === null && !opts.withoutMissingDocuments && documentsRangedOutside(db)) throw fileProblemError(missingDocument);
+      setDamagedFiles(db, inspected.problems);
       const pending = pendingMigrations(db, this.migrations());
+      // Mise à jour de l'espace : elle exige une sauvegarde de sécurité complète, qui ne garde jamais une pièce abîmée comme
+      // bonne. Refus net, avec les pièces nommées et quoi faire, avant toute sauvegarde ou modification (relecture D-372).
+      const blocking = inspected.problems.filter((p) => p.table !== 'card_files' && p.table !== 'meeting_attachments');
+      if (pending.length > 0 && blocking.length > 0) throw damagedBeforeUpdateError(blocking);
       if (pending.length > 0) {
         const report = (step: BeforeMigrateStep, cancellable = true) => opts.onProgress?.({ ...step, cancellable });
         report({ phase: 'Préparation de la mise à jour de l’espace', detail: null, doneBytes: 0, totalBytes: 0, currentEntry: null });
@@ -537,6 +552,26 @@ export class WorkspaceManager {
   }
 }
 
+/**
+ * Base réellement endommagée (D-372, point 5) : refus maintenu, avec la marche à suivre. Texte vérifié par les essais.
+ */
+export const DAMAGED_DATABASE_MESSAGE =
+  'La base de données de l’espace est endommagée ou illisible. Ne modifiez pas le dossier de l’espace : faites-en d’abord une copie complète, puis restaurez votre dernière sauvegarde (« Restaurer une sauvegarde » sur l’accueil). La copie garde les données d’origine si une récupération est tentée plus tard.';
+
+/**
+ * Espace à mettre à jour alors que des pièces conservées sont absentes ou abîmées : la sauvegarde de sécurité qui précède la
+ * mise à jour est impossible sans les enregistrer comme bonnes. Rien n'est modifié ; les pièces sont nommées.
+ */
+function damagedBeforeUpdateError(problems: readonly FileProblem[]): PosError {
+  const names = [...new Set(problems.map((p) => expectedFileName(p.path.startsWith(DOCUMENTS_FILES_PREFIX) ? p.path.slice(DOCUMENTS_FILES_PREFIX.length) : p.path)))];
+  const shown = names.slice(0, 3).map((n) => `« ${n} »`).join(', ') + (names.length > 3 ? ` et ${names.length - 3} autre${names.length - 3 > 1 ? 's' : ''}` : '');
+  return new PosError(
+    'WORKSPACE_INVALID',
+    `Cette version du logiciel doit mettre à jour l’espace, après une sauvegarde de sécurité complète. Or ${names.length > 1 ? 'des fichiers conservés sont absents ou modifiés' : 'un fichier conservé est absent ou modifié'} : ${shown}. L’espace n’a pas été modifié. Remettez le fichier d’origine à sa place dans le dossier de l’espace (par exemple depuis la quarantaine de l’antivirus), ou rouvrez l’espace avec la version précédente du logiciel pour le remplacer par « Fichiers à vérifier », ou restaurez une sauvegarde.`,
+    { integrity: 'damaged_before_update', files: problems.slice(0, 20).map((p) => ({ path: p.path, problem: p.problem })), count: problems.length },
+  );
+}
+
 /** Nom lisible d'un fichier de document manquant : sans identifiant de document ni préfixe de version interne (`v<N>-`). */
 export function expectedFileName(relative: string): string {
   const parts = relative.split('/');
@@ -550,15 +585,10 @@ export function expectedFileName(relative: string): string {
  * réglé » de « fichiers perdus » ; le dossier doit donc contenir réellement le fichier manquant relevé, sinon refus.
  */
 async function acceptProposedDocumentsFolder(db: Db, directory: string, proposed: string): Promise<string | null> {
-  let missing: string;
-  try {
-    requireFilesOnDisk(db, directory);
-    return null;
-  } catch (e) {
-    const details = PosError.is(e) ? (e.details as { integrity?: unknown; path?: unknown } | undefined) : undefined;
-    if (details?.integrity !== 'missing_file' || typeof details.path !== 'string' || !details.path.startsWith(DOCUMENTS_FILES_PREFIX)) throw e;
-    missing = details.path;
-  }
+  // Premier fichier de document absent relevé : le dossier proposé doit le contenir (les autres écarts vont dans « Fichiers à vérifier »).
+  const first = inspectFilesOnDisk(db, directory).problems.find((p) => p.problem === 'missing' && p.path.startsWith(DOCUMENTS_FILES_PREFIX));
+  if (!first) return null;
+  const missing = first.path;
   const folder = await checkNewStationFolder(proposed, directory);
   if (!folderHoldsDocument(folder, missing)) {
     throw new PosError('VALIDATION', `Ce dossier ne contient pas les documents de cet espace (fichier attendu : ${expectedFileName(missing.slice(DOCUMENTS_FILES_PREFIX.length))}). Choisissez le dossier partagé où ils sont rangés. Rien n’a été réglé.`, { folder });
