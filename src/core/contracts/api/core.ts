@@ -274,6 +274,11 @@ export const coreParams = {
      * (« Ouvrir sans ces documents ») ; les pièces absentes sont listées dans « Fichiers à vérifier ».
      */
     withoutMissingDocuments: z.boolean().optional(),
+    /**
+     * Accord pour protéger un espace antérieur au chiffrement (SEC-N02, réponse à `WORKSPACE_NOT_PROTECTED`) : mot de passe
+     * choisi pour lui (8 caractères au moins). Sa base est alors chiffrée, une fois, et le journal le dit.
+     */
+    protectWithPassword: z.string().min(1).max(1024).optional(),
   }),
   /** Chiffrement de l'espace ouvert (D-315) : mot de passe choisi ou non, clé gardée sur ce poste ou non, protection. */
   'workspace.keyStatus': noParams,
