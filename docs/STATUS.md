@@ -32,7 +32,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur les méthodes fournies simple et par phases (D-352) | `view-columns.spec.ts`, `risks.spec.ts`, `d335-raid-mep.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
 | UC-18 | Budget, achats, ressources | vérifié (Linux) ; marchés et achats dans la Méthode par phases fournie (D-352), budget sur méthode configurée | `budget-import.spec.ts`, `finance.spec.ts`, `finance-capacity-unit.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
 | UC-19 | Changement majeur | vérifié (Linux), coût dans les références compris | `fin-b1-cout-references.spec.ts`, `baselines.spec.ts`, `baselines-cost.spec.ts` |
-| UC-20 | Valider un jalon | vérifié (Linux) | `mandat-l2-preuve-jalon.spec.ts`, `bao26-jalons.spec.ts` |
+| UC-20 | Valider un jalon | vérifié (Linux) ; éléments restés ouverts d’une étape passée comptés et reportables (D-366) | `mandat-l2-preuve-jalon.spec.ts`, `bao26-jalons.spec.ts`, `b6-jalons-livrables.spec.ts` |
 | UC-21 | Portefeuille | vérifié (Linux) | `portfolio.spec.ts`, `history-amont.spec.ts`, `portfolio-export-vsdx.spec.ts` |
 | UC-22 | Clôturer et archiver | vérifié (Linux), archivage du projet compris | `fin-b1-archivage.spec.ts`, `phases.spec.ts` |
 | UC-23 | Modèles documentaires | vérifié (Linux) pour DOCX, ODT, bibliothèque générique et contenu actif ; autres formats partiels selon `docs/formats/MATRICE.md` ; Word non vérifié | `communications.spec.ts`, `scr-seance-compte-rendu.spec.ts`, `formats.spec.ts` |
@@ -94,6 +94,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
 | — | Méthodes prêtes à l’emploi proposées dans « Nouveau projet » ; modèles de documents fournis face à une méthode, au Studio | D-356 |
 | — | Méthodes fournies simple 1.10.0 et par phases 1.8.0 : descriptions rangées par Piloter / Gouverner / Produire, « rubrique » au lieu de « onglet » (passage sans perte) | D-362 |
+| — | Jalons : éléments restés ouverts dans une étape passée comptés, cités et reportables en un geste ; « Créer un livrable… » crée le livrable, validé avec son document | D-366 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

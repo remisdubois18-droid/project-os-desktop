@@ -53,6 +53,11 @@ import { itemFieldMarks } from '../registry';
  * déjà lus par la fiche sont montrés (un élément relié hors de la vue du compte n'est jamais nommé). Rien n'est écrit.
  */
 export const RELATED_TITLE = 'Éléments reliés';
+/**
+ * Ce que le champ « Étape » change pour les jalons (audit du 16/12/2026, FUN-N14, D-366) : le jalon de l'étape compte l'élément, et un
+ * élément resté ouvert après le jalon de son étape est compté par le jalon de l'étape en cours (`isCarriedOver`).
+ */
+export const PHASE_FIELD_HINT = 'Le jalon de cette étape compte l’élément ; s’il reste ouvert une fois l’étape passée, le jalon de l’étape suivante le compte aussi.';
 export const RELATED_UNREAD = 'Les éléments reliés n’ont pas pu être lus. Rouvrez la fiche pour réessayer.';
 export const RELATED_DECISION_HINT = 'onglet « Étapes et jalons », historique des décisions';
 /** Décision de clôture : son historique est dans la fiche du projet. */
@@ -529,7 +534,7 @@ export function ItemEditor({
             <input id="item-title" value={currentTitle} onChange={(e) => setTitle(e.target.value)} maxLength={500} required />
           </FormField>
           {method.definition.phases.length > 0 && (
-            <FormField label="Étape" htmlFor="item-phase" hint={target.mode === 'create' ? 'Par défaut : l’étape en cours du projet.' : undefined}>
+            <FormField label="Étape" htmlFor="item-phase" hint={`${target.mode === 'create' ? 'Par défaut : l’étape en cours du projet. ' : ''}${PHASE_FIELD_HINT}`}>
               <select
                 id="item-phase"
                 value={phase === undefined ? (item ? item.phase ?? '' : '') : phase ?? ''}

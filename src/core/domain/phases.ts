@@ -36,10 +36,52 @@ export function itemSubject(def: MethodDefinition, item: Item): ConditionSubject
   };
 }
 
+/** Élément encore ouvert : son état n'est ni de catégorie « terminé » ni « annulé » (un élément sans statut compte comme ouvert). */
+export function isOpenItem(def: MethodDefinition, item: Item): boolean {
+  const category = findState(findWorkflow(def, item.typeKey), item.state)?.category ?? null;
+  return category !== 'done' && category !== 'cancelled';
+}
+
+/**
+ * Élément resté ouvert dans une étape passée (audit du 16/12/2026, FUN-N14, D-366) : rattaché à une étape placée avant `phaseKey` dans
+ * la méthode, et ni terminé ni annulé. Un tel élément n'est plus le travail d'une étape déjà franchie : le jalon de l'étape en cours le
+ * compte avec les siens, jusqu'à ce qu'il soit traité ou reporté explicitement à une étape suivante (`items.update`, champ `phase`).
+ * Une étape inconnue de la méthode (retirée par une nouvelle version) n'est pas « passée » : l'élément n'est pas repris.
+ */
+export function isCarriedOver(def: MethodDefinition, item: Item, phaseKey: string): boolean {
+  if (item.deletedAt || item.phase === null || item.phase === phaseKey) return false;
+  const at = def.phases.findIndex((p) => p.key === phaseKey);
+  const from = def.phases.findIndex((p) => p.key === item.phase);
+  return at >= 0 && from >= 0 && from < at && isOpenItem(def, item);
+}
+
+/**
+ * Éléments regardés par un contrôle. Portée `phase` : ceux de l'étape ; pour `all_items` (« tous sont terminés »), aussi ceux restés
+ * ouverts dans une étape passée (FUN-N14) : sans cela, un projet planifié pendant le cadrage passait le jalon de réalisation avec tout
+ * son travail ouvert. `min_items` (« au moins N ») ne compte que les éléments de l'étape.
+ */
 function candidates(check: Extract<PhaseCheck, { typeKeys: string[] }>, ctx: CheckContext): Item[] {
-  return ctx.items.filter(
-    (i) => !i.deletedAt && check.typeKeys.includes(i.typeKey) && (check.scope === 'project' || ctx.phaseKey === null || i.phase === ctx.phaseKey),
-  );
+  return ctx.items.filter((i) => {
+    if (i.deletedAt || !check.typeKeys.includes(i.typeKey)) return false;
+    if (check.scope === 'project' || ctx.phaseKey === null || i.phase === ctx.phaseKey) return true;
+    return check.kind === 'all_items' && isCarriedOver(ctx.def, i, ctx.phaseKey);
+  });
+}
+
+/**
+ * Éléments ouverts que le jalon de l'étape `phaseKey` regarde (FUN-N14) : types des contrôles « tous terminés » de portée `phase` de sa
+ * sortie, rattachés à l'étape (`current`) ou restés dans une étape passée (`carried`). Sert l'écran « Étapes et jalons » : citer les
+ * éléments restés en arrière et proposer de les reporter à l'étape suivante en un geste.
+ */
+export function openItemsForMilestone(def: MethodDefinition, items: readonly Item[], phaseKey: string): { current: Item[]; carried: Item[] } {
+  const phase = def.phases.find((p) => p.key === phaseKey);
+  const typeKeys = new Set((phase?.exit?.checks ?? []).flatMap((c) => (c.kind === 'all_items' && c.scope === 'phase' ? c.typeKeys : [])));
+  const byRef = (a: Item, b: Item) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
+  const watched = items.filter((i) => !i.deletedAt && typeKeys.has(i.typeKey));
+  return {
+    current: watched.filter((i) => i.phase === phaseKey && isOpenItem(def, i)).sort(byRef),
+    carried: watched.filter((i) => isCarriedOver(def, i, phaseKey)).sort(byRef),
+  };
 }
 
 /**
