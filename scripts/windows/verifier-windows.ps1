@@ -261,7 +261,7 @@ Etape 'Tests unitaires et d''intégration' { Essais 'unitaires' 'npm test' }
 Etape 'Parcours de bout en bout (sources)' { Essais 'e2e-sources' 'npm run test:e2e' }
 
 if (-not $SansInstallateur) {
-  # Prérequis de `npm run dist:win` (docs/DEVIN_LOCAL.md) : modèles du moteur de transcription local, empreintes SHA-256
+  # Prérequis de `npm run dist:win` (scripts/fetch-local-stt.mjs) : modèles du moteur de transcription local, empreintes SHA-256
   # épinglées ; sans eux l'inspection du paquet refuse l'installateur (recette hébergée du 2026-10-15).
   Etape 'Moteur de transcription local (modèles épinglés)' { node scripts/fetch-local-stt.mjs }
   $debutConstruction = Get-Date
