@@ -8,18 +8,16 @@ serveur, sans abonnement ni service obligatoire. Des méthodes prêtes à l'empl
 Studio permet d'adapter données, formulaires, étapes, règles et modèles de documents. Planning, Kanban, risques,
 budget, documents, réunions et décisions partagent le même projet. L'IA (Claude) et les connecteurs sont facultatifs.
 
-## Où en est-on (14 décembre 2026)
+## Où en est-on (16 décembre 2026)
 
-- Application Electron complète, version 0.9.0, construite pour Windows (installateur NSIS) et Linux.
+- Application Electron complète, version 0.9.1 en préparation (moteur Electron 44.13.0), construite pour Windows
+  (installateur NSIS) et Linux. Ce qui change d'une version à l'autre : [docs/guide/NOUVEAUTES.md](docs/guide/NOUVEAUTES.md).
 - Recette Windows de décembre jugée bonne par le propriétaire ; la vérification détaillée reste celle de Linux
   (parcours de bout en bout dans l'application assemblée).
 - **V1 sans travail en équipe** (D-312, D-313) : ni synchronisation, ni comptes, ni droits. Un projet s'échange entre
   postes par fichier.
-- Suites de l'audit du 11 décembre fusionnées : demandes et programmes, registre unique des décisions, recherche plein
-  texte (PDF compris), rappels quotidiens, fiches de personnes uniques, recalcul du planning, assistant Claude qui
-  propose des changements validés un par un, chiffrement des données de l'espace, corbeille commune, chemin critique et
-  planning de référence, capacité unique par personne.
-- En cours : coffre sans mode en clair et vérifications automatiques sur GitHub (D-325).
+- Suites de l'audit du 11 décembre fusionnées (liste dans [docs/STATUS.md](docs/STATUS.md)) ; audit du 16 décembre en
+  cours de traitement par chantiers (lot B).
 
 État par cas d'usage : [docs/STATUS.md](docs/STATUS.md). Décisions : [docs/DECISIONS.md](docs/DECISIONS.md).
 
@@ -32,7 +30,7 @@ npm run test:rapide   # essais rapides (noyau et interface, quelques minutes)
 npm run check         # types, frontières, suite Vitest complète
 npm run test:e2e      # parcours de bout en bout dans l'application réelle
 npm run prepare:composants  # Java réduit et lecteur Access livrés (à faire avant dist:win)
-npm run dist:win      # installateur Windows (release/)
+npm run dist:win      # installateur Windows (release/), étiquette v<version> posée
 ```
 
 Détail des commandes, des essais et des composants facultatifs (OneNote, Access, LibreOffice) :
@@ -48,7 +46,7 @@ Détail des commandes, des essais et des composants facultatifs (OneNote, Access
 6. [Stratégie de réalisation](docs/DELIVERY_PLAN.md).
 7. [Guide de l'utilisateur](docs/guide/README.md).
 
-Consignes des agents : [CLAUDE.md](CLAUDE.md).
+Consignes des agents : [CLAUDE.md](CLAUDE.md) (`AGENTS.md` y renvoie). Fichiers des anciens outils : `docs/archive/`.
 
 L'historique des livraisons de septembre à novembre 2026, les fiches de chantier, le registre des responsabilités, les
 revues et la coordination sont **archivés** depuis le 2026-12-15 (US-023) : ils restent dans l'historique Git, au commit

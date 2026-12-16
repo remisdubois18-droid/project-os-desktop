@@ -11,9 +11,12 @@ import { noticesText, shippedClosure } from './licences-lib.mjs';
 import { oneManifestPins } from './one-manifest-pins.mjs';
 import { prepareSheetjs } from './sheetjs/prepare.mjs';
 import { resolve } from 'node:path';
+import { buildStamp, stampDefines } from './build-stamp.mjs';
 
 const pkg = JSON.parse(readFileSync('package.json', 'utf8'));
 const onePins = await oneManifestPins();
+// Empreinte de la construction (OPS-N01) : commit, copie de travail modifiée, date ; montrée dans « À propos » et app.info.
+const stamp = buildStamp();
 
 rmSync('dist', { recursive: true, force: true });
 // Composant XLSB (SheetJS CE épinglé) : préparé hors ligne et vérifié par empreintes à chaque construction, pour
@@ -35,7 +38,7 @@ const common = {
 };
 
 // Version du logiciel figée à la construction (app.getVersion() dépend du mode de lancement).
-net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) } })).metafile);
+net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), ...stampDefines(stamp) } })).metafile);
 // Partie locale dans son processus séparé (US-017, D-331) : à côté de main.js, pour que les chemins qu'elle calcule depuis
 // `__dirname` (processus de travail, lecteur PDF) restent ceux d'avant.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/backend/process/entry.ts'], outfile: 'dist/main/backend.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version) } })).metafile);
@@ -66,4 +69,4 @@ if (net.problems.size) {
   process.exit(1);
 }
 writeFileSync('dist/THIRD_PARTY_NOTICES.txt', noticesText(net.bundled.values()));
-console.log(`Build terminé : dist/ (${net.bundled.size} paquets regroupés, avis dans dist/THIRD_PARTY_NOTICES.txt)`);
+console.log(`Build terminé : dist/ (version ${pkg.version}, construction ${stamp.commit}${stamp.dirty ? ' avec modifications non enregistrées' : ''}, ${net.bundled.size} paquets regroupés, avis dans dist/THIRD_PARTY_NOTICES.txt)`);
