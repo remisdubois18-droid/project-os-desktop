@@ -93,6 +93,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 71 | Registres des réunions et des marchés dans leur écran (plus en double dans le menu du projet) | D-363 |
 | — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
 | — | Méthodes prêtes à l’emploi proposées dans « Nouveau projet » ; modèles de documents fournis face à une méthode, au Studio | D-356 |
+| 78 | Espace protégé : base en clair refusée, fichiers non chiffrés dits à l’écran | D-368 |
 | — | Méthodes fournies simple 1.10.0 et par phases 1.8.0 : descriptions rangées par Piloter / Gouverner / Produire, « rubrique » au lieu de « onglet » (passage sans perte) | D-362 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
