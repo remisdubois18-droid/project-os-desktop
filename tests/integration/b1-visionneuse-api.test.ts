@@ -16,6 +16,7 @@ import { READ_TOOL_MAX_BYTES } from '../../src/backend/modules/documents/package
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
+import { estLibreOffice, exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { writePptx } from '../fixtures/formats/pptx-builder';
 import { makeGif, makeJpeg, makePng, makeWebp } from '../fixtures/visionneuse/image-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
@@ -287,14 +288,18 @@ describe('image aux dimensions démesurées', () => {
   });
 });
 
-describe('(f) LibreOffice réel : une conversion par extension présente dans les fixtures', () => {
+// D-373 : LibreOffice seulement (Office du poste, `office:…`, n'est pas visé) ; exigé là où la recette le pose (D-228).
+const statusReel = await withConverter(undefined, () => converterStatus(true));
+const libreOfficeReel = exigerLibreOffice(statusReel.state === 'available' && estLibreOffice(statusReel.path), statusReel.detail);
+
+describe.skipIf(!libreOfficeReel)('(f) LibreOffice réel : une conversion par extension présente dans les fixtures', () => {
   const FILES: Array<[string, string]> = [];
   for (const e of ['docx', 'dotx', 'docm', 'dotm', 'odt', 'ott', 'fodt', 'rtf']) FILES.push([`texte/note.${e}`, e]);
   for (const e of ['xlsx', 'xltx', 'xlsm', 'xltm', 'ods', 'ots', 'fods']) FILES.push([`tableur/note.${e}`, e]);
   for (const e of ['pptx', 'potx', 'ppsx', 'pptm', 'potm', 'odp', 'otp', 'fodp']) FILES.push([`presentation/note.${e}`, e]);
   FILES.push(['pieces/organisation.odg', 'odg'], ['pieces/processus.vsdx', 'vsdx']);
 
-  it('LibreOffice est présent sur ce poste (sinon cet essai échoue, il ne se saute pas)', async () => {
+  it('LibreOffice est présent sur ce poste (exigé par la recette : PROJECT_OS_REQUIRE_LIBREOFFICE=1)', async () => {
     const s = await withConverter(undefined, () => converterStatus(true));
     expect(s.state, s.detail).toBe('available');
   });
