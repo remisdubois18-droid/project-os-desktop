@@ -21,7 +21,7 @@ import { converterStatus, resetConverterCache } from '../../src/backend/modules/
 import { writeWordLikeDocx } from '../fixtures/documents/docx-builder';
 import { methodePV } from '../fixtures/bao14/methode';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+import { estLibreOffice, exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { pathToFileURL } from 'node:url';
 
 let env: TestEnv;
@@ -146,7 +146,7 @@ describe('Relevé de préservation sur la ligne d’une version (S14-b)', () => 
 // PROJECT_OS_REQUIRE_LIBREOFFICE=1, sinon les cas de l'original sont sautés sans LibreOffice.
 const status = await converterStatus(true);
 resetConverterCache();
-const available = exigerLibreOffice(status?.state === 'available', status?.detail ?? 'LibreOffice non trouvé');
+const available = exigerLibreOffice(status?.state === 'available' && estLibreOffice(status.path), status?.detail ?? 'LibreOffice non trouvé');
 const soffice = status?.path;
 
 describe.skipIf(!available)('Original gardé d’un .doc importé par conversion (L2.3-m, LibreOffice réel)', () => {
