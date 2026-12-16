@@ -19,7 +19,7 @@ stipulation contraire de la licence de Project OS ; la licence de Project OS ne 
 2. Autres logiciels libres
 
 Electron et Chromium : licences et avis dans LICENSES.chromium.html et LICENSE.electron.txt, à la racine du dossier de
-l'application. Code source : https://github.com/electron/electron (version 44.10.2) et https://chromium.googlesource.com
+l'application. Code source : https://github.com/electron/electron (version 44.13.0) et https://chromium.googlesource.com
 (Chromium 152.0.7977.169). Autres composants : avis dans les dossiers de resources.
 
 3. Où trouver le code source

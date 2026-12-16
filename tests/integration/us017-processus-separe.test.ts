@@ -219,6 +219,7 @@ describe('partie locale servie à part, vue du processus principal', () => {
       settingsDir: join(root, 'settings'),
       appName: 'Project OS',
       appVersion: '0.0.0-test',
+      appBuild: { commit: 'abc123456', dirty: false, builtAt: '2026-12-16T18:00:00Z' },
       platform: process.platform,
       desktop: true,
       defaultWorkspacesDir: join(root, 'workspaces'),
@@ -242,6 +243,8 @@ describe('partie locale servie à part, vue du processus principal', () => {
     expect(s.client.settings.get().lastWorkspace).toBeNull();
     const info = await invoke(s.client, 'app.info', undefined);
     expect(info.ok && (info.data as { name: string }).name).toBe('Project OS');
+    // OPS-N01 : la construction lue par le principal est rendue par la partie locale.
+    expect(info.ok && (info.data as { build: unknown }).build).toEqual({ commit: 'abc123456', dirty: false, builtAt: '2026-12-16T18:00:00Z' });
     let seenAtEvent: WorkspaceInfo | null = null;
     s.client.onWorkspaceChanged(() => void (seenAtEvent = s.client.currentInfo));
     const dir = join(s.root, 'workspaces', 'Essai');

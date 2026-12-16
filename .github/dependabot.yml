@@ -1,0 +1,42 @@
+# Suivi automatique des composants (OPS-N03, audit du 2026-12-16, chantier B8). Gratuit sur GitHub.
+# - npm : une seule demande d'intégration par semaine, le lundi, qui regroupe les mises à jour correctives et mineures
+#   (versions toujours fixées exactement dans package.json, voir docs/DEPENDENCIES.md). Les sauts de version majeure
+#   (Electron 46, @xyflow/react 13…) ne sont pas proposés ici : ils se planifient à la main (docs/STATUS.md, « Moteur »).
+# - Actions GitHub : une demande par semaine pour les actions des flux de .github/workflows.
+# Une demande de Dependabot se relit et se fusionne comme une autre : la vérification automatique doit être verte. Pour
+# Electron, rejouer aussi les parcours d'écran (npm run test:e2e) et mettre en phase scripts/prepare-sources-tierces.mjs
+# et resources/LOGICIELS-LIBRES.txt (l'essai d361-sources-tierces le rappelle).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 2
+    versioning-strategy: increase
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+    groups:
+      composants-npm:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Composants"
+    labels: []
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 1
+    groups:
+      actions-github:
+        patterns: ["*"]
+    commit-message:
+      prefix: "Actions GitHub"
+    labels: []
