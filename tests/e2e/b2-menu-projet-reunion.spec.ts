@@ -28,13 +28,18 @@ async function fenetre(app: ElectronApplication, largeur: number, hauteur: numbe
 }
 
 /** Vrai si l'élément est entièrement dans la fenêtre et dans la partie visible de chaque ancêtre qui défile. */
+type Boite = { top: number; bottom: number; height: number };
+type Noeud = { getBoundingClientRect(): Boite; parentElement: Noeud | null; scrollHeight: number; clientHeight: number };
+/** Les essais e2e se typent sans la bibliothèque DOM : fenêtre et styles lus par `globalThis`. */
+type Fenetre = { innerHeight: number; getComputedStyle(n: Noeud): { overflowY: string } };
 const visibleSansDefiler = (el: Locator): Promise<boolean> =>
-  el.evaluate((e) => {
+  el.evaluate((node) => {
+    const w = globalThis as unknown as Fenetre;
+    const e = node as unknown as Noeud;
     const r = e.getBoundingClientRect();
-    if (r.height === 0 || r.top < 0 || r.bottom > window.innerHeight) return false;
+    if (r.height === 0 || r.top < 0 || r.bottom > w.innerHeight) return false;
     for (let a = e.parentElement; a; a = a.parentElement) {
-      const s = getComputedStyle(a);
-      if (/(auto|scroll|hidden)/.test(s.overflowY) && a.scrollHeight > a.clientHeight) {
+      if (/(auto|scroll|hidden)/.test(w.getComputedStyle(a).overflowY) && a.scrollHeight > a.clientHeight) {
         const b = a.getBoundingClientRect();
         if (r.top < b.top || r.bottom > b.bottom) return false;
       }
