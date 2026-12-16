@@ -4,6 +4,8 @@ import { closeSync, lstatSync, openSync, readSync } from 'node:fs';
 import { isAbsolute, join, relative as pathRelative, sep } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { quoteIdent, type Db } from '../db/sqlite';
+import { cardFileName } from '../../core/domain/card-notes';
+import { UUID_PATTERN } from '../../core/domain/ids';
 
 export interface RequiredFile { path: string; sha256: string | null; size: number | null; table: string }
 
@@ -124,9 +126,10 @@ export function requireFileInventory(required: readonly RequiredFile[], actual: 
 
 /**
  * Écart d'un fichier conservé (D-372, DATA-N01) : `missing` absent ; `altered` autre taille ou autre empreinte ; `link`
- * remplacé par un lien (jamais suivi) ; `not_file` remplacé par un élément qui n'est pas un fichier ordinaire.
+ * remplacé par un lien (jamais suivi) ; `not_file` remplacé par un élément qui n'est pas un fichier ordinaire ; `unreadable`
+ * lecture refusée par le système (accès refusé, fichier retenu par un antivirus pendant son analyse).
  */
-export type FileProblemKind = 'missing' | 'altered' | 'link' | 'not_file';
+export type FileProblemKind = 'missing' | 'altered' | 'link' | 'not_file' | 'unreadable';
 export interface FileProblem extends RequiredFile { problem: FileProblemKind }
 
 /**
@@ -136,11 +139,14 @@ export interface FileProblem extends RequiredFile { problem: FileProblemKind }
  */
 export function attachmentFiles(db: Db): RequiredFile[] {
   const out: RequiredFile[] = [];
-  const valid = (rel: string) => rel.startsWith('files/') && !rel.includes('\\') && !rel.includes('\0') && !rel.split('/').some((p) => !p || p === '.' || p === '..');
+  const valid = (rel: string) => rel.startsWith('files/') && !rel.includes('\\') && !rel.includes('\0') && !rel.includes(':') && !rel.split('/').some((p) => !p || p === '.' || p === '..');
   if (columnsOf(db, 'card_files').has('sha256')) {
-    for (const r of db.all<{ item_id: string; id: string; file_name: string; size: number; sha256: string }>('SELECT item_id, id, file_name, size, sha256 FROM card_files')) {
+    // Règle du module `cardfiles` (`derived`) : identifiants, nom propre et chemin déclaré égal au chemin dérivé ; une ligne non
+    // conforme n'est jamais relue ni réécrite.
+    for (const r of db.all<{ item_id: string; id: string; file_name: string; relative_path: string; size: number; sha256: string }>('SELECT item_id, id, file_name, relative_path, size, sha256 FROM card_files')) {
+      if (!UUID_PATTERN.test(r.item_id) || !UUID_PATTERN.test(r.id) || cardFileName(r.file_name) !== r.file_name) continue;
       const rel = `files/cards/${r.item_id}/${r.id}-${r.file_name}`;
-      if (valid(rel)) out.push({ path: rel, sha256: r.sha256, size: Number(r.size), table: 'card_files' });
+      if (rel === r.relative_path && valid(rel)) out.push({ path: rel, sha256: r.sha256, size: Number(r.size), table: 'card_files' });
     }
   }
   if (columnsOf(db, 'meeting_attachments').has('sha256')) {
@@ -167,11 +173,11 @@ function hashFile(path: string, size: number): { size: number; sha256: string } 
 }
 
 /** État d'un fichier conservé sur le disque : élément refusé, ou taille et empreinte lues. */
-type DiskState = { kind: 'missing' | 'link' | 'not_file' } | { kind: 'file'; size: number; sha256: string };
+type DiskState = { kind: 'missing' | 'link' | 'not_file' | 'unreadable' } | { kind: 'file'; size: number; sha256: string };
 
 /**
- * Lecture d'un fichier conservé sans suivre de lien dans son chemin. Une erreur du système autre que l'absence (accès
- * refusé…) remonte telle quelle.
+ * Lecture d'un fichier conservé sans suivre de lien dans son chemin. Accès refusé ou fichier retenu : `unreadable` ; une
+ * autre erreur du système remonte telle quelle.
  */
 function diskStateOf(directory: string, relative: string): DiskState {
   let path = directory;
@@ -186,6 +192,7 @@ function diskStateOf(directory: string, relative: string): DiskState {
   } catch (e) {
     const code = (e as NodeJS.ErrnoException).code;
     if (code === 'ENOENT' || code === 'ENOTDIR') return { kind: 'missing' };
+    if (code === 'EACCES' || code === 'EPERM' || code === 'EBUSY' || code === 'EIO') return { kind: 'unreadable' };
     throw e;
   }
 }
@@ -223,11 +230,12 @@ export function inspectFilesOnDisk(db: Db, directory: string, skipDocuments?: Sk
 /** Nom de fichier montré dans un refus (D-372) : dernier segment, sans le préfixe de version interne (`v<N>-`). */
 const shownName = (relative: string): string => (relative.split('/').pop() ?? relative).replace(/^v\d+-/, '');
 
-/** Refus historique au premier écart : message et détails inchangés (dossier des documents proposé, P4D). */
+/** Refus au premier écart (sauvegarde, dossier des documents proposé P4D) : mêmes détails qu'avant D-372, nom du fichier ajouté au message. */
 export function fileProblemError(p: FileProblem): PosError {
   switch (p.problem) {
     case 'link': return invalid('Un fichier conservé est remplacé par un lien.', { integrity: 'file_link', path: p.path });
     case 'not_file': return invalid('Un fichier conservé est remplacé par un élément non régulier.', { integrity: 'file_type', path: p.path });
+    case 'unreadable': return invalid(`Un fichier conservé ne peut pas être lu (« ${shownName(p.path)} ») : accès refusé ou fichier retenu par un autre programme.`, { integrity: 'file_unreadable', path: p.path });
     case 'missing': return invalid(`Un fichier conservé référencé par la base est absent (« ${shownName(p.path)} »).`, { integrity: 'missing_file', table: p.table, path: p.path });
     default: return invalid(`Un fichier conservé ne correspond plus à son empreinte ou à sa taille enregistrée (« ${shownName(p.path)} »).`, { integrity: 'altered_file', table: p.table, path: p.path });
   }
