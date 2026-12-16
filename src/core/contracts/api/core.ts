@@ -270,6 +270,11 @@ export const coreParams = {
     /** Case « Se souvenir sur ce poste » (D-315) : la clé ouverte par `password` est écrite sur ce poste ; sinon tenue en mémoire jusqu'à la fermeture. */
     rememberOnStation: z.boolean().optional(),
     /**
+     * D-372 : ouvrir même si aucun fichier de document n'est dans l'espace et qu'aucun dossier des documents n'est réglé
+     * (« Ouvrir sans ces documents ») ; les pièces absentes sont listées dans « Fichiers à vérifier ».
+     */
+    withoutMissingDocuments: z.boolean().optional(),
+    /**
      * Accord pour protéger un espace antérieur au chiffrement (SEC-N02, réponse à `WORKSPACE_NOT_PROTECTED`) : mot de passe
      * choisi pour lui (8 caractères au moins). Sa base est alors chiffrée, une fois, et le journal le dit.
      */

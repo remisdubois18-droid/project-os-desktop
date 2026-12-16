@@ -14,7 +14,7 @@ import { notProtected, ProtectWorkspacePrompt, RememberOnStation } from '../comp
 import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../components/protection-scope';
 
 /** Ouverture refusée parce qu'un fichier de document manque dans l'espace (P4D) : peut être un dossier partagé non réglé. */
-function missingDocumentsFile(e: ApiError): boolean {
+function missingDocumentsFile(e: { code: string; details?: unknown }): boolean {
   const d = e.details as { integrity?: unknown; path?: unknown } | undefined;
   return e.code === 'WORKSPACE_INVALID' && d?.integrity === 'missing_file' && typeof d.path === 'string' && d.path.startsWith('files/documents/');
 }
@@ -75,6 +75,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   // Réouverture du démarrage refusée faute de clé sur ce poste (D-315) : même saisie, pour le dernier espace.
   useEffect(() => {
     if (startupDirectory && keyNeeded(startupError)?.passwordSet) setKeyPrompt({ directory: startupDirectory });
+    // D-372 : réouverture du démarrage refusée faute de documents : même invite qu'à l'ouverture (dossier, ou ouvrir sans eux).
+    if (startupDirectory && startupError && missingDocumentsFile(startupError)) {
+      setDocsPrompt({ directory: startupDirectory, original: new ApiError(startupError.code, startupError.message, startupError.details) });
+    }
     if (startupDirectory && notProtected(startupError)) setProtectPrompt({ directory: startupDirectory });
   }, [startupError, startupDirectory]);
   /** Dossier synchronisé par un service de nuage (SAV-6b) : dit sous le champ, avec un dossier du PC proposé. */
@@ -222,6 +226,19 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     }
   };
 
+  /** D-372 : ouvrir l'espace sans ses documents ; les pièces absentes sont listées dans « Fichiers à vérifier ». */
+  const openWithoutDocuments = () => {
+    if (!docsPrompt) return;
+    void run(() =>
+      call('workspace.open', {
+        directory: docsPrompt.directory,
+        withoutMissingDocuments: true,
+        ...(docsPrompt.password ? { password: docsPrompt.password } : {}),
+        ...(docsPrompt.remember ? { rememberOnStation: true } : {}),
+      }),
+    );
+  };
+
   const browseOpen = () =>
     void run(async () => {
       const dir = await call('shell.chooseDirectory', { title: 'Dossier de l’espace à ouvrir' });
@@ -311,6 +328,9 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             </FormField>
             <Button variant="primary" type="submit" disabled={busy || !documentsFolder.trim()}>
               Ouvrir l’espace avec ce dossier
+            </Button>
+            <Button onClick={openWithoutDocuments} disabled={busy}>
+              Ouvrir sans ces documents
             </Button>
             <Button onClick={() => setDocsPrompt(null)} disabled={busy}>
               Non, ne pas ouvrir
