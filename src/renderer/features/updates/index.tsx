@@ -60,7 +60,13 @@ function UpdateBanner() {
 
 export const updatesFeature: FeatureModule = {
   id: 'updates',
-  sections: [{ key: UPDATES_SECTION_KEY, label: 'Mises à jour', order: 92, render: () => <UpdatesPanel /> }],
+  sections: [{ key: UPDATES_SECTION_KEY, label: 'Mises à jour', order: 92, render: () => (
+        // D-375 : une page comme les autres rubriques (marges, titre).
+        <div className="page updates-page">
+          <h1>Mises à jour</h1>
+          <UpdatesPanel />
+        </div>
+      ) }],
   welcomeActions: [{ key: 'updates', order: 25, render: () => <UpdatesWelcomeAction /> }],
   moduleBanners: [{ key: 'update-available', order: 20, render: () => <UpdateBanner /> }],
 };
