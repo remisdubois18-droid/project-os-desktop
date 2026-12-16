@@ -19,6 +19,15 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   lecture des fichiers audio et vidéo.
 - À la création d'un espace, le nom que vous tapez dans « Votre nom » est gardé : sur un poste lent, il pouvait être
   remplacé par le nom du compte Windows, qui apparaissait alors dans l'historique.
+- LibreOffice, proposé par l'installateur, s'installe vraiment : il était effacé juste après son extraction (message
+  « LibreOffice n'a pas pu être installé (code 0) »).
+- L'aperçu d'une présentation par PowerPoint du poste essaie une seconde façon d'exporter si la première échoue, et un
+  fichier téléchargé n'est plus ouvert en mode protégé ; en cas d'échec, la raison donnée par Office est affichée.
+- À la réouverture d'un espace protégé par mot de passe, seule la demande du mot de passe s'affiche, sans bandeau rouge.
+- Le formulaire d'un nouveau risque place le curseur dans le titre, comme celui d'une action.
+- La fenêtre se rouvre à la taille et à la place où vous l'avez laissée, agrandie si elle l'était.
+- Déplacer une colonne du tableau plusieurs fois de suite au clavier (Alt + Maj + flèche) ne perd plus d'appui.
+- Dans un sondage, ce que vous commencez à taper pendant l'enregistrement de la réponse précédente n'est plus effacé.
 
 ## 0.9.0
 

@@ -97,6 +97,16 @@ test('déplacer par le menu et au clavier (Alt + Maj + flèche) : le focus reste
   await page.keyboard.press('Alt+Shift+ArrowRight');
   await expect(live(page)).toHaveText('Cette colonne est déjà la dernière.');
   expect(await orderOf(page, projectId)).toEqual(['À faire', 'Fait', 'En cours']);
+  // D-373 (recette Windows du 16/12/2026) : deux appuis coup sur coup, sans attendre l'écran ; le second n'est plus perdu.
+  await header(page, doing).focus();
+  await page.keyboard.press('Alt+Shift+ArrowLeft');
+  await page.keyboard.press('Alt+Shift+ArrowLeft');
+  await expect.poll(() => orderOf(page, projectId)).toEqual(['En cours', 'À faire', 'Fait']);
+  await expect(live(page)).toHaveText('Colonne « En cours » : 1re sur 3');
+  await page.keyboard.press('Alt+Shift+ArrowRight');
+  await page.keyboard.press('Alt+Shift+ArrowRight');
+  await expect.poll(() => orderOf(page, projectId)).toEqual(['À faire', 'Fait', 'En cours']);
+  await expect(live(page)).toHaveText('Colonne « En cours » : 3e sur 3');
   // Dans un champ de saisie (renommage), la touche n'est pas prise.
   await header(page, todo).getByTestId('kanban-col-title').click();
   await expect(page.getByLabel('Nom de la colonne')).toBeFocused();

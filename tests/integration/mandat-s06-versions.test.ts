@@ -24,7 +24,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { writeWordLikeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
+import { estLibreOffice, exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { pathToFileURL } from 'node:url';
 
 /* Code de l'écran chargé à l'exécution (comme `sec2b-ecran-import-dossier`) : signatures recopiées de `DocumentsImport.tsx`. */
@@ -322,7 +322,7 @@ describe('S06 — relecture indépendante : lots non prouvés, équipe, titre ap
 // LibreOffice réel (D-305), garde commune (D-228) : exigé quand PROJECT_OS_REQUIRE_LIBREOFFICE=1, sinon ces cas sont sautés.
 const status = await converterStatus(true);
 resetConverterCache();
-const available = exigerLibreOffice(status?.state === 'available', status?.detail ?? 'LibreOffice non trouvé');
+const available = exigerLibreOffice(status?.state === 'available' && estLibreOffice(status.path), status?.detail ?? 'LibreOffice non trouvé');
 
 describe.skipIf(!available)('S06 — versions d’un ancien format (.doc converti, LibreOffice réel)', () => {
   it('trois .doc deviennent trois versions ; chacune garde son fichier d’origine', async () => {
