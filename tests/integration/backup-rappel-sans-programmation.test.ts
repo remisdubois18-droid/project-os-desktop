@@ -28,14 +28,15 @@ interface Ctx {
   dest: string;
 }
 
-async function setup(): Promise<Ctx> {
+async function setup(advance = 0): Promise<Ctx> {
   env = testEnv();
   const vault = new VaultManager({ settingsDir: env.settingsDir, osStore: new MemorySecretStore(true) });
-  const clock = { t: new Date(2026, 9, 5, 13, 0, 0).getTime() };
+  const clock = { t: new Date(2026, 9, 5, 13, 0, 0).getTime() + advance };
   const app = env.makeApp({ vault, clock: () => new Date(clock.t), desktop: false });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace de test' });
   const dest = join(env.root, 'cle-usb');
   mkdirSync(dest, { recursive: true });
+  clock.t -= advance;
   return { app, clock, dest };
 }
 
@@ -160,4 +161,32 @@ describe('rappel sans programmation (D-371)', () => {
     await c.app.call('workspace.create', { directory: join(env.workspacesDir, 'autre'), name: 'Autre espace' });
     expect(await freshness(c)).toMatchObject({ offer: true });
   });
+
+  it('espace créé pendant que l’horloge du poste avançait : l’âge se compte depuis la première vue du poste', async () => {
+    const c = await setup(400 * DAY);
+    expect(await freshness(c)).toMatchObject({ offer: true, unscheduled: null });
+    c.clock.t += 7 * DAY;
+    expect(await freshness(c)).toMatchObject({ offer: false, unscheduled: { kind: 'never', days: 7 } });
+  });
+
+  it('une entrée abîmée du fichier des réponses ne fait pas perdre celles des autres espaces', async () => {
+    const c = await setup();
+    await c.app.call('backup.reminderAnswer', { answer: 'later' });
+    const file = join(env.settingsDir, SCHEDULE_DIR, REMINDER_FILE);
+    const id = (await c.app.call('workspace.current'))!.id;
+    writeFileSync(file, JSON.stringify({ version: 1, workspaces: { [id]: { offerAnsweredAt: new Date(c.clock.t).toISOString() }, autre: { snoozedUntil: 42 } } }));
+    expect(await freshness(c)).toMatchObject({ offer: false });
+  });
 });
+
+describe('programmation et proposition (D-371)', () => {
+  it('programmation réglée puis retirée : la proposition ne revient pas', async () => {
+    const c = await setup();
+    await c.app.call('backup.scheduleSet', { destination: c.dest, rhythm: { kind: 'weekly', day: 5, time: '12:00' }, keep: null, password: PW });
+    await c.app.call('backup.scheduleClear');
+    expect(await freshness(c)).toMatchObject({ configured: false, offer: false, unscheduled: null });
+    c.clock.t += 7 * DAY;
+    expect(await freshness(c)).toMatchObject({ unscheduled: { kind: 'never', days: 7 } });
+  });
+});
+

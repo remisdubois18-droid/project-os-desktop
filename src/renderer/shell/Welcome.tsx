@@ -117,8 +117,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       if (wsPassword.length < WORKSPACE_PASSWORD_MIN) throw new ApiError('VALIDATION', `Le mot de passe de l’espace fait au moins ${WORKSPACE_PASSWORD_MIN} caractères.`);
       if (wsPassword !== wsPassword2) throw new ApiError('VALIDATION', 'Les deux saisies du mot de passe de l’espace ne sont pas identiques.');
       if (!nameConfirmed && userName.trim()) await call('profile.update', { name: userName.trim() });
-      // D-371 : le mot de passe protège aussi la copie proposée à l'arrivée dans l'espace (« Où garder une copie ? »).
-      holdCreationPassword(wsPassword);
+      // D-371 : le mot de passe protège aussi la copie proposée à l'arrivée dans l'espace (« Où garder une copie ? »),
+      // seulement si la personne accepte qu'il reste sur ce poste (« Se souvenir sur ce poste ») : la programmation le garde
+      // au coffre du PC. Sinon la proposition demande un mot de passe propre à la copie.
+      if (wsRemember) holdCreationPassword(wsPassword);
       try {
         bindCreationPassword((await call('workspace.create', { directory: directory.trim(), name: name.trim(), password: wsPassword, ...(wsRemember ? { rememberOnStation: true } : {}) })).id);
       } catch (e) {

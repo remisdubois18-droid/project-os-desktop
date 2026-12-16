@@ -29,13 +29,13 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-async function creerEspace(page: Page, s: Sandbox, nom: string): Promise<void> {
+async function creerEspace(page: Page, s: Sandbox, nom: string, seSouvenir = true): Promise<void> {
   await page.getByLabel('Nom de l’espace').fill(nom);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
   await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill(WS_PW);
   await page.locator('#ws-password2').fill(WS_PW);
-  await page.locator('#ws-remember').check();
+  if (seSouvenir) await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }
@@ -61,7 +61,7 @@ test('création : copie programmée en deux clics avec le mot de passe de l’es
     await ensureTestVault(page);
     await creerEspace(page, s, 'Espace copie');
     await expect(proposition(page)).toBeVisible();
-    await expect(proposition(page)).toContainText('protégée par le mot de passe de l’espace que vous venez de choisir');
+    await expect(proposition(page)).toContainText('protégée par le mot de passe actuel de l’espace, que vous venez de choisir');
     // Aucun champ de mot de passe : rien à ressaisir.
     await expect(proposition(page).locator('input[type="password"]')).toHaveCount(0);
     await dossierChoisi(app, cle);
@@ -162,6 +162,22 @@ test('« Programmer » mène à la carte de la programmation ; après un redéma
     await expect(rappel(page)).toContainText('Cet espace n’a jamais été sauvegardé.');
     await rappel(page).getByRole('button', { name: 'Programmer' }).click();
     await expect(page.locator('[data-anchor="backup-schedule"]')).toBeFocused();
+  } finally {
+    await app.close();
+  }
+});
+
+test('« Se souvenir sur ce poste » décoché : le mot de passe de l’espace ne sert pas à la copie, un mot de passe propre est demandé', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await creerEspace(page, s, 'Espace poste prete', false);
+    await expect(proposition(page)).toBeVisible();
+    await expect(proposition(page)).not.toContainText('mot de passe actuel de l’espace');
+    await expect(proposition(page).getByLabel('Mot de passe de la copie', { exact: true })).toBeVisible();
+    await expect(proposition(page).getByRole('button', { name: 'Choisir le dossier de la copie…' })).toBeDisabled();
+    await proposition(page).getByRole('button', { name: 'Plus tard' }).click();
+    await expect(proposition(page)).toHaveCount(0);
   } finally {
     await app.close();
   }
