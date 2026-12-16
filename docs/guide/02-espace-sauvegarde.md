@@ -37,6 +37,21 @@ fonctionne sans réseau.
 
 ![Espace ouvert sur un autre poste](images/ec24-reprise-verrou.webp)
 
+- **Fichiers à vérifier.** À chaque ouverture, l’application contrôle les fichiers qu’elle conserve (versions de
+  documents, modèles, enregistrements, fichiers importés, extensions, pièces jointes des cartes et des réunions) avec
+  leur empreinte. Si l’un d’eux a disparu ou a changé (antivirus qui le met en quarantaine, outil de synchronisation,
+  modification à la main), **l’espace s’ouvre quand même** : un panneau **Fichiers à vérifier** en tête de l’écran nomme
+  chaque pièce (document, version, projet, date) et dit si elle est **absente** ou **endommagée**. Le reste du travail
+  s’utilise normalement ; la pièce signalée, elle, ne s’ouvre pas. Pour chaque ligne : **Remplacer depuis une
+  sauvegarde…** (choisir un fichier `.posbackup` et son mot de passe ; seule cette pièce en est extraite) ou **Remplacer
+  par un fichier…** (une copie du fichier d’origine). Le remplacement n’est accepté que si l’empreinte est exactement
+  celle enregistrée ; sinon rien ne change. Chaque remplacement est inscrit au journal. Tant qu’une pièce est signalée,
+  la sauvegarde de l’espace est refusée (une pièce abîmée n’est jamais enregistrée comme bonne). Décision D-372.
+- Si l’espace range ses documents dans un **dossier partagé** non réglé sur ce poste, l’accueil demande ce dossier ;
+  **Ouvrir sans ces documents** ouvre l’espace et liste les pièces absentes dans « Fichiers à vérifier ».
+- Seule une **base de données réellement abîmée** empêche encore l’ouverture. Le message dit quoi faire : ne pas
+  toucher au dossier de l’espace, en faire une copie complète, puis **Restaurer une sauvegarde** depuis l’accueil.
+
 - Quand une nouvelle version de l’application doit **mettre à jour** un espace ancien, elle crée d’abord une
   **sauvegarde de sécurité** en affichant la progression (fenêtre « Mise à jour de l’espace »). Vous pouvez **Annuler
   l’ouverture** : rien n’est modifié.
