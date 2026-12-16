@@ -12,6 +12,7 @@ import { writePptx } from '../fixtures/formats/pptx-builder';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { absenceDeConvertisseurImpossible, OFFICE_DU_POSTE } from './helpers/office-poste';
 
 /**
  * LibreOffice du poste (`soffice` du PATH : soffice.com puis soffice.exe sous Windows). Exigé par la seconde passe de la
@@ -160,6 +161,7 @@ test('diapositives : console + écran public, navigation indépendante des point
 });
 
 test('diapositives : sans convertisseur, message clair et « Ouvrir le .pptx »', async () => {
+  test.skip(absenceDeConvertisseurImpossible(), OFFICE_DU_POSTE);
   const saved = process.env['PROJECT_OS_CONVERTER'];
   process.env['PROJECT_OS_CONVERTER'] = 'none';
   const s = sandbox();

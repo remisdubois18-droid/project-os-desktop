@@ -14,6 +14,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statfsSync, s
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
+import { BACKUP_MAX_TOTAL_BYTES } from '../../src/backend/modules/backup/archive';
 import { encryptPayload } from '../../src/backend/modules/backup/crypto';
 import { DOSSIER_CHECK_PHASES } from '../../src/core/backup/dossier';
 import { poste, seedDemenagement, testEnv, type TestEnv } from './f1a-montage';
@@ -319,7 +320,7 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     expect(existsSync('/abs')).toBe(false);
   }, 180_000);
 
-  it('relance 2 (R2) : total déclaré au-delà de la borne, place libre insuffisante : refus avant toute écriture, rien laissé', async () => {
+  it('relance 2 (R2) : total déclaré au-delà de la borne, place libre insuffisante : refus avant toute écriture, rien laissé', async (context) => {
     const { clear, callB, desk } = await twoStations();
     /**
      * Répertoire central forgé : `index.html` se déclare de `size` octets (champ ZIP64), sans changer ses données. Le contrôle des
@@ -347,6 +348,9 @@ describe('s36a2 : ouvrir et vérifier un dossier exporté, sur un second poste s
     expect((await failure(callB('backup.verifyProjectDossier', { path: huge }))).message).toMatch(/au-delà de la taille maximale admise/);
     // Juste au-delà de la place libre réelle du disque d'essai (sous la borne) : refus de la copie ; le contrôle seul passe.
     const free = Number(statfsSync(desk).bavail) * Number(statfsSync(desk).bsize);
+    // D-373 (poste de rémis, 318 Go libres) : au-delà de la borne de taille (256 Go), c'est elle qui refuse ; le cas de la
+    // place insuffisante ne peut être posé que sur un disque qui a moins de place libre que la borne.
+    if (free + 1024 ** 3 > BACKUP_MAX_TOTAL_BYTES) context.skip('place libre du disque d’essai au-delà de la borne de 256 Go : cas « Espace disque insuffisant » non posable ici (borne vérifiée ci-dessus)');
     const tight = join(desk, 'trop-grand.zip');
     forge(free + 1024 ** 3, tight);
     expect((await failure(callB('backup.verifyProjectDossier', { path: tight, output: 'directory', destination: out }))).message).toMatch(/Espace disque insuffisant/);

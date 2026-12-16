@@ -532,8 +532,9 @@ export function ItemEditor({
               ))}
             </div>
           )}
+          {/* D-373 : focus initial dans le titre (data-autofocus), même quand le lien d'aide des champs (risques, budget) le précède. */}
           <FormField label={type.titleLabel ?? 'Titre'} htmlFor="item-title" required error={issues.get('title')}>
-            <input id="item-title" value={currentTitle} onChange={(e) => setTitle(e.target.value)} maxLength={500} required />
+            <input id="item-title" value={currentTitle} onChange={(e) => setTitle(e.target.value)} maxLength={500} required data-autofocus />
           </FormField>
           {method.definition.phases.length > 0 && (
             <FormField label="Étape" htmlFor="item-phase" hint={`${target.mode === 'create' ? 'Par défaut : l’étape en cours du projet. ' : ''}${PHASE_FIELD_HINT}`}>
