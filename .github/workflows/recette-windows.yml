@@ -149,7 +149,8 @@ jobs:
     name: Composant OneNote WebAssembly pour les essais Windows (préparé sous Ubuntu)
     needs: demande
     # Même autorisation que les tâches Windows : rien ne tourne si la demande n'est pas autorisée.
-    if: ${{ needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'tests' || needs.demande.outputs.etendue == 'tout') }}
+    # Recette du 2026-12-16 : aussi pour l'installateur, qui livre ce lecteur depuis D-341 (contrôle du paquet).
+    if: ${{ needs.demande.outputs.autorise == 'true' && needs.demande.outputs.etendue != 'e2e-sources' }}
     # D-227 (point 3) : le module wasm32-unknown-unknown est le même pour toutes les plates-formes ; il est construit ici,
     # sur un ouvrier Ubuntu (minute comptée simple, une minute Windows compte double), puis transmis aux parts Windows.
     # Il n'entre PAS dans l'installateur (étape W3d, non faite) : le lecteur reste inactif dans le produit sous Windows.
@@ -614,7 +615,7 @@ jobs:
 
   installateur:
     name: Installateur, installation silencieuse et parcours sur l'application installée
-    needs: demande
+    needs: [demande, composant-one]
     if: ${{ needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'installateur' || needs.demande.outputs.etendue == 'tout') }}
     runs-on: windows-2022
     # D-226 : même suite que les sources (668 parcours, un seul ouvrier), après construction et installation.
@@ -687,6 +688,27 @@ jobs:
           if ($LASTEXITCODE -eq 0) { exit 0 }
           Write-Host '[recette] Hugging Face en échec : archive officielle GitHub'
           node scripts/fetch-local-stt.mjs
+          exit $LASTEXITCODE
+      # D-341 : l'installateur livre Java réduit, les lecteurs Access et .mpp, LibreOffice (case de l'installation) et le
+      # lecteur OneNote WebAssembly ; le contrôle du paquet refuse un installateur où l'un manque (run 49798645356).
+      - name: Format components delivered by the installer (Java, Access, .mpp, LibreOffice ; pinned SHA-256)
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          node scripts/prepare-composants.mjs
+          exit $LASTEXITCODE
+      - name: OneNote component (WebAssembly from the Ubuntu job)
+        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
+        with:
+          key: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
+          path: build/one/win32-x64
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - name: OneNote component check (pinned SHA-256 of the manifest and of the module)
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          node scripts/windows/verifier-composant-one.mjs build/one/win32-x64 $env:ONE_WASM_MANIFEST_SHA256 $env:ONE_WASM_MODULE_SHA256
           exit $LASTEXITCODE
       - name: Build the NSIS installer (not uploaded, never signed)
         timeout-minutes: 30

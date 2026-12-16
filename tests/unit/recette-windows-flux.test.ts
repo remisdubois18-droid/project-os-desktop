@@ -227,12 +227,14 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
 });
 
 const PORTE_TESTS = "needs.demande.outputs.autorise == 'true' && (needs.demande.outputs.etendue == 'tests' || needs.demande.outputs.etendue == 'tout')";
+// Recette du 2026-12-16 : le composant OneNote sert aussi l'installateur, qui le livre depuis D-341.
+const PORTE_COMPOSANT_ONE = "needs.demande.outputs.autorise == 'true' && needs.demande.outputs.etendue != 'e2e-sources'";
 
 describe('tâches : composant OneNote, parts, LibreOffice', () => {
   it('composant-one : Ubuntu, même autorisation que les tests, révision vérifiée, outils du dépôt, cache propre au lancement', () => {
     const bloc = tache('composant-one');
     expect(bloc).toContain('runs-on: ubuntu-latest');
-    expect(bloc).toContain(`if: \${{ ${PORTE_TESTS} }}`);
+    expect(bloc).toContain(`if: \${{ ${PORTE_COMPOSANT_ONE} }}`);
     expect(bloc).toMatch(/timeout-minutes: \d+/);
     expect(bloc).toContain('ref: ${{ github.sha }}');
     expect(bloc).toContain('persist-credentials: false');
@@ -476,8 +478,9 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     expect(verification).toContain("if ($code -eq 0) { 'PROJECT_OS_REQUIRE_ONE_WASM=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }");
     expect(verification.indexOf('PROJECT_OS_REQUIRE_ONE_WASM=1')).toBeGreaterThan(verification.indexOf("Remove-Item -LiteralPath 'build/one/win32-x64'"));
     expect(FLUX.match(/PROJECT_OS_REQUIRE_ONE_WASM=1' \| Out-File/g)).toHaveLength(1);
-    // Le composant n'entre pas dans l'installateur (W3d) : ni téléchargé par la tâche « installateur », ni par les parcours.
-    expect(tache('installateur')).not.toContain('composant-one');
+    // D-341 : le composant entre dans l'installateur (relu puis vérifié par ses empreintes avant la construction) ; les
+    // parcours sur les sources ne le reçoivent pas.
+    expect(etape('installateur', 'OneNote component check')).toContain('node scripts/windows/verifier-composant-one.mjs build/one/win32-x64 $env:ONE_WASM_MANIFEST_SHA256 $env:ONE_WASM_MODULE_SHA256');
     expect(tache('e2e-sources')).not.toContain('composant-one');
   });
 
