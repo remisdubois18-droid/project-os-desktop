@@ -25,11 +25,11 @@
  * peut lire la clé. Limite écrite (D-315).
  */
 import { createCipheriv, createDecipheriv, randomBytes, randomUUID, scryptSync } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { PosError } from '../../core/contracts/errors';
-import { DB_KEY_BYTES } from '../db/sqlite';
+import { DB_KEY_BYTES, isPlainDatabaseHeader } from '../db/sqlite';
 import { hardenFile } from '../util/acl';
 import { writeFileAtomic, writePrivateFileDurable } from '../util/files';
 
@@ -37,8 +37,19 @@ import { writeFileAtomic, writePrivateFileDurable } from '../util/files';
 export const KEY_FILE = 'project-os-key.json';
 export const KEY_FORMAT = 'project-os/workspace-key' as const;
 export const KEY_FORMAT_VERSION = 1;
+/**
+ * Fichier de clé d'une conversion en cours (SEC-N02) : écrit avant le chiffrement de la base d'un espace antérieur, renommé
+ * en `project-os-key.json` juste après. Un fichier de clé définitif à côté d'une base en clair ne peut donc venir que d'une
+ * base remplacée : refusé.
+ */
+export const PENDING_KEY_FILE = `${KEY_FILE}.conversion`;
 /** Fichier des clés des espaces gardées sur ce poste, dans les réglages du poste. */
 export const STATION_KEYS_FILE = 'workspace-keys.json';
+/**
+ * Espaces que ce poste a déjà ouverts chiffrés (SEC-N02), dans les réglages du poste : identifiant de l'espace → date.
+ * Ne contient ni clé ni nom : seulement de quoi refuser, pour ces espaces, une base en clair ou un fichier de clé retiré.
+ */
+export const STATION_PROTECTED_FILE = 'protected-workspaces.json';
 /** Longueur minimale du mot de passe de l'espace (même règle que les sauvegardes et le coffre). */
 export const WORKSPACE_PASSWORD_MIN = 8;
 const SCRYPT = { N: 2 ** 17, r: 8, p: 1 } as const;
@@ -160,14 +171,38 @@ export function parseKeyFile(raw: Uint8Array, where: string): WorkspaceKeyFile {
 }
 
 /** Écrit le fichier de clé dans le dossier de l'espace (atomique ; ACL Windows héritée du dossier durci). */
-export function writeKeyFile(directory: string, file: WorkspaceKeyFile): void {
-  writeFileAtomic(join(directory, KEY_FILE), JSON.stringify(file, null, 2), { failure: 'Le fichier de clé de l’espace n’a pas pu être écrit.' });
+export function writeKeyFile(directory: string, file: WorkspaceKeyFile, name: string = KEY_FILE): void {
+  writeFileAtomic(join(directory, name), JSON.stringify(file, null, 2), { failure: 'Le fichier de clé de l’espace n’a pas pu être écrit.' });
+}
+
+/** Fichier de clé d'une conversion interrompue (`PENDING_KEY_FILE`) ; `null` s'il est absent. */
+export function readPendingKeyFile(directory: string): WorkspaceKeyFile | null {
+  const path = join(directory, PENDING_KEY_FILE);
+  if (!existsSync(path)) return null;
+  return parseKeyFile(readFileSync(path), directory);
 }
 
 /* ------------------------------------------------------------------ clés gardées sur le poste */
 
 /** Protection des clés gardées sur ce poste : chiffrement du système, ou aucune (poste sans trousseau). */
 export type KeyProtection = 'os' | 'none';
+
+/** Bornes des entrées de `protected-workspaces.json` : une entrée plus longue n'est pas inscrite (jamais un fichier illisible ensuite). */
+const PROTECTED_ID_MAX = 256;
+const PROTECTED_DIR_MAX = 4096;
+const ProtectedFileSchema = z.strictObject({
+  version: z.literal(1),
+  /** Identifiant de l'espace (manifeste) → date de la première ouverture chiffrée. */
+  workspaces: z.record(z.string().min(1).max(PROTECTED_ID_MAX), z.string().max(64)),
+  /** Dossier de l'espace (chemin complet, en minuscules sous Windows) → date : tient même si le manifeste est réécrit. */
+  directories: z.record(z.string().min(1).max(PROTECTED_DIR_MAX), z.string().max(64)),
+});
+
+/** Clé de dossier comparable : chemin complet, sans distinction de casse sous Windows (comme le système de fichiers). */
+function directoryKey(directory: string): string {
+  const full = resolve(directory);
+  return process.platform === 'win32' ? full.toLowerCase() : full;
+}
 
 const StationEntrySchema = z.strictObject({ protection: z.enum(['os', 'none']), value: z.string().max(4096) });
 const StationFileSchema = z.strictObject({ version: z.literal(1), keys: z.record(z.string().regex(/^[0-9a-f-]{36}$/), StationEntrySchema) });
@@ -180,6 +215,9 @@ export interface StationKey {
   remembered: boolean;
 }
 
+const unreadableProtected = (file: string) =>
+  new PosError('INTERNAL', 'La liste des espaces protégés de ce poste (protected-workspaces.json) est illisible ou d’une version inconnue : elle n’a pas été modifiée.', { file });
+
 const unreadableStation = (file: string) =>
   new PosError('INTERNAL', 'Le fichier des clés des espaces de ce poste est illisible ou d’une version inconnue : il n’a pas été modifié.', { file });
 
@@ -191,6 +229,8 @@ const unreadableStation = (file: string) =>
  */
 export class StationKeyStore {
   readonly file: string;
+  /** Espaces déjà ouverts chiffrés sur ce poste (`STATION_PROTECTED_FILE`, SEC-N02). */
+  readonly protectedFile: string;
   /**
    * Clés tenues en mémoire seulement (D-315, choix du propriétaire du 2026-12-14 : case « Se souvenir sur ce poste »
    * décochée par défaut) : la clé ouverte par le mot de passe sert le temps que l'espace reste ouvert, puis est oubliée
@@ -203,6 +243,71 @@ export class StationKeyStore {
     private readonly cipher: KeyCipher | null,
   ) {
     this.file = join(settingsDir, STATION_KEYS_FILE);
+    this.protectedFile = join(settingsDir, STATION_PROTECTED_FILE);
+  }
+
+  private loadProtected(): z.infer<typeof ProtectedFileSchema> {
+    if (!existsSync(this.protectedFile)) return { version: 1, workspaces: {}, directories: {} };
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(readFileSync(this.protectedFile, 'utf8'));
+    } catch {
+      throw unreadableProtected(this.protectedFile);
+    }
+    const r = ProtectedFileSchema.safeParse(parsed);
+    // Jamais lu comme vide : ce serait oublier quels espaces doivent refuser une base en clair.
+    if (!r.success) throw unreadableProtected(this.protectedFile);
+    return r.data;
+  }
+
+  /**
+   * Vrai si ce poste a déjà ouvert (ou créé) chiffré l'espace d'identifiant `workspaceId`, ou un espace dans le dossier
+   * `directory` (SEC-N02) : une base en clair y est alors refusée au lieu d'être prise pour un espace antérieur au
+   * chiffrement. Le dossier compte aussi : le manifeste, en clair, peut être réécrit avec un autre identifiant.
+   * Fichier illisible : vrai (prudence ; seule une base en clair pose la question).
+   */
+  knownProtected(workspaceId: string, directory: string): boolean {
+    let data: z.infer<typeof ProtectedFileSchema>;
+    try {
+      data = this.loadProtected();
+    } catch {
+      return true;
+    }
+    return Object.hasOwn(data.workspaces, workspaceId) || Object.hasOwn(data.directories, directoryKey(directory));
+  }
+
+  /**
+   * Inscrit l'espace `workspaceId` du dossier `directory` comme chiffré sur ce poste (sans rien écrire s'il l'est déjà).
+   * Lève si le fichier est illisible ou ne peut être écrit : l'appelant décide (l'ouverture ne s'arrête pas pour lui).
+   */
+  markProtected(workspaceId: string, directory: string, now: string): void {
+    const data = this.loadProtected();
+    const dir = directoryKey(directory);
+    const id = workspaceId.length <= PROTECTED_ID_MAX ? workspaceId : null;
+    const d = dir.length <= PROTECTED_DIR_MAX ? dir : null;
+    if ((id === null || Object.hasOwn(data.workspaces, id)) && (d === null || Object.hasOwn(data.directories, d))) return;
+    if (id !== null && !Object.hasOwn(data.workspaces, id)) data.workspaces[id] = now;
+    if (d !== null && !Object.hasOwn(data.directories, d)) data.directories[d] = now;
+    this.writeProtected(data);
+  }
+
+  /**
+   * Retire l'inscription de l'espace `workspaceId` et du dossier `directory` : seulement après la restauration, demandée par
+   * la personne, d'une sauvegarde antérieure au chiffrement (base en clair), qu'elle protégera ensuite par un mot de passe.
+   */
+  forgetProtected(workspaceId: string, directory: string): void {
+    const data = this.loadProtected();
+    const dir = directoryKey(directory);
+    if (!Object.hasOwn(data.workspaces, workspaceId) && !Object.hasOwn(data.directories, dir)) return;
+    delete data.workspaces[workspaceId];
+    delete data.directories[dir];
+    this.writeProtected(data);
+  }
+
+  private writeProtected(data: z.infer<typeof ProtectedFileSchema>): void {
+    mkdirSync(dirname(this.protectedFile), { recursive: true });
+    writePrivateFileDurable(this.protectedFile, JSON.stringify(data, null, 2));
+    hardenFile(this.protectedFile);
   }
 
   /** Protection appliquée aux clés écrites maintenant sur ce poste. */
@@ -367,4 +472,22 @@ export function stationKeyOf(store: StationKeyStore, directory: string): { keyId
   const file = readKeyFile(directory);
   const kept = file ? store.get(file.keyId) : null;
   return file && kept ? { keyId: file.keyId, key: kept.key } : null;
+}
+
+/** Vrai si la base `path` existe et est en clair (espace créé avant le chiffrement, ou base remplacée). */
+export function plainDatabase(path: string): boolean {
+  // Pas un fichier ordinaire lisible (absent, dossier, accès refusé) : l'ouverture par SQLite dira pourquoi, expliqué (EC-60).
+  let fd: number;
+  try {
+    if (!statSync(path).isFile()) return false;
+    fd = openSync(path, 'r');
+  } catch {
+    return false;
+  }
+  try {
+    const head = Buffer.alloc(16);
+    return readSync(fd, head, 0, 16, 0) === 16 && isPlainDatabaseHeader(head);
+  } finally {
+    closeSync(fd);
+  }
 }

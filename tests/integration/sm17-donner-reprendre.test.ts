@@ -78,7 +78,7 @@ describe('SM-17 — migration core.0016 : colonne facultative, à sens unique, r
     const app = env.makeApp();
     const dir = join(env.root, 'restaure');
     await app.call('backup.restore', { path: join(DOSSIER, NOM_ARCHIVE), directory: dir });
-    await app.call('workspace.open', { directory: dir });
+    await app.call('workspace.open', { directory: dir, protectWithPassword: 'mot-de-passe-essai', rememberOnStation: true });
     const db = app.requireSession().db;
     expect(db.all<{ id: string }>('SELECT id FROM _migrations').some((m) => m.id === 'core.0016_item_method_element')).toBe(true);
     expect(db.all<{ name: string }>('PRAGMA table_info(items)').map((c) => c.name)).toContain('method_element');
@@ -96,7 +96,7 @@ describe('SM-17 — migration core.0016 : colonne facultative, à sens unique, r
     const ancien = env.makeApp({ settingsDir: join(env.root, 'reglages-ancien'), defaultWorkspacesDir: join(env.root, 'espaces'), defaultUserName: 'Ancien', modules: sansCette });
     const dir = join(env.root, 'ancien');
     await ancien.call('backup.restore', { path: join(DOSSIER, NOM_ARCHIVE), directory: dir });
-    await ancien.call('workspace.open', { directory: dir });
+    await ancien.call('workspace.open', { directory: dir, protectWithPassword: 'mot-de-passe-essai', rememberOnStation: true });
     expect(ancien.requireSession().db.all<{ id: string }>('SELECT id FROM _migrations').some((m) => m.id.startsWith('core.0016_'))).toBe(false);
     await recognizes(ancien, fichier).catch(() => undefined);
     const err = await call(ancien, 'projectfile.inspect', { filePath: fichier }).then(() => null, (e) => e as Json);

@@ -10,3 +10,5 @@ export function fileSha256(path: string): Promise<string>;
 export function tarContentDigest(path: string): Promise<string>;
 export function index(): string;
 export function checkSourcesTierces(dir: string, options?: { required?: ReadonlyArray<{ path: string; sha256?: string; contentSha256?: string }>; expectedIndex?: string | null }): Promise<string[]>;
+export const ELECTRON_VERSION: string;
+export const CHROMIUM_VERSION: string;
