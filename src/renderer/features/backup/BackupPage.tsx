@@ -1,5 +1,5 @@
 /** Écran « Sauvegarde et restauration » (UC-03) : sauvegarder, vérifier, restaurer, exporter. */
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
 import { call, callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -11,6 +11,9 @@ import { ProjectDossierOpenCard } from './ProjectDossierOpen';
 import { DocumentsReplayCard } from './RestoreDiagnostic';
 import { passwordOk } from './password';
 import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, missingBackupActionsText, useBackupAccess, useBackupProgress, useMarkBackupPageShown, useScheduleAccess } from './common';
+import { BACKUP_ANCHORS } from './ReminderBanner';
+import { useAnchorFocus } from '../../components/anchor-focus';
+import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import './backup.css';
 
 type Result =
@@ -176,7 +179,7 @@ export function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRu
     });
 
   return (
-    <section className="card backup-schedule" aria-labelledby="backup-schedule-title" data-testid="backup-schedule">
+    <section className="card backup-schedule" aria-labelledby="backup-schedule-title" data-testid="backup-schedule" data-anchor={BACKUP_ANCHORS.schedule}>
       <h2 id="backup-schedule-title">Sauvegarde programmée</h2>
       <p className="muted small">
         Une copie chiffrée de l’espace est écrite d’elle-même dans le dossier choisi (clé USB, disque externe), tant que l’application est ouverte. Le réglage et le mot de passe restent
@@ -444,6 +447,10 @@ export function BackupPage() {
   const progress = useBackupProgress(true);
   // La barre de tête d'un passage programmé se tait sur cet écran, qui a la sienne (§ 4.A 6).
   useMarkBackupPageShown();
+  // D-371 : arrivée depuis le rappel de sauvegarde (« Sauvegarder maintenant », « Programmer ») sur la carte demandée.
+  const nav = useContext(NavigationContext);
+  const anchor = nav ? sectionAnchorOf(nav.route, 'backup') : null;
+  useAnchorFocus(anchor, canSave.known && schedule.known, nav?.route);
   const running = !!busy || !!progress;
 
 
@@ -591,7 +598,7 @@ export function BackupPage() {
 
       <div className="backup-grid">
         {canSave.allowed && (
-          <section className="card backup-card" aria-labelledby="backup-save">
+          <section className="card backup-card" aria-labelledby="backup-save" data-anchor={BACKUP_ANCHORS.save}>
             <h2 id="backup-save">Sauvegarder cet espace</h2>
             <p className="muted">Instantané cohérent de toutes les données, relu et vérifié avant d’être enregistré — toujours chiffré.</p>
             <p className="muted small">
