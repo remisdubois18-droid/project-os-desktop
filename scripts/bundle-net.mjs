@@ -8,7 +8,7 @@
 import { realpathSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
 import { LAYER_EXTERNAL, SCOPED_EXTERNAL } from './dependency-scopes.mjs';
-import { isPermissive, packageDirOfPath, packageOfPath } from './licences-lib.mjs';
+import { licenceAcceptee, packageDirOfPath, packageOfPath } from './licences-lib.mjs';
 
 /**
  * @param {Map<string, {name: string, version: string, license: string, dir: string}>} shipped fermeture, par dossier réel
@@ -24,7 +24,7 @@ export function createBundleNet(shipped, { srcRoot = resolve('src'), realpath = 
     const dir = realpath(packageDirOfPath(abs));
     const entry = shipped.get(dir);
     if (!entry) problems.add(`paquet regroupé hors des composants distribués (scripts/licences-lib.mjs) : ${name} (${relative('.', dir)})`);
-    else if (!isPermissive(entry.license)) problems.add(`paquet regroupé sans licence permissive : ${name} — ${entry.license}`);
+    else if (!licenceAcceptee(name, entry.license)) problems.add(`paquet regroupé sans licence permissive : ${name} — ${entry.license}`);
     else bundled.set(dir, entry);
     if (!importer) return;
     const from = relative(srcRoot, resolve(importer.split('?')[0]));
