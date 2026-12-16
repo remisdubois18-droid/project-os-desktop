@@ -8,7 +8,10 @@
  */
 import { useState } from 'react';
 import etats from '../../../../docs/guide/etats.md?raw';
+import nouveautes from '../../../../docs/guide/NOUVEAUTES.md?raw';
+import { buildLine } from '../../../core/domain/app-build';
 import { ApiError, call, callFor, toApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
 import { decisionFor } from '../../components/permissions';
 import { Button, ErrorBanner, Tabs } from '../../components/ui';
 import { plural } from '../../components/text';
@@ -16,7 +19,7 @@ import { Markdown } from './markdown';
 import { FieldsHelp } from '../projects/fields-help';
 import { FunctionsHelp, panelFor } from './functions-help';
 
-type Panel = 'start' | 'fonctions' | 'champs' | 'etats';
+type Panel = 'start' | 'fonctions' | 'champs' | 'etats' | 'nouveautes';
 
 /** `from` : clé de l'entrée du menu d'où l'on vient ; une rubrique qui correspond à une fonction principale ouvre cet onglet. */
 export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: string | null }) {
@@ -71,6 +74,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
           { key: 'fonctions', label: 'Les fonctions principales' },
           { key: 'champs', label: 'Comprendre les champs' },
           { key: 'etats', label: 'État de vérification' },
+          { key: 'nouveautes', label: 'Nouveautés' },
         ]}
       >
         {panel === 'start' && (
@@ -102,7 +106,23 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
             <Markdown source={etats} />
           </section>
         )}
+        {panel === 'nouveautes' && <ReleaseNotes />}
       </Tabs>
     </div>
+  );
+}
+
+/** OPS-N01 (audit du 2026-12-16, chantier B8) : version installée, construction d'où elle vient, puis `docs/guide/NOUVEAUTES.md`. */
+function ReleaseNotes() {
+  const info = useQuery(() => call('app.info'), []);
+  return (
+    <section className="help-nouveautes" data-testid="help-nouveautes">
+      {info.data && (
+        <p data-testid="help-version">
+          Version installée : <strong>{info.data.version}</strong>. {buildLine(info.data.build)}
+        </p>
+      )}
+      <Markdown source={nouveautes} />
+    </section>
   );
 }
