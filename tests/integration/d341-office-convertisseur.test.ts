@@ -84,6 +84,9 @@ describe('détection et choix du format (fonctions pures)', () => {
     expect(OFFICE_SCRIPT).toContain('$app.Documents.Open($in, $false, $true, $false,');
     expect(OFFICE_SCRIPT).toContain('$app.Workbooks.Open($in, 0, $true,');
     expect(OFFICE_SCRIPT).toContain('$app.Presentations.Open($in, -1, 0, 0)');
+    // D-373 : PowerPoint, second essai en PDF par ExportAsFixedFormat (type 2) si SaveAs échoue, les deux motifs rendus.
+    expect(OFFICE_SCRIPT).toContain('try { $doc.SaveAs($out, $code) } catch {');
+    expect(OFFICE_SCRIPT).toContain("try { $doc.ExportAsFixedFormat($out, 2) } catch { throw ('SaveAs : ' + $first + ' ; ExportAsFixedFormat : ' + $_.Exception.Message) }");
     // Seule l'application lancée par la conversion (nouveau processus de la session Windows de la personne) est fermée,
     // et seulement si aucun document n'y est ouvert, en cas de réussite comme d'échec ; ses réglages sont remis.
     expect(OFFICE_SCRIPT).toContain('Where-Object { $_.SessionId -eq $session }');
@@ -155,10 +158,19 @@ describe('formats:pptx:preview et formats:docx:preview par Microsoft Office du p
   });
 
   it('échec d’Office (document protégé) : phrase pour la personne, cause gardée, rien de gardé', async () => {
+    // D-373 : motif tel que PowerShell rend une erreur COM (parenthèses imbriquées) : dit en entier à la personne.
+    process.env.FAKE_OFFICE_FAIL = 'Exception calling "SaveAs" with "2" argument(s): "PowerPoint (x)" (Exception from HRESULT: 0x80004005 (E_FAIL))';
+    {
+      const doc = await importPath(resolve('tests/fixtures/formats/texte/note.docx'), 'com.docx');
+      const e = await rejects(app.call('documents.viewVersion', { documentId: doc.item.id }), 'VALIDATION');
+      expect(e.message).toContain('(motif donné : Exception calling "SaveAs" with "2" argument(s): "PowerPoint (x)" (Exception from HRESULT: 0x80004005 (E_FAIL)))');
+    }
     process.env.FAKE_OFFICE_FAIL = 'Le mot de passe est incorrect.';
     const doc = await importPath(resolve('tests/fixtures/formats/texte/note.docx'), 'protege.docx');
     const e = await rejects(app.call('documents.viewVersion', { documentId: doc.item.id }), 'VALIDATION');
     expect(e.message).toMatch(/Microsoft Office n’a pas réussi à convertir ce fichier/);
+    // D-373 : le motif donné par l'application est dit à la personne (diagnostic d'un refus vu sur un poste).
+    expect(e.message).toContain('(motif donné : Le mot de passe est incorrect.)');
     expect(JSON.stringify(e.details)).toContain('Le mot de passe est incorrect.');
   });
 
