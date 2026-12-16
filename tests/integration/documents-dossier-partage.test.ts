@@ -173,11 +173,14 @@ describe('dossier injoignable', () => {
     expect(again.version.absolutePath.startsWith(shared)).toBe(true);
   });
 
-  it('sans réglage, un fichier de document manquant dans l’espace empêche toujours l’ouverture', async () => {
+  it('sans réglage, un fichier de document manquant dans l’espace : l’espace s’ouvre et le nomme dans « Fichiers à vérifier » (D-372)', async () => {
     const g = await app.call('documents.generate', { projectId, templateId, title: 'Local' });
     await app.call('workspace.close', {});
     rmSync(g.version.absolutePath);
-    expect(await codeOf(app.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir }))).toMatch(/^WORKSPACE_INVALID: .*absent/);
+    expect(await codeOf(app.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir }))).toBe('OK');
+    const toCheck = await app.call('backup.filesToCheck');
+    expect(toCheck).toHaveLength(1);
+    expect(toCheck[0]).toMatchObject({ problem: 'missing', title: 'Local' });
   });
 });
 
