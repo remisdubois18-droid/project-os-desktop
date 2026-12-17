@@ -356,7 +356,24 @@ const libres: CasCorpus[] = [
   { id: 'libre-16', texte: 'nathalie.chevalier et Mathieu G. en copie.', connus: LISTE, attendus: [['personne', 'Mathieu']] },
 ];
 
-export const CORPUS: readonly CasCorpus[] = [...noms, ...courriels, ...telephones, ...ibans, ...montants, ...adresses, ...civilites, ...reprises, ...comptesRendus, ...libres];
+/**
+ * Identifiants d'une personne (SEC-N14, D-378) : numéro de sécurité sociale, plaque, numéro de poste, date de naissance
+ * annoncée. Formes écrites à la main, dont celles relevées par la sonde de l'audit du 16/12.
+ */
+const identifiants: CasCorpus[] = [
+  { id: 'id-nir-1', texte: 'Numéro de sécurité sociale de l’agent : 1 85 05 78 006 084 36.', connus: LISTE, attendus: [['identifiant', '1 85 05 78 006 084 36']] },
+  { id: 'id-nir-2', texte: 'NIR 2 85 03 03 185 123 45, matricule interne à part.', connus: LISTE, attendus: [['identifiant', '2 85 03 03 185 123 45']] },
+  { id: 'id-nir-3', texte: 'nir=185052A00608436 (Corse)', connus: LISTE, attendus: [['identifiant', '185052A00608436']] },
+  { id: 'id-nir-4', texte: 'Sécu : 2.91.11.75.123.456', connus: LISTE, attendus: [['identifiant', '2.91.11.75.123.456']] },
+  { id: 'id-plaque-1', texte: 'Véhicule de service AB-123-CD au garage, la DZ 456 FG reste disponible.', connus: LISTE, attendus: [['identifiant', 'AB-123-CD'], ['identifiant', 'DZ 456 FG']] },
+  { id: 'id-poste-1', texte: 'Joindre la DSI au poste 4512 ou au poste n° 312.', connus: LISTE, attendus: [['identifiant', 'poste 4512'], ['identifiant', 'poste n° 312']] },
+  { id: 'id-naissance-1', texte: 'Agent né le 14/03/1985, en poste depuis 2010.', connus: LISTE, attendus: [['identifiant', '14/03/1985']] },
+  { id: 'id-naissance-2', texte: 'Date de naissance : 1985-03-14 ; née le 2 juin 1990 pour sa collègue.', connus: LISTE, attendus: [['identifiant', '1985-03-14'], ['identifiant', '2 juin 1990']] },
+  { id: 'id-naissance-4', texte: 'Agente née le 12.03.1985 à Moulins.', connus: LISTE, attendus: [['identifiant', '12.03.1985']] },
+  { id: 'id-naissance-3', texte: 'DDN 03/07/1979 (à vérifier).', connus: LISTE, attendus: [['identifiant', '03/07/1979']] },
+];
+
+export const CORPUS: readonly CasCorpus[] = [...noms, ...courriels, ...telephones, ...ibans, ...montants, ...adresses, ...civilites, ...reprises, ...comptesRendus, ...libres, ...identifiants];
 
 /** Hors de portée des motifs : mesuré et publié, sans seuil (un modèle de reconnaissance des noms le traiterait). */
 export const HORS_PORTEE: readonly CasCorpus[] = [
@@ -366,7 +383,6 @@ export const HORS_PORTEE: readonly CasCorpus[] = [
   { id: 'hp-court-2', texte: 'Léa reprend le dossier.', connus: LISTE, attendus: [['personne', 'Léa']] },
   { id: 'hp-faute', texte: 'Sophie Bernadr a relu le cahier des charges.', connus: LISTE, attendus: [['personne', 'Bernadr']] },
   { id: 'hp-surnom', texte: 'JP a fait le point avec l’éditeur.', connus: LISTE, attendus: [['personne', 'JP']] },
-  { id: 'hp-nir', texte: 'Numéro de sécurité sociale de l’agent : 1 85 05 78 006 084 36.', connus: LISTE, attendus: [['identifiant', '1 85 05 78 006 084 36']] },
   { id: 'hp-inconnu-3', texte: 'Échange avec Florian du service juridique.', connus: LISTE, attendus: [['personne', 'Florian']] },
 ];
 
@@ -386,6 +402,10 @@ export const NEUTRES: readonly string[] = [
   'Le serveur répond à l’adresse 192.168.1.10 depuis hier.',
   'Ticket GLPI 4521 clos après correction.',
   'Une martingale ne remplace pas un plan de charge.',
+  'Livraison prévue le 14/03/2027 ; le poste de travail du chef de projet sera remplacé.',
+  'Le marché 2026-045 couvre 12 postes et 3 licences ; référence AB-12-CD du devis.',
+  'Commande 1234567890 passée le 2026-11-02, facture 2025-118.',
+  'Le poste 2025 est budgété ; le poste budgétaire 6064 reste ouvert, version 1.12.2026 livrée.',
 ];
 
 /**
