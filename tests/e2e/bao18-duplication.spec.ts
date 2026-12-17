@@ -10,6 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
 import { rubrique } from './helpers/espaces';
+import { autresGestes } from './helpers/autres-gestes';
 
 interface Item {
   id: string;
@@ -45,6 +46,7 @@ test('dupliquer un projet par phases : types choisis, dates décalées, parent e
   const before = await footprint(page, projectId);
 
   await toProjects(page);
+  await autresGestes(page, 'Autres façons de créer');
   const entry = page.getByTestId('project-copy-open-dialog');
   await expect(entry).toHaveText('Dupliquer un projet…');
 

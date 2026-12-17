@@ -81,6 +81,8 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
   await shot(page, 'registre-decisions-01-projet');
 
   // Filtres : origine, issue, texte ; « Retirer les filtres ».
+  // Audit de simplicité (S4, D-450) : les filtres sont repliés sous « Filtrer ».
+  await page.locator('.decision-register-more > summary').first().click();
   await page.getByLabel('Origine').selectOption({ label: 'Visa de document' });
   await expect(table.locator('tbody tr')).toHaveCount(1);
   await page.getByLabel('Origine').selectOption({ label: 'Toutes' });
@@ -115,6 +117,8 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
   const all = page.locator('.decision-register-table');
   await expect(all.locator('tbody tr')).toHaveCount(4);
   await expect(all).toContainText('Garder l’ancien serveur six mois');
+  // Filtres repliés sous « Filtrer » (S4, D-450).
+  await page.locator('.decision-register-more > summary').first().click();
   await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Migration messagerie' });
   await expect(all.locator('tbody tr')).toHaveCount(1);
   await shot(page, 'registre-decisions-02-espace');

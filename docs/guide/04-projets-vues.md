@@ -829,7 +829,7 @@ pouvez ouvrir ce projet pour le compléter ou le supprimer (corbeille des projet
 carte et, si vous le demandez, jusqu’à 50 cartes d’exemple. Il ne part pas avec le fichier du projet. Il est dans la
 sauvegarde de l’espace et revient avec sa restauration. Garder un modèle n’écrit rien dans le projet ni dans son Journal.
 
-**Créer à partir d’un modèle ou d’un tableau.** Sur la page « Projets », « Créer à partir d’un modèle ou d’un tableau… » ouvre une
+**Créer à partir d’un modèle ou d’un tableau.** Sur la page « Projets », sous « Autres façons de créer », « Créer à partir d’un modèle ou d’un tableau… » ouvre une
 fenêtre : « Mes modèles » (les vôtres, avec « Archiver » ; « Archivés » replié, avec « Restaurer » — un modèle ne se supprime jamais),
 trois **modèles fournis** volontairement neutres (« Suivi simple » : À faire, En cours, Fait ; « Idées à trier » : Idées, À étudier,
 Retenues ; « Cinq jours » : Lundi à Vendredi), qu’on ne modifie pas et qu’on peut garder comme les siens, et le choix d’un tableau
@@ -950,7 +950,7 @@ l'application n'a pas été ouverte est donc manquée).
 
 ### Un tableau avec dates et responsable
 
-**Où.** Sur la page « Projets », le bouton **« Nouveau tableau »** (à côté de « Nouveau projet ») ouvre un champ : tapez un nom, puis
+**Où.** Sur la page « Projets », le bouton **« Nouveau tableau »** (sous **Autres façons de créer**, juste sous « Nouveau projet ») ouvre un champ : tapez un nom, puis
 Entrée. Un tableau **est** un projet de la méthode « Tableau libre » (dernière version, 1.2.0) : il apparaît dans « Projets » avec les
 autres, et il est créé **vide** (« Commencer avec À faire, En cours, Fait » est proposé sur le tableau). Un nom vide est refusé, un nom de
 plus de 200 signes aussi (il n'est jamais coupé). Échap ou « Annuler » ferme le champ.
@@ -1829,7 +1829,7 @@ retour.
 
 ## Dupliquer un projet
 
-Sur la page **Projets**, le bouton **Dupliquer un projet…** crée un projet neuf à partir d’un projet existant, de **la même méthode
+Sur la page **Projets**, sous **Autres façons de créer**, le bouton **Dupliquer un projet…** crée un projet neuf à partir d’un projet existant, de **la même méthode
 et de la même version**. Un projet **clos** ou **archivé** sert de **modèle** : choisissez-le dans la liste, il se duplique comme
 les autres (il n’y a pas de galerie de modèles de projet).
 
