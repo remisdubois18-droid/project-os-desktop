@@ -31,7 +31,7 @@ import { exportProjectDossier, verifyProjectDossier } from './project-dossier';
 import { DIAGNOSTIC_PHASE, replayDocumentsDiagnostic } from '../../workspace/shared-documents-diagnostic';
 import { DOSSIER_CHECK_PHASES, DOSSIER_PHASES, hasEncryptedExtension } from '../../../core/backup/dossier';
 import { ScheduleRunner, attachSchedule } from './schedule';
-import { filesToCheck, replaceDamagedFile } from './damaged-files';
+import { declareFileLost, explainBackupRefusal, filesToCheck, replaceDamagedFile } from './damaged-files';
 import { fileCheckProgress, verifyAllFiles } from '../../workspace/file-checks';
 import { documentsFolderOf } from '../../workspace/integrity';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
@@ -358,7 +358,9 @@ export const backupModule: BackendModule = {
           return info;
         }).catch((e: unknown) => {
           logBackupFailure(e, 'backup.create');
-          throw e;
+          // F2 (DATA-R01) : pièce absente, modifiée ou illisible nommée, avec la sortie (« Fichiers à vérifier »).
+          const session = ctx.app.currentSession;
+          throw session && !session.isClosed ? explainBackupRefusal(session.db, e) : e;
         }),
       'backup.inspect': (p) =>
         ops.run('inspect', 'Vérification de la sauvegarde', async (ctl) => {
@@ -566,6 +568,7 @@ export const backupModule: BackendModule = {
         const s = ctx.requireSession();
         return replaceDamagedFile(s, { path: p.path, from: p.from, source: resolve(p.source), ...(p.password !== undefined ? { password: p.password } : {}), resolveKey: resolveAutoKey(ctx) });
       },
+      'backup.declareFileLost': (p) => declareFileLost(ctx.requireSession(), p.path),
       'backup.reminderAnswer': (p) => schedule.answerReminder(p.answer),
 
       'backup.auditQuery': (p) => audit(ctx, ctx.requireSession()).query(p),

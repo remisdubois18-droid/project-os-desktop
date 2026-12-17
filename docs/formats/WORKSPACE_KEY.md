@@ -35,6 +35,11 @@ Chaque espace a une clé de données de 256 bits tirée au hasard à sa créatio
    sauvegarde) et permet de l'ouvrir sur un autre poste, ou après réinstallation de Windows, avec le mot de passe de
    l'espace.
 
+   **Copie de secours (D-385, DATA-N15)** : `project-os-key.copie.json`, même contenu, réécrite à chaque écriture du
+   fichier de clé et recréée à l'ouverture si elle manque ou diffère. Elle ne change rien à la sécurité (même clé, même
+   mot de passe) et ne voyage pas dans les sauvegardes (recréée à la première ouverture). Sa seule présence suffit, comme
+   celle du fichier, à faire refuser une base en clair (SEC-N02).
+
 ## Format de `project-os-key.json`
 
 ```json
@@ -64,6 +69,14 @@ Chaque espace a une clé de données de 256 bits tirée au hasard à sa créatio
 - `formatVersion` supérieure à celle connue : l'ouverture est refusée (`WORKSPACE_TOO_NEW`).
 
 ## Ouverture d'un espace
+
+Le fichier lu est `project-os-key.json`, sinon sa copie de secours s'il est absent ou abîmé ; le fichier est alors remis
+une fois l'espace ouvert (Journal `key_file_repaired`). Si **les deux** sont perdus ou abîmés, chaque clé gardée sur ce
+poste (ou tenue en mémoire) est essayée en lecture seule sur la base ; seule celle qui l'ouvre et y lit l'identifiant de
+l'espace est retenue. L'espace s'ouvre, le fichier de clé est recréé **sans mot de passe** (l'ancien ne peut plus être
+vérifié), inscrit au Journal (`key_file_recreated`) ; la personne en choisit un de nouveau dans le Coffre. Sans clé sur
+le poste : refus `WORKSPACE_INVALID` qui dit de remettre le fichier d'origine, d'ouvrir l'espace sur le poste qui garde sa
+clé, ou de restaurer une sauvegarde ; rien n'est écrit.
 
 Ordre de recherche de la clé :
 
@@ -112,7 +125,8 @@ temporaires de SQLite sont gardées en mémoire (`temp_store = MEMORY`) : aucun 
 
 ## Sauvegardes
 
-- Toute sauvegarde contient `project-os-key.json` (enveloppe par mot de passe seulement).
+- Toute sauvegarde contient `project-os-key.json` (enveloppe par mot de passe seulement) : le fichier, ou sa copie de
+  secours s'il est abîmé ; aucun exemplaire lisible : la sauvegarde est refusée (jamais une clé abîmée dans une archive).
 - Une sauvegarde chiffrée (`.posbackup`, format POSENC, mot de passe de la sauvegarde) contient aussi
   `project-os-dbkey.json` : la clé de données elle-même, protégée par le chiffrement de la sauvegarde. Elle se restaure
   ainsi sur n'importe quel poste avec le seul mot de passe de la sauvegarde. Cette entrée n'est jamais écrite sur le disque

@@ -31,8 +31,11 @@ import {
 import { WorkspaceSession, type Clock } from './session';
 import { checkNewStationFolder, folderHoldsDocument } from './station-folder';
 import {
+  KEY_COPY_FILE,
   KEY_FILE,
   PENDING_KEY_FILE,
+  keyFilePresent,
+  repairKeyFiles,
   sealKeyFile,
   keepWorkspaceKey,
   newWorkspaceKey,
@@ -44,7 +47,33 @@ import {
   workspacePasswordNeededError,
   writeKeyFile,
   type StationKeyStore,
+  type WorkspaceKeyFile,
 } from './keys';
+
+/**
+ * F2 (DATA-N15) : clé gardée sur ce poste qui ouvre la base `dbPath` de l'espace `workspaceId`. Chaque clé est essayée en
+ * lecture seule (rien n'est écrit dans une base ouverte avec une clé douteuse) ; une mauvaise clé échoue à la première
+ * lecture. Retenue seulement si la base lue porte l'identifiant de l'espace. `null` : aucune.
+ */
+function findStationKey(dbPath: string, workspaceId: string, keys: StationKeyStore): { keyId: string; key: Uint8Array } | null {
+  for (const candidate of keys.candidates()) {
+    let probe: SqliteDb | null = null;
+    try {
+      probe = new SqliteDb(dbPath, { readOnly: true, key: candidate.key });
+      const row = probe.get<{ value: string }>("SELECT value FROM workspace_meta WHERE key = 'id'");
+      if (row?.value === workspaceId) return candidate;
+    } catch {
+      /* clé d'un autre espace */
+    } finally {
+      try {
+        probe?.close();
+      } catch {
+        /* déjà fermée */
+      }
+    }
+  }
+  return null;
+}
 
 /** Étape d'une ouverture qui met l'espace à jour (EC-25). */
 export type OpeningStep = BeforeMigrateStep & { cancellable: boolean };
@@ -315,6 +344,8 @@ export class WorkspaceManager {
         if (manifestWritten) rmSync(paths.manifest, { force: true });
         rmSync(join(directory, KEY_FILE), { force: true });
         rmSync(join(directory, `${KEY_FILE}${TEMP_SUFFIX}`), { force: true });
+        rmSync(join(directory, KEY_COPY_FILE), { force: true });
+        rmSync(join(directory, `${KEY_COPY_FILE}${TEMP_SUFFIX}`), { force: true });
         // Marqueur de durcissement posé par cette tentative (CH-102) : il ferait échouer l'essai suivant
         // (« dossier pas vide ») — retiré comme tout ce que la tentative a laissé.
         rmSync(join(directory, ACL_MARKER_FILE), { force: true });
@@ -349,7 +380,7 @@ export class WorkspaceManager {
       // SEC-N02 : une base en clair n'est jamais prise pour celle d'un espace chiffré. Tri fait avant le verrou et le
       // durcissement du dossier : un refus n'écrit rien dans l'espace.
       if (plainDatabase(paths.db)) {
-        if (existsSync(join(directory, KEY_FILE)) || this.opts.keys.knownProtected(manifest.id, directory)) throw replacedDatabaseError(directory);
+        if (keyFilePresent(directory) || this.opts.keys.knownProtected(manifest.id, directory)) throw replacedDatabaseError(directory);
         if (opts.protectWithPassword === undefined) throw notProtectedError(directory);
         requireWorkspacePassword(opts.protectWithPassword);
       }
@@ -374,20 +405,49 @@ export class WorkspaceManager {
       // Clé de l'espace (D-315) : gardée sur ce poste, sinon ouverte par le mot de passe saisi, sinon refus
       // `WORKSPACE_KEY_NEEDED` (rien n'est modifié). Base en clair : déjà triée avant le verrou (SEC-N02, refus ou accord
       // demandé) ; ici seulement un espace antérieur dont la protection est acceptée.
-      let keyFile = readKeyFile(directory);
+      // Fichier de clé, sinon sa copie de secours (F2, DATA-N15) ; les deux abîmés : l'erreur est gardée pour le cas où ce poste
+      // ne retrouve pas la clé non plus.
+      let keyFile: WorkspaceKeyFile | null;
+      let unreadableKeyFile: unknown = null;
+      try {
+        keyFile = readKeyFile(directory);
+      } catch (e) {
+        if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID') throw e;
+        keyFile = null;
+        unreadableKeyFile = e;
+      }
       let pendingKey = false;
+      let recreatedKeyFile = false;
       let key: Uint8Array;
       let keepKey = false;
       if (!keyFile && !plainDatabase(paths.db)) {
         // Conversion interrompue entre le chiffrement de la base et le renommage de son fichier de clé : la clé est dans
         // le fichier de conversion ; il ne devient définitif qu'une fois la base ouverte avec elle.
-        keyFile = readPendingKeyFile(directory);
+        keyFile = unreadableKeyFile ? null : readPendingKeyFile(directory);
         pendingKey = keyFile !== null;
         if (!keyFile) {
-          throw new PosError('WORKSPACE_INVALID', 'Le fichier de clé de l’espace (project-os-key.json) est absent : sa base chiffrée ne peut pas être ouverte. Restaurez une sauvegarde de l’espace.', { directory });
+          // F2 (DATA-N15) : fichier de clé et copie perdus, mais ce poste garde peut-être la clé (« Se souvenir sur ce poste »,
+          // espace sans mot de passe). Chaque clé du poste est essayée en lecture seule sur la base ; seule celle qui l'ouvre
+          // ET y lit l'identifiant de cet espace est retenue. Le fichier de clé est recréé sans mot de passe une fois l'espace
+          // ouvert : la personne en choisit un de nouveau (Coffre à mots de passe), l'ancien n'étant plus vérifiable.
+          const found = findStationKey(paths.db, manifest.id, this.opts.keys);
+          if (!found) {
+            throw unreadableKeyFile ??
+              new PosError(
+                'WORKSPACE_INVALID',
+                'Le fichier de clé de l’espace (project-os-key.json) et sa copie de secours sont absents, et ce poste ne garde pas la clé de cet espace : sa base chiffrée ne peut pas être ouverte ici. Remettez le fichier d’origine dans le dossier de l’espace, ouvrez l’espace sur le poste qui garde sa clé, ou restaurez une sauvegarde de l’espace.',
+                { directory },
+              );
+          }
+          keyFile = sealKeyFile(found.key, null, this.now(), found.keyId);
+          recreatedKeyFile = true;
         }
       }
-      if (keyFile) {
+      if (recreatedKeyFile && keyFile) {
+        // Clé déjà sur ce poste ; tenue seulement en mémoire : écrite sur le poste, seul moyen de rouvrir un espace sans mot de passe.
+        key = this.opts.keys.get(keyFile.keyId)!.key;
+        keepKey = !this.opts.keys.remembered(keyFile.keyId);
+      } else if (keyFile) {
         const resolved = resolveWorkspaceKey(keyFile, this.opts.keys, directory, opts.password);
         key = resolved.key;
         keepKey = resolved.keep;
@@ -519,6 +579,32 @@ export class WorkspaceManager {
         } catch (e) {
           session.close();
           throw e;
+        }
+      }
+      // F2 (DATA-N15) : fichier de clé recréé, ou remis d'après sa copie de secours, et copie de secours tenue à jour. Écrits
+      // seulement une fois l'espace ouvert (un refus n'écrit rien). Jamais bloquant : un dossier en lecture seule laisse
+      // l'espace ouvert, l'écriture sera retentée à la prochaine ouverture.
+      if (keyFile) {
+        let rewritten: 'main' | 'copy' | null = null;
+        try {
+          rewritten = repairKeyFiles(directory, keyFile);
+        } catch {
+          rewritten = null;
+        }
+        if (recreatedKeyFile || rewritten === 'main') {
+          session.tx(() =>
+            session.record({
+              projectId: null,
+              entityKind: 'workspace',
+              entityId: session.info.id,
+              action: recreatedKeyFile ? 'key_file_recreated' : 'key_file_repaired',
+              data: {
+                summary: recreatedKeyFile
+                  ? 'Fichier de clé de l’espace et sa copie de secours perdus : espace ouvert par la clé gardée sur ce poste, fichier de clé recréé sans mot de passe (à choisir de nouveau)'
+                  : 'Fichier de clé de l’espace absent ou abîmé : remis d’après sa copie de secours',
+              },
+            }),
+          );
         }
       }
       if (encryptedNow) {

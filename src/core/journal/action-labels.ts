@@ -62,6 +62,10 @@ export const ACTION_LABELS: Record<string, string> = {
   lock_taken_over: 'Reprise de l’espace',
   // D-372 : pièce absente ou endommagée remplacée (« Fichiers à vérifier »), empreinte conforme.
   file_replaced: 'Pièce conservée remplacée',
+  // F2 (DATA-R01) : pièce sans aucune copie déclarée perdue ; fichier de clé de l'espace réparé ou recréé (DATA-N15).
+  file_declared_lost: 'Pièce conservée déclarée perdue',
+  key_file_repaired: 'Fichier de clé de l’espace réparé',
+  key_file_recreated: 'Fichier de clé de l’espace recréé',
   // Chiffrement de l'espace (D-315).
   encrypted: 'Chiffrement de l’espace',
   password_set: 'Mot de passe de l’espace choisi',
