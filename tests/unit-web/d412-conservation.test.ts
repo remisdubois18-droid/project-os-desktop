@@ -72,11 +72,17 @@ describe('après un effacement définitif : les sauvegardes', () => {
       'Aucune sauvegarde programmée n’est réglée pour cet espace sur ce poste.',
       'Les copies faites à la main restent telles quelles.',
     ]);
-    const s = { keep: 3, rhythm: 'daily' as const, running: true, before: 0, oldest: null, newest: null, replacedBy: null, outside: 0, listFull: false };
+    const s = { keep: 3, rhythm: 'daily' as const, running: true, before: 0, oldest: null, newest: null, replacedBy: null, outside: 0, unreachable: 0, listFull: false };
     expect(erasedCopiesSentences({ at, scheduled: s, beforeUpdate: none, lastManual: null })[1]).toBe('Aucune sauvegarde programmée faite avant cette date n’est encore dans le dossier des sauvegardes.');
   });
   it('hors rotation : à effacer à la main', () => {
-    const s = { keep: 1, rhythm: 'weekly' as const, running: true, before: 1, oldest: at, newest: at, replacedBy: null, outside: 1, listFull: false };
+    const s = { keep: 1, rhythm: 'weekly' as const, running: true, before: 1, oldest: at, newest: at, replacedBy: null, outside: 1, unreachable: 0, listFull: false };
     expect(erasedCopiesSentences({ at, scheduled: s, beforeUpdate: none, lastManual: null })[1]).toMatch(/^1 sauvegarde programmée en garde une copie \(du 17\/12\/2026\) : la rotation ne les effacera pas/);
+  });
+  it('dossier injoignable et lecture seule : dits à part, sans date', () => {
+    const s = { keep: 3, rhythm: 'daily' as const, running: true, before: 4, oldest: at, newest: at, replacedBy: '2026-12-19T11:00:00.000Z', outside: 1, unreachable: 2, listFull: false };
+    expect(erasedCopiesSentences({ at, scheduled: s, beforeUpdate: none, lastManual: null })[1]).toBe(
+      '4 sauvegardes programmées en gardent une copie (du 17/12/2026) : les sauvegardes automatiques seront remplacées d’ici le 19/12/2026 (garder les 3 dernières), si chaque sauvegarde programmée réussit d’ici là ; une d’elles ne sera pas effacée par la rotation (ancien dossier, mise à l’écart ou lecture seule) : effacez-la à la main si besoin ; 2 d’entre elles sont dans un dossier injoignable maintenant (clé débranchée ou dossier absent) : elles y sont peut-être encore, sans date de remplacement.',
+    );
   });
 });
