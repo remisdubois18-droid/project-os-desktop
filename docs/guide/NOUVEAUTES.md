@@ -8,6 +8,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Project OS a son icône (un « P » blanc sur fond bleu) dans le menu Démarrer, la barre des tâches et l’installateur ;
+  les propriétés du programme donnent son nom et sa version. Le guide explique l’alerte de Windows et comment vérifier
+  l’empreinte de l’installateur.
 - Écrans du quotidien plus directs : le tableau de bord commence par les retards, les blocages, le prochain jalon et
   les décisions attendues ; le planning s'ouvre sur aujourd'hui (bouton « Aujourd'hui ») ; le bouton de création suit la
   rubrique affichée (« + Risque » dans RAID…) et « Autre… » range les types par famille ; l'élément que vous venez de
