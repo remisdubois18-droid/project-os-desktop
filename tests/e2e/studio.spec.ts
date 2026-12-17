@@ -9,7 +9,7 @@ import { kanbanSansStatut, launch, sandbox, shot, choisirFichier } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function createWorkspace(page: Page, dir: string, name: string) {
   await page.getByLabel('Nom de l’espace').fill(name);
@@ -123,7 +123,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
 
   // 8. Créer un projet avec cette méthode, puis une action avec une charge.
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet personnalisé');
@@ -308,7 +308,7 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
 
   // 5. Utilisation dans un projet : le coût est calculé à l'enregistrement.
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode chiffrée/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet chiffré');

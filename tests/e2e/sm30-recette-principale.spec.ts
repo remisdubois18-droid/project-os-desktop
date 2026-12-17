@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -50,7 +50,7 @@ async function projetNomme(page: Page, nom: string): Promise<Json> {
 /** « Nouveau projet » : méthode (par son nom et sa version), nom, réponses aux questions de la méthode (par leur libellé). */
 async function creerProjet(page: Page, version: string, nom: string, reponses: Record<string, string>) {
   await ouvrirProjets(page);
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: /Méthode Atelier/ }).check();
   await dialog.getByRole('button', { name: 'Continuer' }).click();

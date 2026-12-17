@@ -11,7 +11,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 /** L'élément est visible et entièrement dans son conteneur (pas coupé par une ellipse). */
 async function expectInside(inner: Locator, outer: Locator): Promise<void> {
@@ -36,7 +36,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // R4 : la méthode simple est proposée d'abord ; Objectif et Responsable visibles sans « Paramètres avancés ».
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('radio', { name: /Méthode simple/ })).toBeChecked();
   await shot(page, 'u1-r4-choix-methode');
