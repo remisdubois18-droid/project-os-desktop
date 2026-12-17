@@ -1,13 +1,29 @@
 /** Utilitaires de dates civiles (AAAA-MM-JJ), sans fuseau horaire. */
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+/**
+ * Jours déjà lus (PERF-N03) : les calculs de charge et de dépendances relisent les mêmes dates des milliers de fois. Mémoire
+ * bornée (vidée au-delà de 20 000 dates) ; seules les dates valides y entrent, avec leur numéro de jour.
+ */
+const KNOWN_DAYS = new Map<string, number>();
+const KNOWN_DAYS_MAX = 20_000;
+
+function rememberDay(iso: string, n: number): number {
+  if (KNOWN_DAYS.size >= KNOWN_DAYS_MAX) KNOWN_DAYS.clear();
+  KNOWN_DAYS.set(iso, n);
+  return n;
+}
+
 export function isIsoDate(value: unknown): value is string {
   if (typeof value !== 'string') return false;
+  if (KNOWN_DAYS.has(value)) return true;
   const m = DATE_PATTERN.exec(value);
   if (!m) return false;
   const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const date = new Date(Date.UTC(y, mo - 1, d));
-  return date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d;
+  const valid = date.getUTCFullYear() === y && date.getUTCMonth() === mo - 1 && date.getUTCDate() === d;
+  if (valid) rememberDay(value, Math.floor(date.getTime() / 86_400_000));
+  return valid;
 }
 
 export function toIsoDate(date: Date): string {
@@ -19,14 +35,26 @@ export function toIsoDate(date: Date): string {
 
 /** Date civile → nombre de jours depuis l'époque (calculs de planning sans fuseau). */
 export function dayNumber(iso: string): number {
+  const known = KNOWN_DAYS.get(iso);
+  if (known !== undefined) return known;
   const m = DATE_PATTERN.exec(iso);
   if (!m) throw new Error(`Date invalide : ${iso}`);
   return Math.floor(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000);
 }
 
+/** Dates déjà écrites par numéro de jour (PERF-N03), même borne que `KNOWN_DAYS`. */
+const KNOWN_ISO = new Map<number, string>();
+
 export function fromDayNumber(n: number): string {
+  const known = KNOWN_ISO.get(n);
+  if (known !== undefined) return known;
   const d = new Date(n * 86_400_000);
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  const iso = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+  if (Number.isInteger(n)) {
+    if (KNOWN_ISO.size >= KNOWN_DAYS_MAX) KNOWN_ISO.clear();
+    KNOWN_ISO.set(n, iso);
+  }
+  return iso;
 }
 
 export function addDays(iso: string, days: number): string {
