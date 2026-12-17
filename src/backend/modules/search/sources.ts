@@ -20,10 +20,12 @@ export interface SearchSource {
 }
 
 export const SEARCH_SOURCES: readonly SearchSource[] = [
-  { table: 'projects', owner: 'core', columns: ['id', 'name', 'code', 'description', 'method_key', 'method_version', 'updated_at', 'deleted_at'] },
+  { table: 'projects', owner: 'core', columns: ['id', 'name', 'code', 'description', 'fields', 'method_key', 'method_version', 'updated_at', 'deleted_at'] },
   { table: 'items', owner: 'core', columns: ['id', 'project_id', 'type_key', 'ref', 'title', 'fields', 'updated_at', 'deleted_at'] },
   { table: 'meeting_details', owner: 'meetings', columns: ['meeting_id', 'project_id', 'meeting_type', 'general_notes'] },
   { table: 'meeting_agenda', owner: 'meetings', columns: ['meeting_id', 'title', 'notes'] },
+  // Audit du 2026-12-16, FUN-N22 : noms des participants d'une réunion (une seule liste depuis FUN-N21).
+  { table: 'meeting_participants', owner: 'meetings', columns: ['meeting_id', 'name'] },
   { table: 'card_comments', owner: 'comments', columns: ['id', 'item_id', 'project_id', 'text', 'created_at', 'edited_at', 'deleted_at'] },
   { table: 'checklist_items', owner: 'checklists', columns: ['id', 'item_id', 'project_id', 'list_id', 'text', 'updated_at'] },
   { table: 'checklist_lists', owner: 'checklists', columns: ['id', 'item_id', 'project_id', 'title'] },
@@ -48,11 +50,13 @@ export const PAGE_SIZE = 1000;
 export const DOCUMENT_PAGE_SIZE = 100;
 
 export const SQL = {
-  projects: 'SELECT id, name, code, description, method_key, method_version, updated_at, deleted_at FROM projects ORDER BY id',
-  project: 'SELECT id, name, code, description, method_key, method_version, updated_at, deleted_at FROM projects WHERE id = ?',
+  projects: 'SELECT id, name, code, description, fields, method_key, method_version, updated_at, deleted_at FROM projects ORDER BY id',
+  project: 'SELECT id, name, code, description, fields, method_key, method_version, updated_at, deleted_at FROM projects WHERE id = ?',
   itemsPage: 'SELECT id, type_key, ref, title, fields, updated_at, deleted_at FROM items WHERE project_id = ? AND id > ? ORDER BY id LIMIT ?',
   meetingTypes: 'SELECT meeting_id, meeting_type, general_notes FROM meeting_details WHERE project_id = ?',
   /** Points de l'ordre du jour des réunions d'un projet (joints à `items` avec ce projet : une ligne d'un autre projet est ignorée). */
+  /** Participants des réunions d'un projet (FUN-N22), joints à `items` avec ce projet. */
+  meetingParticipants: 'SELECT p.meeting_id AS meeting_id, p.name AS name FROM meeting_participants p JOIN items i ON i.id = p.meeting_id WHERE i.project_id = ? ORDER BY p.position',
   agendaPoints: 'SELECT a.meeting_id AS meeting_id, a.title AS title, a.notes AS notes FROM meeting_agenda a JOIN items i ON i.id = a.meeting_id WHERE i.project_id = ?',
   /** Carte archivée une à une : l'archive est jointe à `items` avec le même projet (une ligne forgée d'un autre projet est ignorée). */
   archivedCards: 'SELECT a.item_id AS item_id FROM board_archived_cards a JOIN items i ON i.id = a.item_id AND i.project_id = a.project_id WHERE a.project_id = ?',

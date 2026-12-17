@@ -11,6 +11,26 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Plus d'informations dès le premier coup d'œil sur un portable : l'en-tête du projet est plus compact (les étapes sont
   sur la ligne de la méthode), chaque vue n'a plus qu'une ligne d'outils (« Filtrer », recherche, « Exporter… »), et les
   longues explications (planning, création de l'espace, fiche, sauvegarde) se déplient à la demande.
+- Fiche du projet et méthodes fournies (simple 1.11.0, par phases 1.9.0) : une date de fin avant la date de début est
+  refusée avec une phrase claire (projet, mise en production, marché, campagne de recette) ; la fiche le signale dès la
+  saisie. Les impacts en jours et en euros des demandes de changement sont comptés dans la Méthode par phases. Le champ
+  libre « Participants » de la réunion disparaît : la liste de la tenue est la seule (le passage de version l'annonce).
+- Créer un projet depuis une demande reprend le besoin, les contraintes, les parties prenantes et l'échéance dans la
+  fiche du projet ; un nom déjà pris par un autre projet est signalé, et deux projets de même nom se distinguent par leur
+  date de création. La recherche des demandes lit aussi le demandeur, le besoin et les contraintes.
+- « Procès-verbal » de l'onglet « Recette » prépare seul le modèle fourni quand il manque, au lieu de renvoyer vers
+  « Modèles de documents ».
+- Un projet clôturé ou archivé s'ouvre en consultation seule (fiches non modifiables, phrase qui dit comment le rouvrir).
+  Avant de clôturer, la fenêtre rappelle ce qui reste ouvert et ce qui est en retard. Une réouverture figure au registre
+  des décisions avec son motif ; la recherche trouve aussi les valeurs de la fiche du projet et les participants.
+- Sauvegarde : si une pièce conservée a disparu et que vous n'en avez aucune copie, le refus de sauvegarde la nomme et
+  renvoie à « Fichiers à vérifier », où « Je n'ai aucune copie… » la déclare perdue ; la sauvegarde de tout le reste
+  redevient possible (et se lance aussitôt si une sauvegarde programmée est réglée).
+- Le fichier de clé de l'espace (project-os-key.json) a maintenant une copie de secours dans le même dossier : s'il est
+  abîmé ou effacé, l'espace s'ouvre quand même et le fichier est remis. Si les deux sont perdus, le poste qui garde la clé
+  rouvre l'espace et vous demande de choisir de nouveau un mot de passe.
+- Un texte très long ou un courriel au contenu inhabituel ne fige plus l'application : le remplacement des noms avant
+  l'envoi à une IA et la lecture du texte d'un courriel prennent quelques dixièmes de seconde au plus.
 - Le code source des logiciels libres livrés avec Project OS (Java, LibreOffice, FFmpeg, dictionnaires) est publié en
   ligne ; l'avis « LOGICIELS-LIBRES.txt » de l'installation donne son adresse.
 - Les pastilles d'état (« Bloquée », « En échec »…) restent lisibles en clair comme en sombre : la couleur de la méthode

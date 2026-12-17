@@ -180,6 +180,7 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
     run('field', a.fields, b.fields, (f) => f.key, (f) => f.label, (x, y) => fieldDetails(x, y), `type d’élément ${q(b.label)}`);
   }
   run('field', before.projectFields, after.projectFields, (f) => f.key, (f) => f.label, (x, y) => fieldDetails(x, y), 'Fiche du projet');
+  if (!same(before.projectRules ?? [], after.projectRules ?? [])) push({ kind: 'setting', change: 'modified', name: 'Contrôles de la fiche du projet', details: [] });
 
   /* ----------------------------------------------------------------- Statuts */
   for (const [a, b] of split(before.workflows, after.workflows, (w) => w.key).common) {
