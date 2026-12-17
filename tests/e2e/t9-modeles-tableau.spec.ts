@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { ensureTestVault, launch, sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
 import { rubrique } from './helpers/espaces';
+import { autresGestes } from './helpers/autres-gestes';
 
 const menu = (page: Page) => page.getByTestId('kanban-board-menu');
 const toProjects = (page: Page) => rubrique(page, 'Projets');
@@ -29,6 +30,7 @@ async function keepModel(page: Page, name: string, withCards: boolean) {
   await expect(menu(page)).toBeFocused();
 }
 const openFromModel = async (page: Page) => {
+  await autresGestes(page, 'Autres façons de créer');
   await page.getByTestId('from-model-open').click();
   return page.getByRole('dialog', { name: /Créer un tableau à partir/ });
 };

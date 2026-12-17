@@ -17,6 +17,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 /** Méthode d'essai : « Simple » + type « Réserve » (3 états) + type de réunion dont une section liste les réserves. */
 async function publishSeanceMethod(page: Page): Promise<void> {
@@ -94,7 +95,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishSeanceMethod(page);
 
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode d’essai séance/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet séance');

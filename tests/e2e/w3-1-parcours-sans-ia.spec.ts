@@ -10,7 +10,7 @@ import { appelPont as appel } from './helpers/pont';
 import { controlerEcran, fenetre, fenetreOuverteVisible, focusVisible } from './helpers/w3-1-ecran';
 import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   test.setTimeout(420_000);
@@ -21,7 +21,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await fenetre(app);
 
   // 1. Premier lancement : accueil, espace neuf.
-  await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
   await controlerEcran(page, 'Accueil');
   await page.getByLabel('Nom de l’espace').fill('Cabinet DSI');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Cabinet DSI'));
@@ -388,7 +388,7 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   await expect(dialog()).toBeHidden();
   // Code de projet déjà pris.
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Second projet');

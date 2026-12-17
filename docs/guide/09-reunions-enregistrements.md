@@ -25,7 +25,8 @@ Tout ce chapitre fonctionne **sans IA et sans réseau**, sauf deux usages facult
 transcription par un moteur externe et, pour le compte rendu, le résumé rédigé par une IA.
 
 La rubrique **Réunions** de la partie **Portefeuille** liste aussi, hors d’un projet, les réunions de tous les projets
-actifs, et ouvre la réunion choisie dans son projet (voir le [chapitre 1](01-installer-demarrer.md)).
+actifs, et ouvre la réunion choisie dans son projet (voir le [chapitre 1](01-installer-demarrer.md)). La période et la
+recherche n’apparaissent qu’une fois une réunion inscrite.
 
 ![Réunions de tous les projets](images/s-01-reunions-globales.webp)
 

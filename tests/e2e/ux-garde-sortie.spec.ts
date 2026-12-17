@@ -13,6 +13,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { espaceProjet, ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 const CONFIRM = (page: Page) => page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
 const WIZARD = (page: Page) => page.getByRole('dialog', { name: /Nouveau projet/ });
@@ -45,14 +46,14 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
 
   // ---------------------------------------------------------------- Assistant « Nouveau projet »
   // Étape du choix : rien de saisi, « Annuler » ferme directement.
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await expect(WIZARD(page)).toBeVisible();
   await WIZARD(page).getByRole('button', { name: 'Annuler' }).click();
   await expect(WIZARD(page)).toBeHidden();
   await expect(CONFIRM(page)).toHaveCount(0);
 
   // Nom et un champ de la fiche renseignés : « Annuler » ouvre le dialogue ; « Continuer la saisie » garde tout.
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await WIZARD(page).getByRole('button', { name: 'Continuer' }).click();
   await WIZARD(page).getByLabel('Nom du projet').fill('Projet garde');
   await WIZARD(page).getByLabel('Objectif').fill('Vérifier la garde de sortie');
@@ -70,7 +71,7 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await expect(page.getByRole('button', { name: 'Projet garde' })).toHaveCount(0);
 
   // Changement de méthode qui perdrait des champs saisis : averti d'abord ; refus → la méthode ne change pas.
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await WIZARD(page).getByRole('button', { name: 'Continuer' }).click();
   await WIZARD(page).getByLabel('Objectif').fill('Sera perdu avec une méthode vierge');
   await WIZARD(page).getByRole('button', { name: 'Retour' }).click();
@@ -94,7 +95,7 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await CONFIRM(page).getByRole('button', { name: 'Abandonner les modifications' }).click();
 
   // Un vrai projet pour la suite.
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await WIZARD(page).getByRole('button', { name: 'Continuer' }).click();
   await WIZARD(page).getByLabel('Nom du projet').fill('Projet garde');
   await WIZARD(page).getByRole('button', { name: 'Créer le projet' }).click();

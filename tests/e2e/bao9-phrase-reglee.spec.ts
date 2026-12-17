@@ -21,6 +21,8 @@ import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { stubBrowser } from './helpers/navigateur-m365';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { nouvelleConnexion } from './helpers/connecteurs';
+import { autresGestes } from './helpers/autres-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -40,7 +42,7 @@ async function awayFromMinuteEnd(): Promise<void> {
 
 async function connectM365(app: ElectronApplication, page: Page, sim: SimulatedM365) {
   const panel = page.locator('[data-m365-panel]');
-  await panel.getByRole('button', { name: 'Ajouter un compte Microsoft 365' }).click();
+  await nouvelleConnexion(page, 'microsoft');
   await panel.getByLabel('Nom du compte').fill('Compte de Camille');
   await panel.getByLabel('Identifiant d’application (client)').fill(sim.clientId);
   await panel.getByLabel('Annuaire (locataire)').fill(sim.tenant);
@@ -96,6 +98,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     // 1. Page « Connecteurs » : phrase de l'espace. Variable hors liste refusée avant tout appel ; puis phrase enregistrée.
     await rubrique(page, 'Connecteurs');
     await connectM365(app, page, sim);
+    await autresGestes(page, 'Texte d’envoi des comptes rendus');
     const ws = page.locator('[data-mailsend-phrase="workspace"]');
     await expect(ws.getByRole('heading', { name: 'Phrase d’envoi du compte rendu (espace)' })).toBeVisible();
     await expect(ws).toContainText('les crochets qui entourent une variable ne sont jamais envoyés');
