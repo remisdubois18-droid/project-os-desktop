@@ -16,6 +16,7 @@ import { BACKUP_ANCHORS } from './ReminderBanner';
 import { useAnchorFocus } from '../../components/anchor-focus';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import './backup.css';
+import { MoreHelp } from '../../components/MoreHelp';
 
 type Result =
   | { kind: 'created'; info: BackupInfo }
@@ -582,15 +583,6 @@ export function BackupPage() {
         </section>
       )}
 
-      {/* Réglage réservé à l'administrateur (§ 4.D) : sans le droit, aucun appel (aucun refus au Journal), une phrase. */}
-      {schedule.allowed ? (
-        <ScheduleCard busy={running} onRunning={setBusy} account={schedule.account} />
-      ) : schedule.known ? (
-        <p className="muted small" data-testid="backup-schedule-reserved">
-          La sauvegarde programmée est réservée à l’administrateur de l’espace.
-        </p>
-      ) : null}
-
       {missingText && (
         <p className="muted small" data-testid="backup-actions-reserved">
           {missingText} Ces actions ne vous sont donc pas proposées ; « Vérifier une sauvegarde » reste possible.
@@ -602,10 +594,6 @@ export function BackupPage() {
           <section className="card backup-card" aria-labelledby="backup-save" data-anchor={BACKUP_ANCHORS.save}>
             <h2 id="backup-save">Sauvegarder cet espace</h2>
             <p className="muted">Instantané cohérent de toutes les données, relu et vérifié avant d’être enregistré — toujours chiffré.</p>
-            <p className="muted small">
-              Comme l’export, la sauvegarde contient les données de tous les comptes : à remettre seulement à une
-              personne ayant le droit de tout lire.
-            </p>
             <p className="muted small" data-testid="backup-save-station-data">
               Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes
               privées des réunions ; un export n’en contient pas.
@@ -623,6 +611,10 @@ export function BackupPage() {
             <Button variant="primary" disabled={running || !passwordOk(createPw, createPw2)} onClick={() => void create()}>
               Créer une sauvegarde…
             </Button>
+            {/* F1 (UX-R01) : précaution de remise dépliée à la demande, après le geste. */}
+            <MoreHelp label="À qui la remettre ?">
+              <p>Comme l’export, la sauvegarde contient les données de tous les comptes : à remettre seulement à une personne ayant le droit de tout lire.</p>
+            </MoreHelp>
           </section>
         )}
         <section className="card backup-card" aria-labelledby="backup-check">
@@ -708,6 +700,16 @@ export function BackupPage() {
         <ProjectDossierOpenCard busy={running} />
         {canSave.allowed && canReplay.allowed && <DocumentsReplayCard busy={running} />}
       </div>
+
+      {/* F1 (UX-R01) : la sauvegarde programmée vient après les gestes de la page (« Créer une sauvegarde… » d'abord). */}
+      {/* Réglage réservé à l'administrateur (§ 4.D) : sans le droit, aucun appel (aucun refus au Journal), une phrase. */}
+      {schedule.allowed ? (
+        <ScheduleCard busy={running} onRunning={setBusy} account={schedule.account} />
+      ) : schedule.known ? (
+        <p className="muted small" data-testid="backup-schedule-reserved">
+          La sauvegarde programmée est réservée à l’administrateur de l’espace.
+        </p>
+      ) : null}
 
       <section className="card backup-autos" aria-labelledby="backup-autos-title">
         <h2 id="backup-autos-title">Sauvegardes automatiques</h2>

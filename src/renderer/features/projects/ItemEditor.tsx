@@ -44,6 +44,7 @@ import { DescriptionField } from './DescriptionField';
 import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item';
 import { askConfirm } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
+import { MoreHelp } from '../../components/MoreHelp';
 
 /* ------------------------------------------------------------------ Éléments reliés (tranche suites-libelles) */
 
@@ -540,20 +541,26 @@ export function ItemEditor({
             <input id="item-title" value={currentTitle} onChange={(e) => setTitle(e.target.value)} maxLength={500} required data-autofocus />
           </FormField>
           {method.definition.phases.length > 0 && (
-            <FormField label="Étape" htmlFor="item-phase" hint={`${target.mode === 'create' ? 'Par défaut : l’étape en cours du projet. ' : ''}${PHASE_FIELD_HINT}`}>
-              <select
-                id="item-phase"
-                value={phase === undefined ? (item ? item.phase ?? '' : '') : phase ?? ''}
-                onChange={(e) => setPhase(e.target.value || null)}
-              >
-                <option value="">{target.mode === 'create' ? '(étape en cours)' : '—'}</option>
-                {method.definition.phases.map((p) => (
-                  <option key={p.key} value={p.key}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </FormField>
+            <>
+              {/* F1 (UX-R01) : la règle du jalon est dépliée à la demande. */}
+              <FormField label="Étape" htmlFor="item-phase" hint={target.mode === 'create' ? 'Par défaut : l’étape en cours du projet.' : undefined}>
+                <select
+                  id="item-phase"
+                  value={phase === undefined ? (item ? item.phase ?? '' : '') : phase ?? ''}
+                  onChange={(e) => setPhase(e.target.value || null)}
+                >
+                  <option value="">{target.mode === 'create' ? '(étape en cours)' : '—'}</option>
+                  {method.definition.phases.map((p) => (
+                    <option key={p.key} value={p.key}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+              <MoreHelp label="Quel jalon compte l’élément ?" testId="item-phase-more">
+                <p>{PHASE_FIELD_HINT}</p>
+              </MoreHelp>
+            </>
           )}
           <FormSections
             sections={formSections(type)}

@@ -8,6 +8,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Plus d'informations dès le premier coup d'œil sur un portable : l'en-tête du projet est plus compact (les étapes sont
+  sur la ligne de la méthode), chaque vue n'a plus qu'une ligne d'outils (« Filtrer », recherche, « Exporter… »), et les
+  longues explications (planning, création de l'espace, fiche, sauvegarde) se déplient à la demande.
 - Le code source des logiciels libres livrés avec Project OS (Java, LibreOffice, FFmpeg, dictionnaires) est publié en
   ligne ; l'avis « LOGICIELS-LIBRES.txt » de l'installation donne son adresse.
 - Les pastilles d'état (« Bloquée », « En échec »…) restent lisibles en clair comme en sombre : la couleur de la méthode

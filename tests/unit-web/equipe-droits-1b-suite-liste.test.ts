@@ -26,7 +26,8 @@ vi.mock('../../src/renderer/features/projects/views/use-shared-filter', () => ({
 vi.mock('../../src/renderer/features/projects/views/module-columns', () => ({ useModuleColumnValues: () => ({ data: undefined, error: null }), ModuleCellView: () => null }));
 vi.mock('../../src/renderer/features/projects/views/view-actions', () => ({ ViewActions: () => null }));
 vi.mock('../../src/renderer/features/projects/views/export-scope-publisher', () => ({ ExportScopePublisher: () => null }));
-vi.mock('../../src/renderer/features/projects/views/KanbanFilterBar', () => ({ KanbanFilterBar: () => null }));
+// F1 (D-384) : la barre du filtre porte la recherche et le compte de la Liste (prop `inline`) ; la maquette les rend.
+vi.mock('../../src/renderer/features/projects/views/KanbanFilterBar', () => ({ KanbanFilterBar: ({ inline }: { inline?: unknown }) => inline ?? null }));
 vi.mock('../../src/renderer/features/projects/views/KanbanArchivePanel', () => ({ ArchiveMention: () => null }));
 
 const { ListView } = await import('../../src/renderer/features/projects/views/ListView');
