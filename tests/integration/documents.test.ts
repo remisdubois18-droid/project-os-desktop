@@ -247,8 +247,8 @@ describe('génération, modification externe, divergences, statut (UC-25 à UC-2
 
     // UC-26 : ouverture de la copie de travail ; modification hors application (éditeur) détectée par empreinte.
     const open = await app.call('documents.pathToOpen', { documentId: doc.item.id });
-    expect(open).toEqual({ path: doc.workingPath, readOnly: false });
-    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: g.version.id })).toEqual({ path: g.version.absolutePath, readOnly: true });
+    expect(open).toEqual({ path: doc.workingPath, readOnly: false, protectedView: false, activeContent: [] });
+    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: g.version.id })).toEqual({ path: g.version.absolutePath, readOnly: true, protectedView: false, activeContent: [] });
     editDocx(open.path, (x, name) => (name === 'word/document.xml' ? setControlText(setControlText(x, 'pos:objectif', 'Moderniser et simplifier l’intranet'), 'pos:actions[A-1].titre', 'Recenser les besoins des services') : x));
     expect((await app.call('documents.list', { projectId }))[0]!.workingCopy).toBe('modified');
     const synced = await app.call('documents.syncExternal', { projectId });

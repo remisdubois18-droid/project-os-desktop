@@ -25,6 +25,47 @@ export const PROGRAM_OPEN_REFUSAL = 'Ce fichier est un programme : l’applicati
 /** Phrase de refus d'un import (sans le conseil : rien n'est ajouté). */
 export const PROGRAM_IMPORT_REFUSAL = 'Ce fichier est un programme : l’application ne l’ouvre pas.';
 
+/**
+ * Types ouverts directement par le logiciel du poste (audit du 16/12/2026, SEC-N18, D-377) : liste de types **autorisés**,
+ * qui remplace, pour l'ouverture, la liste d'interdits ci-dessus (toujours incomplète : aide compilée `.chm`, complément
+ * Excel `.xll`, paquet `.msix`, script `.py`, connexion `.rdp`, image disque `.iso`… lancent du code ou se connectent au
+ * dehors). Tout autre fichier est gardé dans l'espace mais n'est jamais confié au système : l'écran propose « Afficher
+ * dans le dossier ». Choix réversible : un type manquant s'ajoute ici, après examen de ce que son ouverture fait sous
+ * Windows (jamais un type qui lance un programme, un installateur, un complément ou une connexion).
+ * Exclus à dessein : pages web (`.html`, `.svg`, `.xhtml` : scripts dans le navigateur), `.xml` (ouvert par Word ou Excel
+ * selon son contenu, ou transformé par le navigateur), compléments Office (`.xlam`, `.ppam`), bases Access (`.accdb`,
+ * `.mdb`), archives autres que `.zip` (`.7z`, `.rar` : la marque « venu d'Internet » n'est pas reportée sur leur contenu).
+ * Gardés en connaissance de cause : `.one` (documents OneNote gérés par l'application), `.pps`/`.ppsx` (diaporama ouvert
+ * en mode protégé quand la marque est posée), `.mpp`, `.pub`, `.vsd` (macros non inspectées : limite écrite de D-377).
+ */
+export const DIRECT_OPEN_EXTENSIONS: readonly string[] = [
+  // Traitement de texte
+  '.doc', '.docx', '.docm', '.dot', '.dotx', '.dotm', '.odt', '.ott', '.fodt', '.rtf',
+  // Tableurs
+  '.xls', '.xlsx', '.xlsm', '.xlsb', '.xlt', '.xltx', '.xltm', '.ods', '.ots', '.fods', '.csv', '.tsv',
+  // Présentations
+  '.ppt', '.pptx', '.pptm', '.pps', '.ppsx', '.pot', '.potx', '.odp', '.otp', '.fodp',
+  // Dessins, schémas, publications, OneNote
+  '.odg', '.otg', '.fodg', '.vsd', '.vsdx', '.pub', '.one', '.drawio',
+  // PDF et images
+  '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.tif', '.tiff', '.webp', '.heic',
+  // Texte
+  '.txt', '.md', '.log', '.json', '.yaml', '.yml',
+  // Plannings, messages, agendas
+  '.mpp', '.mpx', '.mpt', '.eml', '.msg', '.ics',
+  // Son et vidéo (réunions, transcriptions)
+  '.mp3', '.wav', '.m4a', '.ogg', '.opus', '.flac', '.webm', '.mp4', '.mov', '.avi', '.mkv', '.wma', '.wmv',
+  // Archives
+  '.zip',
+];
+
+/** Phrase d'un fichier gardé mais jamais ouvert par l'application (SEC-N18). */
+export const NOT_OPENABLE_REFUSAL =
+  'Project OS n’ouvre pas ce type de fichier, pour ne jamais lancer un programme par un clic. Le fichier est gardé : utilisez « Afficher dans le dossier » pour le retrouver.';
+
+/** Phrase d'état quand un type non ouvrable est montré dans son dossier (SEC-N18). */
+export const NOT_OPENABLE_SHOWN = 'Fichier montré dans son dossier : Project OS n’ouvre pas ce type de fichier, pour ne jamais lancer un programme par un clic.';
+
 /** Dernière extension d'un nom (point compris, minuscules, points et espaces finaux retirés) ; vide si aucune. */
 function lastExtension(name: string): string {
   const trimmed = name.replace(/[. ]+$/, '');
@@ -46,4 +87,14 @@ export function normalizedExtension(path: string): string {
 export function isProgramFile(path: string): boolean {
   const name = path.split(/[\\/]/).pop() ?? '';
   return PROGRAM_EXTENSIONS.includes(normalizedExtension(path)) || PROGRAM_EXTENSIONS.includes(lastExtension(name));
+}
+
+/**
+ * Vrai si ce chemin peut être confié au logiciel du poste par « Ouvrir » (SEC-N18) : type de la liste autorisée, et jamais
+ * un programme (le nom entier aussi, comme `isProgramFile`).
+ */
+export function canOpenDirectly(path: string): boolean {
+  if (isProgramFile(path)) return false;
+  const name = path.split(/[\\/]/).pop() ?? '';
+  return DIRECT_OPEN_EXTENSIONS.includes(normalizedExtension(path)) && DIRECT_OPEN_EXTENSIONS.includes(lastExtension(name));
 }
