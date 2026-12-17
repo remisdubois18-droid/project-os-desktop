@@ -47,8 +47,8 @@ personne qui vous l’a remis. Une seule lettre différente : n’installez pas.
 
 **Fiches d'exploitation** : [installer](../exploitation/INSTALLER.md), [mettre à jour](../exploitation/METTRE_A_JOUR.md),
 [déplacer un espace ou changer de poste](../exploitation/DEPLACER.md), [désinstaller](../exploitation/DESINSTALLER.md)
-(la désinstallation propose une case, décochée, pour effacer aussi les réglages du poste ; vos espaces et vos sauvegardes
-ne sont jamais touchés).
+(la désinstallation propose une case, décochée, pour effacer aussi les réglages du poste, sauf pour une installation
+« pour tous les utilisateurs » ; vos espaces et vos sauvegardes ne sont jamais touchés).
 
 ## Premier lancement : créer un espace
 
