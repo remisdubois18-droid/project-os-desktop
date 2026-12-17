@@ -3,11 +3,13 @@
  * - échelle automatique du Gantt selon la durée montrée, comme la Frise : jours jusqu'à 120 jours, semaines (au lundi) jusqu'à 365, mois au-delà ;
  *   aujourd'hui reste marqué et visible à l'ouverture à chaque échelle, et seule la ligne du bas de l'échelle le porte ;
  * - l'annonce d'un geste (« … déplacé… », « Annuler ») flotte dans le bas du diagramme : le diagramme ne bouge pas quand elle paraît,
- *   et « Annuler » reste cliquable.
+ *   et « Annuler » reste cliquable ;
+ * - fiche d'un élément (reste de UX-N08) : les aides des sections secondaires (copie, répétition, liste vide, raccourcis du texte) sont
+ *   repliées, leurs gestes restent visibles ; la colonne de droite d'une action neuve passe de 2 264 à moins de 1 800 px.
  * Captures : `test-results/gantt-echelle-annonce/`.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -139,6 +141,33 @@ test('Gantt : échelle selon la durée, aujourd’hui marqué, annonce d’un ge
   await page.screenshot({ path: join(SORTIE, 'gantt-annonce-1366x768.png') });
   await page.getByTestId('gantt-undo').click();
   await expect(page.getByTestId('gantt-undo')).toHaveCount(0);
+
+  // Fiche d'un élément (reste de UX-N08) : les aides des sections secondaires sont repliées, les gestes restent visibles.
+  await ongletProjet(page, 'Actions', { exact: true });
+  await stable(page);
+  await page.getByRole('button', { name: 'Tâche 1', exact: true }).click();
+  const fiche = page.getByRole('dialog');
+  await expect(fiche.getByTestId('item-state-now')).toBeVisible();
+  await stable(page);
+  const hauteurs = await fiche.evaluate((d) => {
+    const side = d.querySelector('.editor-side');
+    // Hauteur du contenu (premier enfant → dernier), la grille étirant les deux colonnes à la même hauteur.
+    const contenu = (el: Element | null | undefined) => {
+      const k = el ? Array.from(el.children).filter((c) => c.getBoundingClientRect().height > 0) : [];
+      return k.length ? Math.round(k[k.length - 1]!.getBoundingClientRect().bottom - k[0]!.getBoundingClientRect().top) : 0;
+    };
+    return { colonne: contenu(side) };
+  });
+  writeFileSync(join(SORTIE, 'fiche.json'), JSON.stringify(hauteurs, null, 2));
+  // Colonne de droite d'une action neuve à 1366×768 : 2 264 px avant (aides dépliées), 1 742 px après.
+  expect.soft(hauteurs.colonne, 'hauteur de la colonne de droite de la fiche').toBeLessThanOrEqual(1800);
+  await expect(fiche.getByTestId('status-repeat-toggle')).toBeVisible();
+  await expect(fiche.getByText('Quand vous passez cette action', { exact: false })).toBeHidden();
+  await expect(fiche.getByTestId('card-reuse-copy')).toBeVisible();
+  await expect(fiche.getByText('Copier la carte reprend le titre', { exact: false })).toBeHidden();
+  await fiche.getByRole('button', { name: 'Qu’est-ce qui est repris ?' }).click();
+  await expect(fiche.getByText('Copier la carte reprend le titre', { exact: false })).toBeVisible();
+  await page.screenshot({ path: join(SORTIE, 'fiche-1366x768.png') });
 
   await app.close();
 });

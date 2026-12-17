@@ -15,7 +15,11 @@ export const checklistCounter = (c: { done: number; total: number }): string => 
 /** Repère de la carte du tableau : « Cases 2/5 » ; rien quand la carte n'a pas de case. */
 export const cardCasesBadge = (c: { done: number; total: number }): string | null => progressBadge(c.done, c.total);
 
-export const CHECKLIST_EMPTY = 'Aucune case. Une liste libre aide à suivre les étapes de l’action ; elle ne bloque aucun changement d’état et ne termine pas la carte.';
+/** Liste vide : une phrase visible, l'explication repliée derrière « Pourquoi ? » (reste de UX-N08). */
+export const CHECKLIST_EMPTY_LEAD = 'Aucune case.';
+export const CHECKLIST_EMPTY_WHY = 'Une liste libre aide à suivre les étapes de l’action ; elle ne bloque aucun changement d’état et ne termine pas la carte.';
+export const CHECKLIST_EMPTY_TOGGLE = 'Pourquoi ?';
+export const CHECKLIST_EMPTY = `${CHECKLIST_EMPTY_LEAD} ${CHECKLIST_EMPTY_WHY}`;
 export const CHECKLIST_LIST_EMPTY = 'Aucune case dans cette liste.';
 export const CHECKLIST_DELETED = 'Action supprimée : ses listes sont en lecture seule.';
 
