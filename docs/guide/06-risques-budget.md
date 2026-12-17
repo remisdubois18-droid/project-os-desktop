@@ -9,7 +9,7 @@ Cas d’usage : UC-17, UC-18. [Retour au sommaire](README.md)
 | Encarts Risques et Budget au tableau de bord | Vérifié sous Linux (e2e `risks.spec.ts`) |
 
 > **Les risques sont actifs dans les deux méthodes fournies** (Méthode simple et Méthode par phases : rubrique **RAID**,
-> D-352), **le budget aussi** depuis la Méthode simple 1.12.0 et la Méthode par phases 1.10.0 (D-390) : rubrique
+> D-352), **le budget aussi** depuis la Méthode simple 1.12.0 et la Méthode par phases 1.10.0 (D-393) : rubrique
 > **Budget** dans Piloter, lignes budgétaires (catégorie, montants prévu, commandé et payé), encart **Budget** au tableau de
 > bord et colonne Budget du portefeuille ; l’enveloppe est le **Budget envisagé** de la fiche. Dans la Méthode par phases,
 > une commande ou une facture reliée à une ligne y est comptée. Aucun seuil d’alerte n’est imposé. Pour aller plus loin

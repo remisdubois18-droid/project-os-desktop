@@ -12,7 +12,7 @@ import type { Item, Link, Project } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import { withRecommendedFinance } from '../../src/core/finance';
-// Base figée sans budget : la 1.12.0 en porte un, que l'exemple recommandé ne remplace pas (D-390).
+// Base figée sans budget : la 1.12.0 en porte un, que l'exemple recommandé ne remplace pas (D-393).
 import { simpleMethod_1_11_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { computeSharedWorkload } from '../../src/core/portfolio';
 import { SLIP_RULES } from '../../src/core/portfolio/dependency-slip';

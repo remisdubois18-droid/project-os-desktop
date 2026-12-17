@@ -146,7 +146,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // La méthode simple fournie (depuis la 1.7.0) a le registre des risques, échelles d'exemple (FUN-01, D-312) ; depuis la 1.12.0
-  // (D-390, FUN-N17), un budget générique : rubrique « Budget » et encart du tableau de bord.
+  // (D-393, FUN-N17), un budget générique : rubrique « Budget » et encart du tableau de bord.
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
