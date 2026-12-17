@@ -1,5 +1,5 @@
 /**
- * SEC-N11 (audit du 16/12/2026, D-413) — chemins hors de l'espace reçus de l'écran : registre des accords (`PathGrants`),
+ * SEC-N11 (audit du 16/12/2026, D-425) — chemins hors de l'espace reçus de l'écran : registre des accords (`PathGrants`),
  * classement de toutes les méthodes à chemin, confirmation posée par le processus principal, refus lu par l'écran.
  */
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';

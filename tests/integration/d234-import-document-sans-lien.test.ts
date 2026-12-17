@@ -610,7 +610,7 @@ describe.each(PLATFORMS)('import d’un document sans lien — %s', (_label, fla
 
   /* ------------------------------------------------------------------ G. Hors de la racine, inchangé */
 
-  describe('G. hors de la racine : un lien n’est plus suivi (SEC-N11, D-413, remplace le point 17 (d))', () => {
+  describe('G. hors de la racine : un lien n’est plus suivi (SEC-N11, D-425, remplace le point 17 (d))', () => {
     it.skipIf(linkRefusal !== null)(`un lien hors des racines vers un .docx est refusé (VALIDATION, message clair), rien n’est lu ni importé${IGNORE}`, async () => {
       const vrai = make(join(outside, 'vrai.docx'), 'motsuivi');
       const link = join(env.root, 'lien.docx');

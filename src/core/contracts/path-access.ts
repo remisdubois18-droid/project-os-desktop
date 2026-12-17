@@ -1,5 +1,5 @@
 /**
- * CONTRAT PARTAGÉ — chemins hors de l'espace reçus de l'écran (constat SEC-N11 de l'audit du 16/12/2026, D-413).
+ * CONTRAT PARTAGÉ — chemins hors de l'espace reçus de l'écran (constat SEC-N11 de l'audit du 16/12/2026, D-425).
  *
  * Règle : la partie locale ne lit ni n'écrit, pour l'écran, un fichier ou un dossier situé **hors de l'espace ouvert** (et
  * hors de son dossier des documents) que s'il a été **choisi par la personne dans une fenêtre du système** pendant la
@@ -136,7 +136,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
 
 /**
  * Paramètres de chemin laissés hors de la garde, avec leur raison (`méthode` entière ou `méthode.clé`). Les limites sont
- * reprises dans `docs/decisions/D-413.md`.
+ * reprises dans `docs/decisions/D-425.md`.
  */
 export const UNGUARDED_PATH_PARAMS: Readonly<Record<string, string>> = {
   'shell.chooseFile': 'chemin proposé à la fenêtre du système (`defaultPath`), rien n’est lu',

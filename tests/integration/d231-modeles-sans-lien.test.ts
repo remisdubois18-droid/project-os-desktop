@@ -1548,7 +1548,7 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     nothingCarried(secret);
   });
 
-  it.skipIf(linkRefusal !== null)(`source choisie hors de la racine des documents et de l'espace : un lien n'est plus suivi (SEC-N11, D-413), refus clair, rien écrit${IGNORE}`, async () => {
+  it.skipIf(linkRefusal !== null)(`source choisie hors de la racine des documents et de l'espace : un lien n'est plus suivi (SEC-N11, D-425), refus clair, rien écrit${IGNORE}`, async () => {
     const vrai = writeDocx(join(outside, 'vrai.docx'), undefined, 'Vrai {{reference}}');
     const lien = join(env.root, 'lien.docx');
     symlinkSync(vrai, lien);
