@@ -25,6 +25,7 @@ import { basename, dirname, extname, join, posix, resolve, sep, win32, type Plat
 import { fsErrorMessage, formatBytesFr, isTransientFsError } from '../../../core/backup/errors';
 import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failure';
 import { DIAGNOSTIC_PHASE, diagnoseSharedDocuments } from '../../workspace/shared-documents-diagnostic';
+import { orphanPaths } from '../../workspace/orphan-files';
 import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
 import {
   BACKUP_FORMAT,
@@ -207,8 +208,11 @@ export function freeSpace(dir: string): number | null {
 
 /* ------------------------------------------------------------------ Fichiers gérés */
 
-/** Fichiers gérés de l'espace (chemins relatifs `files/…`), hors sauvegardes automatiques. */
-export function listManagedFiles(directory: string): { rel: string; abs: string }[] {
+/**
+ * Fichiers gérés de l'espace (chemins relatifs `files/…`), hors sauvegardes automatiques. `exclude` : chemins laissés de côté
+ * (fichiers que la base ne cite pas, D-395) ; un tel fichier n'est ni lu ni contrôlé.
+ */
+export function listManagedFiles(directory: string, exclude: ReadonlySet<string> = new Set()): { rel: string; abs: string }[] {
   const root = workspacePaths(directory).files;
   if (!existsSync(root)) return [];
   const out: { rel: string; abs: string }[] = [];
@@ -216,7 +220,7 @@ export function listManagedFiles(directory: string): { rel: string; abs: string 
     for (const name of readdirSync(abs).sort()) {
       const childAbs = join(abs, name);
       const childRel = `${rel}/${name}`;
-      if (isExcludedFromBackup(childRel)) continue;
+      if (isExcludedFromBackup(childRel) || exclude.has(childRel)) continue;
       const st = lstatSync(childAbs);
       if (st.isDirectory()) walk(childAbs, childRel);
       else if (st.isFile()) {
@@ -378,7 +382,11 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     progress('Instantané de la base', 0, 0, DB_ENTRY);
     const snapshot = join(tmp, DB_ENTRY);
     input.db.run('VACUUM INTO ?', snapshot);
-    const files = listManagedFiles(input.directory).map((f) => ({ ...f, stat: statSync(f.abs) }));
+    // D-395 (DATA-N04) : un fichier que la base ne cite pas (copie interrompue par un arrêt brutal) ne part pas dans la sauvegarde.
+    // Relevé sur la base vive dans le même pas synchrone que l'instantané : rien n'a pu l'écrire entre les deux. Jamais pour la
+    // sauvegarde de sécurité d'avant une mise à jour (ancienne structure de la base : tout part, comme avant).
+    const orphans = (input.pendingMigrations?.length ?? 0) > 0 ? new Set<string>() : orphanPaths(input.db, input.directory);
+    const files = listManagedFiles(input.directory, orphans).map((f) => ({ ...f, stat: statSync(f.abs) }));
     let meta: Record<string, string>;
     let migrations: { id: string; module: string }[];
     let summary: BackupSummary;
