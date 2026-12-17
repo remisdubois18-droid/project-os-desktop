@@ -4,7 +4,7 @@ Les cinq captures ci-dessous ont été régénérées au lot « captures R-48 »
 `devin/s-captures-r48`, audit par double passage e2e croisé avec une distance en pixels). La suite e2e
 est verte et `docs/guide/verifier-guide.mjs` passe (les cinq captures du travail en équipe ne sont plus citées : le chapitre 13 est archivé) ; `node scripts/check-captures.mjs` contrôle le
 format, les dimensions et les citations. **Reste la relecture visuelle humaine** (annoncée dans
-`docs/coordination/LIVRAISONS.md`, livraison LIV-20261009-1030-COORD : « Reste : revue visuelle
+`git show 36ebb85d1:docs/coordination/LIVRAISONS.md`, livraison LIV-20261009-1030-COORD : « Reste : revue visuelle
 humaine des 10 images ») : ce fichier en est la fiche.
 
 Pour chaque ligne : ouvrez l'image, puis cochez le résultat. Un FAIL est consigné à la coordination

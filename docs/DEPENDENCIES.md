@@ -93,7 +93,7 @@ tourne dans un processus séparé lancé par `utilityProcess` d'Electron
 travail privé, environnement fixé, délai de 30 s et sorties bornées. Le modèle de
 permissions de Node (`--permission`) n'est appliqué que sous Node (essais) : un processus
 utilitaire d'Electron reçoit ces options mais ne les applique pas (essai du 2026-12-11 sur
-Electron 44.10.2, `docs/securite/SEC02_FUSIBLES.md`). Aucun bac à sable du système (bwrap,
+Electron 44.10.2, `git show 36ebb85d1:docs/securite/SEC02_FUSIBLES.md`). Aucun bac à sable du système (bwrap,
 AppContainer) n'est appliqué : limite consignée.
 
 Apache-2.0 permet l'intégration commerciale propriétaire sous réserve de conserver
@@ -120,7 +120,7 @@ et de transcription conservent leurs ressources et notices propres décrites ci-
 | node-diff3 | 3.2.1 | MIT | Fusion à trois points du brouillon partagé (R-48, lot L4) ; noyau ou backend | 2026-10-06 |
 | imapflow (+ 24 dépendances) | 2.2.6 | MIT ; dépendances MIT ou ISC, `@zone-eu/mailsplit` sous « MIT OR EUPL-1.1+ » (utilisé sous MIT) | Client IMAP des connecteurs de messagerie ; seul `backend/modules/connectors/` l'importe | 2026-10-06 |
 | ~~nodemailer~~ | — | — | **Retiré le 2026-12-15** (audit INT-04, US-021, D-353) : jamais importé (le client SMTP du projet, `mail-wire.ts`, est gardé sur réponse M-18 : la bibliothèque remettait le message aux destinataires acceptés quand un autre est refusé, contraire au « tout ou rien ») ; `npm ls nodemailer` vide ; plus permis nulle part (`scripts/dependency-scopes.mjs`). La revue Q-23 ci-dessous le cite encore : texte daté, laissé tel quel | 2026-12-15 |
-| pdfjs-dist | 6.4.299 | Apache-2.0 | **Distribué (SCR-E5c, D-42), regroupé dans `dist/` par la construction ; déclaré en `devDependencies` depuis D-226** (déclaré en `dependencies`, il était copié une seconde fois dans `app.asar` et l’inspection du paquet refusait l’installateur ; garde `tests/unit/paquet-sans-dependance-execution.test.ts`) : rend une diapositive à la fois (PDF dérivé par LibreOffice facultatif) en image fixe dans la console de séance ; seul `renderer/components/viewer/` l'importe (moteur de rendu partagé par la console de séance et par la visionneuse de l'onglet Documents, B1-VISIONNEUSE-DOCUMENTS, D-59 ; même paquet, même licence, aucune dépendance nouvelle ; poids de l'interface regroupée avant et après le déplacement, mesuré le 2026-10-28 par `node scripts/build.mjs` : `index.js` 2 416 425 → 2 417 120 octets, worker inchangé à 1 264 342 octets) ; poids mesuré par E5a : +1,62 Mio (module +0,41 Mio, worker 1,21 Mio en fichier séparé, chargé depuis `file:`) ; sa dépendance facultative `@napi-rs/canvas` (binaires natifs, MIT) est installée par `npm ci` mais **jamais regroupée ni livrée** (exclue de la fermeture dans `scripts/licences-lib.mjs`, `NOT_BUNDLED`) ; voir `docs/revue/ESSAI_PDFJS_2026-10-26.md` | 2026-10-26 |
+| pdfjs-dist | 6.4.299 | Apache-2.0 | **Distribué (SCR-E5c, D-42), regroupé dans `dist/` par la construction ; déclaré en `devDependencies` depuis D-226** (déclaré en `dependencies`, il était copié une seconde fois dans `app.asar` et l’inspection du paquet refusait l’installateur ; garde `tests/unit/paquet-sans-dependance-execution.test.ts`) : rend une diapositive à la fois (PDF dérivé par LibreOffice facultatif) en image fixe dans la console de séance ; seul `renderer/components/viewer/` l'importe (moteur de rendu partagé par la console de séance et par la visionneuse de l'onglet Documents, B1-VISIONNEUSE-DOCUMENTS, D-59 ; même paquet, même licence, aucune dépendance nouvelle ; poids de l'interface regroupée avant et après le déplacement, mesuré le 2026-10-28 par `node scripts/build.mjs` : `index.js` 2 416 425 → 2 417 120 octets, worker inchangé à 1 264 342 octets) ; poids mesuré par E5a : +1,62 Mio (module +0,41 Mio, worker 1,21 Mio en fichier séparé, chargé depuis `file:`) ; sa dépendance facultative `@napi-rs/canvas` (binaires natifs, MIT) est installée par `npm ci` mais **jamais regroupée ni livrée** (exclue de la fermeture dans `scripts/licences-lib.mjs`, `NOT_BUNDLED`) ; voir `git show 36ebb85d1:docs/revue/ESSAI_PDFJS_2026-10-26.md` | 2026-10-26 |
 | echarts (+ zrender, tslib) | 6.1.0 (zrender 6.1.0, tslib 2.3.0) | Apache-2.0 (echarts, `NOTICE` livré ; contient du code de d3 sous BSD-3-Clause, `licenses/LICENSE-d3` livré) ; zrender BSD-3-Clause ; tslib 0BSD | **Distribué (BAO-6, D-255), regroupé dans `dist/`, déclaré en `devDependencies`** : graphiques en barres (onglet « Budget », encart « Budget » du tableau de bord, avancement du portefeuille) ; import découpé et français dans le seul `renderer/components/chart/echarts-setup.ts`, chargé à la demande (morceau séparé) ; voir la revue BAO-6 ci-dessous | 2026-11-18 |
 | SVAR React Gantt `@svar-ui/react-gantt` (+ 30 copies de dépendances : 24 paquets `@svar-ui/*`, dont `lib-react` et `lib-dom` en deux versions, et `date-fns`) | 2.8.3 | MIT (édition gratuite ; texte lu dans le paquet installé, revue ci-dessous) ; toutes les dépendances MIT | Vue Gantt du Planning (BAO-3, D-255, D-256) ; **déclaré en `devDependencies`** comme pdfjs-dist (D-226) ; seul `renderer/features/projects/gantt/` l'importe ; aucune fonction de l'édition PRO employée (chemin critique et marges calculés par le noyau, `core/domain/critical-path.ts`) | 2026-11-18 |
 | Lexical `lexical`, `@lexical/rich-text`, `@lexical/list`, `@lexical/history` (+ 10 dépendances : 8 paquets `@lexical/*`, `@preact/signals-core`, `@types/trusted-types`) | 0.53.0 (signals-core 1.14.5, trusted-types 2.0.7) | MIT (texte lu dans chaque paquet installé, revue ci-dessous) ; toutes les dépendances MIT | Éditeur de texte riche de la description d'une carte (EDITEUR, D-255, D-258) ; **déclaré en `devDependencies`** comme pdfjs-dist (D-226) ; seul `renderer/components/rich-editor/` l'importe ; ni `@lexical/react`, ni `@lexical/link`, ni `@lexical/markdown`, ni `@lexical/yjs` installés | 2026-11-19 |
@@ -137,8 +137,8 @@ coordination dans le pré-câblage :
   communes dans `scripts/licences-lib.mjs` (revue Q23-1, Q23-2) ;
 - **contrôle après regroupement** (`scripts/bundle-net.mjs`, appelé par `scripts/build.mjs` ; revues Q23-3, Q23B-1 à
   Q23B-3) : tout paquet de `node_modules` regroupé dans le processus principal, le preload, l'interface (Vite) et les
-  deux entrées du point (`src/backend/point-admin/launcher.ts`, `cli.ts`, analysées avec les options de
-  `scripts/build-point.mjs`, sans écriture) doit appartenir à cette fermeture, sous licence permissive ; un import
+  deux entrées du point (`git show 4a6a86eb0^:src/backend/point-admin/launcher.ts` (retiré), `cli.ts`, analysées avec les options de
+  `git show eb41b3b0e^:scripts/build-point.mjs` (retiré), sans écriture) doit appartenir à cette fermeture, sous licence permissive ; un import
   direct depuis `src/` doit être permis à la couche de l'importateur et, pour une bibliothèque à portée, au fichier
   importateur (`scripts/dependency-scopes.mjs`), quelle que soit la forme d'import ; la construction échoue sinon ;
 - **avis de licence** (revue Q23-4) : `dist/THIRD_PARTY_NOTICES.txt`, écrit à chaque construction avec le texte de
@@ -158,7 +158,7 @@ nodemailer sont parmi les bibliothèques les plus employées de leur domaine ; i
 nodemailer ; node-diff3 est petit (aucune dépendance) et entretenu. Les versions sont fixées exactement : toute montée
 de version repasse par cette revue.
 
-**Revue de SVAR React Gantt du 2026-11-18 (chantier BAO-3 ; évaluation `docs/conception/BRIQUES_LIBRES_2026-11-18.md` § 2.2,
+**Revue de SVAR React Gantt du 2026-11-18 (chantier BAO-3 ; évaluation `git show 36ebb85d1:docs/conception/BRIQUES_LIBRES_2026-11-18.md` § 2.2,
 reconfirmée sur le paquet réellement installé par `npm install --save-dev --save-exact @svar-ui/react-gantt@2.8.3`).**
 - **Version épinglée** : 2.8.3 exactement (publiée le 2026-11-17, dernière version au registre le 2026-11-18 ; même version
   que l'évaluation, aucune raison d'en choisir une autre). Intégrité npm `sha512-8dVJwjvertuYThof82IVL70UAuxfQ0m8pX4RWlyBs330sN5GeTy9WlPnSn0tkYJDOQ3ZAAGkyeU66NBoL5VNtA==`.
@@ -201,7 +201,7 @@ reconfirmée sur le paquet réellement installé par `npm install --save-dev --s
 - **Traduction** : le Gantt n'a pas de français (`en`, `cn`) ; libellés écrits dans `projects/gantt/gantt-messages.ts`.
 
 **Revue de Lexical du 2026-11-19 (chantier EDITEUR ; réponse du propriétaire « Lexical », D-255 ; étude
-`docs/conception/EDITEUR_RICHE_2026-11-18.md` § 5.2 ; relue sur les paquets réellement installés par
+`git show 36ebb85d1:docs/conception/EDITEUR_RICHE_2026-11-18.md` § 5.2 ; relue sur les paquets réellement installés par
 `npm install --save-dev --save-exact lexical@0.53.0 @lexical/rich-text@0.53.0 @lexical/list@0.53.0 @lexical/history@0.53.0`).**
 - **Version épinglée** : 0.53.0 exactement pour les quatre paquets déclarés (`npm view lexical dist-tags` le 2026-11-19 :
   `latest` 0.53.0 ; publiée le 2026-10-28). Intégrité npm (verrou) : `lexical`
@@ -252,7 +252,7 @@ reconfirmée sur le paquet réellement installé par `npm install --save-dev --s
   compressés, **+2,0 Kio** : le lien en lecture et la bascule) ; morceau de l'éditeur 273 545 octets (**85 341 compressés,
   83,3 Kio**), feuille 1 037 octets. L'étude annonçait +92,5 Kio avec `@lexical/react` et `@lexical/markdown`.
 
-**Revue de React Flow et de dagre du 2026-11-19 (chantier SCHEMAS ; étude `docs/conception/SCHEMAS_2026-11-18.md` § 2.1, § 3.4,
+**Revue de React Flow et de dagre du 2026-11-19 (chantier SCHEMAS ; étude `git show 36ebb85d1:docs/conception/SCHEMAS_2026-11-18.md` § 2.1, § 3.4,
 § 4 et § 5, reconfirmée sur les paquets réellement installés par `npm install --save-dev --save-exact --ignore-scripts
 @xyflow/react@12.12.1 @dagrejs/dagre@3.1.3` ; aucun script de paquet exécuté).**
 - **Versions épinglées** : `@xyflow/react` **12.12.1** exactement (dernière 12.x, du 2026-11-02 ; la 13, parue le 2026-11-16, change
@@ -319,7 +319,7 @@ Paquets transitifs de développement à licence non permissive (signalés par `n
 (MPL-2.0), `truncate-utf8-bytes` (WTFPL) — non distribués.
 
 **Revue BAO-6 du 2026-11-18 (Apache ECharts 6.1.0, réponse du propriétaire D-255 : graphiques « ECharts » ; évaluation de
-`docs/conception/BRIQUES_LIBRES_2026-11-18.md` § 2.1 et § 4 point 6, non refaite).** Lu dans les paquets installés par
+`git show 36ebb85d1:docs/conception/BRIQUES_LIBRES_2026-11-18.md` § 2.1 et § 4 point 6, non refaite).** Lu dans les paquets installés par
 `npm install --save-dev --save-exact echarts@6.1.0` :
 - `echarts` 6.1.0 (publié le 2026-05-19) : `package.json` « Apache-2.0 » ; `LICENSE` = texte Apache-2.0 complet, suivi de la
   section « Apache ECharts Subcomponents » : quatre fichiers sources embarquent du code de d3.js sous BSD-3-Clause, texte dans
@@ -371,7 +371,7 @@ Fichiers d'essai tiers (non distribués, tests seulement) : trois `.vsd` du proj
 
 ## Candidats notés pour les vagues suivantes (non adoptés, à évaluer)
 
-Inventaire complet du 2026-10-05 (décision R-52) : `docs/chantiers/controle/analyse-2026-10-05-inventaire-bibliotheques.md`
+Inventaire complet du 2026-10-05 (décision R-52) : `git show 36ebb85d1:docs/chantiers/controle/analyse-2026-10-05-inventaire-bibliotheques.md`
 (licences vérifiées sur le registre npm ; reprises proposées, code maison à garder, licences à faire décider par le
 propriétaire). **À écarter** : `xlsx` publié sur npm (0.18.5, failles « high »), `expr-eval` (faille « critical »),
 `exceljs` (aucune publication depuis 2023-10-19).
@@ -379,7 +379,7 @@ propriétaire). **À écarter** : `xlsx` publié sur npm (0.18.5, failles « hig
 | Besoin | Candidats | Point d'attention |
 |---|---|---|
 | Documents DOCX (UC-23..28) | **Aucune dépendance adoptée** : utilitaire ZIP partagé + analyseur XML maîtrisé (chantier D) ; candidats écartés : docxtemplater (modules payants), `docx`, JSZip | Formats à arbitrer (A4) : autres formats par adaptateur `DocumentFormatAdapter` |
-| Éditeur Office intégré (UC-26) | OnlyOffice (AGPL), Collabora (MPL) | Position antérieure : licence jugée incompatible avec une distribution fermée, ouverture avec l'éditeur du poste. **Revue par le propriétaire le 2026-10-19 (Q-SD-17, `DECISIONS.md`)** : un serveur de coédition libre et gratuit fourni avec l'installateur, ONLYOFFICE ou Collabora au choix de l'administrateur, et un connecteur vers un serveur existant. Non adopté tant que l'avis juridique (diffusion d'un composant AGPL ou MPL à côté d'un produit propriétaire, D-16 ; conditions de l'article 7 d'ONLYOFFICE) et l'évaluation technique (Windows, mémoire, taille de l'installateur) ne sont pas faits (`docs/conception/COEDITION_LICENCES.md`) |
+| Éditeur Office intégré (UC-26) | OnlyOffice (AGPL), Collabora (MPL) | Position antérieure : licence jugée incompatible avec une distribution fermée, ouverture avec l'éditeur du poste. **Revue par le propriétaire le 2026-10-19 (Q-SD-17, `DECISIONS.md`)** : un serveur de coédition libre et gratuit fourni avec l'installateur, ONLYOFFICE ou Collabora au choix de l'administrateur, et un connecteur vers un serveur existant. Non adopté tant que l'avis juridique (diffusion d'un composant AGPL ou MPL à côté d'un produit propriétaire, D-16 ; conditions de l'article 7 d'ONLYOFFICE) et l'évaluation technique (Windows, mémoire, taille de l'installateur) ne sont pas faits (`git show 36ebb85d1:docs/conception/COEDITION_LICENCES.md`) |
 | Transcription locale (UC-31) | **Adopté (CH-58/CH-T, 2026-10-10)** : sherpa-onnx `sherpa-onnx-node` 1.13.8 + `sherpa-onnx-win-x64` (Apache-2.0) + ONNX Runtime (MIT) + modèle Whisper « small » int8 (MIT) + VAD Silero (MIT) — moteur et VAD embarqués dans l'installateur (`resources/engine/`) ; modèle Whisper **non livré** depuis D-334 : téléchargé au premier usage (Hugging Face, auteur de sherpa-onnx) ou copié depuis un dossier, empreintes de `LOCAL_STT_MODEL_MANIFEST` ; construction par `scripts/fetch-local-stt.mjs` depuis l'archive officielle GitHub k2-fsa ; candidat écarté : whisper.cpp (MIT) | ≈ 25 Mo dans l'installateur, ≈ 358 Mo par poste au premier usage ; processus de travail isolé ; aucun réseau ; qualité/vitesse en français à constater en recette (R-34) |
 | Diagramme de Gantt avancé | SVAR React Gantt (MIT ; édition PRO payante), frappe-gantt (MIT), dhtmlx-gantt (MIT depuis la 10.x, « Community Edition » ; édition PRO payante ; export par un service en ligne à ne pas utiliser) — inventaire du 2026-10-05 | Vue planning actuelle sans dépendance ; besoin à décider (U4) |
 | Archive de sauvegarde (UC-03) | **Aucune dépendance adoptée** : moteur ZIP en flux sur `node:zlib` (`modules/backup/stream-zip.ts`, chantier A, relance du 2026-09-26) ; `util/zip.ts` réservé aux petits fichiers Office (réponse A-7) | ZIP64 pris en charge (au-delà de 4 Gio ou de 65 535 fichiers), mémoire bornée ; anciennes archives (sans ZIP64) toujours lues |

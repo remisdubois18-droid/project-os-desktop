@@ -1,7 +1,7 @@
 # Convertisseur facultatif (LibreOffice) — détection et lancement
 
 Responsable : chantier L. Code : `src/backend/modules/documents/converter.ts`. Conception : ADR-L3-2 de la fiche L
-(`docs/chantiers/L-formats.md`).
+(`git show 36ebb85d1:docs/chantiers/L-formats.md`).
 
 ## Détection
 

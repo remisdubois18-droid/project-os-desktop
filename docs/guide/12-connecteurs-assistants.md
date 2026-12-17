@@ -415,7 +415,7 @@ compte rendu joint sont construits et essayés contre un faux service de connexi
 par des tests d’intégration (`tests/integration/conn-m365-*.test.ts`) et par un parcours à l’écran dans l’application
 construite (`tests/e2e/conn-m365-ecrans.spec.ts`). Le catalogue des connecteurs dit « testé sur serveur simulé ».
 **Aucun compte Microsoft réel n’a été essayé** : le service de Microsoft lui-même n’est pas prouvé. Project OS n’ouvre
-pas encore votre navigateur (demande M365-D1 de la fiche `docs/chantiers/CONN-M365-2-ECRANS.md`) : l’adresse de connexion
+pas encore votre navigateur (demande M365-D1 de la fiche `git show 36ebb85d1:docs/chantiers/CONN-M365-2-ECRANS.md`) : l’adresse de connexion
 est affichée pour être ouverte ou copiée.
 
 Ce connecteur relie **votre** compte Microsoft 365 à ce poste, pour trois gestes : proposer à un projet les réunions de

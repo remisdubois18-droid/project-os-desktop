@@ -20,6 +20,7 @@
     "test:e2e": "node scripts/build.mjs && node scripts/run-e2e.mjs",
     "lint:boundaries": "node scripts/check-boundaries.mjs",
     "lint:taille": "node scripts/check-file-size.mjs",
+    "lint:docs": "node scripts/docs/check-docs.mjs",
     "licenses": "node scripts/check-licenses.mjs",
     "formats:matrice": "node scripts/formats-matrix.mjs",
     "check": "npm run typecheck && npm run lint:boundaries && npm run lint:taille && npm run test",
