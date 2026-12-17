@@ -150,7 +150,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(dialog()).toBeHidden();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await expect(r1).toBeVisible();
-  await r1.getByRole('button', { name: 'Ajouter A-1 à l’ordre du jour' }).click();
+  await r1.getByRole('button', { name: 'Ajouter à l’ordre du jour : A-1' }).click();
   await expect(r1.locator('.meetings-agenda li').first()).toContainText('A-1 — Recenser les boîtes aux lettres');
   await r1.getByLabel('Nouveau point').fill('Date de bascule');
   await r1.getByRole('button', { name: 'Ajouter le point' }).click();
