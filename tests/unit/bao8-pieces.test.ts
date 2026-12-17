@@ -15,7 +15,8 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { computeBudget, resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
 import { alignWithPiecesFields } from '../../src/core/finance/budget';
 import { projectBudget } from '../../src/core/finance/project-budget';
-import { simpleMethod } from '../../src/core/methods/builtin';
+// Base figée sans budget : la 1.12.0 en porte un, que l'exemple recommandé ne remplace pas (D-390).
+import { simpleMethod_1_11_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { withRecommendedProcurement } from '../../src/core/procurement';
 
 function withDate(def: MethodDefinition): MethodDefinition {

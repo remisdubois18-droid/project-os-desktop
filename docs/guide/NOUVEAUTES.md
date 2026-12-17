@@ -8,6 +8,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Méthode simple 1.12.0 et Méthode par phases 1.10.0 : le budget est suivi d’office. Rubrique « Budget » (lignes avec
+  montants prévu, commandé et payé), encart au tableau de bord et colonne Budget du portefeuille ; dans la Méthode par
+  phases, une commande ou une facture se relie à une ligne et y est comptée. Aucun seuil d’alerte n’est imposé.
 - Le panneau « Rappels » s'ouvre de nouveau sur toute sa largeur, au lieu d'une colonne étroite où le texte et « Fermer »
   sortaient de l'écran.
 - Kanban : replier une colonne ne rétrécit plus les autres.
