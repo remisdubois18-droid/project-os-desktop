@@ -65,7 +65,7 @@ Les boutons d’une carte agissent sur la version qu’elle décrit :
 
 ### Créer une méthode : quatre chemins
 
-Le bandeau **Créer une méthode**, en haut, propose :
+Le bouton **Nouvelle méthode…**, en haut, déplie le bandeau **Créer une méthode**, qui propose :
 
 - **Adapter une méthode existante (recommandé)** : choisissez la méthode de départ dans **Partir de**, donnez un **Nom de
   la méthode**, puis **Créer le brouillon** ;
@@ -551,7 +551,7 @@ nouveaux projets, ou ceux que vous migrez.
 
 ![Aperçu de l’import d’un pack](images/studio-08-apercu-import.webp)
 
-- **Packs d’éléments** (bouton **Packs d’éléments** en haut de la page **Méthodes**) : partagez seulement des statuts ou des formulaires. **Créer un
+- **Packs d’éléments** (bouton **Packs d’éléments** sous **Autres gestes**, en bas de la page **Méthodes**) : partagez seulement des statuts ou des formulaires. **Créer un
   pack…** depuis une méthode, **Exporter…**, puis **Importer un pack…** ailleurs ; au Studio, « Insérer un formulaire
   (ou des statuts) depuis un pack d’éléments » montre ce que fera l’insertion avant de l’appliquer.
 

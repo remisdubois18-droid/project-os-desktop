@@ -10,6 +10,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot, choisirFichier } from './app';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { autresGestes } from './helpers/autres-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -25,7 +26,9 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 /** Audit US-020 : les packs d'éléments s'ouvrent depuis la page « Méthodes » (plus de rubrique du menu). */
 async function openElementPacks(page: Page): Promise<void> {
   await rubrique(page, 'Méthodes');
-  await page.locator('.page-header').getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
+  // Audit de simplicité (S4, D-448) : geste rare, rangé sous « Autres gestes » en bas de la page « Méthodes ».
+  await autresGestes(page);
+  await page.getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Packs d’éléments', exact: true })).toBeVisible();
 }
 

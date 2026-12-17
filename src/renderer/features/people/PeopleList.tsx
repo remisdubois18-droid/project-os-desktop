@@ -6,6 +6,7 @@
  * Minimisation : un nom et les autres écritures ; rien d'autre. Chaque écriture relit la liste et prévient les
  * champs « personne » et la charge (`notifyPeopleChanged`), le module n'écrivant aucun événement.
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useMemo, useState, type FormEvent } from 'react';
 import type { PeopleState, PersonRecord } from '../../../core/contracts/api/people';
 import type { PersonCapacity } from '../../../core/contracts/api/resources';
@@ -243,13 +244,14 @@ export function PeopleList() {
 
   return (
     <div className="people-page" data-people="page">
-      <p>{PEOPLE_INTRO}</p>
-      <p className="small" data-people="moi-note">
-        {ME_NOTE}
-      </p>
-      <p className="people-note small" role="note" data-people="poste">
-        {PEOPLE_STATION_NOTE}
-      </p>
+      {/* Audit de simplicité (S3) : une phrase, le détail replié. */}
+      <MoreHelp lead="Les personnes que l’on choisit dans les champs « personne » des projets.">
+        <p>{PEOPLE_INTRO}</p>
+        <p data-people="moi-note">{ME_NOTE}</p>
+        <p className="people-note" role="note" data-people="poste">
+          {PEOPLE_STATION_NOTE}
+        </p>
+      </MoreHelp>
       <ErrorBanner error={list.error ?? error} />
       {list.data === null ? <NoRightNote>{PEOPLE_LIST_NO_RIGHT}</NoRightNote> : canMerge === false && <NoRightNote>{PEOPLE_NO_RIGHT}</NoRightNote>}
       {!list.data ? (
@@ -301,7 +303,9 @@ export function PeopleList() {
           </section>
           <section aria-labelledby="people-merge-title" data-people="fusions">
             <h3 id="people-merge-title">Fusionner deux écritures d’une même personne</h3>
-            <p>{PEOPLE_MERGE_RULE}</p>
+            <MoreHelp>
+              <p>{PEOPLE_MERGE_RULE}</p>
+            </MoreHelp>
             {proposals.length > 0 && (
               <ul className="people-aliases" data-people="propositions-liste">
                 {proposals.map((p) => (

@@ -4,6 +4,7 @@
  * l'administrateur » : le sélecteur de personne). En espace individuel, la seule personne écrit tout. Droit lu par le crochet unique
  * (`api/workcal.ts`), jamais d'appel pour voir ; le serveur applique la règle « chacun écrit les siens ».
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toApiError, type ApiError } from '../../api/client';
 import { savePersonDays, useWorkcal, type WorkcalView } from '../../api/workcal';
@@ -71,15 +72,17 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
   return (
     <div className="page workdays-page" data-testid="workdays-page">
       <h1 tabIndex={-1}>{MY_DAYS_TITLE}</h1>
-      <p>{MY_DAYS_LEAD}</p>
-      <p className="workdays-note" data-testid="workdays-only-recorded">
-        {ONLY_RECORDED_NOTE}
-      </p>
-      {self.team && (
-        <p className="workdays-note" data-testid="workdays-copy-note">
-          {COPY_NOTE}
+      {/* Audit de simplicité (S3) : une phrase sous le titre, le détail replié. */}
+      <MoreHelp lead={MY_DAYS_LEAD} label="Ce que ces jours changent">
+        <p className="workdays-note" data-testid="workdays-only-recorded">
+          {ONLY_RECORDED_NOTE}
         </p>
-      )}
+        {self.team && (
+          <p className="workdays-note" data-testid="workdays-copy-note">
+            {COPY_NOTE}
+          </p>
+        )}
+      </MoreHelp>
       {choosing && (
         <div className="workdays-pick" data-testid="workdays-pick">
           <label>
@@ -121,7 +124,9 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
       </div>
       <section className="workdays-block" aria-labelledby="workdays-withdrawn-h" data-testid="workdays-withdrawn">
         <h2 id="workdays-withdrawn-h">{WITHDRAWN_TITLE}</h2>
-        <p className="muted">{WITHDRAWN_NOTE}</p>
+        <MoreHelp>
+          <p>{WITHDRAWN_NOTE}</p>
+        </MoreHelp>
         {withdrawn.length === 0 && <p className="muted">{NOTHING_WITHDRAWN}</p>}
         <ul className="workdays-rows">
           {withdrawn.map((w, i) => (

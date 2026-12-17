@@ -18,6 +18,8 @@ import { badgeText, splitTechnical } from './technical';
 import { AssistantConsentModify, AssistantConsentRenewal, AssistantEnableDialog, usesAssistantChoices } from './AssistantConsentChoices';
 import { AdminAssistantPanel, adminConnections } from './AdminAssistantPanel';
 import { DataSettingsPanel } from './DataSettingsPanel';
+import { MoreHelp } from '../../components/MoreHelp';
+import { OtherActions } from '../../components/OtherActions';
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {
   const tone = status === 'designed' ? 'neutral' : status === 'verified' ? 'success' : 'info';
@@ -32,16 +34,14 @@ function techItem(p: ProviderCatalogEntry) {
   return { id: p.id, label: p.label, protocol: p.protocol, texts: [p.compatibility, p.notActivatableReason ?? ''] };
 }
 
-/** Texte de compatibilité sans références de décision ; elles vont dans « Détails techniques ». */
-function Compat({ text }: { text: string }) {
-  return <div className="small muted">{splitTechnical(text).visible}</div>;
-}
-
-/** Bloc replié « Détails techniques » d'une section : protocole et références de décision par élément. */
-function TechnicalDetails({ items, first = 'Fournisseur' }: { items: { id: string; label: string; protocol?: string | null; texts: string[] }[]; first?: string }) {
+/**
+ * Bloc replié « Détails techniques » d'une section : protocole et références de décision par élément ; avec `withCompat`, la
+ * compatibilité de chaque fournisseur (retirée des lignes du tableau, audit de simplicité S5).
+ */
+function TechnicalDetails({ items, first = 'Fournisseur', withCompat = false }: { items: { id: string; label: string; protocol?: string | null; texts: string[] }[]; first?: string; withCompat?: boolean }) {
   const rows = items
-    .map((p) => ({ p, refs: [...new Set(p.texts.flatMap((t) => splitTechnical(t).refs))] }))
-    .filter(({ p, refs }) => p.protocol || refs.length > 0);
+    .map((p) => ({ p, refs: [...new Set(p.texts.flatMap((t) => splitTechnical(t).refs))], compat: withCompat ? splitTechnical(p.texts[0] ?? '').visible : '' }))
+    .filter(({ p, refs, compat }) => p.protocol || refs.length > 0 || compat);
   if (rows.length === 0) return null;
   const withProtocol = rows.some(({ p }) => p.protocol);
   return (
@@ -51,14 +51,16 @@ function TechnicalDetails({ items, first = 'Fournisseur' }: { items: { id: strin
         <thead>
           <tr>
             <th>{first}</th>
+            {withCompat && <th>Compatibilité</th>}
             {withProtocol && <th>Protocole</th>}
             <th>Références</th>
           </tr>
         </thead>
         <tbody>
-          {rows.map(({ p, refs }) => (
+          {rows.map(({ p, refs, compat }) => (
             <tr key={p.id}>
               <td>{p.label}</td>
+              {withCompat && <td className="small">{compat}</td>}
               {withProtocol && <td>{p.protocol}</td>}
               <td>{refs.join(', ')}</td>
             </tr>
@@ -155,10 +157,11 @@ export function ProvidersPage() {
         <div>
           <h1>Services d’IA</h1>
           <p className="muted">
-            Assistants, transcription et connecteurs d’outils sont <strong>facultatifs</strong> et <strong>désactivés par défaut</strong>. Project OS fonctionne entièrement sans eux.
+            Facultatifs et <strong>désactivés par défaut</strong> : Project OS fonctionne entièrement sans eux.
           </p>
           <details className="providers-details small">
             <summary>En savoir plus</summary>
+            <p>Assistants, transcription et connecteurs d’outils sont facultatifs.</p>
             <p>Un fournisseur « Conçu » n’est jamais activable.</p>
             <p>« Testé sur serveur simulé » : un test automatisé l’exerce sans compte réel. Sa compatibilité avec le service réel reste à vérifier.</p>
           </details>
@@ -166,11 +169,11 @@ export function ProvidersPage() {
       </header>
       <ErrorBanner error={error ?? catalog.error ?? configs.error} />
 
+      {/* Audit de simplicité (S5) : sans connexion, pas de bloc vide ; la page s'ouvre sur « Assistants ». */}
+      {!(configs.data && configs.data.length === 0) && (
       <section className="card" aria-labelledby="providers-configs">
         <h2 id="providers-configs">Connexions de l’espace</h2>
-        {configs.data && configs.data.length === 0 ? (
-          <EmptyState title="Aucune connexion">Configurez un fournisseur ci-dessous ; il restera désactivé tant que vous ne l’activez pas.</EmptyState>
-        ) : (
+        {(
           <table className="table providers-table">
             <thead>
               <tr>
@@ -243,10 +246,11 @@ export function ProvidersPage() {
           </details>
         )}
       </section>
+      )}
 
       <section className="card" aria-labelledby="providers-assistants">
         <h2 id="providers-assistants">Assistants</h2>
-        <p className="muted small">Leurs sorties sont des propositions à valider : rien n’est créé sans vous. Aucun modèle n’est présélectionné.</p>
+        <p className="muted small">Leurs réponses sont des propositions à valider : rien n’est créé sans vous.</p>
         <table className="table providers-table">
           <thead>
             <tr>
@@ -261,7 +265,6 @@ export function ProvidersPage() {
               <tr key={p.id} data-provider={p.id}>
                 <td>
                   <strong>{p.label}</strong>
-                  <Compat text={p.compatibility} />
                 </td>
                 <td>{p.runsLocally ? 'sur ce poste (adresse locale)' : 'hors du poste'}</td>
                 <td>
@@ -276,7 +279,7 @@ export function ProvidersPage() {
             ))}
           </tbody>
         </table>
-        <TechnicalDetails items={assistants.map(techItem)} />
+        <TechnicalDetails items={assistants.map(techItem)} withCompat />
       </section>
 
       {/* Réglage des données envoyées à l'IA (T15) : remonté quand une connexion change (activation, accord, retrait). */}
@@ -286,10 +289,12 @@ export function ProvidersPage() {
 
       <section className="card" aria-labelledby="providers-transcription">
         <h2 id="providers-transcription">Transcription</h2>
-        <p className="muted small">
-          Le moteur de transcription inclus transcrit sur ce poste, sans envoi réseau. Il se prépare tout seul au premier clic sur « Transcrire » dans la réunion ; vous pouvez aussi le configurer ici puis lancer « Vérifier le moteur ».
-          Sa qualité en français et ses performances restent à vérifier sur votre matériel. Chaque envoi à un fournisseur externe exige votre accord pour cet envoi (rubrique « Enregistrements »).
-        </p>
+        <MoreHelp lead="Le moteur inclus transcrit sur ce poste, sans envoi réseau.">
+          <p>
+            Il se prépare tout seul au premier clic sur « Transcrire » dans la réunion ; vous pouvez aussi le configurer ici puis lancer « Vérifier le moteur ».
+            Sa qualité en français et ses performances restent à vérifier sur votre matériel. Chaque envoi à un fournisseur externe exige votre accord pour cet envoi (rubrique « Enregistrements »).
+          </p>
+        </MoreHelp>
         <ul className="providers-list">
           {transcription.map((p) => (
             <li key={p.id} data-provider={p.id}>
@@ -301,13 +306,14 @@ export function ProvidersPage() {
               ) : (
                 <span className="small">{splitTechnical(p.notActivatableReason ?? '').visible}</span>
               )}
-              <Compat text={p.compatibility} />
             </li>
           ))}
         </ul>
-        <TechnicalDetails items={transcription.map(techItem)} />
+        <TechnicalDetails items={transcription.map(techItem)} withCompat />
       </section>
 
+      {/* Catalogue des connecteurs d'outils : informatif (ils se règlent dans « Connecteurs ») ; replié. */}
+      <OtherActions label="Connecteurs d’outils disponibles">
       <section className="card" aria-labelledby="providers-connectors">
         <h2 id="providers-connectors">Connecteurs d’outils</h2>
         <p className="muted small">Ils se configurent par projet dans la section « Connecteurs ». Seul un connecteur testé peut être choisi.</p>
@@ -346,6 +352,7 @@ export function ProvidersPage() {
         </table>
         <TechnicalDetails first="Connecteur" items={(connectors.data ?? []).map((c) => ({ id: c.id, label: c.label, texts: c.capabilities }))} />
       </section>
+      </OtherActions>
 
       {editing && catalog.data && (
         <ProviderDialog

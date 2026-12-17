@@ -45,7 +45,7 @@ describe('états des fournisseurs', () => {
     for (const p of PROVIDER_CATALOG) {
       expect(p).not.toHaveProperty('model');
       expect(p).not.toHaveProperty('defaultModel');
-      if (p.status !== 'designed') expect(p.evidence).toMatch(/^tests\/integration\/(providers-simulated|recordings|local-transcription)\.test\.ts$/);
+      if (p.status !== 'designed') expect(p.evidence).toMatch(/^tests\/integration\/(providers-simulated|recordings|local-transcription|d430-compte-chatgpt|d430-claude-code)\.test\.ts$/);
       expect(p.status).not.toBe('verified');
       if (p.capability === 'assistant') expect(ASSISTANT_PROTOCOLS).toContain(p.protocol);
       else expect(p.status === 'designed' || p.transcriptionProtocol === 'openai-audio' || p.transcriptionProtocol === 'local-sherpa').toBe(true);
