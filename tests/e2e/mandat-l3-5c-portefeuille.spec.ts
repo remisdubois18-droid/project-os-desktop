@@ -155,7 +155,16 @@ test('Q26 : après une diffusion, le Portefeuille et un document généré compt
   await expect(gen).toBeHidden();
   // Attente de l'élément créé (poste lent, recette Windows du 2026-12-13 : relu avant d'être là).
   const trouverBilan = async () => (await api<{ id: string; title: string }[]>(page, 'items.list', { projectId: project.id })).find((d) => d.title === 'Bilan de mai');
-  await expect.poll(async () => (await trouverBilan())?.id ?? null, { timeout: 30_000 }).not.toBeNull();
+  await expect
+    .poll(async () => (await trouverBilan())?.id ?? null, { timeout: 30_000 })
+    .not.toBeNull()
+    .catch(async (e: unknown) => {
+      // Relevé pour le poste qui échoue (GitHub seulement, QA-R02) : éléments du projet, fenêtres et messages à l'écran.
+      const titres = (await api<{ title: string; typeKey: string }[]>(page, 'items.list', { projectId: project.id })).map((d) => `${d.typeKey}:${d.title}`);
+      const ecran = await page.evaluate(`[...document.querySelectorAll('[role="dialog"], [role="alert"], [role="status"], .toast, .banner')].map((el) => (el.textContent || '').trim().slice(0, 300)).filter(Boolean)`);
+      console.log(`[l3-5c] éléments : ${JSON.stringify(titres)}\n[l3-5c] à l'écran : ${JSON.stringify(ecran)}`);
+      throw e;
+    });
   const bilan = (await trouverBilan())!;
   const body = (await api<{ paragraphs: string[] }>(page, 'documents.previewFile', { documentId: bilan.id })).paragraphs.join('\n');
   const board = await dashboardCounts(page);

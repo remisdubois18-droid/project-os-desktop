@@ -8,6 +8,12 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Le panneau « Rappels » s'ouvre de nouveau sur toute sa largeur, au lieu d'une colonne étroite où le texte et « Fermer »
+  sortaient de l'écran.
+- Kanban : replier une colonne ne rétrécit plus les autres.
+- Fenêtre « Colonnes » du Kanban : appuyer plusieurs fois de suite sur « Monter » ou « Descendre » déplace la colonne d'autant
+  de places ; un appui n'est plus perdu pendant l'enregistrement du précédent.
+- Au clavier, après « Prolonger » un prêt de projet, vous arrivez toujours sur le message du résultat.
 - Fiche du projet et méthodes fournies (simple 1.11.0, par phases 1.9.0) : une date de fin avant la date de début est
   refusée avec une phrase claire (projet, mise en production, marché, campagne de recette) ; la fiche le signale dès la
   saisie. Les impacts en jours et en euros des demandes de changement sont comptés dans la Méthode par phases. Le champ

@@ -10,11 +10,12 @@ export interface ColumnMovesLatest {
   ids: readonly string[];
   /** Écriture en cours (l'écran refuse un autre geste). */
   busy: boolean;
-  /** Déplacement d'une place, calculé sur l'ordre du dernier rendu ; `null` si réussi ou au bord, sinon la phrase d'échec. */
-  move: (id: string, delta: -1 | 1) => Promise<string | null>;
+  /** Déplacement d'une place, calculé sur l'ordre du dernier rendu ; `null` si réussi ou au bord, sinon la phrase d'échec.
+   * `focus: false` : le focus reste où il est (fenêtre « Colonnes »). */
+  move: (id: string, delta: -1 | 1, opts?: { focus?: boolean }) => Promise<string | null>;
 }
 
-export function useColumnMoves(): { latest: { current: ColumnMovesLatest | null }; moveByKey: (id: string, delta: -1 | 1) => Promise<void> } {
+export function useColumnMoves(): { latest: { current: ColumnMovesLatest | null }; moveByKey: (id: string, delta: -1 | 1, opts?: { focus?: boolean }) => Promise<boolean> } {
   const latest = useRef<ColumnMovesLatest | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
   /** Attend que le tableau ait relu un autre ordre et ne soit plus occupé, 5 s au plus. */
@@ -29,17 +30,25 @@ export function useColumnMoves(): { latest: { current: ColumnMovesLatest | null 
       };
       look();
     });
-  const moveByKey = (id: string, delta: -1 | 1): Promise<void> => {
-    const run = async () => {
+  /** Vrai si le déplacement est écrit. Les boutons « Monter » / « Descendre » de la fenêtre « Colonnes » passent aussi par cette file
+   * (D-383 : un deuxième appui pendant l'écriture du premier y était ignoré). */
+  const moveByKey = (id: string, delta: -1 | 1, opts?: { focus?: boolean }): Promise<boolean> => {
+    const run = async (): Promise<boolean> => {
       const l = latest.current;
-      if (!l) return;
+      if (!l) return false;
       const before = l.ids;
-      const failed = await l.move(id, delta);
+      const atEdge = before.indexOf(id) === (delta < 0 ? 0 : before.length - 1);
+      const failed = await l.move(id, delta, opts);
       // Déplacement écrit (et pas au bord) : le suivant attend l'ordre relu ; un échec ou le bord ne retient rien.
-      if (failed === null && l.ids.indexOf(id) !== (delta < 0 ? 0 : l.ids.length - 1)) await settled(before);
+      if (failed !== null || atEdge) return false;
+      await settled(before);
+      return true;
     };
     const next = queue.current.then(run, run);
-    queue.current = next.catch(() => undefined);
+    queue.current = next.then(
+      () => undefined,
+      () => undefined,
+    );
     return next;
   };
   return { latest, moveByKey };
