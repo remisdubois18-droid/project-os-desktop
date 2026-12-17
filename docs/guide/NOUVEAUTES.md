@@ -47,6 +47,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   l'élément »), le mot « carte » reste au Kanban ; la vérification d'une sauvegarde dit en une phrase que le fichier est
   bon, le détail est sous « Détails des contrôles ». Les procédures d'exemple (« Procédure 1 ») sont signalées comme
   valeurs à renommer dans le Studio, et la fin d'une campagne de recette s'écrit 14/05/2027.
+- Import d'un planning Microsoft Project (XML, MPX, .mpp) : les liens entre les tâches (fin → début, début → début…,
+  avec leur décalage) sont recréés en même temps que les tâches. L'aperçu dit combien seront créés et combien ignorés
+  (tâche absente, type inconnu, boucle), et le compte rendu redit le même bilan. Un décalage en heures suit la durée
+  du jour du planning (journées de 7 h, 8 h…) ; un grand planning (2 000 tâches) s'importe en quelques secondes.
 - Disque plein ou en lecture seule : au lieu d'« Erreur interne inattendue », Project OS dit que rien n'a été enregistré,
   pourquoi, et quoi faire avant de réessayer.
 - Feuille de route du portefeuille : les mois ne sont plus coupés (« juin 202 ») ; sur une longue période ils s'abrègent
