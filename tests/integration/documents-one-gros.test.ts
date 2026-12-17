@@ -469,13 +469,14 @@ describe('(7) appels directs du service', () => {
 });
 
 describe('taille relevée sans suivre les liens', () => {
-  it.skipIf(linkRefusal !== null)(`import d’un lien vers un .one de 17 Mio : refusé comme un fichier qui n’est pas ordinaire, aucun document${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
+  // SEC-N11 (D-425) : un lien hors de l'espace est refusé dès l'entrée, avec le message des liens, avant toute lecture.
+  it.skipIf(linkRefusal !== null)(`import d’un lien vers un .one de 17 Mio : refusé comme un lien, aucun document${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
     const cible = join(env.root, 'Cible.one');
     const sha = writeLarge(cible, GROS, 22);
     const lien = join(env.root, 'Lien.one');
     symlinkSync(cible, lien);
     const e = await rejection(importFile(lien, 'Lien'));
-    expect(e).toMatchObject({ code: 'VALIDATION', message: 'Le fichier OneNote est absent, illisible ou n’est pas un fichier ordinaire. Aucun document n’a été créé.' });
+    expect(e).toMatchObject({ code: 'VALIDATION', message: bounded.LINK_REFUSAL(lien) });
     expect(reader).not.toHaveBeenCalled();
     expect(await app.call('documents.list', { projectId })).toEqual([]);
     expect(versionCount()).toBe(0);

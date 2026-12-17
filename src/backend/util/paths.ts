@@ -9,6 +9,15 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { PosError } from '../../core/contracts/errors';
 
 /** Chemin réel de `path`, même s'il n'existe pas encore : l'ancêtre existant le plus proche est résolu. */
+/**
+ * Chemin réseau Windows (`\\serveur\partage`, `\\?\UNC\…`, `\\.\…`, ou les mêmes avec `/`) : le toucher (lire son chemin
+ * réel, savoir si c'est un lien) ouvre une connexion vers ce serveur et peut y envoyer l'empreinte de la session Windows.
+ * SEC-N11 (D-425) : un tel chemin n'est jamais touché avant d'avoir été choisi par la personne.
+ */
+export function isNetworkPath(path: string, platform: NodeJS.Platform = process.platform): boolean {
+  return platform === 'win32' && /^[\\/]{2}/.test(path);
+}
+
 export function realPathOf(path: string): string {
   const absolute = resolve(path);
   const missing: string[] = [];

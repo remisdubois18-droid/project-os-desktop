@@ -60,6 +60,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   avec leur décalage) sont recréés en même temps que les tâches. L'aperçu dit combien seront créés et combien ignorés
   (tâche absente, type inconnu, boucle), et le compte rendu redit le même bilan. Un décalage en heures suit la durée
   du jour du planning (journées de 7 h, 8 h…) ; un grand planning (2 000 tâches) s'importe en quelques secondes.
+- Sécurité des fichiers : un fichier ou un dossier hors de votre espace n’est lu ou écrit que si vous l’avez choisi
+  avec « Parcourir… ». Un chemin tapé ou collé fait apparaître une fenêtre « Autoriser Project OS à … ? » (Annuler par
+  défaut). Un lien vers un autre fichier n’est plus ajouté aux documents : choisissez le fichier lui-même.
 - Disque plein ou en lecture seule : au lieu d'« Erreur interne inattendue », Project OS dit que rien n'a été enregistré,
   pourquoi, et quoi faire avant de réessayer.
 - Feuille de route du portefeuille : les mois ne sont plus coupés (« juin 202 ») ; sur une longue période ils s'abrègent
