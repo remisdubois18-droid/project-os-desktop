@@ -34,14 +34,39 @@ export function BackupReminder() {
     return () => clearInterval(t);
   }, [reload]);
   const f = fresh.data;
-  // Proposition retirée (réponse, sauvegarde faite, programmation réglée ailleurs, 7 jours passés) : le mot de passe tenu
-  // depuis la création ne reste pas en mémoire.
+  const nav = useContext(NavigationContext);
+  const routeKey = nav ? JSON.stringify(nav.route) : '';
+  // D-376 (choix de rémis : « proposer puis rappeler ») : la proposition se montre une seule fois. Dès qu'elle paraît, elle
+  // compte comme vue (réponse « Plus tard » notée sur le poste, elle ne revient ni sur un autre écran ni au prochain
+  // lancement) ; elle reste sur l'écran où elle est apparue, jusqu'à ce que la personne en change ou réponde. Le rappel
+  // discret des 7 jours prend ensuite le relais.
+  const [shownOn, setShownOn] = useState<string | null>(null);
+  const [closed, setClosed] = useState(false);
+  const offerNow = !!f && !f.configured && f.offer && shownOn === null && !closed;
   useEffect(() => {
-    if (f && !f.offer) dropCreationPassword();
-  }, [f]);
+    if (!offerNow) return;
+    setShownOn(routeKey);
+    void callFor(account, 'backup.reminderAnswer', { answer: 'later' }).catch(() => undefined);
+  }, [offerNow, routeKey, account]);
+  const offerVisible = !closed && shownOn !== null && shownOn === routeKey;
+  // Proposition retirée (réponse, sauvegarde faite, programmation réglée ailleurs, autre écran, 7 jours passés) : le mot de
+  // passe tenu depuis la création ne reste pas en mémoire.
+  useEffect(() => {
+    if (f && !f.offer && shownOn === null) dropCreationPassword();
+    if (shownOn !== null && shownOn !== routeKey) dropCreationPassword();
+  }, [f, shownOn, routeKey]);
   if (!allowed || !f) return null;
   if (f.configured) return f.stale ? <StaleBanner f={f} /> : null;
-  if (f.offer) return <CopyOffer account={account} onAnswered={reload} />;
+  if (offerNow || offerVisible)
+    return (
+      <CopyOffer
+        account={account}
+        onAnswered={() => {
+          setClosed(true);
+          reload();
+        }}
+      />
+    );
   if (f.unscheduled) return <UnscheduledBanner reminder={f.unscheduled} account={account} onAnswered={reload} />;
   return null;
 }
