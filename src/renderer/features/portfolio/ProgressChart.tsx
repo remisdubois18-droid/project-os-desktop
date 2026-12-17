@@ -27,7 +27,8 @@ export function progressChartModel(rows: readonly PortfolioProjectRow[]): ChartM
 
 export function ProgressChart({ rows }: { rows: readonly PortfolioProjectRow[] }) {
   const open = useOpenProject();
-  if (rows.length === 0) return null;
+  // Audit de simplicité (S4, D-447) : pas de graphique sans barre (aucun projet avancé) ; le tableau dit déjà « — » ou 0 %.
+  if (!rows.some((r) => r.progress.applicable && r.progress.value.ratio !== null && r.progress.value.ratio > 0)) return null;
   const model = progressChartModel(rows);
   return (
     <section aria-labelledby="portfolio-avancement-title">

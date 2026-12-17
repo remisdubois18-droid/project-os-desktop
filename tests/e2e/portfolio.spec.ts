@@ -14,6 +14,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 async function createProject(page: Page, method: RegExp, name: string): Promise<void> {
   await rubrique(page, 'Projets');
@@ -115,12 +116,12 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await expect(page.locator('[data-total="dependencyConflicts"]')).toContainText('Dépendances (« dépend de »)');
   await shot(page, 'f02-portefeuille');
 
-  await page.getByRole('tab', { name: 'Dépendances' }).click();
+  await vuePortefeuille(page, 'Dépendances');
   await expect(page.locator('[data-portfolio="conflits"]')).toContainText('1 dépendance, dont 1 en conflit');
   await expect(page.locator('[data-portfolio="dependances"]')).toContainText('dépasse le début de l’aval');
 
   // Charge partagée : Claire, 3 j + 4 j sur deux projets.
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
   // D-328 : une seule capacité, celle de la personne, la même que dans l'onglet « Charge » de chaque projet.
   await expect(page.locator('[data-portfolio="capacite-appliquee"]')).toContainText('Capacité : celle de la personne');
   await expect(page.getByRole('columnheader', { name: 'Capacité de la personne (j / semaine)' })).toBeVisible();
@@ -140,7 +141,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await shot(page, 'f03-charge-partagee');
 
   // Remontée à la source : le budget d'Infrastructure ouvre l'onglet « Budget » du projet.
-  await page.getByRole('tab', { name: 'Indicateurs' }).click();
+  await vuePortefeuille(page, 'Projets à surveiller');
   await infra.locator('[data-portfolio-link="budget"]').click();
   await expect(page.getByRole('heading', { level: 1, name: 'Infrastructure' })).toBeVisible();
   await expect(rubriqueProjet(page, 'Budget', { exact: true })).toHaveAttribute('aria-current', 'page');
@@ -166,7 +167,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await shot(page, 'f04-capacite-appliquee-projet');
   // Retour à la charge partagée : la même capacité, 5 j.
   await rubrique(page, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
   await expect(claire.getByLabel('Capacité de Claire (j par semaine, pour tous les projets)')).toHaveValue('5');
   await expect(claire.locator('[data-portfolio="capacites-projet"]')).toHaveCount(0);
   await shot(page, 'f05-capacite-appliquee-portefeuille');
@@ -197,7 +198,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await rubrique(page, 'Portefeuille');
   await expect(page.locator('tr[data-project="Messagerie"] [data-portfolio-link="dependencies"]')).toContainText('⚠ 1');
   await expect(page.locator('tr[data-project="Infrastructure"]')).toContainText('Méthode simple');
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
   await expect(page.getByLabel('Capacité de Claire (j par semaine, pour tous les projets)')).toHaveValue('5');
   await app.close();
 });
