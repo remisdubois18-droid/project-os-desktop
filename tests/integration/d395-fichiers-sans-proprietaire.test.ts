@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { join, relative, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { findOrphanFiles, SET_ASIDE_DIR } from '../../src/backend/workspace/orphan-files';
+import { findOrphanFiles, SET_ASIDE_DIR, setAsideOrphans, setAsideStamp } from '../../src/backend/workspace/orphan-files';
 import { fileChecksFinished } from '../../src/backend/workspace/file-checks';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
@@ -177,6 +177,86 @@ describe('D-395 : fichiers sans propriétaire', () => {
     await app.call('workspace.open', { directory });
     expect(existsSync(join(directory, SET_ASIDE_DIR))).toBe(false);
     expect(tree(unknown)).toEqual(['b.docx', 'versions/v1-a.docx']);
+  });
+
+  it('relecture : double de la copie de travail jamais relevé ; dossier inconnu dont un fichier est cité jamais relevé', async () => {
+    const app = env.makeApp({ clock });
+    const directory = join(env.workspacesDir, 'relecture');
+    await app.call('workspace.create', { directory, name: 'Relecture', password: PASSWORD, rememberOnStation: true });
+    await app.call('methods.importDefinition', { definition: noteMethod() });
+    const project = await app.call('projects.create', { name: 'Projet', methodKey: NOTE_METHOD_KEY });
+    const doc = await app.call('documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: writeDocx(join(env.root, 'cr.docx')), title: 'Compte rendu' });
+    const db = app.requireSession().db;
+    const working = db.get<{ working_path: string }>('SELECT working_path FROM document_details WHERE document_id = ?', doc.item.id)!.working_path;
+    // M1 : double posé à côté de la copie de travail par un import `.one` interrompu (copy-io `tempBeside`), nom en autre casse
+    // compris ; un autre temporaire du dossier, lui, est relevé.
+    const double = `${working}.${randomUUID()}.project-os-tmp`;
+    writeFileSync(join(directory, double), 'copie de la personne avant remplacement');
+    const upper = `${working.slice(0, working.lastIndexOf('/') + 1)}${working.split('/').pop()!.toUpperCase()}.${randomUUID()}.project-os-tmp`;
+    writeFileSync(join(directory, upper), 'même double, autre casse');
+    const other = `files/documents/${doc.item.id}/.import-${randomUUID()}.project-os-tmp`;
+    writeFileSync(join(directory, other), 'temporaire d’import');
+    expect(findOrphanFiles(db, directory).map((o) => o.rel)).toEqual([other]);
+
+    // M2 : dossier d'un document inconnu dont un fichier est cité par une ligne (chemin d'une version) : tout le groupe est écarté.
+    const unknownId = randomUUID();
+    const unknown = `files/documents/${unknownId}`;
+    mkdirSync(join(directory, unknown, 'versions'), { recursive: true });
+    writeFileSync(join(directory, unknown, 'versions', 'v1-cite.docx'), 'cité');
+    writeFileSync(join(directory, unknown, 'autre.docx'), 'voisin');
+    expect(findOrphanFiles(db, directory).map((o) => o.group)).toContain(unknown);
+    const own = db.get<{ relative_path: string }>('SELECT relative_path FROM document_versions WHERE document_id = ?', doc.item.id)!.relative_path;
+    db.exec('DROP TRIGGER IF EXISTS document_versions_no_update');
+    db.run('UPDATE document_versions SET relative_path = ? WHERE document_id = ?', `${unknown}/versions/v1-cite.docx`, doc.item.id);
+    // (La version d'origine du document, que la ligne ne cite plus, est relevée : attendu.)
+    expect(findOrphanFiles(db, directory).map((o) => o.rel).sort()).toEqual([own, other].sort());
+  });
+
+  it('relecture : un groupe ne bouge qu’en entier (renommage refusé au milieu : tout reprend sa place) ; nom de dossier court', async () => {
+    const app = env.makeApp({ clock });
+    const directory = join(env.workspacesDir, 'groupes');
+    await app.call('workspace.create', { directory, name: 'Groupes', password: PASSWORD, rememberOnStation: true });
+    const db = app.requireSession().db;
+    const unknown = join(directory, 'files', 'documents', randomUUID());
+    mkdirSync(join(unknown, 'versions'), { recursive: true });
+    writeFileSync(join(unknown, 'versions', 'v1-a.docx'), 'a');
+    writeFileSync(join(unknown, 'versions', 'v2-a.docx'), 'a2');
+    writeFileSync(join(unknown, 'b.docx'), 'b');
+    const single = join(directory, 'files', 'documents', `.import-${randomUUID()}.project-os-tmp`);
+    writeFileSync(single, 'seul');
+    const later = new Date(Date.now() + 25 * 3600 * 1000);
+    // Deuxième renommage du groupe refusé : le premier reprend sa place, le groupe reste entier ; le fichier seul, lui, est mis de côté.
+    let renames = 0;
+    const flaky = (from: string, to: string) => {
+      if (from.startsWith(unknown) && ++renames === 2) throw Object.assign(new Error('retenu'), { code: 'EBUSY' });
+      renameSync(from, to);
+    };
+    const r = setAsideOrphans(db, directory, later, undefined, flaky);
+    expect(r).toMatchObject({ moved: 1, left: 3 });
+    expect(tree(unknown)).toEqual(['b.docx', 'versions/v1-a.docx', 'versions/v2-a.docx']);
+    expect(existsSync(single)).toBe(false);
+    // M4 : dossier daté court (AAAAMMJJ-HHMMSS), aucun dossier vide préparé pour le groupe resté en place.
+    expect(r.folder).toMatch(new RegExp(`^${SET_ASIDE_DIR}/\\d{8}-\\d{6}$`));
+    expect(r.folder).toBe(`${SET_ASIDE_DIR}/${setAsideStamp(later)}`);
+    expect(tree(join(directory, r.folder!))).toEqual([`files/documents/${single.split(sep).pop()}`]);
+    expect(readdirSync(join(directory, r.folder!, 'files', 'documents'))).toEqual([single.split(sep).pop()]);
+
+    // Rien ne peut bouger (dossier de mise de côté impossible à créer) : rien ne bouge, aucune ligne au Journal, à chaque ouverture.
+    const blocked = join(env.workspacesDir, 'bloque');
+    await app.call('workspace.close');
+    await app.call('workspace.create', { directory: blocked, name: 'Bloqué', password: PASSWORD, rememberOnStation: true });
+    const orphan = join(blocked, 'files', 'documents', `.import-${randomUUID()}.project-os-tmp`);
+    mkdirSync(join(blocked, 'files', 'documents'), { recursive: true });
+    writeFileSync(orphan, 'orphelin');
+    writeFileSync(join(blocked, SET_ASIDE_DIR), 'un fichier, pas un dossier');
+    await app.call('workspace.close');
+    now = later;
+    for (let i = 0; i < 2; i++) {
+      await app.call('workspace.open', { directory: blocked });
+      expect((await app.call('history.list', {})).filter((e) => e.action === 'orphan_files_set_aside')).toEqual([]);
+      expect(existsSync(orphan)).toBe(true);
+      await app.call('workspace.close');
+    }
   });
 
   it('DATA-N14 : un nouveau document au titre long a un nom de fichier de 60 signes au plus ; ses chemins restent sous 150 signes', async () => {

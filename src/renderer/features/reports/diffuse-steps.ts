@@ -409,14 +409,19 @@ export async function diffuseReport(
   },
   step: (what: string) => void = () => undefined,
   /**
-   * DATA-N10 (D-395) : lot de l'écran (`withBatch`, D-314). Fourni, le rangement (étapes 2 et 3) et le rattachement (étape 4) forment
-   * un seul lot, après l'export : un arrêt entre les deux (application fermée, panne) ne laisse plus une édition rangée sans être
-   * rattachée, qu'une seconde diffusion aurait rangée une deuxième fois ; rien n'est rangé, la diffusion se refait entière. Un
-   * rattachement **refusé** (point modifié entre-temps) garde la version rangée et propose « Réessayer le rattachement », comme avant.
+   * DATA-N10 (D-395) : lot de l'écran (`withBatch`, D-314), pour un **document neuf** seulement (`documentId` nul). Fourni, la
+   * création du document (étapes 2 et 3) et le rattachement (étape 4) forment un seul lot, après l'export : un arrêt entre les deux
+   * (application fermée, panne) ne laisse plus une édition rangée sans être rattachée, qu'une seconde diffusion aurait rangée une
+   * deuxième fois ; rien n'est rangé, la diffusion se refait entière. Un rattachement **refusé** (point modifié entre-temps) garde la
+   * version rangée et propose « Réessayer le rattachement », comme avant.
+   *
+   * Vers un document **existant**, jamais de lot : l'import d'une version y enregistre d'abord une copie de travail modifiée hors de
+   * l'application, puis remplace cette copie ; ces fichiers ne se défont pas avec un lot annulé (copie de travail écrasée, versions
+   * qu'aucune ligne ne cite, version suivante refusée). L'enchaînement d'avant reste : import, puis rattachement avec sa reprise.
    */
   atomic?: Atomic<Caller>,
 ): Promise<DiffuseOutcome> {
-  if (atomic) return diffuseInOneLot(call, p, step, atomic);
+  if (atomic && p.documentId === null) return diffuseInOneLot(call, p, step, atomic);
   let stored: StoredEdition;
   try {
     step('Choix de l’emplacement du fichier…');
@@ -444,6 +449,7 @@ export async function diffuseReport(
   return retryAttach(call, p.report.id, stored, p.report, step);
 }
 
+/** Diffusion vers un **document neuf** (`documentId` nul) : export hors lot, puis création du document et rattachement dans un lot. */
 async function diffuseInOneLot(call: Caller, p: Parameters<typeof diffuseReport>[1], step: (what: string) => void, atomic: Atomic<Caller>): Promise<DiffuseOutcome> {
   let params: StoreParams;
   let written: Written;
@@ -451,20 +457,15 @@ async function diffuseInOneLot(call: Caller, p: Parameters<typeof diffuseReport>
     step('Choix de l’emplacement du fichier…');
     const target = await chooseTarget(call, p.kind, p.projectName, p.report);
     if (!target) return { kind: 'cancelled' };
-    if (p.carrier && p.documentId) {
-      step('Relecture du document qui recevra l’édition…');
-      await checkCarrier(call, p.carrier.def, p.documentId, p.carrier.title, p.kind, p.carrier.allowed);
-    }
     step('Export du fichier…');
     params = {
       projectId: p.projectId,
       report: p.report,
       kind: p.kind,
       typeKey: p.typeKey,
-      documentId: p.documentId,
+      documentId: null,
       target,
       sections: await p.sections(),
-      ...(p.carrier && p.documentId ? { carrierTitle: p.carrier.title } : {}),
     };
     written = await exportEdition(call, params);
   } catch (e) {

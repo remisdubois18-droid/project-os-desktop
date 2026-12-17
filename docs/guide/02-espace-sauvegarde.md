@@ -68,7 +68,7 @@ fonctionne sans réseau.
 - **Fichiers sans propriétaire** (D-395). Un arrêt brutal pendant une copie (import de plusieurs documents, PC
   éteint) peut laisser dans le dossier de l’espace un fichier que plus rien ne cite. Ces fichiers ne partent plus dans
   les sauvegardes. À une ouverture, ceux qui ont plus de 24 heures sont **déplacés, jamais effacés**, dans le dossier
-  `fichiers-mis-de-cote` de l’espace, et le journal dit combien. Seuls sont concernés les pièces jointes des cartes et
+  `fichiers-mis-de-cote` de l’espace (un sous-dossier par date et heure), et le journal dit combien. Seuls sont concernés les pièces jointes des cartes et
   des réunions, les versions et originaux des documents et les versions des modèles ; vos propres fichiers posés dans
   le dossier d’un document, les enregistrements, les fichiers importés et les connecteurs ne sont jamais touchés. Vous
   pouvez supprimer ce dossier quand vous avez vérifié qu’il ne contient rien d’utile.

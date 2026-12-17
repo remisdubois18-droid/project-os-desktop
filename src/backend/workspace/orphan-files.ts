@@ -19,9 +19,11 @@
  * - `files/documents/<document>/originals/<version>/original.<ext>` dont la version n'existe pas et qu'aucun événement n'ancre ;
  * - `files/documents/modeles/<modèle>/v<N>-<nom>` (`document_template_versions`) ;
  * - tout le dossier `files/documents/<id>/` (ou `modeles/<id>/`) d'un document (ou modèle) que **rien** ne connaît : ni élément,
- *   ni compléments, ni version, ni événement du Journal (un document supprimé définitivement garde ses événements : son dossier
- *   n'est jamais touché, il peut contenir un fichier que la personne y a posé elle-même) ;
- * - les temporaires du logiciel (nom portant `.project-os-tmp`) sous ces dossiers.
+ *   ni compléments, ni version, ni événement du Journal, et dont aucun fichier n'est cité (un document supprimé définitivement
+ *   garde ses événements : son dossier n'est jamais touché, il peut contenir un fichier que la personne y a posé elle-même) ;
+ * - les temporaires du logiciel (nom portant `.project-os-tmp`) sous ces dossiers, sauf le double d'une copie de travail
+ *   (`<copie de travail>.<n>.project-os-tmp`, posé à côté d'elle avant un import `.one`) : après un arrêt brutal, il peut être la
+ *   seule trace de la copie de la personne ; il reste où il est.
  *
  * Jamais touchés : la copie de travail d'un document et tout le reste de son dossier (la personne l'ouvre dans Word, qui y pose
  * ses propres fichiers), `recovered/`, le magasin des contenus (`.contents`), les dossiers propres au poste (`recordings`,
@@ -230,7 +232,7 @@ export function findOrphanFiles(db: Db, directory: string): OrphanFile[] {
     }
     if (!UUID_PATTERN.test(e.name)) continue;
     if (!knownDocument(e.name)) {
-      unknownFolder(join(docsRoot, e.name), rel, e.st, 'documents', out);
+      unknownFolder(join(docsRoot, e.name), rel, e.st, 'documents', versions, out);
       continue;
     }
     // Document connu : versions non citées, originaux sans version ni ancre, temporaires. Rien d'autre (copie de travail, recovered/).
@@ -249,18 +251,35 @@ export function findOrphanFiles(db: Db, directory: string): OrphanFile[] {
         out.push({ rel: frel, zone: 'documents', group: frel, youngestMs: youngest(f.st) });
       }
     }
+    // Temporaires posés dans le dossier du document, sauf le double de la copie de travail (`<copie>.<n>.project-os-tmp`, import
+    // `.one`) : la copie de la personne avant son remplacement, jamais relevée.
+    const working = workingPathOf(db, e.name);
     for (const f of listDir(join(docsRoot, e.name)) ?? []) {
-      if (f.kind === 'file' && isTemp(f.name)) out.push({ rel: `${rel}/${f.name}`, zone: 'documents', group: `${rel}/${f.name}`, youngestMs: youngest(f.st) });
+      if (f.kind !== 'file' || !isTemp(f.name)) continue;
+      const frel = `${rel}/${f.name}`;
+      if (working !== null && keyOf(frel).startsWith(`${working}.`)) continue;
+      out.push({ rel: frel, zone: 'documents', group: frel, youngestMs: youngest(f.st) });
     }
   }
   return out;
 }
 
-/** Dossier entier d'un document ou d'un modèle que rien ne connaît : tout ou rien, jamais s'il contient un lien ou un élément spécial. */
-function unknownFolder(abs: string, rel: string, self: BigIntStats, zone: 'documents' | 'templates', out: OrphanFile[]): void {
+/** Clé de comparaison de la copie de travail d'un document (`document_details.working_path`), `null` si elle n'est pas connue. */
+function workingPathOf(db: Db, documentId: string): string | null {
+  if (!hasColumns(db, 'document_details', ['document_id', 'working_path'])) return null;
+  const row = db.get<{ working_path: string | null }>('SELECT working_path FROM document_details WHERE document_id = ?', documentId);
+  return typeof row?.working_path === 'string' && row.working_path !== '' ? keyOf(row.working_path) : null;
+}
+
+/**
+ * Dossier entier d'un document ou d'un modèle que rien ne connaît : tout ou rien, jamais s'il contient un lien ou un élément spécial,
+ * ni si l'un de ses fichiers est cité par une ligne (`cited`, même nom ou même fichier sur le disque).
+ */
+function unknownFolder(abs: string, rel: string, self: BigIntStats, zone: 'documents' | 'templates', cited: Citations, out: OrphanFile[]): void {
   const dirs: BigIntStats[] = [self];
   const files = wholeTree(abs, rel, dirs);
   if (!files || files.length === 0) return;
+  if (files.some((f) => cited.cites(f.rel, f.st))) return;
   const youngestMs = Math.max(...dirs.map(youngest), ...files.map((f) => youngest(f.st)));
   for (const f of files) out.push({ rel: f.rel, zone, group: rel, youngestMs });
 }
@@ -276,7 +295,7 @@ function templatesZone(db: Db, directory: string, out: OrphanFile[]): void {
     if (t.kind !== 'dir' || !UUID_PATTERN.test(t.name)) continue;
     const rel = `${FILES_DIR}/documents/modeles/${t.name}`;
     if (!known(t.name)) {
-      unknownFolder(join(root, t.name), rel, t.st, 'templates', out);
+      unknownFolder(join(root, t.name), rel, t.st, 'templates', cited, out);
       continue;
     }
     for (const f of listDir(join(root, t.name)) ?? []) {
@@ -299,24 +318,47 @@ export function orphanPaths(db: Db, directory: string): Set<string> {
 export interface SetAsideResult {
   /** Fichiers déplacés. */
   moved: number;
-  /** Fichiers relevés, assez anciens, mais restés en place (fichier retenu, renommage refusé, autre volume). */
+  /** Fichiers relevés, assez anciens, mais restés en place (fichier retenu, renommage refusé, autre volume, groupe incomplet). */
   left: number;
   /** Dossier de cette mise de côté, relatif au dossier de l'espace (`fichiers-mis-de-cote/<date>`), `null` si rien n'a été déplacé. */
   folder: string | null;
 }
 
 /**
- * Met de côté les fichiers sans propriétaire de plus de `minAgeMs` (24 h) : renommage sous `fichiers-mis-de-cote/<date>/<chemin>`,
- * jamais une copie, jamais un effacement. Un groupe (dossier d'un document inconnu) ne bouge qu'en entier : s'il contient un fichier
- * plus récent, rien n'en bouge. Chaque fichier est relevé de nouveau juste avant son déplacement (même fichier, toujours ordinaire).
- * À appeler hors de tout lot et de toute opération en cours (ouverture de l'espace).
+ * Nom court du dossier d'une mise de côté, à l'heure du poste : `AAAAMMJJ-HHMMSS` (15 signes ; un horodatage ISO en prend 24) —
+ * le chemin d'un fichier mis de côté reprend tout son chemin sous `files/`, il doit rester loin de la limite de 260 signes de
+ * Windows (DATA-N14).
  */
-export function setAsideOrphans(db: Db, directory: string, now: Date, minAgeMs = ORPHAN_MIN_AGE_MS): SetAsideResult {
+export function setAsideStamp(now: Date): string {
+  const two = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
+}
+
+/** Vrai si `from` est encore un fichier ordinaire, assez ancien, et si `to` est libre : il peut être mis de côté. */
+function movable(from: string, to: string, limit: number): boolean {
+  try {
+    const st = lstatSync(from);
+    if (!st.isFile() || st.isSymbolicLink() || Math.max(st.mtimeMs, st.ctimeMs, st.birthtimeMs) > limit) return false;
+    // Jamais par-dessus un fichier : le dossier de cette mise de côté est neuf, un nom déjà pris y serait une anomalie.
+    return lstatSync(to, { throwIfNoEntry: false }) === undefined;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Met de côté les fichiers sans propriétaire de plus de `minAgeMs` (24 h) : renommage sous `fichiers-mis-de-cote/<date>/<chemin>`,
+ * jamais une copie, jamais un effacement. Un groupe (dossier d'un document inconnu) ne bouge qu'en entier : chacun de ses fichiers
+ * est relevé de nouveau (toujours ordinaire, toujours ancien, place libre) **avant** le premier déplacement ; un renommage refusé
+ * en cours de groupe remet à leur place ceux déjà déplacés. Un dossier de mise de côté resté vide est retiré.
+ * À appeler hors de tout lot et de toute opération en cours (ouverture de l'espace). `rename` : renommage (essais seulement).
+ */
+export function setAsideOrphans(db: Db, directory: string, now: Date, minAgeMs = ORPHAN_MIN_AGE_MS, rename: (from: string, to: string) => void = renameSync): SetAsideResult {
   const found = findOrphanFiles(db, directory);
   const limit = now.getTime() - minAgeMs;
   const eligible = found.filter((o) => o.youngestMs <= limit);
   if (eligible.length === 0) return { moved: 0, left: 0, folder: null };
-  const stamp = now.toISOString().replace(/[:.]/g, '-');
+  const stamp = setAsideStamp(now);
   const base = join(directory, SET_ASIDE_DIR);
   let folder: string;
   try {
@@ -334,33 +376,55 @@ export function setAsideOrphans(db: Db, directory: string, now: Date, minAgeMs =
   } catch {
     return { moved: 0, left: eligible.length, folder: null };
   }
+  const groups = new Map<string, OrphanFile[]>();
+  for (const o of eligible) {
+    const list = groups.get(o.group);
+    if (list) list.push(o);
+    else groups.set(o.group, [o]);
+  }
   let moved = 0;
   let left = 0;
   const emptied = new Set<string>();
-  for (const o of eligible) {
-    const from = join(directory, ...o.rel.split('/'));
-    const to = join(base, folder, ...o.rel.split('/'));
+  for (const [group, members] of groups) {
+    const pairs = members.map((o) => ({ from: join(directory, ...o.rel.split('/')), to: join(base, folder, ...o.rel.split('/')) }));
+    if (!pairs.every((p) => movable(p.from, p.to, limit))) {
+      left += pairs.length;
+      continue;
+    }
+    const done: { from: string; to: string }[] = [];
     try {
-      const st = lstatSync(from);
-      if (!st.isFile() || st.isSymbolicLink() || Math.max(st.mtimeMs, st.ctimeMs, st.birthtimeMs) > limit) {
-        left++;
-        continue;
+      for (const p of pairs) {
+        mkdirSync(join(p.to, '..'), { recursive: true, mode: 0o700 });
+        rename(p.from, p.to);
+        done.push(p);
       }
-      mkdirSync(join(to, '..'), { recursive: true, mode: 0o700 });
-      // Jamais par-dessus un fichier : le dossier de cette mise de côté est neuf, un nom déjà pris y serait une anomalie.
-      if (lstatSync(to, { throwIfNoEntry: false })) {
-        left++;
-        continue;
-      }
-      renameSync(from, to);
-      moved++;
-      if (o.group !== o.rel) emptied.add(o.group);
+      moved += done.length;
+      if (members.length > 1 || members[0]!.rel !== group) emptied.add(group);
     } catch {
-      left++;
+      // Tout ou rien : ce qui a déjà bougé reprend sa place ; un retour refusé reste mis de côté (compté comme tel).
+      let stuck = 0;
+      for (const p of done.reverse()) {
+        try {
+          rename(p.to, p.from);
+        } catch {
+          stuck++;
+        }
+      }
+      moved += stuck;
+      left += pairs.length - stuck;
     }
   }
   // Dossiers d'un document ou d'un modèle inconnu vidés : retirés s'ils sont vides (jamais un dossier qui garde un élément).
   for (const group of emptied) removeEmptyTree(join(directory, ...group.split('/')));
+  // Sous-dossiers préparés pour un groupe resté en place : retirés s'ils sont vides ; rien n'a bougé : dossier daté retiré aussi.
+  removeEmptyTree(join(base, folder));
+  if (moved === 0) {
+    try {
+      rmdirSync(base);
+    } catch {
+      /* il garde une mise de côté précédente */
+    }
+  }
   return { moved, left, folder: moved > 0 ? `${SET_ASIDE_DIR}/${folder}` : null };
 }
 

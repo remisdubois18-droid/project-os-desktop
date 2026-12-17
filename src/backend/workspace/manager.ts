@@ -709,10 +709,11 @@ export class WorkspaceManager {
         );
       }
       // D-395 (DATA-N04) : fichiers que plus rien ne cite depuis plus de 24 h (copie interrompue par un arrêt brutal) mis de côté
-      // hors de `files/`, jamais effacés ; le Journal dit combien et où. Jamais bloquant : un échec laisse tout en place.
+      // hors de `files/`, jamais effacés ; le Journal dit combien et où. Jamais bloquant : un échec laisse tout en place. Une ligne
+      // seulement quand un fichier a effectivement bougé (un reste inchangé n'en ajoute pas une à chaque ouverture).
       try {
         const aside = setAsideOrphans(database, directory, new Date(this.now()));
-        if (aside.moved > 0 || aside.left > 0) {
+        if (aside.moved > 0) {
           session.tx(() =>
             session.record({
               projectId: null,
