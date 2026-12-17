@@ -54,6 +54,7 @@ import {
 } from './kanban-archive-messages';
 import { useArchiveState } from './use-archive-state';
 import './kanban-archive.css';
+import { MoreHelp } from '../../../components/MoreHelp';
 
 // ---------------------------------------------------------------------------------------------- Message « Carte archivée · Annuler »
 
@@ -335,7 +336,10 @@ export function ItemArchiveSection({ item, kanbanViewKey, inKanban, projectId, c
               {ARCHIVE_BUTTON}
             </Button>
           </div>
-          <p className="small muted">{ARCHIVE_HELP}</p>
+          {/* F1 (UX-R01) : l'explication est dépliée à la demande. */}
+          <MoreHelp label="Que fait « Archiver » ?">
+            <p>{ARCHIVE_HELP}</p>
+          </MoreHelp>
         </>
       )}
       <p className="sr-only" role="status" aria-live="polite" data-testid="item-archive-status">
