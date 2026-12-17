@@ -5,12 +5,13 @@
 import { describe, expect, it } from 'vitest';
 import { findGestures, queryWords } from '../../src/renderer/features/search/gestures';
 import type { CurrentProjectNav } from '../../src/renderer/features/projects/current-project-nav';
-import { requestAssistantQuestion, takeAssistantQuestion } from '../../src/renderer/shell/menu/assistant-request';
+import { onAssistantQuestion, requestAssistantQuestion, takeAssistantQuestion } from '../../src/renderer/shell/menu/assistant-request';
 import type { Route } from '../../src/renderer/shell/navigation';
 
 const project: CurrentProjectNav = {
   projectId: 'p1',
   projectName: 'Refonte de l’intranet',
+  openTab: () => undefined,
   groups: [
     { key: 'tableau', label: 'Tableau de bord', tabs: [{ key: 'cockpit', label: 'Tableau de bord' }, { key: 'tab:reports', label: 'Points d’avancement' }] },
     { key: 'taches', label: 'Tâches', tabs: [{ key: 'view:actions', label: 'Actions' }, { key: 'view:kanban', label: 'Kanban' }] },
@@ -77,5 +78,19 @@ describe('S8 — question recopiée dans l’assistant', () => {
     expect(takeAssistantQuestion()).toBeNull();
     requestAssistantQuestion('   ');
     expect(takeAssistantQuestion()).toBeNull();
+  });
+
+  it('question en attente oubliée après 15 secondes ; conversation affichée : reçue tout de suite, rien en attente', () => {
+    requestAssistantQuestion('Les risques ?', 1_000);
+    expect(takeAssistantQuestion(17_000)).toBeNull();
+    const recues: string[] = [];
+    const retirer = onAssistantQuestion((q) => recues.push(q));
+    requestAssistantQuestion('Les décisions en attente ?');
+    expect(recues).toEqual(['Les décisions en attente ?']);
+    expect(takeAssistantQuestion()).toBeNull();
+    retirer();
+    requestAssistantQuestion('Après');
+    expect(recues).toHaveLength(1);
+    expect(takeAssistantQuestion()).toBe('Après');
   });
 });

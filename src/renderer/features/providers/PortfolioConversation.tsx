@@ -20,7 +20,7 @@ import { AnswerView } from './AnswerView';
 import { dataClassesSummary } from './DataSettingsPanel';
 import { PreviewView, failureText } from './ProjectAssistantPanel';
 import { previewSignature } from './AssistantConversation';
-import { takeAssistantQuestion } from '../../shell/menu/assistant-request';
+import { onAssistantQuestion, takeAssistantQuestion } from '../../shell/menu/assistant-request';
 
 export const PORTFOLIO_ASSISTANT = 'portfolio' as const;
 export const PORTFOLIO_TASK = 'portfolio.question' as const;
@@ -61,6 +61,8 @@ export function PortfolioConversation({ connections, onOpenSource }: PortfolioCo
   const [configId, setConfigId] = useState('');
   // S8 (D-444) : question écrite dans « Rechercher ou demander », reprise dans le champ ; rien ne part sans « Envoyer ».
   const [question, setQuestion] = useState(() => (takeAssistantQuestion() ?? '').slice(0, ASK_QUESTION_MAX));
+  // S8 (D-444) : question demandée pendant que la conversation est affichée ; recopiée, jamais envoyée toute seule.
+  useEffect(() => onAssistantQuestion((q) => setQuestion(q.slice(0, ASK_QUESTION_MAX))), []);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [pending, setPending] = useState<{ question: string; preview: AskPreview } | null>(null);
   const [approved, setApproved] = useState<string | null>(null);

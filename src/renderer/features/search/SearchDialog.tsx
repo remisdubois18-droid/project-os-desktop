@@ -6,8 +6,9 @@
  * Monté une seule fois par `WorkspaceLayout`, **démonté à la fermeture** : rien de ce qui a été cherché n'est conservé, la
  * fenêtre se rouvre vide.
  */
-import { useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { Modal } from '../../components/ui';
+import { call } from '../../api/client';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { routeOf } from '../../shell/menu/model';
 import { requestAssistantQuestion } from '../../shell/menu/assistant-request';
@@ -33,6 +34,7 @@ import {
   SEARCH_TRASH_LABEL,
   SORT_LABEL,
   noResultText,
+  gesturesCountText,
   resultCountText,
 } from './search-messages';
 import { groupedHits, hasUnsavedDraft, requestOpening, useSearch } from './use-search';
@@ -64,7 +66,20 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   const total = gestures.length + hits.length;
   const activeIndex = Math.min(active, total - 1);
   const question = state.query.trim();
-  const canAsk = question.length >= 2 && entries.some((e) => e.key === 'assistant-ia');
+  // « Demander » seulement quand un assistant est branché (connexion activée) : sinon la question n'aurait personne à qui aller.
+  const [assistantReady, setAssistantReady] = useState(false);
+  useEffect(() => {
+    let live = true;
+    call('providers.list', {})
+      .then((configs) => {
+        if (live) setAssistantReady(configs.some((c) => c.enabled && c.capability !== 'transcription'));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
+  const canAsk = assistantReady && question.length >= 2 && entries.some((e) => e.key === 'assistant-ia');
 
   const go = (route: Route) => {
     if (hasUnsavedDraft()) {
@@ -74,7 +89,20 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
     onClose();
     navigate(route);
   };
-  const openGesture = (g: Gesture) => go(g.route);
+  const openGesture = (g: Gesture) => {
+    // Projet déjà affiché : la rubrique est ouverte sur l'écran (la route peut déjà la nommer, naviguer ne changerait rien).
+    const shown = currentProjectNav();
+    if (g.route.kind === 'project' && g.route.tab && shown?.projectId === g.route.projectId) {
+      if (hasUnsavedDraft()) {
+        setRefusal(SEARCH_DRAFT_REFUSAL);
+        return;
+      }
+      onClose();
+      shown.openTab(g.route.tab);
+      return;
+    }
+    go(g.route);
+  };
   const ask = () => {
     if (hasUnsavedDraft()) {
       setRefusal(SEARCH_DRAFT_REFUSAL);
@@ -121,7 +149,9 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   };
 
   const count = state.status === 'ready' && state.total > 0 ? resultCountText(state.total) : '';
-  const empty = state.status === 'ready' && state.total === 0 ? noResultText(state.answered, state.includeArchived, state.includeTrash) : '';
+  // Des gestes proposés : « aucun résultat » ne contredit pas la liste ; l'annonce les compte.
+  const empty =
+    state.status === 'ready' && state.total === 0 ? (gestures.length > 0 ? gesturesCountText(gestures.length) : noResultText(state.answered, state.includeArchived, state.includeTrash)) : '';
 
   return (
     <Modal title={SEARCH_TITLE} onClose={onClose} wide>

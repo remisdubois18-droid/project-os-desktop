@@ -15,7 +15,7 @@
  *    choisi (`AssistantConversation`) ; une source ouvre le projet ou la fiche. Une connexion activée avant D-354 dont
  *    l'accord ne nomme pas « Tous les projets » propose d'étendre l'accord (nouvel accord exigé, D6).
  */
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import type { ClaudeConnection, ProviderConfig, ProviderTestResult } from '../../../core/contracts/api/providers';
 import { CLAUDE_PROVIDER_ID } from '../../../core/providers/claude';
 import { CONSENT_ASSISTANTS, consentAssistants } from '../../../core/providers/consent';
@@ -23,7 +23,6 @@ import { DATA_CLASS_KEYS, type DataClassKey } from '../../../core/providers/data
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField } from '../../components/ui';
-import { takeAssistantQuestion } from '../../shell/menu/assistant-request';
 import { useNavigation } from '../../shell/navigation';
 import { AssistantConversation } from './AssistantConversation';
 import { PORTFOLIO_ASSISTANT, PortfolioConversation } from './PortfolioConversation';
@@ -62,8 +61,6 @@ export function claudeState(c: ProviderConfig | null): { tone: 'success' | 'warn
 }
 
 export function AssistantPage() {
-  // S8 (D-444) : une question venue de « Rechercher ou demander » et non reprise (aucune conversation ouverte) est oubliée en partant.
-  useEffect(() => () => void takeAssistantQuestion(), []);
   const configs = useQuery(() => call('providers.list', {}), [], (n) => n.some((x) => x.entityKind === 'provider'));
   const claude = claudeConnection(configs.data ?? []);
   const ready = projectAssistantConnections(configs.data ?? []);
