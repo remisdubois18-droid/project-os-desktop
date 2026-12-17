@@ -5,10 +5,9 @@
  * « Annuler » restaure toutes les cartes à leur place ; aucun nombre du projet ne change (D-66). Les boutons se **cliquent** puis on
  * attend l'état. Essai écrit dans la même passe que le code (écart à la règle « essais d'abord », dit au journal de la fiche).
  */
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import type { MethodDefinition } from '../../src/core/contracts/method';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -25,18 +24,6 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   ) as Promise<T>;
 }
 
-async function publishTwoBoards(page: Page, key: string): Promise<void> {
-  const draft = await api<{ key: string; version: string; definition: MethodDefinition }>(page, 'methods.createDraft', { from: { key: 'builtin.blank', version: '1.0.0' }, key, name: `Essai ${key}` });
-  const def = structuredClone(draft.definition);
-  delete (def.objectTypes[0] as { workflow?: string }).workflow;
-  def.workflows = [];
-  const second = structuredClone(def.objectTypes[0]!);
-  Object.assign(second, { key: 'idee', label: 'Idée', pluralLabel: 'Idées', refPrefix: 'I' });
-  def.objectTypes.push(second);
-  def.views.push({ key: 'kanban2', label: 'Idées', kind: 'kanban', typeKeys: ['idee'] });
-  await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
-  await api(page, 'methods.publish', { key: draft.key, version: draft.version });
-}
 
 async function setup(s: Sandbox, projectName: string, count: number, method: RegExp, typeKey: string, prepare?: (page: Page) => Promise<void>, fields: Record<string, string> = {}) {
   const { app, page } = await launch(s);

@@ -128,7 +128,6 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   // Avancement réel (D-333) : saisi pour une feuille, calculé pour un parent (durées en jours de travail de la personne en charge).
   const progress = useMemo(
     () => progressByItem(def, viewItems, model.parentIds, (id) => rowDays.get(id)?.calendar ?? calendar),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [def, viewItems, model.parentIds, rowDays, calendar],
   );
   const [progressEdit, setProgressEdit] = useState<string | null>(null);
@@ -425,7 +424,6 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     // UX-N10 (C5) : le diagramme s'ouvre sur aujourd'hui, une semaine de marge à gauche (SVAR borne le défilement au planning).
     ganttApi.current = api;
     setTimeout(() => scrollToToday(api), 0);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const undo = async () => {

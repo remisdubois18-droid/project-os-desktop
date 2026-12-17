@@ -26,7 +26,6 @@ const autre: MilestoneDecision = { ...decision, id: 'd2', decidedAt: '2026-12-01
 const origin = decisionOrigin(decision, 'jalon « Recette »');
 const rs1 = item('r1', 'reserve', 'bloquante', { description: `${origin}\nTexte de la décision : « Délai de bascule trop court ».` }, { ref: 'RS-1', title: 'Délai de bascule trop court' });
 const a1 = item('a1', 'action', 'a_faire', {}, { ref: 'A-1', title: 'Lever la réserve : délai de bascule' });
-const cache = item('x1', 'action', 'a_faire', {}, { ref: 'A-9', title: 'Élément hors de la vue' });
 const links = [link('a1', 'r1', 'relates'), link('x1', 'a1', 'relates'), link('a1', 'r1', 'depends_on')];
 const html = (p: Parameters<typeof RelatedItemsView>[0]) => renderToStaticMarkup(createElement(RelatedItemsView, p));
 

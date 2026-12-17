@@ -48,7 +48,7 @@ const knownMigrations = (ctx: ModuleContext) => ctx.app.modules.flatMap((m) => m
  * Service du Journal de la session ; port des invités du module des réunions relu des modules installés (SEC-2c, reprise
  * B-1 : une lecture tenue de la seule invitation n'ouvre pas le Journal — voir `audit.ts`).
  */
-const audit = (ctx: ModuleContext, s: WorkspaceSession) =>
+const audit = (_ctx: ModuleContext, s: WorkspaceSession) =>
   s.service('backup.audit', (x) => new AuditService(x));
 const autoDir = (directory: string) => join(directory, ...AUTO_BACKUP_DIR.split('/'));
 

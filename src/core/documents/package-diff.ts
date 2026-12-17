@@ -100,7 +100,6 @@ export function packageDiff(previous: readonly PartDigest[], current: readonly P
 
 /** Nom de partie montré, borné (`PACKAGE_DIFF_LIMITS.name`) ; caractères de contrôle remplacés. */
 function shortName(name: string): string {
-  // eslint-disable-next-line no-control-regex
   const clean = name.replace(/[\u0000-\u001f\u007f]/g, '?');
   return clean.length > PACKAGE_DIFF_LIMITS.name ? `${clean.slice(0, PACKAGE_DIFF_LIMITS.name - 1)}…` : clean;
 }

@@ -8,16 +8,12 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { AskService } from '../../src/backend/modules/providers/ask-service';
-import type { RunLedger } from '../../src/backend/modules/providers/service-support';
 import type { AskInput } from '../../src/core/contracts/api/providers';
 import { startEchoAssistantServer, type EchoAssistantServer } from '../helpers/simulated/assistant-echo';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const KEY = 'sk-cle-factice-ASKP-QXZW-0042';
-const WHOLE_PROJECT = 'L’assistant Projet demande la lecture du projet entier.';
-const PICK_ACCOUNT = 'Choisissez votre compte pour utiliser l’assistant.';
 const IN_FLIGHT = 'Une demande est déjà en cours.';
 
 const REPLY = JSON.stringify({ answer: 'Réponse de test : voir A-1.', sources: ['A-1', 'A-12', 'Z-99'], proposals: [{ title: 'Proposition à ignorer 9911' }] });

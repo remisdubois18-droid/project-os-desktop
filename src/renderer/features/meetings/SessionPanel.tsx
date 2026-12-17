@@ -6,7 +6,6 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { type AgendaPoint, type Attachment, type MeetingDetail } from '../../../core/contracts/api/meetings';
 import { call, hasBridge } from '../../api/client';
-import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import { unqualifiedAttendanceReason, unqualifiedAttendees } from '../../../core/meetings/closure';

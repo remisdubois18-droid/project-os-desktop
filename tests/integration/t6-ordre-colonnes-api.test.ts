@@ -49,7 +49,6 @@ async function setup() {
   const card = await app.call('items.create', { projectId: one.project.id, typeKey: 'action', title: 'Titre secret de la carte' });
   return { app, one, two, card: card! };
 }
-type World = Awaited<ReturnType<typeof setup>>;
 const order = async (app: BackendApp, projectId: string) => (await app.call('board.get', { projectId, viewKey: VIEW })).columns.sort(compareFreeColumns).map((c) => c.label);
 const journal = async (app: BackendApp, projectId: string) => (await app.call('history.list', { projectId, limit: 300 })).filter((e) => /^board\.column(sAdded|Added|Moved)$/.test(e.action));
 

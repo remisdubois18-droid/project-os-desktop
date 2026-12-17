@@ -12,7 +12,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 let env: TestEnv;
 let app: BackendApp;
 const TRASHED = 'Ce projet est supprimé : restaurez-le avant de le modifier.';
-const WS = { kind: 'workspace' } as const;
 
 beforeEach(async () => {
   env = testEnv();
@@ -41,7 +40,6 @@ async function seed(name = 'Alpha', code = 'AL') {
   const b = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Seconde' });
   return { p, a, b };
 }
-const rev = async (id: string) => (await app.call('projects.get', { id })).project.rev;
 const events = (id: string) => app.requireSession().db.all<{ action: string; data: string; actor: string }>(`SELECT action, data, actor_name AS actor FROM events WHERE entity_kind = 'project' AND entity_id = ? ORDER BY seq`, id);
 
 describe('suppression et restauration (a)', () => {

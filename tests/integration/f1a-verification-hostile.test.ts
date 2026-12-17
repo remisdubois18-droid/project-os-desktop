@@ -4,7 +4,7 @@
  * longueur et code de contrôle recalculés pour passer l'intégrité — c'est ici que se joue la sécurité. Chaque refus : phrase
  * française sans valeur du fichier, rien d'écrit chez le receveur, l'autre projet du receveur intact, aucun temporaire.
  */
-import { copyFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -12,7 +12,7 @@ import { readProjectFile } from '../../src/backend/modules/projectfile/read';
 import type { SecretStore } from '../../src/backend/app/secrets';
 import { verifyProjectFile } from '../../src/backend/modules/projectfile/verify';
 import { PROJECT_FILE_LIMITS } from '../../src/core/contracts/project-file';
-import { HOSTILE_CANARY, resignHeader, judgeOf, cell, forge, forgeText, hostileKit, joinFile, poste, setCell, spaceFingerprint, splitFile, table, type Kit, type Seed, type TestEnv } from './f1a-montage';
+import { HOSTILE_CANARY, resignHeader, judgeOf, cell, forge, forgeText, hostileKit, joinFile, poste, setCell, spaceFingerprint, splitFile, table, type Kit, type TestEnv } from './f1a-montage';
 
 const CANARY = HOSTILE_CANARY;
 let env: TestEnv;
@@ -22,19 +22,16 @@ let bSecrets: SecretStore;
 let aSecrets: SecretStore;
 /** En-tête écrit à la main puis resigné par Paul (reconnu de Marie) : le fichier forgé reste signé, seule l'assertion d'origine est jugée. */
 const signedLine = (h: object): Buffer => Buffer.from(JSON.stringify(resignHeader(h as Record<string, any>, aSecrets)));
-let seed: Seed;
 let good: Buffer;
 let goodPath: string;
-let bOther: { projectId: string; itemId: string };
 let refused: Kit['refused'];
 let put: Kit['put'];
-let history: Kit['history'];
 let inspectOk: Kit['inspectOk'];
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
 
 beforeAll(async () => {
   const k = await hostileKit();
-  ({ env, a, b, seed, good, goodPath, bOther, refused, put, history, inspectOk } = k);
+  ({ env, a, b, good, goodPath, refused, put, inspectOk } = k);
   bSecrets = k.bSecrets;
   aSecrets = k.aSecrets;
 }, 180_000);

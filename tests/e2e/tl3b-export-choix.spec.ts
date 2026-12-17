@@ -91,7 +91,7 @@ async function choose(dlg: ReturnType<typeof exportDialog>, name: RegExp) {
   await expect(radio).toBeChecked();
 }
 /** Exporte ; rend le texte du fichier et le message de fin. */
-async function doExport(page: Page, dlg: ReturnType<typeof exportDialog>, file: string) {
+async function doExport(_page: Page, dlg: ReturnType<typeof exportDialog>, file: string) {
   await dlg.getByRole('button', { name: 'Choisir l’emplacement et exporter' }).click();
   await expect(dlg).toBeHidden();
   expect(existsSync(file)).toBe(true);

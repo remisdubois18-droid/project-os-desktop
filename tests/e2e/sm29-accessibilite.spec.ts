@@ -45,16 +45,6 @@ async function ecrire(page: Page, cible: Locator, texte: string): Promise<void> 
   await page.keyboard.press('Control+A');
   await page.keyboard.type(texte);
 }
-/** Choisit une option d'une liste au clavier : le focus y arrive par Tab, les flèches changent le choix. */
-async function choisir(page: Page, liste: Locator, option: string): Promise<void> {
-  appuis += await tabUntilFocused(page, liste, MAX_TAB);
-  for (let i = 0; i < 20; i++) {
-    const courant = await liste.evaluate((el) => (el as unknown as { selectedOptions: { 0?: { textContent: string | null } } }).selectedOptions[0]?.textContent ?? '');
-    if (courant.trim() === option) return;
-    await page.keyboard.press('ArrowDown');
-  }
-  throw new Error(`Option « ${option} » introuvable au clavier.`);
-}
 
 /**
  * Choisit un bouton radio au clavier, comme le fait le navigateur : Tab n'atteint qu'un radio par groupe (le coché, sinon le premier),

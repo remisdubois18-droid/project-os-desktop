@@ -332,7 +332,6 @@ function VersionExport({ detail, version }: { detail: MeetingDetail; version: Mi
   const toast = useToast();
   const meetingId = detail.meeting.id;
   const [format, setFormat] = useState<'html' | 'docx'>('html');
-  const docx = format === 'docx';
   const templates = useQuery(loadMinutesTemplates, []);
   const templateList = templates.data ?? [];
   const converter = useQuery(() => call('documents.converterStatus').catch(() => null), []);

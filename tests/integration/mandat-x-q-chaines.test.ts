@@ -40,7 +40,6 @@ type Creation = { create(i: unknown): Promise<Snapshot>; relink(): Promise<Snaps
 let call: (m: string, p?: unknown) => Promise<never>;
 let newCreation: () => Creation;
 let loadTreatments: (projectId: string, writable: boolean) => Promise<{ links: Link[] | null; create: boolean; undo: boolean }>;
-let readChainRights: (projectId: string) => Promise<{ link: string; unlink: string }>;
 let requestProcesVerbal: (p: unknown) => Promise<'opened' | 'refused'>;
 let callIfAllowed: unknown;
 
@@ -71,8 +70,6 @@ describe('chaînes X-Q sur une application réelle', () => {
   let qProject: string;
   const qdef = methodeRecette('test.xq');
   const qconfig = resolveQualityConfig(qdef).config!;
-  const ownerAccount: { id: string | null } = { id: null };
-  const denials = () => app.requireSession().db.all<{ seq: number }>(`SELECT seq FROM events WHERE action = 'access.denied'`).length;
   const items = (projectId: string) => app.call('items.list', { projectId }) as Promise<Item[]>;
   const relates = async (projectId: string) => (await app.call('links.list', { projectId })).filter((l) => l.kind === 'relates');
 
@@ -83,7 +80,7 @@ describe('chaînes X-Q sur une application réelle', () => {
     newCreation = () => new linked.LinkedCreation(call);
     newScreenCreation = () => new linked.LinkedCreation(call, undefined, (client as unknown as { withBatch: unknown }).withBatch);
     ({ loadTreatments } = (await import(RUNTIME.raid)) as never);
-    ({ readChainRights } = (await import(RUNTIME.failed)) as never);
+    await import(RUNTIME.failed);
     ({ requestProcesVerbal } = (await import(RUNTIME.recette)) as never);
     ({ callIfAllowed } = (await import(RUNTIME.permissions)) as never);
     env = testEnv();
