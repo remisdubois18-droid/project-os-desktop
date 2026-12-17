@@ -166,7 +166,9 @@ describe('signature et politique (R-29)', () => {
     expect(signed.installable).toBe(true);
     await app.call('extensions.setPolicy', { requireSignature: true, approvedPublishers: [{ fingerprint: signed.signature.fingerprint!, name: 'Éditeur de test' }] });
     const stranger = await app.call('extensions.inspect', { path: buildCodeExtension(file('o.posext'), CODE, { sign: { key: other } }) });
-    expect(stranger.findings.map((f) => f.code)).toContain('publisher_not_approved');
+    // SEC-N16, D-378 : une clé non approuvée n'est plus refusée d'office ; elle s'approuve, empreinte comparée, à l'installation.
+    expect(stranger.findings.map((f) => f.code)).toContain('publisher_unknown');
+    expect(stranger.requiresKeyApproval).toBe(true);
     await installCode(signed.path);
     await app.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] });
     const upgrade = await app.call('extensions.inspect', { path: buildCodeExtension(file('v2.posext'), CODE, { version: '1.1.0', sign: { key: other } }) });
@@ -175,6 +177,20 @@ describe('signature et politique (R-29)', () => {
     expect(unsignedUpgrade.findings.map((f) => f.code)).toContain('publisher_changed');
     const history = await app.call('history.list', { limit: 100 });
     expect(history.some((h) => h.action === 'extensions.policy_changed')).toBe(true);
+  });
+
+  it('SEC-N16, D-378 : clé approuvée à l’installation, puis retirée des éditeurs approuvés : le code ne s’exécute plus', async () => {
+    await app.call('extensions.setPolicy', { requireSignature: true, approvedPublishers: [] });
+    const path = buildCodeExtension(file('appr.posext'), CODE, { sign: { key: publisherKey() } });
+    const i = await app.call('extensions.inspect', { path });
+    expect(i.requiresKeyApproval).toBe(true);
+    await expect(app.call('extensions.install', { path, checksum: i.checksum, grants: [] })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await app.call('extensions.install', { path, checksum: i.checksum, grants: [], approveKey: i.signature.fingerprint! });
+    expect((await app.call('extensions.policy')).approvedPublishers.map((a) => a.fingerprint)).toEqual([i.signature.fingerprint]);
+    await app.call('extensions.setPolicy', { requireSignature: true, approvedPublishers: [] });
+    const [summary] = await app.call('extensions.list');
+    expect(summary!.signature.approvedName).toBeUndefined();
+    await expect(app.call('extensions.run', { id: summary!.id })).rejects.toThrow(/éditeurs approuvés/);
   });
 });
 

@@ -6,6 +6,7 @@
  */
 import type { AskPreview } from '../../../core/contracts/api/providers';
 import { ADMIN_INTRO, LOCAL_INTRO, LOCAL_TITLE, MASKED_CHECK, MASKED_INTRO, MASKED_TITLE, sentTextOf } from './anonymize-texts';
+import { SentText } from './SentText';
 
 export function AnonymizedPreview({ preview }: { preview: Pick<AskPreview, 'config' | 'assistant' | 'request'> }) {
   const outside = preview.config.sendsOutside;
@@ -19,10 +20,7 @@ export function AnonymizedPreview({ preview }: { preview: Pick<AskPreview, 'conf
       <p className="small muted" data-anonymized-intro>
         {masked ? (admin ? ADMIN_INTRO : MASKED_INTRO) : LOCAL_INTRO}
       </p>
-      {/* Un bloc `div` et non `pre` : l'aperçu garde un seul `pre`, celui du contenu technique de la requête. */}
-      <div className="providers-pre" data-sent-text tabIndex={0} role="group" aria-label={outside ? MASKED_TITLE : LOCAL_TITLE}>
-        {text}
-      </div>
+      <SentText text={text} outside={outside} />
       {masked && (
         <p className="small" data-anonymized-check>
           {MASKED_CHECK}

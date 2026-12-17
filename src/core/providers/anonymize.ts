@@ -48,7 +48,7 @@
 import { normalizeLabel } from '../domain/text';
 import { extractJsonObject } from './assistants';
 
-export const MASK_KINDS = ['person', 'email', 'phone', 'amount', 'address', 'iban'] as const;
+export const MASK_KINDS = ['person', 'email', 'phone', 'amount', 'address', 'iban', 'identifier'] as const;
 export type MaskKind = (typeof MASK_KINDS)[number];
 
 /** Ce que le poste sait et doit masquer : écritures groupées par personne, montants du projet. */
@@ -96,8 +96,8 @@ export interface TextMask {
   counts: Record<MaskKind, number>;
 }
 
-const PREFIX: Readonly<Record<MaskKind, string>> = { person: 'Personne', email: 'Courriel', phone: 'Téléphone', amount: 'Montant', address: 'Adresse', iban: 'IBAN' };
-const zeroCounts = (): Record<MaskKind, number> => ({ person: 0, email: 0, phone: 0, amount: 0, address: 0, iban: 0 });
+const PREFIX: Readonly<Record<MaskKind, string>> = { person: 'Personne', email: 'Courriel', phone: 'Téléphone', amount: 'Montant', address: 'Adresse', iban: 'IBAN', identifier: 'Identifiant' };
+const zeroCounts = (): Record<MaskKind, number> => ({ person: 0, email: 0, phone: 0, amount: 0, address: 0, iban: 0, identifier: 0 });
 const NAME_MIN_CHARS = 3;
 /** Réponse du propriétaire (2026-11-19) : un nom de famille seul est masqué à partir de quatre lettres (« Martin » oui, « Roy » non). */
 export const SURNAME_MIN_LETTERS = 4;
@@ -174,6 +174,32 @@ const STREET_DAY_PARTICLES = new Set(['du', 'de', 'des']);
 /** Voie écrite sans capitales : quatre mots au plus après le genre de voie (sur-masquage accepté plutôt qu'un nom laissé). */
 const STREET_LOWER_MAX = 4;
 
+/**
+ * Identifiants d'une personne (SEC-N14, D-378), étiquette « Identifiant n » :
+ * - numéro de sécurité sociale (NIR) : sexe, année, mois (01-12, ou 20 et plus pour un mois inconnu), département
+ *   (« 2A », « 2B » compris), commune, rang, puis la clé facultative ; groupes collés ou séparés d'une espace ou d'un point ;
+ * - plaque d'immatriculation au format actuel (« AB-123-CD », « AB 123 CD »), en capitales, sans I, O ni U ;
+ * - numéro de poste téléphonique interne (« poste 4512 », « poste n° 312 ») ;
+ * - date de naissance : une date annoncée par « né le », « née le », « né(e) le », « date de naissance », « DDN » (une autre
+ *   date reste, protégée comme aujourd'hui).
+ * Dans le doute (une suite de 13 ou 15 chiffres qui a la forme d'un NIR), la suite est masquée.
+ */
+const ID_SEP = String.raw`[${SP}.]?`;
+const NIR = new RegExp(
+  String.raw`(?<![\p{L}\p{N}])[12]${ID_SEP}\d{2}${ID_SEP}(?:0[1-9]|1[0-2]|[2-9]\d)${ID_SEP}(?:\d{2}|2[AaBb])${ID_SEP}\d{3}${ID_SEP}\d{3}(?:${ID_SEP}\d{2})?(?![\p{L}\p{N}])`,
+  'gu',
+);
+const PLATE = /(?<![\p{L}\p{N}])[A-HJ-NP-TV-Z]{2}[- \u00A0\u202F]\d{3}[- \u00A0\u202F][A-HJ-NP-TV-Z]{2}(?![\p{L}\p{N}])/gu;
+const EXTENSION_NUMBER = /(?<![\p{L}\p{N}])[Pp]oste[ \u00A0\u202F]*(?:n[°º][ \u00A0\u202F]*)?\d{3,5}(?![\p{L}\p{N}])/gu;
+const MONTHS = String.raw`janvier|f[ée]vrier|mars|avril|mai|juin|juillet|ao[ûu]t|septembre|octobre|novembre|d[ée]cembre`;
+/** Date écrite en lettres (« 14 mars 1985 », « 1er juin 1990 ») : prise seulement comme date de naissance. */
+const LONG_DATE = new RegExp(String.raw`\b\d{1,2}(?:er)?[${SP}]+(?:${MONTHS})[${SP}]+\d{4}\b`, 'giu');
+/** Date à points (« 12.03.1985 ») : prise seulement comme date de naissance. */
+const DOTTED_DATE = /\b\d{1,2}\.\d{1,2}\.\d{4}\b/g;
+/** Annonce d'une date de naissance, juste avant la date. */
+const BIRTH_CONTEXT = /(?:\bné(?:e|s|es)?(?:[(]e[)])?[ \u00A0\u202F]+(?:le|en)|\bnaissance|\bDDN|\bd\.d\.n\.)[ \u00A0\u202F]*(?::[ \u00A0\u202F]*)?(?:le[ \u00A0\u202F]+)?$/iu;
+const isBirthDate = (text: string, at: number): boolean => BIRTH_CONTEXT.test(text.slice(Math.max(0, at - 40), at));
+
 interface Hit {
   start: number;
   end: number;
@@ -222,7 +248,7 @@ const lettersIndex = (s: string): number => [...s].reduce((n, c) => n * 26 + (c.
  */
 const AMOUNT_WORDS = ['HT', 'TTC', 'TVA', 'DE', 'DU', 'DES', 'EN', 'ET', 'EST', 'AU', 'AUX', 'LE', 'LA', 'LES', 'PAR', 'NET', 'SUR', 'UN', 'UNE', 'QUI', 'QUE', 'OU', 'SI', 'NE', 'SE', 'CE', 'IL', 'ON', 'NON', 'OUI', 'DUS', 'MAX', 'MIN', 'EUR', 'USD', 'CHF', 'GBP'] as const;
 /** Étiquette numérotée : rang sans zéro initial (« Téléphone 06 » n'en est pas une). */
-const LABEL_NUMBERED = /(Personne|Courriel|Téléphone|Adresse|IBAN)[  ]([1-9]\d{0,8})(?![\p{L}\p{N}])/gu;
+const LABEL_NUMBERED = /(Personne|Courriel|Téléphone|Adresse|IBAN|Identifiant)[  ]([1-9]\d{0,8})(?![\p{L}\p{N}])/gu;
 const LABEL_LETTERED = new RegExp(String.raw`Montant[  ](?!(?:${AMOUNT_WORDS.join('|')})(?![\p{L}\p{N}]))([A-Z]{1,3})(?![\p{L}\p{N}])`, 'gu');
 const kindOfPrefix = (prefix: string): MaskKind => MASK_KINDS.find((k) => PREFIX[k] === prefix)!;
 const labelOf = (kind: MaskKind, rank: number) => `${PREFIX[kind]} ${kind === 'amount' ? letters(rank) : rank}`;
@@ -269,7 +295,8 @@ function protectedSpans(text: string, protect: readonly string[], labels: readon
     if (!literal) continue;
     for (let at = text.indexOf(literal); at >= 0; at = text.indexOf(literal, at + literal.length)) spans.push([at, at + literal.length]);
   }
-  for (const m of text.matchAll(DATE)) spans.push([m.index, m.index + m[0].length]);
+  // Une date reste protégée, sauf une date de naissance (SEC-N14, D-378), masquée comme identifiant.
+  for (const m of text.matchAll(DATE)) if (!isBirthDate(text, m.index)) spans.push([m.index, m.index + m[0].length]);
   for (const l of labels) spans.push([l.start, l.end]);
   return spans.sort((a, b) => a[0] - b[0]);
 }
@@ -619,6 +646,16 @@ function patternHits(text: string, known: KnownData): Hit[] {
     if (city) end += city[0].length;
     hits.push({ start: m.index, end, kind: 'address', key: normalizeLabel(text.slice(m.index, end)) });
   }
+  for (const m of text.matchAll(NIR)) hits.push({ start: m.index, end: m.index + m[0].length, kind: 'identifier', key: `nir:${m[0].replace(/[^0-9AB]/gi, '').toUpperCase()}` });
+  for (const m of text.matchAll(PLATE)) hits.push({ start: m.index, end: m.index + m[0].length, kind: 'identifier', key: `plaque:${m[0].replace(/[^A-Z0-9]/g, '')}` });
+  for (const m of text.matchAll(EXTENSION_NUMBER)) {
+    // Ligne budgétaire, pas un numéro de poste (relecture D-378) : une année (« le poste 2025 ») ou un montant qui suit.
+    if (/(?<!\d)(?:19|20)\d{2}$/.test(m[0]) || /^[ \u00A0\u202F]*(?:[.,]\d|k?€|eur|euros?\b|HT\b|TTC\b)/iu.test(text.slice(m.index + m[0].length))) continue;
+    hits.push({ start: m.index, end: m.index + m[0].length, kind: 'identifier', key: `poste:${m[0].replace(/\D/g, '')}` });
+  }
+  for (const re of [DATE, LONG_DATE, DOTTED_DATE]) {
+    for (const m of text.matchAll(re)) if (isBirthDate(text, m.index)) hits.push({ start: m.index, end: m.index + m[0].length, kind: 'identifier', key: `naissance:${normalizeLabel(m[0])}` });
+  }
   return hits;
 }
 
@@ -909,11 +946,12 @@ const NOUNS: Readonly<Record<MaskKind, [string, string]>> = {
   amount: ['montant', 'montants'],
   address: ['adresse postale', 'adresses postales'],
   iban: ['IBAN', 'IBAN'],
+  identifier: ['identifiant (date de naissance, numéro de sécurité sociale, plaque, poste)', 'identifiants (dates de naissance, numéros de sécurité sociale, plaques, postes)'],
 };
 
 export const MASK_NOTICE_KEPT_HERE = 'La correspondance entre les étiquettes et les vraies valeurs reste dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée ni enregistrée. La réponse est retraduite sur ce poste.';
 export const MASK_NOTICE_LIMIT =
-  'Ne sont reconnus que les noms connus de ce poste (liste des personnes, comptes, champs « personne » du projet) et les noms annoncés par une civilité (« M. Dupont »), écrits en entier ou par un seul de leurs mots de quatre lettres et plus (quelle que soit leur casse — un mot courant peut donc être masqué), les adresses de courriel, les téléphones, les montants, les IBAN et les adresses postales de forme courante ; un nom inconnu sans civilité ou mal orthographié part tel quel : relisez le texte exact ci-dessous avant de confirmer.';
+  'Ne sont reconnus que les noms connus de ce poste (liste des personnes, comptes, champs « personne » du projet) et les noms annoncés par une civilité (« M. Dupont »), écrits en entier ou par un seul de leurs mots de quatre lettres et plus (quelle que soit leur casse — un mot courant peut donc être masqué), les adresses de courriel, les téléphones, les montants, les IBAN, les adresses postales de forme courante, les numéros de sécurité sociale, les plaques d’immatriculation, les numéros de poste et les dates de naissance annoncées (« né le … ») ; un nom inconnu sans civilité ou mal orthographié part tel quel : relisez le texte exact ci-dessous avant de confirmer.';
 
 /** Mentions de l'aperçu : ce qui a été remplacé (nombres seulement, jamais une valeur). */
 export function maskNotices(mask: Pick<TextMask, 'counts'>): string[] {
@@ -921,7 +959,7 @@ export function maskNotices(mask: Pick<TextMask, 'counts'>): string[] {
   return [
     parts.length
       ? `Avant l’envoi, ce poste a remplacé par des étiquettes (« Personne 1 », « Montant A »…) : ${parts.join(', ')}.`
-      : 'Masquage avant l’envoi : aucun nom connu, courriel, téléphone, montant, IBAN ni adresse postale reconnu dans le texte qui part.',
+      : 'Masquage avant l’envoi : aucun nom connu, courriel, téléphone, montant, IBAN, adresse postale ni identifiant reconnu dans le texte qui part.',
     ...(parts.length ? [MASK_NOTICE_KEPT_HERE] : []),
     MASK_NOTICE_LIMIT,
   ];

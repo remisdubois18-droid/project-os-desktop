@@ -56,3 +56,11 @@ export function formatFingerprint(hex: string): string {
 }
 
 export const FINGERPRINT_PATTERN = /^[0-9a-f]{64}$/;
+
+/**
+ * Clés d'éditeur approuvées d'office dans tout espace (SEC-N16, D-378) : celles de l'éditeur du produit, et elles seules.
+ * Une clé publique n'est pas un secret ; la clé privée correspondante ne doit jamais entrer dans le dépôt. Liste vide tant
+ * que l'éditeur du produit n'a pas créé sa clé de signature d'extensions : toute autre clé s'approuve, empreinte
+ * comparée, dans l'espace (à la première installation ou dans la politique de signature).
+ */
+export const PRODUCT_EXTENSION_PUBLISHERS: readonly { fingerprint: string; name: string }[] = [];
