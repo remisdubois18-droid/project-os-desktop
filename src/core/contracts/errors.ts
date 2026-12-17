@@ -19,6 +19,7 @@ export const ERROR_CODES = [
   'FORBIDDEN', // opération refusée par le contrôle des droits
   'UNSUPPORTED', // opération non disponible dans ce contexte (ex. sans shell desktop)
   'CANCELLED', // opération longue annulée à la demande de la personne (aucun résultat partiel conservé)
+  'STORAGE', // le disque a refusé l'écriture (plein, en lecture seule, défaillant) : rien n'a été enregistré, réessayer après correction (DATA-N06)
   'INTERNAL',
 ] as const;
 
