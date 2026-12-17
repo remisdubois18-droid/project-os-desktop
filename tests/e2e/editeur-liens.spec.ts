@@ -116,7 +116,7 @@ test('lien en lecture : bouton sans adresse dans la page, confirmation posée pa
   });
 
   // En lecture (rendu de `RichText`) : quatre boutons, aucun lien du navigateur ; les adresses hostiles sont du texte.
-  await dialog.getByRole('button', { name: 'Modifier le texte avec ses marques' }).click();
+  await dialog.getByRole('button', { name: 'Modifier avec les signes de mise en forme' }).click();
   await dialog.getByTestId('rich-preview-toggle').click();
   const rich = dialog.getByTestId('rich-text');
   const links = rich.locator('button[data-rich-link]');

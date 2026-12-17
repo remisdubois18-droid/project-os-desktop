@@ -99,7 +99,7 @@ describe('rendu réel de la liste selon les droits lus (aucun rôle : seulement 
   });
   it('qui consulte seulement (Observateur) : ni « Retirer », ni « Renommer », ni inscription, ni « Proposer à nouveau » ; le texte « sans le droit » est affiché, la liste reste lisible', () => {
     const html = render({ 'people.merge': 'no', 'people.remove': 'no', 'people.unmarkDistinct': 'no' });
-    for (const piece of [REMOVE, RENAME, AGAIN, '>Retirer</button>', 'data-people="ajout"', 'data-people="fusion-libre"', 'Défaire la fusion', '<th scope="col">Gestes</th>']) expect(html, piece).not.toContain(piece);
+    for (const piece of [REMOVE, RENAME, AGAIN, '>Retirer</button>', 'data-people="ajout"', 'data-people="fusion-libre"', 'Défaire la fusion', '<th scope="col">Modifier</th>']) expect(html, piece).not.toContain(piece);
     expect(html).toContain(messages.PEOPLE_NO_RIGHT as string);
     expect(html).toContain('data-person="Ana Presta"');
     expect(html).toContain('« J. Martin » et « Jean Martin »');
