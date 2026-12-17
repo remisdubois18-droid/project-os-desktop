@@ -713,7 +713,10 @@ jobs:
         shell: pwsh
         run: |
           $started = Get-Date
-          cmd /c "npm.cmd run dist:win 2>&1" | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'dist-win.log')
+          # Construction seule (lot G1, 17/12/2026) : `npm run dist:win` est la REMISE d'un installateur (contrôles OPS-R01 :
+          # passage vert de cette recette et des parcours d'écran exigé, puis étiquette publiée). La recette construit pour
+          # essayer, jamais pour remettre : elle appelle la construction sans ces contrôles, qui l'auraient refusée à coup sûr.
+          cmd /c "node scripts/dist-win.mjs 2>&1" | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'dist-win.log')
           $code = $LASTEXITCODE
           Write-Host "[recette] dist:win exit=$code"
           if ($code -ne 0) { exit $code }
@@ -776,7 +779,7 @@ jobs:
         run: |
           $started = Get-Date
           $env:POS_DIST_RECETTE = '1'
-          cmd /c "npm.cmd run dist:win 2>&1" | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'dist-win-recette.log')
+          cmd /c "node scripts/dist-win.mjs 2>&1" | Tee-Object -FilePath (Join-Path $env:RUNNER_TEMP 'dist-win-recette.log')
           $code = $LASTEXITCODE
           Write-Host "[recette] dist:win (paquet de recette) exit=$code"
           if ($code -ne 0) { exit $code }
