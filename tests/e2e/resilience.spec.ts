@@ -12,6 +12,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 /** Remplace les dialogues natifs du processus principal (enregistrement, ouverture de fichier ou dossier). */
 async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -62,6 +63,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   // Sauvegarde depuis l'écran, avec le dialogue d'enregistrement simulé : mot de passe + confirmation (SEC-01).
   const PW = 'mot-de-passe-e2e';
   await rubrique(page, 'Sauvegarde et restauration');
+  await autresGestes(page);
   await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
   await stubDialogs(app, { save: archive });
   const saveCard = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
@@ -199,6 +201,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   // Restauration comme copie (R-14, EC-35) de la même sauvegarde, l'espace restauré restant connu du poste :
   // nom choisi, nouvel identifiant, historique conservé et copie inscrite au journal.
   await rubrique(page, 'Sauvegarde et restauration');
+  await autresGestes(page);
   await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
   const restoreCopy = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
   await stubDialogs(app, { open: archive });

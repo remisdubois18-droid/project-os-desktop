@@ -22,6 +22,7 @@ import { launch, sandbox } from './app';
 import { overwriteFile } from '../helpers/remplacer-fichier';
 import { rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
     async ([m, p]) => {
@@ -125,6 +126,7 @@ test('rejouer le diagnostic des pièces : partage injoignable, rétabli incomple
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Interventions réseau');
 
     await rubrique(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     const card = page.getByTestId('backup-documents-replay');
     const replay = card.getByRole('button', { name: 'Rejouer le diagnostic des pièces' });
 

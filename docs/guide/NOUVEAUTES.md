@@ -14,6 +14,13 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Un seul bouton bleu par page, et c'est l'action de la page : dans un projet, le bouton « + Action » ne s'affiche
   plus sur les rubriques où il n'a rien à faire (Fiche projet, Historique, Schémas, Imports…) ni à côté du bouton de la
   page (Budget, Réunions, Documents…). Un filtre choisi (« Actifs », « Ce qui me concerne ») est marqué en bleu clair.
+- Pages plus simples : chaque page garde une phrase sous son titre, les longues explications se déplient avec
+  « En savoir plus » ou « Comment c’est calculé », et les blocs vides ne s’affichent plus (encarts à zéro du tableau
+  de bord, matrice des risques ou carte des parties prenantes sans rien dedans, budget sans ligne, recette vide).
+- Paramètres s’ouvre sur « Sauvegarde et restauration », qui ne montre plus que « Sauvegarder cet espace » ; vérifier,
+  restaurer, exporter et la sauvegarde programmée sont sous « Autres gestes ». Les réglages rares sont rangés sous
+  « Avancé ». « Types de fichiers lus » répond à « Quel fichier ? » ; « Services d’IA » et « Enregistrements » vont à
+  l’essentiel.
 - Journal : le contrôle d'intégrité vérifie maintenant le contenu de chaque ligne (chaîne d'empreintes) et signale une
   ligne réécrite ou ajoutée hors de Project OS ; il donne une « empreinte de fin » à noter pour comparer plus tard.
   L'ouverture d'un grand espace ne relit plus toutes ses données à chaque fois : la base refuse d'elle-même une donnée

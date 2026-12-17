@@ -17,6 +17,7 @@ import { useAnchorFocus } from '../../components/anchor-focus';
 import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import './backup.css';
 import { MoreHelp } from '../../components/MoreHelp';
+import { OtherActions } from '../../components/OtherActions';
 
 type Result =
   | { kind: 'created'; info: BackupInfo }
@@ -539,10 +540,13 @@ export function BackupPage() {
       <header className="page-header">
         <div>
           <h1>Sauvegarde et restauration</h1>
-          <p className="muted">
-            Une sauvegarde est un fichier unique (.posbackup) contenant la base, les fichiers de l’espace et leurs empreintes de
-            contrôle. Une restauration crée toujours un nouvel espace : elle ne remplace jamais un espace existant.
-          </p>
+          <p className="muted">Une sauvegarde est un fichier chiffré qui garde tout l’espace.</p>
+          <MoreHelp>
+            <p>
+              Le fichier (.posbackup) contient la base, les fichiers de l’espace et leurs empreintes de contrôle. Une restauration crée
+              toujours un nouvel espace : elle ne remplace jamais un espace existant.
+            </p>
+          </MoreHelp>
         </div>
       </header>
 
@@ -590,15 +594,10 @@ export function BackupPage() {
         </p>
       )}
 
-      <div className="backup-grid">
         {canSave.allowed && (
-          <section className="card backup-card" aria-labelledby="backup-save" data-anchor={BACKUP_ANCHORS.save}>
+          <section className="card backup-card backup-main" aria-labelledby="backup-save" data-anchor={BACKUP_ANCHORS.save}>
             <h2 id="backup-save">Sauvegarder cet espace</h2>
-            <p className="muted">Instantané cohérent de toutes les données, relu et vérifié avant d’être enregistré — toujours chiffré.</p>
-            <p className="muted small" data-testid="backup-save-station-data">
-              Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes
-              privées des réunions ; un export n’en contient pas.
-            </p>
+            <p className="muted">Toutes les données, relues et vérifiées avant d’être enregistrées.</p>
             <div className="form-field">
               <label htmlFor="backup-create-pw">Mot de passe de la sauvegarde</label>
               <input id="backup-create-pw" type="password" autoComplete="off" value={createPw} onChange={(e) => setCreatePw(e.target.value)} />
@@ -613,11 +612,19 @@ export function BackupPage() {
               Créer une sauvegarde…
             </Button>
             {/* F1 (UX-R01) : précaution de remise dépliée à la demande, après le geste. */}
-            <MoreHelp label="À qui la remettre ?">
+            <MoreHelp label="Ce qu’elle contient">
               <p>Comme l’export, la sauvegarde contient les données de tous les comptes : à remettre seulement à une personne ayant le droit de tout lire.</p>
+              <p data-testid="backup-save-station-data">
+                Elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes
+                privées des réunions ; un export n’en contient pas.
+              </p>
             </MoreHelp>
           </section>
         )}
+
+      {/* Audit de simplicité (S5) : un seul geste en tête, « Sauvegarder » ; les autres sont repliés dessous. */}
+      <OtherActions openWhen={anchor === BACKUP_ANCHORS.schedule || (canSave.known && !canSave.allowed)} testId="backup-other-actions">
+      <div className="backup-grid">
         <section className="card backup-card" aria-labelledby="backup-check">
           <h2 id="backup-check">Vérifier une sauvegarde</h2>
           <p className="muted">Contrôle le format, les empreintes, la base et la compatibilité, sans rien modifier. Les sauvegardes chiffrées demandent leur mot de passe.</p>
@@ -766,6 +773,7 @@ export function BackupPage() {
           </div>
         )}
       </section>
+      </OtherActions>
 
       {restore && <RestoreBackupDialog initialPath={restore.path} onClose={() => setRestore(null)} />}
       {plainWarning && (

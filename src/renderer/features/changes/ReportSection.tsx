@@ -7,6 +7,7 @@
  * Le bouton n'existe que si `items.update` **et** `links.create` sont permis (lus sans trace) et si le projet est modifiable. Jalons d'étape jamais
  * déplacés (question 3 au propriétaire). Rien n'est jamais avancé (D-258, appliquée par analogie).
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { budgetLineTitle } from '../../../core/changes/report-budget';
 import { reportDays, type OptionApprover, type OptionComparison, type OptionEnd, type OptionMissing, type OptionsComparison, type ReportPlan, type ReportRefusal } from '../../../core/changes/report-plan';
@@ -287,7 +288,9 @@ export function ReportSection({ ctx, rows, affects }: { ctx: ProjectContext; row
   return (
     <section className="card" aria-labelledby="changes-report-title" data-changes="report">
       <h2 id="changes-report-title">Report au planning</h2>
-      <p className="small muted">{REPORT_RULE_NOTE}</p>
+      <MoreHelp lead="Une demande approuvée qui allonge le délai peut repousser les éléments concernés.">
+        <p>{REPORT_RULE_NOTE}</p>
+      </MoreHelp>
       {blocked && (
         <p className="small muted" role="note" data-changes="report-bloque">
           {blocked}
@@ -674,7 +677,9 @@ export function OptionsCompareSection({
   return (
     <section className="card" aria-labelledby="changes-options-title" data-changes="options">
       <h2 id="changes-options-title">{COMPARE_TITLE}</h2>
-      <p className="small muted">{COMPARE_RULE_NOTE}</p>
+      <MoreHelp lead="Deux demandes côte à côte, comme si chacune était approuvée.">
+        <p>{COMPARE_RULE_NOTE}</p>
+      </MoreHelp>
       {rows.length >= 2 && (
         <div className="changes-link-form" data-options-pick>
           {(['A', 'B'] as const).map((side, i) => (
