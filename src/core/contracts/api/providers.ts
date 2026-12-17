@@ -199,6 +199,19 @@ export const providersParams = {
    * (sinon le plus récent des modèles « Opus », puis « Sonnet », puis le premier de la liste) et lance le test de
    * connexion. N'active rien : l'activation reste `providers.enable`, avec l'accord explicite.
    */
+  /**
+   * Compte ChatGPT (D-430) : connexion « ChatGPT (mon compte) » reprise ou créée désactivée, page de connexion d'OpenAI
+   * ouverte dans le navigateur du système ; le retour est attendu en arrière-plan (`account.pending`, puis
+   * `account.name` ou `account.lastError`). N'active rien.
+   */
+  'providers.connectChatGpt': noParams,
+  /** Abandon d'une connexion ChatGPT en cours. */
+  'providers.cancelChatGpt': z.strictObject({ id: idSchema }),
+  /**
+   * Compte Claude par Claude Code installé sur le poste (D-430) : connexion « Claude (mon compte) » reprise ou créée,
+   * modèle (alias « sonnet », « opus », « haiku ») retenu, test lancé. N'active rien.
+   */
+  'providers.connectClaudeCode': z.strictObject({ model: z.enum(['sonnet', 'opus', 'haiku']).optional() }),
   'providers.connectClaude': z.strictObject({
     key: z.string().min(4, 'La clé fait moins de 4 caractères : elle ne pourrait pas être masquée dans les messages du fournisseur.').max(4000),
     model: z.string().trim().min(1).max(200).optional(),
@@ -391,6 +404,11 @@ export interface ProviderConfig {
   hasKey: boolean;
   /** Une clé existe sur ce poste mais a été saisie pour une autre adresse : jamais envoyée, à ressaisir (R1-M-1). */
   keyToReEnter: boolean;
+  /**
+   * Connexion par compte (D-430, ChatGPT) : compte connecté (adresse, sinon `null`), connexion en cours (adresse de la
+   * page de connexion, à ouvrir ou copier si le navigateur ne l'a pas été) et cause du dernier échec, sans secret.
+   */
+  account?: { name: string | null; pending: { authorizationUrl: string; expiresAt: string; opened: boolean } | null; lastError: string | null };
   /**
    * Un coffre est en service sur ce poste (CH-87 : trousseau OS, applicatif déclaré — y compris
    * verrouillé : l'écriture rend alors l'erreur dédiée `details.vaultLocked` et l'interface invite à
@@ -637,6 +655,9 @@ export interface ProvidersResults {
   'providers.setKey': ProviderConfig;
   'providers.clearKey': ProviderConfig;
   'providers.connectClaude': ClaudeConnection;
+  'providers.connectChatGpt': ProviderConfig;
+  'providers.cancelChatGpt': ProviderConfig;
+  'providers.connectClaudeCode': ClaudeConnection;
   'providers.test': ProviderTestResult;
   'providers.verify': ProviderVerification;
   'providers.enable': ProviderConfig;

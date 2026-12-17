@@ -2,7 +2,9 @@
  * Rubrique « Assistant IA » (chantier ASSISTANT-IA-CLAUDE, EP-15 de l'audit du 2026-12-11) : brancher Claude en une
  * page, puis interroger n'importe quel projet.
  *
- * 1. **Connexion à Claude** : la clé API (créée sur la console Anthropic : l'abonnement Claude ne donne pas d'accès à
+ * 0. **Façon de brancher l'assistant** (D-430, `AssistantConnections.tsx`) : compte Claude (Claude Code du poste), compte
+ *    ChatGPT, clé API Claude, IA installée sur ce poste. La façon d'une connexion existante est proposée d'abord.
+ * 1. **Connexion à Claude par clé API** : la clé API (créée sur la console Anthropic : l'abonnement Claude ne donne pas d'accès à
  *    l'API, c'est dit simplement) est vérifiée par `providers.connectClaude` (coffre du poste, liste des modèles, modèle
  *    proposé, test). Le modèle reste modifiable (liste lue auprès d'Anthropic, jamais une liste écrite ici).
  * 2. **Ce qui peut partir** : textes longs, personnes, montants (réglage `assistantSettings`, aucun coché par défaut
@@ -26,10 +28,11 @@ import { AssistantConversation } from './AssistantConversation';
 import { PORTFOLIO_ASSISTANT, PortfolioConversation } from './PortfolioConversation';
 import { projectAssistantConnections } from './AssistantsTab';
 import { VerificationPanel } from './VerificationPanel';
+import { ASSISTANT_WAYS, ChatGptAccountSetup, ClaudeAccountSetup, connectionFor, initialWay, LocalAiSetup, type AssistantWay } from './AssistantConnections';
 
 /** Explication de la clé : l'abonnement Claude n'est pas l'API. */
 export const SUBSCRIPTION_NOTE =
-  'Votre abonnement Claude (Pro, Max…) sert à utiliser Claude sur claude.ai et dans ses applications ; il ne donne pas accès à l’API, qui est le seul moyen pour un logiciel comme Project OS de parler à Claude. Il faut donc une clé API, créée sur la console Anthropic (console.anthropic.com, rubrique « API Keys »), avec un moyen de paiement : l’usage est facturé à part de l’abonnement, selon la quantité de texte envoyée et reçue (tarifs affichés sur la console).';
+  'Votre abonnement Claude (Pro, Max…) sert à utiliser Claude sur claude.ai et dans ses applications ; il ne donne pas accès à l’API. Une clé API se crée sur la console Anthropic (console.anthropic.com, rubrique « API Keys »), avec un moyen de paiement : l’usage est facturé à part de l’abonnement, selon la quantité de texte envoyée et reçue (tarifs affichés sur la console). Pour utiliser votre abonnement plutôt qu’une clé, choisissez « Mon compte Claude ».';
 /** Ce que l'accord couvre, dit simplement. */
 export const CONSENT_TEXT =
   'J’accepte que mes questions et les éléments des projets que j’interroge partent chez Anthropic, hors de ce poste, après masquage des noms de personnes. Je pourrai désactiver l’assistant à tout moment.';
@@ -68,9 +71,35 @@ export function AssistantPage() {
         <p className="muted">Posez des questions sur tous vos projets ou sur un projet : l’assistant répond à partir de vos actions, décisions, livrables, réunions et documents, en citant ses sources.</p>
       </header>
       {configs.error && <ErrorBanner error={configs.error} />}
-      {configs.data !== undefined && <ClaudeSetup config={claude} onChanged={() => configs.reload()} />}
+      {configs.data !== undefined && <WaySetup configs={configs.data} claude={claude} onChanged={() => configs.reload()} />}
       {ready.length > 0 && <AskChooser connections={ready} onConsentChanged={() => configs.reload()} />}
     </div>
+  );
+}
+
+/** Choix de la façon de brancher l'assistant, puis la connexion correspondante. */
+function WaySetup({ configs, claude, onChanged }: { configs: readonly ProviderConfig[]; claude: ProviderConfig | null; onChanged: () => void }) {
+  const uid = useId();
+  const [way, setWay] = useState<AssistantWay | null>(() => initialWay(configs));
+  return (
+    <>
+      <fieldset className="card assistant-ways" data-assistant-ways>
+        <legend>Brancher l’assistant avec</legend>
+        {ASSISTANT_WAYS.map((w) => {
+          const c = connectionFor(configs, w.providers);
+          return (
+            <label key={w.key} className="checkbox-row" data-assistant-way={w.key}>
+              <input type="radio" name={`${uid}-way`} checked={way === w.key} onChange={() => setWay(w.key)} /> {w.label}
+              {c?.enabled ? ' (activé)' : ''} <span className="small muted">— {w.hint}</span>
+            </label>
+          );
+        })}
+      </fieldset>
+      {way === 'claude-key' && <ClaudeSetup config={claude} onChanged={onChanged} />}
+      {way === 'claude-account' && <ClaudeAccountSetup config={connectionFor(configs, ['claude-code'])} onChanged={onChanged} />}
+      {way === 'chatgpt-account' && <ChatGptAccountSetup config={connectionFor(configs, ['chatgpt-account'])} onChanged={onChanged} />}
+      {way === 'local' && <LocalAiSetup configs={configs} onChanged={onChanged} />}
+    </>
   );
 }
 
@@ -146,7 +175,7 @@ function ClaudeSetup({ config, onChanged }: { config: ProviderConfig | null; onC
 
   return (
     <section className="card" aria-labelledby={`${uid}-title`} data-claude-setup>
-      <h2 id={`${uid}-title`}>Connexion à Claude</h2>
+      <h2 id={`${uid}-title`}>Connexion à Claude par clé API</h2>
       <p data-claude-state={state.tone}>
         <Badge tone={state.tone}>{active ? 'Prêt' : config ? 'À terminer' : 'Non branché'}</Badge> {state.text}
       </p>

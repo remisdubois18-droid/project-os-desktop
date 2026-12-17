@@ -36,6 +36,17 @@ export interface OAuthProvider {
   redirect: { host: 'localhost' | '127.0.0.1'; path: string };
   /** Paramètres propres au fournisseur ajoutés à l'adresse d'autorisation (jamais un secret). */
   extraAuthParams?: Readonly<Record<string, string>>;
+  /** `response_mode` envoyé (défaut `query`) ; `null` : aucun (fournisseur qui ne le déclare pas). */
+  responseMode?: string | null;
+  /** Paramètres ajoutés à l'échange du code et au renouvellement (ex. `resource`, D-430). */
+  extraTokenParams?: Readonly<Record<string, string>>;
+  /** Le renouvellement renvoie `scope` (défaut) ; `false` : il l'omet (compte ChatGPT, D-430). */
+  refreshSendsScope?: boolean;
+  /**
+   * Inscription dynamique (D-430, « Sign in with ChatGPT ») : quand `clientId` vaut `placeholder`, le retour du
+   * navigateur porte l'identifiant attribué (`client_id`), exigé, qui sert à l'échange du code et est rendu.
+   */
+  registration?: { placeholder: string };
 }
 
 export interface OAuthTokens {
@@ -45,6 +56,12 @@ export interface OAuthTokens {
   /** Échéance du jeton d'accès (ISO). */
   expiresAt: string;
   scopes: string[];
+  /** Vrai si le fournisseur a renvoyé `scope` ; sinon `scopes` reprend les droits demandés (D-430). */
+  scopesReturned?: boolean;
+  /** Jeton d'identité OpenID rendu par le fournisseur (à contrôler par l'appelant), sinon `null`. */
+  idToken?: string | null;
+  /** Identifiant d'application employé pour l'échange (attribué par l'inscription dynamique le cas échéant). */
+  clientId?: string;
 }
 
 export type OAuthErrorKind = 'denied' | 'expired' | 'cancelled' | 'invalid_grant' | 'protocol' | 'network';
@@ -84,7 +101,7 @@ export function authorizationUrl(p: OAuthProvider, x: { redirectUri: string; sta
     client_id: p.clientId,
     response_type: 'code',
     redirect_uri: x.redirectUri,
-    response_mode: 'query',
+    ...(p.responseMode === null ? {} : { response_mode: p.responseMode ?? 'query' }),
     scope: p.scopes.join(' '),
     state: x.state,
     code_challenge: x.challenge,
@@ -111,6 +128,8 @@ function safeDescription(v: unknown, secrets: readonly string[]): string {
 
 async function tokenRequest(p: OAuthProvider, form: Record<string, string>, secrets: readonly string[], now: () => number): Promise<OAuthTokens & { rotated: boolean }> {
   assertEndpoint(p.tokenEndpoint, 'Point de jetons');
+  // Les paramètres propres au fournisseur ne remplacent jamais ceux du protocole (grant_type, client_id, code_verifier…).
+  form = { ...(p.extraTokenParams ?? {}), ...form };
   let res;
   try {
     res = await boundedFetch(
@@ -141,8 +160,10 @@ async function tokenRequest(p: OAuthProvider, form: Record<string, string>, secr
     throw new OAuthError('protocol', 'Réponse inattendue du service de connexion (jeton d’accès de type « Bearer » et durée attendus) : rien n’a été conservé.');
   }
   const refresh = typeof body.refresh_token === 'string' && body.refresh_token.length >= 8 ? body.refresh_token : null;
-  const granted = typeof body.scope === 'string' && body.scope.trim() ? body.scope.trim().split(/\s+/).slice(0, 100) : [...p.scopes];
-  return { accessToken: access, refreshToken: refresh, expiresAt: new Date(now() + Math.min(expires, 24 * 3600) * 1000).toISOString(), scopes: granted, rotated: refresh !== null };
+  const scopesReturned = typeof body.scope === 'string' && !!body.scope.trim();
+  const granted = scopesReturned ? (body.scope as string).trim().split(/\s+/).slice(0, 100) : [...p.scopes];
+  const idToken = typeof body.id_token === 'string' && body.id_token.length >= 8 ? body.id_token : null;
+  return { accessToken: access, refreshToken: refresh, expiresAt: new Date(now() + Math.min(expires, 24 * 3600) * 1000).toISOString(), scopes: granted, scopesReturned, rotated: refresh !== null, idToken, clientId: form.client_id ?? p.clientId };
 }
 
 export interface PendingAuthorization {
@@ -251,10 +272,17 @@ export async function startAuthorization(p: OAuthProvider, deps: OAuthDeps = {})
         const description = safeDescription(u.searchParams.get('error_description'), [verifier, state]);
         return failed(new OAuthError(error ? 'denied' : 'protocol', error ? `La connexion a été refusée (${safeCode(error, [verifier, state])})${description ? ` : ${description}` : ''}.` : 'Réponse sans code d’autorisation.'));
       }
+      // Inscription dynamique : l'identifiant attribué revient avec le code ; sans lui, l'inscription n'a pas abouti.
+      let clientId = p.clientId;
+      if (p.registration && p.clientId === p.registration.placeholder) {
+        const issued = (u.searchParams.get('client_id') ?? '').trim();
+        if (!/^[A-Za-z0-9_.:-]{4,200}$/.test(issued) || issued === p.registration.placeholder) return failed(new OAuthError('protocol', 'Inscription de Project OS non terminée par le service de connexion (identifiant d’application absent) : recommencez.'));
+        clientId = issued;
+      }
       try {
-        const t = await tokenRequest(p, { grant_type: 'authorization_code', client_id: p.clientId, code, redirect_uri: redirectUri, code_verifier: verifier }, [code, verifier, state], now);
+        const t = await tokenRequest({ ...p, clientId }, { grant_type: 'authorization_code', client_id: clientId, code, redirect_uri: redirectUri, code_verifier: verifier }, [code, verifier, state], now);
         reply(res, 200, 'Connexion réussie', 'Retournez dans Project OS. Vous pouvez fermer cette fenêtre.');
-        finish({ accessToken: t.accessToken, refreshToken: t.refreshToken, expiresAt: t.expiresAt, scopes: t.scopes });
+        finish({ accessToken: t.accessToken, refreshToken: t.refreshToken, expiresAt: t.expiresAt, scopes: t.scopes, scopesReturned: t.scopesReturned, idToken: t.idToken ?? null, clientId });
       } catch (e) {
         failed(e instanceof OAuthError ? e : new OAuthError('protocol', 'Échange du code refusé.'));
       }
@@ -275,8 +303,8 @@ export async function startAuthorization(p: OAuthProvider, deps: OAuthDeps = {})
  * valable (RFC 6749 §6). `invalid_grant` : reconnexion nécessaire.
  */
 export async function refreshTokens(p: OAuthProvider, refreshToken: string, deps: OAuthDeps = {}): Promise<OAuthTokens> {
-  const t = await tokenRequest(p, { grant_type: 'refresh_token', client_id: p.clientId, refresh_token: refreshToken, scope: p.scopes.join(' ') }, [refreshToken], deps.now ?? Date.now);
-  return { accessToken: t.accessToken, refreshToken: t.refreshToken ?? refreshToken, expiresAt: t.expiresAt, scopes: t.scopes };
+  const t = await tokenRequest(p, { grant_type: 'refresh_token', client_id: p.clientId, refresh_token: refreshToken, ...(p.refreshSendsScope === false ? {} : { scope: p.scopes.join(' ') }) }, [refreshToken], deps.now ?? Date.now);
+  return { accessToken: t.accessToken, refreshToken: t.refreshToken ?? refreshToken, expiresAt: t.expiresAt, scopes: t.scopes, idToken: t.idToken ?? null, clientId: p.clientId };
 }
 
 /** Révocation (RFC 7009) : `false` si le fournisseur n'en déclare pas ; un échec n'empêche jamais l'effacement local. */
