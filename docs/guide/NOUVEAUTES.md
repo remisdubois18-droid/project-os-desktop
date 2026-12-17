@@ -16,6 +16,11 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   sont dessinées quand on s'en approche.
 - Portefeuille plus rapide sur un gros espace : rouvrir la synthèse, la charge partagée ou chercher une tâche à relier
   est presque immédiat tant que rien n'a changé, et après une modification seuls les projets touchés sont relus.
+- Enregistrements des réunions : à la mise en route, Project OS propose de les garder 12 mois (vous pouvez choisir une
+  autre durée ou « sans limite » ; rien n'est réglé ni effacé avant que vous validiez). Chaque enregistrement et chaque
+  transcription disent leur date d'effacement prévue. Après un effacement définitif (corbeille vidée, projet effacé,
+  règle de conservation appliquée), l'écran dit quelles sauvegardes en gardent encore une copie et quand les sauvegardes
+  programmées seront remplacées.
 - Disque plein ou en lecture seule : au lieu d'« Erreur interne inattendue », Project OS dit que rien n'a été enregistré,
   pourquoi, et quoi faire avant de réessayer.
 - Feuille de route du portefeuille : les mois ne sont plus coupés (« juin 202 ») ; sur une longue période ils s'abrègent
@@ -146,6 +151,15 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Un projet supprimé peut être effacé définitivement depuis « Projets », rubrique « Supprimés », en retapant son nom.
 - Import d'un planning : deux tâches de même nom ne sont plus fusionnées ni ignorées, et l'aperçu annonce les lignes
   ignorées.
+- Après un arrêt brutal pendant une copie, les fichiers que plus rien ne cite ne partent plus dans les sauvegardes ;
+  au bout de 24 heures, ils sont déplacés (jamais effacés) dans le dossier « fichiers-mis-de-cote » de l’espace, et le
+  journal dit combien.
+- Sous Windows, un dossier d’espace au chemin très long est signalé (à la création, à la restauration et dans l’espace
+  ouvert), car Word et l’Explorateur refusent les chemins trop longs. Les nouveaux documents ont un nom de fichier plus
+  court (60 signes au plus).
+- Créer un livrable avec son modèle, remplacer un brouillon de modèle, diffuser une édition dans un nouveau document,
+  ajouter une personne avec sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours
+  de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
 
 ## 0.9.0
 
