@@ -14,6 +14,7 @@ import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
 import { concernsDocuments, CONTENT_REVIEW_WARNING, isTemplateFile, TEMPLATE_EXTENSIONS, TEMPLATE_FILTERS, useRunner, withoutTemplateExtension } from './common';
 import { TemplateView } from './TemplateView';
+import { MoreHelp } from '../../components/MoreHelp';
 import { useExtensionOrigins } from '../projects/extension-origins';
 
 export const ORIGIN_LABELS: Record<TemplateSummary['origin'], string> = {
@@ -220,10 +221,10 @@ function LibraryPanel({ onAdded }: { onAdded: (id: string) => void }) {
   };
   return (
     <section className="documents-block documents-library" aria-labelledby="documents-library-title">
-      <h2 id="documents-library-title">Modèles fournis (exemples modifiables)</h2>
-      <p className="muted small">
-        {MOTS.fournis}
-      </p>
+      <h3 id="documents-library-title">Partir d’un exemple fourni</h3>
+      <MoreHelp>
+        <p>{MOTS.fournis}</p>
+      </MoreHelp>
       <ErrorBanner error={lib.error ?? error} />
       <ul className="documents-rows">
         {(lib.data ?? []).map((l) => (
@@ -236,7 +237,8 @@ function LibraryPanel({ onAdded }: { onAdded: (id: string) => void }) {
               <Button size="sm" onClick={() => setOpen(l)} aria-label={`Aperçu de ${l.name}`}>
                 Aperçu
               </Button>
-              <Button size="sm" variant="primary" disabled={busy} onClick={() => void add(l.key)} aria-label={`Ajouter à mes modèles : ${l.name}`}>
+              {/* S2 (audit de simplicité) : un seul bouton bleu dans la page (« Importer un modèle… »). */}
+              <Button size="sm" disabled={busy} onClick={() => void add(l.key)} aria-label={`Ajouter à mes modèles : ${l.name}`}>
                 Ajouter à mes modèles
               </Button>
             </div>
@@ -313,43 +315,29 @@ export function useMinutesTemplates() {
 
 /**
  * Modèles de compte rendu de réunion (UC-32, UC-23, UC-25 ; CR-MODELE) : import d'un modèle Word ou ODT de l'organisation,
- * ajout du modèle neutre fourni (proposé ici, hors de la bibliothèque générique), liste des modèles marqués. Choisir le modèle,
- * le relier et le publier se fait sur sa fiche ; l'export se choisit à chaque création, dans le compte rendu de la réunion.
+ * ajout du modèle neutre fourni (proposé ici, hors de la bibliothèque générique). Audit de simplicité (S4, D-449) : ces deux
+ * gestes sont dans « Ajouter un modèle… » ; les modèles de compte rendu sont dans la liste unique, marqués « Compte rendu ».
+ * Choisir le modèle, le relier et le publier se fait sur sa fiche ; l'export se choisit dans le compte rendu de la réunion.
  */
-function MinutesTemplatesPanel({ choices, selected, onSelect, onImport, onAdded }: { choices: MinutesTemplateChoice[]; selected: string | null; onSelect: (id: string) => void; onImport: () => void; onAdded: (id: string) => void }) {
+function MinutesTemplatesPanel({ onImport, onAdded }: { onImport: () => void; onAdded: (id: string) => void }) {
   const { run, error, busy } = useRunner();
   const neutral = () => run(() => call('documents.addFromLibrary', { libraryKey: MINUTES_LIBRARY_KEY }), (t) => MOTS.ajoutCopie(t.name)).then((r) => r && onAdded(r.id));
   return (
     <section className="documents-block documents-minutes" aria-labelledby="documents-minutes-title" data-minutes-templates="true">
-      <h2 id="documents-minutes-title">Modèles de compte rendu de réunion</h2>
-      <p className="muted small">
-        Le compte rendu publié d’une réunion peut être rempli dans un modèle de l’organisation (Word, ODT ; PDF si LibreOffice est installé).
-        Le modèle ne lit que la réunion et sa version publiée, jamais un élément du projet. L’export Word ou page web sans modèle reste disponible.
-      </p>
+      <h3 id="documents-minutes-title">Compte rendu de réunion</h3>
+      <MoreHelp>
+        <p>
+          Le compte rendu publié d’une réunion peut être rempli dans un modèle de l’organisation (Word, ODT ; PDF si LibreOffice est installé).
+          Le modèle ne lit que la réunion et sa version publiée, jamais un élément du projet. L’export Word ou page web sans modèle reste disponible.
+        </p>
+      </MoreHelp>
       <ErrorBanner error={error} />
       <div className="documents-actions">
-        <Button variant="primary" onClick={onImport}>
-          Importer un modèle de compte rendu…
-        </Button>
+        <Button onClick={onImport}>Importer un modèle de compte rendu…</Button>
         <Button disabled={busy} onClick={() => void neutral()}>
           Ajouter le modèle neutre de compte rendu
         </Button>
       </div>
-      {choices.length === 0 ? (
-        <p className="muted small">Aucun modèle de compte rendu dans l’espace pour l’instant.</p>
-      ) : (
-        <ul className="documents-rows">
-          {choices.map((c) => (
-            <li key={c.id}>
-              <button type="button" className={`documents-row ${c.id === selected ? 'selected' : ''}`} onClick={() => onSelect(c.id)} data-minutes-template={c.name}>
-                <span className="documents-row-title">{c.name}</span>
-                <span className="documents-row-meta small">Compte rendu · {c.format === 'odt' ? 'ODT' : 'Word'}</span>
-                <span className="documents-row-badges">{c.publishedVersion !== null ? <Badge tone="success">Publié v{c.publishedVersion}</Badge> : <Badge tone="warning">Non publié</Badge>}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }
@@ -375,7 +363,11 @@ export function TemplatesPage() {
   // Modèle venant d'être importé ou ajouté comme modèle de compte rendu : sa fiche propose directement les correspondances du compte rendu.
   const [minutesIntent, setMinutesIntent] = useState<string | null>(null);
   const minutesTemplates = useMinutesTemplates();
+  // Audit de simplicité (S4, D-449) : sans aucun modèle (archivés compris), la liste et ses filtres ne sont pas montrés.
+  const any = useQuery(() => call('documents.listTemplates', { includeArchived: true }), [], concernsDocuments(null));
   const templates = list.data ?? [];
+  const showList = templates.length > 0 || (any.data?.length ?? 0) > 0;
+  const minutesIds = new Set(minutesTemplates.all.map((m) => m.id));
   const current = templates.some((t) => t.id === selected) ? selected : null;
   const show = (id: string) => {
     setArchived(false);
@@ -388,28 +380,37 @@ export function TemplatesPage() {
       <header className="page-header">
         <div>
           <h1>Modèles de documents</h1>
-          <p className="muted">
-            Vos modèles appartiennent à l’espace : importés, ajoutés depuis la bibliothèque ou copiés, ils sont conservés même sans
-            méthode, et ne sont jamais supprimés automatiquement. Reliés à une méthode et publiés, ils servent à générer les
-            documents des projets.
-          </p>
+          <p className="muted">Les modèles de l’espace servent à générer les documents des projets.</p>
+          <MoreHelp>
+            <p>
+              Importés, ajoutés depuis la bibliothèque ou copiés, ils sont conservés même sans méthode, et ne sont jamais supprimés
+              automatiquement. Reliés à une méthode et publiés, ils servent à générer les documents des projets.
+            </p>
+          </MoreHelp>
         </div>
-        <Button variant="primary" onClick={() => setImporting('document')}>
-          Importer un modèle…
-        </Button>
       </header>
-      <MinutesTemplatesPanel
-        choices={minutesTemplates.all}
-        selected={current}
-        onSelect={show}
-        onImport={() => setImporting('minutes')}
-        onAdded={(id) => {
-          setMinutesIntent(id);
-          minutesTemplates.reload();
-          show(id);
-        }}
-      />
-      <div className="documents-layout">
+      {/* Audit de simplicité (S4, D-449) : un seul bouton « Ajouter un modèle… », qui propose ensuite d'où il vient. */}
+      <details className="templates-new" data-templates-new>
+        <summary className="btn btn-primary">Ajouter un modèle…</summary>
+        <div className="templates-new-body">
+          <section className="documents-block" aria-labelledby="documents-import-title">
+            <h3 id="documents-import-title">Depuis un fichier</h3>
+            <p className="muted small">Word, Excel, PowerPoint ou ODF de LibreOffice.</p>
+            <Button onClick={() => setImporting('document')}>Importer un modèle…</Button>
+          </section>
+          <MinutesTemplatesPanel
+            onImport={() => setImporting('minutes')}
+            onAdded={(id) => {
+              setMinutesIntent(id);
+              minutesTemplates.reload();
+              show(id);
+            }}
+          />
+          <LibraryPanel onAdded={show} />
+        </div>
+      </details>
+      <div className={showList ? 'documents-layout' : 'documents-layout documents-layout-single'}>
+        {showList && (
         <nav className="documents-list" aria-label="Modèles de documents">
           <FormField label="Afficher" htmlFor="documents-filter">
             <select id="documents-filter" value={filter} onChange={(e) => setFilter(e.target.value as Filter)}>
@@ -424,13 +425,11 @@ export function TemplatesPage() {
           </label>
           <ErrorBanner error={list.error} />
           {list.loading && !list.data && <Spinner />}
-          {templates.length === 0 ? (
-            <p className="muted small">Aucun modèle dans l’espace pour l’instant.</p>
-          ) : (
+          {templates.length === 0 ? null : (
             <ul className="documents-rows">
               {templates.map((t) => (
                 <li key={t.id}>
-                  <button type="button" className={`documents-row ${t.id === current ? 'selected' : ''}`} aria-current={t.id === current ? 'true' : undefined} onClick={() => setSelected(t.id)} data-template={t.name}>
+                  <button type="button" className={`documents-row ${t.id === current ? 'selected' : ''}`} aria-current={t.id === current ? 'true' : undefined} onClick={() => setSelected(t.id)} data-template={t.name} {...(minutesIds.has(t.id) ? { 'data-minutes-template': t.name } : {})}>
                     <span className="documents-row-title">{t.name}</span>
                     <span className="documents-row-meta small">
                       {t.methodKey ? `${t.typeLabel ?? t.typeKey} · ${t.methodName ?? t.methodKey}` : MOTS.sansMethode} · {ORIGIN_LABELS[t.origin]}
@@ -440,6 +439,7 @@ export function TemplatesPage() {
                     <span className="documents-row-badges">
                       {t.publishedVersion !== null ? <Badge tone="success">Publiée v{t.publishedVersion}</Badge> : <Badge tone="warning">Non publiée</Badge>}
                       {t.draftVersion !== null && <Badge tone="info">Brouillon v{t.draftVersion}</Badge>}
+                      {minutesIds.has(t.id) && <Badge tone="neutral">Compte rendu</Badge>}
                       {t.archived && <Badge tone="muted">Archivé</Badge>}
                       {t.catalogNotices.length > 0 && (
                         <Badge tone="warning" title={t.catalogNotices.join('\n')}>
@@ -453,16 +453,15 @@ export function TemplatesPage() {
             </ul>
           )}
         </nav>
+        )}
         <section className="documents-detail" aria-label="Modèle sélectionné">
           {current ? (
             <TemplateView key={current} templateId={current} onCopied={show} minutesIntent={minutesIntent === current} />
           ) : (
             <EmptyState title={templates.length ? 'Sélectionnez un modèle' : 'Aucun modèle de document'}>
-              Importez un document, un classeur ou une présentation (Word, Excel, PowerPoint ou ODF de LibreOffice) ou ajoutez un modèle de la bibliothèque générique, adaptez-le, choisissez-lui une méthode si vous le
-              souhaitez, puis publiez-le pour générer des documents dans les projets.
+              {templates.length ? 'Sa fiche s’ouvre ici.' : 'Commencez par « Ajouter un modèle… ».'}
             </EmptyState>
           )}
-          <LibraryPanel onAdded={show} />
         </section>
       </div>
       {importing && (

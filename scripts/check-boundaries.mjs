@@ -72,6 +72,14 @@ const DECLARED_EXCEPTIONS = [
   // CTRL-5 sont archivés depuis le 2026-12-15 (US-023) : l'exception reste parce qu'elle est empruntée (contrôlé ci-dessous).
   { from: 'backend/modules/studio/pack-signature.ts', to: 'backend/modules/projectfile/judge.ts', names: ['makeJudge', 'signatureView'] },
   { from: 'backend/modules/studio/pack-signature.ts', to: 'backend/modules/projectfile/signature.ts', names: ['ensureOwnSigner', 'signHeader'] },
+  // D-430 : la connexion par compte ChatGPT réutilise l'autorisation PKCE générique et l'ouverture du navigateur des
+  // connecteurs (une seule implémentation d'OAuth dans l'application, jamais recopiée).
+  {
+    from: 'backend/modules/providers/chatgpt-account.ts',
+    to: 'backend/modules/connectors/oauth.ts',
+    names: ['OAuthError', 'refreshTokens', 'startAuthorization', 'OAuthProvider', 'OAuthTokens', 'PendingAuthorization'],
+  },
+  { from: 'backend/modules/providers/chatgpt-account.ts', to: 'backend/modules/connectors/oauth-browser.ts', names: ['openAuthorization', 'OAuthBrowser'] },
 ];
 // `--exceptions <fichier.json>` remplace la liste (essais du script seulement, sur un arbre témoin).
 const exceptionsArg = process.argv.indexOf('--exceptions');

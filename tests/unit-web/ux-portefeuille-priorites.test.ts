@@ -12,7 +12,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Indicator, PortfolioItemRef, PortfolioOverview, PortfolioProjectRow, PortfolioTotal } from '../../src/core/contracts/api/portfolio';
-import { IndicatorsPanel, filterProjects, PRIORITY_FILTERS, type PriorityFilter } from '../../src/renderer/features/portfolio/IndicatorsPanel';
+import { IndicatorsPanel, filterProjects, offeredPriorityFilters, PRIORITY_FILTERS, type PriorityFilter } from '../../src/renderer/features/portfolio/IndicatorsPanel';
 import { NavigationContext } from '../../src/renderer/shell/navigation';
 
 const ok = <T,>(value: T): Indicator<T> => ({ applicable: true, value });
@@ -162,7 +162,11 @@ describe('recherche par nom ou code et filtres sur les indicateurs retournés', 
   it('chaque filtre proposé porte sur un indicateur retourné et est nommé', () => {
     const html = render(overview(rows));
     expect(PRIORITY_FILTERS.map((f) => f.key)).toEqual(['overdue', 'blocked', 'pendingDecisions', 'lateMilestone', 'budgetOverrun', 'dependencyConflicts']);
-    for (const f of PRIORITY_FILTERS) expect(html).toContain(`data-filter="${f.key}"`);
+    // Audit de simplicité (S4, D-447) : seuls les signaux présents sur au moins un projet sont proposés (ici retard et blocage).
+    for (const f of PRIORITY_FILTERS) expect(html.includes(`data-filter="${f.key}"`), f.key).toBe(f.key === 'overdue' || f.key === 'blocked');
+    expect(offeredPriorityFilters(rows, new Set()).map((f) => f.key)).toEqual(['overdue', 'blocked']);
+    // Un filtre déjà coché reste proposé, même sans projet, pour pouvoir le décocher.
+    expect(offeredPriorityFilters(rows, new Set(['lateMilestone'])).map((f) => f.key)).toEqual(['overdue', 'blocked', 'lateMilestone']);
     expect(html).toContain('Filtrer par indicateur');
     // Effectifs par critère, lus sur les lignes retournées (rien de recalculé).
     expect(html).toContain('En retard');
@@ -189,9 +193,10 @@ describe('recherche par nom ou code et filtres sur les indicateurs retournés', 
     expect(html).toMatch(/data-filter="blocked"[^>]*checked|checked=""[^>]*data-filter="blocked"/);
   });
 
-  it('réinitialisation : inactive sans filtre, active dès qu’une recherche ou un filtre est posé', () => {
+  it('réinitialisation : absente sans filtre, active dès qu’une recherche ou un filtre est posé', () => {
     const buttonTag = (html: string) => html.slice(html.lastIndexOf('<button', html.indexOf('Réinitialiser')), html.indexOf('Réinitialiser'));
-    expect(buttonTag(render(overview(rows)))).toContain('disabled=""');
+    // Audit de simplicité (S4, D-447) : rien d'inactif affiché.
+    expect(render(overview(rows))).not.toContain('Réinitialiser');
     expect(buttonTag(render(overview(rows), { initialQuery: 'suivi' }))).not.toContain('disabled');
     expect(buttonTag(render(overview(rows), { initialFilters: ['lateMilestone'] }))).not.toContain('disabled');
   });

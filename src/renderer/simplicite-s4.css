@@ -1,0 +1,24 @@
+/*
+ * Audit de simplicité du 17/12/2026 (lot S4, D-447 à D-449) : pages à plusieurs chemins réduites à un geste principal. Feuille
+ * neuve, chargée après simplicite.css (une feuille antérieure à 990da057 ne change pas de valeur, essai ui-sombre-clair-identique).
+ */
+
+/* Portefeuille : une vue à la fois, les autres sous « Autres vues ». */
+html .portfolio-view-title { font-size: 1.05rem; margin: 0; }
+html .portfolio-toolbar-end { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
+html .portfolio-closed { display: inline-flex; gap: 6px; align-items: center; }
+html .portfolio-views { position: relative; }
+html .portfolio-views-list { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; list-style: none; margin: 0; padding: 6px 0; min-width: 200px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); }
+html .portfolio-views-list[hidden] { display: none; }
+html .portfolio-views-list button { display: block; width: 100%; text-align: left; padding: 6px 14px; }
+html .portfolio-views-list button[aria-current='page'] { font-weight: 650; }
+html .portfolio-totals-panel { margin-top: 16px; }
+html .portfolio-totals-panel > summary h2 { display: inline; font-size: 1rem; margin: 0; }
+
+/* Méthodes et modèles : un bouton qui déplie les façons de créer (details > summary en forme de bouton). */
+html details.studio-gallery-new, html details.templates-new { margin: 0 0 16px; }
+html details.studio-gallery-new > summary, html details.templates-new > summary { display: inline-flex; list-style: none; cursor: pointer; }
+html details.studio-gallery-new > summary::-webkit-details-marker, html details.templates-new > summary::-webkit-details-marker { display: none; }
+html details.studio-gallery-new[open] > summary, html details.templates-new[open] > summary { margin-bottom: 10px; }
+/* Modèles de documents sans aucun modèle : pas de colonne de liste vide. */
+html .documents-layout.documents-layout-single { grid-template-columns: minmax(0, 1fr); }

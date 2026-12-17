@@ -50,18 +50,21 @@ test('« À faire cette semaine » : compté, borné à la semaine, sans doublon
   await rubrique(page, 'Mon travail');
 
   const week = page.locator('[data-cockpit="my-work-week"]');
+  // Liste de la semaine seule : l'encart porte aussi, repliée en dessous, la partie « À venir (30 jours) » (D-422).
+  const weekList = week.locator('.cockpit-list').first();
   await page.getByRole('button', { name: 'Tous mes projets' }).click();
   await expect(week).toContainText('Échéance aujourd’hui');
   await expect(week).toContainText('Échéance dans six jours');
   await expect(week).toContainText('Pour Carla cette semaine');
-  await expect(week).not.toContainText('Échéance dans sept jours');
+  await expect(weekList).not.toContainText('Échéance dans sept jours');
+  await expect(week.getByTestId('my-work-upcoming')).toContainText('Échéance dans sept jours');
   await expect(week).not.toContainText('Déjà en retard');
   await expect(page.locator('[data-cockpit="my-work-overdue"]')).toContainText('Déjà en retard');
 
   // « Ce qui me concerne » : seulement les éléments désignés au nom du profil.
   await page.getByRole('button', { name: 'Ce qui me concerne' }).click();
   await expect(week).toContainText('Échéance aujourd’hui');
-  await expect(week).not.toContainText('Pour Carla cette semaine');
+  await expect(weekList).not.toContainText('Pour Carla cette semaine');
 
   // Ouverture de la fiche au clic.
   await week.getByRole('button', { name: /Échéance dans six jours/ }).click();
