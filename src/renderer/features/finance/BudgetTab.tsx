@@ -166,7 +166,9 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
               </Button>
             ))}
         </div>
-        <EmptyState title="Aucune ligne budgétaire">Les totaux et la prévision paraissent dès la première ligne.</EmptyState>
+        <div data-finance="lignes">
+          <EmptyState title="Aucune ligne budgétaire">Les totaux et la prévision paraissent dès la première ligne.</EmptyState>
+        </div>
       </div>
     );
 
