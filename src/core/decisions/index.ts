@@ -41,6 +41,8 @@ export const DECISION_OUTCOME_LABELS: Readonly<Record<DecisionOutcome, string>> 
 export const DECISION_SOURCE_ITEM = 'item';
 export const DECISION_SOURCE_MILESTONE = 'milestone';
 export const DECISION_SOURCE_VISA = 'visa';
+/** Réouverture d'un projet clôturé (audit du 2026-12-16, FUN-N30) : motif et auteur, lus dans l'historique du projet. */
+export const DECISION_SOURCE_REOPENING = 'reopening';
 
 /**
  * Où ouvrir une décision depuis le registre : la fiche d'un élément, un onglet de son projet (le premier de `projectIds`) —
@@ -204,6 +206,39 @@ export function milestoneDecisionEntries(def: MethodDefinition, projectId: strin
       target: { kind: 'tab', tab: d.phaseKey === null ? 'sheet' : 'phases', anchor: milestoneDecisionAnchor(d.id) },
     };
   });
+}
+
+/** Réouverture d'un projet, telle que l'historique la garde (événement `reopened` du projet). */
+export interface ReopeningFact {
+  eventId: string;
+  projectId: string;
+  at: Timestamp;
+  actorName: string;
+  reason: string | null;
+}
+
+/**
+ * Une réouverture comme ligne du registre (FUN-N30) : entre deux clôtures, le registre montre qu'une décision a rouvert le projet,
+ * avec son motif. Ouverte depuis le registre : la « Fiche projet » (clôture et réouverture y sont tracées).
+ */
+export function reopeningDecisionEntry(f: ReopeningFact): DecisionEntry {
+  return {
+    key: `${DECISION_SOURCE_REOPENING}:${f.eventId}`,
+    source: DECISION_SOURCE_REOPENING,
+    sourceLabel: 'Réouverture',
+    projectIds: [f.projectId],
+    date: dayOfInstant(f.at),
+    at: f.at,
+    ref: null,
+    title: 'Réouverture du projet',
+    outcome: 'taken',
+    outcomeLabel: 'Projet rouvert',
+    decidedBy: clean(f.actorName),
+    reason: clean(f.reason),
+    reserves: null,
+    meetings: [],
+    target: { kind: 'tab', tab: 'sheet', anchor: null },
+  };
 }
 
 const VISA_OUTCOMES: Readonly<Record<VisaVerdict, DecisionOutcome>> = {

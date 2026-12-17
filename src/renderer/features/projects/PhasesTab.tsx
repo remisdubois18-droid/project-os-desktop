@@ -212,6 +212,7 @@ export function DecisionDialog({
   commentLabel,
   commentAlwaysRequired,
   why,
+  remaining,
 }: {
   title: string;
   kinds: MilestoneDecisionKind[];
@@ -224,6 +225,8 @@ export function DecisionDialog({
    * vides quand « Validé » est proposé. Rien d'autre n'est lu ni écrit ; absent ou vide : aucun bloc.
    */
   why?: readonly string[];
+  /** Audit du 2026-12-16, FUN-N29 : ce qui reste ouvert (`closureRemainingLines`), dit pour information avant la décision ; vide : rien. */
+  remaining?: readonly string[];
 }) {
   const [kind, setKind] = useState<MilestoneDecisionKind>(kinds[0]!);
   const [comment, setComment] = useState('');
@@ -267,6 +270,13 @@ export function DecisionDialog({
       }
     >
       <ErrorBanner error={error} />
+      {remaining && remaining.length > 0 && (
+        <div className="banner banner-warning small" role="note" data-decision="remaining">
+          {remaining.map((line, i) => (
+            <p key={i}>{i === 0 ? <strong>{line}</strong> : line}</p>
+          ))}
+        </div>
+      )}
       <fieldset className="decision-kinds" aria-describedby={why && why.length > 0 ? 'decision-why' : undefined}>
         <legend>Décision</legend>
         {kinds.map((k) => (

@@ -22,6 +22,7 @@ import { fieldsDiffer, focusField, issueTargetId, useDirtyGuard } from '../../co
 import { useToast } from '../../components/toast';
 import { describeItemEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { CopyItemView } from './copy';
+import './item-read-only.css';
 import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
 import { ATTENDANCE_LABELS } from '../../components/attendance';
@@ -233,6 +234,7 @@ export function ItemEditor({
   onSaved,
   onOpenItem,
   onShowDecisions,
+  readOnly = null,
 }: {
   target: EditorTarget;
   method: MethodVersionRecord;
@@ -244,6 +246,12 @@ export function ItemEditor({
   onOpenItem?: (id: string) => void;
   /** Ouvre l'historique des décisions (« Étapes et jalons », ou « Fiche projet » pour une clôture) ; absent : décision nommée, sans lien. */
   onShowDecisions?: (closure: boolean) => void;
+  /**
+   * Audit du 2026-12-16, FUN-N28 : phrase dite en tête quand le projet est en lecture (clôturé, archivé, copie rendue) ; la fiche s'ouvre
+   * alors en consultation : champs et gestes d'écriture inactifs, ni « Enregistrer », ni « Supprimer », ni changement de statut.
+   * La partie locale reste l'autorité (elle refuse toute écriture) ; l'écran ne fait plus croire le contraire.
+   */
+  readOnly?: string | null;
 }) {
   const toast = useToast();
   const existing = useQuery(
@@ -492,21 +500,32 @@ export function ItemEditor({
       wide
       footer={
         <>
-          {item && !item.deletedAt && (
+          {item && !item.deletedAt && !readOnly && (
             <Button variant="danger" onClick={() => void remove()} className="footer-left">
               Supprimer
             </Button>
           )}
-          <span className="muted small footer-left" role="status" data-testid="item-save-state">
-            {busy ? 'Enregistrement en cours…' : dirty ? 'Modifications non enregistrées' : target.mode === 'edit' && item ? 'Toutes les modifications sont enregistrées' : ''}
-          </span>
-          <Button onClick={requestClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="item-form" disabled={busy || !currentTitle.trim() || (target.mode === 'edit' && !item)}>
-            {target.mode === 'create' ? 'Créer' : 'Enregistrer'}
-          </Button>
+          {readOnly ? (
+            <Button onClick={onClose}>Fermer</Button>
+          ) : (
+            <>
+              <span className="muted small footer-left" role="status" data-testid="item-save-state">
+                {busy ? 'Enregistrement en cours…' : dirty ? 'Modifications non enregistrées' : target.mode === 'edit' && item ? 'Toutes les modifications sont enregistrées' : ''}
+              </span>
+              <Button onClick={requestClose}>Annuler</Button>
+              <Button variant="primary" type="submit" form="item-form" disabled={busy || !currentTitle.trim() || (target.mode === 'edit' && !item)}>
+                {target.mode === 'create' ? 'Créer' : 'Enregistrer'}
+              </Button>
+            </>
+          )}
         </>
       }
     >
+      {readOnly && (
+        <div className="banner banner-info" role="status" data-testid="item-read-only">
+          <strong>Consultation seule.</strong> {readOnly}
+        </div>
+      )}
       <ErrorBanner error={error} />
       {item && <DeletedItemBanner item={item} project={deletedProject} right={restoreRight} busy={restoring.busyId === item.id} onRestore={() => void restoreHere()} />}
       {restoring.error && <ErrorBanner error={restoring.error} />}
@@ -521,6 +540,8 @@ export function ItemEditor({
               </button>
             </p>
           )}
+          {/* D-386 (FUN-N28) : projet clôturé ou archivé, champs figés ; les gestes de lecture (aide, pièces, liens) restent actifs. */}
+          <fieldset className="item-read-only-frame" disabled={!!readOnly}>
           {(ruleCheck.errors.length > 0 || ruleCheck.warnings.length > 0) && (
             <div className="rule-panel" role="status" aria-live="polite">
               {ruleCheck.errors.map((e) => (
@@ -585,6 +606,7 @@ export function ItemEditor({
               </div>
             )}
           />
+          </fieldset>
         </form>
         {item && (
           <aside className="editor-side" aria-label="Statut et historique">
@@ -607,12 +629,12 @@ export function ItemEditor({
                   <span className="sr-only">Statut actuel : </span>
                   <StateBadge workflow={workflow} state={item.state} />
                 </p>
-                {!item.deletedAt && dirty && (transitions.data?.length ?? 0) > 0 && (
+                {!item.deletedAt && !readOnly && dirty && (transitions.data?.length ?? 0) > 0 && (
                   <p className="muted small" data-testid="transition-dirty-hint">
                     {dirtyTransitionHint(updateRight)}
                   </p>
                 )}
-                {!item.deletedAt && (
+                {!item.deletedAt && !readOnly && (
                   <div className="transitions">
                     {transitions.data?.map((t) => (
                       <div key={t.to} className="transition">
@@ -673,13 +695,21 @@ export function ItemEditor({
               </section>
             )}
             {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
-            {(type.traits.includes('action') || checklistTemplateOf(method.definition, type.key)) && <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} template={checklistTemplateOf(method.definition, type.key)} convert={{ item, def: method.definition, items, onOpenItem }} />}
-            <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
-            <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
+            {(type.traits.includes('action') || checklistTemplateOf(method.definition, type.key)) && (
+              <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+                <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} template={checklistTemplateOf(method.definition, type.key)} convert={{ item, def: method.definition, items, onOpenItem }} />
+              </fieldset>
+            )}
+            <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+              <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
+              <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
+            </fieldset>
             <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
             <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
-            <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
-            <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+            <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+              <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+              <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+            </fieldset>
             <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
             <section>

@@ -19,6 +19,12 @@ import { GenerateDialog } from './GenerateDialog';
 const TemplatesPage = lazyScreen(() => import('./TemplatesPage'), 'TemplatesPage');
 import './documents.css';
 import { lazyScreen } from '../../components/lazy-screen';
+import { call } from '../../api/client';
+import { permissionFor } from '../../components/permissions';
+import { createDeliverable, deliverableRights } from './create-deliverable-steps';
+import type { StepCall } from './example-model-steps';
+
+const stepCall: StepCall = (method, params) => (call as unknown as (m: string, p: unknown) => Promise<never>)(method, params);
 
 export const documentsFeature: FeatureModule = {
   id: 'documents',
@@ -52,5 +58,10 @@ export const documentsFeature: FeatureModule = {
     render: (ctx, request, close) => (
       <GenerateDialog ctx={ctx} templateId={request.templateId ?? null} restrictLists={request.restrictLists} restrictNotes={request.restrictNotes} onClose={close} onDone={() => close()} />
     ),
+    // D-386 (FUN-N18) : modèle fourni (procès-verbal de recette) préparé à la demande, par le geste de « Créer un livrable… » (droits lus sans trace).
+    prepareTemplate: async (def, libraryKey, docTypeKey) => {
+      const writeRefusal = await deliverableRights((m) => permissionFor(m));
+      return createDeliverable(stepCall, { libraryKey, def, docTypeKey, writeRefusal });
+    },
   },
 };

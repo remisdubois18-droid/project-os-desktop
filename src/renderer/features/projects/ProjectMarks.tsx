@@ -3,6 +3,9 @@
  * ils ne changent aucun projet, aucun nombre, aucune étape (D-66). Chaque entrée est un bouton de la même forme que la
  * carte du projet ; l'étoile est **sœur** du bouton (jamais un bouton dans un bouton) et vient juste après lui.
  */
+import { formatDateFr } from '../../../core/domain/dates';
+import { dayOfInstant } from '../../../core/domain/obligations';
+import { sameNameProjects } from '../../../core/domain/project-homonyms';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { Badge } from '../../components/ui';
 import { plural } from '../../components/text';
@@ -68,7 +71,7 @@ export function MarksReason({ reason }: { reason: string | null }) {
 }
 
 /** Entrée d'un bloc : même forme que la carte du projet, avec son statut et les nombres que la liste montre déjà. */
-function MarkEntry({ project, late, readsEach, onOpen }: { project: ProjectSummary; late: number; readsEach: boolean | null; onOpen: () => void }) {
+function MarkEntry({ project, late, readsEach, onOpen, homonym }: { project: ProjectSummary; late: number; readsEach: boolean | null; onOpen: () => void; homonym: boolean }) {
   const copy = isCopy(project);
   const open = project.counts.todo + project.counts.active;
   return (
@@ -76,6 +79,8 @@ function MarkEntry({ project, late, readsEach, onOpen }: { project: ProjectSumma
       <span className="project-card-title">
         {project.name}
         {project.code && <span className="muted"> · {project.code}</span>}
+        {/* FUN-N24 : deux projets de même nom sans code se distinguent par leur date de création. */}
+        {!project.code && homonym && <span className="muted" data-homonym> · créé le {formatDateFr(dayOfInstant(project.createdAt))}</span>}
       </span>
       <span className="project-card-meta">
         {project.status !== 'active' && <Badge tone="warning">{STATUS_LABEL[project.status]}</Badge>}
@@ -122,6 +127,8 @@ export interface ProjectMarksBlocksProps {
 /** Les deux blocs, absents quand ils sont vides. */
 export function ProjectMarksBlocks({ favorites, recent, lateOf, readsEachOf = () => true, canSave, onOpen, onRemoveFavorite, onClearRecent }: ProjectMarksBlocksProps) {
   if (favorites.length === 0 && recent.length === 0) return null;
+  const shown = [...new Map([...favorites, ...recent].map((p) => [p.id, p])).values()];
+  const homonym = (p: ProjectSummary) => sameNameProjects(p.name, shown).length > 1;
   return (
     <div className="mark-blocks" data-testid="project-marks">
       {favorites.length > 0 && (
@@ -133,7 +140,7 @@ export function ProjectMarksBlocks({ favorites, recent, lateOf, readsEachOf = ()
           <ul className="project-grid mark-grid">
             {favorites.map((p) => (
               <li key={p.id} className="project-item">
-                <MarkEntry project={p} late={lateOf(p.id)} readsEach={readsEachOf(p.id)} onOpen={() => onOpen(p.id)} />
+                <MarkEntry project={p} late={lateOf(p.id)} readsEach={readsEachOf(p.id)} onOpen={() => onOpen(p.id)} homonym={homonym(p)} />
                 <FavoriteStar project={p} pressed enabled={canSave} onToggle={() => onRemoveFavorite(p)} />
               </li>
             ))}
@@ -154,7 +161,7 @@ export function ProjectMarksBlocks({ favorites, recent, lateOf, readsEachOf = ()
           <ul className="project-grid mark-grid">
             {recent.map((p) => (
               <li key={p.id} className="project-item">
-                <MarkEntry project={p} late={lateOf(p.id)} readsEach={readsEachOf(p.id)} onOpen={() => onOpen(p.id)} />
+                <MarkEntry project={p} late={lateOf(p.id)} readsEach={readsEachOf(p.id)} onOpen={() => onOpen(p.id)} homonym={homonym(p)} />
               </li>
             ))}
           </ul>

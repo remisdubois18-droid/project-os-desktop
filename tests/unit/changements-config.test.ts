@@ -7,7 +7,9 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-const base: MethodDefinition = { ...phasesMethod, key: 'test.changements', version: '1.0.0' };
+// D-386 (FUN-N19) : la Méthode par phases 1.9.0 porte le bloc ; la base d'essai le retire pour partir d'un « bloc absent ».
+const { changes: _changes, ...modulesWithoutChanges } = phasesMethod.modules ?? {};
+const base: MethodDefinition = { ...phasesMethod, key: 'test.changements', version: '1.0.0', modules: modulesWithoutChanges };
 const BLOCK = { types: [{ typeKey: 'changement', delayField: 'impact_delai', costField: 'impact_cout' }] };
 const withBlock = (block: unknown, def: MethodDefinition = base): MethodDefinition => ({ ...def, modules: { ...(def.modules ?? {}), changes: block } });
 
