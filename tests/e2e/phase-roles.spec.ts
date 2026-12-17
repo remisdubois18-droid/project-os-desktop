@@ -8,7 +8,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 test('rôles de projet : déclarés au Studio, cités par une phase, attribués dans le projet', async () => {
   const s = sandbox();
@@ -46,7 +46,7 @@ test('rôles de projet : déclarés au Studio, cités par une phase, attribués 
 
   // Projet : rôles listés, attribution, rappel dans la phase en cours.
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode par phases \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet à rôles');
@@ -141,7 +141,7 @@ test('décideur d’un point de validation et de la clôture désigné au Studio
 
   // Projet : Sponsor attribué ; clôture rappelée ; décision du point par une autre personne, tracée avec le décideur attendu.
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode à décideurs/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet à décideurs');

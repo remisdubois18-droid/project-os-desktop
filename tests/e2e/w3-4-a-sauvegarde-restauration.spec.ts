@@ -17,7 +17,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { controlerEcran } from './helpers/w3-4-controles';
 import { ongletProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
 async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
@@ -64,7 +64,7 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   await controlerEcran(page, 'accueil de l’espace');
 
   // Projet et action par l’écran, puis une modification (version 2 de l’élément, inscrite à l’historique).
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
@@ -136,7 +136,7 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
 
   // ---------------------------------------------------------------- Poste 2 : installation propre
   ({ app, page } = await launch(poste2));
-  await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
   await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
   const restore = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
   await controlerEcran(page, 'Restaurer une sauvegarde');
