@@ -31,7 +31,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 type Json = Record<string, any>;
 
@@ -87,7 +87,7 @@ async function projetNomme(page: Page, nom: string): Promise<Json> {
 /** « Nouveau projet » sur la méthode : nom, montant estimé. */
 async function creerProjet(page: Page, nom: string, montant: string) {
   await ouvrirProjets(page);
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: new RegExp(NOM) }).check();
   await dialog.getByRole('button', { name: 'Continuer' }).click();

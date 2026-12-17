@@ -14,7 +14,7 @@ import { services_2_3_0 } from '../../src/core/methods/library/services-2.3.0';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -140,7 +140,7 @@ test('(b) nouveau projet : enseignements des projets clos de la méthode, ouvert
   await api(page, 'projects.create', { name: 'Projet en cours', methodKey: 'builtin.simple' });
 
   await projets(page);
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   const encart = page.getByTestId('closed-lessons');
   await expect(encart).toContainText('Enseignements des projets clos de cette méthode');

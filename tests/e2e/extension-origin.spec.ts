@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { EXT_ID, buildExtension, neutralDocx } from '../fixtures/extensions/builder';
 import { launch, sandbox, autoriserExtensionsNonSignees } from './app';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 const nav = (page: Page, name: string) => rubrique(page, name);
 
@@ -52,7 +52,7 @@ test('origine « extension » visible dans les méthodes, l’assistant de proje
 
   // Assistant de projet : la méthode proposée dit d'où elle vient.
   await nav(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   const wizard = page.getByRole('dialog');
   await expect(wizard.locator('label', { hasText: 'Suivi léger' }).locator('[data-origin="extension"]')).toContainText(origin);
   await wizard.getByRole('button', { name: 'Annuler' }).click();

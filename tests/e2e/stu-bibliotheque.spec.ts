@@ -9,7 +9,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 /** Carte d'une version précise de la fenêtre « Méthodes prêtes à l'emploi » : un seul élément (mode strict). */
 const carte = (list: Locator, cle: string, version: string) =>
@@ -30,7 +30,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
 
   // Rien d'office : aucune méthode prête à l'emploi au catalogue ni dans l'assistant de création.
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await expect(page.getByRole('radio', { name: /Méthode simple/ })).toBeVisible();
   await expect(page.getByRole('radio', { name: /Scrum : itérations courtes|Kanban : flux continu|Cycle en V|Étapes contrôlées/ })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Annuler' }).click();
@@ -77,7 +77,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
 
   // Projet Scrum : onglets des modules alimentés par la méthode.
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Scrum : itérations courtes/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Portail habitants');
@@ -109,7 +109,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
 
   // Projet Cycle en V : première phase Exigences, prérequis de la méthode.
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Cycle en V/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte de la billetterie');
@@ -121,7 +121,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
 
   // Projet Hybride (stu-T3b) : cadrage par jalon, prérequis de la méthode.
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Hybride : jalons et itérations/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Portail des associations');

@@ -91,7 +91,7 @@ export interface LaunchOptions {
 const DEPLIER_LES_REPLIABLES = `(() => {
   const vus = new WeakSet();
   const ouvrir = () => {
-    for (const d of Array.from(document.querySelectorAll('details.sidebar-more, details.welcome-more, details.studio-more, details.studio-reglages, details.templates-new, details.portfolio-details-panel'))) {
+    for (const d of Array.from(document.querySelectorAll('details.sidebar-more, details.welcome-more, details.studio-more, details.studio-reglages, details.templates-new, details.portfolio-details-panel, details.sharing-give, details.sharing-more, details.workdays-more'))) {
       if (vus.has(d)) continue;
       vus.add(d);
       d.open = true;
@@ -289,4 +289,14 @@ export async function autoriserExtensionsNonSignees(page: Page): Promise<void> {
     const r = await bridge.invoke('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] });
     if (!r.ok) throw new Error(r.error.message);
   });
+}
+
+/**
+ * S1 (D-431) : ouvre « Changer l’emplacement ou votre nom » de la création d'un espace s'il est replié (essais lancés avec
+ * `depliages: false`, où le harnais ne déplie rien) ; sans effet s'il est déjà ouvert.
+ */
+export async function optionsCreation(page: Page): Promise<void> {
+  const options = page.locator('details[data-create-options]');
+  await options.waitFor({ state: 'attached' });
+  if (!(await options.evaluate((d) => (d as unknown as { open: boolean }).open))) await options.locator('summary').click();
 }

@@ -106,7 +106,9 @@ describe('v4-suites E — l’export du tableau de bord dit qu’une édition di
     const docRow = flat.findIndex((r) => r.startsWith('Documents |'));
     expect(flat.findIndex((r) => r.includes(phrase))).toBeGreaterThan(docRow);
     // Les lignes de l'avancement elles-mêmes ne changent pas (l3-5) : seule la phrase s'ajoute.
-    expect(flat.filter((r) => !r.includes(phrase) && r !== 'Remarques')).toEqual(before.rows.map((r) => r.join(' | ')).filter((r) => r !== 'Remarques'));
+    // La ligne « Produit par Project OS le … à HH:MM » porte l'heure de chaque export : écartée (deux exports peuvent tomber de part et d'autre d'une minute).
+    const stable = (r: string) => r !== 'Remarques' && !r.startsWith('Produit par Project OS le ');
+    expect(flat.filter((r) => !r.includes(phrase) && stable(r))).toEqual(before.rows.map((r) => r.join(' | ')).filter(stable));
   }, 120_000);
 
   it('lecture des points en échec : le fichier dit la phrase de l’écran, au lieu de recompter en silence', async () => {

@@ -12,7 +12,7 @@ import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { kanbanSansStatut, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToPosition } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 /** Mots remplacés à l'écran (liste de l'essai de lecture `m1-mots-ecrans`, lue dans les glossaires). */
 const MOTS = /(?<![\p{L}\p{N}_])(workflows?|objets?|traits?|Studio|dérogations?|déroger)(?![\p{L}\p{N}_])/iu;
@@ -75,7 +75,7 @@ test('la fiche, puis le Kanban : raisons du refus, fenêtre d’exception justif
   await applyHostedDisplay(app);
   await createWorkspace(s, page);
   await createRefusMethod(page, true);
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode refus M1/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet refus');

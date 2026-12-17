@@ -9,10 +9,11 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { autresGestes } from './helpers/autres-gestes';
 
 // D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
 // le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
@@ -43,7 +44,7 @@ const doneBox = (page: Page, ref: string, title: string) => page.getByRole('chec
 const shown = (page: Page) => page.locator('.kanban-card .ref').allTextContents();
 
 async function createBoard(page: Page, name: string, count: number) {
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(name);
@@ -198,6 +199,8 @@ test('« Nouveau tableau » : un nom, Entrée ; un seul tableau malgré les doub
   const s = sandbox();
   const { page } = await start(s);
   await projectsPage(page).click().catch(() => undefined);
+  // S4 (D-450) : le bouton de l'en-tête est sous « Autres façons de créer ».
+  await autresGestes(page, 'Autres façons de créer');
   const buttons = page.getByRole('button', { name: 'Nouveau tableau' });
   await expect(buttons).toHaveCount(2); // l'en-tête et l'état vide
   const names = async () => (await api<{ name: string; methodKey: string; methodVersion: string }[]>(page, 'projects.list', {}));
@@ -247,6 +250,7 @@ test('« Nouveau tableau » : un nom, Entrée ; un seul tableau malgré les doub
 
   // 4. Clic puis Entrée, et un second tableau de même nom : permis (deux projets). Parcours au clavier seul (Tab, Entrée).
   await projectsPage(page).click();
+  await autresGestes(page, 'Autres façons de créer');
   const header = page.getByRole('button', { name: 'Nouveau tableau' });
   await header.focus();
   await page.keyboard.press('Enter');

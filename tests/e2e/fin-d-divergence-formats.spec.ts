@@ -15,7 +15,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { editZip } from '../fixtures/formats/odf-builder';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -62,7 +62,7 @@ async function generated(c: Case) {
   await expect(page.locator('.sidebar-ws-name')).toHaveText(`Espace ${c.ext}`);
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
 
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode de test documentaire/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte intranet');

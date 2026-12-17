@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { phasesMethod_1_3_0 } from '../../src/core/methods/builtin';
 import { methodeVolumineuse } from '../fixtures/studio-volumineuse';
-import { launch, sandbox } from './app';
+import { launch, sandbox, optionsCreation } from './app';
 import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -87,6 +87,7 @@ test('galerie : espace neuf, 30 méthodes, grosse méthode ×1 et ×3 (mesures �
   const s = sandbox();
   const { app, page } = await launch(s, { depliages: false });
   await page.getByLabel('Nom de l’espace').fill('Mesure galerie');
+  await optionsCreation(page);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Mesure galerie'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
