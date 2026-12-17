@@ -80,7 +80,10 @@ test('Gantt : bascule, chemin critique, clavier, souris, liens, Annuler, thème 
   await expect(chart.locator('.wx-bar[data-task-id]')).toHaveCount(4);
   await expect(chart.locator('.wx-links polyline, .wx-links path, .wx-line')).not.toHaveCount(0);
   await expect(chart.locator('.pos-gantt-off').first()).toBeAttached();
+  // F1 (UX-R01) : l'aide du planning est repliée ; « Comment lire le planning ? » la déplie.
+  await view.getByTestId('gantt-help-toggle').click();
   await expect(view.getByTestId('gantt-calendar-sentence')).toBeVisible();
+  await view.getByTestId('gantt-help-toggle').click();
 
   // Liste lisible : marges et chemin critique comptés à la main (C : 3 jours de marge ; A, B, D critiques).
   const row = (it: ItemLite) => view.locator(`tr[data-row-id="${it.id}"]`);
