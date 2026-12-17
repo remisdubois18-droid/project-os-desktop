@@ -11,6 +11,7 @@ import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync,
 import { hostname, uptime } from 'node:os';
 import { join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
+import { logTech, systemCodeOf } from '../app/tech-log';
 
 export interface LockInfo {
   pid: number;
@@ -226,7 +227,11 @@ export class WorkspaceLock {
       // ne la remplace jamais (ARCH-N01, règle no-unsafe-finally : l'ancien « throw » ici masquait le refus d'origine).
       if (!published) {
         try { unlinkSync(join(prepared, token)); } catch { /* déjà absent ou illisible : rmdir dira la suite */ }
-        try { rmdirSync(prepared); } catch { /* dossier préparé laissé en place : sans effet sur le verrou publié */ }
+        try { rmdirSync(prepared); } catch (e) {
+          // Dossier préparé laissé en place : sans effet sur le verrou publié, mais signalé au journal technique du poste
+          // (code système seulement : ni chemin ni nom). Ne lève jamais, l'erreur d'origine reste celle de l'appelant.
+          logTech({ code: 'LOCK_PENDING_LEFT', systemCode: systemCodeOf(e) });
+        }
       }
     }
   }

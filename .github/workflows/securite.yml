@@ -67,11 +67,33 @@ jobs:
           tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/gitleaks" gitleaks
       # Seuls les commits apportés sont lus (la PR, ou le push sur main) : les clés factices déjà présentes dans les
       # essais ne sont pas relues. Une ligne d'essai voulue se marque par un commentaire « gitleaks:allow ».
+      # Point de départ, dans l'ordre : la base fournie par GitHub si elle est dans le clone ; sinon (push forcé, base
+      # absente ou faite de 40 zéros) le point commun avec la branche de base ; sinon le parent du dernier commit ; sinon
+      # (tout premier commit) ce commit seul. Jamais tout l'historique.
       - name: Chercher des secrets dans les commits apportés
         env:
           BASE: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
           HEAD: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          BASE_REF: ${{ github.event_name == 'pull_request' && github.base_ref || github.event.base_ref }}
         run: |
           set -euo pipefail
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then range="$HEAD~1..$HEAD"; else range="$BASE..$HEAD"; fi
-          "$RUNNER_TEMP/gitleaks/gitleaks" git . --no-banner --redact --log-opts="$range"
+          head_sha="$(git rev-parse --verify "$HEAD^{commit}")"
+          range=""
+          if [ -n "$BASE" ] && [ "$BASE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            range="$BASE..$head_sha"
+          else
+            echo "::notice::Base « ${BASE:-absente} » introuvable dans le clone : point de départ de repli."
+            ref="${BASE_REF#refs/heads/}"
+            if [ -n "$ref" ] && mb="$(git merge-base "origin/$ref" "$head_sha" 2>/dev/null)" && [ "$mb" != "$head_sha" ]; then
+              range="$mb..$head_sha"
+            elif git rev-parse -q --verify "$head_sha^1" >/dev/null; then
+              range="$head_sha^1..$head_sha"
+            fi
+          fi
+          if [ -n "$range" ]; then
+            echo "Commits lus : $range"
+            "$RUNNER_TEMP/gitleaks/gitleaks" git . --no-banner --redact --log-opts="$range"
+          else
+            echo "Commits lus : $head_sha seul (premier commit)"
+            "$RUNNER_TEMP/gitleaks/gitleaks" git . --no-banner --redact --log-opts="-1 $head_sha"
+          fi

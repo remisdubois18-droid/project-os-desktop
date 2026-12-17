@@ -1,10 +1,10 @@
 /**
  * Vulnérabilités connues (`scripts/check-audit.mjs`, SEC-N13, D-414) : rapport `npm audit --json` fabriqué, liste
  * d'exceptions fabriquée. Élevée ou critique : toujours refusée ; modérée : seulement si elle est listée ; une exception
- * que plus rien ne signale : refusée.
+ * que plus rien ne signale, ou dont la date « À revoir le » est absente, illisible ou dépassée : refusée.
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -17,7 +17,9 @@ afterEach(() => {
 });
 
 const avis = (id: string, severity: string) => ({ via: [{ url: `https://github.com/advisories/${id}`, severity, range: '<1.0.0' }], severity });
-const LISTE = '| Avis | Paquet |\n| --- | --- |\n| GHSA-aaaa-bbbb-cccc | glob |\n';
+const ENTETE = '| Avis | Paquet | Inscrit le | À revoir le |\n| --- | --- | --- | --- |\n';
+const liste = (revoir: string) => `${ENTETE}| GHSA-aaaa-bbbb-cccc | glob | 2026-12-17 | ${revoir} |\n`;
+const LISTE = liste('2099-12-31');
 
 function check(vulnerabilities: Record<string, unknown>, liste = LISTE): { status: number | null; out: string } {
   root = mkdtempSync(join(tmpdir(), 'audit-'));
@@ -50,5 +52,31 @@ describe('vulnérabilités connues : exceptions datées', () => {
     const r = check({});
     expect(r.status).toBe(1);
     expect(r.out).toMatch(/GHSA-aaaa-bbbb-cccc : plus signalée par npm audit/);
+  });
+
+  it('date de revue dépassée : refusée', () => {
+    const r = check({ glob: avis('GHSA-aaaa-bbbb-cccc', 'moderate') }, liste('2020-01-01'));
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/GHSA-aaaa-bbbb-cccc : date de revue dépassée \(2020-01-01\)/);
+  });
+
+  it('date de revue absente ou illisible : refusée', () => {
+    for (const revoir of ['', 'fin janvier', '2027-02-30']) {
+      const r = check({ glob: avis('GHSA-aaaa-bbbb-cccc', 'moderate') }, liste(revoir));
+      expect(r.status, revoir).toBe(1);
+      expect(r.out).toMatch(/GHSA-aaaa-bbbb-cccc : date « À revoir le » absente ou illisible/);
+    }
+  });
+
+  it('date de revue du jour : encore acceptée', () => {
+    const d = new Date();
+    const jour = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+    const r = check({ glob: avis('GHSA-aaaa-bbbb-cccc', 'moderate') }, liste(jour));
+    expect(r.status).toBe(0);
+  });
+
+  it('la liste du dépôt a une date de revue lisible pour chaque ligne', () => {
+    const r = check({ glob: avis('GHSA-c6wh-w8c3-cv3g', 'moderate'), semver: avis('GHSA-rfgr-cjwv-66j6', 'moderate') }, readFileSync(resolve('docs/exploitation/VULNERABILITES_EXCEPTIONS.md'), 'utf8'));
+    expect(r.out).not.toMatch(/absente ou illisible/);
   });
 });
