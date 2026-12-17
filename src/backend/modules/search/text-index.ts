@@ -79,7 +79,14 @@ const TRIGGERS: readonly TriggerSpec[] = [
   { table: 'card_files', marks: [mark('cardfile', 'R.id')] },
   { table: 'meeting_attachments', marks: [mark('meetingfile', 'R.id')] },
   // Méthode installée ou changée après ses projets (reçue d'un poste plus récent) : rôles et libellés lus d'après elle.
-  { table: 'method_versions', marks: ["INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'item', i.id FROM main.items i JOIN main.projects p ON p.id = i.project_id WHERE p.method_key = R.method_key AND p.method_version = R.version;"] },
+  // D-386 : le texte d'un projet (valeurs de sa fiche) dépend aussi de la méthode.
+  {
+    table: 'method_versions',
+    marks: [
+      "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'item', i.id FROM main.items i JOIN main.projects p ON p.id = i.project_id WHERE p.method_key = R.method_key AND p.method_version = R.version;",
+      "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'project', p.id FROM main.projects p WHERE p.method_key = R.method_key AND p.method_version = R.version;",
+    ],
+  },
 ];
 
 /** Tables dont toutes les lignes sont à indexer à la construction. */
