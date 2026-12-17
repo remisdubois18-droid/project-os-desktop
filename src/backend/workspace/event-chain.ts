@@ -49,10 +49,24 @@ export function chainHash(previous: string, row: Omit<EventRow, 'changes' | 'dat
   );
 }
 
+const chainTables = new WeakSet<Db>();
+/** Vrai si la base a la table de la chaîne (gardé en mémoire une fois vu : la table n'est jamais retirée). */
+export function hasEventChain(db: Db): boolean {
+  if (chainTables.has(db)) return true;
+  if (!db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'event_chain'")) return false;
+  chainTables.add(db);
+  return true;
+}
+
 /** Dernier maillon écrit, ou `null` sur une chaîne vide. */
 export function chainHead(db: Db): { seq: number; chain: string } | null {
   const row = db.get<{ seq: number; chain_sha256: string }>('SELECT seq, chain_sha256 FROM event_chain ORDER BY seq DESC LIMIT 1');
   return row ? { seq: Number(row.seq), chain: row.chain_sha256 } : null;
+}
+
+/** Maillon enregistré de la ligne `seq`, pour comparer à une empreinte notée plus tôt ; `null` si la ligne n'a pas de maillon. */
+export function chainAt(db: Db, seq: number): string | null {
+  return db.get<{ chain_sha256: string }>('SELECT chain_sha256 FROM event_chain WHERE seq = ?', seq)?.chain_sha256 ?? null;
 }
 
 /** Plus grand numéro d'événement écrit : à relever avant d'écrire des événements, pour `extendEventChain`. */
@@ -65,7 +79,7 @@ export const lastEventSeq = (db: Db): number => Number(db.get<{ seq: number | nu
  * effet si la table de la chaîne n'existe pas encore (base avant `core.0022_event_chain`). Rend le nombre de lignes chaînées.
  */
 export function extendEventChain(db: Db, writtenAfter?: number): number {
-  if (!db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'event_chain'")) return 0;
+  if (!hasEventChain(db)) return 0;
   const head = chainHead(db);
   let previous = head?.chain ?? '';
   let after = Math.max(head?.seq ?? 0, writtenAfter ?? 0);
@@ -86,7 +100,10 @@ export function extendEventChain(db: Db, writtenAfter?: number): number {
 export interface ChainCheck {
   /** Lignes du Journal dont le maillon est présent et juste. */
   chained: number;
-  /** Lignes effacées par une suppression définitive : contenu remplacé par un jeton, empreinte d'origine gardée dans la chaîne. */
+  /**
+   * Lignes effacées par une suppression définitive : contenu remplacé par un jeton dont la suppression est elle-même au Journal
+   * (événement chaîné qui porte ce `purgeId`), empreinte d'origine gardée dans la chaîne.
+   */
   purged: number;
   /** Lignes dont le contenu ou les colonnes ne correspondent plus à leur maillon (réécrites hors du logiciel). */
   altered: number;
@@ -94,57 +111,99 @@ export interface ChainCheck {
   firstAlteredSeq: number | null;
   /** Lignes sans maillon (ajoutées hors du logiciel) et maillons sans ligne. */
   unchained: number;
-  /** Empreinte de fin de la chaîne (dernier maillon), `null` sur un Journal vide. */
+  /** Empreinte de fin de la chaîne (dernier maillon) et son numéro de ligne, `null` sur un Journal vide. */
   head: string | null;
+  headSeq: number | null;
+}
+
+interface ChainProgress {
+  after: number;
+  previous: string;
+  chained: number;
+  purged: number;
+  altered: number;
+  firstAlteredSeq: number | null;
+  unchained: number;
+}
+/**
+ * Relevé déjà fait sur cette base ouverte : seules les lignes au-delà sont recalculées à l'affichage suivant du Journal (un Journal
+ * de 300 000 lignes coûte plusieurs secondes). Chaque ouverture de l'espace recalcule tout ; une suppression définitive oublie le
+ * relevé (`forgetChainCheck`), puisqu'elle remplace des contenus déjà vérifiés.
+ */
+const progressOf = new WeakMap<Db, ChainProgress>();
+export function forgetChainCheck(db: Db): void {
+  progressOf.delete(db);
 }
 
 /**
- * Recalcule toute la chaîne, ligne à ligne, par lots. Un maillon faux est compté une fois ; le calcul continue depuis le maillon
- * enregistré (une seule ligne réécrite ne fait pas compter toutes les suivantes).
+ * Recalcule la chaîne, ligne à ligne, par lots, depuis le dernier relevé de cette base ouverte. Un maillon faux est compté une
+ * fois ; le calcul continue depuis le maillon enregistré (une seule ligne réécrite ne fait pas compter toutes les suivantes).
  */
 export function verifyEventChain(db: Db): ChainCheck {
-  const out: ChainCheck = { chained: 0, purged: 0, altered: 0, firstAlteredSeq: null, unchained: 0, head: null };
-  let previous = '';
-  let after = 0;
+  const p: ChainProgress = { ...(progressOf.get(db) ?? { after: 0, previous: '', chained: 0, purged: 0, altered: 0, firstAlteredSeq: null, unchained: 0 }) };
+  let purgeIds: Set<string> | null = null;
+  const knownPurge = (id: string): boolean => {
+    // Suppression au Journal : `purgeId` de sa trace, ou `earlierPurges` de l'effacement d'un projet qui a emporté ces traces.
+    purgeIds ??= new Set(
+      db
+        .all<{ id: string }>(
+          `SELECT json_extract(data, '$.purgeId') AS id FROM events WHERE data IS NOT NULL AND json_valid(data) AND json_type(data, '$.purgeId') = 'text'
+           UNION SELECT j.value FROM events, json_each(events.data, '$.earlierPurges') AS j
+            WHERE events.action = 'project_purged' AND events.data IS NOT NULL AND json_valid(events.data) AND json_type(events.data, '$.earlierPurges') = 'array'`,
+        )
+        .map((r) => r.id),
+    );
+    return purgeIds.has(id);
+  };
   for (;;) {
     const rows = db.all<EventRow & { payload_sha256: string | null; chain_sha256: string | null }>(
       `SELECT e.seq, e.id, e.at, e.actor_id, e.actor_name, e.project_id, e.entity_kind, e.entity_id, e.action, e.changes, e.data, e.correlation_id,
               c.payload_sha256, c.chain_sha256
          FROM events e LEFT JOIN event_chain c ON c.seq = e.seq
         WHERE e.seq > ? ORDER BY e.seq LIMIT ${BATCH}`,
-      after,
+      p.after,
     );
     for (const r of rows) {
-      after = Number(r.seq);
+      p.after = Number(r.seq);
       if (r.chain_sha256 === null || r.payload_sha256 === null) {
-        out.unchained++;
+        p.unchained++;
         continue;
       }
-      const payload = payloadHash(r);
-      let altered = chainHash(previous, r, r.payload_sha256) !== r.chain_sha256;
-      if (!altered && payload !== r.payload_sha256) {
-        if (purgedRow(r)) out.purged++;
+      let altered = chainHash(p.previous, r, r.payload_sha256) !== r.chain_sha256;
+      if (!altered && payloadHash(r) !== r.payload_sha256) {
+        const purgeId = purgeIdOf(r);
+        if (purgeId !== null && knownPurge(purgeId)) p.purged++;
         else altered = true;
       }
       if (altered) {
-        out.altered++;
-        out.firstAlteredSeq ??= Number(r.seq);
-      } else out.chained++;
-      previous = r.chain_sha256;
+        p.altered++;
+        p.firstAlteredSeq ??= Number(r.seq);
+      } else p.chained++;
+      p.previous = r.chain_sha256;
     }
     if (rows.length < BATCH) break;
   }
+  progressOf.set(db, p);
   const orphans = db.get<{ n: number }>('SELECT count(*) AS n FROM event_chain c WHERE NOT EXISTS (SELECT 1 FROM events e WHERE e.seq = c.seq)');
-  out.unchained += Number(orphans?.n ?? 0);
-  out.head = chainHead(db)?.chain ?? null;
-  return out;
+  const head = chainHead(db);
+  return {
+    chained: p.chained,
+    purged: p.purged,
+    altered: p.altered,
+    firstAlteredSeq: p.firstAlteredSeq,
+    unchained: p.unchained + Number(orphans?.n ?? 0),
+    head: head?.chain ?? null,
+    headSeq: head?.seq ?? null,
+  };
 }
 
-function purgedRow(r: Pick<EventRow, 'changes' | 'data'>): boolean {
-  if (r.changes !== '[]' || r.data === null) return false;
+/** Identifiant de la suppression définitive portée par une ligne effacée (`changes` vide, `data` = jeton seul), sinon `null`. */
+function purgeIdOf(r: Pick<EventRow, 'changes' | 'data'>): string | null {
+  if (r.changes !== '[]' || r.data === null) return null;
   try {
-    return isPurgedEventData(JSON.parse(r.data));
+    const data: unknown = JSON.parse(r.data);
+    return isPurgedEventData(data) ? data.purged : null;
   } catch {
-    return false;
+    return null;
   }
 }

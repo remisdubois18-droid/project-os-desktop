@@ -13,7 +13,7 @@ import type { Db } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { encodeStartRank } from '../../src/backend/modules/core/migrations';
 import { allJsonGuards } from '../../src/backend/workspace/json-guards';
-import { chainHash, payloadHash } from '../../src/backend/workspace/event-chain';
+import { chainHash, extendEventChain, payloadHash } from '../../src/backend/workspace/event-chain';
 import { frozenDefaultListId } from '../../src/backend/modules/checklists/migrations';
 import { cutStartName, planStartColumns, startColumnId, startViewsOf } from '../../src/backend/modules/boards/migrations';
 
@@ -481,6 +481,7 @@ const INTEGRATED_HELPERS: Record<string, { fn: () => string; hash: string }> = {
   'core.0022_event_chain → allJsonGuards': { fn: () => allJsonGuards().map((g) => g.sql).join(';\n'), hash: 'd4a560b84c5a61452a53d60a857d8d9fdf0b4882b1d7e37acb3ce69c4be3745b' },
   'core.0022_event_chain → chainHash': { fn: () => chainHash.toString(), hash: 'df4f7179c9942451710b9514c0d377e46fa6bd971c703dc373865322fdfe37c1' },
   'core.0022_event_chain → payloadHash': { fn: () => payloadHash.toString(), hash: '0e113bba736aff75c77538cb1a726fa9fd934fba425a47ea05f4d192b85dc662' },
+  'core.0022_event_chain → extendEventChain': { fn: () => extendEventChain.toString(), hash: '05f81e1c849ab27133aa561a773289c4b1ebdc6d288b970a1ad01f7a2704f654' },
 };
 
 describe('migrations livrées figées', () => {
