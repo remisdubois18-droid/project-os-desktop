@@ -157,7 +157,7 @@ describe('dossier sources-tierces avant publication', () => {
 describe('avis des logiciels libres livré (LOGICIELS-LIBRES.txt)', () => {
   const notice = readFileSync(resolve('resources', FREE_SOFTWARE_NOTICE), 'utf8');
 
-  it('versions identiques aux composants préparés ; droits LGPL 2.1 § 6 ; sources au même endroit que l’installateur', () => {
+  it('versions identiques aux composants préparés ; droits LGPL 2.1 § 6 ; où trouver les sources', () => {
     expect(notice).toContain(`LibreOffice ${LIBREOFFICE.version}`);
     expect(notice).toContain('Eclipse Temurin 21.0.13+9');
     expect(readFileSync(resolve('scripts/prepare-java.mjs'), 'utf8')).toContain('jdk-21.0.13%2B9');
@@ -165,7 +165,8 @@ describe('avis des logiciels libres livré (LOGICIELS-LIBRES.txt)', () => {
     expect(readFileSync(resolve('electron-builder.yml'), 'utf8')).toContain('sources/mpxj-16.11.0-sources.jar');
     expect(notice).toContain('modifier Project OS pour votre propre usage');
     expect(notice).toContain("pratiquer l'ingénierie inverse de Project OS dans la seule mesure nécessaire pour déboguer ces modifications");
-    expect(notice).toContain('au même endroit, dans le dossier « sources-tierces »');
+    // Sources publiées en ligne à une adresse fixe (D-382) : essai détaillé dans d382-publication-sources.test.ts.
+    expect(notice).toContain('dossier\n« sources-tierces »');
     expect(notice).toContain('pendant au moins trois ans');
     expect(notice).toContain('FFmpeg');
   });

@@ -467,7 +467,12 @@ endroit que l'installateur (D-361, ci-dessous).
 Décision du propriétaire (carte du 2026-12-15, « Oui, fais les deux » ; consigne : « rester dans les règles et ne pas être
 attaquable juridiquement »).
 
-- **Sources publiées avec l'installateur** (GPLv2 § 3 ; LGPL 2.1 § 4 et 6 ; MPL-2.0 § 3.2) :
+- **Sources publiées en ligne** (GPLv2 § 3 ; LGPL 2.1 § 4 et 6 ; MPL-2.0 § 3.2 ; D-382) : publication GitHub
+  `sources-tierces-<clé>` du dépôt public, faite par le workflow « Sources des logiciels libres »
+  (`.github/workflows/sources-tierces.yml`) à chaque fusion dans main qui touche la liste épinglée ; la clé est l'empreinte
+  de cette liste (`scripts/publier-sources-tierces.mjs`), l'avis livré donne l'adresse et un essai exige qu'elle soit à
+  jour. Publication en 5 archives `.tar` (Java, LibreOffice, ses bibliothèques, Electron, dictionnaires ; ≈ 1,6 Go, chacune
+  sous la limite de 2 Gio de GitHub) avec l'index et `SHA256SUMS`, extraites ensemble elles redonnent le dossier ci-dessous.
   `node scripts/prepare-sources-tierces.mjs` assemble `release/sources-tierces/` (≈ 1,6 Go, 160 fichiers,
   `SOURCES-TIERCES.txt` et `SHA256SUMS`) :
   - sources Temurin 21.0.13+9 (empreinte identique au `.sha256.txt` d'Adoptium) ; l'index donne la commande `jlink` ;
