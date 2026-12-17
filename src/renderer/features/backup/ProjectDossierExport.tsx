@@ -183,7 +183,8 @@ export function ProjectDossierCard({ busy, account, fixed, onRunning }: { busy: 
           </div>
           {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
           <p className="muted small">8 caractères minimum ; sans ce mot de passe le dossier est illisible, aucune récupération possible.</p>
-          <Button variant="primary" disabled={!dossierCanExport({ projectId, plain, pw, pw2, busy: active })} onClick={() => void run(false)}>
+          {/* S2 (audit de simplicité) : le bouton bleu de la page Sauvegarde est « Créer une sauvegarde… ». */}
+          <Button disabled={!dossierCanExport({ projectId, plain, pw, pw2, busy: active })} onClick={() => void run(false)}>
             Exporter le dossier…
           </Button>
         </>

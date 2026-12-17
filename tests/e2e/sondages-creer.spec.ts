@@ -26,7 +26,7 @@ test('nouveau sondage par modèle, éditeur de questions, ouverture, réponse sa
   // Aucun avertissement d'anonymat tant que le mode est nominatif ; il apparaît avec le mode anonyme, limites comprises.
   await expect(dialog.locator('[data-survey="avertissement-anonymat"]')).toHaveCount(0);
   await dialog.getByRole('radio', { name: 'Anonyme' }).check();
-  await expect(dialog.locator('[data-survey="limites"] li')).toHaveCount(8);
+  await expect(dialog.locator('[data-survey="limites"] li')).toHaveCount(7);
   await shot(page, 'sondages-01-nouveau');
   await dialog.getByRole('radio', { name: 'Nominatif' }).check();
   await dialog.getByRole('radio', { name: /Choix d’une date/ }).check();

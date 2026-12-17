@@ -415,18 +415,6 @@ export function StudioPage() {
           </h1>
           <p className="muted">{GALLERY.lead}</p>
         </div>
-        <div className="create-group">
-          {/* Audit US-020 : les packs d'éléments sont ici, plus dans le menu (un seul lieu pour les packs). */}
-          <Button
-            data-gallery-focus="packs"
-            onClick={() => {
-              remember();
-              setScreen({ kind: 'packs' });
-            }}
-          >
-            Packs d’éléments
-          </Button>
-        </div>
       </header>
       <ErrorBanner error={methods.error} />
       {methods.loading && !methods.data && <Spinner />}
@@ -440,6 +428,18 @@ export function StudioPage() {
             setLibrary(true);
           }}
           archivedDrafts={canViewArchived && <ArchivedDraftsSection drafts={archivedDrafts} methods={methods.data ?? []} canRestore={canRestoreDraft} showName />}
+          otherActions={
+            // Audit US-020 : les packs d'éléments sont ici, plus dans le menu (un seul lieu pour les packs) ; S4 (D-448) : geste rare, replié.
+            <Button
+              data-gallery-focus="packs"
+              onClick={() => {
+                remember();
+                setScreen({ kind: 'packs' });
+              }}
+            >
+              Packs d’éléments
+            </Button>
+          }
         >
           {methods.data.length === 0 && <EmptyState title="Aucune méthode" />}
       {groups.length > 0 && (

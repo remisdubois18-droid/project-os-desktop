@@ -13,6 +13,7 @@ import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-se
 import { launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { autresGestes } from './helpers/autres-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -74,6 +75,7 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     const details = page.locator('section[aria-labelledby="providers-transcription"] [data-technical-details]');
     await details.locator('summary').click();
     await expect(details).toContainText('R-31');
+    await autresGestes(page, 'Connecteurs d’outils disponibles');
     const connectorDetails = page.locator('section[aria-labelledby="providers-connectors"] [data-technical-details]');
     await connectorDetails.locator('summary').click();
     await expect(connectorDetails).toContainText('R-21');

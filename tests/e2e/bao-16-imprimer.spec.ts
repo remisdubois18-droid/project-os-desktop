@@ -13,6 +13,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -199,7 +200,7 @@ test('« Imprimer » : tableau de bord puis portefeuille ; zone seule, menu cach
   expect(pfPdf.text).toContain('Refonte intranet');
   expect(pfPdf.text).not.toContain('Inclure les projets clôturés');
   // Hors de l'onglet « Indicateurs » : pas de bouton « Imprimer » du portefeuille.
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
   await expect(printPf).toHaveCount(0);
   expect(erreurs).toEqual([]);
   await app.close();

@@ -17,6 +17,7 @@
  * Mandat D-288, tranche envois (L2bis-A7) : réglage « Envoi seul » — une messagerie sans boîte à lire (relais SMTP de
  * l'organisation) ; l'identifiant peut rester vide pour un relais ouvert à ce poste (aucun mot de passe alors).
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { MailAccount, MailListing, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
 import { mailNeedsSecret } from '../../../core/connectors/send-choice';
@@ -369,10 +370,12 @@ export function MailPanel() {
         <h2 id={`${uid}-title`}>Messagerie</h2>
         <Button onClick={() => setCreating(true)}>Nouveau compte de messagerie</Button>
       </header>
-      <p className="muted small">
-        IMAP en lecture seule et SMTP (testés sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test). Un message devient une proposition à
-        valider ; chaque envoi est montré puis confirmé. Aucun texte de message n’est conservé, hors d’une proposition.
-      </p>
+      <MoreHelp lead="Un message reçu devient une proposition à valider ; chaque envoi est montré puis confirmé.">
+        <p>
+          IMAP en lecture seule et SMTP (testés sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test). Aucun texte de message n’est
+          conservé, hors d’une proposition.
+        </p>
+      </MoreHelp>
       {creating && (
         <NewAccount
           onDone={() => {
