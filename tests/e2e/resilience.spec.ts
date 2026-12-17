@@ -85,6 +85,8 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await page.getByLabel('Mot de passe du fichier chiffré').fill(PW);
   await page.getByRole('button', { name: 'Vérifier', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sauvegarde valide' })).toBeVisible();
+  // UX-N09 (D-423) : le détail des contrôles est replié derrière « Détails des contrôles ».
+  await page.getByRole('button', { name: 'Détails des contrôles' }).first().click();
   await expect(page.getByRole('list', { name: 'Contrôles réalisés' })).toContainText('Empreintes des fichiers conformes');
   const garbage = join(sorties, 'faux.posbackup');
   writeFileSync(garbage, 'pas une archive');

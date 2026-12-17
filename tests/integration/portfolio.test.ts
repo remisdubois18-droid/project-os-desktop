@@ -71,16 +71,17 @@ describe('indicateurs du portefeuille', () => {
     expect(r.risks.applicable && r.risks.value.open).toBe(1);
     expect(r.risks.applicable && r.risks.value.highest).not.toBeNull();
     expect(r.budget).toMatchObject({ applicable: true, value: { planned: 1000, committed: 1200, overrun: true } });
-    expect(r.progress).toMatchObject({ applicable: true, value: { done: 0, counted: 2 } });
+    // D-422 (FUN-N23) : la décision n'entre plus dans l'avancement (seuls les types de travail).
+    expect(r.progress).toMatchObject({ applicable: true, value: { done: 0, counted: 1 } });
 
     const done = await app.call('items.transition', { id: a.id, rev: a.rev, to: 'terminee' });
     expect(done.state).toBe('terminee');
     r = await row(simple);
     expect(r.overdue).toMatchObject({ applicable: true, value: [] });
-    expect(r.progress).toMatchObject({ applicable: true, value: { done: 1, counted: 2, ratio: 0.5 } });
+    expect(r.progress).toMatchObject({ applicable: true, value: { done: 1, counted: 1, ratio: 1 } });
     expect(r.lastActivity?.summary).toBe(`Changement de statut : ${a.ref} « Commander »`);
     const total = (await overview()).totals.find((t) => t.key === 'progress')!;
-    expect(total.value).toBe('50 %');
+    expect(total.value).toBe('100 %');
   });
 
   it('projet clôturé exclu par défaut, inclus par le filtre', async () => {

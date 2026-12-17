@@ -82,7 +82,7 @@ describe('R-c : section « Validation des temps »', () => {
     expect(sansRetirer).not.toContain('Retirer');
     expect(sansRetirer).toContain('aria-label="Refuser les temps de Claire');
     // Aucun geste permis : pas de colonne « Gestes ».
-    expect(render({ ...base, canManage: true, canReview: true, gestures: NONE, periods })).not.toContain('Gestes');
+    expect(render({ ...base, canManage: true, canReview: true, gestures: NONE, periods })).not.toContain('>Visa</th>');
   });
 
   it('relance 8 (m3) : en équipe, ses propres temps — aucun geste, et la phrase', () => {

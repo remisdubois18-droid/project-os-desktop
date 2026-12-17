@@ -694,7 +694,7 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
               ? 'Vous voyez et saisissez les temps de toutes les personnes de la liste dans ce projet.'
               : 'Vous saisissez les temps de toute personne de la liste.'
             : `${data.entry === 'yes' ? 'Vous voyez et saisissez vos propres temps' : 'Vous voyez vos propres temps, sans pouvoir en saisir (aucun de vos rôles ne porte sans condition le droit de saisir ses temps dans ce projet)'} ; un responsable du projet voit ceux de tous. Les autres comptes voient seulement le total cumulé par élément. Limite : pour un élément porté par une seule personne, ce total est le sien, et un compte qui relit ce total chaque jour en déduit le temps de chaque jour.`}{' '}
-          Les temps sont propres à ce poste : un temps saisi ici ne se voit pas sur un autre poste tant que le partage en équipe est en pause.
+          Les temps sont enregistrés dans cet espace, sur ce poste.
         </p>
         <div className="timesheets-toolbar">
           <Button size="sm" onClick={() => setWeekOf(shiftWeeks(week.days[0]!, -1))} aria-label="Semaine précédente">

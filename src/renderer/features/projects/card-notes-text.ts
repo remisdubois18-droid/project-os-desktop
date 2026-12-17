@@ -65,7 +65,7 @@ export const FILE_MISSING_HELP = 'Il n’est plus à sa place sur ce poste. « R
 export const FILE_INACCESSIBLE = 'Fichier inaccessible';
 export const FILE_INACCESSIBLE_HELP = 'Ce poste ne peut pas lire ce fichier.';
 
-export const removeFileAsk = (name: string): string => `Retirer « ${name} » de la carte ? Le fichier est retiré de la carte et des autres postes ; une trace reste dans l’historique. L’original n’est pas touché.`;
+export const removeFileAsk = (name: string): string => `Retirer « ${name} » de la carte ? Le fichier est retiré de la carte ; une trace reste dans l’historique. L’original n’est pas touché.`;
 export const FILE_REMOVE_CONFIRM = 'Retirer la pièce jointe';
 export const CARD_FILES_CANCEL = 'Annuler';
 

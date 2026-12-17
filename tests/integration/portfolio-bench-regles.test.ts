@@ -48,7 +48,7 @@ describe('règles du portefeuille (U-6)', () => {
     // Sans exclusion, pas de champ.
     expect(get('projects')).not.toHaveProperty('exclusion');
     expect(get('dependencyConflicts')).not.toHaveProperty('exclusion');
-    expect(get('progress').rule).toMatch(/^Éléments terminés sur éléments non annulés, tous projets \(\d+ sur \d+, hors risques et lignes budgétaires\) ; même règle que le tableau de bord de chaque projet\./);
+    expect(get('progress').rule).toMatch(/^Éléments terminés sur éléments non annulés, tous projets \(\d+ sur \d+\) : actions, livrables, jalons et documents quand la méthode en déclare, sinon tous les éléments suivis hors risques et lignes budgétaires ; même règle que le tableau de bord de chaque projet\./);
     // Raison d'un indicateur sans objet : courte, commence par « Sans objet ».
     const blank = o.rows.find((r) => !r.pendingDecisions.applicable)!;
     expect(blank.pendingDecisions).toEqual({ applicable: false, reason: 'Sans objet : la méthode n’a pas de type de décision.' });
@@ -70,7 +70,7 @@ describe('règles du portefeuille (U-6)', () => {
     // Méthode dérivée, sans workflow sur aucun type : ni avancement ni échéance suivie.
     const bare = { ...def, objectTypes: def.objectTypes.map((t) => ({ ...t, workflow: undefined })) } as typeof def;
     const row = computeProjectRow({ project, methodName: project.methodName, def: bare, items: [], phases: null, lastEvent: null, dependencyConflicts: 0 }, BENCH_TODAY);
-    expect(row.progress).toEqual({ applicable: false, reason: 'Sans objet : la méthode n’a pas d’éléments à suivre (hors risques et lignes budgétaires).' });
+    expect(row.progress).toEqual({ applicable: false, reason: 'Sans objet : la méthode n’a pas d’éléments qui comptent dans l’avancement.' });
     expect(row.overdue).toEqual({ applicable: false, reason: 'Sans objet : la méthode ne donne pas d’échéance à ses éléments.' });
     for (const k of ['progress', 'overdue'] as const) {
       const ind = row[k];
