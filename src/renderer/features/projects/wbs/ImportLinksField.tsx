@@ -1,5 +1,5 @@
 /**
- * Case « Recréer les liens entre les tâches » de l'assistant d'import et bilan des liens (D-411, constat DATA-N08 ; UC-06, UC-16) : seulement pour
+ * Case « Recréer les liens entre les tâches » de l'assistant d'import et bilan des liens (D-424, constat DATA-N08 ; UC-06, UC-16) : seulement pour
  * la table des tâches d'un planning (comme « Garder la hiérarchie »), **cochée par défaut** : à la première lecture d'un tel fichier, le réglage
  * `keepLinks: true` est posé (nouvel aperçu, rien n'est écrit). Décochée : aucun lien n'est créé, comme avant.
  */

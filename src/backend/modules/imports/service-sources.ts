@@ -221,7 +221,7 @@ export abstract class ImportSources extends ImportServiceBase {
     if (format === 'mpx') {
       const project = parseMpx(text, limits);
       table = sheet === 'Ressources' ? project.resources.table : project.tasks.table;
-      // D-411 : identifiants et prédécesseurs des tâches (champs 90 et 70), à côté de la colonne de texte.
+      // D-424 : identifiants et prédécesseurs des tâches (champs 90 et 70), à côté de la colonne de texte.
       // Heures et minutes de décalage converties avec les heures par jour et par semaine du fichier (enregistrement 11 ; 8 h et 40 h sinon).
       const work = workTimeOf(project.hoursPerDay === undefined ? null : project.hoursPerDay * 60, project.hoursPerWeek === undefined ? null : project.hoursPerWeek * 60);
       const read = sheet === 'Ressources' ? undefined : mpxTaskLinks(project.tasks, work);
@@ -413,7 +413,7 @@ export abstract class ImportSources extends ImportServiceBase {
     // autre (chaque tour ajoute au moins une erreur : il finit). Relance 2 : les avertissements du noyau sont ceux du dernier
     // tour (ceux du tour précédent sont retirés, par identité ; une ligne refusée à un tour suivant n'en garde aucun).
     const simulated = new Map<number, ReadonlyArray<PlannedRow['warningDetails'][number]>>();
-    // D-411 (`keepLinks`) : liens entre tâches, rejoués par le noyau avec les lignes ; bilan du dernier tour.
+    // D-424 (`keepLinks`) : liens entre tâches, rejoués par le noyau avec les lignes ; bilan du dernier tour.
     const wantsLinks = settings.keepLinks === true && !loaded.refused && table.planningLinks !== undefined;
     let linksSummary: ImportLinksSummary | undefined;
     while (problems.length === 0) {
@@ -444,7 +444,7 @@ export abstract class ImportSources extends ImportServiceBase {
       if (!assignHierarchy(plan.rows, table, settings)) break;
     }
 
-    // D-411 : liens prévus d'après l'état final des lignes (ceux que l'exécution créera) ; sans simulation (problème bloquant), le bilan
+    // D-424 : liens prévus d'après l'état final des lignes (ceux que l'exécution créera) ; sans simulation (problème bloquant), le bilan
     // est celui du calcul seul.
     const links = wantsLinks ? this.linksOf(plan.rows, table) : undefined;
     if (links && !linksSummary) linksSummary = { created: links.create.length, existing: 0, ignored: links.ignored, adjusted: links.create.filter((c) => c.adjusted).length, details: [...links.details, ...links.create.flatMap((c) => (c.adjusted ? [c.adjusted] : []))].slice(0, IMPORT_LINK_DETAILS_MAX) };
@@ -486,7 +486,7 @@ export abstract class ImportSources extends ImportServiceBase {
   }
 
   /**
-   * D-411 : liens à créer entre les lignes gardées (calcul pur `planImportLinks`), bornés à `IMPORT_MAX_LINKS` ; au-delà, écartés et comptés.
+   * D-424 : liens à créer entre les lignes gardées (calcul pur `planImportLinks`), bornés à `IMPORT_MAX_LINKS` ; au-delà, écartés et comptés.
    */
   protected linksOf(rows: PlannedRow[], table: CsvTable): ImportLinksParams {
     const plan = planImportLinks(rows, table.planningLinks ?? []);
@@ -498,7 +498,7 @@ export abstract class ImportSources extends ImportServiceBase {
     return { create: plan.candidates.slice(0, IMPORT_MAX_LINKS), ignored: plan.ignored.length + over, details };
   }
 
-  /** Rejoue les écritures dans une transaction annulée ; un point de reprise isole chaque ligne. D-411 : puis les liens, s'il y en a. */
+  /** Rejoue les écritures dans une transaction annulée ; un point de reprise isole chaque ligne. D-424 : puis les liens, s'il y en a. */
   protected simulate(
     context: Analysis['context'],
     target: ImportTarget,

@@ -1,5 +1,5 @@
 /**
- * Import d'un planning en chaîne de 2 000 tâches avec ses 1 999 liens (D-411, relecture) : le contrôle de boucle est fait une fois en mémoire
+ * Import d'un planning en chaîne de 2 000 tâches avec ses 1 999 liens (D-424, relecture) : le contrôle de boucle est fait une fois en mémoire
  * (pas de requêtes répétées à chaque lien, temps au carré du nombre de liens) ; l'aperçu et l'exécution restent de l'ordre de quelques secondes.
  */
 import { writeFileSync } from 'node:fs';
@@ -45,7 +45,7 @@ describe('import d’une chaîne de 2 000 tâches liées', () => {
     const batch = await app.call('imports.execute', { target, sourcePath: path, typeKey: 'action', settings, fingerprint: preview.fingerprint });
     const t2 = performance.now();
     expect(batch.links).toMatchObject({ created: N - 1, ignored: 0 });
-    console.log(`D-411 chaîne de ${N} tâches : aperçu ${Math.round(t1 - t0)} ms, exécution ${Math.round(t2 - t1)} ms`);
+    console.log(`D-424 chaîne de ${N} tâches : aperçu ${Math.round(t1 - t0)} ms, exécution ${Math.round(t2 - t1)} ms`);
     // Borne large (machine de CI partagée) : avant la correction, plusieurs dizaines de secondes par étape.
     expect(t2 - t0).toBeLessThan(60_000);
   }, 300_000);
