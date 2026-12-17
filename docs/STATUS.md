@@ -110,6 +110,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Écrans du quotidien : accueil (règle des 8 caractères écrite, erreurs sous leur champ, espaces récents d'abord), tableau de bord qui commence par les retards, Gantt et Frise ouverts sur aujourd'hui, bouton de création propre à la rubrique et « Autre… » rangé par famille, élément créé montré, fiche avec « Statut » en tête, cartes du Kanban compactes (`c5-ecrans-quotidien.spec.ts`) | D-392 |
 | — | Haut des écrans (suites de F1 et C5) : Gantt à l'échelle de la durée montrée (jours, semaines au lundi, mois), diagramme à moins de 200 px du haut avec l'annonce d'un geste flottante, aides secondaires de la fiche repliées (`gantt-echelle-annonce.spec.ts`) | D-395 |
 | — | Budget générique dans les deux méthodes fournies (simple 1.12.0, par phases 1.10.0) : rubrique Budget, encart du tableau de bord, colonne du portefeuille, commandes et factures reliées à une ligne dans la Méthode par phases, aucun seuil imposé (audit du 16/12, C7, FUN-N17 ; choix du propriétaire) | D-393 |
+| — | Portefeuille sur de gros espaces (60 projets de 500 objets) : appels répétés presque immédiats, premier calcul après une modification réduit (synthèse 351 → 182 ms, cibles 166 → 59 ms, charge de la semaine 417 → 292 ms) ; essais `perf-n03-portefeuille-garde.test.ts`, banc RW-R-2 (audit du 16/12, PERF-N03) | D-398 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -117,6 +118,8 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 
 ## Limites connues
 
+- Volume visé (D-398, choix du propriétaire du 17/12) : 60 projets de 500 objets. Au-delà de ce volume, la charge
+  partagée recalculée après une modification dépasse 200 ms (292 ms mesurés) : elle est recalculée en entier, projet par projet.
 - **Dernier résultat des vérifications automatiques** (D-365) : badges en tête du README, ou onglet Actions de GitHub
   (« Vérifications automatiques » sur chaque PR ; « Parcours d'écran » et « Recette Windows » à la demande, aucun passage
   programmé par choix du propriétaire). Ces vérifications ne bloquent une fusion qu'une fois les statuts exigés dans la
