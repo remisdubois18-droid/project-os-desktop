@@ -22,6 +22,7 @@ export const changesFeature: FeatureModule = {
       order: 26,
       group: 'pilotage',
       isAvailable: (ctx) => changeTypeKeys(ctx.method.definition).length > 0,
+      createTypes: (ctx) => changeTypeKeys(ctx.method.definition),
       render: (ctx) => <ChangesTab ctx={ctx} />,
     },
   ],

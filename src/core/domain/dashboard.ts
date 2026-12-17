@@ -65,12 +65,18 @@ export function moduleCardsFor(def: MethodDefinition): { key: string; label: str
 }
 
 /**
+ * Encarts fixes placés avant ceux des modules (audit du 2026-12-16, C5, UX-N06) : ce qui demande d'agir d'abord (retards,
+ * blocages, prochain jalon, décisions attendues), puis l'avancement et ce qui vient.
+ */
+export const DEFAULT_FIRST_CARDS: readonly DashboardBuiltinCard[] = ['retards', 'blocages', 'prochain-jalon', 'decisions', 'avancement', 'prochaine-action', 'prochaine-reunion'];
+
+/**
  * Composition par défaut, identique au tableau de bord d'une méthode qui n'en compose pas : encarts fixes, encarts des
  * modules utiles insérés avant « À vérifier ». Point de départ de l'éditeur du Studio.
  */
 export function defaultDashboard(def: MethodDefinition): DashboardCardDef[] {
   const builtin = (key: DashboardBuiltinCard): DashboardCardDef => ({ kind: 'builtin', key });
-  const beforeModules = DASHBOARD_BUILTIN_CARDS.slice(0, DASHBOARD_BUILTIN_CARDS.indexOf('alertes')).map(builtin);
+  const beforeModules = DEFAULT_FIRST_CARDS.map(builtin);
   const afterModules = DASHBOARD_BUILTIN_CARDS.slice(DASHBOARD_BUILTIN_CARDS.indexOf('alertes')).map(builtin);
   return [...beforeModules, ...moduleCardsFor(def).map((c): DashboardCardDef => ({ kind: 'module', key: c.key })), ...afterModules];
 }

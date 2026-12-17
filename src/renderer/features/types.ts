@@ -100,6 +100,8 @@ export interface ProjectTab {
   /** Onglet affiché seulement si la méthode du projet le permet (ex. un type de trait `meeting`). */
   isAvailable(ctx: ProjectContext): boolean;
   render(ctx: ProjectContext): ReactNode;
+  /** Types d'élément que crée le bouton principal quand la rubrique est affichée (UX-N07), dans l'ordre de préférence. */
+  createTypes?(ctx: ProjectContext): readonly string[];
 }
 
 /** Encart ajouté par un module au tableau de bord du projet (UC-15), après les encarts du noyau. */
