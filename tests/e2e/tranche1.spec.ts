@@ -20,7 +20,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   // 1. Premier lancement : aucun espace, aucun serveur.
   let { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
   await shot(page, '01-accueil');
 
   // 2. Création de l'espace local.

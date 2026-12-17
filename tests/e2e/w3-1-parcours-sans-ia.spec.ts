@@ -21,7 +21,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await fenetre(app);
 
   // 1. Premier lancement : accueil, espace neuf.
-  await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
   await controlerEcran(page, 'Accueil');
   await page.getByLabel('Nom de l’espace').fill('Cabinet DSI');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Cabinet DSI'));

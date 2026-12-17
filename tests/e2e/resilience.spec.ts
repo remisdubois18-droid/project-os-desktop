@@ -100,7 +100,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
 
   // ---------------------------------------------------------------- Poste 2 : nouvelle installation
   ({ app, page } = await launch(poste2));
-  await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
   // Restauration directement depuis l'accueil, sans créer d'espace au préalable.
   await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
   const restore = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
