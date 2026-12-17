@@ -25,6 +25,7 @@ import { callIfAllowed } from '../../components/permissions';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
 import { FORMULA_APPLIED_NOTE, FORMULA_INTRO, FORMULA_NO_SAMPLE, FORMULA_RUNS_INTRO, FORMULA_RUNS_TITLE, FORMULA_RUNS_UNREADABLE, FORMULA_TITLE, formulaRunOutcome, LOCAL_TITLE, MASKED_TITLE, sentTextOf } from './anonymize-texts';
+import { SentText } from './SentText';
 
 /** Connexions d'assistant activées dont l'accord nomme l'assistant « Administration ». */
 export function formulaConnections(configs: readonly ProviderConfig[]): ProviderConfig[] {
@@ -284,9 +285,7 @@ export function FormulaByAssistant({ draft, apply }: StudioDraftContext) {
             {preview.config.sendsOutside ? 'Les données quittent ce poste.' : 'Les données restent sur ce poste.'}
           </p>
           <strong className="small">{preview.config.sendsOutside ? MASKED_TITLE : LOCAL_TITLE}</strong>
-          <div className="providers-pre" data-sent-text tabIndex={0} role="group" aria-label={preview.config.sendsOutside ? MASKED_TITLE : LOCAL_TITLE}>
-            {sentTextOf(preview.request.body) ?? preview.request.body}
-          </div>
+          <SentText text={sentTextOf(preview.request.body) ?? preview.request.body} outside={preview.config.sendsOutside} />
           <ul className="small muted">
             {preview.notices.map((n) => (
               <li key={n}>{n}</li>

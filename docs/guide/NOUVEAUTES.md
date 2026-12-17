@@ -8,6 +8,17 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Extensions : une extension signée par une clé que vous n'avez jamais approuvée est présentée comme « éditeur non
+  reconnu », même si elle se dit « officielle » ; pour l'installer, comparez l'empreinte affichée à celle que l'éditeur
+  vous a donnée et cochez l'approbation. Seule une clé approuvée affiche « Éditeur vérifié ».
+- Assistant IA : avant un envoi en ligne, les numéros de sécurité sociale, plaques d'immatriculation, numéros de poste et
+  dates de naissance sont aussi remplacés par des étiquettes ; l'aperçu surligne les mots à majuscule restés en clair
+  (un nom que le logiciel ne connaît pas se voit tout de suite).
+- Remplir un champ avec l'assistant : l'aperçu prévient quand l'élément vient d'un fichier importé ou d'un outil relié,
+  car son texte peut contenir des consignes piégées.
+- La question « Où garder une copie de cet espace ? » ne s'affiche plus qu'une fois, à la création ; un rappel discret
+  prend le relais après 7 jours. Le Kanban et le planning occupent toute la largeur de l'écran, et un clic sur une carte
+  du Kanban la sélectionne pour la déplacer au clavier (Alt + flèches).
 - Nouvelle apparence, plus claire et plus moderne : barres claires, police Inter, cartes et boutons plus légers, Kanban
   plus lisible (responsable et échéance en pastilles, boutons « Étiquettes » et « Archiver » visibles au survol), thème
   sombre revu.
