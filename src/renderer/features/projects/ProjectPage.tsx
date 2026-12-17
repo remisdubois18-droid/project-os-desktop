@@ -50,6 +50,7 @@ import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
 import { absorbingModule } from '../../../core/ui/register-views';
+import { groupedCreateTypes, primaryCreateType } from './create-menu';
 
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
  *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
@@ -344,8 +345,7 @@ export function ProjectPage({
   const activeView = active?.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === active) : undefined;
   const activeModuleTab = active?.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
   const creatable = def.objectTypes;
-  const primaryType =
-    (activeView && creatable.find((t) => activeView.typeKeys.includes(t.key))) ?? creatable.find((t) => t.traits.includes('action')) ?? creatable[0];
+  const primaryType = primaryCreateType(creatable, activeView ? activeView.typeKeys : activeModuleTab?.createTypes?.(ctx));
   const editingItem = editor?.mode === 'edit' ? ctx.items.find((i) => i.id === editor.itemId) : undefined;
   const projectMenu = (
     <ProjectMenu
@@ -468,7 +468,7 @@ export function CreateItemGroup({
 }: {
   projectId: string;
   primaryType: { key: string; label: string };
-  creatable: readonly { key: string; label: string }[];
+  creatable: readonly { key: string; label: string; traits?: readonly string[] }[];
   onCreate: (typeKey: string) => void;
 }) {
   const right = useQuery(
@@ -493,7 +493,10 @@ export function CreateItemGroup({
         <MenuButton
           // ACC-R01 (lot G4) : le nom lu commence par le texte visible « Autre… » (WCAG 2.5.3), le complément est lu seulement.
           label={<>Autre…<span className="sr-only"> : créer un autre type d’élément</span> <span aria-hidden="true">▾</span></>}
-          entries={creatable.map((t) => ({ key: t.key, label: t.label, onSelect: () => onCreate(t.key) }))} />
+          testId="create-other"
+          // UX-N07 (C5) : types rangés par famille, séparées d'un trait.
+          entries={groupedCreateTypes(creatable).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) }))}
+        />
       )}
       {right.permission === 'partial' && (
         <p className="muted small" role="status" data-create-right-note="partial">
