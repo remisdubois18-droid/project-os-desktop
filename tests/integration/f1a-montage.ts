@@ -11,7 +11,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Db } from '../../src/backend/db/sqlite';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
-// Base figée sans budget (D-390 : la 1.12.0 en porte un, que l'exemple recommandé ne remplace pas).
+// Base figée sans budget (D-393 : la 1.12.0 en porte un, que l'exemple recommandé ne remplace pas).
 import { simpleMethod_1_11_0 as simpleMethod } from '../../src/core/methods/builtin/simple-1.11.0';
 import { newId } from '../../src/core/domain/ids';
 import { MemorySecretStore, type SecretStore } from '../../src/backend/app/secrets';

@@ -63,7 +63,7 @@ describe('D-362 — mots des méthodes fournies', () => {
     }
   });
 
-  it('versions courantes : simple 1.12.0 et par phases 1.10.0 (D-390, après les 1.11.0 et 1.9.0 de D-386)', () => {
+  it('versions courantes : simple 1.12.0 et par phases 1.10.0 (D-393, après les 1.11.0 et 1.9.0 de D-386)', () => {
     expect(simpleMethod.version).toBe('1.12.0');
     expect(phasesMethod.version).toBe('1.10.0');
   });

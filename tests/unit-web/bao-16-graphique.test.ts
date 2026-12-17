@@ -94,7 +94,7 @@ describe('E5 — un seul modèle du graphique du budget (Demande BAO-16-R4)', ()
   });
 
   it('même modèle à l’écran et dans le fichier : la figure du tableau de bord est celle de l’encart', () => {
-    const def: MethodDefinition = withRecommendedFinance(BUILTIN_METHODS.find((m) => m.key === 'builtin.simple' && m.version === '1.11.0')!) // base sans budget (D-390);
+    const def: MethodDefinition = withRecommendedFinance(BUILTIN_METHODS.find((m) => m.key === 'builtin.simple' && m.version === '1.11.0')!) // base sans budget (D-393);
     const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
     const s = summary();
     const d = dashboardPrintDocument({ projectName: 'P', projectCode: null, today: '2031-02-01', projectActive: true, def, cockpit: computeCockpit(def, [], '2031-02-01'), items: [], cards: plan.cards, omitted: plan.omitted, budget: s, budgetChart: true, footer: 'f' });
@@ -104,7 +104,7 @@ describe('E5 — un seul modèle du graphique du budget (Demande BAO-16-R4)', ()
 });
 
 describe('E5 — boîte « Exporter… » du tableau de bord', () => {
-  const def: MethodDefinition = withRecommendedFinance(BUILTIN_METHODS.find((m) => m.key === 'builtin.simple' && m.version === '1.11.0')!) // base sans budget (D-390);
+  const def: MethodDefinition = withRecommendedFinance(BUILTIN_METHODS.find((m) => m.key === 'builtin.simple' && m.version === '1.11.0')!) // base sans budget (D-393);
   const overlay = (hidden: string[]): DashboardOverlay => ({ format: 'project-os/ui-dashboard', version: 1, methodKey: def.key, seenMethodVersion: def.version, order: [], hidden, known: [] });
 
   it('`budgetChart` lu par `finance.budget`, demandé seulement si l’encart est affiché et le budget lisible', async () => {
