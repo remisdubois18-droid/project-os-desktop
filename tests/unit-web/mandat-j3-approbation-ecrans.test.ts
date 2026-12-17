@@ -107,7 +107,7 @@ describe('Studio : approbation du jalon et délégataires prévus', () => {
     expect(html).toContain('id="studio-phases-0-points-0-delegateRoles"');
     expect(html).toMatch(/id="studio-phases-0-points-0-approval" name="[^"]*" checked=""/);
     expect(text(html)).not.toContain('Information seulement');
-    expect(text(html)).toContain('seul le compte de la personne qui tient ce rôle');
+    expect(text(html)).toContain('seule la personne qui tient ce rôle');
   });
 
   it('sans droit d’écrire : du texte seul, aucun choix', () => {
