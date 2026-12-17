@@ -46,9 +46,11 @@ import {
   resolveWorkspaceKey,
   workspacePasswordNeededError,
   writeKeyFile,
+  openKeyFile,
   type StationKeyStore,
   type WorkspaceKeyFile,
 } from './keys';
+import { forgetStationKey, keyOpensDatabase, readRenewKeyFile, removeRenewalCopy, removeRenewKeyFile, renewalAbandonedError, renewalInterruptedError, renewalKey } from './key-renewal';
 
 /**
  * F2 (DATA-N15) : clé gardée sur ce poste qui ouvre la base `dbPath` de l'espace `workspaceId`. Chaque clé est essayée en
@@ -419,6 +421,9 @@ export class WorkspaceManager {
       }
       let pendingKey = false;
       let recreatedKeyFile = false;
+      /** Fichier de clé d'un renouvellement en cours ou interrompu (D-396), et identifiant de la clé qu'il a remplacée. */
+      let renewal: WorkspaceKeyFile | null = null;
+      let replacedKeyId: string | null = null;
       let key: Uint8Array;
       let keepKey = false;
       if (!keyFile && !plainDatabase(paths.db)) {
@@ -448,9 +453,39 @@ export class WorkspaceManager {
         // Clé déjà écrite sur ce poste (seules celles-là sont essayées) : rien à garder de plus.
         key = this.opts.keys.get(keyFile.keyId)!.key;
       } else if (keyFile) {
-        const resolved = resolveWorkspaceKey(keyFile, this.opts.keys, directory, opts.password);
-        key = resolved.key;
-        keepKey = resolved.keep;
+        // D-396 (SEC-N09) : renouvellement de clé interrompu après la bascule de la base : l'ancien fichier de clé ne l'ouvre
+        // plus, le fichier à part (clé gardée sur ce poste, ou nouveau mot de passe) l'ouvre ; il devient le fichier de clé.
+        renewal = readRenewKeyFile(directory);
+        const adopted = renewal && renewal.keyId !== keyFile.keyId ? renewalKey(renewal, this.opts.keys, paths.db, opts.password) : null;
+        // Le mot de passe saisi ouvre le fichier à part mais sa clé n'ouvre pas la base : la bascule n'a pas eu lieu (arrêt
+        // avant elle). Le fichier à part ne sert plus : retiré avec sa clé ; l'ancien mot de passe reste celui de l'espace.
+        let abandoned = false;
+        const renewalOpened = renewal && !adopted && renewal.keyId !== keyFile.keyId && opts.password !== undefined ? openKeyFile(renewal, opts.password) : null;
+        if (renewal && renewalOpened && keyOpensDatabase(paths.db, renewalOpened) === 'no') {
+          forgetStationKey(this.opts.keys, renewal.keyId);
+          removeRenewKeyFile(directory);
+          renewal = null;
+          abandoned = true;
+        }
+        if (renewal && adopted) {
+          replacedKeyId = keyFile.keyId;
+          keyFile = renewal;
+          key = adopted.key;
+          keepKey = adopted.keep;
+        } else {
+          try {
+            const resolved = resolveWorkspaceKey(keyFile, this.opts.keys, directory, opts.password);
+            key = resolved.key;
+            keepKey = resolved.keep;
+          } catch (e) {
+            if (PosError.is(e) && e.code === 'WORKSPACE_KEY_NEEDED') {
+              if (abandoned) throw renewalAbandonedError(directory);
+              // Ni l'ancien fichier ni le nouveau ne s'ouvrent : on ne sait pas si la base a basculé ; les deux mots de passe sont cités.
+              if (renewal && renewal.keyId !== keyFile.keyId) throw renewalInterruptedError(directory, opts.password !== undefined, false);
+            }
+            throw e;
+          }
+        }
       } else {
         // Espace antérieur au chiffrement, protection acceptée par la personne avec un mot de passe (contrôlée avant le verrou).
         // Base remise en clair entre ce contrôle et le verrou sans accord : même refus qu'avant le verrou.
@@ -498,6 +533,12 @@ export class WorkspaceManager {
         // une base lue mais endommagée reste `WORKSPACE_INVALID`.
         const explained = explainWorkspaceFsFailure(e, directory, 'ouvert');
         if (explained !== e) throw explained;
+        // D-396 : renouvellement interrompu après la bascule, et ni la clé du poste ni le mot de passe saisi n'ouvrent le
+        // fichier neuf : le nouveau mot de passe est demandé, plutôt qu'une base dite endommagée.
+        // Le mot de passe saisi ouvre le fichier à part et sa clé n'ouvre pas non plus la base : elle est bien endommagée.
+        if (renewal && replacedKeyId === null && renewal.keyId !== keyFile?.keyId && (opts.password === undefined || openKeyFile(renewal, opts.password) === null)) {
+          throw renewalInterruptedError(directory, opts.password !== undefined, true);
+        }
         throw new PosError('WORKSPACE_INVALID', DAMAGED_DATABASE_MESSAGE, {
           directory,
           message: e instanceof Error ? e.message : String(e),
@@ -543,6 +584,29 @@ export class WorkspaceManager {
           if (recreatedKeyFile) throw e;
           keyRewritten = null;
         }
+      }
+      // D-396 : fichier de clé d'un renouvellement. Adopté : retiré une fois le fichier de clé réécrit, avec l'ancienne clé
+      // gardée sur ce poste ; abandonné avant sa bascule (la base s'ouvre avec le fichier de clé) : retiré, avec sa clé.
+      // Jamais bloquant : refait à la prochaine ouverture.
+      if (renewal && keyFile) {
+        try {
+          if (replacedKeyId !== null) {
+            if (readKeyFile(directory)?.keyId === keyFile.keyId) {
+              removeRenewKeyFile(directory);
+              forgetStationKey(this.opts.keys, replacedKeyId);
+            }
+          } else {
+            if (renewal.keyId !== keyFile.keyId) forgetStationKey(this.opts.keys, renewal.keyId);
+            removeRenewKeyFile(directory);
+          }
+        } catch {
+          /* refait à la prochaine ouverture */
+        }
+      }
+      try {
+        removeRenewalCopy(paths.db);
+      } catch {
+        /* copie abandonnée retirée à la prochaine ouverture */
       }
       if (pending.length > 0) {
         const report = (step: BeforeMigrateStep, cancellable = true) => opts.onProgress?.({ ...step, cancellable });
@@ -607,7 +671,17 @@ export class WorkspaceManager {
           });
         }
       });
-      if (recreatedKeyFile || keyRewritten === 'main') {
+      if (replacedKeyId !== null) {
+        session.tx(() =>
+          session.record({
+            projectId: null,
+            entityKind: 'workspace',
+            entityId: session.info.id,
+            action: 'key_renewal_completed',
+            data: { summary: 'Renouvellement de la clé de l’espace interrompu, terminé à l’ouverture : le fichier de clé neuf ouvre la base' },
+          }),
+        );
+      } else if (recreatedKeyFile || keyRewritten === 'main') {
         session.tx(() =>
           session.record({
             projectId: null,

@@ -229,6 +229,7 @@ describe('partie locale servie à part, vue du processus principal', () => {
       techLogDir: null,
       stationKey: new Uint8Array(STATION_KEY_BYTES).fill(9),
       noKeyring: false,
+      rememberWithoutProtection: false,
       storageWarnings: [],
       extensionStatus: { available: false, platform: 'linux', mechanism: null, reason: 'essai' },
       parentPid: null,

@@ -15,6 +15,7 @@ import {
   IPC_PARAMS_MAX_BYTES,
   isAppFileUrl,
   isTrustedSender,
+  localFileRequestAllowed,
   measureIpcBytes,
   weakeningSwitchesPresent,
 } from '../../src/main/trust';
@@ -147,5 +148,30 @@ describe('options de lancement affaiblissantes (SEC-A-8)', () => {
       expect(APP_WEAKENING_SWITCHES).toContain(s);
     }
     expect(weakeningSwitchesPresent(() => false)).toEqual([]);
+  });
+});
+
+describe('lectures de fichiers locaux des fenêtres (SEC-N01, D-396)', () => {
+  it('admet les fichiers du dossier de l’interface seulement', () => {
+    expect(localFileRequestAllowed(fileUrl(join(appDir, 'index.html')), appDir)).toBe(true);
+    expect(localFileRequestAllowed(fileUrl(join(appDir, 'assets', 'police.woff2')), appDir)).toBe(true);
+  });
+  it('refuse tout autre fichier : poste, remontées, encodages, adresse illisible', () => {
+    for (const u of [
+      'file:///etc/hostname',
+      'file:///C:/Users/agent/Documents/note.docx',
+      fileUrl(join(appDir, '..', 'secret.txt')),
+      `${fileUrl(appDir)}/%2e%2e/secret.txt`,
+      `${fileUrl(`${appDir}-voisin`)}/index.html`,
+      'file://serveur/partage/fichier.txt',
+      'FILE:///etc/passwd',
+    ]) {
+      expect(localFileRequestAllowed(u, appDir), u).toBe(false);
+    }
+  });
+  it('ne décide pas des autres schémas (règle de la page et navigation)', () => {
+    for (const u of ['https://example.com/', 'http://localhost:5173/index.html', 'data:image/png;base64,AAAA', 'devtools://devtools/bundled/inspector.html']) {
+      expect(localFileRequestAllowed(u, appDir), u).toBeNull();
+    }
   });
 });
