@@ -626,6 +626,11 @@ export interface DirectoryCheck {
   synced: { service: string; root: string } | null;
   /** Dossier du PC proposé à la place (inexistant au moment de l'appel), ou `null` (non synchronisé, aucune proposition). */
   alternative: string | null;
+  /**
+   * D-395 (DATA-N14), ajout : avertissement « dossier profond » sous Windows (au-delà de 90 signes, `deepFolderWarning`), ou
+   * `null`. Avertissement seulement, jamais un refus.
+   */
+  deepFolder: string | null;
 }
 
 export interface BackupResults {
