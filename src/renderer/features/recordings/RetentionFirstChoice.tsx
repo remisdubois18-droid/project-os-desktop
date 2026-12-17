@@ -30,7 +30,8 @@ export function RetentionFirstChoiceView({ onSaved }: { onSaved: (message: strin
   const [choice, setChoice] = useState<Choice>('default');
   const [other, setOther] = useState('');
   const [just, setJust] = useState<string | null>(null);
-  const [auto, setAuto] = useState(true);
+  // Effacement automatique : proposé, jamais coché d'avance (R-31 : jamais activé par défaut ; question au propriétaire, D-412).
+  const [auto, setAuto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const justification = just ?? (choice === 'default' ? RETENTION_DEFAULT_JUSTIFICATION : '');

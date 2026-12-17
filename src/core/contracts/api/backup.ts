@@ -555,10 +555,12 @@ export interface BackupCopiesBefore {
     before: number;
     oldest: string | null;
     newest: string | null;
-    /** Date où la rotation les aura toutes remplacées si chaque passage réussit ; `null` : pas de date à donner. */
+    /** Date où la rotation aura remplacé celles qu'elle suit, si chaque passage réussit ; `null` : pas de date à donner. */
     replacedBy: string | null;
-    /** Elles sont sorties de la rotation (gelées, liste pleine) : jamais effacées par elle. */
-    outsideRotation: boolean;
+    /** Parmi `before`, celles que la rotation n'effacera jamais (ancien dossier, gelées, déjà hors de sa vue) : à effacer à la main. */
+    outside: number;
+    /** Liste suivie pleine : des sauvegardes plus anciennes, sorties de la liste, peuvent encore être dans le dossier. */
+    listFull: boolean;
   } | null;
   /** Sauvegardes de sécurité faites avant une mise à jour de l'espace, avant `at` (sous-dossier de l'espace) : jamais remplacées. */
   beforeUpdate: { count: number; oldest: string | null; newest: string | null };

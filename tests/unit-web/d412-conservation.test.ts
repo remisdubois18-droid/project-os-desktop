@@ -20,13 +20,13 @@ describe('durée proposée : 12 mois, jamais imposée', () => {
     expect(retentionChoicePending({ audio: never, transcript: chosen })).toBe(false);
   });
 
-  it('écran de mise en route : 12 mois cochés, autre durée et sans limite offertes, effacement automatique coché, rien avant « Valider »', () => {
+  it('écran de mise en route : 12 mois cochés, autre durée et sans limite offertes, effacement automatique proposé mais décoché, rien avant « Valider »', () => {
     const html = renderToStaticMarkup(createElement(RetentionFirstChoiceView, { onSaved: () => {} }));
     expect(html).toMatch(/<input type="radio"[^>]*checked=""[^>]*\/> 12 mois \(proposé\)/);
     expect(html).toContain('Une autre durée');
     expect(html).toContain('Sans limite : rien n’est effacé');
     expect(html).toContain(`value="${RETENTION_DEFAULT_JUSTIFICATION}"`);
-    expect(html).toMatch(/<input type="checkbox" checked=""\/> Effacer automatiquement ce qui dépasse cette durée/);
+    expect(html).toMatch(/<input type="checkbox"\/> Effacer automatiquement ce qui dépasse cette durée/);
     expect(html).toContain('Rien n’est réglé ni effacé tant que vous n’avez pas validé.');
     expect(html).toContain('Valider cette durée');
   });
@@ -72,11 +72,11 @@ describe('après un effacement définitif : les sauvegardes', () => {
       'Aucune sauvegarde programmée n’est réglée pour cet espace sur ce poste.',
       'Les copies faites à la main restent telles quelles.',
     ]);
-    const s = { keep: 3, rhythm: 'daily' as const, running: true, before: 0, oldest: null, newest: null, replacedBy: null, outsideRotation: false };
+    const s = { keep: 3, rhythm: 'daily' as const, running: true, before: 0, oldest: null, newest: null, replacedBy: null, outside: 0, listFull: false };
     expect(erasedCopiesSentences({ at, scheduled: s, beforeUpdate: none, lastManual: null })[1]).toBe('Aucune sauvegarde programmée faite avant cette date n’est encore dans le dossier des sauvegardes.');
   });
   it('hors rotation : à effacer à la main', () => {
-    const s = { keep: 1, rhythm: 'weekly' as const, running: true, before: 1, oldest: at, newest: at, replacedBy: null, outsideRotation: true };
-    expect(erasedCopiesSentences({ at, scheduled: s, beforeUpdate: none, lastManual: null })[1]).toMatch(/^1 sauvegarde programmée en garde une copie \(du 17\/12\/2026\) : elles sont sorties de la rotation/);
+    const s = { keep: 1, rhythm: 'weekly' as const, running: true, before: 1, oldest: at, newest: at, replacedBy: null, outside: 1, listFull: false };
+    expect(erasedCopiesSentences({ at, scheduled: s, beforeUpdate: none, lastManual: null })[1]).toMatch(/^1 sauvegarde programmée en garde une copie \(du 17\/12\/2026\) : la rotation ne les effacera pas/);
   });
 });

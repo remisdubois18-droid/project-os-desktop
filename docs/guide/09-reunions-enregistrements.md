@@ -499,7 +499,8 @@ Rubrique **Enregistrements** (partie **Portefeuille**) :
 - **Conservation** : tant qu’aucune durée n’a été choisie pour l’espace, le bloc **Combien de temps garder les
   enregistrements ?** propose **12 mois** (cochés d’avance), **Une autre durée** (en jours) ou **Sans limite : rien n’est
   effacé**, avec **Pourquoi cette durée (obligatoire)** (une phrase est proposée pour les 12 mois, à changer si besoin) et
-  la case **Effacer automatiquement ce qui dépasse cette durée (à chaque ouverture de l’espace)**, cochée d’avance.
+  la case **Effacer automatiquement ce qui dépasse cette durée (à chaque ouverture de l’espace)**, décochée : sans elle,
+  l’effacement se fait quand vous appliquez la règle.
   **Rien n’est réglé ni effacé tant que vous n’avez pas cliqué sur Valider cette durée** ; sans validation, les
   enregistrements sont gardés sans limite, comme avant. La durée choisie vaut pour le son et pour les transcriptions. Si
   des enregistrements dépassent déjà cette durée, rien n’est effacé et l’effacement automatique n’est pas activé : le
@@ -531,7 +532,8 @@ Effacer (règle de conservation appliquée, corbeille vidée, projet effacé dé
 déjà faites. Après chacun de ces gestes, l’encadré **Et les sauvegardes ?** le dit : les sauvegardes faites avant le jour
 et l’heure de l’effacement contiennent encore ce qui a été effacé ; puis, selon vos réglages, combien de sauvegardes
 programmées en gardent une copie et la date à laquelle la rotation (garder les N dernières) les aura remplacées si chaque sauvegarde
-programmée réussit ; si la programmation garde tout, elles ne sont jamais remplacées. Les sauvegardes de sécurité faites
+programmée réussit ; si la programmation garde tout, elles ne sont jamais remplacées, et celles d’un ancien dossier
+de sauvegarde (ou mises à l’écart par la rotation) sont comptées à part : à effacer à la main. Les sauvegardes de sécurité faites
 avant une mise à jour de l’espace (sous-dossier « files/backup/auto ») ne sont jamais remplacées. Les copies faites à la
 main restent telles quelles. Project OS ne modifie ni n’efface aucune de ces sauvegardes : à vous de les effacer à la main
 si une personne demande l’effacement de sa voix.

@@ -33,10 +33,22 @@ export function erasedCopiesSentences(v: BackupCopiesBefore): string[] {
     out.push('Aucune sauvegarde programmée faite avant cette date n’est encore dans le dossier des sauvegardes.');
   } else {
     const which = `${plural(s.before, 'sauvegarde programmée en garde une copie', 'sauvegardes programmées en gardent une copie')}${span(s.oldest, s.newest)}`;
+    const rotated = s.before - s.outside;
     if (s.keep === null) out.push(`${which} : la programmation garde toutes ses sauvegardes, elles ne seront pas remplacées ; effacez-les à la main si besoin.`);
-    else if (s.outsideRotation) out.push(`${which} : elles sont sorties de la rotation et ne seront pas effacées par elle ; effacez-les à la main si besoin.`);
-    else if (!s.running || !s.replacedBy) out.push(`${which} : la sauvegarde programmée est arrêtée sur ce poste ; elles ne seront remplacées qu’après sa reprise (garder les ${s.keep} dernières).`);
-    else out.push(`${which} : les sauvegardes automatiques seront remplacées d’ici le ${dayFr(s.replacedBy)} (garder les ${s.keep} dernières), si chaque sauvegarde programmée réussit d’ici là.`);
+    else if (rotated === 0) out.push(`${which} : la rotation ne les effacera pas (ancien dossier de sauvegarde, ou sauvegardes mises à l’écart) ; effacez-les à la main si besoin.`);
+    else {
+      const parts = [
+        s.running && s.replacedBy
+          ? `les sauvegardes automatiques seront remplacées d’ici le ${dayFr(s.replacedBy)} (garder les ${s.keep} dernières), si chaque sauvegarde programmée réussit d’ici là`
+          : `la sauvegarde programmée est arrêtée sur ce poste ; elles ne seront remplacées qu’après sa reprise (garder les ${s.keep} dernières)`,
+      ];
+      if (s.outside === 1) parts.push('une d’elles ne sera pas effacée par la rotation (ancien dossier ou mise à l’écart) : effacez-la à la main si besoin');
+      else if (s.outside > 1) parts.push(`${s.outside} d’entre elles ne seront pas effacées par la rotation (ancien dossier ou mise à l’écart) : effacez-les à la main si besoin`);
+      out.push(`${which} : ${parts.join(' ; ')}.`);
+    }
+  }
+  if (s && s.keep !== null && s.listFull) {
+    out.push('La liste des sauvegardes programmées suivies est pleine : des sauvegardes plus anciennes, sorties de cette liste, peuvent aussi être encore dans le dossier des sauvegardes ; la rotation ne les efface plus.');
   }
   if (v.beforeUpdate.count > 0) {
     out.push(
