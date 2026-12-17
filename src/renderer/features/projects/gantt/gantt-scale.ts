@@ -8,7 +8,7 @@
  * Le pas des gestes reste le jour (`lengthUnit` par défaut de SVAR) : déplacer une barre la décale de jours entiers à toute échelle.
  */
 import { registerScaleUnit } from '@svar-ui/react-gantt';
-import { autoLevel, type TimelineLevel } from '../../../../core/domain/timeline-scale';
+import { autoLevel, MAX_TOTAL_WIDTH, type TimelineLevel, type TimelineScale } from '../../../../core/domain/timeline-scale';
 import { MONTHS as MONTHS_LONG } from './gantt-messages';
 
 const DAY_MS = 86_400_000;
@@ -85,9 +85,23 @@ export function spanDays(tasks: readonly { start?: Date | null; end?: Date | nul
   return Math.max(1, Math.round((max - min) / DAY_MS));
 }
 
-/** Échelles de SVAR pour une durée de `days` jours. */
-export function ganttScalePlan(days: number): GanttScalePlan {
-  const level = autoLevel(days);
+/** Largeur d'un jour à chaque niveau du Gantt (colonne du bas ÷ jours qu'elle couvre, arrondi pour les mois). */
+const GANTT_DAY_WIDTH: Readonly<Record<TimelineLevel, number>> = { day: 32, week: 10, month: 4 };
+
+/**
+ * Vrai si le niveau peut être choisi à la main pour `days` jours (D-440) : le diagramme ne dépasse pas la largeur plafond de la Frise
+ * (`MAX_TOTAL_WIDTH`) ; « Automatique » l'est toujours. Un projet de trois ans ne se dessine pas jour par jour (35 000 px).
+ */
+export function ganttScaleAvailable(scale: TimelineScale, days: number): boolean {
+  return scale === 'auto' || days * GANTT_DAY_WIDTH[scale] <= MAX_TOTAL_WIDTH;
+}
+
+/**
+ * Échelles de SVAR pour une durée de `days` jours. `scale` (D-440, choix de la personne, comme la Frise) : « auto » suit la durée ;
+ * un niveau trop fin pour la durée (`ganttScaleAvailable`) retombe sur « auto ».
+ */
+export function ganttScalePlan(days: number, scale: TimelineScale = 'auto'): GanttScalePlan {
+  const level = scale !== 'auto' && ganttScaleAvailable(scale, days) ? scale : autoLevel(days);
   if (level === 'day') {
     return {
       level,

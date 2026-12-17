@@ -72,7 +72,8 @@ export function MethodCard({
             <Button
               key={a.kind}
               size="sm"
-              variant={a.kind === 'use' || a.kind === 'add' ? 'primary' : 'secondary'}
+              // S2 (audit de simplicité) : boutons ordinaires sur chaque carte ; le seul bouton bleu de la page est celui de la création.
+              variant="secondary"
               aria-label={a.name}
               aria-describedby={describedBy(a)}
               data-gallery-focus={`${a.kind}:${token}`}

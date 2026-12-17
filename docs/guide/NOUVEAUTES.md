@@ -12,6 +12,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   changent dans « Changer l'emplacement ou votre nom ») ; ensuite, seulement la liste de vos espaces ou le mot de passe
   demandé. Un espace vide propose un seul bouton, « Créer mon premier projet ». « Mon travail » n'affiche plus les
   encarts vides ni « Nouveau projet » (il est dans Portefeuille › Projets). L'Assistant IA non branché tient en un bouton.
+- Un seul bouton bleu par page, et c'est l'action de la page : dans un projet, le bouton « + Action » ne s'affiche
+  plus sur les rubriques où il n'a rien à faire (Fiche projet, Historique, Schémas, Imports…) ni à côté du bouton de la
+  page (Budget, Réunions, Documents…). Un filtre choisi (« Actifs », « Ce qui me concerne ») est marqué en bleu clair.
 - Journal : le contrôle d'intégrité vérifie maintenant le contenu de chaque ligne (chaîne d'empreintes) et signale une
   ligne réécrite ou ajoutée hors de Project OS ; il donne une « empreinte de fin » à noter pour comparer plus tard.
   L'ouverture d'un grand espace ne relit plus toutes ses données à chaque fois : la base refuse d'elle-même une donnée
@@ -20,6 +23,13 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   sont dessinées quand on s'en approche.
 - Portefeuille plus rapide sur un gros espace : rouvrir la synthèse, la charge partagée ou chercher une tâche à relier
   est presque immédiat tant que rien n'a changé, et après une modification seuls les projets touchés sont relus.
+- Gantt : la liste « Échelle » permet de choisir l'affichage par jour, par semaine ou par mois, comme dans la frise ;
+  « Automatique » reste le choix de départ.
+- Enregistrements des réunions : à la mise en route, Project OS propose de les garder 12 mois (vous pouvez choisir une
+  autre durée ou « sans limite » ; rien n'est réglé ni effacé avant que vous validiez). Chaque enregistrement et chaque
+  transcription disent leur date d'effacement prévue. Après un effacement définitif (corbeille vidée, projet effacé,
+  règle de conservation appliquée), l'écran dit quelles sauvegardes en gardent encore une copie et quand les sauvegardes
+  programmées seront remplacées.
 - Disque plein ou en lecture seule : au lieu d'« Erreur interne inattendue », Project OS dit que rien n'a été enregistré,
   pourquoi, et quoi faire avant de réessayer.
 - Feuille de route du portefeuille : les mois ne sont plus coupés (« juin 202 ») ; sur une longue période ils s'abrègent
@@ -150,6 +160,15 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Un projet supprimé peut être effacé définitivement depuis « Projets », rubrique « Supprimés », en retapant son nom.
 - Import d'un planning : deux tâches de même nom ne sont plus fusionnées ni ignorées, et l'aperçu annonce les lignes
   ignorées.
+- Après un arrêt brutal pendant une copie, les fichiers que plus rien ne cite ne partent plus dans les sauvegardes ;
+  au bout de 24 heures, ils sont déplacés (jamais effacés) dans le dossier « fichiers-mis-de-cote » de l’espace, et le
+  journal dit combien.
+- Sous Windows, un dossier d’espace au chemin très long est signalé (à la création, à la restauration et dans l’espace
+  ouvert), car Word et l’Explorateur refusent les chemins trop longs. Les nouveaux documents ont un nom de fichier plus
+  court (60 signes au plus).
+- Créer un livrable avec son modèle, remplacer un brouillon de modèle, diffuser une édition dans un nouveau document,
+  ajouter une personne avec sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours
+  de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
 
 ## 0.9.0
 

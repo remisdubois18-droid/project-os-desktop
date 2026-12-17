@@ -87,11 +87,12 @@ test('(a)(c) méthode par phases : fenêtre d’office dans un projet neuf ; pro
   expect(neuf.methodVersion).toBe('1.10.0');
   await livrableValide(page, neuf.id);
 
-  // « Réserve » est un type d'élément du projet.
-  await ongletProjet(page, 'Étapes et jalons');
+  // « Réserve » est un type d'élément du projet (menu « Autre… » du tableau de bord : D-434, « Étapes et jalons » ne crée rien).
+  await ongletProjet(page, 'Tableau de bord');
   await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
   await expect(page.getByRole('menuitem', { name: 'Réserve', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
+  await ongletProjet(page, 'Étapes et jalons');
 
   await decideWithReserves(page, 'Décider le jalon…', '- Budget à confirmer\n- Former les agents');
   await followAll(page, 2, 'RS-1, RS-2');

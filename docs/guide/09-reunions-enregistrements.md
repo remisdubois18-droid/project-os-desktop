@@ -496,10 +496,21 @@ parcours n’a été joué qu’avec un faux moteur et un faux micro (voir « Tr
 
 Rubrique **Enregistrements** (partie **Portefeuille**) :
 
-- **Conservation** : l’en-tête de la page l’indique, aucune durée de conservation n’est réglée par défaut (rien n’est
-  supprimé). Le responsable de
-  l’espace peut fixer une **Durée (jours) — vide : aucune règle** séparément pour l’audio et pour la transcription, avec une **Justification
-  (finalité)** obligatoire. **Aperçu de ce qui serait supprimé** montre l’effet avant tout.
+- **Conservation** : tant qu’aucune durée n’a été choisie pour l’espace, le bloc **Combien de temps garder les
+  enregistrements ?** propose **12 mois** (cochés d’avance), **Une autre durée** (en jours) ou **Sans limite : rien n’est
+  effacé**, avec **Pourquoi cette durée (obligatoire)** (une phrase est proposée pour les 12 mois, à changer si besoin) et
+  la case **Effacer automatiquement ce qui dépasse cette durée (à chaque ouverture de l’espace)**, décochée : sans elle,
+  l’effacement se fait quand vous appliquez la règle.
+  **Rien n’est réglé ni effacé tant que vous n’avez pas cliqué sur Valider cette durée** ; sans validation, les
+  enregistrements sont gardés sans limite, comme avant. La durée choisie vaut pour le son et pour les transcriptions. Si
+  des enregistrements dépassent déjà cette durée, rien n’est effacé et l’effacement automatique n’est pas activé : le
+  message le dit, et l’aperçu se revoit d’abord (voir ci-dessous). Ce bloc ne revient plus une fois un choix fait, même
+  « sans limite ».
+- Ensuite, le responsable de l’espace peut changer la **Durée (jours) — vide : aucune règle** séparément pour l’audio et
+  pour la transcription, avec une **Justification (finalité)** obligatoire (pour une règle jamais choisie, le champ propose
+  365 jours). **Aperçu de ce qui serait supprimé** montre l’effet avant tout. Après **Appliquer la règle**, un encadré
+  **Et les sauvegardes ?** dit quelles sauvegardes en gardent encore une copie (voir la partie Effacement et sauvegardes,
+  plus bas).
 - **Notice aux participants** : l’application propose un **brouillon**. Il ne dit que des faits sur le produit (le son et le
   texte restent sur ce poste ; rien n’est envoyé ailleurs sans un choix visible) ; la finalité, le responsable et la personne à
   qui s’adresser restent des passages entre crochets « [à compléter : … ] » que **votre organisation** remplace par son
@@ -507,11 +518,35 @@ Rubrique **Enregistrements** (partie **Portefeuille**) :
   **Enregistrer la notice** reste inactif et le module refuse la notice. L’application ne fournit aucun texte juridique ; le
   brouillon est à relire par le propriétaire avant tout usage réel.
 
+### Date d’effacement de chaque enregistrement
+
+Quand une durée est réglée, chaque enregistrement dit sous son nom **Son :** « effacement prévu le … », avec la durée et
+« à la première ouverture de l’espace après cette date. » ; chaque transcription dit de même **Transcription :**
+« effacement prévu le … ». Si l’effacement automatique n’est pas activé, la phrase dit « effacement quand la règle sera
+appliquée » (rubrique **Enregistrements**). Une date dépassée est dite telle quelle (« durée de conservation dépassée
+depuis le … »). Sans durée, aucune date n’est affichée.
+
+### Effacement et sauvegardes
+
+Effacer (règle de conservation appliquée, corbeille vidée, projet effacé définitivement) ne touche pas les sauvegardes
+déjà faites. Après chacun de ces gestes, l’encadré **Et les sauvegardes ?** le dit : les sauvegardes faites avant le jour
+et l’heure de l’effacement contiennent encore ce qui a été effacé ; puis, selon vos réglages, combien de sauvegardes
+programmées en gardent une copie et la date à laquelle la rotation (garder les N dernières) les aura remplacées si chaque sauvegarde
+programmée réussit (la rotation efface au plus vingt sauvegardes par passage) ; si la programmation garde tout, elles ne
+sont jamais remplacées. Celles que la rotation n’effacera jamais (ancien dossier de sauvegarde, mises à l’écart, en lecture
+seule ou modifiées) sont comptées à part : à effacer à la main ; celles d’un dossier injoignable au moment de l’effacement
+(clé débranchée, dossier absent) aussi, sans date : elles y sont peut-être encore. Les sauvegardes de sécurité faites
+avant une mise à jour de l’espace (sous-dossier « files/backup/auto ») ne sont jamais remplacées. Les copies faites à la
+main restent telles quelles. Project OS ne modifie ni n’efface aucune de ces sauvegardes : à vous de les effacer à la main
+si une personne demande l’effacement de sa voix.
+
 ### Prévenir les participants, donner l’accord, importer un fichier audio
 
 Dans le panneau **Transcription** de la réunion, l’étape **Prévenir les participants** montre la notice (ou le brouillon à
 compléter).
-Une fois la notice enregistrée, cochez « Les participants ont reçu l’information ci-dessus » : l’accord d’enregistrement est donné
+Une fois la notice enregistrée, tant qu’aucune durée de conservation n’est choisie, le panneau montre aussi le bloc
+**Combien de temps garder les enregistrements ?** (12 mois proposés, voir plus haut) ; il ne bloque pas l’enregistrement.
+Cochez « Les participants ont reçu l’information ci-dessus » : l’accord d’enregistrement est donné
 **à votre premier geste**, quand vous cliquez sur **Démarrer l’enregistrement** ou sur **Importer un fichier audio…**, jamais
 avant. La case est décochée après la décision. L’accord est aussi demandé pour un fichier que vous possédez déjà : il porte sur la
 conservation du son dans l’espace, et rien n’est décidé à votre place. **Retirer l’accord** (rubrique **Enregistrements**) est
