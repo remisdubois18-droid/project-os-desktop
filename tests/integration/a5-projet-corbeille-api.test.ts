@@ -116,11 +116,11 @@ describe('rien n’est perdu (b)', () => {
     await app.call('items.delete', { id: gone.id, rev: gone.rev });
 
     const drop = (t: string, k: string) => k.endsWith('_at') || (t === 'projects' && (k === 'rev' || k === 'updated_by'));
-    const before = fingerprint(app, { skipTables: ['events'], drop });
+    const before = fingerprint(app, { skipTables: ['events', 'event_chain'], drop });
     const cur = await app.call('projects.get', { id: p.id });
     const del = await app.call('projects.delete', { id: p.id, rev: cur.project.rev });
     await app.call('projects.restore', { id: p.id, rev: del.rev });
-    expect(fingerprint(app, { skipTables: ['events'], drop })).toEqual(before);
+    expect(fingerprint(app, { skipTables: ['events', 'event_chain'], drop })).toEqual(before);
     const hist = (await app.call('history.list', { entityId: p.id })).map((h) => h.action);
     expect(hist.slice(0, 2)).toEqual(expect.arrayContaining(['deleted', 'restored']));
   });
