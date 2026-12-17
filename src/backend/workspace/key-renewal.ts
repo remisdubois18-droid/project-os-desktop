@@ -63,14 +63,18 @@ export function forgetStationKey(keys: StationKeyStore, keyId: string): void {
   }
 }
 
-/** Vrai si la clé `key` ouvre la base `dbPath` (lecture seule, rien n'est écrit). */
-export function keyOpensDatabase(dbPath: string, key: Uint8Array): boolean {
+/**
+ * La clé `key` ouvre-t-elle la base `dbPath` (lecture seule, rien n'est écrit) ? `no` seulement quand SQLite répond que
+ * ce n'est pas une base pour cette clé (`SQLITE_NOTADB`) ; `unknown` pour tout autre refus (fichier retenu, accès) : on
+ * n'en déduit rien.
+ */
+export function keyOpensDatabase(dbPath: string, key: Uint8Array): 'yes' | 'no' | 'unknown' {
   let probe: SqliteDb | null = null;
   try {
     probe = new SqliteDb(dbPath, { readOnly: true, key });
-    return true;
-  } catch {
-    return false;
+    return 'yes';
+  } catch (e) {
+    return (e as { code?: unknown }).code === 'SQLITE_NOTADB' ? 'no' : 'unknown';
   } finally {
     try {
       probe?.close();
@@ -91,18 +95,32 @@ export function renewalKey(renewal: WorkspaceKeyFile, keys: StationKeyStore, dbP
   } catch {
     kept = null;
   }
-  if (kept && keyOpensDatabase(dbPath, kept)) return { key: kept, keep: false };
+  if (kept && keyOpensDatabase(dbPath, kept) === 'yes') return { key: kept, keep: false };
   const opened = password === undefined ? null : openKeyFile(renewal, password);
-  if (opened && keyOpensDatabase(dbPath, opened)) return { key: opened, keep: true };
+  if (opened && keyOpensDatabase(dbPath, opened) === 'yes') return { key: opened, keep: true };
   return null;
 }
 
-/** Ouverture refusée : un renouvellement de clé a été interrompu et ni la clé du poste ni le mot de passe saisi n'ouvrent la base. */
-export const renewalInterruptedError = (directory: string, wrongPassword: boolean) =>
+/**
+ * Ouverture refusée : un renouvellement de clé a été interrompu et ni la clé du poste ni le mot de passe saisi n'ouvrent la
+ * base. `switched` : la base a basculé (l'ancien fichier de clé ne l'ouvre plus), seul le nouveau mot de passe convient ;
+ * sinon on ne sait pas si la bascule a eu lieu : l'un ou l'autre mot de passe.
+ */
+export const renewalInterruptedError = (directory: string, wrongPassword: boolean, switched: boolean) =>
   new PosError(
     'WORKSPACE_KEY_NEEDED',
-    'Le renouvellement de la clé de cet espace a été interrompu (arrêt du poste ou de l’application) : saisissez le nouveau mot de passe, celui choisi lors du renouvellement, pour le terminer.',
+    switched
+      ? 'Le renouvellement de la clé de cet espace a été interrompu (arrêt du poste ou de l’application) : saisissez le nouveau mot de passe, celui choisi lors du renouvellement, pour le terminer.'
+      : 'Un changement du mot de passe de cet espace, avec renouvellement de la clé, a été interrompu (arrêt du poste ou de l’application) : saisissez le nouveau mot de passe ; s’il est refusé, l’ancien.',
     { directory, wrongPassword, passwordSet: true, renewalInterrupted: true },
+  );
+
+/** Renouvellement interrompu avant la bascule, reconnu au nouveau mot de passe : il n'a pas eu lieu, l'ancien reste valable. */
+export const renewalAbandonedError = (directory: string) =>
+  new PosError(
+    'WORKSPACE_KEY_NEEDED',
+    'Le changement du mot de passe de cet espace a été interrompu avant d’être enregistré : il n’a pas eu lieu. Saisissez l’ancien mot de passe, puis changez-le de nouveau si vous le souhaitez.',
+    { directory, wrongPassword: false, passwordSet: true, renewalAbandoned: true },
   );
 
 /** Met la copie `path` sur disque. */
@@ -174,7 +192,7 @@ export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
     } finally {
       check.close();
     }
-    if (keyOpensDatabase(temp, oldKey)) throw new Error('La copie s’ouvre encore avec l’ancienne clé.');
+    if (keyOpensDatabase(temp, oldKey) !== 'no') throw new Error('La copie s’ouvre encore avec l’ancienne clé.');
     syncFile(temp);
   } catch (e) {
     abandon();
@@ -192,22 +210,24 @@ export function renewWorkspaceKey(input: RenewalInput): WorkspaceKeyFile {
     }
     reopenFailure = e;
   }
-  // 4. La base s'ouvre désormais par le fichier neuf : il devient le fichier de clé (et sa copie de secours).
+  // 4. L'ancienne clé n'ouvre plus la base : elle est oubliée par ce poste d'abord (un arrêt ensuite ne peut plus la laisser
+  // gardée), puis le fichier neuf devient le fichier de clé (et sa copie de secours), et le fichier à part est retiré.
+  forgetStationKey(keys, oldFile.keyId);
   try {
     writeKeyFile(directory, file);
   } catch (e) {
     throw new PosError(
       'INTERNAL',
-      `La clé de l’espace a été renouvelée, mais son fichier de clé n’a pas pu être réécrit : il le sera à la prochaine ouverture de l’espace. Ne supprimez pas le fichier ${RENEW_KEY_FILE} du dossier de l’espace.`,
-      { message: e instanceof Error ? e.message : String(e), keyRenewed: true },
+      `La clé de l’espace a été renouvelée, mais son fichier de clé n’a pas pu être réécrit : l’espace a été fermé, et le fichier sera remis à sa prochaine ouverture, avec le nouveau mot de passe. Ne supprimez pas le fichier ${RENEW_KEY_FILE} du dossier de l’espace.`,
+      { message: e instanceof Error ? e.message : String(e), keyRenewed: true, renewedKeyId: file.keyId },
     );
   }
   removeRenewKeyFile(directory);
-  forgetStationKey(keys, oldFile.keyId);
   if (reopenFailure !== null) {
-    throw new PosError('INTERNAL', 'La clé de l’espace a été renouvelée, mais la base n’a pas pu être rouverte : fermez puis rouvrez l’espace avec le nouveau mot de passe.', {
+    throw new PosError('INTERNAL', 'La clé de l’espace a été renouvelée, mais la base n’a pas pu être rouverte : l’espace a été fermé, rouvrez-le avec le nouveau mot de passe.', {
       message: reopenFailure instanceof Error ? reopenFailure.message : String(reopenFailure),
       keyRenewed: true,
+      renewedKeyId: file.keyId,
     });
   }
   return file;

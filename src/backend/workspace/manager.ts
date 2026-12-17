@@ -46,10 +46,11 @@ import {
   resolveWorkspaceKey,
   workspacePasswordNeededError,
   writeKeyFile,
+  openKeyFile,
   type StationKeyStore,
   type WorkspaceKeyFile,
 } from './keys';
-import { forgetStationKey, readRenewKeyFile, removeRenewalCopy, removeRenewKeyFile, renewalInterruptedError, renewalKey } from './key-renewal';
+import { forgetStationKey, keyOpensDatabase, readRenewKeyFile, removeRenewalCopy, removeRenewKeyFile, renewalAbandonedError, renewalInterruptedError, renewalKey } from './key-renewal';
 
 /**
  * F2 (DATA-N15) : clé gardée sur ce poste qui ouvre la base `dbPath` de l'espace `workspaceId`. Chaque clé est essayée en
@@ -456,6 +457,16 @@ export class WorkspaceManager {
         // plus, le fichier à part (clé gardée sur ce poste, ou nouveau mot de passe) l'ouvre ; il devient le fichier de clé.
         renewal = readRenewKeyFile(directory);
         const adopted = renewal && renewal.keyId !== keyFile.keyId ? renewalKey(renewal, this.opts.keys, paths.db, opts.password) : null;
+        // Le mot de passe saisi ouvre le fichier à part mais sa clé n'ouvre pas la base : la bascule n'a pas eu lieu (arrêt
+        // avant elle). Le fichier à part ne sert plus : retiré avec sa clé ; l'ancien mot de passe reste celui de l'espace.
+        let abandoned = false;
+        const renewalOpened = renewal && !adopted && renewal.keyId !== keyFile.keyId && opts.password !== undefined ? openKeyFile(renewal, opts.password) : null;
+        if (renewal && renewalOpened && keyOpensDatabase(paths.db, renewalOpened) === 'no') {
+          forgetStationKey(this.opts.keys, renewal.keyId);
+          removeRenewKeyFile(directory);
+          renewal = null;
+          abandoned = true;
+        }
         if (renewal && adopted) {
           replacedKeyId = keyFile.keyId;
           keyFile = renewal;
@@ -467,9 +478,10 @@ export class WorkspaceManager {
             key = resolved.key;
             keepKey = resolved.keep;
           } catch (e) {
-            // Mot de passe qui n'ouvre ni l'ancien fichier ni le nouveau : la base, elle, a peut-être déjà basculé.
-            if (renewal && renewal.keyId !== keyFile.keyId && PosError.is(e) && e.code === 'WORKSPACE_KEY_NEEDED') {
-              throw renewalInterruptedError(directory, opts.password !== undefined);
+            if (PosError.is(e) && e.code === 'WORKSPACE_KEY_NEEDED') {
+              if (abandoned) throw renewalAbandonedError(directory);
+              // Ni l'ancien fichier ni le nouveau ne s'ouvrent : on ne sait pas si la base a basculé ; les deux mots de passe sont cités.
+              if (renewal && renewal.keyId !== keyFile.keyId) throw renewalInterruptedError(directory, opts.password !== undefined, false);
             }
             throw e;
           }
@@ -523,7 +535,10 @@ export class WorkspaceManager {
         if (explained !== e) throw explained;
         // D-396 : renouvellement interrompu après la bascule, et ni la clé du poste ni le mot de passe saisi n'ouvrent le
         // fichier neuf : le nouveau mot de passe est demandé, plutôt qu'une base dite endommagée.
-        if (renewal && replacedKeyId === null && renewal.keyId !== keyFile?.keyId) throw renewalInterruptedError(directory, opts.password !== undefined);
+        // Le mot de passe saisi ouvre le fichier à part et sa clé n'ouvre pas non plus la base : elle est bien endommagée.
+        if (renewal && replacedKeyId === null && renewal.keyId !== keyFile?.keyId && (opts.password === undefined || openKeyFile(renewal, opts.password) === null)) {
+          throw renewalInterruptedError(directory, opts.password !== undefined, true);
+        }
         throw new PosError('WORKSPACE_INVALID', DAMAGED_DATABASE_MESSAGE, {
           directory,
           message: e instanceof Error ? e.message : String(e),

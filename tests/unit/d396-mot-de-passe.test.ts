@@ -1,7 +1,7 @@
 /** D-396 (constat SEC-N08) : règle du mot de passe de l'espace, indicateur de robustesse, délai croissant des essais manqués. */
 import { describe, expect, it } from 'vitest';
 import { isCommonPassword, passwordStrength, WORKSPACE_PASSWORD_MIN, workspacePasswordProblem } from '../../src/core/domain/workspace-password';
-import { attemptDelayMs, FREE_FAILURES, PasswordAttempts } from '../../src/backend/workspace/password-attempts';
+import { attemptDelayMs, attemptsKey, FREE_FAILURES, PasswordAttempts } from '../../src/backend/workspace/password-attempts';
 
 describe('règle du nouveau mot de passe de l’espace', () => {
   it('douze caractères au moins, avec une explication', () => {
@@ -46,25 +46,29 @@ describe('délai croissant après des essais manqués', () => {
     expect([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(attemptDelayMs)).toEqual([0, 0, 0, 1000, 2000, 4000, 8000, 16000, 30000, 30000]);
   });
 
-  it('compte par dossier, l’attente part de l’échec, un succès remet à zéro', () => {
+  it('compte par espace, l’attente part de l’échec, un succès remet à zéro', () => {
     let now = 0;
-    const a = new PasswordAttempts(() => now, 'linux');
-    for (let i = 0; i < 4; i++) a.failed('/espaces/a');
-    expect(a.waitFor('/espaces/a')).toBe(1000);
-    expect(a.waitFor('/espaces/b')).toBe(0);
+    const a = new PasswordAttempts(() => now);
+    const ka = attemptsKey('/espaces/a', 'id-a', 'linux');
+    for (let i = 0; i < 4; i++) a.failed(ka);
+    expect(a.waitFor(ka)).toBe(1000);
+    expect(a.waitFor(attemptsKey('/espaces/b', 'id-b', 'linux'))).toBe(0);
+    // Même espace atteint par un autre chemin (lecteur réseau, lien) : même compteur.
+    expect(a.waitFor(attemptsKey('/mnt/autre-chemin', 'id-a', 'linux'))).toBe(1000);
     now = 600;
-    expect(a.waitFor('/espaces/a/')).toBe(400);
+    expect(a.waitFor(ka)).toBe(400);
     now = 1000;
-    expect(a.waitFor('/espaces/a')).toBe(0);
-    a.failed('/espaces/a');
-    expect(a.waitFor('/espaces/a')).toBe(2000);
-    a.succeeded('/espaces/a');
-    expect(a.waitFor('/espaces/a')).toBe(0);
+    expect(a.waitFor(ka)).toBe(0);
+    a.failed(ka);
+    expect(a.waitFor(ka)).toBe(2000);
+    a.succeeded(ka);
+    expect(a.waitFor(ka)).toBe(0);
   });
 
-  it('sous Windows, la casse du dossier ne change pas le compteur', () => {
-    const a = new PasswordAttempts(() => 0, 'win32');
-    for (let i = 0; i < 4; i++) a.failed('C:\\Espaces\\A');
-    expect(a.waitFor('c:\\espaces\\a')).toBe(1000);
+  it('manifeste illisible : compté par dossier, casse ignorée sous Windows', () => {
+    const a = new PasswordAttempts(() => 0);
+    for (let i = 0; i < 4; i++) a.failed(attemptsKey('C:\\Espaces\\A', null, 'win32'));
+    expect(a.waitFor(attemptsKey('c:\\espaces\\a', null, 'win32'))).toBe(1000);
+    expect(attemptsKey('/espaces/a/', null, 'linux')).toBe(attemptsKey('/espaces/a', null, 'linux'));
   });
 });
