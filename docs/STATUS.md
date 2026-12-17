@@ -124,8 +124,9 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 - Moteur (OPS-N03) : Electron **44.13.2** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
-  recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en trois demandes
-  (outils, interface, autres), sans Electron, monté à la main avec ses sources (D-387) ; les 11
+  recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
+  (Electron, outils, interface, autres) ; celle d'Electron est rouge par construction et sert d'alerte : il se monte
+  à la main avec ses sources (D-387) ; les 11
   vulnérabilités modérées de la chaîne de construction (electron-builder) attendent une version qui les lève.
 - Rien n'est encore vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par
   des serveurs simulés dans les essais (aucun compte réel dans les sessions de développement). Pour les IA, la

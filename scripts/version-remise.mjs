@@ -136,8 +136,11 @@ function publier(fx, tag, commit, messages) {
   const origin = fx.git(['remote', 'get-url', 'origin']);
   if (origin.status !== 0 || origin.error != null) return { code: 0, messages: [...messages, `Aucun dépôt « origin » : étiquette gardée sur ce poste seulement.`] };
   const push = fx.git(['push', 'origin', `refs/tags/${tag}`]);
-  if (push.status !== 0 || push.error != null)
+  if (push.status !== 0 || push.error != null) {
+    const remote = remoteTag(fx, tag);
+    if (remote && remote !== commit) return { code: 1, messages: [...messages, `L'étiquette ${tag} existe déjà dans GitHub sur un autre commit (${remote.slice(0, 9)}) : ne remettez pas cet installateur ; montez la version et reconstruisez.`] };
     return { code: 1, messages: [...messages, `Échec de la publication de l'étiquette : l'installateur est construit, mais ne le remettez qu'après « git push origin ${tag} ».`] };
+  }
   const remote = remoteTag(fx, tag);
   if (remote !== commit) return { code: 1, messages: [...messages, `L'étiquette ${tag} publiée ne désigne pas ${commit.slice(0, 9)} (${remote ? remote.slice(0, 9) : 'absente'}) : ne remettez pas cet installateur.`] };
   return { code: 0, messages: [...messages, `Étiquette ${tag} publiée dans GitHub et vérifiée.`] };
@@ -265,7 +268,7 @@ if (isEntryPoint(import.meta.url)) {
     }
     if (online.aConfirmer && !(await confirmer(online.aConfirmer))) {
       console.error(`${online.aConfirmer.replace(/ Remettre quand même cet installateur \?$/, '')}`);
-      console.error('Construction de l’installateur refusée : pas de passage vert des parcours d’écran pour ce commit (OPS-R01). Pour passer outre en connaissance de cause : POS_REMISE_SANS_PARCOURS=1.');
+      console.error('Construction de l’installateur refusée : pas de passage vert des parcours d’écran pour ce commit (OPS-R01). Pour passer outre en connaissance de cause : POS_REMISE_SANS_PARCOURS=1 (PowerShell : $env:POS_REMISE_SANS_PARCOURS=1 ; cmd : set POS_REMISE_SANS_PARCOURS=1).');
       process.exit(1);
     }
     process.exit(0);
