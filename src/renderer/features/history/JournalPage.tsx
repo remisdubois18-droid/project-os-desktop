@@ -233,9 +233,18 @@ export function JournalPage() {
         </p>
       )}
       {integrity.data && (
-        // DATA-N12 : portée du contrôle dite telle quelle ; le Journal ne vaut pas preuve contre qui détient la clé de la base.
+        // DATA-N12, D-397 : portée du contrôle dite telle quelle ; la chaîne d'empreintes voit une ligne réécrite, mais qui détient
+        // la clé de la base peut recalculer toute la chaîne : l'empreinte de fin, notée ailleurs, le révèle.
         <p className="hint" data-testid="history-audit-scope">
-          Ce contrôle vérifie la numérotation des lignes et les protections de la base, pas leur contenu : une personne qui détient la clé de la base et dispose d’un outil extérieur pourrait réécrire une ligne sans qu’il le voie.
+          {integrity.data.chain
+            ? 'Ce contrôle vérifie la numérotation des lignes, les protections de la base et le contenu de chaque ligne, par une chaîne d’empreintes. Une personne qui détient la clé de la base pourrait recalculer toute la chaîne : notez l’empreinte de fin ailleurs (avec une sauvegarde, par exemple) pour comparer plus tard.'
+            : 'Ce contrôle vérifie la numérotation des lignes et les protections de la base, pas leur contenu : une personne qui détient la clé de la base et dispose d’un outil extérieur pourrait réécrire une ligne sans qu’il le voie.'}
+          {integrity.data.chain?.head && (
+            <>
+              {' '}
+              Empreinte de fin : <code data-testid="history-audit-head">{integrity.data.chain.head.slice(0, 16)}</code>.
+            </>
+          )}
         </p>
       )}
       <ErrorBanner error={error ?? facets.error ?? page.error ?? integrity.error} />

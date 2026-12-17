@@ -5,6 +5,7 @@
  * V1 sans comptes ni droits (audit du 2026-12-11, D-312) : le Journal rend tous les événements de l'espace, sans filtrage
  * par compte ; les filtres de projet, de genre, d'auteur, de dates et de texte s'appliquent en SQL.
  */
+import { verifyEventChain } from '../../workspace/event-chain';
 import { acceptedAlertsSuffix, withoutAcceptedAlertsSuffix } from '../../../core/meetings/similarity';
 import type { AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
 import type { Change, FieldValues } from '../../../core/contracts/entities';
@@ -481,8 +482,28 @@ export class AuditService {
         ? `Numérotation continue : ${plural(n, 'événement', 'événements')}, sans lacune.`
         : `Attention : ${missing > 1 ? `${missing} numéros d’événement manquants` : '1 numéro d’événement manquant'}.`,
     );
+    // D-397 (DATA-N12) : contenu des lignes recalculé par la chaîne d'empreintes. Base d'avant `core.0022_event_chain` : rien à
+    // recalculer (la mise à jour de l'espace chaîne les lignes d'avant).
+    const hasChain = !!this.db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'event_chain'");
+    const chain = hasChain ? verifyEventChain(this.db) : null;
+    if (chain) {
+      if (chain.altered === 0 && chain.unchained === 0) {
+        messages.push(
+          `Contenu vérifié : chaque ligne correspond à son empreinte${chain.purged > 0 ? ` (dont ${plural(chain.purged, 'ligne effacée', 'lignes effacées')} par une suppression définitive, empreinte d’origine gardée)` : ''}.`,
+        );
+      }
+      if (chain.altered > 0) {
+        messages.push(
+          `Attention : ${chain.altered > 1 ? `${chain.altered} lignes ne correspondent plus à leur empreinte` : '1 ligne ne correspond plus à son empreinte'} (réécrite hors du logiciel, à partir de la ligne n° ${chain.firstAlteredSeq}).`,
+        );
+      }
+      if (chain.unchained > 0) {
+        messages.push(`Attention : ${chain.unchained > 1 ? `${chain.unchained} lignes sont hors de la chaîne d’empreintes` : '1 ligne est hors de la chaîne d’empreintes'} (ajoutée ou retirée hors du logiciel).`);
+      }
+    }
     return {
-      ok: protections.noUpdate && protections.noDelete && missing === 0,
+      ok: protections.noUpdate && protections.noDelete && missing === 0 && (chain === null || (chain.altered === 0 && chain.unchained === 0)),
+      chain: chain && { altered: chain.altered, unchained: chain.unchained, purged: chain.purged, head: chain.head },
       events: n,
       firstSeq: stats?.lo === null || stats?.lo === undefined ? null : Number(stats.lo),
       lastSeq: stats?.hi === null || stats?.hi === undefined ? null : Number(stats.hi),
