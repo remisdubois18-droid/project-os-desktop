@@ -10,7 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-type J = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type J = Record<string, any>;
 const NEW: [string, string][] = [
   ['pret.etapes', '2.0.0'], ['pret.cinq_temps', '2.0.0'], ['pret.iterations_courtes', '2.0.0'], ['pret.flux', '2.0.0'],
   ['pret.cycle_v', '2.0.0'], ['pret.services', '2.0.0'], ['pret.agilepm', '1.0.0'], ['pret.safe', '1.0.0'],

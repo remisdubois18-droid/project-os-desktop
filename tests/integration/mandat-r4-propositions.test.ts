@@ -7,7 +7,6 @@
  * point et « à confirmer » avec elle. Rien n'entre au registre sans le geste de Claire ; le compte rendu range les « à confirmer »
  * dans « Points à confirmer ». Une réponse mal formée est refusée en le disant : aucune proposition, aucune écriture.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';

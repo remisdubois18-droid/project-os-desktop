@@ -18,7 +18,6 @@ import type { FieldValues, HistoryEvent, Item, Link, LinkEnd, Project, ProjectSt
 import type { ObjectTypeDef, StateCategory, WorkflowStateDef } from '../../../core/contracts/method';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PhaseStatus } from '../../../core/contracts/entities';
-import { formatAmount } from '../../../core/finance/format';
 import { toIsoDate } from '../../../core/domain/dates';
 import { newId } from '../../../core/domain/ids';
 import { assigneeOf } from '../../../core/reminders/work';

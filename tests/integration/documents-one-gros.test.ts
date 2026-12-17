@@ -29,7 +29,7 @@
  * de la mémoire est celle de T2b (`documents-sans-borne.test.ts`, en-tête) : pic de `arrayBuffers + heapUsed` relevé
  * toutes les 10 ms et à chaque bloc écrit, mémoire résidente relevée par un fil de travail ; mêmes seuils.
  */
-import { chmodSync, closeSync, existsSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, symlinkSync, truncateSync, writeFileSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, symlinkSync, truncateSync, writeFileSync, writeSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -38,7 +38,6 @@ import vm from 'node:vm';
 import { Worker } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import type { PosError } from '../../src/core/contracts/errors';
 import * as one from '../../src/backend/modules/documents/one';

@@ -113,7 +113,7 @@ export function ReplaceDraftFile({ t, draft, runner, onReplaced }: { t: Template
   const [accepted, setAccepted] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [problems, setProblems] = useState<string[]>([]);
-  const [keeps, setKeeps] = useState<string[]>([]);
+  const [, setKeeps] = useState<string[]>([]);
 
   const reset = () => {
     setOpen(false);

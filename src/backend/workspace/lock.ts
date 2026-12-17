@@ -222,9 +222,11 @@ export class WorkspaceLock {
       }
       throw new PosError('WORKSPACE_LOCKED', 'Impossible de verrouiller l’espace.');
     } finally {
+      // Sans publication, une erreur est déjà en cours : le rangement du dossier préparé (nom unique) se fait au mieux et
+      // ne la remplace jamais (ARCH-N01, règle no-unsafe-finally : l'ancien « throw » ici masquait le refus d'origine).
       if (!published) {
-        try { unlinkSync(join(prepared, token)); } catch (e) { if (codeOf(e) !== 'ENOENT') throw e; }
-        rmdirSync(prepared);
+        try { unlinkSync(join(prepared, token)); } catch { /* déjà absent ou illisible : rmdir dira la suite */ }
+        try { rmdirSync(prepared); } catch { /* dossier préparé laissé en place : sans effet sur le verrou publié */ }
       }
     }
   }

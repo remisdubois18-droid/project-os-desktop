@@ -17,7 +17,6 @@ let app: BackendApp;
 let m: B4Montage;
 /** Documents d'origine. */
 let closedDoc: string;
-let archivedDoc: string;
 let foreignDoc: string;
 
 type Outcome = { ok: true; value: unknown } | { ok: false; code: string; message: string; details: unknown };
@@ -58,7 +57,7 @@ beforeEach(async () => {
   m = await b4Montage(app, env.root);
   const gen = (projectId: string, title: string, fields: Record<string, string>) => app.call('documents.generate', { projectId, templateId: m.templateId, title, fields });
   closedDoc = (await gen(m.closedId, SENTINELS.docTitle, { auteur: 'Alice', resume: SENTINELS.resume, niveau: 'haut', echeance: '2026-01-31' })).document.item.id;
-  archivedDoc = (await gen(m.archivedId, 'Archive doc', { auteur: 'Bob' })).document.item.id;
+  await gen(m.archivedId, 'Archive doc', { auteur: 'Bob' });
   foreignDoc = (await app.call('items.create', { projectId: m.foreignId, typeKey: 'note', title: 'Doc étranger SENTINELLE-DOC-ETRANGER', fields: { redacteur: 'Zoé' } })).id;
   await closeProject(app, m.closedId);
   await closeProject(app, m.archivedId);

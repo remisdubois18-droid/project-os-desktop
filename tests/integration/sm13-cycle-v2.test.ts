@@ -21,7 +21,6 @@ import { INJECTION, definitionV2Essai, expectNoSensitive } from '../helpers/jour
 const PHRASE = 'Cette méthode a été créée par une version plus récente de Project OS : mettez Project OS à jour pour l’importer. Rien n’a été modifié.';
 type Json = Record<string, any>;
 /** Définition d'essai : forme libre (membres neufs posés et lus sans contrainte de type) ; le contrat la juge à l'exécution. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Souple = any;
 type Refus = { code: string; message: string; details?: unknown };
 

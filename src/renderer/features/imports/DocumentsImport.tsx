@@ -110,10 +110,8 @@ export function forgetUnrecorded(projectId: string, accountId: string | undefine
 
 const RECORD_METHOD = 'imports.recordDocuments';
 const CREATE_METHOD = 'documents.importFile';
-const SCAN_METHOD = 'imports.scanDocuments';
 const NOTHING = 'Aucun document n’a été créé.';
 const RECORD_REFUSAL = `Import refusé : votre compte n’a pas la permission « Enregistrer des documents importés » sur ce projet, le lot ne pourrait pas être tracé. ${NOTHING}`;
-const VERSION_METHOD = 'documents.importVersion';
 const CREATE_REFUSAL = `Import refusé : votre compte n’a pas la permission « Importer un document » sur ce projet. ${NOTHING}`;
 const SCAN_REFUSAL = `Import refusé : le dossier n’a pas pu être relu avant l’import. ${NOTHING}`;
 const LEFT_REFUSAL = `Import non commencé : l’écran d’import a été quitté. ${NOTHING}`;

@@ -42,7 +42,7 @@ async function watch(page: Page): Promise<{ requests: string[]; errors: string[]
   return { requests, errors, violations: () => page.evaluate(() => (globalThis as unknown as { __csp: string[] }).__csp) };
 }
 
-async function checkClean(page: Page, seen: Awaited<ReturnType<typeof watch>>): Promise<void> {
+async function checkClean(_page: Page, seen: Awaited<ReturnType<typeof watch>>): Promise<void> {
   const outside = seen.requests.filter((u) => !/^(file|data|blob|devtools|chrome-extension|about):/i.test(u));
   expect(outside).toEqual([]);
   expect(await seen.violations()).toEqual([]);

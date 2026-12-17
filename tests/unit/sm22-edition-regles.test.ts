@@ -10,7 +10,7 @@ import { addRule, duplicateRule, fieldRemovalRefusal, fromFlat, newFlatCondition
 import { RULE_TEMPLATES, ruleFromTemplate } from '../../src/core/studio/rule-templates';
 import { atelier } from '../helpers/sm22-atelier';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 const DEF = atelier();
 const ok = <T extends object>(r: T | { refused: string }): T => {

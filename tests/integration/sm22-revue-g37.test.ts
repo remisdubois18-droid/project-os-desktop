@@ -4,7 +4,6 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import type { MethodDefinition } from '../../src/core/contracts/method';
 import { interpretMethod } from '../../src/core/domain/method-reader';
 import { resolveRules, deliverableObligations } from '../../src/core/domain/obligations';
 import { addRule, duplicateRule, newFlatCondition, ruleProblems, fromFlat, updateRule } from '../../src/core/studio/rule-editing';
@@ -13,7 +12,7 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 import { atelier } from '../helpers/sm22-atelier';
 
 type Json = Record<string, any>;
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 const JOUR = 86_400_000;
 const horloge = { at: Date.parse('2026-11-02T08:00:00.000Z') };

@@ -5,11 +5,11 @@
  * parcours dans une fenêtre courte. Les cases se **cliquent** puis on attend l'état (jamais `check()` ni `uncheck()` : le
  * composant se réécrit après l'écriture).
  */
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
@@ -82,7 +82,6 @@ const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-r
 const doneBox = (page: Page, ref: string, title: string) => page.getByRole('checkbox', { name: `Terminé : ${ref} — ${title}` });
 const live = (page: Page) => page.getByTestId('kanban-live');
 const columnRefs = (page: Page, columnId: string) => page.locator(`.kanban-col[data-column-id="${columnId}"] .kanban-card .ref`).allTextContents();
-const allRefs = () => '.kanban-card .ref';
 const doneRowsOf = (page: Page, projectId: string) => api<{ done: { itemId: string; doneAt: string }[] }>(page, 'board.getDone', { projectId }).then((r) => r.done);
 
 /** Tableau libre fourni : trois colonnes (« Commencer avec… »), cartes rangées dans la première. */
@@ -210,7 +209,7 @@ test('repère du tableau, rien d’autre : le tableau de bord, la page des proje
   test.setTimeout(240_000);
   const s = sandbox();
   const late = new Date(Date.now() - 5 * 86_400_000).toISOString().slice(0, 10);
-  const { app, page, projectId } = await setup(s, 'Projet en retard', 3, /Essai essai\.libre/, 'action', (p) => publishFree(p, 'essai.libre'), { echeance: late });
+  const { app, page } = await setup(s, 'Projet en retard', 3, /Essai essai\.libre/, 'action', (p) => publishFree(p, 'essai.libre'), { echeance: late });
   await shot(page, 'd3-cartes-en-retard');
   // Cartes en retard, sans étapes : la case existe, le retard aussi.
   await expect(page.locator('.kanban-card.is-overdue')).toHaveCount(3);

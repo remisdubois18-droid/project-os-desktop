@@ -28,7 +28,6 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 
 const notes = async () => (await app.call('portfolio.overview', { today: '2027-01-20' })).rules.filter((r) => r.startsWith(PREFIX));
-const denials = () => app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'`)!.n;
 
 describe('relance 1, R5 — portefeuille : éditions des points non lues dites par le service', () => {
   it('poste seul, tout est lu : aucune phrase', async () => {

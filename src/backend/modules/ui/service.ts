@@ -165,7 +165,7 @@ export class UiService {
   }
 
   async adoptTemplate(from: string): Promise<UiResults['ui.adoptTemplate']> {
-    const { team } = await this.account();
+    await this.account();
     const key = await this.writableKey();
     const docs: [string, UiDocument][] = [];
     if (from === 'personne-seule' || from === 'essentiel' || from === 'complet') {
@@ -208,7 +208,7 @@ export class UiService {
   }
 
   async listTemplates(): Promise<UiResults['ui.listTemplates']> {
-    const { team } = await this.account();
+    await this.account();
     const provided: UiTemplate[] = (['personne-seule', 'essentiel', 'complet'] as const).map((ref) => ({
       ref,
       name: ref === 'personne-seule' ? 'Personne seule' : ref === 'essentiel' ? 'Essentiel' : 'Complet',

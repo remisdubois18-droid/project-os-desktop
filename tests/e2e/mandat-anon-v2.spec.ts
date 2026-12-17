@@ -57,7 +57,7 @@ async function avancer(clockFile: string, days: number): Promise<void> {
 }
 
 function methodeRoles(): MethodDefinition {
-  const d = structuredClone(phasesMethod) as unknown as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  const d = structuredClone(phasesMethod) as unknown as Record<string, any>;
   Object.assign(d, { key: 'user.anon_v2_e2e', version: '1.0.0', name: 'Aménagement (rôles)', formatVersion: 2 });
   d.projectRoles = [
     { key: 'resp_budget', label: 'Responsable du budget' },
