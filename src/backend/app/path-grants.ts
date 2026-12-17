@@ -1,5 +1,5 @@
 /**
- * Garde des chemins hors de l'espace reçus de l'écran (constat SEC-N11, D-413 ; règle dans `core/contracts/path-access.ts`).
+ * Garde des chemins hors de l'espace reçus de l'écran (constat SEC-N11, D-425 ; règle dans `core/contracts/path-access.ts`).
  *
  * La partie locale note chaque chemin que le processus principal rend après une fenêtre du système (« Ouvrir »,
  * « Enregistrer sous », choix d'un dossier, confirmation d'un chemin tapé) : c'est un **accord** de courte durée

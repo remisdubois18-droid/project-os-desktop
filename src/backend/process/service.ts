@@ -80,7 +80,7 @@ function pathContext(app: BackendApp): PathGateContext {
 
 export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): BackendService {
   let app: BackendApp | null = null;
-  // Chemins hors de l'espace choisis dans une fenêtre du système (SEC-N11, D-413) : seule garde des appels de l'écran.
+  // Chemins hors de l'espace choisis dans une fenêtre du système (SEC-N11, D-425) : seule garde des appels de l'écran.
   let grants = new PathGrants();
   let settingsAck = 0;
   let lastMirror = '';
@@ -205,7 +205,7 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
 
   peer.handle<InvokeRequest, ApiResponse | PackedResponse>('invoke', async (r) => {
     const a = need();
-    // SEC-N11 (D-413) : un chemin hors de l'espace n'est lu ou écrit pour l'écran que s'il a été choisi par la personne.
+    // SEC-N11 (D-425) : un chemin hors de l'espace n'est lu ou écrit pour l'écran que s'il a été choisi par la personne.
     const judged = isPathGuarded(r.method) ? grants.check(r.method, r.params, pathContext(a)) : null;
     const refused = judged instanceof Promise ? await judged : judged;
     if (refused) return refused;

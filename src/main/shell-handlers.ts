@@ -132,7 +132,7 @@ const CONFIRM_PATH_TEXT: Record<PathAccess, { title: string; message: string }> 
 };
 
 /**
- * Gestionnaire de `shell.confirmPath` (SEC-N11, D-413) : un chemin hors de l'espace qui n'a pas été choisi dans une fenêtre du
+ * Gestionnaire de `shell.confirmPath` (SEC-N11, D-425) : un chemin hors de l'espace qui n'a pas été choisi dans une fenêtre du
  * système (chemin tapé, chemin gardé par un écran) n'est lu ou écrit qu'après cette confirmation, posée ICI, dans le processus
  * principal : elle tient même si l'écran est compromis. Chemin complet exigé ; le chemin montré est celui qui est rendu (forme
  * normalisée, jamais coupée). « Annuler » est le choix par défaut et celui d'Échap ; une seule confirmation à la fois (un appel
