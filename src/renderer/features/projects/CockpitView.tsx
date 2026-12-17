@@ -464,7 +464,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
             )}
           </>
         )}
-        {/* FUN-N23 (D-398) : un seul total, le même que le portefeuille et la liste des projets ; ce qui compte, au survol. */}
+        {/* FUN-N23 (D-422) : un seul total, le même que le portefeuille et la liste des projets ; ce qui compte, au survol. */}
         {cockpit.progress.length > 0 && (
           <p className="small" data-testid="avancement-total" title={progressScopeText(ctx.method.definition)}>
             {`Total : ${progressTotal(cockpit.progress).done} sur ${progressTotal(cockpit.progress).counted} terminés`}

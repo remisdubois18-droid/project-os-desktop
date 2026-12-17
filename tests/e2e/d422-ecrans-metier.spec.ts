@@ -1,5 +1,5 @@
 /**
- * D-398 (audit du 16/12/2026, lot D « écrans métier ») sur le produit assemblé, un seul parcours :
+ * D-422 (audit du 16/12/2026, lot D « écrans métier ») sur le produit assemblé, un seul parcours :
  * - UX-N11 : une action à moi à J+7 se voit dans « Mon travail » (« À venir (30 jours) », replié par défaut) ; « Tous mes éléments
  *   ouverts » les liste ; le panneau « Rappels » dit de quoi est fait son nombre ;
  * - UX-N12 : une réunion d'hier encore « Planifiée » est signalée « À clore » dans « Passées », avec « Marquer tenue » et « Annuler » ;
@@ -62,7 +62,7 @@ test('Mon travail « À venir », rappels détaillés, réunion « À clore », 
   await expect(upcoming.getByRole('button', { name: /Préparer la recette/ })).toBeHidden();
   await upcoming.locator('summary').click();
   await expect(upcoming.getByRole('button', { name: /Préparer la recette/ })).toBeVisible();
-  await shot(page, 'd398-01-a-venir');
+  await shot(page, 'd422-01-a-venir');
   await upcoming.getByRole('button', { name: /Tous mes éléments ouverts/ }).click();
   const list = page.getByRole('dialog', { name: 'Tous mes éléments ouverts' });
   await expect(list.locator('li[data-item-ref]')).toHaveCount(2);
@@ -83,7 +83,7 @@ test('Mon travail « À venir », rappels détaillés, réunion « À clore », 
   await expect(toClose).toContainText('À clore');
   await expect(toClose.getByRole('button', { name: /^Marquer tenue/ })).toBeVisible();
   await expect(toClose.getByRole('button', { name: /^Annuler/ })).toBeVisible();
-  await shot(page, 'd398-02-a-clore');
+  await shot(page, 'd422-02-a-clore');
 
   // FUN-N20 — depuis le point d'ordre du jour qui traite D-1, en Tenue.
   await page.locator('.meetings-list').getByRole('button', { name: /Comité de pilotage/ }).click();
@@ -124,6 +124,6 @@ test('Mon travail « À venir », rappels détaillés, réunion « À clore », 
   const search = page.getByRole('dialog', { name: /^Chercher dans/ });
   await search.getByRole('combobox', { name: /^Chercher dans/ }).fill('2026-DSI-014');
   await expect(search.getByRole('group', { name: 'Éléments' }).getByRole('option', { name: /Maintenance des copieurs/ })).toBeVisible();
-  await shot(page, 'd398-03-recherche-marche', { hideNotifications: true });
+  await shot(page, 'd422-03-recherche-marche', { hideNotifications: true });
   await app.close();
 });

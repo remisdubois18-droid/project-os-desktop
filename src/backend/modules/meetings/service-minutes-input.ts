@@ -290,7 +290,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
 
   /**
    * Décisions reliées à la réunion par « décision prise en réunion » (`decided_in`, décision → réunion) qui ne viennent pas d'une
-   * proposition de la réunion (FUN-N20, D-398) : celles-là sont déjà dites par leur proposition acceptée. Éléments supprimés écartés.
+   * proposition de la réunion (FUN-N20, D-422) : celles-là sont déjà dites par leur proposition acceptée. Éléments supprimés écartés.
    */
   protected decidedHereOf(c: MeetingContext, resultItems: Map<string, Item>): Item[] {
     const ids = this.s.links
@@ -354,7 +354,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
       // Mandat D-288, suites-cr : levées pendant la réunion (Q7), état du jour gardé après la version 1 (Q8).
       ...(lifts.length ? { lifts } : {}),
       ...(dayItems?.size ? { dayItems } : {}),
-      // FUN-N20 (D-398) : décisions inscrites avant la séance, enregistrées prises en séance.
+      // FUN-N20 (D-422) : décisions inscrites avant la séance, enregistrées prises en séance.
       ...(decidedHere.length ? { decidedHere } : {}),
     };
   }

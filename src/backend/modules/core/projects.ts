@@ -185,7 +185,7 @@ export class ProjectService {
         const project = toProject(r);
         const def = this.methodOf(project);
         const c = { total: 0, todo: 0, active: 0, done: 0, cancelled: 0, none: 0 };
-        // D-398 (FUN-N23) : mêmes nombres limités aux types qui comptent dans l'avancement (règle unique `progressTypeFilter`).
+        // D-422 (FUN-N23) : mêmes nombres limités aux types qui comptent dans l'avancement (règle unique `progressTypeFilter`).
         const work = { open: 0, done: 0, cancelled: 0 };
         const counted = def ? progressTypeFilter(def) : null;
         const types = new Map((def?.objectTypes ?? []).map((t) => [t.key, t]));

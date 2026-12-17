@@ -1,5 +1,5 @@
 /**
- * Réunions passées « À clore » (constat UX-N12 de l'audit du 16/12/2026, D-398) : une réunion dont la date est passée et dont l'état est
+ * Réunions passées « À clore » (constat UX-N12 de l'audit du 16/12/2026, D-422) : une réunion dont la date est passée et dont l'état est
  * encore ouvert (catégorie « à faire » ou « en cours ») porte le signal « À clore » dans la liste « Passées », et deux gestes directs :
  * « Marquer tenue » (état « terminé » du workflow) et « Annuler » (état « annulé »), par la transition ordinaire (`items.transition`,
  * mêmes conditions et même historique que depuis la fiche, comme `MarkHeldSuggestion`). Rien n'est changé d'office : seul le clic agit.

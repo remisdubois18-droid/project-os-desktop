@@ -1,11 +1,11 @@
 /**
- * D-398 (audit du 16/12/2026, lot D « écrans métier ») — règles pures et chargement de « Mon travail » sur une API simulée :
+ * D-422 (audit du 16/12/2026, lot D « écrans métier ») — règles pures et chargement de « Mon travail » sur une API simulée :
  * - UX-N11 : « À venir (30 jours) » (après la semaine de l'écran, jusqu'à aujourd'hui + 30) et « Tous mes éléments ouverts » ; détail
  *   du nombre du bouton « Rappels » ;
  * - UX-N12 : réunion passée encore ouverte = « À clore » ;
  * - FUN-N20 : point de l'ordre du jour qui traite une décision ouverte ;
  * - UX-N14 : la famille « card » de la recherche s'appelle « Éléments ».
- * Les écrans sont vérifiés en e2e (`tests/e2e/d398-ecrans-metier.spec.ts`).
+ * Les écrans sont vérifiés en e2e (`tests/e2e/d422-ecrans-metier.spec.ts`).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';

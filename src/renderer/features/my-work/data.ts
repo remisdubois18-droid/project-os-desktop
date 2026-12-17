@@ -65,7 +65,7 @@ export function myWorkEncarts(): readonly string[] {
   return [...MY_WORK_ENCARTS, MY_WORK_WEEK, MY_WORK_MILESTONES];
 }
 
-/** Fenêtre de l'encart replié « À venir » (UX-N11, D-398) : aujourd'hui + 30 jours. */
+/** Fenêtre de l'encart replié « À venir » (UX-N11, D-422) : aujourd'hui + 30 jours. */
 export const UPCOMING_DAYS = 30;
 
 /** Lectures faites par projet. */
@@ -118,7 +118,7 @@ export interface ProjectWork {
   /** À faire cette semaine : éléments ouverts à échéance entre aujourd'hui et `weekEnd` (MT-SEMAINE) ; absent = rien. */
   week?: CockpitEntry[];
   /**
-   * À venir (constat UX-N11, D-398) : éléments ouverts à échéance après la semaine de l'écran, jusqu'à `upcomingEnd` (aujourd'hui + 30
+   * À venir (constat UX-N11, D-422) : éléments ouverts à échéance après la semaine de l'écran, jusqu'à `upcomingEnd` (aujourd'hui + 30
    * jours) ; absent = rien. Montré replié sous « À faire cette semaine ».
    */
   upcoming?: CockpitEntry[];

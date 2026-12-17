@@ -63,7 +63,7 @@ export interface MinutesInput {
   dayItems?: Map<string, string> | undefined;
   /**
    * Décisions déjà inscrites, reliées à la réunion par « décision prise en réunion » (`decided_in`) sans venir d'une proposition de la
-   * réunion (constat FUN-N20, D-398 : « Enregistrer la décision prise en séance » depuis un point de l'ordre du jour). Reprises dans
+   * réunion (constat FUN-N20, D-422 : « Enregistrer la décision prise en séance » depuis un point de l'ordre du jour). Reprises dans
    * la section « validé », après les propositions acceptées. Absent : aucune.
    */
   decidedHere?: Item[] | undefined;
@@ -261,7 +261,7 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
             const facts = keyFacts(method, p.targetTypeKey, item?.fields ?? p.payload.fields);
             return `- ${item ? `${item.ref} ` : ''}[${typeLabel(p.targetTypeKey)}] ${title}${facts} — validation : ${p.decidedBy ?? '?'}${byAssistant(p) ? ` — ${ASSISTANT_MENTION}` : ''}`;
           }),
-        // FUN-N20 (D-398) : décision inscrite avant la séance et enregistrée « prise en séance ».
+        // FUN-N20 (D-422) : décision inscrite avant la séance et enregistrée « prise en séance ».
         ...[...(input.decidedHere ?? [])].sort(byRef).map((i) => decidedHereLine(method, i)),
       ].join('\n');
     case 'pending':

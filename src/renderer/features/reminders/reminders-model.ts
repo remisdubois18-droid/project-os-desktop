@@ -81,7 +81,7 @@ const BREAKDOWN_WORDS: Record<ReminderGroupKey, [string, string]> = {
 };
 
 /**
- * Détail du nombre du bouton « Rappels » (constat UX-N11, D-398) : « Le nombre 23 du bouton additionne : 3 en retard, 8 jalons, 12
+ * Détail du nombre du bouton « Rappels » (constat UX-N11, D-422) : « Le nombre 23 du bouton additionne : 3 en retard, 8 jalons, 12
  * échéances proches, dans tous vos projets actifs. » ; `null` quand il est nul. Le nombre de « Mon travail » peut différer : il ne garde
  * que ce qui concerne la personne et sépare la semaine ; la phrase le dit.
  */

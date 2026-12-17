@@ -291,7 +291,7 @@ export function ProjectsPage() {
           // (les éléments d'une copie ne portent pas d'état) ni de date invalide ; badge de réception conservé.
           const copy = isCopy(p);
           const readsEach = copy ? null : (readsEachBy.get(p.id) ?? null);
-          // D-398 (FUN-N23) : même compte que l'avancement (types de travail).
+          // D-422 (FUN-N23) : même compte que l'avancement (types de travail).
           const { open, done } = cardWorkCounts(p);
           const late = overdueByProject.get(p.id) ?? 0;
           const modified = neutralDateTime(p.updatedAt);
