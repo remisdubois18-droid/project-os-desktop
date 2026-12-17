@@ -4,6 +4,7 @@
  * - recalcul avec « Reporter après aujourd'hui le travail en retard » : la tâche commencée en retard voit sa fin reportée, et c'est dit ;
  * - « Exporter vers MS Project… » : fichier XML de projet écrit à l'emplacement choisi (fenêtre simulée), avec avancement, lien et référence ;
  * - import de ce fichier, mis à jour comme dans Microsoft Project (60 %), dans un nouveau projet : case « Reprendre l'avancement et la référence »
+ *   (D-424 : et case « Recréer les liens entre les tâches », bilan des liens dans l'aperçu et après l'import)
  *   cochée d'office, avancement montré dans l'aperçu, avancement écrit et référence enregistrée.
  * Dates passées fixes (octobre 2025, lundi à vendredi ; lundi 13 et 20).
  */
@@ -118,6 +119,8 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   await expect(page.getByRole('heading', { name: '2. Correspondances' })).toBeVisible();
   await expect(page.getByTestId('imports-keep-progress')).toBeChecked();
   await expect(page.getByTestId('imports-keep-hierarchy')).toBeChecked();
+  // D-424 (DATA-N08) : les liens du fichier sont recréés par défaut.
+  await expect(page.getByTestId('imports-keep-links')).toBeChecked();
   await page.getByLabel('Destination de la colonne « Nom »').selectOption('title');
   await page.getByLabel('Destination de la colonne « Début »').selectOption('field:debut');
   await page.getByLabel('Destination de la colonne « Fin »').selectOption('field:echeance');
@@ -125,14 +128,21 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   await expect(page.getByRole('heading', { name: '3. Aperçu (rien n’est encore enregistré)' })).toBeVisible();
   await expect(page.locator('tr[data-line="1"] [data-imports="avancement"]')).toHaveText('avancement : 60 %, début réel 2025-10-13');
   await expect(page.getByTestId('imports-reference-rows')).toContainText('Les dates de référence de 2 tâches seront enregistrées comme nouvelle référence du projet');
+  await expect(page.getByTestId('imports-links-summary')).toHaveText('1 lien sera créé, 0 ignoré.');
   await shot(page, 'd337-03-import-apercu');
   await page.getByRole('button', { name: 'Importer 2 lignes' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créés');
+  await expect(page.getByTestId('imports-links-summary')).toHaveText('1 lien créé, 0 ignoré.');
 
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const suivi = projects.find((p) => p.name === 'Migration (suivi)')!;
   const items = await api<ItemLite[]>(page, 'items.list', { projectId: suivi.id });
   expect(items.find((i) => i.title === 'Inventorier')).toMatchObject({ percentComplete: 60, actualStart: '2025-10-13' });
+  // D-424 : le lien « Migrer dépend d'Inventorier » est revenu avec l'import.
+  const links = await api<{ fromId: string; toId: string; dependencyType?: string }[]>(page, 'links.list', { projectId: suivi.id, kind: 'depends_on' });
+  expect(links).toHaveLength(1);
+  expect(links[0]).toMatchObject({ fromId: items.find((i) => i.title === 'Migrer')!.id, toId: items.find((i) => i.title === 'Inventorier')!.id });
+  expect(links[0]!.dependencyType).toBeUndefined();
   const refs = await api<{ label: string }[]>(page, 'baselines.list', { projectId: suivi.id });
   expect(refs.map((r) => r.label)).toEqual(['Référence reprise de migration-suivi.xml']);
   await app.close();
