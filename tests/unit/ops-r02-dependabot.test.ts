@@ -1,7 +1,7 @@
 /**
  * OPS-R02 (audit du 2026-12-17, chantier F4, D-387) : les demandes de Dependabot doivent pouvoir passer au vert sans
- * retouche d'essai. Electron reste hors de Dependabot (sa montée exige une nouvelle publication des sources) et les
- * composants sont répartis en trois demandes pour qu'une montée bloquante n'arrête pas les autres.
+ * retouche d'essai. Electron a sa propre demande, rouge par construction (sa montée exige une nouvelle publication des
+ * sources) mais jamais masquée ; les autres composants sont répartis pour qu'une montée bloquante n'arrête pas le reste.
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,13 +11,15 @@ const config = readFileSync('.github/dependabot.yml', 'utf8');
 const npm = config.slice(config.indexOf('package-ecosystem: npm'), config.indexOf('package-ecosystem: github-actions'));
 
 describe('Dependabot (OPS-R02)', () => {
-  it('npm : Electron exclu, sauts majeurs exclus, trois groupes dont un dernier qui prend tout le reste', () => {
-    expect(npm).toMatch(/ignore:\n(?:.*\n)*? {6}- dependency-name: electron\n/);
+  it('npm : Electron seul dans sa demande (alerte jamais masquée), sauts majeurs exclus, un dernier groupe qui prend tout le reste', () => {
+    // Une règle « ignore » vaudrait aussi pour les alertes de sécurité : Electron n'y figure jamais.
+    expect(npm).not.toMatch(/dependency-name: electron/);
     expect(npm).toContain('update-types: ["version-update:semver-major"]');
     const groups = [...npm.matchAll(/^ {6}([a-z-]+):\n {8}patterns: \[(.*)\]$/gm)].map((m) => [m[1], m[2]]);
-    expect(groups.map(([g]) => g)).toEqual(['outils', 'interface', 'autres']);
+    expect(groups.map(([g]) => g)).toEqual(['electron', 'outils', 'interface', 'autres']);
+    expect(groups[0]?.[1]).toBe('"electron"');
     expect(groups.at(-1)?.[1]).toBe('"*"');
-    expect(npm).toMatch(/open-pull-requests-limit: 3\n/);
+    expect(npm).toMatch(/open-pull-requests-limit: 4\n/);
   });
 
   it('aucun essai unitaire ne recopie la version exacte d’un composant surveillé', () => {

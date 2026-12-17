@@ -8,11 +8,12 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { sanitizeTechEvent, TECH_LOG_FIELDS, watchUncaught } from '../../src/backend/app/tech-log';
-import { startMainTechLog, type CrashLogApp } from '../../src/main/crash-log';
+import { configureTechLog, sanitizeTechEvent, TECH_LOG_FIELDS, watchUncaught } from '../../src/backend/app/tech-log';
+import { KNOWN_SERVICES, startMainTechLog, type CrashLogApp } from '../../src/main/crash-log';
 
 const dirs: string[] = [];
 afterEach(() => {
+  configureTechLog(null);
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 const lines = (dir: string) => readFileSync(join(dir, 'tech-log.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
@@ -46,16 +47,21 @@ describe('journal technique utile au dépannage (OPS-N02)', () => {
     dirs.push(dir);
     const app = new EventEmitter();
     const proc = new EventEmitter();
-    startMainTechLog(app as unknown as CrashLogApp, { dir, version: '0.9.1', build: 'aae33901', proc: proc as never });
+    configureTechLog(dir);
+    startMainTechLog(app as unknown as CrashLogApp, { version: '0.9.1', build: 'aae33901', proc: proc as never });
     app.emit('render-process-gone', {}, {}, { reason: 'oom', exitCode: -536870904 });
-    app.emit('child-process-gone', {}, { type: 'Utility', reason: 'crashed', exitCode: 3 });
+    app.emit('child-process-gone', {}, { type: 'Utility', name: 'Project OS — partie locale', reason: 'crashed', exitCode: 3 });
+    app.emit('child-process-gone', {}, { type: 'Utility', name: 'Lecture des PDF', reason: 'killed', exitCode: 1 });
+    app.emit('child-process-gone', {}, { type: 'Utility', name: 'C:\\Users\\Jeanne', reason: 'crashed', exitCode: 2 });
     app.emit('child-process-gone', {}, { type: 'Utility', reason: 'clean-exit', exitCode: 0 });
     proc.emit('uncaughtExceptionMonitor', Object.assign(new Error('x'), { code: 'EPERM' }), 'uncaughtException');
     const rows = lines(dir).map(({ at: _at, ...r }) => r);
     expect(rows).toEqual([
       { code: 'APP_STARTED', process: 'main', version: '0.9.1', build: 'aae33901' },
       { code: 'PROCESS_GONE', process: 'renderer', reason: 'oom', exitCode: -536870904 },
-      { code: 'PROCESS_GONE', process: 'Utility', reason: 'crashed', exitCode: 3 },
+      { code: 'PROCESS_GONE', process: 'backend', reason: 'crashed', exitCode: 3 },
+      { code: 'PROCESS_GONE', process: 'pdf', reason: 'killed', exitCode: 1 },
+      { code: 'PROCESS_GONE', process: 'Utility', reason: 'crashed', exitCode: 2 },
       { code: 'UNCAUGHT_EXCEPTION', systemCode: 'EPERM' },
     ]);
   });
@@ -63,6 +69,15 @@ describe('journal technique utile au dépannage (OPS-N02)', () => {
   it('la partie locale écrit son démarrage et surveille ses erreurs non rattrapées', () => {
     const service = readFileSync('src/backend/process/service.ts', 'utf8');
     expect(service).toMatch(/configureTechLog\(init\.techLogDir\);\n\s+\/\/ OPS-N02[^\n]*\n\s+logTech\(\{ code: 'APP_STARTED', process: 'backend', version: init\.appVersion, build: init\.appBuild\?\.commit \}\);\n\s+watchUncaught\(logTech\);/);
-    expect(readFileSync('src/main/main.ts', 'utf8')).toContain("startMainTechLog(app, { dir: join(app.getPath('userData'), 'logs')");
+    // Processus principal : journal branché puis démarrage écrit, une seule ligne de démarrage.
+    expect(readFileSync('src/main/main.ts', 'utf8')).toMatch(/configureTechLog\(join\(app\.getPath\('userData'\), 'logs'\)\);\n(?:\s*\/\/[^\n]*\n)*\s+startMainTechLog\(app, \{/);
+    expect(readFileSync('src/main/main.ts', 'utf8')).not.toContain('STATION_START');
+  });
+
+  it('noms de services connus : ceux que l’application donne réellement à ses processus', () => {
+    expect(readFileSync('src/main/backend-host.ts', 'utf8')).toContain(`BACKEND_SERVICE_NAME = '${Object.keys(KNOWN_SERVICES)[0]}'`);
+    const sources = ['src/backend/modules/providers/localEngine.ts', 'src/backend/modules/documents/xlsb.ts', 'src/backend/util/pdf-text.ts', 'src/backend/util/one-wasm-host.ts'].map((f) => readFileSync(f, 'utf8')).join('\n');
+    for (const name of Object.keys(KNOWN_SERVICES).slice(1)) expect(sources).toContain(`serviceName: '${name}'`);
+    for (const code of Object.values(KNOWN_SERVICES)) expect(sanitizeTechEvent({ code: 'X_Y', process: code })?.process).toBe(code);
   });
 });

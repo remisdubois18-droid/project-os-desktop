@@ -7,11 +7,11 @@
 # Une demande de Dependabot se relit et se fusionne comme une autre : la vérification automatique doit être verte.
 # OPS-R02 (audit du 2026-12-17) : les essais lisent les versions dans package.json et package-lock.json au lieu de les
 # recopier ; une montée corrective passe donc sans retouche tant que la version reste exacte et la licence permise.
-# Trois demandes au plus par semaine (outils de construction et d'essai, interface, autres), pour qu'une montée qui
-# bloque n'arrête pas les autres. Electron n'est jamais proposé ici : sa montée exige de relever les correctifs FFmpeg
-# (scripts/prepare-sources-tierces.mjs), de mettre l'adresse des sources dans resources/LOGICIELS-LIBRES.txt, puis une
-# nouvelle publication des sources (flux « Sources des logiciels libres ») ; elle se fait à la main (docs/STATUS.md,
-# « Moteur »).
+# Quatre demandes au plus par semaine (Electron, outils de construction et d'essai, interface, autres), pour qu'une
+# montée qui bloque n'arrête pas les autres. La demande Electron est seule et ROUGE par construction (essais d361 et
+# d382) : elle sert d'alerte, y compris de sécurité ; sa montée se fait à la main (correctifs FFmpeg relevés dans
+# scripts/prepare-sources-tierces.mjs, adresse des sources dans resources/LOGICIELS-LIBRES.txt, nouvelle publication
+# par le flux « Sources des logiciels libres » ; docs/STATUS.md, « Moteur »), puis la demande se ferme d'elle-même.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -21,14 +21,15 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Paris
-    open-pull-requests-limit: 3
+    open-pull-requests-limit: 4
     versioning-strategy: increase
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
-      - dependency-name: electron
     groups:
       # Un paquet va dans le premier groupe dont un motif le désigne.
+      electron:
+        patterns: ["electron"]
       outils:
         patterns: ["@playwright/*", "vitest", "vite", "@vitejs/*", "typescript", "esbuild", "@types/*", "electron-builder", "axe-core"]
       interface:
