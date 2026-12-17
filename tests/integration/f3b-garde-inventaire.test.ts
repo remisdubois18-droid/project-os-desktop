@@ -242,6 +242,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'providers.deleteAnswer',
   'recordings.setNotice',
   'recordings.setRetention',
+  'recordings.setupRetention',
   'recordings.setAutoRetention',
   'recordings.applyRetention',
   'recordings.recordConsent',

@@ -141,6 +141,8 @@ describe('t10 — données forgées (choix 12) : jamais une exception', () => {
     const { app, alpha, beta, plan, autre } = await monde();
     const db = app.requireSession().db;
     const mauvais = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Fiche cassée déménagement' });
+    // Outil extérieur : il retire d'abord la garde JSON posée à la création de l'espace (D-397).
+    db.run('DROP TRIGGER IF EXISTS items_json_guard_update');
     db.run('UPDATE items SET fields = ? WHERE id = ?', 'ceci n est pas du json', mauvais.id);
     const inconnu = await app.call('items.create', { projectId: alpha.id, typeKey: 'action', title: 'Type inconnu déménagement' });
     db.run("UPDATE items SET type_key = 'inexistant' WHERE id = ?", inconnu.id);
