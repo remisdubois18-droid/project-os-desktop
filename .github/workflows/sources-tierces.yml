@@ -84,13 +84,19 @@ jobs:
           node scripts/publier-sources-tierces.mjs notes > "$RUNNER_TEMP/notes.md"
           cd "$RUNNER_TEMP/publication"
           if [ "$ETAT" = absente ]; then
-            # Jamais marquée « dernière version » : ce n'est pas une version de l'application.
-            gh release create "$TAG" --target "$GITHUB_SHA" --title "Sources des logiciels libres livrés ($TAG)" --notes-file "$RUNNER_TEMP/notes.md" --latest=false ./*
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Sources des logiciels libres livrés ($TAG)" --notes-file "$RUNNER_TEMP/notes.md" --prerelease --latest=false ./*
           else
             gh release upload "$TAG" --clobber ./*
           fi
-          # Un envoi interrompu laisse un brouillon : le rendre public une fois tous les fichiers en place.
-          gh release edit "$TAG" --draft=false --latest=false
+      # À chaque passage, même sur une publication déjà complète : visible (un envoi interrompu laisse un brouillon) et
+      # marquée « préversion », car GitHub donne sinon pour « dernière version » la seule publication du dépôt, et
+      # releases/latest est l'adresse des mises à jour de l'application (docs/exploitation/MISES_A_JOUR.md).
+      - name: Réglage et contrôle de la publication
+        env:
+          TAG: ${{ steps.attendu.outputs.tag }}
+        run: |
+          gh release edit "$TAG" --draft=false --prerelease --latest=false
+          test "$(gh release view "$TAG" --json isPrerelease --jq .isPrerelease)" = true
           gh release view "$TAG" --json isDraft,assets --jq 'if .isDraft then "BROUILLON" else (.assets[] | select(.state == "uploaded") | .name) end' | sort > "$RUNNER_TEMP/publies.txt"
           diff "$RUNNER_TEMP/attendus.txt" "$RUNNER_TEMP/publies.txt"
           echo "Sources publiées : https://github.com/$GH_REPO/releases/tag/$TAG"
