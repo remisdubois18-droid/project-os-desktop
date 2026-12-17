@@ -39,6 +39,13 @@ Excel, PowerPoint, texte…) :
 2. **Ajouter**. Le fichier est **copié dans l’espace** ; l’original n’est pas modifié. Le document devient la version 1 ;
    il est sélectionné dans la liste et **Voir** l’affiche dans l’application.
 
+- **Chemin tapé ou collé.** Un fichier choisi par **Parcourir…** est ajouté directement. Un chemin tapé ou collé dans le
+  champ, hors de l’espace, fait d’abord apparaître une fenêtre du système « Autoriser Project OS à lire ce fichier ? »
+  avec le chemin complet : **Autoriser** l’ajoute, **Annuler** (choix proposé par défaut) ne lit rien. La même fenêtre
+  apparaît partout où un chemin hors de l’espace est tapé (sauvegarde, export, import, extension…), une fois par
+  emplacement et par session.
+- Un **lien** (raccourci symbolique vers un autre fichier) n’est pas ajouté : l’écran le dit, choisissez le fichier
+  lui-même.
 - Un **programme ou un script** (`.exe`, `.bat`, `.lnk`, `.js`…) n’est ni ajouté ni ouvert par l’application, même sous un nom trompeur (`facture.pdf.exe`) : pour le consulter, retrouvez-le dans son dossier.
 - Il n’y a pas de limite de taille d’un document ; au-delà de ce que l’outil de lecture sait lire, le fichier est gardé en
   entier mais son texte n’est pas cherchable (la note de version le dit).
