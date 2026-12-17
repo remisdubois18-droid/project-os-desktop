@@ -1000,6 +1000,23 @@ export class ScheduleRunner {
     };
   }
 
+  /**
+   * Programmation de l'espace ouvert pour dire quelles sauvegardes gardent un élément effacé (D-412) : réglage, programmation
+   * en marche sur ce poste (état « prête ») et heure du poste. Lecture seule.
+   */
+  async scheduleForCopies(): Promise<{ entry: ScheduleEntry | null; running: boolean; now: Date; session: WorkspaceSession }> {
+    try {
+      const ev = await this.evaluate();
+      return { entry: ev.status === 'newer' || ev.status === 'unreadable' ? null : ev.entry, running: ev.status === 'ready', now: this.now(), session: ev.session };
+    } catch (e) {
+      if (isVaultLockedError(e)) throw e;
+      // État du coffre ou du compte illisible : le réglage seul, sans promettre de date de remplacement.
+      const session = this.ctx.requireSession();
+      const read = this.store().get(session.info.id, session.info.createdAt);
+      return { entry: read.newer || read.unreadable ? null : read.entry, running: false, now: this.now(), session };
+    }
+  }
+
   /** Réponse au rappel sans programmation (D-371) : « Plus tard » (proposition) ou report de 30 jours (bandeau), sur ce poste. */
   answerReminder(answer: 'later' | 'snooze'): BackupFreshness {
     const session = this.ctx.requireSession();

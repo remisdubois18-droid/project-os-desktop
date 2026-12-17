@@ -123,11 +123,14 @@ export function TrashedProjects({
   canRestore,
   announce,
   focusTitle,
+  onErased,
 }: {
   projects: readonly ProjectSummary[];
   canRestore: (projectId: string) => boolean;
   announce: (message: string) => void;
   focusTitle: () => void;
+  /** D-412 (SEC-N15) : instant de l'effacement définitif, pour que la page dise quelles sauvegardes en gardent une copie. */
+  onErased?: (at: string) => void;
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -167,6 +170,7 @@ export function TrashedProjects({
           onClose={() => setPurging(null)}
           onDone={() => {
             announce(projectPurgedMessage(purging.name));
+            onErased?.(new Date().toISOString());
             setPurging(null);
             window.setTimeout(focusTitle, 200);
           }}
