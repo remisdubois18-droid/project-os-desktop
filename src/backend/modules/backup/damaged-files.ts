@@ -263,6 +263,12 @@ export function declareFileLost(session: WorkspaceSession, path: string): { decl
       { path },
     );
   }
+  // Liste relevée plus tôt : la pièce a pu être remise à sa place entre-temps. Conforme : retirée de la liste, rien n'est déclaré.
+  const directory = session.info.directory;
+  if (entries.every((e) => checkFileOnDisk(directory, e) === null)) {
+    setDamagedFiles(db, damagedFilesOf(db).filter((p) => p.path !== expected.path));
+    throw new PosError('CONFLICT', `La pièce « ${label.title} » est de nouveau à sa place et conforme : elle n’a pas été déclarée perdue et sort de la liste.`, { path, recovered: true });
+  }
   const at = new Date(session.now()).toISOString();
   session.tx(() => {
     for (const e of entries) writeDeclaredLost(db, { table: e.table, path: e.path, sha256: e.sha256, size: e.size, declaredAt: at });
