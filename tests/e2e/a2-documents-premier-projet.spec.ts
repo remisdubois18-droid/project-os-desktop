@@ -14,7 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 import { absenceDeConvertisseurImpossible, OFFICE_DU_POSTE } from './helpers/office-poste';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -71,7 +71,7 @@ async function firstProject(page: Page, s: Sandbox): Promise<void> {
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace seul');
   // « Nouveau projet » par l'assistant réel : la méthode simple est présélectionnée, on continue sans la changer.
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await expect(page.getByRole('radio', { name: /Méthode simple/ })).toBeChecked();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Premier projet');
@@ -243,7 +243,7 @@ test('méthode vierge : onglet et ajout de fichier, mais pas de carte « modèle
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode vierge/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet minimal');
@@ -377,7 +377,7 @@ test('projet resté en 1.3.0 : pas d’onglet « Documents » ; la migration de 
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet ancien');

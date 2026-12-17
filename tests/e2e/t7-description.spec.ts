@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -32,7 +33,7 @@ async function setup(s: Sandbox, name: string) {
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(name);
@@ -59,7 +60,7 @@ test('description mise en forme : marques, rendu, balise écrite telle quelle, p
   const area = dialog.locator('#item-f-description');
   await expect(dialog.getByRole('toolbar', { name: 'Mise en forme de la description' })).toBeVisible();
   // EDITEUR (D-258) : la fiche s'ouvre sur l'éditeur riche ; la zone de texte de T7c est derrière ce bouton.
-  await dialog.getByRole('button', { name: 'Modifier le texte avec ses marques' }).click();
+  await dialog.getByRole('button', { name: 'Modifier avec les signes de mise en forme' }).click();
 
   // La barre pose des marques de texte autour de la sélection.
   await area.fill('mot');
@@ -113,7 +114,7 @@ test('description mise en forme : marques, rendu, balise écrite telle quelle, p
   await ongletProjet(page, 'Kanban');
   await expect(card(page, 'A-1').locator('[data-count="description"]')).toContainText('Description');
   await card(page, 'A-1').locator('.kanban-card-open').click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Modifier le texte avec ses marques' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Modifier avec les signes de mise en forme' }).click();
   await expect(page.getByRole('dialog').locator('#item-f-description')).toHaveValue(TEXT);
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
   await app.close();
@@ -125,7 +126,7 @@ test('description : barre et bascule au clavier seul', async () => {
   await card(page, 'A-1').locator('.kanban-card-open').click();
   const dialog = page.getByRole('dialog');
   const area = dialog.locator('#item-f-description');
-  await dialog.getByRole('button', { name: 'Modifier le texte avec ses marques' }).click();
+  await dialog.getByRole('button', { name: 'Modifier avec les signes de mise en forme' }).click();
   await area.fill('texte');
   await area.press('Control+a');
   await area.press('Shift+Tab'); // sort de la zone vers le contrôle précédent : la barre est atteignable au Tab

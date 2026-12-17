@@ -24,6 +24,7 @@
  * déjà posé (trace) : aucun bouton, la phrase le dit ; il refuse aussi le report au budget de la même demande (relecture, R-B). Seul « Confirmer l’effet »
  * écrit ; un seul « Annuler », aussitôt après le geste, comme le report. L'écran n'appelle jamais `finance.budget` (D-267).
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useRef, useState, type ReactNode } from 'react';
 import { budgetLineParams, budgetReportAmount, budgetVariances, missingAsked, savingAmount, type BudgetDecision, type BudgetRefusal } from '../../../core/changes/report-budget';
 import type { ChangeRow } from '../../../core/changes/impacts';
@@ -447,7 +448,9 @@ export function BudgetReportSection({ ctx, rows }: { ctx: ProjectContext; rows: 
   return (
     <section className="card" aria-labelledby="changes-budget-title" data-changes="budget">
       <h2 id="changes-budget-title">Report au budget</h2>
-      <p className="small muted">{BUDGET_RULE_NOTE}</p>
+      <MoreHelp lead="Une demande approuvée qui coûte plus peut créer une ligne budgétaire.">
+        <p>{BUDGET_RULE_NOTE}</p>
+      </MoreHelp>
       {blocked && (
         <p className="small muted" role="note" data-changes="budget-bloque">
           {blocked}

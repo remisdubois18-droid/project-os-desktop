@@ -14,6 +14,7 @@ import { writeDocx } from '../fixtures/documents/docx-builder';
 import { noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -60,7 +61,7 @@ test('document reçu : avis avant d’ouvrir un contenu actif ; type non ouvrabl
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Reçus');
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode de test documentaire/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet reçus');

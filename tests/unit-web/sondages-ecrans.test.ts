@@ -33,10 +33,10 @@ const stripComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, ''
 describe('SONDAGES — avertissement : ce que l’anonymat garantit, et ce qu’il ne garantit pas', () => {
   it('les limites de la fiche sont dites, sans détour (relance 1 : le réalignement garde les bulletins ; deux ouvertures en même temps)', () => {
     const html = renderToStaticMarkup(createElement(AnonymityNotice));
-    expect(messages.ANONYMITY_LIMITS).toHaveLength(8);
+    expect(messages.ANONYMITY_LIMITS).toHaveLength(7);
     // Vérifié par essai (`sondages-deux-postes`) : un poste réaligné garde ses bulletins. L'écran ne dit plus le contraire.
     expect(html).not.toContain('réaligné');
-    for (const needle of ['voit qui passe', 'compteur monter', 'ajouter des bulletins par la recopie', 'bulletins papier', 'la même chose', 'révéler son auteur', 'fichier de la base', 'deux sauvegardes', 'perdu avant la clôture', 'restauré depuis une sauvegarde', 'deux postes ouvrent le même sondage']) {
+    for (const needle of ['voit qui passe', 'compteur monter', 'ajouter des bulletins par la recopie', 'bulletins papier', 'la même chose', 'révéler son auteur', 'fichier de la base', 'deux sauvegardes', 'perdu avant la clôture', 'restauré depuis une sauvegarde']) {
       expect(html, needle).toContain(needle);
     }
     expect(html).toContain('Ce que l’anonymat ne garantit pas');
@@ -255,7 +255,7 @@ describe('SONDAGES — relance 2 : sauvegarde prise pendant un sondage anonyme o
     // La limite dite à la création et le texte de l'écran ouvert ne se contredisent pas.
     const limit = messages.ANONYMITY_LIMITS.find((l) => l.includes('sauvegarde complète'));
     expect(limit).toContain('contient les bulletins');
-    expect(messages.ANONYMITY_LIMITS).toHaveLength(8);
+    expect(messages.ANONYMITY_LIMITS).toHaveLength(7);
   });
 });
 

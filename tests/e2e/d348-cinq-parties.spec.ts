@@ -8,9 +8,9 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox, shot } from './app';
+import { launch, sandbox, shot, optionsCreation } from './app';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
-import { partie, rubrique } from './helpers/espaces';
+import { partie, rubrique, nouveauProjet } from './helpers/espaces';
 
 const parties = (page: Page) => page.getByRole('navigation', { name: 'Parties de l’application' });
 const menuPartie = (page: Page) => page.locator('[data-space-menu]');
@@ -23,19 +23,19 @@ const MENUS: Record<'Ma journée' | 'Portefeuille' | 'Studio' | 'Paramètres', s
   Portefeuille: ['Projets', 'Demandes', 'Portefeuille', 'Registre des décisions', 'Liste des personnes', 'Réunions', 'Enregistrements'],
   Studio: ['Méthodes', 'Modèles de documents'],
   Paramètres: [
+    'Sauvegarde et restauration',
+    'Apparence',
+    'Mes jours de travail',
+    'Coffre à mots de passe',
+    'Mises à jour',
     'Services d’IA',
     'Connecteurs',
-    'Extensions',
     'Import',
+    'Extensions',
+    'Partage de projets',
     'Dossier des documents',
     'Dossiers à autoriser',
     'Types de fichiers lus',
-    'Partage de projets',
-    'Apparence',
-    'Mes jours de travail',
-    'Sauvegarde et restauration',
-    'Mises à jour',
-    'Coffre à mots de passe',
     'Journal',
   ],
 };
@@ -46,7 +46,10 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
   let { app, page } = await launch(s, { depliages: false });
 
   // Accueil : « Autres façons de commencer » est fermé, avec sa ligne d'explication ; ouvert au clic.
-  const accueil = page.locator('details.welcome-more');
+  // S1 (D-431) : elles sont rangées sous « J’ai déjà un espace ou une sauvegarde », replié lui aussi.
+  await expect(page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeHidden();
+  await page.getByText('J’ai déjà un espace ou une sauvegarde').click();
+  const accueil = page.locator('details[data-welcome-actions]');
   await expect(page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeVisible();
   await expect(accueil).not.toHaveAttribute('open', /.*/);
   await expect(accueil.locator('.welcome-more-hint')).toBeVisible();
@@ -54,6 +57,7 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
   await expect(accueil).toHaveAttribute('open', '');
 
   await page.getByLabel('Nom de l’espace').fill('Cinq parties');
+  await optionsCreation(page);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'CinqParties'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
@@ -92,7 +96,7 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
   // Création depuis « Tous les projets » (portefeuille) : le projet s'ouvre dans « Projet », avec son menu.
   await page.getByRole('button', { name: 'Tous les projets' }).click();
   await expect(partieOuverte(page)).toHaveText('Portefeuille');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   const assistant = page.getByRole('dialog', { name: /Nouveau projet/ });
   await assistant.getByRole('button', { name: 'Continuer' }).click();
   await assistant.getByLabel('Nom du projet').fill('Refonte du portail');

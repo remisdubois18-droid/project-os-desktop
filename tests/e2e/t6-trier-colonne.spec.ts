@@ -9,7 +9,7 @@ import { launch, sandbox, shot } from './app';
 import { dragCardToPosition } from './helpers/kanban';
 import { api, col, colId, colMenu, live, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 /** Titres des cartes affichées d'une colonne, de haut en bas. */
 const titles = (page: Page, columnId: string) => col(page, columnId).locator('.kanban-card .kanban-card-title').allTextContents();
@@ -155,7 +155,7 @@ test('leçon 6 : changer de projet remet à zéro la fenêtre « Trier » et le 
   await expect(bar(page)).toBeVisible();
   // Un autre projet, puis retour : plus de message. Une fenêtre ouverte ne survit pas non plus.
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Trier deux');

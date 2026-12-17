@@ -374,14 +374,15 @@ export abstract class DocumentVersions extends DocumentRendering {
     else {
       fileSize(sourcePath);
       const temp = newTemp();
-      const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé');
+      // SEC-N11 (D-425) : hors des racines aussi, la source n'est jamais lue à travers un lien (refusée plus tôt par le gestionnaire).
+      const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé', { noFollow: true });
       if (typeof copied !== 'object') throw notRead();
       staged = { path: temp, ...copied };
     }
     try {
-      // Sous une racine, le texte de recherche est tiré de la copie écrite, jamais d'une relecture du chemin choisi (même forme que
-      // le relevé d'une copie de travail, `prepareReleve`).
-      const text = converted?.text ?? (controlled !== null ? this.textOf(staged.path, sourcePath) : this.textOf(sourcePath));
+      // Le texte de recherche est tiré de la copie écrite, jamais d'une relecture du chemin choisi (même forme que le relevé
+      // d'une copie de travail, `prepareReleve`) ; hors des racines aussi depuis SEC-N11 (D-425).
+      const text = converted?.text ?? this.textOf(staged.path, sourcePath);
       return { content: staged, text, note: converted ? converted.note : capacityNote(sourcePath, staged.size) };
     } catch (e) {
       removeTemp(staged.path);
@@ -600,7 +601,7 @@ export abstract class DocumentVersions extends DocumentRendering {
    */
   protected stageOriginal(source: string): KeptOriginal {
     const temp = join(this.absWrite('files/documents'), `.original-${randomUUID()}${TEMP_SUFFIX}`);
-    const copied = copyToNewFile(source, temp, 'le document n’a pas été importé');
+    const copied = copyToNewFile(source, temp, 'le document n’a pas été importé', { noFollow: true });
     if (typeof copied !== 'object') throw new PosError('NOT_FOUND', 'Le fichier d’origine est introuvable ou illisible : rien n’a été importé.', { path: source });
     return { path: temp, ...copied, fileName: basename(source) };
   }

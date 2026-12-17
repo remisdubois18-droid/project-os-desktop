@@ -12,7 +12,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/co
 import { maxSemver } from '../../../core/domain/semver';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { runInWorkDirectory } from '../../util/files';
-import { openNoFollowSync, READ_NONBLOCK, readBoundedFd, readBoundedFile } from '../../util/bounded-file';
+import { openNoFollowSync, READ_NONBLOCK, readBoundedFd, readBoundedFile, refuseSymbolicLink } from '../../util/bounded-file';
 import { isPlacePart, samePlace, walkPlaceSync } from '../../util/place';
 import { mountLabelOf, mountPermitted } from '../../workspace/mount-port';
 import { parseJson } from '../../util/json';
@@ -483,6 +483,15 @@ export abstract class DocumentServiceBase {
       if (this.stageChosenImport(sourcePath, () => copy, true) === null) throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.', { path: sourcePath });
       return task(copy);
     }, 'import');
+  }
+
+  /**
+   * Source choisie hors des racines de l'espace dont le dernier élément est un lien symbolique : refusée avant toute lecture,
+   * conversion ou inspection (SEC-N11, D-425 ; remplace, pour le fichier lui-même, la règle « hors des racines, le chemin choisi
+   * est suivi » du point 17 (d) de D-234). Sous une racine, rien ne change : la marche contrôlée la refuse avec ses propres textes.
+   */
+  refuseLinkElsewhere(sourcePath: string): void {
+    if (!this.isUnderWorkspaceRoots(sourcePath)) refuseSymbolicLink(sourcePath);
   }
 
   /** Racines de l'espace : celle des documents (dossier réglé ou `files/documents`) et le dossier de l'espace lui-même. */

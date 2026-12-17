@@ -16,7 +16,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { withRecommendedProcurement } from '../../src/core/procurement/recommended';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -71,7 +71,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await sevenDays(page);
   await publishMethod(page);
 
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode de test marchés/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet achats');

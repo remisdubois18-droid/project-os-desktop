@@ -9,6 +9,7 @@
  * ressources ; son alerte « au-delà de l'enveloppe » (`resources.alerts`, écrite par le serveur à l'état « montré » seulement)
  * est lue ici et nulle part ailleurs — ni au bloc « Alertes » de l'onglet, ni aux alertes de prévision.
  */
+import { HowComputed } from '../../components/MoreHelp';
 import type { BudgetSummary } from '../../../core/contracts/api/finance';
 import { OutlookAmount } from './BudgetOutlookSection';
 
@@ -38,7 +39,7 @@ export function BudgetOutlookResources({ summary }: { summary: BudgetSummary }) 
         {kpis.length === 0 ? (
           <>
             <p data-finance="cout-ressources-message">{r.message}</p>
-            <p className="small muted finance-how">{r.explanations.find((e) => e.key === 'resources_cost')?.text}</p>
+            <HowComputed>{r.explanations.find((e) => e.key === 'resources_cost')?.text}</HowComputed>
           </>
         ) : (
           <div className="finance-kpis">
@@ -48,7 +49,7 @@ export function BudgetOutlookResources({ summary }: { summary: BudgetSummary }) 
                 <p className="finance-kpi-value">
                   <OutlookAmount value={k.value} currency={summary.currency} />
                 </p>
-                <p className="small muted finance-how">{k.text}</p>
+                <HowComputed>{k.text}</HowComputed>
               </section>
             ))}
           </div>

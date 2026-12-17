@@ -37,6 +37,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [inMeeting, setInMeeting] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const sources = useMemo(() => decisionSources(register.entries), [register.entries]);
   const names = useMemo(() => new Map(register.projects.map((p) => [p.id, p.name])), [register.projects]);
   const shown = useMemo(
@@ -65,10 +66,17 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
 
   return (
     <div className="decision-register">
+      {/* Audit de simplicité (S4, D-450) : sans décision, ni recherche ni filtres ; ensuite, la recherche seule, les filtres repliés sous « Filtrer ». */}
+      {register.entries.length === 0 ? (
+        actions && <div className="decision-register-actions">{actions}</div>
+      ) : (
       <div className="decision-register-toolbar" role="search" aria-label="Filtrer les décisions">
         <FormField label="Rechercher" htmlFor="decisions-text">
           <input id="decisions-text" type="search" value={text} placeholder="Titre, pourquoi, décideur, réunion…" onChange={(e) => setText(e.target.value)} />
         </FormField>
+        <details className="decision-register-more" open={moreOpen} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
+          <summary>Filtrer</summary>
+          <div className="decision-register-filters">
         <FormField label="Origine" htmlFor="decisions-source">
           <select id="decisions-source" value={source} onChange={(e) => setSource(e.target.value)}>
             <option value="">Toutes</option>
@@ -110,9 +118,12 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
         <label className="decision-register-check">
           <input type="checkbox" checked={inMeeting} onChange={(e) => setInMeeting(e.target.checked)} /> Prises en réunion seulement
         </label>
+          </div>
+        </details>
         {actions && <div className="decision-register-actions">{actions}</div>}
       </div>
-      <p className="muted small" aria-live="polite" data-decisions="compte">
+      )}
+      <p className="muted small" aria-live="polite" data-decisions="compte" hidden={register.entries.length === 0}>
         {filtered ? `${shown.length} sur ${plural(register.entries.length, 'décision', 'décisions')}` : plural(register.entries.length, 'décision', 'décisions')}
         {filtered && (
           <>

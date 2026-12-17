@@ -85,7 +85,9 @@ fonctionne sans réseau.
 
 ## Sauvegarder
 
-Rubrique **Sauvegarde et restauration** (partie **Paramètres**), choisissez un **mot de passe de la sauvegarde** (8 caractères minimum,
+La partie **Paramètres** s’ouvre sur la rubrique **Sauvegarde et restauration** : en tête, seule, la carte **Sauvegarder cet
+espace** ; les autres gestes (vérifier, restaurer, exporter, sauvegarde programmée, sauvegardes automatiques) sont sous
+**Autres gestes**, qui les déplie. Choisissez un **mot de passe de la sauvegarde** (8 caractères minimum,
 confirmé), **Créer une sauvegarde…**, puis l’emplacement (hors du dossier de l’espace). L’application vérifie la
 sauvegarde aussitôt : « Sauvegarde créée et vérifiée ». La sauvegarde est **toujours chiffrée** (format POSENC,
 `docs/formats/POSENC.md`) : sans ce mot de passe le fichier est illisible et **aucune récupération n’est
@@ -125,7 +127,9 @@ lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
 
 **Régler**
 
-1. **Dossier des sauvegardes** : saisissez le chemin ou cliquez sur **Parcourir…**.
+1. **Dossier des sauvegardes** : saisissez le chemin ou cliquez sur **Parcourir…**. Un chemin saisi fait apparaître, à
+   l’enregistrement, une fenêtre « Autoriser Project OS à écrire dans ce dossier ? » : **Autoriser** pour continuer.
+   Ensuite, ce dossier réglé est reconnu et la fenêtre ne revient pas.
 2. **Rythme** : **Chaque jour** ou **Chaque semaine** (avec le jour), puis l’heure. C’est l’heure de ce PC. Au premier
    réglage, l’écran propose chaque vendredi à 12:00.
 3. **Anciennes sauvegardes** : **Tout garder (rien n’est jamais effacé)**, ou **Garder seulement les … dernières**

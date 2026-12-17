@@ -6,7 +6,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { isoToday, kanbanSansStatut, launch, sandbox, shot } from './app';
-import { ouvrirProjet } from './helpers/espaces';
+import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
@@ -20,7 +20,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   // 1. Premier lancement : aucun espace, aucun serveur.
   let { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
   await shot(page, '01-accueil');
 
   // 2. Création de l'espace local.
@@ -35,7 +35,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await expect(page.getByText('Aucun projet pour l’instant')).toBeVisible();
 
   // 3. Choix explicite de la méthode simple puis création du projet.
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await expect(page.getByText(/Contenu :.*Actions, Décisions, Réunions/)).toBeVisible();
   await shot(page, '02-choix-methode');
@@ -168,7 +168,7 @@ test('changer d’espace puis rouvrir depuis la liste des espaces récents ; ref
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Premier');
 
   await page.getByRole('button', { name: 'Changer d’espace' }).click();
-  await expect(page.getByRole('heading', { name: 'Espaces récents' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Mes espaces' })).toBeVisible();
 
   await page.getByPlaceholder('Chemin d’un espace existant').fill(s.root);
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
@@ -195,7 +195,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode vierge/ }).check();
   await expect(page.getByText('Étapes : aucune étape imposée')).toBeVisible();
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -257,7 +257,7 @@ test('Kanban : changer l’étape d’une carte au clavier seul par la fiche, sa
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode vierge/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet clavier');

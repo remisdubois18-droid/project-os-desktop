@@ -14,6 +14,7 @@ import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -114,7 +115,7 @@ test('portefeuille : « Exporter… » des projets affichés en PDF réel et en 
   await dialog.locator('[data-export-close="portfolio"]').click();
 
   // Hors de l'onglet « Indicateurs » : pas de bouton d'export du portefeuille.
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
   await expect(open).toHaveCount(0);
   const denied = (await api<{ seq: number; action: string }[]>(page, 'history.list', { limit: 1000 })).filter((e) => e.seq > seq && e.action === 'access.denied');
   expect(denied).toEqual([]);

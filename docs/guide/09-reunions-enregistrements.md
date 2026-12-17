@@ -25,7 +25,8 @@ Tout ce chapitre fonctionne **sans IA et sans réseau**, sauf deux usages facult
 transcription par un moteur externe et, pour le compte rendu, le résumé rédigé par une IA.
 
 La rubrique **Réunions** de la partie **Portefeuille** liste aussi, hors d’un projet, les réunions de tous les projets
-actifs, et ouvre la réunion choisie dans son projet (voir le [chapitre 1](01-installer-demarrer.md)).
+actifs, et ouvre la réunion choisie dans son projet (voir le [chapitre 1](01-installer-demarrer.md)). La période et la
+recherche n’apparaissent qu’une fois une réunion inscrite.
 
 ![Réunions de tous les projets](images/s-01-reunions-globales.webp)
 
@@ -133,6 +134,9 @@ n’enregistre rien.
 
 ## Tenir la réunion
 
+Dans la liste, une réunion **Passée** encore « Planifiée » est marquée **À clore**, avec **Marquer tenue** et **Annuler** :
+rien ne change sans votre clic.
+
 Onglet **Tenue** de la réunion :
 
 - **Participants** : **Nom du participant**, puis **Ajouter le participant** ; la **Présence** (présent, excusé,
@@ -140,6 +144,11 @@ Onglet **Tenue** de la réunion :
 - **Notes** : une zone par point, puis **Enregistrer les notes**. Tant que ce n’est pas fait, « Modifications non
   enregistrées » s’affiche. Cochez **Point incertain** si un point reste à confirmer. Les **Notes générales** ont leur
   propre bouton.
+- **Décision prise en séance** : sous un point qui traite une décision encore à prendre, **Enregistrer la décision prise
+  en séance** ouvre une fenêtre (date préremplie avec le jour de la réunion ; **Décideur** demandé s’il est exigé et vide) ;
+  la décision passe à « Prise », la réunion est notée dans le **Registre des décisions** et le brouillon du compte rendu
+  l’écrit dans « Décisions et actions validées ». Tout est enregistré ensemble ou rien : si la méthode refuse, rien ne change.
+  Un brouillon fait avant cet enregistrement est périmé : régénérez-le avant de publier.
 - **Notes privées** : sous les notes de chaque point et sous les notes générales, une zone à part, **Notes privées
   (restent sur ce poste, jamais dans le compte rendu)**, puis **Enregistrer la note privée**. Une note privée n’entre
   jamais dans le brouillon, la version publiée, un export (compte rendu, données, fichier ou dossier du projet), le

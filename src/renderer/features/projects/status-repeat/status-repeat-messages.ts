@@ -8,7 +8,7 @@ import { dueSkipped } from '../views/automation-due-messages';
 
 export const STATUS_HELP =
   'Quand vous passez cette action à un statut terminé depuis sa fiche, l’action suivante est créée : mêmes titre, informations, étiquettes et liste à cocher (cases décochées), avec l’échéance suivante, au statut de départ. L’action terminée reste telle quelle, avec son statut, ses commentaires et son historique, et compte comme terminée dans l’avancement ; l’action suivante compte comme une action du projet. Une sous-tâche garde son élément parent (s’il a été supprimé entre-temps, l’action suivante est créée sans parent et le message le dit). L’action suivante ne reprend pas l’étape (elle prend l’étape courante du projet), les pièces jointes, les dépendances ni les commentaires. Rien n’est créé sans votre geste, et rien ne se fait application fermée.';
-export const STATUS_ELSEWHERE = 'Une action passée à un statut terminé ailleurs (le tableau de réunion, un autre poste, un import) ne crée rien toute seule : ouvrez sa fiche et choisissez « Créer l’action suivante ».';
+export const STATUS_ELSEWHERE = 'Une action passée à un statut terminé ailleurs (le tableau de réunion, un import) ne crée rien toute seule : ouvrez sa fiche et choisissez « Créer l’action suivante ».';
 /** Bouton qui déplie les deux phrases d'aide de la section (reste de UX-N08 : aides de la fiche repliées). */
 export const STATUS_HELP_TOGGLE = 'Comment marche la répétition ?';
 export const STATUS_CREATE_NEXT = 'Créer l’action suivante';

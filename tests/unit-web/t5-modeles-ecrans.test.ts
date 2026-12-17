@@ -117,7 +117,7 @@ describe('fiche : « Garder comme modèle de carte »', () => {
     expect(out).toContain('data-testid="card-reuse-save"');
     expect(out).toContain('>Garder comme modèle de carte<');
     const dirty = view({ canSave: true, onSave: () => undefined, dirty: true });
-    expect(dirty).toContain('Enregistrez d’abord la carte : la copie reprend l’état enregistré.');
+    expect(dirty).toContain('Enregistrez d’abord l’élément : la copie reprend l’état enregistré.');
     expect(dirty).toContain('id="card-reuse-save-why"');
     expect(dirty).toContain('Le modèle de carte reprend lui aussi l’état enregistré.');
     expect(view({ dirty: true })).not.toContain('card-reuse-save-why');

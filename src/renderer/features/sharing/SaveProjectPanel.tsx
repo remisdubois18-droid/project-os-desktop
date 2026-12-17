@@ -3,6 +3,7 @@
  * en clair **avant** le clic (le clic vaut accord), puis le résultat dans une zone `role="status"`. Au premier geste de partage la fenêtre du
  * nom s'ouvre (`confirmName`) : si la personne l'annule, rien n'est écrit. Les refus sont dits par la table du noyau ; rien n'est écrit.
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useId, useState } from 'react';
 import type { NameStatus } from '../../../core/contracts/api/core';
 import type { ProjectFileDeposited } from '../../../core/contracts/api/projectfile';
@@ -57,15 +58,17 @@ export function SaveProjectPanel({
   return (
     <section aria-labelledby="sharing-save-title" className="sharing-block">
       <h2 id="sharing-save-title">Enregistrer un projet dans le dossier partagé</h2>
-      <p className="muted">Le fichier est rangé dans le dossier partagé : une autre personne pourra l’ouvrir depuis son poste. Les documents restent dans le dossier partagé, ils ne sont pas copiés. Pour passer un projet à une personne avec une date de retour, utilisez « Donner un projet », plus bas.</p>
+      <MoreHelp lead="Une autre personne pourra l’ouvrir depuis son poste.">
+        <p>Les documents restent dans le dossier partagé, ils ne sont pas copiés. Pour passer un projet à une personne avec une date de retour, utilisez « Donner un projet… », en haut de la page.</p>
+      </MoreHelp>
       {!folderSet && <p className="banner banner-warning">Aucun dossier partagé n’est choisi sur ce poste : choisissez-le d’abord, ci-dessus.</p>}
       <ProjectPicker id={fieldId} label="Projet à enregistrer" projects={projects} value={projectId} onChange={setProjectId} disabled={busy || !folderSet} />
       <p className="sharing-plain" role="note">
         <strong>{PLAIN_WARNING}</strong> {PLAIN_MORE}
       </p>
       <p>
-        {/* S2 (audit de simplicité) : tant que le dossier partagé n'est pas choisi, le bouton bleu est « Choisir le dossier partagé ». */}
-        <Button variant={folderSet ? 'primary' : 'secondary'} onClick={() => void save()} disabled={busy || !chosen || !folderSet} aria-busy={busy}>
+        {/* S4 (D-450) : geste rangé sous « Autres gestes » ; le seul bouton bleu de la page est « Donner un projet… ». */}
+        <Button onClick={() => void save()} disabled={busy || !chosen || !folderSet} aria-busy={busy}>
           Enregistrer le projet
         </Button>
       </p>

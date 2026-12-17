@@ -130,3 +130,19 @@ export async function lienProjet(page: Page, nom: string, options: { exact?: boo
 export async function ouvrirProjet(page: Page, nom: string, options: { exact?: boolean } = {}): Promise<void> {
   await (await lienProjet(page, nom, options)).click();
 }
+
+/**
+ * S1 (D-431) : ouvre la fenêtre de création d'un projet d'où que l'on soit. « Mon travail » ne porte plus « Nouveau projet » :
+ * espace vide, son seul bouton « Créer mon premier projet » (ou « Créer un projet » s'il ne reste que des projets clôturés) ;
+ * page qui porte « Nouveau projet » (Projets) : ce bouton ; sinon (« Mon travail » avec des projets) : Portefeuille › Projets.
+ */
+export async function nouveauProjet(page: Page): Promise<void> {
+  const bouton = page
+    .getByRole('button', { name: 'Nouveau projet' })
+    .or(page.getByRole('button', { name: 'Créer mon premier projet', exact: true }))
+    .or(page.getByRole('button', { name: 'Créer un projet', exact: true }));
+  // « Mon travail » chargé sans bouton de création : ses encarts, ou la phrase qui dit que rien n'attend.
+  await bouton.or(page.locator('.my-work-grid, [data-testid="my-work-all-clear"]')).first().waitFor();
+  if ((await bouton.count()) === 0) await rubrique(page, 'Projets');
+  await bouton.first().click();
+}

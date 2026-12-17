@@ -11,6 +11,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { resolveQualityConfig } from '../../../core/quality/config';
 import { decisionPlace, FOLLOWED_KIND, followedFrom, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
+import { fieldHint } from '../../../core/domain/sample-options';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
@@ -590,7 +591,7 @@ export function ItemEditor({
             hasError={(f) => issues.has(`fields.${f.key}`)}
             renderField={(f) => (
               <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
-                <FormField label={f.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={f.description} error={issues.get(`fields.${f.key}`)}>
+                <FormField label={f.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={fieldHint(f)} error={issues.get(`fields.${f.key}`)}>
                   {type.roles?.description === f.key && f.type === 'longtext' && !f.formula ? (
                     <DescriptionField
                       key={item?.id ?? 'new'}

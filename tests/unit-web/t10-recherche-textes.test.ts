@@ -22,15 +22,14 @@ describe('t10 — phrases', () => {
     // S8 (D-444) : une seule entrée « Rechercher ou demander ».
     expect(messages.SEARCH_BUTTON).toBe('Rechercher ou demander');
     expect(messages.SEARCH_TITLE).toBe('Rechercher ou demander');
-    expect(messages.SEARCH_ARCHIVED_LABEL).toBe('Chercher aussi dans les cartes archivées');
+    expect(messages.SEARCH_ARCHIVED_LABEL).toBe('Chercher aussi dans les éléments archivés');
     expect(messages.SEARCH_TRASH_LABEL).toBe('Chercher aussi dans la corbeille');
     expect(messages.SEARCH_NOT_KEPT).toBe('Rien de ce que vous cherchez n’est gardé.');
     expect(messages.STATE_LABEL).toEqual({ archived: 'Archivée', trash: 'Dans la corbeille' });
     expect(messages.SEARCH_CAPPED).toBe('Affinez votre recherche pour voir la suite.');
-    expect(messages.SEARCH_COPY_NOTE).toBe('Les projets que ce poste ne détient qu’en copie partielle ne sont pas cherchés.');
     expect(messages.SEARCH_DRAFT_REFUSAL).toBe('Terminez ou annulez ce que vous écrivez avant d’ouvrir un résultat.');
     expect(messages.SORT_LABEL).toEqual({ relevance: 'Les plus utiles d’abord', recent: 'Les plus récents', project: 'Par projet', title: 'Par titre' });
-    expect(messages.KIND_LABEL).toMatchObject({ project: 'Projets', card: 'Cartes', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher' });
+    expect(messages.KIND_LABEL).toMatchObject({ project: 'Projets', card: 'Éléments', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher' });
   });
   it('pluriel : 1 résultat, 12 résultats, jamais « (s) »', () => {
     expect(messages.resultCountText(1)).toBe('1 résultat');
@@ -51,7 +50,7 @@ describe('t10 — phrases', () => {
   });
   it('chaque phrase affichée est employée par l’écran ; aucun stockage du navigateur dans les sources de l’écran', () => {
     const dialog = dialogSource + resultsSource;
-    for (const name of ['SEARCH_ARCHIVED_LABEL', 'SEARCH_TRASH_LABEL', 'SEARCH_NOT_KEPT', 'SEARCH_COPY_NOTE', 'SEARCH_CAPPED', 'SEARCH_DRAFT_REFUSAL', 'SEARCH_BUTTON', 'SEARCH_TITLE', 'STATE_LABEL', 'noResultText', 'resultCountText']) expect(dialog, name).toContain(name);
+    for (const name of ['SEARCH_ARCHIVED_LABEL', 'SEARCH_TRASH_LABEL', 'SEARCH_NOT_KEPT', 'SEARCH_CAPPED', 'SEARCH_DRAFT_REFUSAL', 'SEARCH_BUTTON', 'SEARCH_TITLE', 'STATE_LABEL', 'noResultText', 'resultCountText']) expect(dialog, name).toContain(name);
     for (const [f, text] of [['SearchDialog.tsx', dialogSource], ['SearchResults.tsx', resultsSource], ['use-search.ts', hookSource], ['search-messages.ts', messagesSource]] as const) {
       expect(text.replace(/\/\*[\s\S]*?\*\//g, ''), f).not.toMatch(/localStorage|sessionStorage|indexedDB/);
     }

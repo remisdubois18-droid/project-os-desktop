@@ -591,7 +591,7 @@ export class SearchService {
           projectName: project.name,
           title: f.file_name,
           ref: f.ref,
-          typeLabel: `sur ${parent === 'card' ? 'la carte' : 'la réunion'} « ${f.title} »`,
+          typeLabel: `sur ${parent === 'card' ? 'l’élément' : 'la réunion'} « ${f.title} »`,
           state,
           projectDeleted,
           updatedAt: f.added_at,

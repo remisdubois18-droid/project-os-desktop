@@ -50,11 +50,11 @@ test('commentaires et notes de réunion : trouvés par « Rechercher », un clic
   await searchButton(page).click();
   await field(page).fill('fournisseur');
   await expect(status(page)).toHaveText('1 résultat');
-  await expect(dialog(page).getByRole('group', { name: 'Commentaires' }).getByRole('option')).toContainText('sur la carte « Plan des cartons »');
+  await expect(dialog(page).getByRole('group', { name: 'Commentaires' }).getByRole('option')).toContainText('sur l’élément « Plan des cartons »');
   await field(page).fill('bascule');
   await expect(options(page).first()).toContainText('Comité de suivi');
   await field(page).fill('fournisseur');
-  await expect(options(page).first()).toContainText('sur la carte « Plan des cartons »');
+  await expect(options(page).first()).toContainText('sur l’élément « Plan des cartons »');
   await options(page).first().click();
   await expect(dialog(page)).toBeHidden();
   await expect(page.getByRole('dialog').getByLabel('Titre')).toHaveValue('Plan des cartons');

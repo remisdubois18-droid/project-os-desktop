@@ -15,7 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { editDocx, readPart, writeDocx } from '../fixtures/documents/docx-builder';
 import { noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
-import { ouvrirProjet } from './helpers/espaces';
+import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -66,7 +66,7 @@ test('ouvrir avec l’éditeur : copie de travail ouverte, retour modifié → v
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Éditeur');
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode de test documentaire/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet éditeur');

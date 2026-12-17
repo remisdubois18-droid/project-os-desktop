@@ -10,6 +10,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -33,7 +34,7 @@ async function setup(s: Sandbox, projectName: string, count: number) {
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(projectName);
@@ -152,7 +153,7 @@ test('listes à cocher : deux listes, cinq cases, « Cases 2/5 », renommer, dé
   // Copier la carte : les deux listes sont reprises avec leur titre, toutes les cases décochées.
   await card(page, 'A-1').locator('.kanban-card-open').click();
   await dialog.getByTestId('card-reuse-copy').click();
-  await expect(page.getByTestId('card-reuse-status')).toContainText('Carte copiée : A-3');
+  await expect(page.getByTestId('card-reuse-status')).toContainText('Élément copié : A-3');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(cases(page, 'A-3')).toContainText('Cases 0/5');
   await expect(cases(page, 'A-1')).toContainText('Cases 2/5');

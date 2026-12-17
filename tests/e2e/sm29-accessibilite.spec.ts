@@ -11,10 +11,10 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { atelier } from '../helpers/sm22-atelier';
-import { launch, sandbox } from './app';
+import { launch, sandbox, optionsCreation } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { releveContraste, releveFocus } from './helpers/sm29-releves';
-import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
+import { nouvelleMethode, ouvrirToutesLesVersions } from './helpers/studio-galerie';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { rubrique } from './helpers/espaces';
 import { rubriqueProjet } from './helpers/onglets-projet';
@@ -99,6 +99,7 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
   page.on('pageerror', (e) => erreurs.push(e.message));
   // Espace créé comme d'habitude (le parcours du §60 commence au Studio).
   await page.getByLabel('Nom de l’espace').fill('Clavier');
+  await optionsCreation(page);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Clavier'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
@@ -224,6 +225,7 @@ test('focus visible, contraste, états en mots, erreurs claires : écrans du Stu
   const { app, page } = await launch(s, { depliages: false });
   page.on('dialog', (d) => void d.accept());
   await page.getByLabel('Nom de l’espace').fill('Relevé');
+  await optionsCreation(page);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Releve'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
@@ -287,6 +289,7 @@ test('focus visible, contraste, états en mots, erreurs claires : écrans du Stu
 
   // Assistant : l'erreur d'une page est dite en mots dans une région annoncée, le bouton « Suivant » est grisé.
   await page.getByRole('button', { name: /^Retour aux méthodes/ }).first().click();
+  await nouvelleMethode(page);
   await page.getByRole('button', { name: 'Créer avec un assistant' }).click();
   const assistant = page.getByRole('dialog', { name: 'Créer ma méthode' });
   await expect(assistant).toContainText('Page 1 sur 7');

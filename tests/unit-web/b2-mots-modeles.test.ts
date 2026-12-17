@@ -96,7 +96,7 @@ describe('mots remplacés à l’écran', () => {
 
 describe('littéraux que le contrôle du guide épingle (docs/guide/verifier-guide.mjs)', () => {
   const EPINGLES: [string, string][] = [
-    ['TemplatesPage.tsx', 'Modèles fournis (exemples modifiables)'],
+    ['TemplatesPage.tsx', 'Partir d’un exemple fourni'],
     ['TemplatesPage.tsx', 'Ajouter à mes modèles'],
     ['TemplatesPage.tsx', '<option value="library">Bibliothèque générique de l’espace'],
     ['TemplatesPage.tsx', '<option value="all">Tous les modèles'],

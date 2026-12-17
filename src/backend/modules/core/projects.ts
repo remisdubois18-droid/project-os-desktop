@@ -7,6 +7,7 @@ import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
 import { evaluateProjectRules } from '../../../core/domain/rules';
 import { stateCategory } from '../../../core/domain/method-model';
+import { progressTypeFilter } from '../../../core/domain/cockpit';
 import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -184,12 +185,22 @@ export class ProjectService {
         const project = toProject(r);
         const def = this.methodOf(project);
         const c = { total: 0, todo: 0, active: 0, done: 0, cancelled: 0, none: 0 };
+        // D-422 (FUN-N23) : mêmes nombres limités aux types qui comptent dans l'avancement (règle unique `progressTypeFilter`).
+        const work = { open: 0, done: 0, cancelled: 0 };
+        const counted = def ? progressTypeFilter(def) : null;
+        const types = new Map((def?.objectTypes ?? []).map((t) => [t.key, t]));
         for (const row of counts.filter((x) => x.project_id === r.id)) {
           const n = Number(row.n);
           c.total += n;
-          c[stateCategory(def, row.type_key, row.state) ?? 'none'] += n;
+          const category = stateCategory(def, row.type_key, row.state);
+          c[category ?? 'none'] += n;
+          const type = types.get(row.type_key);
+          if (!counted || !type || !counted(type)) continue;
+          if (category === 'done') work.done += n;
+          else if (category === 'cancelled') work.cancelled += n;
+          else work.open += n;
         }
-        return { ...project, methodName: r.method_name, counts: c };
+        return { ...project, methodName: r.method_name, counts: c, work };
       });
   }
 

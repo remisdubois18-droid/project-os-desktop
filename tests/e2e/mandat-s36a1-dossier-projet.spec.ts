@@ -28,6 +28,7 @@ import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
 import { rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
     async ([m, p]) => {
@@ -135,6 +136,7 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
 
       // Carte « Exporter le dossier d'un projet », sous « Exporter les données ».
       await rubrique(page, 'Sauvegarde et restauration');
+      await autresGestes(page);
       const card = page.getByTestId('backup-dossier');
       await expect(card.getByRole('heading', { name: 'Exporter le dossier d’un projet' })).toBeVisible();
       await expect(card.getByRole('radio', { name: /Dossier chiffré par un mot de passe/ })).toBeChecked();
@@ -228,6 +230,7 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       if (!(await reopened.isVisible())) await home.click();
       await expect(page.locator('.sidebar-ws-name')).toHaveText('Services numériques');
       await rubrique(page, 'Sauvegarde et restauration');
+      await autresGestes(page);
       const card = page.getByTestId('backup-dossier');
       await card.getByLabel('Projet').selectOption({ label: 'Intranet' });
       await card.getByRole('radio', { name: /Dossier en clair, lisible sans Project OS/ }).check();

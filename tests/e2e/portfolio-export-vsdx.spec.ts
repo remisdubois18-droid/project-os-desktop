@@ -14,6 +14,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { addDays } from '../../src/core/domain/dates';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -72,7 +73,7 @@ test('graphe des dépendances exporté en .vsdx depuis un projet et depuis le po
   const portfolioFile = join(s.root, 'portefeuille.vsdx');
   writeFileSync(portfolioFile, 'ancien');
   await rubrique(page, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Dépendances' }).click();
+  await vuePortefeuille(page, 'Dépendances');
   await answerSaveDialog(app, portfolioFile);
   await page.locator('[data-portfolio="export-vsdx"]').click();
   await expect(page.getByText(`Graphe exporté : 2 éléments, 1 dépendance ; fichier existant remplacé — ${portfolioFile}`)).toBeVisible();

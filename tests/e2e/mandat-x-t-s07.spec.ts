@@ -22,6 +22,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet as ouvrirLeProjet, rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 const FERME = '2027-03-03';
 
@@ -112,7 +113,7 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
 
     // Feuille de route du portefeuille : le même jalon, la même date.
     await rubrique(page, 'Portefeuille');
-    await page.getByRole('tab', { name: 'Feuille de route' }).click();
+    await vuePortefeuille(page, 'Feuille de route');
     await expect(page.locator('[data-roadmap-row="Équipement des écoles"] [data-roadmap-milestone="J-1"]')).toHaveAttribute('title', 'J-1 Livraison du fournisseur : 03/03/2027');
 
     // Écart : « +1 jour de travail » (mercredi fermé non compté), aux Références puis au rapport du point.
