@@ -21,6 +21,7 @@ import { ensureTestVault, isoToday, launch, sandbox, type Sandbox } from './app'
 import { chargePretCalendars } from './helpers/cal-l-calendriers';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -155,7 +156,7 @@ test('charge partagée d’un projet emprunté : chez Marie, 10 et 0 comme dans 
 
     // Charge partagée du portefeuille : la même charge, par semaine ; l'explication du projet emprunté.
     await rubrique(m, 'Portefeuille');
-    await m.getByRole('tab', { name: 'Charge partagée' }).click();
+    await vuePortefeuille(m, 'Charge partagée');
     const shared = m.locator('[data-portfolio="charge"]');
     const sClaire = shared.locator('tr[data-resource="Claire"]');
     await expect(sClaire.locator(`td[data-period="${w1}"]`)).toContainText('10 j');

@@ -10,6 +10,7 @@ import './apparence.css';
 import './relecture.css';
 // Audit de simplicité (17/12/2026) : gestes rares repliés, après relecture.css.
 import './simplicite.css';
+import './simplicite-s4.css';
 import { installTheme } from './shell/theme';
 
 installTheme();
