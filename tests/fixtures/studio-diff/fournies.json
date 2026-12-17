@@ -208,5 +208,24 @@
       "~ Vue « Liste » modifiée : colonnes modifiées",
       "~ Description de la méthode : modification"
     ]
+  },
+  "builtin.simple@1.10.0→1.11.0": {
+    "synthese": "~ 1 type d’élément modifié, − 1 champ supprimé, ~ 1 réglage modifié",
+    "detail": [
+      "~ Type d’élément « Mise en production » modifié : contrôles modifiés",
+      "− Champ « Participants » supprimé (type d’élément « Réunion »)",
+      "~ Contrôles de la fiche du projet : modification"
+    ]
+  },
+  "builtin.phases@1.8.0→1.9.0": {
+    "synthese": "~ 3 types d’éléments modifiés, − 1 champ supprimé, ~ 2 réglages modifiés",
+    "detail": [
+      "~ Type d’élément « Mise en production » modifié : contrôles modifiés",
+      "~ Type d’élément « Marché ou contrat » modifié : contrôles modifiés",
+      "~ Type d’élément « Campagne de recette » modifié : contrôles modifiés",
+      "− Champ « Participants » supprimé (type d’élément « Réunion »)",
+      "~ Contrôles de la fiche du projet : modification",
+      "~ Réglages des modules : modification"
+    ]
   }
 }
