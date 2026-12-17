@@ -257,6 +257,19 @@ export function safeFileName(name: string, fallback = 'document'): string {
   return portableFileName(name, fallback, 100);
 }
 
+/**
+ * Longueur au plus du nom tiré de la référence et du titre d'un **nouveau** document (audit du 16/12/2026, DATA-N14, D-395) :
+ * le chemin d'une version (`files/documents/<identifiant>/versions/v<N>-<nom>`) reste sous 150 signes dans l'espace, ce qui
+ * laisse de la marge sous la limite de 260 signes de Windows pour un dossier d'espace d'environ 90 signes. Un document existant
+ * garde son nom (jamais renommé).
+ */
+export const WORKING_NAME_MAX = 60;
+
+/** Nom de la copie de travail d'un nouveau document (sans l'extension) : référence et titre, raccourcis à `WORKING_NAME_MAX`. */
+export function workingFileName(ref: string, title: string): string {
+  return portableFileName(`${ref} ${title}`, 'document', WORKING_NAME_MAX);
+}
+
 export function fileSize(path: string): number {
   try {
     const st = statSync(path);

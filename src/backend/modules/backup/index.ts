@@ -10,6 +10,7 @@ import { basename, join, resolve } from 'node:path';
 import type { BackupApi } from '../../../core/contracts/api';
 import type { AutomaticBackup, DirectoryCheck } from '../../../core/contracts/api/backup';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
+import { deepFolderWarning } from '../../../core/domain/deep-folder';
 import { PosError } from '../../../core/contracts/errors';
 import { logTech } from '../../app/tech-log';
 import type { SecretStore } from '../../app/secrets';
@@ -234,7 +235,7 @@ function cleanAutoTemps(directory: string): string[] {
 /** Dossier proposé pour un espace (SAV-6b) : service de nuage reconnu et dossier du PC proposé, jamais d'exception. */
 function checkDirectory(path: string, name: string | undefined): DirectoryCheck {
   const synced = detectSyncedFolder(path);
-  return { synced, alternative: synced ? suggestLocalAlternative(path, name !== undefined ? { name } : {}) : null };
+  return { synced, alternative: synced ? suggestLocalAlternative(path, name !== undefined ? { name } : {}) : null, deepFolder: deepFolderWarning(path, process.platform) };
 }
 
 async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<AutomaticBackup[]> {
