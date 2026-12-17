@@ -142,14 +142,79 @@ export function openKeyFile(file: WorkspaceKeyFile, password: string): Uint8Arra
   }
 }
 
-const invalidKeyFile = (directory: string) =>
-  new PosError('WORKSPACE_INVALID', 'Le fichier de clé de l’espace (project-os-key.json) est endommagé ou d’un format inconnu : l’espace ne peut pas être ouvert.', { directory });
+/**
+ * Copie de secours du fichier de clé (F2, DATA-N15), dans le même dossier : réécrite à chaque écriture du fichier de clé,
+ * lue quand il est absent ou abîmé, et recréée à l'ouverture si elle manque. Même contenu : la même clé protégée par le
+ * même mot de passe ; elle ne change rien à la sécurité de l'espace. Elle ne voyage pas dans les sauvegardes (recréée).
+ */
+export const KEY_COPY_FILE = 'project-os-key.copie.json';
 
-/** Fichier de clé lu dans le dossier `directory` ; `null` s'il est absent (espace créé avant le chiffrement). */
+const invalidKeyFile = (directory: string) =>
+  new PosError(
+    'WORKSPACE_INVALID',
+    'Le fichier de clé de l’espace (project-os-key.json) est endommagé ou d’un format inconnu : l’espace ne peut pas être ouvert. Remettez le fichier d’origine dans le dossier de l’espace, ouvrez l’espace sur le poste qui garde sa clé (« Se souvenir sur ce poste »), ou restaurez une sauvegarde de l’espace.',
+    { directory },
+  );
+
+/** État d'un exemplaire du fichier de clé dans le dossier de l'espace. */
+type KeyFileCopy = { state: 'absent' } | { state: 'damaged'; error: PosError } | { state: 'ok'; file: WorkspaceKeyFile; raw: string };
+
+function readCopy(directory: string, name: string): KeyFileCopy {
+  const path = join(directory, name);
+  let raw: Buffer;
+  try {
+    if (!existsSync(path)) return { state: 'absent' };
+    raw = readFileSync(path);
+  } catch {
+    return { state: 'damaged', error: invalidKeyFile(directory) };
+  }
+  try {
+    return { state: 'ok', file: parseKeyFile(raw, directory), raw: raw.toString('utf8') };
+  } catch (e) {
+    // Fichier d'une version plus récente du logiciel : jamais remplacé par la copie, l'erreur est rendue telle quelle.
+    if (PosError.is(e) && e.code === 'WORKSPACE_TOO_NEW') throw e;
+    return { state: 'damaged', error: PosError.is(e) ? e : invalidKeyFile(directory) };
+  }
+}
+
+/** Les deux exemplaires du fichier de clé (fichier et copie de secours). */
+export function keyFileCopies(directory: string): { main: KeyFileCopy; copy: KeyFileCopy } {
+  return { main: readCopy(directory, KEY_FILE), copy: readCopy(directory, KEY_COPY_FILE) };
+}
+
+/**
+ * Fichier de clé lu dans le dossier `directory` : le fichier, sinon sa copie de secours (F2, DATA-N15) ; `null` si les deux
+ * sont absents (espace créé avant le chiffrement, ou fichier retiré). Un exemplaire abîmé sans autre exemplaire lisible :
+ * `WORKSPACE_INVALID` qui dit quoi faire.
+ */
 export function readKeyFile(directory: string): WorkspaceKeyFile | null {
-  const path = join(directory, KEY_FILE);
-  if (!existsSync(path)) return null;
-  return parseKeyFile(readFileSync(path), directory);
+  const { main, copy } = keyFileCopies(directory);
+  if (main.state === 'ok') return main.file;
+  if (copy.state === 'ok') return copy.file;
+  if (main.state === 'damaged') throw main.error;
+  if (copy.state === 'damaged') throw copy.error;
+  return null;
+}
+
+/** Vrai si un exemplaire du fichier de clé (lisible ou non) est dans le dossier : l'espace a été chiffré (SEC-N02). */
+export function keyFilePresent(directory: string): boolean {
+  return existsSync(join(directory, KEY_FILE)) || existsSync(join(directory, KEY_COPY_FILE));
+}
+
+/**
+ * Remet les deux exemplaires du fichier de clé au contenu de `file` (celui qui vient d'ouvrir la base) quand l'un manque,
+ * est abîmé ou diffère. Rend `main` si le fichier lui-même a été réécrit (il était absent, abîmé ou différent), `copy` si
+ * seule la copie l'a été, `null` si rien n'a changé.
+ */
+export function repairKeyFiles(directory: string, file: WorkspaceKeyFile): 'main' | 'copy' | null {
+  const expected = JSON.stringify(file, null, 2);
+  const { main, copy } = keyFileCopies(directory);
+  const sameAs = (c: KeyFileCopy) => c.state === 'ok' && JSON.stringify(c.file) === JSON.stringify(file);
+  const mainOk = sameAs(main);
+  const copyOk = sameAs(copy);
+  if (!mainOk) writeFileAtomic(join(directory, KEY_FILE), expected, { failure: 'Le fichier de clé de l’espace n’a pas pu être écrit.' });
+  if (!copyOk) writeFileAtomic(join(directory, KEY_COPY_FILE), expected, { failure: 'La copie de secours du fichier de clé de l’espace n’a pas pu être écrite.' });
+  return !mainOk ? 'main' : !copyOk ? 'copy' : null;
 }
 
 /** Fichier de clé lu depuis ses octets (dossier d'un espace, entrée d'une sauvegarde). */
@@ -170,9 +235,20 @@ export function parseKeyFile(raw: Uint8Array, where: string): WorkspaceKeyFile {
   return r.data;
 }
 
-/** Écrit le fichier de clé dans le dossier de l'espace (atomique ; ACL Windows héritée du dossier durci). */
+/**
+ * Écrit le fichier de clé dans le dossier de l'espace (atomique ; ACL Windows héritée du dossier durci), puis sa copie de
+ * secours (F2, DATA-N15) si c'est le fichier définitif. Une copie impossible à écrire ne fait pas échouer l'écriture : elle
+ * est recréée à la prochaine ouverture (`repairKeyFiles`).
+ */
 export function writeKeyFile(directory: string, file: WorkspaceKeyFile, name: string = KEY_FILE): void {
-  writeFileAtomic(join(directory, name), JSON.stringify(file, null, 2), { failure: 'Le fichier de clé de l’espace n’a pas pu être écrit.' });
+  const text = JSON.stringify(file, null, 2);
+  writeFileAtomic(join(directory, name), text, { failure: 'Le fichier de clé de l’espace n’a pas pu être écrit.' });
+  if (name !== KEY_FILE) return;
+  try {
+    writeFileAtomic(join(directory, KEY_COPY_FILE), text, { failure: 'La copie de secours du fichier de clé de l’espace n’a pas pu être écrite.' });
+  } catch {
+    /* recréée à la prochaine ouverture */
+  }
 }
 
 /** Fichier de clé d'une conversion interrompue (`PENDING_KEY_FILE`) ; `null` s'il est absent. */
@@ -375,6 +451,30 @@ export class StationKeyStore {
     }
     if (!HEX_KEY.test(plain)) return null;
     return { key: Buffer.from(plain, 'hex'), protection: entry.protection, remembered: true };
+  }
+
+  /**
+   * Toutes les clés que ce poste peut lire (écrites ou tenues en mémoire), pour retrouver celle d'un espace dont le fichier
+   * de clé et sa copie sont perdus (F2, DATA-N15). Fichier des clés illisible : seules les clés en mémoire.
+   */
+  candidates(): { keyId: string; key: Uint8Array }[] {
+    const out = new Map<string, Uint8Array>();
+    let ids: string[] = [];
+    try {
+      ids = Object.keys(this.load().keys);
+    } catch {
+      ids = [];
+    }
+    for (const id of ids) {
+      try {
+        const k = this.stored(id);
+        if (k) out.set(id, k.key);
+      } catch {
+        /* clé illisible sur ce poste : ignorée */
+      }
+    }
+    for (const [id, key] of this.memory) if (!out.has(id)) out.set(id, key);
+    return [...out].map(([keyId, key]) => ({ keyId, key }));
   }
 
   /** Écrit la clé sur ce poste (« Se souvenir sur ce poste ») ; elle est aussi tenue en mémoire. */
