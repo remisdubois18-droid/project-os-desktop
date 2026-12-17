@@ -26,7 +26,7 @@ import { adapterFor } from '../../src/backend/modules/documents/adapters';
 import { chosenNodeVerdict } from '../../src/backend/modules/documents/copy-io';
 import { COPY_PLACE } from '../../src/backend/modules/documents/service-support';
 import { DocumentService } from '../../src/backend/modules/documents/service';
-import { NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
+import { LINK_REFUSAL, NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
 import { removeTreeSync } from '../../src/backend/util/files';
 import { sha256 } from '../../src/backend/util/hash';
 import { writeDocx } from '../fixtures/documents/docx-builder';
@@ -1548,12 +1548,14 @@ describe.each(PLATFORMS)('modèles sans lien — %s', (_label, flag) => {
     nothingCarried(secret);
   });
 
-  it.skipIf(linkRefusal !== null)(`source choisie hors de la racine des documents et de l'espace : un lien est suivi comme avant (limite écrite : le choix de la personne)${IGNORE}`, async () => {
+  it.skipIf(linkRefusal !== null)(`source choisie hors de la racine des documents et de l'espace : un lien n'est plus suivi (SEC-N11, D-425), refus clair, rien écrit${IGNORE}`, async () => {
     const vrai = writeDocx(join(outside, 'vrai.docx'), undefined, 'Vrai {{reference}}');
     const lien = join(env.root, 'lien.docx');
     symlinkSync(vrai, lien);
-    const t = await app.call('documents.importTemplate', { sourcePath: lien, name: 'Suivi', metadata: 'keep' });
-    expect(t.versions).toHaveLength(1);
+    const e = await rejected(app.call('documents.importTemplate', { sourcePath: lien, name: 'Suivi', metadata: 'keep' }));
+    expect(e).toMatchObject({ code: 'VALIDATION', message: LINK_REFUSAL(lien) });
+    expect(versionShas()).toEqual([]);
+    expect(leftovers()).toEqual([]);
   });
 
   it('source changée pendant la lecture d’un import : UNSUPPORTED « rien n’a été importé », sans « Relancez l’aperçu », rien écrit', async () => {
