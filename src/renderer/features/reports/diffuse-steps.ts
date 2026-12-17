@@ -11,7 +11,8 @@
  *
  * Reprise : si le rattachement échoue (point modifié entre-temps, point supprimé, coupure), la version reste rangée et « Réessayer le
  * rattachement » ne rejoue que l'étape 4 (`attachEdition`, après relecture du point) : jamais un second export ni un second import.
- * Aucune écriture serveur enchaînée (choix de la session, à confirmer) : chaque étape est un appel ordinaire, sous les droits du compte.
+ * Aucune écriture serveur enchaînée (choix de la session, à confirmer) : chaque étape est un appel ordinaire, sous les droits du compte ;
+ * l'écran passe en plus le lot (`atomic`, D-395) : rangement et rattachement s'enregistrent alors ensemble ou pas du tout.
  * Ce module n'importe rien du client de l'écran (droits et appels lui sont passés) : l'essai d'intégration le rejoue sur l'application
  * réelle (relecture B1).
  * Diffuser n'est pas approuver (Q16, choix de la session) : aucun état du document, aucun visa, aucune décision.
@@ -27,6 +28,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { findState, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { normalizedExtension } from '../../../core/documents/program-files';
 import { expectedDocumentCarriers } from '../../../core/reports/edition-progress';
+import type { Atomic } from '../../api/atomic';
 
 /** Fichiers du rapport d'un point : Word (étape 2 de BAO-7), PDF (étape 2 b, même texte que le Word), diaporama (étape 4). */
 export type ExportKind = 'word' | 'pdf' | 'deck';
@@ -323,7 +325,19 @@ export async function storeExport(
     carrierTitle?: string;
   },
 ): Promise<StoredEdition> {
-  const written = await call(EXPORT_KINDS[p.kind].method, { projectId: p.projectId, reportId: p.report.id, targetPath: p.target.path, overwrite: p.target.replaceConfirmed, sections: p.sections });
+  return storeWritten(call, p, await exportEdition(call, p));
+}
+
+type StoreParams = Parameters<typeof storeExport>[1];
+type Written = ApiResult<'report.exportPdf'>;
+
+/** Étape 1 seule : export au chemin choisi (fichier hors de l'espace). */
+export function exportEdition(call: Caller, p: StoreParams): Promise<Written> {
+  return call(EXPORT_KINDS[p.kind].method, { projectId: p.projectId, reportId: p.report.id, targetPath: p.target.path, overwrite: p.target.replaceConfirmed, sections: p.sections });
+}
+
+/** Étapes 2 et 3 : rangement du fichier écrit à l'étape 1, contrôle de l'empreinte. */
+export async function storeWritten(call: Caller, p: StoreParams, written: Written): Promise<StoredEdition> {
   const importVersion = (documentId: string) => call('documents.importVersion', { documentId, sourcePath: written.written.path, note: `Édition diffusée du point du ${formatDateFr(p.report.reportDate)}` });
   const detail = p.documentId
     ? p.carrierTitle === undefined
@@ -394,7 +408,15 @@ export async function diffuseReport(
     sections(): Promise<ReportSection[]>;
   },
   step: (what: string) => void = () => undefined,
+  /**
+   * DATA-N10 (D-395) : lot de l'écran (`withBatch`, D-314). Fourni, le rangement (étapes 2 et 3) et le rattachement (étape 4) forment
+   * un seul lot, après l'export : un arrêt entre les deux (application fermée, panne) ne laisse plus une édition rangée sans être
+   * rattachée, qu'une seconde diffusion aurait rangée une deuxième fois ; rien n'est rangé, la diffusion se refait entière. Un
+   * rattachement **refusé** (point modifié entre-temps) garde la version rangée et propose « Réessayer le rattachement », comme avant.
+   */
+  atomic?: Atomic<Caller>,
 ): Promise<DiffuseOutcome> {
+  if (atomic) return diffuseInOneLot(call, p, step, atomic);
   let stored: StoredEdition;
   try {
     step('Choix de l’emplacement du fichier…');
@@ -420,6 +442,56 @@ export async function diffuseReport(
     return { kind: 'failed', message: messageOf(e) };
   }
   return retryAttach(call, p.report.id, stored, p.report, step);
+}
+
+async function diffuseInOneLot(call: Caller, p: Parameters<typeof diffuseReport>[1], step: (what: string) => void, atomic: Atomic<Caller>): Promise<DiffuseOutcome> {
+  let params: StoreParams;
+  let written: Written;
+  try {
+    step('Choix de l’emplacement du fichier…');
+    const target = await chooseTarget(call, p.kind, p.projectName, p.report);
+    if (!target) return { kind: 'cancelled' };
+    if (p.carrier && p.documentId) {
+      step('Relecture du document qui recevra l’édition…');
+      await checkCarrier(call, p.carrier.def, p.documentId, p.carrier.title, p.kind, p.carrier.allowed);
+    }
+    step('Export du fichier…');
+    params = {
+      projectId: p.projectId,
+      report: p.report,
+      kind: p.kind,
+      typeKey: p.typeKey,
+      documentId: p.documentId,
+      target,
+      sections: await p.sections(),
+      ...(p.carrier && p.documentId ? { carrierTitle: p.carrier.title } : {}),
+    };
+    written = await exportEdition(call, params);
+  } catch (e) {
+    return { kind: 'failed', message: messageOf(e) };
+  }
+  let reached = false;
+  try {
+    return await atomic(async (c) => {
+      step('Rangement dans les documents du projet et rattachement au point…');
+      let stored: StoredEdition;
+      try {
+        stored = await storeWritten(c, params, written);
+      } catch (e) {
+        // Empreinte différente : la version est rangée (validée avec le lot) mais jamais rattachée, comme sans lot.
+        if (e instanceof DiffuseError) {
+          reached = true;
+          return { kind: 'failed', message: messageOf(e) } as DiffuseOutcome;
+        }
+        throw e;
+      }
+      reached = true;
+      return retryAttach(c, p.report.id, stored, p.report, step);
+    });
+  } catch (e) {
+    // Rangement refusé (rien n'est écrit), ou lot non validé (délai, espace fermé) : rien n'est rangé ni rattaché.
+    return { kind: 'failed', message: reached ? `${messageOf(e)} Rien n’a été rangé ni rattaché : le fichier exporté reste à son emplacement ; diffusez de nouveau.` : messageOf(e) };
+  }
 }
 
 /** Rattachement (étape 4) : `seen`, le point vu (première tentative) ; absent, « Réessayer le rattachement » (point relu d'abord). */

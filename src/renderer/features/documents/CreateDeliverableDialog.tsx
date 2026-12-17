@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import { PROJECT_DELIVERABLES } from '../../../core/documents/library-deliverables';
 import { typesWithTrait } from '../../../core/domain/method-model';
-import { call } from '../../api/client';
+import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { permissionFor } from '../../components/permissions';
 import { Button, FormField, Modal } from '../../components/ui';
@@ -34,7 +34,7 @@ export function CreateDeliverableDialog({ ctx, onClose, onReady }: { ctx: Projec
     setBusy(key);
     setFailure(null);
     try {
-      const r = await createDeliverable(stepCall, { libraryKey: key, def, docTypeKey, writeRefusal: rights.data ?? null });
+      const r = await createDeliverable(stepCall, { libraryKey: key, def, docTypeKey, writeRefusal: rights.data ?? null, atomic: withBatch as unknown as Atomic<StepCall> });
       if (r.ok) onReady(r.templateId, label, key);
       else setFailure({ key, message: r.message });
     } finally {
