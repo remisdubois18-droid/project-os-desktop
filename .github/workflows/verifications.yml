@@ -63,6 +63,8 @@ jobs:
         run: npm run licenses
       - name: Guide utilisateur
         run: node docs/guide/verifier-guide.mjs
+      - name: Documents de référence (tailles, index des décisions, renvois)
+        run: npm run lint:docs
       - name: Préparer Electron, Bubblewrap et le lecteur OneNote
         run: ./scripts/ci/preparer-linux.sh
       - name: Tests unitaires

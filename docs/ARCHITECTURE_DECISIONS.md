@@ -34,7 +34,7 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 
 ## ADR-0002 — Persistance : SQLite intégré (`node:sqlite`), un dossier par espace
 
-- Date : 2026-09-26 · Statut : SQLite **confirmé par le propriétaire le 2026-09-27** (R-08 ; auparavant « Proposée ») ; le dossier par espace reste la copie locale de chaque poste, la synchronisation d'équipe (R-03) est à concevoir (`docs/conception/COLLABORATION.md`)
+- Date : 2026-09-26 · Statut : SQLite **confirmé par le propriétaire le 2026-09-27** (R-08 ; auparavant « Proposée ») ; le dossier par espace reste la copie locale de chaque poste, la synchronisation d'équipe (R-03) est à concevoir (`git show 36ebb85d1:docs/conception/COLLABORATION.md`)
 - Décision : un espace est un dossier (manifeste JSON + `workspace.sqlite` + `files/`) ; accès SQLite par le module
   intégré de Node/Electron derrière un port `Db` d'une dizaine de méthodes.
 - Alternatives : `better-sqlite3` (MIT, mature, module natif à recompiler pour chaque version d'Electron) ;
@@ -114,7 +114,7 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 ## ADR-0010 — Comptes et identité en espace d'équipe (chantier K, ADR-K1)
 
 - Date : 2026-09-28 · Statut : **Acceptée** (choix technique réversible proposé par le chantier K, consigné par la
-  coordination au moment C ; implémenté, intégré `3af58a1`). Détail : `docs/chantiers/K-collaboration.md`, ADR-K1.
+  coordination au moment C ; implémenté, intégré `3af58a1`). Détail : `git show 36ebb85d1:docs/chantiers/K-collaboration.md`, ADR-K1.
 - Décision : mode individuel inchangé (aucun compte, contrôle inactif) ; passage explicite en espace d'équipe, le
   compte du propriétaire reprend l'identifiant du profil du poste et reçoit un rôle copié du préréglage
   « Administrateur » ; compte = entité de l'espace, jamais supprimé ; en équipe, l'auteur de l'historique est le compte
@@ -161,8 +161,8 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
   réplication (lots C3 à C5) non faite. Détail : fiche K, ADR-K3.
 - Mise à jour du 2026-09-28 (mission 2 de K) : capture de l'appel d'API validé à `record()`, rejoué par le dispatcher
   sous le compte auteur (les jeux de modifications SQLite sont écartés : ils contournent les transitions et le contrôle
-  d'accès, K-9) ; horodatage logique hybride dans `src/core/sync/` ; point dans un processus séparé
-  (`src/backend/sync-server/`), jeton de 24 caractères au moins dans le coffre du poste ; **HTTPS toujours exigé hors de
+  d'accès, K-9) ; horodatage logique hybride dans `git show fda7c56dd^:src/core/sync` (retiré) ; point dans un processus séparé
+  (`git show 4a6a86eb0^:src/backend/sync-server` (retiré)), jeton de 24 caractères au moins dans le coffre du poste ; **HTTPS toujours exigé hors de
   la boucle locale** (décision de la coordination, M2-K-2) ; aucun identifiant de poste créé (proposition EC-46).
 - Recommandation : journal d'opérations dérivé de l'historique, horodatage logique hybride, revalidation par
   l'autorité avec les mêmes services et la même décision d'accès, conflits présentés et arbitrés ; tables propres au
@@ -185,7 +185,7 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 
 ## ADR-0015 — Formats : matrice prouvée par les tests, un adaptateur par dialecte (chantier L, ADR-L-1 à L-4)
 
-- Date : 2026-09-28 · Statut : **Acceptée** (implémentée, intégrée `20772a3`). Détail : `docs/chantiers/L-formats.md`.
+- Date : 2026-09-28 · Statut : **Acceptée** (implémentée, intégrée `20772a3`). Détail : `git show 36ebb85d1:docs/chantiers/L-formats.md`.
 - Décision : une case « couverte » cite des tests portant la marque `formats:<format>:<opération>` ; matrice et écran
   produits par la même fonction ; matrice commitée comparée au rendu (`npm run formats:matrice`) ; emplacements ODF
   repérés par des signets (`pos:…`) ; règles d'emplacements et de sources réutilisées de `wordml.ts` et `sources.ts`,
@@ -198,7 +198,7 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 ## ADR-0016 — Fournisseurs et connecteurs réseau (chantier M, ADR-M1 à M6)
 
 - Date : 2026-09-28 · Statut : **Acceptée** (choix techniques réversibles du chantier M, consignés par la coordination
-  à son intégration ; implémentés, intégrés `e716b89`). Détail : `docs/chantiers/M-fournisseurs.md`, ADR-M1 à M6.
+  à son intégration ; implémentés, intégrés `e716b89`). Détail : `git show 36ebb85d1:docs/chantiers/M-fournisseurs.md`, ADR-M1 à M6.
 - Décision : contrat « assistant » par protocole (compatible OpenAI, Anthropic, Gemini, Azure OpenAI), fournisseurs de
   R-27 décrits dans un catalogue, aucun modèle figé ; **un seul transport HTTP borné** (`boundedFetch`,
   `src/core/providers/transport.ts` : délai sur l'échange entier, taille bornée, redirections jamais suivies) et
@@ -215,7 +215,7 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 ## ADR-0017 — Extensions qui exécutent du code : isolation par la plateforme, courtier, signature (chantier N, ADR-N1 à N5)
 
 - Date : 2026-09-28 · Statut : **Acceptée** (choix techniques réversibles du chantier N, consignés par la coordination
-  à son intégration ; implémentés, intégrés `ecedcf3`). Détail : `docs/chantiers/N-extensions-code.md`, ADR-N1 à N5.
+  à son intégration ; implémentés, intégrés `ecedcf3`). Détail : `git show 36ebb85d1:docs/chantiers/N-extensions-code.md`, ADR-N1 à N5.
 - Décision : chaque exécution dans un processus de rendu Chromium dédié, en bac à sable, **vérifié avant l'envoi du
   code** par une sonde comparée au processus principal (Linux : seccomp, espaces pid, user et net, racine de fichiers
   distincte ; options affaiblissantes et root refusés) ; échec explicite sans repli (RC-02) ; Windows et macOS non
@@ -244,7 +244,7 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 ## ADR-0018 — Enregistrements et transcription selon R-31 (chantier M, ADR-M7 à M10)
 
 - Date : 2026-09-28 · Statut : **Acceptée** (choix techniques réversibles du chantier M, consignés par la coordination
-  à son intégration ; implémentés, intégrés `f523345`). Détail : `docs/chantiers/M-fournisseurs.md`, ADR-M7 à M10.
+  à son intégration ; implémentés, intégrés `f523345`). Détail : `git show 36ebb85d1:docs/chantiers/M-fournisseurs.md`, ADR-M7 à M10.
 - Décision : module `recordings` à tables propres (`recordings.0001_init`) ; audio copié sous `files/recordings/<réunion>/`
   par `copyFileAtomic` (flux, empreinte, taille maximale) ; accord d'enregistrement par réunion et accord d'envoi à
   chaque envoi, tracés ; l'envoi externe passe par `providers.transcribe` (dispatcher), qui exige un jeton d'accord à
@@ -261,7 +261,7 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 
 - Date : 2026-11-10 · Statut : **Proposée, provisoire jusqu'à SM-34** (ARB-R-11) : le format 2 reste révisable (SM-28) ; aucune
   version au format 2 n'est publiée dans un espace réel avant la livraison. Décisions du propriétaire appliquées : D-133,
-  D-139 (Q-FORMAT, Q-VALIDATIONS, Q-RELAIS), D-145. Détail et preuves : `docs/chantiers/SM-13-STUDIO-CONTRAT-V2.md`.
+  D-139 (Q-FORMAT, Q-VALIDATIONS, Q-RELAIS), D-145. Détail et preuves : `git show 36ebb85d1:docs/chantiers/SM-13-STUDIO-CONTRAT-V2.md`.
 - **Format** : `formatVersion` 2 du format « project-os/method », **facultatif**. `src/core/contracts/method-v2.ts` le bâtit
   **par extension** des pièces du format 1 (`.extend`, options des unions) : aucune pièce n'est recopiée, les messages des
   parties communes sont les mêmes. Le format 1 ne change ni de comportement ni de message ; `METHOD_FORMAT_VERSION` reste 1

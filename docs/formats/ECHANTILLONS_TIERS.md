@@ -3,7 +3,7 @@
 Rédigée par le chantier L le 2026-10-01, pour relecture par un relecteur indépendant au moment C qui les intègre.
 **Rectifiée le 2026-10-01 (revue MC20-L, constats MC20-L-1, L-2, L-7)** : propriétés réelles des fichiers, société,
 chemins de gabarits Visio, décompte. **État : fichiers acceptés tels quels par le propriétaire (décision R-45, option (a), 2026-10-01 vers 18:50Z,
-`docs/coordination/reponses/REP-20261001-1850-R-45.md`)** : licence MPL 2.0 tirée de la déclaration du projet ;
+`git show 36ebb85d1:docs/coordination/reponses/REP-20261001-1850-R-45.md`)** : licence MPL 2.0 tirée de la déclaration du projet ;
 modèles et gabarits Microsoft et propriétés (nom du contributeur, société, date) gardés, fichiers intacts ; conditions de
 R-44 toujours en vigueur (essais seulement, mention de licence et de provenance à côté, revue exacte).
 Complétée au tour suivant (revue MC21-L, constat MC21-L-1) : traces exactes de Microsoft dans les trois fichiers.
@@ -15,7 +15,7 @@ réelles des trois fichiers ont été acceptées par R-45).
 
 | Format | Projet libre | Fichiers d'essai | Lecteur disponible ici | Décision |
 |---|---|---|---|---|
-| `.vsd` (Visio binaire) | libvisio (`https://github.com/LibreOffice/libvisio`, révision `49fb9d3a9d21d4374cad782925e48c577a41f5be`) | 18 `.vsd` dans `src/test/data/` | oui : LibreOffice Draw (convertisseur facultatif, qui emploie libvisio), puis le lecteur `.odg` de Project OS | **3 fichiers repris** (ci-dessous) |
+| `.vsd` (Visio binaire) | libvisio (`https://github.com/LibreOffice/libvisio`, révision `49fb9d3a9d21d4374cad782925e48c577a41f5be`) | 18 `.vsd` dans « src/test/data/ » (dépôt amont) | oui : LibreOffice Draw (convertisseur facultatif, qui emploie libvisio), puis le lecteur `.odg` de Project OS | **3 fichiers repris** (ci-dessous) |
 | `.pub` (Publisher) | libmspub (`https://github.com/LibreOffice/libmspub`, révision `7ebeea33cb55608b9f7bdaad314079eee99734ba`) | **aucun** fichier `.pub` dans le dépôt (vérifié : `find -iname '*.pub'` vide) ; d'autres projets libres en publient peut-être (Apache POI, licence Apache 2.0) : non vérifié | LibreOffice Draw | **aucun fichier** : limite « lecture non prouvée faute d'échantillon » gardée |
 | `.one` (OneNote) | — | non recherché | **aucun adopté par Project OS** : LibreOffice ne lit pas ce format ; des lecteurs libres existent hors JavaScript (libone, Apache Tika) | **aucun fichier** : un échantillon ne prouverait rien sans lecteur ; limite gardée |
 | `.mpp` (Project binaire) | — | non recherché | **aucun adopté par Project OS** : LibreOffice ne lit pas ce format ; la lecture de R couvre le MPX et le XML de projet seulement ; des lecteurs libres existent hors JavaScript (MPXJ, Java, LGPL) | **aucun fichier** : limite gardée |
@@ -52,20 +52,20 @@ question de qui détenait les droits sur le fichier `Visio11…` quand il a ét�
 `Visio5…` et `Visio6…` ; `BASFLO_M.VSS`, `XFUNC_M.VSS` et le modèle `TC010497201033` pour `Visio11…`) : des formes
 maîtres de Microsoft peuvent y être incorporées ; la déclaration de licence du contributeur auprès
 de The Document Foundation n'a pas été vérifiée d'ici. Faits établis par la revue MC20-L-1 : les sources de
-`src/test/` portent l'en-tête MPL, pas les données ; le passage du projet à la seule MPL 2.0 (2014, accord de tous les
+« src/test/ » (dépôt amont) portent l'en-tête MPL, pas les données ; le passage du projet à la seule MPL 2.0 (2014, accord de tous les
 contributeurs) est antérieur aux fichiers (2019, 2024).
 
 | Fichier | Provenance (dépôt, révision, chemin) | Licence du fichier | Constat |
 |---|---|---|---|
-| `Visio5TextFieldsWithUnits.vsd` | libvisio, `49fb9d3a…`, `src/test/data/Visio5TextFieldsWithUnits.vsd` (ajouté `2ae59769…`) | MPL 2.0 | voir « Fondement » |
-| `Visio6TextFieldsWithUnits.vsd` | libvisio, `49fb9d3a…`, `src/test/data/Visio6TextFieldsWithUnits.vsd` (ajouté `9bf6a307…`, modifié `8f7348ff…`) | MPL 2.0 | voir « Fondement » |
-| `Visio11TextFieldsWithUnits.vsd` | libvisio, `49fb9d3a…`, `src/test/data/Visio11TextFieldsWithUnits.vsd` (ajouté `9bf6a307…`, modifié `2ae59769…`) | MPL 2.0 | voir « Fondement » |
+| `Visio5TextFieldsWithUnits.vsd` | libvisio, `49fb9d3a…`, « src/test/data/Visio5TextFieldsWithUnits.vsd » (dépôt amont) (ajouté `2ae59769…`) | MPL 2.0 | voir « Fondement » |
+| `Visio6TextFieldsWithUnits.vsd` | libvisio, `49fb9d3a…`, « src/test/data/Visio6TextFieldsWithUnits.vsd » (dépôt amont) (ajouté `9bf6a307…`, modifié `8f7348ff…`) | MPL 2.0 | voir « Fondement » |
+| `Visio11TextFieldsWithUnits.vsd` | libvisio, `49fb9d3a…`, « src/test/data/Visio11TextFieldsWithUnits.vsd » (dépôt amont) (ajouté `9bf6a307…`, modifié `2ae59769…`) | MPL 2.0 | voir « Fondement » |
 
 **Fondement (identique pour les trois), retenu par le propriétaire (R-45, option (a) : « licence MPL 2.0 tirée de la déclaration du projet »)** : un fichier binaire `.vsd` ne peut pas porter l'en-tête de la MPL.
 La MPL 2.0 (Exhibit A) admet que la mention soit placée « dans un emplacement (tel qu'un fichier LICENSE dans un
 répertoire pertinent) où un destinataire la chercherait » : le dépôt place le texte de la licence à sa racine
 (`COPYING.MPL`) et son `README` déclare « The library is available under MPL 2.0 license » ; les fichiers sont versionnés
-dans ce dépôt par un contributeur du projet et listés dans la distribution des essais (`src/test/Makefile.am`,
+dans ce dépôt par un contributeur du projet et listés dans la distribution des essais (« src/test/Makefile.am » (dépôt amont),
 `EXTRA_DIST`). Aucun fichier du répertoire ne porte d'autre licence ni de réserve. Classement : **licence claire au
 niveau du projet, appliquée à chaque fichier faute de mention propre** — c'est le seul point d'appréciation de cette
 revue, tranché par le propriétaire (R-45, option (a)).
@@ -88,7 +88,7 @@ n'est pas établi ; les autres ne sont pas nécessaires (trois versions de Visio
 ## Complément de recherche du 12 octobre 2026
 
 Les recherches effectuées lors des corrections de l’audit sont décrites dans
-[`CORRECTIONS_AUDIT_2026-10-12.md`](CORRECTIONS_AUDIT_2026-10-12.md).
+`CORRECTIONS_AUDIT_2026-10-12.md` (archivé : `git show 36ebb85d1:docs/formats/CORRECTIONS_AUDIT_2026-10-12.md`).
 MPXJ et onenote.rs ont été consultés à une révision précise ; Apache POI possède des échantillons PUB.
 Aucun de ces nouveaux échantillons tiers n’a été ajouté au corpus du produit. Le fichier PUB examiné possède
 un chemin personnel et n’a donc pas été retenu comme fichier fictif. Ces constats complètent les recherches

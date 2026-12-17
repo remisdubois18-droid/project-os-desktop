@@ -15,7 +15,7 @@ Légende : **[C]** décision confirmée (source citée) ; **[V]** résultat vér
 - [C] Fiche IMP-MPP (D-253) : MPXJ adoptable **seulement** comme composant séparé, non modifié, facultatif, lancé dans un
   processus à part, préparé sur le poste comme le lecteur Access ; doute juridique restant → arrêt et question au
   propriétaire.
-- [C] Inventaire du 2026-10-05 (`docs/chantiers/controle/analyse-2026-10-05-inventaire-bibliotheques.md`, l. 58 et 95) :
+- [C] Inventaire du 2026-10-05 (`git show 36ebb85d1:docs/chantiers/controle/analyse-2026-10-05-inventaire-bibliotheques.md`, l. 58 et 95) :
   MPXJ sous LGPL-2.1, « au propriétaire (LGPL et machine Java à distribuer) ».
 
 ### 1.2 MPXJ et ses dépendances (constat)
@@ -120,7 +120,7 @@ volumineux (`TOO_LARGE`) ; mémoire (`MEMORY`) ; autre échec (`READ_FAILED`) ; 
 - [V] Formats lus : MPP8 (Project 98), MPP9, MPP12, MPP14 ; refusés : protégé par mot de passe (deux fichiers,
   `password-protected-mpp9.mpp` et `legacy/readpassword9.mpp`), signature forgée `MSProject.MPPX`, faux `.mpp`.
   `legacy/writepassword9.mpp` (mot de passe d'écriture seulement) est lu : il ne protège pas la lecture.
-- [V] Essais : voir le journal de la fiche (`docs/chantiers/IMP-MPP-PROJECT.md`).
+- [V] Essais : voir le journal de la fiche (`git show 36ebb85d1:docs/chantiers/IMP-MPP-PROJECT.md`).
 
 ## 5. Limites
 

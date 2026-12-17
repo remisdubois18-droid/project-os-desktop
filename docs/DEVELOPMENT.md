@@ -92,6 +92,6 @@ ne voit que les étiquettes du clone : lancer `git fetch --tags` avant de constr
   `rubrique(page, nom)`, `entreeRubrique` et `ouvrirProjet` (`tests/e2e/helpers/espaces.ts`). Les autres barres (Studio,
   portefeuille, sous-onglets d'un module, étapes d'une réunion) gardent leur clic direct, par le nom écrit de l'onglet (un
   nom en variable, `[role="tab"]`, `[data-tab…]` ou un `tablist` sans nom y passent par une exception). La garde
-  `tests/unit/onglets-projet-garde.test.ts` (comprise dans `npm test`) le vérifie ; une exception s'y écrit avec son
+  `git show 36ebb85d1:tests/unit/onglets-projet-garde.test.ts` (comprise dans `npm test`) le vérifie ; une exception s'y écrit avec son
   fichier, son motif, son nombre exact et sa raison. Pourquoi : le rangement des menus peut encore changer ; seules ces
   aides savent où se trouve une rubrique.

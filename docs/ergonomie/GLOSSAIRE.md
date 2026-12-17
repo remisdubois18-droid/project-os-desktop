@@ -36,7 +36,7 @@
 
 | Écart | Où | Responsable | Suite |
 |---|---|---|---|
-| groupes « Objets » et « Studio (packs de méthodes) » du catalogue des droits | `src/core/access/catalog.ts` | K | demande à la coordination (transmission du guide du ton) |
+| groupes « Objets » et « Studio (packs de méthodes) » du catalogue des droits | `git show fda7c56dd^:src/core/access/catalog.ts` (retiré) | K | demande à la coordination (transmission du guide du ton) |
 | « Type d'objet à importer », « Types d'objets » | `features/imports/**`, Studio | R, coordination | même demande |
 | « Studio » dans les textes (« À enrichir dans le Studio ») | Studio, packs | coordination, G | même demande |
 
