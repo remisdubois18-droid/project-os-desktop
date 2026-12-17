@@ -362,7 +362,7 @@ async function verifyUnguarded(input: VerifyInput): Promise<Verified> {
   let found: ReturnType<typeof judgeRows>;
   try {
     try {
-      requireDataIntegrity(control);
+      requireDataIntegrity(control, { fullJson: true });
       requiredFiles(control);
     } catch {
       throw hostile();
