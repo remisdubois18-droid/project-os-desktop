@@ -35,6 +35,13 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   Charge, Historique…) sont derrière « Plus », qui se souvient de votre choix.
 - Réunion ouverte : « Avant », « Pendant », « Après » et l'ordre du jour tout en haut ; enregistrement, transcription,
   sondages et envois rangés dessous, dans un bloc que vous pouvez replier.
+- Un espace resté « ouvert » après une coupure ou un plantage se rouvre seul ; s'il semble encore ouvert sur ce poste,
+  vous pouvez le reprendre après avoir confirmé qu'aucune autre fenêtre ne l'utilise.
+- Un espace qui garde beaucoup de documents s'ouvre aussi vite qu'un espace vide : les fichiers sont contrôlés en
+  arrière-plan, et « Vérifier les fichiers » (page Sauvegarde) les relit tous à la demande.
+- Un projet supprimé peut être effacé définitivement depuis « Projets », rubrique « Supprimés », en retapant son nom.
+- Import d'un planning : deux tâches de même nom ne sont plus fusionnées ni ignorées, et l'aperçu annonce les lignes
+  ignorées.
 
 ## 0.9.0
 

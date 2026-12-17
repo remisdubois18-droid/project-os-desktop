@@ -24,6 +24,7 @@ import { portfolioDecisions } from './decisions';
 import { exportDependenciesVsdx } from './export-vsdx';
 import { portfolioMigrations } from './migrations';
 import { archiveCriterion, portfolioPriorities, saveCriterion, setScore } from './priorities';
+import { purgePortfolioProject } from './purge-project';
 import { portfolioRoadmap } from './roadmap';
 import { PortfolioService } from './service';
 
@@ -68,6 +69,7 @@ export const portfolioModule: BackendModule = {
   /** Registre unique des décisions (D-317) : arbitrages enregistrés et suites données aux demandes (D-320). */
   readDecisions: (session, scope) => portfolioDecisions(session, scope),
   createHandlers: createPortfolioHandlers,
+  purgeProjectData: (session, projectId) => purgePortfolioProject(session, projectId),
   /**
    * Réplication (tranche T6 de la fiche `sync-documents` §2.15) : `portfolio.exportDependenciesVsdx` n'écrit rien dans l'espace et porte
    * un chemin local (`targetPath`) : jamais captée (règle commune). La capacité de chaque personne est sur sa fiche (D-328, module `resources`).

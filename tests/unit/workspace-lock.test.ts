@@ -4,7 +4,7 @@
  * instance vivante du même poste jamais reprise ; chemins réseau reconnus sans rien refuser.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { hostname, tmpdir } from 'node:os';
+import { hostname, tmpdir, uptime } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WorkspaceLock } from '../../src/backend/workspace/lock';
@@ -79,12 +79,80 @@ describe('verrou nonce du même poste', () => {
     lock.release();
   });
 
-  it('instance vivante du même poste : jamais reprise, même avec une confirmation', () => {
+  it('numéro vivant sans repère (ancien verrou) : refusé sans confirmation, repris après confirmation (DATA-N02)', () => {
     const live = { ...foreign, host: hostname(), pid: process.ppid };
     modernLock(live);
-    expect(() => WorkspaceLock.acquire(path, '0.5.0', NOW, { takeOver: { host: live.host, since: live.since } })).toThrow(
-      'Cet espace est déjà ouvert par une autre fenêtre ou instance du logiciel.',
+    let error: unknown;
+    try {
+      WorkspaceLock.acquire(path, '0.5.0', NOW);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toMatchObject({
+      code: 'WORKSPACE_LOCKED',
+      message: 'Cet espace est déjà ouvert par une autre fenêtre ou instance du logiciel.',
+      details: { otherHost: false, canTakeOver: true, host: hostname(), since: live.since },
+    });
+    expect(() => WorkspaceLock.acquire(path, '0.5.0', NOW, { takeOver: { host: live.host, since: '2026-01-01T00:00:00.000Z' } })).toThrow(
+      'Le verrou de l’espace a changé depuis son affichage. Rien n’a été repris.',
     );
+    const lock = WorkspaceLock.acquire(path, '0.5.0', NOW, { takeOver: { host: live.host, since: live.since } });
+    expect(lock.takenOver).toEqual(live);
+    lock.release();
+  });
+
+  it('verrou d’une session du système antérieure (uptime plus grand que l’actuel) : repris sans question, même si son numéro est vivant (DATA-N02)', () => {
+    modernLock({ ...foreign, host: hostname(), pid: process.ppid, uptimeAt: uptime() + 3600 } as typeof foreign);
+    const lock = WorkspaceLock.acquire(path, '0.5.0', NOW);
+    expect(lock.takenOver).toBeNull();
+    expect(readOwner()).toMatchObject({ pid: process.pid, uptimeAt: expect.any(Number) });
+    lock.release();
+  });
+
+  it.runIf(process.platform === 'linux')('autre identifiant de démarrage du système : repris sans question', () => {
+    modernLock({ ...foreign, host: hostname(), pid: process.ppid, uptimeAt: 0, bootId: '00000000-0000-0000-0000-000000000000' } as typeof foreign);
+    const lock = WorkspaceLock.acquire(path, '0.5.0', NOW);
+    expect(lock.takenOver).toBeNull();
+    expect(readOwner().bootId).toBe(readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim());
+    lock.release();
+  });
+
+  it.runIf(process.platform === 'linux')('processus prouvé vivant : jamais libéré, même si le verrou semble d’un autre démarrage (heure du poste changée)', () => {
+    const start = readFileSync(`/proc/${process.ppid}/stat`, 'utf8');
+    const procStart = start.slice(start.lastIndexOf(')') + 2).split(' ')[19]!;
+    const live = { ...foreign, host: hostname(), pid: process.ppid, uptimeAt: uptime() + 3600, bootId: 'x', procStart };
+    modernLock(live as typeof foreign);
+    expect(() => WorkspaceLock.acquire(path, '0.5.0', NOW)).toThrow('Cet espace est déjà ouvert');
+    expect(readOwner()).toEqual(live);
+  });
+
+  it.runIf(process.platform === 'linux')('numéro réattribué à un autre programme (heure de lancement différente) : repris sans question', () => {
+    modernLock({ ...foreign, host: hostname(), pid: process.ppid, uptimeAt: 0, procStart: '1' } as typeof foreign);
+    const lock = WorkspaceLock.acquire(path, '0.5.0', NOW);
+    expect(lock.takenOver).toBeNull();
+    lock.release();
+  });
+
+  it.runIf(process.platform === 'linux')('instance réellement en cours (même numéro, même heure de lancement) : jamais reprise, même avec une confirmation', () => {
+    const start = readFileSync(`/proc/${process.ppid}/stat`, 'utf8');
+    const procStart = start.slice(start.lastIndexOf(')') + 2).split(' ')[19]!;
+    const live = { ...foreign, host: hostname(), pid: process.ppid, uptimeAt: 0, procStart };
+    modernLock(live as typeof foreign);
+    let error: unknown;
+    try {
+      WorkspaceLock.acquire(path, '0.5.0', NOW, { takeOver: { host: live.host, since: live.since } });
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toMatchObject({ message: 'Cet espace est déjà ouvert par une autre fenêtre ou instance du logiciel.', details: { canTakeOver: false } });
+    expect(readOwner()).toEqual(live);
+  });
+
+  it('verrou de ce processus même : jamais repris, même avec une confirmation', () => {
+    const own = WorkspaceLock.acquire(path, '0.5.0', NOW);
+    const info = readOwner();
+    expect(() => WorkspaceLock.acquire(path, '0.5.0', NOW, { takeOver: { host: info.host, since: info.since } })).toThrow(/déjà ouvert par une autre fenêtre/);
+    own.release();
   });
 
   it('verrou illisible : conservé, reprise automatique refusée', () => {
