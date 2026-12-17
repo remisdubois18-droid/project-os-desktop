@@ -16,6 +16,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   sont dessinées quand on s'en approche.
 - Portefeuille plus rapide sur un gros espace : rouvrir la synthèse, la charge partagée ou chercher une tâche à relier
   est presque immédiat tant que rien n'a changé, et après une modification seuls les projets touchés sont relus.
+- Gantt : la liste « Échelle » permet de choisir l'affichage par jour, par semaine ou par mois, comme dans la frise ;
+  « Automatique » reste le choix de départ.
 - Enregistrements des réunions : à la mise en route, Project OS propose de les garder 12 mois (vous pouvez choisir une
   autre durée ou « sans limite » ; rien n'est réglé ni effacé avant que vous validiez). Chaque enregistrement et chaque
   transcription disent leur date d'effacement prévue. Après un effacement définitif (corbeille vidée, projet effacé,
