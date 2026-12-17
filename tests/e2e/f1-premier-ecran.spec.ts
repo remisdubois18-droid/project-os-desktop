@@ -18,6 +18,7 @@ import { ouvrirProjet, partie, rubrique } from './helpers/espaces';
 import { appelPont } from './helpers/pont';
 import { fenetre } from './helpers/sm29-releves';
 
+import { autresGestes } from './helpers/autres-gestes';
 interface Item { id: string; ref: string; rev: number }
 
 const SORTIE = join(process.cwd(), 'test-results', 'f1-premier-ecran');
@@ -163,6 +164,7 @@ test('premier écran : contenu des rubriques en haut, outils sur une ligne, aide
   await fenetre(app, 1366, 768, 1);
   await partie(page, 'Paramètres');
   await rubrique(page, 'Sauvegarde et restauration');
+  await autresGestes(page);
   await stable(page);
   const creerSauvegarde = page.locator('#contenu').getByRole('button', { name: 'Créer une sauvegarde…' });
   const boite = (await creerSauvegarde.boundingBox())!;

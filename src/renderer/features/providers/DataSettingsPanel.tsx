@@ -18,6 +18,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed, isAllowed } from '../../components/permissions';
 import { Button, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 
 export const DATA_SETTINGS_INTRO =
   'Par défaut, l’assistant « Projet » n’envoie que le minimum : le nom du projet et son étape ; pour chaque élément des types choisis, sa référence, son type, son titre, son état, son étape et ses dates. Cochez ici ce qui peut partir en plus. Ce choix vaut pour tous les comptes.';
@@ -139,7 +140,12 @@ export function DataSettingsPanel() {
   return (
     <section className="card" aria-labelledby={`${uid}-title`} data-data-settings>
       <h2 id={`${uid}-title`}>Données envoyées à l’IA</h2>
-      <p className="muted small">{DATA_SETTINGS_INTRO}</p>
+      {/* Audit de simplicité (S3) : une phrase visible, le détail replié. */}
+      <MoreHelp lead="Par défaut, l’assistant n’envoie que le minimum ; cochez ce qui peut partir en plus.">
+        <p>{DATA_SETTINGS_INTRO}</p>
+        <p>{DATA_SETTINGS_SCOPE}</p>
+        <p>{DATA_SETTINGS_NEVER}</p>
+      </MoreHelp>
       {data?.stationOnly && (
         <p className="small" role="note" data-station-only>
           {DATA_SETTINGS_STATION_ONLY}
@@ -195,8 +201,6 @@ export function DataSettingsPanel() {
               )}
             </div>
           )}
-          <p className="small muted">{DATA_SETTINGS_SCOPE}</p>
-          <p className="small muted">{DATA_SETTINGS_NEVER}</p>
         </>
       )}
     </section>

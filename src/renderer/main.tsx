@@ -10,6 +10,9 @@ import './apparence.css';
 import './relecture.css';
 // Retouches d'écrans du lot D (D-423) : notifications, liste, cibles de 24 px, couleurs forcées.
 import './ecrans.css';
+// Audit de simplicité (17/12/2026) : gestes rares repliés, après relecture.css.
+import './simplicite.css';
+import './simplicite-s4.css';
 import { installTheme } from './shell/theme';
 
 installTheme();

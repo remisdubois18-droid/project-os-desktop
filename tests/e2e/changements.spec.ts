@@ -79,7 +79,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     const cumul = page.locator('[data-changes="cumul"]');
     await expect(cumul.locator('[data-total="attente-delai"] [data-value]')).toHaveText('+14 jours de travail');
     await expect(cumul.locator('[data-total="approuve-delai"] [data-value]')).toHaveText('0 jour de travail');
-    await expect(page.getByText('Les impacts sur le délai sont comptés en jours de travail.')).toBeVisible();
+    await expect(page.getByText('Les impacts sur le délai sont comptés en jours de travail.')).toBeAttached(); // D-437 : règle de calcul repliée sous « En savoir plus »
 
     // Approbation : la transition existante, faite par la personne, avec son commentaire.
     await ongletProjet(page, 'Changements', { exact: true });

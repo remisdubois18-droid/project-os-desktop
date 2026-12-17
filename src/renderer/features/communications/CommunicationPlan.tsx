@@ -8,6 +8,7 @@
  * communication trouvée dans la liste de l'onglet (`onOpen`). Une communication renommée, archivée ou en double est signalée,
  * jamais devinée. L'application n'envoie rien.
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useMemo, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
@@ -186,10 +187,12 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
         )}
       </div>
       <CreationNotice offer={offer} />
-      <p className="small muted" data-comm-plan="plan-avis">
-        Chaque ligne ouverte qui a une échéance apparaît dans les rappels : « Échéances proches » à l’approche de la date, puis « En retard ». L’application
-        n’envoie rien et ne répète aucune ligne : préparez le texte sous le plan, copiez-le, puis marquez la ligne comme faite.
-      </p>
+      <MoreHelp lead="L’application n’envoie rien : préparez le texte, copiez-le, puis marquez la ligne comme faite.">
+        <p data-comm-plan="plan-avis">
+          Chaque ligne ouverte qui a une échéance apparaît dans les rappels : « Échéances proches » à l’approche de la date, puis « En retard ». L’application
+          n’envoie rien et ne répète aucune ligne : préparez le texte sous le plan, copiez-le, puis marquez la ligne comme faite.
+        </p>
+      </MoreHelp>
       {!q.loading && communications === null && (
         <p className="banner banner-warning" role="status" data-comm-plan="plan-communications-non-lues">
           Les communications du projet ne sont pas lues avec vos droits : le plan montre les titres tels qu’ils sont écrits, sans dire s’ils existent encore.

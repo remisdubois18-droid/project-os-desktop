@@ -295,3 +295,8 @@ export function exportMspDone(r: { tasks: number; unplanned: number; links: numb
 /** F1 (UX-R01) : l'aide du planning (calcul des marges, gestes du Gantt, légendes) reste repliée derrière ce bouton. */
 export const HELP_TOGGLE = 'Comment lire le planning ?';
 export const TODAY_BUTTON = 'Aujourd’hui';
+/** D-440 : choix de l'échelle du diagramme (mêmes mots que la Frise). */
+export const SCALE_LABEL = 'Échelle du diagramme';
+/** Option trop fine pour la durée montrée : dite dans la liste, l'option reste visible mais ne se choisit pas. */
+export const SCALE_TOO_FINE_SUFFIX = ' (trop fine pour cette durée)';
+export const announceScale = (label: string): string => `Échelle du diagramme : ${label.toLowerCase()}.`;

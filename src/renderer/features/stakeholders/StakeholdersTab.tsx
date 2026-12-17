@@ -5,6 +5,7 @@
  * libellé, son effectif et la liste de ses parties prenantes (boutons vers la fiche). Une partie prenante sans influence ou
  * sans intérêt est listée à part, avec la raison.
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useMemo, useState } from 'react';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
@@ -242,16 +243,19 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
             {offer.offered && <Button onClick={() => setReusing(true)}>Reprendre d’un autre projet…</Button>}
           </div>
           <CreationNotice offer={offer} />
-          <p className="small muted" data-stk="avis">
-            L’influence, l’intérêt et les attentes sont des appréciations sur des personnes : n’écrivez que ce qui sert le projet. Toute personne qui lit ce type
-            d’élément dans le projet les lit.
-          </p>
+          <MoreHelp lead="N’écrivez que ce qui sert le projet." testId="stk-avis">
+            <p data-stk="avis">
+              L’influence, l’intérêt et les attentes sont des appréciations sur des personnes : n’écrivez que ce qui sert le projet. Toute personne qui lit ce type
+              d’élément dans le projet les lit.
+            </p>
+          </MoreHelp>
           {!personField && (
             <p className="banner banner-warning" role="status" data-stk="sans-personne">
               Ce type n’a pas de champ « personne » : un nom écrit dans le titre n’est masqué ni dans les envois à une IA en ligne, ni dans l’export anonymisé.
             </p>
           )}
-          <MapGrid reg={reg} rowsById={rowsById} ctx={ctx} />
+          {/* Audit de simplicité (S3, « rien de vide ») : la carte paraît dès la première partie prenante. */}
+          {reg.rows.length > 0 && <MapGrid reg={reg} rowsById={rowsById} ctx={ctx} />}
           <Register reg={reg} ctx={ctx} />
         </>
       )}

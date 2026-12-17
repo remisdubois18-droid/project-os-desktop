@@ -13,6 +13,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
 
@@ -102,6 +103,7 @@ test('VTT d’un partenaire, compte rendu publié, export anonymisé : « Paul D
 
     // Export anonymisé par l'écran de sauvegarde.
     await rubrique(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     await page.getByRole('checkbox', { name: /Anonymiser les données des autres comptes/ }).check();
     await page.getByRole('radio', { name: /En clair/ }).check();
     // Panne : fenêtre d'enregistrement annulée → rien n'est écrit, aucune erreur.

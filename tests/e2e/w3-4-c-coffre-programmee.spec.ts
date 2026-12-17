@@ -17,6 +17,7 @@ import { launch, sandbox } from './app';
 import { controlerEcran } from './helpers/w3-4-controles';
 import { rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 const PW = 'mot-de-passe-coffre-w34';
 const PWP = 'mot-de-passe-programme-w34';
 const PWM = 'mot-de-passe-manuel-w34';
@@ -48,6 +49,7 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
   // son mot de passe, puis l'enregistrement reprend de lui-même.
   await expect(page.locator('.vault-banner')).toHaveCount(0);
   await nav(page, 'Sauvegarde et restauration');
+  await autresGestes(page);
   const carte = page.getByTestId('backup-schedule');
   await carte.getByLabel('Dossier des sauvegardes').fill(cle);
   await carte.getByLabel('Mot de passe de la programmation', { exact: true }).fill(PWP);
@@ -71,6 +73,7 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
   await page.getByRole('button', { name: 'Verrouiller', exact: true }).click();
   await expect(page.locator('.vault-banner')).toContainText('Coffre applicatif verrouillé');
   await nav(page, 'Sauvegarde et restauration');
+  await autresGestes(page);
   const verrouille = page.getByTestId('backup-schedule');
   await expect(verrouille).toContainText('Le coffre du poste est verrouillé : déverrouillez-le (« Coffre à mots de passe »).');
   await expect(verrouille).toContainText('Aucune sauvegarde programmée n’est faite tant qu’il l’est ; elle reprend dès son déverrouillage.');
@@ -118,6 +121,7 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
   await expect(bandeau).toHaveCount(0);
 
   await nav(page, 'Sauvegarde et restauration');
+  await autresGestes(page);
   const reprise = page.getByTestId('backup-schedule');
   await expect(reprise).not.toContainText('Le coffre du poste est verrouillé');
   await expect(reprise.getByRole('button', { name: 'Sauvegarder maintenant' })).toBeEnabled();

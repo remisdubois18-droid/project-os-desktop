@@ -15,6 +15,7 @@ import { useQuery } from '../../api/hooks';
 import { decisionFor } from '../../components/permissions';
 import { Button, ErrorBanner, Tabs } from '../../components/ui';
 import { plural } from '../../components/text';
+import { OtherActions } from '../../components/OtherActions';
 import { Markdown } from './markdown';
 import { FieldsHelp } from '../projects/fields-help';
 import { FunctionsHelp, panelFor } from './functions-help';
@@ -56,14 +57,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
           <h1>Aide</h1>
           <p className="muted">Repères pour commencer, aide sur les fonctions principales et sur les champs, et état de vérification des fonctions, repris du guide d’utilisation.</p>
         </div>
-        <Button onClick={() => void exportTechLog()}>Exporter le journal technique</Button>
       </header>
-      <ErrorBanner error={exportError} />
-      {exportDone && (
-        <p role="status" className="muted">
-          {exportDone}
-        </p>
-      )}
       <Tabs<Panel>
         label="Rubriques de l’aide"
         active={panel}
@@ -108,6 +102,16 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
         )}
         {panel === 'nouveautes' && <ReleaseNotes />}
       </Tabs>
+      {/* Audit de simplicité (S4) : geste rare, en bas de l'Aide sous « Autres gestes », plus en tête de page. */}
+      <OtherActions>
+        <Button onClick={() => void exportTechLog()}>Exporter le journal technique</Button>
+        <ErrorBanner error={exportError} />
+        {exportDone && (
+          <p role="status" className="muted">
+            {exportDone}
+          </p>
+        )}
+      </OtherActions>
     </div>
   );
 }

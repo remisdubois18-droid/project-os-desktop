@@ -9,6 +9,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
     const r = await (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs.invoke(m as never, p as never);
@@ -53,6 +54,7 @@ test('audit formats : export Office depuis la version et avertissement MPP visib
     expect(readFileSync(destination)).toEqual(readFileSync(join(CORPUS_DIR, 'exports-office/source.dot')));
     await expect(page.locator('.documents-document tr[data-version]')).toHaveCount(1);
     await rubrique(nav, 'Types de fichiers lus');
+    await autresGestes(page, 'Tous les formats et leur détail');
     const cell = page.locator('.documents-formats-table tr[data-format="mpp"][data-module="imports"] td[data-operation="import"]');
     await expect(cell).toContainText('partiellement pris en charge');
     // IMP-MPP (D-253) : l'avertissement dit que le MPP binaire demande le lecteur facultatif préparé sur le poste.

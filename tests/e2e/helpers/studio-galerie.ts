@@ -31,3 +31,15 @@ export async function cartesCompletes(page: Page): Promise<void> {
   // Attente par localisateur, jamais par chaîne évaluée : la politique de sécurité du contenu refuse l'évaluation dynamique.
   await expect(page.locator('[data-gallery-content="loading"]')).toHaveCount(0);
 }
+
+/**
+ * Audit de simplicité (S4, D-448) : les quatre façons de créer une méthode sont repliées sous « Nouvelle méthode… » (un
+ * `details.studio-more`, ouvert d'office par le harnais). Un parcours lancé avec `depliages: false` l'ouvre par cette aide, une
+ * seule fois (un second clic refermerait).
+ */
+export async function nouvelleMethode(page: Page): Promise<void> {
+  const resume = page.locator('details.studio-gallery-new > summary');
+  await resume.waitFor();
+  if ((await page.locator('details.studio-gallery-new[open]').count()) === 0) await resume.click();
+  await page.locator('[data-gallery-paths]').waitFor();
+}

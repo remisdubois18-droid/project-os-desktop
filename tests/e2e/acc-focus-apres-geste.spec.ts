@@ -11,6 +11,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, partie, rubrique } from './helpers/espaces';
 import { appelPont } from './helpers/pont';
 
+import { autresGestes } from './helpers/autres-gestes';
 test('le focus reste dans la fiche après un changement de statut, et dans la fenêtre après la vérification d’une sauvegarde', async () => {
   test.setTimeout(240_000);
   const s = sandbox();
@@ -53,6 +54,7 @@ test('le focus reste dans la fiche après un changement de statut, et dans la fe
     await appelPont(page, 'backup.create', { destination: fichier, password: 'mot-de-passe-sauvegarde' });
     await partie(page, 'Paramètres');
     await rubrique(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     await page.getByRole('button', { name: /Restaurer une sauvegarde/ }).first().click();
     const dialog = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
     await dialog.getByLabel('Fichier de sauvegarde').fill(fichier);

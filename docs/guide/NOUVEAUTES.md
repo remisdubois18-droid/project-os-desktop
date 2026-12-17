@@ -8,6 +8,22 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Assistant IA : il se branche maintenant sur votre compte Claude (par Claude Code installé sur le poste), votre compte
+  ChatGPT (connexion par la page d'OpenAI, usage compté dans votre abonnement Plus ou Pro), une clé API Claude ou une IA
+  installée sur le poste (Ollama, LM Studio). Le choix se fait en haut de la rubrique « Assistant IA ».
+- Un seul bouton bleu par page, et c'est l'action de la page : dans un projet, le bouton « + Action » ne s'affiche
+  plus sur les rubriques où il n'a rien à faire (Fiche projet, Historique, Schémas, Imports…) ni à côté du bouton de la
+  page (Budget, Réunions, Documents…). Un filtre choisi (« Actifs », « Ce qui me concerne ») est marqué en bleu clair.
+- Pages plus simples : chaque page garde une phrase sous son titre, les longues explications se déplient avec
+  « En savoir plus » ou « Comment c’est calculé », et les blocs vides ne s’affichent plus (encarts à zéro du tableau
+  de bord, matrice des risques ou carte des parties prenantes sans rien dedans, budget sans ligne, recette vide).
+- Portefeuille, Méthodes et Modèles de documents vont à l’essentiel : le Portefeuille s’ouvre sur « Projets à
+  surveiller » (les autres vues sont sous « Autres vues »), Méthodes a un seul bouton « Nouvelle méthode… » et des
+  cartes plus courtes, Modèles de documents un seul bouton « Ajouter un modèle… » et une seule liste.
+- Paramètres s’ouvre sur « Sauvegarde et restauration », qui ne montre plus que « Sauvegarder cet espace » ; vérifier,
+  restaurer, exporter et la sauvegarde programmée sont sous « Autres gestes ». Les réglages rares sont rangés sous
+  « Avancé ». « Types de fichiers lus » répond à « Quel fichier ? » ; « Services d’IA » et « Enregistrements » vont à
+  l’essentiel.
 - Journal : le contrôle d'intégrité vérifie maintenant le contenu de chaque ligne (chaîne d'empreintes) et signale une
   ligne réécrite ou ajoutée hors de Project OS ; il donne une « empreinte de fin » à noter pour comparer plus tard.
   L'ouverture d'un grand espace ne relit plus toutes ses données à chaque fois : la base refuse d'elle-même une donnée
@@ -16,6 +32,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   sont dessinées quand on s'en approche.
 - Portefeuille plus rapide sur un gros espace : rouvrir la synthèse, la charge partagée ou chercher une tâche à relier
   est presque immédiat tant que rien n'a changé, et après une modification seuls les projets touchés sont relus.
+- Gantt : la liste « Échelle » permet de choisir l'affichage par jour, par semaine ou par mois, comme dans la frise ;
+  « Automatique » reste le choix de départ.
 - Enregistrements des réunions : à la mise en route, Project OS propose de les garder 12 mois (vous pouvez choisir une
   autre durée ou « sans limite » ; rien n'est réglé ni effacé avant que vous validiez). Chaque enregistrement et chaque
   transcription disent leur date d'effacement prévue. Après un effacement définitif (corbeille vidée, projet effacé,
