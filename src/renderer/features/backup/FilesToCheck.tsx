@@ -125,7 +125,14 @@ function DeclareLostForm({ file, onDone, onCancel }: { file: FileToCheck; onDone
         }
       })
       .catch((err) => {
-        setError(toApiError(err));
+        const e = toApiError(err);
+        // Pièce remise à sa place entre-temps, conforme : elle sort de la liste sans être déclarée perdue.
+        if ((e.details as { recovered?: unknown } | undefined)?.recovered) {
+          toast.success(e.message);
+          void call('backup.filesToCheck').then(onDone, () => onDone([]));
+          return;
+        }
+        setError(e);
         setBusy(false);
       });
   };

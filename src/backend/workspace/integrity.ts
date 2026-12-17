@@ -45,6 +45,27 @@ export function declaredLostFiles(db: Db): LostFile[] {
     return [];
   }
 }
+/**
+ * Pièces déclarées perdues revenues à leur place, conformes (fichier d'origine remis) : retirées de la liste, elles sont de
+ * nouveau exigées et surveillées (F2). Rend les pièces retirées ; aucune écriture s'il n'y en a pas. À appeler dans une transaction.
+ */
+export function reinstateRecoveredFiles(db: Db, directory: string): LostFile[] {
+  const lost = declaredLostFiles(db);
+  if (lost.length === 0) return [];
+  const back = lost.filter((f) => {
+    try {
+      return checkFileOnDisk(directory, f) === null;
+    } catch {
+      return false;
+    }
+  });
+  if (back.length === 0) return [];
+  const keep = lost.filter((f) => !back.includes(f));
+  if (keep.length === 0) db.run('DELETE FROM workspace_meta WHERE key = ?', LOST_FILES_META);
+  else db.run('UPDATE workspace_meta SET value = ? WHERE key = ?', JSON.stringify(keep), LOST_FILES_META);
+  return back;
+}
+
 /** Ajoute une pièce à la liste des pièces déclarées perdues (sans doublon). À appeler dans une transaction. */
 export function writeDeclaredLost(db: Db, file: LostFile): void {
   const list = declaredLostFiles(db).filter((f) => lostKey(f) !== lostKey(file));

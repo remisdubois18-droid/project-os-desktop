@@ -18,7 +18,7 @@ import { TEMP_SUFFIX, writeFileAtomic } from '../util/files';
 import { explainWorkspaceFsFailure } from './fs-failure';
 import { attachFileChecks, quickInspect, stopFileChecks, verifyInBackground, VerifiedFiles } from './file-checks';
 import { WorkspaceLock, type LockTakeOver } from './lock';
-import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
+import { DOCUMENTS_FILES_PREFIX, reinstateRecoveredFiles, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
 import { isNetworkDirectory } from './network';
 import {
   MANIFEST_FILE,
@@ -412,7 +412,8 @@ export class WorkspaceManager {
       try {
         keyFile = readKeyFile(directory);
       } catch (e) {
-        if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID') throw e;
+        // Exemplaire illisible pour l'instant (antivirus, accès) : jamais recréé par-dessus, l'ouverture est à refaire.
+        if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID' || (e.details as { keyFileUnreadable?: unknown } | undefined)?.keyFileUnreadable) throw e;
         keyFile = null;
         unreadableKeyFile = e;
       }
@@ -444,9 +445,8 @@ export class WorkspaceManager {
         }
       }
       if (recreatedKeyFile && keyFile) {
-        // Clé déjà sur ce poste ; tenue seulement en mémoire : écrite sur le poste, seul moyen de rouvrir un espace sans mot de passe.
+        // Clé déjà écrite sur ce poste (seules celles-là sont essayées) : rien à garder de plus.
         key = this.opts.keys.get(keyFile.keyId)!.key;
-        keepKey = !this.opts.keys.remembered(keyFile.keyId);
       } else if (keyFile) {
         const resolved = resolveWorkspaceKey(keyFile, this.opts.keys, directory, opts.password);
         key = resolved.key;
@@ -531,6 +531,19 @@ export class WorkspaceManager {
       // bonne. Refus net, avec les pièces nommées et quoi faire, avant toute sauvegarde ou modification (relecture D-372).
       const blocking = inspected.problems.filter((p) => p.table !== 'card_files' && p.table !== 'meeting_attachments');
       if (pending.length > 0 && blocking.length > 0) throw damagedBeforeUpdateError(blocking);
+      // F2 (DATA-N15) : fichier de clé recréé, ou remis d'après sa copie de secours, et copie de secours tenue à jour, avant la
+      // sauvegarde de sécurité d'une mise à jour (qui doit emporter la clé). Base déjà ouverte avec cette clé et contrôlée.
+      // Jamais bloquant pour une simple remise en état (dossier en lecture seule : retentée à la prochaine ouverture) ; une
+      // recréation impossible laisse l'espace sans fichier de clé : refus, la sauvegarde ne pourrait pas emporter la clé.
+      let keyRewritten: 'main' | 'copy' | null = null;
+      if (keyFile) {
+        try {
+          keyRewritten = repairKeyFiles(directory, keyFile, this.now());
+        } catch (e) {
+          if (recreatedKeyFile) throw e;
+          keyRewritten = null;
+        }
+      }
       if (pending.length > 0) {
         const report = (step: BeforeMigrateStep, cancellable = true) => opts.onProgress?.({ ...step, cancellable });
         report({ phase: 'Préparation de la mise à jour de l’espace', detail: null, doneBytes: 0, totalBytes: 0, currentEntry: null });
@@ -581,31 +594,33 @@ export class WorkspaceManager {
           throw e;
         }
       }
-      // F2 (DATA-N15) : fichier de clé recréé, ou remis d'après sa copie de secours, et copie de secours tenue à jour. Écrits
-      // seulement une fois l'espace ouvert (un refus n'écrit rien). Jamais bloquant : un dossier en lecture seule laisse
-      // l'espace ouvert, l'écriture sera retentée à la prochaine ouverture.
-      if (keyFile) {
-        let rewritten: 'main' | 'copy' | null = null;
-        try {
-          rewritten = repairKeyFiles(directory, keyFile);
-        } catch {
-          rewritten = null;
+      // F2 (DATA-R01) : pièce déclarée perdue revenue à sa place, conforme : de nouveau exigée et surveillée.
+      session.tx(() => {
+        const back = reinstateRecoveredFiles(database, directory);
+        for (const f of back) {
+          session.record({
+            projectId: null,
+            entityKind: 'workspace',
+            entityId: session.info.id,
+            action: 'file_recovered',
+            data: { path: f.path, summary: 'Pièce déclarée perdue retrouvée à sa place, empreinte conforme : de nouveau sauvegardée et surveillée' },
+          });
         }
-        if (recreatedKeyFile || rewritten === 'main') {
-          session.tx(() =>
-            session.record({
-              projectId: null,
-              entityKind: 'workspace',
-              entityId: session.info.id,
-              action: recreatedKeyFile ? 'key_file_recreated' : 'key_file_repaired',
-              data: {
-                summary: recreatedKeyFile
-                  ? 'Fichier de clé de l’espace et sa copie de secours perdus : espace ouvert par la clé gardée sur ce poste, fichier de clé recréé sans mot de passe (à choisir de nouveau)'
-                  : 'Fichier de clé de l’espace absent ou abîmé : remis d’après sa copie de secours',
-              },
-            }),
-          );
-        }
+      });
+      if (recreatedKeyFile || keyRewritten === 'main') {
+        session.tx(() =>
+          session.record({
+            projectId: null,
+            entityKind: 'workspace',
+            entityId: session.info.id,
+            action: recreatedKeyFile ? 'key_file_recreated' : 'key_file_repaired',
+            data: {
+              summary: recreatedKeyFile
+                ? 'Fichier de clé de l’espace et sa copie de secours perdus : espace ouvert par la clé gardée sur ce poste, fichier de clé recréé sans mot de passe (à choisir de nouveau)'
+                : 'Fichier de clé de l’espace absent ou abîmé : remis d’après sa copie de secours',
+            },
+          }),
+        );
       }
       if (encryptedNow) {
         session.tx(() =>

@@ -54,7 +54,7 @@ import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
 import { removeWorkDirectory, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../util/files';
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { CONTENTS_DIR, FILES_DIR, ManifestSchema, WORKSPACE_FORMAT_VERSION, workspacePaths } from '../../workspace/layout';
-import { parseKeyFile, readKeyFile, type WorkspaceKeyFile } from '../../workspace/keys';
+import { parseKeyFile, plainDatabase, readKeyFileBytes, type WorkspaceKeyFile } from '../../workspace/keys';
 import { MARKER_FILE, cleanStaleTemps, runAsync, throwIfAborted, writeMarker, yieldToLoop, type RunControl } from './operation';
 import { StreamZipReader, StreamZipWriter, type StreamZipEntry } from './stream-zip';
 import { PosencEncryptor, PosencReader, PosencSink, peekPosencHeader } from './crypto';
@@ -414,8 +414,10 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     const wsManifestRaw = readFileSync(workspacePaths(input.directory).manifest);
     // Fichier de clé de l'espace (D-315) : voyage avec la base, qu'il ouvre par le mot de passe de l'espace ; absent d'un espace en clair.
     // Fichier abîmé ou absent mais copie de secours lisible (F2, DATA-N15) : c'est elle qui part ; aucun exemplaire lisible : refus.
-    const keyFileRead = readKeyFile(input.directory);
-    const keyFileRaw = keyFileRead ? Buffer.from(JSON.stringify(keyFileRead, null, 2), 'utf8') : null;
+    const keyFileRaw = readKeyFileBytes(input.directory);
+    if (!keyFileRaw && !plainDatabase(workspacePaths(input.directory).db)) {
+      throw new PosError('WORKSPACE_INVALID', 'Le fichier de clé de l’espace (project-os-key.json) est absent : une sauvegarde sans lui ne pourrait pas être restaurée. Fermez puis rouvrez l’espace pour le remettre, puis recommencez. Rien n’a été écrit.', { integrity: 'key_file' });
+    }
     const keySecretRaw =
       input.encryption && keyFileRaw && input.workspaceKey
         ? Buffer.from(JSON.stringify({ keyId: input.workspaceKey.keyId, key: Buffer.from(input.workspaceKey.key).toString('hex') }), 'utf8')
