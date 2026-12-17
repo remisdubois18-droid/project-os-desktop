@@ -30,6 +30,7 @@ import {
 } from './layout';
 import { WorkspaceSession, type Clock } from './session';
 import { checkNewStationFolder, folderHoldsDocument } from './station-folder';
+import { setAsideOrphans, setAsideSummary } from './orphan-files';
 import {
   KEY_COPY_FILE,
   KEY_FILE,
@@ -706,6 +707,24 @@ export class WorkspaceManager {
             data: { summary: 'Espace protégé par un mot de passe à la demande de la personne : sa base, jusque-là en clair, est maintenant chiffrée' },
           }),
         );
+      }
+      // D-395 (DATA-N04) : fichiers que plus rien ne cite depuis plus de 24 h (copie interrompue par un arrêt brutal) mis de côté
+      // hors de `files/`, jamais effacés ; le Journal dit combien et où. Jamais bloquant : un échec laisse tout en place.
+      try {
+        const aside = setAsideOrphans(database, directory, new Date(this.now()));
+        if (aside.moved > 0 || aside.left > 0) {
+          session.tx(() =>
+            session.record({
+              projectId: null,
+              entityKind: 'workspace',
+              entityId: session.info.id,
+              action: 'orphan_files_set_aside',
+              data: { count: aside.moved, left: aside.left, folder: aside.folder, summary: setAsideSummary(aside) },
+            }),
+          );
+        }
+      } catch {
+        /* relevé impossible (dossier illisible) : rien n'est déplacé, l'ouverture continue */
       }
       const aclAction = aclJournalAction(acl);
       if (aclAction) {
