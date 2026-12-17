@@ -25,6 +25,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL, SQL_CANDIDATES } from './sources';
 import { SearchTextIndex, type Candidates, type IndexKind } from './text-index';
 import { AttachmentTexts } from './attachment-text';
+import { fieldTexts, itemSkip, parseFields } from './field-text';
 
 export interface SearchRunParams {
   query: string;
@@ -38,6 +39,7 @@ interface ProjectRow {
   name: string;
   code: string | null;
   description: string;
+  fields: string;
   method_key: string;
   method_version: string;
   updated_at: string;
@@ -211,7 +213,7 @@ export class SearchService {
       const projectDeleted = row.deleted_at !== null;
       // Un projet supprimé n'est cherché qu'avec la case « corbeille » ; ses éléments suivent.
       if (projectDeleted && !p.includeTrash) continue;
-      if (wants('project') && ids(row.id, 'project')?.length !== 0) this.projectRow(row, projectDeleted, words, add);
+      if (wants('project') && ids(row.id, 'project')?.length !== 0) this.projectRow(row, projectDeleted, words, add, this.definitionOf(row));
       if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents || wants('file')) {
         let def: MethodDefinition | null = null;
         try {
@@ -234,9 +236,20 @@ export class SearchService {
     return { rows, wordCount: words.length, capped };
   }
 
-  private projectRow(row: ProjectRow, deleted: boolean, words: readonly string[], add: (r: SearchRawRow) => boolean): void {
+  /** Méthode d'un projet, ou `null` si elle est introuvable (jamais une exception). */
+  private definitionOf(row: ProjectRow): MethodDefinition | null {
+    try {
+      return this.s.methods.definition(row.method_key, row.method_version);
+    } catch {
+      return null;
+    }
+  }
+
+  private projectRow(row: ProjectRow, deleted: boolean, words: readonly string[], add: (r: SearchRawRow) => boolean, def: MethodDefinition | null): void {
     const fields: SearchRawField[] = [];
-    for (const [field, text] of [['name', row.name], ['code', row.code ?? ''], ['description', row.description]] as [SearchField, string][]) {
+    // FUN-N22 : textes de la fiche du projet (objectifs, contexte, besoin…) lus comme sa description.
+    const sheet = def ? fieldTexts(def.projectFields, parseFields(row.fields) ?? {}) : [];
+    for (const [field, text] of [['name', row.name], ['code', row.code ?? ''], ['description', row.description], ...sheet.map((t) => ['description', t])] as [SearchField, string][]) {
       const m = matchText(text, words);
       if (m.hits.length > 0) fields.push({ field, hits: m.hits, snippet: m.snippet });
     }
@@ -276,6 +289,11 @@ export class SearchService {
     // Notes et points de l'ordre du jour, lus seulement si une réunion peut être trouvée (kinds) ; le filtre de droits décide qui les lit.
     const agenda = new Map<string, { title: string; notes: string }[]>();
     if (wants('meeting')) for (const a of this.s.db.all<{ meeting_id: string; title: string; notes: string }>(SQL.agendaPoints, project.id)) (agenda.get(a.meeting_id) ?? agenda.set(a.meeting_id, []).get(a.meeting_id)!).push(a);
+    // FUN-N22 : noms des participants (liste de la réunion).
+    const participants = new Map<string, string[]>();
+    if (wants('meeting')) {
+      for (const r of this.s.db.all<{ meeting_id: string; name: string }>(SQL.meetingParticipants, project.id)) (participants.get(r.meeting_id) ?? participants.set(r.meeting_id, []).get(r.meeting_id)!).push(r.name);
+    }
     const archived = archivedSet;
     const onlyJson = only === null ? null : JSON.stringify(only);
     let after = '';
@@ -306,6 +324,7 @@ export class SearchService {
             push('note', a.title);
             push('note', a.notes);
           }
+          for (const n of participants.get(item.id) ?? []) push('assignee', n);
         } else {
           let values: FieldValues | null = null;
           if (item.fields !== '{}') {
@@ -321,6 +340,8 @@ export class SearchService {
             // Nom, code et description d'un projet : lus comme avant.
             push('description', renderPlain(textOf(roleValue(type, 'description', values))));
             push('assignee', textOf(roleValue(type, 'assignee', values)));
+            // FUN-N22 : autres champs texte de la fiche (« Ce qui est mis en production », justification…).
+            for (const t of fieldTexts(type.fields, values, itemSkip(type.roles))) push('description', t);
           }
         }
         if (!covers(fields, words.length)) continue;

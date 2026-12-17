@@ -36,6 +36,8 @@ export function targetOf(path: string | undefined): PathTarget {
   switch (seg[0]) {
     case 'projectFields':
     case 'projectForm':
+    // D-386 (FUN-N27) : contrôles de la fiche du projet, montrés avec les champs du projet.
+    case 'projectRules':
       return { tab: 'projectFields', ids };
     case 'objectTypes':
       return { tab: 'types', ...(index !== undefined ? { typeIndex: index } : {}), ids };
