@@ -24,13 +24,13 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-const TITLE = 'Chercher dans les projets, les cartes et les réunions';
+const TITLE = 'Rechercher ou demander';
 const dialog = (page: Page) => page.getByRole('dialog', { name: TITLE });
 const field = (page: Page) => dialog(page).getByRole('combobox', { name: TITLE });
 const options = (page: Page) => dialog(page).getByRole('listbox').getByRole('option');
 const status = (page: Page) => dialog(page).getByRole('status');
 const projectLink = (page: Page, name: string) => page.locator('.sidebar-sub').getByRole('button', { name });
-const searchButton = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Rechercher', exact: true });
+const searchButton = (page: Page) => page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: 'Rechercher ou demander', exact: true });
 
 async function monde() {
   const s = sandbox();
@@ -204,15 +204,15 @@ test('Ctrl + K est pris dans le corps de l’écran, pas dans un commentaire en 
   await app.close();
 });
 
-test('la barre de gauche et les colonnes du Kanban ne changent pas ; le bouton tient sur la ligne « Espace »', async () => {
+test('la barre de gauche et les colonnes du Kanban ne changent pas ; le bouton tient sur la ligne des parties (S8)', async () => {
   const { app, page } = await monde();
   const bar = page.locator('.sidebar');
   const before = (await bar.boundingBox())!;
-  const head = page.locator('.sidebar-ws-head');
-  const label = (await page.locator('.sidebar-ws-label').boundingBox())!;
+  const top = page.getByRole('navigation', { name: 'Parties de l’application' });
+  const first = (await top.getByRole('button', { name: 'Ma journée', exact: true }).boundingBox())!;
   const button = (await searchButton(page).boundingBox())!;
-  expect(Math.abs(label.y + label.height / 2 - (button.y + button.height / 2))).toBeLessThan(8);
-  expect((await head.boundingBox())!.height).toBeLessThan(label.height + 14);
+  expect(Math.abs(first.y + first.height / 2 - (button.y + button.height / 2))).toBeLessThan(8);
+  expect((await top.boundingBox())!.height).toBeLessThan(first.height + 30);
   await searchButton(page).click();
   await expect(dialog(page)).toBeVisible();
   await page.keyboard.press('Escape');

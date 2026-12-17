@@ -47,7 +47,7 @@ const PARTIE_DE: Readonly<Record<string, Partie>> = {
 };
 
 const barreParties = (page: Page): Locator => page.getByRole('navigation', { name: 'Parties de l’application' });
-/** Menu de la partie ouverte, avec la tête (« Rechercher ») et le bas (« Aide ») de la barre ; jamais le menu du projet. */
+/** Menu de la partie ouverte, avec la tête et le bas (« Aide ») de la barre ; jamais le menu du projet. */
 const menuPartie = (page: Page): Locator => page.getByRole('navigation', { name: 'Navigation de l’espace' }).locator('.sidebar-ws, [data-space-menu], .sidebar-bottom');
 
 const pageDe = (cible: Page | Locator): Page => ('page' in cible && typeof cible.page === 'function' ? cible.page() : (cible as Page));
@@ -82,6 +82,11 @@ export async function entreeRubrique(cible: Page | Locator, nom: string): Promis
 
 /** Entrée `nom`, sa partie ouverte ; `null` si une garde de sortie retient le changement de partie. */
 async function chercherRubrique(page: Page, nom: string): Promise<Locator | null> {
+  // S8 (D-444) : « Rechercher ou demander » est dans la barre du haut, sur toutes les parties.
+  if (nom === 'Rechercher' || nom === 'Rechercher ou demander') {
+    await expect(barreParties(page)).toBeVisible();
+    return barreParties(page).getByRole('button', { name: 'Rechercher ou demander', exact: true });
+  }
   const entree = () => menuPartie(page).getByRole('button', { name: nom, exact: true });
   // Garde d'une saisie (« Quitter sans enregistrer ? ») ou de l'éditeur de méthode (« Quitter l’éditeur sans enregistrer ? »).
   const garde = page.getByRole('dialog', { name: /^Quitter .*sans enregistrer \?$/ });

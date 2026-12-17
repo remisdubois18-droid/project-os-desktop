@@ -19,8 +19,9 @@ const strings: [string, string][] = Object.entries(messages as Record<string, un
 
 describe('t10 — phrases', () => {
   it('les phrases du choix 9, mot pour mot', () => {
-    expect(messages.SEARCH_BUTTON).toBe('Rechercher');
-    expect(messages.SEARCH_TITLE).toBe('Chercher dans les projets, les cartes et les réunions');
+    // S8 (D-444) : une seule entrée « Rechercher ou demander ».
+    expect(messages.SEARCH_BUTTON).toBe('Rechercher ou demander');
+    expect(messages.SEARCH_TITLE).toBe('Rechercher ou demander');
     expect(messages.SEARCH_ARCHIVED_LABEL).toBe('Chercher aussi dans les cartes archivées');
     expect(messages.SEARCH_TRASH_LABEL).toBe('Chercher aussi dans la corbeille');
     expect(messages.SEARCH_NOT_KEPT).toBe('Rien de ce que vous cherchez n’est gardé.');

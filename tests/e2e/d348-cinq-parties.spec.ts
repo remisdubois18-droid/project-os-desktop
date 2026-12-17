@@ -63,7 +63,7 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
   // Arrivée : « Mon travail », dans « Ma journée » ; aucun choix de menu demandé.
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
   await expect(page.getByTestId('menu-model-choice')).toHaveCount(0);
-  await expect(parties(page).getByRole('button')).toHaveText(['Ma journée', 'Portefeuille', 'Projet', 'Studio', 'Paramètres']);
+  await expect(parties(page).getByRole('listitem').getByRole('button')).toHaveText(['Ma journée', 'Portefeuille', 'Projet', 'Studio', 'Paramètres']);
   await expect(partieOuverte(page)).toHaveText('Ma journée');
   await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Personnaliser le menu' })).toHaveCount(0);
   await shot(page, 'd348-01-ma-journee', { hideNotifications: true });
