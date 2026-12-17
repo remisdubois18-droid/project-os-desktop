@@ -132,7 +132,9 @@ test('listes à cocher : deux listes, cinq cases, « Cases 2/5 », renommer, dé
   await expect(cases(page, 'A-1')).toContainText('Cases 2/5');
   await expect(cases(page, 'A-2')).toHaveCount(0);
   const after = await card(page, 'A-2').boundingBox();
-  expect({ width: after!.width, height: after!.height, x: after!.x }).toEqual({ width: emptyBox!.width, height: emptyBox!.height, x: emptyBox!.x });
+  // Au centième de pixel : sur GitHub, la même carte mesure 110,828094 puis 110,828125 px (arrondi flottant du moteur, rien ne bouge).
+  const box = (b: { width: number; height: number; x: number }) => ({ width: Math.round(b.width * 100), height: Math.round(b.height * 100), x: Math.round(b.x * 100) });
+  expect(box(after!)).toEqual(box(emptyBox!));
   const fit = await card(page, 'A-1').locator('.kanban-card-meta').evaluate((el) => ({ over: el.scrollWidth - el.clientWidth, width: el.getBoundingClientRect().width }));
   expect(fit.over).toBeLessThanOrEqual(0);
   console.log(`[t7a] largeur de la ligne des repères : ${Math.round(fit.width)} px`);
