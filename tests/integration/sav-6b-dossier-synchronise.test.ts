@@ -31,7 +31,7 @@ describe('backup.checkDirectory (SAV-6b)', () => {
   it('sans espace ouvert : dossier sous ~/Dropbox signalé, dossier du PC proposé avec le nom donné', async () => {
     const app = env.makeApp();
     const r = await app.call('backup.checkDirectory', { path: join(home, 'Dropbox', 'Projets', 'Mon espace'), name: 'Mon espace' });
-    expect(r).toEqual({ synced: { service: 'Dropbox', root: join(home, 'Dropbox') }, alternative: join(home, 'Project OS', 'Mon espace') });
+    expect(r).toEqual({ synced: { service: 'Dropbox', root: join(home, 'Dropbox') }, alternative: join(home, 'Project OS', 'Mon espace'), deepFolder: null });
     // La vérification n'écrit rien : le dossier proposé n'est pas créé (relecture C de T-B).
     expect(existsSync(join(home, 'Project OS'))).toBe(false);
   });
@@ -46,13 +46,13 @@ describe('backup.checkDirectory (SAV-6b)', () => {
   it('hors d’un dossier synchronisé : rien n’est dit, aucune proposition', async () => {
     const app = env.makeApp();
     for (const path of [join(env.workspacesDir, 'Mon espace'), join(home, 'Documents', 'Project OS', 'X'), join(home, 'DropboxX', 'Y')]) {
-      expect(await app.call('backup.checkDirectory', { path, name: 'X' })).toEqual({ synced: null, alternative: null });
+      expect(await app.call('backup.checkDirectory', { path, name: 'X' })).toEqual({ synced: null, alternative: null, deepFolder: null });
     }
   });
 
   it('chemin relatif : rien n’est dit (jamais un refus)', async () => {
     const app = env.makeApp();
-    expect(await app.call('backup.checkDirectory', { path: 'Dropbox/espace' })).toEqual({ synced: null, alternative: null });
+    expect(await app.call('backup.checkDirectory', { path: 'Dropbox/espace' })).toEqual({ synced: null, alternative: null, deepFolder: null });
   });
 
   it('nom invalide : le dossier reste signalé, sans proposition', async () => {
