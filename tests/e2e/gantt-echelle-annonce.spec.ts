@@ -1,0 +1,144 @@
+/**
+ * Suites de F1 sur le planning (constats UX-N10 et UI-R01 des audits des 16 et 17/12/2026), à 1366×768 :
+ * - échelle automatique du Gantt selon la durée montrée, comme la Frise : jours jusqu'à 120 jours, semaines (au lundi) jusqu'à 365, mois au-delà ;
+ *   aujourd'hui reste marqué et visible à l'ouverture à chaque échelle, et seule la ligne du bas de l'échelle le porte ;
+ * - l'annonce d'un geste (« … déplacé… », « Annuler ») flotte dans le bas du diagramme : le diagramme ne bouge pas quand elle paraît,
+ *   et « Annuler » reste cliquable.
+ * Captures : `test-results/gantt-echelle-annonce/`.
+ */
+import { expect, test, type Page } from '@playwright/test';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { launch, sandbox } from './app';
+import { ongletProjet } from './helpers/onglets-projet';
+import { ouvrirProjet } from './helpers/espaces';
+import { appelPont } from './helpers/pont';
+import { fenetre } from './helpers/sm29-releves';
+
+interface Item { id: string; ref: string; rev: number }
+
+const SORTIE = join(process.cwd(), 'test-results', 'gantt-echelle-annonce');
+
+function jour(decalage: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + decalage);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+async function stable(page: Page) {
+  await expect(page.locator('.spinner')).toHaveCount(0, { timeout: 15_000 });
+  await page.waitForTimeout(300);
+}
+
+/** Aujourd'hui marqué dans la partie visible du diagramme. */
+async function aujourdhuiVisible(page: Page): Promise<boolean> {
+  return page.evaluate(`(() => {
+    const a = document.querySelector('.pos-gantt .wx-gantt-holidays > .pos-gantt-today')?.getBoundingClientRect();
+    const b = document.querySelector('.pos-gantt .wx-chart')?.getBoundingClientRect();
+    if (!a || !b) return false;
+    return a.width > 0 && a.left >= b.left - 1 && a.right <= b.right + 1;
+  })()`);
+}
+
+/** Textes de la ligne du bas de l'échelle (dernière rangée de cellules de l'en-tête). */
+async function ligneDuBas(page: Page): Promise<string[]> {
+  return page.evaluate(`(() => {
+    const rows = document.querySelectorAll('.pos-gantt .wx-scale .wx-row');
+    const last = rows[rows.length - 1];
+    return last ? Array.from(last.querySelectorAll('.wx-cell')).map((c) => (c.textContent || '').trim()) : [];
+  })()`);
+}
+
+async function ouvrirGantt(page: Page, nom: string) {
+  await ouvrirProjet(page, nom);
+  await ongletProjet(page, 'Planning', { exact: true });
+  await stable(page);
+  await page.getByTestId('planning-switch').getByText('Gantt', { exact: true }).click();
+  await expect(page.getByTestId('gantt-chart')).toBeVisible();
+  await stable(page);
+}
+
+test('Gantt : échelle selon la durée, aujourd’hui marqué, annonce d’un geste sans décaler le diagramme', async () => {
+  test.setTimeout(600_000);
+  mkdirSync(SORTIE, { recursive: true });
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await fenetre(app, 1366, 768, 1);
+
+  await page.getByLabel('Nom de l’espace').fill('DSI Ville');
+  await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'DSI Ville'));
+  await page.getByLabel('Votre nom').fill('Camille Martin');
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.getByRole('button', { name: 'Créer l’espace' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('DSI Ville');
+  const plusTard = page.getByRole('button', { name: 'Plus tard' });
+  if (await plusTard.count()) await plusTard.first().click();
+
+  // Trois projets : un mois, dix mois, deux ans ; aujourd'hui au milieu de chacun.
+  const plans: [string, string, number][] = [
+    ['Projet court', 'COURT', 15],
+    ['Projet moyen', 'MOYEN', 150],
+    ['Projet long', 'LONG', 330],
+  ];
+  const premiers: Record<string, Item> = {};
+  for (const [nom, code, demi] of plans) {
+    const projet = await appelPont<{ id: string }>(page, 'projects.create', { name: nom, code, methodKey: 'builtin.simple', fields: {} });
+    const creer = (title: string, fields: Record<string, unknown>) => appelPont<Item>(page, 'items.create', { projectId: projet.id, typeKey: 'action', title, fields });
+    premiers[code] = await creer('Lancer le projet', { responsable: 'Camille Martin', debut: jour(-demi), echeance: jour(-demi + 5) });
+    for (let n = 1; n <= 4; n++) await creer(`Tâche ${n}`, { responsable: 'Camille Martin', debut: jour(-6 + n * 2), echeance: jour(n * 2) });
+    await creer('Clore le projet', { responsable: 'Camille Martin', debut: jour(demi - 5), echeance: jour(demi) });
+  }
+
+  const attendu: Record<string, { echelle: string; bas: RegExp }> = {
+    COURT: { echelle: 'day', bas: /^\d{1,2}$/ },
+    MOYEN: { echelle: 'week', bas: /^\d{1,2} (janv\.|févr\.|mars|avr\.|mai|juin|juil\.|août|sept\.|oct\.|nov\.|déc\.)$/ },
+    LONG: { echelle: 'month', bas: /^(janv\.|févr\.|mars|avr\.|mai|juin|juil\.|août|sept\.|oct\.|nov\.|déc\.)$/ },
+  };
+  for (const [nom, code] of plans) {
+    await ouvrirGantt(page, nom);
+    const chart = page.getByTestId('gantt-chart');
+    await expect(chart, `${nom} : échelle`).toHaveAttribute('data-scale', attendu[code]!.echelle);
+    const bas = await ligneDuBas(page);
+    expect(bas.length, `${nom} : ligne du bas de l'échelle`).toBeGreaterThan(2);
+    for (const t of bas.filter((x) => x !== '')) expect(t, `${nom} : graduation`).toMatch(attendu[code]!.bas);
+    await expect.poll(() => aujourdhuiVisible(page), { message: `${nom} : aujourd’hui visible à l’ouverture` }).toBe(true);
+    // Une seule colonne marquée, dans la ligne du bas seulement (pas le mois ni l'année au-dessus).
+    expect(await page.locator('.pos-gantt .wx-scale .wx-row').first().locator('.pos-gantt-today').count(), `${nom} : ligne du haut neutre`).toBe(0);
+    await expect(page.locator('.pos-gantt .wx-gantt-holidays > .pos-gantt-today')).toHaveCount(1);
+    await page.screenshot({ path: join(SORTIE, `gantt-${code.toLowerCase()}-1366x768.png`) });
+  }
+
+  // Semaines au lundi : la première graduation de la semaine d'aujourd'hui est le lundi de cette semaine.
+  await ouvrirGantt(page, 'Projet moyen');
+  const lundi = new Date();
+  lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7));
+  const mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][lundi.getMonth()];
+  expect(await ligneDuBas(page)).toContain(`${lundi.getDate()} ${mois}`);
+
+  // Annonce d'un geste : le diagramme ne bouge pas, l'annonce est dans le cadre du diagramme, « Annuler » marche.
+  await ouvrirGantt(page, 'Projet court');
+  const chart = page.getByTestId('gantt-chart');
+  const outils = page.getByTestId('gantt-plan-bar');
+  // Écart entre la ligne d'outils et le diagramme : la page peut défiler jusqu'à la liste, cet écart ne doit pas changer.
+  const ecart = async () => Math.round((await chart.boundingBox())!.y - (await outils.boundingBox())!.y);
+  const avant = (await chart.boundingBox())!;
+  expect.soft(Math.round(avant.y), 'haut du diagramme').toBeLessThanOrEqual(200);
+  const ecartAvant = await ecart();
+  const ligne = page.locator(`tr[data-row-id="${premiers.COURT!.id}"]`).getByTestId('gantt-row');
+  await ligne.focus();
+  await page.keyboard.press('Alt+ArrowRight');
+  const annonce = page.getByTestId('gantt-announce');
+  await expect(annonce).toContainText(premiers.COURT!.ref);
+  expect(await ecart(), 'le diagramme ne saute pas').toBe(ecartAvant);
+  await chart.scrollIntoViewIfNeeded();
+  const apres = (await chart.boundingBox())!;
+  const boite = (await page.getByTestId('gantt-status').boundingBox())!;
+  expect(boite.y, 'annonce dans le diagramme').toBeGreaterThanOrEqual(apres.y);
+  expect(boite.y + boite.height, 'annonce dans le diagramme').toBeLessThanOrEqual(apres.y + apres.height);
+  await page.screenshot({ path: join(SORTIE, 'gantt-annonce-1366x768.png') });
+  await page.getByTestId('gantt-undo').click();
+  await expect(page.getByTestId('gantt-undo')).toHaveCount(0);
+
+  await app.close();
+});
