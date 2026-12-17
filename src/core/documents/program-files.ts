@@ -32,8 +32,11 @@ export const PROGRAM_IMPORT_REFUSAL = 'Ce fichier est un programme : l’applica
  * dehors). Tout autre fichier est gardé dans l'espace mais n'est jamais confié au système : l'écran propose « Afficher
  * dans le dossier ». Choix réversible : un type manquant s'ajoute ici, après examen de ce que son ouverture fait sous
  * Windows (jamais un type qui lance un programme, un installateur, un complément ou une connexion).
- * Exclus à dessein : pages web (`.html`, `.svg`, `.xhtml` : scripts dans le navigateur), compléments Office (`.xlam`,
- * `.ppam`, `.dotm` reste admis comme modèle Word), bases Access (`.accdb`, `.mdb` : macros et code VBA hors mode protégé).
+ * Exclus à dessein : pages web (`.html`, `.svg`, `.xhtml` : scripts dans le navigateur), `.xml` (ouvert par Word ou Excel
+ * selon son contenu, ou transformé par le navigateur), compléments Office (`.xlam`, `.ppam`), bases Access (`.accdb`,
+ * `.mdb`), archives autres que `.zip` (`.7z`, `.rar` : la marque « venu d'Internet » n'est pas reportée sur leur contenu).
+ * Gardés en connaissance de cause : `.one` (documents OneNote gérés par l'application), `.pps`/`.ppsx` (diaporama ouvert
+ * en mode protégé quand la marque est posée), `.mpp`, `.pub`, `.vsd` (macros non inspectées : limite écrite de D-377).
  */
 export const DIRECT_OPEN_EXTENSIONS: readonly string[] = [
   // Traitement de texte
@@ -47,13 +50,13 @@ export const DIRECT_OPEN_EXTENSIONS: readonly string[] = [
   // PDF et images
   '.pdf', '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.tif', '.tiff', '.webp', '.heic',
   // Texte
-  '.txt', '.md', '.log', '.json', '.xml', '.yaml', '.yml',
+  '.txt', '.md', '.log', '.json', '.yaml', '.yml',
   // Plannings, messages, agendas
   '.mpp', '.mpx', '.mpt', '.eml', '.msg', '.ics',
   // Son et vidéo (réunions, transcriptions)
   '.mp3', '.wav', '.m4a', '.ogg', '.opus', '.flac', '.webm', '.mp4', '.mov', '.avi', '.mkv', '.wma', '.wmv',
   // Archives
-  '.zip', '.7z',
+  '.zip',
 ];
 
 /** Phrase d'un fichier gardé mais jamais ouvert par l'application (SEC-N18). */
