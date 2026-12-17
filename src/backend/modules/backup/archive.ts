@@ -17,6 +17,7 @@
  *   distinct avant qu'il ne devienne un espace (dans le dossier temporaire, avant l'écriture du manifeste) ; tout
  *   l'historique est conservé et la restauration y est inscrite.
  */
+import { extendEventChain, lastEventSeq } from '../../workspace/event-chain';
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { open as openAsync, rename as renameAsync } from 'node:fs/promises';
@@ -25,6 +26,7 @@ import { basename, dirname, extname, join, posix, resolve, sep, win32, type Plat
 import { fsErrorMessage, formatBytesFr, isTransientFsError } from '../../../core/backup/errors';
 import { LONG_WORKSPACE_PATH, sqliteSystemCode } from '../../workspace/fs-failure';
 import { DIAGNOSTIC_PHASE, diagnoseSharedDocuments } from '../../workspace/shared-documents-diagnostic';
+import { orphanPaths } from '../../workspace/orphan-files';
 import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, requireDataIntegrity, requiredFiles, requireFileInventory, type RequiredFile } from '../../workspace/integrity';
 import {
   BACKUP_FORMAT,
@@ -207,8 +209,11 @@ export function freeSpace(dir: string): number | null {
 
 /* ------------------------------------------------------------------ Fichiers gérés */
 
-/** Fichiers gérés de l'espace (chemins relatifs `files/…`), hors sauvegardes automatiques. */
-export function listManagedFiles(directory: string): { rel: string; abs: string }[] {
+/**
+ * Fichiers gérés de l'espace (chemins relatifs `files/…`), hors sauvegardes automatiques. `exclude` : chemins laissés de côté
+ * (fichiers que la base ne cite pas, D-420) ; un tel fichier n'est ni lu ni contrôlé.
+ */
+export function listManagedFiles(directory: string, exclude: ReadonlySet<string> = new Set()): { rel: string; abs: string }[] {
   const root = workspacePaths(directory).files;
   if (!existsSync(root)) return [];
   const out: { rel: string; abs: string }[] = [];
@@ -216,7 +221,7 @@ export function listManagedFiles(directory: string): { rel: string; abs: string 
     for (const name of readdirSync(abs).sort()) {
       const childAbs = join(abs, name);
       const childRel = `${rel}/${name}`;
-      if (isExcludedFromBackup(childRel)) continue;
+      if (isExcludedFromBackup(childRel) || exclude.has(childRel)) continue;
       const st = lstatSync(childAbs);
       if (st.isDirectory()) walk(childAbs, childRel);
       else if (st.isFile()) {
@@ -378,7 +383,11 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     progress('Instantané de la base', 0, 0, DB_ENTRY);
     const snapshot = join(tmp, DB_ENTRY);
     input.db.run('VACUUM INTO ?', snapshot);
-    const files = listManagedFiles(input.directory).map((f) => ({ ...f, stat: statSync(f.abs) }));
+    // D-420 (DATA-N04) : un fichier que la base ne cite pas (copie interrompue par un arrêt brutal) ne part pas dans la sauvegarde.
+    // Relevé sur la base vive dans le même pas synchrone que l'instantané : rien n'a pu l'écrire entre les deux. Jamais pour la
+    // sauvegarde de sécurité d'avant une mise à jour (ancienne structure de la base : tout part, comme avant).
+    const orphans = (input.pendingMigrations?.length ?? 0) > 0 ? new Set<string>() : orphanPaths(input.db, input.directory);
+    const files = listManagedFiles(input.directory, orphans).map((f) => ({ ...f, stat: statSync(f.abs) }));
     let meta: Record<string, string>;
     let migrations: { id: string; module: string }[];
     let summary: BackupSummary;
@@ -403,7 +412,7 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     const snap = input.db.openWithSameKey(snapshot, { readOnly: true });
     try {
       quickCheck(snap);
-      requireDataIntegrity(snap);
+      requireDataIntegrity(snap, { fullJson: true });
       required = requiredFiles(snap, sharedFolder !== null);
       meta = readMeta(snap);
       migrations = readMigrations(snap);
@@ -825,7 +834,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
       throw invalid('La base de données contenue dans la sauvegarde est endommagée.', { message: errMessage(e) });
     }
     checks.push('Base de données intègre.');
-    requireDataIntegrity(db);
+    requireDataIntegrity(db, { fullJson: true });
     const shared = excludedDocuments(db);
     sharedDocuments = shared.length;
     if (shared.length > 0 && opts.extractTo && !opts.documentsFolderOf?.(manifest.workspace.id)) {
@@ -938,6 +947,7 @@ function makeCopy(staging: string, path: string, manifest: BackupManifest, copy:
         db.run(`INSERT INTO workspace_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value);
       set('id', id);
       set('name', name);
+      const before = lastEventSeq(db);
       db.run(
         `INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id)
          VALUES (?, ?, ?, ?, NULL, 'workspace', ?, 'backup.restored_as_copy', ?, ?, NULL)`,
@@ -955,6 +965,8 @@ function makeCopy(staging: string, path: string, manifest: BackupManifest, copy:
           backup: { fileName: basename(path), createdAt: manifest.createdAt, reason: manifest.reason },
         }),
       );
+      // Trace de la copie chaînée au Journal (D-397) ; base d'avant `core.0022_event_chain` : chaînée à sa mise à jour.
+      extendEventChain(db, before);
     });
   } finally {
     db.close();

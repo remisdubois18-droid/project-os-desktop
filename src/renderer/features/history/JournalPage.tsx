@@ -142,7 +142,11 @@ export function JournalPage() {
   const toast = useToast();
   const params = useMemo(() => toParams(filters), [filters]);
   const facets = useQuery(() => call('backup.auditFacets'), []);
-  const integrity = useQuery(() => call('backup.auditIntegrity'), []);
+  // D-397 : empreinte notée plus tôt, comparée au maillon de sa ligne.
+  const [compareSeq, setCompareSeq] = useState('');
+  const [compareHead, setCompareHead] = useState('');
+  const [compareAt, setCompareAt] = useState<{ seq: number; head: string } | null>(null);
+  const integrity = useQuery(() => call('backup.auditIntegrity', compareAt ? { compareAt } : {}), [compareAt]);
   const page = useQuery(() => call('backup.auditQuery', { ...params, limit: PAGE_SIZE, offset }), [params, offset]);
   // Méthode de chaque projet (détail libellé comme l'historique du projet) : relue avec la liste des projets.
   const methods = useQuery(() => loadProjectMethods(), []);
@@ -233,10 +237,46 @@ export function JournalPage() {
         </p>
       )}
       {integrity.data && (
-        // DATA-N12 : portée du contrôle dite telle quelle ; le Journal ne vaut pas preuve contre qui détient la clé de la base.
+        // DATA-N12, D-397 : portée du contrôle dite telle quelle ; la chaîne d'empreintes voit une ligne réécrite, mais qui détient
+        // la clé de la base peut recalculer toute la chaîne : l'empreinte de fin, notée ailleurs, le révèle.
         <p className="hint" data-testid="history-audit-scope">
-          Ce contrôle vérifie la numérotation des lignes et les protections de la base, pas leur contenu : une personne qui détient la clé de la base et dispose d’un outil extérieur pourrait réécrire une ligne sans qu’il le voie.
+          {integrity.data.chain
+            ? 'Ce contrôle vérifie la numérotation des lignes, les protections de la base et le contenu de chaque ligne, par une chaîne d’empreintes. Une personne qui détient la clé de la base pourrait recalculer toute la chaîne : notez l’empreinte de fin ailleurs (avec une sauvegarde, par exemple) pour comparer plus tard.'
+            : 'Ce contrôle vérifie la numérotation des lignes et les protections de la base, pas leur contenu : une personne qui détient la clé de la base et dispose d’un outil extérieur pourrait réécrire une ligne sans qu’il le voie.'}
+          {integrity.data.chain?.head && (
+            <>
+              {' '}
+              Empreinte du Journal à la ligne n° {integrity.data.chain.headSeq} :{' '}
+              <code data-testid="history-audit-head">{integrity.data.chain.head.slice(0, 16)}</code>.
+            </>
+          )}
         </p>
+      )}
+      {integrity.data?.chain && (
+        <details className="history-audit-compare">
+          <summary>Comparer à une empreinte notée…</summary>
+          <form
+            className="history-audit-filters"
+            aria-label="Comparer à une empreinte notée"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setCompareAt({ seq: Number(compareSeq), head: compareHead.trim() });
+            }}
+          >
+            <div className="form-field">
+              <label htmlFor="journal-compare-seq">Ligne n°</label>
+              <input id="journal-compare-seq" inputMode="numeric" value={compareSeq} onChange={(e) => setCompareSeq(e.target.value.replace(/\D/g, ''))} required />
+            </div>
+            <div className="form-field">
+              <label htmlFor="journal-compare-head">Empreinte notée</label>
+              <input id="journal-compare-head" autoComplete="off" spellCheck={false} value={compareHead} onChange={(e) => setCompareHead(e.target.value)} required />
+            </div>
+            <Button size="sm" type="submit" disabled={!/^[1-9]\d*$/.test(compareSeq) || !/^[0-9a-fA-F]{16,64}$/.test(compareHead.trim())}>
+              Comparer
+            </Button>
+            <p className="hint">Les 16 premiers signes suffisent. Le résultat s’affiche dans le contrôle ci-dessus.</p>
+          </form>
+        </details>
       )}
       <ErrorBanner error={error ?? facets.error ?? page.error ?? integrity.error} />
 

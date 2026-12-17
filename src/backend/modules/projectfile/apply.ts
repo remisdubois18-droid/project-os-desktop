@@ -5,6 +5,7 @@
  * vues, qui ne modifie aucune ligne existante). Le fichier n'est qu'une source de lignes : aucun octet de document n'est
  * écrit, lu pour être joint ou supprimé.
  */
+import { extendEventChain, lastEventSeq as lastSeqWritten } from '../../workspace/event-chain';
 import type { ProjectFileApplied, ProjectFileState } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
@@ -86,10 +87,13 @@ export async function applyProjectFile(input: ApplyInput, internals: ApplyIntern
       };
       const corr = events.columns.indexOf('correlation_id');
       let lastEventSeq = 0;
+      const chainFrom = lastSeqWritten(db);
       for (const row of events.rows) {
         lastEventSeq = insertInto('events', row, events.columns);
         if (typeof row[corr] === 'string' && !eventSeq.has(row[corr] as string)) eventSeq.set(row[corr] as string, lastEventSeq);
       }
+      // Lignes reprises chaînées dans l'ordre de leurs numéros locaux, avant la trace de réception (D-397).
+      extendEventChain(db, chainFrom);
       internals.afterTable?.('events');
       // Une seule trace de réception, au nom du receveur : texte fixe et nombres seulement, aucun nom saisi.
       const receivedAt = session.record({
