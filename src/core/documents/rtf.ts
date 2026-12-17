@@ -273,7 +273,11 @@ export function parseRtf(bytes: Uint8Array): RtfParse {
       const m = /^\s*(INCLUDEPICTURE|INCLUDETEXT|LINK|DDEAUTO|DDE|IMPORT)\b\s*(?:\\[a-z*]\s+)*(?:"([^"]*)"|(\S+))?/i.exec(value);
       if (m) addActive(`Ressource externe chargée à l’ouverture (champ ${m[1]!.toUpperCase()} : ${m[2] ?? m[3] ?? '?'}).`);
       else if (/^\s*MACROBUTTON\b/i.test(value)) addActive('Champ MACROBUTTON : il lance une macro à la demande de la personne qui lit le fichier.');
-    } else if (METADATA[c.key] && value) metadata.push({ key: c.key, label: METADATA[c.key]!, value, start: c.start, end });
+    } else if (METADATA[c.key] && value) {
+      metadata.push({ key: c.key, label: METADATA[c.key]!, value, start: c.start, end });
+      // SEC-N07 (D-377) : un modèle attaché sur un partage réseau ou une adresse est chargé par Word à l'ouverture.
+      if (c.key === 'template' && /^(\\\\|\/\/|[a-z][a-z0-9+.-]*:\/\/)/i.test(value)) addActive(`Ressource externe chargée à l’ouverture (modèle attaché : ${value}).`);
+    }
   };
 
   const len = src.length;

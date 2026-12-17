@@ -17,7 +17,7 @@
  * archivage, rejeu des versions déclarées). Aides sans état : `service-support.ts` et `copy-io.ts`.
  */
 import { noteImportedOrigin } from './origin-mark';
-import { readZoneId } from '../../util/zone-mark';
+import { INTERNET_ZONE, readZoneId } from '../../util/zone-mark';
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import type { Binding, DocumentDetail, DocumentVersion, GenerationReport, TemplateSlot } from '../../../core/contracts/api/documents';
@@ -754,6 +754,8 @@ export class DocumentService extends DocumentReuse {
         note: v.note ?? null,
         projectId: details.project_id,
       });
+      // SEC-N17 (D-377) : une version importée ou modifiée sur un autre poste vient de l'extérieur pour ce poste.
+      if (v.source !== 'generated') noteImportedOrigin(this.s.db, item.id, INTERNET_ZONE, this.s.now());
       if (v.source === 'generated') {
         if (tv && details.template_id !== tv.template_id) this.s.db.run('UPDATE document_details SET template_id = ? WHERE document_id = ?', tv.template_id, item.id);
         this.record(project.id, DOCUMENT_ENTITY, item.id, 'generated', `Version ${v.number} générée depuis un modèle${(() => { const t = parseCarryOver(v.report); return t ? carryOverEventSuffix(t) : ''; })()}`, { ref: item.ref, version: v.number });

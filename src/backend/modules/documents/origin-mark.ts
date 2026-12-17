@@ -14,7 +14,9 @@
  */
 import type { Db } from '../../db/sqlite';
 import { INTERNET_ZONE, PROTECTED_ZONE_MIN, writeZoneMark, zoneMarkIo, type ZoneMarkIo } from '../../util/zone-mark';
-import { adapterFor } from './adapters';
+import { closeSync, openSync, readSync } from 'node:fs';
+import { ADAPTERS, adapterFor, adapterOf, type DocumentFormatAdapter } from './adapters';
+import { isToolCapacityError } from './package';
 
 /** Import d'un fichier sur ce poste : zone relevée (`null` : aucune marque), la plus grande gardée. */
 export function noteImportedOrigin(db: Db, documentId: string, zoneId: number | null, at: string): void {
@@ -29,6 +31,8 @@ export function noteImportedOrigin(db: Db, documentId: string, zoneId: number | 
 
 /** Version produite ici par Project OS : zone 0, seulement si le document n'a encore aucune origine relevée. */
 export function noteGeneratedOrigin(db: Db, documentId: string, at: string): void {
+  // Un document déjà jugé venu d'Internet (reçu sans ligne) ne perd jamais sa marque par une génération locale.
+  if (openingZone(db, documentId) >= PROTECTED_ZONE_MIN) return;
   db.run('INSERT OR IGNORE INTO document_origin_marks (document_id, zone_id, recorded_at) VALUES (?, 0, ?)', documentId, at);
 }
 
@@ -47,7 +51,7 @@ export function markForOpening(db: Db, documentId: string, path: string, io: Zon
 }
 
 /** Messages de contenu actif qui disent un accès hors du poste (modèle ou image liés, liaisons, connexions…). */
-const EXTERNAL_ACCESS = /^(Ressource externe|Liaison DDE|Liaison OLE|Connexion de données|Formule qui lit une source externe|Modèle de données|Instance XForms|Formulaire lié|Bibliothèque de macros liée)/;
+const EXTERNAL_ACCESS = /^(Ressource externe|Objet lié|Liaison DDE|Liaison OLE|Connexion de données|Formule qui lit une source externe|Modèle de données|Instance XForms|Formulaire lié|Bibliothèque de macros liée)/;
 /** Partie que l'inspection n'a pas pu lire : son contenu actif n'est pas vérifiable. */
 const UNVERIFIABLE = /^(Partie illisible|Partie chiffrée)/;
 
@@ -57,20 +61,59 @@ const UNVERIFIABLE = /^(Partie illisible|Partie chiffrée)/;
  * vide. Fichier que l'inspection ne sait pas lire : une seule phrase qui le dit.
  */
 export function activeContentOf(path: string): string[] {
-  let adapter;
+  let adapter: DocumentFormatAdapter | null = null;
   try {
     adapter = adapterFor(path);
   } catch {
-    return [];
+    adapter = null;
+  }
+  if (!adapter) {
+    // Extension sans inspection (.doc, .xls, .ppt, .xlsb…) : le contenu décide, pas le nom. Word et Excel ouvrent un paquet
+    // Office ou un RTF renommé ; seul un vrai conteneur binaire (ou un autre format) reste sans inspection.
+    const kind = sniff(path);
+    if (kind === 'rtf') adapter = adapterOf('rtf');
+    else if (kind === 'zip') {
+      for (const a of ADAPTERS) {
+        try {
+          return a.inspect(path).activeContent;
+        } catch {
+          /* pas ce format : le suivant */
+        }
+      }
+      return [UNREADABLE];
+    } else return [];
   }
   try {
     return adapter.inspect(path).activeContent;
-  } catch {
-    return ['Fichier que Project OS n’a pas pu lire : son contenu actif (macros, liaisons) n’est pas vérifiable.'];
+  } catch (e) {
+    return [isToolCapacityError(e) ? TOO_LARGE : UNREADABLE];
   }
 }
 
+const UNREADABLE = 'Fichier que Project OS n’a pas pu lire : son contenu actif (macros, liaisons) n’est pas vérifiable.';
+const TOO_LARGE = 'Fichier trop gros pour l’inspection de Project OS : son contenu actif (macros, liaisons) n’est pas vérifiable.';
+
+/** Nature réelle d'un fichier d'après ses premiers octets. */
+function sniff(path: string): 'zip' | 'rtf' | 'other' {
+  let fd: number | null = null;
+  try {
+    fd = openSync(path, 'r');
+    const head = Buffer.alloc(5);
+    const n = readSync(fd, head, 0, 5, 0);
+    if (n >= 4 && head[0] === 0x50 && head[1] === 0x4b) return 'zip';
+    if (n >= 5 && head.toString('latin1') === '{\\rtf') return 'rtf';
+    return 'other';
+  } catch {
+    return 'other';
+  } finally {
+    if (fd !== null) closeSync(fd);
+  }
+}
+
+/** Vrai si ce message dit un contenu que Project OS n'a pas pu vérifier (et non un accès repéré). */
+export const unverifiable = (a: string): boolean => UNVERIFIABLE.test(a) || a === UNREADABLE || a === TOO_LARGE;
+
 /** Vrai si un de ces messages dit un accès hors du poste à l'ouverture, ou un contenu non vérifiable. */
 export function reachesOutside(activeContent: readonly string[]): boolean {
-  return activeContent.some((a) => EXTERNAL_ACCESS.test(a) || UNVERIFIABLE.test(a) || a.startsWith('Fichier que Project OS n’a pas pu lire'));
+  return activeContent.some((a) => EXTERNAL_ACCESS.test(a) || unverifiable(a));
 }
