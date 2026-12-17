@@ -1,6 +1,6 @@
 // Vérifie les frontières d'architecture (docs/ARCHITECTURE.md) : dépendances autorisées entre
 // couches et isolement des modules développés en parallèle. Échoue au moindre écart.
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { LAYER_EXTERNAL, SCOPED_EXTERNAL } from './dependency-scopes.mjs';
 
@@ -18,15 +18,14 @@ const EXTERNAL = LAYER_EXTERNAL;
 // (lu aussi par le contrôle après regroupement de `scripts/build.mjs`).
 const CORE_FORBIDDEN_GLOBALS = [/\bprocess\./, /\bwindow\./, /\bdocument\./, /\brequire\(/, /\bBuffer\b/];
 // Exceptions nominatives à l'isolement des modules backend, chacune fixée par un contrat : fichier → fichier, par
-// `import { … }` des seuls noms permis (jamais `export … from`, `import *` ni import par défaut). `docs/CONTRACTS.md`
-// §9.1 point 8 : le contrôle d'intégrité du journal (coordination) lit le relevé des lignes propres au poste retirées
-// par la fonction exportée par K (un seul responsable, K14L-2) ; choix réversible R-42 du moment C MC36 (revue MC36-C-5).
-const MODULE_IMPORT_EXCEPTIONS = [
+// `import { … }` des seuls noms permis (jamais `export … from`, `import *` ni import par défaut). Une exception qui vise
+// un fichier absent, qui ne sert plus à aucun import ou dont un nom n'est plus importé fait échouer le contrôle
+// (ARCH-N03, D-414) : la liste ne garde que des passages réellement empruntés.
+const DECLARED_EXCEPTIONS = [
   // D-322 (audit FUN-09) : le texte d'une pièce jointe, pour la recherche plein texte, est lu par les lecteurs du module des
   // documents (une seule lecture de chaque format, jamais recopiée).
   { from: 'backend/modules/search/attachment-text.ts', to: 'backend/modules/documents/readers.ts', names: ['readerFor'] },
   { from: 'backend/modules/search/attachment-text.ts', to: 'backend/modules/documents/adapters.ts', names: ['adapterFor'] },
-  { from: 'backend/modules/backup/audit.ts', to: 'backend/modules/sync/station.ts', names: ['retiredStationEventRanges', 'RetiredStationEventRange'] },
   // D-42 (SCR-E5b) : le module des réunions dérive le PDF d'une pièce jointe par le convertisseur facultatif du module des documents.
   { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/conversions.ts', names: ['PreviewStore', 'deriveSlideDeckPdf'] },
   // Mandat D-288, B-4 (L2bis-D4, D10) : une pièce PDF ou image jointe à la réunion est projetée avec le contrôle unique de la visionneuse des
@@ -34,10 +33,6 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // Passage accordé le 2026-12-07 par ORCH (mandat D-288, CTRL-5, CH-331).
   { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/view.ts', names: ['verifiedPdfOrImage'] },
   { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/pptx.ts', names: ['slideEffects'] },
-  // F1A (fichier du projet) : la sélection des lignes d'un projet lit les portées déclarées des tables et les données propres
-  // au poste par les fonctions de K, sans les recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
-  { from: 'backend/modules/projectfile/select.ts', to: 'backend/modules/sync/scopes.ts', names: ['scopedTables'] },
-  { from: 'backend/modules/projectfile/select.ts', to: 'backend/modules/sync/station.ts', names: ['stationDataOf', 'isStationHistory'] },
   // Mandat D-288, s36a1 (S36-a, D-303) : le dossier d'un projet reprend les tables du projet par la règle unique du fichier du projet
   // (`collectProject`), sans la recopier ; F1A est clos, lecture seule de `select.ts`.
   { from: 'backend/modules/backup/project-dossier.ts', to: 'backend/modules/projectfile/select.ts', names: ['collectProject'] },
@@ -47,9 +42,6 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // F2 (dépôt dans le dossier partagé) : le dépôt contrôle que le Dossier des documents est joignable et inscriptible par le contrôle
   // borné du module des documents, sans le recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
   { from: 'backend/modules/projectfile/shared.ts', to: 'backend/modules/documents/folder.ts', names: ['probeFolder'] },
-  // La vérification d'un fichier reçu juge chaque ligne par le verdict de portée de K (le projet du fichier pour seule vue).
-  { from: 'backend/modules/projectfile/verify.ts', to: 'backend/modules/sync/scopes.ts', names: ['scopedTables', 'rowVerdict', 'ScopeReader'] },
-  { from: 'backend/modules/projectfile/verify.ts', to: 'backend/modules/sync/station.ts', names: ['stationDataOf', 'isStationHistory'] },
   // CAL-d (D-132 (1), D-158) : `rule.claimFired` compte les jours de travail avec le calendrier que le serveur résout lui-même, par le lecteur
   // unique des jours de travail ; jamais celui de l'écran. Passage accordé le 2026-11-05 par ORCH (Demande 19, P-6).
   { from: 'backend/modules/rules/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
@@ -64,7 +56,6 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // CAL-l (D-183 (3), D-184 QL-5, D-185) : la charge partagée lit aussi l'état de la copie portée de chaque projet vu (`carriedStateOf`, sans date ni nom) et compte
   // un projet tenu par un prêt avec les jours portés, comme son onglet « Charge » ; la capacité reste celle de l'espace.
   { from: 'backend/modules/portfolio/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars', 'carriedStateOf'] },
-  { from: 'backend/modules/access/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
   // CAL-h (D-136 Q1 et Q2 (1), D-175) : la lecture serveur du planning (`planning.workdays`) lit les calendriers par le lecteur unique des jours de travail,
   // jamais ceux de l'écran ; module neuf, car CAL-i tient le module des jours de travail pendant son lot. Passage accordé le 2026-11-08 par ORCH (P-6).
   { from: 'backend/modules/planning/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },
@@ -77,10 +68,14 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // personne nommée, sinon de l'équipe, que le serveur lit lui-même par le lecteur unique ; jamais celui de l'écran. Passage accordé le 2026-11-11 par ORCH (P-6).
   { from: 'backend/modules/core/phases.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
   // SM-35 (D-211, ADR-0030) : la signature facultative du fichier de méthode se sert de la clé du poste, de la signature et du jugement du
-  // signataire du fichier de projet (F1B), sans les recopier : jamais un second mécanisme. Passage DEMANDÉ à ORCH (P-6, Demande D1 de la fiche), non encore accordé.
+  // signataire du fichier de projet (F1B), sans les recopier : jamais un second mécanisme. Passage demandé à ORCH (P-6) ; le registre et
+  // CTRL-5 sont archivés depuis le 2026-12-15 (US-023) : l'exception reste parce qu'elle est empruntée (contrôlé ci-dessous).
   { from: 'backend/modules/studio/pack-signature.ts', to: 'backend/modules/projectfile/judge.ts', names: ['makeJudge', 'signatureView'] },
   { from: 'backend/modules/studio/pack-signature.ts', to: 'backend/modules/projectfile/signature.ts', names: ['ensureOwnSigner', 'signHeader'] },
 ];
+// `--exceptions <fichier.json>` remplace la liste (essais du script seulement, sur un arbre témoin).
+const exceptionsArg = process.argv.indexOf('--exceptions');
+const MODULE_IMPORT_EXCEPTIONS = exceptionsArg > 0 ? JSON.parse(readFileSync(process.argv[exceptionsArg + 1], 'utf8')) : DECLARED_EXCEPTIONS;
 // Texte du guide lu à la construction par l'Aide (U-9 (b), U-14 ; choix réversible R-42 du moment C MC73) : seuls les
 // fichiers de `renderer/features/help/` importent un fichier `docs/guide/<nom>.md` suivi de `?raw` (texte seul, jamais
 // de code ; ni sous-dossier ni autre extension).
@@ -91,12 +86,20 @@ function guideTextAllowed(layer, fromFile, spec, file) {
   return dirname(target) === GUIDE_DIR && target.endsWith('.md');
 }
 const NAMED_IMPORT = /^\s*import\s+(?:type\s+)?\{([^}]*)\}\s*from\s*['"][^'"]+['"]/;
+/** Noms réellement importés par exception (`from → to` → noms) : une exception ou un nom jamais servi est signalé. */
+const exceptionUse = new Map();
 function exceptionAllows(statement, fromFile, toFile) {
   const rule = MODULE_IMPORT_EXCEPTIONS.find((e) => e.from === fromFile && e.to === toFile);
   const named = rule && NAMED_IMPORT.exec(statement);
   if (!named) return false;
   const names = named[1].split(',').map((n) => n.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]).filter(Boolean);
-  return names.length > 0 && names.every((n) => rule.names.includes(n));
+  const allowed = names.length > 0 && names.every((n) => rule.names.includes(n));
+  if (allowed) {
+    const used = exceptionUse.get(rule) ?? new Set();
+    for (const n of names) used.add(n);
+    exceptionUse.set(rule, used);
+  }
+  return allowed;
 }
 
 function walk(dir) {
@@ -168,6 +171,22 @@ for (const file of walk(ROOT)) {
       if (scoped) errors.push(`${where} : « ${spec} » n'est permis que dans ${scoped.where} (décision Q-23, docs/DEPENDENCIES.md)`);
       else errors.push(`${where} : dépendance « ${spec} » non autorisée dans la couche « ${layer} »`);
     }
+  }
+}
+
+// Exceptions mortes : fichier absent, passage plus emprunté, ou nom permis que plus aucun import ne lit.
+for (const rule of MODULE_IMPORT_EXCEPTIONS) {
+  const label = `exception ${rule.from} → ${rule.to}`;
+  const absent = [rule.from, rule.to].filter((f) => !existsSync(join(ROOT, ...f.split('/'))));
+  if (absent.length > 0) {
+    errors.push(`${label} : fichier absent (${absent.join(', ')}) ; retirer l'exception de scripts/check-boundaries.mjs`);
+    continue;
+  }
+  const used = exceptionUse.get(rule);
+  if (!used) errors.push(`${label} : plus aucun import ne s'en sert ; retirer l'exception de scripts/check-boundaries.mjs`);
+  else {
+    const idle = rule.names.filter((n) => !used.has(n));
+    if (idle.length > 0) errors.push(`${label} : nom(s) permis jamais importé(s) (${idle.join(', ')}) ; les retirer de l'exception`);
   }
 }
 
