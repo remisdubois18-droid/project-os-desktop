@@ -78,6 +78,14 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}
       onKeyDown={onKeyDown}
+      onClick={(e) => {
+        // D-376 : un clic sur la carte hors de ses commandes lui donne le focus (son bouton d'ouverture), pour que
+        // Alt + flèches la déplace ensuite au clavier ; un clic sur le titre l'ouvre, comme avant.
+        // Une commande de la carte (titre, case, étiquettes…) garde son geste ; la colonne autour ne compte pas.
+        const hit = (e.target as HTMLElement).closest('button, a, input, select, textarea, label, summary, [tabindex]');
+        if (hit && e.currentTarget.contains(hit)) return;
+        e.currentTarget.querySelector<HTMLButtonElement>('.kanban-card-open')?.focus();
+      }}
     >
       {done && (done.box || done.isDone) && (
         <div className="kanban-card-done">
