@@ -1,5 +1,5 @@
 /*
- * Retouches d'écrans du lot D (audit du 16/12/2026, D-410). Feuille neuve chargée en dernier : les feuilles antérieures à
+ * Retouches d'écrans du lot D (audit du 16/12/2026, D-423). Feuille neuve chargée en dernier : les feuilles antérieures à
  * 990da057 ne changent pas (garde `tests/unit-web/ui-sombre-clair-identique.test.ts`). Règles préfixées par `html` pour
  * passer devant les feuilles des écrans chargées à la demande. Mesures : `tests/e2e/lotd-ecrans-mesures.spec.ts`.
  */

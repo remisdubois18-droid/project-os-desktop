@@ -1,5 +1,5 @@
 /**
- * Lot D, retouches d'écrans (audit du 16/12/2026, D-410), mesurées sur l'application assemblée à 1366×768, en clair et en sombre.
+ * Lot D, retouches d'écrans (audit du 16/12/2026, D-423), mesurées sur l'application assemblée à 1366×768, en clair et en sombre.
  *
  * UI-N03 — une notification ne recouvre jamais le pied (« Annuler », « Créer ») de la fenêtre ouverte, à 1366×768 et 960×600.
  * UI-N05 — Liste des actions : aucune référence coupée sur deux lignes ; le cadre du tableau n'a pas sa propre barre
