@@ -17,7 +17,7 @@ import { canOpenDirectly, DIRECT_OPEN_EXTENSIONS, NOT_OPENABLE_REFUSAL, PROGRAM_
 import { SecretClipboard } from '../../src/main/secret-clipboard';
 import { createShellHandlers } from '../../src/main/shell-handlers';
 import { parseZoneId, readZoneId, writeZoneMark, type ZoneMarkIo } from '../../src/backend/util/zone-mark';
-import { reachesOutside } from '../../src/backend/modules/documents/origin-mark';
+import { activeContentOf, reachesOutside } from '../../src/backend/modules/documents/origin-mark';
 
 const workspace = mkdtempSync(join(tmpdir(), 'pos-sec-n18-'));
 mkdirSync(join(workspace, 'files'), { recursive: true });
@@ -129,5 +129,37 @@ describe('SEC-N07 et SEC-N17 : contenu actif', () => {
     expect(reachesOutside(['Partie illisible (word/document.xml : erreur) : son contenu actif n’est pas vérifiable.'])).toBe(true);
     expect(reachesOutside(['Macros (word/vbaProject.bin) : du code que l’application qui ouvre le fichier peut exécuter.'])).toBe(false);
     expect(reachesOutside([])).toBe(false);
+  });
+});
+
+describe('SEC-N07 : contenu réel inspecté, pas seulement le nom (relecture)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'pos-sec-n07-'));
+  const rtf = (name: string, body: string) => {
+    const p = join(dir, name);
+    writeFileSync(p, `{\\rtf1\\ansi ${body} Texte.}`, 'latin1');
+    return p;
+  };
+  it('RTF à objet lié mis à jour à l’ouverture : accès hors du poste', () => {
+    const p = rtf('lie.rtf', '{\\object\\objautlink\\objupdate{\\*\\objclass Word.Document.8}{\\*\\objdata 00}}');
+    expect(reachesOutside(activeContentOf(p))).toBe(true);
+  });
+  it('RTF à modèle attaché sur un partage réseau : accès hors du poste', () => {
+    const p = rtf('modele.rtf', '{\\*\\template \\\\\\\\serveur\\\\partage\\\\m.dotm}');
+    expect(activeContentOf(p).join('\n')).toMatch(/modèle attaché/);
+    expect(reachesOutside(activeContentOf(p))).toBe(true);
+  });
+  it('RTF piégé renommé en .doc : inspecté d’après son contenu', () => {
+    const p = rtf('deguise.doc', '{\\object\\objautlink\\objupdate{\\*\\objdata 00}}');
+    expect(reachesOutside(activeContentOf(p))).toBe(true);
+  });
+  it('vrai ancien format binaire : pas d’inspection (limite écrite), aucun refus', () => {
+    const p = join(dir, 'ancien.doc');
+    writeFileSync(p, Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0]));
+    expect(activeContentOf(p)).toEqual([]);
+  });
+  it('paquet .zip renommé en .xls qu’aucun lecteur ne comprend : non vérifiable, donc refusé', () => {
+    const p = join(dir, 'paquet.xls');
+    writeFileSync(p, Buffer.from('PK\u0003\u0004 pas un vrai paquet', 'latin1'));
+    expect(reachesOutside(activeContentOf(p))).toBe(true);
   });
 });

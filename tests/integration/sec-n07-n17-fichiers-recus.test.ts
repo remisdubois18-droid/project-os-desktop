@@ -5,7 +5,7 @@
  *   distant) n'est jamais confié à Microsoft Office (lanceur d'essai : aucune conversion lancée) ; refus qui dit pourquoi.
  * - SEC-N17 : `documents.pathToOpen` rend le contenu actif (avis avant l'ouverture, tous systèmes) ; l'origine relevée à
  *   l'import et la règle d'un document reçu d'ailleurs. La pose réelle du flux `Zone.Identifier` n'est pas éprouvable
- *   sous Linux (essai unitaire avec un double du disque, `sec-n17-marque-origine.test.ts`) : recette Windows.
+ *   sous Linux (essai unitaire avec un double du disque, `tests/unit/sec-n17-n18-ouverture.test.ts`) : recette Windows.
  */
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -105,5 +105,14 @@ describe('SEC-N17 : avis avant l’ouverture et origine du document', () => {
     const doc = await importPath(resolve('tests/fixtures/formats/texte/note.docx'), 'Note');
     const base = db()!;
     expect(base.get('SELECT 1 AS x FROM document_origin_marks WHERE document_id = ?', doc.item.id)).toBeTruthy();
+  });
+});
+
+describe('SEC-N07 : .docx piégé renommé en .doc (relecture)', () => {
+  it('import d’un « .doc » qui est un paquet Word à modèle distant : jamais confié à Office', async () => {
+    const deguise = join(scratch, 'deguise.doc');
+    writeFileSync(deguise, readFileSync(remoteTemplateDocx(join(scratch, 'source.docx'))));
+    await expect(importPath(deguise, 'Déguisé')).rejects.toMatchObject({ code: 'UNSUPPORTED', message: expect.stringMatching(/hors du poste/) });
+    expect(calls().filter((c) => c.mode === 'convert')).toEqual([]);
   });
 });

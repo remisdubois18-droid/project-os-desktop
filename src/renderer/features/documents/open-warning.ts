@@ -18,8 +18,8 @@ export function activeContentWarning(activeContent: readonly string[], protected
   const more = activeContent.length - SHOWN;
   if (more > 0) listed.push(`• et ${more} autre${more > 1 ? 's' : ''} élément${more > 1 ? 's' : ''}`);
   const advice = protectedView
-    ? 'Le fichier vient de l’extérieur : il s’ouvrira en mode protégé. N’activez le contenu (macros, modification, mise à jour des liens) que si vous connaissez et faites confiance à sa source.'
-    : 'N’activez les macros ni la mise à jour des liens que si vous connaissez et faites confiance à la source de ce fichier.';
+    ? 'Le fichier vient de l’extérieur : il s’ouvrira en mode protégé. N’activez le contenu (macros, modification, mise à jour des liens) que si vous connaissez sa source et lui faites confiance.'
+    : 'N’activez les macros ni la mise à jour des liens que si vous connaissez la source de ce fichier et lui faites confiance.';
   return {
     title: 'Ouvrir un document qui contient du contenu actif ?',
     message: `Ce document contient des éléments que le logiciel qui l’ouvre peut exécuter ou aller chercher hors du poste. Project OS ne les exécute jamais.\n\n${listed.join('\n')}\n\n${advice}`,

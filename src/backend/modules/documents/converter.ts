@@ -30,7 +30,7 @@ import { appIsPackaged } from '../../app/packaged';
 import { removeWorkDirectory, runInWorkDirectory } from '../../util/files';
 import { isOfficeConverter, locateOffice, officeArgs, officeBaseEnv, officeConvertEnv, officeSaveFormat, officeShell, officeStatusFrom, protectedPresentation } from './office-converter';
 import { openCfb } from '../../../core/documents/cfb';
-import { activeContentOf, reachesOutside } from './origin-mark';
+import { activeContentOf, reachesOutside, unverifiable } from './origin-mark';
 
 /** Variable d'environnement qui désigne le convertisseur (`none` : aucun) ; ignorée dans l'application installée (SEC-A-2). */
 export const CONVERTER_ENV = 'PROJECT_OS_CONVERTER';
@@ -397,10 +397,13 @@ async function convertWithOfficeNow(path: string, source: string, target: string
   // (ancien format binaire) : confié, liens de Word non mis à jour (limite écrite).
   const active = activeContentOf(source);
   if (reachesOutside(active)) {
-    const first = active.find((a) => !/^Macros/.test(a)) ?? active[0]!;
+    const cited = active.find((a) => reachesOutside([a]))!;
+    const why = unverifiable(cited)
+      ? `Project OS n’a pas pu vérifier ce que ce document va chercher à son ouverture (${cited.replace(/ : son contenu actif.*$/, '')})`
+      : `ce document va chercher un élément hors du poste à son ouverture : ${cited.replace(/^Ressource externe chargée à l’ouverture \((.*)\)\.$/, '$1').replace(/\.$/, '')}`;
     throw new PosError(
       'UNSUPPORTED',
-      `${what} : ce document va chercher un élément hors du poste à son ouverture (${first.replace(/\.$/, '')}). Project OS ne le confie pas à Microsoft Office, qui l’ouvrirait hors de son mode protégé. Installez LibreOffice (proposé par l’installateur de Project OS) : il fait cette conversion sans rien aller chercher.`,
+      `${what} : ${why}. Project OS ne le confie pas à Microsoft Office, qui l’ouvrirait hors de son mode protégé. Installez LibreOffice (proposé par l’installateur de Project OS) : il fait cette conversion sans rien aller chercher.`,
       { converter: 'absent', family, refusedForSafety: true, activeContent: active },
     );
   }
