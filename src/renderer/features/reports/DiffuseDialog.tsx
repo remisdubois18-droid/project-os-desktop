@@ -13,7 +13,7 @@ import { useState } from 'react';
 import type { ProgressReportSummary, ReportAnnex } from '../../../core/contracts/api/reports';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
-import { call } from '../../api/client';
+import { call, withBatch, type Atomic } from '../../api/client';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { permissionFor } from '../../components/permissions';
 import { permittedSections } from './data';
@@ -115,6 +115,8 @@ export function DiffuseDialog({
         caller,
         { projectId, projectName, report, kind, typeKey: type.key, documentId, ...(carrier ? { carrier: { def, title: carrier.title, allowed: () => carrierAllowed(projectId) } } : {}), sections: () => permittedSections(projectId) },
         running,
+        // Lot de l'écran (D-395) avec l'appel réel seulement : un appel d'essai injecté garde ses appels successifs.
+        caller === (call as Caller) ? (withBatch as unknown as Atomic<Caller>) : undefined,
       ),
     );
   };
