@@ -44,7 +44,7 @@ function pdfWith(lines: string[]): Buffer {
   return Buffer.from(out, 'latin1');
 }
 
-const TITLE = 'Chercher dans les projets, les cartes et les réunions';
+const TITLE = 'Chercher dans les projets, les éléments et les réunions';
 const dialog = (page: Page) => page.getByRole('dialog', { name: TITLE });
 const field = (page: Page) => dialog(page).getByRole('combobox', { name: TITLE });
 const status = (page: Page) => dialog(page).getByRole('status');
