@@ -274,17 +274,22 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
 
   return (
     <div className="view view-list view-wbs" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
-      <KanbanFilterBar {...filter.barProps} />
-      <div className="view-toolbar">
-        <label className="sr-only" htmlFor={`wbs-search-${view.key}`}>
-          Rechercher
-        </label>
-        <input id={`wbs-search-${view.key}`} type="search" placeholder="Rechercher par titre ou référence" value={options.query} onChange={(e) => setOptions({ ...options, query: e.target.value })} />
-        <label className="checkbox">
-          <input type="checkbox" checked={options.hideClosed} onChange={(e) => setOptions({ ...options, hideClosed: e.target.checked })} />
-          Masquer les éléments terminés ou annulés
-        </label>
-      </div>
+      {/* F1 (UI-R01) : recherche et case sur la ligne du bouton « Filtrer ». */}
+      <KanbanFilterBar
+        {...filter.barProps}
+        inline={
+          <span className="view-toolbar view-toolbar-inline">
+            <label className="sr-only" htmlFor={`wbs-search-${view.key}`}>
+              Rechercher
+            </label>
+            <input id={`wbs-search-${view.key}`} type="search" placeholder="Rechercher par titre ou référence" value={options.query} onChange={(e) => setOptions({ ...options, query: e.target.value })} />
+            <label className="checkbox">
+              <input type="checkbox" checked={options.hideClosed} onChange={(e) => setOptions({ ...options, hideClosed: e.target.checked })} />
+              Masquer les éléments terminés ou annulés
+            </label>
+          </span>
+        }
+      />
       {copy && (
         <p className="muted small" data-testid="wbs-copy-flat">
           {COPY_FLAT}

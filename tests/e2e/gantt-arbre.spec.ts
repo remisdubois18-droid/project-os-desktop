@@ -61,7 +61,10 @@ test('Gantt en arbre : retrait, barre de parent calculée et fixe, plier au clav
   const fields = async (it: ItemLite) => (await api<ItemLite>(page, 'items.get', { id: it.id })).fields;
 
   // Arbre : le lot suivi de ses sous-éléments en retrait ; une phrase le dit.
+  // F1 (UX-R01) : l'aide du planning est repliée ; « Comment lire le planning ? » la déplie.
+  await view.getByTestId('gantt-help-toggle').click();
   await expect(view.getByTestId('gantt-tree-sentence')).toBeVisible();
+  await view.getByTestId('gantt-help-toggle').click();
   await expect(chart.locator('.wx-bar[data-task-id]')).toHaveCount(4);
   const order = await view.locator('tbody tr').evaluateAll((trs) => trs.map((t) => [t.getAttribute('data-row-id'), t.getAttribute('data-level'), t.getAttribute('data-parent-row')]));
   expect(order).toEqual([
