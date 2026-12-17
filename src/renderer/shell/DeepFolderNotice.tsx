@@ -1,6 +1,6 @@
 /**
  * Avertissement non bloquant à l'ouverture d'un espace dont le dossier est profond sous Windows (audit du 16/12/2026, DATA-N14,
- * D-395) : au-delà de 90 signes, des pièces de documents pourraient ne pas s'ouvrir dans Word ou l'Explorateur. Phrase commune
+ * D-420) : au-delà de 90 signes, des pièces de documents pourraient ne pas s'ouvrir dans Word ou l'Explorateur. Phrase commune
  * avec l'accueil (`deepFolderWarning`). Masquable pour la session.
  */
 import { useState } from 'react';

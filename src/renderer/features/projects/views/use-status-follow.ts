@@ -9,7 +9,7 @@
  * - `useStatusDrop` : dépôt ou Alt + flèche vers une colonne-statut d'un autre statut. Lire les passages offerts ; refuser (non prévu,
  *   conditions non remplies : raisons du noyau, exception si la méthode la permet) ; commentaire exigé ; confirmation de limite ; puis
  *   `items.transition` avec le rang, et `board.placeCard` sans rang si le rangement brut diffère (pour un retour à « Non »), dans un
- *   seul lot (D-314, D-395) ; un rangement refusé n'annule pas le passage. En cas d'échec du passage, rien d'autre n'est appelé et
+ *   seul lot (D-314, D-420) ; un rangement refusé n'annule pas le passage. En cas d'échec du passage, rien d'autre n'est appelé et
  *   la carte reste.
  */
 import { useEffect, useState } from 'react';
@@ -170,7 +170,7 @@ export function useStatusDrop(opts: {
       let moved: Item;
       let notPlaced: string | null = null;
       try {
-        // DATA-N10 (D-395) : passage et rangement dans un seul lot (D-314) ; un arrêt entre les deux ne laisse plus une carte au bon
+        // DATA-N10 (D-420) : passage et rangement dans un seul lot (D-314) ; un arrêt entre les deux ne laisse plus une carte au bon
         // statut mais mal rangée. Le rangement refusé reste sans effet sur le passage (comme avant) : son appel est annulé seul
         // (point de reprise du lot), le passage est validé.
         moved = await withBatch(async (inBatch) => {

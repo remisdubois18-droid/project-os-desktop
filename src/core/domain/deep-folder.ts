@@ -1,7 +1,7 @@
 /**
- * Dossier d'espace profond sous Windows (audit du 16/12/2026, DATA-N14, D-395). Les pièces d'un document sont rangées sous
+ * Dossier d'espace profond sous Windows (audit du 16/12/2026, DATA-N14, D-420). Les pièces d'un document sont rangées sous
  * `files/documents/<identifiant>/versions/v<N>-<nom>` : jusqu'à environ 150 signes dans l'espace pour un document créé depuis
- * D-395 (nom tiré du titre limité à 60 signes), davantage pour un document plus ancien. Au-delà d'environ 90 signes pour le
+ * D-420 (nom tiré du titre limité à 60 signes), davantage pour un document plus ancien. Au-delà d'environ 90 signes pour le
  * dossier de l'espace, le chemin complet d'une pièce peut dépasser la limite de 260 signes que gardent l'Explorateur de Windows,
  * Word ou un antivirus : la pièce s'ouvre alors mal hors du logiciel. Avertissement seulement, jamais un refus.
  */

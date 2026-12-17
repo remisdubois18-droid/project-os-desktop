@@ -35,7 +35,7 @@ describe('avis du dossier synchronisé', () => {
     expect(view(null)).toBe('');
   });
 
-  it('D-395 (DATA-N14) : dossier profond sous Windows : avertissement seul, ou avec celui du dossier synchronisé, jamais un refus', () => {
+  it('D-420 (DATA-N14) : dossier profond sous Windows : avertissement seul, ou avec celui du dossier synchronisé, jamais un refus', () => {
     const deepFolder = deepFolderWarning(`C:\\${'Dossier très long\\'.repeat(6)}Espace`, 'win32');
     expect(deepFolder).toMatch(/^Le chemin de ce dossier est long \(\d+ signes\)/);
     const alone = view({ synced: null, alternative: null, deepFolder });
@@ -48,13 +48,13 @@ describe('avis du dossier synchronisé', () => {
     expect(motsInterdits(alone.replace(/<[^>]+>/g, ' '))).toEqual([]);
   });
 
-  it('D-395 : seuil de 90 signes, Windows seulement', () => {
+  it('D-420 : seuil de 90 signes, Windows seulement', () => {
     expect(deepFolderWarning(`C:\\${'a'.repeat(87)}`, 'win32')).toBeNull();
     expect(deepFolderWarning(`C:\\${'a'.repeat(88)}`, 'win32')).toContain('(91 signes)');
     expect(deepFolderWarning(`/home/${'a'.repeat(200)}`, 'linux')).toBeNull();
   });
 
-  it('D-395 : bandeau de l’espace ouvert (dossier profond) : sous Windows seulement, rien hors fenêtre', () => {
+  it('D-420 : bandeau de l’espace ouvert (dossier profond) : sous Windows seulement, rien hors fenêtre', () => {
     const deep = `C:\\Users\\${'x'.repeat(40)}\\OneDrive - Commune\\Documents\\Projets en cours\\Mon espace`;
     const banner = () => renderToStaticMarkup(createElement(DeepFolderNotice, { directory: deep }));
     expect(banner()).toBe('');

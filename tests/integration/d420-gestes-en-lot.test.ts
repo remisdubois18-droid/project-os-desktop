@@ -1,5 +1,5 @@
 /**
- * D-395 (audit du 16/12/2026, DATA-N10) — gestes en plusieurs appels passés par le lot de l'écran (D-314), essayés avec le vrai
+ * D-420 (audit du 16/12/2026, DATA-N10) — gestes en plusieurs appels passés par le lot de l'écran (D-314), essayés avec le vrai
  * `withBatch` branché sur l'application (`tests/helpers/lot-ecran.ts`) : `cut` simule un arrêt juste avant la validation (le geste
  * a tout écrit, rien ne doit rester), `fail` un refus au milieu.
  *
@@ -41,7 +41,7 @@ async function open(): Promise<BackendApp> {
 const sha256Of = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
 const count = (app: BackendApp, table: string) => app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table}`)!.n;
 
-describe('D-395 (DATA-N10) : gestes passés en lot', () => {
+describe('D-420 (DATA-N10) : gestes passés en lot', () => {
   it('« Créer ce livrable » coupé avant la validation : aucune copie ; le second essai aboutit avec une seule copie', async () => {
     const app = await open();
     await app.call('methods.importDefinition', { definition: services_2_2_0 });
@@ -105,7 +105,7 @@ describe('D-395 (DATA-N10) : gestes passés en lot', () => {
     await app.call('methods.importDefinition', { definition: noteMethod() });
     const proj = await app.call('projects.create', { name: 'Projet', methodKey: NOTE_METHOD_KEY });
     const point = await app.call('report.create', { projectId: proj.id, reportDate: '2027-01-14', weather: 'watch', weatherNote: 'Comité' });
-    const out = mkdtempSync(join(tmpdir(), 'd395-diffuser-'));
+    const out = mkdtempSync(join(tmpdir(), 'd420-diffuser-'));
     let n = 0;
     const call = (async (m: string, prm: unknown) => {
       if (m === 'shell.chooseSaveTarget') return { path: join(out, `edition-${++n}.docx`), replaceConfirmed: false };
@@ -137,7 +137,7 @@ describe('D-395 (DATA-N10) : gestes passés en lot', () => {
     writeDocx(working, '<w:p><w:r><w:t>Texte modifié par la personne dans Word</w:t></w:r></w:p>');
     const mine = sha256Of(working);
     const point = await app.call('report.create', { projectId: proj.id, reportDate: '2027-01-14', weather: 'watch', weatherNote: 'Comité' });
-    const out = mkdtempSync(join(tmpdir(), 'd395-diffuser-existant-'));
+    const out = mkdtempSync(join(tmpdir(), 'd420-diffuser-existant-'));
     let n = 0;
     const call = (async (m: string, prm: unknown) => {
       if (m === 'shell.chooseSaveTarget') return { path: join(out, `edition-${++n}.docx`), replaceConfirmed: false };

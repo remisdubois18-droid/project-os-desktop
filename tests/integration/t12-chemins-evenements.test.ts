@@ -25,7 +25,7 @@ describe('T12a : chemins qui réveillent les règles', () => {
     const follow = read('use-status-follow.ts');
     expect(count(follow, /publishCardMoved\(/g)).toBe(1);
     const execute = follow.slice(follow.indexOf('const execute = async'), follow.indexOf('const start = async'));
-    // DATA-N10 (D-395) : passage et rangement écrits dans un même lot (`withBatch`), la publication vient après le lot.
+    // DATA-N10 (D-420) : passage et rangement écrits dans un même lot (`withBatch`), la publication vient après le lot.
     expect(execute).toContain("await inBatch('items.transition'");
     expect(execute).toContain("await inBatch('board.placeCard'");
     expect(execute.indexOf('withBatch(')).toBeLessThan(execute.indexOf("await inBatch('items.transition'"));
