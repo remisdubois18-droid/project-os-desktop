@@ -1,21 +1,24 @@
 /**
- * BAO-3, relance 1 (I4, passage borné accordé dans `scripts/licences-lib.mjs`) : les sept paquets `@svar-ui/*` livrés sans fichier de licence
- * reçoivent, dans l'avis livré, le texte MIT de XB Software lu dans `@svar-ui/react-gantt/license.txt`. Liste fermée (nom et version) ; tout autre
- * paquet sans fichier garde la mention d'absence.
+ * BAO-3, relance 1 (I4, passage borné accordé dans `scripts/licences-lib.mjs`) : les paquets `@svar-ui/*` livrés sans fichier de licence
+ * reçoivent, dans l'avis livré, le texte MIT de XB Software lu dans `@svar-ui/react-gantt/license.txt`. OPS-R02 (audit du 17/12) : la règle
+ * porte sur l'espace `@svar-ui/` et la licence MIT déclarée, plus sur une liste « nom@version » qu'une montée corrective rendait fausse ;
+ * tout paquet d'un autre espace, ou d'une autre licence, garde la mention d'absence.
  */
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error script JavaScript de la coordination, sans déclaration de types
-import { noticesText, shippedClosure, SVAR_WITHOUT_LICENSE } from '../../scripts/licences-lib.mjs';
+import { borrowsSvarLicense, noticesText, shippedClosure } from '../../scripts/licences-lib.mjs';
 
-const LIST = SVAR_WITHOUT_LICENSE as readonly string[];
-
+const borrows = borrowsSvarLicense as (name: string, license: string) => boolean;
 const gantt = 'node_modules/@svar-ui/react-gantt';
+const ganttVersion = (JSON.parse(readFileSync(join(gantt, 'package.json'), 'utf8')) as { version: string }).version;
 const mit = readFileSync(join(gantt, 'license.txt'), 'utf8').trim();
 const block = (text: string, key: string) => text.split(/\n-{78}\n/).map((b) => b.slice(Math.max(0, b.search(/^\S+@\S+ — /m)))).find((b) => b.startsWith(`${key} — `));
+type Entry = { name: string; version: string; license: string; dir: string };
+const hasLicenceFile = (dir: string) => readdirSync(dir).some((f) => /^(licen[cs]e|copying|notice)/i.test(f));
 
 describe('avis livré des paquets SVAR sans fichier de licence', () => {
   it('le texte repris est celui lu dans le paquet, empreinte vérifiée', () => {
@@ -23,49 +26,43 @@ describe('avis livré des paquets SVAR sans fichier de licence', () => {
     expect(mit).toContain('Copyright (c) 2025 XB Software Sp. z o.o');
   });
 
-  it('liste fermée exacte : les sept nom@version installés sans fichier et regroupés', () => {
-    expect([...LIST].sort()).toEqual([
-      '@svar-ui/core-locales@2.6.2',
-      '@svar-ui/grid-locales@2.7.6',
-      '@svar-ui/lib-dom@0.12.2',
-      '@svar-ui/lib-dom@0.14.2',
-      '@svar-ui/lib-react@1.3.0',
-      '@svar-ui/lib-react@1.3.1',
-      '@svar-ui/lib-state@1.10.1',
-    ]);
+  it('reprise permise pour l’espace @svar-ui sous MIT seulement', () => {
+    expect(borrows('@svar-ui/lib-state', 'MIT')).toBe(true);
+    expect(borrows('@svar-ui/core-locales', 'MIT')).toBe(true);
+    expect(borrows('@svar-ui/lib-state', 'GPL-3.0')).toBe(false);
+    expect(borrows('@autre/lib-state', 'MIT')).toBe(false);
+    expect(borrows('svar-ui-lib', 'MIT')).toBe(false);
   });
 
-  it('chacun reçoit le texte MIT de XB Software ; un paquet hors liste garde la mention d’absence', () => {
+  it('un paquet @svar-ui MIT sans fichier reçoit le texte MIT de XB Software ; hors espace ou hors MIT, la mention d’absence reste', () => {
     const empty = mkdtempSync(join(tmpdir(), 'bao3-avis-'));
     writeFileSync(join(empty, 'package.json'), '{}');
-    const entries = [
-      ...LIST.map((key) => {
-        const at = key.lastIndexOf('@');
-        return { name: key.slice(0, at), version: key.slice(at + 1), license: 'MIT', dir: empty };
-      }),
-      { name: '@svar-ui/grid-data-provider', version: '2.7.6', license: 'MIT', dir: empty },
+    const entries: Entry[] = [
       { name: '@svar-ui/lib-state', version: '9.9.9', license: 'MIT', dir: empty },
-      { name: '@svar-ui/react-gantt', version: '2.8.3', license: 'MIT', dir: join(process.cwd(), gantt) },
+      { name: '@svar-ui/core-locales', version: '2.6.3', license: 'MIT', dir: empty },
+      { name: '@svar-ui/autre', version: '1.0.0', license: 'Apache-2.0', dir: empty },
+      { name: 'paquet-tiers', version: '1.0.0', license: 'MIT', dir: empty },
+      { name: '@svar-ui/react-gantt', version: ganttVersion, license: 'MIT', dir: join(process.cwd(), gantt) },
     ];
     const text = noticesText(entries);
-    for (const key of LIST) {
+    for (const key of ['@svar-ui/lib-state@9.9.9', '@svar-ui/core-locales@2.6.3']) {
       const b = block(text, key)!;
       expect(b, key).toContain(mit);
-      expect(b, key).toContain('texte MIT de XB Software repris de @svar-ui/react-gantt@2.8.3/license.txt');
+      expect(b, key).toContain(`texte MIT de XB Software repris de @svar-ui/react-gantt@${ganttVersion}/license.txt`);
     }
-    expect(block(text, '@svar-ui/grid-data-provider@2.7.6')).toContain('(aucun fichier de licence dans le paquet)');
-    expect(block(text, '@svar-ui/grid-data-provider@2.7.6')).not.toContain('Permission is hereby granted');
-    expect(block(text, '@svar-ui/lib-state@9.9.9')).not.toContain('Permission is hereby granted');
+    for (const key of ['@svar-ui/autre@1.0.0', 'paquet-tiers@1.0.0']) {
+      expect(block(text, key), key).toContain('(aucun fichier de licence dans le paquet)');
+      expect(block(text, key), key).not.toContain('Permission is hereby granted');
+    }
   });
 
-  it('chaque nom@version de la liste est réellement installé dans la fermeture livrée, sans fichier de licence, MIT', () => {
-    const closure = [...(shippedClosure() as Map<string, { name: string; version: string; license: string; dir: string }>).values()];
-    for (const key of LIST) {
-      const copies = closure.filter((e) => `${e.name}@${e.version}` === key);
-      expect(copies.length, key).toBeGreaterThan(0);
-      for (const c of copies) expect(c.license, key).toBe('MIT');
-      const text = noticesText(copies);
-      expect(text, key).toContain(mit);
-    }
+  it('fermeture livrée : chaque paquet @svar-ui est MIT et l’avis lui donne un texte de licence', () => {
+    const closure = [...(shippedClosure() as Map<string, Entry>).values()].filter((e) => e.name.startsWith('@svar-ui/'));
+    expect(closure.length).toBeGreaterThan(7);
+    const withoutFile = closure.filter((e) => !hasLicenceFile(e.dir));
+    expect(withoutFile.length).toBeGreaterThan(0);
+    for (const e of closure) expect(e.license, `${e.name}@${e.version}`).toBe('MIT');
+    const text = noticesText(closure);
+    for (const e of closure) expect(block(text, `${e.name}@${e.version}`), `${e.name}@${e.version}`).toContain('Permission is hereby granted');
   });
 });
