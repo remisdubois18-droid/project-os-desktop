@@ -1,0 +1,96 @@
+name: Sources des logiciels libres
+
+# D-382 (demande du propriétaire du 2026-12-17, suite de D-361) : le code source des logiciels libres livrés avec
+# l'installateur (runtime Java, LibreOffice et ses bibliothèques, FFmpeg d'Electron, dictionnaires) est publié en ligne,
+# en libre téléchargement, à l'adresse que donne l'avis livré resources/LOGICIELS-LIBRES.txt :
+# https://github.com/<ce dépôt>/releases/tag/sources-tierces-<clé> (clé : empreinte de la liste épinglée,
+# scripts/publier-sources-tierces.mjs). Publication automatique à chaque fusion dans main qui touche ces listes, et à la
+# demande ; une publication déjà complète n'est jamais refaite. Dépôt public : minutes gratuites. Rien à faire sur le poste.
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/prepare-sources-tierces.mjs
+      - scripts/sources-tierces-libreoffice.json
+      - scripts/prepare-libreoffice.mjs
+      - scripts/publier-sources-tierces.mjs
+      - resources/LOGICIELS-LIBRES.txt
+      - .github/workflows/sources-tierces.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sources-tierces
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '24.21.0'
+
+jobs:
+  publier:
+    name: publier les sources
+    runs-on: ubuntu-24.04
+    # Étiquette toujours posée sur un commit de main, même lancé à la demande depuis une autre branche.
+    if: github.ref == 'refs/heads/main'
+    timeout-minutes: 120
+    permissions:
+      # Créer la publication (Release) et y déposer les archives ; rien d'autre.
+      contents: write
+    env:
+      LC_ALL: C
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # même révision que les workflows Windows
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # même révision que les workflows Windows
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # Les scripts n'emploient que Node : aucune dépendance npm à installer.
+      - name: Publication attendue
+        id: attendu
+        run: |
+          tag="$(node scripts/publier-sources-tierces.mjs etiquette)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          node scripts/publier-sources-tierces.mjs noms > "$RUNNER_TEMP/attendus.txt"
+          # Seuls comptent les fichiers entièrement envoyés (état « uploaded ») d'une publication visible (pas un brouillon
+          # resté d'un envoi interrompu).
+          if gh release view "$tag" --json isDraft,assets --jq 'if .isDraft then "BROUILLON" else (.assets[] | select(.state == "uploaded") | .name) end' > "$RUNNER_TEMP/publies.txt" 2>/dev/null; then
+            sort -o "$RUNNER_TEMP/publies.txt" "$RUNNER_TEMP/publies.txt"
+            if diff -q "$RUNNER_TEMP/attendus.txt" "$RUNNER_TEMP/publies.txt" >/dev/null; then
+              echo "etat=complete" >> "$GITHUB_OUTPUT"
+              echo "Sources déjà publiées : https://github.com/$GH_REPO/releases/tag/$tag"
+            else
+              echo "etat=incomplete" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "etat=absente" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Télécharger et contrôler les sources épinglées
+        if: steps.attendu.outputs.etat != 'complete'
+        run: node scripts/prepare-sources-tierces.mjs --out "$RUNNER_TEMP/sources-tierces"
+      - name: Archives à publier
+        if: steps.attendu.outputs.etat != 'complete'
+        run: node scripts/publier-sources-tierces.mjs archives --dir "$RUNNER_TEMP/sources-tierces" --out "$RUNNER_TEMP/publication"
+      - name: Publier
+        if: steps.attendu.outputs.etat != 'complete'
+        env:
+          TAG: ${{ steps.attendu.outputs.tag }}
+          ETAT: ${{ steps.attendu.outputs.etat }}
+        run: |
+          node scripts/publier-sources-tierces.mjs notes > "$RUNNER_TEMP/notes.md"
+          cd "$RUNNER_TEMP/publication"
+          if [ "$ETAT" = absente ]; then
+            # Jamais marquée « dernière version » : ce n'est pas une version de l'application.
+            gh release create "$TAG" --target "$GITHUB_SHA" --title "Sources des logiciels libres livrés ($TAG)" --notes-file "$RUNNER_TEMP/notes.md" --latest=false ./*
+          else
+            gh release upload "$TAG" --clobber ./*
+          fi
+          # Un envoi interrompu laisse un brouillon : le rendre public une fois tous les fichiers en place.
+          gh release edit "$TAG" --draft=false --latest=false
+          gh release view "$TAG" --json isDraft,assets --jq 'if .isDraft then "BROUILLON" else (.assets[] | select(.state == "uploaded") | .name) end' | sort > "$RUNNER_TEMP/publies.txt"
+          diff "$RUNNER_TEMP/attendus.txt" "$RUNNER_TEMP/publies.txt"
+          echo "Sources publiées : https://github.com/$GH_REPO/releases/tag/$TAG"
