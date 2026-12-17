@@ -5,10 +5,10 @@
  */
 import { useState } from 'react';
 import type { TemplateDetail, TemplateVersion } from '../../../core/contracts/api/documents';
-import { call } from '../../api/client';
+import { call, withBatch, type Atomic } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { TEMPLATE_FILTERS, type useRunner } from './common';
-import { replaceDraft } from './replace-draft';
+import { replaceDraft, type ApiCall } from './replace-draft';
 import { MOTS } from './mots-modeles';
 
 type Runner = ReturnType<typeof useRunner>;
@@ -137,7 +137,7 @@ export function ReplaceDraftFile({ t, draft, runner, onReplaced }: { t: Template
   };
   const confirm = async () => {
     setRefusal(null);
-    const r = await replaceDraft(call, { template: t, draft, sourcePath: path, acceptActiveContent: accepted });
+    const r = await replaceDraft(call, { template: t, draft, sourcePath: path, acceptActiveContent: accepted }, withBatch as unknown as Atomic<ApiCall>);
     if (r.ok) {
       await run(async () => null, MOTS.fichierRemplace(r.keptLinks));
       reset();

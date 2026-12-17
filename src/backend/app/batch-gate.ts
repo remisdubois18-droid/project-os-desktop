@@ -13,8 +13,10 @@
  *
  * Limites (D-314) : les écritures de fond par `tx` faites pendant un lot entrent dans ce lot (la sauvegarde programmée,
  * elle, attend la fin du lot) ; `outsideOperation` est refusée pendant un lot ; deux `withBatch` imbriqués s'attendraient ;
- * un fichier copié sur le disque par un appel du lot reste en place si le lot est annulé (il n'est plus référencé par la
- * base, le nettoyage des fichiers orphelins le retire).
+ * un fichier copié sur le disque par un appel du lot est retiré si le lot est annulé par ce processus et que l'appel l'a
+ * inscrit (`session.onBatchAbort`, D-345) ; sinon, ou si le processus est arrêté avant la validation, il reste dans `files/`
+ * sans ligne qui le cite : la sauvegarde ne l'emporte pas, et il est mis de côté (jamais effacé) à une ouverture de l'espace
+ * 24 h plus tard (`workspace/orphan-files.ts`, D-420), dans la liste fermée des dossiers que ce relevé connaît.
  */
 import { PosError } from '../../core/contracts/errors';
 import type { ApiResponse } from '../../core/contracts/api';

@@ -477,6 +477,61 @@ export function previewRotation(files: readonly ScheduleWrittenFile[], keep: num
   return { frozen, listFull: files.length >= SCHEDULE_FILES_MAX ? files.length : 0 };
 }
 
+/**
+ * Place d'une entrée de la liste vis-à-vis de la rotation, pour dire après un effacement quelles sauvegardes programmées le
+ * gardent (D-421, lecture seule, mêmes règles que la rotation : `coherentStart`, `locator`, `presentAt`) :
+ * - `rotated` : dans le dossier réel de la destination, présente par ses attributs (`presentAt` : fichier ordinaire, même
+ *   taille, inscriptible), ni gelée ni de nom non sûr : la rotation la compte et l'effacera ;
+ * - `outside` : présente mais que la rotation n'effacera jamais (gelée après une incohérence, ancien dossier, nom non sûr,
+ *   lecture seule ou taille changée : la rotation la sort de sa liste sans l'effacer) ;
+ * - `unreachable` : son dossier est injoignable maintenant (clé débranchée, dossier absent ou devenu un lien) : elle y est
+ *   peut-être encore, sans date ;
+ * - `gone` : plus là (effacée à la main ou par la rotation).
+ * Aucun contenu n'est lu : seuls les attributs des fichiers et des dossiers.
+ */
+export type CopyPlacement = 'rotated' | 'outside' | 'unreachable' | 'gone';
+
+export function copiesPlacement(files: readonly ScheduleWrittenFile[], destination: string, workspaceDir: string, now: Date): Map<ScheduleWrittenFile, CopyPlacement> {
+  const foldCase = process.platform === 'win32' || process.platform === 'darwin';
+  const sameText = (a: string, b: string) => (foldCase ? a.toLowerCase() === b.toLowerCase() : a === b);
+  let destinationReal: string | null = null;
+  try {
+    const d = lstatSync(destination);
+    if (!d.isSymbolicLink() && d.isDirectory()) destinationReal = realPathOf(destination);
+  } catch {
+    destinationReal = null;
+  }
+  const locate = locator(destinationReal, workspaceDir, sameText);
+  const { start } = coherentStart(files, now, foldCase);
+  const frozenSalts = new Set(files.slice(0, start).map((f) => f.salt));
+  const isFile = (path: string) => {
+    try {
+      return lstatSync(path).isFile();
+    } catch {
+      return false;
+    }
+  };
+  const reachable = (dir: string) => {
+    try {
+      return lstatSync(dir).isDirectory();
+    } catch {
+      return false;
+    }
+  };
+  const out = new Map<ScheduleWrittenFile, CopyPlacement>();
+  files.forEach((f, i) => {
+    const where = locate(f);
+    const path = where === 'elsewhere' || where === 'unsafe' ? join(f.directory, f.name) : where;
+    let place: CopyPlacement;
+    if (where !== 'elsewhere' && where !== 'unsafe' && i >= start && !frozenSalts.has(f.salt) && presentAt(where, f)) place = 'rotated';
+    else if (isFile(path)) place = 'outside';
+    else if (where === 'elsewhere' && !reachable(f.directory)) place = 'unreachable';
+    else place = 'gone';
+    out.set(f, place);
+  });
+  return out;
+}
+
 /** Emplacement d'une entrée : chemin sûr dans le dossier réel de la destination, `'elsewhere'` ou `'unsafe'`. */
 type Locate = (f: ScheduleWrittenFile) => string | 'elsewhere' | 'unsafe';
 
@@ -998,6 +1053,25 @@ export class ScheduleRunner {
       offer: false,
       unscheduled: null,
     };
+  }
+
+  /**
+   * Programmation de l'espace ouvert pour dire quelles sauvegardes gardent un élément effacé (D-421) : réglage, programmation
+   * en marche sur ce poste (état « prête ») et heure du poste. Lecture seule.
+   */
+  async scheduleForCopies(): Promise<{ entry: ScheduleEntry | null; running: boolean; now: Date; session: WorkspaceSession }> {
+    try {
+      const ev = await this.evaluate();
+      // Même règle que l'écran (`automatic`) : la programmation ne tourne que dans l'application de bureau.
+      const running = ev.status === 'ready' && this.ctx.app.opts.desktop === true;
+      return { entry: ev.status === 'newer' || ev.status === 'unreadable' ? null : ev.entry, running, now: this.now(), session: ev.session };
+    } catch (e) {
+      if (isVaultLockedError(e)) throw e;
+      // État du coffre ou du compte illisible : le réglage seul, sans promettre de date de remplacement.
+      const session = this.ctx.requireSession();
+      const read = this.store().get(session.info.id, session.info.createdAt);
+      return { entry: read.newer || read.unreadable ? null : read.entry, running: false, now: this.now(), session };
+    }
   }
 
   /** Réponse au rappel sans programmation (D-371) : « Plus tard » (proposition) ou report de 30 jours (bandeau), sur ce poste. */
