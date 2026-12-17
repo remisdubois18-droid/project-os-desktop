@@ -17,7 +17,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { SHIFT_MAX } from '../../src/core/domain/successor-shift';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import { withRecommendedFinance } from '../../src/core/finance';
-// Base figée sans budget : la 1.12.0 en porte un, que l'exemple recommandé ne remplace pas (D-390).
+// Base figée sans budget : la 1.12.0 en porte un, que l'exemple recommandé ne remplace pas (D-393).
 import { simpleMethod_1_11_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { computeSharedWorkload } from '../../src/core/portfolio';
 import * as slip from '../../src/core/portfolio/dependency-slip';

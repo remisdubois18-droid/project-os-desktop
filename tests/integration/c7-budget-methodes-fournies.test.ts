@@ -1,5 +1,5 @@
 /**
- * Audit du 2026-12-16, chantier C7, constat FUN-N17 (D-390) : les deux méthodes proposées en premier suivent le budget.
+ * Audit du 2026-12-16, chantier C7, constat FUN-N17 (D-393) : les deux méthodes proposées en premier suivent le budget.
  * Critère d'acceptation : un projet créé avec la méthode proposée par défaut a la rubrique Budget (module configuré), l'encart
  * du tableau de bord (même condition, CockpitView) et une valeur dans la colonne Budget du portefeuille. Par phases : une
  * commande et une facture reliées à une ligne sont comptées sur cette ligne. Aucun seuil d'alerte imposé.

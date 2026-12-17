@@ -386,7 +386,7 @@ describe('tranche l3-2 (L3.5-c) — indicateurs calculables : la règle du porte
   it('encart « Risques » composé alors que la configuration des risques est invalide : non applicable, raison du portefeuille', () => {
     const d: Souple = atelier('user.risques_invalides_l32');
     d.modules = { ...(d.modules ?? {}), risks: { types: 'invalide' } };
-    // Méthode sans budget (les méthodes fournies en portent un depuis D-390) : l'encart « Budget » reste non applicable.
+    // Méthode sans budget (les méthodes fournies en portent un depuis D-393) : l'encart « Budget » reste non applicable.
     delete (d.modules as Record<string, unknown>).finance;
     d.dashboard = { cards: [{ kind: 'module', key: 'risks' }, { kind: 'module', key: 'finance' }] };
     expect(scenarioIndicators(d as MethodDefinition, S1).dashboard).toEqual([
