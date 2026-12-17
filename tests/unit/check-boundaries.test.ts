@@ -62,7 +62,7 @@ describe('frontières : exception nominative audit.ts → sync/station.ts', () =
   });
 });
 
-describe('frontières : une exception morte fait échouer le contrôle (ARCH-N03, D-414)', () => {
+describe('frontières : une exception morte fait échouer le contrôle (ARCH-N03, D-426)', () => {
   it('fichier visé absent : refusé, avec le fichier manquant', () => {
     const r = check({ 'src/core/a.ts': 'export const a = 1;\n' }, [{ ...STATION, to: 'backend/modules/sync/scopes.ts' }]);
     expect(r.status).toBe(1);

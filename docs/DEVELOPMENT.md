@@ -14,7 +14,7 @@
 | `npm run build` | Construit `dist/` (processus principal, preload, interface) ; inscrit la version, le commit court et la date de construction (« Aide > À propos », `app.info`) |
 | `npm start` | Lance l'application construite (`npm run dev` = build + lancement) |
 | `npm run typecheck` | Contrôle des types (Node et interface) |
-| `npm run lint` | Analyse courte du code (oxlint, `.oxlintrc.json`, D-414) : hooks React dans l'interface, code inatteignable, `finally` dangereux, `eslint-disable` inutiles ; zéro erreur, avertissements plafonnés (`scripts/lint.mjs`) ; moins d'une seconde |
+| `npm run lint` | Analyse courte du code (oxlint, `.oxlintrc.json`, D-426) : hooks React dans l'interface, code inatteignable, `finally` dangereux, `eslint-disable` inutiles ; zéro erreur, avertissements plafonnés (`scripts/lint.mjs`) ; moins d'une seconde |
 | `npm run lint:boundaries` | Frontières d'architecture et isolement des modules ; une exception morte (fichier absent, passage ou nom plus emprunté) fait échouer |
 | `npm run lint:taille` | Taille des fichiers : 1 500 lignes dans `src/`, 2 000 dans `tests/` ; plafonds des fichiers tolérés à abaisser quand ils raccourcissent |
 | `npm run mesures` | À la demande seulement (jamais programmé) : build + banc du Studio et parcours de qualité de `tests/qualite/` ; chiffres de référence dans `docs/STATUS.md` |
@@ -36,7 +36,7 @@ Vitest complète (4 parts) se lance à la main depuis l'onglet Actions (« Run w
 depuis le 2026-12-15 : les minutes des machines standard de GitHub ne sont plus facturées. Les parcours e2e restent à lancer en
 session (`npm run verify`). Dependabot (`.github/dependabot.yml`) ouvre chaque lundi une demande groupée de mises à jour
 correctives et mineures des composants npm, et une pour les actions GitHub ; les sauts de version majeure se planifient à la main.
-`.github/workflows/securite.yml` (D-414) ajoute, sur les mêmes événements et jamais programmé, l'analyse CodeQL et la recherche
+`.github/workflows/securite.yml` (D-426) ajoute, sur les mêmes événements et jamais programmé, l'analyse CodeQL et la recherche
 de secrets par gitleaks dans les commits apportés (une ligne d'essai voulue se marque `gitleaks:allow`).
 
 Variables utiles :

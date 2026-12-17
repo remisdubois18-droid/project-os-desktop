@@ -1,5 +1,5 @@
 /**
- * D-415 (OPS-N05) — case « Effacer aussi les réglages et les clés gardées sur ce poste » du désinstallateur Windows :
+ * D-427 (OPS-N05) — case « Effacer aussi les réglages et les clés gardées sur ce poste » du désinstallateur Windows :
  * décochée par défaut, limitée au dossier des réglages (%APPDATA%\Project OS), jamais en mode silencieux, à une mise
  * à jour ni pour une installation « pour tous les utilisateurs ». Le script est lu et vérifié ; la compilation par
  * makensis est faite dans d341-installateur-libreoffice.test.ts (le banc y insère la page). Rien n'est exécuté sous
@@ -16,7 +16,7 @@ const banc = readFileSync(resolve('tests/fixtures/nsis/banc-installateur.nsi'), 
 const page = nsh.slice(nsh.indexOf('!macro customUnWelcomePage'), nsh.indexOf('!macro customUnInstall'));
 const unInstall = nsh.slice(nsh.indexOf('!macro customUnInstall'));
 
-describe('désinstallateur : effacer aussi les réglages (D-415)', () => {
+describe('désinstallateur : effacer aussi les réglages (D-427)', () => {
   it('le dossier visé est le dossier des réglages, nommé d\'après le productName de package.json, rien d\'autre', () => {
     // userData d'Electron (%APPDATA%\<productName>) et ${PRODUCT_NAME} du script viennent tous deux de productName.
     expect(pkg.productName).toBe('Project OS');

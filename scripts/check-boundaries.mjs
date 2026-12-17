@@ -20,7 +20,7 @@ const CORE_FORBIDDEN_GLOBALS = [/\bprocess\./, /\bwindow\./, /\bdocument\./, /\b
 // Exceptions nominatives à l'isolement des modules backend, chacune fixée par un contrat : fichier → fichier, par
 // `import { … }` des seuls noms permis (jamais `export … from`, `import *` ni import par défaut). Une exception qui vise
 // un fichier absent, qui ne sert plus à aucun import ou dont un nom n'est plus importé fait échouer le contrôle
-// (ARCH-N03, D-414) : la liste ne garde que des passages réellement empruntés.
+// (ARCH-N03, D-426) : la liste ne garde que des passages réellement empruntés.
 const DECLARED_EXCEPTIONS = [
   // D-322 (audit FUN-09) : le texte d'une pièce jointe, pour la recherche plein texte, est lu par les lecteurs du module des
   // documents (une seule lecture de chaque format, jamais recopiée).

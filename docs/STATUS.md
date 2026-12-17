@@ -138,7 +138,7 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   à la main avec ses sources (D-387) ; les 11
   vulnérabilités modérées de la chaîne de construction (electron-builder 26.18.1, deux avis : glob et semver) attendent une
   version qui les lève : exceptions datées dans `docs/exploitation/VULNERABILITES_EXCEPTIONS.md`, contrôlées par
-  `scripts/check-audit.mjs` (D-414).
+  `scripts/check-audit.mjs` (D-426).
 - Rien n'est encore vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par
   des serveurs simulés dans les essais (aucun compte réel dans les sessions de développement). Pour les IA, la
   vérification complète (D-346, bouton « Vérifier les réponses ») se lance dans l'application avec sa propre clé : elle
@@ -181,7 +181,7 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 
 ## Mesures à la demande
 
-`npm run mesures` (PERF-N01, D-414) : build, puis banc du Studio et parcours de qualité de `tests/qualite/` (17 essais,
+`npm run mesures` (PERF-N01, D-426) : build, puis banc du Studio et parcours de qualité de `tests/qualite/` (17 essais,
 environ 2 min). Lancé à la demande, avant une remise par exemple ; aucun passage programmé ni récurrent (choix du
 propriétaire). Aucun budget n'échoue : les chiffres se comparent d'une fois à l'autre. Référence du 2026-12-17, session
 Linux à 4 cœurs partagés (médianes) :

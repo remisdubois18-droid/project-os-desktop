@@ -1,5 +1,5 @@
 /**
- * Verrou d'espace (D-414) : quand l'ouverture échoue et que le dossier préparé `<verrou>.<nonce>.pending` ne peut pas être
+ * Verrou d'espace (D-426) : quand l'ouverture échoue et que le dossier préparé `<verrou>.<nonce>.pending` ne peut pas être
  * retiré, une ligne est écrite au journal technique (code système seulement, ni chemin ni nom) et l'erreur d'origine reste
  * celle que voit l'appelant.
  */

@@ -1,5 +1,5 @@
 /**
- * Vulnérabilités connues (`scripts/check-audit.mjs`, SEC-N13, D-414) : rapport `npm audit --json` fabriqué, liste
+ * Vulnérabilités connues (`scripts/check-audit.mjs`, SEC-N13, D-426) : rapport `npm audit --json` fabriqué, liste
  * d'exceptions fabriquée. Élevée ou critique : toujours refusée ; modérée : seulement si elle est listée ; une exception
  * que plus rien ne signale, ou dont la date « À revoir le » est absente, illisible ou dépassée : refusée.
  */

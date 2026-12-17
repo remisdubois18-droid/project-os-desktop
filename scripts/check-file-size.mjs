@@ -3,7 +3,7 @@
 // `src/backend/modules/documents/service*.ts`). Les quelques fichiers déjà au-delà le jour de la règle sont listés
 // ci-dessous avec leur taille de ce jour : ils ne doivent pas grossir ; une exception devenue inutile (fichier passé
 // sous la limite ou retiré) fait échouer le contrôle pour qu'on la retire de la liste.
-// ARCH-N03 (audit du 2026-12-16, D-414) : le plafond toléré suit le fichier quand il raccourcit (cliquet : un fichier
+// ARCH-N03 (audit du 2026-12-16, D-426) : le plafond toléré suit le fichier quand il raccourcit (cliquet : un fichier
 // plus court que son plafond fait échouer le contrôle jusqu'à ce qu'on abaisse le plafond), et les essais (`tests/`) ont
 // leur propre limite, plus large : 2 000 lignes.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -15,7 +15,7 @@ const ZONES = [
     label: 'fichiers de code',
     root: 'src',
     max: 1500,
-    // Au-delà de la limite le 2026-12-15 (dette restante, hors backend) ; plafonds abaissés le 2026-12-17 (D-414).
+    // Au-delà de la limite le 2026-12-15 (dette restante, hors backend) ; plafonds abaissés le 2026-12-17 (D-426).
     known: new Map([
       ['src/core/documents/wordml.ts', 1886],
       ['src/core/contracts/api/documents.ts', 1791],

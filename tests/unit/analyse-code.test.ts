@@ -1,5 +1,5 @@
 /**
- * Analyse du code (ARCH-N01, D-414) : `scripts/lint.mjs` et `.oxlintrc.json` refusent les pièges retenus. Des fichiers
+ * Analyse du code (ARCH-N01, D-426) : `scripts/lint.mjs` et `.oxlintrc.json` refusent les pièges retenus. Des fichiers
  * fautifs fabriqués dans un dossier temporaire doivent faire échouer l'analyse ; le dépôt, lui, passe (zéro erreur,
  * avertissements au plafond).
  */

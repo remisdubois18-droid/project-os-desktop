@@ -1,11 +1,11 @@
-// Analyse du code (ARCH-N01, audit du 2026-12-16, D-414) : jeu de règles court lancé par `npm run lint`, `npm run check`
+// Analyse du code (ARCH-N01, audit du 2026-12-16, D-426) : jeu de règles court lancé par `npm run lint`, `npm run check`
 // et les vérifications GitHub. Outil : oxlint (licence MIT, dépendance de développement seulement), configuration
 // `.oxlintrc.json` :
 // - partout : code inatteignable (`no-unreachable`), `throw`/`return` dans un `finally` (`no-unsafe-finally`) ;
 // - interface (`src/renderer`) : règles des hooks React (`rules-of-hooks` en erreur, `exhaustive-deps` en avertissement) ;
 // - un commentaire `eslint-disable` / `oxlint-disable` qui ne désactive plus rien est une erreur.
 // Aucune règle de style ni de mise en forme. ESLint n'est pas retenu : typescript-eslint 8 ne lit pas TypeScript 7 (pas
-// d'interface de programmation JavaScript), voir D-414.
+// d'interface de programmation JavaScript), voir D-426.
 // Zéro erreur exigée ; les avertissements existants sont comptés et ne peuvent pas augmenter (plafond ci-dessous, à
 // abaisser quand un effet est corrigé). `node scripts/lint.mjs <chemins…>` analyse d'autres chemins (essais du script).
 import { spawnSync } from 'node:child_process';
