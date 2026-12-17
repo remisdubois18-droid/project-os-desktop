@@ -39,7 +39,7 @@ const TABLES_FIGEES = [
   'board_card_template_labels', 'board_card_templates', 'board_columns', 'board_display', 'board_done', 'board_intake', 'board_limits', 'board_models',
   'board_placements', 'board_status_choice', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_connections', 'connector_links',
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_proposals', 'connector_mail_sends', 'connector_syncs',
-  'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_template_links', 'document_template_versions', 'document_templates', 'document_versions', 'document_working_copies',
+  'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_template_links', 'document_template_versions', 'document_templates', 'document_origin_marks', 'document_versions', 'document_working_copies',
   'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
   'extension_versions', 'extensions', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
@@ -75,6 +75,7 @@ const HORS_EXPORT: Record<string, string> = {
   survey_ballot_answers: 'réponses brutes d’un sondage anonyme encore ouvert (SONDAGES D2 ; réponse du propriétaire D-260 : « Garder et prévenir »)',
   survey_ballot_counts: 'nombre de bulletins d’un sondage anonyme encore ouvert (SONDAGES D2)',
   meeting_private_notes: 'notes privées de l’animateur, propres au poste (r3-avant, D-299) ; la sauvegarde complète les garde',
+  document_origin_marks: 'marque « venu d’Internet » relevée à l’import sur ce poste (SEC-N17, D-377) : un autre poste juge lui-même un document reçu',
 };
 
 type Manual = { libre: string } | { technique: string } | { limite: string };

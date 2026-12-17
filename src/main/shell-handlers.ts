@@ -14,7 +14,7 @@ import type { DesktopReminders } from './desktop-reminders';
 import type { KeyShortcuts } from './key-shortcuts';
 import type { SecretClipboard } from './secret-clipboard';
 import { UpdateError, type AppUpdater } from './updates/updater';
-import { isProgramFile, PROGRAM_OPEN_REFUSAL } from '../core/documents/program-files';
+import { canOpenDirectly, isProgramFile, NOT_OPENABLE_REFUSAL, PROGRAM_OPEN_REFUSAL } from '../core/documents/program-files';
 import { RICH_LINK_REFUSAL, safeRichLink } from '../core/domain/rich-text-links';
 
 
@@ -181,6 +181,8 @@ export function createShellHandlers(
       // Un document voyage entre postes : un programme déposé comme « document » ne doit jamais être lancé par un clic. Refus
       // avant tout appel au système, y compris pour un document reçu avant ce refus ou un lien vers un programme (SEC-OUVERTURE-PROGRAMMES).
       if (isProgramFile(p.path) || isProgramFile(realPathOf(p.path))) throw new PosError('FORBIDDEN', PROGRAM_OPEN_REFUSAL);
+      // Liste de types autorisés (SEC-N18, D-377) : tout autre type est gardé mais jamais confié au système.
+      if (!canOpenDirectly(p.path) || !canOpenDirectly(realPathOf(p.path))) throw new PosError('FORBIDDEN', NOT_OPENABLE_REFUSAL, { showInFolder: true });
       const error = await shell.openPath(resolve(p.path));
       if (error) throw new PosError('INTERNAL', `Impossible d’ouvrir le fichier : ${error}`);
       return null;

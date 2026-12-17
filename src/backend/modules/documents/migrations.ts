@@ -157,4 +157,20 @@ export const documentsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'documents.0006_marque_origine',
+    description: 'Documents : marque « venu d’Internet » d’un document reçu, propre au poste (audit du 16/12/2026, SEC-N17, D-377)',
+    up(db) {
+      // Table neuve, propre au poste (jamais envoyée ni reçue), sans clé étrangère comme `document_working_copies` : la plus
+      // grande zone de Windows relevée sur les fichiers importés ici (0 : aucune marque). Un document sans ligne est jugé à
+      // l'ouverture (reçu d'ailleurs ou antérieur : marqué s'il a une version qui n'a pas été produite par Project OS).
+      db.exec(`
+        CREATE TABLE document_origin_marks (
+          document_id TEXT PRIMARY KEY,
+          zone_id INTEGER NOT NULL CHECK (zone_id BETWEEN 0 AND 4),
+          recorded_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];

@@ -8,6 +8,11 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Documents reçus de l'extérieur mieux protégés : un document téléchargé garde sous Windows sa marque « venu d'Internet »
+  (Word, Excel et PowerPoint l'ouvrent en mode protégé) ; un avis prévient avant d'ouvrir un document à macros ou qui va
+  chercher un élément sur un autre ordinateur ; un fichier qui n'est pas un document connu (script, aide compilée,
+  connexion à distance…) n'est jamais ouvert d'un clic, il est montré dans son dossier ; sans LibreOffice, l'aperçu d'un
+  document qui irait chercher un élément au dehors est refusé au lieu d'être confié à Office.
 - Nouvelle apparence, plus claire et plus moderne : barres claires, police Inter, cartes et boutons plus légers, Kanban
   plus lisible (responsable et échéance en pastilles, boutons « Étiquettes » et « Archiver » visibles au survol), thème
   sombre revu.

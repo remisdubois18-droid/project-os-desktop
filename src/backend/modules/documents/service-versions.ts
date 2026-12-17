@@ -14,6 +14,7 @@ import { TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { adapterFor } from './adapters';
+import { markForOpening, noteGeneratedOrigin } from './origin-mark';
 import { whereMissing } from './folder';
 import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES } from './package';
 import { PackageDigestRefusal, packageDigests } from './package';
@@ -485,6 +486,13 @@ export abstract class DocumentVersions extends DocumentRendering {
       note: plan.note,
       projectId: details.project_id,
     });
+    // SEC-N17 (D-377) : un document produit ici par Project OS n'est pas « venu d'Internet » (sauf origine déjà relevée).
+    if (plan.source === 'generated') noteGeneratedOrigin(this.s.db, details.document_id, this.s.now());
+  }
+
+  /** SEC-N17 (D-377) : marque « venu d'Internet » posée sur le fichier à ouvrir quand l'origine du document la demande. */
+  markForOpening(documentId: string, path: string): boolean {
+    return markForOpening(this.s.db, documentId, path);
   }
 
   /* ------------------------------------------------------------ Réplication : déclarer, rejouer */

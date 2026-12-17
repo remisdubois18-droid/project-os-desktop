@@ -1766,7 +1766,7 @@ export interface DocumentsResults extends DocumentsExportsResults {
   'documents.importFile': DocumentDetail;
   'documents.importVersion': DocumentDetail;
   'documents.syncExternal': { documentId: string; ref: string; version: number }[];
-  'documents.pathToOpen': { path: string; readOnly: boolean };
+  'documents.pathToOpen': { path: string; readOnly: boolean; /** Marque « venu d'Internet » posée (Windows, SEC-N17). */ protectedView: boolean; /** Macros, liaisons (avis avant l'ouverture). */ activeContent: string[] };
   'documents.previewFile': { version: number; fileName: string; paragraphs: string[]; one?: OnePreviewMetadata };
   'documents.oneStatus': OneReaderStatus;
   'documents.search': SearchHit[];

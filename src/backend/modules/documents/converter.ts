@@ -30,6 +30,7 @@ import { appIsPackaged } from '../../app/packaged';
 import { removeWorkDirectory, runInWorkDirectory } from '../../util/files';
 import { isOfficeConverter, locateOffice, officeArgs, officeBaseEnv, officeConvertEnv, officeSaveFormat, officeShell, officeStatusFrom, protectedPresentation } from './office-converter';
 import { openCfb } from '../../../core/documents/cfb';
+import { activeContentOf, reachesOutside } from './origin-mark';
 
 /** Variable d'environnement qui désigne le convertisseur (`none` : aucun) ; ignorée dans l'application installée (SEC-A-2). */
 export const CONVERTER_ENV = 'PROJECT_OS_CONVERTER';
@@ -390,6 +391,18 @@ async function convertWithOfficeNow(path: string, source: string, target: string
       if (bytes.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]))) streams = openCfb(bytes).children.map((c) => c.name);
     } catch { /* conteneur illisible : PowerPoint en jugera */ }
     if (protectedPresentation(ext, streams)) throw new PosError('VALIDATION', `${what} : cette présentation est protégée par un mot de passe ; Project OS ne l’ouvre pas. Ouvrez-la dans PowerPoint.`, { protected: true });
+  }
+  // SEC-N07 (D-377) : Office ouvre la copie hors de son mode protégé ; un document qui va chercher un modèle, une image ou
+  // une liaison hors du poste à l'ouverture (inspection du contenu actif) ne lui est jamais confié. Format sans inspection
+  // (ancien format binaire) : confié, liens de Word non mis à jour (limite écrite).
+  const active = activeContentOf(source);
+  if (reachesOutside(active)) {
+    const first = active.find((a) => !/^Macros/.test(a)) ?? active[0]!;
+    throw new PosError(
+      'UNSUPPORTED',
+      `${what} : ce document va chercher un élément hors du poste à son ouverture (${first.replace(/\.$/, '')}). Project OS ne le confie pas à Microsoft Office, qui l’ouvrirait hors de son mode protégé. Installez LibreOffice (proposé par l’installateur de Project OS) : il fait cette conversion sans rien aller chercher.`,
+      { converter: 'absent', family, refusedForSafety: true, activeContent: active },
+    );
   }
   const { value, leftover } = await runInWorkDirectory(
     mkdtempSync(join(tmpdir(), WORK_PREFIX)),
