@@ -373,8 +373,10 @@ describe.skipIf(!ENABLED)('portefeuille : mesure (EC-19)', () => {
  * - « premier calcul après modification » : une vraie écriture par l'API (`items.update`, hors chronométrage) avant
  *   chaque appel, ce qui invalide la synthèse gardée de `portfolio.overview` ;
  * - « appels répétés » : base inchangée, après un échauffement (la synthèse gardée sert alors).
- * Seul `portfolio.overview` garde un résultat ; les autres appels recalculent à chaque fois (les deux mesures doivent
- * alors être proches).
+ * Depuis PERF-N03, la synthèse, les dépendances, les cibles et la charge sans scénario gardent leur résultat tant que la
+ * base ne change pas, et après une écriture seuls les éléments des projets modifiés sont relus (`ItemSnapshot`).
+ * Mesure du 2026-12-17, 60 × 500 (médianes, après modification / répété, ms) : synthèse 182 / 6, dépendances 134 / 7,
+ * cibles 59 / 0,2, charge semaine 292 / 54 (avant : 351 / 5, 164 / 158, 166 / 190, 417 / 424).
  */
 describe.skipIf(!ENABLED)('portefeuille : premier calcul après modification et appels répétés (RW-R-2)', () => {
   const THRESHOLD = 200;
