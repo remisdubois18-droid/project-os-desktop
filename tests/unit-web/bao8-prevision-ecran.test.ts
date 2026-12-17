@@ -113,7 +113,7 @@ group('BAO-8 — montage dans l’onglet Budget : ajouts seulement', () => {
     expect(src.indexOf('<BudgetOutlookSection summary={s} />')).toBeGreaterThan(src.indexOf('className="finance-kpis"'));
     expect(src.indexOf('<BudgetOutlookSection summary={s} />')).toBeLessThan(src.indexOf('data-finance="alertes"'));
     expect(src.indexOf('<BudgetOutlookYears summary={s} />')).toBeGreaterThan(src.indexOf('<BudgetChart summary={s} />'));
-    expect(src.indexOf('<BudgetOutlookYears summary={s} />')).toBeLessThan(src.indexOf('data-finance="lignes"'));
+    expect(src.indexOf('<BudgetOutlookYears summary={s} />')).toBeLessThan(src.indexOf('aria-labelledby="finance-lines-title" data-finance="lignes"'));
   });
   it('alertes existantes inchangées : la section des alertes ne lit que summary.alerts', () => {
     const alertes = src.slice(src.indexOf('data-finance="alertes"'), src.indexOf('<BudgetChart'));
