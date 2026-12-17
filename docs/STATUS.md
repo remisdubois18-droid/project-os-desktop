@@ -103,6 +103,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Un fichier conservé absent ou modifié n’empêche plus d’ouvrir l’espace : « Fichiers à vérifier » le nomme et le remplace depuis une sauvegarde ou une copie, à empreinte égale (audit du 16/12, B4) | D-372 |
 | — | Sauvegarde : « Où garder une copie ? » à la création d’un espace (programmation en deux clics), puis rappel « jamais sauvegardé » après 7 jours, reportable de 30 jours (audit du 16/12, B5) | D-371 |
 | — | Défauts de la recette Windows du 16/12 : LibreOffice de l'installateur rangé où l'application le cherche (contrôlé par la recette GitHub), PowerPoint du poste plus robuste avec motif affiché, pas de bandeau d'échec quand un espace protégé demande son mot de passe, focus dans le titre d'un risque, taille et état agrandi de la fenêtre gardés | D-373 |
+| — | Fichiers reçus : marque « venu d'Internet » reposée à l'ouverture (Windows), avis avant d'ouvrir un document à macros ou à liaison, seuls les types de documents connus sont ouverts (les autres montrés dans leur dossier), Office jamais pour un document qui va chercher hors du poste (audit du 16/12, C2) | D-377 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

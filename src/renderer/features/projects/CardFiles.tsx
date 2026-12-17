@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CardFile, CardFileList } from '../../../core/contracts/api/cardfiles';
 import { formatBytesFr } from '../../../core/backup/errors';
-import { PROGRAM_OPEN_REFUSAL } from '../../../core/documents/program-files';
+import { canOpenDirectly, NOT_OPENABLE_SHOWN, PROGRAM_OPEN_REFUSAL } from '../../../core/documents/program-files';
 import { ApiError, call, hasBridge, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
@@ -125,7 +125,10 @@ export function useCardFiles(itemId: string, projectId: string, cardDeleted: boo
         }, FILE_ADDED);
       },
       open: (f) => {
-        if (f.absolutePath) void run(() => call('shell.openPath', { path: f.absolutePath! }), '');
+        if (!f.absolutePath) return;
+        // SEC-N18 (D-377) : un type hors de la liste autorisée est montré dans son dossier, jamais confié au système.
+        if (!canOpenDirectly(f.absolutePath)) void run(() => call('shell.showItemInFolder', { path: f.absolutePath! }), NOT_OPENABLE_SHOWN);
+        else void run(() => call('shell.openPath', { path: f.absolutePath! }), '');
       },
       askRemove: (id) => setConfirming(id),
       cancelRemove: () => setConfirming(null),
