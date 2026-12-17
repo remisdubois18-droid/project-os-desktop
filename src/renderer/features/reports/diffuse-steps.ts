@@ -12,7 +12,7 @@
  * Reprise : si le rattachement échoue (point modifié entre-temps, point supprimé, coupure), la version reste rangée et « Réessayer le
  * rattachement » ne rejoue que l'étape 4 (`attachEdition`, après relecture du point) : jamais un second export ni un second import.
  * Aucune écriture serveur enchaînée (choix de la session, à confirmer) : chaque étape est un appel ordinaire, sous les droits du compte ;
- * l'écran passe en plus le lot (`atomic`, D-395) : rangement et rattachement s'enregistrent alors ensemble ou pas du tout.
+ * l'écran passe en plus le lot (`atomic`, D-420) : rangement et rattachement s'enregistrent alors ensemble ou pas du tout.
  * Ce module n'importe rien du client de l'écran (droits et appels lui sont passés) : l'essai d'intégration le rejoue sur l'application
  * réelle (relecture B1).
  * Diffuser n'est pas approuver (Q16, choix de la session) : aucun état du document, aucun visa, aucune décision.
@@ -409,7 +409,7 @@ export async function diffuseReport(
   },
   step: (what: string) => void = () => undefined,
   /**
-   * DATA-N10 (D-395) : lot de l'écran (`withBatch`, D-314), pour un **document neuf** seulement (`documentId` nul). Fourni, la
+   * DATA-N10 (D-420) : lot de l'écran (`withBatch`, D-314), pour un **document neuf** seulement (`documentId` nul). Fourni, la
    * création du document (étapes 2 et 3) et le rattachement (étape 4) forment un seul lot, après l'export : un arrêt entre les deux
    * (application fermée, panne) ne laisse plus une édition rangée sans être rattachée, qu'une seconde diffusion aurait rangée une
    * deuxième fois ; rien n'est rangé, la diffusion se refait entière. Un rattachement **refusé** (point modifié entre-temps) garde la

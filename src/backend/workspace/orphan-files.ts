@@ -1,5 +1,5 @@
 /**
- * Fichiers sans propriétaire (audit du 16/12/2026, DATA-N04, D-395).
+ * Fichiers sans propriétaire (audit du 16/12/2026, DATA-N04, D-420).
  *
  * Un fichier est copié sur le disque **avant** la validation de sa ligne en base (import de document, pièce jointe, version de
  * modèle) : un arrêt brutal, ou un lot de l'écran annulé par un processus disparu, le laisse dans `files/` sans plus aucune ligne

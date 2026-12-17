@@ -1,5 +1,5 @@
 /**
- * D-395 (audit du 16/12/2026, DATA-N04) — fichiers sans propriétaire laissés dans `files/` par un arrêt brutal.
+ * D-420 (audit du 16/12/2026, DATA-N04) — fichiers sans propriétaire laissés dans `files/` par un arrêt brutal.
  *
  * Essayé sur le backend réel : un lot d'imports de documents jamais validé (processus « tué » : les fichiers écrits par le lot sont
  * remis après son annulation, comme si le processus avait disparu avant), une version, une pièce de carte et un temporaire orphelins.
@@ -51,7 +51,7 @@ const ok = (r: { ok: boolean; data?: unknown; error?: { message: string } }) => 
 };
 
 async function scene(app: BackendApp, directory: string) {
-  await app.call('workspace.create', { directory, name: 'Témoin D-395', password: PASSWORD, rememberOnStation: true });
+  await app.call('workspace.create', { directory, name: 'Témoin D-420', password: PASSWORD, rememberOnStation: true });
   await app.call('methods.importDefinition', { definition: noteMethod() });
   const project = await app.call('projects.create', { name: 'Projet témoin', methodKey: NOTE_METHOD_KEY });
   const kept = await app.call('documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: writeDocx(join(env.root, 'cr.docx')), title: 'Compte rendu' });
@@ -95,7 +95,7 @@ async function scene(app: BackendApp, directory: string) {
   return { project, kept, keptVersion, keptDir, cardPath, card, written: written.map((f) => `files/${f}`), purgedDir: `files/documents/${purged.item.id}` };
 }
 
-describe('D-395 : fichiers sans propriétaire', () => {
+describe('D-420 : fichiers sans propriétaire', () => {
   it('ni sauvegardés, ni bougés avant 24 h ; mis de côté ensuite, jamais effacés ; rien de cité ne bouge', async () => {
     const app = env.makeApp({ clock });
     const directory = join(env.workspacesDir, 'orphelins');

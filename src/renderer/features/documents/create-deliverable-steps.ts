@@ -44,7 +44,7 @@ export interface DeliverableEnv {
    */
   writeRefusal?: string | null;
   /**
-   * DATA-N10 (D-395) : lot de l'écran (`withBatch`, D-314). Fourni, les écritures (copie, association, liens, publication) forment un
+   * DATA-N10 (D-420) : lot de l'écran (`withBatch`, D-314). Fourni, les écritures (copie, association, liens, publication) forment un
    * seul lot : un échec ou un arrêt en cours ne laisse plus une copie à moitié préparée (rien n'est écrit). Absent (essais) : appels
    * successifs, comme avant ; une copie associée sans lien est alors reprise au geste suivant (relecture R1).
    */

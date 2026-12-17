@@ -210,7 +210,7 @@ export function freeSpace(dir: string): number | null {
 
 /**
  * Fichiers gérés de l'espace (chemins relatifs `files/…`), hors sauvegardes automatiques. `exclude` : chemins laissés de côté
- * (fichiers que la base ne cite pas, D-395) ; un tel fichier n'est ni lu ni contrôlé.
+ * (fichiers que la base ne cite pas, D-420) ; un tel fichier n'est ni lu ni contrôlé.
  */
 export function listManagedFiles(directory: string, exclude: ReadonlySet<string> = new Set()): { rel: string; abs: string }[] {
   const root = workspacePaths(directory).files;
@@ -382,7 +382,7 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     progress('Instantané de la base', 0, 0, DB_ENTRY);
     const snapshot = join(tmp, DB_ENTRY);
     input.db.run('VACUUM INTO ?', snapshot);
-    // D-395 (DATA-N04) : un fichier que la base ne cite pas (copie interrompue par un arrêt brutal) ne part pas dans la sauvegarde.
+    // D-420 (DATA-N04) : un fichier que la base ne cite pas (copie interrompue par un arrêt brutal) ne part pas dans la sauvegarde.
     // Relevé sur la base vive dans le même pas synchrone que l'instantané : rien n'a pu l'écrire entre les deux. Jamais pour la
     // sauvegarde de sécurité d'avant une mise à jour (ancienne structure de la base : tout part, comme avant).
     const orphans = (input.pendingMigrations?.length ?? 0) > 0 ? new Set<string>() : orphanPaths(input.db, input.directory);
