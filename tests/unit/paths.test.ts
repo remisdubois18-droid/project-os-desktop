@@ -89,7 +89,7 @@ describe('destination refusée dans l’espace (R3-K-2)', () => {
       mkdirSync(join(ws, 'files'), { recursive: true });
       symlinkSync(ws, join(root, 'lien'));
       for (const target of [ws, join(ws, 'workspace.sqlite'), join(ws, 'files', 'nouveau', 'a.csv'), join(root, 'lien', 'workspace.sqlite')]) {
-        expect(() => refuseInsideDirectory(ws, target, 'L’export')).toThrow(/L’export doit être situé\(e\) en dehors du dossier de l’espace ouvert/);
+        expect(() => refuseInsideDirectory(ws, target, 'L’export')).toThrow(/L’export doit se trouver en dehors du dossier de l’espace ouvert/);
       }
       expect(() => refuseInsideDirectory(ws, join(root, 'espace..x', 'a.csv'), 'L’export')).not.toThrow();
       expect(() => refuseInsideDirectory(ws, join(root, 'a.csv'), 'L’export')).not.toThrow();
