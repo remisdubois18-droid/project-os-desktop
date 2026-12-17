@@ -11,7 +11,7 @@
  */
 import { mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, win32 } from 'node:path';
+import { join, posix, win32 } from 'node:path';
 import { AssistantError } from '../../../core/providers';
 import { claudeCodeArgs, claudeCodePrompt, CLAUDE_CODE_STATUS_ARGS, parseClaudeCodeStatus, type ClaudeCodeAuth } from '../../../core/providers/claude-code';
 import { appIsPackaged } from '../../app/packaged';
@@ -29,7 +29,7 @@ export const CLAUDE_CODE_MISSING =
 export function claudeCodeCandidate(platform: NodeJS.Platform, env: NodeJS.ProcessEnv, packaged: boolean): string | null {
   if (!packaged && env.POS_CLAUDE_CODE_PROGRAM) return env.POS_CLAUDE_CODE_PROGRAM;
   if (platform === 'win32') return env.USERPROFILE ? win32.join(env.USERPROFILE, '.local', 'bin', 'claude.exe') : null;
-  return env.HOME ? join(env.HOME, '.local', 'bin', 'claude') : null;
+  return env.HOME ? posix.join(env.HOME, '.local', 'bin', 'claude') : null;
 }
 
 /** Programme présent sur le poste, sinon `null`. */
