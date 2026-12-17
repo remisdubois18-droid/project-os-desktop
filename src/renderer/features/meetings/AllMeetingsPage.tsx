@@ -116,9 +116,11 @@ export function AllMeetingsPage() {
           <p className="muted">Les réunions de vos projets actifs. Pour planifier une réunion, ouvrez la rubrique « Réunions » de son projet.</p>
         </div>
       </header>
+      {/* Audit de simplicité (S4, D-450) : sans aucune réunion dans les projets, ni période ni recherche. */}
+      {(data.data?.rows.length ?? 0) > 0 && (
       <div className="view-toolbar" role="group" aria-label="Période">
         {PERIODS.map(([key, label]) => (
-          <button key={key} type="button" className={period === key ? 'btn btn-primary btn-sm' : 'btn btn-secondary btn-sm'} aria-pressed={period === key} onClick={() => setPeriod(key)}>
+          <button key={key} type="button" className="btn btn-secondary btn-sm" aria-pressed={period === key} onClick={() => setPeriod(key)}>
             {label}
           </button>
         ))}
@@ -128,6 +130,7 @@ export function AllMeetingsPage() {
         <input id="meetings-all-search" type="search" placeholder="Rechercher par titre, référence ou projet" value={query} onChange={(e) => setQuery(e.target.value)} />
         {data.data && <span className="muted small">{plural(rows.length, 'réunion', 'réunions', 'Aucune réunion')}</span>}
       </div>
+      )}
       {/* Liste des projets refusée : message expliqué avec « Détails » (fiche `uc08-visibilite`, T0). */}
       <ListErrorNotice error={data.error} />
       {data.loading && !data.data && <Spinner />}
@@ -146,7 +149,7 @@ export function AllMeetingsPage() {
         </p>
       )}
       {data.data && rows.length === 0 && (
-        <EmptyState title={period === 'week' ? 'Aucune réunion cette semaine' : 'Aucune réunion'}>
+        <EmptyState title={data.data.rows.length === 0 ? 'Aucune réunion' : period === 'week' ? 'Aucune réunion cette semaine' : 'Aucune réunion'}>
           {data.data.refused + data.data.failed > 0
             ? 'Aucune réunion dans les projets que votre compte peut lire.'
             : data.data.rows.length === 0

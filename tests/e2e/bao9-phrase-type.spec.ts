@@ -20,6 +20,7 @@ import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { stubBrowser } from './helpers/navigateur-m365';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { nouvelleConnexion } from './helpers/connecteurs';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -153,7 +154,7 @@ test('phrase type préremplie et modifiable : messagerie du projet, du remplissa
 async function addAndConnect(app: ElectronApplication, page: Page, sim: SimulatedM365) {
   await rubrique(page, 'Connecteurs');
   const panel = page.locator('[data-m365-panel]');
-  await panel.getByRole('button', { name: 'Ajouter un compte Microsoft 365' }).click();
+  await nouvelleConnexion(page, 'microsoft');
   await panel.getByLabel('Nom du compte').fill('Compte de Camille');
   await panel.getByLabel('Identifiant d’application (client)').fill(sim.clientId);
   await panel.getByLabel('Annuaire (locataire)').fill(sim.tenant);

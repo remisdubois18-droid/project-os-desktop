@@ -15,6 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedM365 } from '../fixtures/conn-m365/simulated-m365';
 import { ensureTestVault, launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
+import { nouvelleConnexion } from './helpers/connecteurs';
 import { browserSeen, stubBrowser } from './helpers/navigateur-m365';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -68,7 +69,7 @@ test('Microsoft 365 : connexion sans copier d’adresse, OneDrive et SharePoint,
     // 1. Compte : usages « documents » et « Planner » cochés ; leurs permissions sont dites avant la création.
     await rubrique(page, 'Connecteurs');
     const panel = page.locator('[data-m365-panel]');
-    await panel.getByRole('button', { name: 'Ajouter un compte Microsoft 365' }).click();
+    await nouvelleConnexion(page, 'microsoft');
     await panel.getByLabel('Nom du compte').fill('Compte de Camille');
     await panel.getByLabel('Identifiant d’application (client)').fill(sim.clientId);
     await panel.getByLabel('Annuaire (locataire)').fill(sim.tenant);

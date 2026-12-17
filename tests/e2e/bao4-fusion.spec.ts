@@ -75,6 +75,8 @@ test('temps saisis pour Claire, fusion confirmée « garder Paul » : la fenêtr
   // Fusion confirmée dans la liste des personnes : la fenêtre dit ce que deviennent les temps passés.
   await ongletProjet(page, 'Charge', { exact: true });
   await page.locator('[data-people="barre"]').getByRole('button', { name: 'Liste des personnes…' }).click();
+  // Saisie libre repliée (S4) : déplier dans la fenêtre « Liste des personnes ».
+  await page.getByRole('dialog', { name: 'Liste des personnes' }).getByRole('button', { name: 'Fusionner deux autres écritures…' }).click();
   const free = page.locator('[data-people="fusion-libre"]');
   await free.getByLabel('Première écriture').fill('Paul');
   await free.getByLabel('Seconde écriture').fill('Claire');

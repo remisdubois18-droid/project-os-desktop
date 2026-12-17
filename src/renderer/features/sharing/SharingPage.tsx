@@ -20,6 +20,7 @@ import { showSigners } from './signature-messages';
 import { useSigners } from './use-signers';
 import { callIfAllowed } from '../../components/permissions';
 import { FOCUS_IDS, SHARING_TITLE, TEAM_GESTURES, refusalMessage } from './sharing-messages';
+import { GIVE_TITLE } from './relay-messages';
 import { useRelays } from './use-relays';
 import { useSharing } from './use-sharing';
 import { ExportProjectSection } from '../../components/ExportProjectPanel';
@@ -90,6 +91,29 @@ export function SharingPage() {
     setDialog({ kind: 'change', name: name?.name ?? '' });
   };
 
+  const folderSet = data.folder.data?.folder != null;
+  const hasEntries = (data.list.data?.entries.length ?? 0) > 0;
+  const openPanel = (
+    <OpenProjectPanel
+      list={data.list.data}
+      loading={data.list.loading}
+      error={data.list.error}
+      name={name}
+      confirmName={confirmName}
+      reload={data.list.reload}
+      onCreated={() => {
+        data.list.reload();
+        data.projects.reload();
+        data.name.reload();
+        relays.reload();
+      }}
+      onRecognized={() => {
+        data.list.reload();
+        people.reload();
+      }}
+    />
+  );
+
   return (
     <div className="page sharing-page">
       <header>
@@ -107,52 +131,49 @@ export function SharingPage() {
         </section>
       ) : (
         <>
-          <SharedFolderBlock folder={data.folder.data} />
-          <GivePanel
-            projects={data.projects.data}
-            folderSet={data.folder.data?.folder != null}
-            name={name}
-            confirmName={confirmName}
-            onGiven={() => {
-              data.list.reload();
-              data.name.reload();
-              relays.reload();
-            }}
-          />
-          <RelaysPanel relays={relays.data} loading={relays.loading} name={name} confirmName={confirmName} reload={relays.reload} />
-          <SaveProjectPanel
-            projects={data.projects.data}
-            folderSet={data.folder.data?.folder != null}
-            name={name}
-            confirmName={confirmName}
-            onDeposited={() => {
-              data.list.reload();
-              data.name.reload();
-            }}
-          />
-          <OpenProjectPanel
-            list={data.list.data}
-            loading={data.list.loading}
-            error={data.list.error}
-            name={name}
-            confirmName={confirmName}
-            reload={data.list.reload}
-            onCreated={() => {
-              data.list.reload();
-              data.projects.reload();
-              data.name.reload();
-              relays.reload();
-            }}
-            onRecognized={() => {
-              data.list.reload();
-              people.reload();
-            }}
-          />
+          {/* Audit de simplicité (S4, D-450) : un seul geste en tête, « Donner un projet… » ; le dossier partagé se choisit dans ce geste
+              la première fois. Les autres gestes (enregistrer, exporter, mon nom…) sont repliés plus bas. */}
+          <details className="sharing-give" data-sharing-give>
+            <summary className="btn btn-primary">{GIVE_TITLE}…</summary>
+            {!folderSet && <SharedFolderBlock folder={data.folder.data} />}
+            <GivePanel
+              projects={data.projects.data}
+              folderSet={folderSet}
+              name={name}
+              confirmName={confirmName}
+              onGiven={() => {
+                data.list.reload();
+                data.name.reload();
+                relays.reload();
+              }}
+            />
+          </details>
+          {/* Prêts et dons : en vue seulement s'il y en a (S4, rien de vide affiché). */}
+          {(relays.data?.length ?? 0) > 0 && <RelaysPanel relays={relays.data} loading={relays.loading} name={name} confirmName={confirmName} reload={relays.reload} />}
+          {/* Projets reçus dans le dossier partagé : en vue dès qu'il y en a un. */}
+          {hasEntries && openPanel}
           {showSigners(people.signers.data, data.list.data?.entries, people.self.data) && <SignersPanel signers={people.signers.data} self={people.self.data} reload={people.reload} />}
+          <details className="sharing-more" data-sharing-more>
+            <summary>Autres gestes</summary>
+            {folderSet && <SharedFolderBlock folder={data.folder.data} />}
+            <SaveProjectPanel
+              projects={data.projects.data}
+              folderSet={folderSet}
+              name={name}
+              confirmName={confirmName}
+              onDeposited={() => {
+                data.list.reload();
+                data.name.reload();
+              }}
+            />
+            {!hasEntries && openPanel}
+            <ExportProjectSection projects={data.projects.data} team={team} />
+            <NameBlock status={name} team={team} onChange={openChange} />
+          </details>
         </>
       )}
-      <ExportProjectSection projects={data.projects.data} team={team} />
-      <NameBlock status={name} team={team} onChange={openChange} />
+      {team && <ExportProjectSection projects={data.projects.data} team={team} />}
+      {team && <NameBlock status={name} team={team} onChange={openChange} />}
       {dialog && <NameDialog mode={dialog} busy={dialogBusy} error={dialogError} onCancel={() => close(false)} onConfirm={(n) => void onDialogConfirm(n)} />}
     </div>
   );

@@ -20,6 +20,11 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Portefeuille, Méthodes et Modèles de documents vont à l’essentiel : le Portefeuille s’ouvre sur « Projets à
   surveiller » (les autres vues sont sous « Autres vues »), Méthodes a un seul bouton « Nouvelle méthode… » et des
   cartes plus courtes, Modèles de documents un seul bouton « Ajouter un modèle… » et une seule liste.
+- Les autres pages suivent la même règle : Projets n’a plus qu’un bouton « Nouveau projet » (les autres façons de créer
+  sont sous « Autres façons de créer ») ; Connecteurs un seul « Nouvelle connexion », qui demande ce que vous reliez ;
+  Partage de projets un seul « Donner un projet… » ; Mes jours de travail commence par les jours non travaillés. Les
+  filtres du registre des décisions sont sous « Filtrer », et les listes vides (réunions, prêts, jours retirés) ne
+  montrent plus de filtres ni de cadre vide.
 - Paramètres s’ouvre sur « Sauvegarde et restauration », qui ne montre plus que « Sauvegarder cet espace » ; vérifier,
   restaurer, exporter et la sauvegarde programmée sont sous « Autres gestes ». Les réglages rares sont rangés sous
   « Avancé ». « Types de fichiers lus » répond à « Quel fichier ? » ; « Services d’IA » et « Enregistrements » vont à

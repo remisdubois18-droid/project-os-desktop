@@ -158,6 +158,8 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
   await dialog.getByRole('button', { name: 'Ce sont deux personnes différentes' }).click();
   await expect(proposals).toHaveCount(0);
   await page.locator('[data-people="barre"]').getByRole('button', { name: 'Liste des personnes…' }).click();
+  // Saisie libre repliée (S4) : déplier dans la fenêtre « Liste des personnes ».
+  await page.getByRole('dialog', { name: 'Liste des personnes' }).getByRole('button', { name: 'Fusionner deux autres écritures…' }).click();
   await people.getByLabel('Première écriture').fill('Jean Martin');
   await people.getByLabel('Seconde écriture').fill('J. Martin');
   await people.locator('[data-people="fusion-libre"]').getByRole('button', { name: 'Fusionner…' }).click();
