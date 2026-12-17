@@ -193,7 +193,7 @@ export const backupParams = {
   /** Fraîcheur de la dernière sauvegarde réussie, programmée ou chiffrée faite à la main (bandeau « sauvegarde ancienne », D-251). */
   'backup.freshness': noParams,
   /**
-   * Sauvegardes qui gardent encore un élément effacé définitivement (D-412, SEC-N15) : **lecture seule**, aucune sauvegarde
+   * Sauvegardes qui gardent encore un élément effacé définitivement (D-421, SEC-N15) : **lecture seule**, aucune sauvegarde
    * ouverte ni modifiée. `at` : instant de l'effacement (absent : maintenant). Rend les sauvegardes programmées de ce poste
    * faites avant, la date où leur rotation les aura remplacées, les sauvegardes de sécurité d'avant mise à jour et la
    * dernière sauvegarde faite à la main avant.
@@ -541,7 +541,7 @@ export interface ScheduleView {
   localAlternative: string | null;
 }
 
-/** Sauvegardes qui contiennent encore un élément effacé à l'instant `at` (D-412, SEC-N15). */
+/** Sauvegardes qui contiennent encore un élément effacé à l'instant `at` (D-421, SEC-N15). */
 export interface BackupCopiesBefore {
   at: string;
   /** Sauvegarde programmée de cet espace sur ce poste ; `null` : aucune. */

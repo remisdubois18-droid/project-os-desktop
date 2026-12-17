@@ -229,7 +229,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     models: 'manual',
     requires: [],
     compatibility:
-      'Moteur de transcription inclus dans l’application : aucune donnée ne quitte le poste, aucun réseau. Le « test de connexion » est un contrôle du moteur (fichiers du modèle, essai sur un court silence) ; sans moteur installé, il échoue honnêtement. Qualité et vitesse en français à constater en recette sur un poste réel (non faite). Accord avant tout enregistrement ; conservation fixée par le responsable de l’espace : 12 mois proposés à la mise en route, modifiables ou sans limite (R-31, D-412).',
+      'Moteur de transcription inclus dans l’application : aucune donnée ne quitte le poste, aucun réseau. Le « test de connexion » est un contrôle du moteur (fichiers du modèle, essai sur un court silence) ; sans moteur installé, il échoue honnêtement. Qualité et vitesse en français à constater en recette sur un poste réel (non faite). Accord avant tout enregistrement ; conservation fixée par le responsable de l’espace : 12 mois proposés à la mise en route, modifiables ou sans limite (R-31, D-421).',
     docsUrl: null,
     status: 'simulated',
     evidence: 'tests/integration/local-transcription.test.ts',

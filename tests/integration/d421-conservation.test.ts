@@ -1,5 +1,5 @@
 /**
- * D-412 (SEC-N15, choix du propriétaire du 17/12/2026 : « laisser le choix à l'utilisateur mais par défaut proposer
+ * D-421 (SEC-N15, choix du propriétaire du 17/12/2026 : « laisser le choix à l'utilisateur mais par défaut proposer
  * 12 mois ») :
  * - mise en route de la conservation : 12 mois proposés, enregistrés seulement à la validation, jamais par-dessus un choix
  *   déjà fait ; « sans limite » possible ; effacement automatique activé seulement si rien ne dépasse déjà la durée ;
@@ -31,7 +31,7 @@ let meetingId: string;
 let audio: string;
 
 beforeEach(async () => {
-  root = mkdtempSync(join(tmpdir(), 'pos-d412-'));
+  root = mkdtempSync(join(tmpdir(), 'pos-d421-'));
   now = new Date('2026-12-17T09:00:00Z');
   app = new BackendApp({
     settingsDir: join(root, 'settings'),

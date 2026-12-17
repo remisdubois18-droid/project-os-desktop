@@ -16,7 +16,7 @@
  *   extraction déjà faite pour la même version de la transcription est signalée et exige une confirmation ;
  * - conservation : deux réglages (audio, transcription), **sans durée réglée d'office** ; justification obligatoire ;
  *   aperçu de ce qui serait supprimé ; application **explicite** et tracée ; une sauvegarde déjà faite n'est pas modifiée
- *   (l'écran le dit). D-412 (SEC-N15) : à la mise en route, une durée de 12 mois est **proposée** (`setupRetention`),
+ *   (l'écran le dit). D-421 (SEC-N15) : à la mise en route, une durée de 12 mois est **proposée** (`setupRetention`),
  *   validée par la personne ; chaque son et chaque transcription disent leur date d'effacement prévue.
  */
 import { z } from 'zod';
@@ -118,7 +118,7 @@ export const recordingsParams = {
    */
   'recordings.setAutoRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS), enabled: z.boolean(), fingerprint: z.string().min(1).max(128).optional() }),
   /**
-   * Mise en route de la conservation (D-412, SEC-N15) : **une** durée pour le son et la transcription (`null` : sans
+   * Mise en route de la conservation (D-421, SEC-N15) : **une** durée pour le son et la transcription (`null` : sans
    * limite), justification obligatoire avec une durée, `auto` : effacement automatique à l'ouverture de l'espace. Refusé
    * (`CONFLICT`, rien de modifié) dès qu'une règle a déjà été choisie : le choix de la personne n'est jamais remplacé. Avec
    * `auto`, l'effacement automatique n'est activé que pour un genre où rien ne dépasse déjà la durée (sinon `overdue` le
@@ -309,7 +309,7 @@ export interface RetentionRule {
 }
 
 /**
- * Échéance de conservation d'un son ou d'une transcription (D-412) : `dueAt` = création + durée de la règle en vigueur ;
+ * Échéance de conservation d'un son ou d'une transcription (D-421) : `dueAt` = création + durée de la règle en vigueur ;
  * `automatic` : l'effacement automatique est activé (sinon il attend une application à la main).
  */
 export interface RetentionDue {
@@ -318,7 +318,7 @@ export interface RetentionDue {
   automatic: boolean;
 }
 
-/** Résultat de la mise en route de la conservation (D-412). */
+/** Résultat de la mise en route de la conservation (D-421). */
 export interface RetentionSetup {
   settings: RecordingSettings;
   /** Genres dont l'effacement automatique a été activé. */
@@ -394,7 +394,7 @@ export interface TranscriptSummary {
   replacedBy?: number | null;
   /** RD-4g (relance 2) : vrai si la remplaçante est elle-même une partielle qui va au moins aussi loin. */
   replacedByPartial?: boolean;
-  /** D-412 : échéance de la règle « Transcriptions » pour ce texte ; `null` ou absent : aucune durée, ou texte supprimé. */
+  /** D-421 : échéance de la règle « Transcriptions » pour ce texte ; `null` ou absent : aucune durée, ou texte supprimé. */
   retention?: RetentionDue | null;
 }
 
@@ -436,7 +436,7 @@ export interface RecordingSummary {
   gaps?: CollectionGap[] | null;
   /** Cause de la suppression du son : règle de conservation, ou choix de la personne après la transcription (RD-4d). */
   audioDeletedBy?: 'retention' | 'after_transcription' | null;
-  /** D-412 : échéance de la règle « Audio » pour ce son ; `null` ou absent : aucune durée, son supprimé ou sans son. */
+  /** D-421 : échéance de la règle « Audio » pour ce son ; `null` ou absent : aucune durée, son supprimé ou sans son. */
   audioRetention?: RetentionDue | null;
 }
 
