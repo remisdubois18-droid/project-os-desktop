@@ -1,19 +1,9 @@
-/* B2 de l'audit du 16/12/2026 (UX-N01, D-370) : menu du projet plus serré et bouton « Plus » / « Moins » de chaque famille.
-   Feuille neuve : les feuilles antérieures gardent leurs valeurs (essai ui-sombre-clair-identique). */
+/* S6 de l'audit de simplicité (D-443) : menu du projet en espaces ; seul l'espace ouvert déplie ses rubriques, en retrait.
+   (Remplace le repli « Plus » / « Moins » de B2, D-370.) */
 .project-menu .nav-item { padding-top: 5px; padding-bottom: 5px; }
-.project-menu .sidebar-group { margin-top: 4px; }
-.project-menu-more {
-  display: block;
-  position: relative; /* le texte pour lecteur d’écran (.sr-only) se place sur le bouton, pas sur la page (UI-N01) */
-  width: 100%;
-  text-align: left;
-  background: none;
-  border: none;
-  color: var(--sidebar-subtext);
-  font: inherit;
-  font-size: 0.86rem;
-  padding: 3px 10px 3px 7px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-.project-menu-more:hover { background: var(--sidebar-hover); color: inherit; }
+.project-spaces-list,
+.project-space-tabs { list-style: none; margin: 0; padding: 0; }
+.project-space + .project-space { margin-top: 2px; }
+.project-space-button[aria-current='true'] { font-weight: 650; }
+.project-space-tabs { margin: 2px 0 6px 12px; padding-left: 6px; border-left: 2px solid var(--sidebar-hover); }
+.project-space-tab { font-size: 0.92rem; }
