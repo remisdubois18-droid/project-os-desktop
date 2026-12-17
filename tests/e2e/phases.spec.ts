@@ -86,7 +86,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await shot(page, '12-phases');
 
   // Réalisation : une action ouverte → passage par exception justifiée motivée.
-  await page.getByRole('button', { name: 'Créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
   await page.getByRole('menuitem', { name: 'Action' }).click();
   await dialog.getByLabel('Titre').fill('Migrer les boîtes aux lettres');
   await dialog.getByRole('button', { name: 'Créer' }).click();
