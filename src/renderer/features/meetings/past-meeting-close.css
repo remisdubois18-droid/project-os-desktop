@@ -1,0 +1,3 @@
+/* D-422 (UX-N12) : réunion passée « À clore » dans la liste « Passées ». Feuille neuve (garde UI-SOMBRE) ; variables de thème seules. */
+.meetings-to-close { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 2px 0 8px 8px; }
+.meetings-to-close-badge { font-size: 0.85em; font-weight: 600; padding: 0 6px; border-radius: var(--radius); border: 1px solid var(--warning-border); background: var(--warning-soft); color: var(--warning-text); }

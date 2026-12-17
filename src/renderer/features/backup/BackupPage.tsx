@@ -186,7 +186,7 @@ export function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRu
       <h2 id="backup-schedule-title">Sauvegarde programmée</h2>
       <p className="muted small">
         Une copie chiffrée de l’espace est écrite d’elle-même dans le dossier choisi (clé USB, disque externe), tant que l’application est ouverte. Le réglage et le mot de passe restent
-        sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports, ni dans la synchronisation.
+        sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports.
       </p>
       <p className="muted small" data-testid="backup-schedule-station-data">
         Chaque sauvegarde programmée est une sauvegarde complète : elle contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans

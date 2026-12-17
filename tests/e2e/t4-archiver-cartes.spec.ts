@@ -268,7 +268,7 @@ test('archiver depuis la fiche ; supprimée puis restaurée de la corbeille, la 
   // Fiche : la phrase d'aide, « Archiver » ; la fiche se ferme, le focus va à un contrôle visible.
   await openBtn(page, 'C-1').click();
   let sheet = page.getByRole('dialog');
-  await expect(sheet.getByTestId('item-archive-section')).toContainText('Archiver une carte la range hors du tableau et des autres vues ; elle reste dans le projet et ne change ni son avancement ni ses rappels. Pour la retirer du projet, utilisez Supprimer.');
+  await expect(sheet.getByTestId('item-archive-section')).toContainText('Archiver un élément le range hors du tableau Kanban et des autres vues ; il reste dans le projet et ne change ni son avancement ni ses rappels. Pour le retirer du projet, utilisez Supprimer.');
   await shot(page, 't4-fiche-archiver');
   await sheet.getByTestId('item-archive-button').click();
   await expect(sheet).toBeHidden();

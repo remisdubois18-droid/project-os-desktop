@@ -268,9 +268,9 @@ export function PeopleList() {
                   <thead>
                     <tr>
                       <th scope="col">Personne</th>
-                      <th scope="col">Autres écritures (fusions confirmées)</th>
+                      <th scope="col">Autres façons d’écrire le nom</th>
                       <th scope="col">Capacité (tous les projets)</th>
-                      {canEdit && <th scope="col">Gestes</th>}
+                      {canEdit && <th scope="col">Modifier</th>}
                     </tr>
                   </thead>
                   <tbody>

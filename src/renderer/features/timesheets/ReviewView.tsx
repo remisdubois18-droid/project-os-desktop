@@ -120,7 +120,7 @@ export function ReviewView(props: ReviewViewProps) {
                   Temps ({unit})
                 </th>
                 <th scope="col">État</th>
-                {anyGesture && <th scope="col">Gestes</th>}
+                {anyGesture && <th scope="col">Visa</th>}
               </tr>
             </thead>
             <tbody>
@@ -205,7 +205,7 @@ export function ReviewView(props: ReviewViewProps) {
           Les états et le visa reviennent à un compte qui gère les temps du projet, tient le droit « Viser les temps » et lit tous ses éléments.
         </p>
       )}
-      <p className="muted small">Réglage et visas sont propres à ce poste : le viseur ne vise que les temps saisis sur ce poste, tant que le partage en équipe est en pause.</p>
+      <p className="muted small">Réglage et visas sont enregistrés dans cet espace : le viseur vise les temps saisis dans cet espace.</p>
     </section>
   );
 }

@@ -4,9 +4,9 @@ export const RICH_EDITOR_ITALIC = 'Italique';
 export const RICH_EDITOR_HEADING = 'Titre';
 export const RICH_EDITOR_BULLETS = 'Liste à puces';
 export const RICH_EDITOR_NUMBERS = 'Liste numérotée';
-export const RICH_EDITOR_MARKS_MODE = 'Modifier le texte avec ses marques';
+export const RICH_EDITOR_MARKS_MODE = 'Modifier avec les signes de mise en forme';
 export const RICH_EDITOR_LOADING = 'Ouverture de l’éditeur…';
-export const RICH_EDITOR_FAILED = 'L’éditeur n’a pas pu s’ouvrir. Le texte reste modifiable avec ses marques.';
+export const RICH_EDITOR_FAILED = 'L’éditeur n’a pas pu s’ouvrir. Le texte reste modifiable avec ses signes de mise en forme.';
 export const RICH_EDITOR_UNDERLINE = 'Souligné';
 export const RICH_EDITOR_LINK = 'Lien';
 /** Bouton qui déplie les raccourcis (reste de UX-N08 : aides de la fiche repliées). */

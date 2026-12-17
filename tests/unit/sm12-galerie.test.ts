@@ -378,7 +378,7 @@ describe('méthodes de référence : six cartes, quatre états (point 7)', () =>
     expect(c.lines).toEqual(['version 1.0.0', entry.idea, '7 étapes : Exigences → Conception générale → Conception détaillée → Réalisation et tests unitaires → Intégration → Validation (recette) → Mise en service', '7 points de validation']);
     expect(c.actions.map((a) => [a.kind, a.label, a.name])).toEqual([['add', 'Ajouter à l’espace', 'Ajouter à l’espace la méthode « Cycle en V »']]);
     expect(section(g, 'provided').addNote).toBe(true);
-    expect(GALLERY.addNote).toBe('L’ajout est définitif (une version ajoutée peut ensuite être archivée) ; en équipe, il est partagé avec les autres postes.');
+    expect(GALLERY.addNote).toBe('L’ajout est définitif (une version ajoutée peut ensuite être archivée).');
     const lecteur = buildGallery({ methods: BUILTINS, rights: READ_ONLY });
     expect(kinds(card(lecteur, 'Cycle en V'))).toEqual([]);
     expect(section(lecteur, 'provided').addNote).toBe(false);

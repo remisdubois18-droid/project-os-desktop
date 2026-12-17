@@ -71,7 +71,7 @@ describe('phrases de la copie', () => {
     expect(copy.columnCopyFailed('raison')).toBe('La colonne n’a pas été copiée : raison');
     expect(copy.COPY_CARDS_HELP).toContain('une par une');
     expect(copy.COPY_CARDS_HELP).toContain('ne s’annule pas d’un geste');
-    expect(copy.COPY_CARDS_HELP).toContain('Copier la carte reprend le titre');
+    expect(copy.COPY_CARDS_HELP).toContain('Copier l’élément reprend le titre');
   });
   it('un nom cité est coupé de façon idempotente ; aucun mot interdit', () => {
     const long = `${'x'.repeat(59)}éé`;

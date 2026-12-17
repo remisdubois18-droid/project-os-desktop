@@ -433,7 +433,7 @@ export function CodePanel({ ext }: { ext: ExtensionDetail }) {
 
       <h4>Activité sur ce poste</h4>
       {/* Exécutions et journal des appels propres au poste (R-48, MC88-N-3) : celles des autres postes ne sont pas montrées. */}
-      <p className="muted small">Exécutions faites sur ce poste ; celles des autres postes de l’équipe ne sont pas montrées ici.</p>
+      <p className="muted small">Exécutions faites sur ce poste.</p>
       <ErrorBanner error={activity.error} />
       {activity.data && activity.data.runs.length === 0 && <p className="muted small">Aucune exécution sur ce poste.</p>}
       {activity.data && activity.data.runs.length > 0 && (
