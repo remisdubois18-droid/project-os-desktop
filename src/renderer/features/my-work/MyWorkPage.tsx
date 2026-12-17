@@ -120,7 +120,8 @@ export function encartHasContent(key: string, w: MyWork, loaded: MyWork | undefi
     case 'overdue':
       return workRows(w, 'overdue').length > 0;
     case MY_WORK_WEEK:
-      return workRows(w, 'week').length > 0;
+      // L'encart porte aussi « À venir (30 jours) » et « Tous mes éléments ouverts » (D-422) : montré dès qu'un élément est ouvert.
+      return workRows(w, 'week').length > 0 || workRows(w, 'open').length > 0;
     case 'meetings-week':
       return w.projects.some((p) => p.meetings.length > 0);
     case 'decisions':
