@@ -613,7 +613,7 @@ n’est jamais écrit dans l’espace à la place.
   pas pris pour un dossier non réglé), puis contrôlé comme ailleurs ; il n’est écrit dans les réglages du poste qu’après
   l’ouverture réussie. Réalignement de la copie locale (R-48,
   P4F) : avec un dossier réglé, il ne recrée plus de copie locale des documents dans l’espace (le réglage est conservé) ;
-  sans réglage, rien ne change. Décision D-44 : le refus de la restauration en copie est **gardé** (point O2 de `docs/chantiers/P4B-dossier-partage.md`), avec un avertissement avant la validation ; **non vérifié** : deux postes réels, chemins UNC et Windows ; la réouverture automatique du dernier espace au démarrage n’affiche pas
+  sans réglage, rien ne change. Décision D-44 : le refus de la restauration en copie est **gardé** (point O2 de `git show 36ebb85d1:docs/chantiers/P4B-dossier-partage.md`), avec un avertissement avant la validation ; **non vérifié** : deux postes réels, chemins UNC et Windows ; la réouverture automatique du dernier espace au démarrage n’affiche pas
   l’invite (elle passe par l’accueil, où l’espace s’ouvre alors par le chemin ci-dessus).
 
 ## Formats pris en charge
