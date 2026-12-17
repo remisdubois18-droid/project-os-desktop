@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 test('changer d’écran avec une saisie non enregistrée : fenêtre de l’application, aucune boîte du système', async () => {
   const s = sandbox();
@@ -25,7 +26,7 @@ test('changer d’écran avec une saisie non enregistrée : fenêtre de l’appl
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Gardes');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('dialog', { name: /Nouveau projet/ }).getByRole('button', { name: 'Continuer' }).click();
   await page.getByRole('dialog', { name: /Nouveau projet/ }).getByLabel('Nom du projet').fill('Projet gardé');
   await page.getByRole('dialog', { name: /Nouveau projet/ }).getByRole('button', { name: 'Créer le projet' }).click();

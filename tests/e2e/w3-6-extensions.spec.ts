@@ -12,6 +12,7 @@ import { buildCodeExtension, buildExtension, neutralDocx, publisherKey } from '.
 import { launch, sandbox, shot, autoriserExtensionsNonSignees } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { api, aucuneEntorse, creerEspace, focusVisible, nav, petiteFenetre, sansDefilementHorizontal, stubOpenDialog } from './w3-6-aide';
+import { nouveauProjet } from './helpers/espaces';
 
 test('W3-6 extensions : installer, accorder, retirer, au clavier, 1366 × 768, avec relance', async () => {
   const s = sandbox();
@@ -134,7 +135,7 @@ test('W3-6 extensions : installer, accorder, retirer, au clavier, 1366 × 768, a
   // Méthode proposée (l'extension fabriquée apporte « Suivi léger »), puis désactivation : la méthode n'est plus proposée.
   const assistant = async () => {
     await nav(page, 'Projets');
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     return page.getByRole('dialog');
   };
   let w = await assistant();

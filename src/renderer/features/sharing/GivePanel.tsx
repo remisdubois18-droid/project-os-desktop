@@ -78,7 +78,7 @@ export function GivePanel({ projects, folderSet, name, confirmName, onGiven }: {
         {GIVE_TITLE}
       </h2>
       <p className="muted">{GIVE_INTRO}</p>
-      {!folderSet && <p className="banner banner-warning">Aucun dossier partagé n’est choisi sur ce poste : choisissez-le d’abord, ci-dessus.</p>}
+      {!folderSet && <p className="banner banner-warning">Aucun dossier partagé n’est choisi sur ce poste : choisissez-le d’abord, juste au-dessus.</p>}
       <ProjectPicker
         id={ids.project}
         label="Projet à donner"

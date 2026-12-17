@@ -14,7 +14,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox } from './app';
 import { releveContraste } from './helpers/sm29-releves';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 const HOSTILE = '<img src=x onerror=alert(1)>';
 const THEME_KEY = 'projectos.ui.theme';
@@ -46,7 +46,7 @@ async function publishTestMethod(page: Page): Promise<void> {
 
 async function createProject(page: Page, name: string): Promise<void> {
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode de test graphiques/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(name);

@@ -11,7 +11,7 @@ import { checksumOf } from '../../src/backend/util/hash';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { launch, sandbox, choisirFichier } from './app';
+import { launch, sandbox, choisirFichier, optionsCreation } from './app';
 import { carte, cartesCompletes, nouvelleMethode } from './helpers/studio-galerie';
 import { rubrique } from './helpers/espaces';
 
@@ -34,6 +34,7 @@ test('fichier de méthode v2 : texte d’export, aperçu « Ce qui change », im
   const s = sandbox();
   const { page } = await launch(s, { depliages: false });
   await page.getByLabel('Nom de l’espace').fill('Fichiers');
+  await optionsCreation(page);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Fichiers'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');

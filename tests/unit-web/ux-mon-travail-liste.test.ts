@@ -117,11 +117,12 @@ const fullList = (kind: 'overdue' | 'decisions', w: MyWork, extra: { initialQuer
 const countRefs = (html: string) => html.match(/data-item-ref=/g)?.length ?? 0;
 
 describe('encarts tronqués : « Voir les N éléments » (C04)', () => {
-  it('0 élément : état vide, aucun bouton', () => {
+  it('0 élément : une phrase à la place des encarts vides, aucun bouton (S1, D-431)', () => {
     W = work([pw('p-1', 'Chantier nord')]);
     const html = page();
-    expect(html).toContain('Aucun élément en retard.');
-    expect(html).toContain('Aucune décision en attente.');
+    expect(html).toContain('data-testid="my-work-all-clear"');
+    expect(html).not.toContain('data-testid="my-work-overdue"');
+    expect(html).not.toContain('Nouveau projet');
     expect(html).not.toContain('Voir les');
   });
 
