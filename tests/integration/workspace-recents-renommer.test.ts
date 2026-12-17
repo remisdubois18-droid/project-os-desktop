@@ -1,5 +1,5 @@
 /**
- * QA-N06 (audit du 2026-12-16, D-414) : deux méthodes de l'appel sans essai.
+ * QA-N06 (audit du 2026-12-16, D-426) : deux méthodes de l'appel sans essai.
  * - `workspace.forgetRecent` (bouton « Retirer … de la liste » de l'accueil) : retire l'espace de la liste des récents du
  *   poste, sans toucher à son dossier, et le reste de la liste est rendu dans l'ordre.
  * - `workspace.rename` (servie, sans écran à ce jour) : renomme l'espace ouvert, l'inscrit au journal, met à jour la liste

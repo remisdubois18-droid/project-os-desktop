@@ -1,5 +1,5 @@
 /**
- * Taille des fichiers (`scripts/check-file-size.mjs`, ARCH-N03, D-414) : les essais ont leur propre limite (2 000 lignes),
+ * Taille des fichiers (`scripts/check-file-size.mjs`, ARCH-N03, D-426) : les essais ont leur propre limite (2 000 lignes),
  * le plafond d'un fichier toléré suit le fichier quand il raccourcit, et une exception sans fichier fait échouer le
  * contrôle. Le script est lancé sur un arbre témoin, puis sur le dépôt.
  */
