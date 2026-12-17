@@ -11,6 +11,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Menu d'un projet en huit espaces bien séparés : Tableau de bord, Tâches, Planning, Risques et décisions, Réunions et
   communication, Budget et achats, Documents, Fiche projet. Seul l'espace ouvert montre ses rubriques : dans Planning, on ne
   voit que le planning. Revenir dans un espace rouvre la dernière page qu'on y avait ouverte.
+- Assistant IA : il se branche maintenant sur votre compte Claude (par Claude Code installé sur le poste), votre compte
+  ChatGPT (connexion par la page d'OpenAI, usage compté dans votre abonnement Plus ou Pro), une clé API Claude ou une IA
+  installée sur le poste (Ollama, LM Studio). Le choix se fait en haut de la rubrique « Assistant IA ».
 - Un seul bouton bleu par page, et c'est l'action de la page : dans un projet, le bouton « + Action » ne s'affiche
   plus sur les rubriques où il n'a rien à faire (Fiche projet, Historique, Schémas, Imports…) ni à côté du bouton de la
   page (Budget, Réunions, Documents…). Un filtre choisi (« Actifs », « Ce qui me concerne ») est marqué en bleu clair.
