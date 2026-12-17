@@ -193,6 +193,13 @@ export const backupParams = {
   /** Fraîcheur de la dernière sauvegarde réussie, programmée ou chiffrée faite à la main (bandeau « sauvegarde ancienne », D-251). */
   'backup.freshness': noParams,
   /**
+   * Sauvegardes qui gardent encore un élément effacé définitivement (D-421, SEC-N15) : **lecture seule**, aucune sauvegarde
+   * ouverte ni modifiée. `at` : instant de l'effacement (absent : maintenant). Rend les sauvegardes programmées de ce poste
+   * faites avant, la date où leur rotation les aura remplacées, les sauvegardes de sécurité d'avant mise à jour et la
+   * dernière sauvegarde faite à la main avant.
+   */
+  'backup.copiesBefore': z.strictObject({ at: z.string().datetime().optional() }),
+  /**
    * Réponse de la personne au rappel sans programmation (D-371), gardée sur ce poste : `later` — « Plus tard » à la
    * proposition de création ; `snooze` — « Me le rappeler dans 30 jours » au bandeau. Rend la fraîcheur recalculée.
    */
@@ -539,6 +546,35 @@ export interface ScheduleView {
   localAlternative: string | null;
 }
 
+/** Sauvegardes qui contiennent encore un élément effacé à l'instant `at` (D-421, SEC-N15). */
+export interface BackupCopiesBefore {
+  at: string;
+  /** Sauvegarde programmée de cet espace sur ce poste ; `null` : aucune. */
+  scheduled: {
+    /** Garder les N dernières ; `null` : tout garder (jamais remplacées). */
+    keep: number | null;
+    rhythm: 'daily' | 'weekly';
+    /** La programmation tourne sur ce poste (état « prête ») ; sinon rien n'est remplacé tant qu'elle est arrêtée. */
+    running: boolean;
+    /** Sauvegardes programmées faites avant `at`, encore présentes dans le dossier (ou peut-être : `unreachable`). */
+    before: number;
+    oldest: string | null;
+    newest: string | null;
+    /** Date où la rotation aura remplacé celles qu'elle suit, si chaque passage réussit ; `null` : pas de date à donner. */
+    replacedBy: string | null;
+    /** Parmi `before`, celles que la rotation n'effacera jamais (ancien dossier, gelées, lecture seule, taille changée) : à effacer à la main. */
+    outside: number;
+    /** Parmi `before`, celles d'un dossier injoignable maintenant (clé débranchée, dossier absent) : peut-être encore là, sans date. */
+    unreachable: number;
+    /** Liste suivie pleine : des sauvegardes plus anciennes, sorties de la liste, peuvent encore être dans le dossier. */
+    listFull: boolean;
+  } | null;
+  /** Sauvegardes de sécurité faites avant une mise à jour de l'espace, avant `at` (sous-dossier de l'espace) : jamais remplacées. */
+  beforeUpdate: { count: number; oldest: string | null; newest: string | null };
+  /** Dernière sauvegarde faite à la main (journal de l'espace) avant `at`, ou `null`. */
+  lastManual: string | null;
+}
+
 export interface BackupFreshness {
   /** Une sauvegarde programmée est réglée pour cet espace sur ce poste. */
   configured: boolean;
@@ -645,6 +681,11 @@ export interface DirectoryCheck {
   synced: { service: string; root: string } | null;
   /** Dossier du PC proposé à la place (inexistant au moment de l'appel), ou `null` (non synchronisé, aucune proposition). */
   alternative: string | null;
+  /**
+   * D-420 (DATA-N14), ajout : avertissement « dossier profond » sous Windows (au-delà de 90 signes, `deepFolderWarning`), ou
+   * `null`. Avertissement seulement, jamais un refus.
+   */
+  deepFolder: string | null;
 }
 
 export interface BackupResults {
@@ -664,6 +705,7 @@ export interface BackupResults {
   'backup.scheduleClear': ScheduleView;
   'backup.scheduleRunNow': ScheduleView;
   'backup.freshness': BackupFreshness;
+  'backup.copiesBefore': BackupCopiesBefore;
   'backup.reminderAnswer': BackupFreshness;
   'backup.filesToCheck': FileToCheck[];
   'backup.filesCheckProgress': { pending: number; total: number; generation: number };
