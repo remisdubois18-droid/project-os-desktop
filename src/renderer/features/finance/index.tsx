@@ -27,6 +27,7 @@ export const financeFeature: FeatureModule = {
       order: 30,
       group: 'pilotage',
       isAvailable: (ctx) => typesWithTrait(ctx.method.definition, 'cost').length > 0,
+      createTypes: (ctx) => typesWithTrait(ctx.method.definition, 'cost').map((t) => t.key),
       render: (ctx) => <BudgetTab ctx={ctx} />,
     },
     {

@@ -9,6 +9,8 @@ export const RICH_EDITOR_LOADING = 'Ouverture de l’éditeur…';
 export const RICH_EDITOR_FAILED = 'L’éditeur n’a pas pu s’ouvrir. Le texte reste modifiable avec ses marques.';
 export const RICH_EDITOR_UNDERLINE = 'Souligné';
 export const RICH_EDITOR_LINK = 'Lien';
+/** Bouton qui déplie les raccourcis (reste de UX-N08 : aides de la fiche repliées). */
+export const RICH_EDITOR_HINT_TOGGLE = 'Raccourcis et collage';
 export const RICH_EDITOR_HINT = 'Raccourcis : Ctrl+B gras, Ctrl+I italique, Ctrl+U souligné, Ctrl+K lien. Un texte collé perd sa mise en forme d’origine : seules les marques simples sont gardées.';
 export const RICH_LINK_DIALOG_TITLE = 'Lien vers une adresse';
 export const RICH_LINK_TEXT_LABEL = 'Texte du lien';

@@ -308,3 +308,26 @@ html .more-help-body > p { margin: 0 0 4px; }
 html .kanban-filter-row > .view-toolbar-inline input[type='search'] { max-width: 270px; }
 html .welcome .input-row > input { flex: 1 1 200px; width: auto; min-width: 0; }
 html .welcome { padding-top: 12px; }
+
+/* ---- C5 (audit du 16/12/2026) : écrans du quotidien ---- */
+/* UX-N05 : élément tout juste créé, surligné deux secondes (contour, pas seulement la couleur de fond). */
+html .just-created { outline: 2px solid var(--primary); outline-offset: -2px; background-color: color-mix(in srgb, var(--primary) 14%, transparent); }
+@media (prefers-reduced-motion: no-preference) { html .just-created { transition: background-color 0.3s; } }
+/* UX-N07 : le menu « Autre… » de création tient dans la fenêtre (défilement interne au-delà). */
+html .create-group .menu { max-height: calc(100vh - 220px); overflow-y: auto; }
+/* UI-N04 : cartes du Kanban compactes ; « Étiquettes » et « Archiver » restent visibles et atteignables, en petits boutons. */
+html .kanban-card-labels { margin-top: 4px; gap: 4px; }
+html .kanban-card-actions .btn { min-height: 0; padding: 1px 3px; font-size: 0.72rem; line-height: 1.4; }
+html .kanban-card { padding: 8px 10px; }
+html .kanban-card-open { display: block; }
+html .kanban-card-open .ref { display: inline-block; margin-right: 6px; vertical-align: 1px; }
+html .kanban-card-title { display: inline; margin-top: 0; line-height: 1.3; }
+html .kanban-card-meta { gap: 3px 4px; margin-top: 5px; }
+html .kanban-card-meta > span:not(.kanban-card-step):not([class*='module-cell']) { font-size: 0.74rem; padding: 0 6px; line-height: 1.5; }
+html .kanban-card-meta .badge { font-size: 0.72rem; padding: 0 6px; line-height: 1.5; }
+html .kanban-cards { gap: 6px; }
+/* Pastilles et boutons de la carte sur les mêmes lignes : « Étiquettes » et « Archiver » se rangent après la dernière pastille. */
+html .kanban-card { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; }
+html .kanban-card > :not(.kanban-card-meta):not(.kanban-card-labels) { flex: 0 0 100%; }
+html .kanban-card > .kanban-card-open { margin-bottom: 2px; }
+html .kanban-card-meta, html .kanban-card-labels { display: contents; }

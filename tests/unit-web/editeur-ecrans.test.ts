@@ -17,7 +17,9 @@ describe('éditeur riche chargé', () => {
   });
   it('barre en français, nommée, à un seul arrêt de tabulation, état « appuyé » annoncé', () => {
     expect(html).toContain('role="toolbar" aria-label="Mise en forme de la description"');
-    const buttons = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)];
+    // Boutons de la barre ; « Raccourcis et collage » (aide repliée, D-395) est hors de la barre et de son arrêt de tabulation.
+    const buttons = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].filter((b) => !b[0].includes('more-help-toggle'));
+    expect(html).toMatch(/<button[^>]*more-help-toggle[^>]*aria-expanded="false"[^>]*>Raccourcis et collage<\/button>/);
     expect(buttons.map((b) => b[1])).toEqual(['Gras', 'Italique', 'Souligné', 'Titre', 'Liste à puces', 'Liste numérotée', 'Lien', 'Modifier le texte avec ses marques']);
     expect(buttons.filter((b) => b[0].includes('tabindex="0"'))).toHaveLength(1);
     expect(buttons.filter((b) => b[0].includes('tabindex="-1"'))).toHaveLength(buttons.length - 1);

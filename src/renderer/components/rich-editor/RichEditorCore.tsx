@@ -3,6 +3,7 @@
  * (`RichEditor.tsx`). La valeur est le texte avec ses marques de T7c : l'éditeur n'est qu'une façon de l'écrire.
  */
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { MoreHelp } from '../MoreHelp';
 import {
   $createParagraphNode, $getRoot, $getSelection, $isRangeSelection, COMMAND_PRIORITY_HIGH, FORMAT_TEXT_COMMAND, KEY_DOWN_COMMAND, createEditor, mergeRegister,
   type ElementNode, type LexicalEditor, type TextFormatType,
@@ -14,7 +15,7 @@ import { RICH_LINK_REFUSAL, safeRichLink } from '../../../core/domain/rich-text-
 import { Button, FormField, Modal } from '../ui';
 import { registerRichGuards } from './guards';
 import {
-  RICH_EDITOR_BOLD, RICH_EDITOR_BULLETS, RICH_EDITOR_HEADING, RICH_EDITOR_HINT, RICH_EDITOR_ITALIC, RICH_EDITOR_LINK, RICH_EDITOR_MARKS_MODE, RICH_EDITOR_NUMBERS,
+  RICH_EDITOR_BOLD, RICH_EDITOR_BULLETS, RICH_EDITOR_HEADING, RICH_EDITOR_HINT, RICH_EDITOR_HINT_TOGGLE, RICH_EDITOR_ITALIC, RICH_EDITOR_LINK, RICH_EDITOR_MARKS_MODE, RICH_EDITOR_NUMBERS,
   RICH_EDITOR_UNDERLINE, RICH_LINK_ADDRESS_HINT, RICH_LINK_ADDRESS_LABEL, RICH_LINK_APPLY, RICH_LINK_CANCEL, RICH_LINK_DIALOG_TITLE, RICH_LINK_OPEN_CURRENT,
   RICH_LINK_REMOVE, RICH_LINK_TEXT_LABEL, RICH_LINK_TEXT_REFUSAL,
 } from './labels';
@@ -344,7 +345,11 @@ export function RichEditorCore({ id, value, onChange, toolbarLabel, onMarksMode,
           suppressContentEditableWarning
         />
       </div>
-      <p className="muted small rich-editor-note">{RICH_EDITOR_HINT}</p>
+      <div className="rich-editor-note">
+        <MoreHelp label={RICH_EDITOR_HINT_TOGGLE}>
+          <p>{RICH_EDITOR_HINT}</p>
+        </MoreHelp>
+      </div>
       {linkDraft && (
         <LinkDialog
           draft={linkDraft}

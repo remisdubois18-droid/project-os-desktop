@@ -12,6 +12,7 @@ import { useEffect, useId, useState } from 'react';
 import type { ConnectorAnalysis, ConnectorRemoteTest, M365Account, M365AgendaEntry, M365AgendaReading, SyncChoices } from '../../../../core/contracts/api/connectors';
 import { m365Requirements } from '../../../../core/connectors/microsoft/config';
 import { agendaWhen } from '../../../../core/connectors/microsoft/events';
+import { toIsoDate } from '../../../../core/domain/dates';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
@@ -132,7 +133,8 @@ function NewAccount({ onDone, onCancel }: { onDone: () => void; onCancel: () => 
 function Agenda({ account }: { account: M365Account }) {
   const uid = useId();
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
-  const today = new Date().toISOString().slice(0, 10);
+  // DATA-N13 : date du jour du poste (et non en heure universelle, décalée d'un jour entre minuit et 1 ou 2 h à Paris).
+  const today = toIsoDate(new Date());
   const [projectId, setProjectId] = useState('');
   const [from, setFrom] = useState(today);
   const [to, setTo] = useState(today);

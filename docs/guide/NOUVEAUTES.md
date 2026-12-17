@@ -10,9 +10,27 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 - Disque plein ou en lecture seule : au lieu d'« Erreur interne inattendue », Project OS dit que rien n'a été enregistré,
   pourquoi, et quoi faire avant de réessayer.
+- Feuille de route du portefeuille : les mois ne sont plus coupés (« juin 202 ») ; sur une longue période ils s'abrègent
+  (« juin 27 », puis « juin », janvier portant l'année) et leur nom entier s'affiche au survol. Le nom entier d'un projet
+  du menu de gauche s'affiche aussi au survol quand il est trop long.
+- Agenda Microsoft 365 : la date proposée par défaut est celle du jour sur votre poste, même entre minuit et 2 h du
+  matin. Le Journal précise ce que son contrôle d'intégrité vérifie (la numérotation et les protections, pas le contenu
+  des lignes). Une phrase maladroite (« situé(e) ») est reformulée.
 - Project OS a son icône (un « P » blanc sur fond bleu) dans le menu Démarrer, la barre des tâches et l’installateur ;
   les propriétés du programme donnent son nom et sa version. Le guide explique l’alerte de Windows et comment vérifier
   l’empreinte de l’installateur.
+- Écrans du quotidien plus directs : le tableau de bord commence par les retards, les blocages, le prochain jalon et
+  les décisions attendues ; le planning s'ouvre sur aujourd'hui (bouton « Aujourd'hui ») ; le bouton de création suit la
+  rubrique affichée (« + Risque » dans RAID…) et « Autre… » range les types par famille ; l'élément que vous venez de
+  créer est montré et surligné ; les cartes du Kanban sont plus compactes ; à la création d'un espace, la règle des
+  8 caractères est écrite d'avance et chaque erreur s'affiche sous son champ, avec « Afficher le mot de passe ».
+- Planning plus lisible : le Gantt choisit son échelle selon la durée du projet (jours, semaines qui commencent le
+  lundi, ou mois) et commence plus haut dans l'écran ; le message après un déplacement (« Annuler ») s'affiche dans le
+  bas du diagramme sans le faire bouger. Dans la fiche d'un élément, les longues explications (copie de la carte,
+  répétition, liste à cocher, raccourcis du texte) se déplient à la demande.
+- Méthode simple 1.12.0 et Méthode par phases 1.10.0 : le budget est suivi d’office. Rubrique « Budget » (lignes avec
+  montants prévu, commandé et payé), encart au tableau de bord et colonne Budget du portefeuille ; dans la Méthode par
+  phases, une commande ou une facture se relie à une ligne et y est comptée. Aucun seuil d’alerte n’est imposé.
 - Plus d'informations dès le premier coup d'œil sur un portable : l'en-tête du projet est plus compact (les étapes sont
   sur la ligne de la méthode), chaque vue n'a plus qu'une ligne d'outils (« Filtrer », recherche, « Exporter… »), et les
   longues explications (planning, création de l'espace, fiche, sauvegarde) se déplient à la demande.

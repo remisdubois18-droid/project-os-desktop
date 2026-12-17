@@ -41,6 +41,7 @@ export const documentsFeature: FeatureModule = {
       label: 'Documents',
       order: 20,
       isAvailable: (ctx) => typesWithTrait(ctx.method.definition, 'document').length > 0 || ctx.moduleData.documents === true,
+      createTypes: (ctx) => typesWithTrait(ctx.method.definition, 'document').map((t) => t.key),
       render: (ctx) => <DocumentsTab ctx={ctx} />,
     },
   ],
