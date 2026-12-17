@@ -1,0 +1,13 @@
+/*
+ * Audit de simplicité du 17/12/2026 (lots S3 et S5) : feuille neuve, chargée après relecture.css (une feuille antérieure à
+ * 990da057 ne change pas de valeur, essai ui-sombre-clair-identique).
+ */
+html .other-actions { margin: 16px 0; border-top: 1px solid var(--border); padding-top: 8px; }
+html .other-actions-toggle::before { content: '▸ '; }
+html .other-actions-toggle[aria-expanded='true']::before { content: '▾ '; }
+html .other-actions-body[hidden] { display: none; }
+/* Sauvegarde : le geste principal seul, sur toute la largeur de la page. */
+html .backup-main { max-width: 560px; margin: 16px 0; }
+/* Tableau de bord : encart vide masqué (DashboardCard `empty`), sans laisser de case vide dans le quadrillage. */
+html .cockpit-card[hidden] { display: none; }
+html .cockpit-grid > div:has(> .cockpit-card[hidden]) { display: none; }

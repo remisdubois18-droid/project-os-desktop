@@ -446,7 +446,8 @@ export function MyWorkPage() {
           <Button onClick={() => setCustomizing(!customizing)} aria-expanded={customizing}>
             Personnaliser
           </Button>
-          <Button variant="primary" onClick={() => setCreating(true)}>
+          {/* S2 (audit de simplicité) : sans projet actif, le bouton bleu est celui du centre (« Créer mon premier projet »). */}
+          <Button variant={w && w.activeCount === 0 ? 'secondary' : 'primary'} onClick={() => setCreating(true)}>
             Nouveau projet
           </Button>
         </div>
@@ -496,10 +497,10 @@ export function MyWorkPage() {
       )}
       {w && w.activeCount > 0 && (
         <div className="view-toolbar" role="group" aria-label="Étendue de « Mon travail »">
-          <Button size="sm" variant={scope === 'mine' ? 'primary' : 'secondary'} aria-pressed={scope === 'mine'} onClick={() => setChosenScope('mine')}>
+          <Button size="sm" variant="secondary" aria-pressed={scope === 'mine'} onClick={() => setChosenScope('mine')}>
             Ce qui me concerne
           </Button>
-          <Button size="sm" variant={scope === 'all' ? 'primary' : 'secondary'} aria-pressed={scope === 'all'} onClick={() => setChosenScope('all')}>
+          <Button size="sm" variant="secondary" aria-pressed={scope === 'all'} onClick={() => setChosenScope('all')}>
             Tous mes projets
           </Button>
         </div>

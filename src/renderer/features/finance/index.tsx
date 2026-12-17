@@ -27,7 +27,7 @@ export const financeFeature: FeatureModule = {
       order: 30,
       group: 'pilotage',
       isAvailable: (ctx) => typesWithTrait(ctx.method.definition, 'cost').length > 0,
-      createTypes: (ctx) => typesWithTrait(ctx.method.definition, 'cost').map((t) => t.key),
+      // S2 (audit de simplicité) : la page porte son propre bouton de création ; pas de second bouton bleu dans l'en-tête du projet.
       render: (ctx) => <BudgetTab ctx={ctx} />,
     },
     {

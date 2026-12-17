@@ -19,6 +19,7 @@
  * Après un enregistrement réussi (relance 2 de R-2), le champ garde ce qui vient d'être écrit : la réponse `{ body, rev }`
  * tient lieu de ce niveau jusqu'au retour d'une relecture aussi récente (`phrasesShown`), sans repasser par l'ancienne phrase.
  */
+import { MoreHelp } from '../MoreHelp';
 import { useId, useRef, useState } from 'react';
 import type { MailPhrases, MailPhraseWrite } from '../../../core/contracts/api/mailsend';
 import { COMMUNICATION_VARIABLES } from '../../../core/communications';
@@ -143,10 +144,12 @@ export function PhraseSettingsForm(props: {
   return (
     <section className="card send-mail-phrase-settings" aria-labelledby={`${uid}-title`} data-mailsend-phrase={props.level}>
       <h3 id={`${uid}-title`}>{words.title}</h3>
-      <p className="small">
-        Texte prérempli des panneaux « Envoyer le compte rendu (messagerie du projet) » et « Outlook » d’une réunion, modifiable à chaque envoi. {words.scope} Quand rien n’est joint, c’est
-        la phrase du produit sans pièce jointe qui sert.
-      </p>
+      <MoreHelp lead="Texte prérempli à l’envoi du compte rendu, modifiable à chaque envoi.">
+        <p>
+          Texte prérempli des panneaux « Envoyer le compte rendu (messagerie du projet) » et « Outlook » d’une réunion. {words.scope} Quand rien n’est joint, c’est
+          la phrase du produit sans pièce jointe qui sert.
+        </p>
+      </MoreHelp>
       <p className="small" data-mailsend-phrase-source={view.effective.source}>
         Phrase employée avec une pièce jointe : {MINUTES_PHRASE_SOURCE_LABELS[view.effective.source]}
         {view.own !== null && view.updatedAt ? ` (réglée le ${formatDateTime(view.updatedAt)}${view.updatedBy ? ` par ${view.updatedBy}` : ''})` : ''}.
