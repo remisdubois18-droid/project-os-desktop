@@ -164,8 +164,8 @@ export function progressTotal(progress: readonly TypeProgress[]): { done: number
 
 /**
  * Phrase d'explication de l'avancement (FUN-N23, D-398), au survol des trois écrans qui le montrent (tableau de bord, portefeuille,
- * liste des projets) : « Avancement : actions, documents et jalons terminés, parmi ceux qui ne sont pas annulés. Les autres éléments
- * (parties prenantes, marchés…) n'y entrent pas. »
+ * liste des projets) : « Avancement : éléments terminés (actions, documents et jalons), parmi ceux qui ne sont pas annulés. Les autres
+ * éléments (parties prenantes, marchés…) n'y entrent pas. » (tournure neutre : « éléments » porte l'accord, quel que soit le genre des types).
  */
 export function progressScopeText(def: MethodDefinition): string {
   const counts = progressTypeFilter(def);
@@ -174,7 +174,7 @@ export function progressScopeText(def: MethodDefinition): string {
   const outLabels = types.filter((t) => !counts(t) && t.workflow).map((t) => t.pluralLabel.toLocaleLowerCase('fr'));
   const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}`);
   if (inLabels.length === 0) return 'Avancement : aucun type d’élément de la méthode n’y entre.';
-  const head = `Avancement : ${list(inLabels)} terminés, parmi ceux qui ne sont pas annulés.`;
+  const head = `Avancement : éléments terminés (${list(inLabels)}), parmi ceux qui ne sont pas annulés.`;
   if (outLabels.length === 0) return head;
   const shown = outLabels.slice(0, 4);
   return `${head} Les autres éléments (${shown.join(', ')}${outLabels.length > shown.length ? '…' : ''}) n’y entrent pas.`;

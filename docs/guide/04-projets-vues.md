@@ -1804,7 +1804,7 @@ Au-delà de douze lignes, **Voir les N éléments** ouvre la liste complète. L�
 par **Personnaliser** comme les autres ; une disposition enregistrée avant son arrivée le reçoit en dernière position.
 
 Sous la liste, **À venir (30 jours)**, replié à l’ouverture, montre les échéances qui suivent la semaine, jusqu’à trente jours ;
-**Toutes mes actions ouvertes** (« Tous les éléments ouverts » en « Tous mes projets ») ouvre la liste de tous les éléments à
+**Tous mes éléments ouverts** (« Tous les éléments ouverts » en « Tous mes projets ») ouvre la liste de tous les éléments à
 échéance non terminés : en retard, à venir, plus lointains ou sans date. Le panneau **Rappels** dit de quoi est fait son nombre
 (« 3 en retard, 1 jalon… ») : il compte tous vos projets actifs, pas seulement ce qui vous concerne.
 

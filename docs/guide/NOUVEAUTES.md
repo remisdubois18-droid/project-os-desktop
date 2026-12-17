@@ -26,10 +26,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   matin. Le Journal précise ce que son contrôle d'intégrité vérifie (la numérotation et les protections, pas le contenu
   des lignes). Une phrase maladroite (« situé(e) ») est reformulée.
 - « Mon travail » : sous « À faire cette semaine », une partie repliée « À venir (30 jours) » montre les échéances suivantes, et
-  « Toutes mes actions ouvertes » les liste toutes ; le panneau « Rappels » explique de quoi est fait son nombre.
+  « Tous mes éléments ouverts » les liste toutes ; le panneau « Rappels » explique de quoi est fait son nombre.
 - Réunions : une réunion passée encore « Planifiée » est marquée « À clore », avec « Marquer tenue » et « Annuler ».
 - Réunions : depuis un point de l’ordre du jour qui traite une décision, « Enregistrer la décision prise en séance » la passe à
-  « Prise », note la réunion dans le registre des décisions et l’ajoute au compte rendu.
+  « Prise » (le décideur est demandé s’il manque), note la réunion dans le registre des décisions et l’ajoute au compte rendu.
 - L’avancement ne compte plus que le travail (actions, livrables, jalons, documents) : parties prenantes, marchés, décisions ou
   cas de test n’y entrent plus. Le tableau de bord donne un total, le même que le portefeuille et la liste des projets.
 - Recherche : le groupe « Cartes » s’appelle « Éléments » ; un marché se retrouve par son numéro.

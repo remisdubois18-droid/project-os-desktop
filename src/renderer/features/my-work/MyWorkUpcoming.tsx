@@ -1,5 +1,5 @@
 /**
- * « À venir (30 jours) » et « Toutes mes actions ouvertes » de « Mon travail » (constat UX-N11 de l'audit du 16/12/2026, D-398).
+ * « À venir (30 jours) » et « Tous mes éléments ouverts » de « Mon travail » (constat UX-N11 de l'audit du 16/12/2026, D-398).
  *
  * Sous « À faire cette semaine », une partie repliée par défaut liste les éléments ouverts dont l'échéance tombe après la semaine de
  * l'écran et au plus tard dans 30 jours ; un bouton ouvre la liste complète de tous les éléments ouverts à échéance (en retard, à
@@ -11,10 +11,10 @@ import { Button } from '../../components/ui';
 import './my-work-upcoming.css';
 import { rowMeta, UPCOMING_DAYS, workRows, type MyWork, type MyWorkListKind, type MyWorkScope } from './data';
 
-/** Titres des listes complètes propres à ce module ; « Toutes mes actions ouvertes » suit l'étendue de l'écran. */
+/** Titres des listes complètes propres à ce module ; « Tous mes éléments ouverts » suit l'étendue de l'écran. */
 export const LIST_TITLES: Partial<Record<MyWorkListKind, (scope: MyWorkScope) => string>> = {
   upcoming: () => `À venir (${UPCOMING_DAYS} jours)`,
-  open: (scope) => (scope === 'mine' ? 'Toutes mes actions ouvertes' : 'Tous les éléments ouverts'),
+  open: (scope) => (scope === 'mine' ? 'Tous mes éléments ouverts' : 'Tous les éléments ouverts'),
 };
 
 /** Nombre de lignes montrées dans la partie dépliée avant le bouton « Voir les N éléments ». */
