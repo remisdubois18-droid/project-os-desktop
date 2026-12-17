@@ -54,7 +54,13 @@ Au premier lancement, l’écran **Créer un espace de travail** s’affiche. Au
 Renseignez **Nom de l’espace**, **Dossier de l’espace** (un dossier est proposé) et, si vous le souhaitez, **Votre
 nom** (il signe l’historique ; modifiable plus tard par « Modifier mon nom »). Choisissez aussi le **Mot de passe de l’espace** et retapez-le dans **Confirmer le
 mot de passe** (sans lui, aucune récupération n’est possible ; la case **Se souvenir sur ce poste** est
-décochée par défaut), puis cliquez **Créer l’espace**. Ce mot de passe chiffre les données de vos projets (projets,
+décochée par défaut), puis cliquez **Créer l’espace**. Le mot de passe fait au moins **12 caractères** ; un mot de passe
+trop courant (« motdepasse2024 », « azertyuiop12 », une suite du clavier) est refusé, et un indicateur dit sa
+robustesse : une **phrase de quatre mots** sans lien entre eux (« girafe cartable orage velours ») est la plus simple à
+retenir et la plus difficile à deviner. À côté de la case **Se souvenir sur ce poste**, l’écran dit comment la clé de
+l’espace serait gardée (protégée par votre compte Windows) ; sur un poste qui ne sait pas la protéger (Linux sans
+trousseau), la case est désactivée et le mot de passe est demandé à chaque ouverture. Après trois essais manqués du mot
+de passe, l’ouverture impose une attente qui s’allonge à chaque nouvel échec. Ce mot de passe chiffre les données de vos projets (projets,
 actions, décisions, notes, journal). Il **ne chiffre pas les fichiers** rangés dans le dossier de l’espace : documents
 importés et leurs versions, enregistrements des réunions, fichiers échangés ou exportés restent lisibles par qui ouvre ce
 dossier. Pour eux, activez le chiffrement du disque de Windows (BitLocker) et ne rangez pas l’espace dans un dossier

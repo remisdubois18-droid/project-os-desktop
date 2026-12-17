@@ -4,6 +4,8 @@
  * aussi si la clé est gardée sur ce poste (case « Se souvenir sur ce poste », protégée par Windows) ou si le mot de passe
  * est demandé à chaque ouverture, et permet de passer de l'un à l'autre (« Oublier ce poste »).
  * Le mot de passe n'est envoyé qu'au backend, une fois ; il n'est jamais gardé.
+ * D-396 : règle et indicateur de robustesse du nouveau mot de passe (SEC-N08), option « renouveler aussi la clé »
+ * (SEC-N09), et « Se souvenir sur ce poste » refusé sur un poste qui ne sait pas protéger la clé (SEC-N10).
  */
 import { useState, type FormEvent } from 'react';
 import { call, toApiError } from '../../api/client';
@@ -11,11 +13,13 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../../components/protection-scope';
-
-const PASSWORD_MIN = 8;
+import { PasswordStrength } from '../../components/password-strength';
+import { WORKSPACE_PASSWORD_MIN as PASSWORD_MIN, workspacePasswordProblem } from '../../../core/domain/workspace-password';
 
 export function EncryptionPanel() {
   const status = useQuery(() => call('workspace.keyStatus'), []);
+  const station = useQuery(() => call('workspace.stationProtection'), []);
+  const [renewKey, setRenewKey] = useState(false);
   const toast = useToast();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -47,15 +51,18 @@ export function EncryptionPanel() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setFailure(null);
-    if (next.length < PASSWORD_MIN) return setFailure(`Le mot de passe de l’espace fait au moins ${PASSWORD_MIN} caractères.`);
+    const problem = workspacePasswordProblem(next);
+    if (problem) return setFailure(problem);
     if (next !== next2) return setFailure('Les deux saisies du nouveau mot de passe ne sont pas identiques.');
     setBusy(true);
-    void call('workspace.setPassword', { ...(s?.passwordSet ? { current } : {}), password: next })
+    const renewing = renewKey && !!s?.passwordSet;
+    void call('workspace.setPassword', { ...(s?.passwordSet ? { current } : {}), password: next, ...(renewing ? { renewKey: true } : {}) })
       .then(() => {
         setCurrent('');
         setNext('');
         setNext2('');
-        toast.success(s?.passwordSet ? 'Mot de passe de l’espace changé.' : 'Mot de passe de l’espace choisi.');
+        setRenewKey(false);
+        toast.success(renewing ? 'Mot de passe de l’espace changé et clé renouvelée.' : s?.passwordSet ? 'Mot de passe de l’espace changé.' : 'Mot de passe de l’espace choisi.');
         status.reload();
       })
       .catch((err: unknown) => setFailure(toApiError(err).message))
@@ -86,7 +93,12 @@ export function EncryptionPanel() {
           <div data-remember-station>
             <h3>Ce poste</h3>
             <p>{s.remembered ? <Badge tone="warn">Se souvient de l’espace</Badge> : <Badge tone="ok">Mot de passe à chaque ouverture</Badge>}</p>
-            {s.remembered && !s.passwordSet ? (
+            {!s.remembered && station.data && !station.data.canRemember ? (
+              <p className="muted" data-remember-refused>
+                Ce poste ne sait pas protéger la clé de l’espace (aucun trousseau du système, cas de Linux sans trousseau) : elle n’y est pas gardée, et le mot
+                de passe est demandé à chaque ouverture.
+              </p>
+            ) : s.remembered && !s.passwordSet ? (
               <p className="muted">Choisissez d’abord un mot de passe ci-dessous : sans lui, l’espace ne pourrait plus être rouvert une fois ce poste oublié.</p>
             ) : (
               <form onSubmit={toggleRemember}>
@@ -128,6 +140,7 @@ export function EncryptionPanel() {
             <FormField label={s.passwordSet ? 'Nouveau mot de passe' : 'Mot de passe de l’espace'} htmlFor="enc-next" required hint="Notez-le en lieu sûr : sans lui, l’espace ne peut pas être rouvert sur un autre poste.">
               <input id="enc-next" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} required minLength={PASSWORD_MIN} />
             </FormField>
+            <PasswordStrength value={next} />
             <FormField label="Confirmer le mot de passe" htmlFor="enc-next2" required>
               <input id="enc-next2" type="password" autoComplete="new-password" value={next2} onChange={(e) => setNext2(e.target.value)} required minLength={PASSWORD_MIN} />
             </FormField>
@@ -137,10 +150,16 @@ export function EncryptionPanel() {
               </p>
             )}
             {s.passwordSet && (
-              <p className="muted">
-                Changer le mot de passe ne rend pas illisibles les copies déjà faites du dossier de l’espace : elles s’ouvrent encore avec
-                l’ancien mot de passe.
-              </p>
+              <div data-renew-key>
+                <label className="checkbox" htmlFor="enc-renew">
+                  <input id="enc-renew" type="checkbox" checked={renewKey} onChange={(e) => setRenewKey(e.target.checked)} /> Renouveler aussi la clé (plus long)
+                </label>
+                <p className="muted">
+                  {renewKey
+                    ? 'La base est réécrite avec une clé neuve : une copie ancienne du fichier de clé ne l’ouvre plus. Une ancienne sauvegarde ou une ancienne copie du dossier reste ouvrable avec l’ancien mot de passe.'
+                    : 'Sans renouveler la clé, une copie ancienne du fichier de clé ouvre encore l’espace avec l’ancien mot de passe. Cochez la case si ce mot de passe a pu être connu de quelqu’un.'}
+                </p>
+              </div>
             )}
             <Button variant="primary" type="submit" disabled={busy || !next || !next2 || (s.passwordSet && !current)}>
               {s.passwordSet ? 'Changer le mot de passe' : 'Choisir ce mot de passe'}
