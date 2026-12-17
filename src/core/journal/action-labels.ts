@@ -67,6 +67,8 @@ export const ACTION_LABELS: Record<string, string> = {
   file_recovered: 'Pièce déclarée perdue retrouvée',
   key_file_repaired: 'Fichier de clé de l’espace réparé',
   key_file_recreated: 'Fichier de clé de l’espace recréé',
+  // D-395 (DATA-N04) : fichiers que plus rien ne cite, mis de côté hors des sauvegardes (nombre et dossier dans les données).
+  orphan_files_set_aside: 'Fichiers sans propriétaire mis de côté',
   // Chiffrement de l'espace (D-315).
   encrypted: 'Chiffrement de l’espace',
   password_set: 'Mot de passe de l’espace choisi',
