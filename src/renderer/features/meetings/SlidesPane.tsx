@@ -47,6 +47,7 @@ import { Button } from '../../components/ui';
 import { consoleKeyCommand, DeckSession, pageAfter, slideKeyCommand, type SlideCommand } from '../../components/viewer/deck-session';
 import { LibreOfficeHelp } from '../../components/viewer/LibreOfficeHelp';
 import { evictExcept, slideWindow } from '../../components/viewer/deck-window';
+import { openReceivedFile } from '../../components/open-received';
 
 /** Pièces jointes que le convertisseur sait rendre en PDF (famille « présentation »). */
 export const isPresentationFile = (fileName: string): boolean => /\.(pptx|ppsx|ppt|pps|odp)$/i.test(fileName);
@@ -489,7 +490,7 @@ export function SlidesPane({
             <p>Les diapositives ne peuvent pas être affichées : {state.message}</p>
           )}
           {errorSource?.kind === 'attachment' && openable(errorSource) && (
-            <Button size="sm" onClick={() => void call('shell.openPath', { path: errorSource.attachment.absolutePath }).catch(() => undefined)}>
+            <Button size="sm" onClick={() => void openReceivedFile(errorSource.attachment.absolutePath).catch(() => undefined)}>
               {isPresentationFile(errorSource.attachment.fileName) ? 'Ouvrir le .pptx' : 'Ouvrir le fichier'}
             </Button>
           )}

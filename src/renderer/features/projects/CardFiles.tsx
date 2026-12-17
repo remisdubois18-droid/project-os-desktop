@@ -40,6 +40,7 @@ import {
   removeFileAsk,
 } from './card-notes-text';
 import './card-notes.css';
+import { openReceivedFile } from '../../components/open-received';
 
 export interface CardFilesModel {
   itemId: string;
@@ -128,7 +129,8 @@ export function useCardFiles(itemId: string, projectId: string, cardDeleted: boo
         if (!f.absolutePath) return;
         // SEC-N18 (D-377) : un type hors de la liste autorisée est montré dans son dossier, jamais confié au système.
         if (!canOpenDirectly(f.absolutePath)) void run(() => call('shell.showItemInFolder', { path: f.absolutePath! }), NOT_OPENABLE_SHOWN);
-        else void run(() => call('shell.openPath', { path: f.absolutePath! }), '');
+        // SEC-N17 (lot G3) : marque « venu d'Internet » et avis de contenu actif avant l'ouverture, comme pour un document.
+        else void run(() => openReceivedFile(f.absolutePath!), '');
       },
       askRemove: (id) => setConfirming(id),
       cancelRemove: () => setConfirming(null),
