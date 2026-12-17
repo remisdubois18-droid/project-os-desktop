@@ -59,6 +59,8 @@ describe('F2 : fichier de clé et copie de secours', () => {
         expect(await projects(app)).toContain('Projet gardé');
         expect(readFileSync(join(directory, KEY_FILE), 'utf8')).toBe(original);
         expect((await app.call('history.list', { limit: 20 })).map((e) => e.action)).toContain('key_file_repaired');
+        // Un exemplaire abîmé n'est jamais écrasé : il est mis de côté.
+        expect(readdirSync(directory).some((n) => n.startsWith(`${KEY_FILE}.abime-`))).toBe(state === 'abîmé');
       });
     }
   }
@@ -130,5 +132,14 @@ describe('F2 : fichier de clé et copie de secours', () => {
     await autre.call('backup.restore', { path: saved.path, directory: target, password: 'sauvegarde-essai' });
     await autre.call('workspace.open', { directory: target, password: PW });
     expect(await projects(autre)).toContain('Projet gardé');
+  });
+
+  it('fichier et copie retirés pendant que l’espace est ouvert : la sauvegarde est refusée plutôt que partir sans clé', async () => {
+    const { app, directory } = await create('souvenir');
+    await app.call('workspace.open', { directory });
+    rmSync(join(directory, KEY_FILE));
+    rmSync(join(directory, KEY_COPY_FILE));
+    await expect(app.call('backup.create', { destination: join(env.root, 'sans-cle.posbackup'), password: 'sauvegarde-essai' })).rejects.toThrow(/fichier de clé.*absent/);
+    expect(existsSync(join(env.root, 'sans-cle.posbackup'))).toBe(false);
   });
 });

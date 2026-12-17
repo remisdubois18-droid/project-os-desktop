@@ -309,8 +309,10 @@ export const backupModule: BackendModule = {
     const dbKey = (workspacePassword: string | undefined) => (file: WorkspaceKeyFile, archived: Uint8Array | undefined) =>
       resolveWorkspaceKey(file, ctx.app.keys, 'sauvegarde', workspacePassword, archived).key;
     return {
-      'backup.create': (p) =>
-        ops.run('create', 'Préparation de la sauvegarde', async (ctl) => {
+      'backup.create': (p) => {
+        // Session qui lance la sauvegarde : le refus n'est expliqué que si c'est encore elle (espace changé entre-temps).
+        const started = ctx.app.currentSession;
+        return ops.run('create', 'Préparation de la sauvegarde', async (ctl) => {
           const s = ctx.requireSession();
           const destination = resolve(p.destination);
           // Toujours chiffrée dans l'application de bureau (SAV-1b-2, UC-03, REV-DE-2) : un appel de premier niveau (l'écran,
@@ -360,8 +362,9 @@ export const backupModule: BackendModule = {
           logBackupFailure(e, 'backup.create');
           // F2 (DATA-R01) : pièce absente, modifiée ou illisible nommée, avec la sortie (« Fichiers à vérifier »).
           const session = ctx.app.currentSession;
-          throw session && !session.isClosed ? explainBackupRefusal(session.db, e) : e;
-        }),
+          throw session && session === started && !session.isClosed ? explainBackupRefusal(session.db, e) : e;
+        });
+      },
       'backup.inspect': (p) =>
         ops.run('inspect', 'Vérification de la sauvegarde', async (ctl) => {
           const path = resolve(p.path);
