@@ -2,10 +2,10 @@
 
 Cas d’usage : UC-09, UC-12, UC-19, UC-20, UC-22. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `a7e7ec32`) |
+| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
 |---|---|
 | Étapes, livrables, jalons de sortie — UC-09 | Vérifié sous Linux (e2e `phases.spec.ts`) |
-| Rôles de projet (pilote d’étape, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | `STATUS.md` : « vérifié (Linux), rôles de projet compris » ; e2e `phase-roles.spec.ts` et `fin-b1-roles.spec.ts` (attribuer, retirer, relance, droits réduits ; sans capture) ; aucun droit attaché aux rôles |
+| Rôles de projet (pilote d’étape, décideur de jalon), information seulement — UC-09 (chantier R, lot R7) | `STATUS.md` : « vérifié (Linux), rôles de projet compris » ; e2e `phase-roles.spec.ts` et `fin-b1-roles.spec.ts` (attribuer, retirer, relance ; sans capture) ; aucun droit attaché aux rôles |
 | Éléments attendus, prérequis des jalons, exception justifiée et clôture réglés au Studio — UC-09, UC-12 (chantier STU, tranche stu-T1) | Sur la branche du chantier STU, non intégré : essai e2e `stu-jalons.spec.ts` (Linux) ; non essayé par une personne ni sous Windows |
 | Durée indicative d’une étape et date de jalon suggérée — UC-09 | Vérifié sous Linux (e2e `milestone-suggestion.spec.ts`) |
 | Décision de jalon : validé, avec réserves, refusé, exception justifiée — UC-20 | Vérifié sous Linux (e2e `phases.spec.ts`) |
@@ -14,7 +14,7 @@ Cas d’usage : UC-09, UC-12, UC-19, UC-20, UC-22. [Retour au sommaire](README.m
 | Règles de la méthode « Si… alors… » (obligatoire, facultatif, ajouté, retiré ; obligation née après coup au prochain point) — UC-10, UC-20, UC-22 (Studio, lot SM-22) | Vérifié sous Linux (essais `sm22-*`, e2e `sm22-regles.spec.ts`) ; non essayé par une personne ni sous Windows |
 | Points de validation d’une étape, à deux niveaux (« Pour information », « Obligatoire »), exception justifiée réglée point par point, couleur de l’étape nommée — UC-20, UC-09 (Studio, lot SM-14) | Vérifié sous Linux (essais `sm14-*`, e2e `sm14-points.spec.ts`) ; non essayé par une personne ni sous Windows |
 | Demandes de changement, références, comparaison — UC-19 | Vérifié sous Linux (e2e `baselines.spec.ts`) |
-| Coût prévu dans les références — UC-19 (chantier R, lot R5) | `STATUS.md` : « vérifié (Linux), coût dans les références compris » (e2e `baselines-cost.spec.ts`, `fin-b1-cout-references.spec.ts`) ; capturé seulement si le module Finances est configuré, jamais inventé ; masqué sans droit de lecture des finances |
+| Coût prévu dans les références — UC-19 (chantier R, lot R5) | `STATUS.md` : « vérifié (Linux), coût dans les références compris » (e2e `baselines-cost.spec.ts`, `fin-b1-cout-references.spec.ts`) ; capturé seulement si le module Finances est configuré, jamais inventé  |
 | Clôture, archivage, réouverture — UC-22 | Vérifié sous Linux (e2e `phases.spec.ts`, `fin-b1-archivage.spec.ts`) |
 
 Les exemples de ce chapitre utilisent la **Méthode par phases** fournie (Cadrage → Réalisation → Clôture). Ses étapes,
@@ -75,26 +75,14 @@ de projet », « Sponsor »). Chaque étape peut désigner un **Rôle pilote** e
 projet, rubrique **Étapes et jalons**, attribuez une personne à chaque rôle (**Personne du rôle …**, **Enregistrer**) :
 l’étape rappelle alors le décideur attendu du jalon et le pilote. L’attribution est inscrite à l’historique.
 Le panneau d’une étape, sous **Décideurs attendus**, désigne aussi le **Rôle décideur du point « … »** de chaque point de validation
-et, sur la dernière étape, le **Rôle décideur du jalon de clôture**. En espace d’équipe, l’écart entre l’auteur d’une décision et le
-décideur attendu se compare par compte, jamais par le nom : un compte homonyme est tracé, le compte attribué renommé ne l’est pas. Une
-personne attribuée sans compte se compare par son nom ; si le nom de l’auteur diffère, l’écart porte la mention « personne sans compte ».
-En mode individuel, y compris après un retour au mode individuel, la comparaison reste celle des noms (mandat D-288, tranche J1).
+et, sur la dernière étape, le **Rôle décideur du jalon de clôture**. L’écart entre l’auteur d’une décision et le décideur attendu se compare par le nom (mandat D-288, tranche J1).
 
 Ces rôles **ne donnent ni ne retirent aucun droit** : ce sont des informations. Pour un jalon à approbation réservée seulement, le rôle
-décideur restreint en plus qui peut valider (ci-dessous), sans donner aucun droit. Les droits relèvent des comptes et rôles d’espace ([chapitre 13](13-comptes-equipe.md)). En espace d’équipe, l’attribution est une
-écriture sur le projet : le responsable de projet peut attribuer les rôles de son projet (depuis `4a75ee7`), comme un administrateur.
+décideur restreint en plus qui peut valider (ci-dessous).
 
-**Approbation réservée** (mandat D-288, tranche J3) : si la méthode réserve un jalon au rôle décideur, en espace d’équipe seul le compte
-de la personne qui tient ce rôle, ou d’un délégataire prévu par la méthode (motif obligatoire, tracé « par délégation »), valide ou
-passe par exception justifiée ; les autres comptes qui ont le droit de décider ne peuvent que refuser, l’écran dit pourquoi, et un rôle
-non nommé ou sans compte bloque la validation (« Nommez le décideur… », « Associez un compte… »). Aucun compte ne remplace un décideur
-non nommé, l’administrateur compris. Sur un poste seul, la personne du poste décide, et l’historique le dit.
-
-En espace d’équipe, un compte **ne peut pas se nommer lui-même** à un rôle qui décide, ou décide par délégation, un jalon à
-approbation réservée : l’écran répond « Vous ne pouvez pas vous attribuer le rôle « … » », et un autre compte autorisé à attribuer les
-rôles du projet doit le nommer. Se retirer d’un tel rôle reste possible. Si une personne tient un rôle qu’elle s’était attribué
-elle-même avant que le jalon soit réservé (autre version de la méthode), sa décision le dit à l’historique (« rôle « … » que … s’était
-attribué le … »).
+**Approbation réservée** (mandat D-288, tranche J3) : si la méthode réserve un jalon au rôle décideur, seule la personne qui tient ce rôle, ou un délégataire prévu par la méthode
+(motif obligatoire, tracé « par délégation »), valide ou passe par exception justifiée ; un rôle non nommé bloque la validation
+(« Nommez le décideur… »). Sur un poste seul, la personne du poste décide, et l’historique le dit.
 
 Dans **Rôles du projet**, la colonne **Dans la méthode** dit ce que chaque rôle pilote et décide : le jalon de fin d’une étape,
 les points de validation et la clôture, suivis de « (approbation réservée) » quand la méthode lui réserve l’approbation (mandat
@@ -112,8 +100,7 @@ chacune précédée de son état (en vigueur, à venir, passée, retirée, sans 
 l’effacer. Si une autre personne prend le rôle, ou si le rôle est vidé, l’absence reste listée « sans effet » et revaut si la même
 personne reprend le rôle. Une absence déjà déclarée aux mêmes dates est refusée : pour mettre à jour ses délégataires, retirez-la puis
 déclarez-la de nouveau. Une date manquante ou invalide, ou un début après la fin, sont refusés, et la fenêtre reste ouverte ; un rôle non
-attribué n’a pas de bouton **Absence du titulaire…**. En espace d’équipe, le compte qui tient un rôle délégataire ne déclare pas
-lui-même l’absence du titulaire. L’historique dit « Rôle « Responsable du budget » : absence de Marie Martin du 10/12 au 20/12 », puis
+attribué n’a pas de bouton **Absence du titulaire…**. L’historique dit « Rôle « Responsable du budget » : absence de Marie Martin du 10/12 au 20/12 », puis
 « … retirée ». Pendant l’absence, la note d’un jalon réservé à ce rôle dit qui peut décider à la place du titulaire, et la décision prise
 ce jour-là le rappelle à l’historique (« pendant l’absence de … ») ; la règle de décision ne change pas.
 
@@ -164,8 +151,7 @@ Si un enregistrement échoue, la fenêtre s’arrête et dit ce qui n’a pas ab
 lien) continue sans rien créer en double ; fermer la fenêtre ou changer d’onglet ne perd pas ce déroulé (« Suivre ces
 réserves… » le rouvre), seule une relance de l’application le perd. **Annuler** met les réserves et les actions créées à la
 corbeille et retire leurs liens ; si la réserve ou son action a été modifiée depuis, les deux sont gardées, avec leur lien (la
-fenêtre le dit). Il faut le droit de créer des éléments et des
-liens ; « Annuler » demande aussi celui de les supprimer.
+fenêtre le dit). 
 
 L’historique des décisions dit ensuite **Réserves suivies : RS-1 (ouverte), RS-2 (levée)** et offre **Suivre ces réserves…**
 tant qu’une ligne n’est pas suivie (une ligne déjà suivie est dite « déjà suivie » et ne se recrée pas). Une décision ancienne
@@ -180,11 +166,11 @@ ouvre son historique (**Étapes et jalons**, ou **Fiche projet** pour la clôtur
 **Méthodes fournies** (D-294). La **Méthode par phases** fournie avec Project OS porte un type **Réserve** depuis sa version
 1.4.0 : un projet neuf l’a d’office. Les méthodes prêtes à l’emploi le portent dans leurs versions 2.3.0 (Étapes contrôlées,
 Management de projet, Scrum, Kanban, Cycle en V, Services et changements) et 1.3.0 (Agile itératif, Agile à échéance fixe,
-Équipes d’équipes agiles, Hybride) : l’administrateur les ajoute à l’espace par **Méthodes prêtes à l’emploi…**, jamais
+Équipes d’équipes agiles, Hybride) : vous les ajoutez à l’espace par **Méthodes prêtes à l’emploi…**, jamais
 d’office. Un projet existant garde sa version : s’il est en cours, l’avis le dit, avec le geste, par exemple « La version 1.4.0 de cette méthode a
 un type « Réserve » : changez de version depuis la rubrique « Fiche projet », section « Version de la méthode », bouton
 « Examiner la migration vers 1.4.0 », pour suivre vos réserves. » Si la version n’est pas encore dans l’espace, l’avis dit que
-l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ». Avec ce type, la rubrique **Recette** apparaît (réserves
+vous pouvez l’ajouter depuis « Méthodes prêtes à l’emploi… ». Avec ce type, la rubrique **Recette** apparaît (réserves
 et réserves des décisions de jalon ; ni campagnes ni matrice), **Réserve** s’ajoute à « Créer un autre type d’élément », et une
 réserve **Bloquante** compte dans les blocages du tableau de bord, des rapports et du portefeuille. Une réserve ne compte pas
 dans l’**avancement** (tableau de bord, portefeuille, points d’avancement, documents) : l’action qui la lève y compte déjà
@@ -237,7 +223,7 @@ qu’un document obligatoire le demande. Une méthode qui n’a aucun point gard
 
 À la clôture, si la méthode désigne un **décideur attendu** pour la clôture, il est indiqué dans le panneau de clôture ; une clôture
 décidée par une autre personne est acceptée et la ligne de l’historique le dit, sauf si la méthode réserve l’approbation de la clôture
-au rôle (voir « Approbation réservée » plus haut) : le bouton reste alors grisé, avec la raison, pour les autres comptes.
+au rôle (voir « Approbation réservée » plus haut) : le bouton reste alors grisé, avec la raison.
 
 ## Documents attendus
 
@@ -251,8 +237,7 @@ où il est contrôlé et s’il est fourni. **Créer ce document** crée l’él
 projet. Un document obligatoire est contrôlé au point de validation qui le demande, sinon à la sortie de l’étape, et à la clôture
 pour un document de la fin du projet : le passage est refusé tant qu’il manque, sauf **exception justifiée** si le point la permet
 (motif obligatoire, gardé dans l’historique). Une étape qui n’a aucun point de validation ne fait qu’un **rappel**, sans rien
-empêcher. Un compte qui ne lit pas tous les éléments ne voit que le nombre des éléments qu’il lit, avec la phrase « Vérification
-incomplète… ».
+empêcher. 
 
 **Preuve exigée au jalon** (mandat D-288, lot 2). L’auteur de la méthode peut exiger, document par document, plus qu’un statut
 « fait » : une **pièce** (au moins un fichier déposé), une **version identifiée** (une version validée, sans version plus récente à
@@ -261,8 +246,7 @@ ou reçus et inscrits) sur la version courante ou sur la version validée. La li
 (« aucun fichier déposé », « visa de … manquant sur la version 2, visé en version 1 seulement », « rôle « Sponsor » non attribué »…) et
 où le fournir ; le prérequis du jalon dit la même chose. Un visa reste attaché à la version visée : après une version 2, une méthode qui
 exige le visa de la version courante attend que la version 2 soit validée et visée. La décision cite le document qui a fait preuve ; une
-ligne « Preuve » de l’historique, lue avec le module Documents, garde sa version (« « PV de recette » version 2 »). Un compte qui ne
-lit pas le module Documents voit que la preuve manque, sans rien des pièces (« pièce non vérifiable avec vos droits… ») ; le texte
+ligne « Preuve » de l’historique, lue avec le module Documents, garde sa version (« « PV de recette » version 2 »). Le texte
 gardé avec une décision ne dit que la preuve exigée. Sans ce réglage, rien ne change ; une version de méthode déjà publiée et les
 projets qui la suivent ne changent pas.
 
@@ -280,7 +264,7 @@ nouveau ») et la comparaison des versions dit « visa avec réserves : accepté
 aussi combien de sections restent « à rédiger » dans la version qui fait preuve, sinon dans la version courante (« 11 sections à
 rédiger dans la version 2 (pour information : le jalon n’en dépend pas) »). L’encart **Visas** le dit près de la version à viser et
 sur chaque circuit (« 13 sections à rédiger dans la version 1 — le visa reste possible »). Ce nombre ne bloque rien. Il n’est dit
-que pour une version Word (.docx) intacte que le compte lit : si la lecture est refusée, si le fichier a été altéré ou n’est pas un
+que pour une version Word (.docx) intacte : si le fichier a été altéré ou n’est pas un
 DOCX, rien n’est dit (jamais « 0 »). Rien n’est dit non plus quand une section « à rédiger » peut se trouver dans un paragraphe que
 Project OS ne lit qu’en aperçu (paragraphe stylé, centré, en retrait ou en liste, fréquent dans un modèle Word importé) : un nombre
 trop bas serait trompeur. Le nombre s’affiche après l’état de la preuve, sans le retarder. Rien n’est lu de plus pour un document en
@@ -302,8 +286,7 @@ et si elle est tenue. **Planifier cette réunion** crée la réunion (avec la da
 être planifiée de nouveau. Rien n’est créé d’office à la création du projet. Une réunion obligatoire est contrôlée au point de
 validation qui la demande, sinon à la sortie de l’étape, et à la clôture pour une réunion de la fin du projet : le passage est refusé
 tant qu’elle n’est pas tenue, sauf **exception justifiée** si le point la permet (motif obligatoire, gardé dans l’historique). La
-vérification se lit à côté de celle des documents : « Réunions obligatoires tenues ». Un compte qui ne lit pas toutes les réunions ne
-voit que le nombre de celles qu’il lit, avec la phrase « Vérification incomplète… ».
+vérification se lit à côté de celle des documents : « Réunions obligatoires tenues ». 
 
 Au Studio, le panneau de l’étape permet d’**ajouter**, de nommer et de **retirer** des réunions, de choisir leur obligation, leur type, leurs
 rôles et le point qui les demande ; la fin du projet a sa propre liste, dans le panneau de la dernière étape. La case **Contrôler les présences
@@ -348,10 +331,7 @@ Quelques précisions de lecture :
   référence ne se modifie jamais. Une référence de simple constat est permise à tout moment, sans demande de changement :
   Marc peut en prendre une sur le projet Alpha avant les congés, puis une autre à son retour. Les suivantes peuvent
   s’appuyer sur une **demande de changement approuvée** : la référence garde alors le lien avec cette demande.
-- Quand votre compte n’a pas le droit d’une action de pilotage (décider un jalon, clôturer le projet, prendre une
-  référence…), le bouton n’apparaît pas et une note le dit. Décider un jalon, clôturer le projet et prendre une référence
-  demandent aussi de voir **tous les éléments du projet** : un compte qui n’en voit qu’une partie est refusé, même avec le droit,
-  et le message le dit.
+
 - Onglet **Changements**, **+ Demande de changement** : titre et justification. Après **Instruire**,
   **Approuver** exige au moins un impact (délai, coût ou périmètre) et un commentaire.
 - La rubrique **Références** compare l’état actuel à une référence : écarts de dates en **jours de travail de l’équipe**
@@ -384,8 +364,7 @@ propres états « réussi » et « en échec ».
   chaque campagne qui exécute son cas de test ; le total du projet la compte une seule fois.
 - **Préparer une campagne** crée une exécution par cas de test coché ; un cas de test qui a déjà une exécution dans la
   campagne n’en reçoit pas une seconde (la page le dit ; pour le rejouer, créez l’exécution vous-même). **Annuler** met
-  les exécutions créées à la corbeille, sauf celles déjà modifiées (la page le dit). Ces boutons n’apparaissent qu’avec le
-  droit de créer (Préparer) et de supprimer (Annuler) des éléments du projet.
+  les exécutions créées à la corbeille, sauf celles déjà modifiées (la page le dit). 
 - **Réserves** : ouvertes, bloquantes et levées, avec la personne qui les a saisies et leur origine (réunion ou campagne).
   Une réserve se **lève dans sa fiche**, par une personne : l’onglet n’a pas de bouton pour le faire. Les réserves écrites
   dans une décision de jalon « validé avec réserves » sont citées telles quelles, avec les réserves déjà suivies, leur état et
@@ -394,8 +373,7 @@ propres états « réussi » et « en échec ».
 - **Exécutions en échec** : chaque exécution en échec, son cas de test, sa campagne et les réserves déjà reliées.
   **Ouvrir une réserve** crée une réserve à l’état initial de ses statuts, reliée à l’exécution et, si la méthode relie
   une réserve à sa campagne, à cette campagne (sinon la page le dit). La rendre bloquante ou la lever se fait dans sa
-  fiche. Le bouton n’apparaît qu’avec le droit de créer des éléments et des liens, sur un projet qui n’est ni clôturé ni
-  archivé.
+  fiche. Le bouton n’apparaît pas sur un projet clôturé ou archivé.
 - **Matrice de traçabilité** : une ligne par exigence, ses cas de test, le dernier résultat (celui de la campagne la plus
   récente, sinon l’état du cas de test), les anomalies ouvertes, les actions et les réserves reliées (à l’exigence, à un cas de test ou à l’une de ses
   exécutions). La campagne la plus
@@ -414,20 +392,16 @@ propres états « réussi » et « en échec ».
   pour le modèle proposé dont les correspondances sont lues, et la fenêtre le dit ; déclarez le rôle « réserves » pour la
   rétablir. Si vous choisissez vous-même le modèle, ou si la lecture du modèle est refusée, les autres listes ne sont pas
   limitées et la fenêtre le dit. Si la méthode relie une anomalie au cas de test, elle figure dans le procès-verbal de
-  chaque campagne qui exécute ce cas de test. Le bouton n’apparaît
-  qu’avec le droit de générer un document, sur un projet qui n’est ni clôturé ni archivé. Limites : après la version 2 du
+  chaque campagne qui exécute ce cas de test. Le bouton n’apparaît pas sur un projet clôturé ou archivé. Limites : après la version 2 du
   modèle, générez un nouveau procès-verbal ; un modèle déjà ajouté en version 1 reste en version 1, sans liste des
-  réserves (sa fiche signale la version 2) : ajoutez de nouveau le procès-verbal générique depuis la bibliothèque. Un poste
-  d’une version plus ancienne qui régénère ou compare ce document élargit la liste ; un compte qui ne lit pas toutes les
-  exécutions du projet, ni toutes les réserves, ne génère pas le procès-verbal.
+  réserves (sa fiche signale la version 2) : ajoutez de nouveau le procès-verbal générique depuis la bibliothèque. 
   Si la campagne a une **réserve bloquante** ouverte, **Procès-verbal** n’ouvre pas la fenêtre : un avis nomme les
   réserves et propose **Procès-verbal de refus ou d’ajournement** (la décision reste à écrire par vous) ; levez la réserve
   dans sa fiche pour générer un procès-verbal favorable. Une réserve reliée à la campagne seulement par un lien (méthode
   qui ne relie pas une réserve à sa campagne) compte aussi : le tableau des campagnes l’indique à côté de « Réserves
-  ouvertes » (« + 1 reliée par lien, dont 1 bloquante »). Si votre compte ne lit pas les liens du projet, une phrase sous
-  le tableau dit que ces réserves ne sont pas comptées.
+  ouvertes » (« + 1 reliée par lien, dont 1 bloquante »). 
 
-Sur une copie partielle, les compteurs ne portent que sur les éléments visibles, et la page le dit. Le logiciel n’écrit
+Le logiciel n’écrit
 jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un procès-verbal.
 
 ### Impacts, report et dates réelles
@@ -442,19 +416,15 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   catégorie « terminé » ; refusées et annulées ne comptent pas. Un impact vide est dit **non chiffré** et nommé ; un
   impact négatif (économie, gain de délai) est montré à part et n’est jamais reporté. Sans réglage, la page dit
   « Impacts non réglés pour cette méthode » et liste quand même les demandes.
-- **Éléments concernés** : dans la même page, choisissez un élément du projet et **Lier** ; **Délier** le retire. Les
-  boutons n’apparaissent que si vous avez le droit de créer et de retirer des liens.
+- **Éléments concernés** : dans la même page, choisissez un élément du projet et **Lier** ; **Délier** le retire. 
 - L’approbation reste la transition **Approuver** de la demande : cette page ne la fait jamais.
 - **Dates réelles de fin** : pour chaque élément terminé, la date de son dernier passage à un statut « terminé » par
   un changement de statut fait par une personne, lue dans l’historique, à côté de l’échéance prévue à la **dernière
   référence** et de l’échéance actuelle, avec les écarts en jours de travail. Un statut changé par le passage du projet
   à une autre version de méthode (ou par son retour arrière) ne compte pas comme une fin. Un élément marqué terminé en
-  retard montre la date du marquage ; un élément créé déjà terminé (import) montre « date réelle inconnue ». Sans le
-  droit de lire l’historique, la colonne n’est pas affichée ; si ce droit dépend des éléments, la page le dit et ne
-  l’affiche pas non plus, par prudence.
+  retard montre la date du marquage ; un élément créé déjà terminé (import) montre « date réelle inconnue ».
 - **Limite d’ordre** : « dernier » passage = l’heure la plus tardive inscrite dans l’historique, celle de l’ordinateur où
-  le statut a été changé (une modification venue d’un autre poste garde son heure d’origine). Si les horloges de deux
-  postes diffèrent, l’ordre suit ces heures.
+  le statut a été changé.
 - **Comparer deux options** (situation 21) : quand une demande urgente laisse plusieurs choix, décrivez chaque option comme
   une demande de changement (par exemple A « Décaler la recette de deux semaines », impact sur le délai 10, liée à la
   recette ; B « Renfort externe », impact sur le coût 8 000). Dans la section **Comparer deux options** de la même page,
@@ -481,8 +451,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   Limite : une méthode dont la matrice RACI est déjà réglée garde ses lignes ; l’exemple recommandé n’y ajoute pas les
   demandes de changement.
 - Limites de la comparaison : tant que l’une n’est pas rejetée, les deux options en attente comptent toutes deux dans le
-  cumul « En attente » ; la demande d’origine n’est reliée à aucune option (décrivez-la dans leur justification). Si votre compte ne lit pas les éléments concernés, les options ne sont pas comparées et la page le dit ; si
-  la matrice RACI ne couvre pas les demandes de changement, la page dit que personne n’est désigné pour approuver.
+  cumul « En attente » ; la demande d’origine n’est reliée à aucune option (décrivez-la dans leur justification). Si la matrice RACI ne couvre pas les demandes de changement, la page dit que personne n’est désigné pour approuver.
 - **Report au planning** : section **Report au planning** de la même page. Pour une demande **approuvée** dont l’impact
   sur le délai est un nombre entier positif, **Aperçu du report** montre, sans rien écrire, chaque élément concerné
   (non terminé, non annulé, daté) repoussé de ce nombre de **jours de travail** de sa personne en charge (sinon de
@@ -493,12 +462,8 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   décimal ou vide ne bouge rien, et la page le dit. Les jalons d’étape ne bougent pas. L’état de la demande et les
   références ne changent pas (une nouvelle référence reste **Prendre une référence**).
 - Limites du report : au plus **200 éléments repoussés** sur le total d’un report (au-delà, rien n’est écrit) ; des
-  dépendances en boucle arrêtent l’aperçu ; un élément changé entre l’aperçu et la confirmation, ou refusé par vos
-  droits, arrête le report (ce qui est déjà écrit reste annulable). La demande garde la trace des éléments repoussés :
-  un second report de la même demande est refusé tant que cette trace existe (**Annuler** la retire si votre compte peut
-  supprimer un lien ; sinon les dates sont remises, la trace est gardée et la page le dit). Deux postes
-  peuvent toutefois reporter la même demande avant de se synchroniser. Le bouton n’apparaît que si vous pouvez modifier
-  les éléments et créer des liens dans le projet.
+  dépendances en boucle arrêtent l’aperçu ; un élément changé entre l’aperçu et la confirmation, ou refusé, arrête le report (ce qui est déjà écrit reste annulable). La demande garde la trace des éléments repoussés :
+  un second report de la même demande est refusé tant que cette trace existe (**Annuler** la retire).
 - **Report au budget** : section **Report au budget** de la même page. Pour une demande **approuvée** dont l’impact sur
   le coût est positif, **Aperçu du report au budget** montre, sans rien écrire ni lire le budget, une **ligne budgétaire
   nouvelle** : titre « Changement <référence> : <titre de la demande> », **montant prévu = impact**, aucun autre montant
@@ -509,9 +474,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   jamais reportée en ligne nouvelle : son effet se choisit à part (voir « Effet d’une économie approuvée ») ; un impact nul est
   montré, jamais reporté. **Annuler** met la ligne à la corbeille (restaurable ; l’historique garde tout)
   et retire la trace ; une ligne modifiée depuis le report est gardée, et la page le dit. Un second report de la même
-  demande est refusé tant que la trace existe ; sans le droit de retirer un lien, **Annuler** met la ligne à la
-  corbeille, garde la trace et le dit. Le bouton n’apparaît que si vous pouvez créer des éléments et des liens dans le
-  projet ; si le budget de la méthode ne suit pas le prévu, la page dit « Le budget de la méthode ne suit pas le prévu :
+  demande est refusé tant que la trace existe. Si le budget de la méthode ne suit pas le prévu, la page dit « Le budget de la méthode ne suit pas le prévu :
   rien à reporter. ».
 - **Devise** : les montants des impacts sur le coût sont maintenant affichés dans la **devise du budget** de la méthode
   (« € » si le budget n’en règle pas).
@@ -523,15 +486,12 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   l’ouverture de l’aperçu, rien n’est écrit : « La fiche du projet a changé : rouvrez l’aperçu. ».
 - **Quand seule la ligne est créée** : si le budget de la méthode n’a pas de champ d’enveloppe (« Pas d’enveloppe dans
   la méthode : seule la ligne est créée. ») ; si l’enveloppe du projet n’est pas saisie (« Enveloppe non saisie : rien
-  à relever. » : elle n’est jamais comptée comme 0) ; si votre compte ne peut pas modifier la fiche du projet
-  (« L’enveloppe n’est pas relevée : votre compte ne peut pas modifier la fiche du projet. »).
+  à relever. » : elle n’est jamais comptée comme 0).
 - **Annuler le report et l’enveloppe** : le même **Annuler** met la ligne à la corbeille, retire la trace et remet
   l’enveloppe à sa valeur d’avant, **seulement si** elle vaut encore la valeur relevée ; si quelqu’un l’a changée depuis,
-  elle n’est pas touchée (« L’enveloppe a changé depuis le report : elle n’est pas remise. ») ; sans le droit de
-  modifier le projet : « Enveloppe gardée : votre compte ne peut pas modifier le projet. ». Une ligne gardée (changée
-  depuis le report, ou sans le droit de supprimer) garde aussi l’enveloppe relevée.
-- **Limite** : si deux postes reportent la même demande avant de s’être synchronisés, chacun relève l’enveloppe ; la
-  seconde hausse se voit à la synchronisation et se corrige à la main sur la fiche du projet.
+  elle n’est pas touchée (« L’enveloppe a changé depuis le report : elle n’est pas remise. ») ). Une ligne gardée (changée
+  depuis le report) garde aussi l’enveloppe relevée.
+
 - **Effet d’une économie approuvée** (décision du propriétaire, D-290 : au choix de la personne) : sur la rangée d’une économie
   approuvée, la phrase « Impact sur le coût négatif (économie) : montré, jamais reporté. » reste, et **Choisir l’effet** ouvre un panneau
   à trois choix. **Constater plus tard** est coché par défaut : rien n’est écrit (« Rien n’est écrit : l’économie reste à constater plus
@@ -542,15 +502,12 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   au prévu » que la rubrique **Budget** montrera ; la répartition n’est pas changée. **Réaffecter** baisse le prévu d’une ligne qui couvre
   l’économie et monte d’autant une autre ligne existante ; l’enveloppe et le prévu total ne changent pas. L’aperçu dit chaque montant avant
   toute écriture ; seul **Confirmer l’effet** écrit. Aucun montant ne devient négatif : **Libérer** n’est pas offert sans enveloppe dans
-  la méthode, avec une enveloppe non saisie, sans le droit de modifier la fiche du projet, ou avec une enveloppe inférieure à l’économie,
+  la méthode, avec une enveloppe non saisie, ou avec une enveloppe inférieure à l’économie,
   et la page dit pourquoi ; un prévu ne baisse que s’il couvre l’économie. La demande garde une trace de chaque écriture : si une écriture
   échoue en cours, la page dit ce qui a été écrit et la décision le montre ; un second effet est refusé tant qu’une trace existe (« Effet
   déjà posé (…) »), et la même trace refuse le report au budget de cette demande. **Annuler**, aussitôt après le geste, remet ce qui a été
   écrit, retire les traces et remet l’enveloppe si elle n’a pas changé depuis ; une ligne modifiée depuis l’effet est gardée, avec ses
-  traces et l’enveloppe, et la page le dit. Si la fiche du projet a changé entre l’aperçu et la confirmation, rien n’est écrit. Le bouton
-  n’apparaît que si vous pouvez modifier les éléments et créer des liens dans le projet ; sinon la page dit pourquoi, et l’économie reste à
-  constater plus tard. Limite : après une relance, l’effet ne s’annule plus depuis cette page ; deux postes peuvent poser un effet sur la
-  même économie avant de se synchroniser.
+  traces et l’enveloppe, et la page le dit. Si la fiche du projet a changé entre l’aperçu et la confirmation, rien n’est écrit. Limite : après une relance, l’effet ne s’annule plus depuis cette page.
 
 ## Clôturer, archiver, rouvrir
 

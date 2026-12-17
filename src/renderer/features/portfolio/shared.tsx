@@ -64,9 +64,10 @@ function EndCell({ end, currentProjectId, onItem }: { end: DependencyEnd; curren
         type="button"
         className="link-button"
         onClick={() => (here && onItem ? onItem(end.itemId) : open(end.projectId, 'tab:dependencies'))}
-        aria-label={here ? `Ouvrir ${end.ref} ${end.title}` : `Ouvrir le projet ${end.projectName} sur ses dépendances (${end.ref} ${end.title})`}
       >
+        {/* Nom lu = texte visible d'abord (WCAG 2.5.3, D-380), puis ce que fait le bouton. */}
         <strong>{end.ref}</strong> {end.title}
+        <span className="sr-only">{here ? ' : ouvrir la fiche' : ` : ouvrir le projet ${end.projectName} sur ses dépendances`}</span>
       </button>
       {end.deleted && <span className="portfolio-flag portfolio-flag-danger">supprimé</span>}
       <div className="muted small">

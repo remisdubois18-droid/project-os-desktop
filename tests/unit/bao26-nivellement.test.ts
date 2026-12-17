@@ -463,6 +463,5 @@ describe('guide', () => {
     expect(section).not.toContain('le lissage se lit et ne s’applique pas');
     expect(section).toContain(LEVEL_GUIDE_LOOPS);
     expect(section).toContain('état de la catégorie « en cours »');
-    expect(section).toContain('Votre compte ne peut modifier que certains éléments de ce projet : le lissage ne propose rien.');
   });
 });

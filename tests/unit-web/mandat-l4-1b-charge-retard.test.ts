@@ -229,8 +229,8 @@ describe('mandat-l4-1b — guide 06', () => {
     // Suites-v2 : la marque vient de la charge du projet ; la phrase sur la charge partagée « non permise » est retirée.
     expect(guide).toContain('l’onglet ne lit jamais la charge partagée du portefeuille');
     expect(guide).not.toContain('la charge partagée du portefeuille n’est pas permise à votre compte');
-    // Suites-v2 (EXT-D4) : montants du rapprochement figé au PDF en mode individuel seulement.
-    expect(guide).toContain('Sur ce poste en mode individuel, le PDF du dossier imprime aussi le rapprochement figé, avec ses montants');
+    // Suites-v2 (EXT-D4) : montants du rapprochement figé au PDF (application locale, D-313 : plus de mode équipe).
+    expect(guide).toContain('Le PDF du dossier imprime aussi le rapprochement figé, avec ses montants');
     expect(guide).not.toContain('le PDF n’imprime que cette mention');
   });
 });

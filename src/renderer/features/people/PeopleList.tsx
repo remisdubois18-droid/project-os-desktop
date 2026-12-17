@@ -150,8 +150,8 @@ function PersonRow({
               Renommer
             </Button>
             {!p.me && (
-              <Button size="sm" disabled={busy} onClick={() => void run(() => call('people.setMe', { id: p.id }), `« ${p.name} » est marquée « moi »`)} aria-label={`Marquer ${p.name} comme moi`}>
-                C’est moi
+              <Button size="sm" disabled={busy} onClick={() => void run(() => call('people.setMe', { id: p.id }), `« ${p.name} » est marquée « moi »`)}>
+                C’est moi<span className="sr-only"> : {p.name}</span>
               </Button>
             )}
             {canRemove && (
