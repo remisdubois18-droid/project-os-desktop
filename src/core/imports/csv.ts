@@ -3,6 +3,7 @@
  * et retours à la ligne dans les champs), fins de ligne Windows, Unix ou Mac, lignes vides ignorées et comptées.
  * Chaque enregistrement garde le numéro de sa première ligne physique, pour des erreurs localisables.
  */
+import type { PlanningTaskLinks } from './planning-links';
 import { plural } from '../domain/text';
 import type { ImportDelimiter } from '../contracts/api/imports';
 import { PosError } from '../contracts/errors';
@@ -303,6 +304,11 @@ export interface CsvTable {
   issues: CsvIssue[];
   /** Lecture arrêtée à la borne `maxRecords` alors que du texte restait (EC-58) : le tableau est incomplet. */
   truncated?: true;
+  /**
+   * D-411 (DATA-N08) : table des tâches d'un planning (XML de projet, MPX, `.mpp`) : identifiant et prédécesseurs de chaque
+   * ligne, dans l'ordre de `rows` ; absent pour tout autre tableau. Lu par l'import quand `keepLinks` est vrai.
+   */
+  planningLinks?: PlanningTaskLinks[];
 }
 
 /**

@@ -3,8 +3,8 @@
  */
 import { readFileSync, statSync } from 'node:fs';
 import { basename, extname } from 'node:path';
-import type { ImportDelimiter, ImportPreview, ImportSettings, ImportSource, ImportTarget } from '../../../core/contracts/api/imports';
-import { IMPORT_APPLY_LIMITS, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
+import type { ImportDelimiter, ImportLinksSummary, ImportPreview, ImportSettings, ImportSource, ImportTarget } from '../../../core/contracts/api/imports';
+import { IMPORT_APPLY_LIMITS, IMPORT_LINK_DETAILS_MAX, IMPORT_MAX_BYTES, IMPORT_MAX_LINKS, IMPORT_MAX_ROWS, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -13,6 +13,8 @@ import { ZipReader } from '../../util/zip';
 import { checksumOf, sha256 } from '../../util/hash';
 import { icsTable } from '../../../core/imports/ics';
 import { isMpx, parseMpx, PLANNING_LIMITS } from '../../../core/imports/mpx';
+import { mpxTaskLinks, planImportLinks } from '../../../core/imports/planning-links';
+import { type ImportLinksParams, pushDetail, writeImportLinks } from './links';
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
 import { readAccess } from './access';
 import { readOdb } from './odb';
@@ -219,7 +221,9 @@ export abstract class ImportSources extends ImportServiceBase {
     if (format === 'mpx') {
       const project = parseMpx(text, limits);
       table = sheet === 'Ressources' ? project.resources.table : project.tasks.table;
-      table = { ...table, issues: project.issues };
+      // D-411 : identifiants et prédécesseurs des tâches (champs 90 et 70), à côté de la colonne de texte.
+      const planningLinks = sheet === 'Ressources' ? undefined : mpxTaskLinks(project.tasks);
+      table = { ...table, issues: project.issues, ...(planningLinks ? { planningLinks } : {}) };
       if (table.headers.length === 0) problems.push(project.issues[0]?.message ?? 'Aucune table lisible dans ce fichier MPX.');
     } else {
       const project = parseMspdi(text, limits);
@@ -405,8 +409,12 @@ export abstract class ImportSources extends ImportServiceBase {
     // autre (chaque tour ajoute au moins une erreur : il finit). Relance 2 : les avertissements du noyau sont ceux du dernier
     // tour (ceux du tour précédent sont retirés, par identité ; une ligne refusée à un tour suivant n'en garde aucun).
     const simulated = new Map<number, ReadonlyArray<PlannedRow['warningDetails'][number]>>();
+    // D-411 (`keepLinks`) : liens entre tâches, rejoués par le noyau avec les lignes ; bilan du dernier tour.
+    const wantsLinks = settings.keepLinks === true && !loaded.refused && table.planningLinks !== undefined;
+    let linksSummary: ImportLinksSummary | undefined;
     while (problems.length === 0) {
-      const simulation = this.simulate(context, p.target, plan.rows);
+      const simulation = this.simulate(context, p.target, plan.rows, wantsLinks ? this.linksOf(plan.rows, table) : undefined);
+      linksSummary = simulation.links;
       if (simulation.projectError) problems.push(simulation.projectError);
       for (const row of plan.rows) {
         const r = simulation.rows.get(row.index);
@@ -432,6 +440,10 @@ export abstract class ImportSources extends ImportServiceBase {
       if (!assignHierarchy(plan.rows, table, settings)) break;
     }
 
+    // D-411 : liens prévus d'après l'état final des lignes (ceux que l'exécution créera) ; sans simulation (problème bloquant), le bilan
+    // est celui du calcul seul.
+    const links = wantsLinks ? this.linksOf(plan.rows, table) : undefined;
+    if (links && !linksSummary) linksSummary = { created: links.create.length, existing: 0, ignored: links.ignored, adjusted: links.create.filter((c) => c.adjusted).length, details: [...links.details, ...links.create.flatMap((c) => (c.adjusted ? [c.adjusted] : []))].slice(0, IMPORT_LINK_DETAILS_MAX) };
     const rows = plan.rows.map(toPreviewRow);
     // Nom du projet (tranches SEC-2e, SEC-2f ; décision SEC-9) : rendu au compte qui voit le projet dans sa liste des
     // projets (`listedProject` : même décision que `projects.list`, plus étroite en cas de doute ; une invitation de
@@ -460,22 +472,37 @@ export abstract class ImportSources extends ImportServiceBase {
       decisionsTaken: rows.filter((r) => r.decisionTaken).length,
       problems,
       ...referenceRowsOf(plan.rows),
+      ...(linksSummary ? { links: linksSummary } : {}),
     };
     // Empreinte : l'aperçu tel qu'affiché + l'état des objets du projet (révisions) au moment de l'aperçu ; pour un
     // compte partiel, des seuls objets qu'il lit (SEC-1 : un objet caché modifié ne provoque pas de `CONFLICT`).
     // `decisionsTaken` et `counts` : des lignes de ce plan, donc des seuls objets lus.
     const fingerprint = checksumOf({ preview, target: p.target, revisions: existing.map((i) => [i.id, i.rev]), project: project ? [project.id, project.rev] : null });
-    return { preview: { ...preview, fingerprint }, plan: plan.rows, context, content, settings };
+    return { preview: { ...preview, fingerprint }, plan: plan.rows, context, content, settings, ...(links ? { links } : {}) };
   }
 
-  /** Rejoue les écritures dans une transaction annulée ; un point de reprise isole chaque ligne. */
+  /**
+   * D-411 : liens à créer entre les lignes gardées (calcul pur `planImportLinks`), bornés à `IMPORT_MAX_LINKS` ; au-delà, écartés et comptés.
+   */
+  protected linksOf(rows: PlannedRow[], table: CsvTable): ImportLinksParams {
+    const plan = planImportLinks(rows, table.planningLinks ?? []);
+    const details: string[] = [];
+    for (const d of plan.ignored) pushDetail(details, d);
+    const over = Math.max(0, plan.candidates.length - IMPORT_MAX_LINKS);
+    if (over > 0) pushDetail(details, `Plus de ${fr(IMPORT_MAX_LINKS)} liens dans le fichier : les ${fr(over)} derniers ne sont pas créés.`);
+    return { create: plan.candidates.slice(0, IMPORT_MAX_LINKS), ignored: plan.ignored.length + over, details };
+  }
+
+  /** Rejoue les écritures dans une transaction annulée ; un point de reprise isole chaque ligne. D-411 : puis les liens, s'il y en a. */
   protected simulate(
     context: Analysis['context'],
     target: ImportTarget,
     rows: PlannedRow[],
-  ): { projectError: string | null; rows: Map<number, { errors: string[] } | { warnings: string[] }> } {
+    links?: ImportLinksParams,
+  ): { projectError: string | null; rows: Map<number, { errors: string[] } | { warnings: string[] }>; links?: ImportLinksSummary } {
     const results = new Map<number, { errors: string[] } | { warnings: string[] }>();
     let projectError: string | null = null;
+    let linksSummary: ImportLinksSummary | undefined;
     const batchId = newId();
     try {
       this.asImport(batchId, () => this.s.tx(() => {
@@ -502,12 +529,22 @@ export abstract class ImportSources extends ImportServiceBase {
             results.set(row.index, { errors: errorMessages(e) });
           }
         }
+        if (links) {
+          // Élément de chaque ligne gardée à ce tour : écrite sans erreur, ou inchangée (rapprochée) ; une ligne en erreur n'en a pas.
+          const kept = new Map<number, string>();
+          for (const row of rows) {
+            const r = results.get(row.index);
+            const id = itemOfRow.get(row.index);
+            if (id && ((r && !('errors' in r)) || (row.status === 'unchanged' && row.match))) kept.set(row.index, id);
+          }
+          linksSummary = writeImportLinks(this.s, projectId, links, (i) => kept.get(i) ?? null).summary;
+        }
         throw new RollbackSignal();
       }));
     } catch (e) {
       if (!(e instanceof RollbackSignal)) throw e;
     }
-    return { projectError, rows: results };
+    return { projectError, rows: results, ...(linksSummary ? { links: linksSummary } : {}) };
   }
 
   /** Ligne dont la clé externe ou le libellé de provenance dépasserait le schéma de `imports.apply` : refusée avec un message, jamais tronquée. */
