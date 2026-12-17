@@ -297,9 +297,13 @@ describe('envoi, réponse, traces et réponse gardée', () => {
 });
 
 describe('chaque fournisseur d’assistant du catalogue répond à l’assistant Administration', () => {
-  const tested = PROVIDER_CATALOG.filter((p) => p.status === 'simulated' && p.capability === 'assistant');
+  // D-430 : connexions par compte (jetons du compte ChatGPT, Claude Code du poste), sans clé saisie : essayées de bout en
+  // bout, assistant compris, par leurs propres essais (champ `evidence` du catalogue).
+  const OWN_EVIDENCE = new Set(['tests/integration/d430-compte-chatgpt.test.ts', 'tests/integration/d430-claude-code.test.ts']);
+  const tested = PROVIDER_CATALOG.filter((p) => p.status === 'simulated' && p.capability === 'assistant' && !OWN_EVIDENCE.has(p.evidence ?? ''));
   it('tous les fournisseurs d’assistant du catalogue sont couverts', () => {
-    expect(tested.map((p) => p.id).sort()).toEqual(PROVIDER_CATALOG.filter((p) => p.capability === 'assistant').map((p) => p.id).sort());
+    expect(tested.map((p) => p.id).sort()).toEqual(PROVIDER_CATALOG.filter((p) => p.capability === 'assistant' && !OWN_EVIDENCE.has(p.evidence ?? '')).map((p) => p.id).sort());
+    expect(PROVIDER_CATALOG.filter((p) => OWN_EVIDENCE.has(p.evidence ?? '')).map((p) => p.id).sort()).toEqual(['chatgpt-account', 'claude-code']);
     expect(tested.length).toBeGreaterThan(0);
   });
 

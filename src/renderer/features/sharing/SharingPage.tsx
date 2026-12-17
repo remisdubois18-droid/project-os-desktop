@@ -4,6 +4,7 @@
  * rien ne voit aucun mot nouveau ailleurs. En espace d'équipe, les deux gestes sont remplacés par une phrase (les projets s'y partagent par les droits).
  * Le nom est confirmé au premier geste de partage (fenêtre `NameDialog`) ; sa seule modification passe par la même fenêtre.
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useRef, useState } from 'react';
 import { call, toApiError } from '../../api/client';
 import { Spinner } from '../../components/ui';
@@ -95,7 +96,9 @@ export function SharingPage() {
         <h1 id={FOCUS_IDS.title} tabIndex={-1}>
           {SHARING_TITLE}
         </h1>
-        <p className="muted">Passez un projet à une autre personne par un dossier partagé : vous le donnez ou le prêtez en le rangeant dans le dossier, elle le reprend depuis son poste, puis vous le rend. Un projet à la fois, à la main.</p>
+        <MoreHelp lead="Passez un projet à une autre personne par un dossier partagé.">
+          <p>Vous le donnez ou le prêtez en le rangeant dans le dossier, elle le reprend depuis son poste, puis vous le rend. Un projet à la fois, à la main.</p>
+        </MoreHelp>
       </header>
       {team ? (
         <section aria-labelledby="sharing-team-title" className="sharing-block">

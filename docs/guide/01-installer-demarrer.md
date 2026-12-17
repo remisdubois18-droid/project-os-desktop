@@ -123,7 +123,7 @@ L’application est rangée en **cinq parties**, choisies dans la barre du haut 
 | **Portefeuille** | Ce qui relie tous les projets. | groupe **Projets** : **Projets**, **Demandes**, **Portefeuille**, **Registre des décisions**, **Liste des personnes** ; groupe **Réunions** : **Réunions**, **Enregistrements** |
 | **Projet** | Le projet ouvert, avec son propre menu. | **Projet ouvert** (son nom, **Changer de projet**), puis ses rubriques rangées en **Piloter**, **Gouverner** et **Produire** ([chapitre 4](04-projets-vues.md#le-menu-du-projet)) |
 | **Studio** | La façon de gérer les projets. | **Méthodes**, **Modèles de documents** |
-| **Paramètres** | L’application et ce qu’on y branche. | groupe **Services branchés** : **Services d’IA**, **Connecteurs**, **Extensions** ; groupe **Fichiers** : **Import**, **Dossier des documents**, **Dossiers à autoriser**, **Types de fichiers lus**, **Partage de projets** ; groupe **Application** : **Apparence**, **Mes jours de travail**, **Sauvegarde et restauration**, **Mises à jour**, **Coffre à mots de passe**, **Journal** |
+| **Paramètres** | L’application et ce qu’on y branche ; s’ouvre sur **Sauvegarde et restauration**. | groupe **Application** : **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Coffre à mots de passe**, **Mises à jour** ; groupe **Services branchés** : **Services d’IA**, **Connecteurs**, **Import** ; groupe **Avancé** (réglages rares) : **Extensions**, **Partage de projets**, **Dossier des documents**, **Dossiers à autoriser**, **Types de fichiers lus**, **Journal** |
 
 ![Ma journée, la partie ouverte à l’arrivée](images/d348-01-ma-journee.webp)
 

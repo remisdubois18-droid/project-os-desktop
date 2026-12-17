@@ -109,7 +109,9 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   const bs = (await synthese.boundingBox())!;
   mesures['tableau-de-bord-synthese'] = { haut: Math.round(bs.y), bas: Math.round(bs.y + bs.height) };
   expect.soft(bs.y + Math.min(bs.height, 200), 'Tableau de bord : synthèse dans le premier écran').toBeLessThanOrEqual(HAUTEUR);
-  for (const titre of ['En retard', 'Blocages', 'Prochain jalon', 'Décisions attendues']) await expect(synthese.getByRole('heading', { name: new RegExp(titre) })).toBeInViewport();
+  // Audit de simplicité (S3) : « Blocages » et « Décisions attendues » ne paraissent que s'ils ont un élément (aucun ici).
+  for (const titre of ['En retard', 'Prochain jalon']) await expect(synthese.getByRole('heading', { name: new RegExp(titre) })).toBeInViewport();
+  for (const titre of ['Blocages', 'Décisions attendues']) await expect(synthese.getByRole('heading', { name: new RegExp(titre) })).toHaveCount(0);
   await page.screenshot({ path: join(SORTIE, 'tableau-de-bord-1366x768.png') });
 
   // --- Planning (UX-N10) ---
