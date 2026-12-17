@@ -277,6 +277,8 @@ const INTEGRATED: Record<string, string> = {
   'imports.0002_saved_mappings': '203bb1ecbc152eb99111b47852d383de255cf8fc8bc83ad739e58a712f232fab',
   // Mandat D-288, vague 11 (CH-388, x-c-connecteurs) : numéro de la ligne retenu (deux colonnes de `import_rows`, ajout seul).
   'imports.0003_numero_de_la_ligne': 'bb858f682b263115cc1a09b227f2bfefa0eb21ff922fbe430ba833015d7a4b2b',
+  // D-424 (2026-12-17, DATA-N08) : bilan des liens d'un lot d'import, une colonne facultative de `import_batches` (DDL seul, aucune lecture).
+  'imports.0004_liens': '6c8b217acc060155e297c1ab0ae740ea19c6488df656de0ed254d2aa826463dd',
   // P3b (2026-10-25) : table répliquée `checklist_items` (liste à cocher libre d'une action), règle 11.
   'checklists.0001_init': 'cb28144e53c15b2a25615ee5edbf68171cbadca875ecf5e349f16697a6da281c',
   // DOC-1a (2026-10-27) : projet des versions de document (fichiers gérés) rempli sous déclencheur levé puis recréé, et base de
