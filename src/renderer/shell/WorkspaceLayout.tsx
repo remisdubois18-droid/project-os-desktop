@@ -13,6 +13,7 @@ import { Button, ConfirmClose, FormField, Modal } from '../components/ui';
 import { answerClose, dirtyGuards, registerGeneralClosePresenter } from '../components/leave-guard';
 import { MenuIcon } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
+import { DeepFolderNotice } from './DeepFolderNotice';
 import { useToast } from '../components/toast';
 import { PeopleContext, peopleFrom } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
@@ -443,6 +444,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </div>
           )}
           {workspace.networkShare && <NetworkShareNotice />}
+          <DeepFolderNotice directory={workspace.directory} />
           <ReminderCenter />
           <RelayEndNotices />
           {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} />}

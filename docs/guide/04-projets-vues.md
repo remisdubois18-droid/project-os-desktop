@@ -1397,7 +1397,8 @@ corbeille ? ») qui rappelle ce qui est effacé avec l’élément (commentaires
 son contenu est retiré du journal et que **ce geste ne se défait pas** ; les sauvegardes déjà faites en gardent une copie
 jusqu’à leur remplacement. Les boutons de confirmation sont **Supprimer définitivement** et **Garder dans la
 corbeille** (**Vider la corbeille** et **Garder la corbeille** pour le vidage) ; après coup, un message dit « « … »
-supprimé définitivement » ou « Corbeille vidée ». Dans un projet clôturé ou archivé, ces boutons sont désactivés comme
+supprimé définitivement » ou « Corbeille vidée », et l’encadré **Et les sauvegardes ?** dit quelles sauvegardes en gardent
+encore une copie et quand les sauvegardes programmées seront remplacées (chapitre 9, « Effacement et sauvegardes »). Dans un projet clôturé ou archivé, ces boutons sont désactivés comme
 **Restaurer**.
 ![Rubrique « Éléments supprimés » : Restaurer ou Supprimer définitivement](images/a4-corbeille-01-liste.webp)
 
@@ -1437,8 +1438,9 @@ portefeuille garde ses demandes et arbitrages, sans le projet : la demande deven
 l’arbitrage perd la ligne du projet et ses entrées de priorité (le texte de la décision, écrit par vous, n’est pas
 réécrit). Le Journal garde la suite de ses lignes sans leur contenu,
 et une ligne « Projet effacé définitivement » avec la date, la personne et le nombre d’éléments, **sans le nom**. Les
-sauvegardes déjà faites gardent leur copie jusqu’à leur remplacement ; les documents rangés dans un dossier partagé hors
-de l’espace ne sont pas touchés. Un projet clôturé ou archivé se restaure et se rouvre avant de pouvoir être effacé.
+sauvegardes déjà faites gardent leur copie jusqu’à leur remplacement : après l’effacement, l’encadré **Et les
+sauvegardes ?** dit lesquelles et quand les sauvegardes programmées seront remplacées. Les documents rangés dans un
+dossier partagé hors de l’espace ne sont pas touchés. Un projet clôturé ou archivé se restaure et se rouvre avant de pouvoir être effacé.
 
 **Ce qui n’est pas fait.** Aucun délai d’effacement automatique : un projet supprimé reste supprimé jusqu’à ce que vous
 le restauriez ou l’effaciez. Tant qu’il est seulement supprimé, les dépendances d’autres projets vers lui ne sont pas retirées. Tant que le projet est
