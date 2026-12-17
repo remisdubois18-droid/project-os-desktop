@@ -20,6 +20,7 @@ import { findType } from '../../../../core/domain/method-model';
 import { projectWritable } from '../../../../core/domain/project-writable';
 import { isDoneStatus, offerNextAction, statusRepeatApplies } from '../../../../core/domain/status-repeat';
 import { toApiError } from '../../../api/client';
+import { MoreHelp } from '../../../components/MoreHelp';
 import { useQuery } from '../../../api/hooks';
 import { callIfAllowed } from '../../../components/permissions';
 import { Button } from '../../../components/ui';
@@ -33,7 +34,7 @@ import { loadDueDays, useAutomations, type AutomationsUi } from '../views/use-au
 import '../views/automation.css';
 import { subscribeStatusReached } from './status-events';
 import { advanceStatus, undoStatus, type StatusNote } from './status-repeat-screen';
-import { STATUS_CREATE_NEXT, STATUS_ELSEWHERE, STATUS_HELP, STATUS_NEEDS_DATE, STATUS_NO_RIGHT, STATUS_OFFER, STATUS_PAUSED_NOTE, STATUS_PROJECT_PAUSED_NOTE, STATUS_READ_ONLY } from './status-repeat-messages';
+import { STATUS_CREATE_NEXT, STATUS_ELSEWHERE, STATUS_HELP, STATUS_HELP_TOGGLE, STATUS_NEEDS_DATE, STATUS_NO_RIGHT, STATUS_OFFER, STATUS_PAUSED_NOTE, STATUS_PROJECT_PAUSED_NOTE, STATUS_READ_ONLY } from './status-repeat-messages';
 
 const UNIT_LABEL: Record<RepeatUnit, string> = { day: DUE_UNIT_DAY, workday: DUE_UNIT_WORKDAY, week: DUE_UNIT_WEEK, month: DUE_UNIT_MONTH };
 
@@ -217,8 +218,11 @@ export function StatusRepeatPanel(p: StatusRepeatPanelProps) {
         onClose={p.onCloseNote}
         onUndo={p.onUndo}
       />
-      <p className="small muted">{STATUS_HELP}</p>
-      <p className="small muted">{STATUS_ELSEWHERE}</p>
+      {/* Reste de UX-N08 : l'explication est repliée, la case « Répéter » et la cadence restent visibles. */}
+      <MoreHelp label={STATUS_HELP_TOGGLE} testId="status-repeat-help">
+        <p>{STATUS_HELP}</p>
+        <p>{STATUS_ELSEWHERE}</p>
+      </MoreHelp>
       {error && (
         <p className="small error" role="alert" data-testid="status-repeat-error">
           {error}

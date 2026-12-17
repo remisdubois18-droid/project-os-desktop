@@ -2,8 +2,8 @@
  * Premier écran (F1, constats UI-R01 et UX-R01 de l'audit du 2026-12-17) : l'information utile sans défiler.
  * Sur un projet de la Méthode par phases peuplé, à 1366×768 puis 1920×1080, en clair et en sombre :
  * - le contenu des rubriques Actions et Kanban commence au plus à 200 px du haut de la fenêtre (audit : 285 et 325 px à 1366×768) ;
- * - le diagramme de Gantt au plus à 250 px (audit : 619 px) : sous la ligne d'outils du planning reste la ligne réservée à l'annonce
- *   d'un geste (« A-3 déplacé… Annuler », 28 px) pour que le diagramme ne saute pas après un déplacement ;
+ * - le diagramme de Gantt aussi au plus à 200 px (audit : 619 px) : l'annonce d'un geste (« A-3 déplacé… Annuler ») flotte en bas du
+ *   diagramme au lieu de réserver une ligne au-dessus (UI-R01, suite de F1) ;
  * - aucune ligne d'outils ne porte un bouton seul (plus de ligne « Exporter… » à part au-dessus des vues) ;
  * - l'aide du planning est repliée et se déplie ;
  * - « Créer une sauvegarde… » est visible sans défiler ; à l'accueil, « Créer l'espace » aussi.
@@ -22,7 +22,7 @@ interface Item { id: string; ref: string; rev: number }
 
 const SORTIE = join(process.cwd(), 'test-results', 'f1-premier-ecran');
 const LIMITE = 200;
-const LIMITE_GANTT = 250;
+const LIMITE_GANTT = 200;
 
 function jourDuMois(jour: number): string {
   const d = new Date();
