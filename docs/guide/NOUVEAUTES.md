@@ -17,6 +17,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   transcription disent leur date d'effacement prévue. Après un effacement définitif (corbeille vidée, projet effacé,
   règle de conservation appliquée), l'écran dit quelles sauvegardes en gardent encore une copie et quand les sauvegardes
   programmées seront remplacées.
+- Écrans plus nets : une notification ne cache plus les boutons « Annuler » et « Créer » d'une fenêtre ouverte ; dans
+  la Liste, une référence (« A-10 ») ne se coupe plus et seule la page défile ; les barres de défilement suivent le thème
+  sombre ; « Rechercher », « Modifier mon nom » et d'autres petites commandes sont plus faciles à viser ; avec un thème de
+  contraste de Windows, la partie, la rubrique et la vue ouvertes sont soulignées et encadrées.
+- Textes plus simples : plus de mention d'équipe ou d'autres postes ; la fiche parle d'« élément » (« Copier
+  l'élément »), le mot « carte » reste au Kanban ; la vérification d'une sauvegarde dit en une phrase que le fichier est
+  bon, le détail est sous « Détails des contrôles ». Les procédures d'exemple (« Procédure 1 ») sont signalées comme
+  valeurs à renommer dans le Studio, et la fin d'une campagne de recette s'écrit 14/05/2027.
 - Disque plein ou en lecture seule : au lieu d'« Erreur interne inattendue », Project OS dit que rien n'a été enregistré,
   pourquoi, et quoi faire avant de réessayer.
 - Feuille de route du portefeuille : les mois ne sont plus coupés (« juin 202 ») ; sur une longue période ils s'abrègent

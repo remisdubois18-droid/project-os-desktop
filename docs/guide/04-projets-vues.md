@@ -360,7 +360,7 @@ est inactif, avec sa raison, quand aucune carte de la colonne n’en a. Les acce
 **Copier la colonne…** demande le **nom** de la copie (« Copie de … » est proposé, 60 signes au plus) et offre deux choix :
 
 - **Seulement la colonne** (proposé d’abord) : une colonne neuve se place **juste à droite** de l’originale, avec sa **limite de cartes**, sans aucune carte. Elle n’est ni archivée ni la colonne des cartes nouvelles.
-- **La colonne avec ses cartes** : après la colonne, les cartes sont copiées **une par une**, dans l’ordre de la colonne, **exactement comme « Copier la carte »** (voir « Copier une carte, choisir plusieurs cartes » : titre, champs saisis,
+- **La colonne avec ses cartes** : après la colonne, les cartes sont copiées **une par une**, dans l’ordre de la colonne, **exactement comme « Copier l’élément »** (voir « Copier une carte, choisir plusieurs cartes » : titre, champs saisis,
   étiquettes et cases décochées ; pas de commentaires, de pièces jointes ni de marque « Terminé »). Les mêmes bornes s’appliquent : **25 cartes au plus** (au-delà, le choix est inactif et la raison est dite). **Ce n’est pas tout ou rien** :
   si une copie échoue au milieu, les cartes déjà copiées restent et la phrase le dit ; **la copie des cartes ne s’annule pas d’un geste**. Les cartes archivées ne sont pas copiées, le filtre est ignoré.
 - Une colonne archivée ne se copie pas (restaurez-la d’abord). Un tableau compte 30 colonnes au plus, archivées comprises : à 30, l’entrée n’est plus offerte. La copie demande le même droit que d’ajouter une colonne.
@@ -560,7 +560,7 @@ Dans la fiche d'une carte, la description s'écrit **mise en forme, comme dans u
 - **Dans la zone de saisie, cliquer un lien n'ouvre rien** : le clic place le curseur. Ctrl+K sur un lien permet de le changer, de le **retirer** (son texte reste) ou de l'**ouvrir** (« Ouvrir le lien actuel », avec la confirmation décrite ci-dessous).
 - **Ouvrir un lien.** Là où la description est seulement affichée (carte supprimée, bouton « Voir la mise en forme »), un lien est un bouton. Un clic, ou Entrée, fait apparaître une **confirmation du poste**, « Ouvrir exemple.fr ? », qui montre le **nom réel du site** et, dessous, l'**adresse complète** : lisez-la, car le texte d'un lien peut dire autre chose que son adresse. **« Ne pas ouvrir » est le choix par défaut**, et celui de la touche Échap. Pour une adresse `http://`, la confirmation ajoute « Adresse non chiffrée ». Pour un `mailto:`, elle dit « Écrire à … ? » et ouvre votre messagerie. Rien ne s'ouvre sans « Ouvrir » ; une seule confirmation à la fois.
 
-**Modifier le texte avec ses marques.** Ce bouton de la barre remplace l'éditeur par une zone de texte simple, où l'on voit et écrit les marques elles-mêmes, avec sa barre et le bouton **Voir la mise en forme**. Utile au clavier, avec un lecteur d'écran, ou pour coller un texte déjà préparé. Le même bouton ramène à l'éditeur. **Passer de l'un à l'autre ne change rien au texte.**
+**Modifier avec les signes de mise en forme.** Ce bouton de la barre remplace l'éditeur par une zone de texte simple, où l'on voit et écrit les marques elles-mêmes, avec sa barre et le bouton **Voir la mise en forme**. Utile au clavier, avec un lecteur d'écran, ou pour coller un texte déjà préparé. Le même bouton ramène à l'éditeur. **Passer de l'un à l'autre ne change rien au texte.**
 
 - **Rien d'exécutable.** Ni image, ni HTML : une balise écrite (`<b>x</b>`) s'affiche telle quelle.
 - **Une marque non fermée reste du texte** (`**ouvert`, `++ouvert`). Les marques ne s'imbriquent pas. `C++` et `i++` restent du texte : `++` ne souligne que s'il entoure un passage, sans lettre ni chiffre collé devant ou derrière.
@@ -702,13 +702,13 @@ l’écran, un lecteur d’écran, de grands tableaux (centaines de cartes).
 
 ### Copier une carte, choisir plusieurs cartes
 
-**Copier la carte** crée une **carte neuve** à partir d’une carte du tableau ; **Choisir des cartes** permet d’agir sur plusieurs cartes d’un coup. Ni l’un ni
+**Copier l’élément** (dans la fiche) crée un **élément neuf** à partir d’une carte du tableau ; **Choisir des cartes** permet d’agir sur plusieurs cartes d’un coup. Ni l’un ni
 l’autre ne change l’étape d’une carte, l’avancement, le tableau de bord ni la clôture : le tableau ne fait jamais avancer le projet.
 
-**Copier la carte depuis sa fiche.** La section **Réutiliser cette carte** de la fiche (une carte supprimée, une copie reçue, un projet clôturé ou archivé n’ont pas cette section ; une carte archivée y lit « restaurez-la d’abord pour la copier »). La phrase de
-l’écran : « Copier la carte reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les
-commentaires, ni les pièces jointes, ni la marque « Terminé ». La carte d’origine ne change pas. Les dates sont reprises : changez-les si
-besoin. » Pour un type à étapes, elle ajoute : « La nouvelle carte commence à l’étape de départ. »
+**Copier l’élément depuis sa fiche.** La section **Réutiliser cet élément** de la fiche (un élément supprimé, une copie reçue, un projet clôturé ou archivé n’ont pas cette section ; un élément archivé y lit « restaurez-le d’abord pour le copier »). La phrase de
+l’écran : « Copier l’élément reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les
+commentaires, ni les pièces jointes, ni la marque « Terminé ». L’élément d’origine ne change pas. Les dates sont reprises : changez-les si
+besoin. » Pour un type à étapes, elle ajoute : « Le nouvel élément commence au statut de départ. »
 
 - **Ce qui est repris.** Le titre **tel quel** (sans « Copie de »), les champs saisis (pas les champs calculés), les étiquettes et les listes à
   cocher (titres compris, cases décochées). **Ce qui ne l’est pas** : commentaires, pièces jointes, marque « Terminé », archive, historique. La carte nouvelle **ne garde aucun lien**
@@ -717,9 +717,9 @@ besoin. » Pour un type à étapes, elle ajoute : « La nouvelle carte commence 
   (la fiche ne sait pas de quel tableau elle a été ouverte : avec deux tableaux pour le même type, c’est le premier). Si
   la colonne est à sa limite de cartes, **une fenêtre le dit avant d’écrire** : copier quand même, ou annuler ; jamais
   un refus.
-- **Le résultat.** Un message annoncé aux lecteurs d’écran, qui reste jusqu’à ce que vous le fermiez : **« Carte copiée : A-14 »** avec le bouton
-  **Ouvrir la copie** (la fiche de la nouvelle carte remplace celle-ci, le focus va au titre). Le bouton « Copier la carte » est inactif tant que la fiche a des
-  modifications non enregistrées (« Enregistrez d’abord la carte : la copie reprend l’état enregistré. »).
+- **Le résultat.** Un message annoncé aux lecteurs d’écran, qui reste jusqu’à ce que vous le fermiez : **« Élément copié : A-14 »** avec le bouton
+  **Ouvrir la copie** (la fiche de la nouvelle carte remplace celle-ci, le focus va au titre). Le bouton « Copier l’élément » est inactif tant que la fiche a des
+  modifications non enregistrées (« Enregistrez d’abord l’élément : la copie reprend l’état enregistré. »).
 - **Elle n’est pas atomique.** La copie crée la carte, la range, pose les étiquettes puis ajoute les cases, une opération après l’autre ; si l’une échoue,
   la carte existe et la phrase dit ce qui manque (« Les étiquettes n’ont pas pu être posées… », « Les listes à cocher ne sont pas complètes… »). Dans un projet donné ou prêté,
   la confirmation de prêt peut expirer en route : la phrase le dit.
@@ -784,7 +784,7 @@ n’est pas gardée. Jusqu’à 50 cartes à la fois. »
 **Modèles de carte.** Un modèle de carte garde le titre, les champs saisis, les étiquettes (par leur **nom**) et les cases de la liste à cocher d’une carte, **à la suite dans une seule liste « Liste à cocher »** (les titres des listes ne sont pas gardés). « Un modèle de carte garde le titre, les champs saisis, les
 étiquettes (par leur nom) et les cases de la liste à cocher d’une carte, à la suite dans une seule liste « Liste à cocher » (les titres des listes ne sont pas gardés). Il appartient à ce projet et suit le fichier du projet. Une étiquette renommée ou retirée n’est pas posée. »
 
-- **Enregistrer.** Dans la fiche d’une carte, section **Réutiliser cette carte**, **Garder comme modèle de carte** : une
+- **Enregistrer.** Dans la fiche d’une carte, section **Réutiliser cet élément**, **Garder comme modèle de carte** : une
   petite fenêtre demande **le nom du modèle** (le titre de la future carte, prérempli avec le titre de la carte). Le
   modèle reprend l’état **enregistré** de la carte (le bouton est inactif tant que la fiche a des modifications non
   enregistrées). Les champs calculés ne sont pas repris ; les commentaires, pièces jointes et la marque « Terminé » non

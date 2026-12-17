@@ -16,28 +16,28 @@ describe('section « Réutiliser cette carte »', () => {
   it('un titre, la phrase de ce qui est copié et des dates reprises, un bouton « Copier la carte » qui cite l’aide', () => {
     const out = html();
     expect(out).toContain('aria-labelledby="card-reuse-title"');
-    expect(out).toContain('>Réutiliser cette carte<');
-    expect(out).toContain('Copier la carte reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance).');
+    expect(out).toContain('>Réutiliser cet élément<');
+    expect(out).toContain('Copier l’élément reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance).');
     expect(out).toContain('Les dates sont reprises : changez-les si besoin.');
-    expect(out).toContain('>Copier la carte<');
+    expect(out).toContain('>Copier l’élément<');
     expect(out).toContain('aria-describedby="card-reuse-help"');
-    expect(out).not.toContain('La nouvelle carte commence au statut de départ.');
+    expect(out).not.toContain('Le nouvel élément commence au statut de départ.');
     expect(out).not.toContain('disabled');
   });
   it('un type à étapes dit en plus que la nouvelle carte commence au statut de départ', () => {
-    expect(html({ hasSteps: true })).toContain('La nouvelle carte commence au statut de départ.');
+    expect(html({ hasSteps: true })).toContain('Le nouvel élément commence au statut de départ.');
   });
   it('modifications non enregistrées : bouton inactif, raison écrite et reliée au bouton', () => {
     const out = html({ dirty: true });
     expect(out).toContain('disabled');
     expect(out).toContain('aria-describedby="card-reuse-why"');
     expect(out).toContain('id="card-reuse-why"');
-    expect(out).toContain('Enregistrez d’abord la carte : la copie reprend l’état enregistré.');
+    expect(out).toContain('Enregistrez d’abord l’élément : la copie reprend l’état enregistré.');
   });
   it('carte archivée : aucun bouton « Copier la carte », la phrase dit de la restaurer d’abord', () => {
     const out = html({ archived: true });
     expect(out).not.toContain('data-testid="card-reuse-copy"');
-    expect(out).toContain('Cette carte est archivée : restaurez-la d’abord pour la copier.');
+    expect(out).toContain('Cet élément est archivé : restaurez-le d’abord pour le copier.');
   });
   it('en cours : aria-busy et bouton inactif ; la région d’état existe toujours (annoncée), même vide', () => {
     const out = html({ busy: true });
@@ -46,16 +46,16 @@ describe('section « Réutiliser cette carte »', () => {
     expect(out).toContain('aria-live="polite"');
     expect(out).toContain('data-testid="card-reuse-status"');
   });
-  it('message « Carte copiée : C-14 » avec « Ouvrir la copie » (nom accessible) et une fermeture au clavier', () => {
-    const out = html({ outcome: { text: 'Carte copiée : C-14', copyId: 'x', ref: 'C-14' }, onOpenCopy: () => undefined });
-    expect(out).toContain('Carte copiée : C-14');
+  it('message « Élément copié : C-14 » avec « Ouvrir la copie » (nom accessible) et une fermeture au clavier', () => {
+    const out = html({ outcome: { text: 'Élément copié : C-14', copyId: 'x', ref: 'C-14' }, onOpenCopy: () => undefined });
+    expect(out).toContain('Élément copié : C-14');
     expect(out).toContain('>Ouvrir la copie<');
-    expect(out).toContain('aria-label="Ouvrir la carte copiée C-14"');
+    expect(out).toContain('aria-label="Ouvrir l’élément copié C-14"');
     expect(out).toContain('aria-label="Fermer ce message"');
     // Sans fiche à ouvrir (hors d'une fiche), le bouton n'est pas proposé.
-    expect(html({ outcome: { text: 'Carte copiée : C-14', copyId: 'x', ref: 'C-14' } })).not.toContain('Ouvrir la copie');
+    expect(html({ outcome: { text: 'Élément copié : C-14', copyId: 'x', ref: 'C-14' } })).not.toContain('Ouvrir la copie');
     // Création refusée : aucun lien vers une carte qui n'existe pas.
-    expect(html({ outcome: { text: 'La carte n’a pas été copiée : refus. Rien n’a été écrit.', copyId: null, ref: '' }, onOpenCopy: () => undefined })).not.toContain('Ouvrir la copie');
+    expect(html({ outcome: { text: 'L’élément n’a pas été copié : refus. Rien n’a été écrit.', copyId: null, ref: '' }, onOpenCopy: () => undefined })).not.toContain('Ouvrir la copie');
   });
   it('avant la lecture des droits et du projet, la section n’affiche rien (jamais un bouton qui serait retiré ensuite)', () => {
     const out = renderToStaticMarkup(

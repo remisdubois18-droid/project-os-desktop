@@ -95,7 +95,7 @@ export function SharingPage() {
         <h1 id={FOCUS_IDS.title} tabIndex={-1}>
           {SHARING_TITLE}
         </h1>
-        <p className="muted">Passez un projet à une autre personne par un dossier partagé : vous le donnez ou le prêtant en le rangeant dans le dossier, elle le reprend depuis son poste, puis vous le rend. Un projet à la fois, à la main.</p>
+        <p className="muted">Passez un projet à une autre personne par un dossier partagé : vous le donnez ou le prêtez en le rangeant dans le dossier, elle le reprend depuis son poste, puis vous le rend. Un projet à la fois, à la main.</p>
       </header>
       {team ? (
         <section aria-labelledby="sharing-team-title" className="sharing-block">

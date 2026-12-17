@@ -67,7 +67,7 @@ const gallery = (methods: MethodVersionSummary[], rights: GalleryRights, content
   renderToStaticMarkup(createElement(MethodGallery, { gallery: buildGallery({ methods, rights, ...(contents ? { contents } : {}) }), onPath: noop, onAction: noop, onLibrary: noop }, children));
 
 const RESTORE_NOTE = 'La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.';
-const ADD_NOTE = 'L’ajout est définitif (une version ajoutée peut ensuite être archivée) ; en équipe, il est partagé avec les autres postes.';
+const ADD_NOTE = 'L’ajout est définitif (une version ajoutée peut ensuite être archivée).';
 
 describe('bandeau « Créer une méthode » (E01b)', () => {
   const html = gallery(BUILTINS, ADMIN);

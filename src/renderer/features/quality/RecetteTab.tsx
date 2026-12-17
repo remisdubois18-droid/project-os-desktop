@@ -24,6 +24,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { Item, Link, MilestoneDecision } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import { qualityOverview, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
@@ -243,7 +244,7 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
                 <ItemLink ctx={ctx} item={byId.get(c.id)} id={c.id} />
               </th>
               <td>{c.stateLabel ?? '—'}</td>
-              <td>{c.end ?? '—'}</td>
+              <td>{c.end ? formatDateFr(c.end) : '—'}</td>
               <td data-count="passed">{c.executions.passed}</td>
               <td data-count="failed">{c.executions.failed}</td>
               <td data-count="todo">{c.executions.todo}</td>

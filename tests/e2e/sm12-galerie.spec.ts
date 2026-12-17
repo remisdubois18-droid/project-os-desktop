@@ -20,7 +20,7 @@ import { carte, cartesCompletes, ouvrirToutesLesVersions, rubrique } from './hel
 import { rubrique as ouvrirRubrique } from './helpers/espaces';
 
 const RESTORE_NOTE = 'La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.';
-const ADD_NOTE = 'L’ajout est définitif (une version ajoutée peut ensuite être archivée) ; en équipe, il est partagé avec les autres postes.';
+const ADD_NOTE = 'L’ajout est définitif (une version ajoutée peut ensuite être archivée).';
 const REFERENCES = ['Étapes contrôlées (inspirée de PRINCE2®)', 'Management de projet (inspirée du PMBOK® Guide)', 'Scrum : itérations courtes', 'Kanban : flux continu', 'Cycle en V', 'Services et changements (inspirée d’ITIL®)'];
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
