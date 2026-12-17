@@ -70,6 +70,6 @@ export function requireAbsolute(path: string, example: string): string {
  */
 export function refuseInsideDirectory(directory: string | null | undefined, target: string, what: string): void {
   if (directory && isWithinDirectory(directory, target)) {
-    throw new PosError('VALIDATION', `${what} doit être situé(e) en dehors du dossier de l’espace ouvert.`, { path: target });
+    throw new PosError('VALIDATION', `${what} doit se trouver en dehors du dossier de l’espace ouvert.`, { path: target });
   }
 }
