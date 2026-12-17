@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Db } from '../../src/backend/db/sqlite';
 import { withProtectionsLifted } from '../../src/backend/modules/trash/purge';
-import { verifyEventChain } from '../../src/backend/workspace/event-chain';
+import { extendEventChain, verifyEventChain } from '../../src/backend/workspace/event-chain';
 import { jsonColumnsToScan } from '../../src/backend/workspace/integrity';
 import { CORE_JSON_COLUMNS } from '../../src/backend/workspace/json-guards';
 import { METHOD_KEY, poste, signerOf, testEnv as montage, type TestEnv as MontageEnv } from './f1a-montage';
@@ -59,7 +59,7 @@ describe('D-397 : chaîne d’empreintes du Journal', () => {
     expect(r.missing).toBe(0);
     expect(r.ok).toBe(false);
     expect(r.chain).toMatchObject({ altered: 1, unchained: 0 });
-    expect(r.messages.join(' ')).toContain(`1 ligne ne correspond plus à son empreinte (réécrite hors du logiciel, à partir de la ligne n° ${target.seq})`);
+    expect(r.messages.join(' ')).toContain(`1 ligne ne correspond plus à son empreinte (réécrite hors du logiciel : ligne n° ${target.seq})`);
   });
 
   it('un contenu réécrit (changements d’une ligne) est vu, une seule ligne comptée', async () => {
@@ -98,6 +98,58 @@ describe('D-397 : chaîne d’empreintes du Journal', () => {
     expect(r.chain).toMatchObject({ altered: 0, unchained: 0 });
     expect(r.messages.join(' ')).toMatch(/par une suppression définitive, empreinte d’origine gardée/);
     expect(db().get('SELECT 1 AS x FROM sqlite_master WHERE name = ?', 'events_no_update')).toBeTruthy();
+  });
+
+  it('faux jeton de suppression posé hors du logiciel : vu comme une réécriture', async () => {
+    const { app, db } = await workspace();
+    const target = db().get<{ seq: number }>(`SELECT seq FROM events WHERE changes <> '[]' ORDER BY seq LIMIT 1`)!;
+    db().transaction(() =>
+      withProtectionsLifted(db(), () => db().run(`UPDATE events SET changes = '[]', data = ? WHERE seq = ?`, JSON.stringify({ purged: 'suppression-inventee' }), target.seq)),
+    );
+    const r = await integrity(app);
+    expect(r.ok).toBe(false);
+    expect(r.chain).toMatchObject({ altered: 1, purged: 0 });
+  });
+
+  it('suppression d’un élément puis effacement du projet entier : contrôle vert', async () => {
+    const { app, project } = await workspace();
+    const doomed = await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'À effacer d’abord' });
+    // Ligne hors du projet qui cite l'élément : elle garde le jeton de la première suppression.
+    await app.call('items.delete', { id: doomed.id, rev: (await app.call('items.get', { id: doomed.id })).rev });
+    await app.call('trash.purge', { projectId: project.id, targets: [{ kind: 'item', id: doomed.id }] });
+    expect((await integrity(app)).ok).toBe(true);
+    const cur = await app.call('projects.get', { id: project.id });
+    await app.call('projects.delete', { id: project.id, rev: cur.project.rev });
+    await app.call('trash.purgeProject', { projectId: project.id, confirmName: 'Projet chaîné' });
+    const r = await integrity(app);
+    expect(r.chain).toMatchObject({ altered: 0, unchained: 0 });
+    expect(r.ok).toBe(true);
+  });
+
+  it('empreinte notée : identique tant que rien n’est recalculé, différente après une chaîne recalculée', async () => {
+    const { app, db, project, directory } = await workspace();
+    const first = await integrity(app);
+    const noted = { seq: first.chain!.headSeq!, head: first.chain!.head!.slice(0, 16) };
+    await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'Plus tard' });
+    const same = await app.call('backup.auditIntegrity', { compareAt: noted });
+    expect(same.compared).toEqual({ seq: noted.seq, found: true, same: true });
+    expect(same.ok).toBe(true);
+    // Quelqu'un réécrit une ligne et recalcule toute la chaîne avec la même formule : le contrôle seul ne voit rien…
+    db().transaction(() =>
+      withProtectionsLifted(db(), () => {
+        db().run('UPDATE events SET actor_name = ? WHERE seq = 1', 'Faussaire');
+        db().exec('DELETE FROM event_chain');
+        extendEventChain(db());
+      }),
+    );
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory });
+    expect((await integrity(app)).chain).toMatchObject({ altered: 0, unchained: 0 });
+    // … mais l'empreinte notée diffère.
+    const diff = await app.call('backup.auditIntegrity', { compareAt: noted });
+    expect(diff.compared).toEqual({ seq: noted.seq, found: true, same: false });
+    expect(diff.ok).toBe(false);
+    expect(diff.messages.join(' ')).toContain('diffère de celle que vous avez notée');
   });
 
   it('mise à jour d’un espace d’avant : toutes les lignes existantes chaînées, gardes posées après relecture', async () => {
@@ -155,6 +207,16 @@ describe('D-397 : gardes JSON, l’ouverture ne relit plus les valeurs JSON', ()
     corrupt(db(), item.id);
     await app.call('workspace.close');
     await expect(app.call('workspace.open', { directory })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', details: { integrity: 'json', table: 'items', column: 'fields' } });
+  });
+
+  it('garde retirée puis remise à l’identique : l’ouverture ne relit pas, la sauvegarde relit tout et refuse', async () => {
+    const { app, db, item } = await workspace();
+    const guard = db().get<{ sql: string }>("SELECT sql FROM sqlite_master WHERE name = 'items_json_guard_update'")!.sql;
+    db().exec('DROP TRIGGER items_json_guard_update');
+    corrupt(db(), item.id);
+    db().exec(guard);
+    expect(jsonColumnsToScan(db())).toEqual([]);
+    await expect(app.call('backup.create', { destination: join(env!.root, 'refusee.zip') })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', details: { integrity: 'json' } });
   });
 
   it('garde au texte modifié : tenue pour absente', async () => {

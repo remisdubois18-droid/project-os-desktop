@@ -5,9 +5,9 @@
  * V1 sans comptes ni droits (audit du 2026-12-11, D-312) : le Journal rend tous les événements de l'espace, sans filtrage
  * par compte ; les filtres de projet, de genre, d'auteur, de dates et de texte s'appliquent en SQL.
  */
-import { verifyEventChain } from '../../workspace/event-chain';
+import { chainAt, hasEventChain, verifyEventChain } from '../../workspace/event-chain';
 import { acceptedAlertsSuffix, withoutAcceptedAlertsSuffix } from '../../../core/meetings/similarity';
-import type { AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
+import type { AuditChainCompare, AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
 import type { Change, FieldValues } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { CSV_BOM, csvLines } from '../../../core/domain/csv';
@@ -434,8 +434,8 @@ export class AuditService {
    * Contrôle d'intégrité demandé par l'appel d'API `backup.auditIntegrity` : nombre, premier et dernier numéro de tous les
    * événements et lacunes de la numérotation (V1 sans comptes : rien n'est réservé, audit du 2026-12-11, D-312).
    */
-  integrityForCaller(modules: readonly MigrationsModule[]): AuditIntegrity {
-    return this.integrity(modules);
+  integrityForCaller(modules: readonly MigrationsModule[], compareAt?: AuditChainCompare): AuditIntegrity {
+    return this.integrity(modules, compareAt);
   }
 
   /**
@@ -444,7 +444,7 @@ export class AuditService {
    * un déclencheur attendu au texte modifié est une protection absente, jamais « active ») ; absents,
    * la présence seule est relevée (appels internes sans catalogue).
    */
-  integrity(modules?: readonly MigrationsModule[]): AuditIntegrity {
+  integrity(modules?: readonly MigrationsModule[], compareAt?: AuditChainCompare): AuditIntegrity {
     const triggers = new Map(
       this.db.all<{ name: string; sql: string }>(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'events'`).map((t) => [t.name, t.sql]),
     );
@@ -484,8 +484,7 @@ export class AuditService {
     );
     // D-397 (DATA-N12) : contenu des lignes recalculé par la chaîne d'empreintes. Base d'avant `core.0022_event_chain` : rien à
     // recalculer (la mise à jour de l'espace chaîne les lignes d'avant).
-    const hasChain = !!this.db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = 'event_chain'");
-    const chain = hasChain ? verifyEventChain(this.db) : null;
+    const chain = hasEventChain(this.db) ? verifyEventChain(this.db) : null;
     if (chain) {
       if (chain.altered === 0 && chain.unchained === 0) {
         messages.push(
@@ -494,16 +493,37 @@ export class AuditService {
       }
       if (chain.altered > 0) {
         messages.push(
-          `Attention : ${chain.altered > 1 ? `${chain.altered} lignes ne correspondent plus à leur empreinte` : '1 ligne ne correspond plus à son empreinte'} (réécrite hors du logiciel, à partir de la ligne n° ${chain.firstAlteredSeq}).`,
+          chain.altered > 1
+            ? `Attention : ${chain.altered} lignes ne correspondent plus à leur empreinte (réécrites hors du logiciel ; première : ligne n° ${chain.firstAlteredSeq}).`
+            : `Attention : 1 ligne ne correspond plus à son empreinte (réécrite hors du logiciel : ligne n° ${chain.firstAlteredSeq}).`,
         );
       }
       if (chain.unchained > 0) {
-        messages.push(`Attention : ${chain.unchained > 1 ? `${chain.unchained} lignes sont hors de la chaîne d’empreintes` : '1 ligne est hors de la chaîne d’empreintes'} (ajoutée ou retirée hors du logiciel).`);
+        messages.push(
+          chain.unchained > 1
+            ? `Attention : ${chain.unchained} lignes sont hors de la chaîne d’empreintes (ajoutées ou retirées hors du logiciel).`
+            : 'Attention : 1 ligne est hors de la chaîne d’empreintes (ajoutée ou retirée hors du logiciel).',
+        );
       }
     }
+    let compared: AuditIntegrity['compared'] = null;
+    if (compareAt) {
+      const recorded = chain ? chainAt(this.db, compareAt.seq) : null;
+      const noted = compareAt.head.trim().toLowerCase();
+      compared = { seq: compareAt.seq, found: recorded !== null, same: recorded !== null && noted.length >= 16 && recorded.startsWith(noted) };
+      messages.push(
+        recorded === null
+          ? `Comparaison impossible : la ligne n° ${compareAt.seq} n’a pas d’empreinte.`
+          : compared.same
+            ? `Empreinte de la ligne n° ${compareAt.seq} identique à celle que vous avez notée : le Journal jusqu’à cette ligne n’a pas été recalculé.`
+            : `Attention : l’empreinte de la ligne n° ${compareAt.seq} diffère de celle que vous avez notée : le Journal jusqu’à cette ligne a été modifié depuis.`,
+      );
+    }
     return {
-      ok: protections.noUpdate && protections.noDelete && missing === 0 && (chain === null || (chain.altered === 0 && chain.unchained === 0)),
-      chain: chain && { altered: chain.altered, unchained: chain.unchained, purged: chain.purged, head: chain.head },
+      ok:
+        protections.noUpdate && protections.noDelete && missing === 0 && (chain === null || (chain.altered === 0 && chain.unchained === 0)) && (compared === null || compared.same),
+      chain: chain && { altered: chain.altered, unchained: chain.unchained, purged: chain.purged, head: chain.head, headSeq: chain.headSeq },
+      compared,
       events: n,
       firstSeq: stats?.lo === null || stats?.lo === undefined ? null : Number(stats.lo),
       lastSeq: stats?.hi === null || stats?.hi === undefined ? null : Number(stats.hi),

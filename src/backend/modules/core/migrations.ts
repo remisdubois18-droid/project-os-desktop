@@ -1,8 +1,8 @@
 /** Schéma du noyau. Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
 import type { Migration } from '../../db/migrations';
 import { extendEventChain } from '../../workspace/event-chain';
-import { requireDataIntegrity } from '../../workspace/integrity';
-import { allJsonGuards } from '../../workspace/json-guards';
+import { allJsonGuards, CORE_JSON_COLUMNS, invalidJsonCondition } from '../../workspace/json-guards';
+import { PosError } from '../../../core/contracts/errors';
 
 export const coreMigrations: Migration[] = [
   {
@@ -559,8 +559,14 @@ export const coreMigrations: Migration[] = [
         BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: chaîne du journal en ajout seul'); END;
       `);
       extendEventChain(db);
-      // Relecture complète avant de poser les gardes : une valeur déjà invalide n'est jamais couverte par elles.
-      requireDataIntegrity(db);
+      // Relecture complète avant de poser les gardes : une valeur déjà invalide n'est jamais couverte par elles (texte des
+      // conditions figé avec celui des gardes).
+      for (const [table, columns] of Object.entries(CORE_JSON_COLUMNS)) {
+        for (const [column, shape] of Object.entries(columns)) {
+          const row = db.get<{ rowid: number }>(`SELECT rowid FROM ${table} WHERE ${invalidJsonCondition(column, shape)} LIMIT 1`);
+          if (row) throw new PosError('WORKSPACE_INVALID', 'Une donnée JSON enregistrée est illisible ou de forme invalide : l’espace n’a pas été mis à jour.', { integrity: 'json', table, column, rowid: row.rowid });
+        }
+      }
       for (const guard of allJsonGuards()) db.exec(guard.sql);
     },
   },

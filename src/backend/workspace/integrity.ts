@@ -116,13 +116,18 @@ function confined(directory: string, target: string, relativeText: string): stri
   return target;
 }
 
-/** La validité physique SQLite ne garantit ni les relations ni les valeurs JSON. */
-export function requireDataIntegrity(db: Db): void {
+/**
+ * La validité physique SQLite ne garantit ni les relations ni les valeurs JSON. `fullJson` : relire toutes les valeurs JSON même
+ * dans les tables gardées (D-397) ; à demander pour une base venue d'ailleurs (sauvegarde reçue, instantané d'une sauvegarde),
+ * dont les gardes ont pu être retirées puis remises à l'identique. Sans lui (ouverture de l'espace), les tables gardées ne sont
+ * pas relues.
+ */
+export function requireDataIntegrity(db: Db, opts: { fullJson?: boolean } = {}): void {
   const foreign = db.all('PRAGMA foreign_key_check');
   if (foreign.length) throw invalid('Des données de l’espace ont perdu leur référence (contrôle des clés étrangères).', { integrity: 'foreign_keys', violations: foreign.slice(0, 20), count: foreign.length });
   // Colonnes du noyau : les anciennes bases sans une table/colonne sont contrôlées
   // sur ce qu'elles possèdent avant leur migration. SQL NULL optionnel reste permis.
-  for (const table of jsonColumnsToScan(db)) {
+  for (const table of opts.fullJson ? Object.keys(CORE_JSON_COLUMNS) : jsonColumnsToScan(db)) {
     const columns = columnsOf(db, table);
     for (const [column, shape] of Object.entries(CORE_JSON_COLUMNS[table]!)) {
       if (!columns.has(column)) continue;

@@ -30,13 +30,14 @@ d’accès. Filtres : **Projet**, type, **Auteur**, période, texte. **Détail**
   protections de la base et le contenu de chaque ligne, grâce à une chaîne d’empreintes (chaque ligne porte l’empreinte
   de la précédente). Une ligne réécrite ou ajoutée hors de l’application est signalée, avec son numéro. Une ligne
   effacée par une suppression définitive garde son empreinte d’origine et reste comptée comme conforme.
-- L’**empreinte de fin** affichée sous le contrôle résume tout le journal : notez-la ailleurs (avec une sauvegarde, par
-  exemple) pour pouvoir comparer plus tard.
+- L’**empreinte du Journal** affichée sous le contrôle, avec son numéro de ligne, résume tout le journal jusqu’à cette
+  ligne : notez les deux ailleurs (avec une sauvegarde, par exemple). Plus tard, **Comparer à une empreinte notée…**
+  dit si le journal jusqu’à cette ligne est resté le même.
 
 Le fichier CSV d’export du journal (colonne Action avec les libellés de l’écran, code interne en dernière colonne) reprend les mots de l’écran.
 
 L’auteur affiché est **votre nom** (modifiable par « Modifier mon nom »).
 
 > **Limite** : une personne qui détient la clé de l’espace et un outil extérieur peut encore réécrire une ligne puis
-> recalculer toute la chaîne d’empreintes. Le contrôle ne le voit pas seul ; seule une empreinte de fin notée avant, et
-> différente de celle affichée, le révèle.
+> recalculer toute la chaîne d’empreintes. Le contrôle ne le voit pas seul ; seule la comparaison avec une empreinte notée avant
+> le révèle.

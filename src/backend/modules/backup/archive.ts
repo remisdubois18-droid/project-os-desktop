@@ -404,7 +404,7 @@ function* createSteps(input: CreateArchiveInput, ctl?: RunControl): Generator<vo
     const snap = input.db.openWithSameKey(snapshot, { readOnly: true });
     try {
       quickCheck(snap);
-      requireDataIntegrity(snap);
+      requireDataIntegrity(snap, { fullJson: true });
       required = requiredFiles(snap, sharedFolder !== null);
       meta = readMeta(snap);
       migrations = readMigrations(snap);
@@ -826,7 +826,7 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
       throw invalid('La base de données contenue dans la sauvegarde est endommagée.', { message: errMessage(e) });
     }
     checks.push('Base de données intègre.');
-    requireDataIntegrity(db);
+    requireDataIntegrity(db, { fullJson: true });
     const shared = excludedDocuments(db);
     sharedDocuments = shared.length;
     if (shared.length > 0 && opts.extractTo && !opts.documentsFolderOf?.(manifest.workspace.id)) {
