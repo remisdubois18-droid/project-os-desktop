@@ -67,6 +67,20 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [wsPassword2, setWsPassword2] = useState('');
   /** Case « Se souvenir sur ce poste » (D-315) : décochée par défaut, rien n'est gardé sur un poste prêté. */
   const [wsRemember, setWsRemember] = useState(false);
+  /** UX-N04 (C5) : erreurs de la création rattachées à leur champ, en français, effacées dès que la saisie change. */
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<'ws-dir' | 'ws-password' | 'ws-password2', string>>>({});
+  /** « Afficher le mot de passe » (UX-N04) : les deux saisies en clair, à la demande. */
+  const [showPassword, setShowPassword] = useState(false);
+  /** Saisie d'un champ de la création : efface son erreur et le bandeau périmé (UX-N04). */
+  const edited = (field: 'ws-name' | 'ws-dir' | 'ws-password' | 'ws-password2') => {
+    setError(null);
+    setFieldErrors((f) => {
+      if (!(field in f)) return f;
+      const next = { ...f };
+      delete next[field as keyof typeof next];
+      return next;
+    });
+  };
   /** Espace chiffré à ouvrir dont la clé n'est pas sur ce poste : saisie de son mot de passe (D-315). */
   const [keyPrompt, setKeyPrompt] = useState<{ directory: string } | null>(null);
   const [openPassword, setOpenPassword] = useState('');
@@ -131,10 +145,20 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 
   const create = (e: FormEvent) => {
     e.preventDefault();
+    // UX-N04 (C5) : contrôles de l'application, chacun sous son champ (plus de bulles du système ni de bandeau général) ;
+    // le premier champ en défaut reçoit le curseur.
+    const found: typeof fieldErrors = {};
+    if (!ABSOLUTE_PATH.test(directory.trim())) found['ws-dir'] = FULL_PATH_NEEDED;
+    if (wsPassword.length < WORKSPACE_PASSWORD_MIN) found['ws-password'] = `Le mot de passe de l’espace fait au moins ${WORKSPACE_PASSWORD_MIN} caractères.`;
+    else if (wsPassword !== wsPassword2) found['ws-password2'] = 'Les deux saisies du mot de passe de l’espace ne sont pas identiques.';
+    setFieldErrors(found);
+    const first = (['ws-dir', 'ws-password', 'ws-password2'] as const).find((k) => found[k]);
+    if (first) {
+      setError(null);
+      document.getElementById(first)?.focus();
+      return;
+    }
     void run(async () => {
-      if (!ABSOLUTE_PATH.test(directory.trim())) throw new ApiError('VALIDATION', FULL_PATH_NEEDED);
-      if (wsPassword.length < WORKSPACE_PASSWORD_MIN) throw new ApiError('VALIDATION', `Le mot de passe de l’espace fait au moins ${WORKSPACE_PASSWORD_MIN} caractères.`);
-      if (wsPassword !== wsPassword2) throw new ApiError('VALIDATION', 'Les deux saisies du mot de passe de l’espace ne sont pas identiques.');
       if (!nameConfirmed && userName.trim()) await call('profile.update', { name: userName.trim() });
       // D-371 : le mot de passe protège aussi la copie proposée à l'arrivée dans l'espace (« Où garder une copie ? »),
       // seulement si la personne accepte qu'il reste sur ce poste (« Se souvenir sur ce poste ») : la programmation le garde
@@ -289,6 +313,59 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     );
 
   const desktop = info.data?.desktop ?? false;
+  // UX-N03 (C5) : avec des espaces récents, ouvrir passe avant créer (premier élément de l'écran).
+  const hasRecent = (recent.data?.length ?? 0) > 0;
+  const openCard = (
+    <section className="card" aria-labelledby="open-title">
+      <h2 id="open-title">Ouvrir un espace existant</h2>
+      {desktop && (
+        <p>
+          <Button onClick={browseOpen} disabled={busy}>
+            Choisir le dossier d’un espace…
+          </Button>
+        </p>
+      )}
+      <form onSubmit={openTyped} className="input-row">
+        <label htmlFor="open-path" className="sr-only">
+          Chemin d’un espace existant
+        </label>
+        <input id="open-path" placeholder="Chemin d’un espace existant" value={openPath} onChange={(e) => setOpenPath(e.target.value)} />
+        <Button type="submit" disabled={busy || !openPath.trim()}>
+          Ouvrir
+        </Button>
+      </form>
+
+      <p>
+        <Button onClick={() => setRestoring(true)} disabled={busy}>
+          Restaurer une sauvegarde…
+        </Button>
+      </p>
+
+      <h3>Espaces récents</h3>
+      {recent.data && recent.data.length === 0 && <p className="muted">Aucun espace récent.</p>}
+      <ul className="recent-list">
+        {recent.data?.map((r) => (
+          <li key={r.directory}>
+            <button
+              type="button"
+              className="recent-open"
+              disabled={busy || !r.available}
+              onClick={() => void run(() => open(r.directory))}
+            >
+              <span className="recent-name">{r.name}</span>
+              <span className="recent-path">{r.directory}</span>
+              <span className="recent-date">
+                {r.available ? `Ouvert le ${formatDateTime(r.lastOpenedAt)}` : 'Dossier introuvable (déplacé ou supprimé)'}
+              </span>
+            </button>
+            <Button size="sm" variant="ghost" aria-label={`Retirer ${r.name} de la liste`} onClick={() => void run(async () => { await call('workspace.forgetRecent', { directory: r.directory }); recent.reload(); })}>
+              Retirer
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 
   return (
     <main className="welcome">
@@ -377,14 +454,24 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       {foreignLock && <LockTakeOverPanel key={`${foreignLock.directory}:${foreignLock.since}`} lock={foreignLock} busy={busy} onTakeOver={takeOver} />}
 
       <div className="welcome-grid">
-        <section className="card" aria-labelledby="create-title">
+        {hasRecent && openCard}
+        <section className="card" aria-labelledby="create-title" data-create-card>
           <h2 id="create-title">Créer un espace de travail</h2>
           <p className="muted">Un espace est un dossier de votre PC qui contient vos projets. Vous pourrez le sauvegarder ou le déplacer.</p>
-          <form onSubmit={create}>
+          <form onSubmit={create} noValidate>
             <FormField label="Nom de l’espace" htmlFor="ws-name" required>
-              <input id="ws-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={120} />
+              <input
+                id="ws-name"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  edited('ws-name');
+                }}
+                required
+                maxLength={120}
+              />
             </FormField>
-            <FormField label="Dossier de l’espace" htmlFor="ws-dir" required hint="Le dossier sera créé s’il n’existe pas ; il doit être vide.">
+            <FormField label="Dossier de l’espace" htmlFor="ws-dir" required hint="Le dossier sera créé s’il n’existe pas ; il doit être vide." error={fieldErrors['ws-dir']}>
               <div className="input-row">
                 <input
                   id="ws-dir"
@@ -392,6 +479,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
                   onChange={(e) => {
                     setDirectory(e.target.value);
                     setDirEdited(true);
+                    edited('ws-dir');
                   }}
                   required
                 />
@@ -414,9 +502,21 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               label="Mot de passe de l’espace"
               htmlFor="ws-password"
               required
-              hint="Il chiffre les données des projets, pas les fichiers du dossier. Notez-le en lieu sûr : sans lui, aucune récupération n’est possible."
+              hint={`${WORKSPACE_PASSWORD_MIN} caractères au minimum. Il chiffre les données des projets, pas les fichiers du dossier. Notez-le en lieu sûr : sans lui, aucune récupération n’est possible.`}
+              error={fieldErrors['ws-password']}
             >
-              <input id="ws-password" type="password" autoComplete="new-password" value={wsPassword} onChange={(e) => setWsPassword(e.target.value)} required minLength={WORKSPACE_PASSWORD_MIN} />
+              <input
+                id="ws-password"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                value={wsPassword}
+                onChange={(e) => {
+                  setWsPassword(e.target.value);
+                  edited('ws-password');
+                }}
+                required
+                minLength={WORKSPACE_PASSWORD_MIN}
+              />
             </FormField>
             {/* F1 (UX-R01) : l'essentiel reste sous le champ (SEC-N03 en une phrase) ; le détail de ce qu'il protège est déplié à la demande. */}
             <MoreHelp label="Ce que protège ce mot de passe" testId="ws-password-more">
@@ -424,8 +524,25 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               <p>{UNPROTECTED_FILES}</p>
               <p>Il sert aussi à rouvrir l’espace sur un autre poste ou après une réinstallation de Windows.</p>
             </MoreHelp>
-            <FormField label="Confirmer le mot de passe" htmlFor="ws-password2" required>
-              <input id="ws-password2" type="password" autoComplete="new-password" value={wsPassword2} onChange={(e) => setWsPassword2(e.target.value)} required minLength={WORKSPACE_PASSWORD_MIN} />
+            <FormField label="Confirmer le mot de passe" htmlFor="ws-password2" required error={fieldErrors['ws-password2']}>
+              <div className="input-row">
+                <input
+                  id="ws-password2"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={wsPassword2}
+                  onChange={(e) => {
+                    setWsPassword2(e.target.value);
+                    edited('ws-password2');
+                  }}
+                  required
+                  minLength={WORKSPACE_PASSWORD_MIN}
+                />
+                {/* UX-N04 (C5) : sur la ligne de la confirmation, pour garder « Créer l'espace » dans la fenêtre (UX-N03). */}
+                <label className="checkbox" htmlFor="ws-show-password">
+                  <input id="ws-show-password" type="checkbox" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} /> Afficher le mot de passe
+                </label>
+              </div>
             </FormField>
             <RememberOnStation id="ws-remember" checked={wsRemember} onChange={setWsRemember} />
             <FormField
@@ -441,55 +558,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           </form>
         </section>
 
-        <section className="card" aria-labelledby="open-title">
-          <h2 id="open-title">Ouvrir un espace existant</h2>
-          {desktop && (
-            <p>
-              <Button onClick={browseOpen} disabled={busy}>
-                Choisir le dossier d’un espace…
-              </Button>
-            </p>
-          )}
-          <form onSubmit={openTyped} className="input-row">
-            <label htmlFor="open-path" className="sr-only">
-              Chemin d’un espace existant
-            </label>
-            <input id="open-path" placeholder="Chemin d’un espace existant" value={openPath} onChange={(e) => setOpenPath(e.target.value)} />
-            <Button type="submit" disabled={busy || !openPath.trim()}>
-              Ouvrir
-            </Button>
-          </form>
-
-          <p>
-            <Button onClick={() => setRestoring(true)} disabled={busy}>
-              Restaurer une sauvegarde…
-            </Button>
-          </p>
-
-          <h3>Espaces récents</h3>
-          {recent.data && recent.data.length === 0 && <p className="muted">Aucun espace récent.</p>}
-          <ul className="recent-list">
-            {recent.data?.map((r) => (
-              <li key={r.directory}>
-                <button
-                  type="button"
-                  className="recent-open"
-                  disabled={busy || !r.available}
-                  onClick={() => void run(() => open(r.directory))}
-                >
-                  <span className="recent-name">{r.name}</span>
-                  <span className="recent-path">{r.directory}</span>
-                  <span className="recent-date">
-                    {r.available ? `Ouvert le ${formatDateTime(r.lastOpenedAt)}` : 'Dossier introuvable (déplacé ou supprimé)'}
-                  </span>
-                </button>
-                <Button size="sm" variant="ghost" aria-label={`Retirer ${r.name} de la liste`} onClick={() => void run(async () => { await call('workspace.forgetRecent', { directory: r.directory }); recent.reload(); })}>
-                  Retirer
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
+        {!hasRecent && openCard}
       </div>
       <WelcomeActionList actions={welcomeActions()} />
       {restoring && <RestoreBackupDialog onClose={() => setRestoring(false)} />}

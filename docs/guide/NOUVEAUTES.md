@@ -8,6 +8,11 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Écrans du quotidien plus directs : le tableau de bord commence par les retards, les blocages, le prochain jalon et
+  les décisions attendues ; le planning s'ouvre sur aujourd'hui (bouton « Aujourd'hui ») ; le bouton de création suit la
+  rubrique affichée (« + Risque » dans RAID…) et « Autre… » range les types par famille ; l'élément que vous venez de
+  créer est montré et surligné ; les cartes du Kanban sont plus compactes ; à la création d'un espace, la règle des
+  8 caractères est écrite d'avance et chaque erreur s'affiche sous son champ, avec « Afficher le mot de passe ».
 - Plus d'informations dès le premier coup d'œil sur un portable : l'en-tête du projet est plus compact (les étapes sont
   sur la ligne de la méthode), chaque vue n'a plus qu'une ligne d'outils (« Filtrer », recherche, « Exporter… »), et les
   longues explications (planning, création de l'espace, fiche, sauvegarde) se déplient à la demande.

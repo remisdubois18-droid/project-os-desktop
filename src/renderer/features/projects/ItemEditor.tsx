@@ -2,6 +2,7 @@
  * Fiche d'un objet (création ou modification) : champs configurés, statut et transitions
  * expliquées, provenance et historique. Même fiche quelle que soit la vue d'origine (UC-16).
  */
+import { revealCreated } from '../../components/reveal-created';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from './status-texts';
@@ -379,6 +380,7 @@ export function ItemEditor({
         const input = Object.fromEntries(Object.entries(currentValues).filter(([k]) => !type.fields.find((f) => f.key === k)?.formula));
         saved = await call('items.create', { projectId, typeKey: type.key, title: currentTitle, fields: input, ...(phase !== undefined ? { phase } : {}) });
         toast.success(`Création enregistrée : ${saved.ref}`);
+        revealCreated(saved.ref);
       } else {
         if (!item) return null;
         const patch: Record<string, FieldValue> = {};
@@ -617,18 +619,6 @@ export function ItemEditor({
         </form>
         {item && (
           <aside className="editor-side" aria-label="Statut et historique">
-            <ItemDoneSection item={item} def={method.definition} projectId={projectId} />
-            <ItemArchiveSection
-              item={item}
-              kanbanViewKey={kanbanView?.key ?? null}
-              inKanban={kanbanView?.typeKeys.includes(item.typeKey) === true}
-              projectId={projectId}
-              copy={false}
-              onArchived={() => {
-                requestClose();
-                focusBoardFallback();
-              }}
-            />
             {workflow && (
               <section>
                 <h3>Statut</h3>
@@ -636,6 +626,11 @@ export function ItemEditor({
                   <span className="sr-only">Statut actuel : </span>
                   <StateBadge workflow={workflow} state={item.state} />
                 </p>
+                {!item.deletedAt && !readOnly && (
+                  <p className="muted small" data-testid="item-save-rule">
+                    Un changement de statut s’enregistre aussitôt ; les champs de la fiche, avec « Enregistrer ».
+                  </p>
+                )}
                 {!item.deletedAt && !readOnly && dirty && (transitions.data?.length ?? 0) > 0 && (
                   <p className="muted small" data-testid="transition-dirty-hint">
                     {dirtyTransitionHint(updateRight)}
@@ -757,6 +752,7 @@ export function ItemEditor({
             </section>
             {/* Chantier IA-ANON : encarts des modules près de l'historique (champs remplis par l'assistant, « Annuler »). */}
             {item && type && itemFieldMarks().map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty })}</div>)}
+            {/* UX-N08 (C5) : « Statut » en tête de la colonne ; « Terminé » et « Archiver » en bas, après l'historique. */}
             <section>
               <h3>Historique</h3>
               {history.data === null && <p className="muted small">Votre compte ne lit pas l’historique de cet élément.</p>}
@@ -772,6 +768,18 @@ export function ItemEditor({
                 ))}
               </ol>
             </section>
+            <ItemDoneSection item={item} def={method.definition} projectId={projectId} />
+            <ItemArchiveSection
+              item={item}
+              kanbanViewKey={kanbanView?.key ?? null}
+              inKanban={kanbanView?.typeKeys.includes(item.typeKey) === true}
+              projectId={projectId}
+              copy={false}
+              onArchived={() => {
+                requestClose();
+                focusBoardFallback();
+              }}
+            />
           </aside>
         )}
       </div>
