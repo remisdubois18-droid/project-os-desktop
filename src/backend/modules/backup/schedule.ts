@@ -42,6 +42,7 @@ import { isWithinDirectory, realPathOf, refuseInsideDirectory } from '../../util
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ModuleContext } from '../types';
 import { createArchive, publishOnReservedName } from './archive';
+import { explainBackupRefusal } from './damaged-files';
 import { peekPosencHeader, readPosencHeader } from './crypto';
 import type { OperationTracker } from './operation';
 import {
@@ -1248,7 +1249,8 @@ export class ScheduleRunner {
           this.writeState(s, entry, (st) => ({ ...st, lastAttemptAt: end, lastError: null, pendingReservation: null }));
           return;
         }
-        fail(classifyFailure(e));
+        // F2 (DATA-R01) : pièce conservée en cause nommée, avec la sortie (« Fichiers à vérifier »).
+        fail(classifyFailure(explainBackupRefusal(s.db, e)));
       }
     }, { scheduled: true, workspaceId: s.info.id });
   }

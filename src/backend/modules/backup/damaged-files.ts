@@ -16,7 +16,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { Db } from '../../db/sqlite';
 import { openNoFollowSync, READ_NONBLOCK } from '../../util/bounded-file';
 import { makeWritable, requireConfinedPath, TEMP_SUFFIX } from '../../util/files';
-import { checkFileOnDisk, damagedFilesOf, DOCUMENTS_FILES_PREFIX, documentsFolderOf, setDamagedFiles, type FileProblem } from '../../workspace/integrity';
+import { checkFileOnDisk, damagedFilesOf, DOCUMENTS_FILES_PREFIX, documentsFolderOf, setDamagedFiles, requiredFiles, writeDeclaredLost, type FileProblem, type FileProblemKind } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { openArchiveSource, readManifestEntry } from './archive';
 
@@ -83,7 +83,7 @@ const current = (db: Db): readonly FileProblem[] =>
 /** Versions immuables (documents, modèles) en lecture seule ; les autres pièces restent modifiables pour pouvoir être retirées (Windows). */
 const modeOf = (table: string): number => (table === 'document_versions' || table === 'document_template_versions' ? 0o444 : 0o644);
 
-const describe = (db: Db, p: FileProblem): FileToCheck => ({ path: p.path, kind: KIND_OF_TABLE[p.table] ?? 'other', problem: p.problem, ...labelOf(db, p) });
+const describe = (db: Db, p: FileProblem): FileToCheck => ({ path: p.path, kind: KIND_OF_TABLE[p.table] ?? 'other', problem: p.problem, ...labelOf(db, p), declarable: canDeclareLost(p) });
 
 /** Liste « Fichiers à vérifier » de l'espace ouvert : une ligne par chemin, dans l'ordre du relevé. */
 export function filesToCheck(db: Db): FileToCheck[] {
@@ -226,6 +226,121 @@ export async function replaceDamagedFile(session: WorkspaceSession, input: Repla
     }),
   );
   return { replaced: label, remaining: filesToCheck(db) };
+}
+
+/**
+ * Pièces dont l'absence bloque la sauvegarde (`requiredFiles`) : seules elles peuvent être déclarées perdues. Les pièces de
+ * cartes et de réunions ne bloquent rien (D-372) : elles restent à remplacer.
+ */
+const DECLARABLE_TABLES: readonly string[] = ['document_versions', 'document_template_versions', 'recordings', 'import_batches', 'extension_versions'];
+/** Écarts déclarables : pièce absente, ou présente mais d'une autre empreinte. Lien, dossier ou fichier retenu : à régler d'abord. */
+const DECLARABLE_PROBLEMS: readonly FileProblemKind[] = ['missing', 'altered'];
+
+/** Vrai si la pièce peut être déclarée perdue depuis « Fichiers à vérifier » (F2, DATA-R01). */
+export const canDeclareLost = (p: Pick<FileProblem, 'table' | 'problem'>): boolean => DECLARABLE_TABLES.includes(p.table) && DECLARABLE_PROBLEMS.includes(p.problem);
+
+/**
+ * « Je n'ai aucune copie : déclarer la pièce perdue » (F2, DATA-R01). La pièce n'est plus exigée : la sauvegarde de tout le
+ * reste redevient possible (à la main comme programmée) et la restauration ne la réclame pas. Rien n'est effacé : la ligne
+ * reste dans la base (le document garde sa version, dont la lecture reste refusée) et un fichier modifié reste sur le disque.
+ * Trace au Journal (`file_declared_lost`). Rend la pièce et la liste restante.
+ */
+export function declareFileLost(session: WorkspaceSession, path: string): { declared: FileToCheck; remaining: FileToCheck[] } {
+  const db = session.db;
+  const entries = current(db).filter((p) => p.path === path);
+  const expected = entries[0];
+  if (!expected) throw new PosError('NOT_FOUND', 'Cette pièce n’est pas dans la liste des fichiers à vérifier : rien n’a été changé.', { path });
+  const label = describe(db, expected);
+  const refused = entries.find((e) => !canDeclareLost(e));
+  if (refused) {
+    throw new PosError(
+      'VALIDATION',
+      refused.problem === 'unreadable'
+        ? `La pièce « ${label.title} » est présente mais illisible (accès refusé ou fichier retenu par un antivirus) : attendez la fin de l’analyse ou rendez-lui l’accès, puis vérifiez les fichiers. Elle n’a pas été déclarée perdue.`
+        : refused.problem === 'link' || refused.problem === 'not_file'
+          ? `Un lien ou un dossier a pris la place de la pièce « ${label.title} » : retirez-le du dossier de l’espace, puis réessayez. Elle n’a pas été déclarée perdue.`
+          : `La pièce « ${label.title} » ne bloque pas la sauvegarde : remplacez-la si vous en retrouvez une copie.`,
+      { path },
+    );
+  }
+  // Liste relevée plus tôt : la pièce a pu être remise à sa place entre-temps. Conforme : retirée de la liste, rien n'est déclaré.
+  const directory = session.info.directory;
+  if (entries.every((e) => checkFileOnDisk(directory, e) === null)) {
+    setDamagedFiles(db, damagedFilesOf(db).filter((p) => p.path !== expected.path));
+    throw new PosError('CONFLICT', `La pièce « ${label.title} » est de nouveau à sa place et conforme : elle n’a pas été déclarée perdue et sort de la liste.`, { path, recovered: true });
+  }
+  const at = new Date(session.now()).toISOString();
+  session.tx(() => {
+    for (const e of entries) writeDeclaredLost(db, { table: e.table, path: e.path, sha256: e.sha256, size: e.size, declaredAt: at });
+    session.record({
+      projectId: null,
+      entityKind: 'workspace',
+      entityId: session.info.id,
+      action: 'file_declared_lost',
+      data: {
+        path: expected.path,
+        problem: expected.problem,
+        summary: `Pièce ${expected.problem === 'missing' ? 'absente' : 'endommagée'} déclarée perdue, faute de copie : ${pieceLabel(label, expected)} — les sauvegardes se font désormais sans elle`,
+      },
+    });
+  });
+  setDamagedFiles(db, damagedFilesOf(db).filter((p) => p.path !== expected.path));
+  return { declared: label, remaining: filesToCheck(db) };
+}
+
+/** Nom d'une pièce dans un message : genre, référence, titre, version, projet (comme l'écran « Fichiers à vérifier »). */
+function pieceLabel(label: Label, p: Pick<FileProblem, 'table'>): string {
+  const kind: Record<FileToCheckKind, string> = {
+    document: 'document', template: 'modèle de document', recording: 'enregistrement', import: 'fichier importé', extension: 'extension',
+    card: 'pièce jointe d’une carte', meeting: 'pièce jointe d’une réunion', other: 'fichier',
+  };
+  const ref = label.reference ? `${label.reference} ` : '';
+  return `${kind[KIND_OF_TABLE[p.table] ?? 'other']} ${ref}« ${label.title} »${label.version ? `, version ${label.version}` : ''}${label.project ? ` (projet « ${label.project} »)` : ''}`;
+}
+
+const BLOCKING_INTEGRITY: Readonly<Record<string, FileProblemKind>> = { missing_file: 'missing', altered_file: 'altered', file_unreadable: 'unreadable' };
+
+/**
+ * Refus d'une sauvegarde pour une pièce conservée absente, modifiée ou illisible (F2, DATA-R01) : la pièce rejoint « Fichiers
+ * à vérifier » (si le contrôle en arrière-plan ne l'avait pas encore relevée) et le message la nomme et dit comment en sortir.
+ * Toute autre erreur est rendue telle quelle.
+ */
+export function explainBackupRefusal(db: Db, e: unknown): unknown {
+  if (!PosError.is(e) || e.code !== 'WORKSPACE_INVALID') return e;
+  const d = e.details as { integrity?: unknown; path?: unknown; table?: unknown } | undefined;
+  const problem = typeof d?.integrity === 'string' ? BLOCKING_INTEGRITY[d.integrity] : undefined;
+  if (!problem || typeof d?.path !== 'string') return e;
+  const path = d.path;
+  const known = damagedFilesOf(db).find((p) => p.path === path);
+  let piece: FileProblem | undefined = known;
+  if (!piece) {
+    const table = typeof d.table === 'string' ? d.table : 'other';
+    piece = { path, table, sha256: null, size: null, problem };
+    try {
+      const rows = requiredFor(db, path);
+      if (rows.length > 0) {
+        setDamagedFiles(db, [...damagedFilesOf(db), ...rows.map((r) => ({ ...r, problem }))]);
+        piece = { ...rows[0]!, problem };
+      }
+    } catch {
+      /* liste non complétée : le message reste juste */
+    }
+  }
+  const label = pieceLabel(labelOf(db, piece), piece);
+  const what = problem === 'missing' ? 'est absente du dossier de l’espace' : problem === 'altered' ? 'ne correspond plus à ce qui a été enregistré' : 'ne peut pas être lue (accès refusé ou fichier retenu par un antivirus)';
+  const exit =
+    problem === 'unreadable'
+      ? 'Attendez la fin de l’analyse de l’antivirus ou rendez l’accès au fichier, puis recommencez.'
+      : 'Ouvrez « Fichiers à vérifier », en tête de l’espace : remplacez-la depuis une sauvegarde ou par le fichier d’origine, ou, si vous n’en avez aucune copie, choisissez « Je n’ai aucune copie » ; la sauvegarde de tout le reste sera alors possible.';
+  return new PosError('WORKSPACE_INVALID', `Sauvegarde refusée : la pièce conservée ${label} ${what}. Une sauvegarde n’enregistre jamais une pièce abîmée comme bonne. ${exit} Rien n’a été écrit.`, {
+    ...(e.details as object),
+    filesToCheck: true,
+  });
+}
+
+/** Pièces exigées du chemin `path` (une même pièce peut être citée par plusieurs lignes). */
+function requiredFor(db: Db, path: string): Omit<FileProblem, 'problem'>[] {
+  return requiredFiles(db).filter((f) => f.path === path);
 }
 
 /** Copie d'un fichier choisi, sans suivre de lien. */
