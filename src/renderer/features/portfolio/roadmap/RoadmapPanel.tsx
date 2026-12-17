@@ -17,6 +17,7 @@ import { ErrorBanner, Spinner } from '../../../components/ui';
 import { Rules, useOpenProject } from '../shared';
 import { barOf, markOf, monthsOf, rowSentence, scaleOf, type RoadmapScale } from './layout';
 import './roadmap.css';
+import './roadmap-mois.css';
 
 export type RoadmapState = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'refused' } | { kind: 'data'; data: PortfolioRoadmap };
 
@@ -113,8 +114,10 @@ export function RoadmapBody({ state, onOpen, onConflicts }: { state: RoadmapStat
             <div className="roadmap-head" />
             <div className="roadmap-months">
               {monthsOf(scale).map((m) => (
-                <span key={`${m.label}-${m.left}`} style={{ left: `${m.left}%`, width: `${m.width}%` }}>
-                  {m.width >= 4 ? m.label : ''}
+                <span key={`${m.full}-${m.left}`} className="roadmap-month" title={m.full} style={{ left: `${m.left}%`, width: `${m.width}%` }}>
+                  <span className="roadmap-month-full">{m.full}</span>
+                  <span className="roadmap-month-short">{m.short}</span>
+                  <span className="roadmap-month-tiny">{m.month}</span>
                 </span>
               ))}
             </div>

@@ -57,7 +57,7 @@ describe('localisation du runtime Java livré', () => {
     expect(locateJava()).toBe(bundledJava());
   });
 
-  it('application installée : resources/java/bin/java ; sans lui, retour au Java du poste', () => {
+  it('application installée : resources/java/bin/java ; sans lui, jamais JAVA_HOME (SEC-N12)', () => {
     packaged.value = true;
     scratch = mkdtempSync(join(tmpdir(), 'd341-java-'));
     (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath = scratch;
@@ -68,7 +68,8 @@ describe('localisation du runtime Java livré', () => {
     vi.stubEnv('PATH', '');
     vi.stubEnv('JAVA_HOME', fakeHome);
     expect(bundledJava()).toBeNull();
-    expect(locateJava()).toBe(join(fakeHome, 'bin', name));
+    // SEC-N12 : JAVA_HOME est pilotable par l'environnement du compte ; l'application installée ne le lit plus.
+    expect(locateJava()).not.toBe(join(fakeHome, 'bin', name));
     mkdirSync(join(scratch, 'java', 'bin'), { recursive: true });
     writeFileSync(join(scratch, 'java', 'bin', name), '', { mode: 0o755 });
     expect(bundledJava()).toBe(join(scratch, 'java', 'bin', name));

@@ -79,6 +79,17 @@
 .pos-gantt .wx-weekend.pos-gantt-off-half {
   background: repeating-linear-gradient(135deg, var(--row-weekend) 0 2px, transparent 2px 10px);
 }
+/* Aujourd'hui (UX-N10, C5) : trait vertical à gauche de la colonne du jour. */
+/* Dans le diagramme, la colonne n'a pas la classe `wx-weekend` (qui la place) les jours ouvrés : elle est placée ici. */
+.pos-gantt .wx-gantt-holidays > .pos-gantt-today {
+  position: absolute;
+  height: 100%;
+}
+.pos-gantt .wx-cell.pos-gantt-today,
+.pos-gantt .wx-gantt-holidays > .pos-gantt-today {
+  background-color: color-mix(in srgb, var(--primary) 14%, transparent);
+  box-shadow: inset 2px 0 0 var(--primary);
+}
 /* Contenu des barres (`taskTemplate`) : texte lisible, élément critique marqué par un bord épais et « ! » (pas seulement la couleur). */
 .pos-gantt .pos-gantt-bar {
   display: block;

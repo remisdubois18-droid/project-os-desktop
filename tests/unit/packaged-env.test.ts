@@ -7,9 +7,9 @@
  * bout en bout et les essais d'intégration en dépendent.
  */
 import { EventEmitter } from 'node:events';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('node:child_process', async (importOriginal) => {
@@ -22,6 +22,7 @@ import { appIsPackaged } from '../../src/backend/app/packaged';
 import { childProcessHost, registerNodeProcessHost } from '../../src/backend/util/node-process';
 import { engineDir, engineReadiness, LocalSttError, runLocalTranscription, workerPath } from '../../src/backend/modules/providers/localEngine';
 import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
+import { locateJava } from '../../src/backend/util/java-runtime';
 
 type Mutable = Omit<NodeJS.Process, 'versions'> & { versions: Record<string, string | undefined>; defaultApp?: boolean; resourcesPath?: string };
 const proc = process as unknown as Mutable;
@@ -243,5 +244,72 @@ describe('convertisseur : PROJECT_OS_CONVERTER ignoré en empaqueté (SEC-A-2)',
     expect(found.path).not.toBe(exe);
     setEnv(CONVERTER_ENV, 'none');
     expect(locateConverter().disabled).toBe(false);
+  });
+});
+
+describe('programmes du poste : ni PATH ni JAVA_HOME dans l’application installée (SEC-N12)', () => {
+  /** Dossier contenant un faux exécutable `name` (F_OK sous Windows ; +x ailleurs). */
+  function folderWith(name: string, sub = ''): { root: string; bin: string; exe: string } {
+    const root = dir();
+    const bin = sub ? join(root, sub) : root;
+    mkdirSync(bin, { recursive: true });
+    const exe = join(bin, name);
+    writeFileSync(exe, 'faux');
+    if (process.platform !== 'win32') chmodSync(exe, 0o755);
+    return { root, bin, exe };
+  }
+  const soffice = process.platform === 'win32' ? 'soffice.exe' : 'soffice';
+  const java = process.platform === 'win32' ? 'java.exe' : 'java';
+
+  it('LibreOffice : un « soffice » du PATH est retenu en développement, jamais dans l’application installée', () => {
+    const { bin, exe } = folderWith(soffice);
+    setEnv(CONVERTER_ENV, undefined);
+    setEnv('PATH', bin);
+    delete proc.versions.electron;
+    expect(locateConverter().path).toBe(exe);
+    simulatePackaged(join(dir(), 'resources'));
+    expect(locateConverter().path).not.toBe(exe);
+  });
+
+  it('LibreOffice : un dossier relatif du PATH n’est jamais consulté, même en développement', () => {
+    const { bin, exe } = folderWith(soffice);
+    setEnv(CONVERTER_ENV, undefined);
+    const cwd = process.cwd();
+    process.chdir(bin);
+    try {
+      setEnv('PATH', ['.', 'relatif'].join(delimiter));
+      delete proc.versions.electron;
+      expect(locateConverter().path).not.toBe(join('.', soffice));
+      expect(locateConverter().path).not.toBe(exe);
+    } finally {
+      process.chdir(cwd);
+    }
+  });
+
+  it('Java : JAVA_HOME et PATH honorés en développement, ignorés dans l’application installée', () => {
+    const home = folderWith(java, 'bin');
+    const onPath = folderWith(java);
+    setEnv('JAVA_HOME', home.root);
+    setEnv('PATH', onPath.bin);
+    simulateDev(join(dir(), 'sans-java'));
+    // Développement : le runtime livré est cherché sous build/java du dépôt ; absent ou présent, JAVA_HOME reste un candidat.
+    const devFound = locateJava();
+    if (devFound !== null && !devFound.includes(join('build', 'java'))) expect(devFound).toBe(home.exe);
+    simulatePackaged(join(dir(), 'resources'));
+    const found = locateJava();
+    expect(found).not.toBe(home.exe);
+    expect(found).not.toBe(onPath.exe);
+  });
+});
+
+describe('POS_APP_VERSION : figée à la construction, jamais lue dans l’environnement du poste (SEC-N12)', () => {
+  it('scripts/build.mjs remplace la variable par la version du paquet dans les deux processus construits', async () => {
+    const { readFileSync } = await import('node:fs');
+    const build = readFileSync(join(process.cwd(), 'scripts', 'build.mjs'), 'utf8');
+    for (const entry of ['src/main/main.ts', 'src/backend/process/entry.ts']) {
+      const line = build.split('\n').find((l) => l.includes(`'${entry}'`));
+      expect(line, entry).toBeDefined();
+      expect(line).toContain(`'process.env.POS_APP_VERSION': JSON.stringify(pkg.version)`);
+    }
   });
 });

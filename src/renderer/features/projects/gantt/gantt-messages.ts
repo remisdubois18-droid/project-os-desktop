@@ -294,3 +294,4 @@ export function exportMspDone(r: { tasks: number; unplanned: number; links: numb
 
 /** F1 (UX-R01) : l'aide du planning (calcul des marges, gestes du Gantt, légendes) reste repliée derrière ce bouton. */
 export const HELP_TOGGLE = 'Comment lire le planning ?';
+export const TODAY_BUTTON = 'Aujourd’hui';

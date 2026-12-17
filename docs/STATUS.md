@@ -1,6 +1,6 @@
 # État — cas d'usage, état, preuve
 
-Mis à jour le 2026-12-16 (US-022 de l'audit du 2026-12-11 ; D-356, D-358, D-362 ; D-365 et D-369, chantiers B7 et B8 de l'audit du 2026-12-16). Ce tableau se tient à jour **à chaque fusion** qui change
+Mis à jour le 2026-12-17 (US-022 de l'audit du 2026-12-11 ; D-356, D-358, D-362 ; D-365 et D-369, chantiers B7 et B8 de l'audit du 2026-12-16 ; lot E, DOC-N04). Ce tableau se tient à jour **à chaque fusion** qui change
 l'état d'un cas d'usage : la PR modifie la ligne concernée. L'historique détaillé des livraisons de septembre à
 novembre 2026 (l'ancien contenu de ce fichier) est archivé : `git show 36ebb85d1:docs/LIVRAISONS.md`.
 
@@ -15,7 +15,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 |---|---|---|---|
 | UC-01 | Installer et lancer | vérifié (Linux) | `tranche1.spec.ts` |
 | UC-02 | Espace local | vérifié (Linux) ; ouverture malgré un fichier conservé abîmé (D-372) | `d372-fichiers-a-verifier.spec.ts`, `documents-dossier-accueil.spec.ts`, `documents-dossier-poste-neuf.spec.ts`, `documents-dossier-partage.spec.ts` |
-| UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un espace, rappel « jamais sauvegardé » sans programmation (D-371) | `documents-dossier-poste-neuf.spec.ts`, `sauvegarde-programmee.spec.ts`, `resilience.spec.ts`, `d371-rappel-sauvegarde.spec.ts` |
+| UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un espace, rappel « jamais sauvegardé » sans programmation (D-371) | `w3-4-a-sauvegarde-restauration.spec.ts` (sauvegarde puis restauration complète), `documents-dossier-poste-neuf.spec.ts`, `sauvegarde-programmee.spec.ts`, `resilience.spec.ts`, `d371-rappel-sauvegarde.spec.ts` |
 | UC-04 | Choisir une méthode | vérifié (Linux) ; méthodes prêtes à l’emploi proposées dans « Nouveau projet » (D-356) | `tranche1.spec.ts`, `d356-methodes-nouveau-projet.spec.ts` |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | `ux-six-familles.spec.ts`, `tranche1.spec.ts` |
 | UC-06 | Importer un projet | vérifié (Linux) pour CSV et XLSX ; `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés ; `.mpp` binaire non pris en charge, dit clairement (pièce et assistant d’import, vérifié Linux) | `fin-d-mpp-non-pris-en-charge.spec.ts`, `imports-profils.spec.ts`, `documents-one.spec.ts` |
@@ -28,7 +28,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-13 | Publier, versionner, importer | vérifié (Linux) | `stu-brouillon-conflit.spec.ts`, `stu-export-anonyme.spec.ts`, `studio.spec.ts` |
 | UC-14 | Migration de méthode | vérifié (Linux) | `stu-migration-copie.spec.ts`, `migration.spec.ts` |
 | UC-15 | Cockpit | vérifié (Linux) | `cockpit.spec.ts`, `phases.spec.ts`, `risks.spec.ts` |
-| UC-16 | Actions multi-vues | vérifié (Linux) | `kanban-scroll.spec.ts` |
+| UC-16 | Actions multi-vues | vérifié (Linux) | `meetings.spec.ts` (étape 7 : même action dans Actions, Kanban, Planning et Calendrier), `t4-archiver-cartes.spec.ts`, `kanban-scroll.spec.ts` (défilement pendant un glisser) |
 | UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur les méthodes fournies simple et par phases (D-352) | `view-columns.spec.ts`, `risks.spec.ts`, `d335-raid-mep.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
 | UC-18 | Budget, achats, ressources | vérifié (Linux) ; marchés et achats dans la Méthode par phases fournie (D-352), budget sur méthode configurée | `budget-import.spec.ts`, `finance.spec.ts`, `finance-capacity-unit.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
 | UC-19 | Changement majeur | vérifié (Linux), coût dans les références compris | `fin-b1-cout-references.spec.ts`, `baselines.spec.ts`, `baselines-cost.spec.ts` |
@@ -107,6 +107,9 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Sauvegarde jamais bloquée par une pièce perdue sans copie : le refus la nomme et renvoie à « Fichiers à vérifier », où « Je n’ai aucune copie » la déclare perdue (Journal) ; fichier de clé de l’espace doublé d’une copie de secours, et rouvert par la clé du poste si les deux sont perdus (audit du 17/12, F2) | D-385 |
 | — | Fichiers reçus : marque « venu d'Internet » reposée à l'ouverture (Windows), avis avant d'ouvrir un document à macros ou à liaison, seuls les types de documents connus sont ouverts (les autres montrés dans leur dossier), Office jamais pour un document qui va chercher hors du poste (audit du 16/12, C2) | D-377 |
 | — | Raccords métier : méthodes fournies simple 1.11.0 et par phases 1.9.0 (dates contrôlées, impacts des changements comptés, participants de réunion à une seule source), demande qui remplit la fiche du projet, projets homonymes signalés, recherche dans la fiche et les participants, procès-verbal de recette préparé à la demande, projet clôturé en consultation seule, rappel de ce qui reste ouvert avant de clôturer, réouverture au registre des décisions (audit du 16/12, F3) | D-386 |
+| — | Écrans du quotidien : accueil (règle des 8 caractères écrite, erreurs sous leur champ, espaces récents d'abord), tableau de bord qui commence par les retards, Gantt et Frise ouverts sur aujourd'hui, bouton de création propre à la rubrique et « Autre… » rangé par famille, élément créé montré, fiche avec « Statut » en tête, cartes du Kanban compactes (`c5-ecrans-quotidien.spec.ts`) | D-392 |
+| — | Haut des écrans (suites de F1 et C5) : Gantt à l'échelle de la durée montrée (jours, semaines au lundi, mois), diagramme à moins de 200 px du haut avec l'annonce d'un geste flottante, aides secondaires de la fiche repliées (`gantt-echelle-annonce.spec.ts`) | D-395 |
+| — | Budget générique dans les deux méthodes fournies (simple 1.12.0, par phases 1.10.0) : rubrique Budget, encart du tableau de bord, colonne du portefeuille, commandes et factures reliées à une ligne dans la Méthode par phases, aucun seuil imposé (audit du 16/12, C7, FUN-N17 ; choix du propriétaire) | D-393 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

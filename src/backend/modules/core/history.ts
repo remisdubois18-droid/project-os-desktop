@@ -91,26 +91,34 @@ export class HistoryService {
     // `kinds` s'applique à l'ensemble de la clause du projet (ET, clause entière entre parenthèses), avant `LIMIT` ; les genres sont
     // des valeurs liées, jamais du texte assemblé.
     const kinds = params.kinds ?? [];
-    const kindClause = kinds.length > 0 ? `AND entity_kind IN (${kinds.map(() => '?').join(', ')})` : '';
+    // DATA-N11 : clauses posées seulement quand le filtre est donné (un « ? IS NULL OR … » empêche SQLite de lire par
+    // index) : l'historique d'un projet se lit par `events_project`, celui d'un élément par `events_entity`. Les liens
+    // entrants d'autres projets (`includeIncomingLinks`) restent lus par balayage : rares et bornés par `LIMIT`.
+    const where: string[] = [];
+    const args: unknown[] = [];
+    if (params.projectId !== undefined && params.projectId !== null) {
+      if (incoming) {
+        where.push(`(project_id = ? OR (entity_kind = 'link' AND project_id <> ? AND json_extract(data, '$.toProjectId') = ?))`);
+        args.push(params.projectId, params.projectId, params.projectId);
+      } else {
+        where.push('project_id = ?');
+        args.push(params.projectId);
+      }
+    }
+    if (params.entityId !== undefined && params.entityId !== null) {
+      where.push('entity_id = ?');
+      args.push(params.entityId);
+    }
+    if (params.beforeSeq !== undefined && params.beforeSeq !== null) {
+      where.push('seq < ?');
+      args.push(params.beforeSeq);
+    }
+    if (kinds.length > 0) {
+      where.push(`entity_kind IN (${kinds.map(() => '?').join(', ')})`);
+      args.push(...kinds);
+    }
     return this.s.db
-      .all<EventRow>(
-        `SELECT * FROM events
-         WHERE (? IS NULL OR project_id = ?
-                OR (? = 1 AND entity_kind = 'link' AND project_id <> ? AND json_extract(data, '$.toProjectId') = ?))
-           AND (? IS NULL OR entity_id = ?) AND (? IS NULL OR seq < ?) ${kindClause}
-         ORDER BY seq DESC LIMIT ?`,
-        params.projectId ?? null,
-        params.projectId ?? null,
-        incoming ? 1 : 0,
-        params.projectId ?? null,
-        params.projectId ?? null,
-        params.entityId ?? null,
-        params.entityId ?? null,
-        params.beforeSeq ?? null,
-        params.beforeSeq ?? null,
-        ...kinds,
-        params.limit ?? HISTORY_DEFAULT_LIMIT,
-      )
+      .all<EventRow>(`SELECT * FROM events ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY seq DESC LIMIT ?`, ...args, params.limit ?? HISTORY_DEFAULT_LIMIT)
       .map((r) => this.withEnd(toEvent(r)));
   }
 

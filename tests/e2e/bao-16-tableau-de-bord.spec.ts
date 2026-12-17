@@ -221,6 +221,8 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
   const customize = page.getByTestId('dashboard-customize');
   await customize.getByRole('checkbox', { name: 'Prochaine action' }).uncheck();
+  // Disposition par défaut (UX-N06, C5) : En retard, Blocages, Prochain jalon, Décisions attendues… : deux montées.
+  await customize.getByRole('button', { name: 'Monter « Décisions attendues »' }).click();
   await customize.getByRole('button', { name: 'Monter « Décisions attendues »' }).click();
   await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
   await expect(page.locator('[data-personal="true"]')).toBeVisible();
@@ -242,7 +244,7 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   expect(at('Décisions attendues (1)')).toBeGreaterThan(0);
   expect(at('Décisions attendues')).toBeLessThan(at('Blocages'));
   expect(at('En retard (1)')).toBeGreaterThan(0);
-  expect(at('Avancement')).toBeLessThan(at('En retard'));
+  expect(at('En retard')).toBeLessThan(at('Avancement'));
   // Ordre des tableaux du classeur = ordre des encarts de l'écran (encarts repris).
   const titles: Record<string, string> = { 'builtin:avancement': 'Avancement', 'builtin:prochaine-reunion': 'Prochaine réunion', 'builtin:prochain-jalon': 'Prochain jalon', 'builtin:retards': 'En retard', 'builtin:blocages': 'Blocages', 'builtin:decisions': 'Décisions attendues', 'builtin:alertes': 'À vérifier', 'builtin:propositions': 'Propositions à valider', 'builtin:activite': 'Dernières modifications' };
   const expected = screenOrder.filter((id) => id && titles[id]).map((id) => titles[id!]!);

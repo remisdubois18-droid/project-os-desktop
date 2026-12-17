@@ -15,6 +15,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';
 import { Button, FormField, Modal } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 import { call, toApiError } from '../../api/client';
 import { cleanLine } from '../../../core/domain/board-paste';
 import { TEMPLATE_TITLE_MAX } from '../../../core/domain/board-templates';
@@ -23,7 +24,7 @@ import { isCopy } from './copy-text';
 import { planCopyPlacements, readCopySource, type CopyCall } from './views/card-copy-run';
 import { SAVE_BUSY, SAVE_BUTTON, SAVE_CANCEL, SAVE_CONFIRM, SAVE_DONE, SAVE_EMPTY, SAVE_ENTRIES_UNREAD, SAVE_FIELD, SAVE_LABELS_UNREAD, SAVE_SAVE_FIRST, SAVE_TITLE, SAVE_TOO_LONG, saveFailed } from './views/kanban-template-messages';
 import { useTemplateRights } from './views/use-templates-state';
-import { COPY_ARCHIVED, COPY_BUSY, COPY_BUTTON, COPY_CLOSE, COPY_DATES, COPY_HELP, COPY_SAVE_FIRST, COPY_STEPS, OPEN_COPY, REUSE_TITLE, copyOutcome, openCopyName } from './views/kanban-card-copy-messages';
+import { COPY_ARCHIVED, COPY_BUSY, COPY_BUTTON, COPY_CLOSE, COPY_DATES, COPY_HELP, COPY_SAVE_FIRST, COPY_STEPS, OPEN_COPY, REUSE_HELP_TOGGLE, REUSE_TITLE, copyOutcome, openCopyName } from './views/kanban-card-copy-messages';
 import { KanbanLimitConfirm } from './views/KanbanLimitDialog';
 import { copyLimit } from './views/kanban-select-messages';
 import { copyCards, useCopyBoard, useCopyRights } from './views/use-card-copy';
@@ -166,10 +167,13 @@ export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, action
         </p>
       ) : (
         <>
-          <p className="small muted" id="card-reuse-help">
-            {COPY_HELP} {COPY_DATES}
-            {hasSteps ? ` ${COPY_STEPS}` : ''}
-          </p>
+          {/* Reste de UX-N08 : l'explication est repliée, les gestes restent visibles ; le bouton « Copier » la cite toujours (aria-describedby). */}
+          <MoreHelp label={REUSE_HELP_TOGGLE} testId="card-reuse-more">
+            <p className="small muted" id="card-reuse-help">
+              {COPY_HELP} {COPY_DATES}
+              {hasSteps ? ` ${COPY_STEPS}` : ''}
+            </p>
+          </MoreHelp>
           <div className="card-reuse-actions" ref={actionsRef ?? null}>
             <Button onClick={onCopy} disabled={dirty || busy} aria-describedby={dirty ? 'card-reuse-why' : 'card-reuse-help'} {...(busy ? { 'aria-busy': true } : {})} data-testid="card-reuse-copy">
               {busy ? COPY_BUSY : COPY_BUTTON}

@@ -10,6 +10,8 @@ export const REUSE_TITLE = 'Réutiliser cette carte';
 export const COPY_BUTTON = 'Copier la carte';
 export const COPY_HELP =
   'Copier la carte reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les commentaires, ni les pièces jointes, ni la marque « Terminé ». La carte d’origine ne change pas.';
+/** Bouton qui déplie l'explication de la section « Réutiliser cette carte » (reste de UX-N08 : aides de la fiche repliées). */
+export const REUSE_HELP_TOGGLE = 'Qu’est-ce qui est repris ?';
 export const COPY_DATES = 'Les dates sont reprises : changez-les si besoin.';
 export const COPY_STEPS = 'La nouvelle carte commence au statut de départ.';
 export const COPY_SAVE_FIRST = 'Enregistrez d’abord la carte : la copie reprend l’état enregistré.';

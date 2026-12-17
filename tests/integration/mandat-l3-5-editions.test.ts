@@ -109,7 +109,8 @@ describe('mandat-l3-5 — une édition diffusée hors de la méthode ne compte p
     const xlsxAfter = await exportXlsx(w, 'apres.xlsx');
     const phrase = editionsExcludedText(1);
     expect(xlsxAfter).toContainEqual([phrase]);
-    const sansPhrase = (rows: string[][]) => rows.filter((r) => !(r.length === 1 && (r[0] === phrase || r[0] === 'Remarques')));
+    // La ligne « Produit par Project OS le … à HH:MM » change si les deux exports tombent de part et d'autre d'une minute.
+    const sansPhrase = (rows: string[][]) => rows.filter((r) => !(r.length === 1 && (r[0] === phrase || r[0] === 'Remarques' || r[0]!.startsWith('Produit par Project OS le '))));
     expect(sansPhrase(xlsxAfter)).toEqual(sansPhrase(xlsxBefore));
 
     // Point suivant : valeurs figées, comptes et indicateurs sans l'édition.

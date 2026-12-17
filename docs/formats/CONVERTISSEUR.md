@@ -8,7 +8,8 @@ Responsable : chantier L. Code : `src/backend/modules/documents/converter.ts`. C
 1. Variable `PROJECT_OS_CONVERTER` : chemin du convertisseur, ou `none` pour n'en utiliser aucun (choix réversible,
    à revoir : un réglage à l'écran pourra la remplacer). Le chemin est retenu s'il désigne un fichier exécutable
    (sous Windows : un fichier existant).
-2. Sinon, le `PATH` : `soffice.exe` et `soffice.com` sous Windows ; `soffice` et `libreoffice` ailleurs.
+2. Sinon, en développement seulement, les dossiers absolus du `PATH` : `soffice.exe` et `soffice.com` sous Windows ;
+   `soffice` et `libreoffice` ailleurs. L'application installée ne lit jamais le `PATH` (SEC-N12).
 3. Sinon, les chemins usuels (`Program Files\LibreOffice\program\soffice.exe`, `/Applications/LibreOffice.app/…`,
    `/usr/bin/soffice`…).
 

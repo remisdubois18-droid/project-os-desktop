@@ -5,7 +5,7 @@
  *
  * - Détection : variable `PROJECT_OS_CONVERTER` (chemin de `soffice`, ou `none` pour n'en utiliser aucun ; choix
  *   réversible, à revoir : un réglage à l'écran pourra la remplacer ; ignorée dans l'application installée,
- *   SEC-A-2), sinon `soffice` du `PATH`, sinon les chemins
+ *   SEC-A-2), sinon `soffice` du `PATH` (développement seulement, dossiers absolus : SEC-N12), sinon les chemins
  *   usuels de Windows, macOS et Linux. Version relevée par `--version`. Une **conversion témoin** par famille (texte,
  *   classeur, présentation, fichiers ODF à plat générés ici) dit ce que le convertisseur sait réellement faire : un
  *   LibreOffice installé sans Writer, Calc ou Impress est « incomplet », jamais « disponible ».
@@ -22,7 +22,7 @@ import { runExternal, type ExternalProcessPort } from '../../util/external-proce
 export { batchCommandLine, spawnPlan, type SpawnPlan } from '../../util/external-process';
 import { accessSync, chmodSync, constants, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, extname, join } from 'node:path';
+import { basename, delimiter, extname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import type { ConverterFamily, ConverterStatus } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
@@ -95,8 +95,15 @@ export function locateConverter(): { path: string | null; disabled: boolean; con
   // LibreOffice installé avec Project OS (D-341) : version connue, retenue avant tout autre.
   const bundled = converterProcess.platform === 'win32' ? bundledLibreOffice(converterProcess.env) : null;
   if (bundled && executable(bundled)) return { path: bundled, disabled: false, configured: false };
+  // SEC-N12 : application installée, LibreOffice n'est pris qu'aux emplacements d'installation connus, jamais dans un
+  // dossier du PATH (qu'un programme du compte pourrait garnir d'un faux « soffice ») ; en développement, le PATH passe
+  // d'abord, mais seuls ses dossiers absolus comptent (jamais le dossier courant ni un chemin relatif).
+  if (appIsPackaged()) {
+    for (const p of usualPaths()) if (executable(p)) return { path: p, disabled: false, configured: false };
+    return { path: locateOffice(converterProcess.platform, converterProcess.env), disabled: false, configured: false };
+  }
   const names = process.platform === 'win32' ? ['soffice.exe', 'soffice.com'] : ['soffice', 'libreoffice'];
-  for (const dir of (process.env['PATH'] ?? '').split(delimiter).filter(Boolean)) {
+  for (const dir of (process.env['PATH'] ?? '').split(delimiter).filter((d) => d && isAbsolute(d))) {
     for (const n of names) if (executable(join(dir, n))) return { path: join(dir, n), disabled: false, configured: false };
   }
   for (const p of usualPaths()) if (executable(p)) return { path: p, disabled: false, configured: false };

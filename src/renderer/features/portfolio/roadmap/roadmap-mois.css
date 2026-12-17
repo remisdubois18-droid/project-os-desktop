@@ -1,0 +1,20 @@
+/* Mois de la feuille de route (UI-N07, lot E de l'audit du 2026-12-16) : écrit en entier si la colonne le permet, puis
+   abrégé (« sept. 26 »), puis le mois seul (« sept. », l'année pour janvier), rien en dessous ; jamais coupé. Le libellé entier reste en bulle
+   (title). Seuils (largeur utile de la colonne) mesurés à 0,8 rem sur Inter, livrée avec
+   l'application (apparence.css, --font-ui), donc la même sous Windows et Linux : « sept. 2026 » ≈ 60 px, « sept. 26 » ≈ 46 px,
+   « sept. » ≈ 31 px. */
+.roadmap-months .roadmap-month { container-type: inline-size; overflow: hidden; }
+/* Les trois libellés suivent le flux du mois (la règle « .roadmap-months span » de roadmap.css vise le mois lui-même). */
+.roadmap-months .roadmap-month > span { position: static; border-left: 0; padding-left: 0; }
+.roadmap-month-short, .roadmap-month-tiny { display: none; }
+@container (max-width: 66px) {
+  .roadmap-month-full { display: none; }
+  .roadmap-month-short { display: inline; }
+}
+@container (max-width: 50px) {
+  .roadmap-month-short { display: none; }
+  .roadmap-month-tiny { display: inline; }
+}
+@container (max-width: 34px) {
+  .roadmap-month-tiny { display: none; }
+}
