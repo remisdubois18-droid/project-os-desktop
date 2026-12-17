@@ -71,6 +71,9 @@ export const ACTION_LABELS: Record<string, string> = {
   encrypted: 'Chiffrement de l’espace',
   password_set: 'Mot de passe de l’espace choisi',
   password_changed: 'Mot de passe de l’espace changé',
+  // D-396 (SEC-N09) : changement du mot de passe avec renouvellement de la clé des données ; reprise d'un renouvellement interrompu.
+  key_renewed: 'Mot de passe changé et clé de l’espace renouvelée',
+  key_renewal_completed: 'Renouvellement de la clé de l’espace terminé',
   // Fournisseurs et connecteurs (demande M-1).
   tested: 'Test de connexion',
   // Vérification complète d'une connexion d'assistant sur le service réel (US-043, D-346).

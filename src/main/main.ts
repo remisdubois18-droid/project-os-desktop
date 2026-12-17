@@ -22,7 +22,7 @@ import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminder
 import { ElectronHtmlPrinter } from './print-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
-import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, measureIpcBytes, weakeningSwitchesPresent } from './trust';
+import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, localFileRequestAllowed, measureIpcBytes, weakeningSwitchesPresent } from './trust';
 import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
 import { redirectDictionaryDownloads, useBundledDictionaries } from './spellcheck';
@@ -66,7 +66,7 @@ app.commandLine.appendSwitch('lang', 'fr');
 
 // Aiguillages de développement présents mais ignorés en empaqueté : relevés, jamais honorés (SEC-A-1).
 if (app.isPackaged) {
-  const ignored = ['PROJECT_OS_DEV_URL', 'PROJECT_OS_USER_DATA', 'PROJECT_OS_WORKSPACES_DIR', 'PROJECT_OS_SIMULATE_ACL_FAILURE', 'PROJECT_OS_FAKE_NOTIFICATION', 'PROJECT_OS_FAKE_LOGIN_ITEM'].filter((v) => process.env[v]);
+  const ignored = ['PROJECT_OS_DEV_URL', 'PROJECT_OS_USER_DATA', 'PROJECT_OS_WORKSPACES_DIR', 'PROJECT_OS_SIMULATE_ACL_FAILURE', 'PROJECT_OS_FAKE_NOTIFICATION', 'PROJECT_OS_FAKE_LOGIN_ITEM', 'PROJECT_OS_REMEMBER_UNPROTECTED'].filter((v) => process.env[v]);
   if (ignored.length > 0) console.warn(`[securite] variables de développement ignorées en mode empaqueté : ${ignored.join(', ')}.`);
 }
 
@@ -238,7 +238,10 @@ function openPublicWindow(): void {
   ses.setPermissionCheckHandler(() => false);
   ses.setDevicePermissionHandler(() => false);
   ses.on('will-download', (event) => event.preventDefault());
-  ses.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !(details.url.startsWith('file:') || (DEV_ORIGIN !== null && details.url.startsWith(`${DEV_ORIGIN}/`))) }));
+  // SEC-N01 (D-396) : fichiers locaux du seul dossier de l'interface (plus « tout fichier commençant par file: »).
+  ses.webRequest.onBeforeRequest((details, callback) =>
+    callback({ cancel: !(localFileRequestAllowed(details.url, trustContext.appDir) === true || (DEV_ORIGIN !== null && details.url.startsWith(`${DEV_ORIGIN}/`))) }),
+  );
   const target = mainWindow ? choosePublicDisplay(screen.getAllDisplays(), screen.getDisplayMatching(mainWindow.getBounds()).id, preferredDisplay) : null;
   publicPlacement = { ecran: target ? target.id : null, replie: false };
   const win = new BrowserWindow({
@@ -614,6 +617,12 @@ if (!app.requestSingleInstanceLock()) {
       app.getPath('userData'),
     );
     session.defaultSession.on('will-download', (event) => event.preventDefault());
+    // SEC-N01 (D-396) : la fenêtre ne lit aucun fichier du poste hors du dossier de l'interface (`dist/renderer`). La règle de
+    // la page (« 'self' ») laisse une page `file:` lire tout fichier local ; ce filtre de la session l'interdit, quelle que
+    // soit la façon de lire (fetch, XMLHttpRequest, image, police, cadre). Les autres adresses ne sont pas touchées ici (la
+    // règle de la page et les gestionnaires de navigation s'en chargent). Toute autre lecture de fichier passe par la partie
+    // locale, qui contrôle le chemin.
+    session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: localFileRequestAllowed(details.url, trustContext.appDir) === false }));
     // SEC-D-5 (CH-102) : durcissement NTFS du dossier des réglages du poste **avant** la construction du
     // backend — `secrets.json`, `*.posvault`, `vault.json`, jetons et l'état initial des points héritent les
     // deux ACE (compte courant + SYSTEM) ; un coffre `.posvault` déclaré hors du dossier est durci à part.
@@ -755,6 +764,8 @@ if (!app.requestSingleInstanceLock()) {
         // la clé du poste), coffre applicatif `.posvault` déclaré/créé ; jamais de clair (D-325).
         // Aiguillage de développement (ignoré en empaqueté) : `PROJECT_OS_NO_KEYRING=1` simule un poste sans trousseau (coffre applicatif seul).
         noKeyring: !app.isPackaged && process.env.PROJECT_OS_NO_KEYRING === '1',
+        // Aiguillage d'essai (ignoré en empaqueté, D-396) : « Se souvenir sur ce poste » permis sans trousseau (Linux des essais).
+        rememberWithoutProtection: !app.isPackaged && process.env.PROJECT_OS_REMEMBER_UNPROTECTED === '1',
         storageWarnings,
         extensionStatus: extensionHost.status(),
         parentPid: process.pid,

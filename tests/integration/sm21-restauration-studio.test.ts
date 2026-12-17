@@ -87,7 +87,7 @@ import { configureSqliteBinding } from './src/backend/db/sqlite';
 import { BackendApp } from './src/backend/app/backend-app';
 configureSqliteBinding(${JSON.stringify(resolve(`node_modules/better-sqlite3-multiple-ciphers/prebuilds/${process.platform}-${process.arch}.node`))});
 const [settingsDir, dir, destination, pw] = process.argv.slice(2);
-const app = new BackendApp({ settingsDir, appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false,
+const app = new BackendApp({ rememberWithoutProtection: true, settingsDir, appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false,
   defaultWorkspacesDir: settingsDir, defaultUserName: 'Enfant' });
 app.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: dir }).then(() => app.call('backup.create', { destination, password: pw }))
   .then(() => process.stdout.write('TERMINE'), (e) => { process.stdout.write('ERREUR ' + e.message); process.exit(3); });

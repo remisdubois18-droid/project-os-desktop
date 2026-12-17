@@ -58,6 +58,23 @@ export function isAppFileUrl(raw: string, appDir: string): boolean {
   return pathWithin(appDir, target);
 }
 
+/**
+ * Filtre des lectures de fichiers locaux des fenêtres (SEC-N01, D-396) : `true` pour une adresse `file:` sous `appDir` (le
+ * dossier de l'interface), `false` pour toute autre adresse `file:` (refusée), `null` pour une adresse d'un autre schéma
+ * (ni admise ni refusée ici). Même normalisation que `isAppFileUrl` (remontées `..`, `%2e%2e`, casse sous Windows).
+ */
+export function localFileRequestAllowed(raw: string, appDir: string): boolean | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    // Adresse illisible qui se dit `file:` : refusée ; sinon laissée aux autres règles.
+    return /^\s*file:/i.test(raw) ? false : null;
+  }
+  if (url.protocol !== 'file:') return null;
+  return isAppFileUrl(raw, appDir);
+}
+
 /** Contexte de confiance : origine exacte du serveur de développement (`null` en empaqueté) et dossier applicatif. */
 export interface TrustContext {
   devOrigin: string | null;
