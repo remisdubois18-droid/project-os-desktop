@@ -12,7 +12,7 @@ import { buildPack, serializePack } from '../../src/core/studio/pack';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { launch, sandbox, choisirFichier } from './app';
-import { carte, cartesCompletes } from './helpers/studio-galerie';
+import { carte, cartesCompletes, nouvelleMethode } from './helpers/studio-galerie';
 import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -63,6 +63,7 @@ test('fichier de méthode v2 : texte d’export, aperçu « Ce qui change », im
     // Après un import, l'écran ouvre la méthode importée : retour à la galerie d'abord.
     const retour = page.getByRole('button', { name: 'Retour aux méthodes' });
     if (await retour.isVisible()) await retour.click();
+    await nouvelleMethode(page);
     await page.getByRole('button', { name: 'Importer un fichier' }).click();
     await choisirFichier(dialog, fichier, 'open');
   };
