@@ -13,6 +13,7 @@ import { welcomeActions } from '../features/registry';
 import { WelcomeActionList } from './welcome-actions';
 import { notProtected, ProtectWorkspacePrompt, RememberOnStation } from '../components/protect-workspace';
 import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../components/protection-scope';
+import { MoreHelp } from '../components/MoreHelp';
 
 /** Ouverture refusée parce qu'un fichier de document manque dans l'espace (P4D) : peut être un dossier partagé non réglé. */
 function missingDocumentsFile(e: { code: string; details?: unknown }): boolean {
@@ -406,10 +407,16 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               label="Mot de passe de l’espace"
               htmlFor="ws-password"
               required
-              hint={`${PROTECTED_SCOPE} ${UNPROTECTED_FILES} Il sert aussi à rouvrir l’espace sur un autre poste ou après une réinstallation de Windows. Notez-le en lieu sûr : sans lui, aucune récupération n’est possible.`}
+              hint="Notez-le en lieu sûr : sans lui, aucune récupération n’est possible."
             >
               <input id="ws-password" type="password" autoComplete="new-password" value={wsPassword} onChange={(e) => setWsPassword(e.target.value)} required minLength={WORKSPACE_PASSWORD_MIN} />
             </FormField>
+            {/* F1 (UX-R01) : l'essentiel reste sous le champ ; ce que le mot de passe protège (SEC-N03) est déplié à la demande. */}
+            <MoreHelp label="Ce que protège ce mot de passe" testId="ws-password-more">
+              <p>{PROTECTED_SCOPE}</p>
+              <p>{UNPROTECTED_FILES}</p>
+              <p>Il sert aussi à rouvrir l’espace sur un autre poste ou après une réinstallation de Windows.</p>
+            </MoreHelp>
             <FormField label="Confirmer le mot de passe" htmlFor="ws-password2" required>
               <input id="ws-password2" type="password" autoComplete="new-password" value={wsPassword2} onChange={(e) => setWsPassword2(e.target.value)} required minLength={WORKSPACE_PASSWORD_MIN} />
             </FormField>
