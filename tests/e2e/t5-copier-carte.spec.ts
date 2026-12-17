@@ -84,12 +84,12 @@ test('copier depuis la fiche : la copie est sous l’original, mêmes étiquette
   await card(page, 'A-1').locator('.kanban-card-open').click();
   const section = page.getByTestId('card-reuse');
   await expect(section).toBeVisible();
-  await expect(section).toContainText('Copier la carte reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance).');
+  await expect(section).toContainText('Copier l’élément reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance).');
   await expect(section).toContainText('Les dates sont reprises : changez-les si besoin.');
   await shot(page, 't5-reutiliser-cette-carte');
   await section.getByTestId('card-reuse-copy').click();
   const status = page.getByTestId('card-reuse-status');
-  await expect(status).toContainText('Carte copiée : A-3');
+  await expect(status).toContainText('Élément copié : A-3');
   await expect(status).toHaveAttribute('role', 'status');
   await expect(section.getByTestId('card-reuse-copy')).toBeFocused();
   await shot(page, 't5-carte-copiee');
@@ -134,17 +134,17 @@ test('copier au clavier seul ; « Enregistrez d’abord la carte » quand la fic
   // Une modification non enregistrée désactive la copie, avec sa raison.
   await page.locator('#item-title').fill('Première carte modifiée');
   await expect(section.getByTestId('card-reuse-copy')).toBeDisabled();
-  await expect(section.getByTestId('card-reuse-why')).toHaveText('Enregistrez d’abord la carte : la copie reprend l’état enregistré.');
+  await expect(section.getByTestId('card-reuse-why')).toHaveText('Enregistrez d’abord l’élément : la copie reprend l’état enregistré.');
   await page.locator('#item-title').fill('Première carte');
   await expect(section.getByTestId('card-reuse-copy')).toBeEnabled();
   // Entrée sur le bouton : la copie est faite, le focus reste sur le bouton.
   await section.getByTestId('card-reuse-copy').focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByTestId('card-reuse-status')).toContainText('Carte copiée : A-3');
+  await expect(page.getByTestId('card-reuse-status')).toContainText('Élément copié : A-3');
   await expect(section.getByTestId('card-reuse-copy')).toBeFocused();
   // Carte archivée (par un autre poste, fiche ouverte) : la fiche ne propose plus « Copier la carte » et dit de la restaurer d'abord.
   await api(page, 'board.archiveCards', { projectId, viewKey: 'kanban', itemIds: [c1] });
-  await expect(section.getByTestId('card-reuse-archived')).toHaveText('Cette carte est archivée : restaurez-la d’abord pour la copier.');
+  await expect(section.getByTestId('card-reuse-archived')).toHaveText('Cet élément est archivé : restaurez-le d’abord pour le copier.');
   await expect(section.getByTestId('card-reuse-copy')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(card(page, 'A-1')).toHaveCount(0);

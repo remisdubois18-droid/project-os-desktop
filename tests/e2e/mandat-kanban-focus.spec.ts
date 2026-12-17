@@ -89,11 +89,15 @@ async function hold(app: ElectronApplication, method: string): Promise<() => Pro
     const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers;
     const original = handlers.get(channel);
     if (!original) throw new Error('canal du pont introuvable');
-    const g = globalThis as unknown as { __release?: () => void };
+    const g = globalThis as unknown as { __release?: () => void; __held?: boolean };
+    g.__held = false;
     const gate = new Promise<void>((resolve) => (g.__release = resolve));
     ipcMain.removeHandler(channel);
     ipcMain.handle(channel, async (event, payload: { method?: string }) => {
-      if (payload?.method === method) await gate;
+      if (payload?.method === method) {
+        g.__held = true;
+        await gate;
+      }
       return original(event, payload);
     });
   }, { channel: IPC_INVOKE_CHANNEL, method });
@@ -165,8 +169,12 @@ test('changement de colonne : Claire choisit une autre carte avant le retour de 
   await card(page, 'T-4').focus();
   await page.keyboard.press('Alt+ArrowRight');
   await card(page, 'T-2').focus();
-  expect(await stateOf(page, t4.id)).toBe('a_faire');
+  // Le passage s'écrit dans un lot (D-420) : une lecture de l'état attendrait la fin du lot, donc le retour de l'écriture retenue.
+  // Lecture lancée maintenant, vérifiée après le retour : elle rend l'état validé par le lot.
+  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { __held?: boolean }).__held === true)).toBe(true);
+  const stateAfterBatch = stateOf(page, t4.id);
   await release();
+  expect(await stateAfterBatch).toBe('en_cours');
   await expect.poll(() => stateOf(page, t4.id)).toBe('en_cours');
   await expect.poll(() => cardsIn(page, 'En cours')).toEqual(['T-4']);
   await expect(live(page)).toHaveText(/T-4 passe à « En cours »/);

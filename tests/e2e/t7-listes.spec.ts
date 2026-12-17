@@ -153,7 +153,7 @@ test('listes à cocher : deux listes, cinq cases, « Cases 2/5 », renommer, dé
   // Copier la carte : les deux listes sont reprises avec leur titre, toutes les cases décochées.
   await card(page, 'A-1').locator('.kanban-card-open').click();
   await dialog.getByTestId('card-reuse-copy').click();
-  await expect(page.getByTestId('card-reuse-status')).toContainText('Carte copiée : A-3');
+  await expect(page.getByTestId('card-reuse-status')).toContainText('Élément copié : A-3');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(cases(page, 'A-3')).toContainText('Cases 0/5');
   await expect(cases(page, 'A-1')).toContainText('Cases 2/5');
