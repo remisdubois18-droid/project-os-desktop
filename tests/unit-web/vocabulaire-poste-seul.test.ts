@@ -1,5 +1,5 @@
 /**
- * DOC-N03 (audit du 16/12/2026, D-410) — contrôle de vocabulaire : l'application est utilisée par une personne sur un poste.
+ * DOC-N03 (audit du 16/12/2026, D-423) — contrôle de vocabulaire : l'application est utilisée par une personne sur un poste.
  * Aucun texte de `src/renderer` ne parle d'équipe (« en équipe »), d'« autres postes », d'« autre poste » ni de « point de
  * synchronisation ». Les commentaires du code ne comptent pas. Seules exceptions, justifiées une à une ci-dessous : passer un
  * projet ou un fichier à un autre poste (échange par fichier, qui existe toujours), rouvrir l'espace ailleurs, un service

@@ -8,7 +8,7 @@ import '@fontsource-variable/inter/wght.css';
 import './apparence.css';
 // Relecture du nouveau design (D-375) : après apparence.css.
 import './relecture.css';
-// Retouches d'écrans du lot D (D-410) : notifications, liste, cibles de 24 px, couleurs forcées.
+// Retouches d'écrans du lot D (D-423) : notifications, liste, cibles de 24 px, couleurs forcées.
 import './ecrans.css';
 import { installTheme } from './shell/theme';
 

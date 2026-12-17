@@ -1,5 +1,5 @@
 /**
- * Lot D, retouches d'écrans (D-410) : essais unitaires. Les mesures à l'écran (UI-N03, UI-N05, ACC-N06, ACC-N07) sont dans
+ * Lot D, retouches d'écrans (D-423) : essais unitaires. Les mesures à l'écran (UI-N03, UI-N05, ACC-N06, ACC-N07) sont dans
  * `tests/e2e/lotd-ecrans-mesures.spec.ts` ; le vocabulaire d'un poste seul (DOC-N03) dans `vocabulaire-poste-seul.test.ts`.
  */
 import { createElement } from 'react';

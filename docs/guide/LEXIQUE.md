@@ -1,6 +1,6 @@
 # Lexique de l'interface — un mot par chose
 
-Page de référence pour écrire les textes de Project OS (UX-N09, audit du 16/12/2026, décision provisoire D-410). Elle
+Page de référence pour écrire les textes de Project OS (UX-N09, audit du 16/12/2026, décision provisoire D-423). Elle
 complète le glossaire détaillé de l'ergonomie (`docs/ergonomie/GLOSSAIRE.md`). Statut : **proposition**, à valider par le
 propriétaire ; aucune règle métier n'y est fixée.
 
