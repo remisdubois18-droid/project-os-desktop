@@ -47,7 +47,7 @@ import { PartialReadNotice } from './partial-read-notice';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
 import { absorbingModule } from '../../../core/ui/register-views';
 
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
@@ -59,8 +59,14 @@ const SCREEN_TABS: ReadonlySet<string> = new Set(['cockpit', 'elements', 'phases
  * génération (`documentGenerator()` du registre) et hors copie partielle (aucune écriture n'y est proposée) ; il ouvre la demande
  * (`open` : un `setState`, stable). Sans fournisseur, la clé est absente : l'onglet appelant cache son bouton. Aucun droit décidé ici.
  */
-export function generateDocumentEntry(generator: DocumentGenerator | null, copy: boolean, open: (request: GenerateDocumentRequest) => void): Pick<ProjectContext, 'generateDocument'> {
-  return generator && !copy ? { generateDocument: open } : {};
+export function generateDocumentEntry(
+  generator: DocumentGenerator | null,
+  copy: boolean,
+  open: (request: GenerateDocumentRequest) => void,
+): Pick<ProjectContext, 'generateDocument' | 'prepareDocumentTemplate'> {
+  if (!generator || copy) return {};
+  const prepare = generator.prepareTemplate;
+  return { generateDocument: open, ...(prepare ? { prepareDocumentTemplate: (def, libraryKey, docTypeKey) => prepare(def, libraryKey, docTypeKey) } : {}) };
 }
 
 function renderView(view: ViewDef, ctx: ProjectContext) {
@@ -426,6 +432,7 @@ export function ProjectPage({
             method={ctx.method}
             items={ctx.items}
             projectId={project.id}
+            readOnly={projectReadOnlyReason(project)}
             onClose={closeEditor}
             onOpenItem={(id) => {
               afterLeaveGuards(() => setEditor({ mode: 'edit', itemId: id }));

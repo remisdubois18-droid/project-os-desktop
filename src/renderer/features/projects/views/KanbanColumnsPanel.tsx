@@ -110,8 +110,9 @@ function ColumnsPanel({ projectId, columns, allColumns, onMove, placements = [],
     if (!neighbour) return;
     // Une seule règle de rang pour tous les gestes de déplacement (`board-arrange.ts`), calculée sur tous les rangs, archivées comprises.
     if (onMove) {
-      void guard(async () => {
-        if (await onMove(id, delta)) setFocusBack({ id, action: delta < 0 ? 'up' : 'down', from: columns });
+      // File de l'écran (`use-column-moves`) : chaque appui est joué sur l'ordre relu du précédent, aucun n'est ignoré (D-383).
+      void onMove(id, delta).then((moved) => {
+        if (moved) setFocusBack({ id, action: delta < 0 ? 'up' : 'down', from: columns });
       });
       return;
     }

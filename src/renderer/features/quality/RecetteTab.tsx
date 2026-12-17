@@ -29,7 +29,7 @@ import { projectWritable, readOnlyNote } from '../../../core/domain/project-writ
 import { qualityOverview, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
 import { failedExecutions, linkedReserveCounts, pvBlockingReserves } from '../../../core/quality/chains';
-import { pvDialogProps, pvTemplateChoice } from '../../../core/quality/proces-verbal';
+import { PV_LIBRARY_KEY, pvDialogProps, pvTemplateChoice } from '../../../core/quality/proces-verbal';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { atomicWhy, callFor, notSavedSentence, runAtomically, undoNotSavedSentence, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -70,20 +70,41 @@ export async function openProcesVerbal(p: {
   campaign: Item;
   read: PvRead;
   generate: (request: GenerateDocumentRequest) => void;
+  /**
+   * Audit du 2026-12-16, FUN-N18 : prépare le modèle « Procès-verbal de recette » fourni quand l'espace n'en a pas encore de copie
+   * publiée pour un type Document du projet (même geste que « Créer un livrable… »). Refus : `PvPrepareError` avec la phrase du geste,
+   * la fenêtre ne s'ouvre pas (jamais un autre modèle proposé à sa place). Absent : comportement d'avant.
+   */
+  prepare?: ((docTypeKey: string) => Promise<{ ok: true } | { ok: false; message: string }>) | undefined;
   /** Réserves bloquantes ouvertes : seulement pour le procès-verbal de refus ou d'ajournement (phrase du refus en tête). */
   blocking?: readonly Item[];
 }): Promise<void> {
   const def = p.ctx.method.definition;
   const projectId = p.ctx.project.id;
-  const templates = (await p.read('documents.listTemplates', { projectId }, projectId)) ?? [];
+  let templates = (await p.read('documents.listTemplates', { projectId }, projectId)) ?? [];
   const docTypes = typesWithTrait(def, 'document').map((t) => t.key);
-  const proposed = pvTemplateChoice(templates, docTypes);
+  let proposed = pvTemplateChoice(templates, docTypes);
+  // Une copie restée en brouillon (association interrompue) est reprise par le même geste.
+  if (!proposed && p.prepare && docTypes[0] && !templates.some((t) => t.publishedVersion !== null && isPvCopy(t))) {
+    const prepared = await p.prepare(docTypes[0]);
+    if (!prepared.ok) throw new PvPrepareError(prepared.message.replaceAll('« Créer ce livrable »', `« ${PV_BUTTON} »`));
+    templates = (await p.read('documents.listTemplates', { projectId }, projectId)) ?? [];
+    proposed = pvTemplateChoice(templates, docTypes);
+  }
+  // Jamais un autre modèle (la note de cadrage) proposé à la place du procès-verbal quand la préparation est offerte.
+  if (!proposed && p.prepare && !templates.some((t) => t.publishedVersion !== null && isPvCopy(t))) throw new PvPrepareError(PV_NOT_READY);
   const detail = proposed ? await p.read('documents.getTemplate', { templateId: proposed }, projectId) : null;
   const published = detail?.versions.find((v) => v.status === 'published' && v.version === detail.publishedVersion);
   // Listes : les correspondances de toutes les versions publiées (une version plus ancienne, choisie dans la fenêtre, ne rouvre pas une liste).
   const listBindings = detail ? detail.versions.filter((v) => v.status === 'published').flatMap((v) => v.bindings) : null;
   p.generate(pvDialogProps({ def, config: p.config, items: p.ctx.items, campaign: p.campaign, templates, docTypes, bindings: published?.bindings ?? null, listBindings, blocking: p.blocking }));
 }
+
+/** Le modèle de procès-verbal n'a pas pu être préparé (FUN-N18) : la phrase du geste est dite près du bouton. */
+export class PvPrepareError extends Error {}
+const isPvCopy = (t: { originRef: string | null }) => t.originRef === PV_LIBRARY_KEY || (t.originRef ?? '').startsWith(`${PV_LIBRARY_KEY} `);
+export const PV_NOT_READY =
+  'Aucun modèle « Procès-verbal de recette » n’est prêt pour ce projet : dans « Modèles de documents », ajoutez-le depuis la bibliothèque, associez-le au type Document de la méthode et publiez-le, puis relancez « Procès-verbal ». Rien n’a été généré.';
 
 export const PV_REFUSED_TITLE = 'Procès-verbal favorable refusé.';
 /** Liens non lus (droit absent ou lecture en échec) : la garde ne voit pas les réserves reliées seulement par lien ; dit près du bouton. */
@@ -106,13 +127,14 @@ export async function requestProcesVerbal(p: {
   read: PvRead;
   generate: (request: GenerateDocumentRequest) => void;
   refuse: (campaign: Item, blocking: Item[]) => void;
+  prepare?: ((docTypeKey: string) => Promise<{ ok: true } | { ok: false; message: string }>) | undefined;
 }): Promise<'opened' | 'refused'> {
   const blocking = pvBlockingReserves(p.ctx.method.definition, p.config, p.ctx.items, p.campaign.id, p.links);
   if (blocking.length > 0) {
     p.refuse(p.campaign, blocking);
     return 'refused';
   }
-  await openProcesVerbal({ ctx: p.ctx, config: p.config, campaign: p.campaign, read: p.read, generate: p.generate });
+  await openProcesVerbal({ ctx: p.ctx, config: p.config, campaign: p.campaign, read: p.read, generate: p.generate, prepare: p.prepare });
   return 'opened';
 }
 
@@ -591,6 +613,9 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
     <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} decision={d} deleteDecision={del} call={call} />
   ) : null;
   const generate = ctx.generateDocument;
+  // FUN-N18 : modèle « Procès-verbal de recette » fourni préparé à la demande, par le geste de « Créer un livrable… » (droits lus sans trace).
+  const prepareTemplate = ctx.prepareDocumentTemplate;
+  const preparePv = prepareTemplate ? (docTypeKey: string) => prepareTemplate(def, PV_LIBRARY_KEY, docTypeKey) : undefined;
   // Garde du procès-verbal (X-Q) : le bouton attend la lecture des liens ; liens refusés ou en échec : la page le dit (`PV_NO_LINKS`).
   const linksPending = links.data === undefined && !links.error;
   const linksUnread = links.data === null || (links.data === undefined && !!links.error);
@@ -602,15 +627,15 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
             setPvBusy(true);
             setPvError(null);
             setRefusedId(null);
-            requestProcesVerbal({ ctx, config, campaign, links: links.data ?? [], read: callIfAllowed, generate, refuse: (c) => setRefusedId(c.id) })
-              .catch(() => setPvError(PV_READ_ERROR))
+            requestProcesVerbal({ ctx, config, campaign, links: links.data ?? [], read: callIfAllowed, generate, refuse: (c) => setRefusedId(c.id), prepare: preparePv })
+              .catch((e: unknown) => setPvError(e instanceof PvPrepareError ? e.message : PV_READ_ERROR))
               .finally(() => setPvBusy(false));
           },
           openRefusal: (campaign, blocking) => {
             setPvBusy(true);
             setPvError(null);
-            openProcesVerbal({ ctx, config, campaign, read: callIfAllowed, generate, blocking })
-              .catch(() => setPvError(PV_READ_ERROR))
+            openProcesVerbal({ ctx, config, campaign, read: callIfAllowed, generate, blocking, prepare: preparePv })
+              .catch((e: unknown) => setPvError(e instanceof PvPrepareError ? e.message : PV_READ_ERROR))
               .finally(() => setPvBusy(false));
           },
         }

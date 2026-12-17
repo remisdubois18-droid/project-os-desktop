@@ -105,9 +105,7 @@ test('UC-38 : extension à code isolé — installation, accord, exécution, ref
     await page.getByRole('button', { name: 'Installer une extension…' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Parcourir…' }).click();
-    // D-378 (SEC-N16) : une clé jamais approuvée est un « éditeur non reconnu », nom déclaré non prouvé (politique de
-    // l'espace abaissée pour l'essai : l'approbation de la clé n'est pas exigée ici, d378-editeur-non-reconnu la couvre).
-    await expect(dialog.getByLabel('Rapport d’inspection')).toContainText('éditeur non reconnu (nom déclaré par le paquet, non prouvé : « Éditeur de démonstration »)');
+    await expect(dialog.getByLabel('Rapport d’inspection')).toContainText('éditeur non reconnu (nom déclaré par le paquet, non prouvé : « Éditeur de démonstration »)'); // SEC-N16, D-378
     const consent = dialog.getByLabel('Accord des permissions');
     await consent.getByLabel(/Accorder « Lire des données »/).check();
     await consent.getByLabel('Portée').selectOption({ label: 'Un type d’objet' });

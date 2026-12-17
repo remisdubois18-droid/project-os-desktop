@@ -8,6 +8,7 @@ import { Button, ErrorBanner, FormField, formatDateTime } from '../../components
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { projectFormSections } from '../../../core/domain/method-model';
+import { evaluateProjectRules } from '../../../core/domain/rules';
 import { ClosurePanel } from './ClosurePanel';
 import { FormSections } from './FormSections';
 import { MigrationPanel } from './MigrationPanel';
@@ -31,6 +32,8 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
   const inFlight = useRef(false);
   const readOnly = project.status !== 'active' || project.handedBack !== undefined;
   const issues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
+  // Contrôles de la fiche (FUN-N27) : aperçu immédiat, la partie locale reste l'autorité à l'enregistrement.
+  const ruleCheck = readOnly ? { errors: [], warnings: [] } : evaluateProjectRules(method.definition, { name, fields });
 
   // Saisie non enregistrée (UI-02) : diff effectif avec la fiche chargée — revenir aux valeurs enregistrées
   // n'est plus une modification. La garde protège le changement de contexte (onglet, section, projet).
@@ -69,6 +72,20 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
     <div className="sheet-layout">
     <form className="sheet" onSubmit={save}>
       <ErrorBanner error={error} />
+      {(ruleCheck.errors.length > 0 || ruleCheck.warnings.length > 0) && (
+        <div className="rule-panel" role="status" aria-live="polite" data-testid="sheet-rules">
+          {ruleCheck.errors.map((e) => (
+            <div key={e.path} className="rule rule-error">
+              <strong>À corriger :</strong> {e.message}
+            </div>
+          ))}
+          {ruleCheck.warnings.map((w) => (
+            <div key={w.path} className="rule rule-warning">
+              <strong>À vérifier :</strong> {w.message}
+            </div>
+          ))}
+        </div>
+      )}
       <div className="form-grid">
         <FormField label="Nom du projet" htmlFor="ps-name" required>
           <input id="ps-name" value={name} onChange={(e) => setName(e.target.value)} disabled={readOnly} required />
