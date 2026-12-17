@@ -46,6 +46,19 @@ const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet'
 
 /** Période contenant une date : semaine (lundi → dimanche) ou mois civil. */
 export function periodOf(kind: WorkloadPeriodKind, iso: string): WorkloadPeriod {
+  // PERF-N03 : période déjà calculée pour ce jour rendue en copie (l'appelant peut la modifier sans toucher la mémoire).
+  const key = `${kind}|${iso}`;
+  const known = KNOWN_PERIODS.get(key);
+  if (known) return { ...known };
+  const p = computePeriodOf(kind, iso);
+  if (KNOWN_PERIODS.size >= 20_000) KNOWN_PERIODS.clear();
+  KNOWN_PERIODS.set(key, p);
+  return { ...p };
+}
+
+const KNOWN_PERIODS = new Map<string, WorkloadPeriod>();
+
+function computePeriodOf(kind: WorkloadPeriodKind, iso: string): WorkloadPeriod {
   if (kind === 'week') {
     const n = dayNumber(iso);
     const monday = n - (((n + 3) % 7) + 7) % 7; // 1970-01-05 (jour 4) est un lundi.

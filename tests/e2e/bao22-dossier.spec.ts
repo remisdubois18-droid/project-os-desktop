@@ -9,7 +9,8 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { simpleMethod } from '../../src/core/methods/builtin';
+// Version figée sans budget : depuis C7 (D-393) la 1.12.0 porte un budget, que le tableau de bord lit (`finance.*`).
+import { simpleMethod_1_11_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 
