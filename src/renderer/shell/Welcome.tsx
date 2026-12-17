@@ -506,20 +506,26 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               hint={`${WORKSPACE_PASSWORD_MIN} caractères au minimum. Il chiffre les données des projets, pas les fichiers du dossier. Notez-le en lieu sûr : sans lui, aucune récupération n’est possible.`}
               error={fieldErrors['ws-password']}
             >
-              <input
-                id="ws-password"
-                type={showPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                value={wsPassword}
-                onChange={(e) => {
-                  setWsPassword(e.target.value);
-                  edited('ws-password');
-                }}
-                required
-                minLength={WORKSPACE_PASSWORD_MIN}
-              />
+              {/* D-396 : la robustesse s'affiche sur la ligne du champ (F1 : « Créer l'espace » reste visible sans défiler à 1366×768). */}
+              <div className="ws-password-row" style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <input
+                  id="ws-password"
+                  aria-labelledby="ws-password-label"
+                  aria-describedby={fieldErrors['ws-password'] ? 'ws-password-error ws-password-hint ws-password-strength' : 'ws-password-hint ws-password-strength'}
+                  style={{ flex: 1, minWidth: 0 }}
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={wsPassword}
+                  onChange={(e) => {
+                    setWsPassword(e.target.value);
+                    edited('ws-password');
+                  }}
+                  required
+                  minLength={WORKSPACE_PASSWORD_MIN}
+                />
+                <PasswordStrength value={wsPassword} id="ws-password-strength" />
+              </div>
             </FormField>
-            <PasswordStrength value={wsPassword} id="ws-password-strength" />
             {/* F1 (UX-R01) : l'essentiel reste sous le champ (SEC-N03 en une phrase) ; le détail de ce qu'il protège est déplié à la demande. */}
             <MoreHelp label="Ce que protège ce mot de passe" testId="ws-password-more">
               <p>{PROTECTED_SCOPE}</p>
