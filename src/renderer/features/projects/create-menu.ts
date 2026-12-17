@@ -30,10 +30,14 @@ export function groupedCreateTypes<T extends CreatableType>(types: readonly T[])
 }
 
 /**
- * Type du bouton principal : celui de la vue affichée, sinon celui que la rubrique déclare (`createTypes`), sinon une action, sinon
- * le premier type de la méthode.
+ * Type du bouton principal : celui de la vue affichée, sinon celui que la rubrique déclare (`createTypes`) ; une liste vide (vue de
+ * tous les types, tableau de bord) : une action, sinon le premier type de la méthode.
+ * S2 (audit de simplicité, règle « un seul bouton bleu par page ») : une rubrique qui ne déclare rien (`undefined` : fiche, historique,
+ * schémas, imports, éléments supprimés…, ou rubrique qui porte son propre bouton de création) n'a **pas** de bouton dans l'en-tête ;
+ * jamais un « + Action » hors sujet.
  */
 export function primaryCreateType<T extends CreatableType>(types: readonly T[], shown: readonly string[] | undefined): T | undefined {
-  const fromShown = shown && shown.map((k) => types.find((t) => t.key === k)).find((t) => t !== undefined);
+  if (shown === undefined) return undefined;
+  const fromShown = shown.map((k) => types.find((t) => t.key === k)).find((t) => t !== undefined);
   return fromShown ?? types.find((t) => (t.traits ?? []).includes('action')) ?? types[0];
 }
