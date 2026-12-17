@@ -87,4 +87,3 @@ Les huit pages courtes n’ont pas toutes leur image (aucune capture existante n
 
 ## Capture à refaire après l'étape 3b d'EQUIPE-DROITS (D-274)
 
-☐ `docs/guide/images/access-02-refus.webp` : montre l'ancien texte du refus (nom de méthode entre parenthèses) ; le refus dit maintenant l'opération par son nom en français.
