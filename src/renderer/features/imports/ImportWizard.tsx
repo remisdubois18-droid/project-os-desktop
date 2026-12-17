@@ -641,6 +641,15 @@ function PreviewStep({
     <section className="imports-card" aria-labelledby="imports-preview-title">
       <h2 id="imports-preview-title">3. Aperçu (rien n’est encore enregistré)</h2>
       <Counts counts={preview.counts} />
+      {preview.counts.skip > 0 && (
+        // D-379 (DATA-N09) : les lignes écartées se voient avant l'import, pas seulement en lisant l'aperçu ligne à ligne.
+        <p className="banner banner-warning" role="status" data-imports="lignes-ignorees">
+          {plural(preview.counts.skip, 'ligne sera ignorée', 'lignes seront ignorées')} : {preview.counts.skip > 1 ? 'elles ne seront pas importées' : 'elle ne sera pas importée'}.{' '}
+          <Button size="sm" onClick={() => setFilter('skip')}>
+            Voir les lignes ignorées
+          </Button>
+        </p>
+      )}
       <Problems problems={preview.problems} />
       <AmbiguousDatesBanner rows={preview.rows} />
       {preview.columns.some((c) => c.target === 'externalKey') && (

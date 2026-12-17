@@ -41,6 +41,7 @@ import type {
   WriteAuthorizer,
 } from '../modules/types';
 import type { WorkspaceLock } from './lock';
+import { stopFileChecks } from './file-checks';
 
 /** Appel en cours pour le garde d'un projet donné (F3B) ; voir `WorkspaceSession.lentCallInfo`. */
 export interface LentCallInfo {
@@ -578,6 +579,7 @@ export class WorkspaceSession {
     try {
       this.abortBatch();
       this.disposeServices();
+      stopFileChecks(this.db);
       this.db.close();
     } finally {
       this.lock?.release();

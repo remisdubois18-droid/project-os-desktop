@@ -5,14 +5,15 @@
  * - `trash.list` : objets supprimés d'un projet, tous genres (éléments, points d'avancement, sondages), le plus récent d'abord ;
  * - `trash.restore` : remet un point d'avancement ou un sondage (les éléments gardent `items.restore`, avec leur révision) ;
  * - `trash.purge` : suppression définitive d'objets **déjà en corbeille** d'un projet ; `trash.empty` : toute la corbeille du projet.
- * Projet modifiable exigé (clos, archivé ou prêté : refusé). Les lignes et les fichiers sont effacés ; les événements du journal
+ * Projet actif exigé (clos, archivé ou prêté : refusé) ; un projet supprimé actif peut vider sa corbeille (D-379).
+ * - `trash.purgeProject` : effacement définitif d'un projet supprimé (D-379, DATA-N07). Les lignes et les fichiers sont effacés ; les événements du journal
  * qui les concernent gardent leur place mais perdent leur contenu (jeton `{ purged }`).
  */
 import { z } from 'zod';
-import type { TrashEntry, TrashPurgeResult } from '../../trash';
+import type { ProjectPurgeResult, TrashEntry, TrashPurgeResult } from '../../trash';
 import { idSchema, type ModuleApi } from './common';
 
-export type { TrashEntry, TrashKind, TrashPurgeResult, TrashTarget } from '../../trash';
+export type { ProjectPurgeResult, TrashEntry, TrashKind, TrashPurgeResult, TrashTarget } from '../../trash';
 
 const kindSchema = z.enum(['item', 'report', 'survey']);
 
@@ -24,6 +25,11 @@ export const trashParams = {
     targets: z.array(z.strictObject({ kind: kindSchema, id: idSchema })).min(1).max(5000),
   }),
   'trash.empty': z.strictObject({ projectId: idSchema }),
+  /**
+   * D-379 (DATA-N07) : efface définitivement un projet **supprimé**, avec ses éléments, documents et fichiers. `confirmName` :
+   * le nom du projet tapé par la personne (refus s'il diffère). Projet clôturé, archivé ou prêté : refusé.
+   */
+  'trash.purgeProject': z.strictObject({ projectId: idSchema, confirmName: z.string().min(1).max(500) }),
 };
 
 export interface TrashResults {
@@ -31,6 +37,7 @@ export interface TrashResults {
   'trash.restore': TrashEntry;
   'trash.purge': TrashPurgeResult;
   'trash.empty': TrashPurgeResult;
+  'trash.purgeProject': ProjectPurgeResult;
 }
 
 export type TrashApi = ModuleApi<typeof trashParams, TrashResults>;

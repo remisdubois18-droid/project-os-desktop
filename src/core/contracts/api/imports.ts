@@ -325,6 +325,7 @@ export const IMPORT_WARNING_CODES = [
   'duplicate_ref',
   'duplicate_external_key',
   'same_title_other_ref',
+  'other_planning',
   'duplicate_title',
   'already_matched',
   'decision_taken',

@@ -5,7 +5,8 @@
  * 2) sans programmation ni sauvegarde, après 7 jours : « Cet espace n’a jamais été sauvegardé » une fois, en tête de
  *    l'écran ; « Me le rappeler dans 30 jours » le masque 30 jours ; « Sauvegarder maintenant » mène à la carte de
  *    sauvegarde, et une sauvegarde chiffrée faite à la main l'éteint sans recharger ;
- * 3) après un redémarrage, la proposition demande un mot de passe (celui de l'espace n'est gardé nulle part).
+ * 3) D-376 : la proposition ne se montre qu'une fois, sur l'écran où elle paraît ; elle ne suit pas sur un autre écran et ne
+ *    revient pas au lancement suivant (le rappel discret des 7 jours prend le relais).
  * Horloge décalée (sources seulement) : `helpers/horloge-decalee.cjs` dans la partie locale.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -136,7 +137,7 @@ test('« Plus tard », puis rappel après 7 jours, report de 30 jours, « Sauveg
   }
 });
 
-test('« Programmer » mène à la carte de la programmation ; après un redémarrage, la proposition demande un mot de passe', async () => {
+test('proposition montrée une seule fois (D-376) ; « Programmer » du rappel mène à la carte de la programmation', async () => {
   const s = sandbox();
   const clockFile = join(s.root, 'decalage-horloge.txt');
   writeFileSync(clockFile, '0');
@@ -145,15 +146,15 @@ test('« Programmer » mène à la carte de la programmation ; après un redéma
   try {
     await creerEspace(page, s, 'Espace sans réponse');
     await expect(proposition(page)).toBeVisible();
+    // Un autre écran : la proposition ne le suit pas.
+    await page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: 'Paramètres', exact: true }).click();
+    await expect(proposition(page)).toHaveCount(0);
     await app.close();
+    // Lancement suivant, sans réponse : elle ne revient pas, et aucun rappel avant 7 jours.
     ({ app, page } = await launch(s, { env }));
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace sans réponse');
-    // Mot de passe de l'espace non gardé : il faut en choisir un pour la copie ; bouton grisé tant qu'il manque.
-    await expect(proposition(page).getByLabel('Mot de passe de la copie', { exact: true })).toBeVisible();
-    await expect(proposition(page).getByRole('button', { name: 'Choisir le dossier de la copie…' })).toBeDisabled();
-    await proposition(page).getByLabel('Mot de passe de la copie', { exact: true }).fill('copie-1234');
-    await proposition(page).getByLabel('Confirmer le mot de passe de la copie').fill('copie-1234');
-    await expect(proposition(page).getByRole('button', { name: 'Choisir le dossier de la copie…' })).toBeEnabled();
+    await expect(proposition(page)).toHaveCount(0);
+    await expect(rappel(page)).toHaveCount(0);
     await app.close();
 
     writeFileSync(clockFile, String(7 * DAY));

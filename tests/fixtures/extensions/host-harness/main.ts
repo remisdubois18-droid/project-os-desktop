@@ -23,6 +23,7 @@ import { runScheduledTick } from '../../../../src/backend/modules/extensions/sch
 import { PosError } from '../../../../src/core/contracts/errors';
 import { codeExtensionsDisabledMessage } from '../../../../src/core/extensions/platform';
 import { createExtensionHost } from '../../../../src/main/extension-host';
+import { createHash, createPublicKey } from 'node:crypto';
 import { buildCodeExtension, publisherKey } from '../builder';
 
 const root = process.env.POS_HARNESS_ROOT!;
@@ -103,6 +104,9 @@ async function main(): Promise<Record<string, unknown>> {
   await backend.call('items.create', { projectId: neighbourId, typeKey: 'action', title: 'Action voisine' });
 
   const key = publisherKey();
+  // SEC-N16, D-378 : la clé de l'éditeur d'essai est approuvée dans l'espace (signature exigée par défaut).
+  const fingerprint = createHash('sha256').update(createPublicKey(key).export({ format: 'der', type: 'spki' })).digest('hex');
+  await backend.call('extensions.setPolicy', { requireSignature: true, approvedPublishers: [{ fingerprint, name: 'Éditeur de test' }] });
   // Témoins transmis aux essais : écrits en tête de leur code (`extensions.run` n'accepte que `projectId`).
   const witnesses = { neighbourId, canaryUrl, userFile, settingsDir, secretsFile };
   const status = await backend.call('extensions.isolation');

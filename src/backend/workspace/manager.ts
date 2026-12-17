@@ -4,6 +4,7 @@
  */
 import { chmodSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
+import { hostname } from 'node:os';
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
@@ -15,6 +16,7 @@ import type { BackendModule, BeforeMigrateStep } from '../modules/types';
 import { ACL_MARKER_FILE, aclJournalAction, aclStatusMessage, hardenDirectory } from '../util/acl';
 import { TEMP_SUFFIX, writeFileAtomic } from '../util/files';
 import { explainWorkspaceFsFailure } from './fs-failure';
+import { attachFileChecks, quickInspect, stopFileChecks, verifyInBackground, VerifiedFiles } from './file-checks';
 import { WorkspaceLock, type LockTakeOver } from './lock';
 import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
 import { isNetworkDirectory } from './network';
@@ -117,6 +119,8 @@ export interface ManagerOptions {
    * disponibilité du coffre ; jamais de sauvegarde automatique en clair (D-325).
    */
   vaultInfo?: () => { usable: boolean; locked: boolean };
+  /** Mémoire des empreintes déjà vérifiées sur ce poste (D-379, DATA-N05). Absente : rien n'est retenu d'une ouverture à l'autre. */
+  verifiedFiles?: VerifiedFiles;
   /** Dossier des documents réglé sur ce poste pour l'espace d'identifiant donné (P4B) ; `null` : documents dans l'espace. */
   documentsFolderOf?: (workspaceId: string) => string | null;
   /** Écrit le dossier des documents de ce poste pour l'espace (P4D) ; appelé seulement après une ouverture réussie. */
@@ -149,7 +153,10 @@ export function requireFullPath(directory: string): string {
 }
 
 export class WorkspaceManager {
-  constructor(private readonly opts: ManagerOptions) {}
+  private readonly verified: VerifiedFiles;
+  constructor(private readonly opts: ManagerOptions) {
+    this.verified = opts.verifiedFiles ?? new VerifiedFiles(null);
+  }
 
   private now(): string {
     return (this.opts.clock ?? (() => new Date()))().toISOString();
@@ -450,11 +457,16 @@ export class WorkspaceManager {
       // D-372 (DATA-N01) : un fichier conservé absent ou modifié ne ferme plus l'espace ; il est signalé dans « Fichiers à
       // vérifier ». Seul cas encore refusé : un document absent d'un espace qui range ses documents dans un dossier partagé
       // (Journal) non réglé sur ce poste (P4D) ; l'accueil propose alors ce dossier, ou d'ouvrir sans ces documents.
-      const inspected = inspectFilesOnDisk(db, directory, documentsFolder !== null, true);
+      // D-379 (DATA-N05) : sans mise à jour en attente, l'ouverture ne relit plus le contenu des fichiers conservés (présence,
+      // nature et taille seulement) ; leurs empreintes sont relues ensuite en arrière-plan, sauf celles que ce poste a déjà
+      // vérifiées sans changement depuis. Avec une mise à jour en attente, tout est relu avant (sauvegarde de sécurité).
+      const pending = pendingMigrations(db, this.migrations());
+      const inspected = pending.length > 0
+        ? { ...inspectFilesOnDisk(db, directory, documentsFolder !== null, true), toHash: [] }
+        : quickInspect(db, directory, manifest.id, this.verified, { skipDocuments: documentsFolder !== null, withAttachments: true });
       const missingDocument = inspected.problems.find((p) => p.problem === 'missing' && p.path.startsWith(DOCUMENTS_FILES_PREFIX));
       if (missingDocument && documentsFolder === null && !opts.withoutMissingDocuments && documentsRangedOutside(db)) throw fileProblemError(missingDocument);
       setDamagedFiles(db, inspected.problems);
-      const pending = pendingMigrations(db, this.migrations());
       // Mise à jour de l'espace : elle exige une sauvegarde de sécurité complète, qui ne garde jamais une pièce abîmée comme
       // bonne. Refus net, avec les pièces nommées et quoi faire, avant toute sauvegarde ou modification (relecture D-372).
       const blocking = inspected.problems.filter((p) => p.table !== 'card_files' && p.table !== 'meeting_attachments');
@@ -497,6 +509,10 @@ export class WorkspaceManager {
       const database = db;
       database.transaction(() => this.upsertActor(database, actor));
       const session = this.startSession(db, directory, actor, lock);
+      attachFileChecks(database, directory, manifest.id, this.verified);
+      if (inspected.toHash.length > 0) {
+        verifyInBackground(database, directory, manifest.id, this.verified, inspected.required, inspected.toHash).catch(() => stopFileChecks(database));
+      }
       if (proposedFolder !== null) {
         try {
           this.opts.storeDocumentsFolder?.(manifest.id, proposedFolder);
@@ -524,7 +540,8 @@ export class WorkspaceManager {
       }
       const previous = lock.takenOver;
       if (previous) {
-        // Reprise d'un espace ouvert sur un autre poste, confirmée par l'utilisateur (EC-24) : tracée.
+        // Reprise d'un espace ouvert sur un autre poste (EC-24), ou resté « déjà ouvert » sur ce poste après un arrêt
+        // brutal (DATA-N02), confirmée par l'utilisateur : tracée.
         session.tx(() =>
           session.record({
             projectId: null,
@@ -535,7 +552,9 @@ export class WorkspaceManager {
               previousHost: previous.host,
               previousUser: previous.user ?? null,
               previousSince: previous.since,
-              summary: `Espace repris sur ce poste après confirmation : il était ouvert sur le poste « ${previous.host} »${previous.user ? ` par « ${previous.user} »` : ''}`,
+              summary: previous.host === hostname()
+                ? `Espace repris après confirmation : il semblait encore ouvert sur ce poste${previous.user ? ` par « ${previous.user} »` : ''} (verrou resté après un arrêt brutal ou autre fenêtre du logiciel)`
+                : `Espace repris sur ce poste après confirmation : il était ouvert sur le poste « ${previous.host} »${previous.user ? ` par « ${previous.user} »` : ''}`,
             },
           }),
         );

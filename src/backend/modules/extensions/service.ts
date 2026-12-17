@@ -415,7 +415,8 @@ export class ExtensionService extends ExtensionInstall {
       extensionId: r.id,
       name: r.name,
       version: r.current_version,
-      verifiedPublisher: sig.status === 'valid' ? (sig.publisher ?? r.publisher) : null,
+      // SEC-N16, D-378 : « éditeur vérifié » seulement pour une clé approuvée, sous le nom approuvé (jamais le nom déclaré).
+      verifiedPublisher: sig.status === 'valid' ? this.approvedName(sig.fingerprint) : null,
       placement,
       projectId,
       running: [...this.active.values()].some((x) => x.extensionId === r.id),

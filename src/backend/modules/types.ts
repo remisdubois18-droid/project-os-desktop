@@ -739,6 +739,12 @@ export interface BackendModule {
    */
   purgeItemData?(session: WorkspaceSession, scope: { projectId: string; itemIds: readonly string[] }): PurgeOwned;
   /**
+   * Effacement définitif d'un projet supprimé (D-379) : le module retire ce qui cite le projet dans **ses tables de l'espace**
+   * (lignes gardées, référence au projet retirée), dans la transaction de l'effacement, protections levées. Les lignes du
+   * projet lui-même sont effacées par la classification du fichier de projet. Rend le nombre de lignes touchées.
+   */
+  purgeProjectData?(session: WorkspaceSession, projectId: string): number;
+  /**
    * Valeurs d'une colonne calculée par le module (`<id>.<colonne>`) pour les objets d'un projet (écarts EC-09,
    * EC-16) : même règle que l'écran du module, lecture seule. Colonne inconnue du module : `{}`.
    */

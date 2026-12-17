@@ -41,6 +41,9 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // Mandat D-288, s36a1 (S36-a, D-303) : le dossier d'un projet reprend les tables du projet par la règle unique du fichier du projet
   // (`collectProject`), sans la recopier ; F1A est clos, lecture seule de `select.ts`.
   { from: 'backend/modules/backup/project-dossier.ts', to: 'backend/modules/projectfile/select.ts', names: ['collectProject'] },
+  // D-379 (DATA-N07) : l'effacement définitif d'un projet supprimé trouve les lignes du projet par la même classification que le
+  // fichier du projet (portées déclarées des modules), sans la recopier.
+  { from: 'backend/modules/trash/purge-project.ts', to: 'backend/modules/projectfile/select.ts', names: ['projectRowQueries'] },
   // F2 (dépôt dans le dossier partagé) : le dépôt contrôle que le Dossier des documents est joignable et inscriptible par le contrôle
   // borné du module des documents, sans le recopier ; passage accordé le 2026-10-29 par ORCH (P-6).
   { from: 'backend/modules/projectfile/shared.ts', to: 'backend/modules/documents/folder.ts', names: ['probeFolder'] },

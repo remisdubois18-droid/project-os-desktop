@@ -27,12 +27,13 @@ describe('signature exigée par défaut (D-350)', () => {
     expect(await app.call('extensions.list')).toEqual([]);
   });
 
-  it('extension signée : installable sans changer la politique', async () => {
+  it('extension signée : installable sans changer la politique, sur approbation de sa clé (SEC-N16, D-378)', async () => {
     const path = buildExtension(join(env.root, 's.posext'), { sign: { key: publisherKey() } });
     const inspection = await app.call('extensions.inspect', { path });
     expect(inspection.signature.status).toBe('valid');
     expect(inspection.installable).toBe(true);
-    await app.call('extensions.install', { path, checksum: inspection.checksum });
+    expect(inspection.requiresKeyApproval).toBe(true);
+    await app.call('extensions.install', { path, checksum: inspection.checksum, approveKey: inspection.signature.fingerprint! });
     expect((await app.call('extensions.list')).length).toBe(1);
   });
 

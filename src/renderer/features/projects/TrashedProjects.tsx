@@ -1,14 +1,21 @@
 /**
  * Liste « Projets supprimés » de la page « Projets » (A5, UC-37) : une ligne par projet, « Restaurer {nom} » en un clic,
- * sans confirmation (le geste défait la suppression, qui se refait). Aucune suppression définitive. Le statut du projet
- * (actif, clôturé, archivé) est conservé : restauré, il le retrouve.
+ * sans confirmation (le geste défait la suppression, qui se refait). Le statut du projet (actif, clôturé, archivé) est
+ * conservé : restauré, il le retrouve. D-379 (DATA-N07) : « Effacer définitivement… » ouvre une fenêtre qui exige le nom du
+ * projet tapé ; un projet clôturé ou archivé se restaure et se rouvre d'abord.
  */
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
-import { Button, EmptyState, ErrorBanner, formatDateTime } from '../../components/ui';
+import { Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import {
   NO_RESTORE_PROJECT_RIGHT,
+  PURGE_PROJECT_BUTTON,
+  PURGE_PROJECT_CONFIRM_LABEL,
+  PURGE_PROJECT_LINES,
+  PURGE_PROJECT_NOT_ACTIVE,
+  projectPurgedMessage,
+  purgeProjectDialogTitle,
   STATUS_WORD,
   TRASHED_EMPTY,
   TRASHED_LIST_TITLE,
@@ -43,11 +50,13 @@ export function TrashedProjectsTable({
   canRestore,
   busyId,
   onRestore,
+  onPurge,
 }: {
   projects: readonly ProjectSummary[];
   canRestore: (projectId: string) => boolean;
   busyId: string | null;
   onRestore: (project: ProjectSummary) => void;
+  onPurge?: (project: ProjectSummary) => void;
 }) {
   const rows = trashedProjects(projects);
   return (
@@ -80,9 +89,19 @@ export function TrashedProjectsTable({
                     </td>
                     <td className="ptrash-action">
                       {allowed ? (
-                        <Button size="sm" aria-label={`Restaurer ${p.name}`} aria-disabled={busy ? 'true' : undefined} onClick={() => !busy && onRestore(p)}>
-                          {busy ? 'Restauration…' : 'Restaurer'}
-                        </Button>
+                        <>
+                          <Button size="sm" aria-label={`Restaurer ${p.name}`} aria-disabled={busy ? 'true' : undefined} onClick={() => !busy && onRestore(p)}>
+                            {busy ? 'Restauration…' : 'Restaurer'}
+                          </Button>
+                          {onPurge &&
+                            (p.status === 'active' ? (
+                              <Button size="sm" variant="danger" aria-label={`Effacer définitivement ${p.name}`} disabled={busy} onClick={() => onPurge(p)}>
+                                {PURGE_PROJECT_BUTTON}
+                              </Button>
+                            ) : (
+                              <span className="muted small"> {PURGE_PROJECT_NOT_ACTIVE}</span>
+                            ))}
+                        </>
                       ) : (
                         <span className="muted small">{NO_RESTORE_PROJECT_RIGHT}</span>
                       )}
@@ -136,10 +155,69 @@ export function TrashedProjects({
     }
   };
 
+  const [purging, setPurging] = useState<ProjectSummary | null>(null);
+
   return (
     <div ref={box}>
       <ErrorBanner error={error} />
-      <TrashedProjectsTable projects={projects} canRestore={canRestore} busyId={busyId} onRestore={(p) => void restore(p)} />
+      <TrashedProjectsTable projects={projects} canRestore={canRestore} busyId={busyId} onRestore={(p) => void restore(p)} onPurge={setPurging} />
+      {purging && (
+        <PurgeProjectDialog
+          project={purging}
+          onClose={() => setPurging(null)}
+          onDone={() => {
+            announce(projectPurgedMessage(purging.name));
+            setPurging(null);
+            window.setTimeout(focusTitle, 200);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** Fenêtre d'effacement définitif (D-379) : le bouton n'agit que si le nom tapé est exactement celui du projet. */
+function PurgeProjectDialog({ project, onClose, onDone }: { project: ProjectSummary; onClose: () => void; onDone: () => void }) {
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const inputId = useId();
+  const matches = typed.trim() === project.name.trim();
+  const purge = async () => {
+    if (!matches || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await call('trash.purgeProject', { projectId: project.id, confirmName: typed });
+      onDone();
+    } catch (e) {
+      setError(toApiError(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      title={purgeProjectDialogTitle(project.name)}
+      onClose={() => !busy && onClose()}
+      footer={
+        <>
+          <Button onClick={onClose} disabled={busy}>
+            Annuler
+          </Button>
+          <Button variant="danger" disabled={!matches || busy} onClick={() => void purge()}>
+            {busy ? 'Effacement…' : 'Effacer définitivement'}
+          </Button>
+        </>
+      }
+    >
+      <div data-testid="purge-project-dialog">
+        {PURGE_PROJECT_LINES.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+        <label htmlFor={inputId}>{PURGE_PROJECT_CONFIRM_LABEL}</label>
+        <input id={inputId} type="text" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} disabled={busy} />
+        <ErrorBanner error={error} />
+      </div>
+    </Modal>
   );
 }

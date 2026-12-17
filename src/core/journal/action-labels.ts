@@ -13,6 +13,8 @@ export const ACTION_LABELS: Record<string, string> = {
   restored: 'Restauration',
   // Corbeille commune (D-326) : suppression définitive depuis la corbeille (événement du projet).
   purged: 'Suppression définitive',
+  // D-379 (DATA-N07) : effacement définitif d'un projet supprimé (événement de l'espace, sans nom de projet).
+  project_purged: 'Projet effacé définitivement',
   accepted: 'Proposition acceptée',
   policy_applied: 'Proposition appliquée par une politique',
   rejected: 'Proposition rejetée',
