@@ -35,7 +35,8 @@ export function BackupReminder() {
   }, [reload]);
   const f = fresh.data;
   // S1 (D-431) : un espace tout neuf n'a qu'une chose à faire, créer son premier projet ; la proposition de copie attend qu'il
-  // existe (le rappel des 7 jours reste compté depuis la création).
+  // existe, et paraît sur « Mon travail » (jamais sur le projet qui vient d'être créé). Le rappel des 7 jours reste compté
+  // depuis la création.
   const projects = useQuery(() => (allowed ? callFor(account, 'projects.list') : Promise.resolve(null)), [allowed, account], (n) => n.some((x) => x.entityKind === 'project'));
   const hasProject = (projects.data?.length ?? 0) > 0;
   const nav = useContext(NavigationContext);
@@ -46,7 +47,7 @@ export function BackupReminder() {
   // discret des 7 jours prend ensuite le relais.
   const [shownOn, setShownOn] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
-  const offerNow = !!f && !f.configured && f.offer && hasProject && shownOn === null && !closed;
+  const offerNow = !!f && !f.configured && f.offer && hasProject && nav?.route.kind === 'my-work' && shownOn === null && !closed;
   useEffect(() => {
     if (!offerNow) return;
     setShownOn(routeKey);
