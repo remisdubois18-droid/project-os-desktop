@@ -381,10 +381,15 @@ FunctionEnd
 ; -----------------------------------------------------------------------------
 ; Effacer aussi les réglages du poste à la désinstallation (OPS-N05, D-415).
 ; Une page du désinstallateur (après l'accueil) propose une case, DÉCOCHÉE par défaut. Cochée, la désinstallation efface
-; seulement le dossier des réglages de l'application — userData d'Electron, %APPDATA%\Project OS (src/main/main.ts :
-; app.setName('Project OS')) : réglages, clé du poste, journaux, dictionnaires. Jamais un espace (ils sont rangés où la
-; personne les a créés, par défaut Documents\Project OS), jamais une sauvegarde, jamais le dossier Documents.
+; seulement le dossier des réglages de l'application — userData d'Electron, %APPDATA%\Project OS : son nom vient du
+; `productName` de package.json (« Project OS »), qui donne aussi ${PRODUCT_NAME} ici. Il contient les réglages, la clé
+; du poste, le coffre des mots de passe (dont celui de la sauvegarde programmée), le réglage des sauvegardes programmées,
+; les journaux, les dictionnaires. Jamais un espace (ils sont rangés où la personne les a créés, par défaut
+; Documents\Project OS), jamais une sauvegarde, jamais le dossier Documents.
 ; Rien n'est effacé en mode silencieux (/S) ni pendant une mise à jour : la case n'existe que dans l'assistant.
+; Installation « pour tous les utilisateurs » ($installMode == "all", proposée par l'assistant puisque oneClick et
+; perMachine sont à false) : le désinstallateur s'élève, il peut tourner sous le compte d'un administrateur et son
+; %APPDATA% « courant » ne serait pas celui de la personne. La page n'est alors pas proposée et rien n'est effacé.
 ; Les fonctions sont dans la macro (développée après MUI2, dans le désinstallateur seulement), comme pour LibreOffice.
 ; -----------------------------------------------------------------------------
 !define POS_SETTINGS_DIR "$APPDATA\${PRODUCT_NAME}"
@@ -398,6 +403,7 @@ Function un.posSettingsPage
   StrCpy $posEraseSettings "0"
   ${If} ${Silent}
   ${OrIf} ${isUpdated}
+  ${OrIf} $installMode == "all"
     Abort
   ${EndIf}
   !insertmacro MUI_HEADER_TEXT "Réglages de ce poste" "Vos espaces et vos sauvegardes ne sont pas touchés"
@@ -449,20 +455,24 @@ UninstPage custom un.posSettingsPage un.posSettingsLeave
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Project OS"
   ${EndIf}
   ; Case « Effacer aussi les réglages » : cochée par la personne dans l'assistant seulement (jamais en mode silencieux,
-  ; jamais pendant une mise à jour). Un seul dossier, jamais « Documents » ni un espace ni une sauvegarde. Le programme
-  ; est toujours installé par compte et Electron range userData dans le profil du compte : contexte « courant ».
+  ; jamais pendant une mise à jour, jamais pour une installation « pour tous les utilisateurs », où la page n'est pas
+  ; proposée : voir plus haut). Un seul dossier, jamais « Documents » ni un espace ni une sauvegarde. Installation par
+  ; compte : Electron range userData dans le profil de ce compte, contexte « courant ».
   ${IfNot} ${Silent}
   ${AndIfNot} ${isUpdated}
     !ifdef BUILD_UNINSTALLER
       ${If} $posEraseSettings == "1"
-      ${AndIf} "$APPDATA" != ""
-        ${If} $installMode == "all"
-          SetShellVarContext current
-        ${EndIf}
-        DetailPrint "Réglages du poste effacés : ${POS_SETTINGS_DIR}"
-        RMDir /r "${POS_SETTINGS_DIR}"
-        ${If} $installMode == "all"
-          SetShellVarContext all
+      ${AndIf} $installMode != "all"
+        SetShellVarContext current
+        ${If} "$APPDATA" != ""
+          ClearErrors
+          RMDir /r "${POS_SETTINGS_DIR}"
+          ${If} ${Errors}
+            DetailPrint "Certains réglages n'ont pas pu être effacés : ${POS_SETTINGS_DIR}"
+            MessageBox MB_OK|MB_ICONEXCLAMATION "Certains réglages n'ont pas pu être effacés (un fichier était peut-être encore ouvert).$\r$\n$\r$\nVous pouvez supprimer vous-même ce dossier :$\r$\n${POS_SETTINGS_DIR}" /SD IDOK
+          ${Else}
+            DetailPrint "Réglages du poste effacés : ${POS_SETTINGS_DIR}"
+          ${EndIf}
         ${EndIf}
       ${EndIf}
     !endif
