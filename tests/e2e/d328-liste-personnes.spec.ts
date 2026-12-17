@@ -9,6 +9,7 @@ import { launch, sandbox, shot } from './app';
 import { api } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 test('rubrique « Liste des personnes » : capacité saisie une fois, la même dans le projet et au portefeuille', async () => {
   const s = sandbox();
@@ -45,7 +46,7 @@ test('rubrique « Liste des personnes » : capacité saisie une fois, la même d
 
   // Charge partagée du portefeuille : la même encore.
   await rubrique(nav, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
   await expect(page.locator('tr[data-resource="Claire"]').getByLabel('Capacité de Claire (j par semaine, pour tous les projets)')).toHaveValue('4');
   await app.close();
 });

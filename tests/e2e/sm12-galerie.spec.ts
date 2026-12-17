@@ -101,7 +101,8 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
   await expect(rubrique(page, 'archived').locator('summary')).toHaveText('Archivées (0)');
   await expect(rubrique(page, 'archived')).not.toHaveAttribute('open', '');
   await expect(page.getByRole('heading', { level: 2, name: 'Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez', exact: true })).toBeVisible();
-  await expect(page.getByText('Les méthodes de référence sont montrées d’office, dans leur ordre de priorité. Aucune n’est imposée : la « Méthode simple » reste proposée par défaut à chaque nouveau projet.')).toBeVisible();
+  // Audit de simplicité (S4, D-448) : la phrase est repliée sous « En savoir plus ».
+  await expect(page.getByText('Les méthodes de référence sont montrées d’office, dans leur ordre de priorité. Aucune n’est imposée : la « Méthode simple » reste proposée par défaut à chaque nouveau projet.')).toBeAttached();
 
   // Dix cartes : les quatre fournies, puis les six méthodes de référence dans l'ordre de D-139, visibles sans aucun geste.
   expect(await nomsDesCartes(rubrique(page, 'provided'))).toEqual(['Méthode simple', 'Méthode par phases', 'Méthode vierge', 'Tableau libre', ...REFERENCES]);
