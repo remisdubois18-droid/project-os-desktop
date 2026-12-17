@@ -11,8 +11,6 @@ import { mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
-import { tabUntilFocused } from './helpers/keyboard';
-import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 
 test.describe.configure({ mode: 'serial' });
@@ -41,23 +39,6 @@ async function invoke<T = any>(page: Page, method: string, params: unknown = {})
     [method, params] as [string, unknown],
   ) as Promise<T>;
 }
-/** Comme `invoke`, mais rend l'erreur (message et raison) au lieu de lever. */
-async function invokeError(page: Page, method: string, params: unknown = {}): Promise<{ message: string; reason: string | null } | null> {
-  return page.evaluate(
-    async ([m, p]) => {
-      const b = (globalThis as unknown as { projectOs: ProjectOsBridge }).projectOs;
-      const r = await b.invoke(m as never, p as never);
-      return r.ok ? null : { message: r.error.message, reason: ((r.error.details as { reason?: string } | undefined)?.reason ?? null) as string | null };
-    },
-    [method, params] as [string, unknown],
-  );
-}
-/** Nombre d'accords donnés sur ce poste : un événement propre au poste par accord (observation par l'historique, rien n'est enveloppé). */
-const confirmations = async (page: Page, projectId: string): Promise<number> => {
-  const h = await invoke(page, 'history.list', { projectId });
-  const rows: any[] = Array.isArray(h) ? h : (h.events ?? h.entries ?? []);
-  return rows.filter((e) => e.action === 'relay_write_confirmed').length;
-};
 const activeLabel = (page: Page): Promise<string> =>
   page.evaluate("document.activeElement ? ((document.activeElement.getAttribute('aria-label') || document.activeElement.textContent || '').trim()) : ''") as Promise<string>;
 
@@ -80,19 +61,6 @@ async function chooseSharedFolder(app: ElectronApplication, page: Page): Promise
   await expect(screen.getByRole('status')).toContainText('Réglage enregistré');
 }
 const inDays = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
-const frDay = (iso: string): string => iso.split('-').reverse().join('/');
-
-async function openProject(page: Page, name: string): Promise<void> {
-  await rubrique(page, 'Projets');
-  await page.getByRole('link', { name: new RegExp(name) }).or(page.getByRole('button', { name: new RegExp(`^${name}`) })).first().click();
-  await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
-}
-async function openItem(page: Page, title: string): Promise<void> {
-  await ongletProjet(page, 'Actions');
-  await page.getByRole('button', { name: title }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-}
-
 
 test('Marie rend deux projets : Paul relance, voit deux messages, les ferme (clavier, clic), la relance ne les remontre pas', async () => {
   test.setTimeout(480_000);

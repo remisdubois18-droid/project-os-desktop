@@ -26,12 +26,6 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-const verdict = (p: Promise<unknown>) =>
-  p.then(
-    () => 'permis',
-    (e: { code?: string }) => (e.code === 'FORBIDDEN' ? 'refusé' : `autre : ${e.code ?? ''}`),
-  );
-
 describe('cycle de vie', () => {
   it('crée, copie un standard, modifie, archive et restaure ; l’historique du projet en garde la trace', async () => {
     const mine = await app.call('communications.create', { projectId: alpha, title: 'Ma relance', subject: 'Relance {{projet}}', body: 'Bonjour {{responsable}}' });

@@ -11,7 +11,6 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { checksumOf } from '../../src/backend/util/hash';
-import type { MethodDefinition } from '../../src/core/contracts/method';
 import { canonicalJson } from '../../src/core/domain/canonical';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { cinqTemps_1_0_0 } from '../../src/core/methods/library';
@@ -20,7 +19,6 @@ import { buildGuidedDraft, emptyAnswers } from '../../src/core/studio/guided';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 /** Définition d'essai : forme libre (membres neufs posés et lus sans contrainte de type) ; le contrat la juge à l'exécution. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Souple = any;
 let env: TestEnv | undefined;
 afterEach(() => {

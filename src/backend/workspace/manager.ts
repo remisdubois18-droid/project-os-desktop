@@ -45,7 +45,6 @@ import {
   readPendingKeyFile,
   requireWorkspacePassword,
   resolveWorkspaceKey,
-  workspacePasswordNeededError,
   writeKeyFile,
   openKeyFile,
   type StationKeyStore,

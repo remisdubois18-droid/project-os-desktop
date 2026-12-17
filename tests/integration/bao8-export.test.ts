@@ -22,7 +22,6 @@ import { zipEntries } from '../fixtures/formats/odf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
 
-const WS = { kind: 'workspace' } as const;
 let env: TestEnv;
 let app: BackendApp;
 let printer: FakePrinter;

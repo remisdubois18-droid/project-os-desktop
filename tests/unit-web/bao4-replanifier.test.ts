@@ -27,7 +27,7 @@ vi.mock('../../src/renderer/api/client', async (orig) => {
 
 import type { TimesheetSummary } from '../../src/core/contracts/api/timesheets';
 import type { Item } from '../../src/core/contracts/entities';
-import { resolveFinanceConfig, withRecommendedFinance } from '../../src/core/finance';
+import { withRecommendedFinance } from '../../src/core/finance';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { applyEnd, buildReplan, loadReplan, loadShares, replanCandidates } from '../../src/renderer/features/timesheets/replan';
 import type { WorkcalCalendars } from '../../src/core/domain/workcal-resolve';

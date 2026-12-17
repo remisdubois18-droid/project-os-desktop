@@ -383,7 +383,6 @@ export function planSheetSync(input: SheetInput): SheetPlan {
   const typeItems = items.filter((i) => i.typeKey === type.key);
   const itemById = new Map(items.map((i) => [i.id, i]));
   const linkByItem = new Map(input.links.map((l) => [l.itemId, l]));
-  const linkByKey = new Map(input.links.map((l) => [keyOf(l.rowKey), l]));
   const pairs = new Map<number, { item: Item; by: 'link' | 'ref' | 'title' }>();
   const rowNotes = new Map<number, { errors: string[]; warnings: string[]; proposeSkip: boolean }>();
   const note = (i: number) => {

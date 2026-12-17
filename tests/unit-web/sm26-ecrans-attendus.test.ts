@@ -96,7 +96,7 @@ const { ExpectedDocuments, expectedDocumentRows, obligationWord } = await import
 const { ExpectedMeetings, expectedMeetingRows, meetingObligationWord } = await import('../../src/renderer/features/projects/ExpectedMeetings');
 const { LEFT_BEHIND_WORDS, recordWords, resolutionsOf } = await import('../../src/renderer/features/projects/MigrationPanel');
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 type El = { type: unknown; props: Record<string, any> };
 const texte = (node: unknown): string => {
   if (typeof node === 'string' || typeof node === 'number') return String(node);

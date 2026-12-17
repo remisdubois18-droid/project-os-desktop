@@ -32,7 +32,6 @@ let meetingId: string;
 let budget: { id: string };
 let divers: { id: string };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const call = (m: string, p?: unknown) => (app.call as unknown as (m: string, p?: unknown) => Promise<any>)(m, p);
 const db = () => app.requireSession().db;
 const absent = (x: unknown) => {

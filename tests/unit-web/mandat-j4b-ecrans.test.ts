@@ -17,7 +17,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { evidenceFactsOf } from '../../src/core/domain/obligations';
 import { phasesMethod } from '../../src/core/methods/builtin';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 const mocks = vi.hoisted(() => ({ queries: [] as unknown[], n: 0 }));
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));

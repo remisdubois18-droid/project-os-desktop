@@ -7,7 +7,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { validateMethodDefinition, validateMethodDraft } from '../../src/core/domain/method-validation';
 import { phasesMethod } from '../../src/core/methods/builtin';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 function atelier(): Souple {
   const d: Souple = structuredClone(phasesMethod);

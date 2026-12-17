@@ -53,11 +53,14 @@ jobs:
       # Toutes les dépendances sont en devDependencies (l'application est regroupée par esbuild) : l'audit porte sur tout.
       - name: Vulnérabilités connues (aucune haute ni critique)
         run: npm audit --audit-level=high
-      - name: Types
+      - name: Types (déclarations inutilisées comprises)
         run: npm run typecheck
+      # ARCH-N01 (D-414) : hooks React, code inatteignable, « finally » dangereux, désactivations inutiles ; moins d'une seconde.
+      - name: Analyse du code
+        run: npm run lint
       - name: Frontières d'architecture
         run: npm run lint:boundaries
-      - name: Taille des fichiers de code
+      - name: Taille des fichiers (code et essais)
         run: npm run lint:taille
       - name: Licences
         run: npm run licenses

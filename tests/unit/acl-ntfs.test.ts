@@ -1372,7 +1372,7 @@ describe.skipIf(WIN)('acl.ts — flux de relecture de la DACL, poste Windows sim
   });
 
   it('DACL relue sans principal étranger mais non conforme (héritage non bloqué) : échec dit, jamais « durcis », aucun marqueur', async () => {
-    const f = fake({ dacl: [STANDARD_SID, 'SY'], inheritanceSticks: false });
+    fake({ dacl: [STANDARD_SID, 'SY'], inheritanceSticks: false });
     const dir = tmp('sim-non-conforme');
     const acl = await freshAcl();
     const status = asWindows(() => acl.hardenDirectory(dir));

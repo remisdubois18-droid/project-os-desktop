@@ -19,7 +19,7 @@ const { ScenarioCompare } = await import('../../src/renderer/features/studio/Sce
 
 const decode = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&');
 const plain = (html: string) => decode(html.replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ');
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 const noop = () => undefined;
 const actions = { answer: noop, title: noop, add: noop, remove: noop };
 
@@ -108,7 +108,6 @@ describe('le fichier de l’écran', () => {
 });
 
 describe('trial-view : fonctions pures', () => {
-  const def = atelier();
   it('le mot de présence', () => {
     expect(view.presenceWord('required')).toBe('obligatoire');
     expect(view.presenceWord('optional')).toBe('facultatif');

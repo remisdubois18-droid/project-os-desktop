@@ -11,7 +11,6 @@
  * - le prix : `costs` égale `costNote` quand il est saisi, la mention fixe sinon ; aucun nombre calculé.
  * Serveur simulé local seulement (aucun réseau extérieur, aucun identifiant réel).
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
@@ -290,6 +289,4 @@ describe('prix (REV-IA-5 d) : aucun nombre calculé', () => {
 });
 
 /* ------------------------------------------------------------------ Extraction (mode équipe) */
-
-const project = (projectId: string) => ({ kind: 'project', projectId }) as const;
 

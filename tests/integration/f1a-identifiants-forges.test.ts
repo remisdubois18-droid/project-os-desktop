@@ -6,7 +6,7 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { HOSTILE_CANARY, cell, forge, forgeText, hostileKit, setCell, spaceFingerprint, table, type Kit, type Seed, type TestEnv } from './f1a-montage';
+import { HOSTILE_CANARY, forge, forgeText, hostileKit, setCell, spaceFingerprint, table, type Kit, type Seed, type TestEnv } from './f1a-montage';
 
 const CANARY = HOSTILE_CANARY;
 let env: TestEnv;

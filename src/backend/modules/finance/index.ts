@@ -3,7 +3,7 @@
  * Migrations : identifiants `finance.NNNN_nom`. Méthodes d'API : `finance.*` (contrat : src/core/contracts/api/finance.ts).
  */
 import type { FinanceApi } from '../../../core/contracts/api';
-import { ratesReadable, resourceCostForBudget, resourcesReadable, validateFinanceBlock, withResourcesOutlook, type ResourceCostTotals } from '../../../core/finance';
+import { resourceCostForBudget, validateFinanceBlock, withResourcesOutlook, type ResourceCostTotals } from '../../../core/finance';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { exportBudget } from './budget-export';
 import { earnedValue } from './earned-value';

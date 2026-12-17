@@ -21,7 +21,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 
-const WS = { kind: 'workspace' } as const;
 const DATE = '2026-12-15';
 
 /** Méthode fictive : une note de cadrage (étape courante) et une réunion de lancement prévue en « Réalisation ». */

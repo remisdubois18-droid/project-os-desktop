@@ -20,7 +20,7 @@ import { carrierEvidence, evidenceOf, RESERVES_EXCLUDED_LABEL, withDeliverableEv
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 /** Méthode au format 2 : une sorte « Procès-verbal » (trait document), un rôle « Sponsor », un « PV de recette » attendu au Cadrage. */
 function methode(evidence?: unknown): MethodDefinition {

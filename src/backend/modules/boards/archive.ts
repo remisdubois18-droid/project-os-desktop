@@ -262,7 +262,6 @@ export class BoardArchiveService {
 
   /** Cartes du tableau sans rangement, ou rangées dans une colonne disparue : celles que la colonne des cartes nouvelles reçoit sans écriture. */
   private unplacedCards(b: Board): string[] {
-    const ids = new Set(this.columnRows(b).map((c) => c.id));
     const placed = new Map(this.s.db.all<{ item_id: string; column_id: string }>('SELECT item_id, column_id FROM board_placements WHERE project_id = ? AND view_key = ?', b.project.id, b.view.key).map((r) => [r.item_id, r.column_id]));
     const gone = new Set(this.s.db.all<{ item_id: string }>('SELECT item_id FROM board_archived_cards WHERE project_id = ?', b.project.id).map((r) => r.item_id));
     // l3-6 (D-293) : en mode « Oui », une carte qui a une colonne-statut visible n'est pas « sans colonne » (`needsIntake`, règle du noyau).

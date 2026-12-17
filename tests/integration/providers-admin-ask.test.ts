@@ -18,7 +18,6 @@ import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '..
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const KEY = 'sk-cle-factice-ADMN-QXZW-0042';
-const WHOLE_PROJECT = 'L’assistant Projet demande la lecture du projet entier.';
 const IN_FLIGHT = 'Une demande est déjà en cours.';
 
 const REPLY = JSON.stringify({ answer: 'Réponse Administration : voir builtin.simple.', sources: ['builtin.simple', 'cle.inexistante'], proposals: [{ title: 'Proposition à ignorer 7711' }] });
@@ -58,7 +57,6 @@ async function connect(base: string, assistants: string[] = ['administration']) 
 }
 
 const adminInput = (configId: string, question = 'Quels états a le type « action » ?'): AskInput & { assistant: 'administration' } => ({ configId, assistant: 'administration', task: 'admin.question', question });
-const projectInput = (configId: string, projectId: string): AskInput & { assistant: 'project' } => ({ configId, assistant: 'project', task: 'project.question', projectId, perimeter: { typeKeys: ['reunion'] }, question: 'Que reste-t-il ?' });
 
 async function askAll(input: AskInput & { assistant: 'administration' }) {
   const preview = await app.call('providers.askPreview', input);
@@ -82,15 +80,6 @@ function leaksInWorkspace(fragments: readonly string[], options: { only?: readon
     }
   }
   return [...new Set(out)];
-}
-/** Lignes de trace des demandes (traces, événements d'historique de ces traces, réponses gardées sans leur question ni leur réponse). */
-function traceRows(): unknown {
-  const db = app.requireSession().db;
-  return [
-    db.all('SELECT * FROM provider_runs'),
-    db.all(`SELECT * FROM events WHERE entity_kind = 'provider_run'`),
-    db.all('SELECT id, run_id, scope_project_id, account_id, by_name, assistant, task, sources, warnings, context_reads, at, deleted_at FROM provider_answers'),
-  ];
 }
 /** La question et la réponse sont voulues dans `provider_answers`, pour leur seul auteur (D4). */
 const keepsAnswers = (table: string, column: string) => table === 'provider_answers' && (column === 'question' || column === 'answer');

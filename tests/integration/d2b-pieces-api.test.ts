@@ -17,7 +17,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
-const WS = { kind: 'workspace' } as const;
 const INTERNAL = /empreinte|magasin|rejeu|identifiant|\bSHA\b|\(s\)|lien : jamais|EBUSY|ENOENT|EACCES/i;
 
 async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {

@@ -5,7 +5,6 @@
  * coffre réel du poste n'existe pas dans ce conteneur). Décor préparé par l'API : le projet et ses actions.
  */
 import { expect, test } from '@playwright/test';
-import { join } from 'node:path';
 import { startSimulatedCaldav } from '../helpers/simulated/caldav-server';
 import { startSimulatedWebdav } from '../helpers/simulated/webdav-server';
 import { launch, sandbox, shot } from './app';

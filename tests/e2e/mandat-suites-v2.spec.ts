@@ -228,11 +228,9 @@ async function stubSave(app: ElectronApplication, target: string) {
   }, target);
 }
 async function pdfText(file: string): Promise<string> {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const pdfjs = (await import('pdfjs-dist/legacy/build/pdf.mjs')) as any;
   const doc = await pdfjs.getDocument({ data: new Uint8Array(readFileSync(file)), useSystemFonts: true, isEvalSupported: false }).promise;
   let text = '';
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   for (let n = 1; n <= doc.numPages; n++) text += `${(await (await doc.getPage(n)).getTextContent()).items.map((i: any) => i.str).join(' ')}\n`;
   return text.replace(/\s+/g, ' ');
 }

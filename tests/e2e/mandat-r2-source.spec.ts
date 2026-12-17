@@ -12,7 +12,7 @@
  *     Relancer termine la chaîne.
  * (b) et (c) demandent le fournisseur du moteur du poste au bloc (passage 1 de la note `livraisons/r2-source.md`).
  */
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { MeetingDetail } from '../../src/core/contracts/api/meetings';

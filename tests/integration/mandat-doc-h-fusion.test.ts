@@ -21,7 +21,6 @@ let projectId: string;
 let templateId: string;
 const ids: Record<string, string> = {};
 const KEY = 'test.recette';
-const WS = { kind: 'workspace' } as const;
 type Table = Extract<NativeBlock, { kind: 'table' }>;
 
 const create = async (typeKey: string, title: string, fields: Record<string, unknown> = {}) => (await app.call('items.create', { projectId, typeKey, title, fields: fields as never })).id;

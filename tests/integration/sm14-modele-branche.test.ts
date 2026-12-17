@@ -13,7 +13,7 @@ import { canonicalJson } from '../../src/core/domain/canonical';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 let env: TestEnv;
 let app: BackendApp;
 beforeEach(async () => {

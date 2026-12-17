@@ -12,7 +12,6 @@ import { PosError } from '../../src/core/contracts/errors';
 import {
   POSENC_CHUNK_BYTES,
   POSENC_FORMAT,
-  PosencEncryptor,
   PosencReader,
   decryptPayload,
   encryptPayload,

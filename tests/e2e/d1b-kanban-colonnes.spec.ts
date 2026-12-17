@@ -157,7 +157,6 @@ interface BoardOnWire {
 }
 const boardOf = (page: Page, projectId: string) => api<BoardOnWire>(page, 'board.get', { projectId, viewKey: 'kanban' });
 const idOf = async (page: Page, projectId: string, label: string) => (await boardOf(page, projectId)).columns.find((c) => c.label === label)!.id;
-const freeCols = (page: Page) => page.locator('.kanban-col').evaluateAll((els) => els.map((e) => (e as unknown as { dataset: Record<string, string> }).dataset.columnId));
 const freeHeaders = (page: Page) => page.locator('.kanban-col .kanban-col-header > span:first-child').allTextContents();
 const freeCards = (page: Page, columnId: string) => page.locator(`.kanban-col[data-column-id="${columnId}"] .kanban-card .ref`).allTextContents();
 const rowOf = (page: Page, label: string) => panel(page).locator('.kanban-columns-row', { has: page.locator('strong', { hasText: new RegExp(`^${label}$`) }) });

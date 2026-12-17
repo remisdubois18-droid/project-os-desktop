@@ -10,7 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import type { TestEnv } from './backend';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 /** Mot de passe des archives `.posbackup` des essais. */
 export const MOT_DE_PASSE = 'mot-de-passe-de-test';

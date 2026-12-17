@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { computeCockpit } from '../../src/core/domain/cockpit';
-import { addRule, dueRule, firedOf, setDue, setup, tour, TODAY, type RulesWorld } from './t12-echeances-montage';
+import { addRule, dueRule, firedOf, setup, tour, TODAY, type RulesWorld } from './t12-echeances-montage';
 
 let w: RulesWorld | undefined;
 afterEach(() => {

@@ -83,10 +83,10 @@ vi.mock('react', async (orig) => {
   return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useCallback: either('useCallback'), useEffect: either('useEffect'), useContext: either('useContext') };
 });
 const { StepMeetings } = await import('../../src/renderer/features/studio/StepMeetings');
-const { StepDeliverables } = await import('../../src/renderer/features/studio/StepDeliverables');
+await import('../../src/renderer/features/studio/StepDeliverables');
 const { Button } = await import('../../src/renderer/components/ui');
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 type El = { type: unknown; props: Record<string, any> };
 const findAll = (node: unknown, keep: (e: El) => boolean, out: El[] = []): El[] => {
   if (Array.isArray(node)) for (const n of node) findAll(n, keep, out);

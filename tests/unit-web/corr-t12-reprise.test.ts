@@ -7,7 +7,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 
-type Rec = { m: string; p: Record<string, unknown>; account: unknown };
 const S = vi.hoisted(() => ({
   calls: [] as { m: string; p: Record<string, unknown>; account: unknown }[],
   team: false,

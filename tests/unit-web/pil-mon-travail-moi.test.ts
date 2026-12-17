@@ -24,7 +24,7 @@ vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/c
   },
 }));
 
-const { cancelMyWork, currentPerson, hasMine, loadMyWork, mineCoverage, nextScopeMemory, scopeOf, scopeWork } = await import('../../src/renderer/features/my-work/data');
+const { cancelMyWork, currentPerson, hasMine, loadMyWork, nextScopeMemory, scopeOf, scopeWork } = await import('../../src/renderer/features/my-work/data');
 type MyWork = Awaited<ReturnType<typeof loadMyWork>>;
 
 const today = toIsoDate(new Date());
