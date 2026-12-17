@@ -115,6 +115,9 @@ describe('workflow « Sources des logiciels libres »', () => {
     expect(wf).toContain('--latest=false');
     expect(wf).toContain("if: steps.attendu.outputs.etat != 'complete'");
     expect(wf).toContain('persist-credentials: false');
+    expect(wf).toContain("if: github.ref == 'refs/heads/main'");
+    expect(wf).toContain('select(.state == "uploaded")');
+    expect(wf).toContain('gh release edit "$TAG" --draft=false --latest=false');
   });
   it('mêmes révisions d’actions que les vérifications', () => {
     const verif = readFileSync(resolve('.github/workflows/verifications.yml'), 'utf8');
