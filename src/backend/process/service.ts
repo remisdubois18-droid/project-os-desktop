@@ -15,7 +15,7 @@ import { declarePackaged } from '../app/packaged';
 import type { HtmlPrinter } from '../app/print-gate';
 import { FileSecretStore } from '../app/secrets';
 import { stationCipher } from '../app/station-cipher';
-import { configureTechLog } from '../app/tech-log';
+import { configureTechLog, logTech, watchUncaught } from '../app/tech-log';
 import { refusedSecrets, VaultManager } from '../app/vault';
 import { configureSqliteBinding } from '../db/sqlite';
 import { registerExtensionHost, type ExtensionHost, type HostCall, type HostReply, type HostRunOutcome, type HostRunRequest, type RunClock } from '../modules/extensions/host-port';
@@ -83,6 +83,9 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
     declarePackaged(init.packaged);
     if (init.testRequire && !init.packaged) createRequire(__filename)(init.testRequire);
     configureTechLog(init.techLogDir);
+    // OPS-N02 : version et construction à chaque démarrage, erreurs non rattrapées de la partie locale.
+    logTech({ code: 'APP_STARTED', process: 'backend', version: init.appVersion, build: init.appBuild?.commit });
+    watchUncaught(logTech);
     configureSqliteBinding(init.sqliteBinding);
     registerNodeProcessHost(relayedNodeHost(peer));
     const keyCipher = stationCipher(init.stationKey ? Uint8Array.from(init.stationKey) : null);

@@ -4,9 +4,14 @@
 #   voir docs/DEPENDENCIES.md). Pour une version 0.x, un saut de 0.28 à 0.29 n'est pas compté comme majeur. Les sauts de version majeure
 #   (Electron 46, @xyflow/react 13…) ne sont pas proposés ici : ils se planifient à la main (docs/STATUS.md, « Moteur »).
 # - Actions GitHub : une demande par semaine pour les actions des flux de .github/workflows.
-# Une demande de Dependabot se relit et se fusionne comme une autre : la vérification automatique doit être verte. Pour
-# Electron, rejouer aussi les parcours d'écran (npm run test:e2e) et mettre en phase scripts/prepare-sources-tierces.mjs
-# et resources/LOGICIELS-LIBRES.txt (l'essai d361-sources-tierces le rappelle).
+# Une demande de Dependabot se relit et se fusionne comme une autre : la vérification automatique doit être verte.
+# OPS-R02 (audit du 2026-12-17) : les essais lisent les versions dans package.json et package-lock.json au lieu de les
+# recopier ; une montée corrective passe donc sans retouche tant que la version reste exacte et la licence permise.
+# Quatre demandes au plus par semaine (Electron, outils de construction et d'essai, interface, autres), pour qu'une
+# montée qui bloque n'arrête pas les autres. La demande Electron est seule et ROUGE par construction (essais d361 et
+# d382) : elle sert d'alerte, y compris de sécurité ; sa montée se fait à la main (correctifs FFmpeg relevés dans
+# scripts/prepare-sources-tierces.mjs, adresse des sources dans resources/LOGICIELS-LIBRES.txt, nouvelle publication
+# par le flux « Sources des logiciels libres » ; docs/STATUS.md, « Moteur »), puis la demande se ferme d'elle-même.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -16,13 +21,20 @@ updates:
       day: monday
       time: "06:00"
       timezone: Europe/Paris
-    open-pull-requests-limit: 2
+    open-pull-requests-limit: 4
     versioning-strategy: increase
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
     groups:
-      composants-npm:
+      # Un paquet va dans le premier groupe dont un motif le désigne.
+      electron:
+        patterns: ["electron"]
+      outils:
+        patterns: ["@playwright/*", "vitest", "vite", "@vitejs/*", "typescript", "esbuild", "@types/*", "electron-builder", "axe-core"]
+      interface:
+        patterns: ["react", "react-dom", "lexical", "@lexical/*", "@svar-ui/*", "@xyflow/*", "@dagrejs/*", "lucide-react", "echarts", "pdfjs-dist", "@fontsource*"]
+      autres:
         patterns: ["*"]
     commit-message:
       prefix: "Composants"

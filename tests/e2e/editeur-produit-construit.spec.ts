@@ -35,7 +35,9 @@ test('produit construit : Lexical de production, dans un morceau séparé, sans 
 
 test('produit construit : avis de licence MIT de Lexical livré', () => {
   const notices = readFileSync(join('dist', 'THIRD_PARTY_NOTICES.txt'), 'utf8');
-  for (const name of ['lexical@0.53.0', '@lexical/rich-text@0.53.0', '@lexical/list@0.53.0', '@lexical/history@0.53.0']) expect(notices).toContain(name);
+  // OPS-R02 : version lue dans package.json (commune aux quatre paquets), jamais recopiée ici.
+  const lexicalVersion = (JSON.parse(readFileSync('package.json', 'utf8')) as { devDependencies: Record<string, string> }).devDependencies.lexical;
+  for (const name of ['lexical', '@lexical/rich-text', '@lexical/list', '@lexical/history']) expect(notices).toContain(`${name}@${lexicalVersion}`);
   expect(notices).toContain('Copyright (c) Meta Platforms, Inc. and affiliates.');
   expect(notices).not.toMatch(/@lexical\/(yjs|markdown|react|link)@/);
 });
