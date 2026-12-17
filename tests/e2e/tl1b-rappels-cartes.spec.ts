@@ -15,7 +15,7 @@ import { isoToday, launch, sandbox, shot, type Sandbox, reglerRappels } from './
 import { applyHostedDisplay } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 // D228-PORT-7 : l'application installée ignore PROJECT_OS_FAKE_NOTIFICATION (src/main/main.ts, `app.isPackaged`) ; les parcours qui lisent
 // le fichier du double de notification n'y ont rien à lire. Ils ne sont donc joués que sur l'application construite depuis les sources.
@@ -83,7 +83,7 @@ async function start(s: Sandbox, name = 'Cartes') {
 
 /** « Tableau libre » créé par l'écran, puis cartes par le pont d'API : C-1 passée, C-2 dans 2 jours, C-3 dans 30 jours, C-4 passée, C-5 sans date. */
 async function board(page: Page, name = 'Tableau en retard') {
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(name);

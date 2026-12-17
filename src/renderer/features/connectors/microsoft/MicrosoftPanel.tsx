@@ -8,6 +8,7 @@
  *
  * Aucun jeton ne passe par cet écran : l'API n'en rend jamais.
  */
+import { MoreHelp } from '../../../components/MoreHelp';
 import { useEffect, useId, useState } from 'react';
 import type { ConnectorAnalysis, ConnectorRemoteTest, M365Account, M365AgendaEntry, M365AgendaReading, SyncChoices } from '../../../../core/contracts/api/connectors';
 import { m365Requirements } from '../../../../core/connectors/microsoft/config';
@@ -15,7 +16,7 @@ import { agendaWhen } from '../../../../core/connectors/microsoft/events';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
+import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../../components/ui';
 import { plural } from '../../../components/text';
 import { MicrosoftDocuments } from './MicrosoftDocuments';
 import { MicrosoftPlanner } from './MicrosoftPlanner';
@@ -397,29 +398,29 @@ function AccountCard({ account, onChange }: { account: M365Account; onChange: ()
   );
 }
 
-export function MicrosoftPanel() {
+/**
+ * Audit de simplicité (S4, D-450) : le compte se crée depuis « Nouvelle connexion », en tête de la page (genre
+ * « Compte Microsoft 365 ») ; la région ne s'affiche que s'il existe un compte ou pendant la création.
+ */
+export function MicrosoftPanel({ creating, onCreatingChange }: { creating: boolean; onCreatingChange: (creating: boolean) => void }) {
   const accounts = useQuery(() => call('connectors.m365Accounts'), []);
-  const [creating, setCreating] = useState(false);
+  if (!creating && !accounts.error && (accounts.data ?? []).length === 0) return null;
   return (
     <section aria-label="Outlook et Microsoft 365" data-m365-panel>
       <h2>Outlook et Microsoft 365</h2>
-      <p className="small">
-        Lire votre agenda Outlook pour proposer des réunions à un projet, inviter à une réunion (Teams compris) et envoyer un courriel depuis votre compte, déposer un document dans OneDrive ou SharePoint, reprendre des tâches Planner — toujours après un aperçu exact et votre accord. Les jetons de connexion restent dans le coffre de ce poste ; ce compte n’est pas partagé avec l’équipe.
-      </p>
+      <MoreHelp lead="Agenda, Teams, courriel, OneDrive et Planner, toujours après un aperçu et votre accord.">
+        <p>
+          Lire votre agenda Outlook pour proposer des réunions à un projet, inviter à une réunion (Teams compris) et envoyer un courriel depuis votre compte, déposer un document dans OneDrive ou SharePoint, reprendre des tâches Planner — toujours après un aperçu exact et votre accord. Les jetons de connexion restent dans le coffre de ce poste ; ce compte n’est pas partagé avec l’équipe.
+        </p>
+      </MoreHelp>
+      <p className="hint">Il faut un identifiant d’application déclaré par le service informatique de votre organisation.</p>
       <ErrorBanner error={accounts.error} />
-      {(accounts.data ?? []).length === 0 && !creating && (
-        <EmptyState title="Aucun compte Microsoft 365 sur ce poste">Il faut un identifiant d’application déclaré par le service informatique de votre organisation.</EmptyState>
-      )}
       <ul>
         {(accounts.data ?? []).map((a) => (
           <AccountCard key={a.id} account={a} onChange={accounts.reload} />
         ))}
       </ul>
-      {creating ? (
-        <NewAccount onDone={() => { setCreating(false); accounts.reload(); }} onCancel={() => setCreating(false)} />
-      ) : (
-        <Button onClick={() => setCreating(true)}>Ajouter un compte Microsoft 365</Button>
-      )}
+      {creating && <NewAccount onDone={() => { onCreatingChange(false); accounts.reload(); }} onCancel={() => onCreatingChange(false)} />}
     </section>
   );
 }

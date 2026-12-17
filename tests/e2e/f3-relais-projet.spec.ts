@@ -133,7 +133,8 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     await chooseSharedFolder(paul.app, p);
     await rubrique(p, 'Partage de projets');
     await expect(p.getByRole('heading', { name: 'Donner un projet', level: 2 })).toBeVisible();
-    await expect(p.getByText('Aucun prêt ni don en cours sur ce poste.')).toBeVisible();
+    // Rien de vide affiché (S4, D-450) : sans prêt ni don, pas de liste des prêts.
+    await expect(p.getByText('Aucun prêt ni don en cours sur ce poste.')).toHaveCount(0);
 
     await p.getByLabel('Projet à donner').selectOption({ label: 'Déménagement (DEM)' });
     await p.getByLabel('À qui ? (facultatif)').fill('Marie');

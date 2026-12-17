@@ -13,6 +13,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { espaceProjet, ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, partie, nouveauProjet } from './helpers/espaces';
 
 async function fenetre(app: ElectronApplication, largeur: number, hauteur: number): Promise<void> {
   await app.evaluate(
@@ -55,7 +56,7 @@ async function creerEspaceEtProjet(page: Page, s: ReturnType<typeof sandbox>): P
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode par phases/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte B2');

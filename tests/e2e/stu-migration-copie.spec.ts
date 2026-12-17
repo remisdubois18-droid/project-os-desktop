@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 test('passage d’un projet à une copie de sa méthode, puis annulation', async () => {
   const s = sandbox();
@@ -26,7 +26,7 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   const dialog = page.getByRole('dialog');
 
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Travaux');
@@ -109,7 +109,7 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   const dialog = page.getByRole('dialog');
 
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Travaux');
@@ -131,7 +131,7 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
 
   // Un projet utilise déjà la copie, avec le tableau de bord de la méthode.
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode Mairie/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Voirie');

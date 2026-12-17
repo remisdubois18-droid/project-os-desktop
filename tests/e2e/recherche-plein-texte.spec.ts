@@ -91,7 +91,7 @@ test('texte d’un PDF de Documents et des pièces jointes d’une carte et d’
   await findIn(page, 'plomb préau', 'Documents', 'Diagnostic du bâtiment');
   // Texte d'un PDF joint à une carte : famille « Pièces jointes », avec la carte d'origine.
   const pdfJoint = await findIn(page, 'fissure façade', 'Pièces jointes', 'pv-reception.pdf');
-  await expect(pdfJoint).toContainText('sur la carte « Réception des travaux »');
+  await expect(pdfJoint).toContainText('sur l’élément « Réception des travaux »');
   await shot(page, 'd322-01-piece-jointe', { hideNotifications: true });
   await pdfJoint.click();
   await expect(dialog(page)).toBeHidden();

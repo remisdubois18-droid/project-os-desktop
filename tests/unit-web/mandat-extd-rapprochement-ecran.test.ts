@@ -105,7 +105,7 @@ describe('espace en équipe, compte qui lit le budget', () => {
     screen.scope = TEAM;
     screen.budget = 'yes';
     const fresh = section(render(null));
-    expect(fresh).toContain('mode individuel');
+    expect(fresh).toContain('n’est pas offert dans cet espace');
     expect(fresh).not.toContain('Rapprocher du budget');
     const html = render(FROZEN);
     for (const n of budgetAmounts) expect(html).not.toContain(n);

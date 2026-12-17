@@ -209,7 +209,7 @@ if (nbCitations === 0) erreurs.push('chapitres : aucune citation de STATUS.md re
 const citationsCode = [
   // [chapitre, fichier source, extrait, repère facultatif : l'extrait est cherché dans la seule déclaration qui suit
   // ce repère, jusqu'à la fin de l'instruction (MC43-S-2)]
-  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Modèles fournis (exemples modifiables)'],
+  ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Partir d’un exemple fourni'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Ajouter à mes modèles'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="library">Bibliothèque générique de l’espace', null, '**Afficher** de la liste, à « Bibliothèque générique de l’espace »'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="all">Tous les modèles', null, 'Tous les modèles'],

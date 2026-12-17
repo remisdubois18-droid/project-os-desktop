@@ -10,8 +10,9 @@ import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 /** Remplace les dialogues natifs du processus principal (enregistrement, ouverture de fichier ou dossier). */
 async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -39,7 +40,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
 
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
@@ -62,6 +63,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   // Sauvegarde depuis l'écran, avec le dialogue d'enregistrement simulé : mot de passe + confirmation (SEC-01).
   const PW = 'mot-de-passe-e2e';
   await rubrique(page, 'Sauvegarde et restauration');
+  await autresGestes(page);
   await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
   await stubDialogs(app, { save: archive });
   const saveCard = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
@@ -83,6 +85,8 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await page.getByLabel('Mot de passe du fichier chiffré').fill(PW);
   await page.getByRole('button', { name: 'Vérifier', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sauvegarde valide' })).toBeVisible();
+  // UX-N09 (D-423) : le détail des contrôles est replié derrière « Détails des contrôles ».
+  await page.getByRole('button', { name: 'Détails des contrôles' }).first().click();
   await expect(page.getByRole('list', { name: 'Contrôles réalisés' })).toContainText('Empreintes des fichiers conformes');
   const garbage = join(sorties, 'faux.posbackup');
   writeFileSync(garbage, 'pas une archive');
@@ -100,7 +104,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
 
   // ---------------------------------------------------------------- Poste 2 : nouvelle installation
   ({ app, page } = await launch(poste2));
-  await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
   // Restauration directement depuis l'accueil, sans créer d'espace au préalable.
   await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
   const restore = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
@@ -199,6 +203,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   // Restauration comme copie (R-14, EC-35) de la même sauvegarde, l'espace restauré restant connu du poste :
   // nom choisi, nouvel identifiant, historique conservé et copie inscrite au journal.
   await rubrique(page, 'Sauvegarde et restauration');
+  await autresGestes(page);
   await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
   const restoreCopy = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });
   await stubDialogs(app, { open: archive });

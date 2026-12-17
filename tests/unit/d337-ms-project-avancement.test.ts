@@ -42,7 +42,7 @@ describe('lecture du XML de projet : réel, référence n° 0, décalages', () =
     expect(p.tasks[1]!.predecessors).toEqual([
       { uid: '1', type: 'SS', lagDays: 2 },
       { uid: '3', type: 'FS', lagDays: -0.5 },
-      { uid: '4', type: 'FS' },
+      { uid: '4', type: 'FS', lagUnread: true }, // D-424 : marqué non lu (compté à l'import des liens)
     ]);
   });
   it('table des tâches : quatre colonnes de plus, en fin de table', () => {

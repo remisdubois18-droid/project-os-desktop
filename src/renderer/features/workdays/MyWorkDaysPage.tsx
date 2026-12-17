@@ -4,6 +4,7 @@
  * l'administrateur » : le sélecteur de personne). En espace individuel, la seule personne écrit tout. Droit lu par le crochet unique
  * (`api/workcal.ts`), jamais d'appel pour voir ; le serveur applique la règle « chacun écrit les siens ».
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toApiError, type ApiError } from '../../api/client';
 import { savePersonDays, useWorkcal, type WorkcalView } from '../../api/workcal';
@@ -14,7 +15,6 @@ import {
   COPY_NOTE,
   MY_DAYS_LEAD,
   MY_DAYS_TITLE,
-  NOTHING_WITHDRAWN,
   NO_ACCOUNT_NOTE,
   ACCOUNT_NAME_PROBLEM,
   ALREADY_THERE_PROBLEM,
@@ -71,15 +71,17 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
   return (
     <div className="page workdays-page" data-testid="workdays-page">
       <h1 tabIndex={-1}>{MY_DAYS_TITLE}</h1>
-      <p>{MY_DAYS_LEAD}</p>
-      <p className="workdays-note" data-testid="workdays-only-recorded">
-        {ONLY_RECORDED_NOTE}
-      </p>
-      {self.team && (
-        <p className="workdays-note" data-testid="workdays-copy-note">
-          {COPY_NOTE}
+      {/* Audit de simplicité (S3) : une phrase sous le titre, le détail replié. */}
+      <MoreHelp lead={MY_DAYS_LEAD} label="Ce que ces jours changent">
+        <p className="workdays-note" data-testid="workdays-only-recorded">
+          {ONLY_RECORDED_NOTE}
         </p>
-      )}
+        {self.team && (
+          <p className="workdays-note" data-testid="workdays-copy-note">
+            {COPY_NOTE}
+          </p>
+        )}
+      </MoreHelp>
       {choosing && (
         <div className="workdays-pick" data-testid="workdays-pick">
           <label>
@@ -119,25 +121,29 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
           </span>
         )}
       </div>
-      <section className="workdays-block" aria-labelledby="workdays-withdrawn-h" data-testid="workdays-withdrawn">
-        <h2 id="workdays-withdrawn-h">{WITHDRAWN_TITLE}</h2>
-        <p className="muted">{WITHDRAWN_NOTE}</p>
-        {withdrawn.length === 0 && <p className="muted">{NOTHING_WITHDRAWN}</p>}
-        <ul className="workdays-rows">
-          {withdrawn.map((w, i) => (
-            <li key={`${w.kind}-${w.from}-${w.to}-${w.part}-${i}`} className="workdays-row">
-              <span>
-                {withdrawnText(w)} — retiré
-              </span>
-              {w.kind !== 'rhythm' && (
-                <Button size="sm" disabled={p.busy} aria-label={`Rétablir : ${spanText(w)}`} onClick={() => p.onRestore(w)}>
-                  Rétablir
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+      {/* Rien de vide affiché (S4, D-450) : la liste des jours retirés n'apparaît que s'il y en a. */}
+      {withdrawn.length > 0 && (
+        <section className="workdays-block" aria-labelledby="workdays-withdrawn-h" data-testid="workdays-withdrawn">
+          <h2 id="workdays-withdrawn-h">{WITHDRAWN_TITLE}</h2>
+          <MoreHelp>
+            <p>{WITHDRAWN_NOTE}</p>
+          </MoreHelp>
+          <ul className="workdays-rows">
+            {withdrawn.map((w, i) => (
+              <li key={`${w.kind}-${w.from}-${w.to}-${w.part}-${i}`} className="workdays-row">
+                <span>
+                  {withdrawnText(w)} — retiré
+                </span>
+                {w.kind !== 'rhythm' && (
+                  <Button size="sm" disabled={p.busy} aria-label={`Rétablir : ${spanText(w)}`} onClick={() => p.onRestore(w)}>
+                    Rétablir
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {person === null && target !== null && <span hidden data-testid="workdays-new-person" />}
     </div>
   );

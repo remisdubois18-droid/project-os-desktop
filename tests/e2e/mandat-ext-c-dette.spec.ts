@@ -18,6 +18,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { rubriqueProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -33,7 +34,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 
 async function openSharedWorkload(page: Page) {
   await rubrique(page, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
 }
 
 test('dette de charge : 1 j disponible sur le plan ET 2 j à replanifier ; lien vers « À replanifier » ; panne ; surcharge à deux projets', async () => {

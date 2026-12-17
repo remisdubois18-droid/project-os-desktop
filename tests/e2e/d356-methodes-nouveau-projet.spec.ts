@@ -10,7 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -40,7 +40,7 @@ test('« Nouveau projet » : une méthode prête à l’emploi choisie est ajout
   try {
     await espace(page, 'Bibliotheque', s.workspaces);
     const dialog = page.getByRole('dialog');
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     const groupe = dialog.getByTestId('wizard-library');
     // Replié par défaut : la liste habituelle reste la seule visible.
     await expect(groupe.locator('summary')).toHaveText('Plus de méthodes prêtes à l’emploi (10)');
@@ -67,7 +67,7 @@ test('« Nouveau projet » : une méthode prête à l’emploi choisie est ajout
 
     // Rouverte : la méthode est rangée avec celles de l'espace, plus dans le groupe.
     await rubrique(page, 'Projets');
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     await expect(dialog.getByRole('radio', { name: /Cycle en V/ })).toBeVisible();
     await expect(dialog.getByTestId('wizard-library').locator('summary')).toHaveText('Plus de méthodes prêtes à l’emploi (9)');
     await expect(dialog.locator('[data-library-choice="pret.cycle_v"]')).toHaveCount(0);

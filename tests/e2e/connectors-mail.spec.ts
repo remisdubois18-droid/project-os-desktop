@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
+import { nouvelleConnexion } from './helpers/connecteurs';
 
 test('messagerie : compte créé depuis l’écran ; mot de passe gardé dans le coffre (créé au besoin) ; rien n’est lu ni envoyé', async () => {
   const mail = await startSimulatedMail();
@@ -37,8 +38,8 @@ test('messagerie : compte créé depuis l’écran ; mot de passe gardé dans le
     expect(typeof vaultAvailable).toBe('boolean');
     await rubrique(page, 'Connecteurs');
     const section = page.getByRole('region', { name: 'Messagerie' });
-    await expect(section).toContainText('Aucun compte de messagerie');
-    await section.getByRole('button', { name: 'Nouveau compte de messagerie' }).click();
+    await expect(section).toHaveCount(0);
+    await nouvelleConnexion(page, 'messagerie');
     await section.getByLabel('Nom du compte').fill('Boîte du projet');
     await section.getByLabel('Serveur IMAP').fill('127.0.0.1');
     await section.getByLabel('Port IMAP').fill(String(mail.imapPort));
