@@ -87,7 +87,7 @@ export function methodBoundIssues(def: MethodDefinition): Issue[] {
   if (documents > L.documents) {
     issues.push({ path: 'phases', message: `La méthode compte ${plural(documents, 'document attendu', 'documents attendus')} (prérequis de jalon) : ${L.documents.toLocaleString('fr-FR')} documents au plus.` });
   }
-  const rules = def.objectTypes.reduce((n, t) => n + (t.rules?.length ?? 0), 0);
+  const rules = def.objectTypes.reduce((n, t) => n + (t.rules?.length ?? 0), def.projectRules?.length ?? 0);
   if (rules > L.rules) issues.push({ path: 'objectTypes', message: `La méthode compte ${plural(rules, 'règle', 'règles')} : ${L.rules} règles au plus.` });
   if (def.objectTypes.length > L.kinds) {
     issues.push({ path: 'objectTypes', message: `La méthode compte ${plural(def.objectTypes.length, 'sorte d’élément', 'sortes d’éléments')} : ${L.kinds.toLocaleString('fr-FR')} sortes au plus.` });
@@ -443,6 +443,16 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
   });
   // Mise en page de la fiche projet (EC-10) : mêmes règles que les formulaires d'objet.
   if (def.projectForm) checkFormLayout(def.projectForm, def.projectFields, 'projectForm', issues);
+  // Contrôles de la fiche projet (FUN-N27) : mêmes gardes que ceux d'un type (clé unique, aucun champ lié, champs connus).
+  const projectRules = def.projectRules ?? [];
+  for (const d of duplicates(projectRules.map((r) => r.key))) issues.push({ path: 'projectRules', message: `Contrôle en double : ${d}.` });
+  const projectKnown = new Set(['title', ...def.projectFields.map((f) => f.key)]);
+  projectRules.forEach((r, j) => {
+    forbidLinked([r.condition], `le contrôle « ${r.key} »`, `projectRules[${j}]`, issues);
+    for (const field of conditionFields(r.condition)) {
+      if (!projectKnown.has(field)) issues.push({ path: `projectRules[${j}]`, message: `Le contrôle « ${r.key} » utilise un champ inconnu de la fiche projet : ${field}.` });
+    }
+  });
   def.objectTypes.forEach((t, i) => checkType(t, i, def, typeKeys, issues));
 
   def.workflows.forEach((w, i) => {

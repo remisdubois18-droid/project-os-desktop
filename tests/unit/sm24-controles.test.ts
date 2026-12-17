@@ -37,7 +37,7 @@ describe('SM-24 — témoins', () => {
 
   it('critère (2) : les méthodes fournies : 0 bloquant, et aucun « à vérifier » neuf (une v1 garde son comportement)', () => {
     const fournies = [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((e) => e.definition)];
-    expect(fournies).toHaveLength(66); // + builtin.simple 1.10.0 et builtin.phases 1.8.0 (D-362) ; + builtin.simple 1.9.0 et builtin.phases 1.7.0 (D-352) ; + builtin.simple 1.8.0 et builtin.phases 1.6.0 (D-335) ; + builtin.simple 1.7.0 et builtin.phases 1.5.0 (D-312) ; + builtin.phases 1.4.0 (D-294) ; 19 + six 2.0.0 (SM-31, SM-32) + AgilePM et SAFe (SM-36) + dix versions « Registre des documents » (D-265) + dix versions « mots du budget » (D-271) + dix versions « Réserve » (D-294)
+    expect(fournies).toHaveLength(68); // + builtin.simple 1.11.0 et builtin.phases 1.9.0 (D-386) ; + builtin.simple 1.10.0 et builtin.phases 1.8.0 (D-362) ; + builtin.simple 1.9.0 et builtin.phases 1.7.0 (D-352) ; + builtin.simple 1.8.0 et builtin.phases 1.6.0 (D-335) ; + builtin.simple 1.7.0 et builtin.phases 1.5.0 (D-312) ; + builtin.phases 1.4.0 (D-294) ; 19 + six 2.0.0 (SM-31, SM-32) + AgilePM et SAFe (SM-36) + dix versions « Registre des documents » (D-265) + dix versions « mots du budget » (D-271) + dix versions « Réserve » (D-294)
     for (const m of fournies) {
       expect(validateMethodDefinition(m).issues, m.key).toEqual([]);
       expect(methodChecks(m), m.key).toEqual([]);
