@@ -178,4 +178,22 @@ describe('D-395 : fichiers sans propriétaire', () => {
     expect(existsSync(join(directory, SET_ASIDE_DIR))).toBe(false);
     expect(tree(unknown)).toEqual(['b.docx', 'versions/v1-a.docx']);
   });
+
+  it('DATA-N14 : un nouveau document au titre long a un nom de fichier de 60 signes au plus ; ses chemins restent sous 150 signes', async () => {
+    const app = env.makeApp();
+    const directory = join(env.workspacesDir, 'titres');
+    await app.call('workspace.create', { directory, name: 'Titres', password: PASSWORD, rememberOnStation: true });
+    await app.call('methods.importDefinition', { definition: noteMethod() });
+    const project = await app.call('projects.create', { name: 'Projet', methodKey: NOTE_METHOD_KEY });
+    const title = `Compte rendu très détaillé de la réunion ${'du comité de pilotage élargi '.repeat(10)}`.slice(0, 300);
+    const doc = await app.call('documents.importFile', { projectId: project.id, typeKey: 'note', sourcePath: writeDocx(join(env.root, 'long.docx')), title });
+    const db = app.requireSession().db;
+    const working = db.get<{ working_path: string }>('SELECT working_path FROM document_details WHERE document_id = ?', doc.item.id)!.working_path;
+    const version = db.get<{ relative_path: string }>('SELECT relative_path FROM document_versions WHERE document_id = ?', doc.item.id)!.relative_path;
+    const name = working.split('/').pop()!.replace(/\.docx$/, '');
+    expect(name.length).toBeLessThanOrEqual(60);
+    expect(name.startsWith(`${doc.item.ref} Compte rendu très détaillé`)).toBe(true);
+    expect(version.length).toBeLessThanOrEqual(150);
+    expect(existsSync(join(directory, version))).toBe(true);
+  });
 });
