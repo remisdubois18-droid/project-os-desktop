@@ -109,7 +109,7 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toBeDisabled();
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toHaveAccessibleDescription('Ce projet est clôturé : rouvrez-le pour restaurer cet élément.');
   await shot(page, 'a5-restaurer-fiche-02-cloture', { hideNotifications: true });
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await dialog.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click(); // projet clôturé : consultation seule (D-386)
   await api(page, 'projects.reopen', { id: alpha.id, rev: await rev(page, alpha.id), reason: 'Retour' });
 
   // Projet supprimé (par le pont) pendant que la fiche est ouverte : la page devient l'avis, la fiche est fermée et le focus
@@ -138,6 +138,6 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await page.getByRole('button', { name: /A-1/ }).first().click();
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toBeDisabled();
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toHaveAccessibleDescription('Ce projet est archivé : désarchivez-le pour restaurer cet élément.');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await dialog.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click(); // projet archivé : consultation seule (D-386)
   await app.close();
 });
