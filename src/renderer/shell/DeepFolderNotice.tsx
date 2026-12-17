@@ -10,7 +10,8 @@ import { Button } from '../components/ui';
 
 export function DeepFolderNotice({ directory }: { directory: string }) {
   const [hidden, setHidden] = useState(false);
-  const warning = deepFolderWarning(directory, platform());
+  // Rendu hors fenêtre (essais d'écran rendus côté serveur) : pas de plateforme connue, pas d'avertissement.
+  const warning = deepFolderWarning(directory, typeof window === 'undefined' ? 'unknown' : platform());
   if (hidden || warning === null) return null;
   return (
     <div className="banner banner-warning" role="note" data-deep-folder="true">
