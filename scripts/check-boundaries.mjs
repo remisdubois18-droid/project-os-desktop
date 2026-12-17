@@ -80,6 +80,14 @@ const MODULE_IMPORT_EXCEPTIONS = [
   // signataire du fichier de projet (F1B), sans les recopier : jamais un second mécanisme. Passage DEMANDÉ à ORCH (P-6, Demande D1 de la fiche), non encore accordé.
   { from: 'backend/modules/studio/pack-signature.ts', to: 'backend/modules/projectfile/judge.ts', names: ['makeJudge', 'signatureView'] },
   { from: 'backend/modules/studio/pack-signature.ts', to: 'backend/modules/projectfile/signature.ts', names: ['ensureOwnSigner', 'signHeader'] },
+  // D-430 : la connexion par compte ChatGPT réutilise l'autorisation PKCE générique et l'ouverture du navigateur des
+  // connecteurs (une seule implémentation d'OAuth dans l'application, jamais recopiée).
+  {
+    from: 'backend/modules/providers/chatgpt-account.ts',
+    to: 'backend/modules/connectors/oauth.ts',
+    names: ['OAuthError', 'refreshTokens', 'startAuthorization', 'OAuthProvider', 'OAuthTokens', 'PendingAuthorization'],
+  },
+  { from: 'backend/modules/providers/chatgpt-account.ts', to: 'backend/modules/connectors/oauth-browser.ts', names: ['openAuthorization', 'OAuthBrowser'] },
 ];
 // Texte du guide lu à la construction par l'Aide (U-9 (b), U-14 ; choix réversible R-42 du moment C MC73) : seuls les
 // fichiers de `renderer/features/help/` importent un fichier `docs/guide/<nom>.md` suivi de `?raw` (texte seul, jamais
