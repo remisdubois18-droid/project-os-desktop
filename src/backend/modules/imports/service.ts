@@ -37,6 +37,7 @@ import { parseJson } from '../../util/json';
 import type { ImportApplyParams } from '../../../core/contracts/api/imports';
 import { type Analysis, type Applied, type BeforeSnapshot, IMPORT_ENTITY, NOT_APPLIED, NO_BATCH_DOCUMENT_REFUSAL, OUTCOME_OF_STATUS, PARTIAL_DOCUMENT_REFUSAL, type PreparedDatabase, type RowRecord, attachedDocument, keyOfRow, normalizeExternalKey, planKeysOf, referenceOf, removeQuietly, safeFileName, withLeftoverNotice } from './service-support';
 import { ImportSources } from './service-sources';
+import { linksText, writeImportLinks, type ImportLinksWritten } from './links';
 
 
 export class ImportService extends ImportSources {
@@ -233,6 +234,7 @@ export class ImportService extends ImportSources {
       decisionConfirmation,
       rows,
       ...referenceOf(a.plan, source.fileName),
+      ...(a.links ? { links: a.links } : {}),
     };
   }
 
@@ -331,9 +333,18 @@ export class ImportService extends ImportSources {
     });
     const counts = this.countOutcomes(outcomes.map((o) => o.outcome));
     const notAppliedText = notApplied.size ? ` — ${this.notAppliedText(notApplied)}` : '';
+    // D-424 (`keepLinks`) : liens entre les éléments des lignes (écrits ici, ou rapprochés et appliqués), après toutes les lignes.
+    const links = p.links
+      ? writeImportLinks(this.s, projectId, p.links, (index) => {
+          const written = itemOfRow.get(index);
+          if (written) return written;
+          const row = rowOfIndex.get(index);
+          return row && !notApplied.has(index) && (row.outcome === 'unchanged' || row.outcome === 'updated') ? row.itemId : null;
+        })
+      : null;
     this.s.db.run(
-      `INSERT INTO import_batches (id, project_id, kind, type_key, file_name, file_sha256, size, encoding, delimiter, stored_path, settings, counts, created_at, created_by, decision_confirmation)
-       VALUES (?, ?, 'items', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO import_batches (id, project_id, kind, type_key, file_name, file_sha256, size, encoding, delimiter, stored_path, settings, counts, created_at, created_by, decision_confirmation, links)
+       VALUES (?, ?, 'items', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       batchId,
       projectId,
       context.type.key,
@@ -348,6 +359,7 @@ export class ImportService extends ImportSources {
       this.s.now(),
       this.s.actor.name,
       p.decisionConfirmation ? JSON.stringify(p.decisionConfirmation) : null,
+      links ? JSON.stringify(links) : null,
     );
     for (const o of outcomes) this.insertRow(o);
     // D-337 : dates de référence du fichier, enregistrées comme nouvelle référence du projet (sauf si la plus récente les a déjà).
@@ -371,12 +383,14 @@ export class ImportService extends ImportSources {
         title: p.source.name,
         summary:
           `Import de « ${p.source.name} » (${context.type.label}) : ${this.countsText(counts)}${notAppliedText}` +
+          (links ? ` ; ${linksText(links.summary)}` : '') +
           (confirmation ? ` — dont ${plural(confirmation.count, 'décision importée comme prise', 'décisions importées comme prises')}, confirmation distincte de ${confirmation.confirmedBy}` : ''),
         decisionConfirmation: confirmation,
         sha256: p.source.sha256,
         ...(extra?.access ? { access: extra.access, table: p.source.sheet } : {}),
         ...(extra?.odb ? { odb: extra.odb, table: p.source.sheet } : {}),
         counts,
+        ...(links ? { links: { created: links.summary.created, existing: links.summary.existing, ignored: links.summary.ignored, adjusted: links.summary.adjusted } } : {}),
       },
       correlationId: batchId,
     });
@@ -467,6 +481,13 @@ export class ImportService extends ImportSources {
       if (blockers.length) throw new PosError('CONFLICT', 'Ce lot ne peut pas être annulé.', blockers.map((message) => ({ message })));
       let deleted = 0;
       let restored = 0;
+      // D-424 : liens créés par le lot, retirés d'abord (ceux déjà retirés à la main sont passés).
+      let unlinked = 0;
+      for (const linkId of parseJson<ImportLinksWritten | null>(b.links ?? 'null', null)?.createdIds ?? []) {
+        if (!this.s.db.get('SELECT 1 FROM links WHERE id = ?', linkId)) continue;
+        this.s.links.delete(linkId);
+        unlinked++;
+      }
       for (const r of rows) {
         if (kept.has(Number(r.row_index))) continue;
         if (r.outcome === 'created') {
@@ -499,7 +520,7 @@ export class ImportService extends ImportSources {
           ref: 'Import',
           title: b.file_name,
           summary:
-            `Import de « ${b.file_name} » annulé : ${plural(deleted, 'élément supprimé', 'éléments supprimés')}, ${plural(restored, 'élément remis à ses valeurs d’avant', 'éléments remis à leurs valeurs d’avant')} — motif : « ${reason.trim()} »` +
+            `Import de « ${b.file_name} » annulé : ${plural(deleted, 'élément supprimé', 'éléments supprimés')}, ${plural(restored, 'élément remis à ses valeurs d’avant', 'éléments remis à leurs valeurs d’avant')}${unlinked ? `, ${plural(unlinked, 'lien retiré', 'liens retirés')}` : ''} — motif : « ${reason.trim()} »` +
             (keptText ? ` — ${keptText}` : ''),
           reason: reason.trim(),
         },
