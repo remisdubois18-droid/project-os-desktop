@@ -18,6 +18,7 @@ export const meetingsFeature: FeatureModule = {
       label: 'Réunions',
       order: 10,
       isAvailable: (ctx) => typesWithTrait(ctx.method.definition, 'meeting').length > 0,
+      createTypes: (ctx) => typesWithTrait(ctx.method.definition, 'meeting').map((t) => t.key),
       render: (ctx) => <MeetingsTab ctx={ctx} />,
     },
   ],
