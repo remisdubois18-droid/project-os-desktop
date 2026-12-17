@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 
 test('personnalisation : Mon travail, réunions, tableau de bord, relance', async () => {
@@ -32,7 +32,7 @@ test('personnalisation : Mon travail, réunions, tableau de bord, relance', asyn
   await shot(page, 'u3-01-mon-travail-vide', { hideNotifications: true });
 
   // Un projet avec une action en retard, une décision et une réunion dans la semaine.
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Continuer' }).click();
   await dialog.getByLabel('Nom du projet').fill('Projet de démonstration');

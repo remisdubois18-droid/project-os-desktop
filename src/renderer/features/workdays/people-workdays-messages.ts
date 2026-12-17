@@ -20,7 +20,6 @@ export const OTHER_PERSON = 'Une autre personne sans compte…';
 export const OTHER_NAME_LABEL = 'Nom de la personne sans compte';
 export const WITHDRAWN_TITLE = 'Jours retirés';
 export const WITHDRAWN_NOTE = 'Un jour retiré est gardé, marqué « retiré » ; il se rétablit d’un geste. Pour rétablir un rythme, saisissez-le de nouveau à la même date.';
-export const NOTHING_WITHDRAWN = 'Aucun jour retiré.';
 
 export const PART_LABELS: Record<WorkcalPart, string> = { day: 'Journée entière', am: 'Matin', pm: 'Après-midi' };
 export const WEEKDAY_LABELS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'] as const;

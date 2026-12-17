@@ -26,8 +26,10 @@ ne travaillent pas en même temps sur le même projet. C’est un passage de mai
 ## Où le trouver
 
 La rubrique **Partage de projets** se trouve dans la partie **Paramètres**, groupe **Fichiers**, juste après **Types de fichiers lus**.
-Elle a trois blocs, de haut en bas : **Dossier partagé**, les deux gestes (**Enregistrer un projet dans le dossier partagé**
-et **Ouvrir un projet du dossier partagé**), puis **Mon nom**. Si vous ne partagez rien, vous ne voyez aucun mot nouveau
+Elle n’a qu’un bouton en tête, **Donner un projet…** : la première fois, il propose d’abord de choisir le dossier partagé.
+Les prêts et dons en cours, puis les projets reçus dans le dossier, s’affichent dès qu’il y en a. Le reste (**Dossier
+partagé**, **Enregistrer un projet dans le dossier partagé**, **Exporter le dossier d’un projet**, **Mon nom**) est rangé sous
+**Autres gestes**, en bas de la page. Si vous ne partagez rien, vous ne voyez aucun mot nouveau
 ailleurs : ni dans l’écran d’un projet, ni sur l’accueil, ni dans le menu principal.
 
 ## Dossier partagé
@@ -94,7 +96,7 @@ programme et n’ouvre aucun fichier avec un autre logiciel.
 
 ## Donner un projet
 
-Dans la rubrique « Partage de projets », **Donner un projet** passe un projet à une personne. Choisissez le projet, la personne
+Dans la rubrique « Partage de projets », **Donner un projet…** passe un projet à une personne. Choisissez le projet, la personne
 (facultatif : son nom n’est qu’une indication écrite dans le fichier) et la date **Jusqu’au** (facultatif : **sans date, le don est
 définitif**). **Voir ce qui voyage** montre, avant tout geste, ce que contient le fichier : les documents qui ne sont que sur ce
 poste et les pièces jointes qui restent. Le fichier est en clair, comme pour « Enregistrer » ; **Donner le projet** vaut accord. Le

@@ -15,6 +15,7 @@ import { startSimulatedRelay } from '../helpers/simulated/mandat-envois-relais';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { nouvelleConnexion } from './helpers/connecteurs';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -56,7 +57,7 @@ test('messagerie d’envoi seul (AUTH LOGIN) ; envois de la réunion ; relais re
     // 1. Messagerie d'envoi seul reliée depuis l'écran : aucune boîte demandée.
     await rubrique(page, 'Connecteurs');
     const section = page.getByRole('region', { name: 'Messagerie' });
-    await section.getByRole('button', { name: 'Nouveau compte de messagerie' }).click();
+    await nouvelleConnexion(page, 'messagerie');
     await section.getByLabel('Nom du compte').fill('Relais de la mairie');
     await section.getByLabel('Envoi seul (relais de l’organisation, sans boîte à lire)').check();
     await expect(section.getByLabel('Serveur IMAP')).toHaveCount(0);

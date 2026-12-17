@@ -15,6 +15,8 @@ import {
   CONFIRM_DECLINES_MAX,
   CONFIRM_DECLINES_WINDOW_MS,
   CONFIRM_DOTDOT_REFUSAL,
+  CONFIRM_NETWORK_REFUSAL,
+  CONFIRM_SYSTEM_REFUSAL,
   CONFIRM_TOO_WIDE_REFUSAL,
   createConfirmPath,
   type SaveDialogs,
@@ -228,6 +230,15 @@ describe('registre des accords (PathGrants)', () => {
     expect(reasonOf(await judge(g, 'backup.create', { destination: join(root, 'hors-k.posbackup') }))).toBe('path_not_chosen');
   });
 
+  it('chemin réseau Windows : refusé sans être touché tant qu’il n’est pas choisi ; choisi dans une fenêtre, comparé sur son texte', async () => {
+    const win = new PathGrants({ platform: 'win32' });
+    for (const p of ['\\\\serveur\\partage\\note.docx', '//serveur/partage/note.docx', '\\\\?\\UNC\\serveur\\partage\\note.docx']) {
+      expect(reasonOf(await judge(win, 'documents.importFile', { sourcePath: p })), p).toBe('path_not_chosen');
+    }
+    win.noteChoice('shell.chooseFile', {}, '\\\\Serveur\\Partage\\Note.docx');
+    expect(await judge(win, 'documents.importFile', { sourcePath: '\\\\serveur\\partage\\note.docx' })).toBeNull();
+  });
+
   it('casse ignorée sous Windows seulement', async () => {
     const p = file('l/Note.docx');
     const win = new PathGrants({ platform: 'win32' });
@@ -356,6 +367,20 @@ describe('shell.confirmPath : fenêtre posée par le processus principal', () =>
     expect(await confirm({ path: join(home, 'Documents'), access: 'writeDir' })).toMatchObject({ confirmed: true });
     expect(await confirm({ path: join(home, 'note.txt'), access: 'read' })).toMatchObject({ confirmed: true });
     expect(f.boxes).toHaveLength(2);
+  });
+
+  it('refus sans fenêtre : chemin réseau tapé, racine d’un disque, point de montage général, dossier du système', async () => {
+    const f = fake(0);
+    const win = createConfirmPath(f.dialogs, () => null, { home: join(root, 'r', 'home', 'camille'), platform: 'win32' });
+    await expect(win({ path: '\\\\serveur\\partage\\x.docx', access: 'read' })).rejects.toMatchObject({ code: 'VALIDATION', message: CONFIRM_NETWORK_REFUSAL });
+    const posix = createConfirmPath(f.dialogs, () => null, { home: join(root, 'r', 'home', 'camille'), platform: 'linux' });
+    for (const dir of ['/mnt', '/media', '/etc', '/usr/share', '/var/lib']) {
+      await expect(posix({ path: dir, access: 'writeDir' }), dir).rejects.toMatchObject({ code: 'VALIDATION', message: CONFIRM_SYSTEM_REFUSAL });
+    }
+    expect(f.boxes).toEqual([]);
+    // Un disque monté, lui, est demandé (dossier précis), comme un fichier d'un dossier du système (accès à un fichier).
+    expect(await posix({ path: '/mnt/cle-usb', access: 'readDir' })).toMatchObject({ confirmed: true });
+    expect(await posix({ path: '/etc/hosts', access: 'read' })).toMatchObject({ confirmed: true });
   });
 
   it(`après ${CONFIRM_DECLINES_MAX} « Annuler » en une minute : plus de fenêtre jusqu’à la fin de la minute`, async () => {
