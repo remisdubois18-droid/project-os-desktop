@@ -36,7 +36,7 @@ export interface MspdiTask {
   /**
    * UID des prédécesseurs, avec le type de lien (`FS`, `SS`, `FF`, `SF`) ; D-337 : `lagDays`, décalage en jours de travail (du projet, `minutesPerDay`) quand le fichier en
    * donne un non nul (`LinkLag` en dixièmes de minute ; un décalage en pourcentage ou en temps écoulé n'est pas lu, voir `lagOf`).
-   * D-411 : `lagUnread` marque un tel décalage non lu (compté à l'import des liens) ; `typeUnknown` garde un code `Type` hors de 0 à 3
+   * D-424 : `lagUnread` marque un tel décalage non lu (compté à l'import des liens) ; `typeUnknown` garde un code `Type` hors de 0 à 3
    * (la colonne de texte l'écrit « FS », comme avant ; l'import des liens l'écarte et le compte).
    */
   predecessors: { uid: string; type: string; lagDays?: number; lagUnread?: true; typeUnknown?: string }[];
@@ -66,7 +66,7 @@ export interface MspdiProject {
   issues: CsvIssue[];
   /** Coupures faites par les bornes (`PlanningLimits`, revue MC14-R-1) ; vide si tout a été lu. */
   cut: string[];
-  /** D-411 (relecture) : minutes de travail par jour (`MinutesPerDay` de l'élément `Project`) ; absent ou illisible : 480 (8 h). */
+  /** D-424 (relecture) : minutes de travail par jour (`MinutesPerDay` de l'élément `Project`) ; absent ou illisible : 480 (8 h). */
   minutesPerDay?: number;
 }
 
@@ -94,7 +94,7 @@ const dateOf = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : n
 const numOf = (v: string) => (v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
 /**
- * Décalage d'un lien en jours de travail (D-337) : `LinkLag` en dixièmes de minute, divisé par la durée du jour du projet (D-411, relecture :
+ * Décalage d'un lien en jours de travail (D-337) : `LinkLag` en dixièmes de minute, divisé par la durée du jour du projet (D-424, relecture :
  * `MinutesPerDay` de l'élément `Project`, 480 minutes par défaut ; un projet en journées de 7 h compte 4 200 dixièmes par jour) ; absent, nul,
  * illisible, en pourcentage (`LagFormat` 19, 20) ou en temps écoulé (4, 6, 8, 10, 12 : compté en heures du calendrier civil, pas en heures de
  * travail) : rien (limite écrite).
@@ -294,7 +294,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
     }
     chars += size;
     rows.push({ line, cells, issue: t.name ? null : `${where} sans nom.` }); // identifiant cité coupé (MC17-R-2)
-    // D-411 : liens structurés (identifiant unique cité, type, décalage), à côté de la colonne de texte.
+    // D-424 : liens structurés (identifiant unique cité, type, décalage), à côté de la colonne de texte.
     planningLinks.push({
       key: t.uid,
       predecessors: t.predecessors.map((l) => ({

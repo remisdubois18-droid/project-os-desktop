@@ -53,7 +53,7 @@ export interface BatchRow {
   reverted_by: string | null;
   revert_reason: string | null;
   decision_confirmation: string | null;
-  /** D-411 (`imports.0004_liens`) : bilan des liens et identifiants créés (JSON) ; `NULL` : aucun lien demandé. */
+  /** D-424 (`imports.0004_liens`) : bilan des liens et identifiants créés (JSON) ; `NULL` : aucun lien demandé. */
   links?: string | null;
 }
 
@@ -101,7 +101,7 @@ export interface Analysis {
   context: { project: Project | null; method: MethodVersionRecord; def: MethodDefinition; type: ObjectTypeDef };
   content: Uint8Array;
   settings: ImportSettings;
-  /** D-411 (`keepLinks`) : liens entre tâches à créer après les lignes (paramètres de `imports.apply`). */
+  /** D-424 (`keepLinks`) : liens entre tâches à créer après les lignes (paramètres de `imports.apply`). */
   links?: NonNullable<ImportApplyParams['links']>;
 }
 

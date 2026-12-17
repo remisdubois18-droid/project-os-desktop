@@ -443,7 +443,7 @@ export abstract class ImportServiceBase {
       ...this.toBatch(b, rows),
       settings: parseJson<ImportSettings>(b.settings, {}),
       decisionConfirmation: parseJson<ImportBatchDetail['decisionConfirmation']>(b.decision_confirmation ?? 'null', null),
-      // D-411 : bilan des liens du lot (sans les identifiants créés, propres à l'annulation).
+      // D-424 : bilan des liens du lot (sans les identifiants créés, propres à l'annulation).
       ...((): Pick<ImportBatchDetail, 'links'> => {
         const links = parseJson<{ summary?: ImportBatchDetail['links'] } | null>(b.links ?? 'null', null)?.summary;
         return links ? { links } : {};

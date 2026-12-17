@@ -1,5 +1,5 @@
 /**
- * D-411 (DATA-N08) — case « Recréer les liens entre les tâches » de l'assistant d'import et bilan des liens : offerte pour la table « Tâches »
+ * D-424 (DATA-N08) — case « Recréer les liens entre les tâches » de l'assistant d'import et bilan des liens : offerte pour la table « Tâches »
  * d'un planning seulement, cochée par défaut ; phrases du bilan dans l'aperçu (« seront créés ») et après l'import (« créés »).
  */
 import { createElement } from 'react';
@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { ImportPreview } from '../../src/core/contracts/api/imports';
 import { ImportLinksField, ImportLinksSummaryView, linksSummaryText } from '../../src/renderer/features/projects/wbs/ImportLinksField';
 
-describe('D-411 — liens entre tâches à l’import', () => {
+describe('D-424 — liens entre tâches à l’import', () => {
   it('case cochée par défaut pour un planning, décochée si faux, absente pour un CSV', () => {
     const preview = (format: string) => ({ source: { format, sheet: format === 'csv' ? null : 'Tâches' } }) as unknown as ImportPreview;
     const html = (format: string, keepLinks?: boolean) =>

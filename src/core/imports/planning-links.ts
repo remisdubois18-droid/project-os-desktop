@@ -1,5 +1,5 @@
 /**
- * Liens entre tâches d'un planning importé (D-411, constat DATA-N08 ; UC-06, UC-16) : noyau pur, sans base.
+ * Liens entre tâches d'un planning importé (D-424, constat DATA-N08 ; UC-06, UC-16) : noyau pur, sans base.
  *
  * Les lectures de planning (XML de projet `mspdi.ts`, MPX `mpx.ts`, `.mpp` `mpp.ts`) joignent à la table des tâches, ligne
  * par ligne, l'identifiant de la tâche (`key`) et ses prédécesseurs (`PlanningTaskLinks`), à côté de la colonne de texte
@@ -10,7 +10,7 @@
  * - prépare les liens à créer entre les lignes gardées de l'import (`planImportLinks`) : un lien « B dépend de A » de type
  *   FS, SS, FF ou SF, avec un décalage entier de −365 à 365 jours (ce que le planning de Project OS gère, `link-timing.ts`).
  *
- * Règles (choix de la session D-411, réversibles) :
+ * Règles (choix de la session D-424, réversibles) :
  * - tâche prédécesseur absente du fichier, ou ligne non importée (ignorée, en erreur) à l'un des deux bouts : lien ignoré, compté ;
  * - type de lien non reconnu : lien ignoré, compté ;
  * - un élément lié à lui-même, ou la même paire deux fois dans le fichier : ignoré, compté ;
@@ -57,7 +57,7 @@ export function dependencyTypeOf(code: string): DependencyType | null {
 }
 
 /**
- * Durée de travail du projet lue du fichier (D-411, relecture) : minutes par jour (`MinutesPerDay` du XML de projet, heures par jour de
+ * Durée de travail du projet lue du fichier (D-424, relecture) : minutes par jour (`MinutesPerDay` du XML de projet, heures par jour de
  * l'enregistrement 11 d'un MPX) et jours par semaine. Absente ou hors bornes : 480 minutes (8 h) et 5 jours, réglages par défaut de
  * Microsoft Project.
  */

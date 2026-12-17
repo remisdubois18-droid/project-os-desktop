@@ -121,7 +121,7 @@ nom de fichier, l’application le reconnaît quand la plupart des tâches retro
 le dit dans l’aperçu (« autre planning probable ») et ne rapproche alors que par le titre. En tête de l’aperçu,
 une ligne dit combien de lignes seront **ignorées**, avec **Voir les lignes ignorées**.
 
-## Planning : liens entre les tâches (D-411)
+## Planning : liens entre les tâches (D-424)
 
 Pour la table **Tâches** d'un planning (XML de Microsoft Project, `.mpx`, `.mpp`), la case **Recréer les liens entre
 les tâches** est cochée par défaut à l'étape **Correspondances**. Les prédécesseurs du fichier deviennent des liens
