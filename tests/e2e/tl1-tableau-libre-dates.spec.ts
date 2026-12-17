@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
@@ -43,7 +43,7 @@ const doneBox = (page: Page, ref: string, title: string) => page.getByRole('chec
 const shown = (page: Page) => page.locator('.kanban-card .ref').allTextContents();
 
 async function createBoard(page: Page, name: string, count: number) {
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(name);

@@ -17,7 +17,7 @@ import { ensureTestVault, launch, sandbox, choisirFichier } from './app';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
 import { focusVisible } from './helpers/w3-1-ecran';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -407,7 +407,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
   const documents = page.locator('[data-expected-documents]');
   await test.step('projet — « Nouveau projet » sur la méthode, document fourni, Demande passée', async () => {
     await rubrique(page, 'Projets');
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     await dialog.getByRole('radio', { name: /Méthode Atelier/ }).check();
     await ecran(page, 'nouveau projet, choix de la méthode');
     await dialog.getByRole('button', { name: 'Continuer' }).click();

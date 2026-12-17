@@ -12,6 +12,7 @@ import { kanbanSansStatut, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToColumn, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 import { boardMenuEntries, openColumnsPanel } from './helpers/tl2-menus';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -39,7 +40,7 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   if (prepare) await prepare(page);
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: method }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(projectName);
@@ -353,7 +354,7 @@ test('méthode fournie « Tableau libre » : un projet neuf montre un tableau li
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   // La méthode fournie est proposée avec sa description claire ; aucune méthode d'essai n'a été publiée.
   await expect(page.getByRole('radio', { name: /Tableau libre/ })).toBeVisible();
   await expect(page.getByText('Des cartes rangées dans des colonnes que vous créez ; aucune étape imposée.')).toBeVisible();

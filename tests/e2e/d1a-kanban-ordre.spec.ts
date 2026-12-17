@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { kanbanSansStatut, launch, sandbox, shot, type Sandbox } from './app';
-import { ouvrirProjet } from './helpers/espaces';
+import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { applyHostedDisplay, dragCardToPosition, START_COLUMN } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -35,7 +35,7 @@ async function setup(s: Sandbox, projectName: string, count: number) {
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(projectName);
@@ -234,7 +234,7 @@ async function setupWithMethod(s: Sandbox, variant: 'transitions' | 'required' |
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishTestMethod(page, variant);
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: variant === 'transitions' ? /Méthode d’essai étapes imposées/ : variant === 'refus' ? /Méthode d’essai refus/ : /Méthode d’essai champ obligatoire/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet méthode d’essai');

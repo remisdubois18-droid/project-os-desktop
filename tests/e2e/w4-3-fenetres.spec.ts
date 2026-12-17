@@ -19,7 +19,7 @@ import { ensureTestVault, launch, sandbox } from './app';
 import { openWorkspaceDbWithPassword } from '../helpers/backend';
 import { controlerEcran } from './helpers/w3-4-controles';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function creerEspace(page: Page, dossier: string, nom: string): Promise<void> {
   await page.getByLabel('Nom de l’espace').fill(nom);
@@ -118,7 +118,7 @@ test('notifications d’erreur restées affichées : elles ne couvrent pas les b
       }
     });
     await expect(page.getByRole('alert').filter({ hasText: 'Action impossible 3' })).toBeVisible();
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     const fenetre = page.getByRole('dialog', { name: /Nouveau projet/ });
     await expect(fenetre).toBeVisible();
     const continuer = fenetre.getByRole('button', { name: 'Continuer' });
@@ -157,7 +157,7 @@ test('champ qui prend le focus dans une fenêtre déjà ouverte : Échap rend le
   const { app, page } = await launch(s);
   try {
     await creerEspace(page, join(s.workspaces, 'Cases'), 'Cases');
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     await page.getByRole('radio', { name: /Méthode simple/ }).check();
     await page.getByRole('button', { name: 'Continuer' }).click();
     await page.getByLabel('Nom du projet').fill('Projet à cases');
@@ -196,7 +196,7 @@ test('une notification émise pendant qu’une fenêtre est ouverte reste au-des
   try {
     await page.setViewportSize({ width: 1366, height: 768 });
     await creerEspace(page, join(s.workspaces, 'Notifications dessus'), 'Notifications dessus');
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     const fenetre = page.getByRole('dialog', { name: /Nouveau projet/ });
     await expect(fenetre).toBeVisible();
     // Notification émise alors que la fenêtre est déjà ouverte.
@@ -234,7 +234,7 @@ test('un clic sur une notification affichée au-dessus d’une fenêtre ne ferme
   try {
     await page.setViewportSize({ width: 1366, height: 768 });
     await creerEspace(page, join(s.workspaces, 'Clic sur notification'), 'Clic sur notification');
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     const fenetre = page.getByRole('dialog', { name: /Nouveau projet/ });
     await expect(fenetre).toBeVisible();
     await page.evaluate(() => {

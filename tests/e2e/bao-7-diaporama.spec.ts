@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import { launch, sandbox } from './app';
 import { pathToFileURL } from 'node:url';
+import { nouveauProjet } from './helpers/espaces';
 
 async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -32,7 +33,7 @@ test('diaporama de comité d’un point : écrit, relu, ouvert par LibreOffice s
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet diaporama');

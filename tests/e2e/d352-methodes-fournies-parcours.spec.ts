@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet as ouvrirNouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -39,7 +39,7 @@ async function espace(page: Page, dossier: string, workspaces: string): Promise<
 
 /** « Nouveau projet » avec la méthode nommée (dernière version publiée) ; rend le projet créé, lu par l'API. */
 async function nouveauProjet(page: Page, methode: RegExp, nom: string): Promise<Projet> {
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await ouvrirNouveauProjet(page);
   await page.getByRole('radio', { name: methode }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(nom);

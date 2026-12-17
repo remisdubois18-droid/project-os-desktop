@@ -18,7 +18,7 @@ import { STARTER_MODULE_ID, type MethodDefinition } from '../../src/core/contrac
 import { phasesMethod_1_0_0 } from '../../src/core/methods/builtin';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 const definition: MethodDefinition = {
   ...structuredClone(phasesMethod_1_0_0),
@@ -102,7 +102,7 @@ test('réunion de lancement : panne simulée, « Réessayer », réouverture —
   // Création du projet : étape 3, éléments de départ.
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Lancement fictif/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Portail fictif');
