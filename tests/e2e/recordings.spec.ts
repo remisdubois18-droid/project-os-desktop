@@ -60,7 +60,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await rubrique(nav, 'Enregistrements');
     await autresGestes(page, 'Réglages : notice et conservation');
     await expect(page.getByRole('heading', { level: 1, name: 'Enregistrements' })).toBeVisible();
-    await expect(page.getByText('Aucune durée de conservation n’est réglée par défaut', { exact: false }).first()).toBeVisible();
+    await expect(page.getByText('Aucune durée de conservation n’est réglée par défaut', { exact: false }).first()).toBeAttached(); // D-437 : phrase repliée sous « En savoir plus »
     for (const k of ['audio', 'transcript']) await expect(page.locator(`[data-retention="${k}"]`)).toContainText('aucune (rien n’est supprimé)');
 
     // 2. Règle de conservation : durée sans justification refusée, puis enregistrée ; aperçu sans suppression.
