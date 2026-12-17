@@ -14,6 +14,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   inattendus d'une fenêtre ou d'une partie de l'application, pour faciliter le dépannage. Il ne contient toujours ni nom,
   ni texte, ni chemin de fichier.
 - L'avis « LOGICIELS-LIBRES.txt » donne l'adresse où demander par écrit une copie des sources.
+- Un texte très long ou un courriel au contenu inhabituel ne fige plus l'application : le remplacement des noms avant
+  l'envoi à une IA et la lecture du texte d'un courriel prennent quelques dixièmes de seconde au plus.
 - Le code source des logiciels libres livrés avec Project OS (Java, LibreOffice, FFmpeg, dictionnaires) est publié en
   ligne ; l'avis « LOGICIELS-LIBRES.txt » de l'installation donne son adresse.
 - Les pastilles d'état (« Bloquée », « En échec »…) restent lisibles en clair comme en sombre : la couleur de la méthode
