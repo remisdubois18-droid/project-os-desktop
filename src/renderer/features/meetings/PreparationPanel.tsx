@@ -735,8 +735,8 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
                           <Badge tone="info">À l’ordre du jour</Badge>
                         ) : (
                           editable && (
-                            <Button size="sm" disabled={busy} onClick={() => void addEntry(e)} aria-label={`Ajouter ${e.ref ?? e.title} à l’ordre du jour`}>
-                              Ajouter à l’ordre du jour
+                            <Button size="sm" disabled={busy} onClick={() => void addEntry(e)}>
+                              Ajouter à l’ordre du jour<span className="sr-only"> : {e.ref ?? e.title}</span>
                             </Button>
                           )
                         )}
