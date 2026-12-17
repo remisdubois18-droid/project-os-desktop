@@ -40,6 +40,24 @@ export const IMPORT_MAX_BYTES = 10 * 1024 * 1024;
 /** Taille maximale d'une partie XML décompressée d'un classeur (protection contre les archives piégées). */
 export const IMPORT_MAX_XLSX_PART_BYTES = 64 * 1024 * 1024;
 export const IMPORT_MAX_ROWS = 5000;
+/** D-411 : liens entre tâches créés au plus par un import (au-delà : écartés et comptés). */
+export const IMPORT_MAX_LINKS = 20_000;
+/** D-411 : phrases de détail gardées au plus dans un bilan de liens. */
+export const IMPORT_LINK_DETAILS_MAX = 200;
+
+/**
+ * D-411 (DATA-N08) : bilan des liens entre tâches d'un planning importé, dans l'aperçu (« seront créés ») et dans le lot (« créés »).
+ * `ignored` : tâche absente ou non importée, type non géré, lien vers soi-même ou en double, dépendance circulaire, lien déjà
+ * présent avec un autre type ou décalage. `adjusted` : parmi les créés, décalage arrondi au jour ou non repris. `details` : une
+ * phrase par lien écarté ou ajusté (au plus `IMPORT_LINK_DETAILS_MAX`).
+ */
+export interface ImportLinksSummary {
+  created: number;
+  existing: number;
+  ignored: number;
+  adjusted: number;
+  details: string[];
+}
 
 const pathParam = z.string().min(1).max(4096);
 
@@ -81,6 +99,11 @@ export const importSettingsSchema = z.strictObject({
    * référence ») d'un planning ; absent ou faux : rien de cela n'est repris, comme avant.
    */
   keepProgress: z.boolean().optional(),
+  /**
+   * D-411 (DATA-N08) : recréer les liens entre tâches d'un planning (prédécesseurs du XML de projet, du MPX ou du `.mpp`) dans le même lot que
+   * les tâches ; absent ou faux : aucun lien créé, comme avant.
+   */
+  keepLinks: z.boolean().optional(),
 });
 export type ImportSettings = z.infer<typeof importSettingsSchema>;
 
@@ -184,6 +207,28 @@ const applyParams = z.strictObject({
    */
   reference: z
     .strictObject({ label: z.string().min(1).max(200), rows: z.array(z.strictObject({ index: z.number().int().min(0).max(IMPORT_MAX_ROWS), start: isoDay, end: isoDay })).max(IMPORT_MAX_ROWS) })
+    .optional(),
+  /**
+   * D-411 (`keepLinks`) : liens à créer après les lignes, « la ligne `from` dépend de la ligne `to` » (type, décalage entier en jours de
+   * travail) ; `ignored` et `details` : liens écartés dès l'aperçu, repris dans le bilan du lot. Absent : aucun lien.
+   */
+  links: z
+    .strictObject({
+      create: z
+        .array(
+          z.strictObject({
+            from: z.number().int().min(0).max(IMPORT_MAX_ROWS),
+            to: z.number().int().min(0).max(IMPORT_MAX_ROWS),
+            type: z.enum(['fs', 'ss', 'ff', 'sf']),
+            lagDays: z.number().int().min(-365).max(365),
+            line: z.number().int().min(0),
+            adjusted: z.string().max(500).optional(),
+          }),
+        )
+        .max(IMPORT_MAX_LINKS),
+      ignored: z.number().int().min(0),
+      details: z.array(z.string().max(500)).max(IMPORT_LINK_DETAILS_MAX),
+    })
     .optional(),
 });
 export type ImportApplyParams = z.infer<typeof applyParams>;
@@ -494,6 +539,8 @@ export interface ImportPreview {
   problems: string[];
   /** D-337 (`keepProgress`) : lignes gardées qui portent des dates de référence (enregistrées comme nouvelle référence) ; absent : aucune. */
   referenceRows?: number;
+  /** D-411 (`keepLinks`) : liens entre tâches qui seront créés et écartés ; absent : réglage non coché ou table sans liens. */
+  links?: ImportLinksSummary;
   /** Empreinte de l'aperçu : à renvoyer à `imports.execute`. */
   fingerprint: string;
 }
@@ -540,6 +587,8 @@ export interface ImportBatchDetail extends ImportBatch {
   /** Paramètres confirmés (correspondances, décisions). */
   settings: ImportSettings;
   rows: ImportRowResult[];
+  /** D-411 (`keepLinks`) : liens entre tâches créés et écartés par ce lot ; absent : aucun lien demandé. */
+  links?: ImportLinksSummary;
 }
 
 export interface DocumentCandidate {
