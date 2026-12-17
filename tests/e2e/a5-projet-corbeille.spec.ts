@@ -124,7 +124,9 @@ test('supprimer à la souris et au clavier, retrouver, restaurer, relancer, avis
   await page.keyboard.press('Enter');
   const list = page.getByTestId('trashed-projects');
   await expect(list.locator('tr', { hasText: 'Alpha' })).toContainText(/le .* par /);
-  await expect(page.getByRole('button', { name: /définitivement|Vider/ })).toHaveCount(0);
+  // D-379 : l'effacement définitif existe désormais, derrière un bouton par projet (confirmé par le nom) ; jamais « Vider ».
+  await expect(page.getByRole('button', { name: /Vider/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /définitivement/ })).toHaveCount(1);
   await shot(page, 'a5-projet-corbeille-03-liste', { hideNotifications: true });
 
   // Restaurer à la souris : message, ligne partie, focus au titre (c'était la dernière), Alpha revient avec ses actions et son retard.

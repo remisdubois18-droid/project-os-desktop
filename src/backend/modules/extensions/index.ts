@@ -13,13 +13,30 @@ import { codeRuleFor } from './code-rule';
 import { ExtensionService } from './service';
 import { closeStaleRuns } from './service-support';
 import { attachExtensionScheduler } from './scheduler';
+import type { WorkspaceSession } from '../../workspace/session';
 
 const service = (ctx: ModuleContext) => {
   const s = ctx.requireSession();
   return s.service('extensions', (x) => new ExtensionService(ctx.app, x));
 };
 
+/**
+ * D-379 (DATA-N07) : effacement définitif d'un projet. Les accords limités à ce projet et les traces d'appels qui le visent
+ * le nomment (portée, cible) : retirés (protections d'ajout seul levées par l'effacement, dans sa transaction).
+ */
+function purgeExtensionProject(s: WorkspaceSession, projectId: string): number {
+  const grants = s.db.all<{ id: string }>('SELECT id FROM extension_grants WHERE instr(scope, ?) > 0', projectId).map((g) => g.id);
+  let n = 0;
+  for (const id of grants) {
+    n += s.db.run('DELETE FROM extension_schedule_state WHERE grant_id = ?', id).changes;
+    n += s.db.run('DELETE FROM extension_grants WHERE id = ?', id).changes;
+  }
+  n += s.db.run('DELETE FROM extension_calls WHERE instr(target, ?) > 0 OR instr(message, ?) > 0', projectId, projectId).changes;
+  return n;
+}
+
 export const extensionsModule: BackendModule = {
+  purgeProjectData: (session, projectId) => purgeExtensionProject(session, projectId),
   id: 'extensions',
   migrations: extensionsMigrations,
   /**
