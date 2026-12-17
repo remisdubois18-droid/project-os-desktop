@@ -1,4 +1,4 @@
-// Contrôle des dix captures du guide régénérées au lot R-48 (MC112, commit `4fa04c64`, branche
+// Contrôle des cinq captures du guide régénérées au lot R-48 (MC112, commit `4fa04c64`, branche
 // `devin/s-captures-r48`) — chantier G. Elles attendent la relecture visuelle humaine consignée dans
 // `docs/guide/CAPTURES_A_RELIRE.md` ; ce script vérifie tout ce qui est contrôlable sans les ouvrir.
 // Usage : node scripts/check-captures.mjs   (depuis la racine du dépôt, ou d'un worktree : chemins
@@ -18,25 +18,22 @@ const racine = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const guide = join(racine, 'docs', 'guide');
 const images = join(guide, 'images');
 
-// Les dix fichiers régénérés par `4fa04c64` (les autres captures du guide n'ont pas été reprises).
+// Les fichiers régénérés par `4fa04c64` encore cités par le guide (les autres captures du guide n'ont pas été
+// reprises). Le lot en comptait dix ; les cinq captures du travail en équipe (access-03, access-05, hosting-01,
+// hosting-02, team-setup-04) sont sorties du guide avec l'ancien chapitre 13, rangé dans docs/guide/archive/ (D-313).
 const CAPTURES = [
-  'access-03-apercu.webp',
-  'access-05-consequences.webp',
   'h01-correspondances.webp',
   'h02-apercu.webp',
   'h03-compte-rendu.webp',
   'h07-documents.webp',
   'h09-decisions.webp',
-  'hosting-01-jeton.webp',
-  'hosting-02-en-marche.webp',
-  'team-setup-04-rejoint-depuis-accueil.webp',
 ];
 
 const KIO = 1024;
 const SEUIL_WARN = 5 * KIO; // sous 5 Kio : une capture d'écran de l'application est invraisemblable
 const SEUIL_FAIL = 1 * KIO; // sous 1 Kio : fichier presque vide, illisible en pratique
 
-// `CAPTURES_A_RELIRE.md` cite les dix noms par construction : il ne peut pas servir de preuve de
+// `CAPTURES_A_RELIRE.md` cite les cinq noms par construction : il ne peut pas servir de preuve de
 // citation par le guide (ce serait une tautologie). Seuls les chapitres et les autres .md comptent.
 const EXCLU_CITATION = new Set(['CAPTURES_A_RELIRE.md']);
 
@@ -152,5 +149,5 @@ console.log(
   `\n${resultats.length} captures du lot R-48 contrôlées (${comptes.PASS} PASS, ${comptes.WARN} WARN, ${comptes.FAIL} FAIL) ; ` +
     `${total} fichier(s) au total dans docs/guide/images.`,
 );
-if (resultats.length !== 10) console.log(`Attention : ${resultats.length} captures attendues dans la liste, le lot en comptait 10.`);
+if (resultats.length !== 5) console.log(`Attention : ${resultats.length} captures attendues dans la liste, cinq sont encore citées par le guide.`);
 process.exit(comptes.FAIL ? 1 : 0);

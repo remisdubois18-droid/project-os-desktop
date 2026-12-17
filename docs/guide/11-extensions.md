@@ -2,14 +2,14 @@
 
 Cas d’usage : UC-38. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `a7e7ec32`) |
+| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
 |---|---|
 | Extensions de contenu (méthodes, modèles) : inspection, installation, désactivation, désinstallation | Vérifié sous Linux (e2e `extensions.spec.ts`, `extension-origin.spec.ts`) |
 | Créer une extension depuis l’espace | Vérifié sous Linux (e2e `extensions.spec.ts`) |
 | Extensions qui exécutent du code : inspection, signature, accords de permissions | Intégré sous Linux (e2e `extensions-code.spec.ts`, `extensions-x3.spec.ts`, `extensions-schedule.spec.ts`, `extensions-apply.spec.ts`) |
-| Exécution isolée du code | Intégré sous Linux (parcours isolé rejoué hors de l’écran, en utilisateur non root) ; **non activée sous Windows ni macOS** (refus explicite) |
-| Vérification de sécurité des extensions à code (X4) | **Non terminée** (`STATUS.md`, UC-38 : « X4 non fait » ; revue indépendante « satisfait sous réserves sous Linux » ; essai d’évasion par code natif X4-1 à faire ; décision R-43 du 2026-10-01 : cet essai doit être mené sur un poste de recette Linux autorisé, « X4 reste « non fait » » jusque-là) |
-| Compte rendu des écritures appliquées sans confirmation, avec rappel de l’accès au réseau (décision R-36) | Intégré sous Linux (`STATUS.md`, UC-38 : relance 3 de N « levée sous réserves » ; e2e `extensions-applied.spec.ts` avec un hôte d’essai simulé) ; compte rendu complet dans chaque ligne de l’activité, exécution planifiée comprise (`STATUS.md` : réserve LN5-1 levée) |
+| Exécution isolée du code | Vérifié sous Linux, bac à sable réel et compte non root (UC-38, e2e `fin-b2-extension-isolee.spec.ts`) ; **non activée sous Windows ni macOS** (refus explicite, décision D-55) |
+| Essai d’évasion par code natif sur un poste Windows | Non fait : les extensions à code restent bloquées sous Windows (D-55) |
+| Compte rendu des écritures appliquées sans confirmation, avec rappel de l’accès au réseau (décision R-36) | Intégré sous Linux (e2e `extensions-applied.spec.ts` avec un hôte d’essai simulé) ; compte rendu complet dans chaque ligne de l’activité, exécution planifiée comprise |
 
 Une extension n’est **jamais obligatoire** : l’application fonctionne sans.
 
@@ -55,8 +55,7 @@ sont retirées, mais **cela ne rend pas un modèle anonyme** : l’application v
 
 ## Extensions qui exécutent du code
 
-> **Intégré sous Linux, non activé sous Windows ni macOS.** La **vérification de sécurité (X4) n’est pas terminée**
-> (`STATUS.md`, UC-38) : l’essai d’évasion par code natif n’est pas fait. N’installez que des extensions dont vous
+> **Vérifié sous Linux, non activé sous Windows ni macOS.** N’installez que des extensions dont vous
 > connaissez l’auteur. Sur un poste où aucun environnement isolé n’est vérifié,
 > l’exécution est **refusée explicitement, sans repli**. Les captures ci-dessous viennent d’un environnement de test
 > où c’est le cas.

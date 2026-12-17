@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `a7e7ec32`) |
+| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
 |---|---|
 | Connecteur par fichier : tableur d’échange CSV ou Excel `.xlsx` | Vérifié sous Linux (e2e `connectors.spec.ts`) |
 | Connecteur par fichier : agenda ICS sortant | Vérifié sous Linux (e2e `connectors.spec.ts`) |
@@ -116,11 +116,10 @@ serveur simulé** — aucun Redmine réel n’a été essayé.
    Projet, Début, Échéance, Avancement (%), Mis à jour. Les **noms de statut sont ceux de votre instance** (modifiables par son
    administrateur) : associez-les aux états du projet dans l’analyse ; rien n’est supposé.
 
-Un compte qui ne voit pas tous les objets du projet ne crée rien par une synchronisation (garde « compte partiel »). Un refus
+Un refus
 (clé inconnue ou API non activée) est rendu comme « accès refusé par l’outil (401 ou 403) » : vérifiez la clé, puis le réglage
 de l’API sur l’instance. Si l’analyse d’une connexion « Depuis un outil » est refusée parce que sa **clé de comparaison** manque
-ou est illisible sur ce poste (coffre des secrets remplacé, autre session, poste restauré), une personne qui administre l’espace
-peut choisir **Réinitialiser la comparaison de cette connexion…** puis confirmer : aucun lien n’est supprimé ni aucun objet
+ou est illisible sur ce poste (coffre des secrets remplacé, autre session, poste restauré), vous pouvez choisir **Réinitialiser la comparaison de cette connexion…** puis confirmer : aucun lien n’est supprimé ni aucun objet
 modifié, et les champs dont la valeur diffère entre l’outil et le projet sont rendus en conflit, à arbitrer.
 
 ## GLPI (auto-hébergé, versions 10 à 12) — simulé seulement
@@ -194,8 +193,7 @@ de votre instance (`/api/v3/work_packages`) deviennent des objets du projet ; **
 
 Les pages sont lues en suivant le lien « page suivante » que donne OpenProject (son paramètre `offset` est un numéro de page).
 Un refus est rendu comme « accès refusé par l’outil (401 ou 403) » : vérifiez l’identifiant `apikey` et la clé, puis le réglage
-Basic de l’API et vos droits de voir les lots de travaux. Un compte Project OS qui ne voit pas tous les objets du projet ne
-crée rien par une synchronisation (garde « compte partiel »). Le secret se saisit dans le champ « Jeton d’accès ou clé d’API ».
+Basic de l’API et vos droits de voir les lots de travaux. Le secret se saisit dans le champ « Jeton d’accès ou clé d’API ».
 
 ## Azure DevOps Server (sur site) — simulé seulement
 
@@ -222,8 +220,7 @@ Réglages facultatifs : « Version de l’API » (7.0 par défaut ; **la corresp
 version d'API n'est pas établie** : en cas de refus 400, essayez une autre version ; les valeurs 6.0 et 5.0 ne sont pas vérifiées) et « Types d’éléments » (par exemple `Task,Bug`).
 Les pages sont lues avec le jeton de reprise rendu par le serveur. Le projet est dans l'adresse : une collection de plusieurs
 projets demande une connexion par projet. Un refus est rendu comme « accès refusé par l'outil (401 ou 403) » : vérifiez le jeton,
-sa durée de validité, ses droits et le nom du projet. Un compte Project OS qui ne voit pas tous les objets du projet ne crée rien
-par une synchronisation (garde « compte partiel »). Le choix d'authentification « Identifiant et mot de passe d'application » désigne ici votre jeton ; la fiche d'accès et les
+sa durée de validité, ses droits et le nom du projet. Le choix d'authentification « Identifiant et mot de passe d'application » désigne ici votre jeton ; la fiche d'accès et les
 messages du coffre le nomment « jeton d'accès ou clé d'API » (par exemple « Aucun jeton d'accès ni clé d'API enregistré dans
 le coffre du poste »).
 
@@ -279,8 +276,7 @@ formulaire n’envoie que ce que le connecteur demande aujourd’hui (le projet)
 Les objets déjà créés restent en place ; **non essayé** : ce que la connexion réglée de nouveau propose pour eux — lisez
 l’aperçu avant d’appliquer, pour ne pas créer de doublons.
 
-Un ticket est retrouvé par son numéro interne : il reste le même ticket s’il change de projet ou de clé. Un compte Project OS
-qui ne voit pas tous les objets du projet ne crée rien par une synchronisation (garde « compte partiel »).
+Un ticket est retrouvé par son numéro interne : il reste le même ticket s’il change de projet ou de clé. 
 
 ### Trello — simulé seulement
 
@@ -339,12 +335,11 @@ Limites connues :
 
 ## Messagerie — simulé seulement
 
-> `STATUS.md` décrit la messagerie à la ligne UC-39 (Connecteurs). Elle n’a été essayée qu’avec des **serveurs de messagerie
-> simulés** : aucun vrai serveur. Le chiffrement TLS est exigé par l’application, mais n’a jamais été essayé avec un vrai
-> serveur ; pas d’OAuth ; une seule pièce jointe possible, le compte rendu publié d’une réunion (voir la fin de cette
-> section). Un mot de passe renvoyé par le serveur est masqué dans les messages
-> d’erreur (MC16-M-1 levé) ; un mot de passe de moins de 4 caractères est refusé au réglage. `STATUS.md` garde le
-> mineur MC17-M-2 : « mot de passe de 3 caractères jamais masqué ; mot de passe coupé par le serveur sur deux lignes ». Ne la considérez pas comme fonctionnelle avec votre messagerie.
+> La messagerie n’a été essayée qu’avec des **serveurs de messagerie simulés** : aucun vrai serveur. Le chiffrement TLS est
+> exigé par l’application, mais n’a jamais été essayé avec un vrai serveur ; pas d’OAuth ; une seule pièce jointe possible,
+> le compte rendu publié d’une réunion (voir la fin de cette section). Un mot de passe renvoyé par le serveur est masqué
+> dans les messages d’erreur ; un mot de passe de moins de 4 caractères est refusé au réglage. Ne la considérez pas comme
+> fonctionnelle avec votre messagerie.
 
 Section **Connecteurs**, région **Messagerie** : **Nouveau compte de messagerie** (nom du compte, serveur et port IMAP,
 sécurité, identifiant), puis **Créer le compte**. La boîte est lue **en lecture seule** ; rien n’est lu ni envoyé par
@@ -371,7 +366,7 @@ contre un serveur simulé : ces écrans ne sont pas montrés ici.
 **Compte rendu en pièce jointe (chantier BAO-9, étape 2).** Sur l’écran d’une réunion, le panneau **Envoyer le compte
 rendu (messagerie du projet)** joint une version **publiée** du compte rendu, en document Word ou en page web, à un
 message envoyé par la messagerie du projet. Il ne paraît que si une messagerie avec serveur d’envoi et mot de passe est
-reliée au projet et si votre compte a le droit d’envoyer par elle. Le fichier joint est celui de l’export du compte
+reliée au projet. Le fichier joint est celui de l’export du compte
 rendu ; la même règle vaut pour Outlook : seule une version publiée, 2 Mo au plus, Word ou page web. Vous voyez d’abord
 le **message exact**, pièce nommée (nom, version, taille, empreinte) ; rien ne part sans la case d’accord. L’accord porte
 sur la pièce : si le compte rendu est republié entre l’aperçu et l’envoi, l’envoi est refusé et il faut revoir le message.
@@ -406,15 +401,12 @@ Variables permises : `{{projet}}`, `{{reunion}}`, `{{version_compte_rendu}}`, `{
 l’enregistrement, avec la liste des variables permises ; 1 000 caractères au plus. Un morceau entre crochets, par exemple
 `[ « {{reunion}} »]`, disparaît quand une de ses variables n’a pas de valeur, et les crochets qui entourent une variable ne
 sont jamais envoyés ; hors crochets, une variable sans valeur est retirée seule (les mots autour restent), jamais écrite
-« à compléter ». Régler la phrase de l’espace demande l’administration de l’espace ; sans ce droit, la section montre la
-phrase employée, en lecture seule. **Revenir à la phrase du produit** retire le réglage de l’espace. La phrase réglée est
-gardée dans l’espace et suit l’équipe par la synchronisation (deux réglages concurrents : le second est refusé par le point
-et son poste garde sa propre phrase jusqu’à un nouveau réglage, règle commune des écritures non retenues) ; l’export
-anonymisé y remplace les noms connus et les adresses. Si une phrase réglée ailleurs (autre poste, autre fenêtre) arrive
+« à compléter ». **Revenir à la phrase du produit** retire le réglage de l’espace. La phrase réglée est
+gardée dans l’espace ; l’export anonymisé y remplace les noms connus et les adresses. Si une phrase réglée dans une autre fenêtre arrive
 pendant que vous modifiez le champ du réglage, votre modification est gardée : l’écran dit qu’une version plus récente est
 arrivée et propose **Reprendre la version reçue** ; **Régler pour l’espace** enregistre alors votre texte à sa place.
 À l’ouverture d’un panneau d’envoi, le temps de lire les réglages, le champ « Texte » reste vide et inactif, puis montre la
-phrase réglée ; sans droit de lire les réglages, il montre la phrase du produit (un texte déjà modifié n’est jamais remplacé).
+phrase réglée (un texte déjà modifié n’est jamais remplacé).
 
 ## Outlook et Microsoft 365 — simulé seulement
 
@@ -429,25 +421,10 @@ est affichée pour être ouverte ou copiée.
 Ce connecteur relie **votre** compte Microsoft 365 à ce poste, pour trois gestes : proposer à un projet les réunions de
 votre agenda Outlook, inviter à une réunion par Outlook, envoyer un courriel depuis votre compte. Rien n’est lu sans
 connexion, rien n’entre dans un projet et rien n’est envoyé sans votre accord. Le compte et ses jetons de connexion
-restent sur ce poste : ils ne sont pas partagés avec l’équipe. L’historique de la vie du compte (création, connexion,
+restent sur ce poste. L’historique de la vie du compte (création, connexion,
 déconnexion, retrait) reste lui aussi sur ce poste et ne cite que le **libellé** du compte : ni votre adresse, ni
-l’application, ni l’annuaire (ils se lisent dans la liste des comptes, par vous et par qui administre les connecteurs).
-Dans le Journal, ces événements ne sont rendus qu’à l’Administrateur. Seul le résumé d’un envoi fait pour un projet
+l’application, ni l’annuaire (ils se lisent dans la liste des comptes). Seul le résumé d’un envoi fait pour un projet
 entre dans l’historique de ce projet ; il garde les adresses complètes.
-
-### Qui peut relier un compte et envoyer
-
-- Un **Administrateur** et un **Responsable de projet** peuvent relier **leur propre** compte Microsoft 365 (réponse du
-  propriétaire du 2026-11-18). Dans le préréglage, ce sont les modifications du groupe « Connecteurs ». Un Contributeur,
-  un Valideur ou un Observateur ne le peuvent pas.
-- **Un compte Microsoft 365 ne sert qu’à la personne qui l’a relié** : elle seule se connecte, lit l’agenda et envoie
-  avec lui. Personne d’autre, même administrateur, n’agit en son nom chez Microsoft.
-- Un Responsable de projet lit l’agenda et envoie **pour ses projets seulement** : pas pour un projet où il n’a pas ce
-  rôle, et pas le compte rendu d’une réunion d’un autre projet.
-- Dans la liste, chacun ne voit que **ses propres** comptes. Seule une personne qui administre les connecteurs sur tout
-  l’espace (le rôle Administrateur) voit ceux des autres ; elle peut les **déconnecter** ou les **retirer**, jamais s’en
-  servir. Un Responsable de projet ne déconnecte ni ne retire le compte d’un autre.
-- Dans un espace individuel (sans équipe), ces distinctions n’existent pas : il n’y a qu’une personne.
 
 ### Ce que le service informatique doit déclarer
 
@@ -660,10 +637,9 @@ retrouvent dans les sauvegardes de ce poste. Le résumé n’est **pas gardé** 
 dans le compte rendu** : il est alors écrit dans la section « Résumé proposé par une IA », avec le nom de l’assistant,
 le modèle, la destination, qui l’a repris et la date.
 
-**Choisir les données envoyées à l’IA (administrateur).** Par défaut, l’assistant « Projet » n’envoie que le
+**Choisir les données envoyées à l’IA.** Par défaut, l’assistant « Projet » n’envoie que le
 minimum : le nom du projet et son étape ; pour chaque élément des types choisis, sa référence, son type, son titre, son
-état, son étape et ses dates. Dans **Services d’IA**, le panneau **Données envoyées à l’IA** permet à un administrateur
-de cocher ce qui peut partir **en plus** — aucune case n’est cochée d’avance :
+état, son étape et ses dates. Dans **Services d’IA**, le panneau **Données envoyées à l’IA** permet de cocher ce qui peut partir **en plus** — aucune case n’est cochée d’avance :
 
 | Donnée | Ce qui part quand elle est cochée |
 |---|---|
@@ -696,12 +672,6 @@ ne lui ont pas été transmis.
 « Réunion — actions » envoient la transcription entière (ou le texte) que vous leur donnez, noms et propos compris ; la
 transcription par un service extérieur envoie l’enregistrement audio. Chacun de ces envois a son propre accord, montré
 avant l’envoi.
-
-**En espace d’équipe, ce réglage n’est pas encore partagé entre les postes** : il vaut pour le poste où il a été fait.
-Sur un poste où il n’a pas été fait — un poste qui vient de rejoindre l’équipe, par exemple — **aucune** de ces trois
-données n’est envoyée. Le panneau le rappelle. En équipe, seul un compte qui a le droit « Lire le
-réglage des données envoyées à l’IA » (groupe « Utilisation de l’IA ») voit ce réglage et le nom de qui l’a fait ; les
-préréglages Contributeur, Valideur et Observateur ne l’ont pas.
 
 **Ce qui part vers l’IA en ligne.** Quand la connexion est **hors de ce poste**, avant l’envoi, ce poste remplace
 **ceux qu’il reconnaît** parmi les noms, les coordonnées et les montants par des **étiquettes** — « Personne 1 »,
@@ -756,13 +726,13 @@ ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0
   l’aperçu, n’envoyez pas : inscrivez la personne dans la liste des personnes, ou reformulez. Ce masquage réduit ce qui
   part ; il ne garantit pas qu’aucune donnée personnelle ne parte.
 - **Ce qui ne change pas.** Les références citées (« [A-12] ») et les dates partent telles quelles. Une donnée que
-  l’administrateur n’a pas cochée (« Choisir les données envoyées à l’IA ») ne part toujours pas, et l’accord de la
+  vous n’avez pas cochée (« Choisir les données envoyées à l’IA ») ne part toujours pas, et l’accord de la
   connexion reste exigé : les étiquettes s’ajoutent à ce réglage, elles ne le remplacent pas.
 - **Connexion sur ce poste** (Ollama, LM Studio à une adresse locale) : rien n’est remplacé, les données ne quittent pas
   le poste ; l’aperçu le dit.
 - **Assistant « Administration »** : il envoie des clés et des libellés de méthode, sans donnée de projet, **et votre
   question**. Vers une connexion hors du poste, **seule votre question** passe par le remplacement : un nom de la liste
-  des personnes ou d’un compte, une adresse de courriel, un téléphone, un montant, un IBAN ou une adresse postale qui y
+  des personnes, une adresse de courriel, un téléphone, un montant, un IBAN ou une adresse postale qui y
   sont écrits partent sous étiquette. Les clés et les libellés de méthode sont de la structure : ils partent tels quels
   (un compte « Chef Projet » ne change pas la clé `chef_projet`). Dans votre question, une clé technique écrite avec
   « _ » n’est jamais prise pour le nom entier d’une personne : `chef_projet` ne revient pas « Chef Projet ». Le nom de
@@ -811,7 +781,7 @@ main. Une réponse qui ne convient pas au type, ou qui cite une étiquette que c
 y ressemble (« personne 1 », « Montant a »), **n’est pas écrite** : l’écran dit pourquoi.
 
 Pour un champ qui désigne un **autre élément**, la demande joint la **liste des éléments que le champ peut désigner** :
-ceux du type prévu par la méthode, dans ce projet, que votre compte lit, sans l’élément lui-même ni élément supprimé —
+ceux du type prévu par la méthode, dans ce projet, sans l’élément lui-même ni élément supprimé —
 pour chacun **sa référence et son titre, rien d’autre**. Au plus **200 éléments** partent, les plus récemment modifiés
 d’abord ; au-delà, l’aperçu dit combien ne sont pas envoyés (ils ne peuvent alors pas être choisis par l’assistant :
 choisissez-les à la main). S’il n’existe aucun élément de ce type, rien n’est envoyé et l’écran le dit. L’aperçu montre
@@ -839,7 +809,7 @@ avant le remplissage a été supprimé depuis, « Annuler » est refusé et rien
 la main ; un champ qui désigne un type d’élément **dont le titre est un nom de personne** (méthode sur mesure : contact,
 fournisseur) peut envoyer jusqu’à 200 noms que ce poste ne reconnaît pas comme des noms connus, donc en clair vers une
 connexion hors du poste — la mention de l’aperçu le dit (« relisez la liste »), n’envoyez pas si ces noms ne doivent
-pas partir ; **en espace d’équipe, le remplissage n’est pas proposé dans cette version**.
+pas partir.
 
 **Formule proposée par l’assistant.** Dans **Méthodes**, sur un brouillon, onglet **Types d’éléments**, ouvrez
 **Formule proposée par l’assistant** : choisissez le type, le champ à calculer, la connexion, et écrivez ce que le champ
@@ -856,8 +826,7 @@ formule rendue cite les bonnes clés. Chaque demande laisse sur ce poste une tra
 taille, date, issue). Ces traces se lisent **au même endroit**, sous l’aide, dans le tableau **Envois** : une ligne
 par demande faite **depuis ce poste**, la plus récente d’abord (200 au plus) — date et auteur, connexion et modèle,
 destination, taille envoyée, résultat (formule proposée, réponse illisible, ou échec et son genre). Ni votre phrase, ni
-la réponse n’y figurent. Le tableau n’est montré qu’à un compte qui administre l’utilisation de l’IA, comme la demande
-elle-même ; les demandes faites depuis un autre poste n’y sont pas. Limite : sur la copie d’une méthode, aucun projet
+la réponse n’y figurent. Limite : sur la copie d’une méthode, aucun projet
 n’utilise encore le brouillon ; l’écran dit alors qu’il n’a pas d’élément pour montrer un exemple.
 
 **IA de ce poste d’abord ; ce qui est transmis sur la conservation.** Quand plusieurs connexions sont activées, les assistants
@@ -881,19 +850,17 @@ Project OS ne promet donc jamais qu’un service en ligne ne garde rien : lisez 
 
 **Limites.**
 
-- **Réglages et clés par poste.** La connexion, sa clé et l’accord ne valent que pour ce poste ; ils ne suivent pas le
-  compte sur un autre poste, y compris dans une équipe. L’écran le rappelle pour Projet et Administration.
+- **Réglages et clés par poste.** La connexion, sa clé et l’accord ne valent que pour ce poste ; ils ne suivent pas
+  l’espace sur un autre poste. L’écran le rappelle pour Projet et Administration.
 - **Données minimales envoyées, selon l’assistant.** Projet : le nom du projet et son étape, et les éléments des types
   du projet (référence, type, titre, état, étape, dates). Administration : les versions publiées des méthodes (types,
   champs, états, étapes) ; les textes de configuration partent **tels que saisis** et peuvent nommer un projet.
-  Résumé : des consignes fixes et la transcription de la réunion, en une seule demande. Les éléments non lisibles avec
-  vos droits ne partent pas. L’aperçu liste les « classes de données autorisées » par l’accord de la connexion. Les
-  textes longs, personnes et montants qu’un administrateur a cochés pour l’assistant « Projet » ne figurent pas dans cette
+  Résumé : des consignes fixes et la transcription de la réunion, en une seule demande. L’aperçu liste les « classes de données autorisées » par l’accord de la connexion. Les
+  textes longs, personnes et montants que vous avez cochés pour l’assistant « Projet » ne figurent pas dans cette
   liste : l’aperçu les dit dans ses mentions (« Données ajoutées par le réglage de l’espace », « Données retirées avant
   l’envoi ») et dans « Contenu exact de la requête » (« Choisir les données envoyées à l’IA », plus haut).
-- **Droits.** L’assistant Projet demande de pouvoir lire le projet entier : pas d’assistant sur une copie partielle.
-  En équipe, il faut avoir choisi son compte (« Choisissez votre compte pour utiliser l’assistant. »). Le résumé n’est
-  proposé qu’en espace individuel et si la réunion a une transcription sur ce poste.
+- **Conditions.** Le résumé n’est
+  proposé que si la réunion a une transcription sur ce poste.
 - **Essais sur serveur simulé seulement.** Aucun fournisseur réel n’a été essayé avec un vrai compte. Le catalogue
   affiche « testé sur serveur simulé » ; la qualité et le format de la réponse dépendent du modèle choisi.
 - **Un accord distinct.** L’accord est donné assistant par assistant : accorder « Projet » n’autorise ni
