@@ -55,7 +55,10 @@ describe('EDITEUR : paquets Lexical interdits, dans tout le dépôt', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { dependencies?: Record<string, string>; devDependencies: Record<string, string> };
     const declared = Object.entries(pkg.devDependencies).filter(([name]) => name === 'lexical' || name.startsWith('@lexical/'));
     expect(declared.map(([name]) => name).sort()).toEqual(['@lexical/history', '@lexical/list', '@lexical/rich-text', 'lexical']);
-    for (const [, version] of declared) expect(version).toBe('0.53.0');
+    // OPS-R02 : version lue dans package.json, exacte et commune aux quatre paquets (jamais un numéro recopié ici).
+    const versions = new Set(declared.map(([, version]) => version));
+    expect(versions.size).toBe(1);
+    expect([...versions][0]).toMatch(/^\d+\.\d+\.\d+$/);
     expect(Object.keys(pkg.dependencies ?? {}).filter((name) => name.includes('lexical'))).toEqual([]);
   });
 });

@@ -65,4 +65,29 @@ describe('ZIP en mémoire', () => {
     const r = ZipReader.fromBytes(bytes);
     expect(() => r.read(r.find('a.txt')!)).toThrow(/endommagée|tronquée/);
   });
+
+  it('archive qui gonfle au-delà de la taille déclarée : décompression arrêtée à la borne, sans tout gonfler en mémoire (QA-N04, mutation M14b)', () => {
+    // 16 Mio de zéros se compressent en quelques Kio ; la taille annoncée par le répertoire central est ramenée à 16 octets.
+    const w = ZipWriter.inMemory();
+    w.add('piege.bin', Buffer.alloc(16 * 1024 * 1024));
+    w.finish();
+    const bytes = Buffer.from(w.bytes());
+    expect(bytes.length).toBeLessThan(200_000);
+    const central = bytes.indexOf(Buffer.from([0x50, 0x4b, 0x01, 0x02]));
+    bytes.writeUInt32LE(16, central + 24);
+    const r = ZipReader.fromBytes(bytes);
+    try {
+      const entry = r.find('piege.bin')!;
+      expect(entry.size).toBe(16);
+      // Bornée, la décompression échoue dès que la sortie dépasse 16 octets ; sans borne, elle irait jusqu'aux 16 Mio
+      // avant que le contrôle de taille ne la refuse (« taille incorrecte ») : le message distingue les deux chemins.
+      let detail = '';
+      try {
+        r.read(entry);
+      } catch (e) {
+        detail = String((e as { details?: { detail?: string } }).details?.detail ?? '');
+      }
+      expect(detail).toMatch(/^décompression impossible \(piege\.bin\)/);
+    } finally { r.close(); }
+  });
 });
