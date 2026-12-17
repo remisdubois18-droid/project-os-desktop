@@ -9,6 +9,7 @@
  * d'un appel qui écrit dans l'historique est signalée au crochet de capture, dans la transaction ; une écriture faite au
  * nom d'une opération de service passe par la décision d'accès (`authorizeServiceWrite`).
  */
+import { extendEventChain } from './event-chain';
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, Change, ChangeNotice, EntityKind, Id, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId, UUID_PATTERN } from '../../core/domain/ids';
@@ -529,6 +530,8 @@ export class WorkspaceSession {
       input.data === undefined ? null : JSON.stringify(input.data),
       input.correlationId ?? null,
     );
+    // Maillon du Journal chaîné (D-397, DATA-N12) : cette seule ligne, dans la même transaction.
+    extendEventChain(this.db, r.lastInsertRowid - 1);
     this.pending.push({ entityKind: input.entityKind, entityId: input.entityId, projectId: input.noticeWithoutProject ? null : input.projectId, action: input.action });
     return { id, seq: r.lastInsertRowid };
   }
