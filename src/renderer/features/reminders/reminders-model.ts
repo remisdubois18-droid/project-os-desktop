@@ -70,6 +70,32 @@ export function centerGroups(reminders: Reminders): CenterGroup[] {
   return reminders.groups.filter((g) => g.lines.length > 0).map((g) => ({ key: g.key, label: GROUP_LABELS[g.key], lines: g.lines }));
 }
 
+/** Mots d'un groupe dans la phrase du total (accords par `plural`). */
+const BREAKDOWN_WORDS: Record<ReminderGroupKey, [string, string]> = {
+  overdue: ['en retard', 'en retard'],
+  milestones: ['jalon', 'jalons'],
+  meetings: ['réunion', 'réunions'],
+  soon: ['échéance proche', 'échéances proches'],
+  decisions: ['décision à prendre', 'décisions à prendre'],
+  modules: ['échéance des modules', 'échéances des modules'],
+};
+
+/**
+ * Détail du nombre du bouton « Rappels » (constat UX-N11, D-422) : « Le nombre 23 du bouton additionne : 3 en retard, 8 jalons, 12
+ * échéances proches, dans tous vos projets actifs. » ; `null` quand il est nul. Le nombre de « Mon travail » peut différer : il ne garde
+ * que ce qui concerne la personne et sépare la semaine ; la phrase le dit.
+ */
+export function totalBreakdown(reminders: Reminders): string | null {
+  if (reminders.total === 0) return null;
+  const parts = reminders.groups
+    .filter((g) => g.lines.length > 0)
+    .map((g) => {
+      const [one, many] = BREAKDOWN_WORDS[g.key];
+      return g.key === 'overdue' ? `${g.lines.length} ${one}` : plural(g.lines.length, one, many);
+    });
+  return `Le nombre ${reminders.total} du bouton additionne : ${parts.join(', ')}, dans tous vos projets actifs (pas seulement ce qui vous concerne).`;
+}
+
 /** Itinéraire d'une ligne : la fiche de l'élément, ou l'onglet « Phases et jalons » pour la sortie d'une phase. */
 export function lineRoute(line: ReminderLine): Route {
   if (line.itemId === null) return { kind: 'project', projectId: line.projectId, tab: 'phases' };

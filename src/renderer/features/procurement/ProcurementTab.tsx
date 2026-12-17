@@ -9,8 +9,9 @@ import type { ProcurementContractRow, ProcurementExplanation, ProcurementSummary
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { WorkcalState } from '../../../core/contracts/api/workcal';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { findWorkflow } from '../../../core/domain/method-model';
+import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
+import { hasSampleOptions } from '../../../core/domain/sample-options';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
 import { calendarsForProject } from '../../../core/domain/workcal-lent';
 import { formatAmount } from '../../../core/finance/format';
@@ -68,6 +69,17 @@ function Figure({ label, value, currency, how, testId }: { label: string; value:
   );
 }
 
+/** FUN-N25 : remarque près d'une procédure encore égale à une valeur d'exemple de la méthode. */
+export const SAMPLE_VALUE_NOTE = 'valeur d’exemple : renommez-la dans le Studio, rubrique Méthodes';
+
+/** Vrai si la procédure du marché est une valeur d'exemple de la méthode (options « Procédure 1, 2, 3 » non renommées). */
+function sampleProcedure(def: ProjectContext['method']['definition'], c: ProcurementContractRow): boolean {
+  const key = c.procedure?.key;
+  if (!key) return false;
+  const field = findType(def, c.typeKey)?.fields.find((f) => f.type === 'enum' && (f.options ?? []).some((o) => o.key === key));
+  return field !== undefined && hasSampleOptions(field);
+}
+
 export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementContractRow; s: ProcurementSummary; ctx: ProjectContext; writable: boolean; notice: string | null }) {
   const how = (k: string) => c.explanations.find((e) => e.key === k);
   const amendments = s.amendments.filter((a) => a.contractId === c.id);
@@ -91,7 +103,7 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
       <p className="small">
         {c.number && <>N° {c.number} · </>}
         {c.supplier && <>Titulaire : {c.supplier.itemId ? <button type="button" className="link-button" onClick={() => ctx.openItem(c.supplier!.itemId!)}>{c.supplier.label}</button> : c.supplier.label} · </>}
-        {c.procedure && <>Procédure : {c.procedure.label} · </>}
+        {c.procedure && <>Procédure : {c.procedure.label}{sampleProcedure(def, c) ? <span className="muted" data-procurement="valeur-exemple"> ({SAMPLE_VALUE_NOTE})</span> : null} · </>}
         {c.start && <>Du {formatDateFr(c.start)} </>}
         {c.end && <>au {formatDateFr(c.end)}</>}
       </p>
@@ -255,7 +267,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
       <p className="small muted">
         Le registre des marchés (liste, impression, export) est l’onglet voisin quand la méthode le prévoit. Montants additionnés tels que saisis (aucune
         conversion HT ou TTC). Les seuils et ratios sont ceux saisis par la méthode : une alerte de seuil est « à vérifier par une personne ».
-        {!s.budgetLinked && ' Aucune pièce n’est rattachée à une ligne budgétaire (pas de budget dans la méthode, ou champ non désigné).'}
+        {!s.budgetLinked && ' Les montants ne sont pas comparés au budget : la méthode de ce projet ne relie pas les commandes et les factures à une ligne budgétaire.'}
       </p>
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="procurement-alerts-title" data-procurement="alertes">
         <h2 id="procurement-alerts-title">Alertes ({s.alerts.length})</h2>

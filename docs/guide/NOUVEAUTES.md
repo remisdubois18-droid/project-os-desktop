@@ -39,6 +39,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   transcription disent leur date d'effacement prévue. Après un effacement définitif (corbeille vidée, projet effacé,
   règle de conservation appliquée), l'écran dit quelles sauvegardes en gardent encore une copie et quand les sauvegardes
   programmées seront remplacées.
+- Écrans plus nets : une notification ne cache plus les boutons « Annuler » et « Créer » d'une fenêtre ouverte ; dans
+  la Liste, une référence (« A-10 ») ne se coupe plus et seule la page défile ; les barres de défilement suivent le thème
+  sombre ; « Rechercher », « Modifier mon nom » et d'autres petites commandes sont plus faciles à viser ; avec un thème de
+  contraste de Windows, la partie, la rubrique et la vue ouvertes sont soulignées et encadrées.
+- Textes plus simples : plus de mention d'équipe ou d'autres postes ; la fiche parle d'« élément » (« Copier
+  l'élément »), le mot « carte » reste au Kanban ; la vérification d'une sauvegarde dit en une phrase que le fichier est
+  bon, le détail est sous « Détails des contrôles ». Les procédures d'exemple (« Procédure 1 ») sont signalées comme
+  valeurs à renommer dans le Studio, et la fin d'une campagne de recette s'écrit 14/05/2027.
 - Disque plein ou en lecture seule : au lieu d'« Erreur interne inattendue », Project OS dit que rien n'a été enregistré,
   pourquoi, et quoi faire avant de réessayer.
 - Feuille de route du portefeuille : les mois ne sont plus coupés (« juin 202 ») ; sur une longue période ils s'abrègent
@@ -47,6 +55,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Agenda Microsoft 365 : la date proposée par défaut est celle du jour sur votre poste, même entre minuit et 2 h du
   matin. Le Journal précise ce que son contrôle d'intégrité vérifie (la numérotation et les protections, pas le contenu
   des lignes). Une phrase maladroite (« situé(e) ») est reformulée.
+- « Mon travail » : sous « À faire cette semaine », une partie repliée « À venir (30 jours) » montre les échéances suivantes, et
+  « Tous mes éléments ouverts » les liste toutes ; le panneau « Rappels » explique de quoi est fait son nombre.
+- Réunions : une réunion passée encore « Planifiée » est marquée « À clore », avec « Marquer tenue » et « Annuler ».
+- Réunions : depuis un point de l’ordre du jour qui traite une décision, « Enregistrer la décision prise en séance » la passe à
+  « Prise » (le décideur est demandé s’il manque), note la réunion dans le registre des décisions et l’ajoute au compte rendu.
+- L’avancement ne compte plus que le travail (actions, livrables, jalons, documents) : parties prenantes, marchés, décisions ou
+  cas de test n’y entrent plus. Le tableau de bord donne un total, le même que le portefeuille et la liste des projets.
+- Recherche : le groupe « Cartes » s’appelle « Éléments » ; un marché se retrouve par son numéro.
 - Project OS a son icône (un « P » blanc sur fond bleu) dans le menu Démarrer, la barre des tâches et l’installateur ;
   les propriétés du programme donnent son nom et sa version. Le guide explique l’alerte de Windows et comment vérifier
   l’empreinte de l’installateur.

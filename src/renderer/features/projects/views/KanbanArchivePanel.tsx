@@ -38,6 +38,7 @@ import {
   RESTORE_BUTTON,
   UNKNOWN_CARD,
   archiveButtonName,
+  archiveItemName,
   archiveFailed,
   archivedBy,
   archivedMention,
@@ -332,7 +333,7 @@ export function ItemArchiveSection({ item, kanbanViewKey, inKanban, projectId, c
       ) : (
         <>
           <div>
-            <Button size="sm" onClick={() => void run(() => archive.archive([item.id]), (m) => archiveFailed(item.ref, m), onArchived)} aria-label={archiveButtonName(item.ref, item.title)} {...(busy ? { 'aria-busy': true } : {})} data-testid="item-archive-button">
+            <Button size="sm" onClick={() => void run(() => archive.archive([item.id]), (m) => archiveFailed(item.ref, m), onArchived)} aria-label={archiveItemName(item.ref, item.title)} {...(busy ? { 'aria-busy': true } : {})} data-testid="item-archive-button">
               {ARCHIVE_BUTTON}
             </Button>
           </div>

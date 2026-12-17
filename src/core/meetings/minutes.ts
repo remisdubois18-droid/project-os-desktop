@@ -61,6 +61,12 @@ export interface MinutesInput {
    * section). Présent, il remplace la lecture de l'état actuel : une correction garde l'état du jour de la réunion.
    */
   dayItems?: Map<string, string> | undefined;
+  /**
+   * Décisions déjà inscrites, reliées à la réunion par « décision prise en réunion » (`decided_in`) sans venir d'une proposition de la
+   * réunion (constat FUN-N20, D-422 : « Enregistrer la décision prise en séance » depuis un point de l'ordre du jour). Reprises dans
+   * la section « validé », après les propositions acceptées. Absent : aucune.
+   */
+  decidedHere?: Item[] | undefined;
 }
 
 /** Mandat D-288, suites-cr (D-310 Q7) : élément inscrit à l'ordre du jour et passé à un état « terminé » pendant la réunion. */
@@ -210,6 +216,12 @@ export function liveItemsBody(section: MinutesSectionConfig, input: MinutesInput
     .join('\n');
 }
 
+/** « - D-1 [Décision] Choix de l'hébergeur — prise en séance (Prise) » : ligne d'une décision enregistrée prise en séance (FUN-N20). */
+export function decidedHereLine(method: MethodDefinition, i: Item): string {
+  const stateLabel = i.state ? (findState(findWorkflow(method, i.typeKey), i.state)?.label ?? i.state) : null;
+  return `- ${i.ref} [${findType(method, i.typeKey)?.label ?? i.typeKey}] ${i.title}${keyFacts(method, i.typeKey, i.fields)} — prise en séance${stateLabel ? ` (${stateLabel})` : ''}`;
+}
+
 function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string {
   const kind = section.kind;
   const { method, agenda } = input;
@@ -240,15 +252,18 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
       return blocks.join('\n\n');
     }
     case 'validated':
-      return input.proposals
-        .filter((p) => p.status === 'accepted')
-        .map((p) => {
-          const item = p.resultItemId ? input.resultItems.get(p.resultItemId) : undefined;
-          const title = item?.title ?? p.payload.title;
-          const facts = keyFacts(method, p.targetTypeKey, item?.fields ?? p.payload.fields);
-          return `- ${item ? `${item.ref} ` : ''}[${typeLabel(p.targetTypeKey)}] ${title}${facts} — validation : ${p.decidedBy ?? '?'}${byAssistant(p) ? ` — ${ASSISTANT_MENTION}` : ''}`;
-        })
-        .join('\n');
+      return [
+        ...input.proposals
+          .filter((p) => p.status === 'accepted')
+          .map((p) => {
+            const item = p.resultItemId ? input.resultItems.get(p.resultItemId) : undefined;
+            const title = item?.title ?? p.payload.title;
+            const facts = keyFacts(method, p.targetTypeKey, item?.fields ?? p.payload.fields);
+            return `- ${item ? `${item.ref} ` : ''}[${typeLabel(p.targetTypeKey)}] ${title}${facts} — validation : ${p.decidedBy ?? '?'}${byAssistant(p) ? ` — ${ASSISTANT_MENTION}` : ''}`;
+          }),
+        // FUN-N20 (D-422) : décision inscrite avant la séance et enregistrée « prise en séance ».
+        ...[...(input.decidedHere ?? [])].sort(byRef).map((i) => decidedHereLine(method, i)),
+      ].join('\n');
     case 'pending':
       return input.proposals
         .filter((p) => p.status === 'pending' && !(hasUncertain && toConfirm(p)))

@@ -399,7 +399,7 @@ describe('tranche l3-2 (L3.5-c) — indicateurs calculables : la règle du porte
     for (const t of d.objectTypes) delete t.workflow;
     d.dashboard = { cards: [{ kind: 'builtin', key: 'avancement' }] };
     expect(scenarioIndicators(d as MethodDefinition, S1).dashboard).toEqual([
-      { label: 'Avancement', indicator: 'progress', calculable: false, reason: 'Sans objet : la méthode n’a pas d’éléments à suivre (hors risques et lignes budgétaires).' },
+      { label: 'Avancement', indicator: 'progress', calculable: false, reason: 'Sans objet : la méthode n’a pas d’éléments qui comptent dans l’avancement.' },
     ]);
   });
   it('la définition n’est pas touchée', () => {
