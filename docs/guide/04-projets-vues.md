@@ -1076,6 +1076,8 @@ projet, et aucun nombre des encarts n'est modifié. Les cartes archivées ne son
 rien tant qu'elle l'est : le bouton « Afficher la répartition des cartes du tableau » la déplie, « Replier la
 répartition des cartes » la replie.
 
+**Ce que compte l'avancement.** Quand la méthode a des actions, des livrables, des jalons ou des documents, l'avancement ne compte qu'eux (terminés parmi les non annulés) : parties prenantes, marchés et pièces d'achat, décisions, réunions, cas de test… n'y entrent pas. L'encart « Avancement » donne un **Total**, le même que le Portefeuille et la carte du projet dans « Projets » ; le survol dit ce qui est compté.
+
 **Tableau de bord : quatre mesures de l'encart « Avancement ».** Quand la méthode suit la charge, l'encart donne sous quatre libellés distincts les **éléments terminés (en nombre)**, la **part de la charge prévue portée par les actions terminées** (deux actions prévues à 1 j et 9 j, la première terminée : 50 % des actions, 10 % de la charge ; ce n'est pas la valeur acquise en euros du budget ; une action découpée compte pour ses sous-actions chargées, ou pour sa propre charge si aucune ne l'est), la **charge réalisée** (somme des temps saisis dans la rubrique « Temps », qui ne fait jamais avancer le projet) et le **reste à faire** ; un élément sans charge prévue, un reste inconnu, un temps d'une autre unité ou une méthode qui ne suit pas la charge sont dits par une phrase, jamais comptés comme un zéro ; une phrase dit aussi quand la part ne se compte pas sur le même prévu que la rubrique « Temps », d'où vient le reste à faire. Vérifié sous Linux seulement (e2e `mandat-l3-3-kpi.spec.ts`) ; **Windows non vérifié**.
 
 **Ce qui est gardé.** Le mode et le jour du Calendrier, l'échelle et le regroupement du Planning, le repli de la section sont gardés tant que l'application reste ouverte et que vous restez dans ce projet (changer de vue puis revenir les retrouve). Changer de projet ou de compte les remet à zéro ; ils ne sont jamais écrits sur le disque ni partagés.
@@ -1800,6 +1802,11 @@ Le bouton **Ce qui me concerne** n’y garde que les éléments qui vous sont at
 projets actifs. Chaque ligne donne la référence, le titre, le projet, la personne et l’échéance ; un clic ouvre la fiche.
 Au-delà de douze lignes, **Voir les N éléments** ouvre la liste complète. L’encart se masque, se déplace ou se remet en place
 par **Personnaliser** comme les autres ; une disposition enregistrée avant son arrivée le reçoit en dernière position.
+
+Sous la liste, **À venir (30 jours)**, replié à l’ouverture, montre les échéances qui suivent la semaine, jusqu’à trente jours ;
+**Toutes mes actions ouvertes** (« Tous les éléments ouverts » en « Tous mes projets ») ouvre la liste de tous les éléments à
+échéance non terminés : en retard, à venir, plus lointains ou sans date. Le panneau **Rappels** dit de quoi est fait son nombre
+(« 3 en retard, 1 jalon… ») : il compte tous vos projets actifs, pas seulement ce qui vous concerne.
 
 Dans **Décisions à prendre**, chaque décision dit son **décideur** et sa **date attendue** ; un projet à étapes y ajoute une ligne
 **fin d’étape à décider** (jalon de l’étape en cours, décideur attendu, date prévue), qui ouvre « Étapes et jalons ». « Ce qui me

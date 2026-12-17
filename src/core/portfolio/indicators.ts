@@ -617,6 +617,6 @@ export function portfolioRules(includeClosed: boolean): string[] {
     includeClosed ? 'Tous les projets sont retenus, y compris clôturés et archivés.' : 'Seuls les projets actifs sont retenus ; les projets clôturés ou archivés sont exclus (filtre pour les inclure).',
     'Chaque indicateur est recalculé à partir des objets du projet source, selon la méthode du projet ; aucune donnée n’est recopiée.',
     '« Non applicable » : la méthode du projet ne permet pas cet indicateur (ce n’est pas une valeur nulle) ; le projet est alors exclu de la synthèse correspondante.',
-    'Avancement, retards, blocages et décisions : mêmes règles que le tableau de bord du projet ; risques : niveaux du registre des risques de la méthode ; budget : totaux du budget du projet.',
+    'Avancement, retards, blocages et décisions : mêmes règles que le tableau de bord du projet (l’avancement ne compte que le travail : actions, livrables, jalons et documents, quand la méthode en déclare) ; risques : niveaux du registre des risques de la méthode ; budget : totaux du budget du projet.',
   ];
 }

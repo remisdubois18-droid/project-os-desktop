@@ -133,6 +133,9 @@ n’enregistre rien.
 
 ## Tenir la réunion
 
+Dans la liste, une réunion **Passée** encore « Planifiée » est marquée **À clore**, avec **Marquer tenue** et **Annuler** :
+rien ne change sans votre clic.
+
 Onglet **Tenue** de la réunion :
 
 - **Participants** : **Nom du participant**, puis **Ajouter le participant** ; la **Présence** (présent, excusé,
@@ -140,6 +143,9 @@ Onglet **Tenue** de la réunion :
 - **Notes** : une zone par point, puis **Enregistrer les notes**. Tant que ce n’est pas fait, « Modifications non
   enregistrées » s’affiche. Cochez **Point incertain** si un point reste à confirmer. Les **Notes générales** ont leur
   propre bouton.
+- **Décision prise en séance** : sous un point qui traite une décision encore à prendre, **Enregistrer la décision prise
+  en séance** ouvre une fenêtre (date préremplie avec le jour de la réunion) ; la décision passe à « Prise », la réunion
+  est notée dans le **Registre des décisions** et le brouillon du compte rendu l’écrit dans « Décisions et actions validées ».
 - **Notes privées** : sous les notes de chaque point et sous les notes générales, une zone à part, **Notes privées
   (restent sur ce poste, jamais dans le compte rendu)**, puis **Enregistrer la note privée**. Une note privée n’entre
   jamais dans le brouillon, la version publiée, un export (compte rendu, données, fichier ou dossier du projet), le
