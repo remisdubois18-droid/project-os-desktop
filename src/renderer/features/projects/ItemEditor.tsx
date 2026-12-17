@@ -22,6 +22,7 @@ import { fieldsDiffer, focusField, issueTargetId, useDirtyGuard } from '../../co
 import { useToast } from '../../components/toast';
 import { describeItemEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { CopyItemView } from './copy';
+import './item-read-only.css';
 import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
 import { ATTENDANCE_LABELS } from '../../components/attendance';
@@ -233,6 +234,7 @@ export function ItemEditor({
   onSaved,
   onOpenItem,
   onShowDecisions,
+  readOnly = null,
 }: {
   target: EditorTarget;
   method: MethodVersionRecord;
@@ -244,6 +246,12 @@ export function ItemEditor({
   onOpenItem?: (id: string) => void;
   /** Ouvre l'historique des décisions (« Étapes et jalons », ou « Fiche projet » pour une clôture) ; absent : décision nommée, sans lien. */
   onShowDecisions?: (closure: boolean) => void;
+  /**
+   * Audit du 2026-12-16, FUN-N28 : phrase dite en tête quand le projet est en lecture (clôturé, archivé, copie rendue) ; la fiche s'ouvre
+   * alors en consultation : champs et gestes d'écriture inactifs, ni « Enregistrer », ni « Supprimer », ni changement de statut.
+   * La partie locale reste l'autorité (elle refuse toute écriture) ; l'écran ne fait plus croire le contraire.
+   */
+  readOnly?: string | null;
 }) {
   const toast = useToast();
   const existing = useQuery(
@@ -492,24 +500,36 @@ export function ItemEditor({
       wide
       footer={
         <>
-          {item && !item.deletedAt && (
+          {item && !item.deletedAt && !readOnly && (
             <Button variant="danger" onClick={() => void remove()} className="footer-left">
               Supprimer
             </Button>
           )}
-          <span className="muted small footer-left" role="status" data-testid="item-save-state">
-            {busy ? 'Enregistrement en cours…' : dirty ? 'Modifications non enregistrées' : target.mode === 'edit' && item ? 'Toutes les modifications sont enregistrées' : ''}
-          </span>
-          <Button onClick={requestClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="item-form" disabled={busy || !currentTitle.trim() || (target.mode === 'edit' && !item)}>
-            {target.mode === 'create' ? 'Créer' : 'Enregistrer'}
-          </Button>
+          {readOnly ? (
+            <Button onClick={onClose}>Fermer</Button>
+          ) : (
+            <>
+              <span className="muted small footer-left" role="status" data-testid="item-save-state">
+                {busy ? 'Enregistrement en cours…' : dirty ? 'Modifications non enregistrées' : target.mode === 'edit' && item ? 'Toutes les modifications sont enregistrées' : ''}
+              </span>
+              <Button onClick={requestClose}>Annuler</Button>
+              <Button variant="primary" type="submit" form="item-form" disabled={busy || !currentTitle.trim() || (target.mode === 'edit' && !item)}>
+                {target.mode === 'create' ? 'Créer' : 'Enregistrer'}
+              </Button>
+            </>
+          )}
         </>
       }
     >
+      {readOnly && (
+        <div className="banner banner-info" role="status" data-testid="item-read-only">
+          <strong>Consultation seule.</strong> {readOnly}
+        </div>
+      )}
       <ErrorBanner error={error} />
       {item && <DeletedItemBanner item={item} project={deletedProject} right={restoreRight} busy={restoring.busyId === item.id} onRestore={() => void restoreHere()} />}
       {restoring.error && <ErrorBanner error={restoring.error} />}
+      <fieldset className="item-read-only-frame" disabled={!!readOnly}>
       <div className="editor">
         <form id="item-form" className="editor-main" onSubmit={save}>
           {/* Aide au bon endroit (UI-05) : risques et lignes budgétaires — probabilité, impact, prévu, engagé,
@@ -607,12 +627,12 @@ export function ItemEditor({
                   <span className="sr-only">Statut actuel : </span>
                   <StateBadge workflow={workflow} state={item.state} />
                 </p>
-                {!item.deletedAt && dirty && (transitions.data?.length ?? 0) > 0 && (
+                {!item.deletedAt && !readOnly && dirty && (transitions.data?.length ?? 0) > 0 && (
                   <p className="muted small" data-testid="transition-dirty-hint">
                     {dirtyTransitionHint(updateRight)}
                   </p>
                 )}
-                {!item.deletedAt && (
+                {!item.deletedAt && !readOnly && (
                   <div className="transitions">
                     {transitions.data?.map((t) => (
                       <div key={t.to} className="transition">
@@ -737,6 +757,7 @@ export function ItemEditor({
           </aside>
         )}
       </div>
+      </fieldset>
     </Modal>
     {fieldsHelpOpen && <FieldsHelpModal type={type} method={method.definition} onClose={() => setFieldsHelpOpen(false)} />}
     {confirmExit && (

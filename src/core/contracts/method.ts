@@ -533,6 +533,12 @@ export const MethodDefinitionSchema = z.strictObject({
    * forme que `ObjectTypeDef.form`. Absente : champs dans l'ordre de `projectFields`. Présentation seulement.
    */
   projectForm: FormLayoutSchema.optional(),
+  /**
+   * Contrôles de cohérence de la fiche projet (audit du 2026-12-16, FUN-N27) : même forme que `ObjectTypeDef.rules`, sur les champs de
+   * `projectFields` (et `title` = nom du projet). Les erreurs refusent la création et l'enregistrement de la fiche ; les alertes sont
+   * montrées sur la fiche. Absents : aucun contrôle.
+   */
+  projectRules: z.array(RuleSchema).optional(),
   objectTypes: z.array(ObjectTypeSchema),
   workflows: z.array(WorkflowSchema),
   phases: z.array(PhaseSchema),

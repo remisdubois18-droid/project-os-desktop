@@ -18,6 +18,8 @@ import { ExpectedMeetings } from './ExpectedMeetings';
 import { readOnlyNote } from '../../../core/domain/project-writable';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { decisionWhy } from './decision-why';
+import { closureRemaining, closureRemainingLines } from '../../../core/domain/closure-remaining';
+import { toIsoDate } from '../../../core/domain/dates';
 
 /**
  * Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun.
@@ -75,13 +77,27 @@ export function closureRequestTarget(o: Pick<ClosureOverview, 'approval' | 'deci
  * Fenêtre « Clôturer le projet » : décision, bilan obligatoire ; `kinds` non vide. `why` (facultatif) : lignes de `closureWhy`, le
  * motif dit sous « Décision » quand « Validé » n'est pas proposé.
  */
-export function ClosureDialog({ project, kinds, onClose, why }: { project: Project; kinds: MilestoneDecisionKind[]; onClose: () => void; why?: readonly string[] }) {
+export function ClosureDialog({
+  project,
+  kinds,
+  onClose,
+  why,
+  remaining,
+}: {
+  project: Project;
+  kinds: MilestoneDecisionKind[];
+  onClose: () => void;
+  why?: readonly string[];
+  /** FUN-N29 : ce qui reste ouvert, lu sur les éléments du projet (`closureLines`). */
+  remaining?: readonly string[];
+}) {
   const toast = useToast();
   return (
     <DecisionDialog
       title="Clôturer le projet"
       kinds={kinds}
       {...(why ? { why } : {})}
+      {...(remaining ? { remaining } : {})}
       commentLabel="Bilan de clôture"
       commentAlwaysRequired
       onClose={onClose}
@@ -92,6 +108,13 @@ export function ClosureDialog({ project, kinds, onClose, why }: { project: Proje
       }}
     />
   );
+}
+
+/** Phrases « encore ouverts » de la fenêtre de clôture (FUN-N29), sur les éléments que la page a lus ; aujourd'hui du poste. */
+export function closureLines(ctx: Pick<ProjectContext, 'method' | 'items'>, today: string = toIsoDate(new Date())): string[] {
+  // Contexte partiel (méthode sans types d'objet lus) : aucun rappel plutôt qu'une fenêtre qui ne s'ouvre pas.
+  const def = ctx.method?.definition;
+  return def && Array.isArray(def.objectTypes) ? closureRemainingLines(closureRemaining(def, ctx.items ?? [], today)) : [];
 }
 
 /** Fenêtre « Rouvrir le projet » : motif obligatoire ; un refus (révision périmée, droit retiré) s'affiche dans la fenêtre. */
@@ -239,7 +262,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       <h3>Décisions de clôture</h3>
       <DecisionHistory decisions={o.decisions} label={() => 'clôture'} follow={follow.summary} anchor={ctx.opening} />
       {follow.dialog}
-      {closing && <ClosureDialog project={project} kinds={kinds} why={closureWhy(o, kinds)} onClose={() => setClosing(false)} />}
+      {closing && <ClosureDialog project={project} kinds={kinds} why={closureWhy(o, kinds)} remaining={closureLines(ctx)} onClose={() => setClosing(false)} />}
       {requesting !== null && expected.data?.open === requesting && requestTarget && (
         <DecisionRequestDialog ctx={ctx} target={requestTarget} views={expected.data.views} roles={expected.data.roles} onClose={() => setRequesting(null)} />
       )}

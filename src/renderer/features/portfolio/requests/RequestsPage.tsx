@@ -29,6 +29,8 @@ import { Rules, useOpenProject } from '../shared';
 import { sectionAnchorOf, useNavigation } from '../../../shell/navigation';
 import '../demand.css';
 import { lazyScreen } from '../../../components/lazy-screen';
+import { requestProjectFields } from '../../../../core/portfolio/request-to-project';
+
 
 type StatusFilter = 'open' | 'all' | RequestStatus;
 const OPEN: ReadonlySet<RequestStatus> = new Set(['new', 'qualifying', 'postponed', 'accepted']);
@@ -37,13 +39,16 @@ const EDITABLE: ReadonlySet<RequestStatus> = new Set(['new', 'qualifying', 'post
 export const scoreLabel = (r: Pick<PortfolioRequest, 'score' | 'rated' | 'total'>): string =>
   r.total === 0 ? 'Sans critère' : r.score === null ? `Incomplet (${r.rated}/${r.total})` : `${Math.round(r.score)} %`;
 
-/** Filtre de la liste : statut, puis recherche sans casse ni accents sur la référence, l'intitulé, le demandeur et la direction. */
+/**
+ * Filtre de la liste : statut, puis recherche sans casse ni accents sur la référence, l'intitulé, le demandeur, la direction, le sponsor,
+ * et (audit du 2026-12-16, FUN-N22) le besoin, le résultat attendu et les contraintes.
+ */
 export function filterRequests(list: readonly PortfolioRequest[], status: StatusFilter, query: string): PortfolioRequest[] {
   const q = searchFold(query.trim());
   return list.filter(
     (r) =>
       (status === 'all' || (status === 'open' ? OPEN.has(r.status) : r.status === status)) &&
-      (!q || searchFold(`${r.ref} ${r.title} ${r.requester} ${r.direction}`).includes(q)),
+      (!q || searchFold(`${r.ref} ${r.title} ${r.requester} ${r.direction} ${r.sponsor} ${r.need} ${r.expectedResult} ${r.constraints}`).includes(q)),
   );
 }
 
@@ -91,7 +96,7 @@ export function RequestsPage() {
             <label htmlFor="demand-search" className="sr-only">
               Rechercher une demande
             </label>
-            <input id="demand-search" type="search" placeholder="Rechercher (référence, intitulé, demandeur, direction)" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input id="demand-search" type="search" placeholder="Rechercher (référence, intitulé, demandeur, besoin…)" value={query} onChange={(e) => setQuery(e.target.value)} />
             <span className="muted small" role="status">
               {plural(shown.length, 'demande affichée', 'demandes affichées')} sur {requests.data.requests.length}
             </span>
@@ -461,6 +466,7 @@ function RequestDialog({ request, criteria, programs, onClose }: { request: Port
             ref: r.ref,
             name: r.title,
             description: [r.need, r.expectedResult && `Résultat attendu : ${r.expectedResult}`].filter(Boolean).join('\n\n'),
+            fields: (projectFields) => requestProjectFields(r, projectFields),
             link: async (inBatch, projectId) => {
               await inBatch('portfolio.convertRequest', { id: r.id, rev: r.rev, projectId });
             },

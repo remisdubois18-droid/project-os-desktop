@@ -5,6 +5,7 @@ import type { FieldDef, MethodDefinition } from '../../../core/contracts/method'
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, initialFieldValues, missingRequired } from '../../../core/domain/fields';
+import { evaluateProjectRules } from '../../../core/domain/rules';
 import { stateCategory } from '../../../core/domain/method-model';
 import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
@@ -230,6 +231,7 @@ export class ProjectService {
       const issues = [...initial.issues, ...computedPatchIssues(method.definition.projectFields, params.fields)];
       const formulas = applyFormulas(method.definition.projectFields, initial.values, params.name);
       issues.push(...missingRequired(method.definition.projectFields, formulas));
+      issues.push(...evaluateProjectRules(method.definition, { name: params.name, fields: formulas }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
       // Fiches de personnes uniques (D-319) : un champ « personne » du projet porte le nom exact d'une fiche.
       const values = settlePersonFields(this.s, method.definition.projectFields, {}, formulas);
@@ -288,6 +290,8 @@ export class ProjectService {
       const issues = [...patched.issues, ...computedPatchIssues(def.projectFields, params.fields)];
       const formulas = applyFormulas(def.projectFields, patched.values, params.name ?? current.name);
       issues.push(...missingRequired(def.projectFields, formulas));
+      // Contrôles de la fiche (FUN-N27) : seulement quand des champs changent, pour qu'un renommage reste possible sur une fiche ancienne.
+      if (params.fields) issues.push(...evaluateProjectRules(def, { name: params.name ?? current.name, fields: formulas }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
       // Fiches de personnes uniques (D-319) : valeurs changées réglées (refus d'un nom voisin, nouvelle fiche inscrite).
       const values = settlePersonFields(this.s, def.projectFields, current.fields, formulas);
