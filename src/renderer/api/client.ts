@@ -2,6 +2,7 @@
 import type { ApiMethod, ApiParams, ApiResult } from '../../core/contracts/api';
 import type { AppEventMap, AppEventName, ProjectOsBridge } from '../../core/contracts/bridge';
 import type { ErrorCode, Issue } from '../../core/contracts/errors';
+import { pathNotChosenOf } from '../../core/contracts/path-access';
 import { translateValidationMessage } from './issue-text';
 import type { Atomic } from './atomic';
 
@@ -188,10 +189,22 @@ export async function callFor<M extends ApiMethod>(_account: AccountPin, method:
   return callOnce(method, args, true);
 }
 
-async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLent: boolean, batch?: string, mayAskVault = true): Promise<ApiResult<M>> {
+/** Rien n'a été lu ni écrit : la personne n'a pas autorisé le chemin (`shell.confirmPath` répondu « Annuler »). */
+export const PATH_DECLINED_MESSAGE = 'Rien n’a été lu ni écrit : cet emplacement n’a pas été autorisé.';
+
+async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLent: boolean, batch?: string, mayAskVault = true, pathAsks = 3): Promise<ApiResult<M>> {
   const trigger = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const r = await bridge().invoke(method, args[0], batch === undefined ? undefined : { batch });
   if (!r.ok) {
+    // Chemin hors de l'espace non choisi dans une fenêtre du système (SEC-N11, D-413) : le processus principal demande à la
+    // personne de l'autoriser (chemin complet montré) ; autorisé, l'appel est rejoué ; au plus un rejeu par chemin de l'appel.
+    const notChosen = pathAsks > 0 && !method.startsWith('shell.') ? pathNotChosenOf(r.error.code, r.error.details) : null;
+    if (notChosen) {
+      const asked = await bridge().invoke('shell.confirmPath', { path: notChosen.path, access: notChosen.access }, batch === undefined ? undefined : { batch });
+      if (!asked.ok) throw new ApiError(asked.error.code, asked.error.message, asked.error.details);
+      if ((asked.data as { confirmed?: unknown }).confirmed !== true) throw new ApiError('FORBIDDEN', PATH_DECLINED_MESSAGE, { reason: 'path_declined' });
+      return callOnce(method, args, mayAskLent, batch, mayAskVault, pathAsks - 1);
+    }
     // Jamais pour les méthodes du coffre elles-mêmes (vault.unlock échouant ne doit pas se relancer).
     if (isVaultLocked(r.error.code, r.error.details) && vaultUnlockHandler && !method.startsWith('vault.')) {
       if (await vaultUnlockHandler()) return callOnce(method, args, true, batch);
