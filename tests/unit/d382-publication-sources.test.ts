@@ -109,7 +109,7 @@ describe('workflow « Sources des logiciels libres »', () => {
     expect(wf).toMatch(/push:\n {4}branches: \[main\]/);
     expect(wf).toContain('workflow_dispatch:');
   });
-  it('droits d’écriture limités au travail de publication ; jamais « dernière version » ; publication complète non refaite', () => {
+  it('droits d’écriture limités au travail de publication ; préversion, jamais « dernière version » ; publication complète non refaite', () => {
     expect(wf).toMatch(/^permissions:\n {2}contents: read$/m);
     expect(wf.match(/contents: write/g)).toHaveLength(1);
     expect(wf).toContain('--latest=false');
@@ -117,7 +117,9 @@ describe('workflow « Sources des logiciels libres »', () => {
     expect(wf).toContain('persist-credentials: false');
     expect(wf).toContain("if: github.ref == 'refs/heads/main'");
     expect(wf).toContain('select(.state == "uploaded")');
-    expect(wf).toContain('gh release edit "$TAG" --draft=false --latest=false');
+    expect(wf).toContain('gh release edit "$TAG" --draft=false --prerelease --latest=false');
+    // Réglage fait à chaque passage, hors de la condition « publication incomplète ».
+    expect(wf).toMatch(/- name: Réglage et contrôle de la publication\n {8}env:/);
   });
   it('mêmes révisions d’actions que les vérifications', () => {
     const verif = readFileSync(resolve('.github/workflows/verifications.yml'), 'utf8');
