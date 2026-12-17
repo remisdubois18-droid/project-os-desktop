@@ -20,7 +20,7 @@ import '@svar-ui/react-gantt/style.css';
 import './gantt-recalc.css';
 import './gantt-plan.css';
 import './gantt-actual.css';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { DEPENDENCY_TYPES, effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
@@ -43,8 +43,13 @@ import { useViewFilter } from '../views/use-shared-filter';
 import { rowDaysOf, type RowDays } from './gantt-row-days';
 import { dropShift, isoOf, stepper } from './gantt-dates';
 import * as M from './gantt-messages';
-import { columnHoldsToday, ganttScalePlan, registerMondayWeek, spanDays } from './gantt-scale';
+import { columnHoldsToday, ganttScaleAvailable, ganttScalePlan, registerMondayWeek, spanDays } from './gantt-scale';
+import { GANTT_DEFAULT, useDisplay, type GanttDisplay } from '../views/view-display-memory';
+import { TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
+import { SCALE_LABELS, SCALE_TOO_FINE } from '../views/timeline-messages';
 import { GanttFold } from './GanttFold';
+import { PlanningSideSlot } from './planning-side-slot';
+import { createPortal } from 'react-dom';
 import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
 import { ganttRights, isReadonly, NO_RIGHTS, readOnlySentence as readOnlyOf, type GanttRights } from './gantt-rights';
 import { createLink, deleteLink, undoChange, updateLink, writeProgress, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
@@ -280,6 +285,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const recalcOpen = useRef<HTMLButtonElement>(null);
   /** F1 (UX-R01) : aide du planning repliée par défaut. */
   const [helpOpen, setHelpOpen] = useState(false);
+  const sideSlot = useContext(PlanningSideSlot);
+  // D-440 : échelle choisie à la main (comme la Frise), gardée pour ce projet le temps de la session, jamais écrite.
+  const [display, setDisplay] = useDisplay<GanttDisplay>('gantt', projectId, view.key, GANTT_DEFAULT);
   const recalcWasOpen = useRef(false);
   // Accessibilité : le focus va au titre du panneau à l'ouverture, et revient au bouton à la fermeture.
   useEffect(() => {
@@ -457,7 +465,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   }, [model, shownRows]);
   // UX-N10 : jours, semaines (au lundi) ou mois selon la durée du planning montré, comme « Automatique » de la Frise.
   const days = spanDays(tasks);
-  const scalePlan = useMemo(() => ganttScalePlan(days), [days]);
+  // D-440 : choix de la personne, « Automatique » si le niveau choisi est trop fin pour la durée montrée.
+  const scaleChoice: TimelineScale = ganttScaleAvailable(display.scale, days) ? display.scale : 'auto';
+  const scalePlan = useMemo(() => ganttScalePlan(days, scaleChoice), [days, scaleChoice]);
   const highlightTime = useCallback(
     (date: Date, unit: string): string => {
       // Seule la ligne du bas (jours, semaines ou mois) marque aujourd'hui ; la ligne du haut de l'échelle reste neutre.
@@ -542,6 +552,29 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const marginOf = (r: GanttRow, s: ScheduledTask | undefined, key: 'totalFloat' | 'freeFloat'): string =>
     r.phase ? '—' : model.cancelled.has(r.id) ? 'hors du calcul (annulé)' : calendar === null ? M.NOT_COMPUTED : s ? M.floatText(s[key]) : 'hors du calcul';
 
+  // D-440 : choix de l'échelle, sous la bascule « Frise | Gantt » (place libre) ; hors de la bascule (essais), au bout des outils.
+  const scaleSelect = (
+    <label className="small gantt-scale-choice" title={M.SCALE_LABEL}>
+      <span className="sr-only">{M.SCALE_LABEL}</span>
+      <select
+        value={scaleChoice}
+        onChange={(e) => {
+          const next = e.target.value as TimelineScale;
+          setDisplay({ ...display, scale: next });
+          say(M.announceScale(SCALE_LABELS[next]));
+        }}
+        data-testid="gantt-scale-select"
+      >
+        {TIMELINE_SCALES.map((sc) => (
+          <option key={sc} value={sc} disabled={!ganttScaleAvailable(sc, days)} title={ganttScaleAvailable(sc, days) ? undefined : SCALE_TOO_FINE}>
+            {SCALE_LABELS[sc]}
+            {ganttScaleAvailable(sc, days) ? '' : M.SCALE_TOO_FINE_SUFFIX}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+
   return (
     <div className="view gantt" data-view={view.key} data-testid="gantt-view" data-filter-frame="" {...filter.frameProps}>
       {/* F1 (UI-R01) : fin du planning, chemin critique, échanges et recalcul sur la ligne du bouton « Filtrer ». */}
@@ -590,9 +623,11 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             <button type="button" className="link-button gantt-help-toggle" aria-expanded={helpOpen} aria-controls={`gantt-help-${view.key}`} onClick={() => setHelpOpen((v) => !v)} data-testid="gantt-help-toggle">
               {M.HELP_TOGGLE}
             </button>
+            {sideSlot === null && scaleSelect}
           </div>
         }
       />
+      {sideSlot !== null && createPortal(scaleSelect, sideSlot)}
       {rights.data && readonly && (
         <p className="muted small" role="note" data-testid="gantt-readonly">
           {readOnlySentence}
