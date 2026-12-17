@@ -282,11 +282,11 @@ describe('rang dans le menu', () => {
     expect(workspaceSections().filter((s) => s.key === 'disques-montes').map((s) => s.label)).toEqual(['Dossiers à autoriser']);
   });
 
-  it('D-348 : dans « Paramètres », groupe « Fichiers », juste après « Dossier des documents » ; jamais dans « Autres rubriques »', () => {
+  it('D-348, S5 : dans « Paramètres », groupe « Avancé », juste après « Dossier des documents » ; jamais dans « Autres rubriques »', () => {
     expect(spaceOfEntry('disques-montes')).toBe('parametres');
     const groups = spaceMenu('parametres', available());
     expect(groups.find((g) => g.key === 'autres')).toBeUndefined();
-    const fichiers = groups.find((g) => g.key === 'fichiers')!;
+    const fichiers = groups.find((g) => g.key === 'avance')!;
     const keys = fichiers.entries.map((e) => e.key);
     expect(keys[keys.indexOf('documents-folder') + 1]).toBe('disques-montes');
     expect(fichiers.entries.find((e) => e.key === 'disques-montes')?.label).toBe('Dossiers à autoriser');

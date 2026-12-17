@@ -4,6 +4,7 @@
  * historique des synchronisations, retrait motivé. L'onglet de projet « Connecteurs » (EC-21) reprend ces éléments
  * pour les connexions d'un projet.
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useId, useState } from 'react';
 import type { ConnectorSummary } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -68,11 +69,12 @@ export function ConnectorsPage() {
       <header className="page-header">
         <div>
           <h1>Connecteurs</h1>
-          <p className="muted">
-            Échangez avec d’autres outils par des fichiers que vous choisissez, sur ce poste ou sur un serveur WebDAV : un tableur d’échange synchronisé dans les
-            deux sens, un agenda exporté. Chaque synchronisation est analysée, puis appliquée après votre confirmation — ou selon une politique que vous
-            définissez, les opérations sensibles restant confirmées.
-          </p>
+          <MoreHelp lead="Échangez avec d’autres outils par des fichiers que vous choisissez.">
+            <p>
+              Sur ce poste ou sur un serveur WebDAV : un tableur d’échange synchronisé dans les deux sens, un agenda exporté. Chaque synchronisation est
+              analysée, puis appliquée après votre confirmation — ou selon une politique que vous définissez, les opérations sensibles restant confirmées.
+            </p>
+          </MoreHelp>
         </div>
         <Button variant="primary" onClick={() => setMode({ kind: 'new' })}>
           Nouvelle connexion
@@ -84,7 +86,8 @@ export function ConnectorsPage() {
       {list.loading && !list.data && <Spinner />}
       <ErrorBanner error={list.error} />
       {list.data && list.data.length === 0 && mode.kind !== 'new' && (
-        <EmptyState title="Aucune connexion" action={<Button onClick={() => setMode({ kind: 'new' })}>Créer une connexion</Button>}>
+        // Audit de simplicité : « Nouvelle connexion », en tête, est le seul bouton de création (plus de doublon ici).
+        <EmptyState title="Aucune connexion">
           Une connexion relie un projet à un fichier : tableur d’échange (CSV ou classeur Excel .xlsx) ou agenda (ICS).
         </EmptyState>
       )}
