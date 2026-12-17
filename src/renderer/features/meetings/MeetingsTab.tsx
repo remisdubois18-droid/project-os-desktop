@@ -595,7 +595,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
                   ctx={ctx}
                   selected={m.item.id === current}
                   onSelect={() => setSelected(m.item.id)}
-                  {...(meetingToClose(m, today) ? { toClose: { writable } } : {})}
+                  {...(writable && meetingToClose(m, today) ? { toClose: { writable } } : {})}
                 />
               ))}
             </ul>

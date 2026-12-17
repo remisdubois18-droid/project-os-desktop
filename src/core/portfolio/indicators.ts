@@ -88,7 +88,7 @@ const byDateThenRef = (a: PortfolioItemRef, b: PortfolioItemRef): number => {
 interface TypeSlot {
   type: ObjectTypeDef;
   states: ReadonlyMap<string, WorkflowStateDef>;
-  /** Type « travail » pour l'avancement : workflow déclaré, hors risques et lignes budgétaires. */
+  /** Type « travail » pour l'avancement (`progressTypeFilter`, D-398) : actions, livrables, jalons et documents quand la méthode en déclare ; sinon workflow déclaré, hors risques et lignes budgétaires. */
   work: boolean;
 }
 
@@ -248,7 +248,7 @@ function milestoneIndicator(
 
 function progressIndicator(prepared: Prepared, buckets: Map<string, { total: number; done: number; cancelled: number }>, def: MethodDefinition): Indicator<PortfolioProgress> {
   const workTypes = prepared.workTypes;
-  if (workTypes.length === 0) return na('Sans objet : la méthode n’a pas d’éléments à suivre (hors risques et lignes budgétaires).');
+  if (workTypes.length === 0) return na('Sans objet : la méthode n’a pas d’éléments qui comptent dans l’avancement.');
   const byType = workTypes
     .map((t) => {
       const b = buckets.get(t.key) ?? { total: 0, done: 0, cancelled: 0 };
@@ -519,7 +519,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
     key: 'progress',
     label: 'Avancement global',
     value: counted ? `${Math.round((done / counted) * 100)} %` : '—',
-    rule: `Éléments terminés sur éléments non annulés, tous projets (${done} sur ${counted}, hors risques et lignes budgétaires) ; même règle que le tableau de bord de chaque projet. Les éditions diffusées des points ne sont pas comptées quand ce ne sont pas des documents prévus par la méthode.`,
+    rule: `Éléments terminés sur éléments non annulés, tous projets (${done} sur ${counted}) : actions, livrables, jalons et documents quand la méthode en déclare, sinon tous les éléments suivis hors risques et lignes budgétaires ; même règle que le tableau de bord de chaque projet. Les éditions diffusées des points ne sont pas comptées quand ce ne sont pas des documents prévus par la méthode.`,
     ...exclusion(notApplicable('progress')),
     projectIds: prog.filter((r) => r.progress.value.counted > 0).map((r) => r.projectId),
   });

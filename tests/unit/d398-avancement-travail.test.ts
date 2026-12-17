@@ -44,7 +44,7 @@ describe('FUN-N23 — avancement limité au travail', () => {
 
   it('phrase au survol : ce qui compte et ce qui n’y entre pas', () => {
     const text = progressScopeText(simpleMethod);
-    expect(text.startsWith('Avancement : actions, documents et mises en production terminés, parmi ceux qui ne sont pas annulés.')).toBe(true);
+    expect(text.startsWith('Avancement : éléments terminés (actions, documents et mises en production), parmi ceux qui ne sont pas annulés.')).toBe(true);
     expect(text).toContain('Les autres éléments (');
     expect(text).toContain('n’y entrent pas.');
   });
