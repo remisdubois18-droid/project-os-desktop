@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test';
 import { existsSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { SqliteDb } from '../../src/backend/db/sqlite';
-import { KEY_FILE, openKeyFile, readKeyFile } from '../../src/backend/workspace/keys';
+import { KEY_COPY_FILE, KEY_FILE, openKeyFile, readKeyFile } from '../../src/backend/workspace/keys';
 import { launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
 
@@ -37,6 +37,7 @@ test('base en clair refusée sur le poste qui connaît l’espace ; ancien espac
   db.rekey(null);
   db.close();
   rmSync(join(dir, KEY_FILE));
+  rmSync(join(dir, KEY_COPY_FILE)); // et sa copie de secours (D-385)
   expect(head(dir)).toBe('SQLite format 3');
 
   // Même poste : la réouverture du démarrage est refusée, la restauration est proposée.
