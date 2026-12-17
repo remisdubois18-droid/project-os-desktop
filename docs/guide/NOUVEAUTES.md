@@ -8,6 +8,12 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Sauvegarde : si une pièce conservée a disparu et que vous n'en avez aucune copie, le refus de sauvegarde la nomme et
+  renvoie à « Fichiers à vérifier », où « Je n'ai aucune copie… » la déclare perdue ; la sauvegarde de tout le reste
+  redevient possible (et se lance aussitôt si une sauvegarde programmée est réglée).
+- Le fichier de clé de l'espace (project-os-key.json) a maintenant une copie de secours dans le même dossier : s'il est
+  abîmé ou effacé, l'espace s'ouvre quand même et le fichier est remis. Si les deux sont perdus, le poste qui garde la clé
+  rouvre l'espace et vous demande de choisir de nouveau un mot de passe.
 - Un texte très long ou un courriel au contenu inhabituel ne fige plus l'application : le remplacement des noms avant
   l'envoi à une IA et la lecture du texte d'un courriel prennent quelques dixièmes de seconde au plus.
 - Le code source des logiciels libres livrés avec Project OS (Java, LibreOffice, FFmpeg, dictionnaires) est publié en

@@ -89,6 +89,74 @@ function ReplaceForm({ file, from, onDone, onCancel }: { file: FileToCheck; from
   );
 }
 
+/**
+ * « Je n'ai aucune copie » (F2, DATA-R01) : la pièce est déclarée perdue, elle n'est plus exigée par la sauvegarde. Si une
+ * sauvegarde programmée est réglée, elle est lancée aussitôt : une sauvegarde de tout le reste en deux gestes.
+ */
+function DeclareLostForm({ file, onDone, onCancel }: { file: FileToCheck; onDone: (remaining: FileToCheck[]) => void; onCancel: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const toast = useToast();
+  const schedule = useQuery(() => call('backup.scheduleGet'), []);
+  const scheduled = schedule.data?.settings != null;
+  const declare = () => {
+    setBusy(true);
+    setError(null);
+    call('backup.declareFileLost', { path: file.path })
+      .then(async (r) => {
+        const blocked = r.remaining.some((f) => f.kind !== 'card' && f.kind !== 'meeting');
+        if (!scheduled || blocked) {
+          toast.success(
+            blocked
+              ? `Pièce déclarée perdue : ${r.declared.title}. D’autres pièces bloquent encore la sauvegarde.`
+              : `Pièce déclarée perdue : ${r.declared.title}. La sauvegarde de l’espace est de nouveau possible (rubrique Sauvegarde).`,
+          );
+          onDone(r.remaining);
+          return;
+        }
+        const before = schedule.data?.lastSuccessAt ?? null;
+        onDone(r.remaining);
+        try {
+          const v = await call('backup.scheduleRunNow');
+          if (v.lastSuccessAt && v.lastSuccessAt !== before && !v.lastError) toast.success(`Pièce déclarée perdue : ${r.declared.title}. Sauvegarde programmée faite${v.lastFileName ? ` : ${v.lastFileName}` : ''}.`);
+          else toast.error(`Pièce déclarée perdue : ${r.declared.title}. La sauvegarde programmée n’a pas pu se faire`, [v.lastError?.message ?? v.statusMessage ?? 'Relancez-la depuis la rubrique Sauvegarde.']);
+        } catch (err) {
+          toast.error(`Pièce déclarée perdue : ${r.declared.title}. La sauvegarde programmée n’a pas pu se faire`, [toApiError(err).message]);
+        }
+      })
+      .catch((err) => {
+        const e = toApiError(err);
+        // Pièce remise à sa place entre-temps, conforme : elle sort de la liste sans être déclarée perdue.
+        if ((e.details as { recovered?: unknown } | undefined)?.recovered) {
+          toast.success(e.message);
+          void call('backup.filesToCheck').then(onDone, () => onDone([]));
+          return;
+        }
+        setError(e);
+        setBusy(false);
+      });
+  };
+  return (
+    <div className="files-to-check-form" role="group" aria-label="Je n’ai aucune copie de cette pièce">
+      <p>
+        Si aucune sauvegarde ni aucune copie ne contient cette pièce, déclarez-la perdue : la sauvegarde de tout le reste de
+        l’espace redevient possible. Rien n’est effacé, la pièce reste citée {file.kind === 'document' ? 'dans l’historique du document' : 'dans l’espace'} mais
+        ne pourra plus être ouverte. Ce choix est inscrit au Journal. Si une sauvegarde plus ancienne la contient encore,
+        remplacez-la plutôt depuis cette sauvegarde.
+      </p>
+      <ErrorBanner error={error} />
+      <div className="input-row">
+        <Button variant="danger" onClick={declare} disabled={busy || schedule.loading}>
+          {scheduled ? 'Déclarer la pièce perdue et sauvegarder le reste' : 'Déclarer la pièce perdue'}
+        </Button>
+        <Button onClick={onCancel} disabled={busy}>
+          Annuler
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /** Événement de la fenêtre émis après « Vérifier les fichiers » : le bandeau relit sa liste. */
 const FILES_CHECKED_EVENT = 'pos:files-checked';
 
@@ -132,7 +200,7 @@ function useFileCheckProgress(onListChanged: () => void): { pending: number; tot
 export function FilesToCheckPanel() {
   const query = useQuery(() => call('backup.filesToCheck'), []);
   const [files, setFiles] = useState<FileToCheck[] | null>(null);
-  const [open, setOpen] = useState<{ path: string; from: 'backup' | 'file' } | null>(null);
+  const [open, setOpen] = useState<{ path: string; from: 'backup' | 'file' | 'lost' } | null>(null);
   const progress = useFileCheckProgress(() => {
     setFiles(null);
     query.reload();
@@ -154,7 +222,7 @@ export function FilesToCheckPanel() {
         intact. Remplacez chaque pièce depuis une sauvegarde, ou par une copie du fichier d’origine : elle n’est acceptée que si
         son empreinte est exactement celle enregistrée.
         {list.some((f) => f.kind !== 'card' && f.kind !== 'meeting')
-          ? ' D’ici là, un document, modèle, enregistrement, fichier importé ou extension signalé ne s’ouvre pas, et la sauvegarde de l’espace est refusée, pour ne jamais enregistrer une pièce abîmée comme bonne.'
+          ? ' D’ici là, un document, modèle, enregistrement, fichier importé ou extension signalé ne s’ouvre pas, et la sauvegarde de l’espace est refusée, pour ne jamais enregistrer une pièce abîmée comme bonne. Sans aucune copie, choisissez « Je n’ai aucune copie » : la sauvegarde de tout le reste redevient possible.'
           : ''}
       </p>
       <ul className="files-to-check-list">
@@ -171,8 +239,23 @@ export function FilesToCheckPanel() {
               <Button onClick={() => setOpen({ path: f.path, from: 'file' })} aria-label={`Remplacer par un fichier : ${f.title}`}>
                 Remplacer par un fichier…
               </Button>
+              {f.declarable && (
+                <Button onClick={() => setOpen({ path: f.path, from: 'lost' })} aria-label={`Je n’ai aucune copie : ${f.title}`}>
+                  Je n’ai aucune copie…
+                </Button>
+              )}
             </div>
-            {open?.path === f.path && (
+            {open?.path === f.path && open.from === 'lost' && (
+              <DeclareLostForm
+                file={f}
+                onDone={(remaining) => {
+                  setOpen(null);
+                  setFiles(remaining);
+                }}
+                onCancel={() => setOpen(null)}
+              />
+            )}
+            {open?.path === f.path && open.from !== 'lost' && (
               <ReplaceForm
                 key={open.from}
                 file={f}
