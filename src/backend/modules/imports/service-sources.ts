@@ -13,7 +13,7 @@ import { ZipReader } from '../../util/zip';
 import { checksumOf, sha256 } from '../../util/hash';
 import { icsTable } from '../../../core/imports/ics';
 import { isMpx, parseMpx, PLANNING_LIMITS } from '../../../core/imports/mpx';
-import { mpxTaskLinks, planImportLinks } from '../../../core/imports/planning-links';
+import { MPX_NO_PREDECESSORS, mpxTaskLinks, planImportLinks, workTimeOf } from '../../../core/imports/planning-links';
 import { type ImportLinksParams, pushDetail, writeImportLinks } from './links';
 import { isMspdi, mspdiResourceTable, mspdiTaskTable, parseMspdi } from '../../../core/imports/mspdi';
 import { readAccess } from './access';
@@ -222,8 +222,12 @@ export abstract class ImportSources extends ImportServiceBase {
       const project = parseMpx(text, limits);
       table = sheet === 'Ressources' ? project.resources.table : project.tasks.table;
       // D-411 : identifiants et prédécesseurs des tâches (champs 90 et 70), à côté de la colonne de texte.
-      const planningLinks = sheet === 'Ressources' ? undefined : mpxTaskLinks(project.tasks);
-      table = { ...table, issues: project.issues, ...(planningLinks ? { planningLinks } : {}) };
+      // Heures et minutes de décalage converties avec les heures par jour et par semaine du fichier (enregistrement 11 ; 8 h et 40 h sinon).
+      const work = workTimeOf(project.hoursPerDay === undefined ? null : project.hoursPerDay * 60, project.hoursPerWeek === undefined ? null : project.hoursPerWeek * 60);
+      const read = sheet === 'Ressources' ? undefined : mpxTaskLinks(project.tasks, work);
+      // Sans colonne de prédécesseurs (champ 70) : bilan « 0 lien » qui le dit, plutôt qu'aucun bilan.
+      const planningLinks = sheet === 'Ressources' ? undefined : (read ?? table.rows.map(() => ({ key: '', predecessors: [] })));
+      table = { ...table, issues: project.issues, ...(planningLinks ? { planningLinks } : {}), ...(sheet !== 'Ressources' && !read ? { planningLinksNote: MPX_NO_PREDECESSORS } : {}) };
       if (table.headers.length === 0) problems.push(project.issues[0]?.message ?? 'Aucune table lisible dans ce fichier MPX.');
     } else {
       const project = parseMspdi(text, limits);
@@ -487,6 +491,7 @@ export abstract class ImportSources extends ImportServiceBase {
   protected linksOf(rows: PlannedRow[], table: CsvTable): ImportLinksParams {
     const plan = planImportLinks(rows, table.planningLinks ?? []);
     const details: string[] = [];
+    if (table.planningLinksNote) pushDetail(details, table.planningLinksNote);
     for (const d of plan.ignored) pushDetail(details, d);
     const over = Math.max(0, plan.candidates.length - IMPORT_MAX_LINKS);
     if (over > 0) pushDetail(details, `Plus de ${fr(IMPORT_MAX_LINKS)} liens dans le fichier : les ${fr(over)} derniers ne sont pas créés.`);

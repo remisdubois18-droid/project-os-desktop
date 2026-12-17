@@ -18,17 +18,20 @@ export function linksSummaryText(l: ImportLinksSummary, done: boolean): string {
   const parts = [created];
   if (l.adjusted > 0) parts[0] += ` (dont ${l.adjusted} avec un décalage arrondi ou non repris)`;
   if (l.existing > 0) parts.push(n(l.existing, 'déjà présent', 'déjà présents'));
-  parts.push(`${n(l.ignored, 'ignoré', 'ignorés')}${l.ignored > 0 ? ' (tâche absente ou non importée, type non géré, dépendance circulaire ou lien déjà présent autrement)' : ''}`);
+  parts.push(`${n(l.ignored, 'ignoré', 'ignorés')}${l.ignored > 0 ? ' (tâche absente ou non importée, type non géré, dépendance circulaire, ou déjà présent avec un autre type ou un autre décalage)' : ''}`);
   return `${parts.join(', ')}.`;
 }
 
 /** Bilan des liens avec le détail repliable des liens écartés ou ajustés. */
 export function ImportLinksSummaryView({ links, done }: { links: ImportLinksSummary; done: boolean }) {
   const [open, setOpen] = useState(false);
+  // Aucun lien compté (MPX sans colonne de prédécesseurs…) : la phrase qui dit pourquoi est montrée telle quelle, pas repliée.
+  const none = links.created + links.existing + links.ignored + links.adjusted === 0;
   return (
     <div className="small" data-testid="imports-links-summary">
       <p>{linksSummaryText(links, done)}</p>
-      {links.details.length > 0 && (
+      {none && links.details.map((d, i) => <p key={i}>{d}</p>)}
+      {!none && links.details.length > 0 && (
         <details open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
           <summary>Voir le détail des liens ignorés ou ajustés</summary>
           <ul>

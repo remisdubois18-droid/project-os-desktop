@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { mppTaskTable, parseMppResult } from '../../src/core/imports/mpp';
 import { mspdiTaskTable, parseMspdi } from '../../src/core/imports/mspdi';
 import { parseMpx } from '../../src/core/imports/mpx';
-import { lagDaysOf, mppLagDays, mpxTaskLinks, parsePredecessorList, planImportLinks, type PlanningTaskLinks } from '../../src/core/imports/planning-links';
+import { lagDaysOf, mppLagDays, MPX_NO_PREDECESSORS, mpxTaskLinks, parsePredecessorList, planImportLinks, workTimeOf, type PlanningTaskLinks } from '../../src/core/imports/planning-links';
 
 const FIXTURES = join(__dirname, '..', 'fixtures');
 
@@ -54,6 +54,20 @@ describe('liste de prédécesseurs de Microsoft Project (MPX, champ 70)', () => 
     expect(mppLagDays(2.5, 'ed')).toBeNull();
     expect(mppLagDays(10, '%')).toBeNull();
   });
+  it('relecture : heures et minutes converties avec la durée du jour du fichier (journées de 7 h)', () => {
+    const seven = workTimeOf(420, 35 * 60);
+    expect(seven).toEqual({ minutesPerDay: 420, daysPerWeek: 5 });
+    expect(lagDaysOf(14, 'h', seven)).toBe(2);
+    expect(lagDaysOf(840, 'min', seven)).toBe(2);
+    expect(lagDaysOf(2, 'd', seven)).toBe(2);
+    expect(lagDaysOf(1, 'w', workTimeOf(420, 28 * 60))).toBe(4);
+    expect(mppLagDays(7, 'h', seven)).toBe(1);
+    expect(parsePredecessorList('2FS+21h', seven)[0]).toMatchObject({ lagDays: 3 });
+    // Valeurs absentes ou hors bornes : 8 h et 5 jours.
+    expect(workTimeOf(null)).toEqual({ minutesPerDay: 480, daysPerWeek: 5 });
+    expect(workTimeOf(0, 100)).toEqual({ minutesPerDay: 480, daysPerWeek: 5 });
+    expect(workTimeOf(2000)).toEqual({ minutesPerDay: 480, daysPerWeek: 5 });
+  });
 });
 
 describe('liens joints à la table des tâches', () => {
@@ -67,6 +81,19 @@ describe('liens joints à la table des tâches', () => {
     ]);
     // La colonne de texte reste celle d'avant.
     expect(t.rows[2]!.cells[t.headers.indexOf('Prédécesseurs')]).toBe('2SS;5FF');
+  });
+  it('XML de projet : décalage compté en jours du projet (MinutesPerDay = 420 : 21 000 dixièmes de minute = 5 jours)', () => {
+    const xml = (minutes: string) =>
+      `<Project xmlns="http://schemas.microsoft.com/project">${minutes}<Tasks>` +
+      '<Task><UID>1</UID><ID>1</ID><Name>A</Name></Task>' +
+      '<Task><UID>2</UID><ID>2</ID><Name>B</Name><PredecessorLink><PredecessorUID>1</PredecessorUID><Type>1</Type><LinkLag>21000</LinkLag><LagFormat>7</LagFormat></PredecessorLink></Task></Tasks></Project>';
+    const seven = parseMspdi(xml('<MinutesPerDay>420</MinutesPerDay>'));
+    expect(seven.minutesPerDay).toBe(420);
+    expect(seven.tasks[1]!.predecessors[0]!.lagDays).toBe(5);
+    expect(mspdiTaskTable(seven).planningLinks![1]!.predecessors[0]).toMatchObject({ lagDays: 5, raw: '1FS+5j' });
+    // Sans MinutesPerDay (ou valeur illisible) : jours de 8 h, comme avant.
+    expect(parseMspdi(xml('')).tasks[1]!.predecessors[0]!.lagDays).toBe(4.38);
+    expect(parseMspdi(xml('<MinutesPerDay>abc</MinutesPerDay>')).tasks[1]!.predecessors[0]!.lagDays).toBe(4.38);
   });
   it('XML de projet : décalage en pourcentage non lu et type hors de 0 à 3 marqués', () => {
     const xml =
@@ -89,8 +116,19 @@ describe('liens joints à la table des tâches', () => {
       { key: '3', predecessors: [{ key: '2', type: 'fs', lagDays: 0, raw: '2' }, { key: '9', type: 'fs', lagDays: 0, raw: '9' }] },
     ]);
     expect(mpxTaskLinks(parseMpx(mpx('90,1', ['70,1,Cadrer'])).tasks)).toBeUndefined();
+    expect(MPX_NO_PREDECESSORS).toContain('ne contient pas de colonne de prédécesseurs');
     // Sans « N° » : aucune tâche citable.
     expect(mpxTaskLinks(parseMpx(mpx('1,70', ['70,Cadrer,', '70,Concevoir,1'])).tasks)![1]).toEqual({ key: '', predecessors: [{ key: '1', type: 'fs', lagDays: 0, raw: '1' }] });
+  });
+  it('MPX : heures par jour et par semaine lues de l’enregistrement 11 (réglages par défaut du projet)', () => {
+    const head = ['MPX,Microsoft Project for Windows,4.0,ANSI', '11,1,0,2,7,35,0,0,0,0', '12,1,0,8:00,/,:,am,pm,0,0', '61,90,1,70'];
+    const p = parseMpx([...head, '70,1,Cadrer,', '70,2,Concevoir,1FS+14h'].join('\r\n'));
+    expect([p.hoursPerDay, p.hoursPerWeek]).toEqual([7, 35]);
+    const work = workTimeOf(p.hoursPerDay! * 60, p.hoursPerWeek! * 60);
+    expect(mpxTaskLinks(p.tasks, work)![1]!.predecessors[0]).toMatchObject({ lagDays: 2 });
+    // Valeur décimale française, ou absente : 8 h par défaut chez l'appelant.
+    expect(parseMpx(['MPX;Microsoft Project;4.0;ANSI', '11;1;0;2;7,5;37,5'].join('\r\n')).hoursPerDay).toBe(7.5);
+    expect(parseMpx(['MPX,Microsoft Project for Windows,4.0,ANSI', '11,1,0,2,,'].join('\r\n')).hoursPerDay).toBeUndefined();
   });
   it('.mpp : type et décalage du lecteur, converti en jours de travail (écoulé : non lu)', () => {
     const r = parseMppResult(JSON.parse(readFileSync(join(FIXTURES, 'imports', 'mpp', 'resultat-synthetique.json'), 'utf8')));
@@ -150,5 +188,15 @@ describe('liens à créer entre les lignes gardées', () => {
       [0, 'Ligne 5, lien « 1 » : décalage non repris (pourcentage, temps écoulé ou unité inconnue) ; lien créé sans décalage.'],
     ]);
     expect(plan.ignored).toEqual([]);
+  });
+
+  it('phrases du détail bornées à 500 caractères (identifiant très long)', () => {
+    const long = 'x'.repeat(900);
+    const plan = planImportLinks(rows(['create', 'create']), [
+      { key: '1', predecessors: [] },
+      { key: '2', predecessors: [{ key: '1', type: 'fs', lagDays: 0.5, raw: long }, { key: long, type: 'fs', lagDays: 0, raw: long }] },
+    ]);
+    expect(plan.candidates[0]!.adjusted).toHaveLength(500);
+    expect(plan.ignored[0]).toHaveLength(500);
   });
 });
