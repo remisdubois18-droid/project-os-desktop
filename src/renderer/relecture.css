@@ -85,3 +85,8 @@ html .finance-kpi h2 { font-size: 0.78rem; letter-spacing: 0.03em; text-transfor
 html .finance-kpi-value { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
 /* Liste des sondages : éléments de liste du nouveau design. */
 html .surveys-item { border-radius: var(--radius-btn); border-color: var(--card-border); padding: 10px 12px; }
+
+/* ---------- D-376 : le Kanban et le planning prennent toute la largeur de l'écran (plus de colonne coupée à droite d'un
+   vide) ; la carte qui a le focus (clic hors du titre, ou clavier) est entourée, prête pour Alt + flèches. ---------- */
+html .page:has(.kanban), html .page:has(.timeline-scroll), html .page:has(.gantt-plan-bar) { max-width: none; }
+html .kanban-card:has(.kanban-card-open:focus) { outline: 2px solid var(--focus); outline-offset: 2px; }
