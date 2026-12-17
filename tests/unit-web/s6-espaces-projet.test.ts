@@ -195,6 +195,10 @@ describe('S6 — rendu du menu et reprise de la rubrique d’un espace', () => {
     expect(html).not.toContain('data-tab="tab:raid"');
     expect(html.match(/data-espace=/g)).toHaveLength(8);
     expect(html.match(/class="project-space-tabs"/g)).toHaveLength(1);
+    // Espace à plusieurs rubriques : déplié ou replié, dit au lecteur d'écran ; la sous-liste est nommée par l'espace ouvert.
+    expect(html).toMatch(/aria-expanded="true" aria-controls="project-space-planning"[^>]*data-espace="planning"|data-espace="planning"[^>]*aria-expanded="true"/);
+    expect(html).toContain('id="project-space-planning"');
+    expect(html).toMatch(/aria-expanded="false"[^>]*data-espace="taches"|data-espace="taches"[^>]*aria-expanded="false"/);
   });
 
   it('espace d’une seule rubrique : le bouton de l’espace ouvre la rubrique, sans sous-liste', () => {
