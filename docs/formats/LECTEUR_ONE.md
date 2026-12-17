@@ -62,4 +62,4 @@ octet pour octet, donc même code d'erreur) ; le natif patché rend les mêmes r
 Reproduire : `node scripts/one/prepare-wasm.mjs --rustc <rustc 1.90.0>` (seul accès réseau, archive épinglée dans
 `scripts/one/wasm-toolchain.json`), puis `node scripts/one/build.mjs --target wasm --cargo … --rustc …` (hors ligne) vers
 `build/one/win32-x64` ; `npx vitest run tests/unit/one-wasm-component.test.ts tests/unit/one-wasm-parity.test.ts`.
-Mesures et limites de cette tranche : `docs/chantiers/ONE-W3B-WASM.md`.
+Mesures et limites de cette tranche : `git show 36ebb85d1:docs/chantiers/ONE-W3B-WASM.md`.

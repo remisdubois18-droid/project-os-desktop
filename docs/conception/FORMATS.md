@@ -1,6 +1,6 @@
 # Formats des suites bureautiques — matrice format × opération × fidélité et plan (R-02)
 
-Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28 et le 2026-12-07 (tranche Doc-E du mandat D-288 : §2 et §3). Sources : `docs/coordination/reponses/REP-20260927-2150-R-02.md`
+Tenu par la coordination. Créé le 2026-09-27, mis à jour le 2026-09-28 et le 2026-12-07 (tranche Doc-E du mandat D-288 : §2 et §3). Sources : `git show 36ebb85d1:docs/coordination/reponses/REP-20260927-2150-R-02.md`
 (décision), `REP-20260927-2203-R-02.md` (précision des opérations), `REP-20260928-0615-R-20.md` (inventaire confirmé).
 
 ## 1. Besoin confirmé par le propriétaire
@@ -98,7 +98,7 @@ conservées : ADR-L3-1 option (a), choix réversible de la coordination) ; **exp
 « Export des vues », `documents.exportView`) en `.xlsx`, `.ods` et `.csv` : **couvert F2** (valeurs en texte, aucune
 formule). Réserves de la revue du moment C à lever par la relance 1 de L : caractères interdits en XML 1.0 (export
 ODS, génération ODF et Word) et écriture des archives (fichier temporaire voisin supprimé) : voir
-`docs/chantiers/controle/revues/2026-09-29-moment-C-mission3-L.md`.
+`git show 36ebb85d1:docs/chantiers/controle/revues/2026-09-29-moment-C-mission3-L.md`.
 
 ### 3.1 Traitement de texte
 

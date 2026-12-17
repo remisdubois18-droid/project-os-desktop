@@ -40,7 +40,7 @@ Ce phasage est une proposition, pas une date ni un engagement de version. Les d�
 ## Feuille de route révisée (2026-09-27, après les décisions du propriétaire)
 
 Proposition de la coordination, **à valider (R-30)** ; sans date ni engagement de version. Elle distingue le besoin
-confirmé (décisions `docs/coordination/REGISTRE_DECISIONS.md`) de l'implémentation future. Aucun des lots ci-dessous
+confirmé (décisions `git show 36ebb85d1:docs/coordination/REGISTRE_DECISIONS.md`) de l'implémentation future. Aucun des lots ci-dessous
 n'est commencé au 2026-09-27, sauf mention.
 
 ### Jalon de sortie revu (R-01)
@@ -70,11 +70,11 @@ n'est commencé au 2026-09-27, sauf mention.
 | Lot | Besoin confirmé | Implémentation future (conception) | Précondition | Relance |
 |---|---|---|---|---|
 | Écarts de décisions, indépendants | R-06, R-11, R-12, R-14, R-15 | EC-35 restaurer comme copie ; EC-36 capacité appliquée indiquée ; EC-37 modèles de workflow ; EC-38 date suggérée ; EC-39 packs à grain fin | aucune | coordination |
-| Collaboration | R-01, R-03 | `docs/conception/COLLABORATION.md`, lots C1 à C5 | C1 sans attendre R-21 | chantier à lancer |
+| Collaboration | R-01, R-03 | `git show 36ebb85d1:docs/conception/COLLABORATION.md`, lots C1 à C5 | C1 sans attendre R-21 | chantier à lancer |
 | Hébergements | R-03, R-22 | lots C6, C7 (hébergement local ou cloud et exploitant au choix de l'équipe ; aucun fournisseur imposé) | C3 | chantier à lancer |
 | Formats | R-02 | `docs/conception/FORMATS.md`, lots FMT-0 à FMT-6 | FMT-0 ; R-20 pour l'ordre | chantier à lancer |
-| Fournisseurs | R-04, R-18, R-19 | `docs/conception/FOURNISSEURS.md`, lots P1 à P5 | P1 ; R-23, R-26, R-27 | chantier à lancer |
-| Extensions exécutables | R-17 | `docs/conception/EXTENSIONS_CODE.md`, lots X1 à X4 | X1 ; R-29 pour X3 | chantier à lancer |
+| Fournisseurs | R-04, R-18, R-19 | `git show 36ebb85d1:docs/conception/FOURNISSEURS.md`, lots P1 à P5 | P1 ; R-23, R-26, R-27 | chantier à lancer |
+| Extensions exécutables | R-17 | `git show 36ebb85d1:docs/conception/EXTENSIONS_CODE.md`, lots X1 à X4 | X1 ; R-29 pour X3 | chantier à lancer |
 | Droits dans les modules existants | R-03 | contrôle des droits dans chaque module (documents, réunions, risques, budget, portefeuille, connecteurs, extensions) | Collaboration C2 | chantiers par module |
 | Diffusion | R-05, R-09, R-24, R-25 | texte juridique validé, nom définitif, signature, recette finale | choix du propriétaire (nom, signature) ; validation juridique | propriétaire, coordination |
 
@@ -121,7 +121,7 @@ traités avant le lancement (`chantiers/controle/revue-2026-09-28-moment-A-KLMN.
 
 Ces lignes sont une **organisation proposée par la coordination** (choix techniques réversibles, sans validation
 supplémentaire du propriétaire). Elles deviennent effectives après le contrôle des chevauchements et la revue
-indépendante du moment A ; le registre des responsabilités et `docs/chantiers/README.md` en font foi. Les lots
+indépendante du moment A ; le registre des responsabilités et `git show 36ebb85d1:docs/chantiers/README.md` en font foi. Les lots
 Hébergements (C6, C7), audio et transcription (P3, P4) et packs à grain fin (EC-39) suivent.
 
 ## État des lots au 2026-09-30 (soir, assemblage `c893e7b`)
