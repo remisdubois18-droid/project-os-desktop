@@ -117,6 +117,8 @@ const PERMUTED_GAP = /^[ \u00A0\u202F,'’-]{1,3}$/u;
 const SP = String.raw`   `;
 /** Courriel : lettres accentuées comprises (« hélène@mairie-exempleville.example ») ; commencé en tête d'un mot seulement (SEC-N19 : sinon une longue suite de lettres sans « @ » était relue depuis chaque lettre). */
 const EMAIL = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
+/** Même motif, essayé seulement juste à la fin d'un courriel déjà trouvé (« a@b.fr_marie@x.fr » : deux courriels collés). */
+const EMAIL_AT = new RegExp(EMAIL.source.replace(/^\(\?<!\[[^\]]*\]\)/u, ''), 'uy');
 const DATE = /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g;
 /**
  * Téléphones : dix chiffres français quel que soit le groupement (« 06 12 34 56 78 », « 0612 345 678 »), numéro spécial
@@ -608,9 +610,34 @@ function personHits(text: string, people: KnownData['people'], discoveredFrom = 
   return hits;
 }
 
+/**
+ * Courriels d'un texte, comme une recherche de proche en proche : juste après un courriel, la suite est essayée telle
+ * quelle (sans exiger une tête de mot) ; ailleurs, un courriel ne commence qu'en tête de mot (SEC-N19). Dans un même mot,
+ * un courriel qui commence plus loin commencerait aussi au début : le résultat est celui d'une recherche à chaque signe.
+ */
+function emailMatches(text: string): RegExpExecArray[] {
+  const out: RegExpExecArray[] = [];
+  const any = new RegExp(EMAIL.source, 'gu');
+  for (let from = 0; from <= text.length; ) {
+    let m: RegExpExecArray | null = null;
+    if (from > 0) {
+      EMAIL_AT.lastIndex = from;
+      m = EMAIL_AT.exec(text);
+    }
+    if (!m) {
+      any.lastIndex = from;
+      m = any.exec(text);
+    }
+    if (!m) break;
+    out.push(m);
+    from = m.index + m[0].length;
+  }
+  return out;
+}
+
 function patternHits(text: string, known: KnownData): Hit[] {
   const hits: Hit[] = [];
-  for (const m of text.matchAll(EMAIL)) hits.push({ start: m.index, end: m.index + m[0].length, kind: 'email', key: m[0].toLowerCase() });
+  for (const m of emailMatches(text)) hits.push({ start: m.index, end: m.index + m[0].length, kind: 'email', key: m[0].toLowerCase() });
   for (const m of text.matchAll(PHONE)) {
     if (isWordChar(text[m.index - 1]) || isWordChar(text[m.index + m[0].length])) continue;
     if (m[0].replace(/\D/g, '').length < PHONE_MIN_DIGITS) continue;
