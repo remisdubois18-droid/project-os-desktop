@@ -5,6 +5,10 @@
  * (`tests/fixtures/formats/fake-office.ts`), qui rend un PDF de deux pages. Prouvé : le chemin du produit jusqu'à
  * l'écran (choix d'Office, copie privée, PDF contrôlé, rendu des diapositives). Non prouvé : PowerPoint réel (recette
  * Windows du propriétaire).
+ *
+ * D-376 : sur l'application installée (`PROJECT_OS_E2E_EXECUTABLE`), `PROJECT_OS_CONVERTER` est ignoré (SEC-A-2) et le
+ * faux Office ne peut pas être imposé. Si le poste a PowerPoint, c'est lui qui rend la présentation : le parcours est
+ * joué jusqu'à l'écran, sans le journal du faux Office ni son nombre de pages. Sans Office, il ne peut pas l'être.
  */
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -14,10 +18,13 @@ import { writeFakeOffice } from '../fixtures/formats/fake-office';
 import { writePptx } from '../fixtures/formats/pptx-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { isoToday, launch, sandbox, shot } from './app';
+import { officeDuPoste } from './helpers/office-poste';
 import { ongletProjet } from './helpers/onglets-projet';
 
 test('séance : .pptx joint rendu en diapositives par PowerPoint du poste, sans LibreOffice', async () => {
   test.setTimeout(180_000);
+  const installee = !!process.env.PROJECT_OS_E2E_EXECUTABLE;
+  test.skip(installee && !officeDuPoste(), 'application installée sur un poste sans Word, Excel ni PowerPoint : PROJECT_OS_CONVERTER y est ignoré (SEC-A-2), aucun Office ne peut rendre la présentation ; parcours joué sur les sources');
   const dir = mkdtempSync(join(tmpdir(), 'd341-office-e2e-'));
   const pdf = join(dir, 'office.pdf');
   writeFileSync(pdf, makePdf(2));
@@ -58,9 +65,14 @@ test('séance : .pptx joint rendu en diapositives par PowerPoint du poste, sans 
     const slides = r1.locator('[data-slides]');
     await slides.locator('[data-slides-open]').click();
     await expect(slides.locator('[data-slide-current]')).toBeVisible({ timeout: 60_000 });
-    await expect(slides.locator('[data-slide-number]')).toHaveText('Diapositive 1 sur 2');
+    // PowerPoint réel (application installée) : le nombre de diapositives est celui de la présentation, pas celui du faux PDF.
+    await expect(slides.locator('[data-slide-number]')).toHaveText(installee ? /^Diapositive 1 sur \d+$/ : 'Diapositive 1 sur 2');
     expect((await slides.locator('[data-slide-current]').getAttribute('src'))!.startsWith('data:image/jpeg;base64,')).toBe(true);
     await shot(page, 'd341-diapositives-par-office');
+    if (installee) {
+      await app.close();
+      return;
+    }
     const calls = readFileSync(join(dir, 'journal.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l) as Record<string, unknown>);
     expect(calls.some((c) => c.mode === 'convert' && c.family === 'presentation' && c.format === '32' && c.inputExists === true)).toBe(true);
     await app.close();
