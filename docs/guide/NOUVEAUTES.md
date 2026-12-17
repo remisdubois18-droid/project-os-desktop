@@ -8,6 +8,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Un seul bouton bleu par page, et c'est l'action de la page : dans un projet, le bouton « + Action » ne s'affiche
+  plus sur les rubriques où il n'a rien à faire (Fiche projet, Historique, Schémas, Imports…) ni à côté du bouton de la
+  page (Budget, Réunions, Documents…). Un filtre choisi (« Actifs », « Ce qui me concerne ») est marqué en bleu clair.
 - Kanban : une colonne de centaines de cartes s'affiche plus vite et prend moins de mémoire ; les cartes éloignées
   sont dessinées quand on s'en approche.
 - Portefeuille plus rapide sur un gros espace : rouvrir la synthèse, la charge partagée ou chercher une tâche à relier
