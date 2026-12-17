@@ -103,7 +103,8 @@ export function mppTaskTable(r: MppResult, limits: Readonly<PlanningLimits> = PL
     });
     return { ...row, cells: [...row.cells, list(t.predecessors.map((l) => l.type), 'types de liens'), list(t.predecessors.map((l) => mppLag(l.lag, l.lagUnit)), 'décalages de liens')] };
   });
-  // D-411 : décalage du lien converti en jours de travail (unités écoulées, années et pourcentages : non lus).
+  // D-411 : décalage du lien converti en jours de travail (unités écoulées, années et pourcentages : non lus). Le lecteur ne fournit pas la
+  // durée du jour du projet : heures et minutes comptées en jours de 8 h (limite écrite dans D-411).
   const planningLinks = base.planningLinks?.map((links, i) => {
     const t = r.tasks[i]!;
     return { ...links, predecessors: links.predecessors.map((l, k) => {

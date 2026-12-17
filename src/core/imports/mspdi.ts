@@ -14,7 +14,7 @@
 import { elements, firstElement, innerText, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, XmlError, type XmlElement } from '../documents/xml';
 import { plural } from '../domain/text';
 import type { CsvIssue, CsvTable } from './csv';
-import { dependencyTypeOf, type PlanningTaskLinks } from './planning-links';
+import { DEFAULT_WORK_TIME, dependencyTypeOf, validMinutesPerDay, type PlanningTaskLinks } from './planning-links';
 import { clipValue, joinBounded, PLANNING_LIMITS, quoteShort, valueCutMessage, type PlanningLimits } from './mpx';
 
 export interface MspdiTask {
@@ -34,7 +34,7 @@ export interface MspdiTask {
   percentComplete: number | null;
   notes: string;
   /**
-   * UID des prédécesseurs, avec le type de lien (`FS`, `SS`, `FF`, `SF`) ; D-337 : `lagDays`, décalage en jours de travail (8 h) quand le fichier en
+   * UID des prédécesseurs, avec le type de lien (`FS`, `SS`, `FF`, `SF`) ; D-337 : `lagDays`, décalage en jours de travail (du projet, `minutesPerDay`) quand le fichier en
    * donne un non nul (`LinkLag` en dixièmes de minute ; un décalage en pourcentage ou en temps écoulé n'est pas lu, voir `lagOf`).
    * D-411 : `lagUnread` marque un tel décalage non lu (compté à l'import des liens) ; `typeUnknown` garde un code `Type` hors de 0 à 3
    * (la colonne de texte l'écrit « FS », comme avant ; l'import des liens l'écarte et le compte).
@@ -66,6 +66,8 @@ export interface MspdiProject {
   issues: CsvIssue[];
   /** Coupures faites par les bornes (`PlanningLimits`, revue MC14-R-1) ; vide si tout a été lu. */
   cut: string[];
+  /** D-411 (relecture) : minutes de travail par jour (`MinutesPerDay` de l'élément `Project`) ; absent ou illisible : 480 (8 h). */
+  minutesPerDay?: number;
 }
 
 const LINK_TYPES = ['FF', 'FS', 'SF', 'SS']; // valeurs 0 à 3 du format
@@ -92,17 +94,19 @@ const dateOf = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : n
 const numOf = (v: string) => (v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
 /**
- * Décalage d'un lien en jours de travail de 8 h (D-337) : `LinkLag` en dixièmes de minute ; absent, nul, illisible, en pourcentage (`LagFormat` 19, 20)
- * ou en temps écoulé (4, 6, 8, 10, 12 : compté en heures du calendrier civil, pas en heures de travail) : rien (limite écrite).
+ * Décalage d'un lien en jours de travail (D-337) : `LinkLag` en dixièmes de minute, divisé par la durée du jour du projet (D-411, relecture :
+ * `MinutesPerDay` de l'élément `Project`, 480 minutes par défaut ; un projet en journées de 7 h compte 4 200 dixièmes par jour) ; absent, nul,
+ * illisible, en pourcentage (`LagFormat` 19, 20) ou en temps écoulé (4, 6, 8, 10, 12 : compté en heures du calendrier civil, pas en heures de
+ * travail) : rien (limite écrite).
  */
 const UNREAD_LAG_FORMATS = new Set(['4', '6', '8', '10', '12', '19', '20']);
-function lagOf(l: XmlElement): { lagDays?: number; lagUnread?: true } {
+function lagOf(l: XmlElement, minutesPerDay: number): { lagDays?: number; lagUnread?: true } {
   const raw = numOf(text(l, 'LinkLag'));
   const format = text(l, 'LagFormat');
   if (raw === null || raw === 0) return {};
   if (UNREAD_LAG_FORMATS.has(format)) return { lagUnread: true };
-  // 4 800 dixièmes de minute = 8 h = 1 jour de travail ; arrondi au centième de jour.
-  return { lagDays: Math.round((raw / 4800) * 100) / 100 };
+  // Dixièmes de minute → jours de travail du projet (4 800 pour un jour de 8 h) ; arrondi au centième de jour.
+  return { lagDays: Math.round((raw / (minutesPerDay * 10)) * 100) / 100 };
 }
 
 /** Dates de la référence n° 0 d'une tâche (D-337) : élément `Baseline` dont `Number` vaut 0 (ou est absent). */
@@ -147,6 +151,8 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
   // Un message par champ du projet (MC17-R-3).
   out.name = textC(root, 'Name', 'Projet');
   out.title = textC(root, 'Title', 'Projet');
+  const minutesPerDay = validMinutesPerDay(numOf(text(root, 'MinutesPerDay')));
+  if (minutesPerDay !== null) out.minutesPerDay = minutesPerDay;
   const resources = elements(firstElement(root, 'Resources') ?? root, 'Resource');
   for (const r of resources) {
     if (text(r, 'IsNull') === '1') continue;
@@ -198,7 +204,7 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
         .map((l) => {
           const code = text(l, 'Type') || '1';
           const type = LINK_TYPES[Number(code)];
-          return { uid: text(l, 'PredecessorUID'), type: type ?? 'FS', ...(type ? {} : { typeUnknown: code.slice(0, 20) }), ...lagOf(l) };
+          return { uid: text(l, 'PredecessorUID'), type: type ?? 'FS', ...(type ? {} : { typeUnknown: code.slice(0, 20) }), ...lagOf(l, out.minutesPerDay ?? DEFAULT_WORK_TIME.minutesPerDay) };
         })
         .filter((l) => l.uid),
       resourceNames: [...(assigned.get(uid) ?? [])],

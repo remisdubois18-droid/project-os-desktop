@@ -5,8 +5,8 @@
  * par ligne, l'identifiant de la tâche (`key`) et ses prédécesseurs (`PlanningTaskLinks`), à côté de la colonne de texte
  * « Prédécesseurs » qui reste lisible et associable comme avant. Ce module :
  * - lit la liste de prédécesseurs écrite par Microsoft Project (MPX, champ 70 : « 2 », « 3FS+2d », « 4DD+1j;5 ») ;
- * - convertit un décalage en jours de travail (8 h par jour, 5 jours par semaine, 20 jours par mois, comme les réglages
- *   par défaut de Microsoft Project) ;
+ * - convertit un décalage en jours de travail avec la durée du jour du fichier (`PlanningWorkTime` ; à défaut 8 h par jour,
+ *   5 jours par semaine, comme les réglages par défaut de Microsoft Project ; 20 jours par mois) ;
  * - prépare les liens à créer entre les lignes gardées de l'import (`planImportLinks`) : un lien « B dépend de A » de type
  *   FS, SS, FF ou SF, avec un décalage entier de −365 à 365 jours (ce que le planning de Project OS gère, `link-timing.ts`).
  *
@@ -56,30 +56,59 @@ export function dependencyTypeOf(code: string): DependencyType | null {
   return TYPE_CODES[code.trim().toUpperCase()] ?? null;
 }
 
-/** Jours de travail par unité de décalage (8 h par jour, 5 jours par semaine, 20 jours par mois) ; absentes : non lues. */
-const UNIT_DAYS: ReadonlyArray<[RegExp, number]> = [
-  [/^(m|mn|min|mins|minute|minutes)$/, 1 / 480],
-  [/^(h|hr|hrs|hour|hours|heure|heures)$/, 1 / 8],
-  [/^(d|dy|day|days|j|jr|jour|jours)$/, 1],
-  [/^(w|wk|wks|week|weeks|s|sem|semaine|semaines)$/, 5],
-  [/^(mo|mon|mons|month|months|ms|mois)$/, 20],
-];
-
 /**
- * Décalage en jours de travail d'une valeur et d'une unité de Microsoft Project ; sans unité : jours. `null` : unité non lue
- * (temps écoulé « ed », « jé », pourcentage « % », année, unité inconnue).
+ * Durée de travail du projet lue du fichier (D-411, relecture) : minutes par jour (`MinutesPerDay` du XML de projet, heures par jour de
+ * l'enregistrement 11 d'un MPX) et jours par semaine. Absente ou hors bornes : 480 minutes (8 h) et 5 jours, réglages par défaut de
+ * Microsoft Project.
  */
-export function lagDaysOf(value: number, unit: string): number | null {
-  if (!Number.isFinite(value)) return null;
-  const u = unit.trim().toLowerCase().replace(/\.$/, '');
-  if (u === '') return value;
-  for (const [re, days] of UNIT_DAYS) if (re.test(u)) return value * days;
+export interface PlanningWorkTime {
+  minutesPerDay: number;
+  daysPerWeek: number;
+}
+
+export const DEFAULT_WORK_TIME: Readonly<PlanningWorkTime> = { minutesPerDay: 480, daysPerWeek: 5 };
+
+/** Minutes par jour acceptées : plus de 0 et au plus 24 h ; sinon `null` (le défaut s'applique). */
+export function validMinutesPerDay(value: number | null | undefined): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 && value <= 1440 ? value : null;
+}
+
+/** Durée de travail d'un fichier : minutes par jour et, si donnée, par semaine (jours par semaine = semaine ÷ jour, de 1 à 7). */
+export function workTimeOf(minutesPerDay: number | null | undefined, minutesPerWeek?: number | null): PlanningWorkTime {
+  const day = validMinutesPerDay(minutesPerDay) ?? DEFAULT_WORK_TIME.minutesPerDay;
+  const week = typeof minutesPerWeek === 'number' && Number.isFinite(minutesPerWeek) ? minutesPerWeek / day : NaN;
+  return { minutesPerDay: day, daysPerWeek: week >= 1 && week <= 7 ? week : DEFAULT_WORK_TIME.daysPerWeek };
+}
+
+/** Jours de travail par unité de décalage (jour du fichier, semaine du fichier, 20 jours par mois) ; unités absentes : non lues. */
+function unitDays(u: string, w: Readonly<PlanningWorkTime>): number | null {
+  if (/^(m|mn|min|mins|minute|minutes)$/.test(u)) return 1 / w.minutesPerDay;
+  if (/^(h|hr|hrs|hour|hours|heure|heures)$/.test(u)) return 60 / w.minutesPerDay;
+  if (/^(d|dy|day|days|j|jr|jour|jours)$/.test(u)) return 1;
+  if (/^(w|wk|wks|week|weeks|s|sem|semaine|semaines)$/.test(u)) return w.daysPerWeek;
+  if (/^(mo|mon|mons|month|months|ms|mois)$/.test(u)) return 20;
   return null;
 }
 
-/** Unités du lecteur `.mpp` (`MPP_LAG_UNITS`) : minutes, heures, jours, semaines, mois ; écoulées, années et pourcentages non lus. */
-export function mppLagDays(value: number, unit: string): number | null {
-  const days: Readonly<Record<string, number>> = { m: 1 / 480, h: 1 / 8, d: 1, w: 5, mo: 20 };
+/**
+ * Décalage en jours de travail d'une valeur et d'une unité de Microsoft Project ; sans unité : jours. `null` : unité non lue
+ * (temps écoulé « ed », « jé », pourcentage « % », année, unité inconnue). Les heures et minutes sont converties avec la durée du
+ * jour du fichier (`work`, 8 h par défaut).
+ */
+export function lagDaysOf(value: number, unit: string, work: Readonly<PlanningWorkTime> = DEFAULT_WORK_TIME): number | null {
+  if (!Number.isFinite(value)) return null;
+  const u = unit.trim().toLowerCase().replace(/\.$/, '');
+  if (u === '') return value;
+  const days = unitDays(u, work);
+  return days === null ? null : value * days;
+}
+
+/**
+ * Unités du lecteur `.mpp` (`MPP_LAG_UNITS`) : minutes, heures, jours, semaines, mois ; écoulées, années et pourcentages non lus. Le
+ * lecteur ne donne pas la durée du jour du projet : 8 h par défaut (`work`).
+ */
+export function mppLagDays(value: number, unit: string, work: Readonly<PlanningWorkTime> = DEFAULT_WORK_TIME): number | null {
+  const days: Readonly<Record<string, number>> = { m: 1 / work.minutesPerDay, h: 60 / work.minutesPerDay, d: 1, w: work.daysPerWeek, mo: 20 };
   return unit in days ? value * days[unit]! : null;
 }
 
@@ -88,7 +117,7 @@ export function mppLagDays(value: number, unit: string): number | null {
  * « , » ; chacune « numéro », « numéro + type » ou « numéro + type ± décalage unité » (« 2 », « 3FS », « 4SS+2d », « 5FD-1,5j »).
  * Une entrée illisible est rendue avec `type: null` (comptée comme non gérée), jamais devinée.
  */
-export function parsePredecessorList(text: string): PlanningPredecessor[] {
+export function parsePredecessorList(text: string, work: Readonly<PlanningWorkTime> = DEFAULT_WORK_TIME): PlanningPredecessor[] {
   const out: PlanningPredecessor[] = [];
   const src = text.trim();
   if (src === '') return out;
@@ -113,7 +142,7 @@ export function parsePredecessorList(text: string): PlanningPredecessor[] {
     let lagDays: number | null = 0;
     if (sign) {
       const n = Number((number ?? '').replace(',', '.'));
-      lagDays = number ? lagDaysOf(sign === '-' ? -n : n, unit ?? '') : null;
+      lagDays = number ? lagDaysOf(sign === '-' ? -n : n, unit ?? '', work) : null;
     }
     out.push({ key: key!, type, lagDays, raw });
   }
@@ -142,6 +171,9 @@ export interface ImportLinksPlan {
 /** Lignes gardées par l'import : créées, mises à jour, inchangées (rapprochées d'un élément). */
 const KEPT = new Set(['create', 'update', 'unchanged']);
 
+/** Longueur d'une phrase de détail (contrat `imports`). */
+const DETAIL_MAX = 500;
+
 const fmt = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 });
 
 /**
@@ -152,6 +184,7 @@ const fmt = (n: number) => n.toLocaleString('fr-FR', { maximumFractionDigits: 2 
 export function planImportLinks(rows: readonly { index: number; line: number; status: string }[], links: readonly PlanningTaskLinks[]): ImportLinksPlan {
   const candidates: ImportLinkCandidate[] = [];
   const ignored: string[] = [];
+  const skip = (message: string) => ignored.push(message.slice(0, DETAIL_MAX));
   const rowOfKey = new Map<string, number>();
   const ambiguous = new Set<string>();
   links.forEach((l, i) => {
@@ -166,34 +199,34 @@ export function planImportLinks(rows: readonly { index: number; line: number; st
     for (const p of l.predecessors) {
       const at = `Ligne ${row.line}, lien « ${p.raw} »`;
       if (!KEPT.has(row.status)) {
-        ignored.push(`${at} : cette tâche n’est pas importée.`);
+        skip(`${at} : cette tâche n’est pas importée.`);
         continue;
       }
       if (p.type === null) {
-        ignored.push(`${at} : type de lien non géré (types gérés : fin → début, début → début, fin → fin, début → fin).`);
+        skip(`${at} : type de lien non géré (types gérés : fin → début, début → début, fin → fin, début → fin).`);
         continue;
       }
       if (!p.key || ambiguous.has(p.key)) {
-        ignored.push(`${at} : ${p.key ? `deux tâches du fichier portent le numéro ${p.key}` : 'tâche prédécesseur illisible'}.`);
+        skip(`${at} : ${p.key ? `deux tâches du fichier portent le numéro ${p.key}` : 'tâche prédécesseur illisible'}.`);
         continue;
       }
       const j = rowOfKey.get(p.key);
       if (j === undefined) {
-        ignored.push(`${at} : la tâche ${p.key} est absente du fichier lu.`);
+        skip(`${at} : la tâche ${p.key} est absente du fichier lu.`);
         continue;
       }
       const target = rows[j]!;
       if (!KEPT.has(target.status)) {
-        ignored.push(`${at} : la tâche ${p.key} (ligne ${target.line}) n’est pas importée.`);
+        skip(`${at} : la tâche ${p.key} (ligne ${target.line}) n’est pas importée.`);
         continue;
       }
       if (j === i) {
-        ignored.push(`${at} : une tâche ne peut pas dépendre d’elle-même.`);
+        skip(`${at} : une tâche ne peut pas dépendre d’elle-même.`);
         continue;
       }
       const pair = `${i}>${j}`;
       if (seen.has(pair)) {
-        ignored.push(`${at} : lien en double vers la tâche ${p.key}.`);
+        skip(`${at} : lien en double vers la tâche ${p.key}.`);
         continue;
       }
       seen.add(pair);
@@ -208,7 +241,8 @@ export function planImportLinks(rows: readonly { index: number; line: number; st
           if (whole !== p.lagDays) adjusted = `${at} : décalage de ${fmt(p.lagDays)} j arrondi à ${fmt(lagDays)} j (jours entiers seulement).`;
         }
       }
-      candidates.push({ from: row.index, to: target.index, type: p.type, lagDays, line: row.line, ...(adjusted ? { adjusted } : {}) });
+      // Phrase bornée à 500 caractères, comme le contrat (`imports.apply.links`, `adjusted`) et le détail du bilan.
+      candidates.push({ from: row.index, to: target.index, type: p.type, lagDays, line: row.line, ...(adjusted ? { adjusted: adjusted.slice(0, DETAIL_MAX) } : {}) });
     }
   });
   return { candidates, ignored };
@@ -217,12 +251,18 @@ export function planImportLinks(rows: readonly { index: number; line: number; st
 /**
  * Identifiants et prédécesseurs des tâches d'un MPX (champ 90 « N° », que citent les prédécesseurs, et champ 70
  * « Prédécesseurs »), lus par numéro de champ (le libellé de la colonne peut venir du fichier). `undefined` : le fichier
- * n'a pas de colonne de prédécesseurs. Sans colonne « N° », aucune tâche ne peut être citée : chaque lien est compté
- * comme visant une tâche absente.
+ * n'a pas de colonne de prédécesseurs (`MPX_NO_PREDECESSORS`). Sans colonne « N° », aucune tâche ne peut être citée : chaque lien est compté
+ * comme visant une tâche absente. Décalages en heures ou minutes convertis avec les heures par jour du fichier (`work`).
  */
-export function mpxTaskLinks(tasks: { fieldIds: readonly number[]; table: { rows: readonly { cells: readonly string[] }[] } }): PlanningTaskLinks[] | undefined {
+export function mpxTaskLinks(
+  tasks: { fieldIds: readonly number[]; table: { rows: readonly { cells: readonly string[] }[] } },
+  work: Readonly<PlanningWorkTime> = DEFAULT_WORK_TIME,
+): PlanningTaskLinks[] | undefined {
   const pred = tasks.fieldIds.indexOf(70);
   if (pred < 0) return undefined;
   const id = tasks.fieldIds.indexOf(90);
-  return tasks.table.rows.map((r) => ({ key: id >= 0 ? (r.cells[id] ?? '').trim() : '', predecessors: parsePredecessorList(r.cells[pred] ?? '') }));
+  return tasks.table.rows.map((r) => ({ key: id >= 0 ? (r.cells[id] ?? '').trim() : '', predecessors: parsePredecessorList(r.cells[pred] ?? '', work) }));
 }
+
+/** Phrase du bilan d'un MPX sans colonne de prédécesseurs (champ 70) : aucun lien à recréer. */
+export const MPX_NO_PREDECESSORS = 'Le fichier ne contient pas de colonne de prédécesseurs : aucun lien entre les tâches à recréer.';
