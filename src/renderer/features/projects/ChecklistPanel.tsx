@@ -17,6 +17,7 @@ import { CHECKLIST_MAX_ENTRIES, CHECKLIST_TEXT_MAX, type Checklist, type Checkli
 import { ApiError, call, toApiError, withBatch } from '../../api/client';
 import { missingTemplateLists, type ChecklistTemplate } from '../../../core/domain/checklist-templates';
 import { useQuery } from '../../api/hooks';
+import { MoreHelp } from '../../components/MoreHelp';
 import { PersonInput } from '../../components/PersonInput';
 import { usePeople } from '../../components/people-context';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
@@ -35,7 +36,9 @@ import {
   CONVERTED_NEUTRAL,
   CONVERT_BUTTON,
   CONVERT_OPEN,
-  CHECKLIST_EMPTY,
+  CHECKLIST_EMPTY_LEAD,
+  CHECKLIST_EMPTY_TOGGLE,
+  CHECKLIST_EMPTY_WHY,
   CHECKLIST_LIST_EMPTY,
   CHECKLIST_LIST_TITLE_MAX_LENGTH,
   CHECKLIST_TITLE,
@@ -516,7 +519,11 @@ export function ChecklistPanel({
           )}
         </div>
       )}
-      {data && lists.length === 0 && <p className="small muted">{CHECKLIST_EMPTY}</p>}
+      {data && lists.length === 0 && (
+        <MoreHelp lead={CHECKLIST_EMPTY_LEAD} label={CHECKLIST_EMPTY_TOGGLE} testId="checklist-empty">
+          <p>{CHECKLIST_EMPTY_WHY}</p>
+        </MoreHelp>
+      )}
       {data && lists.length === 0 && editable && (
         <form className="input-row" onSubmit={addFirst}>
           <label className="sr-only" htmlFor={`checklist-new-${itemId}`}>
