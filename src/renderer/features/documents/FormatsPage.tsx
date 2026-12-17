@@ -16,6 +16,8 @@ import { ConverterStatusBlock } from './ExportPdfAction';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import type { OneReaderStatus } from '../../../core/documents/one';
+import { MoreHelp } from '../../components/MoreHelp';
+import { OtherActions } from '../../components/OtherActions';
 
 const TONES: Record<CellState, string> = {
   covered: 'success',
@@ -49,6 +51,34 @@ function TechCell({ cell }: { cell: MatrixCell }) {
 
 const covers = (r: MatrixRow) => FORMAT_OPERATIONS.some((op) => r.cells[op].state === 'covered');
 
+/** Recherche « Quel fichier ? » : minuscules, sans accents ; « rapport.mpp » ou « mpp » cherchent l'extension. */
+export function normalizeQuery(text: string): string {
+  return text.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+
+export function matchesQuery(r: MatrixRow, q: string): boolean {
+  const ext = q.includes('.') ? q.slice(q.lastIndexOf('.')) : `.${q}`;
+  if (r.format.extensions.some((e) => e.toLowerCase() === ext)) return true;
+  return normalizeQuery(r.format.label).includes(q);
+}
+
+/** Réponse courte par format trouvé : les opérations prises en charge (entièrement ou en partie), sans le détail technique. */
+export function formatAnswers(found: MatrixRow[]): { key: string; label: string; extensions: string; ops: string[] }[] {
+  const byFormat = new Map<string, { key: string; label: string; extensions: string; ops: string[] }>();
+  for (const r of found) {
+    const entry = byFormat.get(r.format.key) ?? { key: r.format.key, label: r.format.label, extensions: r.format.extensions.join(', '), ops: [] };
+    for (const op of FORMAT_OPERATIONS) {
+      const st = r.cells[op].state;
+      if (st !== 'covered' && st !== 'partial') continue;
+      const label = OPERATION_LABELS[op];
+      const text = `${label.charAt(0).toLowerCase()}${label.slice(1)}${st === 'partial' ? ' (en partie)' : ''}`;
+      if (!entry.ops.includes(text)) entry.ops.push(text);
+    }
+    byFormat.set(r.format.key, entry);
+  }
+  return [...byFormat.values()];
+}
+
 /** État du lecteur OneNote : disponible, absent (composant ou système non pris en charge) ou refusé (vérification ou confinement), avec la raison courte. */
 export function OneReaderStatusView({ status }: { status: OneReaderStatus }) {
   const absent = status.reason === 'COMPONENT_MISSING' || status.reason === 'UNSUPPORTED_PLATFORM';
@@ -76,7 +106,10 @@ export function FormatsPage() {
   const rows = useMemo(() => buildMatrix(), []);
   const [family, setFamily] = useState<FormatFamily | 'all'>('all');
   const [state, setState] = useState<StateFilter>('all');
-  const shown = rows.filter((r) => (family === 'all' || r.format.family === family) && (state === 'all' || (state === 'covered' ? covers(r) : !covers(r))));
+  const [query, setQuery] = useState('');
+  const q = normalizeQuery(query);
+  const shown = rows.filter((r) => (family === 'all' || r.format.family === family) && (state === 'all' || (state === 'covered' ? covers(r) : !covers(r))) && (!q || matchesQuery(r, q)));
+  const answer = q ? formatAnswers(rows.filter((r) => matchesQuery(r, q))) : [];
   // Formats distincts (un format peut avoir une ligne par module) ayant au moins une opération couverte (MC73-L-1).
   const coveredFormats = new Set(rows.filter(covers).map((r) => r.format.key)).size;
   // Écarts bloquants : opérations indispensables sans voie dans Project OS (même calcul que MATRICE.md).
@@ -87,17 +120,39 @@ export function FormatsPage() {
       <header className="documents-header">
         <div>
           <h1>Types de fichiers lus</h1>
-          <p className="muted">
-            Pour chaque format : ce que Project OS sait faire (importer, prévisualiser, générer, exporter, modifier dans Project OS,
-            diffuser) et avec quelle fidélité. Un format n’est indiqué « pris en charge » que si un test automatisé le prouve. Les
-            autres restent visibles : « à faire » ou « non déclaré ». Une opération indispensable que Project OS ne sait pas encore
-            faire est marquée « écart bloquant » : pour elle, il faut encore ouvrir le fichier dans l’éditeur de votre poste.
-            L’ouverture réelle dans Word, Excel ou LibreOffice reste à vérifier en recette.
-          </p>
+          <MoreHelp lead="Tapez un nom de fichier ou une extension pour savoir ce que Project OS en fait.">
+            <p>
+              Pour chaque format : ce que Project OS sait faire (importer, prévisualiser, générer, exporter, modifier dans Project OS,
+              diffuser) et avec quelle fidélité. Un format n’est indiqué « pris en charge » que si un test automatisé le prouve. Les
+              autres restent visibles : « à faire » ou « non déclaré ». Une opération indispensable que Project OS ne sait pas encore
+              faire est marquée « écart bloquant » : pour elle, il faut encore ouvrir le fichier dans l’éditeur de votre poste.
+              L’ouverture réelle dans Word, Excel ou LibreOffice reste à vérifier en recette.
+            </p>
+          </MoreHelp>
         </div>
       </header>
+      {/* Audit de simplicité (S5) : la page répond d'abord à « Quel fichier ? » ; le tableau complet est replié. */}
+      <div className="documents-block">
+        <FormField label="Quel fichier ?" htmlFor="formats-query">
+          <input id="formats-query" type="search" value={query} placeholder="Exemple : .mpp, Excel, PDF" onChange={(e) => setQuery(e.target.value)} />
+        </FormField>
+        {q && (
+          <ul className="small" data-formats-answer>
+            {answer.length === 0 ? (
+              <li>Aucun format connu ne correspond à « {query.trim()} ».</li>
+            ) : (
+              answer.map((a) => (
+                <li key={a.key}>
+                  <strong>{a.label}</strong> ({a.extensions}) : {a.ops.length > 0 ? a.ops.join(', ') : 'pas encore pris en charge'}.
+                </li>
+              ))
+            )}
+          </ul>
+        )}
+      </div>
       <ConverterStatusBlock />
       <OneReaderStatusBlock />
+      <OtherActions label="Tous les formats et leur détail" openWhen={!!q} testId="formats-all">
       <div className="documents-block">
         <p className="small" data-formats-summary>
           {plural(coveredFormats, 'format pris en charge', 'formats pris en charge', 'Aucun format pris en charge')}.
@@ -224,6 +279,7 @@ export function FormatsPage() {
           </section>
         );
       })}
+      </OtherActions>
     </div>
   );
 }

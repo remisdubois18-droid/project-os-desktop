@@ -33,15 +33,15 @@ const allStrings = (mod: Record<string, unknown>): string[] => {
 describe('phrases-clés (choix de forme 11)', () => {
   it('Copier la carte : ce qui est copié, ce qui ne l’est pas, les dates, l’étape de départ', () => {
     expect(copyMessages.COPY_HELP).toBe(
-      'Copier la carte reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les commentaires, ni les pièces jointes, ni la marque « Terminé ». La carte d’origine ne change pas.',
+      'Copier l’élément reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les commentaires, ni les pièces jointes, ni la marque « Terminé ». L’élément d’origine ne change pas.',
     );
     expect(copyMessages.COPY_DATES).toBe('Les dates sont reprises : changez-les si besoin.');
-    expect(copyMessages.COPY_STEPS).toBe('La nouvelle carte commence au statut de départ.');
-    expect(copyMessages.copied('C-14')).toBe('Carte copiée : C-14');
+    expect(copyMessages.COPY_STEPS).toBe('Le nouvel élément commence au statut de départ.');
+    expect(copyMessages.copied('C-14')).toBe('Élément copié : C-14');
     expect(copyMessages.OPEN_COPY).toBe('Ouvrir la copie');
-    expect(copyMessages.COPY_BUTTON).toBe('Copier la carte');
-    expect(copyMessages.REUSE_TITLE).toBe('Réutiliser cette carte');
-    expect(copyMessages.COPY_SAVE_FIRST).toBe('Enregistrez d’abord la carte : la copie reprend l’état enregistré.');
+    expect(copyMessages.COPY_BUTTON).toBe('Copier l’élément');
+    expect(copyMessages.REUSE_TITLE).toBe('Réutiliser cet élément');
+    expect(copyMessages.COPY_SAVE_FIRST).toBe('Enregistrez d’abord l’élément : la copie reprend l’état enregistré.');
   });
   it('Choisir des cartes : une action pour toutes ou aucune, copier une par une', () => {
     expect(select.SELECT_HELP).toBe(
@@ -105,7 +105,7 @@ describe('la phrase d’une copie qui n’est pas allée au bout dit ce qui manq
   it('résultat : carte copiée, étiquettes ou cases manquantes, masquée par le filtre', () => {
     const item = { ref: 'A-9' } as never;
     const ok = copyMessages.copyOutcome({ item, placed: true, labelsTotal: 1, labelsDone: 1, entriesTotal: 2, entriesDone: 2, failures: [] }, { placementWanted: true, hidden: false });
-    expect(ok).toEqual({ ok: true, text: 'Carte copiée : A-9' });
+    expect(ok).toEqual({ ok: true, text: 'Élément copié : A-9' });
     const miss = copyMessages.copyOutcome(
       { item, placed: true, labelsTotal: 2, labelsDone: 1, entriesTotal: 3, entriesDone: 1, failures: [{ stage: 'labels', message: 'refus', code: 'FORBIDDEN', reason: null }, { stage: 'entries', message: 'trop de cases', code: 'VALIDATION', reason: null }] },
       { placementWanted: true, hidden: true },
@@ -115,7 +115,7 @@ describe('la phrase d’une copie qui n’est pas allée au bout dit ce qui manq
     expect(miss.text).toContain('Les listes à cocher ne sont pas complètes : 1 case reprise sur 3 (trop de cases).');
     expect(miss.text).toContain('A-9 est masquée par le filtre actuel.');
     const none = copyMessages.copyOutcome({ item: null, placed: false, labelsTotal: 0, labelsDone: 0, entriesTotal: 0, entriesDone: 0, failures: [{ stage: 'create', message: 'Droit refusé.', code: 'FORBIDDEN', reason: null }] }, { placementWanted: true, hidden: false });
-    expect(none.text).toBe('La carte n’a pas été copiée : Droit refusé. Rien n’a été écrit.');
+    expect(none.text).toBe('L’élément n’a pas été copié : Droit refusé. Rien n’a été écrit.');
     const unplaced = copyMessages.copyOutcome({ item, placed: false, labelsTotal: 0, labelsDone: 0, entriesTotal: 0, entriesDone: 0, failures: [{ stage: 'place', message: 'x', code: null, reason: null }] }, { placementWanted: true, hidden: false });
     expect(unplaced.text).toContain('la nouvelle carte n’a pas pu être mise sous la carte d’origine');
   });

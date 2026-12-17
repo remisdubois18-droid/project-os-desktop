@@ -13,6 +13,7 @@ import { PosError } from '../contracts/errors';
 import type { CsvTable } from './csv';
 import { joinBounded, PLANNING_LIMITS, type PlanningLimits } from './mpx';
 import { mspdiResourceTable, mspdiTaskTable, type MspdiProject } from './mspdi';
+import { mppLagDays } from './planning-links';
 
 /** Borne du fichier de résultat lu, en octets ; la passerelle applique la même borne en octets UTF-8 (relance 1). */
 export const MPP_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
@@ -102,7 +103,16 @@ export function mppTaskTable(r: MppResult, limits: Readonly<PlanningLimits> = PL
     });
     return { ...row, cells: [...row.cells, list(t.predecessors.map((l) => l.type), 'types de liens'), list(t.predecessors.map((l) => mppLag(l.lag, l.lagUnit)), 'décalages de liens')] };
   });
-  return { headers: [...base.headers, ...MPP_LINK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, cut: project.cut };
+  // D-424 : décalage du lien converti en jours de travail (unités écoulées, années et pourcentages : non lus). Le lecteur ne fournit pas la
+  // durée du jour du projet : heures et minutes comptées en jours de 8 h (limite écrite dans D-424).
+  const planningLinks = base.planningLinks?.map((links, i) => {
+    const t = r.tasks[i]!;
+    return { ...links, predecessors: links.predecessors.map((l, k) => {
+      const src = t.predecessors[k]!;
+      return { ...l, lagDays: src.lag === 0 ? 0 : mppLagDays(src.lag, src.lagUnit), raw: `${l.raw}${src.lag === 0 ? '' : mppLag(src.lag, src.lagUnit).replace(/ /g, '')}` };
+    }) };
+  });
+  return { headers: [...base.headers, ...MPP_LINK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, cut: project.cut, ...(planningLinks ? { planningLinks } : {}) };
 }
 
 /** Table des ressources (celle du XML de projet). */

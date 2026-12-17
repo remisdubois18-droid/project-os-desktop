@@ -182,9 +182,9 @@ test('Gantt : échelle selon la durée, aujourd’hui marqué, annonce d’un ge
   await expect(fiche.getByTestId('status-repeat-toggle')).toBeVisible();
   await expect(fiche.getByText('Quand vous passez cette action', { exact: false })).toBeHidden();
   await expect(fiche.getByTestId('card-reuse-copy')).toBeVisible();
-  await expect(fiche.getByText('Copier la carte reprend le titre', { exact: false })).toBeHidden();
+  await expect(fiche.getByText('Copier l’élément reprend le titre', { exact: false })).toBeHidden();
   await fiche.getByRole('button', { name: 'Qu’est-ce qui est repris ?' }).click();
-  await expect(fiche.getByText('Copier la carte reprend le titre', { exact: false })).toBeVisible();
+  await expect(fiche.getByText('Copier l’élément reprend le titre', { exact: false })).toBeVisible();
   await page.screenshot({ path: join(SORTIE, 'fiche-1366x768.png') });
 
   await app.close();

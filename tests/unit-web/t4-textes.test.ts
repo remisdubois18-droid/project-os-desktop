@@ -12,7 +12,7 @@ import { BOARD_ENTRY, columnMenuName } from '../../src/renderer/features/project
 
 describe('phrases-clés', () => {
   it('l’aide de l’archive dit ce qu’elle fait, ce qu’elle ne change pas, et renvoie à Supprimer', () => {
-    expect(M.ARCHIVE_HELP).toBe('Archiver une carte la range hors du tableau et des autres vues ; elle reste dans le projet et ne change ni son avancement ni ses rappels. Pour la retirer du projet, utilisez Supprimer.');
+    expect(M.ARCHIVE_HELP).toBe('Archiver un élément le range hors du tableau Kanban et des autres vues ; il reste dans le projet et ne change ni son avancement ni ses rappels. Pour le retirer du projet, utilisez Supprimer.');
   });
   it('mots du panneau et de la fiche', () => {
     expect(M.PANEL_EMPTY).toBe('Rien n’est archivé sur ce tableau.');

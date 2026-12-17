@@ -1,4 +1,5 @@
 /** Liste des projets de l'espace et création (UC-04, UC-05). */
+import { cardWorkCounts, WORK_COUNTS_TITLE } from './progress-counts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -290,7 +291,8 @@ export function ProjectsPage() {
           // (les éléments d'une copie ne portent pas d'état) ni de date invalide ; badge de réception conservé.
           const copy = isCopy(p);
           const readsEach = copy ? null : (readsEachBy.get(p.id) ?? null);
-          const open = p.counts.todo + p.counts.active;
+          // D-422 (FUN-N23) : même compte que l'avancement (types de travail).
+          const { open, done } = cardWorkCounts(p);
           const late = overdueByProject.get(p.id) ?? 0;
           const modified = neutralDateTime(p.updatedAt);
           return (
@@ -314,7 +316,7 @@ export function ProjectsPage() {
                     copyScopeCount(p.counts.total)
                   ) : readsEach === null ? null : (
                     <>
-                      {open} en cours ou à faire · {plural(p.counts.done, 'terminé', 'terminés')}
+                      <span title={WORK_COUNTS_TITLE}>{open} en cours ou à faire · {plural(done, 'terminé', 'terminés')}</span>
                       {late > 0 && (
                         <>
                           {' · '}

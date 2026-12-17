@@ -1,6 +1,6 @@
 /**
  * T10c — cases des listes à cocher dans « Rechercher », application assemblée : la case est trouvée (famille « Cases à cocher »,
- * ligne « sur la carte « … » ») et un clic ouvre la fiche. Le cas du compte qui ne lit pas la liste à cocher a été retiré avec le
+ * ligne « sur l’élément « … » ») et un clic ouvre la fiche. Le cas du compte qui ne lit pas la liste à cocher a été retiré avec le
  * travail en équipe (D-313).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -20,7 +20,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-const TITLE = 'Chercher dans les projets, les cartes et les réunions';
+const TITLE = 'Chercher dans les projets, les éléments et les réunions';
 const dialog = (page: Page) => page.getByRole('dialog', { name: TITLE });
 const field = (page: Page) => dialog(page).getByRole('combobox', { name: TITLE });
 const options = (page: Page) => dialog(page).getByRole('listbox').getByRole('option');
@@ -48,7 +48,7 @@ test('cases à cocher : trouvées par « Rechercher », un clic ouvre la fiche',
   await searchButton(page).click();
   await field(page).fill('camion');
   await expect(status(page)).toHaveText('1 résultat');
-  await expect(dialog(page).getByRole('group', { name: 'Cases à cocher' }).getByRole('option')).toContainText('sur la carte « Plan des cartons »');
+  await expect(dialog(page).getByRole('group', { name: 'Cases à cocher' }).getByRole('option')).toContainText('sur l’élément « Plan des cartons »');
   await options(page).first().click();
   await expect(dialog(page)).toBeHidden();
   await expect(page.getByRole('dialog').getByLabel('Titre')).toHaveValue('Plan des cartons');
