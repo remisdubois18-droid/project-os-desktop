@@ -41,7 +41,7 @@ export const documentsFeature: FeatureModule = {
       label: 'Documents',
       order: 20,
       isAvailable: (ctx) => typesWithTrait(ctx.method.definition, 'document').length > 0 || ctx.moduleData.documents === true,
-      createTypes: (ctx) => typesWithTrait(ctx.method.definition, 'document').map((t) => t.key),
+      // S2 (audit de simplicité) : la page porte son propre bouton de création ; pas de second bouton bleu dans l'en-tête du projet.
       render: (ctx) => <DocumentsTab ctx={ctx} />,
     },
   ],

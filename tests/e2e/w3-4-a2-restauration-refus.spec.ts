@@ -11,6 +11,7 @@ import { launch, sandbox, shot } from './app';
 import { controlerEcran } from './helpers/w3-4-controles';
 import { rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 async function stub(app: ElectronApplication, p: { save?: string; open?: string }): Promise<void> {
   await app.evaluate(({ dialog }, q) => {
     const d = dialog as unknown as Record<string, unknown>;
@@ -38,6 +39,7 @@ test('restauration : sauvegarde tronquée et dossier non vide refusés avec un m
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace');
     await rubrique(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     await stub(app, { save: archive });
     const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
     await carte.getByLabel('Mot de passe de la sauvegarde').fill(PW);
