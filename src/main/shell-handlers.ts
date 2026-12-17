@@ -2,14 +2,14 @@
 import { clipboard, ClipboardItem, dialog, shell, type BrowserWindow, type MessageBoxOptions, type MessageBoxReturnValue, type SaveDialogOptions, type SaveDialogReturnValue } from 'electron';
 import { existsSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
+import { basename, isAbsolute, parse, relative, resolve, sep } from 'node:path';
 import type { ShellApi } from '../core/contracts/api';
 import type { SaveTarget } from '../core/contracts/api/shell';
 import type { PathAccess } from '../core/contracts/path-access';
 import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
 import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
-import { isWithinDirectory, realPathOf } from '../backend/util/paths';
+import { isNetworkPath, isWithinDirectory, realPathOf } from '../backend/util/paths';
 import type { BoardDesktopReminders } from './board-reminders';
 import type { DesktopReminders } from './desktop-reminders';
 import type { KeyShortcuts } from './key-shortcuts';
@@ -140,27 +140,50 @@ const CONFIRM_PATH_TEXT: Record<PathAccess, { title: string; message: string }> 
  * Refus sans fenêtre : un chemin avec « .. » ; un dossier qui contient le dossier personnel (racine du disque système,
  * dossier des utilisateurs, dossier personnel lui-même), trop large pour un seul clic ; et, après trois « Annuler » en une
  * minute, toute nouvelle demande jusqu'à la fin de cette minute (un écran compromis ne peut pas reposer la question en boucle).
+ * Suites de la relecture : un chemin réseau Windows tapé est refusé avant tout accès (le toucher contacterait le serveur) ;
+ * la racine d'un disque, un point de montage général ou un dossier du système est trop large lui aussi.
  */
 export const CONFIRM_DOTDOT_REFUSAL = 'Écrivez le chemin complet sans « .. », ou choisissez l’emplacement avec « Parcourir… ».';
 export const CONFIRM_TOO_WIDE_REFUSAL =
   'Ce dossier contient votre dossier personnel : il est trop large pour être autorisé d’un clic. Choisissez un dossier plus précis avec « Parcourir… ».';
+export const CONFIRM_SYSTEM_REFUSAL =
+  'Ce dossier est la racine d’un disque ou un dossier du système : il est trop large pour être autorisé d’un clic. Choisissez un dossier plus précis avec « Parcourir… ».';
+export const CONFIRM_NETWORK_REFUSAL = 'Chemin réseau : choisissez-le avec « Parcourir… » plutôt que de le taper.';
 export const CONFIRM_DECLINES_MAX = 3;
+
+/** Dossiers trop larges ou du système pour un accord d'un clic (en plus de ceux qui contiennent le dossier personnel). */
+function systemDirs(platform: NodeJS.Platform): { within: string[]; exact: string[] } {
+  if (platform === 'win32') {
+    const env = process.env;
+    const within = [env.SystemRoot ?? env.windir, env.ProgramFiles, env['ProgramFiles(x86)'], env.ProgramData].filter((d): d is string => !!d);
+    return { within, exact: [] };
+  }
+  return { within: ['/etc', '/usr', '/bin', '/sbin', '/lib', '/boot', '/proc', '/sys', '/dev', '/var', '/System', '/Library', '/Applications'], exact: ['/mnt', '/media', '/Volumes', '/opt', '/srv'] };
+}
 export const CONFIRM_DECLINES_WINDOW_MS = 60_000;
 
 export function createConfirmPath(
   dialogs: Pick<SaveDialogs, 'showMessageBox'>,
   getWindow: () => BrowserWindow | null,
-  opts: { home?: string; now?: () => number } = {},
+  opts: { home?: string; now?: () => number; platform?: NodeJS.Platform } = {},
 ): (p: { path: string; access: PathAccess }) => Promise<{ confirmed: boolean; path: string }> {
   let confirming = false;
   let declines: number[] = [];
   const now = opts.now ?? Date.now;
   return async (p) => {
+    if (isNetworkPath(p.path, opts.platform ?? process.platform)) throw new PosError('VALIDATION', CONFIRM_NETWORK_REFUSAL, { path: p.path, network: true });
     if (!isAbsolute(p.path)) throw new PosError('VALIDATION', 'Indiquez le chemin complet (par exemple C:\\Dossier\\fichier.docx).');
     if (p.path.split(/[\\/]/).includes('..')) throw new PosError('VALIDATION', CONFIRM_DOTDOT_REFUSAL);
     const path = resolve(p.path);
     if ((p.access === 'readDir' || p.access === 'writeDir') && isWithinDirectory(path, opts.home ?? homedir())) {
       throw new PosError('VALIDATION', CONFIRM_TOO_WIDE_REFUSAL, { path, tooWide: true });
+    }
+    if (p.access === 'readDir' || p.access === 'writeDir') {
+      const sys = systemDirs(opts.platform ?? process.platform);
+      const same = (a: string, b: string) => ((opts.platform ?? process.platform) === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
+      if (parse(path).root === path || sys.exact.some((d) => same(d, path)) || sys.within.some((d) => isWithinDirectory(d, path))) {
+        throw new PosError('VALIDATION', CONFIRM_SYSTEM_REFUSAL, { path, tooWide: true });
+      }
     }
     declines = declines.filter((t) => now() - t < CONFIRM_DECLINES_WINDOW_MS);
     if (confirming || declines.length >= CONFIRM_DECLINES_MAX) return { confirmed: false, path };

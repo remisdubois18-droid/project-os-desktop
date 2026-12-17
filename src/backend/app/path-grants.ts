@@ -17,11 +17,11 @@
  * L'accord d'écriture d'un fichier est réservé dès qu'un appel l'utilise (deux appels simultanés n'écrivent pas deux fois),
  * puis rendu si l'appel échoue. Les accords sont oubliés quand l'espace ouvert change (`clear`).
  */
-import { isAbsolute, relative, sep } from 'node:path';
+import { isAbsolute, relative, sep, win32 } from 'node:path';
 import type { ApiResponse } from '../../core/contracts/api';
 import { guardedPathParams, PATH_GRANT_TTL_MS, PATH_NOT_CHOSEN, type PathAccess, type PathNotChosenDetails } from '../../core/contracts/path-access';
 import { isSymbolicLinkPath, LINK_REFUSAL } from '../util/bounded-file';
-import { realPathOf } from '../util/paths';
+import { isNetworkPath, realPathOf } from '../util/paths';
 
 interface Grant {
   scope: 'file' | 'dir';
@@ -77,10 +77,19 @@ export class PathGrants {
     this.freeRoots = (opts.freeRoots ?? []).filter((r) => isAbsolute(r)).map((r) => this.canon(r));
   }
 
-  /** Forme comparable d'un chemin : chemin réel, casse ignorée sous Windows. */
+  /**
+   * Forme comparable d'un chemin : chemin réel, casse ignorée sous Windows. Un chemin réseau n'est pas touché (D-425) : sa
+   * forme écrite, normalisée, sert à le comparer aux accords.
+   */
   private canon(path: string): string {
+    if (isNetworkPath(path, this.platform)) return win32.normalize(path).toLowerCase();
     const real = realPathOf(path);
     return this.platform === 'win32' ? real.toLowerCase() : real;
+  }
+
+  /** Chemin complet : absolu pour le système, ou chemin réseau Windows (absolu aussi sous Windows). */
+  private absolute(path: string): boolean {
+    return isAbsolute(path) || isNetworkPath(path, this.platform);
   }
 
   private within(dir: string, target: string): boolean {
@@ -89,7 +98,7 @@ export class PathGrants {
   }
 
   private add(path: string, grant: Omit<Grant, 'expiresAt'>): void {
-    if (typeof path !== 'string' || path === '' || !isAbsolute(path)) return;
+    if (typeof path !== 'string' || path === '' || !this.absolute(path)) return;
     const key = this.canon(path);
     const now = this.now();
     for (const [k, g] of this.grants) if (g.expiresAt <= now) this.grants.delete(k);
@@ -186,7 +195,7 @@ export class PathGrants {
       for (const p of pending) {
         try {
           const list = await known(method, p.key);
-          if (list.some((k) => typeof k === 'string' && isAbsolute(k) && this.canon(k) === p.target)) continue;
+          if (list.some((k) => typeof k === 'string' && this.absolute(k) && this.canon(k) === p.target)) continue;
         } catch {
           /* chemins connus illisibles : refus ci-dessous */
         }
@@ -198,11 +207,12 @@ export class PathGrants {
 
   /** `'ok'` : permis ; une réponse : refus ; sinon la forme comparable du chemin, à chercher parmi les chemins connus. */
   private judge(key: string, path: string, access: PathAccess, ctx: PathGateContext, taken: Grant[]): 'ok' | ApiResponse | string {
-    if (!isAbsolute(path)) return this.notChosen(key, path, access);
+    if (!this.absolute(path)) return this.notChosen(key, path, access);
     if (hasDotDot(path)) return { ok: false, error: { code: 'VALIDATION', message: DOTDOT_REFUSAL, details: { path, dotdot: true } } };
     const target = this.canon(path);
     for (const root of [ctx.workspaceDir, ctx.documentsDir]) if (root && this.within(this.canon(root), target)) return 'ok';
-    if (isFileAccess(access) && isSymbolicLinkPath(path)) {
+    // Chemin réseau : rien n'est lu sur le serveur avant un accord (pas de recherche de lien).
+    if (isFileAccess(access) && !isNetworkPath(path, this.platform) && isSymbolicLinkPath(path)) {
       return { ok: false, error: { code: 'VALIDATION', message: LINK_REFUSAL(path), details: { path, link: true } } };
     }
     if (this.freeRoots.some((root) => this.within(root, target))) return 'ok';
@@ -238,7 +248,7 @@ export class PathGrants {
     for (const [key, access] of Object.entries(guardedPathParams(method))) {
       if (access !== 'write') continue;
       const value = (params as Record<string, unknown>)[key];
-      if (typeof value !== 'string' || !isAbsolute(value)) continue;
+      if (typeof value !== 'string' || !this.absolute(value)) continue;
       try {
         const target = this.canon(value);
         const grant = this.grants.get(target);
