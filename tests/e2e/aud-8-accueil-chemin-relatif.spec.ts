@@ -19,11 +19,13 @@ test('accueil : un dossier relatif est expliqué, rien n’est créé', async ()
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'chemin complet' })).toBeVisible();
+  // UX-N04 (C5) : l'erreur de la création est sous son champ, et le curseur y revient.
+  await expect(page.locator('.field-error[role="alert"]').filter({ hasText: 'chemin complet' })).toBeVisible();
+  await expect(page.getByLabel('Dossier de l’espace')).toBeFocused();
   expect(existsSync(dedans)).toBe(false);
   await page.getByPlaceholder('Chemin d’un espace existant').fill('dossier/espace');
   await page.getByRole('button', { name: 'Ouvrir', exact: true }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'chemin complet' })).toBeVisible();
+  await expect(page.locator('[role="alert"]:not(.field-error)').filter({ hasText: 'chemin complet' })).toBeVisible();
   // Chemin complet : la création réussit.
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Relatif'));
   await page.locator('#ws-password').fill('essai-chiffrement');
