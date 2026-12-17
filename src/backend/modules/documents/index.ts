@@ -23,7 +23,7 @@ import { validateLinkedDeliverables } from './deliverable-validation';
 import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service-support';
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
-import { activeContentOf } from './origin-mark';
+import { activeContentOf, prepareReceivedFileOpen } from './origin-mark';
 import { readZoneId } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import { mkdtempSync, rmSync, copyFileSync, writeFileSync } from 'node:fs';
@@ -429,6 +429,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const documents = d(), target = documents.pathToOpen(p.documentId, p.versionId);
       return { ...target, protectedView: documents.markForOpening(p.documentId, target.path), activeContent: activeContentOf(target.path) };
     },
+    'documents.prepareFileOpen': (p) => prepareReceivedFileOpen(ctx.requireSession().info.directory, p.path),
     'documents.previewFile': (p) => {
       const documents = d(), version = documents.versionFile(p.documentId, p.versionId);
       if (extname(version.fileName).toLowerCase() !== '.one') return previewFileText(documents, p, version);
@@ -561,6 +562,7 @@ export const documentsModule: BackendModule = {
       'documents.setFolder',
       'documents.checkFolder',
       'documents.pathToOpen',
+      'documents.prepareFileOpen',
       'documents.previewFile',
       'documents.previewPdf',
       'documents.viewVersion',

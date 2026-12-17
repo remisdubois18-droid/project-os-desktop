@@ -88,6 +88,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'documents.listTemplates',
   'documents.oneStatus',
   'documents.pathToOpen',
+  'documents.prepareFileOpen',
   'documents.previewFile',
   'documents.previewPdf',
   'documents.previewTemplate',
