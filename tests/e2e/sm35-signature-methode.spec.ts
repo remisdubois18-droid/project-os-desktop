@@ -16,7 +16,7 @@ import { checksumOf } from '../../src/backend/util/hash';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { ensureTestVault, launch, sandbox, choisirFichier } from './app';
-import { carte, cartesCompletes } from './helpers/studio-galerie';
+import { carte, cartesCompletes, nouvelleMethode } from './helpers/studio-galerie';
 import { rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -73,6 +73,7 @@ test('fichier de méthode signé : export par la fenêtre, signataire montré, n
   const lire = async (fichier: string) => {
     const retour = page.getByRole('button', { name: 'Retour aux méthodes' });
     if (await retour.isVisible()) await retour.click();
+    await nouvelleMethode(page);
     await page.getByRole('button', { name: 'Importer un fichier' }).click();
     await choisirFichier(dialog, fichier, 'open');
   };

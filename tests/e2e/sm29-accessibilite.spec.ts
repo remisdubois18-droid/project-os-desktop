@@ -14,7 +14,7 @@ import { atelier } from '../helpers/sm22-atelier';
 import { launch, sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { releveContraste, releveFocus } from './helpers/sm29-releves';
-import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
+import { nouvelleMethode, ouvrirToutesLesVersions } from './helpers/studio-galerie';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { rubrique } from './helpers/espaces';
 import { rubriqueProjet } from './helpers/onglets-projet';
@@ -282,6 +282,7 @@ test('focus visible, contraste, états en mots, erreurs claires : écrans du Stu
 
   // Assistant : l'erreur d'une page est dite en mots dans une région annoncée, le bouton « Suivant » est grisé.
   await page.getByRole('button', { name: /^Retour aux méthodes/ }).first().click();
+  await nouvelleMethode(page);
   await page.getByRole('button', { name: 'Créer avec un assistant' }).click();
   const assistant = page.getByRole('dialog', { name: 'Créer ma méthode' });
   await expect(assistant).toContainText('Page 1 sur 7');
