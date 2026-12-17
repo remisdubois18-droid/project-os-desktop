@@ -407,11 +407,11 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               label="Mot de passe de l’espace"
               htmlFor="ws-password"
               required
-              hint="Notez-le en lieu sûr : sans lui, aucune récupération n’est possible."
+              hint="Il chiffre les données des projets, pas les fichiers du dossier. Notez-le en lieu sûr : sans lui, aucune récupération n’est possible."
             >
               <input id="ws-password" type="password" autoComplete="new-password" value={wsPassword} onChange={(e) => setWsPassword(e.target.value)} required minLength={WORKSPACE_PASSWORD_MIN} />
             </FormField>
-            {/* F1 (UX-R01) : l'essentiel reste sous le champ ; ce que le mot de passe protège (SEC-N03) est déplié à la demande. */}
+            {/* F1 (UX-R01) : l'essentiel reste sous le champ (SEC-N03 en une phrase) ; le détail de ce qu'il protège est déplié à la demande. */}
             <MoreHelp label="Ce que protège ce mot de passe" testId="ws-password-more">
               <p>{PROTECTED_SCOPE}</p>
               <p>{UNPROTECTED_FILES}</p>
