@@ -11,6 +11,8 @@ import { limitHeader, limitState } from '../../../../core/domain/board-limits';
 import { columnCount } from './kanban-filter-messages';
 import { LIMIT_CREATE_FIRST, shownAndLimit } from './kanban-limit-messages';
 import './kanban-limit.css';
+// PERF-N02 : longues colonnes, cartes au-delà de la 40e dessinées à l'approche de l'écran.
+import './kanban-volume.css';
 
 export interface KanbanColumnHeaderProps {
   label: string;
