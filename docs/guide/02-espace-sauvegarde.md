@@ -73,7 +73,9 @@ fonctionne sans réseau.
 
 ## Sauvegarder
 
-Rubrique **Sauvegarde et restauration** (partie **Paramètres**), choisissez un **mot de passe de la sauvegarde** (8 caractères minimum,
+La partie **Paramètres** s’ouvre sur la rubrique **Sauvegarde et restauration** : en tête, seule, la carte **Sauvegarder cet
+espace** ; les autres gestes (vérifier, restaurer, exporter, sauvegarde programmée, sauvegardes automatiques) sont sous
+**Autres gestes**, qui les déplie. Choisissez un **mot de passe de la sauvegarde** (8 caractères minimum,
 confirmé), **Créer une sauvegarde…**, puis l’emplacement (hors du dossier de l’espace). L’application vérifie la
 sauvegarde aussitôt : « Sauvegarde créée et vérifiée ». La sauvegarde est **toujours chiffrée** (format POSENC,
 `docs/formats/POSENC.md`) : sans ce mot de passe le fichier est illisible et **aucune récupération n’est

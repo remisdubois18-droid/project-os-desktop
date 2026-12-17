@@ -17,6 +17,7 @@ import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { stubSaveDialog } from './w3-6-aide';
 import { rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 const PW = 'mot-de-passe-programme-e2e';
 /** Réglages du poste : `userData` de l'essai sur les sources ; en empaqueté, le profil simulé (CH-88). */
 const reglagesDuPoste = (p: Sandbox): string => (process.env.PROJECT_OS_E2E_EXECUTABLE ? join(p.profile, 'AppData', 'Roaming', 'Project OS') : p.userData);
@@ -156,6 +157,7 @@ test('sauvegarde faite à la main (« Créer une sauvegarde… ») : le bandeau 
 
     const bandeau = page.getByTestId('backup-fresh-banner');
     await nav(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     await enTete(page, bandeau);
     await expect(bandeau).toContainText('Aucune sauvegarde n’a réussi');
 
@@ -227,6 +229,7 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
     // Sauvegarde lancée à la main (comme « Créer une sauvegarde… », ici par l'API), sans l'attendre, l'écran de sauvegarde
     // affiché : sa barre paraît. En quittant l'écran, la détection relit l'avancement aussitôt : aucune barre en tête.
     await nav(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     await page.evaluate(
       ({ destination, password }) => {
         const g = globalThis as unknown as { projectOs: ProjectOsBridge; manuelle?: Promise<unknown> };
@@ -253,6 +256,7 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
 
     // Passage programmé (« Sauvegarder maintenant », ici par l'API), sans l'attendre, lancé depuis l'écran de sauvegarde.
     await nav(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     await lancerPassage();
     await seuleSurLEcranDeSauvegarde();
     // L'écran de sauvegarde montre le fichier en cours de copie (la barre de tête ne le montre pas, ci-dessous).
@@ -279,6 +283,7 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
     }
     // De retour sur l'écran de sauvegarde : la barre de tête, déjà affichée, se retire.
     await nav(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     await seuleSurLEcranDeSauvegarde();
 
     // Sur « Projets », la barre de tête reprend (de nouveau annoncée) ; son « Annuler » annule le passage (compte qui a le
@@ -357,6 +362,7 @@ test('détection câblée et économe (lectures comptées côté processus princ
     // part 250 ms après la réponse de la précédente : jamais deux lectures à moins de 250 ms) ; la barre de tête, suspendue,
     // ne lit rien. Au repos d'abord : une lecture de la détection (toutes les 5 s) couperait en deux un écart de 250 ms.
     await nav(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     const propre = page.getByRole('group', { name: 'Opération en cours' });
     await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
     const ecartMin = (t: number[]) => Math.min(...t.slice(1).map((x, i) => x - t[i]!));
