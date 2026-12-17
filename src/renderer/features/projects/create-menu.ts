@@ -1,0 +1,39 @@
+/**
+ * Création d'un élément (UX-N07, lot C5 de l'audit du 16/12/2026) : bouton principal propre à la rubrique et menu « Autre… »
+ * rangé par famille. Fonctions pures, essayées seules (tests/unit-web/c5-creation-menu.test.ts).
+ */
+import type { Trait } from '../../../core/contracts/method';
+
+/** Ce que les fonctions lisent d'un type d'élément (les traits peuvent manquer : boutons essayés seuls). */
+export interface CreatableType {
+  key: string;
+  traits?: readonly string[];
+}
+
+/** Familles du menu « Autre… », dans l'ordre d'affichage ; un type sans trait reconnu va dans la dernière. */
+const FAMILIES: readonly (readonly Trait[])[] = [
+  ['action', 'milestone', 'deliverable'],
+  ['meeting', 'decision', 'document'],
+  ['risk', 'change'],
+  ['cost'],
+];
+
+export function familyOf(type: CreatableType): number {
+  const i = FAMILIES.findIndex((f) => (type.traits ?? []).some((t) => (f as readonly string[]).includes(t)));
+  return i < 0 ? FAMILIES.length : i;
+}
+
+/** Types rangés par famille (ordre de la méthode gardé dans une famille), avec le trait de séparation entre deux familles. */
+export function groupedCreateTypes<T extends CreatableType>(types: readonly T[]): { type: T; separatorBefore: boolean }[] {
+  const sorted = types.map((type, i) => ({ type, i, f: familyOf(type) })).sort((a, b) => a.f - b.f || a.i - b.i);
+  return sorted.map((s, n) => ({ type: s.type, separatorBefore: n > 0 && sorted[n - 1]!.f !== s.f }));
+}
+
+/**
+ * Type du bouton principal : celui de la vue affichée, sinon celui que la rubrique déclare (`createTypes`), sinon une action, sinon
+ * le premier type de la méthode.
+ */
+export function primaryCreateType<T extends CreatableType>(types: readonly T[], shown: readonly string[] | undefined): T | undefined {
+  const fromShown = shown && shown.map((k) => types.find((t) => t.key === k)).find((t) => t !== undefined);
+  return fromShown ?? types.find((t) => (t.traits ?? []).includes('action')) ?? types[0];
+}

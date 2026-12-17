@@ -28,6 +28,7 @@ export const raidFeature: FeatureModule = {
       order: 22,
       group: 'pilotage',
       isAvailable: (ctx) => raidAvailable(ctx.method.definition),
+      createTypes: (ctx) => typesWithTrait(ctx.method.definition, 'risk').map((t) => t.key),
       render: (ctx) => <RaidTab ctx={ctx} />,
     },
   ],
