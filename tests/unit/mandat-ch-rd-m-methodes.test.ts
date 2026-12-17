@@ -284,7 +284,7 @@ describe('D-295 : une réserve ne compte pas dans l’avancement (« l’action 
     expect(countsInProgress(d, type(d, 'reserve'))).toBe(false);
     expect(countsInProgress(d, type(d, 'action'))).toBe(true);
     expect(countsInProgress(d, type(d, 'livrable'))).toBe(true);
-    // Sans bloc qualité (1.3.0 n'a pas de type réserve) : types à statuts qui portent un trait de travail (D-398, FUN-N23).
+    // Sans bloc qualité (1.3.0 n'a pas de type réserve) : types à statuts qui portent un trait de travail (D-422, FUN-N23).
     const old = builtin.phasesMethod_1_3_0;
     for (const t of old.objectTypes) expect(countsInProgress(old, t), t.key).toBe(!!t.workflow && t.traits.some((x) => PROGRESS_WORK_TRAITS.includes(x)));
   });

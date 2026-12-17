@@ -70,7 +70,7 @@ describe('contexte', () => {
 
   it('avancement : terminés sur éléments non annulés', () => {
     const ctx = buildCommunicationContext(base);
-    // D-398 (FUN-N23) : seules les actions comptent (décision et réunion hors de l'avancement).
+    // D-422 (FUN-N23) : seules les actions comptent (décision et réunion hors de l'avancement).
     expect(ctx.avancement).toEqual({ kind: 'text', value: '20 % (1 élément terminé sur 5)' });
   });
 

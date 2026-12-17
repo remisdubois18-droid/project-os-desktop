@@ -1,5 +1,5 @@
 /**
- * Règles et enchaînement de « Enregistrer la décision prise en séance » (D-398, FUN-N20), sans écran : champs exigés par la
+ * Règles et enchaînement de « Enregistrer la décision prise en séance » (D-422, FUN-N20), sans écran : champs exigés par la
  * transition de la méthode que le dialogue demande, refus qui resteraient, et les appels faits dans un seul lot (`withBatch`).
  */
 import type { FieldValues, Item } from '../../../core/contracts/entities';

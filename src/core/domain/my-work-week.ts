@@ -29,7 +29,7 @@ export function dueThisWeek(def: MethodDefinition, items: Item[], today: string,
 }
 
 /**
- * « Tous mes éléments ouverts » de « Mon travail » (constat UX-N11, D-398) : tous les éléments ouverts des types qui portent un rôle
+ * « Tous mes éléments ouverts » de « Mon travail » (constat UX-N11, D-422) : tous les éléments ouverts des types qui portent un rôle
  * « échéance », quelle que soit leur date (en retard, à venir, sans échéance), dans l'ordre de `viewCardEntries` (date utile puis
  * référence). Mêmes types que « À faire cette semaine » : ce sont les éléments de travail datés par la méthode.
  */

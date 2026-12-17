@@ -1,5 +1,5 @@
 /**
- * D-398 (audit du 16/12/2026, constats FUN-N23 et FUN-N20) — règles pures du noyau :
+ * D-422 (audit du 16/12/2026, constats FUN-N23 et FUN-N20) — règles pures du noyau :
  * - l'avancement ne compte que les types de travail (actions, livrables, jalons, documents) quand la méthode en déclare ; sinon l'ancienne
  *   règle (méthode faite au Studio sans traits) ; un seul total ; phrase d'explication ;
  * - le brouillon du compte rendu reprend une décision « prise en séance » dans la section « validé ».

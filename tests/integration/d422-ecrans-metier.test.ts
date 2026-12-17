@@ -1,5 +1,5 @@
 /**
- * D-398 (audit du 16/12/2026, lot D « écrans métier ») — par l'API réelle du produit :
+ * D-422 (audit du 16/12/2026, lot D « écrans métier ») — par l'API réelle du produit :
  * - UX-N14 : la recherche trouve un marché par son numéro (« 2026-DSI-014 », « DSI-014 ») ;
  * - FUN-N20 : une décision inscrite avant la séance, enregistrée « prise en séance » depuis l'ordre du jour (date, transition ordinaire,
  *   lien `decided_in`), porte la réunion dans le registre du projet et de l'espace, et le brouillon du compte rendu la reprend dans
