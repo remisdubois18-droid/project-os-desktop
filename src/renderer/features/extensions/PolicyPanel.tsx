@@ -57,7 +57,9 @@ export function PolicyPanel() {
       <p className="small muted">
         La signature atteste l’identité de la clé de l’éditeur et l’intégrité du paquet ; elle n’accorde aucune permission. Par défaut, toute extension
         non signée est refusée. Si vous décochez la case, une extension non signée s’installe seulement sur votre consentement explicite et reste
-        marquée « non vérifiée ».
+        marquée « non vérifiée ». Seule une clé approuvée ci-dessous vaut « éditeur vérifié » : une autre clé est présentée comme « éditeur non
+        reconnu », et, tant que la signature est exigée, son installation demande d’approuver son empreinte après l’avoir comparée à celle que
+        l’éditeur vous a communiquée.
       </p>
       <label>
         <input
@@ -72,7 +74,7 @@ export function PolicyPanel() {
       </label>
       <h4>Éditeurs approuvés</h4>
       {approved.length === 0 ? (
-        <p className="small muted">Aucun : tout éditeur dont la signature est valide est accepté.</p>
+        <p className="small muted">Aucun pour l’instant : une clé s’approuve ici, ou à la première installation d’une extension qu’elle signe.</p>
       ) : (
         <ul>
           {approved.map((a) => (
