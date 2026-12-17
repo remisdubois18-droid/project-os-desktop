@@ -170,7 +170,7 @@ export function LibraryDialog({
         Toutes leurs valeurs sont des exemples, modifiables en copiant la méthode ; aucune n’est une règle de votre organisation.
       </p>
       <p className="small muted">
-        L’ajout est définitif (une version ajoutée peut ensuite être archivée) ; en équipe, il est partagé avec les autres postes.
+        L’ajout est définitif (une version ajoutée peut ensuite être archivée).
         {canAdd ? '' : ' Votre compte peut consulter ces méthodes ; il n’a pas le droit de les ajouter (droit réglé dans la grille des droits).'}
       </p>
       <ul className="studio-list" aria-label="Méthodes prêtes à l’emploi">

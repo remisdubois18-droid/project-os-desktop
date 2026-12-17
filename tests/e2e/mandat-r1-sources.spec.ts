@@ -18,6 +18,7 @@ import { arretBrutal, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
 
@@ -136,6 +137,7 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
     // (f) « Réglages » de la rubrique « Enregistrements » : la ligne du compte rendu publié, en lecture seule.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await rubrique(nav, 'Enregistrements');
+    await autresGestes(page, 'Réglages : notice et conservation');
     const line = page.locator('[data-retention="published-minutes"]');
     await expect(line).toHaveText('Compte rendu publié : conservé, jamais supprimé par Project OS. Ses versions publiées sont figées.');
     await expect(line.locator('input, button, select')).toHaveCount(0);

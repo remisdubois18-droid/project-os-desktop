@@ -278,7 +278,7 @@ function AccordDialog({ config, mode, onClose, onDone }: { config: ProviderConfi
         </div>
       )}
       {!config.embedded && <p className="small muted">Coûts et limites : {config.options.costNote ?? 'inconnus (aucune information saisie)'}.</p>}
-      <p className="small muted">La connexion et sa clé sont celles de ce poste : sur un autre poste de l’équipe, elles sont à régler de nouveau. L’accord ne vaut que pour ce poste.</p>
+      <p className="small muted">La connexion et sa clé sont celles de ce poste : sur un autre poste, elles sont à régler de nouveau. L’accord ne vaut que pour ce poste.</p>
     </Modal>
   );
 }

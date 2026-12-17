@@ -53,7 +53,7 @@ async function setup(s: Sandbox, name: string) {
 const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`);
 const get = (page: Page, id: string) => api<Item>(page, 'items.get', { id });
 const editorOf = (dialog: Locator) => dialog.getByTestId('rich-editor-input');
-const MARKS_MODE = 'Modifier le texte avec ses marques';
+const MARKS_MODE = 'Modifier avec les signes de mise en forme';
 /** Éléments permis dans la zone de saisie : ceux de la grammaire, et rien d'autre. */
 const FOREIGN = 'a, img, table, script, style, iframe, object, embed, b, i, u, s, del, strike, code, pre, sub, sup, mark, font, blockquote, h1, h2, h4, h5, h6, [href], [src], [onerror], [onclick]';
 

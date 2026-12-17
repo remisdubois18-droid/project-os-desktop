@@ -16,6 +16,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { setPersonCapacity } from './helpers/capacite';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 
@@ -92,7 +93,7 @@ test('charge du projet et charge partagée en jours de travail : jours de la per
 
   // Charge partagée du portefeuille : mêmes jours, même capacité de période.
   await rubrique(page, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
   const sClaire = page.locator('tr[data-resource="Claire"]');
   const sDan = page.locator('tr[data-resource="Dan"]');
   await expect(sClaire.locator('[data-portfolio="jours-ressource"]')).toHaveText('jours de Claire');

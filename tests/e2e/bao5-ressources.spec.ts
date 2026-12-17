@@ -13,6 +13,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { holidayDates } from '../../src/core/domain/public-holidays';
 import { rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 /**
  * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
@@ -124,7 +125,7 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
   await expect(marieRow).toContainText(/6\s*450 € par j\s*2\s700 €/);
   await expect(paulRow).toContainText(/4\s*300 € par j\s*1\s200 €/);
   await expect(tab.locator('[data-resources="cout-total"]')).toContainText(/Coût total : 3\s900 € pour 10 j de charge/);
-  await expect(tab.locator('[data-resources="propre-au-poste"]')).toContainText('enregistrés sur ce poste seulement');
+  await expect(tab.locator('[data-resources="propre-au-poste"]')).toContainText('restent dans cet espace');
   // Étape 2 (R-a3) : le coût restant est dit à part ; aucun élément n'est terminé ici, il égale le coût total.
   await expect(tab.locator('[data-resources="cout-restant"]')).toContainText(/Coût restant : 3\s900 € pour 10 j de charge des éléments non terminés/);
   await shot(page, 'bao5-02-onglet-ressources');
@@ -136,7 +137,7 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
 
   // 5. Étape 2 : la charge partagée du portefeuille compte par part, comme l'onglet « Charge » (et non 10 j à la personne du champ).
   await rubrique(page, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
   await expect(page.locator('tr[data-resource="Marie Durand"] td').last()).toContainText('6 j');
   await expect(page.locator('tr[data-resource="Paul Petit"] td').last()).toContainText('4 j');
   await shot(page, 'bao5-03-charge-partagee');

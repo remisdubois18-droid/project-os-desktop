@@ -74,7 +74,7 @@ describe('bloc « Pièces jointes »', () => {
   });
   it('confirmation sur place avant de retirer, avec le nom du fichier', () => {
     const html = plain(render(model({ confirming: 'f1' })));
-    expect(html).toContain('Retirer « plan.pdf » de la carte ? Le fichier est retiré de la carte et des autres postes ; une trace reste dans l’historique. L’original n’est pas touché.');
+    expect(html).toContain('Retirer « plan.pdf » de la carte ? Le fichier est retiré de la carte ; une trace reste dans l’historique. L’original n’est pas touché.');
   });
   it('sans droit d’écriture, carte supprimée ou projet clos : ni « Ajouter » ni « Retirer », la raison est dite ; « Ouvrir » reste', () => {
     for (const note of [null, text.CARD_FILES_CARD_DELETED, text.CARD_FILES_PROJECT_CLOSED]) {

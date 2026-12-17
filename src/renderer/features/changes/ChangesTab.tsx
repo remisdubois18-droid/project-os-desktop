@@ -7,6 +7,7 @@
  * = état de catégorie `done` (règle unique `core/changes/impacts.ts`). Les impacts sur le délai sont comptés en jours de
  * travail (proposition prudente en attendant la réponse du propriétaire, question 5 de la fiche BAO-15).
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useState } from 'react';
 import { resolveChangesConfig } from '../../../core/changes/config';
 import { computeChangeImpacts, type ChangeRow, type ImpactTotal, type ImpactValue } from '../../../core/changes/impacts';
@@ -173,10 +174,12 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
     <div className="changes-tab">
       <section className="card" aria-labelledby="changes-title">
         <h2 id="changes-title">Demandes de changement</h2>
-        <p className="small muted">
-          L’approbation d’une demande se fait sur sa fiche (transition de son statut). Une demande est comptée « approuvée » quand son statut est de catégorie « terminé » ; les demandes
-          refusées ou annulées ne comptent pas. {DELAY_UNIT_NOTE}
-        </p>
+        <MoreHelp lead="Une demande s’approuve sur sa fiche.">
+          <p>
+            L’approbation d’une demande se fait sur sa fiche (transition de son statut). Une demande est comptée « approuvée » quand son statut est de catégorie « terminé » ; les demandes
+            refusées ou annulées ne comptent pas. {DELAY_UNIT_NOTE}
+          </p>
+        </MoreHelp>
         {state.config === null && state.source === 'none' && (
           <p className="banner banner-info" role="note" data-changes="non-regle">
             {UNSET_NOTE}

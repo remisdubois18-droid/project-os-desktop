@@ -20,6 +20,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { setPersonCapacity } from './helpers/capacite';
 import { rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -37,7 +38,7 @@ const responsable = async (page: Page, id: string) => (await api<Item>(page, 'it
 
 async function openPortfolio(page: Page) {
   await rubrique(page, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
 }
 
 test('relève de Paul par Marie Martin : révision dépassée, « Annuler », relève refaite, message copié, projet archivé, relance ; S11-a', async () => {

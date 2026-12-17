@@ -74,6 +74,11 @@ export function filterProjects(rows: readonly PortfolioProjectRow[], query: stri
   return rows.filter((r) => (!q || searchFold(`${r.name} ${r.code ?? ''}`).includes(q)) && wanted.every((f) => f.active(r)));
 }
 
+/** Filtres proposés : un signal présent sur au moins un projet, ou déjà coché (pour pouvoir le décocher). */
+export function offeredPriorityFilters(rows: readonly PortfolioProjectRow[], filters: ReadonlySet<PriorityFilter>): PriorityFilterDef[] {
+  return PRIORITY_FILTERS.filter((f) => filters.has(f.key) || rows.some(f.active));
+}
+
 /** Ligne de la synthèse : projet, avancement, retards, blocages, prochain jalon. */
 function PriorityRow({ row }: { row: PortfolioProjectRow }) {
   const open = useOpenProject();
@@ -338,6 +343,7 @@ export function IndicatorsPanel({
   const filtering = query.trim() !== '' || filters.size > 0 || program !== undefined || direction !== undefined;
   const nameOf = (id: string) => data.rows.find((r) => r.projectId === id)?.name ?? id;
   const editionNotes = editionNotesOf(data.rules);
+  const offeredFilters = offeredPriorityFilters(data.rows, filters);
   const toggle = (key: PriorityFilter) =>
     setFilters((s) => {
       const next = new Set(s);
@@ -385,23 +391,28 @@ export function IndicatorsPanel({
             </select>
           </>
         )}
+        {/* Audit de simplicité (S4, D-447) : seuls les signaux présents sur au moins un projet (ou déjà cochés) sont proposés. */}
+        {offeredFilters.length > 0 && (
         <fieldset className="portfolio-filters">
           <legend className="sr-only">Filtrer par indicateur</legend>
-          {PRIORITY_FILTERS.map((f) => (
+          {offeredFilters.map((f) => (
             <label key={f.key} className="portfolio-filter">
               <input type="checkbox" checked={filters.has(f.key)} onChange={() => toggle(f.key)} data-filter={f.key} />
               {f.label} <span className="muted">({data.rows.filter(f.active).length})</span>
             </label>
           ))}
         </fieldset>
-        <Button size="sm" variant="ghost" disabled={!filtering} onClick={reset}>
-          Réinitialiser
-        </Button>
+        )}
+        {filtering && (
+          <Button size="sm" variant="ghost" onClick={reset}>
+            Réinitialiser
+          </Button>
+        )}
         <span className="muted small" role="status" data-portfolio="compteur">
           {filtering ? `${plural(shown.length, 'projet affiché', 'projets affichés')} sur ${data.rows.length}` : plural(shown.length, 'projet', 'projets')}
         </span>
       </div>
-      <ProgressChart rows={shown} />
+      <ProgressChart rows={shown} all={data.rows} />
       <section aria-labelledby="portfolio-priorites-title">
         <h2 id="portfolio-priorites-title">Priorités par projet</h2>
         {data.rows.length === 0 ? (
@@ -431,7 +442,7 @@ export function IndicatorsPanel({
         )}
       </section>
       {shown.length > 0 && (
-        <details className="portfolio-details-panel" open>
+        <details className="portfolio-details-panel">
           <summary>Détails par projet — méthode, étape, décisions, risques, budget, dépendances, activité</summary>
           <p className="muted small">Les mêmes projets que la synthèse ci-dessus : la recherche et les filtres s’y appliquent aussi.</p>
           <div className="table-wrap">
@@ -463,8 +474,10 @@ export function IndicatorsPanel({
           </div>
         </details>
       )}
-      <section aria-labelledby="portfolio-totals-title">
-        <h2 id="portfolio-totals-title">Synthèses du portefeuille</h2>
+      <details className="portfolio-details-panel portfolio-totals-panel" aria-labelledby="portfolio-totals-title">
+        <summary>
+          <h2 id="portfolio-totals-title">Synthèses du portefeuille</h2>
+        </summary>
         <p className="muted small" data-portfolio="totaux-perimetre">
           Recalculées par le noyau sur les {plural(data.rows.length, 'projet retenu', 'projets retenus')} par le filtre du portefeuille (
           {data.includeClosed ? 'actifs, clôturés et archivés' : 'actifs'}) ; la recherche et les filtres d’affichage ne modifient pas ces valeurs.
@@ -502,7 +515,7 @@ export function IndicatorsPanel({
             {n}
           </p>
         ))}
-      </section>
+      </details>
       {data.excluded.count > 0 && (
         <p className="muted small">
           {plural(data.excluded.count, 'projet clôturé ou archivé exclu', 'projets clôturés ou archivés exclus')} par le filtre.

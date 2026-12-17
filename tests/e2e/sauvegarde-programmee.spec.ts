@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 /** Réglages du poste : `userData` de l'essai sur les sources ; en empaqueté `PROJECT_OS_USER_DATA` est ignoré, c'est le profil simulé (CH-88). */
 const reglagesDuPoste = (p: Sandbox): string => (process.env.PROJECT_OS_E2E_EXECUTABLE ? join(p.profile, 'AppData', 'Roaming', 'Project OS') : p.userData);
 const PW = 'mot-de-passe-programme-e2e';
@@ -33,6 +34,7 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
     await ensureTestVault(page);
 
     await rubrique(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     const card = page.getByTestId('backup-schedule');
     await expect(card).toContainText('Aucune sauvegarde programmée sur ce PC');
     // Rythme par défaut proposé : vendredi 12:00.
@@ -98,6 +100,7 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
     }
     writeFileSync(fichier, JSON.stringify(etat));
     await rubrique(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     await expect(page.getByTestId('backup-schedule-frozen')).toContainText('1 ancienne sauvegarde ne sera pas effacée automatiquement');
     await expect(page.getByTestId('backup-schedule-list-full')).toHaveCount(0);
     for (const e of Object.values(etat.workspaces)) e.keep = null;
@@ -105,6 +108,7 @@ test('réglage → passage forcé → fichier chiffré → bandeau après 7 jour
 
     // Nouvelle sauvegarde forcée : le bandeau disparaît.
     await rubrique(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     await page.getByTestId('backup-schedule').getByRole('button', { name: 'Sauvegarder maintenant' }).click();
     await expect(page.getByTestId('backup-schedule-state').getByTestId('backup-schedule-last')).not.toHaveText(/aucune/);
     await expect.poll(() => readdirSync(cle).filter((n) => n.endsWith('.posbackup')).length).toBe(2);

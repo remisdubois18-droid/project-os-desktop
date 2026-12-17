@@ -13,6 +13,7 @@ import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import {
   buildGallery,
   cardReads,
+  firstSentence,
   contentKey,
   GALLERY,
   GALLERY_RIGHT_METHODS,
@@ -204,7 +205,9 @@ describe('lignes d’une carte', () => {
   });
   it('méthode sans étape : sa description, sinon « Sans étapes. »', () => {
     const g = buildGallery({ methods: BUILTINS, contents: contents(simpleMethod_1_6_0, blankMethod_1_1_0), rights: ADMIN });
-    expect(card(g, 'Méthode simple').lines[1]).toBe(simpleMethod_1_6_0.description);
+    // Audit de simplicité (S4, D-448) : la première phrase seulement.
+    expect(card(g, 'Méthode simple').lines[1]).toBe(firstSentence(simpleMethod_1_6_0.description!));
+    expect(firstSentence('Une phrase. Une autre.')).toBe('Une phrase.');
     const sans = { ...structuredClone(blankMethod_1_1_0), key: 'user.sans', name: 'Sans rien', description: '' };
     expect(card(buildGallery({ methods: [summary({ key: 'user.sans', name: 'Sans rien', version: sans.version })], contents: contents(sans), rights: ADMIN }), 'Sans rien').lines[1]).toBe('Sans étapes.');
   });
@@ -375,7 +378,7 @@ describe('méthodes de référence : six cartes, quatre états (point 7)', () =>
     expect(c.lines).toEqual(['version 1.0.0', entry.idea, '7 étapes : Exigences → Conception générale → Conception détaillée → Réalisation et tests unitaires → Intégration → Validation (recette) → Mise en service', '7 points de validation']);
     expect(c.actions.map((a) => [a.kind, a.label, a.name])).toEqual([['add', 'Ajouter à l’espace', 'Ajouter à l’espace la méthode « Cycle en V »']]);
     expect(section(g, 'provided').addNote).toBe(true);
-    expect(GALLERY.addNote).toBe('L’ajout est définitif (une version ajoutée peut ensuite être archivée) ; en équipe, il est partagé avec les autres postes.');
+    expect(GALLERY.addNote).toBe('L’ajout est définitif (une version ajoutée peut ensuite être archivée).');
     const lecteur = buildGallery({ methods: BUILTINS, rights: READ_ONLY });
     expect(kinds(card(lecteur, 'Cycle en V'))).toEqual([]);
     expect(section(lecteur, 'provided').addNote).toBe(false);

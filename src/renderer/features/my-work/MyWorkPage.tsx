@@ -60,6 +60,7 @@ import {
   type ScopeMemory,
 } from './data';
 import { MyWorkFullList } from './MyWorkFullList';
+import { LIST_TITLES, UpcomingSection } from './MyWorkUpcoming';
 import { lazyScreen } from '../../components/lazy-screen';
 
 const ENCART_LABELS: Record<string, string> = {
@@ -247,6 +248,7 @@ export function MyWorkPage() {
               )}
             </ul>
           )}
+          <UpcomingSection w={w} mine={scope === 'mine'} onOpen={openItem} onAll={() => setFullList('open')} onFull={() => setFullList('upcoming')} />
         </DashboardCard>
       );
     },
@@ -542,7 +544,7 @@ export function MyWorkPage() {
       {fullList && w && (
         <MyWorkFullList
           kind={fullList}
-          title={ENCART_LABELS[fullList] ?? fullList}
+          title={LIST_TITLES[fullList]?.(scope) ?? ENCART_LABELS[fullList] ?? fullList}
           work={w}
           scope={scope}
           onClose={() => setFullList(null)}

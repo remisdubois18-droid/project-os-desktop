@@ -201,7 +201,7 @@ describe('2b — section « Valeur acquise » : chiffres du serveur, tels quels'
     expect(r.cpi).toBeNull();
     const html = view(load(earnedValueShown(r, { peopleReason: 'counted', linesCounted: true, currency: '€', notes: [] })));
     const cpi = plain(html.match(/data-finance="valeur-acquise-cpi".*?<\/section>/)![0]);
-    expect(cpi).toMatch(/Indice de coût \(CPI\) — Indice de coût \(CPI\) non calculable : le coût réel est nul\./);
+    expect(cpi).toMatch(/Indice de coût \(CPI\) — Comment c’est calculé Indice de coût \(CPI\) non calculable : le coût réel est nul\./);
     expect(cpi).not.toMatch(/0,00/);
   });
 
