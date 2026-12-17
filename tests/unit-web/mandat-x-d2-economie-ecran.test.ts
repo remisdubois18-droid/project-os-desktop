@@ -18,7 +18,8 @@ import type { Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance';
 import { formatAmount } from '../../src/core/finance/format';
-import { phasesMethod } from '../../src/core/methods/builtin';
+// Base figée sans budget : la 1.10.0 en porte un, que l'exemple recommandé ne remplace pas (D-393).
+import { phasesMethod_1_9_0 as phasesMethod } from '../../src/core/methods/builtin';
 
 let reported: unknown = [];
 let rights: unknown = { report: true, unlink: true, remove: true, envelope: true };

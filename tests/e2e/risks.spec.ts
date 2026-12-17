@@ -145,18 +145,19 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
-  // La méthode simple fournie (depuis la 1.7.0) a le registre des risques, échelles d'exemple (FUN-01, D-312), mais pas de budget.
+  // La méthode simple fournie (depuis la 1.7.0) a le registre des risques, échelles d'exemple (FUN-01, D-312) ; depuis la 1.12.0
+  // (D-393, FUN-N17), un budget générique : rubrique « Budget » et encart du tableau de bord.
   await page.getByRole('button', { name: 'Nouveau projet' }).click();
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet fourni');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple · v1.11.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.12.0')).toBeVisible();
   // Audit US-020 : les risques sont dans l'onglet « RAID » (l'onglet « Risques » y est fusionné).
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('RAID');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Risques');
-  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Budget');
-  await expect(page.locator('[data-cockpit="budget"]')).toHaveCount(0);
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Budget');
+  await expect(page.locator('[data-cockpit="budget"]')).toHaveCount(1);
 
   // Méthode d'exemple importée : configurations recommandées appliquées explicitement.
   await page.evaluate(async (definition) => {

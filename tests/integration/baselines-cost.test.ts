@@ -58,7 +58,7 @@ describe('coût prévu dans les références (EC-55)', () => {
   });
 
   it('sans budget configuré : rien de capturé ni d’inventé', async () => {
-    const project = await app.call('projects.create', { name: 'Sans budget', methodKey: 'builtin.simple' });
+    const project = await app.call('projects.create', { name: 'Sans budget', methodKey: 'builtin.simple', methodVersion: '1.11.0' }) // version sans budget (C7);
     await app.call('items.create', { projectId: project.id, typeKey: 'action', title: 'A' });
     const baseline = await app.call('baselines.capture', { projectId: project.id, label: 'Réf.' });
     expect(snapshotOf(baseline.id).budget).toBeNull();
