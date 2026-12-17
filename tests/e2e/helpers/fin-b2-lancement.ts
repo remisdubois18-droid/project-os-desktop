@@ -5,7 +5,7 @@
  */
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
-import type { Sandbox } from '../app';
+import { cheminsChoisisEnv, type Sandbox } from '../app';
 
 /** Même dépliage que `app.ts` (rubriques rangées sous « Plus »), recopié : ce lanceur n'importe rien de privé d'`app.ts`. */
 const DEPLIER = `(() => {
@@ -25,7 +25,7 @@ export async function launchIsolated(s: Sandbox): Promise<{ app: ElectronApplica
   const app = await electron.launch({
     chromiumSandbox: true,
     args: [resolve('dist/main/main.js')],
-    env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces },
+    env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces, ...cheminsChoisisEnv() },
   });
   const page = await app.firstWindow();
   await page.context().addInitScript(DEPLIER);
