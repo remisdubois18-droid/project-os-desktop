@@ -66,12 +66,12 @@ describe('D-352 — modules des méthodes fournies courantes', () => {
       expect((await app.call('methods.validate', { definition: def })).issues, `${def.key}@${def.version}`).toEqual([]);
     }
     expect(Object.keys(simpleMethod.modules ?? {}).sort()).toEqual(['checklists', 'raid', 'risks', 'stakeholders']);
-    expect(Object.keys(phasesMethod.modules ?? {}).sort()).toEqual(['checklists', 'procurement', 'quality', 'raid', 'risks', 'stakeholders']);
+    expect(Object.keys(phasesMethod.modules ?? {}).sort()).toEqual(['changes', 'checklists', 'procurement', 'quality', 'raid', 'risks', 'stakeholders']);
   });
 
   for (const [label, key, version] of [
-    ['Méthode simple', 'builtin.simple', '1.10.0'],
-    ['Méthode par phases', 'builtin.phases', '1.8.0'],
+    ['Méthode simple', 'builtin.simple', '1.11.0'],
+    ['Méthode par phases', 'builtin.phases', '1.9.0'],
   ] as const) {
     it(`${label} : projet neuf en ${version}, partie prenante et communication prévue, note de cadrage complète`, async () => {
       const p = await app.call('projects.create', { name: 'Demandes', code: 'DEM', methodKey: key, fields: { ...CADRAGE, chef_projet: 'Camille Exemple' } });

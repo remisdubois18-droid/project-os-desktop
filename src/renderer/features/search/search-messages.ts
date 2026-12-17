@@ -16,6 +16,8 @@ export const SEARCH_SORT_LABEL = 'Ordre des résultats';
 export const SEARCH_NOT_KEPT = 'Rien de ce que vous cherchez n’est gardé.';
 export const SEARCH_CAPPED = 'Affinez votre recherche pour voir la suite.';
 export const SEARCH_COPY_NOTE = 'Les projets que ce poste ne détient qu’en copie partielle ne sont pas cherchés.';
+/** Audit du 2026-12-16, FUN-N22 : ce que cette fenêtre ne cherche pas, et où le chercher. */
+export const SEARCH_REQUESTS_NOTE = 'Les demandes reçues (avant tout projet) se cherchent dans la rubrique « Demandes ».';
 export const SEARCH_TOO_SHORT_MESSAGE = SEARCH_TOO_SHORT;
 export const SEARCH_LOADING = 'Recherche en cours…';
 export const SEARCH_ERROR = 'La recherche n’a pas pu se faire. Réessayez.';
