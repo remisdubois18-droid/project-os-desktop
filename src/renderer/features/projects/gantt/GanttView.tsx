@@ -273,6 +273,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const [recalc, setRecalc] = useState<{ mode: RescheduleMode; late: boolean; proposal: RescheduleProposal; changed?: boolean } | null>(null);
   const recalcTitle = useRef<HTMLHeadingElement>(null);
   const recalcOpen = useRef<HTMLButtonElement>(null);
+  /** F1 (UX-R01) : aide du planning repliée par défaut. */
+  const [helpOpen, setHelpOpen] = useState(false);
   const recalcWasOpen = useRef(false);
   // Accessibilité : le focus va au titre du panneau à l'ouverture, et revient au bouton à la fermeture.
   useEffect(() => {
@@ -533,7 +535,52 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 
   return (
     <div className="view gantt" data-view={view.key} data-testid="gantt-view" data-filter-frame="" {...filter.frameProps}>
-      <KanbanFilterBar {...filter.barProps} />
+      {/* F1 (UI-R01) : fin du planning, chemin critique, échanges et recalcul sur la ligne du bouton « Filtrer ». */}
+      <KanbanFilterBar
+        {...filter.barProps}
+        inline={
+          <div className="gantt-plan-bar" data-testid="gantt-plan-bar">
+            {calendar !== null && planFinish && (
+              <p className="small" data-testid="gantt-plan-finish">
+                {M.planFinishText(planFinish, cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id)).length)}{' '}
+                {refShown && refMap && <span data-testid="gantt-ref-finish">{M.refFinishText(refShown.number, refFinish, refFinishGap)}</span>}
+              </p>
+            )}
+            <label className="small">
+              <input type="checkbox" checked={criticalOnly} onChange={(e) => setCriticalOnly(e.target.checked)} disabled={calendar === null} data-testid="gantt-critical-only" /> {M.CRITICAL_ONLY}
+            </label>
+            {references.data && references.data.length > 0 && (
+              <label className="small">
+                {M.REF_LABEL}{' '}
+                <select value={refId ?? ''} onChange={(e) => setRefChoice(e.target.value || null)} data-testid="gantt-ref-select">
+                  <option value="">{M.REF_NONE}</option>
+                  {references.data.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {M.refOption(b.number, b.label, b.capturedAt)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <button type="button" className="btn btn-link btn-sm" onClick={() => void exportMsp()} disabled={busy} title={M.EXPORT_MSP_HINT} data-testid="gantt-export-msp">
+              {M.EXPORT_MSP}
+            </button>
+            {!copy && writableProject && references.data !== null && capture === null && (
+              <button type="button" className="btn btn-link btn-sm" onClick={() => setCapture(M.refDefaultName(toIsoDate(new Date())))} disabled={busy} data-testid="gantt-ref-capture">
+                {M.REF_CAPTURE}
+              </button>
+            )}
+            {!readonly && calendar !== null && recalc === null && (
+              <button type="button" ref={recalcOpen} className="btn btn-secondary btn-sm" onClick={() => openRecalc('push')} disabled={busy} data-testid="gantt-recalc-open">
+                {M.RESCHEDULE_BUTTON}
+              </button>
+            )}
+            <button type="button" className="link-button gantt-help-toggle" aria-expanded={helpOpen} aria-controls={`gantt-help-${view.key}`} onClick={() => setHelpOpen((v) => !v)} data-testid="gantt-help-toggle">
+              {M.HELP_TOGGLE}
+            </button>
+          </div>
+        }
+      />
       {rights.data && readonly && (
         <p className="muted small" role="note" data-testid="gantt-readonly">
           {readOnlySentence}
@@ -549,23 +596,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           {M.LINKS_UNREAD}
         </p>
       )}
-      {team.data === null ? (
+      {team.data === null && (
         <p className="muted small" role="note" data-testid="gantt-calendar-unread">
           {M.CALENDAR_UNREAD}
-        </p>
-      ) : (
-        team.data && (
-          <p className="muted small" data-testid="gantt-calendar-sentence">
-            {M.CALENDAR_SENTENCE}
-          </p>
-        )
-      )}
-      <p className="muted small" data-testid="gantt-rule">
-        {M.RULE_SENTENCE} {M.CRITICAL_LEGEND}
-      </p>
-      {isTree && (
-        <p className="muted small" data-testid="gantt-tree-sentence">
-          {M.TREE_SENTENCE}
         </p>
       )}
       {accountUnread && (
@@ -574,37 +607,16 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         </p>
       )}
 
-      <div className="gantt-plan-bar" data-testid="gantt-plan-bar">
-        {calendar !== null && planFinish && (
-          <p className="small" data-testid="gantt-plan-finish">
-            {M.planFinishText(planFinish, cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id)).length)}{' '}
-            {refShown && refMap && <span data-testid="gantt-ref-finish">{M.refFinishText(refShown.number, refFinish, refFinishGap)}</span>}
-          </p>
-        )}
-        <label className="small">
-          <input type="checkbox" checked={criticalOnly} onChange={(e) => setCriticalOnly(e.target.checked)} disabled={calendar === null} data-testid="gantt-critical-only" /> {M.CRITICAL_ONLY}
-        </label>
-        {references.data && references.data.length > 0 && (
-          <label className="small">
-            {M.REF_LABEL}{' '}
-            <select value={refId ?? ''} onChange={(e) => setRefChoice(e.target.value || null)} data-testid="gantt-ref-select">
-              <option value="">{M.REF_NONE}</option>
-              {references.data.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {M.refOption(b.number, b.label, b.capturedAt)}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <button type="button" className="btn btn-link btn-sm" onClick={() => void exportMsp()} disabled={busy} title={M.EXPORT_MSP_HINT} data-testid="gantt-export-msp">
-          {M.EXPORT_MSP}
-        </button>
-        {!copy && writableProject && references.data !== null && capture === null && (
-          <button type="button" className="btn btn-link btn-sm" onClick={() => setCapture(M.refDefaultName(toIsoDate(new Date())))} disabled={busy} data-testid="gantt-ref-capture">
-            {M.REF_CAPTURE}
-          </button>
-        )}
+      {/* F1 (UX-R01) : l'aide du planning, repliée ; ouverte par « Comment lire le planning ? » de la ligne d'outils. */}
+      <div id={`gantt-help-${view.key}`} className="gantt-help muted small" hidden={!helpOpen} data-testid="gantt-help">
+        {team.data && <p data-testid="gantt-calendar-sentence">{M.CALENDAR_SENTENCE}</p>}
+        <p data-testid="gantt-rule">
+          {M.RULE_SENTENCE} {M.CRITICAL_LEGEND}
+        </p>
+        {isTree && <p data-testid="gantt-tree-sentence">{M.TREE_SENTENCE}</p>}
+        <p id={`gantt-hint-${view.key}`}>
+          {readonly ? readOnlySentence : M.GANTT_CHART_HINT} {M.REF_LEGEND} {M.PROGRESS_LEGEND}
+        </p>
       </div>
       {capture !== null && (
         <form
@@ -640,103 +652,97 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         </p>
       )}
 
-      {!readonly && calendar !== null && (
+      {!readonly && calendar !== null && recalc !== null && (
         <div className="gantt-recalc" data-testid="gantt-recalc">
-          {recalc === null ? (
-            <button type="button" ref={recalcOpen} className="btn btn-secondary btn-sm" onClick={() => openRecalc('push')} disabled={busy} data-testid="gantt-recalc-open">
-              {M.RESCHEDULE_BUTTON}
-            </button>
-          ) : (
-            <section aria-labelledby={`gantt-recalc-title-${view.key}`} className="gantt-recalc-panel" data-testid="gantt-recalc-panel">
-              <h3 className="small" id={`gantt-recalc-title-${view.key}`} ref={recalcTitle} tabIndex={-1}>
-                {M.RESCHEDULE_TITLE}
-              </h3>
-              <p className="muted small">{M.RESCHEDULE_INTRO}</p>
-              <fieldset>
-                <legend className="small">{M.RESCHEDULE_MODE_LEGEND}</legend>
-                {(['push', 'asap'] as const).map((mode) => (
-                  <label key={mode} className="small gantt-recalc-mode">
-                    <input type="radio" name={`gantt-recalc-mode-${view.key}`} value={mode} checked={recalc.mode === mode} disabled={busy} onChange={() => openRecalc(mode)} data-testid={`gantt-recalc-${mode}`} />{' '}
-                    {mode === 'push' ? M.RESCHEDULE_MODE_PUSH : M.RESCHEDULE_MODE_ASAP}
-                  </label>
-                ))}
-              </fieldset>
-              <p className="small">
-                <label>
-                  <input type="checkbox" checked={recalc.late} disabled={busy} onChange={(e) => openRecalc(recalc.mode, e.target.checked)} aria-describedby={`gantt-recalc-late-hint-${view.key}`} data-testid="gantt-recalc-late" />{' '}
-                  {M.RESCHEDULE_LATE}
-                </label>{' '}
-                <span className="muted" id={`gantt-recalc-late-hint-${view.key}`}>
-                  {M.RESCHEDULE_LATE_HINT}
-                </span>
+          <section aria-labelledby={`gantt-recalc-title-${view.key}`} className="gantt-recalc-panel" data-testid="gantt-recalc-panel">
+            <h3 className="small" id={`gantt-recalc-title-${view.key}`} ref={recalcTitle} tabIndex={-1}>
+              {M.RESCHEDULE_TITLE}
+            </h3>
+            <p className="muted small">{M.RESCHEDULE_INTRO}</p>
+            <fieldset>
+              <legend className="small">{M.RESCHEDULE_MODE_LEGEND}</legend>
+              {(['push', 'asap'] as const).map((mode) => (
+                <label key={mode} className="small gantt-recalc-mode">
+                  <input type="radio" name={`gantt-recalc-mode-${view.key}`} value={mode} checked={recalc.mode === mode} disabled={busy} onChange={() => openRecalc(mode)} data-testid={`gantt-recalc-${mode}`} />{' '}
+                  {mode === 'push' ? M.RESCHEDULE_MODE_PUSH : M.RESCHEDULE_MODE_ASAP}
+                </label>
+              ))}
+            </fieldset>
+            <p className="small">
+              <label>
+                <input type="checkbox" checked={recalc.late} disabled={busy} onChange={(e) => openRecalc(recalc.mode, e.target.checked)} aria-describedby={`gantt-recalc-late-hint-${view.key}`} data-testid="gantt-recalc-late" />{' '}
+                {M.RESCHEDULE_LATE}
+              </label>{' '}
+              <span className="muted" id={`gantt-recalc-late-hint-${view.key}`}>
+                {M.RESCHEDULE_LATE_HINT}
+              </span>
+            </p>
+            <p className="muted small">{M.RESCHEDULE_FIXED_RULE}</p>
+            {recalc.changed && (
+              <p role="alert" data-testid="gantt-recalc-changed">
+                {M.RESCHEDULE_CHANGED}
               </p>
-              <p className="muted small">{M.RESCHEDULE_FIXED_RULE}</p>
-              {recalc.changed && (
-                <p role="alert" data-testid="gantt-recalc-changed">
-                  {M.RESCHEDULE_CHANGED}
+            )}
+            {!recalc.proposal.ok ? (
+              <p role="alert" data-testid="gantt-recalc-refused">
+                {recalc.proposal.why}
+              </p>
+            ) : (
+              <div data-testid="gantt-recalc-result">
+                <p data-testid="gantt-recalc-sentence">
+                  {recalc.proposal.lines.length === 0 ? M.RESCHEDULE_NOTHING : M.rescheduleCount(recalc.proposal.lines.length)} {M.rescheduleFinish(recalc.proposal.finishBefore, recalc.proposal.finishAfter)}
                 </p>
-              )}
-              {!recalc.proposal.ok ? (
-                <p role="alert" data-testid="gantt-recalc-refused">
-                  {recalc.proposal.why}
-                </p>
-              ) : (
-                <div data-testid="gantt-recalc-result">
-                  <p data-testid="gantt-recalc-sentence">
-                    {recalc.proposal.lines.length === 0 ? M.RESCHEDULE_NOTHING : M.rescheduleCount(recalc.proposal.lines.length)} {M.rescheduleFinish(recalc.proposal.finishBefore, recalc.proposal.finishAfter)}
-                  </p>
-                  {recalc.proposal.lines.length > 0 && (
-                    <table className="table gantt-table" data-testid="gantt-recalc-table">
-                      <caption className="small">{M.RESCHEDULE_TITLE}</caption>
-                      <thead>
-                        <tr>
-                          <th scope="col">{M.RESCHEDULE_COL_TASK}</th>
-                          <th scope="col">{M.RESCHEDULE_COL_BEFORE}</th>
-                          <th scope="col">{M.RESCHEDULE_COL_AFTER}</th>
-                          <th scope="col">{M.RESCHEDULE_COL_SHIFT}</th>
+                {recalc.proposal.lines.length > 0 && (
+                  <table className="table gantt-table" data-testid="gantt-recalc-table">
+                    <caption className="small">{M.RESCHEDULE_TITLE}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">{M.RESCHEDULE_COL_TASK}</th>
+                        <th scope="col">{M.RESCHEDULE_COL_BEFORE}</th>
+                        <th scope="col">{M.RESCHEDULE_COL_AFTER}</th>
+                        <th scope="col">{M.RESCHEDULE_COL_SHIFT}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {recalc.proposal.lines.map((l) => (
+                        <tr key={l.id}>
+                          <th scope="row">{l.ref}</th>
+                          <td>{M.rescheduleSpan(l.before)}</td>
+                          <td>{M.rescheduleSpan(l.after)}</td>
+                          <td>
+                            {M.rescheduleShift(l.days)}
+                            {l.actual && !l.late && <span className="muted"> ({M.ACTUAL_MOVE})</span>}
+                            {l.late && <span className="muted"> ({M.LATE_MOVE})</span>}
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody>
-                        {recalc.proposal.lines.map((l) => (
-                          <tr key={l.id}>
-                            <th scope="row">{l.ref}</th>
-                            <td>{M.rescheduleSpan(l.before)}</td>
-                            <td>{M.rescheduleSpan(l.after)}</td>
-                            <td>
-                              {M.rescheduleShift(l.days)}
-                              {l.actual && !l.late && <span className="muted"> ({M.ACTUAL_MOVE})</span>}
-                              {l.late && <span className="muted"> ({M.LATE_MOVE})</span>}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  )}
-                  {recalc.proposal.kept.length > 0 && (
-                    <ul className="small" data-testid="gantt-recalc-kept">
-                      {recalc.proposal.kept.map((k) => (
-                        <li key={k.ref}>{M.rescheduleKept(k)}</li>
                       ))}
-                    </ul>
-                  )}
-                  {(recalc.proposal.ignoredLinks > 0 || recalc.proposal.note) && (
-                    <p className="muted small">{[M.rescheduleIgnored(recalc.proposal.ignoredLinks), recalc.proposal.note ?? ''].filter((x) => x !== '').join(' ')}</p>
-                  )}
-                  {!can.items && <p className="muted small">{M.RESCHEDULE_NO_RIGHTS}</p>}
-                </div>
-              )}
-              <div className="gantt-recalc-actions">
-                {recalc.proposal.ok && recalc.proposal.lines.length > 0 && can.items && (
-                  <button type="button" className="btn btn-primary btn-sm" onClick={applyRecalc} disabled={busy} data-testid="gantt-recalc-apply">
-                    {M.RESCHEDULE_APPLY}
-                  </button>
-                )}{' '}
-                <button type="button" className="btn btn-link btn-sm" onClick={() => setRecalc(null)} data-testid="gantt-recalc-close">
-                  {M.RESCHEDULE_CLOSE}
-                </button>
+                    </tbody>
+                  </table>
+                )}
+                {recalc.proposal.kept.length > 0 && (
+                  <ul className="small" data-testid="gantt-recalc-kept">
+                    {recalc.proposal.kept.map((k) => (
+                      <li key={k.ref}>{M.rescheduleKept(k)}</li>
+                    ))}
+                  </ul>
+                )}
+                {(recalc.proposal.ignoredLinks > 0 || recalc.proposal.note) && (
+                  <p className="muted small">{[M.rescheduleIgnored(recalc.proposal.ignoredLinks), recalc.proposal.note ?? ''].filter((x) => x !== '').join(' ')}</p>
+                )}
+                {!can.items && <p className="muted small">{M.RESCHEDULE_NO_RIGHTS}</p>}
               </div>
-            </section>
-          )}
+            )}
+            <div className="gantt-recalc-actions">
+              {recalc.proposal.ok && recalc.proposal.lines.length > 0 && can.items && (
+                <button type="button" className="btn btn-primary btn-sm" onClick={applyRecalc} disabled={busy} data-testid="gantt-recalc-apply">
+                  {M.RESCHEDULE_APPLY}
+                </button>
+              )}{' '}
+              <button type="button" className="btn btn-link btn-sm" onClick={() => setRecalc(null)} data-testid="gantt-recalc-close">
+                {M.RESCHEDULE_CLOSE}
+              </button>
+            </div>
+          </section>
         </div>
       )}
 
@@ -753,9 +759,6 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 
       {shownRows.length > 0 && (
         <div className="pos-gantt" role="region" aria-label={M.GANTT_REGION} aria-describedby={`gantt-hint-${view.key}`} data-testid="gantt-chart">
-          <p id={`gantt-hint-${view.key}`} className="muted small">
-            {readonly ? readOnlySentence : M.GANTT_CHART_HINT} {M.REF_LEGEND} {M.PROGRESS_LEGEND}
-          </p>
           <Gantt
             key={themeName}
             tasks={tasks}

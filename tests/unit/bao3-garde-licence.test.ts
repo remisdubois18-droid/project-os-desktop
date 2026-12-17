@@ -30,9 +30,11 @@ describe('SVAR React Gantt : édition gratuite seulement', () => {
   });
 
   it('version exacte, en devDependencies seulement (regroupé, jamais copié dans app.asar)', () => {
-    expect(pkg.devDependencies?.['@svar-ui/react-gantt']).toBe('2.8.3');
+    // OPS-R02 : version lue dans package.json (exacte), jamais recopiée ici.
+    const declared = pkg.devDependencies?.['@svar-ui/react-gantt'];
+    expect(declared).toMatch(/^\d+\.\d+\.\d+$/);
     expect(pkg.dependencies?.['@svar-ui/react-gantt']).toBeUndefined();
-    expect(lock.packages['node_modules/@svar-ui/react-gantt']?.version).toBe('2.8.3');
+    expect(lock.packages['node_modules/@svar-ui/react-gantt']?.version).toBe(declared);
   });
 
   it('aucune propriété PRO, aucun thème codé en dur, aucune feuille complète, aucun éditeur dans les sources de la vue', () => {

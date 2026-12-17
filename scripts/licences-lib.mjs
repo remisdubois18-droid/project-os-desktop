@@ -197,22 +197,22 @@ function licenseTexts(dir, license) {
 
 // BAO-3 (relance 1, passage borné accordé pour I4) : paquets `@svar-ui/*` **livrés** (regroupés) sans aucun fichier de licence, MIT d'après leur
 // `package.json`, du même auteur (XB Software) que `@svar-ui/react-gantt`. L'avis livré leur associe le texte MIT de
-// `@svar-ui/react-gantt/license.txt` (SHA-256 fea7a9fb3122f697765242e0e61c9313024b10c82f5cc1ea8d67e7f63de899d6). Liste fermée, nom et version
-// exacts : une autre version, ou un autre paquet sans fichier, garde « (aucun fichier de licence dans le paquet) » et se relève.
+// `@svar-ui/react-gantt/license.txt` (empreinte contrôlée par tests/unit/bao3-avis-licence.test.ts).
+// OPS-R02 (audit du 2026-12-17) : la liste fermée « nom@version » rendait rouge toute montée corrective de SVAR proposée
+// par Dependabot. La reprise vaut désormais pour tout paquet de l'espace `@svar-ui/` (éditeur unique, XB Software ; la
+// garde bao3-garde-licence exige MIT pour chacun et refuse tout paquet PRO ou commercial) dont le `package.json` dit MIT ;
+// un paquet d'un autre espace, ou d'une autre licence, garde « (aucun fichier de licence dans le paquet) ».
 export const SVAR_LICENSE_SOURCE = '@svar-ui/react-gantt';
-export const SVAR_WITHOUT_LICENSE = Object.freeze([
-  '@svar-ui/core-locales@2.6.2',
-  '@svar-ui/grid-locales@2.7.6',
-  '@svar-ui/lib-dom@0.12.2',
-  '@svar-ui/lib-dom@0.14.2',
-  '@svar-ui/lib-react@1.3.0',
-  '@svar-ui/lib-react@1.3.1',
-  '@svar-ui/lib-state@1.10.1',
-]);
+export const SVAR_SCOPE = '@svar-ui/';
 
-/** Texte MIT de SVAR repris pour un paquet de `SVAR_WITHOUT_LICENSE`, ou `null`. */
-function svarBorrowedText(key, license, entries) {
-  if (license !== 'MIT' || !SVAR_WITHOUT_LICENSE.includes(key)) return null;
+/** Vrai si le texte MIT de SVAR peut être repris pour ce paquet (espace @svar-ui, licence MIT déclarée). */
+export function borrowsSvarLicense(name, license) {
+  return license === 'MIT' && typeof name === 'string' && name.startsWith(SVAR_SCOPE) && name !== SVAR_LICENSE_SOURCE;
+}
+
+/** Texte MIT de SVAR repris pour un paquet `@svar-ui/*` MIT sans fichier de licence, ou `null`. */
+function svarBorrowedText(name, license, entries) {
+  if (!borrowsSvarLicense(name, license)) return null;
   const source = entries.find((x) => x.name === SVAR_LICENSE_SOURCE);
   const found = source ? null : resolvePackage(SVAR_LICENSE_SOURCE, process.cwd());
   const dir = source?.dir ?? found?.dir;
@@ -231,7 +231,7 @@ export function noticesText(entries) {
     if (seen.has(key)) continue;
     seen.add(key);
     const texts = licenseTexts(e.dir, e.license);
-    blocks.push(`${key} — ${e.license}\n\n${texts.length ? texts.join('\n\n') : (svarBorrowedText(key, e.license, all) ?? '(aucun fichier de licence dans le paquet)')}`);
+    blocks.push(`${key} — ${e.license}\n\n${texts.length ? texts.join('\n\n') : (svarBorrowedText(e.name, e.license, all) ?? '(aucun fichier de licence dans le paquet)')}`);
   }
   return `Project OS — avis des composants tiers regroupés dans l'application\n\nElectron et Chromium : voir LICENSE.electron.txt et LICENSES.chromium.html à côté de l'exécutable.\n\n${blocks.join(`\n\n${'-'.repeat(78)}\n\n`)}\n`;
 }

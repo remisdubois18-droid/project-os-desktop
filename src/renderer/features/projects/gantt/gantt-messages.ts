@@ -291,3 +291,6 @@ export function exportMspDone(r: { tasks: number; unplanned: number; links: numb
   ].filter((x): x is string => x !== null);
   return `${parts.join(', ')} — ${r.path}`;
 }
+
+/** F1 (UX-R01) : l'aide du planning (calcul des marges, gestes du Gantt, légendes) reste repliée derrière ce bouton. */
+export const HELP_TOGGLE = 'Comment lire le planning ?';

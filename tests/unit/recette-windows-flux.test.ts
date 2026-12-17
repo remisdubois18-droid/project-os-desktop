@@ -466,10 +466,13 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
     const bloc = etape('tests', 'Optional OneNote component (WebAssembly');
     // Recette de décembre 2026 : cache d'Actions (le quota des artefacts du compte bloquait la transmission), clé propre au
     // lancement ; absence = échec de l'étape (fail-on-cache-miss), jamais un composant d'un autre lancement.
-    expect(bloc).toContain('uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25');
+    // OPS-R02 : révision épinglée par empreinte complète (40 caractères), sans recopier laquelle : Dependabot la monte seul.
+    const restaure = /uses: actions\/cache\/restore@([0-9a-f]{40})\b/.exec(bloc)?.[1];
+    expect(restaure).toBeDefined();
     expect(bloc).toContain('key: composant-one-win32-x64-${{ github.sha }}-${{ github.run_id }}');
     expect(bloc).toContain('fail-on-cache-miss: true');
-    expect(etape('composant-one', 'Hand the component')).toContain('uses: actions/cache/save@caa296126883cff596d87d8935842f9db880ef25');
+    // Même révision pour l'enregistrement et la reprise du cache (clé et format identiques).
+    expect(etape('composant-one', 'Hand the component')).toContain(`uses: actions/cache/save@${restaure}`);
     const verification = script(etape('tests', 'Optional OneNote component check'));
     expect(verification).toContain('node scripts/windows/verifier-composant-one.mjs build/one/win32-x64 $env:ONE_WASM_MANIFEST_SHA256 $env:ONE_WASM_MODULE_SHA256');
     expect(verification).toContain("Remove-Item -LiteralPath 'build/one/win32-x64' -Recurse -Force");
