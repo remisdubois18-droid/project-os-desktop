@@ -14,10 +14,10 @@ import { checksumOf } from '../../src/backend/util/hash';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { phasesMethod_1_3_0 } from '../../src/core/methods/builtin';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
-import { launch, sandbox, type Sandbox, choisirFichier } from './app';
+import { launch, sandbox, type Sandbox, choisirFichier, optionsCreation } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { carte, cartesCompletes, ouvrirToutesLesVersions, rubrique } from './helpers/studio-galerie';
-import { rubrique as ouvrirRubrique } from './helpers/espaces';
+import { rubrique as ouvrirRubrique, nouveauProjet } from './helpers/espaces';
 
 const RESTORE_NOTE = 'La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.';
 const ADD_NOTE = 'L’ajout est définitif (une version ajoutée peut ensuite être archivée) ; en équipe, il est partagé avec les autres postes.';
@@ -40,6 +40,7 @@ const bouton = (scope: Page | Locator, name: string) => scope.getByRole('button'
 async function espace(s: Sandbox, nom: string, equipe = false): Promise<{ app: ElectronApplication; page: Page }> {
   const { app, page } = await launch(s, { depliages: false });
   await page.getByLabel('Nom de l’espace').fill(nom);
+  await optionsCreation(page);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, nom));
   if (equipe) await page.getByLabel('Votre nom').fill('Camille Test');
   await page.locator('#ws-password').fill('essai-chiffrement');
@@ -135,7 +136,7 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
 
   // Témoin : « Nouveau projet » ne propose aucune méthode de référence non ajoutée ; « Méthode simple » d'abord.
   await ouvrirRubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await expect(page.getByRole('radio', { name: /Méthode simple/ })).toBeChecked();
   await expect(page.getByRole('radio', { name: /Scrum : itérations courtes|Kanban : flux continu|Cycle en V|Étapes contrôlées|Management de projet|Services et changements/ })).toHaveCount(0);
   await app.close();

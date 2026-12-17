@@ -8,6 +8,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Ouverture plus simple : au premier lancement, une seule carte pour créer son espace (l'emplacement et votre nom se
+  changent dans « Changer l'emplacement ou votre nom ») ; ensuite, seulement la liste de vos espaces ou le mot de passe
+  demandé. Un espace vide propose un seul bouton, « Créer mon premier projet ». « Mon travail » n'affiche plus les
+  encarts vides ni « Nouveau projet » (il est dans Portefeuille › Projets). L'Assistant IA non branché tient en un bouton.
 - Kanban : une colonne de centaines de cartes s'affiche plus vite et prend moins de mémoire ; les cartes éloignées
   sont dessinées quand on s'en approche.
 - Portefeuille plus rapide sur un gros espace : rouvrir la synthèse, la charge partagée ou chercher une tâche à relier

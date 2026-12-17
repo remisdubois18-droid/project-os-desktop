@@ -31,7 +31,7 @@ import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
-import { ouvrirProjet } from './helpers/espaces';
+import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -91,7 +91,7 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; compte sans
   // Étape E5 : tous les encarts (budget, risques, documents, météo, marchés).
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: withRecommendedDocuments(withRecommendedRisks(withRecommendedProcurement(withRecommendedFinance(draft.definition)))) });
   await api(page, 'methods.publish', { key: draft.key, version: draft.version });
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode BAO-16/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
@@ -192,7 +192,7 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  await expect(page.getByRole('button', { name: 'Nouveau projet' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Créer mon premier projet' })).toBeVisible();
   const out = join(s.root, 'sorties');
   mkdirSync(out);
   const open = page.locator('[data-export="dashboard"]');
