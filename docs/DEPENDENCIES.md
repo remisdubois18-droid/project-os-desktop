@@ -309,6 +309,8 @@ reconfirmée sur le paquet réellement installé par `npm install --save-dev --s
 | esbuild | MIT | Construction du processus principal et du preload |
 | Vitest | MIT | Tests unitaires et d'intégration |
 | Playwright | Apache-2.0 | Tests de bout en bout Electron |
+| oxlint 1.98.0 (et son binaire `@oxlint/binding-*` propre à chaque système) | MIT | Analyse courte du code (`npm run lint`, D-414) : hooks React, code inatteignable, `finally` dangereux, désactivations inutiles ; préféré à ESLint parce que typescript-eslint 8 ne lit pas TypeScript 7 ; aucune dépendance, rien de livré |
+| gitleaks 8.30.1 (binaire officiel, empreinte SHA-256 fixée dans `.github/workflows/securite.yml`) | MIT | Recherche de secrets dans les commits d'une PR ou d'un push sur main (D-414) ; téléchargé par le flux GitHub seulement, jamais installé dans le dépôt |
 | axe-core 4.14.1 | MPL-2.0 | Mesure d'accessibilité dans les e2e (D-336) : injecté dans la fenêtre de l'application pendant les essais seulement (`tests/e2e/helpers/accessibilite.ts`) ; ni regroupé ni livré, aucune dépendance ; la MPL ne vise que ses propres fichiers, non modifiés |
 | electron-builder | MIT | Empaquetage et installateur NSIS |
 | Wine (session Cloud uniquement, paquet Ubuntu) | LGPL-2.1 | Génération du désinstalleur NSIS sous Linux ; non distribué |
