@@ -122,6 +122,7 @@ test('bandeau « sauvegarde ancienne » en tête de chaque écran, annoncé sans
     await expect(menu(page).getByRole('button', { name: 'Sauvegarde et restauration', exact: true })).toBeFocused();
 
     // Sauvegarde réussie : le bandeau disparaît de la tête de l'écran.
+    await autresGestes(page);
     await page.getByTestId('backup-schedule').getByRole('button', { name: 'Sauvegarder maintenant' }).click();
     await expect(page.getByTestId('backup-schedule-state').getByTestId('backup-schedule-last')).toContainText('(programmée).posbackup');
     await nav(page, 'Projets');
