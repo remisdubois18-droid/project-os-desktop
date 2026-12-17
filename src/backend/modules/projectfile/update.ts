@@ -9,6 +9,8 @@
  * `planUpdate` ne lit que : il sert à l'aperçu puis, rejoué dans la transaction, à l'application (`writeUpdate`).
  * Aucun octet de document, de pièce ou d'enregistrement n'est lu, écrit ou supprimé (U12).
  */
+import { allJsonGuards } from '../../workspace/json-guards';
+import { extendEventChain, lastEventSeq as lastSeqWritten } from '../../workspace/event-chain';
 import type { ProjectFileBlocker } from '../../../core/contracts/api/projectfile';
 import { PROJECT_FILE_PHRASES, type ProjectFileBody, type ProjectFileHeader } from '../../../core/contracts/project-file';
 import { PosError } from '../../../core/contracts/errors';
@@ -77,7 +79,10 @@ function ignoredColumns(modules: readonly BackendModule[], table: string): Set<s
 /** Tables en ajout seul : un déclencheur refuse la modification ou la suppression (lu de `sqlite_master`, jamais listé en dur). */
 function appendOnlyTables(session: WorkspaceSession): Set<string> {
   const out = new Set<string>();
-  for (const t of session.db.all<{ tbl_name: string; sql: string }>("SELECT tbl_name, sql FROM sqlite_master WHERE type = 'trigger' AND sql IS NOT NULL")) {
+  // Une garde JSON (D-397) refuse une valeur abîmée, pas une modification : sa table n'est pas en ajout seul.
+  const guards = new Set(allJsonGuards().map((g) => g.name));
+  for (const t of session.db.all<{ name: string; tbl_name: string; sql: string }>("SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'trigger' AND sql IS NOT NULL")) {
+    if (guards.has(t.name)) continue;
     if (/\bBEFORE\s+(UPDATE|DELETE)\b/i.test(t.sql)) out.add(t.tbl_name);
   }
   return out;
@@ -261,7 +266,10 @@ export function writeUpdate(input: WriteInput): { cleared: number } {
   const insert = (name: string, cols: readonly string[], row: readonly Value[]): number =>
     db.run(`INSERT INTO ${q(name)} (${cols.map(q).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...row).lastInsertRowid;
   let lastEventSeq = db.get<{ s: number | null }>('SELECT max(seq) AS s FROM events WHERE project_id = ?', P)?.s ?? 0;
+  const chainFrom = lastSeqWritten(db);
   for (const row of plan.newEvents) lastEventSeq = insert('events', plan.eventColumns, row);
+  // Lignes reprises chaînées avant la trace de la mise à jour (D-397).
+  extendEventChain(db, chainFrom);
   input.afterTable?.('events');
   const traceSeq = input.trace({ lastEventSeq });
 
