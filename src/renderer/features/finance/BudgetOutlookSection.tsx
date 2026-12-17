@@ -4,6 +4,7 @@
  * année, tableau par nature. Tout vient de `summary.outlook`, calculé par le serveur : aucun calcul ici.
  * Le coût final estimé n'a pas de couleur de graphique propre : il est montré en chiffres et en tableau (fiche BAO-8).
  */
+import { HowComputed } from '../../components/MoreHelp';
 import type {
   BudgetOutlookGroup,
   BudgetSummary,
@@ -133,7 +134,7 @@ function OutlookGroupTable({
           </table>
         </div>
       )}
-      {note && <p className="small muted finance-how">{note}</p>}
+      {note && <HowComputed>{note}</HowComputed>}
     </section>
   );
 }
@@ -158,12 +159,12 @@ export function BudgetOutlookSection({ summary }: { summary: BudgetSummary }) {
     >
       <h2 id="finance-outlook-title">Prévision</h2>
       <div className="finance">
-        <p className="small muted finance-how">
+        <HowComputed>
           Coût final estimé d’une ligne : la valeur saisie, sinon le montant
           commandé, sinon le montant du devis, sinon le montant prévu, et jamais
           moins que le montant payé. Le reste à faire est le reste à commander.
           Chaque ligne compte pour l’année de sa date.
-        </p>
+        </HowComputed>
         <div className="finance-kpis">
           {kpis.map((k) => (
             <section
@@ -182,9 +183,7 @@ export function BudgetOutlookSection({ summary }: { summary: BudgetSummary }) {
                   reason={k.value === null ? BUDGET_NOT_TRACKED : undefined}
                 />
               </p>
-              <p className="small muted finance-how">
-                {explanation(k.key)?.text}
-              </p>
+              <HowComputed>{explanation(k.key)?.text}</HowComputed>
             </section>
           ))}
         </div>

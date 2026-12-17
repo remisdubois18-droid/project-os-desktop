@@ -4,6 +4,7 @@
  * lu sans trace), l'échéance prévue à la dernière référence et l'échéance actuelle, avec les écarts en jours de travail
  * (`workdayGap`, aucune seconde règle). Sans le droit `history.list` : pas de colonne « Fin réelle », aucun refus inscrit.
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { actualEndRows, actualEnds, type ActualEndRow } from '../../../core/changes/actual-ends';
 import { changeTypeKeys } from '../../../core/changes/impacts';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -51,10 +52,12 @@ export function ActualEndsSection({ ctx }: { ctx: ProjectContext }) {
   return (
     <section className="card" aria-labelledby="changes-ends-title" data-changes="fins">
       <h2 id="changes-ends-title">Dates réelles de fin</h2>
-      <p className="small muted">
-        Date réelle : dernier passage de l’élément dans un état « terminé », lu dans l’historique (un élément marqué terminé en retard montre la date du marquage).
-        {` ${teamNote}`}
-      </p>
+      <MoreHelp>
+        <p>
+          Date réelle : dernier passage de l’élément dans un état « terminé », lu dans l’historique (un élément marqué terminé en retard montre la date du marquage).
+          {` ${teamNote}`}
+        </p>
+      </MoreHelp>
       {!showReal && (
         <p className="small muted" role="note" data-changes="sans-historique">
           {unread === 'partial' ? PARTIAL_HISTORY_NOTE : NO_HISTORY_NOTE}
