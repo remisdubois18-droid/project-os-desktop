@@ -6,6 +6,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import { Button, FormField } from './ui';
 import { PROTECTED_SCOPE, UNPROTECTED_FILES } from './protection-scope';
+import { MoreHelp } from './MoreHelp';
 
 /** Longueur minimale du mot de passe de l'espace (même règle que les sauvegardes et le coffre). */
 const WORKSPACE_PASSWORD_MIN = 8;
@@ -90,10 +91,10 @@ export function RememberOnStation({ id, checked, onChange }: { id: string; check
       <label className="checkbox" htmlFor={id}>
         <input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> Se souvenir sur ce poste
       </label>
-      <p className="muted">
-        Cochée, le mot de passe ne sera plus demandé sur ce poste. Ne la cochez pas sur un poste prêté ou partagé : le mot de passe est alors
-        demandé à chaque ouverture et rien ne reste sur le poste.
-      </p>
+      {/* F1 (UX-R01) : une phrase visible ; la précaution est nommée par le bouton qui la déplie. */}
+      <MoreHelp lead="Cochée, le mot de passe ne sera plus demandé sur ce poste." label="Poste prêté ou partagé ?">
+        <p>Ne la cochez pas sur un poste prêté ou partagé : le mot de passe est alors demandé à chaque ouverture et rien ne reste sur le poste.</p>
+      </MoreHelp>
     </div>
   );
 }
