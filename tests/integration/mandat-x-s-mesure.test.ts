@@ -1,7 +1,8 @@
 /**
  * Mandat D-288, tranche X-S — mesure de la famille « Documents » de la recherche globale, à la manière de T10 (étape 12 de la fiche
  * `docs/chantiers/T10-RECHERCHE-GLOBALE.md` : médiane de trois passes, `search.run` complet filtre compris). Hors preuve : écrit ses
- * chiffres dans le fichier `T10_MESURE` et n'asserte aucune durée (un essai de temps est instable). Lancer :
+ * chiffres dans le fichier `T10_MESURE` et n'asserte aucune durée (un essai de temps est instable), seulement que le monde mesuré
+ * trouve ce qu'il doit trouver. Lancer :
  * `T10_MESURE=<fichier> npx vitest run tests/integration/mandat-x-s-mesure.test.ts`.
  *
  * Monde : 20 projets × 20 documents × 5 versions d'environ 30 000 signes (2 000 versions, environ 60 millions de signes), sans carte
@@ -11,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { SearchResult } from '../../src/core/contracts/api/search';
 import { SEARCH_KINDS } from '../../src/core/contracts/api/search';
@@ -105,6 +106,10 @@ describe.skipIf(!process.env.T10_MESURE)('X-S — mesure (hors preuve : écrit s
         out[`${world} · ${wname} · avec documents (ms)`] = Math.round(await median(() => run(app, q)));
         out[`${world} · ${wname} · total`] = (await run(app, q)).total;
       }
+      // Garde-fous du monde mesuré (QA-N06) : le mot courant est trouvé, le mot absent ne l'est pas ; aucune durée n'est jugée.
+      expect(out[`${world} · mot courant · total`]).toBeGreaterThan(0);
+      expect(out[`${world} · mot rare · total`]).toBeGreaterThan(0);
+      expect(out[`${world} · mot absent · total`]).toBe(0);
       out[`${world} · mémoire tas (Mo)`] = Math.round(process.memoryUsage().heapUsed / 1e6);
     }
     writeFileSync(process.env.T10_MESURE!, JSON.stringify(out, null, 2));

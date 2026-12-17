@@ -45,6 +45,9 @@ const setDue = async (page: Page, projectId: string, title: string, due: string)
 const comments = async (page: Page, itemId: string) => (await api<{ comments: { text: string }[] }>(page, 'comment.list', { itemId })).comments.map((c) => c.text);
 const firstCol = (page: Page) => page.locator('.kanban-col').first();
 
+/** Tours d'échéance finis dans la fenêtre (`data-tours-echeance`, QA-N06) : attendre la fin d'un tour plutôt qu'une durée fixe. */
+const toursFinis = (page: Page): Promise<number> => page.evaluate('Number(document.documentElement.dataset.toursEcheance || 0)') as Promise<number>;
+
 /** Relance l'application (nouvelle session d'écran, donc nouvelle ouverture du projet) ; l'horloge de l'application est installée avant d'ouvrir le tableau. */
 async function reopen(s: Sandbox, name: string, old: { close: () => Promise<void> }, cards: number) {
   await old.close();
@@ -95,7 +98,7 @@ test('à l’ouverture : l’effet est là une fois ; rouvrir ne refait rien ; �
 
   // Rouvrir l'application : rien de plus.
   run = await reopen(s, 'Échéances', run.app, 3);
-  await page().waitForTimeout(2500);
+  await expect.poll(() => toursFinis(page()), { timeout: 30_000 }).toBeGreaterThan(0); // le tour de l'ouverture est fini
   expect(await comments(page(), c1.id)).toEqual(['Pour aujourd’hui', 'Bientôt dû']);
   expect(await comments(page(), c2.id)).toEqual(['Bientôt dû']);
   expect(await fired()).toBe(4);
@@ -104,7 +107,7 @@ test('à l’ouverture : l’effet est là une fois ; rouvrir ne refait rien ; �
   // Changer l'échéance de la carte 2 (dans 3 jours : 4 jours de travail, hors de « 3 ou moins » : rien) puis demain (2 jours de travail) : nouvelle échéance, nouvelle marque.
   await setDue(page(), projectId, 'Carte 2', await dayOf(page(), 3));
   run = await reopen(s, 'Échéances', run.app, 3);
-  await page().waitForTimeout(2500);
+  await expect.poll(() => toursFinis(page()), { timeout: 30_000 }).toBeGreaterThan(0); // le tour de l'ouverture est fini
   expect(await comments(page(), c2.id)).toEqual(['Bientôt dû']);
   await setDue(page(), projectId, 'Carte 2', await dayOf(page(), 1));
   run = await reopen(s, 'Échéances', run.app, 3);
