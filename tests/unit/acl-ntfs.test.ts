@@ -62,6 +62,7 @@ import {
   trusteeSid,
   volumeDriveLetter,
   volumeFileSystem,
+  unhardenedVolumeVerdict,
   type AclStatus,
 } from '../../src/backend/util/acl';
 import { systemFailure } from '../../src/backend/workspace/fs-failure';
@@ -636,6 +637,30 @@ describe('acl.ts — décisions pures (toute plateforme)', () => {
     for (const bad of ['S-1-5', 'S-1-5-', 'S-1-5-4294967296', 'S-1-281474976710656-1', `S-1-5${'-1'.repeat(16)}`, 's-1-5-18', 'S-1-5-18 ', 'S-1-5-21-a']) {
       expect(isWellFormedSid(bad)).toBe(false);
     }
+  });
+
+  it('G1 : type du volume relevé seulement si la pose n’aboutit pas et qu’il n’est pas encore connu (PowerShell lente à froid)', () => {
+    let lookups = 0;
+    const lookup = (fs: string | null) => () => {
+      lookups += 1;
+      return fs;
+    };
+    const ok = { status: { kind: 'applied' as const }, conform: true };
+    const failed = { status: { kind: 'failed' as const, reason: 'Fonction incorrecte.' }, conform: false };
+    const unverified = { status: { kind: 'applied' as const, unverified: true as const }, conform: false };
+    // Pose conforme (NTFS, cas courant) : aucune relève.
+    expect(unhardenedVolumeVerdict(undefined, ok, lookup('NTFS'))).toBeNull();
+    // Type déjà connu (sauté avant la pose s'il était sans ACL) : aucune relève.
+    expect(unhardenedVolumeVerdict('NTFS', failed, lookup('NTFS'))).toBeNull();
+    expect(unhardenedVolumeVerdict(null, failed, lookup('NTFS'))).toBeNull();
+    expect(lookups).toBe(0);
+    // Pose refusée sur un volume sans ACL : « unsupported », comme avant.
+    expect(unhardenedVolumeVerdict(undefined, failed, lookup('exFAT'))).toEqual({ kind: 'unsupported', fileSystem: 'exFAT' });
+    expect(unhardenedVolumeVerdict(undefined, unverified, lookup('FAT32'))).toEqual({ kind: 'unsupported', fileSystem: 'FAT32' });
+    // Pose refusée sur NTFS, ou type indéterminable : l'échec de la pose est gardé.
+    expect(unhardenedVolumeVerdict(undefined, failed, lookup('NTFS'))).toBeNull();
+    expect(unhardenedVolumeVerdict(undefined, failed, lookup(null))).toBeNull();
+    expect(lookups).toBe(4);
   });
 
   it('aclSupportedFileSystem : NTFS/ReFS durcissables ; FAT/exFAT/UDF non ; inconnu : tentative', () => {
