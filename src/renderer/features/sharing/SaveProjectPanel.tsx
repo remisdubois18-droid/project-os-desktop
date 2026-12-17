@@ -59,7 +59,7 @@ export function SaveProjectPanel({
     <section aria-labelledby="sharing-save-title" className="sharing-block">
       <h2 id="sharing-save-title">Enregistrer un projet dans le dossier partagé</h2>
       <MoreHelp lead="Une autre personne pourra l’ouvrir depuis son poste.">
-        <p>Les documents restent dans le dossier partagé, ils ne sont pas copiés. Pour passer un projet à une personne avec une date de retour, utilisez « Donner un projet », plus bas.</p>
+        <p>Les documents restent dans le dossier partagé, ils ne sont pas copiés. Pour passer un projet à une personne avec une date de retour, utilisez « Donner un projet… », en haut de la page.</p>
       </MoreHelp>
       {!folderSet && <p className="banner banner-warning">Aucun dossier partagé n’est choisi sur ce poste : choisissez-le d’abord, ci-dessus.</p>}
       <ProjectPicker id={fieldId} label="Projet à enregistrer" projects={projects} value={projectId} onChange={setProjectId} disabled={busy || !folderSet} />
@@ -67,8 +67,8 @@ export function SaveProjectPanel({
         <strong>{PLAIN_WARNING}</strong> {PLAIN_MORE}
       </p>
       <p>
-        {/* S2 (audit de simplicité) : tant que le dossier partagé n'est pas choisi, le bouton bleu est « Choisir le dossier partagé ». */}
-        <Button variant={folderSet ? 'primary' : 'secondary'} onClick={() => void save()} disabled={busy || !chosen || !folderSet} aria-busy={busy}>
+        {/* S4 (D-450) : geste rangé sous « Autres gestes » ; le seul bouton bleu de la page est « Donner un projet… ». */}
+        <Button onClick={() => void save()} disabled={busy || !chosen || !folderSet} aria-busy={busy}>
           Enregistrer le projet
         </Button>
       </p>

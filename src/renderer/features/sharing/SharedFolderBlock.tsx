@@ -20,7 +20,7 @@ export function SharedFolderBlock({ folder }: { folder: DocumentsFolderState | u
         </p>
       )}
       <p>
-        <Button variant={folder.folder === null ? 'primary' : 'secondary'} onClick={() => nav.navigate({ kind: 'section', key: 'documents-folder' })}>
+        <Button onClick={() => nav.navigate({ kind: 'section', key: 'documents-folder' })}>
           {view.chooseLabel}
         </Button>
       </p>
