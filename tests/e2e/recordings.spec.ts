@@ -1,6 +1,6 @@
 /**
  * Chantier M, mission 2 — parcours réel de la section « Enregistrements » dans l'application assemblée (UC-30, UC-31) :
- * aucune durée de conservation par défaut → notice rédigée par l'utilisateur → règle de conservation justifiée →
+ * aucune durée de conservation réglée d'office (12 mois proposés, D-412) → notice rédigée par l'utilisateur → règle de conservation justifiée →
  * import refusé tant qu'aucun accord → accord d'enregistrement (participants informés) → import d'un fichier audio
  * (boîte de dialogue simulée) sous `files/recordings/<réunion>/` → moteur de transcription externe configurable contre un
  * serveur simulé local, mais NON activable ici : le coffre réel du poste (Electron `safeStorage`) n'est pas disponible
@@ -58,7 +58,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await rubrique(nav, 'Enregistrements');
     await expect(page.getByRole('heading', { level: 1, name: 'Enregistrements' })).toBeVisible();
-    await expect(page.getByText('Aucune durée de conservation n’est réglée par défaut', { exact: false }).first()).toBeVisible();
+    await expect(page.getByText('une durée de conservation de 12 mois est proposée', { exact: false }).first()).toBeVisible();
     for (const k of ['audio', 'transcript']) await expect(page.locator(`[data-retention="${k}"]`)).toContainText('aucune (rien n’est supprimé)');
 
     // 2. Règle de conservation : durée sans justification refusée, puis enregistrée ; aperçu sans suppression.

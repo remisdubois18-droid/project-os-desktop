@@ -1,12 +1,12 @@
 /**
  * Enregistrements — socle du service : réglages, avis, conservation, consentement, résumés des enregistrements et des transcriptions (US-053).
  */
-import { RECORDING_AUDIO_TYPES, type CaptureAudioSource, RECORDING_MAX_BYTES, type RecordingConsent, type RecordingConsentState, type RecordingNotice, type RecordingSettings, type RecordingSummary, type RetentionKind, type RetentionPreview, type RetentionRule, type RetentionRun, type RecordingExtractionInfo, type TranscriptDetail, type TranscriptSummary } from '../../../core/contracts/api/recordings';
+import { RECORDING_AUDIO_TYPES, type CaptureAudioSource, RECORDING_MAX_BYTES, type RecordingConsent, type RecordingConsentState, type RecordingNotice, type RecordingSettings, type RecordingSummary, type RetentionDue, type RetentionKind, type RetentionPreview, type RetentionRule, type RetentionRun, type RetentionSetup, type RecordingExtractionInfo, type TranscriptDetail, type TranscriptSummary } from '../../../core/contracts/api/recordings';
 import { PosError } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
 import { newId } from '../../../core/domain/ids';
 import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
-import { RECORDING_NOTES, RETENTION_LABELS, retentionCandidates, retentionRuleProblems } from '../../../core/recordings/retention';
+import { RECORDING_NOTES, RETENTION_DEFAULT_DAYS, RETENTION_LABELS, retentionCandidates, retentionChoicePending, retentionDueAt, retentionRuleProblems } from '../../../core/recordings/retention';
 import { parseGaps } from '../../../core/recordings/collection-gaps';
 import type { MediaGate } from '../../app/media-gate';
 import type { AppendWriter } from '../../util/files';
@@ -137,6 +137,65 @@ export abstract class RecordingServiceBase {
       );
     });
     return this.settings();
+  }
+
+  /**
+   * Mise en route de la conservation (D-412, SEC-N15) : une durée pour le son et la transcription, validée par la
+   * personne (12 mois proposés par l'écran). Jamais par-dessus un choix déjà fait ; aucun effacement ici. L'effacement
+   * automatique n'est activé que pour un genre dont rien ne dépasse déjà la durée (l'aperçu vide vaut aperçu vu).
+   */
+  setupRetention(p: { days: number | null; justification?: string | undefined; auto: boolean }): RetentionSetup {
+    const before = { audio: this.rule('audio'), transcript: this.rule('transcript') };
+    if (!retentionChoicePending(before)) {
+      throw new PosError('CONFLICT', 'Une durée de conservation a déjà été choisie pour cet espace : changez-la dans la rubrique « Enregistrements », règle par règle. Rien n’a été modifié.');
+    }
+    const problems = retentionRuleProblems(p.days, p.justification);
+    if (problems.length) throw new PosError('VALIDATION', 'Règle de conservation incomplète.', problems.map((message) => ({ message })));
+    if (p.auto && p.days === null) throw new PosError('VALIDATION', 'Sans limite de durée, rien n’est effacé : l’effacement automatique ne s’active pas.');
+    const autoEnabled: RetentionKind[] = [];
+    const overdue: RetentionSetup['overdue'] = [];
+    const proposed = p.days === RETENTION_DEFAULT_DAYS ? 'durée proposée, acceptée' : 'durée proposée : 12 mois, non retenue';
+    this.s.tx(() => {
+      for (const kind of ['audio', 'transcript'] as const) {
+        const now = this.s.now();
+        this.putRule(kind, { ...before[kind], days: p.days, justification: p.days === null ? null : p.justification!.trim(), setBy: this.s.actor.name, setAt: now, auto: null });
+        this.record(
+          null,
+          RECORDING_RETENTION_ENTITY,
+          kind,
+          'rule_set',
+          p.days === null
+            ? `Conservation — ${RETENTION_LABELS[kind]} : sans limite (rien n’est supprimé) — mise en route des enregistrements (${proposed})`
+            : `Conservation — ${RETENTION_LABELS[kind]} : ${plural(p.days, 'jour', 'jours')} — justification : « ${p.justification!.trim()} » — mise en route des enregistrements (${proposed})`,
+          { days: p.days, setup: true, proposedDays: RETENTION_DEFAULT_DAYS },
+        );
+        if (!p.auto || p.days === null) continue;
+        const preview = this.previewRetention(kind);
+        if (preview.candidates.length > 0) {
+          overdue.push({ kind, count: preview.candidates.length });
+          continue;
+        }
+        this.putRule(kind, { ...this.rule(kind), auto: { enabledBy: this.s.actor.name, enabledAt: now } });
+        this.record(
+          null,
+          RECORDING_RETENTION_ENTITY,
+          kind,
+          'auto_enabled',
+          `Conservation — ${RETENTION_LABELS[kind]} : application automatique activée à la mise en route (règle de ${plural(p.days, 'jour', 'jours')}, à chaque ouverture de l’espace ; rien ne dépassait la durée)`,
+          { days: p.days, previewed: 0, setup: true },
+        );
+        autoEnabled.push(kind);
+      }
+    });
+    return { settings: this.settings(), autoEnabled, overdue };
+  }
+
+  /** Échéance d'un élément selon la règle en vigueur (D-412) ; `null` sans durée ou élément déjà supprimé. */
+  protected dueOf(kind: RetentionKind, createdAt: string, deletedAt: string | null): RetentionDue | null {
+    if (deletedAt) return null;
+    const rule = this.rule(kind);
+    const dueAt = retentionDueAt(createdAt, rule.days);
+    return dueAt === null ? null : { dueAt, days: rule.days!, automatic: rule.auto !== null };
   }
 
   protected retentionItems(kind: RetentionKind): { id: string; meetingTitle: string; label: string; createdAt: string; deletedAt: string | null; projectId: string }[] {
@@ -419,6 +478,7 @@ export abstract class RecordingServiceBase {
       correctedFrom: t.corrected_from === null || t.corrected_from === undefined ? null : Number(t.corrected_from),
       extractions,
       ...this.partialOf(t),
+      retention: this.dueOf('transcript', t.created_at, t.deleted_at),
     };
   }
 
@@ -448,6 +508,7 @@ export abstract class RecordingServiceBase {
       source: isTranscriptSource(r) ? 'transcript' : 'audio',
       gaps: this.recordingGaps(r.id),
       audioDeletedBy: isTranscriptSource(r) || !r.audio_deleted_at ? null : r.retention_run_id ? 'retention' : 'after_transcription',
+      audioRetention: isTranscriptSource(r) ? null : this.dueOf('audio', r.created_at, r.audio_deleted_at),
       provenance: isTranscriptSource(r) ? { platform: r.source_platform ?? '', authorizedBy: r.authorized_by ?? '', authorizedOn: r.authorized_on ?? null } : null,
     };
   }
