@@ -77,7 +77,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 31 | Planning : chemin critique, marges et planning de référence | D-329 |
 | 32 | Une seule capacité par personne, sur sa fiche | D-328 |
 | 33 | Registre : ouvrir la décision elle-même ; responsable proposé par l'assistant | D-332 |
-| 37 | Accessibilité mesurée des écrans principaux (axe, clair et sombre) | D-336 |
+| 37 | Accessibilité mesurée des écrans principaux (axe, clair et sombre) ; espace peuplé, menus et fenêtres ouverts | D-336, D-380 |
 | 41 | La fenêtre ne se fige plus : partie locale dans un processus séparé | D-331 |
 | 39 | Planning : avancement et référence échangés avec MS Project, retard reporté, avancement dans la fiche | D-337 |
 | 43 | Menu par activité, mots simples, coffre proposé au premier secret, fichiers choisis par dialogue | D-340 |
@@ -148,8 +148,12 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   réglages d'essai que l'application installée ignore). Limite trouvée : un arrêt brutal dans les ~10 s qui suivent le
   tout premier lancement perd la clé de safeStorage (Chromium la range plus tard dans « Local State ») ; le mot de passe
   de l'espace est alors redemandé et les secrets du poste sont à ressaisir. Aucune donnée de projet perdue.
-- Accessibilité (D-336) : mesure automatique axe (WCAG 2.1 A/AA) verte sur les écrans principaux, clair et sombre
-  (`acc-ecrans-principaux.spec.ts`) ; aucun audit RGAA complet ni parcours avec lecteur d'écran par une personne.
+- Accessibilité (D-336, D-380) : mesure automatique axe (WCAG 2.1 A/AA) verte sur les écrans principaux, clair et sombre
+  (`acc-ecrans-principaux.spec.ts`), et sur un espace peuplé avec menus et fenêtres ouverts (`acc-donnees-realistes.spec.ts`) ;
+  place du clavier gardée après un changement de statut et une vérification de sauvegarde (`acc-focus-apres-geste.spec.ts`) ;
+  aucun audit RGAA complet ni parcours avec lecteur d'écran par une personne.
+- Guide utilisateur (D-380) : aligné sur l'application locale (travail en équipe archivé) ; `docs/guide/verifier-guide.mjs`
+  lancé par les vérifications GitHub. Une PR qui change un état ci-dessous lance `node docs/guide/recopier-etats.mjs`.
 - Cinq parties (D-348, remplace le menu par activité de D-340) : le critère de l'audit (5 tâches trouvées en moins de 30 s)
   demande un test avec de vraies personnes, non mené ; guides et textes d'aide mis à jour (D-359 : chapitres 1 et 4
   réécrits, « rubrique » du menu du projet partout, y compris dans les méthodes fournies depuis D-362 ; captures refaites, sauf celles du chapitre 13, sans parcours) ;
