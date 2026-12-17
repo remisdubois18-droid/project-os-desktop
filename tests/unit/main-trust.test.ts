@@ -82,6 +82,9 @@ describe('origine de confiance du canal privilégié (SEC-A-3)', () => {
       'http://localhost:5173.evil.fr',
       'http://localhost:5173.attaque.fr/page',
       'http://localhost:5174/',
+      // Même début que l'origine de confiance, port différent : seule une comparaison exacte le refuse (mutation M01).
+      'http://localhost:51730/',
+      'http://localhost:51731/page',
       'https://localhost:5173/',
       fileUrl(join(tmpdir(), 'evil.html')),
       'file:///etc/passwd',
