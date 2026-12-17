@@ -11,7 +11,7 @@ import { useId, useState } from 'react';
 import type { ProviderCatalogEntry, ProviderConfig } from '../../../core/contracts/api/providers';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner } from '../../components/ui';
+import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { connectorFamilyText, groupConnectorsByFamily } from './connector-families';
 import { ProviderDialog, TestSteps } from './ProviderDialog';
 import { badgeText, splitTechnical } from './technical';
