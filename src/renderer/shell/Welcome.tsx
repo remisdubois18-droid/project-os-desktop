@@ -560,7 +560,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             >
               <input id="ws-user" value={userName} onChange={(e) => setUserName(e.target.value)} maxLength={120} readOnly={nameConfirmed} />
             </FormField>
-            <Button variant="primary" type="submit" disabled={busy || !name.trim() || !directory.trim()}>
+            {/* S2 (audit de simplicité) : avec un espace récent, le bouton bleu est « Ouvrir l’espace ». */}
+            <Button variant={hasRecent ? 'secondary' : 'primary'} type="submit" disabled={busy || !name.trim() || !directory.trim()}>
               Créer l’espace
             </Button>
           </form>

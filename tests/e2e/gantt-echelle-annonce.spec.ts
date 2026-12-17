@@ -1,6 +1,7 @@
 /**
  * Suites de F1 sur le planning (constats UX-N10 et UI-R01 des audits des 16 et 17/12/2026), à 1366×768 :
  * - échelle automatique du Gantt selon la durée montrée, comme la Frise : jours jusqu'à 120 jours, semaines (au lundi) jusqu'à 365, mois au-delà ;
+ *   la liste « Échelle » la choisit à la main (D-440) et le choix reste en revenant au planning ;
  *   aujourd'hui reste marqué et visible à l'ouverture à chaque échelle, et seule la ligne du bas de l'échelle le porte ;
  * - l'annonce d'un geste (« … déplacé… », « Annuler ») flotte dans le bas du diagramme : le diagramme ne bouge pas quand elle paraît,
  *   et « Annuler » reste cliquable ;
@@ -117,6 +118,26 @@ test('Gantt : échelle selon la durée, aujourd’hui marqué, annonce d’un ge
   lundi.setDate(lundi.getDate() - ((lundi.getDay() + 6) % 7));
   const mois = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'][lundi.getMonth()];
   expect(await ligneDuBas(page)).toContain(`${lundi.getDate()} ${mois}`);
+
+  // D-440 : échelle choisie à la main, comme la Frise ; gardée en revenant au projet ; « Automatique » revient à la règle de durée.
+  const choix = page.getByTestId('gantt-scale-select');
+  await expect(choix).toHaveValue('auto');
+  await choix.selectOption('day');
+  await expect(page.getByTestId('gantt-chart')).toHaveAttribute('data-scale', 'day');
+  await expect(page.getByTestId('gantt-announce')).toContainText('Échelle du diagramme : par jour.');
+  for (const t of (await ligneDuBas(page)).filter((x) => x !== '')) expect(t, 'graduation par jour').toMatch(/^\d{1,2}$/);
+  await choix.selectOption('month');
+  await expect(page.getByTestId('gantt-chart')).toHaveAttribute('data-scale', 'month');
+  await expect.poll(() => aujourdhuiVisible(page), { message: 'aujourd’hui visible par mois' }).toBe(true);
+  expect.soft(Math.round((await page.getByTestId('gantt-chart').boundingBox())!.y), 'haut du diagramme avec la liste « Échelle »').toBeLessThanOrEqual(200);
+  await page.screenshot({ path: join(SORTIE, 'gantt-moyen-par-mois-1366x768.png') });
+  await ongletProjet(page, 'Actions', { exact: true });
+  await stable(page);
+  await ongletProjet(page, 'Planning', { exact: true });
+  await stable(page);
+  await expect(page.getByTestId('gantt-scale-select')).toHaveValue('month');
+  await page.getByTestId('gantt-scale-select').selectOption('auto');
+  await expect(page.getByTestId('gantt-chart')).toHaveAttribute('data-scale', 'week');
 
   // Annonce d'un geste : le diagramme ne bouge pas, l'annonce est dans le cadre du diagramme, « Annuler » marche.
   await ouvrirGantt(page, 'Projet court');

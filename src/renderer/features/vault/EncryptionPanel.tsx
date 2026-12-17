@@ -167,7 +167,8 @@ export function EncryptionPanel() {
                 </MoreHelp>
               </div>
             )}
-            <Button variant="primary" type="submit" disabled={busy || !next || !next2 || (s.passwordSet && !current)}>
+            {/* S2 (audit de simplicité) : changer un mot de passe déjà choisi est un geste rare, pas l'action de la page. */}
+            <Button variant={s.passwordSet ? 'secondary' : 'primary'} type="submit" disabled={busy || !next || !next2 || (s.passwordSet && !current)}>
               {s.passwordSet ? 'Changer le mot de passe' : 'Choisir ce mot de passe'}
             </Button>
           </form>

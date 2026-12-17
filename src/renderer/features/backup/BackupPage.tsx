@@ -274,7 +274,8 @@ export function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRu
           8 caractères minimum, gardé dans le coffre de ce PC (jamais dans le réglage). Sans ce mot de passe les fichiers sont illisibles : aucune récupération possible. Notez-le ailleurs.
         </p>
         <div className="input-row">
-          <Button variant="primary" disabled={!canSave} onClick={save}>
+          {/* S2 (audit de simplicité) : le bouton bleu de la page est celui de la création d'une sauvegarde. */}
+          <Button disabled={!canSave} onClick={save}>
             Enregistrer la programmation
           </Button>
           <Button disabled={busy || !settings || data?.status !== 'ready'} onClick={() => void runNow()}>

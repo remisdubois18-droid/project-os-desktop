@@ -1,6 +1,6 @@
 /**
  * Section d'espace « Enregistrements » (UC-30, UC-31 ; R-31) : notice aux participants et conservation (audio,
- * transcription : règles séparées, sans durée par défaut, aperçu, application explicite) ; par réunion : accord
+ * transcription : règles séparées, 12 mois proposés à la mise en route (D-421), aperçu, application explicite) ; par réunion : accord
  * d'enregistrement, import d'un fichier audio, transcription (aperçu des données envoyées, accord pour chaque envoi),
  * extraction d'actions en propositions à valider. La capture du micro se fait dans le panneau de la réunion
  * (`MeetingRecordingPanel`).
@@ -23,6 +23,9 @@ import { plural } from '../../components/text';
 import { DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent';
 import { gapSentences } from '../../../core/recordings/collection-gaps';
 import { formatDateFr } from '../../../core/domain/dates';
+import { RETENTION_DEFAULT_DAYS, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
+import { ErasedCopiesNotice } from '../../components/erased-copies';
+import { RetentionFirstChoice } from './RetentionFirstChoice';
 
 function ConsentState({ st }: { st: RecordingConsentState }) {
   return st.inForce ? (
@@ -92,10 +95,13 @@ export function NoticeForm({ notice, draft, onSaved }: { notice: RecordingNotice
 function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: RetentionRule; onSaved: () => void }) {
   const { days, justification } = rule;
   const uid = useId();
-  const [d, setD] = useState(days === null ? '' : String(days));
+  // D-421 : règle jamais choisie → 12 mois (365 jours) proposés dans le champ ; rien n'est enregistré sans « Enregistrer la règle ».
+  const never = rule.setAt === null;
+  const [d, setD] = useState(days === null ? (never ? String(RETENTION_DEFAULT_DAYS) : '') : String(days));
   const [j, setJ] = useState(justification ?? '');
   const [preview, setPreview] = useState<RetentionPreview | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  const [erasedAt, setErasedAt] = useState<string | null>(null);
   const { busy, error, run } = useRunner();
   return (
     <fieldset className="recordings-box" data-retention={kind}>
@@ -163,6 +169,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
                 onClick={() =>
                   run(async () => {
                     const r = await call('recordings.applyRetention', { kind, fingerprint: preview.fingerprint });
+                    if (r.deleted > 0) setErasedAt(r.at);
                     setDone(`${plural(r.deleted, 'élément supprimé', 'éléments supprimés')}.${r.pending ? ` ${plural(r.pending, 'suppression physique encore en attente', 'suppressions physiques encore en attente')} sur ce poste ; réessayez après avoir rétabli l’accès au fichier.` : ''}`);
                     setPreview(null);
                     onSaved();
@@ -176,6 +183,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
         </div>
       )}
       {done && <p role="status">{done}</p>}
+      {erasedAt && <ErasedCopiesNotice key={erasedAt} at={erasedAt} onClose={() => setErasedAt(null)} />}
       <div className="recordings-auto" data-auto={rule.auto ? 'oui' : 'non'}>
         {rule.auto ? (
           <>
@@ -189,7 +197,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
           </>
         ) : (
           <>
-            <p className="small muted">Application automatique : désactivée (par défaut). Pour l’activer, revoyez d’abord l’aperçu ci-dessus.</p>
+            <p className="small muted">Application automatique : désactivée. Pour l’activer, revoyez d’abord l’aperçu ci-dessus.</p>
             {days !== null && preview && (
               <Button
                 size="sm"
@@ -280,6 +288,11 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
           </>
         )}
       </p>
+      {t.retention && (
+        <p className="small" data-retention-due="transcript">
+          Transcription : {retentionDueSentence(t.retention, new Date())}
+        </p>
+      )}
       {partial && (
         <p className="small" role="note" data-partial-sentence>
           {partial.sentence}
@@ -456,6 +469,11 @@ export function RecordingCard({
             <li key={g}>{g}</li>
           ))}
         </ul>
+      )}
+      {rec.audioRetention && (
+        <p className="small" data-retention-due="audio">
+          Son : {retentionDueSentence(rec.audioRetention, new Date())}
+        </p>
       )}
       {!imported && !rec.audioDeletedAt && <TranscribeStep rec={rec} access={access ?? own} canWrite={canWrite ?? true} captureSeconds={captureSeconds ?? null} showEngine={!compact} onChanged={onChanged} />}
       {rec.transcripts
@@ -650,8 +668,8 @@ export function RecordingsPage() {
           <h1>Enregistrements</h1>
           <MoreHelp lead="Choisissez une réunion pour retrouver ses enregistrements et transcriptions.">
             <p>
-              Facultatifs. Rien n’est enregistré sans accord pour la réunion, rien n’est envoyé sans accord pour chaque envoi, et aucune durée de conservation n’est
-              réglée par défaut. Les actions tirées d’une transcription sont des propositions à valider.
+              Facultatifs. Rien n’est enregistré sans accord pour la réunion, rien n’est envoyé sans accord pour chaque envoi, et la durée de conservation se choisit à la
+              mise en route (12 mois proposés). Les actions tirées d’une transcription sont des propositions à valider.
             </p>
           </MoreHelp>
         </div>
@@ -685,7 +703,8 @@ export function RecordingsPage() {
       {meetingId && <MeetingPanel key={meetingId} meetingId={meetingId} />}
       {/* Audit de simplicité (S3) : la liste d'abord ; notice et règles de conservation repliées dessous. */}
       {settings.data && (
-        <OtherActions label="Réglages : notice et conservation" testId="recordings-settings">
+        // D-421 : tant que la durée de conservation n'est pas choisie, la partie s'ouvre d'elle-même sur ce choix.
+        <OtherActions label="Réglages : notice et conservation" testId="recordings-settings" openWhen={retentionChoicePending(settings.data.retention)}>
         <section className="card" aria-labelledby={`${uid}-s`}>
           <h2 id={`${uid}-s`}>Réglages</h2>
           <ul className="small recordings-notes">
@@ -694,6 +713,7 @@ export function RecordingsPage() {
             ))}
           </ul>
           <NoticeForm key={JSON.stringify(settings.data.notice)} notice={settings.data.notice} draft={DEFAULT_NOTICE} onSaved={() => settings.reload()} />
+          <RetentionFirstChoice settings={settings.data} onSaved={() => settings.reload()} />
           {(['audio', 'transcript'] as const).map((k) => (
             <RetentionBlock
               key={`${k}-${settings.data!.retention[k].setAt ?? ''}-${settings.data!.retention[k].auto?.enabledAt ?? ''}`}

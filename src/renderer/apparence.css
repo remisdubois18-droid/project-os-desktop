@@ -177,6 +177,8 @@ html .btn-primary:hover:not(:disabled) { border-color: var(--primary-hover); }
 html .btn-ghost { border-color: transparent; box-shadow: none; }
 html .btn-danger { border-color: var(--danger-border-strong); }
 html .btn-sm { border-radius: calc(var(--radius-btn) - 2px); }
+/* S2 (audit de simplicité) : un bouton de choix enfoncé (filtre, portée) est marqué en teinte douce, jamais en bleu plein : le seul bouton bleu de la page reste son action. */
+html .btn-secondary[aria-pressed="true"] { background: var(--topbar-active); color: var(--topbar-active-text); border-color: var(--info-border); }
 html input:not([type='checkbox']):not([type='radio']):not([type='range']), html select, html textarea { border-radius: var(--radius-btn); padding-top: 7px; padding-bottom: 7px; }
 html input:focus-visible, html select:focus-visible, html textarea:focus-visible { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
 @media (prefers-reduced-motion: reduce) { html .kanban-card { transition: none; } }

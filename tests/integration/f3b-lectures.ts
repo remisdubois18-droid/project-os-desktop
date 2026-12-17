@@ -20,6 +20,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'backup.auditQuery',
   'backup.cancel',
   'backup.checkDirectory',
+  'backup.copiesBefore',
   'backup.inspect',
   'backup.listAutomatic',
   'backup.progress',

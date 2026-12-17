@@ -9,7 +9,7 @@ import type { WorkloadPeriodKind } from '../../core/contracts/api/finance';
 import type { PeopleState } from '../../core/contracts/api/people';
 import type { ChangeNotice } from '../../core/contracts/entities';
 import { sameName } from '../../core/domain/workcal-resolve';
-import { call, toApiError, type ApiError } from '../api/client';
+import { call, toApiError, withBatch, type ApiError, type CallFn } from '../api/client';
 import { useToast } from './toast';
 import { notifyPeopleChanged } from './people-context';
 
@@ -23,15 +23,14 @@ export function personIdNamed(state: PeopleState, name: string): string | null {
   return state.people.find((p) => sameName(p.name, name))?.id ?? state.people.find((p) => p.aliases.some((a) => sameName(a.name, name)))?.id ?? null;
 }
 
-/** Fiche de ce nom, inscrite si elle n'existe pas encore. */
-export async function personIdFor(name: string): Promise<string> {
-  const known = personIdNamed(await call('people.list', undefined), name);
-  if (known !== null) return known;
-  const state = await call('people.add', { name: name.trim() });
-  notifyPeopleChanged();
+/** Fiche de ce nom, inscrite si elle n'existe pas encore (`c` : appel d'un lot, D-420 ; l'appelant prévient alors de l'ajout). */
+export async function personIdFor(name: string, c: CallFn = call): Promise<{ id: string; added: boolean }> {
+  const known = personIdNamed(await c('people.list', undefined), name);
+  if (known !== null) return { id: known, added: false };
+  const state = await c('people.add', { name: name.trim() });
   const added = personIdNamed(state, name);
   if (added === null) throw new Error(`« ${name.trim()} » n’a pas pu être ajoutée à la liste des personnes.`);
-  return added;
+  return { id: added, added: true };
 }
 
 /** Enregistre (ou retire avec `null`) la capacité d'une personne désignée par son nom ou par sa fiche. */
@@ -43,8 +42,17 @@ export function useSavePersonCapacity() {
     setBusy(true);
     setError(null);
     try {
-      const personId = person.id ?? (await personIdFor(person.name));
-      await call('resources.setCapacity', { personId, unit, period, capacity });
+      if (person.id) await call('resources.setCapacity', { personId: person.id, unit, period, capacity });
+      else {
+        // DATA-N10 (D-420) : nouvelle fiche et sa capacité dans un seul lot (D-314) : un arrêt entre les deux ne laisse plus une
+        // personne inscrite sans la capacité saisie.
+        const { added } = await withBatch(async (inBatch) => {
+          const found = await personIdFor(person.name, inBatch);
+          await inBatch('resources.setCapacity', { personId: found.id, unit, period, capacity });
+          return found;
+        });
+        if (added) notifyPeopleChanged();
+      }
       const name = person.name.trim();
       toast.success(capacity === null ? `Capacité de ${name} retirée` : `Capacité de ${name} enregistrée : elle vaut pour tous les projets`);
       return true;

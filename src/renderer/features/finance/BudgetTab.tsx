@@ -176,8 +176,9 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
     <div className="finance">
       <div className="finance-toolbar">
         {writable &&
-          s.types.map((t) => (
-            <Button key={t.typeKey} variant="primary" onClick={() => ctx.createItem(t.typeKey)}>
+          // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
+          s.types.map((t, i) => (
+            <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem(t.typeKey)}>
               Nouvel élément : {t.label}
             </Button>
           ))}
