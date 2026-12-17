@@ -569,7 +569,7 @@ export const backupModule: BackendModule = {
         const at = p.at ?? now.toISOString();
         return {
           at,
-          scheduled: entry ? scheduledCopies(entry, at, now, running) : null,
+          scheduled: entry ? scheduledCopies(entry, at, now, running, session.info.directory) : null,
           beforeUpdate: beforeUpdateCopies(session.info.directory, at),
           lastManual: lastManualBefore(session, at),
         };

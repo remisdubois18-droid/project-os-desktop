@@ -8,7 +8,7 @@
  * - après un effacement définitif : quelles sauvegardes contiennent encore l'élément (`backup.copiesBefore`), sans en
  *   modifier aucune.
  */
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -203,38 +203,63 @@ describe('sauvegardes qui gardent un élément effacé (lecture seule)', () => {
     expect((await app.call('backup.copiesBefore', {})).at).toBe(now.toISOString());
   });
 
-  it('rotation « garder les N dernières » : date de remplacement selon le rythme ; tout garder, arrêtée, hors rotation', () => {
-    const file = (createdAt: string) => ({ directory: '/s', name: createdAt, size: 1, createdAt, salt: createdAt, noncePrefix: 'n' });
-    const entry = {
+  it('rotation « garder les N dernières » : date selon le rythme ; ancien dossier et liste figée jamais promis ; tout garder, arrêtée', () => {
+    // Vrais fichiers : la rotation et ce calcul relisent le dossier réel de la destination.
+    const dest = join(root, 'sauvegardes');
+    const old = join(root, 'ancien-dossier');
+    mkdirSync(dest);
+    mkdirSync(old);
+    const file = (directory: string, createdAt: string, write = true) => {
+      const name = `copie-${createdAt.replace(/[:.]/g, '-')}.posbackup`;
+      if (write) writeFileSync(join(directory, name), 'x');
+      return { directory: realpathSync(directory), name, size: 1, createdAt, salt: `sel-${createdAt}`, noncePrefix: 'n' };
+    };
+    const base = {
+      destination: dest,
       rhythm: { kind: 'daily', time: '12:00' },
       keep: 3,
-      files: [file('2026-12-14T11:00:00.000Z'), file('2026-12-15T11:00:00.000Z'), file('2026-12-16T11:00:00.000Z'), file('2026-12-17T11:00:00.000Z')],
+      files: [file(dest, '2026-12-14T11:00:00.000Z', false), file(dest, '2026-12-15T11:00:00.000Z'), file(dest, '2026-12-16T11:00:00.000Z'), file(dest, '2026-12-17T11:00:00.000Z')],
     } as unknown as ScheduleEntry;
     const at = '2026-12-17T09:00:00.000Z';
     const clock = new Date('2026-12-17T15:00:00');
-    const all = () => true;
-    // Trois d'avant encore présentes (la 14 est effacée du disque), une d'après : il en faut deux de plus.
-    const present = (f: { createdAt: string }) => f.createdAt !== '2026-12-14T11:00:00.000Z';
-    const s = scheduledCopies(entry, at, clock, true, present);
-    expect(s).toMatchObject({ keep: 3, rhythm: 'daily', running: true, before: 2, oldest: '2026-12-15T11:00:00.000Z', newest: '2026-12-16T11:00:00.000Z', outsideRotation: false });
+    const none = { count: 0, oldest: null, newest: null };
+    // Deux d'avant encore présentes (la 14 n'est plus sur le disque), une d'après : il en faut deux de plus, le 18 et le 19.
+    const s = scheduledCopies(base, at, clock, true, wsDir);
+    expect(s).toMatchObject({ keep: 3, rhythm: 'daily', running: true, before: 2, oldest: '2026-12-15T11:00:00.000Z', newest: '2026-12-16T11:00:00.000Z', outside: 0, listFull: false });
     expect(s.replacedBy).toBe(new Date('2026-12-19T12:00:00').toISOString());
-    const lines = erasedCopiesSentences({ at, scheduled: s, beforeUpdate: { count: 0, oldest: null, newest: null }, lastManual: null });
+    const lines = erasedCopiesSentences({ at, scheduled: s, beforeUpdate: none, lastManual: null });
     expect(lines[1]).toBe('2 sauvegardes programmées en gardent une copie (du 15/12/2026 au 16/12/2026) : les sauvegardes automatiques seront remplacées d’ici le 19/12/2026 (garder les 3 dernières), si chaque sauvegarde programmée réussit d’ici là.');
     expect(lines.at(-1)).toBe('Les copies faites à la main restent telles quelles.');
+
+    // Dossier changé (revue) : les sauvegardes de l'ancien dossier ne sont jamais effacées par la rotation ; aucune date promise pour elles.
+    const moved = { ...base, files: [file(old, '2026-12-10T11:00:00.000Z'), ...base.files] } as unknown as ScheduleEntry;
+    const m = scheduledCopies(moved, at, clock, true, wsDir);
+    expect(m).toMatchObject({ before: 3, outside: 1 });
+    expect(erasedCopiesSentences({ at, scheduled: m, beforeUpdate: none, lastManual: null })[1]).toMatch(/remplacées d’ici le 19\/12\/2026 .* ; une d’elles ne sera pas effacée par la rotation \(ancien dossier ou mise à l’écart\) : effacez-la à la main si besoin\.$/);
+    const onlyOld = scheduledCopies({ ...base, files: [file(old, '2026-12-10T11:00:00.000Z')] } as unknown as ScheduleEntry, at, clock, true, wsDir);
+    expect(onlyOld).toMatchObject({ before: 1, outside: 1, replacedBy: null });
+    expect(erasedCopiesSentences({ at, scheduled: onlyOld, beforeUpdate: none, lastManual: null })[1]).toMatch(/la rotation ne les effacera pas/);
+    // Dates incohérentes (une entrée plus récente avant une plus ancienne) : les entrées d'avant l'incohérence sont figées.
+    const frozen = { ...base, files: [file(dest, '2026-12-16T12:00:00.000Z'), file(dest, '2026-12-15T12:00:00.000Z'), file(dest, '2026-12-17T12:00:00.000Z')] } as unknown as ScheduleEntry;
+    expect(scheduledCopies(frozen, at, clock, true, wsDir)).toMatchObject({ before: 2, outside: 1 });
+
     // Tout garder : jamais remplacées.
-    const keepAll = scheduledCopies({ ...entry, keep: null }, at, clock, true, all);
+    const keepAll = scheduledCopies({ ...base, keep: null } as unknown as ScheduleEntry, at, clock, true, wsDir);
     expect(keepAll.replacedBy).toBeNull();
-    expect(erasedCopiesSentences({ at, scheduled: keepAll, beforeUpdate: { count: 0, oldest: null, newest: null }, lastManual: null })[1]).toMatch(/garde toutes ses sauvegardes, elles ne seront pas remplacées/);
+    expect(erasedCopiesSentences({ at, scheduled: keepAll, beforeUpdate: none, lastManual: null })[1]).toMatch(/garde toutes ses sauvegardes, elles ne seront pas remplacées/);
     // Programmation arrêtée sur ce poste : pas de date.
-    const stopped = scheduledCopies(entry, at, clock, false, all);
+    const stopped = scheduledCopies(base, at, clock, false, wsDir);
     expect(stopped.replacedBy).toBeNull();
-    expect(erasedCopiesSentences({ at, scheduled: stopped, beforeUpdate: { count: 0, oldest: null, newest: null }, lastManual: null })[1]).toMatch(/arrêtée sur ce poste/);
-    // Assez de sauvegardes depuis : celles d'avant sont hors de la rotation.
-    const late = scheduledCopies({ ...entry, keep: 1 }, at, clock, true, all);
-    expect(late.outsideRotation).toBe(true);
+    expect(erasedCopiesSentences({ at, scheduled: stopped, beforeUpdate: none, lastManual: null })[1]).toMatch(/arrêtée sur ce poste/);
+    // Assez de sauvegardes depuis (garder 1) : la rotation ne les voit plus, elles sont comptées à part, sans date.
+    const late = scheduledCopies({ ...base, keep: 1 } as unknown as ScheduleEntry, at, clock, true, wsDir);
+    expect(late).toMatchObject({ outside: 2, replacedBy: null });
     // Hebdomadaire, garder 2, rien d'après : la 2e sauvegarde d'après est dans une semaine.
-    const weekly = scheduledCopies({ ...entry, keep: 2, rhythm: { kind: 'weekly', day: 1, time: '08:00' } } as unknown as ScheduleEntry, at, clock, true, (f) => f.createdAt < at);
+    const weekly = scheduledCopies({ ...base, keep: 2, rhythm: { kind: 'weekly', day: 1, time: '08:00' }, files: base.files.slice(0, 3) } as unknown as ScheduleEntry, at, clock, true, wsDir);
     expect(weekly.replacedBy).toBe(new Date('2026-12-28T08:00:00').toISOString());
+    // Liste suivie pleine : dit, sans date de plus.
+    const full = scheduledCopies(base, at, clock, true, wsDir, { outside: new Set() });
+    expect(erasedCopiesSentences({ at, scheduled: { ...full, listFull: true }, beforeUpdate: none, lastManual: null }).join(' ')).toMatch(/liste des sauvegardes programmées suivies est pleine/);
   });
 
   it('nom des sauvegardes de sécurité : date relue du nom', () => {

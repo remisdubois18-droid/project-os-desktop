@@ -477,6 +477,27 @@ export function previewRotation(files: readonly ScheduleWrittenFile[], keep: num
   return { frozen, listFull: files.length >= SCHEDULE_FILES_MAX ? files.length : 0 };
 }
 
+/**
+ * Entrées de la liste que la rotation n'effacera jamais (D-412, lecture seule, mêmes règles que la rotation) : avant la
+ * dernière incohérence (ou de même identité qu'une telle entrée), dans un autre dossier que la destination réelle actuelle,
+ * ou de nom non sûr. Sert à ne jamais promettre une date de remplacement pour elles.
+ */
+export function outsideRotation(files: readonly ScheduleWrittenFile[], destination: string, workspaceDir: string, now: Date): Set<ScheduleWrittenFile> {
+  const foldCase = process.platform === 'win32' || process.platform === 'darwin';
+  const sameText = (a: string, b: string) => (foldCase ? a.toLowerCase() === b.toLowerCase() : a === b);
+  let destinationReal: string | null = null;
+  try {
+    const d = lstatSync(destination);
+    if (!d.isSymbolicLink() && d.isDirectory()) destinationReal = realPathOf(destination);
+  } catch {
+    destinationReal = null;
+  }
+  const locate = locator(destinationReal, workspaceDir, sameText);
+  const { start } = coherentStart(files, now, foldCase);
+  const frozenSalts = new Set(files.slice(0, start).map((f) => f.salt));
+  return new Set(files.filter((f, i) => i < start || frozenSalts.has(f.salt) || locate(f) === 'elsewhere' || locate(f) === 'unsafe'));
+}
+
 /** Emplacement d'une entrée : chemin sûr dans le dossier réel de la destination, `'elsewhere'` ou `'unsafe'`. */
 type Locate = (f: ScheduleWrittenFile) => string | 'elsewhere' | 'unsafe';
 
