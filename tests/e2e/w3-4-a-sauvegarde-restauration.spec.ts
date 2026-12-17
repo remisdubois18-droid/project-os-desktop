@@ -19,6 +19,7 @@ import { controlerEcran } from './helpers/w3-4-controles';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 async function stubDialogs(app: ElectronApplication, paths: { save?: string; open?: string }): Promise<void> {
   await app.evaluate(({ dialog }, q) => {
     const d = dialog as unknown as Record<string, unknown>;
@@ -95,6 +96,7 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
 
   // Sauvegarde par l’écran.
   await nav(page, 'Sauvegarde et restauration');
+  await autresGestes(page);
   await expect(page.getByRole('heading', { name: 'Sauvegarde et restauration', level: 1 })).toBeVisible();
   await controlerEcran(page, 'Sauvegarde et restauration');
   await stubDialogs(app, { save: archive });

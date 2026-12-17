@@ -5,7 +5,8 @@
  * - « Portefeuille » : ce qui relie tous les projets (liste des projets, demandes, vue d'ensemble, décisions, personnes, réunions) ;
  * - « Projet » : le projet choisi, avec tous les éléments de sa méthode (menu propre au projet, rangé par `projectNavGroups`) ;
  * - « Studio » : la façon de gérer les projets (méthodes, statuts, packs, modèles de documents) ;
- * - « Paramètres » : l'application et ce qu'on y branche (services d'IA, connecteurs, coffre, sauvegarde, dossiers…).
+ * - « Paramètres » : l'application et ce qu'on y branche (sauvegarde, apparence, coffre, services d'IA, connecteurs ; rubriques
+ *   rares sous « Avancé »).
  *
  * Les espaces sont choisis en haut de l'écran ; le menu de gauche montre les rubriques de l'espace ouvert. Fonction pure, sans
  * appel : la même règle sert l'écran et les essais. Une rubrique inconnue de ce rangement (module nouveau, extension) va dans
@@ -47,10 +48,12 @@ export const SPACES: readonly SpaceDef[] = [
   {
     key: 'parametres',
     label: 'Paramètres',
+    // Audit de simplicité (17/12/2026, lot S5) : la partie s'ouvre sur la sauvegarde, le réglage qui compte pour tous (et non
+    // plus sur Services d'IA, la page la plus lourde) ; les rubriques rares sont rangées en dernier, sous « Avancé ».
     groups: [
-      { key: 'branchements', label: 'Services branchés', entries: ['providers', 'connectors', 'extensions'] },
-      { key: 'fichiers', label: 'Fichiers', entries: ['imports', 'documents-folder', 'disques-montes', 'documents-formats', 'sharing'] },
-      { key: 'application', label: 'Application', entries: ['apparence', 'workdays', 'backup', 'updates', 'vault', 'journal'] },
+      { key: 'application', label: 'Application', entries: ['backup', 'apparence', 'workdays', 'vault', 'updates'] },
+      { key: 'branchements', label: 'Services branchés', entries: ['providers', 'connectors', 'imports'] },
+      { key: 'avance', label: 'Avancé', entries: ['extensions', 'sharing', 'documents-folder', 'disques-montes', 'documents-formats', 'journal'] },
     ],
   },
 ];

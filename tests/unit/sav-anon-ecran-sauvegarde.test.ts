@@ -12,9 +12,10 @@ const read = (path: string) => readFileSync(join(__dirname, '../..', path), 'utf
 const PHRASE = 'contient aussi les réponses brutes d’un sondage anonyme encore ouvert, les demandes de congé (dates, sans motif) et les notes privées des réunions ; un export n’en contient pas.';
 
 describe('écran de sauvegarde : ce que la sauvegarde complète garde et qu’un export ne contient pas', () => {
-  it('la phrase est dans la carte « Sauvegarder cet espace », avant le bouton de création', () => {
+  it('la phrase est dans la carte « Sauvegarder cet espace », dépliée sous « Ce qu’elle contient » (audit de simplicité, S5)', () => {
     const page = read('src/renderer/features/backup/BackupPage.tsx');
-    const card = page.slice(page.indexOf('id="backup-save"'), page.indexOf('Créer une sauvegarde…'));
+    const card = page.slice(page.indexOf('id="backup-save"'), page.indexOf('<OtherActions'));
+    expect(card).toContain('label="Ce qu’elle contient"');
     expect(card).toContain(PHRASE);
     expect(card).toContain('data-testid="backup-save-station-data"');
   });

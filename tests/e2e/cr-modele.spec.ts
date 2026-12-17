@@ -53,7 +53,6 @@ test('Léa : modèle de compte rendu importé, publié, Word créé avec le mod�
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await rubrique(nav, 'Modèles de documents');
   const section = page.locator('[data-minutes-templates]');
-  await expect(section).toContainText('Aucun modèle de compte rendu');
   await section.getByRole('button', { name: 'Importer un modèle de compte rendu…' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('[data-minutes-import]')).toBeVisible();
@@ -77,18 +76,19 @@ test('Léa : modèle de compte rendu importé, publié, Word créé avec le mod�
   });
   // La fiche (ouverte à l'import avec le catalogue du compte rendu) se relit : publication à l'écran.
   await rubrique(nav, 'Modèles de documents');
-  await section.locator('[data-minutes-template="CR Mairie"]').click();
+  // Audit de simplicité (S4, D-449) : le modèle de compte rendu est dans la liste unique, marqué « Compte rendu ».
+  await page.locator('[data-minutes-template="CR Mairie"]').click();
   await expect(page.locator('[data-minutes-note]')).toBeVisible();
   await page.getByLabel('Réunion de l’aperçu').selectOption({ index: 1 });
   await expect(page.locator('.documents-preview')).toContainText('Décision DE-LEA prise');
   await expect(page.locator('.documents-preview')).toContainText('Alice');
   await shot(page, 'cr-modele-01-apercu-reunion');
   await page.getByRole('button', { name: 'Publier la version 1' }).click();
-  await expect(section.locator('[data-minutes-template="CR Mairie"]')).toContainText('Publié v1');
+  await expect(page.locator('[data-minutes-template="CR Mairie"]')).toContainText('Publiée v1');
 
   // Modèle neutre : proposé dans cet écran, ajouté en un geste.
   await section.getByRole('button', { name: 'Ajouter le modèle neutre de compte rendu' }).click();
-  await expect(section.locator('li')).toHaveCount(2);
+  await expect(page.locator('[data-minutes-template]')).toHaveCount(2);
 
   // 2. Compte rendu publié : l'export sans modèle reste proposé ; avec le modèle, le Word est créé et rangé.
   await ouvrirProjet(page, 'Refonte');

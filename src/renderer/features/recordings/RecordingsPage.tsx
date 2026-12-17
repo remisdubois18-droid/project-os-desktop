@@ -5,6 +5,8 @@
  * extraction d'actions en propositions à valider. La capture du micro se fait dans le panneau de la réunion
  * (`MeetingRecordingPanel`).
  */
+import { MoreHelp } from '../../components/MoreHelp';
+import { OtherActions } from '../../components/OtherActions';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -21,7 +23,7 @@ import { plural } from '../../components/text';
 import { DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent';
 import { gapSentences } from '../../../core/recordings/collection-gaps';
 import { formatDateFr } from '../../../core/domain/dates';
-import { RETENTION_DEFAULT_DAYS, retentionDueSentence } from '../../../core/recordings/retention';
+import { RETENTION_DEFAULT_DAYS, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { RetentionFirstChoice } from './RetentionFirstChoice';
 
@@ -664,33 +666,14 @@ export function RecordingsPage() {
       <header className="page-header">
         <div>
           <h1>Enregistrements</h1>
-          <p className="muted">
-            Facultatifs. Rien n’est enregistré sans accord pour la réunion, rien n’est envoyé sans accord pour chaque envoi, et la durée de conservation se choisit à la
-            mise en route (12 mois proposés). Les actions tirées d’une transcription sont des propositions à valider.
-          </p>
+          <MoreHelp lead="Choisissez une réunion pour retrouver ses enregistrements et transcriptions.">
+            <p>
+              Facultatifs. Rien n’est enregistré sans accord pour la réunion, rien n’est envoyé sans accord pour chaque envoi, et la durée de conservation se choisit à la
+              mise en route (12 mois proposés). Les actions tirées d’une transcription sont des propositions à valider.
+            </p>
+          </MoreHelp>
         </div>
       </header>
-      {settings.data && (
-        <section className="card" aria-labelledby={`${uid}-s`}>
-          <h2 id={`${uid}-s`}>Réglages</h2>
-          <ul className="small recordings-notes">
-            {settings.data.notes.map((n) => (
-              <li key={n}>{n}</li>
-            ))}
-          </ul>
-          <NoticeForm key={JSON.stringify(settings.data.notice)} notice={settings.data.notice} draft={DEFAULT_NOTICE} onSaved={() => settings.reload()} />
-          <RetentionFirstChoice settings={settings.data} onSaved={() => settings.reload()} />
-          {(['audio', 'transcript'] as const).map((k) => (
-            <RetentionBlock
-              key={`${k}-${settings.data!.retention[k].setAt ?? ''}-${settings.data!.retention[k].auto?.enabledAt ?? ''}`}
-              kind={k}
-              rule={settings.data!.retention[k]}
-              onSaved={() => settings.reload()}
-            />
-          ))}
-          <PublishedMinutesRetention />
-        </section>
-      )}
       <section className="card" aria-labelledby={`${uid}-m`}>
         <h2 id={`${uid}-m`}>Choisir une réunion</h2>
         <div className="recordings-row">
@@ -718,6 +701,31 @@ export function RecordingsPage() {
         {projectId && meetings.length === 0 && <EmptyState title="Aucune réunion dans ce projet" />}
       </section>
       {meetingId && <MeetingPanel key={meetingId} meetingId={meetingId} />}
+      {/* Audit de simplicité (S3) : la liste d'abord ; notice et règles de conservation repliées dessous. */}
+      {settings.data && (
+        // D-421 : tant que la durée de conservation n'est pas choisie, la partie s'ouvre d'elle-même sur ce choix.
+        <OtherActions label="Réglages : notice et conservation" testId="recordings-settings" openWhen={retentionChoicePending(settings.data.retention)}>
+        <section className="card" aria-labelledby={`${uid}-s`}>
+          <h2 id={`${uid}-s`}>Réglages</h2>
+          <ul className="small recordings-notes">
+            {settings.data.notes.map((n) => (
+              <li key={n}>{n}</li>
+            ))}
+          </ul>
+          <NoticeForm key={JSON.stringify(settings.data.notice)} notice={settings.data.notice} draft={DEFAULT_NOTICE} onSaved={() => settings.reload()} />
+          <RetentionFirstChoice settings={settings.data} onSaved={() => settings.reload()} />
+          {(['audio', 'transcript'] as const).map((k) => (
+            <RetentionBlock
+              key={`${k}-${settings.data!.retention[k].setAt ?? ''}-${settings.data!.retention[k].auto?.enabledAt ?? ''}`}
+              kind={k}
+              rule={settings.data!.retention[k]}
+              onSaved={() => settings.reload()}
+            />
+          ))}
+          <PublishedMinutesRetention />
+        </section>
+        </OtherActions>
+      )}
     </div>
   );
 }
