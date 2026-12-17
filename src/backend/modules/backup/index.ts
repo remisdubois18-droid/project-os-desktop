@@ -598,7 +598,7 @@ export const backupModule: BackendModule = {
           });
           return { path: written.path, rows, replaced: written.replaced, encrypted: true };
         }),
-      'backup.auditIntegrity': () => audit(ctx, ctx.requireSession()).integrityForCaller(ctx.app.modules),
+      'backup.auditIntegrity': (p) => audit(ctx, ctx.requireSession()).integrityForCaller(ctx.app.modules, p?.compareAt),
     };
   },
 };
