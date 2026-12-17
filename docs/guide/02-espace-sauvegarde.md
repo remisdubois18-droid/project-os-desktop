@@ -6,6 +6,7 @@ Cas d’usage : UC-02, UC-03. [Retour au sommaire](README.md)
 |---|---|
 | Espace local, réouverture automatique, changement d’espace — UC-02 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
 | Espace ouvert sur un autre poste : reprise confirmée — UC-02 | Vérifié sous Linux (e2e `workspace-lock.spec.ts`) |
+| Espace resté « déjà ouvert » sur ce poste : reprise confirmée — UC-02 | Vérifié sous Linux (e2e `d379-verrou-meme-poste.spec.ts`) |
 | Mise à jour d’un ancien espace avec sauvegarde de sécurité — UC-03 | Vérifié sous Linux (e2e `opening-progress.spec.ts`) |
 | Sauvegarder, vérifier, restaurer à l’identique ou comme copie — UC-03 | Vérifié sous Linux (e2e `resilience.spec.ts`) |
 | Sauvegarde programmée : réglage, passage, fichier chiffré relisible, rappel de sauvegarde ancienne — UC-03 | Vérifié sous Linux selon `STATUS.md` (e2e `sauvegarde-programmee.spec.ts`) ; **Windows non vérifié** (clé USB, OneDrive, antivirus, coffre du système) |
@@ -27,6 +28,13 @@ fonctionne sans réseau.
   après une coupure), l’application l’indique et vous demande de confirmer que l’autre poste ne l’utilise plus avant
   de le reprendre. La reprise est inscrite au journal. Un espace placé dans un dossier réseau est signalé, sans
   blocage.
+- **Espace resté « déjà ouvert » sur ce poste** après un arrêt brutal (coupure, plantage) : si l’application prouve que
+  le PC a redémarré depuis (sans se fier à l’heure du PC, qu’une remise à l’heure peut décaler), l’espace se rouvre sans
+  question. Sinon, quand l’application ne peut pas prouver que l’ancienne fenêtre est
+  fermée, elle affiche **« Espace peut-être encore ouvert sur ce poste »** : vérifiez qu’aucune autre fenêtre du
+  logiciel n’est ouverte (y compris dans une autre session Windows), cochez la confirmation puis **Reprendre
+  l’espace**. La reprise est inscrite au journal. Il n’est plus nécessaire de supprimer à la main le dossier caché
+  `.project-os.lock`.
 - **Dossier synchronisé** (OneDrive, Dropbox, Google Drive, iCloud Drive, Nextcloud, Box…). Si le dossier choisi pour
   un espace, à la création comme à la restauration, est sous un tel service, l’écran le signale sous le champ du
   dossier : le service copie les fichiers pendant que le logiciel les modifie, ce qui peut créer des conflits ou abîmer
@@ -47,6 +55,11 @@ fonctionne sans réseau.
   par un fichier…** (une copie du fichier d’origine). Le remplacement n’est accepté que si l’empreinte est exactement
   celle enregistrée ; sinon rien ne change. Chaque remplacement est inscrit au journal. Tant qu’une pièce est signalée,
   la sauvegarde de l’espace est refusée (une pièce abîmée n’est jamais enregistrée comme bonne). Décision D-372.
+- **Ouverture rapide, quel que soit le volume** (D-379). À l’ouverture, l’application regarde seulement si chaque
+  fichier est là et a la bonne taille ; leur contenu est relu **ensuite, en arrière-plan** (une ligne discrète
+  « Vérification des fichiers conservés en arrière-plan » en tête de l’écran), sauf pour les fichiers que ce poste a
+  déjà vérifiés et qui n’ont pas changé depuis. Un écart trouvé ainsi s’ajoute à « Fichiers à vérifier ». Une
+  sauvegarde relit toujours tout. Sur la page **Sauvegarde**, **Vérifier les fichiers** relit tout sur demande.
 - Si l’espace range ses documents dans un **dossier partagé** non réglé sur ce poste, l’accueil demande ce dossier ;
   **Ouvrir sans ces documents** ouvre l’espace et liste les pièces absentes dans « Fichiers à vérifier ».
 - Seule une **base de données réellement abîmée** empêche encore l’ouverture. Le message dit quoi faire : ne pas
