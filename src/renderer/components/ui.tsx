@@ -219,12 +219,14 @@ export function Modal({
     previous.current = focusOrigin();
     const el = ref.current!;
     modalStack.push({ id: me, el });
-    // Focus initial dans le dialogue : `data-autofocus` visible si l'appelant désigne un contrôle, sinon le premier
-    // champ ou bouton autre que la croix, sinon le premier contrôle visible et disponible.
+    // Focus initial dans le dialogue : `data-autofocus` visible si l'appelant désigne un contrôle, sinon le premier champ à
+    // remplir (ACC-N08, lot G4 : jamais une aide ou un bouton d'import placé avant lui), sinon le premier bouton autre que la
+    // croix, sinon le premier contrôle visible et disponible.
     const focusables = focusablesOf(el);
     const first =
       focusables.find((x) => x.hasAttribute('data-autofocus')) ??
-      focusables.find((x) => x.matches('input, textarea, select') || (x.tagName === 'BUTTON' && !x.classList.contains('modal-close'))) ??
+      focusables.find((x) => x.matches('input:not([readonly]):not([type="hidden"]), textarea:not([readonly]), select')) ??
+      focusables.find((x) => x.tagName === 'BUTTON' && !x.classList.contains('modal-close')) ??
       focusables[0];
     first?.focus();
     return () => {
