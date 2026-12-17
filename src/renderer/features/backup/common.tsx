@@ -6,6 +6,7 @@ import { formatBytesFr } from '../../../core/backup/errors';
 import { call, toApiError, type AccountPin } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { decisionFor } from '../../components/permissions';
+import { MoreHelp } from '../../components/MoreHelp';
 import { Button, formatDateTime } from '../../components/ui';
 import { plural } from '../../components/text';
 
@@ -69,6 +70,11 @@ export function SummaryLine({ summary }: { summary: BackupSummary }) {
   );
 }
 
+/** Phrase d'usage des contrôles d'une sauvegarde lue (UX-N09). */
+export function checksSentence(n: number): string {
+  return `Fichier vérifié : ${plural(n, 'contrôle réussi', 'contrôles réussis')}, la sauvegarde peut être restaurée.`;
+}
+
 export function InspectionSummary({ info }: { info: BackupInspection }) {
   return (
     <div className="backup-inspection">
@@ -89,14 +95,17 @@ export function InspectionSummary({ info }: { info: BackupInspection }) {
         <dt>Fichier</dt>
         <dd className="backup-path">{info.path}</dd>
       </dl>
-      <ul className="backup-checks" aria-label="Contrôles réalisés">
-        {info.checks.map((c) => (
-          <li key={c}>
-            <span aria-hidden="true">✓ </span>
-            {c}
-          </li>
-        ))}
-      </ul>
+      {/* UX-N09 : le détail technique des contrôles est replié derrière « Détails » ; la phrase d'usage reste visible. */}
+      <MoreHelp lead={checksSentence(info.checks.length)} label="Détails des contrôles" testId="backup-checks-details">
+        <ul className="backup-checks" aria-label="Contrôles réalisés">
+          {info.checks.map((c) => (
+            <li key={c}>
+              <span aria-hidden="true">✓ </span>
+              {c}
+            </li>
+          ))}
+        </ul>
+      </MoreHelp>
     </div>
   );
 }

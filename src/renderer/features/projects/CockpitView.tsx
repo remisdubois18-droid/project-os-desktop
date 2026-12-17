@@ -19,6 +19,8 @@ import {
   computeCockpit,
   computeProgressMeasures,
   MEASURE_DISTINCT_TEXT,
+  progressScopeText,
+  progressTotal,
   viewCardEntries,
   type CockpitEntry,
   type ProgressMeasures,
@@ -459,6 +461,13 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
               </details>
             )}
           </>
+        )}
+        {/* FUN-N23 (D-422) : un seul total, le même que le portefeuille et la liste des projets ; ce qui compte, au survol. */}
+        {cockpit.progress.length > 0 && (
+          <p className="small" data-testid="avancement-total" title={progressScopeText(ctx.method.definition)}>
+            {`Total : ${progressTotal(cockpit.progress).done} sur ${progressTotal(cockpit.progress).counted} terminés`}
+            <span className="sr-only">{` (${progressScopeText(ctx.method.definition)})`}</span>
+          </p>
         )}
         {excluded.size > 0 && (
           <p className="muted small" role="note" data-testid="avancement-editions">

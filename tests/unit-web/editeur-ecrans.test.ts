@@ -20,13 +20,13 @@ describe('éditeur riche chargé', () => {
     // Boutons de la barre ; « Raccourcis et collage » (aide repliée, D-395) est hors de la barre et de son arrêt de tabulation.
     const buttons = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].filter((b) => !b[0].includes('more-help-toggle'));
     expect(html).toMatch(/<button[^>]*more-help-toggle[^>]*aria-expanded="false"[^>]*>Raccourcis et collage<\/button>/);
-    expect(buttons.map((b) => b[1])).toEqual(['Gras', 'Italique', 'Souligné', 'Titre', 'Liste à puces', 'Liste numérotée', 'Lien', 'Modifier le texte avec ses marques']);
+    expect(buttons.map((b) => b[1])).toEqual(['Gras', 'Italique', 'Souligné', 'Titre', 'Liste à puces', 'Liste numérotée', 'Lien', 'Modifier avec les signes de mise en forme']);
     expect(buttons.filter((b) => b[0].includes('tabindex="0"'))).toHaveLength(1);
     expect(buttons.filter((b) => b[0].includes('tabindex="-1"'))).toHaveLength(buttons.length - 1);
     for (const b of buttons) expect(b[0]).toContain('aria-pressed="false"');
   });
   it('sans bascule donnée, aucun bouton « avec ses marques »', () => {
-    expect(renderToStaticMarkup(createElement(RichEditorCore, { ...props, onMarksMode: undefined }))).not.toContain('Modifier le texte avec ses marques');
+    expect(renderToStaticMarkup(createElement(RichEditorCore, { ...props, onMarksMode: undefined }))).not.toContain('Modifier avec les signes de mise en forme');
   });
   it('aucun lien, aucune image, aucun HTML tiré de la valeur', () => {
     const hostile = renderToStaticMarkup(createElement(RichEditorCore, { ...props, value: '<img src=x onerror=alert(1)><a href="javascript:x">x</a>' }));
@@ -40,6 +40,6 @@ describe('éditeur riche en attente (chargement à la demande)', () => {
     const html = renderToStaticMarkup(createElement(RichEditor, props));
     expect(html).toMatch(/<div id="item-f-desc" class="rich-editor-zone" role="group" aria-labelledby="l">/);
     expect(html).toContain('role="status"');
-    expect(html).toContain('Modifier le texte avec ses marques');
+    expect(html).toContain('Modifier avec les signes de mise en forme');
   });
 });
