@@ -105,7 +105,7 @@ test('UC-38 : extension à code isolé — installation, accord, exécution, ref
     await page.getByRole('button', { name: 'Installer une extension…' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: 'Parcourir…' }).click();
-    await expect(dialog.getByLabel('Rapport d’inspection')).toContainText('Signée par « Éditeur de démonstration »');
+    await expect(dialog.getByLabel('Rapport d’inspection')).toContainText('éditeur non reconnu (nom déclaré par le paquet, non prouvé : « Éditeur de démonstration »)'); // SEC-N16, D-378
     const consent = dialog.getByLabel('Accord des permissions');
     await consent.getByLabel(/Accorder « Lire des données »/).check();
     await consent.getByLabel('Portée').selectOption({ label: 'Un type d’objet' });

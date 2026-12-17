@@ -151,6 +151,8 @@ html .space-tab.active { background: var(--topbar-active); color: var(--topbar-a
    une ligne au-dessus de chaque écran. En petite fenêtre (barre de gauche repliée), il reste à sa place d'avant. */
 @media (min-width: 721px) {
   html .reminders { position: fixed; top: 10px; right: 16px; z-index: 40; margin: 0; }
+  /* Le conteneur fixe n'a que la largeur du bouton : le panneau prend la sienne sur la fenêtre, pas sur le bouton (QA-R02). */
+  html .reminders-panel { width: min(560px, calc(100vw - 32px)); max-height: min(70vh, 640px, calc(100vh - 64px)); }
   html .spaces-bar { padding-right: 150px; }
 }
 html .reminders-button { border-radius: 999px; }
@@ -200,7 +202,8 @@ html .tab { border-bottom-width: 2px; }
 html .empty { border-radius: var(--radius-lg); border-color: var(--btn-border); }
 
 /* ---------- Kanban : cartes aérées, informations en pastilles, gestes au survol ---------- */
-html .kanban { gap: 14px; grid-auto-columns: minmax(min(240px, 100%), 1fr); }
+/* --kanban-col-min : largeur plancher d'une colonne ouverte, lue aussi par les pistes posées en ligne quand une colonne est repliée (KanbanView). */
+html .kanban { --kanban-col-min: 240px; gap: 14px; grid-auto-columns: minmax(min(var(--kanban-col-min), 100%), 1fr); }
 html .kanban-col { background: var(--column-bg); border-radius: var(--radius-lg); padding: 12px; }
 html .kanban-col-header { align-items: center; font-size: 0.9rem; }
 html .kanban-col-header .count { background: var(--surface); color: var(--text-2); }
