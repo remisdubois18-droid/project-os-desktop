@@ -468,7 +468,7 @@ describe('modèle dans un ancien format et inspection, sans lien', () => {
   /* ------------------------------------------------------------------ D. Hors racine inchangé, cas sain */
 
   describe('D. hors des racines, rien ne change ; cas sain sous une racine', () => {
-    it.skipIf(linkRefusal !== null)(`D1. lien .doc hors des racines vers un fichier sain : refusé avant la conversion (VALIDATION, SEC-N11, D-413), aucune copie privée${IGNORE}`, async () => {
+    it.skipIf(linkRefusal !== null)(`D1. lien .doc hors des racines vers un fichier sain : refusé avant la conversion (VALIDATION, SEC-N11, D-425), aucune copie privée${IGNORE}`, async () => {
       const id = await published('doc');
       const vrai = withWord(join(outside, 'vrai.doc'), 'motvrai');
       const lien = join(env.root, 'x.doc');
@@ -619,7 +619,7 @@ describe('modèle dans un ancien format et inspection, sans lien', () => {
       });
     }
 
-    it.skipIf(linkRefusal !== null)(`I6. lien .docx hors des racines : inspection refusée (VALIDATION, SEC-N11, D-413), aucune copie privée${IGNORE}`, async () => {
+    it.skipIf(linkRefusal !== null)(`I6. lien .docx hors des racines : inspection refusée (VALIDATION, SEC-N11, D-425), aucune copie privée${IGNORE}`, async () => {
       const vrai = writeDocx(join(outside, 'vrai.docx'), noteBody(), 'Référence {{reference}}', IDENTIFYING_PROPS);
       const lien = join(env.root, 'lien.docx');
       symlinkSync(vrai, lien);

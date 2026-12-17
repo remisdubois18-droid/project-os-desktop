@@ -76,7 +76,7 @@ export function openNoFollowSync(path: string, flags: number, platform: NoFollow
   }
 }
 
-/** Refus d'un fichier choisi qui est un lien symbolique (SEC-N11, D-413) : jamais suivi, même choisi dans une fenêtre. */
+/** Refus d'un fichier choisi qui est un lien symbolique (SEC-N11, D-425) : jamais suivi, même choisi dans une fenêtre. */
 export const LINK_REFUSAL = (path: string): string =>
   `« ${basename(path)} » est un lien vers un autre emplacement : Project OS ne le suit pas et n’a rien lu ni écrit. Choisissez le fichier lui-même.`;
 
@@ -91,7 +91,7 @@ export function isSymbolicLinkPath(path: string): boolean {
 
 /**
  * Refuse (`VALIDATION`, message clair) un fichier choisi dont le dernier élément est un lien symbolique, avant toute lecture
- * (SEC-N11, D-413). Les dossiers du chemin ne sont pas jugés ici (un dossier lié est courant : `/tmp` sous macOS).
+ * (SEC-N11, D-425). Les dossiers du chemin ne sont pas jugés ici (un dossier lié est courant : `/tmp` sous macOS).
  */
 export function refuseSymbolicLink(path: string): void {
   if (isSymbolicLinkPath(path)) throw new PosError('VALIDATION', LINK_REFUSAL(path), { path, link: true });

@@ -1,5 +1,5 @@
 /**
- * SEC-N11 (D-413) — côté écran : un chemin refusé parce qu'il n'a pas été choisi dans une fenêtre du système est proposé à la
+ * SEC-N11 (D-425) — côté écran : un chemin refusé parce qu'il n'a pas été choisi dans une fenêtre du système est proposé à la
  * confirmation du processus principal (`shell.confirmPath`), puis l'appel est rejoué une fois ; « Annuler » : rien n'est fait.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';

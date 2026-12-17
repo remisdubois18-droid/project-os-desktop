@@ -196,7 +196,7 @@ async function callOnce<M extends ApiMethod>(method: M, args: Args<M>, mayAskLen
   const trigger = typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null;
   const r = await bridge().invoke(method, args[0], batch === undefined ? undefined : { batch });
   if (!r.ok) {
-    // Chemin hors de l'espace non choisi dans une fenêtre du système (SEC-N11, D-413) : le processus principal demande à la
+    // Chemin hors de l'espace non choisi dans une fenêtre du système (SEC-N11, D-425) : le processus principal demande à la
     // personne de l'autoriser (chemin complet montré) ; autorisé, l'appel est rejoué ; au plus un rejeu par chemin de l'appel.
     const notChosen = pathAsks > 0 && !method.startsWith('shell.') ? pathNotChosenOf(r.error.code, r.error.details) : null;
     if (notChosen) {

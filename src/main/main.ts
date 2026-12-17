@@ -771,7 +771,7 @@ if (!app.requestSingleInstanceLock()) {
         parentPid: process.pid,
         // Aiguillage d'essai (ignoré en empaqueté, comme `PROJECT_OS_NO_KEYRING`) : module chargé dans la partie locale.
         testRequire: app.isPackaged ? null : process.env.PROJECT_OS_E2E_BACKEND_REQUIRE || null,
-        // Aiguillage d'essai (ignoré en empaqueté) : dossiers des essais de bout en bout tenus pour choisis (SEC-N11, D-413).
+        // Aiguillage d'essai (ignoré en empaqueté) : dossiers des essais de bout en bout tenus pour choisis (SEC-N11, D-425).
         e2eChosenRoots: app.isPackaged ? null : process.env.PROJECT_OS_E2E_CHEMINS_CHOISIS?.split(delimiter).filter((r) => r !== '') || null,
       },
       Object.keys(hostHandlers),

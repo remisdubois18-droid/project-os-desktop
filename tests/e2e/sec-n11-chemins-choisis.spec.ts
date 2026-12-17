@@ -1,5 +1,5 @@
 /**
- * SEC-N11 (audit du 16/12/2026, D-413) — dans l'application assemblée, règle du produit entière (`cheminsLibres: false`) :
+ * SEC-N11 (audit du 16/12/2026, D-425) — dans l'application assemblée, règle du produit entière (`cheminsLibres: false`) :
  * un chemin hors de l'espace n'est lu ou écrit que s'il a été choisi dans une fenêtre du système (« Parcourir… »), ou tapé
  * puis autorisé dans la fenêtre de confirmation posée par le processus principal. Un appel direct au pont avec un chemin
  * jamais choisi est refusé ; un lien symbolique est refusé avec un message clair.

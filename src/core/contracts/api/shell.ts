@@ -134,7 +134,7 @@ export const shellParams = {
     .optional(),
   /**
    * Confirmation d'un chemin hors de l'espace qui n'a pas été choisi dans une fenêtre du système (chemin tapé, chemin gardé
-   * par un écran ; SEC-N11, D-413) : le processus principal montre le chemin complet et l'accès demandé (lire, écrire, dossier)
+   * par un écran ; SEC-N11, D-425) : le processus principal montre le chemin complet et l'accès demandé (lire, écrire, dossier)
    * dans une fenêtre du système, « Annuler » par défaut, une seule à la fois. Confirmé : la partie locale note le chemin
    * comme choisi (accord de courte durée, `core/contracts/path-access.ts`). Chemin complet exigé. Rien n'est lu ni écrit ici.
    */

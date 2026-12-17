@@ -1,5 +1,5 @@
 /**
- * SEC-N11 (audit du 16/12/2026, D-413) — la partie locale servie à part (`serveBackend`, comme dans l'application) ne lit ni
+ * SEC-N11 (audit du 16/12/2026, D-425) — la partie locale servie à part (`serveBackend`, comme dans l'application) ne lit ni
  * n'écrit pour l'écran un chemin hors de l'espace que s'il a été choisi dans une fenêtre du système (méthode `shell.*` servie
  * par le principal, ici simulée) ou confirmé (`shell.confirmPath`). Les appels internes (`call`) ne sont pas gardés.
  */
@@ -89,6 +89,7 @@ async function setup(opts: { chosenRoots?: string[]; packaged?: boolean } = {}) 
     nodeHost: childProcessHost,
   });
   const init: Omit<BackendInit, 'hostMethods'> = {
+    rememberWithoutProtection: true,
     settingsDir: join(root, 'settings'),
     appName: 'Project OS',
     appVersion: '0.0.0-test',

@@ -487,7 +487,7 @@ export abstract class DocumentServiceBase {
 
   /**
    * Source choisie hors des racines de l'espace dont le dernier élément est un lien symbolique : refusée avant toute lecture,
-   * conversion ou inspection (SEC-N11, D-413 ; remplace, pour le fichier lui-même, la règle « hors des racines, le chemin choisi
+   * conversion ou inspection (SEC-N11, D-425 ; remplace, pour le fichier lui-même, la règle « hors des racines, le chemin choisi
    * est suivi » du point 17 (d) de D-234). Sous une racine, rien ne change : la marche contrôlée la refuse avec ses propres textes.
    */
   refuseLinkElsewhere(sourcePath: string): void {

@@ -469,7 +469,7 @@ describe('(7) appels directs du service', () => {
 });
 
 describe('taille relevée sans suivre les liens', () => {
-  // SEC-N11 (D-413) : un lien hors de l'espace est refusé dès l'entrée, avec le message des liens, avant toute lecture.
+  // SEC-N11 (D-425) : un lien hors de l'espace est refusé dès l'entrée, avec le message des liens, avant toute lecture.
   it.skipIf(linkRefusal !== null)(`import d’un lien vers un .one de 17 Mio : refusé comme un lien, aucun document${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
     const cible = join(env.root, 'Cible.one');
     const sha = writeLarge(cible, GROS, 22);

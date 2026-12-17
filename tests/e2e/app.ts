@@ -75,7 +75,7 @@ export interface LaunchOptions {
   /** Variables d'environnement ajoutées (essais seulement, ex. horloge décalée `helpers/horloge-decalee.cjs`). */
   env?: Record<string, string>;
   /**
-   * SEC-N11 (D-413) : vrai par défaut. La partie locale ne lit ni n'écrit, pour l'écran, un chemin hors de l'espace qui n'a pas
+   * SEC-N11 (D-425) : vrai par défaut. La partie locale ne lit ni n'écrit, pour l'écran, un chemin hors de l'espace qui n'a pas
    * été choisi dans une fenêtre du système. Beaucoup de parcours posent leurs fichiers par le pont, sans fenêtre : par défaut,
    * le harnais tient pour choisis les chemins du dossier temporaire du système et du dépôt (aiguillage
    * `PROJECT_OS_E2E_CHEMINS_CHOISIS`, sources seulement, ignoré en empaqueté). `false` : la règle du produit, entière
@@ -107,7 +107,7 @@ const DEPLIER_LES_REPLIABLES = `(() => {
 })();`;
 
 /**
- * SEC-N11 (D-413) : aiguillage d'essai des lanceurs du harnais (voir `LaunchOptions.cheminsLibres`) — chemins du dossier
+ * SEC-N11 (D-425) : aiguillage d'essai des lanceurs du harnais (voir `LaunchOptions.cheminsLibres`) — chemins du dossier
  * temporaire du système et du dépôt tenus pour choisis dans une fenêtre du système. Sources seulement, ignoré en empaqueté.
  */
 export function cheminsChoisisEnv(): Record<string, string> {

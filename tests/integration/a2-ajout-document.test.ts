@@ -127,7 +127,7 @@ describe('A2 — ajouter un fichier seul : formats non convertis', () => {
     }
   });
 
-  it.skipIf(linkRefusal !== null)(`fichier hostile : lien symbolique refusé avec un message clair, aucun document créé (SEC-N11, D-413) ; chemin avec « .. » résolu${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
+  it.skipIf(linkRefusal !== null)(`fichier hostile : lien symbolique refusé avec un message clair, aucun document créé (SEC-N11, D-425) ; chemin avec « .. » résolu${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
     const real = make('vrai.pdf');
     const link = join(src, 'lien.pdf');
     symlinkSync(real, link);
