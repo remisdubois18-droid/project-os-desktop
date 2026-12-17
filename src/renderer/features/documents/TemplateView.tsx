@@ -16,6 +16,7 @@ import { controlSummary, describeField } from '../../../core/documents/field-con
 import { AutoBindSummary, FieldControlsPanel, useDocFields } from './FieldControlsPanel';
 import { MOTS } from './mots-modeles';
 import { DraftConsultNote, DraftCorrectionAdvice, RecoverFileButton, RenameTemplate, ReplaceDraftFile } from './TemplateFileActions';
+import { openReceivedFile, receivedOpenNotice } from '../../components/open-received';
 
 const NONE = '';
 
@@ -511,7 +512,8 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false }: { 
     }
   };
   const consult = async (tv: TemplateVersion) => {
-    await run(() => call('shell.openPath', { path: tv.absolutePath }));
+    // SEC-R01 : un type non ouvrable est montré dans son dossier (cet écran n'a pas de bouton pour le faire).
+    await run(() => openReceivedFile(tv.absolutePath, { received: false }), receivedOpenNotice);
   };
   // Refus pour contenu actif : liste des constats et confirmation explicite.
   const refusedActive = (error?.details as { activeContent?: unknown } | undefined)?.activeContent;

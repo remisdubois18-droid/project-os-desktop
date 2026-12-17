@@ -14,6 +14,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   inattendus d'une fenêtre ou d'une partie de l'application, pour faciliter le dépannage. Il ne contient toujours ni nom,
   ni texte, ni chemin de fichier.
 - L'avis « LOGICIELS-LIBRES.txt » donne l'adresse où demander par écrit une copie des sources.
+- Pièces d'une carte et pièces jointes d'une réunion : un fichier venu de l'extérieur s'ouvre en mode protégé dans Word,
+  Excel ou PowerPoint, et un avis prévient avant d'ouvrir un fichier qui contient des macros ou des liaisons. Un type
+  de fichier que Project OS n'ouvre pas est montré dans son dossier au lieu d'un message qui renvoyait à un bouton absent.
 - Le panneau « Rappels » s'ouvre de nouveau sur toute sa largeur, au lieu d'une colonne étroite où le texte et « Fermer »
   sortaient de l'écran.
 - Kanban : replier une colonne ne rétrécit plus les autres.
