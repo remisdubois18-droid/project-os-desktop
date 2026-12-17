@@ -1,7 +1,7 @@
 /** Capacités natives du shell desktop (dialogues, ouverture de fichiers) — contrat ShellApi. */
 import { clipboard, ClipboardItem, dialog, shell, type BrowserWindow, type MessageBoxOptions, type MessageBoxReturnValue, type SaveDialogOptions, type SaveDialogReturnValue } from 'electron';
 import { existsSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { ShellApi } from '../core/contracts/api';
 import type { SaveTarget } from '../core/contracts/api/shell';
@@ -137,16 +137,33 @@ const CONFIRM_PATH_TEXT: Record<PathAccess, { title: string; message: string }> 
  * principal : elle tient même si l'écran est compromis. Chemin complet exigé ; le chemin montré est celui qui est rendu (forme
  * normalisée, jamais coupée). « Annuler » est le choix par défaut et celui d'Échap ; une seule confirmation à la fois (un appel
  * pendant qu'une est ouverte rend `confirmed: false`). Rien n'est lu ni écrit ici.
+ * Refus sans fenêtre : un chemin avec « .. » ; un dossier qui contient le dossier personnel (racine du disque système,
+ * dossier des utilisateurs, dossier personnel lui-même), trop large pour un seul clic ; et, après trois « Annuler » en une
+ * minute, toute nouvelle demande jusqu'à la fin de cette minute (un écran compromis ne peut pas reposer la question en boucle).
  */
+export const CONFIRM_DOTDOT_REFUSAL = 'Écrivez le chemin complet sans « .. », ou choisissez l’emplacement avec « Parcourir… ».';
+export const CONFIRM_TOO_WIDE_REFUSAL =
+  'Ce dossier contient votre dossier personnel : il est trop large pour être autorisé d’un clic. Choisissez un dossier plus précis avec « Parcourir… ».';
+export const CONFIRM_DECLINES_MAX = 3;
+export const CONFIRM_DECLINES_WINDOW_MS = 60_000;
+
 export function createConfirmPath(
   dialogs: Pick<SaveDialogs, 'showMessageBox'>,
   getWindow: () => BrowserWindow | null,
+  opts: { home?: string; now?: () => number } = {},
 ): (p: { path: string; access: PathAccess }) => Promise<{ confirmed: boolean; path: string }> {
   let confirming = false;
+  let declines: number[] = [];
+  const now = opts.now ?? Date.now;
   return async (p) => {
     if (!isAbsolute(p.path)) throw new PosError('VALIDATION', 'Indiquez le chemin complet (par exemple C:\\Dossier\\fichier.docx).');
+    if (p.path.split(/[\\/]/).includes('..')) throw new PosError('VALIDATION', CONFIRM_DOTDOT_REFUSAL);
     const path = resolve(p.path);
-    if (confirming) return { confirmed: false, path };
+    if ((p.access === 'readDir' || p.access === 'writeDir') && isWithinDirectory(path, opts.home ?? homedir())) {
+      throw new PosError('VALIDATION', CONFIRM_TOO_WIDE_REFUSAL, { path, tooWide: true });
+    }
+    declines = declines.filter((t) => now() - t < CONFIRM_DECLINES_WINDOW_MS);
+    if (confirming || declines.length >= CONFIRM_DECLINES_MAX) return { confirmed: false, path };
     confirming = true;
     try {
       const text = CONFIRM_PATH_TEXT[p.access];
@@ -162,6 +179,7 @@ export function createConfirmPath(
       };
       const w = getWindow() ?? undefined;
       const answer = w ? await dialogs.showMessageBox(w, box) : await dialogs.showMessageBox(box);
+      if (answer.response !== 0) declines.push(now());
       return { confirmed: answer.response === 0, path };
     } finally {
       confirming = false;

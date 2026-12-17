@@ -239,4 +239,40 @@ describe('SEC-N11 — chemins hors de l’espace, partie locale servie à part',
     await packaged.client.shutdown();
     declarePackaged(false);
   });
+
+  it('connexion : fichier d’échange non choisi refusé ; le fichier déjà réglé d’une connexion est reconnu sans question', async () => {
+    const s = await setup();
+    const csv = join(s.outside, 'suivi.csv');
+    const spreadsheet = { typeKey: 'action', idColumn: 'Référence', fields: [{ target: 'title', column: 'Titre', master: 'project' }] };
+    const create = { projectId: s.projectId, kind: 'spreadsheet', label: 'Suivi', filePath: csv, spreadsheet };
+    expect(notChosen(await s.invoke('connectors.create', create))).toBe(true);
+    expect(notChosen(await s.invoke('connectors.inspect', { projectId: s.projectId, typeKey: 'action', filePath: csv }))).toBe(true);
+    // Connexion réglée (ici par un appel interne) : son fichier est connu ; un autre fichier ne l'est pas.
+    const c = await s.app().call('connectors.create', create as never);
+    expect(notChosen(await s.invoke('connectors.inspect', { projectId: s.projectId, typeKey: 'action', filePath: csv }))).toBe(false);
+    expect((await s.invoke('connectors.update', { id: c.id, rev: c.rev, label: 'Suivi 2', filePath: csv })).ok).toBe(true);
+    const fresh = await s.app().call('connectors.get', { id: c.id });
+    expect(notChosen(await s.invoke('connectors.update', { id: c.id, rev: fresh.rev, filePath: join(s.outside, 'autre.csv') }))).toBe(true);
+    await s.client.shutdown();
+  });
+
+  it('segment « .. » refusé (VALIDATION) même quand le chemin replié tombe dans l’espace ; rien n’est lu', async () => {
+    const s = await setup();
+    const ws = join(s.root, 'workspaces', 'Essai');
+    const r = await s.invoke('documents.inspectFile', { sourcePath: `${ws}/sous/../piece.txt` });
+    expect(r).toMatchObject({ ok: false, error: { code: 'VALIDATION', details: { dotdot: true } } });
+    await s.client.shutdown();
+  });
+
+  it('autre espace ouvert : les chemins choisis pour le précédent ne valent plus', async () => {
+    const s = await setup();
+    const note = s.make('choisi-avant.txt');
+    s.dialogs.open = note;
+    await s.invoke('shell.chooseFile', {});
+    const created = await s.invoke('workspace.create', { directory: join(s.root, 'workspaces', 'Second'), name: 'Second', password: 'mot-de-passe-solide-2' });
+    expect(created.ok).toBe(true);
+    const projectId = (await s.app().call('projects.create', { name: 'Autre', methodKey: 'builtin.simple' })).id;
+    expect(notChosen(await s.invoke('documents.importFile', { projectId, typeKey: 'document', sourcePath: note, title: 'Note' }))).toBe(true);
+    await s.client.shutdown();
+  });
 });

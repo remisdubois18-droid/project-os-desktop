@@ -9,9 +9,16 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { LOCAL_PATH_PARAM } from '../../src/core/contracts/capture';
 import { GUARDED_PATH_PARAMS, PATH_GRANT_TTL_MS, pathNotChosenOf, UNGUARDED_PATH_PARAMS, type PathAccess } from '../../src/core/contracts/path-access';
-import { PathGrants, type PathGateContext } from '../../src/backend/app/path-grants';
+import { DOTDOT_REFUSAL, PathGrants, type PathGateContext } from '../../src/backend/app/path-grants';
 import { LINK_REFUSAL } from '../../src/backend/util/bounded-file';
-import { createConfirmPath, type SaveDialogs } from '../../src/main/shell-handlers';
+import {
+  CONFIRM_DECLINES_MAX,
+  CONFIRM_DECLINES_WINDOW_MS,
+  CONFIRM_DOTDOT_REFUSAL,
+  CONFIRM_TOO_WIDE_REFUSAL,
+  createConfirmPath,
+  type SaveDialogs,
+} from '../../src/main/shell-handlers';
 import type { ApiResponse } from '../../src/core/contracts/api';
 
 const root = mkdtempSync(join(tmpdir(), 'pos-sec-n11-'));
@@ -105,11 +112,14 @@ describe('registre des accords (PathGrants)', () => {
     expect(reasonOf(await judge(g, 'finance.exportBudget', { targetPath: p }))).toBe('path_not_chosen');
     const out = join(root, 'b', 'export.pdf');
     g.noteChoice('shell.chooseSaveTarget', {}, { path: out, replaceConfirmed: false });
-    expect(await judge(g, 'documents.exportPdf', { targetPath: out })).toBeNull();
-    // Échec de l'écriture (ex. confirmation des pertes demandée) : l'accord reste.
-    g.settle('documents.exportPdf', { targetPath: out }, false);
-    expect(await judge(g, 'documents.exportPdf', { targetPath: out })).toBeNull();
-    g.settle('documents.exportPdf', { targetPath: out }, true);
+    // Même objet de paramètres pour le contrôle et la suite, comme dans service.ts.
+    const first = { targetPath: out };
+    expect(await judge(g, 'documents.exportPdf', first)).toBeNull();
+    // Échec de l'écriture (ex. confirmation des pertes demandée) : l'accord est rendu.
+    g.settle('documents.exportPdf', first, false);
+    const second = { targetPath: out };
+    expect(await judge(g, 'documents.exportPdf', second)).toBeNull();
+    g.settle('documents.exportPdf', second, true);
     // Usage unique : une seconde écriture au même endroit demande un nouveau choix.
     expect(reasonOf(await judge(g, 'documents.exportPdf', { targetPath: out }))).toBe('path_not_chosen');
     // Le fichier écrit reste lisible (rangement d'un export comme document).
@@ -237,6 +247,63 @@ describe('registre des accords (PathGrants)', () => {
   });
 });
 
+describe('registre des accords : suites de la revue', () => {
+  it('segment « .. » refusé (VALIDATION) même sous un dossier choisi, l’espace ou une racine d’essai : la garde jugerait un autre fichier', async () => {
+    const dir = join(root, 'o', 'choisi');
+    mkdirSync(join(dir, 'a', 'b'), { recursive: true });
+    const g = new PathGrants({ freeRoots: [join(root, 'o')] });
+    g.noteChoice('shell.chooseDirectory', {}, dir);
+    const sneaky = join(dir, 'a', 'b') + '/../../passwd';
+    const ctx = { workspaceDir: dir, documentsDir: null };
+    for (const c of [NONE, ctx]) {
+      const r = await judge(g, 'documents.importFile', { sourcePath: sneaky }, c);
+      expect(r).toEqual({ ok: false, error: { code: 'VALIDATION', message: DOTDOT_REFUSAL, details: { path: sneaky, dotdot: true } } });
+    }
+    expect(reasonOf(await judge(g, 'backup.create', { destination: `${dir}\\..\\x.posbackup` }))).toBe('VALIDATION');
+    // Un nom qui contient « .. » sans en être un segment reste permis.
+    expect(await judge(g, 'documents.importFile', { sourcePath: file('o/choisi/notes..v2.docx') })).toBeNull();
+  });
+
+  it('écriture d’un fichier réservée dès le contrôle : deux appels simultanés n’écrivent pas deux fois ; rendue si l’appel échoue', async () => {
+    const g = new PathGrants();
+    const out = join(root, 'p', 'rapport.pdf');
+    g.noteChoice('shell.chooseSaveFile', {}, out);
+    const first = { targetPath: out };
+    expect(g.check('documents.exportPdf', first, NONE)).toBeNull();
+    // Second appel avant la fin du premier : refusé.
+    expect(reasonOf(await judge(g, 'report.exportPdf', { targetPath: out }))).toBe('path_not_chosen');
+    // Le premier échoue : l'accord est rendu, une nouvelle tentative passe.
+    g.settle('documents.exportPdf', first, false);
+    const again = { targetPath: out };
+    expect(g.check('documents.exportPdf', again, NONE)).toBeNull();
+    g.settle('documents.exportPdf', again, true);
+    expect(reasonOf(await judge(g, 'documents.exportPdf', { targetPath: out }))).toBe('path_not_chosen');
+    // Appel refusé pour un autre paramètre (après la recherche des chemins connus) : la réservation est rendue aussitôt.
+    g.noteChoice('shell.chooseSaveFile', {}, out);
+    const mixed = { path: file('p/jamais.posproject'), destination: out };
+    const pending = g.check('backup.verifyProjectDossier', mixed, { ...NONE, known: async () => [] });
+    expect(pending).toBeInstanceOf(Promise);
+    expect(reasonOf(await pending)).toBe('path_not_chosen');
+    expect(g.check('documents.exportPdf', { targetPath: out }, NONE)).toBeNull();
+  });
+
+  it('clear : plus aucun accord (espace ouvert changé)', async () => {
+    const g = new PathGrants();
+    const p = file('q/a.docx');
+    g.noteChoice('shell.chooseFile', {}, p);
+    g.clear();
+    expect(reasonOf(await judge(g, 'documents.importFile', { sourcePath: p }))).toBe('path_not_chosen');
+  });
+
+  it('fichier d’échange d’une connexion et dossier des documents à l’ouverture : gardés ; le dossier de l’espace à ouvrir, non', () => {
+    expect(GUARDED_PATH_PARAMS['connectors.create']).toEqual({ filePath: 'read' });
+    expect(GUARDED_PATH_PARAMS['connectors.update']).toEqual({ filePath: 'read' });
+    expect(GUARDED_PATH_PARAMS['connectors.inspect']).toEqual({ filePath: 'read' });
+    expect(GUARDED_PATH_PARAMS['workspace.open']).toEqual({ documentsFolderPath: 'writeDir' });
+    expect(UNGUARDED_PATH_PARAMS['workspace.open.directory']).toBeDefined();
+  });
+});
+
 describe('shell.confirmPath : fenêtre posée par le processus principal', () => {
   function fake(response: number | Promise<number>) {
     const boxes: { title?: string; message?: string; detail?: string; buttons?: string[]; defaultId?: number; cancelId?: number }[] = [];
@@ -251,7 +318,7 @@ describe('shell.confirmPath : fenêtre posée par le processus principal', () =>
 
   it('chemin complet montré, accès dit, « Annuler » par défaut et pour Échap ; « Autoriser » : confirmé', async () => {
     const f = fake(0);
-    const p = join(root, 'n', '..', 'n', 'fichier.docx');
+    const p = join(root, 'n', '.', 'fichier.docx');
     const r = await createConfirmPath(f.dialogs, () => null)({ path: p, access: 'write' as PathAccess });
     expect(r).toEqual({ confirmed: true, path: join(root, 'n', 'fichier.docx') });
     expect(f.boxes).toHaveLength(1);
@@ -274,5 +341,37 @@ describe('shell.confirmPath : fenêtre posée par le processus principal', () =>
     expect(await first).toMatchObject({ confirmed: true });
     expect(slow.boxes).toHaveLength(1);
     expect(slow.boxes[0]!.message).toBe('Autoriser Project OS à lire ce dossier et son contenu ?');
+  });
+
+  it('refus sans fenêtre : « .. », dossier qui contient le dossier personnel ; un fichier du dossier personnel, lui, est demandé', async () => {
+    const f = fake(0);
+    const home = join(root, 'r', 'home', 'camille');
+    const confirm = createConfirmPath(f.dialogs, () => null, { home });
+    await expect(confirm({ path: join(home, 'a') + '/../b.txt', access: 'read' })).rejects.toMatchObject({ code: 'VALIDATION', message: CONFIRM_DOTDOT_REFUSAL });
+    for (const dir of [home, join(root, 'r', 'home'), join(root, 'r'), '/']) {
+      await expect(confirm({ path: dir, access: 'writeDir' }), dir).rejects.toMatchObject({ code: 'VALIDATION', message: CONFIRM_TOO_WIDE_REFUSAL });
+      await expect(confirm({ path: dir, access: 'readDir' }), dir).rejects.toMatchObject({ code: 'VALIDATION' });
+    }
+    expect(f.boxes).toEqual([]);
+    expect(await confirm({ path: join(home, 'Documents'), access: 'writeDir' })).toMatchObject({ confirmed: true });
+    expect(await confirm({ path: join(home, 'note.txt'), access: 'read' })).toMatchObject({ confirmed: true });
+    expect(f.boxes).toHaveLength(2);
+  });
+
+  it(`après ${CONFIRM_DECLINES_MAX} « Annuler » en une minute : plus de fenêtre jusqu’à la fin de la minute`, async () => {
+    let now = 0;
+    const f = fake(1);
+    const confirm = createConfirmPath(f.dialogs, () => null, { now: () => now, home: join(root, 's', 'home') });
+    for (let i = 0; i < CONFIRM_DECLINES_MAX; i++) {
+      now += 1_000;
+      expect(await confirm({ path: join(root, `f${i}.txt`), access: 'read' })).toMatchObject({ confirmed: false });
+    }
+    expect(f.boxes).toHaveLength(CONFIRM_DECLINES_MAX);
+    now += 1_000;
+    expect(await confirm({ path: join(root, 'encore.txt'), access: 'read' })).toMatchObject({ confirmed: false });
+    expect(f.boxes).toHaveLength(CONFIRM_DECLINES_MAX);
+    now += CONFIRM_DECLINES_WINDOW_MS;
+    await confirm({ path: join(root, 'plus-tard.txt'), access: 'read' });
+    expect(f.boxes).toHaveLength(CONFIRM_DECLINES_MAX + 1);
   });
 });

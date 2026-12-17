@@ -59,14 +59,21 @@ function pathContext(app: BackendApp): PathGateContext {
   return {
     workspaceDir: app.currentInfo()?.directory ?? null,
     documentsDir: session ? documentsFolderOf(session.db) : null,
+    // Chemins déjà réglés par la personne : destination de la sauvegarde programmée, fichiers d'échange des connexions.
     known: async (method, key) => {
-      if (method !== 'backup.scheduleSet' || key !== 'destination' || !session) return [];
+      if (!session) return [];
       try {
-        const destination = (await app.call('backup.scheduleGet')).settings?.destination;
-        return destination ? [destination] : [];
+        if (method === 'backup.scheduleSet' && key === 'destination') {
+          const destination = (await app.call('backup.scheduleGet')).settings?.destination;
+          return destination ? [destination] : [];
+        }
+        if ((method === 'connectors.update' || method === 'connectors.inspect') && key === 'filePath') {
+          return (await app.call('connectors.list', { includeArchived: true })).map((c) => c.filePath).filter((f) => f !== '');
+        }
       } catch {
-        return [];
+        /* rien de connu */
       }
+      return [];
     },
   };
 }
@@ -154,7 +161,12 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
       pushMirror();
       peer.emit('data.changed', notices);
     });
+    let grantsDir: string | null = built.currentInfo()?.directory ?? null;
     built.onWorkspaceChanged((info) => {
+      // Autre espace (ou aucun) : les chemins choisis pour l'espace précédent ne valent plus.
+      const dir = info?.directory ?? null;
+      if (dir !== grantsDir) grants.clear();
+      grantsDir = dir;
       pushMirror();
       peer.emit('workspace.changed', info);
     });
