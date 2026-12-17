@@ -33,6 +33,7 @@ import { cannotInstallReason, confirmUpdate, confirmUpdateSource, fetchTextHttps
 import { recordFakeInstall, updateDevSwitches } from './updates/dev-switches';
 import { existsSync } from 'node:fs';
 import { appBuildFromStamp, buildLine } from './build-info';
+import { startMainTechLog } from './crash-log';
 
 const APP_NAME = 'Project OS';
 // En mode empaqueté, aucune variable d'environnement n'aiguille la page chargée ni les dossiers de données
@@ -567,6 +568,8 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
+    // Journal technique du processus principal (OPS-N02) : démarrage, arrêts inattendus des processus, erreurs non rattrapées.
+    startMainTechLog(app, { dir: join(app.getPath('userData'), 'logs'), version: process.env.POS_APP_VERSION ?? app.getVersion(), build: appBuildFromStamp()?.commit });
     // Écran de projection débranché ou rebranché pendant la séance (L2bis-D8).
     screen.on('display-removed', onDisplaysChanged);
     screen.on('display-added', onDisplaysChanged);

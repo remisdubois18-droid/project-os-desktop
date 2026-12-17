@@ -6,3 +6,7 @@ export declare function tagOf(version: string): string;
 export declare function hasChangelogEntry(text: string, version: string): boolean;
 export declare function verifier(fx: Fx): { problems: string[]; warnings: string[] };
 export declare function etiqueter(fx: Fx): { code: number; messages: string[] };
+type FetchResult = { ok: boolean; status?: number; json?: unknown; erreur?: string };
+export declare const PARCOURS: string;
+export declare const RECETTE_WINDOWS: string;
+export declare function verifierEnLigne(fx: Fx & { fetchJson: (url: string) => Promise<FetchResult> }): Promise<{ problems: string[]; warnings: string[]; infos: string[]; aConfirmer: string | null }>;

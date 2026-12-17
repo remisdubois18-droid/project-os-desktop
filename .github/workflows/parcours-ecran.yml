@@ -4,7 +4,8 @@ name: Parcours d'écran
 # l'application Electron assemblée, sous Linux, en 8 tâches parallèles (`playwright test --shard=i/8` derrière xvfb).
 # - À la demande seulement (onglet Actions, « Run workflow »), et sur une PR qui modifie ce workflow (pour l'éprouver).
 #   Aucun passage programmé ni à chaque fusion : choix du propriétaire (16/12/2026, « pas d'essai récurrent »).
-# - Le dernier résultat est le badge « Parcours d'écran » du README.
+# - Le dernier résultat sur main est le badge « Parcours d'écran » du README. `npm run dist:win` exige (ou fait confirmer)
+#   un passage vert sur le commit remis (OPS-R01, D-387) : le lancer sur main avant chaque remise.
 # - Aucun artefact déposé (quota de stockage atteint le 2026-12-13) : un parcours rouge imprime son error-context.md de
 #   Playwright dans le journal de la tâche.
 on:
@@ -36,10 +37,10 @@ jobs:
       matrix:
         part: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # même révision que les autres workflows
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les autres workflows
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # même révision que les autres workflows
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les autres workflows
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm

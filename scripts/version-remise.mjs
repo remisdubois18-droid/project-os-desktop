@@ -7,8 +7,15 @@
 //   node scripts/version-remise.mjs verifier    avant la construction : refuse une version sans entrée dans les nouveautés,
 //                                               ou dont l'étiquette existe déjà sur un AUTRE commit (deux installateurs
 //                                               de deux commits différents ne portent jamais le même numéro) ;
+//                                               Puis, en ligne (OPS-R01, audit du 2026-12-17 ; au moment de la remise,
+//                                               jamais en passage récurrent) : le commit appartient à main (origin) ;
+//                                               l'étiquette publiée v<version>, si elle existe, désigne ce commit ; les
+//                                               sources des logiciels libres que promet l'avis livré sont en ligne, au
+//                                               complet ; un passage vert des « Parcours d'écran » existe pour ce commit
+//                                               (sinon confirmation demandée, ou POS_REMISE_SANS_PARCOURS=1) ;
 //   node scripts/version-remise.mjs etiqueter   après une construction acceptée : pose l'étiquette légère v<version> sur
-//                                               le commit construit (sans rien publier) et dit comment la publier.
+//                                               le commit construit, la publie (git push origin v<version>) et vérifie
+//                                               qu'elle est en ligne (OPS-N01).
 //
 // Enchaîné par `npm run dist:win` et `npm run dist:win:complet` (package.json). Le paquet de recette (POS_DIST_RECETTE=1,
 // jamais remis) n'est ni contrôlé ni étiqueté. Une copie de travail modifiée (fichiers suivis) est construite, mais jamais
@@ -16,7 +23,9 @@
 // scripts/distributed-versions.mjs.
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createInterface } from 'node:readline/promises';
 import { isEntryPoint, isRecetteBuild } from './check-package.mjs';
+import { SOURCES_REPO, assetNames, releaseTag } from './publier-sources-tierces.mjs';
 
 export const CHANGELOG = 'docs/guide/NOUVEAUTES.md';
 
@@ -112,11 +121,123 @@ export function etiqueter(fx) {
   if (!commit) return { code: 1, messages: ['Commit courant introuvable : aucune étiquette posée.'] };
   if (dirty(fx)) return { code: 0, messages: [`Modifications non enregistrées : aucune étiquette posée ; cet installateur n’est pas à remettre.`] };
   const existing = tagged(fx, tag);
-  if (existing === commit) return { code: 0, messages: [`Étiquette ${tag} déjà posée sur ${commit.slice(0, 9)}.`, `Pour la publier dans GitHub : git push origin ${tag}`] };
+  if (existing === commit) return publier(fx, tag, commit, [`Étiquette ${tag} déjà posée sur ${commit.slice(0, 9)}.`]);
   if (existing) return { code: 1, messages: [`L'étiquette ${tag} désigne un autre commit (${existing.slice(0, 9)}) : rien n'a été changé.`] };
   const r = fx.git(['tag', tag, commit]);
   if (r.status !== 0 || r.error != null) return { code: 1, messages: [`Échec de « git tag ${tag} » : étiquette non posée.`] };
-  return { code: 0, messages: [`Étiquette ${tag} posée sur ${commit.slice(0, 9)} (sur ce poste seulement).`, `Pour la publier dans GitHub au moment de remettre l'installateur : git push origin ${tag}`] };
+  return publier(fx, tag, commit, [`Étiquette ${tag} posée sur ${commit.slice(0, 9)}.`]);
+}
+
+/**
+ * Publie l'étiquette dans le dépôt d'origine et vérifie qu'elle y désigne le commit construit (OPS-N01, audit du 17/12).
+ * Un clone sans dépôt « origin » (essai jetable) garde l'étiquette sur le poste, avec un avertissement.
+ */
+function publier(fx, tag, commit, messages) {
+  const origin = fx.git(['remote', 'get-url', 'origin']);
+  if (origin.status !== 0 || origin.error != null) return { code: 0, messages: [...messages, `Aucun dépôt « origin » : étiquette gardée sur ce poste seulement.`] };
+  const push = fx.git(['push', 'origin', `refs/tags/${tag}`]);
+  if (push.status !== 0 || push.error != null)
+    return { code: 1, messages: [...messages, `Échec de la publication de l'étiquette : l'installateur est construit, mais ne le remettez qu'après « git push origin ${tag} ».`] };
+  const remote = remoteTag(fx, tag);
+  if (remote !== commit) return { code: 1, messages: [...messages, `L'étiquette ${tag} publiée ne désigne pas ${commit.slice(0, 9)} (${remote ? remote.slice(0, 9) : 'absente'}) : ne remettez pas cet installateur.`] };
+  return { code: 0, messages: [...messages, `Étiquette ${tag} publiée dans GitHub et vérifiée.`] };
+}
+
+/** Commit désigné par l'étiquette dans le dépôt d'origine, `null` si elle n'y est pas, `undefined` si le dépôt est injoignable. */
+function remoteTag(fx, tag) {
+  const r = fx.git(['ls-remote', '--tags', 'origin', `refs/tags/${tag}`, `refs/tags/${tag}^{}`]);
+  if (r.status !== 0 || r.error != null) return undefined;
+  const lines = String(r.stdout ?? '').trim().split('\n').filter(Boolean).map((l) => l.split(/\s+/));
+  // Étiquette annotée : la ligne « ^{} » donne le commit ; étiquette légère : la seule ligne le donne.
+  const peeled = lines.find(([, ref]) => ref === `refs/tags/${tag}^{}`) ?? lines.find(([, ref]) => ref === `refs/tags/${tag}`);
+  return peeled ? peeled[0] : null;
+}
+
+/** Flux GitHub dont le passage vert est exigé (ou confirmé) avant une remise, et flux dont l'état est seulement montré. */
+export const PARCOURS = 'parcours-ecran.yml';
+export const RECETTE_WINDOWS = 'recette-windows.yml';
+
+/** Dernier passage terminé d'un flux pour un commit : `{ conclusion, url }`, `null` si aucun, ou `{ erreur }`. */
+async function lastRun(fx, workflow, commit) {
+  const r = await fx.fetchJson(`https://api.github.com/repos/${SOURCES_REPO}/actions/workflows/${workflow}/runs?head_sha=${commit}&per_page=30`);
+  if (!r.ok) return { erreur: r.erreur ?? `réponse ${r.status}` };
+  const runs = (r.json?.workflow_runs ?? []).filter((x) => x.head_sha === commit && x.status === 'completed');
+  if (runs.length === 0) return null;
+  const green = runs.find((x) => x.conclusion === 'success');
+  const chosen = green ?? runs[0];
+  return { conclusion: chosen.conclusion, url: chosen.html_url };
+}
+
+/**
+ * Contrôles en ligne d'une remise (OPS-R01). Rend `{ problems, warnings, infos, aConfirmer }` : `aConfirmer` est la
+ * question à poser quand le passage vert des parcours d'écran manque (refus si personne ne confirme).
+ * @param {Fx & { fetchJson: (url: string) => Promise<{ ok: boolean, status?: number, json?: any, erreur?: string }> }} fx
+ */
+export async function verifierEnLigne(fx) {
+  const out = { problems: [], warnings: [], infos: [], aConfirmer: null };
+  if (isRecetteBuild(fx.env)) return out;
+  const commit = head(fx);
+  if (!commit) return out; // déjà refusé par verifier()
+  const short = commit.slice(0, 9);
+  const version = versionOf(fx);
+  // 1. Le commit vient de main.
+  const fetched = fx.git(['fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+  if (fetched.status !== 0 || fetched.error != null) out.problems.push('Dépôt GitHub injoignable (git fetch origin main) : la remise se vérifie en ligne.');
+  else if (fx.git(['merge-base', '--is-ancestor', commit, 'refs/remotes/origin/main']).status !== 0)
+    out.problems.push(`Le commit ${short} n'est pas dans main : un installateur remis se construit depuis main à jour (git switch main && git pull).`);
+  // 2. L'étiquette publiée, si elle existe, désigne ce commit.
+  const tag = tagOf(version);
+  const remote = remoteTag(fx, tag);
+  if (remote === undefined) out.problems.push(`Étiquettes du dépôt GitHub illisibles (git ls-remote origin) : impossible de vérifier que ${tag} est libre.`);
+  else if (remote && remote !== commit) out.problems.push(`L'étiquette ${tag} publiée dans GitHub désigne un autre commit (${remote.slice(0, 9)}) : montez la version (package.json) et ajoutez son entrée dans ${CHANGELOG}.`);
+  // 3. Les sources promises par l'avis livré sont en ligne, au complet.
+  const sources = releaseTag();
+  const rel = await fx.fetchJson(`https://api.github.com/repos/${SOURCES_REPO}/releases/tags/${sources}`);
+  if (!rel.ok && rel.status === 404)
+    out.problems.push(`Sources des logiciels libres absentes en ligne (${sources}) : l'avis livré promet cette adresse. Attendez la fin du flux « Sources des logiciels libres » sur main, ou lancez-le (Actions, « Run workflow »).`);
+  else if (!rel.ok) out.problems.push(`Publication des sources illisible (${rel.erreur ?? `réponse ${rel.status}`}) : impossible de vérifier que ${sources} est en ligne.`);
+  else {
+    const uploaded = new Set((rel.json?.assets ?? []).filter((a) => a.state === 'uploaded').map((a) => a.name));
+    const missing = assetNames().filter((n) => !uploaded.has(n));
+    if (rel.json?.draft) out.problems.push(`Publication des sources ${sources} encore en brouillon : relancez le flux « Sources des logiciels libres ».`);
+    else if (missing.length) out.problems.push(`Publication des sources ${sources} incomplète (manque : ${missing.join(', ')}) : relancez le flux « Sources des logiciels libres ».`);
+    else out.infos.push(`Sources des logiciels libres en ligne : ${sources}.`);
+  }
+  // 4. Parcours d'écran joués et verts sur ce commit ; recette Windows montrée.
+  const parcours = await lastRun(fx, PARCOURS, commit);
+  const quoi = `Parcours d'écran sur ${short}`;
+  if (parcours?.conclusion === 'success') out.infos.push(`${quoi} : vert (${parcours.url}).`);
+  else {
+    const etat = parcours === null ? 'aucun passage' : parcours.erreur ? `état illisible (${parcours.erreur})` : `${parcours.conclusion} (${parcours.url})`;
+    const comment = 'lancez « Parcours d’écran » sur main (Actions, « Run workflow ») et attendez qu’il soit vert';
+    if (fx.env.POS_REMISE_SANS_PARCOURS === '1') out.warnings.push(`${quoi} : ${etat}. Remise acceptée sans passage vert (POS_REMISE_SANS_PARCOURS=1).`);
+    else out.aConfirmer = `${quoi} : ${etat} ; ${comment}. Remettre quand même cet installateur ?`;
+  }
+  const recette = await lastRun(fx, RECETTE_WINDOWS, commit);
+  out.infos.push(`Recette Windows sur ${short} : ${recette === null ? 'aucun passage' : recette.erreur ? `état illisible (${recette.erreur})` : `${recette.conclusion} (${recette.url})`}.`);
+  return out;
+}
+
+/** Lecture JSON d'une adresse de l'API GitHub (jeton facultatif : GH_TOKEN ou GITHUB_TOKEN). */
+async function fetchJson(url) {
+  const token = process.env.GH_TOKEN || process.env.GITHUB_TOKEN;
+  try {
+    const res = await fetch(url, { headers: { accept: 'application/vnd.github+json', 'user-agent': 'project-os-remise', ...(token ? { authorization: `Bearer ${token}` } : {}) }, signal: AbortSignal.timeout(30_000) });
+    return { ok: res.ok, status: res.status, json: res.ok ? await res.json() : undefined };
+  } catch (e) {
+    return { ok: false, erreur: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+/** Question oui/non dans le terminal ; `false` sans terminal (construction automatique : refus). */
+async function confirmer(question) {
+  if (!process.stdin.isTTY) return false;
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    return /^o(ui)?$/i.test((await rl.question(`${question} (oui/non) `)).trim());
+  } finally {
+    rl.close();
+  }
 }
 
 if (isEntryPoint(import.meta.url)) {
@@ -130,8 +251,24 @@ if (isEntryPoint(import.meta.url)) {
     const { problems, warnings } = verifier(fx);
     for (const w of warnings) console.warn(w);
     for (const p of problems) console.error(p);
-    if (problems.length) console.error('Construction de l’installateur refusée (numéro de version, OPS-N01).');
-    process.exit(problems.length ? 1 : 0);
+    if (problems.length) {
+      console.error('Construction de l’installateur refusée (numéro de version, OPS-N01).');
+      process.exit(1);
+    }
+    const online = await verifierEnLigne({ ...fx, fetchJson });
+    for (const i of online.infos) console.log(i);
+    for (const w of online.warnings) console.warn(w);
+    for (const p of online.problems) console.error(p);
+    if (online.problems.length) {
+      console.error('Construction de l’installateur refusée (contrôles de remise, OPS-R01).');
+      process.exit(1);
+    }
+    if (online.aConfirmer && !(await confirmer(online.aConfirmer))) {
+      console.error(`${online.aConfirmer.replace(/ Remettre quand même cet installateur \?$/, '')}`);
+      console.error('Construction de l’installateur refusée : pas de passage vert des parcours d’écran pour ce commit (OPS-R01). Pour passer outre en connaissance de cause : POS_REMISE_SANS_PARCOURS=1.');
+      process.exit(1);
+    }
+    process.exit(0);
   } else if (step === 'etiqueter') {
     const { code, messages } = etiqueter(fx);
     for (const m of messages) (code ? console.error : console.log)(m);
