@@ -90,7 +90,7 @@ describe('SM-14 (2) — les méthodes fournies : chaque sortie est un point « o
   // Témoin des méthodes d'avant le format 2 : les 2.0.0 (SM-31, SM-32) et AgilePM, SAFe (SM-36) ont des points d'étape, vérifiés par leurs essais sm31-* et sm36-*.
   const FOURNIES: readonly MethodDefinition[] = [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((e) => e.definition).filter((d) => d.formatVersion === 1)];
   it('niveau « obligatoire », exception et décideur d’avant, aucun point d’étape (témoin, vert à l’écriture)', () => {
-    expect(FOURNIES).toHaveLength(36); // + builtin.simple 1.11.0 et builtin.phases 1.9.0 (D-386) ; 23 + agile 1.3.0, hybride 1.3.0 et builtin.phases 1.4.0, + builtin.simple 1.7.0 et builtin.phases 1.5.0 (audit du 2026-12-11), + builtin.simple 1.8.0 et builtin.phases 1.6.0 (D-335), + builtin.simple 1.9.0 et builtin.phases 1.7.0 (D-352), + builtin.simple 1.10.0 et builtin.phases 1.8.0 (D-362) (format 1, D-294, tranche CH-RD-M)
+    expect(FOURNIES).toHaveLength(38); // + builtin.simple 1.12.0 et builtin.phases 1.10.0 (D-390) ; + builtin.simple 1.11.0 et builtin.phases 1.9.0 (D-386) ; 23 + agile 1.3.0, hybride 1.3.0 et builtin.phases 1.4.0, + builtin.simple 1.7.0 et builtin.phases 1.5.0 (audit du 2026-12-11), + builtin.simple 1.8.0 et builtin.phases 1.6.0 (D-335), + builtin.simple 1.9.0 et builtin.phases 1.7.0 (D-352), + builtin.simple 1.10.0 et builtin.phases 1.8.0 (D-362) (format 1, D-294, tranche CH-RD-M)
     for (const def of FOURNIES) {
       const model = interpretMethod(def);
       model.phases.forEach((p, i) => {
