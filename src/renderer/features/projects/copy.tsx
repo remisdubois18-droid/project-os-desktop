@@ -208,7 +208,8 @@ export function CopyItemView({ item, method, projectId, onClose }: { item: Item;
             {history.data === null && <p className="muted small">Votre compte ne lit pas l’historique de cet élément.</p>}
             {history.error && <p className="muted small">L’historique n’a pas pu être lu : {history.error.message}</p>}
             {history.data !== null && history.data !== undefined && events.length === 0 && <p className="muted small">Aucun événement visible dans votre périmètre.</p>}
-            <ol className="history-list">
+            {/* ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */}
+            <ol className="history-list" tabIndex={0} aria-label="Historique">
               {events.map((ev) => (
                 <li key={ev.id}>
                   <span className="small muted">

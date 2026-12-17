@@ -490,7 +490,10 @@ export function CreateItemGroup({
         + {primaryType.label}
       </Button>
       {creatable.length > 1 && (
-        <MenuButton label="Autre… ▾" ariaLabel="Créer un autre type d’élément" entries={creatable.map((t) => ({ key: t.key, label: t.label, onSelect: () => onCreate(t.key) }))} />
+        <MenuButton
+          // ACC-R01 (lot G4) : le nom lu commence par le texte visible « Autre… » (WCAG 2.5.3), le complément est lu seulement.
+          label={<>Autre…<span className="sr-only"> : créer un autre type d’élément</span> <span aria-hidden="true">▾</span></>}
+          entries={creatable.map((t) => ({ key: t.key, label: t.label, onSelect: () => onCreate(t.key) }))} />
       )}
       {right.permission === 'partial' && (
         <p className="muted small" role="status" data-create-right-note="partial">
