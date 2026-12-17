@@ -213,7 +213,8 @@ export function WorkDaysView(p: WorkDaysViewProps) {
       )}
       {editable && (
         <div className="workdays-actions">
-          <Button variant="primary" disabled={p.busy} onClick={p.onSave}>
+          {/* S2 (audit de simplicité) : la page « Mes jours de travail » montre aussi les jours de l'équipe ; son bouton bleu est « Enregistrer les jours ». */}
+          <Button disabled={p.busy} onClick={p.onSave}>
             {TEAM_SAVE_LABEL}
           </Button>
           {p.saved && (
