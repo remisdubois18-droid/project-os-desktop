@@ -14,6 +14,7 @@
  * Après la validation : fichiers du projet retirés (pièces, documents, réunions, enregistrements, imports), puis contenus rangés
  * qui ne sont plus cités. Le code du projet redevient libre. Les sauvegardes déjà faites gardent leur copie (limite écrite).
  */
+import { forgetChainCheck } from '../../workspace/event-chain';
 import { existsSync, lstatSync, realpathSync, rmSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
@@ -130,6 +131,11 @@ export function purgeProject(s: WorkspaceSession, modules: readonly BackendModul
       }
       // Historique : la ligne reste (suite sans trou), son contenu part. Événements du projet, puis ceux qui le citent ailleurs.
       const token = JSON.stringify({ purged: purgeId } satisfies PurgedEventData);
+      // Suppressions définitives déjà faites dans ce projet : leur trace part avec le projet, leurs identifiants restent dans celle-ci,
+      // pour que le contrôle du Journal reconnaisse les jetons qu'elles ont posés ailleurs (D-397).
+      const earlierPurges = db
+        .all<{ id: string }>(`SELECT DISTINCT json_extract(data, '$.purgeId') AS id FROM events WHERE project_id = ? AND data IS NOT NULL AND json_valid(data) AND json_type(data, '$.purgeId') = 'text'`, projectId)
+        .map((r) => r.id);
       let n = db.run(`UPDATE events SET changes = '[]', data = ? WHERE project_id = ? AND (data IS NULL OR data <> ?)`, token, projectId, token).changes;
       const ids = [...entityIds];
       for (let i = 0; i < ids.length; i += CHUNK) {
@@ -153,12 +159,13 @@ export function purgeProject(s: WorkspaceSession, modules: readonly BackendModul
       }
       if (db.get('SELECT 1 AS x FROM projects WHERE id = ?', projectId)) throw new PosError('INTERNAL', 'Le projet n’a pas pu être effacé : rien n’a été modifié.');
       if (db.all('PRAGMA foreign_key_check').length > 0) throw new PosError('INTERNAL', 'L’effacement laisserait une référence rompue : rien n’a été effacé.');
+      forgetChainCheck(s.db); // contenus déjà vérifiés remplacés par le jeton (D-397)
       s.record({
         projectId: null,
         entityKind: 'workspace',
         entityId: s.info.id,
         action: 'project_purged',
-        data: { purgeId, items: itemIds.length, rows, events: n, summary: PROJECT_PURGE_SUMMARY },
+        data: { purgeId, items: itemIds.length, rows, events: n, summary: PROJECT_PURGE_SUMMARY, ...(earlierPurges.length > 0 ? { earlierPurges } : {}) },
       });
       return n;
     }),
