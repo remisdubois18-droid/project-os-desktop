@@ -87,7 +87,8 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
   await expect.poll(async () => (await ongletsProjet(page)).map((f) => f.famille)).toEqual(['Piloter', 'Gouverner', 'Produire']);
   await expect.poll(async () => ongletsProjet(page)).toEqual([
     // Outils offerts à tout projet depuis D-259 (intégration D-260) ; « Analyses » selon la méthode depuis D-264 (BAO-22 R-1).
-    { famille: 'Piloter', onglets: ['Tableau de bord', 'Planning', 'Points d’avancement', 'Dépendances'] },
+    // D-393 (FUN-N17) : budget générique de la Méthode simple 1.12.0.
+    { famille: 'Piloter', onglets: ['Tableau de bord', 'Planning', 'Points d’avancement', 'Budget', 'Dépendances'] },
     // D-317 : la vue « Décisions » de la méthode est remplacée par le registre.
     // D-363 : « Registre des réunions » est un onglet de l'écran « Réunions », plus une rubrique.
     { famille: 'Gouverner', onglets: ['Fiche projet', 'RAID', 'Registre des décisions', 'Parties prenantes', 'Réunions', 'Communications', 'Sondages', 'Historique'] },

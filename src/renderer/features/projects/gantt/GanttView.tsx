@@ -43,6 +43,7 @@ import { useViewFilter } from '../views/use-shared-filter';
 import { rowDaysOf, type RowDays } from './gantt-row-days';
 import { dropShift, isoOf, stepper } from './gantt-dates';
 import * as M from './gantt-messages';
+import { columnHoldsToday, ganttScalePlan, registerMondayWeek, spanDays } from './gantt-scale';
 import { GanttFold } from './GanttFold';
 import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
 import { ganttRights, isReadonly, NO_RIGHTS, readOnlySentence as readOnlyOf, type GanttRights } from './gantt-rights';
@@ -57,6 +58,10 @@ import { progressOf } from '../../../../core/domain/actual-progress';
 import { capturePlanReference, loadPlanReferences, loadReferenceSpans } from '../views/use-plan-reference';
 import { exportPlanToMsProject } from '../views/plan-ms-project';
 import './gantt.css';
+import './gantt-stage.css';
+
+// Unité « semaine » au lundi, déclarée une fois avant tout diagramme (UX-N10).
+registerMondayWeek();
 
 export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -356,6 +361,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   live.current = { model, can, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0 };
   // SVAR dessine le quadrillage d'après la couleur de bordure lue au montage : le remonter quand le thème change.
   const themeName = useThemeName();
+  const ganttApi = useRef<IApi | null>(null);
   const init = useCallback((api: IApi) => {
     api.intercept('update-task', (ev: { id: string | number; task: Partial<ITask>; diff?: number; inProgress?: boolean }) => {
       if (ev.inProgress) return false;
@@ -416,6 +422,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       return false;
     });
     for (const action of ['add-task', 'delete-task', 'copy-task', 'move-task', 'indent-task', 'paste-task', 'cut-task', 'split-task']) api.intercept(action, () => false);
+    // UX-N10 (C5) : le diagramme s'ouvre sur aujourd'hui, une semaine de marge à gauche (SVAR borne le défilement au planning).
+    ganttApi.current = api;
+    setTimeout(() => scrollToToday(api), 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -446,26 +455,26 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     const shown = new Set(shownRows.map((r) => r.id));
     return model.links.filter((l) => shown.has(l.pred) && shown.has(l.succ)).map((l) => ({ id: l.id, source: l.pred, target: l.succ, type: TYPE_TO_SVAR[l.type ?? 'fs'] }));
   }, [model, shownRows]);
-  const scales = useMemo(
-    () => [
-      { unit: 'month', step: 1, format: (d: Date) => `${M.MONTHS[d.getMonth()]} ${d.getFullYear()}` },
-      { unit: 'day', step: 1, format: (d: Date) => String(d.getDate()) },
-    ],
-    [],
-  );
+  // UX-N10 : jours, semaines (au lundi) ou mois selon la durée du planning montré, comme « Automatique » de la Frise.
+  const days = spanDays(tasks);
+  const scalePlan = useMemo(() => ganttScalePlan(days), [days]);
   const highlightTime = useCallback(
     (date: Date, unit: string): string => {
-      if (unit !== 'day' || !calendar) return '';
+      // Seule la ligne du bas (jours, semaines ou mois) marque aujourd'hui ; la ligne du haut de l'échelle reste neutre.
+      if (unit !== 'day') return unit === scalePlan.scales[scalePlan.scales.length - 1]?.unit && columnHoldsToday(date, unit, new Date()) ? 'pos-gantt-today' : '';
       const iso = isoOf(date);
       if (!iso) return '';
+      // UX-N10 (C5) : la colonne du jour porte un trait « aujourd'hui ».
+      const today = iso === toIsoDate(new Date()) ? ' pos-gantt-today' : '';
+      if (!calendar) return today.trim();
       try {
         const { am, pm } = workParts(calendar, iso);
-        return !am && !pm ? 'wx-weekend pos-gantt-off' : !am || !pm ? 'wx-weekend pos-gantt-off-half' : '';
+        return (!am && !pm ? 'wx-weekend pos-gantt-off' : !am || !pm ? 'wx-weekend pos-gantt-off-half' : '') + today;
       } catch {
-        return '';
+        return today.trim();
       }
     },
-    [calendar],
+    [calendar, scalePlan],
   );
 
   const readonly = isReadonly(can);
@@ -575,6 +584,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                 {M.RESCHEDULE_BUTTON}
               </button>
             )}
+            <button type="button" className="btn btn-link btn-sm" onClick={() => ganttApi.current && scrollToToday(ganttApi.current)} disabled={shownRows.length === 0} data-testid="gantt-today">
+              {M.TODAY_BUTTON}
+            </button>
             <button type="button" className="link-button gantt-help-toggle" aria-expanded={helpOpen} aria-controls={`gantt-help-${view.key}`} onClick={() => setHelpOpen((v) => !v)} data-testid="gantt-help-toggle">
               {M.HELP_TOGGLE}
             </button>
@@ -746,7 +758,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         </div>
       )}
 
-      <div className="gantt-status" data-testid="gantt-status">
+      {/* UI-R01 : l'annonce d'un geste flotte en bas du diagramme au lieu de réserver une ligne au-dessus (le diagramme ne saute pas). */}
+      <div className={`gantt-stage${shownRows.length > 0 ? ' has-chart' : ''}`}>
+      <div className={`gantt-status${shownRows.length > 0 ? ' is-floating' : ''}${message.text || message.undo ? '' : ' is-empty'}`} data-testid="gantt-status">
         <span role="status" aria-live="polite" aria-atomic="true" data-testid="gantt-announce">
           {message.text}
         </span>
@@ -758,14 +772,14 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       </div>
 
       {shownRows.length > 0 && (
-        <div className="pos-gantt" role="region" aria-label={M.GANTT_REGION} aria-describedby={`gantt-hint-${view.key}`} data-testid="gantt-chart">
+        <div className="pos-gantt" role="region" aria-label={M.GANTT_REGION} aria-describedby={`gantt-hint-${view.key}`} data-testid="gantt-chart" data-scale={scalePlan.level}>
           <Gantt
             key={themeName}
             tasks={tasks}
             links={svarLinks}
-            scales={scales}
+            scales={scalePlan.scales}
             columns={false}
-            cellWidth={32}
+            cellWidth={scalePlan.cellWidth}
             cellHeight={36}
             scaleHeight={30}
             readonly={readonly}
@@ -775,6 +789,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
           />
         </div>
       )}
+      </div>
 
       <section className="gantt-list" aria-labelledby={`gantt-caption-${view.key}`}>
         <p className="muted small" id={`gantt-keys-${view.key}`}>
@@ -1132,4 +1147,12 @@ function GanttBarText({ data }: { data: ITask }) {
       {percent > 0 && data.type !== 'milestone' && <span className="pos-gantt-done" style={{ width: `${percent}%` }} aria-hidden="true" data-testid="gantt-done" />}
     </>
   );
+}
+
+/** Fait défiler le diagramme jusqu'à aujourd'hui moins sept jours (UX-N10). */
+function scrollToToday(api: IApi): void {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - 7);
+  api.exec('scroll-chart', { date: d });
 }
