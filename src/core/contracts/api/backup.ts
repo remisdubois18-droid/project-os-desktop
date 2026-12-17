@@ -551,14 +551,16 @@ export interface BackupCopiesBefore {
     rhythm: 'daily' | 'weekly';
     /** La programmation tourne sur ce poste (état « prête ») ; sinon rien n'est remplacé tant qu'elle est arrêtée. */
     running: boolean;
-    /** Sauvegardes programmées faites avant `at`, encore présentes dans le dossier. */
+    /** Sauvegardes programmées faites avant `at`, encore présentes dans le dossier (ou peut-être : `unreachable`). */
     before: number;
     oldest: string | null;
     newest: string | null;
     /** Date où la rotation aura remplacé celles qu'elle suit, si chaque passage réussit ; `null` : pas de date à donner. */
     replacedBy: string | null;
-    /** Parmi `before`, celles que la rotation n'effacera jamais (ancien dossier, gelées, déjà hors de sa vue) : à effacer à la main. */
+    /** Parmi `before`, celles que la rotation n'effacera jamais (ancien dossier, gelées, lecture seule, taille changée) : à effacer à la main. */
     outside: number;
+    /** Parmi `before`, celles d'un dossier injoignable maintenant (clé débranchée, dossier absent) : peut-être encore là, sans date. */
+    unreachable: number;
     /** Liste suivie pleine : des sauvegardes plus anciennes, sorties de la liste, peuvent encore être dans le dossier. */
     listFull: boolean;
   } | null;

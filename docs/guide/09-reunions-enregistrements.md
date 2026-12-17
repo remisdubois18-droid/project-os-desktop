@@ -532,8 +532,10 @@ Effacer (règle de conservation appliquée, corbeille vidée, projet effacé dé
 déjà faites. Après chacun de ces gestes, l’encadré **Et les sauvegardes ?** le dit : les sauvegardes faites avant le jour
 et l’heure de l’effacement contiennent encore ce qui a été effacé ; puis, selon vos réglages, combien de sauvegardes
 programmées en gardent une copie et la date à laquelle la rotation (garder les N dernières) les aura remplacées si chaque sauvegarde
-programmée réussit ; si la programmation garde tout, elles ne sont jamais remplacées, et celles d’un ancien dossier
-de sauvegarde (ou mises à l’écart par la rotation) sont comptées à part : à effacer à la main. Les sauvegardes de sécurité faites
+programmée réussit (la rotation efface au plus vingt sauvegardes par passage) ; si la programmation garde tout, elles ne
+sont jamais remplacées. Celles que la rotation n’effacera jamais (ancien dossier de sauvegarde, mises à l’écart, en lecture
+seule ou modifiées) sont comptées à part : à effacer à la main ; celles d’un dossier injoignable au moment de l’effacement
+(clé débranchée, dossier absent) aussi, sans date : elles y sont peut-être encore. Les sauvegardes de sécurité faites
 avant une mise à jour de l’espace (sous-dossier « files/backup/auto ») ne sont jamais remplacées. Les copies faites à la
 main restent telles quelles. Project OS ne modifie ni n’efface aucune de ces sauvegardes : à vous de les effacer à la main
 si une personne demande l’effacement de sa voix.
