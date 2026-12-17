@@ -13,6 +13,7 @@ import {
   SEARCH_BUTTON,
   SEARCH_CAPPED,
   SEARCH_COPY_NOTE,
+  SEARCH_REQUESTS_NOTE,
   SEARCH_DRAFT_REFUSAL,
   SEARCH_LOADING,
   SEARCH_MORE,
@@ -154,7 +155,9 @@ export function SearchDialog({ onClose }: { onClose(): void }) {
           </button>
         )}
         {state.capped && <p className="small">{SEARCH_CAPPED}</p>}
-        <p className="small muted">{SEARCH_COPY_NOTE}</p>
+        <p className="small muted">
+          {SEARCH_COPY_NOTE} {SEARCH_REQUESTS_NOTE}
+        </p>
       </div>
     </Modal>
   );

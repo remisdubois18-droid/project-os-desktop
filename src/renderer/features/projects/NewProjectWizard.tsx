@@ -7,6 +7,7 @@
  * bilans et retours d'expérience des projets clos (ou archivés) **de la même méthode** que le compte peut lire (`readClosedLessons`),
  * chacun à ouvrir d'un clic ; rien n'est recopié dans le nouveau projet.
  */
+import { sameNameProjects } from '../../../core/domain/project-homonyms';
 import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
@@ -405,6 +406,9 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
   );
 }
 
+/** Statut d'un projet homonyme, en toutes lettres (sans code pour le distinguer). */
+const STATUS_WORDS: Record<string, string> = { active: 'actif', closed: 'clôturé', archived: 'archivé' };
+
 export function NewProjectWizard({
   onClose,
   onCreated,
@@ -417,7 +421,19 @@ export function NewProjectWizard({
    * Projet créé pour une demande acceptée (audit du 2026-12-11, FUN-02) : nom et description préremplis ; `link` rattache le
    * projet à la demande **dans le même lot** que sa création (D-314) — le projet n'existe que si le rattachement réussit.
    */
-  fromRequest?: { ref: string; name: string; description: string; link: (call: CallFn, projectId: string) => Promise<void> } | undefined;
+  fromRequest?:
+    | {
+        ref: string;
+        name: string;
+        description: string;
+        link: (call: CallFn, projectId: string) => Promise<void>;
+        /**
+         * Audit du 2026-12-16, FUN-N16 : valeurs de la fiche proposées par la demande pour les champs de la méthode choisie
+         * (`requestProjectFields`) ; appliquées à chaque méthode lue, sans écraser une saisie, modifiables avant la création.
+         */
+        fields?: (projectFields: readonly FieldDef[]) => Record<string, FieldValue>;
+      }
+    | undefined;
   /**
    * Méthode et version déjà choisies (SM-12, E13 : « Utiliser » d'une carte de la page « Méthodes ») : la création s'ouvre à
    * l'étape des informations ; « Retour » permet d'en changer. Si la version n'est plus proposée, l'étape du choix s'ouvre comme
@@ -441,10 +457,15 @@ export function NewProjectWizard({
     setVersion(null);
   }, [methods.data, initialMethod]);
   const [name, setName] = useState(fromRequest?.name ?? '');
+  // FUN-N24 : avertissement (jamais un refus) quand un projet de l'espace porte déjà ce nom, actif, clôturé ou archivé.
+  const existingProjects = useQuery(() => call('projects.list', { status: ['active', 'closed', 'archived'] }).catch(() => []), []);
+  const homonyms = sameNameProjects(name, existingProjects.data ?? []);
   const [code, setCode] = useState('');
   const [description, setDescription] = useState(fromRequest?.description ?? '');
   const [advanced, setAdvanced] = useState(false);
   const [fields, setFields] = useState<Record<string, FieldValue>>({});
+  /** Valeurs proposées par la demande pour la méthode lue (FUN-N16) : elles ne comptent pas comme une saisie à protéger. */
+  const suggested = useRef<Record<string, FieldValue>>({});
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -500,7 +521,7 @@ export function NewProjectWizard({
     name !== (fromRequest?.name ?? '') ||
     code !== '' ||
     description !== (fromRequest?.description ?? '') ||
-    Object.keys(fields).some((k) => fieldDiffers(undefined, fields[k]));
+    Object.keys(fields).some((k) => fieldDiffers(suggested.current[k], fields[k]));
   const inFlight = useRef(false);
   const createdOk = useRef(false); // projet créé : plus rien à perdre — la navigation qui suit part sans dialogue
   const [confirmExit, setConfirmExit] = useState(false);
@@ -575,7 +596,7 @@ export function NewProjectWizard({
       setLibraryError(null);
       return;
     }
-    const filled = Object.keys(fields).some((k) => fieldDiffers(undefined, fields[k]));
+    const filled = Object.keys(fields).some((k) => fieldDiffers(suggested.current[k], fields[k]));
     const apply = () => {
       setMethodKey(key);
       setVersion(null);
@@ -589,7 +610,7 @@ export function NewProjectWizard({
   };
   /** Méthode prête à l'emploi choisie : même avertissement que `chooseMethod` si des champs sont déjà remplis. */
   const chooseLibrary = (key: string) => {
-    const filled = Object.keys(fields).some((k) => fieldDiffers(undefined, fields[k]));
+    const filled = Object.keys(fields).some((k) => fieldDiffers(suggested.current[k], fields[k]));
     const apply = () => {
       setLibraryPick(key);
       setLibraryError(null);
@@ -629,8 +650,15 @@ export function NewProjectWizard({
     if (!record.data || !selectedKey || prunedFor.current === `${selectedKey}@${selectedVersion}`) return;
     prunedFor.current = `${selectedKey}@${selectedVersion}`;
     const known = new Set(record.data.definition.projectFields.map((f) => f.key));
-    setFields((fs) => Object.fromEntries(Object.entries(fs).filter(([k]) => known.has(k))));
-  }, [record.data, selectedKey, selectedVersion]);
+    const proposals = fromRequest?.fields?.(record.data.definition.projectFields) ?? {};
+    const previous = suggested.current;
+    suggested.current = proposals;
+    // Une valeur encore égale à la proposition précédente est remplacée par celle de la nouvelle méthode ; une saisie est gardée.
+    setFields((fs) => ({
+      ...proposals,
+      ...Object.fromEntries(Object.entries(fs).filter(([k, v]) => known.has(k) && fieldDiffers(previous[k], v))),
+    }));
+  }, [record.data, selectedKey, selectedVersion, fromRequest]);
 
   if (startedProject) {
     return <StarterItemsStep def={startedProject.definition} projectId={startedProject.id} onDone={() => onCreated(startedProject.id)} />;
@@ -728,8 +756,15 @@ export function NewProjectWizard({
             {requiredFieldsSentence(record.data) ? `. ${requiredFieldsSentence(record.data)}` : '.'}
           </p>
           <FormField label="Nom du projet" htmlFor="np-name" required error={fieldIssues.get('name')} hint={name.trim() ? undefined : 'Donnez un nom au projet pour pouvoir le créer.'}>
-            <input id="np-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} autoFocus />
+            <input id="np-name" value={name} onChange={(e) => setName(e.target.value)} required maxLength={200} autoFocus aria-describedby={homonyms.length > 0 ? 'np-name-homonym' : undefined} />
           </FormField>
+          {homonyms.length > 0 && (
+            <p id="np-name-homonym" className="small text-warning" role="status" data-testid="np-name-homonym">
+              {homonyms.length > 1 ? `${homonyms.length} projets portent déjà ce nom` : 'Un projet porte déjà ce nom'}
+              {` (${homonyms.map((p) => (p.code ? p.code : STATUS_WORDS[p.status])).join(', ')})`}. Vous pouvez le créer quand même ; donnez-lui un code (« Paramètres
+              avancés ») pour les distinguer dans les listes.
+            </p>
+          )}
           {/* R4 (chantier U, constat 16) : champs de la fiche projet (objectif, responsable, dates…) et description
               visibles ; seuls le code et la version de la méthode restent dans « Paramètres avancés ». */}
           <FormField label="Description" htmlFor="np-desc">
