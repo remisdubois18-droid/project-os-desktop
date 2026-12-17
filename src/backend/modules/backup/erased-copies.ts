@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import type { BackupCopiesBefore } from '../../../core/contracts/api/backup';
 import type { WorkspaceSession } from '../../workspace/session';
-import { nextSlot, outsideRotation } from './schedule';
+import { copiesPlacement, nextSlot, ROTATION_MAX_DELETIONS, type CopyPlacement } from './schedule';
 import { SCHEDULE_FILES_MAX, type ScheduleEntry, type ScheduleWrittenFile } from './schedule-store';
 
 /** `avant-migration-2026-12-17T10-20-30-123Z.posbak` → `2026-12-17T10:20:30.123Z` ; `null` si le nom ne suit pas ce modèle. */
@@ -47,12 +47,16 @@ export function beforeUpdateCopies(directory: string, at: string): BackupCopiesB
 }
 
 /**
- * Sauvegardes programmées faites avant `at` et encore présentes, et date à laquelle la rotation « garder les N dernières »
- * les aura toutes remplacées si chaque passage réussit : la N-ième sauvegarde faite depuis l'effacement efface la dernière
- * d'avant. Mêmes règles que la rotation (`outsideRotation`) : une sauvegarde d'un ancien dossier, gelée après une
- * incohérence de dates ou de nom non sûr n'est jamais effacée par elle ; elle est comptée à part, sans date. `keep` nul
- * (tout garder) : jamais remplacées. Programmation arrêtée sur ce poste (`running` faux) : pas de date. Liste suivie pleine :
- * des sauvegardes plus anciennes, sorties de la liste, peuvent encore être dans le dossier (`listFull`).
+ * Sauvegardes programmées faites avant `at` qui le gardent encore, et date à laquelle la rotation « garder les N dernières »
+ * aura remplacé celles qu'elle suit, si chaque passage réussit. Mêmes règles que la rotation (`copiesPlacement`) : la
+ * fenêtre des N ne compte que les sauvegardes présentes par leurs attributs ; une sauvegarde d'un ancien dossier, gelée
+ * après une incohérence, de nom non sûr, en lecture seule ou de taille changée n'est jamais effacée par elle (comptée dans
+ * `outside`, sans date) ; une sauvegarde d'un dossier injoignable maintenant (clé débranchée) est comptée à part
+ * (`unreachable`, sans date). Les sauvegardes d'avant sortent de la fenêtre au `keep − after`-ième passage (au plus tôt le
+ * prochain : si elles en sont déjà sorties, un passage précédent ne les a pas encore effacées — plafond par passage, budget
+ * de temps, erreur passagère) ; au plus `ROTATION_MAX_DELETIONS` effacements par passage. `keep` nul (tout garder) : jamais
+ * remplacées. Programmation arrêtée sur ce poste (`running` faux) : pas de date. Liste suivie pleine : des sauvegardes plus
+ * anciennes, sorties de la liste, peuvent encore être dans le dossier (`listFull`).
  */
 export function scheduledCopies(
   entry: ScheduleEntry,
@@ -60,28 +64,19 @@ export function scheduledCopies(
   now: Date,
   running: boolean,
   workspaceDir: string,
-  probes: { present?: (f: ScheduleWrittenFile) => boolean; outside?: Set<ScheduleWrittenFile> } = {},
+  placement: Map<ScheduleWrittenFile, CopyPlacement> = copiesPlacement(entry.files, entry.destination, workspaceDir, now),
 ): NonNullable<BackupCopiesBefore['scheduled']> {
-  const present = probes.present ?? ((f: ScheduleWrittenFile) => existsSync(join(f.directory, f.name)));
-  const outside = probes.outside ?? outsideRotation(entry.files, entry.destination, workspaceDir, now);
-  const kept = entry.files.filter(present);
-  const beforeFiles = kept.filter((f) => f.createdAt < at);
+  const place = (f: ScheduleWrittenFile) => placement.get(f) ?? 'gone';
+  const beforeFiles = entry.files.filter((f) => f.createdAt < at && place(f) !== 'gone');
   const before = beforeFiles.map((f) => f.createdAt).sort();
-  const rotated = beforeFiles.filter((f) => !outside.has(f));
-  const outsideCount = beforeFiles.length - rotated.length;
-  const after = kept.filter((f) => f.createdAt >= at && !outside.has(f)).length;
+  const rotated = beforeFiles.filter((f) => place(f) === 'rotated').length;
+  const after = entry.files.filter((f) => f.createdAt >= at && place(f) === 'rotated').length;
   let replacedBy: string | null = null;
-  let stuck = 0;
-  if (entry.keep !== null && rotated.length > 0 && running) {
-    const remaining = entry.keep - after;
-    if (remaining <= 0) {
-      // La rotation aurait déjà dû les effacer : elle ne le fera pas (fichier gardé hors de sa vue) ; comptées sans date.
-      stuck = rotated.length;
-    } else {
-      let slot = nextSlot(entry.rhythm, now);
-      for (let i = 1; i < remaining; i++) slot = nextSlot(entry.rhythm, slot);
-      replacedBy = slot.toISOString();
-    }
+  if (entry.keep !== null && rotated > 0 && running) {
+    const passes = Math.max(entry.keep - after, 1) + Math.ceil(rotated / ROTATION_MAX_DELETIONS) - 1;
+    let slot = nextSlot(entry.rhythm, now);
+    for (let i = 1; i < passes; i++) slot = nextSlot(entry.rhythm, slot);
+    replacedBy = slot.toISOString();
   }
   return {
     keep: entry.keep,
@@ -91,7 +86,8 @@ export function scheduledCopies(
     oldest: before[0] ?? null,
     newest: before.at(-1) ?? null,
     replacedBy,
-    outside: outsideCount + stuck,
+    outside: beforeFiles.filter((f) => place(f) === 'outside').length,
+    unreachable: beforeFiles.filter((f) => place(f) === 'unreachable').length,
     listFull: entry.files.length >= SCHEDULE_FILES_MAX,
   };
 }
