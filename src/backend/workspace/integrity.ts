@@ -6,6 +6,7 @@ import { PosError } from '../../core/contracts/errors';
 import { quoteIdent, type Db } from '../db/sqlite';
 import { cardFileName } from '../../core/domain/card-notes';
 import { UUID_PATTERN } from '../../core/domain/ids';
+import { CORE_JSON_COLUMNS, invalidJsonCondition, jsonGuarded } from './json-guards';
 
 export interface RequiredFile { path: string; sha256: string | null; size: number | null; table: string }
 
@@ -121,21 +122,22 @@ export function requireDataIntegrity(db: Db): void {
   if (foreign.length) throw invalid('Des données de l’espace ont perdu leur référence (contrôle des clés étrangères).', { integrity: 'foreign_keys', violations: foreign.slice(0, 20), count: foreign.length });
   // Colonnes du noyau : les anciennes bases sans une table/colonne sont contrôlées
   // sur ce qu'elles possèdent avant leur migration. SQL NULL optionnel reste permis.
-  const json: Record<string, Record<string, 'object' | 'array' | null>> = {
-    method_versions: { definition: 'object' }, projects: { fields: 'object' },
-    items: { fields: 'object', origin: 'object' }, proposals: { payload: 'object', expected: null },
-    events: { changes: 'array', data: null }, project_migrations: { snapshot: 'object' },
-  };
-  for (const [table, definitions] of Object.entries(json)) {
+  for (const table of jsonColumnsToScan(db)) {
     const columns = columnsOf(db, table);
-    for (const [column, shape] of Object.entries(definitions)) {
+    for (const [column, shape] of Object.entries(CORE_JSON_COLUMNS[table]!)) {
       if (!columns.has(column)) continue;
-      const c = quoteIdent(column);
-      // CASE évite d'évaluer json_type sur le texte déjà reconnu invalide.
-      const row = db.get<{ rowid: number }>(`SELECT rowid FROM ${quoteIdent(table)} WHERE ${c} IS NOT NULL AND CASE WHEN json_valid(${c}) = 0 THEN 1 ELSE ${shape ? `json_type(${c}) <> '${shape}'` : '0'} END LIMIT 1`);
+      const row = db.get<{ rowid: number }>(`SELECT rowid FROM ${quoteIdent(table)} WHERE ${invalidJsonCondition(quoteIdent(column), shape)} LIMIT 1`);
       if (row) throw invalid('Une donnée JSON enregistrée est illisible ou de forme invalide.', { integrity: 'json', table, column, rowid: row.rowid });
     }
   }
+}
+
+/**
+ * Tables dont les valeurs JSON sont relues à l'ouverture : celles qui n'ont pas leurs deux gardes JSON au texte près (D-397,
+ * DATA-N11). Une table gardée refuse déjà toute écriture invalide : la relire à chaque ouverture ne servait qu'à grandir avec l'espace.
+ */
+export function jsonColumnsToScan(db: Db): string[] {
+  return Object.keys(CORE_JSON_COLUMNS).filter((table) => !jsonGuarded(db, table));
 }
 
 /**

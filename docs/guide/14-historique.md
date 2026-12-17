@@ -26,11 +26,17 @@ d’accès. Filtres : **Projet**, type, **Auteur**, période, texte. **Détail**
   fichier est toujours chiffré. Sans filtre, il contient tout l’historique de l’espace : à ne remettre qu’à une personne de confiance, comme la sauvegarde et l’export JSON
   ([chapitre 2](02-espace-sauvegarde.md)).
 - Le journal ne peut être que complété : un utilisateur ne peut ni modifier ni supprimer une entrée depuis
-  l’application. Le contrôle d’intégrité est affiché (« Intégrité vérifiée »).
+  l’application. Le contrôle d’intégrité est affiché (« Intégrité vérifiée ») : il vérifie la numérotation, les
+  protections de la base et le contenu de chaque ligne, grâce à une chaîne d’empreintes (chaque ligne porte l’empreinte
+  de la précédente). Une ligne réécrite ou ajoutée hors de l’application est signalée, avec son numéro. Une ligne
+  effacée par une suppression définitive garde son empreinte d’origine et reste comptée comme conforme.
+- L’**empreinte de fin** affichée sous le contrôle résume tout le journal : notez-la ailleurs (avec une sauvegarde, par
+  exemple) pour pouvoir comparer plus tard.
 
 Le fichier CSV d’export du journal (colonne Action avec les libellés de l’écran, code interne en dernière colonne) reprend les mots de l’écran.
 
 L’auteur affiché est **votre nom** (modifiable par « Modifier mon nom »).
 
-> **Limite** : une personne qui accède directement au fichier de l’espace, hors de l’application, peut encore
-> l’altérer. Le contrôle le détecte dans les cas prévus, mais ce n’est pas une preuve cryptographique.
+> **Limite** : une personne qui détient la clé de l’espace et un outil extérieur peut encore réécrire une ligne puis
+> recalculer toute la chaîne d’empreintes. Le contrôle ne le voit pas seul ; seule une empreinte de fin notée avant, et
+> différente de celle affichée, le révèle.

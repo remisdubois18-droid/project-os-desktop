@@ -9,6 +9,7 @@
  * `planUpdate` ne lit que : il sert à l'aperçu puis, rejoué dans la transaction, à l'application (`writeUpdate`).
  * Aucun octet de document, de pièce ou d'enregistrement n'est lu, écrit ou supprimé (U12).
  */
+import { extendEventChain, lastEventSeq as lastSeqWritten } from '../../workspace/event-chain';
 import type { ProjectFileBlocker } from '../../../core/contracts/api/projectfile';
 import { PROJECT_FILE_PHRASES, type ProjectFileBody, type ProjectFileHeader } from '../../../core/contracts/project-file';
 import { PosError } from '../../../core/contracts/errors';
@@ -261,7 +262,10 @@ export function writeUpdate(input: WriteInput): { cleared: number } {
   const insert = (name: string, cols: readonly string[], row: readonly Value[]): number =>
     db.run(`INSERT INTO ${q(name)} (${cols.map(q).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`, ...row).lastInsertRowid;
   let lastEventSeq = db.get<{ s: number | null }>('SELECT max(seq) AS s FROM events WHERE project_id = ?', P)?.s ?? 0;
+  const chainFrom = lastSeqWritten(db);
   for (const row of plan.newEvents) lastEventSeq = insert('events', plan.eventColumns, row);
+  // Lignes reprises chaînées avant la trace de la mise à jour (D-397).
+  extendEventChain(db, chainFrom);
   input.afterTable?.('events');
   const traceSeq = input.trace({ lastEventSeq });
 

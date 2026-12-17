@@ -1,5 +1,8 @@
 /** Schéma du noyau. Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
 import type { Migration } from '../../db/migrations';
+import { extendEventChain } from '../../workspace/event-chain';
+import { requireDataIntegrity } from '../../workspace/integrity';
+import { allJsonGuards } from '../../workspace/json-guards';
 
 export const coreMigrations: Migration[] = [
   {
@@ -537,6 +540,28 @@ export const coreMigrations: Migration[] = [
       'Liens d’un projet lus par index (audit du 2026-12-16, DATA-N11) : index `links_project` sur `links (project_id, created_at, id)`, l’ordre de la liste ; aucune ligne réécrite ; à sens unique (D-139)',
     up(db) {
       db.exec(`CREATE INDEX links_project ON links (project_id, created_at, id);`);
+    },
+  },
+  {
+    id: 'core.0022_event_chain',
+    description:
+      'Journal chaîné par empreinte et gardes JSON (audit du 2026-12-16, DATA-N12 et DATA-N11, D-397) : table `event_chain` (un maillon SHA-256 par ligne de `events`, en ajout seul), remplie pour toutes les lignes d’avant ; déclencheurs `<table>_json_guard_insert` et `<table>_json_guard_update` qui refusent toute valeur JSON illisible ou de forme invalide dans les colonnes du noyau, posés après une relecture complète ; aucune ligne réécrite ; à sens unique (D-139)',
+    up(db) {
+      db.exec(`
+        CREATE TABLE event_chain (
+          seq INTEGER PRIMARY KEY,
+          payload_sha256 TEXT NOT NULL,
+          chain_sha256 TEXT NOT NULL
+        );
+        CREATE TRIGGER event_chain_no_update BEFORE UPDATE ON event_chain
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: chaîne du journal en ajout seul'); END;
+        CREATE TRIGGER event_chain_no_delete BEFORE DELETE ON event_chain
+        BEGIN SELECT RAISE(ABORT, 'IMMUTABLE: chaîne du journal en ajout seul'); END;
+      `);
+      extendEventChain(db);
+      // Relecture complète avant de poser les gardes : une valeur déjà invalide n'est jamais couverte par elles.
+      requireDataIntegrity(db);
+      for (const guard of allJsonGuards()) db.exec(guard.sql);
     },
   },
 ];

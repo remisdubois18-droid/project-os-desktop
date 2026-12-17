@@ -593,6 +593,12 @@ export interface AuditIntegrity {
   /** Numéros manquants dans la séquence (suppression hors application). */
   missing: number;
   protections: { noUpdate: boolean; noDelete: boolean };
+  /**
+   * Chaîne d'empreintes du Journal (D-397, DATA-N12), `null` sur une base d'avant sa mise à jour : lignes réécrites hors du
+   * logiciel (`altered`), hors chaîne (`unchained`), effacées par une suppression définitive (`purged`) et empreinte de fin
+   * (`head`, SHA-256 en hexadécimal, `null` sur un Journal vide), à noter pour comparer plus tard.
+   */
+  chain: { altered: number; unchained: number; purged: number; head: string | null } | null;
   messages: string[];
 }
 
