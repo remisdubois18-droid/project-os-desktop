@@ -106,7 +106,13 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
           </span>
         )}
         {assignee ? <span>{String(assignee)}</span> : null}
-        {due ? <span>Échéance {displayValue({ key: 'd', label: 'd', type: 'date' }, due)}</span> : null}
+        {/* UI-N04 (C5) : « Échéance » lu, mais pas affiché (la date seule tient sur la ligne de la personne). */}
+        {due ? (
+          <span title="Échéance">
+            <span className="sr-only">Échéance </span>
+            {displayValue({ key: 'd', label: 'd', type: 'date' }, due)}
+          </span>
+        ) : null}
         {overdue ? <OverdueTag compact /> : null}
         {datePassed ? (
           <span className="badge badge-danger" data-date-passed="true">
