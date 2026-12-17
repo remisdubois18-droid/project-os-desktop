@@ -35,7 +35,7 @@ const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé
 export function TrashedChip({ count, pressed, onClick }: { count: number; pressed: boolean; onClick: () => void }) {
   if (count === 0) return null;
   return (
-    <Button size="sm" variant={pressed ? 'primary' : 'secondary'} aria-pressed={pressed} onClick={onClick}>
+    <Button size="sm" variant="secondary" aria-pressed={pressed} onClick={onClick}>
       {trashedChipLabel(count)}
     </Button>
   );
@@ -203,7 +203,7 @@ export function ProjectsPage() {
             ['all', 'Tous'],
           ] as const
         ).map(([key, label]) => (
-          <Button key={key} size="sm" variant={filter === key ? 'primary' : 'secondary'} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+          <Button key={key} size="sm" variant="secondary" aria-pressed={filter === key} onClick={() => setFilter(key)}>
             {label}
           </Button>
         ))}

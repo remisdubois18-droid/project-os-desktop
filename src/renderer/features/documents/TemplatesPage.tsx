@@ -236,7 +236,8 @@ function LibraryPanel({ onAdded }: { onAdded: (id: string) => void }) {
               <Button size="sm" onClick={() => setOpen(l)} aria-label={`Aperçu de ${l.name}`}>
                 Aperçu
               </Button>
-              <Button size="sm" variant="primary" disabled={busy} onClick={() => void add(l.key)} aria-label={`Ajouter à mes modèles : ${l.name}`}>
+              {/* S2 (audit de simplicité) : un seul bouton bleu dans la page (« Importer un modèle… »). */}
+              <Button size="sm" disabled={busy} onClick={() => void add(l.key)} aria-label={`Ajouter à mes modèles : ${l.name}`}>
                 Ajouter à mes modèles
               </Button>
             </div>
@@ -328,7 +329,7 @@ function MinutesTemplatesPanel({ choices, selected, onSelect, onImport, onAdded 
       </p>
       <ErrorBanner error={error} />
       <div className="documents-actions">
-        <Button variant="primary" onClick={onImport}>
+        <Button onClick={onImport}>
           Importer un modèle de compte rendu…
         </Button>
         <Button disabled={busy} onClick={() => void neutral()}>
