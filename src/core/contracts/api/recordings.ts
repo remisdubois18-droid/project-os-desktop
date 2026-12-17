@@ -14,9 +14,10 @@
  *   envoyées, destination) ; l'accord émet un jeton à usage unique que le moteur (`providers.transcribe`) doit rendre ;
  * - les actions tirées d'une transcription sont des **propositions du noyau** (assistant existant, D2-6) ; une
  *   extraction déjà faite pour la même version de la transcription est signalée et exige une confirmation ;
- * - conservation : deux réglages (audio, transcription), **sans durée par défaut** ; justification obligatoire ;
- *   aperçu de ce qui serait supprimé ; application **explicite** et tracée ; jamais automatique dans ce lot ; une
- *   sauvegarde déjà faite n'est pas modifiée (l'écran le dit).
+ * - conservation : deux réglages (audio, transcription), **sans durée réglée d'office** ; justification obligatoire ;
+ *   aperçu de ce qui serait supprimé ; application **explicite** et tracée ; une sauvegarde déjà faite n'est pas modifiée
+ *   (l'écran le dit). D-421 (SEC-N15) : à la mise en route, une durée de 12 mois est **proposée** (`setupRetention`),
+ *   validée par la personne ; chaque son et chaque transcription disent leur date d'effacement prévue.
  */
 import { z } from 'zod';
 import type { TranscriptionRequest, TranscriptionSegment } from '../../providers/catalog';
@@ -116,6 +117,18 @@ export const recordingsParams = {
    * chaque ouverture de l'espace. Changer la règle la désactive. `enabled: false` la désactive.
    */
   'recordings.setAutoRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS), enabled: z.boolean(), fingerprint: z.string().min(1).max(128).optional() }),
+  /**
+   * Mise en route de la conservation (D-421, SEC-N15) : **une** durée pour le son et la transcription (`null` : sans
+   * limite), justification obligatoire avec une durée, `auto` : effacement automatique à l'ouverture de l'espace. Refusé
+   * (`CONFLICT`, rien de modifié) dès qu'une règle a déjà été choisie : le choix de la personne n'est jamais remplacé. Avec
+   * `auto`, l'effacement automatique n'est activé que pour un genre où rien ne dépasse déjà la durée (sinon `overdue` le
+   * dit : l'aperçu se revoit dans les réglages, comme `setAutoRetention`). Rien n'est effacé par cet appel.
+   */
+  'recordings.setupRetention': z.strictObject({
+    days: z.number().int().min(1).max(RETENTION_MAX_DAYS).nullable(),
+    justification: text(2000).optional(),
+    auto: z.boolean(),
+  }),
   /** Ce que l'application de la règle supprimerait maintenant (aucune écriture) ; empreinte à rendre à `applyRetention`. */
   'recordings.previewRetention': z.strictObject({ kind: z.enum(RETENTION_KINDS) }),
   /** Application explicite de la règle (empreinte de l'aperçu montré), tracée. */
@@ -295,6 +308,25 @@ export interface RetentionRule {
   lastAutoRun: { at: string; deleted: number } | null;
 }
 
+/**
+ * Échéance de conservation d'un son ou d'une transcription (D-421) : `dueAt` = création + durée de la règle en vigueur ;
+ * `automatic` : l'effacement automatique est activé (sinon il attend une application à la main).
+ */
+export interface RetentionDue {
+  dueAt: string;
+  days: number;
+  automatic: boolean;
+}
+
+/** Résultat de la mise en route de la conservation (D-421). */
+export interface RetentionSetup {
+  settings: RecordingSettings;
+  /** Genres dont l'effacement automatique a été activé. */
+  autoEnabled: RetentionKind[];
+  /** Genres dont des éléments dépassent déjà la durée : effacement automatique non activé, aperçu à revoir. */
+  overdue: { kind: RetentionKind; count: number }[];
+}
+
 export interface RecordingSettings {
   notice: RecordingNotice | null;
   retention: Record<RetentionKind, RetentionRule>;
@@ -362,6 +394,8 @@ export interface TranscriptSummary {
   replacedBy?: number | null;
   /** RD-4g (relance 2) : vrai si la remplaçante est elle-même une partielle qui va au moins aussi loin. */
   replacedByPartial?: boolean;
+  /** D-421 : échéance de la règle « Transcriptions » pour ce texte ; `null` ou absent : aucune durée, ou texte supprimé. */
+  retention?: RetentionDue | null;
 }
 
 /** Genre d'un intervalle non recueilli mesuré par Project OS (RD-4f). */
@@ -402,6 +436,8 @@ export interface RecordingSummary {
   gaps?: CollectionGap[] | null;
   /** Cause de la suppression du son : règle de conservation, ou choix de la personne après la transcription (RD-4d). */
   audioDeletedBy?: 'retention' | 'after_transcription' | null;
+  /** D-421 : échéance de la règle « Audio » pour ce son ; `null` ou absent : aucune durée, son supprimé ou sans son. */
+  audioRetention?: RetentionDue | null;
 }
 
 export interface MeetingRecordingState {
@@ -577,6 +613,7 @@ export interface RecordingsResults {
   'recordings.settings': RecordingSettings;
   'recordings.setNotice': RecordingSettings;
   'recordings.setRetention': RecordingSettings;
+  'recordings.setupRetention': RetentionSetup;
   'recordings.setAutoRetention': RecordingSettings;
   'recordings.previewRetention': RetentionPreview;
   'recordings.applyRetention': RetentionRun;

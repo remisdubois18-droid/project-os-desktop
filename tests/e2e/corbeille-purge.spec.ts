@@ -81,6 +81,9 @@ test('point restauré depuis la corbeille, élément supprimé définitivement, 
   await expect(empty).toContainText('1 objet');
   await empty.getByRole('button', { name: 'Vider la corbeille' }).click();
   await expect(trash).toContainText('Aucun élément supprimé dans ce projet.');
+  // D-421 (SEC-N15) : l'écran dit ce que gardent les sauvegardes déjà faites.
+  await expect(page.locator('[data-erased-copies]')).toContainText(/Les sauvegardes faites avant le \d\d\/\d\d\/\d{4} à \d\d:\d\d contiennent encore ce qui a été effacé/);
+  await expect(page.locator('[data-erased-copies]')).toContainText('Les copies faites à la main restent telles quelles');
   expect(await api<unknown[]>(page, 'trash.list', { projectId })).toEqual([]);
   const hist = await api<{ action: string }[]>(page, 'history.list', { entityId: projectId });
   expect(hist.filter((h) => h.action === 'purged')).toHaveLength(2);

@@ -39,7 +39,7 @@ import type { ListRestriction } from '../../../core/contracts/api/documents';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { plural } from '../../../core/domain/text';
 import { provideDocumentEvidence } from '../core/phases';
-import { type CarryOverParam, type ConvertedPieceText, DOCUMENT_ENTITY, type DetailsRow, type PreparedPieceContent, RESTRICTION_REPORT_KEY, type RecordCreationParams, type RecordVersionParams, type RecordedVersion, type ReferenceValues, type ReleveStaging, type VersionPlan, type VersionRow, restrictionMap, safeFileName, storedRestriction, writtenIds } from './service-support';
+import { type CarryOverParam, type ConvertedPieceText, DOCUMENT_ENTITY, type DetailsRow, type PreparedPieceContent, RESTRICTION_REPORT_KEY, type RecordCreationParams, type RecordVersionParams, type RecordedVersion, type ReferenceValues, type ReleveStaging, type VersionPlan, type VersionRow, restrictionMap, storedRestriction, workingFileName, writtenIds } from './service-support';
 import { copyToNewFile, refuseProgramFile, removeQuietly, removeTemp, tempBeside } from './copy-io';
 import { applyMergedValues, MERGE_REPORT_KEY, mergeNotice, storedMerge, type StoredMerge } from '../../../core/documents/merge-list';
 import { DocumentReuse } from './service-reuse';
@@ -132,7 +132,7 @@ export class DocumentService extends DocumentReuse {
             // Document créé hors du module : ses compléments sont créés à la première génération.
             this.s.db.run(
               `INSERT INTO document_details (document_id, project_id, template_id, working_path, archived_at, archived_by, created_at, created_by) VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)`,
-              item.id, project.id, t.id, `files/documents/${item.id}/${safeFileName(`${item.ref} ${item.title}`)}${adapter.outputExtension}`, this.s.now(), this.s.actor.name,
+              item.id, project.id, t.id, `files/documents/${item.id}/${workingFileName(item.ref, item.title)}${adapter.outputExtension}`, this.s.now(), this.s.actor.name,
             );
           } else if (c.details.template_id !== t.id) {
             this.s.db.run('UPDATE document_details SET template_id = ? WHERE document_id = ?', t.id, item.id);
