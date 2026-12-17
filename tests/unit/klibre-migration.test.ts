@@ -283,6 +283,8 @@ describe('K-LIBRE : migration boards.0004_free_columns', () => {
 
   it('méthode épinglée illisible ou de forme inattendue : projet ignoré, aucune erreur', () => {
     const db = base();
+    // Base d'avant les gardes JSON de `core.0022_event_chain` (D-397) : une définition illisible a pu y être écrite.
+    db.exec('DROP TRIGGER IF EXISTS method_versions_json_guard_insert');
     const bad = ['pas du json', 'null', '[]', '{"views":5}', '{"views":[{"kind":"kanban","key":7,"typeKeys":"x"}],"objectTypes":null}', '{"views":[{"kind":"kanban","key":"v","typeKeys":["suivi"]}],"objectTypes":[1,null,"x"],"workflows":[{"states":"oops"}]}'];
     bad.forEach((b, i) => {
       addProject(db, `bad${i}`, addMethod(db, b));
