@@ -44,13 +44,13 @@ const headings = (d: ReturnType<typeof doc>) => d.tables.map((t) => t.heading);
 describe('règle unique de la composition par défaut (point 2 bis)', () => {
   it('encarts de modules dans l’ordre des rangs de l’écran : Météo, Risques, Budget, Marchés et achats, Documents', () => {
     expect(ids(projectDefaultDashboard(full, {}))).toEqual([
+      'builtin:retards',
+      'builtin:blocages',
+      'builtin:prochain-jalon',
+      'builtin:decisions',
       'builtin:avancement',
       'builtin:prochaine-action',
       'builtin:prochaine-reunion',
-      'builtin:prochain-jalon',
-      'builtin:retards',
-      'builtin:blocages',
-      'builtin:decisions',
       'module:reports',
       'module:risks',
       'module:finance',
@@ -104,7 +104,7 @@ describe('plan de l’export : la disposition choisie', () => {
     expect(plan.cards.map((c) => c.id)).toEqual(ids(projectDefaultDashboard(withoutDocuments(full), {})));
     expect(plan.omitted).toEqual([]);
     const d = doc(full, plan);
-    expect(headings(d).slice(0, 7)).toEqual(['Avancement', 'Prochaine action', 'Prochaine réunion', 'Prochain jalon', 'En retard (0)', 'Blocages (0)', 'Décisions attendues (0)']);
+    expect(headings(d).slice(0, 7)).toEqual(['En retard (0)', 'Blocages (0)', 'Prochain jalon', 'Décisions attendues (0)', 'Avancement', 'Prochaine action', 'Prochaine réunion']);
     expect(headings(d).slice(-3)).toEqual(['À vérifier (0)', 'Propositions à valider', 'Dernières modifications']);
     expect(headings(d)).not.toContain('Encarts non repris');
   });

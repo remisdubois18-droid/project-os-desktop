@@ -47,13 +47,14 @@ function item(typeKey: string, state: string, fields: Record<string, unknown> = 
 describe('composition du tableau de bord', () => {
   it('par défaut : encarts fixes, puis encarts des modules utiles avant « À vérifier »', () => {
     expect(defaultDashboard(def).map((c) => dashboardCardLabel(def, c))).toEqual([
+      // UX-N06 (C5) : la synthèse d'abord (retards, blocages, prochain jalon, décisions), puis l'avancement.
+      'En retard',
+      'Blocages',
+      'Prochain jalon',
+      'Décisions attendues',
       'Avancement',
       'Prochaine action',
       'Prochaine réunion',
-      'Prochain jalon',
-      'En retard',
-      'Blocages',
-      'Décisions attendues',
       // BAO-7 (D12) : météo du projet, encart possible pour toute méthode (`anyMethod`).
       'Météo du projet',
       // Encart possible pour toute méthode, affiché selon le projet (documents sans type « document », NOUVEAU-C-9).
@@ -64,7 +65,7 @@ describe('composition du tableau de bord', () => {
     ]);
     const withRisks = withRecommendedRisks(def);
     const cards = defaultDashboard(withRisks);
-    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.view)).slice(6, 11)).toEqual(['decisions', 'module:reports', 'module:risks', 'module:documents', 'alertes']);
+    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.view)).slice(6, 11)).toEqual(['prochaine-reunion', 'module:reports', 'module:risks', 'module:documents', 'alertes']);
     // « Composer » à partir du défaut garde l'encart des documents : la composition est valide.
     expect(issuesOf({ ...def, dashboard: { cards: defaultDashboard(def) } })).toEqual([]);
   });

@@ -140,6 +140,14 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   }, [groupBy, drawn.map((r) => r.item.id).join(','), board.ready, board.columns, labels.state, ctx.items, def]);
 
   const todayLeft = (dayNumber(today) - from) * dayWidth + dayWidth / 2;
+  // UX-N10 (C5) : la frise s'ouvre sur aujourd'hui, une semaine de marge à gauche (une seule fois, ensuite la personne défile).
+  const openedOnToday = useRef(false);
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    if (!el || openedOnToday.current || todayLeft < 0 || el.scrollWidth <= el.clientWidth) return; // frise pas encore dessinée
+    openedOnToday.current = true;
+    el.scrollLeft = Math.max(0, todayLeft - 7 * dayWidth);
+  });
   const renderRow = ({ item, start, end }: Row) => {
     const left = (dayNumber(start) - from) * dayWidth;
     const w = (dayNumber(end) - dayNumber(start) + 1) * dayWidth;

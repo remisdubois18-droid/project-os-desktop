@@ -423,31 +423,44 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
     [today, measures, readsEach],
   );
 
+  // UX-N06 (C5) : barres des types d'actions et de livrables en tête (au plus deux autres types sinon), le reste replié.
+  const mainTraits = new Set(ctx.method.definition.objectTypes.filter((t) => t.traits.includes('action') || t.traits.includes('deliverable')).map((t) => t.key));
+  const progressMain = mainTraits.size > 0 ? cockpit.progress.filter((p) => mainTraits.has(p.typeKey)) : cockpit.progress.slice(0, 2);
+  const progressRest = cockpit.progress.filter((p) => !progressMain.includes(p));
+  const progressLine = (p: (typeof cockpit.progress)[number]) => {
+    const pct = p.ratio === null ? 0 : Math.round(p.ratio * 100);
+    return (
+      <li key={p.typeKey}>
+        <div className="cockpit-progress-head">
+          <strong>{p.label}</strong>
+          <span className="small muted">
+            {p.done} {p.done > 1 ? 'terminés' : 'terminé'} sur {p.total - p.cancelled}
+            {p.cancelled > 0 ? ` · ${plural(p.cancelled, 'annulé', 'annulés')}` : ''}
+          </span>
+        </div>
+        <div className="progress" role="progressbar" aria-label={`Avancement : ${p.label}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+          <div className="progress-bar" style={{ width: `${pct}%` }} />
+        </div>
+      </li>
+    );
+  };
+
   const builtin: Record<DashboardBuiltinCard, () => ReactNode> = {
     avancement: () => (
       <DashboardCard title="Avancement" testId="avancement">
         {cockpit.progress.length === 0 ? (
           <p className="muted small">Aucun élément suivi pour l’instant.</p>
         ) : (
-          <ul className="cockpit-progress">
-            {cockpit.progress.map((p) => {
-              const pct = p.ratio === null ? 0 : Math.round(p.ratio * 100);
-              return (
-                <li key={p.typeKey}>
-                  <div className="cockpit-progress-head">
-                    <strong>{p.label}</strong>
-                    <span className="small muted">
-                      {p.done} {p.done > 1 ? 'terminés' : 'terminé'} sur {p.total - p.cancelled}
-                      {p.cancelled > 0 ? ` · ${plural(p.cancelled, 'annulé', 'annulés')}` : ''}
-                    </span>
-                  </div>
-                  <div className="progress" role="progressbar" aria-label={`Avancement : ${p.label}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-                    <div className="progress-bar" style={{ width: `${pct}%` }} />
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
+          <>
+            <ul className="cockpit-progress">{progressMain.map(progressLine)}</ul>
+            {/* UX-N06 (C5) : livrables et actions d'abord ; le détail des autres types derrière « Voir tout ». */}
+            {progressRest.length > 0 && (
+              <details className="cockpit-progress-more" data-testid="avancement-voir-tout">
+                <summary>Voir tout ({plural(progressRest.length, 'autre type', 'autres types')})</summary>
+                <ul className="cockpit-progress">{progressRest.map(progressLine)}</ul>
+              </details>
+            )}
+          </>
         )}
         {excluded.size > 0 && (
           <p className="muted small" role="note" data-testid="avancement-editions">
@@ -668,18 +681,19 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
     <div className="cockpit">
       <GettingStarted ctx={ctx} />
       {personalBar}
+      {/* UX-N06 (C5) : retards, blocages, prochain jalon et décisions attendues d'abord (même ordre que `defaultDashboard`). */}
+      <div className="cockpit-grid" data-testid="cockpit-synthese">
+        {builtin.retards()}
+        {builtin.blocages()}
+        {builtin['prochain-jalon']()}
+        {builtin.decisions()}
+      </div>
+
       {builtin.avancement()}
 
       <div className="cockpit-grid">
         {builtin['prochaine-action']()}
         {builtin['prochaine-reunion']()}
-        {builtin['prochain-jalon']()}
-      </div>
-
-      <div className="cockpit-grid">
-        {builtin.retards()}
-        {builtin.blocages()}
-        {builtin.decisions()}
       </div>
 
       {moduleCards.length > 0 && (

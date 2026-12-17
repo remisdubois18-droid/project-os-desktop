@@ -11,6 +11,11 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Project OS a son icône (un « P » blanc sur fond bleu) dans le menu Démarrer, la barre des tâches et l’installateur ;
   les propriétés du programme donnent son nom et sa version. Le guide explique l’alerte de Windows et comment vérifier
   l’empreinte de l’installateur.
+- Écrans du quotidien plus directs : le tableau de bord commence par les retards, les blocages, le prochain jalon et
+  les décisions attendues ; le planning s'ouvre sur aujourd'hui (bouton « Aujourd'hui ») ; le bouton de création suit la
+  rubrique affichée (« + Risque » dans RAID…) et « Autre… » range les types par famille ; l'élément que vous venez de
+  créer est montré et surligné ; les cartes du Kanban sont plus compactes ; à la création d'un espace, la règle des
+  8 caractères est écrite d'avance et chaque erreur s'affiche sous son champ, avec « Afficher le mot de passe ».
 - Méthode simple 1.12.0 et Méthode par phases 1.10.0 : le budget est suivi d’office. Rubrique « Budget » (lignes avec
   montants prévu, commandé et payé), encart au tableau de bord et colonne Budget du portefeuille ; dans la Méthode par
   phases, une commande ou une facture se relie à une ligne et y est comptée. Aucun seuil d’alerte n’est imposé.
