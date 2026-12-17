@@ -2,6 +2,7 @@
  * Serveur simulé local des fournisseurs d'assistants (aucun identifiant réel, aucun réseau extérieur) : un seul
  * serveur HTTP sur 127.0.0.1, un préfixe par protocole :
  * - `/openai/v1` : API compatible OpenAI (`GET /models`, `POST /chat/completions`, en-tête `authorization: Bearer`) ;
+ *   `POST /responses` : API Responses en flux d'événements (compte ChatGPT, D-430 ; `store: false` et `stream: true` exigés) ;
  * - `/anthropic` : API Anthropic (`GET /v1/models`, `POST /v1/messages`, `x-api-key`, `anthropic-version`) ;
  * - `/gemini` : API Gemini (`GET /v1beta/models`, `POST /v1beta/models/<m>:generateContent`, `x-goog-api-key`) ;
  * - `/azure` : API Azure OpenAI (`POST /openai/deployments/<d>/chat/completions?api-version=…`, `api-key`).
@@ -116,6 +117,7 @@ function userText(protocol: RecordedRequest['protocol'], body: string): string {
       const contents = j.contents as { parts: { text: string }[] }[];
       return contents.at(-1)?.parts.map((p) => p.text).join('') ?? '';
     }
+    if (Array.isArray(j.input)) return (j.input as { role: string; content: string }[]).filter((m) => m.role === 'user').at(-1)?.content ?? '';
     const messages = j.messages as { role: string; content: string }[];
     return messages.filter((m) => m.role === 'user').at(-1)?.content ?? '';
   } catch {
@@ -164,7 +166,7 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
       if (protocol === 'gemini') {
         return send(res, 200, { models: opts.models.map((m) => ({ name: `models/${m}`, displayName: m.toUpperCase(), inputTokenLimit: 32768, supportedGenerationMethods: ['generateContent'] })) });
       }
-      if (protocol === 'openai' || protocol === 'anthropic') return send(res, 200, { data: opts.models.map((m) => ({ id: m, ...(protocol === 'anthropic' ? { display_name: m.toUpperCase(), type: 'model' } : { object: 'model' }) })) });
+      if (protocol === 'openai' || protocol === 'anthropic') return send(res, 200, { data: [...opts.models.map((m) => ({ id: m, ...(protocol === 'anthropic' ? { display_name: m.toUpperCase(), type: 'model' } : { object: 'model', visibility: 'list' }) })), ...(protocol === 'openai' ? [{ id: 'modele-cache', object: 'model', visibility: 'hide' }] : [])] });
       return send(res, 404, { error: { message: 'Inconnu.' } });
     }
     if (req.method !== 'POST') return send(res, 404, { error: { message: `Route inconnue : ${path}` } });
@@ -203,6 +205,11 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
     const known = protocol === 'azure' || opts.models.includes(model);
     if (!known) return send(res, 404, { error: { message: `Modèle inconnu : ${model}` } });
 
+    const responses = protocol === 'openai' && path.endsWith('/responses');
+    if (responses) {
+      const j = JSON.parse(body) as Record<string, unknown>;
+      if (j.store !== false || j.stream !== true || 'max_output_tokens' in j || 'messages' in j) return send(res, 400, { error: { code: 'subscription_sharing_unsupported_capability', message: 'Champs refusés (serveur simulé).' } });
+    }
     const text = userText(protocol, body);
     if (!text.startsWith('Test de connexion') && opts.failAfterReplies !== null && ++replies > opts.failAfterReplies) return send(res, 500, { error: { message: 'Panne simulée.' } });
     const answer = text.startsWith('Test de connexion') ? 'OK' : opts.reply(text);
@@ -211,6 +218,16 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
       return res.end('{ pas du json');
     }
     const noText = opts.mode === 'no-text';
+    if (responses) {
+      const response = { id: 'resp_sim', object: 'response', status: 'completed', model, output: noText ? [] : [{ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: answer }] }], usage: { input_tokens: 12, output_tokens: 34 } };
+      const events = [
+        { type: 'response.created', response: { ...response, status: 'in_progress', output: [] } },
+        ...(noText ? [] : [{ type: 'response.output_text.delta', delta: answer.slice(0, 10) }]),
+        { type: 'response.completed', response },
+      ];
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      return res.end(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''));
+    }
     if (protocol === 'openai' || protocol === 'azure') {
       return send(res, 200, { id: 'sim-1', object: 'chat.completion', model, choices: [{ index: 0, message: { role: 'assistant', content: noText ? null : answer }, finish_reason: 'stop' }], usage: { prompt_tokens: 12, completion_tokens: 34 } });
     }
