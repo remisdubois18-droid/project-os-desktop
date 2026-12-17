@@ -111,6 +111,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Haut des écrans (suites de F1 et C5) : Gantt à l'échelle de la durée montrée (jours, semaines au lundi, mois), diagramme à moins de 200 px du haut avec l'annonce d'un geste flottante, aides secondaires de la fiche repliées (`gantt-echelle-annonce.spec.ts`) | D-395 |
 | — | Budget générique dans les deux méthodes fournies (simple 1.12.0, par phases 1.10.0) : rubrique Budget, encart du tableau de bord, colonne du portefeuille, commandes et factures reliées à une ligne dans la Méthode par phases, aucun seuil imposé (audit du 16/12, C7, FUN-N17 ; choix du propriétaire) | D-393 |
 | — | Portefeuille sur de gros espaces (60 projets de 500 objets) : appels répétés presque immédiats, premier calcul après une modification réduit (synthèse 351 → 182 ms, cibles 166 → 59 ms, charge de la semaine 417 → 292 ms) ; essais `perf-n03-portefeuille-garde.test.ts`, banc RW-R-2 (audit du 16/12, PERF-N03) | D-398 |
+| — | Longues colonnes du Kanban dessinées à l'approche de l'écran au-delà de la 40e carte : tableau de 1 500 cartes, mémoire de l'écran 915 → 662 Mo, retour au tableau 282 → 185 ms ; essai `perf-n02-kanban-longue-colonne.spec.ts` (audit du 16/12, PERF-N02) | D-399 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
