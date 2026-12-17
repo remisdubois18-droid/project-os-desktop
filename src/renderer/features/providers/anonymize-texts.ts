@@ -6,12 +6,59 @@
 export const MASKED_TITLE = 'Texte exact qui part vers l’IA en ligne';
 export const LOCAL_TITLE = 'Texte exact envoyé à l’IA de ce poste';
 export const MASKED_INTRO =
-  'Avant l’envoi, ce poste remplace par des étiquettes (« Personne 1 », « Montant A »…) ceux qu’il reconnaît : noms connus, adresses de courriel, téléphones, montants, IBAN et adresses postales. Voici, mot pour mot, le texte qui partira. La réponse sera retraduite sur ce poste.';
+  'Avant l’envoi, ce poste remplace par des étiquettes (« Personne 1 », « Montant A », « Identifiant 1 »…) ceux qu’il reconnaît : noms connus, adresses de courriel, téléphones, montants, IBAN, adresses postales, numéros de sécurité sociale, plaques, numéros de poste et dates de naissance annoncées. Voici, mot pour mot, le texte qui partira. La réponse sera retraduite sur ce poste.';
 export const MASKED_CHECK =
   'Relisez ce texte : un nom que ce poste ne connaît pas, un prénom écrit seul, un nom de famille de moins de quatre lettres écrit seul, ou une tournure inhabituelle ne sont pas reconnus. À l’inverse, un mot courant qui est aussi le mot d’un nom connu peut être remplacé : la réponse le rendra tel qu’il était écrit. Si un nom y figure encore, n’envoyez pas.';
 export const LOCAL_INTRO = 'Cette connexion est sur ce poste : les données ne le quittent pas, rien n’est remplacé par des étiquettes.';
 export const ADMIN_INTRO =
   'L’assistant « Administration » envoie des clés et des libellés de méthode, sans donnée de projet, et votre question. Avant l’envoi, ce poste remplace dans votre question seulement ceux qu’il reconnaît : noms de la liste des personnes et des comptes, adresses de courriel, téléphones, montants, IBAN et adresses postales ; les clés et les libellés de méthode partent tels quels. Voici, mot pour mot, le texte qui partira.';
+
+/**
+ * Mots à majuscule restés en clair dans le texte qui part en ligne (SEC-N14, D-378) : surlignés à l'aperçu pour qu'un nom
+ * que le poste ne connaît pas (« Nadège », « Roy ») saute aux yeux avant l'envoi. Aide à la relecture seulement : rien
+ * n'est masqué ni bloqué. Retenus : un mot d'au moins trois lettres qui commence par une capitale, hors étiquettes du
+ * masquage (« Personne 1 ») et hors sigles courts tout en capitales (« SIRH », « HT ») ; en tête de phrase, seulement
+ * s'il n'est pas un mot outil courant (« Le », « Pour », « Merci »…) : un autre mot ordinaire en tête de phrase peut donc être
+ * surligné à tort (« Tour de table »), ce qui coûte un coup d'œil ; un nom laissé sans marque coûterait davantage.
+ */
+export interface CapitalSpan {
+  start: number;
+  end: number;
+}
+
+const LABEL_AFTER = /^[  ](?:[1-9]\d{0,8}|[A-Z]{1,3})(?![\p{L}\p{N}])/u;
+const LABEL_WORDS = new Set(['Personne', 'Courriel', 'Téléphone', 'Adresse', 'IBAN', 'Identifiant', 'Montant']);
+/** Mots outils courants en tête de phrase : jamais surlignés là (ailleurs, un mot à majuscule l'est). */
+const SENTENCE_STARTERS = new Set(
+  (
+    'le la les un une des du de au aux ce cet cette ces il ils elle elles on nous vous je tu leur leurs son sa ses mon ma mes notre nos votre vos ' +
+    'pour dans avec après avant selon si mais et ou en par sur sous chez vers depuis pendant lors quand comme car donc puis ensuite enfin ' +
+    'merci bonjour bonsoir cordialement voir voici voilà prévoir relancer valider envoyer faire point objet réponse question consigne contexte ' +
+    'tout tous toute toutes aucun aucune chaque plusieurs certains certaines autre autres même rien personne oui non ok pas ne ' +
+    'tu réponds écris donne indique propose cite utilise ignore garde réunion projet action décision risque livrable jalon tâche lot état'
+  ).split(' '),
+);
+
+export function capitalsToCheck(text: string): CapitalSpan[] {
+  const out: CapitalSpan[] = [];
+  for (const m of text.matchAll(/\p{Lu}[\p{L}'’-]*/gu)) {
+    const word = m[0].replace(/['’-]+$/u, '');
+    const letters = (word.match(/\p{L}/gu) ?? []).length;
+    if (letters < 3) continue;
+    const before = text[m.index - 1];
+    if (before !== undefined && /[\p{L}\p{N}]/u.test(before)) continue;
+    if (LABEL_WORDS.has(word) && LABEL_AFTER.test(text.slice(m.index + word.length))) continue;
+    if (word === word.toUpperCase() && letters <= 4) continue;
+    const head = text.slice(0, m.index).replace(/[ \t\u00A0\u202F"«»“”'’(\[-]+$/u, '');
+    const sentenceStart = head === '' || /[.!?:\n]$/u.test(head);
+    if (sentenceStart && SENTENCE_STARTERS.has(word.toLowerCase())) continue;
+    out.push({ start: m.index, end: m.index + word.length });
+  }
+  return out;
+}
+
+export const CAPITALS_NOTICE = (n: number): string =>
+  `${n} ${n > 1 ? 'mots à majuscule restés en clair sont surlignés' : 'mot à majuscule resté en clair est surligné'} : vérifiez qu’aucun n’est le nom d’une personne avant d’envoyer.`;
 
 /**
  * Message de l'utilisateur d'une requête montrée à l'aperçu (corps JSON exact des protocoles connus) : le texte lisible

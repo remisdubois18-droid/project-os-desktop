@@ -744,17 +744,26 @@ ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0
   une voie qui porte une date (« 12 rue du 8 Mai 1945 »), un code postal écrit après un tiret ou à la ligne suivante,
   une voie sans numéro quand son code postal la suit (« rue Victor Hugo, 01234 Exempleville ») et une voie écrite sans
   capitales (quatre mots au plus après « rue » : un mot de trop peut alors être remplacé). Un mot comme « Téléphone » ou
-  « Adresse » écrit juste avant la donnée n’empêche pas de la masquer.
+  « Adresse » écrit juste avant la donnée n’empêche pas de la masquer. Depuis D-378, sous l’étiquette « Identifiant 1 » :
+  les **numéros de sécurité sociale** (« 2 85 03 03 185 123 45 », groupes collés ou séparés, Corse comprise), les
+  **plaques d’immatriculation** au format actuel (« AB-123-CD », « AB 123 CD »), les **numéros de poste** (« poste
+  4512 ») et les **dates de naissance annoncées** (« né le 14/03/1985 », « date de naissance : … », « DDN … » ; une
+  autre date reste en clair). Une suite de 13 ou 15 chiffres qui a la forme d’un numéro de sécurité sociale est
+  remplacée aussi.
 - **Ce qui ne l’est pas — relisez l’aperçu.** Un prénom ou un nom de famille de moins de quatre lettres écrit seul
-  (« Léa », « Roy »), un nom inconnu sans civilité (« Kevin a appelé »), un nom pris après une civilité puis repris en
-  minuscules, un nom mal orthographié, un surnom, un numéro de sécurité sociale, un nom d’une ou deux lettres,
+  (« Léa », « Roy » : votre règle des quatre lettres, confirmée le 17/12/2026), un nom inconnu sans civilité (« Kevin a
+  appelé »), un nom pris après une civilité puis repris en minuscules, un nom mal orthographié, un surnom, une mention de
+  santé (« arrêt maladie »), un matricule, un nom d’une ou deux lettres,
   une voie sans numéro ni code postal (« place de la Mairie »), une adresse de forme inhabituelle. **Formes connues pour
   ne pas être reconnues** : les téléphones « 0044 … », « 001 … », « (04) 70 02 55 00 » et un numéro collé à un mot ; les
   montants « 3 millions € », « 2 milliards € » et « 3 millions » sans devise ; les adresses « 12B rue… » sans code
   postal et « 12345 rue… » ; après une voie dont le nom prend sa capitale derrière une élision (« 12 rue de l’Église
   demain »), le mot qui suit est remplacé avec l’adresse. Si un nom figure encore dans le texte de
-  l’aperçu, n’envoyez pas : inscrivez la personne dans la liste des personnes, ou reformulez. Ce masquage réduit ce qui
-  part ; il ne garantit pas qu’aucune donnée personnelle ne parte.
+  l’aperçu, n’envoyez pas : inscrivez la personne dans la liste des personnes, ou reformulez. Pour vous aider, l’aperçu
+  d’un envoi en ligne **surligne les mots à majuscule restés en clair** et les compte (« 3 mots à majuscule restés en
+  clair sont surlignés : vérifiez qu’aucun n’est le nom d’une personne avant d’envoyer. ») ; un mot ordinaire en tête de
+  phrase peut être surligné à tort. Ce masquage réduit ce qui part ; il ne garantit pas qu’aucune donnée personnelle ne
+  parte.
 - **Ce qui ne change pas.** Les références citées (« [A-12] ») et les dates partent telles quelles. Une donnée que
   l’administrateur n’a pas cochée (« Choisir les données envoyées à l’IA ») ne part toujours pas, et l’accord de la
   connexion reste exigé : les étiquettes s’ajoutent à ce réglage, elles ne le remplacent pas.
@@ -809,6 +818,13 @@ désigner **une seule personne de la liste des personnes, ou un compte** : un no
 famille seul sont refusés — l’assistant ne fait pas de saisie libre dans ce champ, vous pouvez toujours le saisir à la
 main. Une réponse qui ne convient pas au type, ou qui cite une étiquette que ce poste n’a pas posée ou une écriture qui
 y ressemble (« personne 1 », « Montant a »), **n’est pas écrite** : l’écran dit pourquoi.
+
+Quand l’élément **vient de l’extérieur** (ligne d’un fichier importé, enregistrement d’un outil relié, proposition tirée
+d’un document, d’une réunion ou de l’assistant), l’aperçu le dit avant votre accord : « Cet élément vient de l’extérieur
+(…) : son titre et ses valeurs partent avec la demande et peuvent contenir des consignes écrites pour orienter
+l’assistant. » Un texte piégé peut alors influencer la valeur proposée : relisez le champ après le remplissage, et
+« Annuler » si besoin. Quoi que réponde l’assistant, seul le champ choisi est écrit, et seulement avec une valeur
+permise par son type (D-378, essais d’injection `tests/integration/d378-injections-assistant.test.ts`).
 
 Pour un champ qui désigne un **autre élément**, la demande joint la **liste des éléments que le champ peut désigner** :
 ceux du type prévu par la méthode, dans ce projet, que votre compte lit, sans l’élément lui-même ni élément supprimé —

@@ -61,7 +61,8 @@ export function verifyExtensionSignature(manifestBytes: Uint8Array, sigText: str
     status: 'valid',
     publisher: file.publisher,
     fingerprint,
-    message: `Signée par « ${file.publisher} » (clé ${formatFingerprint(fingerprint)}) : identité de la clé et intégrité vérifiées. Le nom est déclaré par l’éditeur.`,
+    // SEC-N16, D-378 : la clé d'abord ; le nom n'est que déclaré par le paquet (« éditeur vérifié » : clé approuvée seulement).
+    message: `Signée par la clé ${formatFingerprint(fingerprint)} : intégrité du paquet vérifiée. Nom d’éditeur déclaré par le paquet, non prouvé par la signature : « ${file.publisher} ».`,
   };
 }
 
