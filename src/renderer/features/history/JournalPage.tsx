@@ -235,7 +235,7 @@ export function JournalPage() {
       {integrity.data && (
         // DATA-N12 : portée du contrôle dite telle quelle ; le Journal ne vaut pas preuve contre qui détient la clé de la base.
         <p className="hint" data-testid="history-audit-scope">
-          Ce contrôle vérifie la numérotation des lignes et les protections de la base, pas leur contenu : une personne qui détient la clé de la base et un outil extérieur pourrait réécrire une ligne sans qu’il le voie.
+          Ce contrôle vérifie la numérotation des lignes et les protections de la base, pas leur contenu : une personne qui détient la clé de la base et dispose d’un outil extérieur pourrait réécrire une ligne sans qu’il le voie.
         </p>
       )}
       <ErrorBanner error={error ?? facets.error ?? page.error ?? integrity.error} />

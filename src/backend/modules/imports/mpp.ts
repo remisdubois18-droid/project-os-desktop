@@ -54,7 +54,7 @@ export const MPP_FALLBACK = 'En attendant, enregistrez le planning en XML de pro
 export interface MppReaderOptions {
   /** Dossier du composant ; par défaut `resources/mpp` (installé) ou `build/mpp` (sources). */
   componentDirectory?: string;
-  /** Java à employer ; `null` : aucun Java sur le poste. Par défaut : runtime livré, puis JAVA_HOME et le PATH. */
+  /** Java à employer ; `null` : aucun Java sur le poste. Par défaut : runtime livré, puis JAVA_HOME et le PATH en développement seulement (SEC-N12). */
   java?: string | null;
   /** Dossier où chercher un `mpxj.jar` de remplacement ; `null` : aucun. Par défaut : celui des réglages du poste. */
   replacementDirectory?: string | null;

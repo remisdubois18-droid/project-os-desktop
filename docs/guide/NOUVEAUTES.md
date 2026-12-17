@@ -8,6 +8,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Feuille de route du portefeuille : les mois ne sont plus coupés (« juin 202 ») ; sur une longue période ils s'abrègent
+  (« juin 27 », puis « juin », janvier portant l'année) et leur nom entier s'affiche au survol. Le nom entier d'un projet
+  du menu de gauche s'affiche aussi au survol quand il est trop long.
 - Agenda Microsoft 365 : la date proposée par défaut est celle du jour sur votre poste, même entre minuit et 2 h du
   matin. Le Journal précise ce que son contrôle d'intégrité vérifie (la numérotation et les protections, pas le contenu
   des lignes). Une phrase maladroite (« situé(e) ») est reformulée.
