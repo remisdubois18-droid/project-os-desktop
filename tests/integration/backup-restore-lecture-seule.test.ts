@@ -108,7 +108,7 @@ function root(): string {
 }
 
 function makeApp(r: string, installation: string, modules: BackendModule[] = BACKEND_MODULES): BackendApp {
-  const app = new BackendApp({
+  const app = new BackendApp({ rememberWithoutProtection: true,
     settingsDir: join(r, `reglages-${installation}`),
     appName: 'Project OS',
     appVersion: '0.0.0-test',

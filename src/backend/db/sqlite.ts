@@ -243,7 +243,7 @@ export function isPlainDatabaseHeader(header: Uint8Array): boolean {
 }
 
 export class SqliteDb implements Db {
-  private readonly db: NativeDb;
+  private db: NativeDb;
   private readonly cache = new Map<string, NativeStatement>();
   private readonly numbered = new WeakMap<NativeStatement, number[]>();
   private depth = 0;
@@ -255,15 +255,21 @@ export class SqliteDb implements Db {
   private broken = false;
   readonly path: string;
   /** Clé de la base (copie), gardée pour ouvrir ses instantanés ; jamais exposée. */
-  readonly #key: Buffer | undefined;
+  #key: Buffer | undefined;
 
   constructor(path: string, options: SqliteOpenOptions = {}) {
     this.path = path;
     this.#key = options.key ? Buffer.from(options.key) : undefined;
+    this.db = SqliteDb.openNative(path, options);
+  }
+
+  /** Connexion native ouverte sur `path`, clé appliquée et contrôlée, réglages posés ; fermée si l'ouverture échoue. */
+  private static openNative(path: string, options: SqliteOpenOptions): NativeDb {
     const readonly = options.readOnly ?? false;
+    let db: NativeDb;
     // Une base absente est créée, sauf en lecture seule (refus `SQLITE_CANTOPEN`, « unable to open database file »).
     try {
-      this.db = new Database(path, { readonly, fileMustExist: readonly, ...(bindingPath ? { nativeBinding: bindingPath } : {}) });
+      db = new Database(path, { readonly, fileMustExist: readonly, ...(bindingPath ? { nativeBinding: bindingPath } : {}) });
     } catch (e) {
       // Module natif absent ou refusé par le système : défaut de l'installation, jamais présenté comme une base endommagée.
       const code = (e as { code?: unknown }).code;
@@ -274,27 +280,50 @@ export class SqliteDb implements Db {
     }
     try {
       if (options.key) {
-        applyKey(this.db, options.key);
+        applyKey(db, options.key);
         // Clé contrôlée dès l'ouverture : une clé fausse rend SQLITE_NOTADB ici, jamais à la première requête.
-        this.db.prepare('SELECT count(*) FROM sqlite_master').get();
+        db.prepare('SELECT count(*) FROM sqlite_master').get();
       }
-      this.db.exec('PRAGMA foreign_keys = ON');
-      this.db.exec('PRAGMA busy_timeout = 5000');
-      if (!options.readOnly) {
+      db.exec('PRAGMA foreign_keys = ON');
+      db.exec('PRAGMA busy_timeout = 5000');
+      if (!readonly) {
         // Journal classique (fichier unique hors transaction) : robuste sur partages réseau et
         // simple à sauvegarder ; synchronous FULL privilégie la durabilité sur la vitesse.
-        this.db.exec('PRAGMA journal_mode = DELETE');
-        this.db.exec('PRAGMA synchronous = FULL');
+        db.exec('PRAGMA journal_mode = DELETE');
+        db.exec('PRAGMA synchronous = FULL');
         // Effacement sécurisé : le contenu supprimé ou remplacé est écrasé par des zéros dans le fichier, et non laissé
         // lisible dans les pages libérées (conservation appliquée, R-31 ; revue de la mission 2 de M, M2-M-1).
-        this.db.exec('PRAGMA secure_delete = ON');
+        db.exec('PRAGMA secure_delete = ON');
       }
     } catch (error) {
       // Le constructeur peut échouer sur une base endommagée : aucun appelant ne possède alors
       // cette connexion. La fermer ici libère immédiatement le fichier, notamment sous Windows.
-      this.db.close();
+      db.close();
       throw error;
     }
+    return db;
+  }
+
+  /**
+   * Remplace le fichier de la base ouverte par `source` — la même base, chiffrée par la clé neuve `key` — puis rouvre la
+   * connexion avec cette clé (D-396, renouvellement de la clé de l'espace, constat SEC-N09). Hors transaction seulement.
+   * Le renommage est le point de bascule : s'il est refusé (fichier retenu sous Windows), la connexion est rouverte sur la
+   * base d'avant, avec sa clé, et l'erreur est rendue. Ceux qui tiennent cet objet (session, modules) n'ont rien à refaire.
+   */
+  replaceFile(source: string, key: Uint8Array): void {
+    if (this.depth > 0) throw new Error('Remplacement de la base impossible pendant une transaction.');
+    if (key.length !== DB_KEY_BYTES) throw new TypeError('La clé d’une base doit faire 32 octets.');
+    if (this.db.readonly) throw new Error('Remplacement impossible d’une base ouverte en lecture seule.');
+    this.cache.clear();
+    this.db.close();
+    try {
+      renameSync(source, this.path);
+    } catch (e) {
+      this.db = SqliteDb.openNative(this.path, this.#key ? { key: this.#key } : {});
+      throw e;
+    }
+    this.#key = Buffer.from(key);
+    this.db = SqliteDb.openNative(this.path, { key });
   }
 
   private stmt(sql: string): NativeStatement {
