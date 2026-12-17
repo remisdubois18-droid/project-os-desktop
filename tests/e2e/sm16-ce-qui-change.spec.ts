@@ -8,7 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { launch, sandbox } from './app';
+import { launch, sandbox, optionsCreation } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
 import { rubrique } from './helpers/espaces';
@@ -31,6 +31,7 @@ test('« Ce qui change » à la publication et sur la page d’une version', asy
   const s = sandbox();
   const { page } = await launch(s, { depliages: false });
   await page.getByLabel('Nom de l’espace').fill('Changements');
+  await optionsCreation(page);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Changements'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');

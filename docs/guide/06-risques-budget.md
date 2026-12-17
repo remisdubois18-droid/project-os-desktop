@@ -589,7 +589,8 @@ nom de votre profil).
 Quand un même nom est écrit de deux façons (« J. Martin » et « Jean Martin », ou une différence de casse, d’accents, de ponctuation), Project OS **propose**
 de les fusionner : au-dessus de la charge du projet, de la charge partagée du portefeuille, et dans la liste des personnes. **Rien n’est jamais fusionné
 d’office** : cliquez « Fusionner… », choisissez le nom gardé, puis confirmez ; « Ne rien fusionner » ne change rien. Une initiale ambiguë (« J. Martin »
-devant « Jean Martin » et « Jacques Martin ») propose chaque paire : c’est vous qui savez.
+devant « Jean Martin » et « Jacques Martin ») propose chaque paire : c’est vous qui savez. Pour fusionner deux écritures que
+Project OS ne propose pas, la liste des personnes garde **Fusionner deux autres écritures…** (replié sous le tableau).
 
 *Paragraphes du chantier RES-PERS2 (UC-18, UC-16) : intégrés et vérifiés sur le produit assemblé (Linux, vérification complète du 2026-11-19) ; Windows non vérifié
 (l’état fait foi dans `STATUS.md`).*

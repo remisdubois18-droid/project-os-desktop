@@ -11,7 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -63,7 +63,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // Assistant (UI-07) : étapes annoncées, retour à l'étape 1 sans perdre la saisie.
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   const wizard = page.getByRole('dialog', { name: /Nouveau projet/ });
   await expect(wizard.getByTestId('wizard-step')).toHaveText('Étape 1 sur 2');
   await wizard.getByRole('button', { name: 'Continuer' }).click();
@@ -139,7 +139,7 @@ test('UI-07 — méthode avec champ de fiche obligatoire : la phrase le nomme, l
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: requiredFieldMethod() });
 
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   const wizard = page.getByRole('dialog', { name: /Nouveau projet/ });
   await wizard.getByRole('radio', { name: /Méthode exigeante/ }).check();
   await wizard.getByRole('button', { name: 'Continuer' }).click();

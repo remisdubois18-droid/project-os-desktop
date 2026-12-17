@@ -11,6 +11,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Menu d'un projet en huit espaces bien séparés : Tableau de bord, Tâches, Planning, Risques et décisions, Réunions et
   communication, Budget et achats, Documents, Fiche projet. Seul l'espace ouvert montre ses rubriques : dans Planning, on ne
   voit que le planning. Revenir dans un espace rouvre la dernière page qu'on y avait ouverte.
+- Ouverture plus simple : au premier lancement, une seule carte pour créer son espace (l'emplacement et votre nom se
+  changent dans « Changer l'emplacement ou votre nom ») ; ensuite, seulement la liste de vos espaces ou le mot de passe
+  demandé. Un espace vide propose un seul bouton, « Créer mon premier projet ». « Mon travail » n'affiche plus les
+  encarts vides ni « Nouveau projet » (il est dans Portefeuille › Projets).
 - Assistant IA : il se branche maintenant sur votre compte Claude (par Claude Code installé sur le poste), votre compte
   ChatGPT (connexion par la page d'OpenAI, usage compté dans votre abonnement Plus ou Pro), une clé API Claude ou une IA
   installée sur le poste (Ollama, LM Studio). Le choix se fait en haut de la rubrique « Assistant IA ».
@@ -23,6 +27,11 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Portefeuille, Méthodes et Modèles de documents vont à l’essentiel : le Portefeuille s’ouvre sur « Projets à
   surveiller » (les autres vues sont sous « Autres vues »), Méthodes a un seul bouton « Nouvelle méthode… » et des
   cartes plus courtes, Modèles de documents un seul bouton « Ajouter un modèle… » et une seule liste.
+- Les autres pages suivent la même règle : Projets n’a plus qu’un bouton « Nouveau projet » (les autres façons de créer
+  sont sous « Autres façons de créer ») ; Connecteurs un seul « Nouvelle connexion », qui demande ce que vous reliez ;
+  Partage de projets un seul « Donner un projet… » ; Mes jours de travail commence par les jours non travaillés. Les
+  filtres du registre des décisions sont sous « Filtrer », et les listes vides (réunions, prêts, jours retirés) ne
+  montrent plus de filtres ni de cadre vide.
 - Paramètres s’ouvre sur « Sauvegarde et restauration », qui ne montre plus que « Sauvegarder cet espace » ; vérifier,
   restaurer, exporter et la sauvegarde programmée sont sous « Autres gestes ». Les réglages rares sont rangés sous
   « Avancé ». « Types de fichiers lus » répond à « Quel fichier ? » ; « Services d’IA » et « Enregistrements » vont à
