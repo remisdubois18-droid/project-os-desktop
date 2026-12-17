@@ -24,7 +24,7 @@ import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
 import type { FileRef } from '../../../core/contracts/capture';
-import { type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type RecordCreationParams, type RecordVersionParams, type RecordedVersion, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, publicReport, safeFileName } from './service-support';
+import { type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type RecordCreationParams, type RecordVersionParams, type RecordedVersion, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, publicReport, workingFileName } from './service-support';
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
 
@@ -199,7 +199,7 @@ export abstract class DocumentVersions extends DocumentRendering {
     workingName?: string,
   ): Item {
     const item = this.s.items.create({ projectId: project.id, typeKey: type.key, title, fields: fields ?? {}, ...(origin ? { origin } : {}) });
-    const workingPath = `files/documents/${item.id}/${workingName ?? `${safeFileName(`${item.ref} ${title}`)}${extension}`}`;
+    const workingPath = `files/documents/${item.id}/${workingName ?? `${workingFileName(item.ref, title)}${extension}`}`;
     this.s.db.run(
       `INSERT INTO document_details (document_id, project_id, template_id, working_path, archived_at, archived_by, created_at, created_by)
        VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)`,

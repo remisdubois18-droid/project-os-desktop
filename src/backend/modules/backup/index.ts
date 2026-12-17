@@ -10,6 +10,7 @@ import { basename, join, resolve } from 'node:path';
 import type { BackupApi } from '../../../core/contracts/api';
 import type { AutomaticBackup, DirectoryCheck } from '../../../core/contracts/api/backup';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
+import { deepFolderWarning } from '../../../core/domain/deep-folder';
 import { PosError } from '../../../core/contracts/errors';
 import { logTech } from '../../app/tech-log';
 import type { SecretStore } from '../../app/secrets';
@@ -31,6 +32,7 @@ import { exportProjectDossier, verifyProjectDossier } from './project-dossier';
 import { DIAGNOSTIC_PHASE, replayDocumentsDiagnostic } from '../../workspace/shared-documents-diagnostic';
 import { DOSSIER_CHECK_PHASES, DOSSIER_PHASES, hasEncryptedExtension } from '../../../core/backup/dossier';
 import { ScheduleRunner, attachSchedule } from './schedule';
+import { beforeUpdateCopies, lastManualBefore, scheduledCopies } from './erased-copies';
 import { declareFileLost, explainBackupRefusal, filesToCheck, replaceDamagedFile } from './damaged-files';
 import { fileCheckProgress, verifyAllFiles } from '../../workspace/file-checks';
 import { documentsFolderOf } from '../../workspace/integrity';
@@ -234,7 +236,7 @@ function cleanAutoTemps(directory: string): string[] {
 /** Dossier proposé pour un espace (SAV-6b) : service de nuage reconnu et dossier du PC proposé, jamais d'exception. */
 function checkDirectory(path: string, name: string | undefined): DirectoryCheck {
   const synced = detectSyncedFolder(path);
-  return { synced, alternative: synced ? suggestLocalAlternative(path, name !== undefined ? { name } : {}) : null };
+  return { synced, alternative: synced ? suggestLocalAlternative(path, name !== undefined ? { name } : {}) : null, deepFolder: deepFolderWarning(path, process.platform) };
 }
 
 async function listAutomatic(s: WorkspaceSession, ctx: ModuleContext): Promise<AutomaticBackup[]> {
@@ -561,6 +563,17 @@ export const backupModule: BackendModule = {
       'backup.scheduleClear': () => schedule.clear(),
       'backup.scheduleRunNow': () => schedule.runNow(),
       'backup.freshness': () => schedule.freshness(),
+      // D-421 (SEC-N15) : sauvegardes qui gardent un élément effacé ; dates seules, aucune sauvegarde ouverte ni modifiée.
+      'backup.copiesBefore': async (p) => {
+        const { entry, running, now, session } = await schedule.scheduleForCopies();
+        const at = p.at ?? now.toISOString();
+        return {
+          at,
+          scheduled: entry ? scheduledCopies(entry, at, now, running, session.info.directory) : null,
+          beforeUpdate: beforeUpdateCopies(session.info.directory, at),
+          lastManual: lastManualBefore(session, at),
+        };
+      },
       'backup.filesToCheck': () => filesToCheck(ctx.requireSession().db),
       'backup.filesCheckProgress': () => fileCheckProgress(ctx.requireSession().db),
       'backup.verifyFiles': () => {

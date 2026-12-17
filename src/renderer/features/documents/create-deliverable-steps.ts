@@ -30,6 +30,7 @@ import { validateBindings } from '../../../core/documents/sources';
 import { MOTS } from './mots-modeles';
 import { findType } from '../../../core/domain/method-model';
 import { exampleModelRights, type StepCall, type StepPermission } from './example-model-steps';
+import type { Atomic } from '../../api/atomic';
 
 export interface DeliverableEnv {
   libraryKey: string;
@@ -42,6 +43,19 @@ export interface DeliverableEnv {
    * s'inscrirait au Journal).
    */
   writeRefusal?: string | null;
+  /**
+   * DATA-N10 (D-420) : lot de l'écran (`withBatch`, D-314). Fourni, les écritures (copie, association, liens, publication) forment un
+   * seul lot : un échec ou un arrêt en cours ne laisse plus une copie à moitié préparée (rien n'est écrit). Absent (essais) : appels
+   * successifs, comme avant ; une copie associée sans lien est alors reprise au geste suivant (relecture R1).
+   */
+  atomic?: Atomic<StepCall>;
+}
+
+/** Arrêt nommé décidé après une écriture du lot : le lot est annulé, la phrase est rendue telle quelle. */
+class Stop extends Error {
+  constructor(readonly outcome: DeliverableOutcome) {
+    super(outcome.ok ? '' : outcome.message);
+  }
 }
 
 export type DeliverableOutcome =
@@ -157,21 +171,33 @@ export async function createDeliverable(call: StepCall, env: DeliverableEnv): Pr
     const planned = proposeDeliverableBindings(env.libraryKey, slots, existing, env.def, docType, { redaction: prepared });
     if (planned.remaining.length > 0) return { ok: false, templateId: detail?.id ?? null, message: remainingMessage(name, planned.remaining, detail !== null), remaining: planned.remaining };
 
-    // Tout se relie : écritures.
-    if (!detail) {
-      detail = await call<TemplateDetail>('documents.addFromLibrary', { libraryKey: env.libraryKey });
-      templateId = detail.id;
-      detail = await call<TemplateDetail>('documents.associateTemplate', { templateId: detail.id, methodKey: env.def.key, typeKey: env.docTypeKey });
+    // Tout se relie : écritures, dans un seul lot quand l'écran le fournit.
+    const before = detail;
+    const writes = async (c: StepCall): Promise<DeliverableOutcome> => {
+      let written = before;
+      if (!written) {
+        written = await c<TemplateDetail>('documents.addFromLibrary', { libraryKey: env.libraryKey });
+        templateId = written.id;
+        written = await c<TemplateDetail>('documents.associateTemplate', { templateId: written.id, methodKey: env.def.key, typeKey: env.docTypeKey });
+      }
+      templateId = written.id;
+      const draft = written.versions.find((v) => v.status === 'draft');
+      if (!draft) throw new Error('Ce modèle n’a pas de version à publier.');
+      // Même règle sur la copie écrite (ses emplacements sont ceux du modèle fourni) : jamais une publication incomplète.
+      const proposal = proposeDeliverableBindings(env.libraryKey, draft.slots, draft.bindings, env.def, docType, { redaction: prepared });
+      if (proposal.remaining.length > 0) throw new Stop({ ok: false, templateId, message: remainingMessage(written.name, proposal.remaining, !env.atomic || before !== null), remaining: proposal.remaining });
+      if (proposal.bindings.length !== draft.bindings.length) await c('documents.setBindings', { versionId: draft.id, bindings: proposal.bindings as Binding[] });
+      await c('documents.publishTemplateVersion', { versionId: draft.id });
+      return { ok: true, templateId, reused: false };
+    };
+    try {
+      return env.atomic ? await env.atomic(writes) : await writes(call);
+    } catch (e) {
+      // Lot annulé : une copie créée dans le lot n'existe pas ; seule la copie d'avant le geste est encore nommée.
+      if (env.atomic) templateId = before?.id ?? null;
+      if (e instanceof Stop) return env.atomic && !e.outcome.ok ? { ...e.outcome, templateId } : e.outcome;
+      throw e;
     }
-    templateId = detail.id;
-    const draft = detail.versions.find((v) => v.status === 'draft');
-    if (!draft) throw new Error('Ce modèle n’a pas de version à publier.');
-    // Même règle sur la copie écrite (ses emplacements sont ceux du modèle fourni) : jamais une publication incomplète.
-    const proposal = proposeDeliverableBindings(env.libraryKey, draft.slots, draft.bindings, env.def, docType, { redaction: prepared });
-    if (proposal.remaining.length > 0) return { ok: false, templateId, message: remainingMessage(detail.name, proposal.remaining, true), remaining: proposal.remaining };
-    if (proposal.bindings.length !== draft.bindings.length) await call('documents.setBindings', { versionId: draft.id, bindings: proposal.bindings as Binding[] });
-    await call('documents.publishTemplateVersion', { versionId: draft.id });
-    return { ok: true, templateId, reused: false };
   } catch (e) {
     return { ok: false, templateId, message: messageOf(e), remaining: [] };
   }

@@ -8,14 +8,15 @@
  *   aucune question n'est posée, « Changer… » sur la ligne du tableau permet de choisir « Non » ;
  * - `useStatusDrop` : dépôt ou Alt + flèche vers une colonne-statut d'un autre statut. Lire les passages offerts ; refuser (non prévu,
  *   conditions non remplies : raisons du noyau, exception si la méthode la permet) ; commentaire exigé ; confirmation de limite ; puis
- *   `items.transition` avec le rang, et `board.placeCard` sans rang si le rangement brut diffère (pour un retour à « Non »). En cas
- *   d'échec, rien d'autre n'est appelé et la carte reste.
+ *   `items.transition` avec le rang, et `board.placeCard` sans rang si le rangement brut diffère (pour un retour à « Non »), dans un
+ *   seul lot (D-314, D-420) ; un rangement refusé n'annule pas le passage. En cas d'échec du passage, rien d'autre n'est appelé et
+ *   la carte reste.
  */
 import { useEffect, useState } from 'react';
 import type { BoardState, BoardStatusChoice } from '../../../../core/contracts/api/boards';
 import type { Item, TransitionOption } from '../../../../core/contracts/entities';
 import { effectivePlacements, followsStatusOf, stateOfColumn, type StatusLayout } from '../../../../core/domain/board-status';
-import { call, toApiError } from '../../../api/client';
+import { call, toApiError, withBatch } from '../../../api/client';
 import { publishStatusReached } from '../status-repeat/status-events';
 import { publishCardMoved } from './rules-events';
 import { choiceFailed, choiceSaved, notPlanned, statusFailed, statusMoved, statusNotPlaced } from './kanban-status-messages';
@@ -167,14 +168,28 @@ export function useStatusDrop(opts: {
     setError(null);
     try {
       let moved: Item;
+      let notPlaced: string | null = null;
       try {
-        moved = await call('items.transition', {
-          id: req.item.id,
-          rev: req.item.rev,
-          to: req.to,
-          ...(req.rank ? { rank: req.rank } : {}),
-          ...(text && !derogation ? { comment: text } : {}),
-          ...(text && derogation ? { derogation: { reason: text } } : {}),
+        // DATA-N10 (D-420) : passage et rangement dans un seul lot (D-314) ; un arrêt entre les deux ne laisse plus une carte au bon
+        // statut mais mal rangée. Le rangement refusé reste sans effet sur le passage (comme avant) : son appel est annulé seul
+        // (point de reprise du lot), le passage est validé.
+        moved = await withBatch(async (inBatch) => {
+          const done = await inBatch('items.transition', {
+            id: req.item.id,
+            rev: req.item.rev,
+            to: req.to,
+            ...(req.rank ? { rank: req.rank } : {}),
+            ...(text && !derogation ? { comment: text } : {}),
+            ...(text && derogation ? { derogation: { reason: text } } : {}),
+          });
+          if (req.rawColumn !== req.column.key) {
+            try {
+              await inBatch('board.placeCard', { itemId: req.item.id, viewKey: opts.viewKey, columnId: req.column.key });
+            } catch (e) {
+              notPlaced = toApiError(e).message;
+            }
+          }
+          return done;
         });
       } catch (e) {
         const err = toApiError(e);
@@ -184,14 +199,6 @@ export function useStatusDrop(opts: {
         return false;
       }
       setPending(null);
-      let notPlaced: string | null = null;
-      if (req.rawColumn !== req.column.key) {
-        try {
-          await call('board.placeCard', { itemId: req.item.id, viewKey: opts.viewKey, columnId: req.column.key });
-        } catch (e) {
-          notPlaced = toApiError(e).message;
-        }
-      }
       // Une publication de chaque, après les écritures : « statut atteint » (comme la fiche) et « carte déplacée » (T12a, comme `place`) —
       // la carte est arrivée dans la colonne de son statut même si son rangement n'a pas pu être écrit.
       publishStatusReached({ projectId: opts.projectId, itemId: moved.id, state: moved.state });
