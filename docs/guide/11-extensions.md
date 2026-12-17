@@ -92,11 +92,12 @@ Permissions possibles, telles que les écrans les présentent :
   projet (texte, listes, tableaux, liens vers des objets lisibles) ;
 - **Planification** : exécutions à intervalle, de 15 minutes à 7 jours, sans valeur par défaut (le parcours testé
   choisit 30 minutes) ;
-- **Appliquer sans confirmation** (`data.apply`) : si l’extension demande aussi l’accès au réseau, un avertissement
-  rappelle que tout ce qu’elle reçoit du réseau, y compris la réponse d’un assistant (IA), pourrait être appliqué sans
-  confirmation.
+- **Appliquer sans confirmation** (`data.apply`) : cette permission ne peut pas être demandée avec l’accès au réseau,
+  car tout ce que l’extension recevrait du réseau, y compris la réponse d’un assistant (IA), serait appliqué sans
+  confirmation. Une extension qui demande les deux est refusée à l’inspection : « L’extension ne peut pas être installée
+  tant que les points bloquants ne sont pas corrigés par son auteur. »
 
-![Avertissement avant l’accord data.apply](images/extensions-apply-01-avertissement.webp)
+![Extension refusée : appliquer sans confirmation avec l’accès au réseau](images/extensions-apply-01-refus.webp)
 
 **Texte d’un panneau.** Un panneau n’accepte aucun caractère invisible ou trompeur : caractères de contrôle (le saut de
 ligne n’est permis que dans un paragraphe ou une note, et jamais le retour chariot), marques de direction, trait d’union

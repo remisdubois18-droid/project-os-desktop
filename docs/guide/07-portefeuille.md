@@ -206,7 +206,7 @@ acceptée. Le score reste une aide, jamais une décision.
 - **Créer le projet.** Sur une demande acceptée, **Créer le projet** ouvre la création guidée d’un projet déjà remplie
   (nom, description tirée du besoin et du résultat attendu) ; le projet est créé rattaché à la demande, qui passe à « Devenue
   projet ». **Ouvrir le projet** y mène ensuite.
-<!-- capture à ajouter : rubrique « Demandes » (liste) et fiche d’une demande avec Qualification et Décision -->
+![Une demande qualifiée puis acceptée](images/demande-acceptee.webp)
 
 ## Programmes
 
@@ -219,7 +219,7 @@ L’onglet **Programmes** du Portefeuille regroupe les projets qui servent un m�
   nombre de ses projets et propose **Renommer** et **Mettre de côté** (ou **Remettre**). Un programme n’est jamais supprimé.
 - **Classement des projets.** Un tableau donne, pour chaque projet, son **Programme** (liste, « Aucun » possible) et sa
   **Direction** (texte libre qui propose les directions déjà saisies) ; le changement s’enregistre aussitôt.
-<!-- capture à ajouter : onglet « Programmes » avec les totaux, la liste des programmes et le classement des projets -->
+![Onglet « Programmes » : totaux par programme et par direction](images/portefeuille-programmes.webp)
 
 ## Arbitrages
 
@@ -238,4 +238,4 @@ nouvel arbitrage.
   sur chacun ; un clic sur le nom d’un projet ouvre son historique). **Voir les données d’entrée** montre les priorités telles
   qu’elles étaient (rang, projet, programme, direction, note de chaque critère, score) et, s’il y en a une, la simulation de
   charge jointe.
-<!-- capture à ajouter : onglet « Arbitrages » avec un arbitrage et ses données d’entrée -->
+![Onglet « Arbitrages »](images/portefeuille-arbitrage.webp)

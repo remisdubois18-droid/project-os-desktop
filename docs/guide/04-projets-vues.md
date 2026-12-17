@@ -1395,7 +1395,7 @@ jusqu’à leur remplacement. Les boutons de confirmation sont **Supprimer défi
 corbeille** (**Vider la corbeille** et **Garder la corbeille** pour le vidage) ; après coup, un message dit « « … »
 supprimé définitivement » ou « Corbeille vidée ». Dans un projet clôturé ou archivé, ces boutons sont désactivés comme
 **Restaurer**.
-<!-- capture à ajouter : rubrique « Éléments supprimés » avec les boutons Restaurer et Supprimer définitivement, et la confirmation « Supprimer définitivement ? » -->
+![Rubrique « Éléments supprimés » : Restaurer ou Supprimer définitivement](images/a4-corbeille-01-liste.webp)
 
 ## Supprimer un projet
 
