@@ -12,6 +12,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/u
 import { useToast } from '../../components/toast';
 import { EMPTY_GRANT, GrantFields, toGrant, type GrantDraft } from './CodePanel';
 import { grantText } from '../../../core/extensions/permissions';
+import { formatFingerprint } from '../../../core/extensions/signature';
 import { ACTION_LABELS, ACTION_TONES, FILE_FILTERS, KIND_LABELS, MODE_LABELS, SEVERITY_BANNERS, SEVERITY_LABELS, signatureText } from './labels';
 import { plural } from '../../components/text';
 
@@ -189,10 +190,14 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
   const [busy, setBusy] = useState(false);
   const [choices, setChoices] = useState<Record<string, GrantChoice>>({});
   const [acceptUnsigned, setAcceptUnsigned] = useState(false);
+  const [approveKey, setApproveKey] = useState(false);
+  const [approveName, setApproveName] = useState('');
   const [keep, setKeep] = useState<Set<string>>(new Set());
   useEffect(() => {
     setChoices({});
     setAcceptUnsigned(false);
+    setApproveKey(false);
+    setApproveName(inspection?.signature.publisher ?? '');
     setKeep(new Set());
   }, [inspection]);
 
@@ -223,6 +228,7 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
       const r = await call('extensions.install', {
         path: inspection.path,
         checksum: inspection.checksum,
+        ...(inspection.requiresKeyApproval && approveKey ? { approveKey: inspection.signature.fingerprint!, approveName: approveName.trim() } : {}),
         ...(inspection.execution ? { grants, acceptUnsigned, ...(inspection.grantsNeedReconfirmation ? { keepGrants: [...keep] } : {}) } : {}),
       });
       toast.success(`Extension installée : ${r.extension.name} ${inspection.manifest!.version} (${plural(r.added, 'ajout', 'ajouts')}, ${plural(r.unchanged, 'déjà présent', 'déjà présents')})`);
@@ -243,7 +249,7 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
         <>
           <Button disabled={busy} onClick={onClose}>Annuler</Button>
           {inspection ? (
-            <Button variant="primary" disabled={busy || !inspection.installable || (inspection.requiresUnsignedConsent && !acceptUnsigned) || Object.entries(choices).some(([permission, c]) => c.granted && !toGrant(permission, c.draft))} onClick={() => void install()}>
+            <Button variant="primary" disabled={busy || !inspection.installable || (inspection.requiresUnsignedConsent && !acceptUnsigned) || (inspection.requiresKeyApproval && (!approveKey || !approveName.trim())) || Object.entries(choices).some(([permission, c]) => c.granted && !toGrant(permission, c.draft))} onClick={() => void install()}>
               Installer l’extension
             </Button>
           ) : (
@@ -291,6 +297,24 @@ export function InstallDialog({ onClose, onInstalled }: { onClose: () => void; o
       <ErrorBanner error={error} />
       {busy && !inspection && <p className="muted">Inspection en cours…</p>}
       {inspection && <Report inspection={inspection} />}
+      {inspection?.installable && inspection.requiresKeyApproval && (
+        <section className="extension-consent" aria-label="Approbation de la clé de l’éditeur">
+          <p>
+            Éditeur non reconnu : cette clé n’a jamais été approuvée dans cet espace. Le nom « <bdi>{inspection.signature.publisher}</bdi> » est celui que le paquet
+            déclare ; rien ne le prouve. Demandez à l’éditeur l’empreinte de sa clé par un autre moyen (courrier, site officiel, téléphone) et comparez-la :
+          </p>
+          <p>
+            <code className="extension-fingerprint">{formatFingerprint(inspection.signature.fingerprint!)}</code>
+          </p>
+          <label className="extension-unsigned">
+            <input type="checkbox" checked={approveKey} onChange={(e) => setApproveKey(e.target.checked)} /> L’empreinte est identique à celle que l’éditeur m’a
+            communiquée : j’approuve cette clé pour cet espace (elle rejoint les éditeurs approuvés de la politique de signature).
+          </label>
+          <FormField label="Nom sous lequel approuver cette clé" htmlFor="extension-approve-name" hint="Proposé : le nom que déclare le paquet. Mettez celui de l’éditeur à qui vous avez demandé l’empreinte ; c’est lui qui s’affichera après « Éditeur vérifié ».">
+            <input id="extension-approve-name" value={approveName} maxLength={200} onChange={(e) => setApproveName(e.target.value)} />
+          </FormField>
+        </section>
+      )}
       {inspection?.installable && inspection.execution && (
         <PermissionConsent
           inspection={inspection}

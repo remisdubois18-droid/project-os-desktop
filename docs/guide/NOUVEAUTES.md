@@ -8,6 +8,17 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Extensions : une extension signée par une clé que vous n'avez jamais approuvée est présentée comme « éditeur non
+  reconnu », même si elle se dit « officielle » ; pour l'installer, comparez l'empreinte affichée à celle que l'éditeur
+  vous a donnée et cochez l'approbation. Seule une clé approuvée affiche « Éditeur vérifié ».
+- Assistant IA : avant un envoi en ligne, les numéros de sécurité sociale, plaques d'immatriculation, numéros de poste et
+  dates de naissance sont aussi remplacés par des étiquettes ; l'aperçu surligne les mots à majuscule restés en clair
+  (un nom que le logiciel ne connaît pas se voit tout de suite).
+- Remplir un champ avec l'assistant : l'aperçu prévient quand l'élément vient d'un fichier importé ou d'un outil relié,
+  car son texte peut contenir des consignes piégées.
+- La question « Où garder une copie de cet espace ? » ne s'affiche plus qu'une fois, à la création ; un rappel discret
+  prend le relais après 7 jours. Le Kanban et le planning occupent toute la largeur de l'écran, et un clic sur une carte
+  du Kanban la sélectionne pour la déplacer au clavier (Alt + flèches).
 - Documents reçus de l'extérieur mieux protégés : un document téléchargé garde sous Windows sa marque « venu d'Internet »
   (Word, Excel et PowerPoint l'ouvrent en mode protégé) ; un avis prévient avant d'ouvrir un document à macros ou qui va
   chercher un élément sur un autre ordinateur ; un fichier qui n'est pas un document connu (script, aide compilée,
@@ -40,6 +51,13 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   Charge, Historique…) sont derrière « Plus », qui se souvient de votre choix.
 - Réunion ouverte : « Avant », « Pendant », « Après » et l'ordre du jour tout en haut ; enregistrement, transcription,
   sondages et envois rangés dessous, dans un bloc que vous pouvez replier.
+- Un espace resté « ouvert » après une coupure ou un plantage se rouvre seul ; s'il semble encore ouvert sur ce poste,
+  vous pouvez le reprendre après avoir confirmé qu'aucune autre fenêtre ne l'utilise.
+- Un espace qui garde beaucoup de documents s'ouvre aussi vite qu'un espace vide : les fichiers sont contrôlés en
+  arrière-plan, et « Vérifier les fichiers » (page Sauvegarde) les relit tous à la demande.
+- Un projet supprimé peut être effacé définitivement depuis « Projets », rubrique « Supprimés », en retapant son nom.
+- Import d'un planning : deux tâches de même nom ne sont plus fusionnées ni ignorées, et l'aperçu annonce les lignes
+  ignorées.
 
 ## 0.9.0
 
