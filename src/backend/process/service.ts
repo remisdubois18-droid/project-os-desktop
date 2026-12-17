@@ -11,6 +11,8 @@ import { PassThrough } from 'node:stream';
 import type { ApiResponse } from '../../core/contracts/api';
 import { packResponse, type PackedResponse } from '../../core/contracts/bridge-pack';
 import { BackendApp } from '../app/backend-app';
+import { PathGrants, type PathGateContext } from '../app/path-grants';
+import { isPathGuarded } from '../../core/contracts/path-access';
 import { declarePackaged } from '../app/packaged';
 import type { HtmlPrinter } from '../app/print-gate';
 import { FileSecretStore } from '../app/secrets';
@@ -51,8 +53,28 @@ function processAlive(pid: number): boolean {
   }
 }
 
+/** État lu par la garde des chemins au moment d'un appel : espace ouvert, dossier des documents, destination programmée réglée. */
+function pathContext(app: BackendApp): PathGateContext {
+  const session = app.currentSession;
+  return {
+    workspaceDir: app.currentInfo()?.directory ?? null,
+    documentsDir: session ? documentsFolderOf(session.db) : null,
+    known: async (method, key) => {
+      if (method !== 'backup.scheduleSet' || key !== 'destination' || !session) return [];
+      try {
+        const destination = (await app.call('backup.scheduleGet')).settings?.destination;
+        return destination ? [destination] : [];
+      } catch {
+        return [];
+      }
+    },
+  };
+}
+
 export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): BackendService {
   let app: BackendApp | null = null;
+  // Chemins hors de l'espace choisis dans une fenêtre du système (SEC-N11, D-413) : seule garde des appels de l'écran.
+  let grants = new PathGrants();
   let settingsAck = 0;
   let lastMirror = '';
 
@@ -115,8 +137,15 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
         });
     app = built;
     // Méthodes servies par le principal : appelées ici comme les autres (lot atomique, gardes, filtres compris), puis relayées.
+    grants = new PathGrants({ freeRoots: init.packaged ? null : (init.e2eChosenRoots ?? null) });
     const host: HandlerTable = {};
-    for (const method of init.hostMethods) host[method] = (params: unknown) => peer.request('host', { method, params });
+    // Chemin rendu par une fenêtre du système (ou une confirmation) : noté comme accord avant d'être rendu à l'écran.
+    for (const method of init.hostMethods)
+      host[method] = async (params: unknown) => {
+        const result = await peer.request('host', { method, params });
+        grants.noteChoice(method, params, result);
+        return result;
+      };
     built.registerHandlers(host, { override: true });
     registerExtensionHost(built, relayedExtensionHost(peer, init.extensionStatus));
     built.settings.onChange(pushMirror);
@@ -163,7 +192,13 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
   };
 
   peer.handle<InvokeRequest, ApiResponse | PackedResponse>('invoke', async (r) => {
-    const res = await need().invoke(r.method, r.params, r.batch === undefined ? undefined : { batch: r.batch });
+    const a = need();
+    // SEC-N11 (D-413) : un chemin hors de l'espace n'est lu ou écrit pour l'écran que s'il a été choisi par la personne.
+    const judged = isPathGuarded(r.method) ? grants.check(r.method, r.params, pathContext(a)) : null;
+    const refused = judged instanceof Promise ? await judged : judged;
+    if (refused) return refused;
+    const res = await a.invoke(r.method, r.params, r.batch === undefined ? undefined : { batch: r.batch });
+    grants.settle(r.method, r.params, res.ok);
     pushMirror();
     // Grande réponse emballée en un texte : le principal la relaie sans la recopier champ par champ (bridge-pack.ts).
     return packResponse(res);

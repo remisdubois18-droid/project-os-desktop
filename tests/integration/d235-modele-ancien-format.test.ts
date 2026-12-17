@@ -26,7 +26,7 @@ import type { PosError } from '../../src/core/contracts/errors';
 import { CONVERTER_ENV, converterProcess, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import { COPY_PLACE } from '../../src/backend/modules/documents/service-support';
 import { documentCopyIo } from '../../src/backend/modules/documents/copy-io';
-import { NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
+import { LINK_REFUSAL, NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
 import { removeTreeSync } from '../../src/backend/util/files';
 import { sha256 } from '../../src/backend/util/hash';
 import { IDENTIFYING_PROPS, noteBody, p as paragraphe, writeDocx } from '../fixtures/documents/docx-builder';
@@ -468,29 +468,19 @@ describe('modèle dans un ancien format et inspection, sans lien', () => {
   /* ------------------------------------------------------------------ D. Hors racine inchangé, cas sain */
 
   describe('D. hors des racines, rien ne change ; cas sain sous une racine', () => {
-    it.skipIf(linkRefusal !== null)(`D1. lien .doc hors des racines vers un fichier sain : importé comme avant (lien suivi), note de conversion, aucune copie privée${IGNORE}`, async () => {
+    it.skipIf(linkRefusal !== null)(`D1. lien .doc hors des racines vers un fichier sain : refusé avant la conversion (VALIDATION, SEC-N11, D-413), aucune copie privée${IGNORE}`, async () => {
       const id = await published('doc');
       const vrai = withWord(join(outside, 'vrai.doc'), 'motvrai');
       const lien = join(env.root, 'x.doc');
       symlinkSync(vrai, lien);
       const [[, importTemplate], [, importVersion]] = gestures(id) as [Gesture, Gesture];
-      arm(lien);
-      const t = await importTemplate(lien);
-      expect(t.format).toBe('docx');
-      expect(t.description).toBe(`Décrit\n${CONVERTED_FROM('x.doc')}`);
-      expect(t.versions[0]!.fileName).toBe('x.docx');
-      expect(t.versions[0]!.sha256).toBe(fileSha(vrai));
-      // `withChosenSourceCopy` sans copie : la conversion reçoit le chemin choisi, aucune ouverture en création d'une copie privée.
-      expect(hook.converted).toEqual([lien]);
-      expect(privateCopies()).toEqual([]);
-      expect(hook.opens).toBe(0);
-      arm(lien);
-      const v = await importVersion(lien);
-      expect(lastVersion(v).version).toBe(2);
-      expect(lastVersion(v).note).toBe(`Relu\n${CONVERTED_FROM('x.doc')}`);
-      expect(lastVersion(v).sha256).toBe(fileSha(vrai));
-      expect(hook.converted).toEqual([lien]);
-      expect(privateCopies()).toEqual([]);
+      for (const run of [importTemplate, importVersion]) {
+        arm(lien);
+        expect(await rejected(run(lien))).toMatchObject({ code: 'VALIDATION', message: LINK_REFUSAL(lien) });
+        expect(hook.converted).toEqual([]);
+        expect(privateCopies()).toEqual([]);
+        expect(hook.opens).toBe(0);
+      }
       expect(leftovers()).toEqual([]);
     });
 
@@ -629,15 +619,12 @@ describe('modèle dans un ancien format et inspection, sans lien', () => {
       });
     }
 
-    it.skipIf(linkRefusal !== null)(`I6. lien .docx hors des racines : inspection du fichier visé, comme avant (lien suivi), aucune copie privée${IGNORE}`, async () => {
+    it.skipIf(linkRefusal !== null)(`I6. lien .docx hors des racines : inspection refusée (VALIDATION, SEC-N11, D-413), aucune copie privée${IGNORE}`, async () => {
       const vrai = writeDocx(join(outside, 'vrai.docx'), noteBody(), 'Référence {{reference}}', IDENTIFYING_PROPS);
       const lien = join(env.root, 'lien.docx');
       symlinkSync(vrai, lien);
       arm(lien);
-      const rendu = await inspect(lien);
-      expect(rendu.format).toBe('docx');
-      expect(rendu.identifying.length).toBeGreaterThan(0);
-      expect(rendu).toEqual(await inspect(vrai));
+      expect(await rejected(inspect(lien))).toMatchObject({ code: 'VALIDATION', message: LINK_REFUSAL(lien) });
       expect(privateCopies()).toEqual([]);
       expect(leftovers()).toEqual([]);
     });

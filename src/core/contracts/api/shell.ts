@@ -132,6 +132,13 @@ export const shellParams = {
   'shell.chooseSaveTarget': z
     .strictObject({ title: dialogText, defaultPath: dialogText, filters })
     .optional(),
+  /**
+   * Confirmation d'un chemin hors de l'espace qui n'a pas été choisi dans une fenêtre du système (chemin tapé, chemin gardé
+   * par un écran ; SEC-N11, D-413) : le processus principal montre le chemin complet et l'accès demandé (lire, écrire, dossier)
+   * dans une fenêtre du système, « Annuler » par défaut, une seule à la fois. Confirmé : la partie locale note le chemin
+   * comme choisi (accord de courte durée, `core/contracts/path-access.ts`). Chemin complet exigé. Rien n'est lu ni écrit ici.
+   */
+  'shell.confirmPath': z.strictObject({ path: z.string().min(1).max(4096), access: z.enum(['read', 'write', 'readDir', 'writeDir']) }),
   /** Ouvre un fichier avec l'application par défaut du système. Restreint au dossier de l'espace ouvert. */
   'shell.openPath': z.strictObject({ path: z.string().min(1).max(4096) }),
   'shell.showItemInFolder': z.strictObject({ path: z.string().min(1).max(4096) }),
@@ -229,6 +236,8 @@ export interface ShellResults {
   'shell.chooseFile': string | null;
   'shell.chooseSaveFile': string | null;
   'shell.chooseSaveTarget': SaveTarget | null;
+  /** `confirmed` faux : « Annuler », ou une confirmation était déjà ouverte. `path` : chemin complet normalisé, celui qui a été montré. */
+  'shell.confirmPath': { confirmed: boolean; path: string };
   'shell.openPath': null;
   'shell.showItemInFolder': null;
   'shell.copySecret': { clearAfterSeconds: number };

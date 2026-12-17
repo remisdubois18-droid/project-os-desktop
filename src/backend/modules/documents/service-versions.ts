@@ -374,7 +374,8 @@ export abstract class DocumentVersions extends DocumentRendering {
     else {
       fileSize(sourcePath);
       const temp = newTemp();
-      const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé');
+      // SEC-N11 (D-413) : hors des racines aussi, la source n'est jamais lue à travers un lien (refusée plus tôt par le gestionnaire).
+      const copied = copyToNewFile(sourcePath, temp, 'le document n’a pas été importé', { noFollow: true });
       if (typeof copied !== 'object') throw notRead();
       staged = { path: temp, ...copied };
     }
@@ -600,7 +601,7 @@ export abstract class DocumentVersions extends DocumentRendering {
    */
   protected stageOriginal(source: string): KeptOriginal {
     const temp = join(this.absWrite('files/documents'), `.original-${randomUUID()}${TEMP_SUFFIX}`);
-    const copied = copyToNewFile(source, temp, 'le document n’a pas été importé');
+    const copied = copyToNewFile(source, temp, 'le document n’a pas été importé', { noFollow: true });
     if (typeof copied !== 'object') throw new PosError('NOT_FOUND', 'Le fichier d’origine est introuvable ou illisible : rien n’a été importé.', { path: source });
     return { path: temp, ...copied, fileName: basename(source) };
   }

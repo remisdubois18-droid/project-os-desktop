@@ -31,7 +31,7 @@ import * as one from '../../src/backend/modules/documents/one';
 import { COPY_PLACE } from '../../src/backend/modules/documents/service-support';
 import { documentCopyIo, type ChosenSourceOptions, type ChosenSourceRefusal, type ChosenSourceUse } from '../../src/backend/modules/documents/copy-io';
 import { DocumentService } from '../../src/backend/modules/documents/service';
-import { NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
+import { LINK_REFUSAL, NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
 import { removeTreeSync } from '../../src/backend/util/files';
 import { sha256 } from '../../src/backend/util/hash';
 import { p as paragraphe, writeDocx } from '../fixtures/documents/docx-builder';
@@ -610,17 +610,18 @@ describe.each(PLATFORMS)('import d’un document sans lien — %s', (_label, fla
 
   /* ------------------------------------------------------------------ G. Hors de la racine, inchangé */
 
-  describe('G. hors de la racine, rien ne change', () => {
-    it.skipIf(linkRefusal !== null)(`un lien hors des racines vers un .docx est importé (le choix de la personne)${IGNORE}`, async () => {
+  describe('G. hors de la racine : un lien n’est plus suivi (SEC-N11, D-413, remplace le point 17 (d))', () => {
+    it.skipIf(linkRefusal !== null)(`un lien hors des racines vers un .docx est refusé (VALIDATION, message clair), rien n’est lu ni importé${IGNORE}`, async () => {
       const vrai = make(join(outside, 'vrai.docx'), 'motsuivi');
       const link = join(env.root, 'lien.docx');
       symlinkSync(vrai, link);
-      const d = await add(link);
-      expect(d.versions[0]!.sha256).toBe(fileSha(vrai));
-      expect(await found('motsuivi')).toBe(1);
+      const avant = await snapshot();
+      const e = await rejected(add(link));
+      expect(e).toMatchObject({ code: 'VALIDATION', message: LINK_REFUSAL(link) });
+      await nothingImported(avant, { path: vrai, word: 'motsuivi' });
     });
 
-    it.skipIf(linkRefusal !== null)(`un .one lié hors des racines reste refusé, avec le texte d’avant (VALIDATION)${IGNORE}`, async () => {
+    it.skipIf(linkRefusal !== null)(`un .one lié hors des racines est refusé avant le lecteur (VALIDATION, message du lien)${IGNORE}`, async () => {
       const reader = fakeReader();
       const vrai = join(outside, 'vrai.one');
       writeFileSync(vrai, 'carnet hors racine');
@@ -628,7 +629,7 @@ describe.each(PLATFORMS)('import d’un document sans lien — %s', (_label, fla
       symlinkSync(vrai, link);
       const avant = await snapshot();
       const e = await rejected(add(link));
-      expect(e).toMatchObject({ code: 'VALIDATION', message: ONE_UNREADABLE });
+      expect(e).toMatchObject({ code: 'VALIDATION', message: LINK_REFUSAL(link) });
       expect(reader).not.toHaveBeenCalled();
       await nothingImported(avant);
     });

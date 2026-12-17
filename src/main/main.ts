@@ -4,7 +4,7 @@
  */
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, safeStorage, screen, session, Tray, type MenuItemConstructorOptions } from 'electron';
 import { userInfo } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { BackendClient } from './backend-client';
 import { forkBackendProcess, type BackendProcess } from './backend-host';
 import { loadStationKey } from './station-key';
@@ -771,6 +771,8 @@ if (!app.requestSingleInstanceLock()) {
         parentPid: process.pid,
         // Aiguillage d'essai (ignoré en empaqueté, comme `PROJECT_OS_NO_KEYRING`) : module chargé dans la partie locale.
         testRequire: app.isPackaged ? null : process.env.PROJECT_OS_E2E_BACKEND_REQUIRE || null,
+        // Aiguillage d'essai (ignoré en empaqueté) : dossiers des essais de bout en bout tenus pour choisis (SEC-N11, D-413).
+        e2eChosenRoots: app.isPackaged ? null : process.env.PROJECT_OS_E2E_CHEMINS_CHOISIS?.split(delimiter).filter((r) => r !== '') || null,
       },
       Object.keys(hostHandlers),
     );
