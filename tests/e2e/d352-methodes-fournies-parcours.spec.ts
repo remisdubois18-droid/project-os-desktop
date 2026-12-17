@@ -125,7 +125,7 @@ test('Méthode simple : action, risque, partie prenante, mise en production, not
   try {
     await espace(page, 'Simple', s.workspaces);
     const p = await nouveauProjet(page, /Méthode simple/, 'Portail des demandes');
-    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.simple', '1.10.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.simple', '1.11.0']);
     expect(await onglets(page)).toEqual(expect.arrayContaining(['RAID', 'Parties prenantes', 'Mises en production']));
     const dialog = page.getByRole('dialog');
 
@@ -185,7 +185,7 @@ test('Méthode par phases : livrable, jalon de cadrage, parties prenantes, march
   try {
     await espace(page, 'Phases', s.workspaces);
     const p = await nouveauProjet(page, /Méthode par phases/, 'Téléphonie');
-    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.phases', '1.8.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.phases', '1.9.0']);
     expect(await onglets(page)).toEqual(expect.arrayContaining(['RAID', 'Parties prenantes', 'Marchés et achats', 'Recette']));
     const dialog = page.getByRole('dialog');
     const stepper = page.getByRole('list', { name: 'Étapes du projet' });

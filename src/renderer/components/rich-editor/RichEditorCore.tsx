@@ -241,6 +241,8 @@ export function RichEditorCore({ id, value, onChange, toolbarLabel, onMarksMode,
   const sent = useRef<string[]>([]);
   const [state, setState] = useState<BarState>(NO_STATE);
   const [linkDraft, setLinkDraft] = useState<LinkDraft | null>(null);
+  // D-386 (FUN-N28) : zone figée dans un cadre désactivé (voir l'effet de montage).
+  const [locked, setLocked] = useState(false);
   const openLink = (): void => {
     editor.update(() => {
       if ($getSelection() === null) $getRoot().selectEnd();
@@ -282,9 +284,21 @@ export function RichEditorCore({ id, value, onChange, toolbarLabel, onMarksMode,
       }),
     );
     bound.load(latestValue.current);
+    // D-386 (FUN-N28) : dans un cadre désactivé (fiche d'un projet clôturé, « Consultation seule ») la zone ne s'écrit pas, comme les
+    // autres champs.
     editor.setRootElement(root);
+    // Le cadre peut changer pendant que la fiche est ouverte : on suit l'attribut `disabled` des cadres qui l'entourent.
+    const follow = (): void => {
+      const frozen = !!root.closest('fieldset:disabled');
+      editor.setEditable(!frozen);
+      setLocked(frozen);
+    };
+    follow();
+    const frames = new MutationObserver(follow);
+    for (let f = root.parentElement?.closest('fieldset'); f; f = f.parentElement?.closest('fieldset')) frames.observe(f, { attributes: true, attributeFilter: ['disabled'] });
     binding.current = bound;
     return () => {
+      frames.disconnect();
       binding.current = null;
       unregister();
       bound.dispose();
@@ -324,8 +338,9 @@ export function RichEditorCore({ id, value, onChange, toolbarLabel, onMarksMode,
           aria-invalid={invalid}
           tabIndex={0}
           spellCheck
+          aria-readonly={locked || undefined}
           // Lexical gère seul le contenu de cette zone : React n'y rend aucun enfant.
-          contentEditable
+          contentEditable={!locked}
           suppressContentEditableWarning
         />
       </div>

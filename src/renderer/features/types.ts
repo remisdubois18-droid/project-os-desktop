@@ -49,6 +49,11 @@ export interface ProjectContext {
    * Aucun droit n'est décidé ici : la fenêtre et le serveur gardent leurs contrôles (`documents.generate`).
    */
   generateDocument?(p: GenerateDocumentRequest): void;
+  /**
+   * D-386 (FUN-N18) : prépare dans « Modèles de documents » la copie d'un modèle fourni (clé de bibliothèque) pour un type Document de la
+   * méthode, par le geste de « Créer un livrable… ». Présent avec `generateDocument` quand le fournisseur sait le faire. Droits gardés.
+   */
+  prepareDocumentTemplate?(def: MethodDefinition, libraryKey: string, docTypeKey: string): Promise<{ ok: true } | { ok: false; message: string }>;
 }
 
 /**
@@ -76,6 +81,8 @@ export interface GenerateDocumentRequest {
  */
 export interface DocumentGenerator {
   render(ctx: ProjectContext, request: GenerateDocumentRequest, close: () => void): ReactNode;
+  /** D-386 (FUN-N18) : copie préparée d'un modèle fourni (voir `ProjectContext.prepareDocumentTemplate`). */
+  prepareTemplate?(def: MethodDefinition, libraryKey: string, docTypeKey: string): Promise<{ ok: true } | { ok: false; message: string }>;
 }
 
 /**

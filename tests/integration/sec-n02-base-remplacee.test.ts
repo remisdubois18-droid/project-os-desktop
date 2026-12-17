@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { SqliteDb } from '../../src/backend/db/sqlite';
-import { KEY_FILE, openKeyFile, PENDING_KEY_FILE, readKeyFile, STATION_PROTECTED_FILE, StationKeyStore } from '../../src/backend/workspace/keys';
+import { KEY_COPY_FILE, KEY_FILE, openKeyFile, PENDING_KEY_FILE, readKeyFile, STATION_PROTECTED_FILE, StationKeyStore } from '../../src/backend/workspace/keys';
 import { DB_FILE, MANIFEST_FILE } from '../../src/backend/workspace/layout';
 import { removeTreeSync } from '../../src/backend/util/files';
 
@@ -107,6 +107,7 @@ describe('SEC-N02 : une base en clair ne remplace jamais celle d’un espace pro
     expect(readFileSync(join(r, 'reglages-victime', STATION_PROTECTED_FILE), 'utf8')).not.toMatch(/LÉGITIME|Espace de la victime|keyId/);
     copyFileSync(clair, join(victime, DB_FILE));
     rmSync(join(victime, KEY_FILE));
+    rmSync(join(victime, KEY_COPY_FILE), { force: true });
     const before = snapshot(victime);
     const a = app(r, 'victime');
     for (const params of [{ directory: victime }, { directory: victime, protectWithPassword: PW_TIERS }]) {
@@ -124,14 +125,25 @@ describe('SEC-N02 : une base en clair ne remplace jamais celle d’un espace pro
     expect(snapshot(victime)).toEqual(before);
   });
 
-  it('base chiffrée et fichier de clé retiré : refusée, la marche à suivre est donnée', async () => {
+  it('base chiffrée et fichier de clé retiré : rouverte par la copie de secours (F2, DATA-N15) ; les deux retirés : refusée, la marche à suivre est donnée', async () => {
     const r = mkdtempSync(join(tmpdir(), 'pos-secn02-'));
     roots.push(r);
     const { victime } = await scene(r);
+    // Fichier seul retiré : la copie de secours ouvre l'espace avec le mot de passe, et le fichier est remis.
     rmSync(join(victime, KEY_FILE));
+    const parCopie = app(r, 'victime');
+    await parCopie.call('workspace.open', { directory: victime, password: PW_VICTIME });
+    expect(existsSync(join(victime, KEY_FILE))).toBe(true);
+    expect((await parCopie.call('history.list', { limit: 20 })).map((e) => e.action)).toContain('key_file_repaired');
+    parCopie.dispose();
+    // Fichier et copie retirés, clé non gardée sur ce poste (case décochée) : refus qui dit quoi faire.
+    rmSync(join(victime, KEY_FILE));
+    rmSync(join(victime, KEY_COPY_FILE));
     const before = snapshot(victime);
     const a = app(r, 'victime');
-    await expect(a.call('workspace.open', { directory: victime, password: PW_VICTIME })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+    const refus = a.call('workspace.open', { directory: victime, password: PW_VICTIME });
+    await expect(refus).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+    await expect(refus).rejects.toThrow(/sa copie de secours sont absents.*restaurez une sauvegarde/);
     a.dispose();
     expect(existsSync(join(victime, KEY_FILE))).toBe(false);
     // Le verrou posé pendant l'essai est retiré ; aucun autre fichier n'apparaît.
@@ -154,6 +166,7 @@ describe('SEC-N02 : une base en clair ne remplace jamais celle d’un espace pro
     const manifeste = JSON.parse(readFileSync(join(victime, MANIFEST_FILE), 'utf8')) as Record<string, unknown>;
     writeFileSync(join(victime, MANIFEST_FILE), JSON.stringify({ ...manifeste, id: autreId }));
     rmSync(join(victime, KEY_FILE));
+    rmSync(join(victime, KEY_COPY_FILE), { force: true });
     const before = snapshot(victime);
     const again = app(r, 'lecteur');
     await expect(again.call('workspace.open', { directory: victime, protectWithPassword: PW_TIERS })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', details: { replacedDatabase: true } });
@@ -173,6 +186,7 @@ describe('SEC-N02 : une base en clair ne remplace jamais celle d’un espace pro
     // Base en clair, fichier de clé retiré, identifiant inconnu : refusée quand même (liste illisible).
     copyFileSync(clair, join(victime, DB_FILE));
     rmSync(join(victime, KEY_FILE));
+    rmSync(join(victime, KEY_COPY_FILE), { force: true });
     const b = app(r, 'victime');
     await expect(b.call('workspace.open', { directory: victime, protectWithPassword: PW_TIERS })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', details: { replacedDatabase: true } });
     b.dispose();
@@ -202,6 +216,7 @@ describe('SEC-N02 : une base en clair ne remplace jamais celle d’un espace pro
     octets.fill(0x41, 4096, Math.min(octets.length, 4096 * 6));
     writeFileSync(join(victime, DB_FILE), octets);
     rmSync(join(victime, KEY_FILE));
+    rmSync(join(victime, KEY_COPY_FILE), { force: true });
     const neuf = app(r, 'neuf');
     await expect(neuf.call('workspace.open', { directory: victime, protectWithPassword: PW_TIERS })).rejects.toBeDefined();
     neuf.dispose();
