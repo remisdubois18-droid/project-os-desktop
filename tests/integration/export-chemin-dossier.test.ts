@@ -160,7 +160,7 @@ describe('Léa : ordre des contrôles gardé', () => {
     const dir = join(env.workspacesDir, 'ws', 'Exports');
     mkdirSync(dir);
     const e = await refusal(exportPack(dir));
-    expect(e).toMatchObject({ code: 'VALIDATION', message: 'Le paquet de méthode exporté doit être situé(e) en dehors du dossier de l’espace ouvert.' });
+    expect(e).toMatchObject({ code: 'VALIDATION', message: 'Le paquet de méthode exporté doit se trouver en dehors du dossier de l’espace ouvert.' });
   });
 });
 
