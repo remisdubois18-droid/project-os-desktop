@@ -16,7 +16,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { ensureTestVault, launch, sandbox, shot, type Sandbox } from './app';
 import { controlerEcran } from './helpers/w3-4-controles';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 
 async function api<T = any>(page: Page, method: string, params: unknown = {}): Promise<T> {
@@ -131,7 +131,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     // ------------------------------------------------------------ 1. Paul : espace, projet, export au clavier
     await creerEspace(p, paulBox, 'Espace de Paul', 'Paul');
     await ensureTestVault(p);
-    await p.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(p);
     await p.getByRole('radio', { name: /Méthode simple/ }).check();
     await p.getByRole('button', { name: 'Continuer' }).click();
     await p.getByLabel('Nom du projet').fill('Déménagement');

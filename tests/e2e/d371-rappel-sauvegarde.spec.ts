@@ -7,6 +7,7 @@
  *    sauvegarde, et une sauvegarde chiffrée faite à la main l'éteint sans recharger ;
  * 3) D-376 : la proposition ne se montre qu'une fois, sur l'écran où elle paraît ; elle ne suit pas sur un autre écran et ne
  *    revient pas au lancement suivant (le rappel discret des 7 jours prend le relais).
+ * 4) S1 (D-431) : la proposition attend le premier projet (un espace vide n'a qu'un bouton, « Créer mon premier projet »).
  * Horloge décalée (sources seulement) : `helpers/horloge-decalee.cjs` dans la partie locale.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -39,6 +40,10 @@ async function creerEspace(page: Page, s: Sandbox, nom: string, seSouvenir = tru
   if (seSouvenir) await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
+  // S1 (D-431) : espace vide, un seul bouton ; la proposition de copie attend le premier projet.
+  await expect(page.getByRole('button', { name: 'Créer mon premier projet' })).toBeVisible();
+  await expect(proposition(page)).toHaveCount(0);
+  await api(page, 'projects.create', { name: 'Premier projet', methodKey: 'builtin.simple' });
 }
 
 /** Le dialogue « Choisir un dossier » du système rend `dir`. */

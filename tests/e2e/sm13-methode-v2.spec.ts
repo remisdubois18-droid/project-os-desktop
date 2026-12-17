@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, choisirFichier } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 type Json = Record<string, any>;
 
@@ -119,7 +119,7 @@ test('méthode v2 : ouverte et enregistrée par l’éditeur sans rien perdre, p
 
   // Projet créé sur la version ; première sortie décidée.
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode à points/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet sur le format 2');

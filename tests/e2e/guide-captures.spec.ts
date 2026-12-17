@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 test('captures du guide : Réunions de tous les projets, Aide « Pour commencer »', async () => {
   const s = sandbox();
@@ -25,7 +25,7 @@ test('captures du guide : Réunions de tous les projets, Aide « Pour commencer 
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 
   // Un projet avec deux réunions planifiées dans la semaine (période affichée par défaut : today → today+6).
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Continuer' }).click();
   await dialog.getByLabel('Nom du projet').fill('Projet de démonstration');

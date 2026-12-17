@@ -15,7 +15,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
-import { sandbox, shot, type Sandbox } from './app';
+import { sandbox, shot, type Sandbox, optionsCreation } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
@@ -102,6 +102,7 @@ test('micro simulé (fichier WAV) : capture, pause, reprise, arrêt, fichier Web
   const { app, page } = await launchWithFakeMic(s, wav);
   try {
     await page.getByLabel('Nom de l’espace').fill('Espace micro');
+    await optionsCreation(page);
     await page.getByLabel('Dossier de l’espace').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');

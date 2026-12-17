@@ -18,7 +18,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
 const SECRET = 'CONTENU-TEMOIN-HORS-DES-RACINES';
@@ -85,7 +85,7 @@ test('changement de dossier avec le dossier d’un document remplacé par un lie
       const r = await b.invoke('methods.importDefinition', { definition });
       if (!r.ok) throw new Error(r.error.message);
     }, documentsSimpleMethod());
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     await page.getByRole('radio', { name: /exemple documentaire/ }).check();
     await page.getByRole('button', { name: 'Continuer' }).click();
     await page.getByLabel('Nom du projet').fill('Refonte intranet');
@@ -214,7 +214,7 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
       const r = await b.invoke('methods.importDefinition', { definition });
       if (!r.ok) throw new Error(r.error.message);
     }, documentsSimpleMethod());
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     await page.getByRole('radio', { name: /exemple documentaire/ }).check();
     await page.getByRole('button', { name: 'Continuer' }).click();
     await page.getByLabel('Nom du projet').fill('Refonte intranet');
