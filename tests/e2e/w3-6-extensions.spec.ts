@@ -105,7 +105,7 @@ test('W3-6 extensions : installer, accorder, retirer, au clavier, 1366 × 768, a
     await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
     await expect(dialog).toBeHidden();
     const detailCode = page.getByRole('region', { name: 'Extension Lecture d’un projet (exemple)' });
-    await expect(detailCode).toContainText('Signée par « Éditeur de démonstration »');
+    await expect(detailCode).toContainText('éditeur non reconnu (nom déclaré par le paquet, non prouvé : « Éditeur de démonstration »)'); // SEC-N16, D-378
     await aucuneEntorse(page, 'extension accordée');
   }
 

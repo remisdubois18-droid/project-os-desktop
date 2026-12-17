@@ -26,7 +26,7 @@ import { workspacePaths } from '../../workspace/layout';
 import { parseGrantHosts, serializeGrantHosts, widenedOrigins } from './grant-hosts';
 import { readDecider } from './reads';
 import { verifyExtensionSignature } from './signature';
-import { type Analysis, type CheckedGrant, type ContributionRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantInput, type GrantRow, addMinutes, canonicalScope, message, storedSignature } from './service-support';
+import { type Analysis, type CheckedGrant, type ContributionRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantInput, type GrantRow, addMinutes, canonicalScope, message, storedForm, storedSignature } from './service-support';
 import { ExtensionServiceBase } from './service-base';
 
 /** Couche de l'installation et des accords du service des extensions (voir `service.ts`). */
@@ -266,11 +266,12 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         contributions: plan.contributions,
         findings: all,
         installable: !all.some((f) => f.severity === 'blocking'),
-        signature: signature.info,
+        signature: this.withApproval(signature.info),
         execution: manifest.execution ?? null,
         permissionRequests: permissionRequests.requests,
         // Consentement explicite exigé pour exécuter du code non signé (R-29) ; une extension déclarative reste inchangée.
         requiresUnsignedConsent: signature.info.status === 'unsigned' && manifest.execution !== undefined,
+        requiresKeyApproval: signature.info.status === 'valid' && this.approvalRequired() && this.approvedName(signature.info.fingerprint) === null,
         existingGrants,
         grantsNeedReconfirmation,
       };
@@ -302,8 +303,16 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       else if (hasCode) findings.push({ severity: 'warning', code: 'unsigned', message: `${info.message} Son installation exige votre consentement explicite ; elle reste isolée et n’obtient que les permissions accordées.` });
     } else {
       findings.push({ severity: 'info', code: 'signature', message: info.message });
-      if (policy.approvedPublishers.length > 0 && !policy.approvedPublishers.some((p) => p.fingerprint === info.fingerprint)) {
-        findings.push({ severity: 'blocking', code: 'publisher_not_approved', message: `L’éditeur (clé ${formatFingerprint(info.fingerprint!)}) ne figure pas parmi les éditeurs approuvés de cet espace : l’extension est refusée.` });
+      // SEC-N16, D-378 : la clé voyage avec le paquet, le nom est celui qu'il déclare. Une clé jamais approuvée n'atteste
+      // aucun éditeur connu : « éditeur non reconnu », et approbation explicite de son empreinte quand la politique l'exige.
+      if (this.approvedName(info.fingerprint, policy) === null) {
+        findings.push({
+          severity: 'warning',
+          code: 'publisher_unknown',
+          message: this.approvalRequired(policy)
+            ? `Éditeur non reconnu : cette clé (${formatFingerprint(info.fingerprint!)}) n’a jamais été approuvée dans cet espace, et le nom « ${info.publisher} » est celui que le paquet déclare, rien ne le prouve. Comparez cette empreinte à celle que l’éditeur vous a communiquée par un autre moyen (courrier, site officiel, téléphone) : l’installer approuvera cette clé pour cet espace.`
+            : `Éditeur non reconnu : cette clé (${formatFingerprint(info.fingerprint!)}) n’a jamais été approuvée dans cet espace, et le nom « ${info.publisher} » est celui que le paquet déclare, rien ne le prouve.`,
+        });
       }
     }
     // Changement d'éditeur jamais silencieux : une mise à jour doit être signée par la même clé que la version installée.
@@ -344,6 +353,33 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       });
     }
     return { requests, findings };
+  }
+
+  /**
+   * Ajoute une clé aux éditeurs approuvés de l'espace, dans la transaction de l'installation qui l'a approuvée
+   * (SEC-N16, D-378) : le reste de la politique est gardé ; l'approbation est tracée au journal avec son empreinte.
+   */
+  protected approveKeyInTx(fingerprint: string, declaredName: string, extensionName: string): void {
+    const policy = this.policy();
+    if (policy.approvedPublishers.some((a) => a.fingerprint === fingerprint)) return;
+    const name = declaredName.trim().slice(0, 200) || formatFingerprint(fingerprint).slice(0, 19);
+    const approved = [...policy.approvedPublishers, { fingerprint, name }];
+    this.s.db.run(
+      `INSERT INTO extension_policy (id, require_signature, approved_publishers, updated_at, updated_by, ceiling) VALUES (1, ?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET approved_publishers = excluded.approved_publishers, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+      policy.requireSignature ? 1 : 0, JSON.stringify(approved), this.s.now(), this.s.actor.name, policy.ceiling === null ? null : JSON.stringify(policy.ceiling),
+    );
+    this.s.record({
+      projectId: null,
+      entityKind: EXTENSION_ENTITY,
+      entityId: 'policy',
+      action: 'extensions.publisher_approved',
+      data: {
+        summary: `Clé d’éditeur approuvée à l’installation de « ${extensionName} » : « ${name} » (clé ${formatFingerprint(fingerprint)})`,
+        fingerprint,
+        name,
+      },
+    });
   }
 
   setPolicy(p: { requireSignature: boolean; approvedPublishers: { fingerprint: string; name: string }[]; ceiling?: { permission: string; scope: ExtensionScope }[] | null | undefined }): ExtensionPolicy {
@@ -396,6 +432,8 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
     path: string;
     checksum: string;
     acceptUnsigned?: boolean | undefined;
+    approveKey?: string | undefined;
+    approveName?: string | undefined;
     grants?: GrantInput[] | undefined;
     keepGrants?: string[] | undefined;
   }): Promise<{ extension: ExtensionDetail; added: number; unchanged: number }> {
@@ -418,6 +456,14 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
       // Consentement et accords contrôlés AVANT toute écriture (R-29) : rien n'est installé sans eux.
       if (inspection.requiresUnsignedConsent && p.acceptUnsigned !== true) {
         throw new PosError('VALIDATION', 'Extension non signée : son installation exige votre consentement explicite (elle sera marquée « non vérifiée »).');
+      }
+      // SEC-N16, D-378 : clé jamais approuvée — son empreinte exacte doit être approuvée par la personne, avant toute écriture.
+      const approvedKey = inspection.requiresKeyApproval ? inspection.signature.fingerprint! : null;
+      if (approvedKey !== null && p.approveKey !== approvedKey) {
+        throw new PosError(
+          'VALIDATION',
+          `Éditeur non reconnu : l’installation exige d’approuver la clé ${formatFingerprint(approvedKey)}, après l’avoir comparée à l’empreinte que l’éditeur vous a communiquée.`,
+        );
       }
       const grants: CheckedGrant[] = [];
       for (const g of p.grants ?? []) grants.push(await this.checkGrant(manifest, g));
@@ -452,7 +498,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         this.s.db.run(
           `INSERT OR IGNORE INTO extension_versions (extension_id, version, manifest, sha256, stored_path, complete, installed_at, installed_by, signature)
            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?)`,
-          manifest.id, manifest.version, JSON.stringify(manifest), inspection.checksum, storedPath, now, who, JSON.stringify(inspection.signature),
+          manifest.id, manifest.version, JSON.stringify(manifest), inspection.checksum, storedPath, now, who, JSON.stringify(storedForm(inspection.signature)),
         );
       });
 
@@ -567,6 +613,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
           now, who, manifest.id,
         );
         this.s.db.run('UPDATE extension_versions SET complete = 1 WHERE extension_id = ? AND version = ?', manifest.id, manifest.version);
+        if (approvedKey !== null) this.approveKeyInTx(approvedKey, p.approveName ?? inspection.signature.publisher ?? manifest.publisher ?? '', manifest.name);
         // Constats non bloquants montrés à la confirmation (attention et information), conservés tels quels (C-I-8).
         const shown = inspection.findings.filter((f) => f.severity !== 'blocking').map((f) => ({ severity: f.severity, code: f.code, message: f.message }));
         this.s.record({
@@ -681,7 +728,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
         installedBy: v.installed_by,
         complete: v.complete === 1,
         manifest: parseJson<ExtensionManifest>(v.manifest, null as unknown as ExtensionManifest),
-        signature: storedSignature(v.signature),
+        signature: this.withApproval(storedSignature(v.signature)),
       })),
       contributions,
       grants: await this.grants(id),

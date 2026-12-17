@@ -171,6 +171,12 @@ export interface ActiveRun {
 }
 
 /** Signature enregistrée d'une version (colonne JSON) ; versions antérieures au lot X2 : non signées. */
+/** Forme enregistrée d'une signature : sans `approvedName`, relu à chaque réponse selon la politique du moment. */
+export function storedForm(sig: ExtensionSignatureInfo): ExtensionSignatureInfo {
+  const { approvedName: _approvedName, ...rest } = sig;
+  return rest;
+}
+
 export function storedSignature(text: string | null): ExtensionSignatureInfo {
   return text ? parseJson<ExtensionSignatureInfo>(text, UNSIGNED) : UNSIGNED;
 }

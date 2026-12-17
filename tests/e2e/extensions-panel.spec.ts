@@ -65,6 +65,8 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
     await backend.call('workspace.create', { directory, name: 'Panneaux', password: 'essai-chiffrement', rememberOnStation: true });
     await backend.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); // extension de test non signée (D-350)
     const prepared = await backend.call('extensions.inspect', { path: ext });
+    // SEC-N16, D-378 : « éditeur vérifié » seulement pour une clé approuvée dans l'espace.
+    await backend.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [{ fingerprint: prepared.signature.fingerprint!, name: 'Éditeur de démonstration' }] });
     await backend.call('extensions.install', { path: ext, checksum: prepared.checksum, grants: [{ permission: 'ui.panel', scope: { kind: 'workspace' } }] });
     env.cleanup();
   }
@@ -78,7 +80,9 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
     await autoriserExtensionsNonSignees(page);
-    const i = await api<{ checksum: string }>(page, 'extensions.inspect', { path: ext });
+    const i = await api<{ checksum: string; signature: { fingerprint: string } }>(page, 'extensions.inspect', { path: ext });
+    // SEC-N16, D-378 : « éditeur vérifié » seulement pour une clé approuvée dans l'espace.
+    await api(page, 'extensions.setPolicy', { requireSignature: false, approvedPublishers: [{ fingerprint: i.signature.fingerprint, name: 'Éditeur de démonstration' }] });
     await api(page, 'extensions.install', { path: ext, checksum: i.checksum, grants });
   } else {
     await page.getByLabel('Chemin d’un espace existant').fill(directory);

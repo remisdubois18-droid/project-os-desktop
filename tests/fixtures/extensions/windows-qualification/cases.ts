@@ -283,7 +283,8 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
       assert.equal(u.extension.signature.status, 'unsigned');
       try {
         await backend.call('extensions.setPolicy', { requireSignature: true, approvedPublishers: [{ fingerprint: signed.inspection.signature.fingerprint!, name: 'Synthetic publisher' }] });
-        const other = await inspect({ sign: { key: publisherKey() } }); assert(!other.installable); assert(other.findings.some((f) => f.code === 'publisher_not_approved'));
+        const other = await inspect({ sign: { key: publisherKey() } }); assert(other.requiresKeyApproval); assert(other.findings.some((f) => f.code === 'publisher_unknown')); // SEC-N16, D-378
+        await assert.rejects(backend.call('extensions.install', { path: other.path, checksum: other.checksum, grants: [] }), { code: 'VALIDATION' });
       } finally { await backend.call('extensions.setPolicy', { requireSignature: false, approvedPublishers: [] }); }
     });
     await scenario('update_permissions', async () => {
