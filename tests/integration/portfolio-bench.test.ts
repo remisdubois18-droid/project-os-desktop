@@ -128,7 +128,7 @@ function oracleMilestone(
 
 function oracleProgress(cockpit: ReturnType<typeof computeCockpit>, def: MethodDefinition): Indicator<PortfolioProgress> {
   const workTypes = def.objectTypes.filter((t) => t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost'));
-  if (workTypes.length === 0) return oNa('Sans objet : la méthode n’a pas d’éléments à suivre (hors risques et lignes budgétaires).');
+  if (workTypes.length === 0) return oNa('Sans objet : la méthode n’a pas d’éléments qui comptent dans l’avancement.');
   const byType = cockpit.progress.map((p) => ({ typeKey: p.typeKey, label: p.label, done: p.done, counted: p.total - p.cancelled }));
   const done = byType.reduce((a, t) => a + t.done, 0);
   const counted = byType.reduce((a, t) => a + t.counted, 0);

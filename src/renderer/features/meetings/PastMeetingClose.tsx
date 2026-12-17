@@ -4,6 +4,7 @@
  * « Marquer tenue » (état « terminé » du workflow) et « Annuler » (état « annulé »), par la transition ordinaire (`items.transition`,
  * mêmes conditions et même historique que depuis la fiche, comme `MarkHeldSuggestion`). Rien n'est changé d'office : seul le clic agit.
  * Plusieurs états cibles, un commentaire exigé ou une transition refusée : le geste ouvre la fiche (« Fiche et statut »).
+ * Projet non modifiable (clos, archivé, en lecture seule) : ni signal, ni gestes (rien n'y serait faisable).
  */
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { StateCategory } from '../../../core/contracts/method';
@@ -47,6 +48,7 @@ export function PastMeetingClose({ m, ctx, writable }: { m: MeetingSummary; ctx:
   };
   const held = gesture('done', 'Marquer tenue', 'réunion tenue');
   const cancel = gesture('cancelled', 'Annuler', 'réunion annulée');
+  if (!writable) return null;
   return (
     <div className="meetings-to-close" data-testid="meeting-to-close" data-meeting-ref={item.ref}>
       <span className="meetings-to-close-badge">À clore</span>

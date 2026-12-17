@@ -1,6 +1,6 @@
 /**
  * D-398 (audit du 16/12/2026, lot D « écrans métier ») — règles pures et chargement de « Mon travail » sur une API simulée :
- * - UX-N11 : « À venir (30 jours) » (après la semaine de l'écran, jusqu'à aujourd'hui + 30) et « Toutes mes actions ouvertes » ; détail
+ * - UX-N11 : « À venir (30 jours) » (après la semaine de l'écran, jusqu'à aujourd'hui + 30) et « Tous mes éléments ouverts » ; détail
  *   du nombre du bouton « Rappels » ;
  * - UX-N12 : réunion passée encore ouverte = « À clore » ;
  * - FUN-N20 : point de l'ordre du jour qui traite une décision ouverte ;
@@ -27,6 +27,7 @@ const { LIST_TITLES } = await import('../../src/renderer/features/my-work/MyWork
 const { totalBreakdown } = await import('../../src/renderer/features/reminders/reminders-model');
 const { meetingToClose } = await import('../../src/renderer/features/meetings/PastMeetingClose');
 const { pendingDecisionOf } = await import('../../src/renderer/features/meetings/DecideInSession');
+const { fieldsToAsk, remainingReasons } = await import('../../src/renderer/features/meetings/decide-in-session');
 const { KIND_LABEL } = await import('../../src/renderer/features/search/search-messages');
 const { cardWorkCounts } = await import('../../src/renderer/features/projects/progress-counts');
 
@@ -57,7 +58,7 @@ beforeEach(() => {
   };
 });
 
-describe('UX-N11 — « À venir (30 jours) » et « Toutes mes actions ouvertes »', () => {
+describe('UX-N11 — « À venir (30 jours) » et « Tous mes éléments ouverts »', () => {
   it('à venir : après la semaine de l’écran, jusqu’à aujourd’hui + 30 ; ni terminé, ni sans date, ni en retard', async () => {
     const w = await loadMyWork(currentPerson);
     expect(UPCOMING_DAYS).toBe(30);
@@ -69,13 +70,13 @@ describe('UX-N11 — « À venir (30 jours) » et « Toutes mes actions ouvertes
     expect(rowMeta('upcoming', j7)).toBe(`Travaux · Bruno · échéance ${j7.e.date!.split('-').reverse().join('/')}`);
   });
 
-  it('toutes mes actions ouvertes : en retard, à venir, au-delà de 30 jours et sans date ; jamais terminées', async () => {
+  it('tous mes éléments ouverts : en retard, à venir, au-delà de 30 jours et sans date ; jamais terminées', async () => {
     const w = await loadMyWork(currentPerson);
     const mine = workRows(scopeWork(w, 'mine'), 'open').map((r) => r.e.id);
     expect(mine).toEqual(expect.arrayContaining(['late', 'w3', 'j7', 'j30', 'j31', 'nodate']));
     expect(mine).not.toContain('done');
     expect(mine).not.toContain('carla');
-    expect(LIST_TITLES.open!('mine')).toBe('Toutes mes actions ouvertes');
+    expect(LIST_TITLES.open!('mine')).toBe('Tous mes éléments ouverts');
     expect(LIST_TITLES.open!('all')).toBe('Tous les éléments ouverts');
     expect(LIST_TITLES.upcoming!('mine')).toBe('À venir (30 jours)');
   });
@@ -121,6 +122,16 @@ describe('FUN-N20 — point qui traite une décision ouverte', () => {
     expect(pendingDecisionOf(ctx([item('d1', 'decision', 'abandonnee', {})]), { itemId: 'd1' })).toBeNull();
     expect(pendingDecisionOf(ctx([item('a1', 'action', 'a_faire', {})]), { itemId: 'a1' })).toBeNull();
     expect(pendingDecisionOf(ctx([d]), { itemId: null })).toBeNull();
+  });
+
+  it('« Décideur » exigé par la méthode et vide : demandé dans le dialogue ; rempli : rien à demander, rien ne bloque', () => {
+    const empty = item('d1', 'decision', 'a_instruire', {});
+    expect(fieldsToAsk(simpleMethod, empty, 'prise', 'date_decision').map((f) => f.label)).toEqual(['Décideur']);
+    expect(remainingReasons(simpleMethod, empty, 'prise', { date_decision: '2027-01-14' })).toEqual(['Le champ « Décideur » doit être renseigné.']);
+    expect(remainingReasons(simpleMethod, empty, 'prise', { date_decision: '2027-01-14', decideur: 'Claire Martin' })).toEqual([]);
+    const known = item('d2', 'decision', 'a_instruire', { decideur: 'Claire Martin' });
+    expect(fieldsToAsk(simpleMethod, known, 'prise', 'date_decision')).toEqual([]);
+    expect(remainingReasons(simpleMethod, known, 'prise', { date_decision: '2027-01-14' })).toEqual([]);
   });
 });
 

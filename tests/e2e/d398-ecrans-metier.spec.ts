@@ -1,7 +1,7 @@
 /**
  * D-398 (audit du 16/12/2026, lot D « écrans métier ») sur le produit assemblé, un seul parcours :
- * - UX-N11 : une action à moi à J+7 se voit dans « Mon travail » (« À venir (30 jours) », replié par défaut) ; « Toutes mes actions
- *   ouvertes » les liste ; le panneau « Rappels » dit de quoi est fait son nombre ;
+ * - UX-N11 : une action à moi à J+7 se voit dans « Mon travail » (« À venir (30 jours) », replié par défaut) ; « Tous mes éléments
+ *   ouverts » les liste ; le panneau « Rappels » dit de quoi est fait son nombre ;
  * - UX-N12 : une réunion d'hier encore « Planifiée » est signalée « À clore » dans « Passées », avec « Marquer tenue » et « Annuler » ;
  * - FUN-N20 : depuis le point d'ordre du jour qui traite D-1, « Enregistrer la décision prise en séance » : D-1 « Prise », réunion R-1
  *   dans le registre des décisions ;
@@ -47,14 +47,14 @@ test('Mon travail « À venir », rappels détaillés, réunion « À clore », 
   const create = (typeKey: string, title: string, fields: Record<string, unknown> = {}) => api<{ id: string; ref: string }>(page, 'items.create', { projectId: projet.id, typeKey, title, fields });
   await create('action', 'Préparer la recette', { responsable: 'Léa Martin', echeance: addDays(today, 7) });
   await create('action', 'Relancer le prestataire', { responsable: 'Léa Martin', echeance: addDays(today, -3) });
-  const decision = await create('decision', 'Choisir l’hébergeur', { decideur: 'Léa Martin' });
+  const decision = await create('decision', 'Choisir l’hébergeur'); // sans décideur : la fenêtre le demande
   await create('partie_prenante', 'Direction des finances');
   const reunion = await api<{ meeting: { id: string; ref: string } }>(page, 'meetings.schedule', { projectId: projet.id, title: 'Comité de pilotage', date: yesterday });
   await api(page, 'meetings.addAgendaPoint', { meetingId: reunion.meeting.id, itemId: decision.id });
   const achats = await api<{ id: string }>(page, 'projects.create', { name: 'Achats informatiques', methodKey: 'builtin.phases' });
   await api(page, 'items.create', { projectId: achats.id, typeKey: 'marche', title: 'Maintenance des copieurs', fields: { numero: '2026-DSI-014' } });
 
-  // UX-N11 — « À venir (30 jours) », replié par défaut, puis « Toutes mes actions ouvertes ».
+  // UX-N11 — « À venir (30 jours) », replié par défaut, puis « Tous mes éléments ouverts ».
   await rubrique(page, 'Aide');
   await rubrique(page, 'Mon travail');
   const upcoming = page.getByTestId('my-work-upcoming');
@@ -63,8 +63,8 @@ test('Mon travail « À venir », rappels détaillés, réunion « À clore », 
   await upcoming.locator('summary').click();
   await expect(upcoming.getByRole('button', { name: /Préparer la recette/ })).toBeVisible();
   await shot(page, 'd398-01-a-venir');
-  await upcoming.getByRole('button', { name: /Toutes mes actions ouvertes/ }).click();
-  const list = page.getByRole('dialog', { name: 'Toutes mes actions ouvertes' });
+  await upcoming.getByRole('button', { name: /Tous mes éléments ouverts/ }).click();
+  const list = page.getByRole('dialog', { name: 'Tous mes éléments ouverts' });
   await expect(list.locator('li[data-item-ref]')).toHaveCount(2);
   await expect(list).toContainText('Relancer le prestataire');
   await expect(list).toContainText('Préparer la recette');
@@ -93,7 +93,11 @@ test('Mon travail « À venir », rappels détaillés, réunion « À clore », 
   const decide = page.getByRole('dialog', { name: 'Enregistrer la décision prise en séance' });
   await expect(decide.getByLabel('Date de décision')).toHaveValue(yesterday);
   await expect(decide).toContainText('Nouvel état : « Prise »');
-  await decide.getByRole('button', { name: 'Enregistrer la décision prise en séance' }).click();
+  const save = decide.getByRole('button', { name: 'Enregistrer la décision prise en séance' });
+  await expect(save).toBeDisabled();
+  await decide.getByLabel('Décideur (exigé par la méthode)').selectOption('Léa Martin');
+  await expect(save).toBeEnabled();
+  await save.click();
   await expect(decide).toBeHidden();
   await expect(r1.locator(`[data-decided-here="${decision.ref}"]`)).toContainText('enregistrée prise en séance');
 

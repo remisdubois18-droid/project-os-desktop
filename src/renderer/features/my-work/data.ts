@@ -122,7 +122,7 @@ export interface ProjectWork {
    * jours) ; absent = rien. Montré replié sous « À faire cette semaine ».
    */
   upcoming?: CockpitEntry[];
-  /** Tous les éléments ouverts des types qui portent une échéance, quelle que soit la date (UX-N11, liste « Toutes mes actions ouvertes »). */
+  /** Tous les éléments ouverts des types qui portent une échéance, quelle que soit la date (UX-N11, liste « Tous mes éléments ouverts »). */
   open?: CockpitEntry[];
   meetings: MeetingSummary[];
   proposals: Proposal[];

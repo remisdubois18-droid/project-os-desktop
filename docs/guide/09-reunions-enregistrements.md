@@ -144,8 +144,10 @@ Onglet **Tenue** de la réunion :
   enregistrées » s’affiche. Cochez **Point incertain** si un point reste à confirmer. Les **Notes générales** ont leur
   propre bouton.
 - **Décision prise en séance** : sous un point qui traite une décision encore à prendre, **Enregistrer la décision prise
-  en séance** ouvre une fenêtre (date préremplie avec le jour de la réunion) ; la décision passe à « Prise », la réunion
-  est notée dans le **Registre des décisions** et le brouillon du compte rendu l’écrit dans « Décisions et actions validées ».
+  en séance** ouvre une fenêtre (date préremplie avec le jour de la réunion ; **Décideur** demandé s’il est exigé et vide) ;
+  la décision passe à « Prise », la réunion est notée dans le **Registre des décisions** et le brouillon du compte rendu
+  l’écrit dans « Décisions et actions validées ». Tout est enregistré ensemble ou rien : si la méthode refuse, rien ne change.
+  Un brouillon fait avant cet enregistrement est périmé : régénérez-le avant de publier.
 - **Notes privées** : sous les notes de chaque point et sous les notes générales, une zone à part, **Notes privées
   (restent sur ce poste, jamais dans le compte rendu)**, puis **Enregistrer la note privée**. Une note privée n’entre
   jamais dans le brouillon, la version publiée, un export (compte rendu, données, fichier ou dossier du projet), le

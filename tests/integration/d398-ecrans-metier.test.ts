@@ -8,9 +8,20 @@
  * Valeurs attendues écrites à la main.
  */
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { testEnv, type TestEnv } from '../helpers/backend';
+
+/* Code de l'interface chargé à l'exécution : `tsconfig.node.json` n'a pas les types du DOM. */
+const RUNTIME = { client: '../../src/renderer/api/client', decide: '../../src/renderer/features/meetings/decide-in-session' };
+type Invoke = (method: string, params?: unknown, batch?: string) => Promise<unknown>;
+type CallFn = (method: string, params?: unknown) => Promise<never>;
+let withBatch: <T>(fn: (c: CallFn) => Promise<T>, invoke: Invoke) => Promise<T>;
+let recordDecisionInSession: (c: CallFn, a: { projectId: string; decision: unknown; meetingId: string; to: string; values: Record<string, string> }) => Promise<{ state: string; fields: Record<string, unknown> }>;
+beforeAll(async () => {
+  ({ withBatch } = (await import(RUNTIME.client)) as never);
+  ({ recordDecisionInSession } = (await import(RUNTIME.decide)) as never);
+});
 
 let env: TestEnv;
 let app: BackendApp;
@@ -56,6 +67,50 @@ describe('FUN-N20 — décision inscrite, prise en séance', () => {
     expect(validated.title).toBe('Décisions et actions validées');
     expect(validated.body).toContain(`- ${d.ref} [Décision] Choisir l’hébergeur`);
     expect(validated.body).toContain('— prise en séance (Prise)');
+  });
+
+  it('enregistrement en un seul lot : sans décideur, rien n’est écrit ; avec lui, date, décideur, état et lien ensemble', async () => {
+    const p = await app.call('projects.create', { name: 'Hébergement', methodKey: 'builtin.simple' });
+    const d = await app.call('items.create', { projectId: p.id, typeKey: 'decision', title: 'Choisir l’hébergeur' });
+    const r = await app.call('items.create', { projectId: p.id, typeKey: 'reunion', title: 'Comité de pilotage', fields: { date_reunion: '2027-01-14' } });
+    // Appel du lot de l'écran, branché sur l'API réelle (même chemin que la fenêtre).
+    const invoke = async (method: string, params?: unknown, batch?: string) => {
+      const res = await app.invoke(method, params, batch === undefined ? undefined : { batch });
+      if (!res.ok) throw new Error(res.error.message);
+      return res.data;
+    };
+    const record = (values: Record<string, string>) => withBatch((c) => recordDecisionInSession(c, { projectId: p.id, decision: d, meetingId: r.id, to: 'prise', values }), invoke);
+    await expect(record({ date_decision: '2027-01-14' })).rejects.toThrow(/Décideur/);
+    const untouched = await app.call('items.get', { id: d.id });
+    expect(untouched).toMatchObject({ rev: d.rev, state: 'a_instruire' });
+    expect(untouched.fields.date_decision ?? null).toBeNull();
+    expect(await app.call('links.list', { projectId: p.id, itemId: d.id, kind: 'decided_in' })).toEqual([]);
+
+    const done = await record({ date_decision: '2027-01-14', decideur: 'Claire Martin' });
+    expect(done).toMatchObject({ state: 'prise', fields: { date_decision: '2027-01-14', decideur: 'Claire Martin' } });
+    expect((await app.call('links.list', { projectId: p.id, itemId: d.id, kind: 'decided_in' })).map((l) => l.toId)).toEqual([r.id]);
+
+    // Décision rouverte puis reprise dans la même réunion : le lien existant n'est pas recréé.
+    const reopened = await app.call('items.transition', { id: d.id, rev: (done as unknown as { rev: number }).rev, to: 'a_instruire', comment: 'Rouverte' });
+    const again = await withBatch((c) => recordDecisionInSession(c, { projectId: p.id, decision: reopened, meetingId: r.id, to: 'prise', values: {} }), invoke);
+    expect(again.state).toBe('prise');
+    expect((await app.call('links.list', { projectId: p.id, itemId: d.id, kind: 'decided_in' })).map((l) => l.toId)).toEqual([r.id]);
+  });
+
+  it('décision prise en séance après le brouillon : le brouillon est périmé, la publication est refusée', async () => {
+    const p = await app.call('projects.create', { name: 'Hébergement', methodKey: 'builtin.simple' });
+    let d = await app.call('items.create', { projectId: p.id, typeKey: 'decision', title: 'Choisir l’hébergeur', fields: { decideur: 'Claire Martin' } });
+    const r = await app.call('items.create', { projectId: p.id, typeKey: 'reunion', title: 'Comité de pilotage', fields: { date_reunion: '2027-01-14' } });
+    await app.call('meetings.addAgendaPoint', { meetingId: r.id, itemId: d.id });
+    await app.call('meetings.generateMinutes', { meetingId: r.id });
+    d = await app.call('items.update', { id: d.id, rev: d.rev, fields: { date_decision: '2027-01-14' } });
+    d = await app.call('items.transition', { id: d.id, rev: d.rev, to: 'prise' });
+    await app.call('links.create', { projectId: p.id, fromId: d.id, toId: r.id, kind: 'decided_in' });
+    await expect(app.call('meetings.publishMinutes', { meetingId: r.id })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringMatching(/Les données de la réunion ont changé/) });
+    // Régénéré, il la reprend et se publie.
+    const draft = await app.call('meetings.generateMinutes', { meetingId: r.id });
+    expect(draft.sections.find((s) => s.kind === 'validated')!.body).toContain('— prise en séance (Prise)');
+    await expect(app.call('meetings.publishMinutes', { meetingId: r.id })).resolves.toBeTruthy();
   });
 
   it('une décision née d’une proposition acceptée n’est pas répétée', async () => {
