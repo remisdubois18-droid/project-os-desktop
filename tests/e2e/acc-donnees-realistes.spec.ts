@@ -26,7 +26,8 @@ async function mesurer(page: Page, ecran: string, releve: Record<string, Mesure>
     await page.evaluate(`document.documentElement.setAttribute('data-theme', '${theme}')`);
     await page.waitForTimeout(50);
     const nom = `${ecran} (${theme === 'light' ? 'clair' : 'sombre'})`;
-    const mesure = await mesurerAccessibilite(page);
+    // Lot G4 (ACC-R01) : nom lu qui contient le texte visible (WCAG 2.5.3), règle expérimentale d'axe activée ici.
+    const mesure = await mesurerAccessibilite(page, [], ['label-content-name-mismatch']);
     releve[nom] = mesure;
     const bloquantes = graves(mesure.violations);
     expect.soft(bloquantes, `Écran « ${nom} » : violations graves ou critiques\n${decrire(bloquantes)}`).toEqual([]);
@@ -95,6 +96,8 @@ test('espace peuplé : aucune violation axe grave ou critique, menus et fenêtre
 
   await ouvrirProjet(page, 'Refonte de l’intranet');
   await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(2);
+  // ACC-R01 (lot G4) : le bouton « Autre… » se trouve par son texte visible (commande vocale, aide à distance).
+  await expect(page.getByRole('button', { name: /^Autre…/ })).toBeVisible();
   for (const famille of await ongletsProjet(page)) {
     for (const onglet of famille.onglets) {
       await ongletProjet(page, onglet, { exact: true });

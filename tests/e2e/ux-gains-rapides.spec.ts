@@ -96,7 +96,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expectInside(day.locator('li[data-item-ref="A-1"] [data-overdue="true"]'), day);
 
   // R8 : le menu « Autre… » se ferme avec Échap et par un clic ailleurs.
-  const more = page.getByRole('button', { name: 'Créer un autre type d’élément' });
+  const more = page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' });
   await expect(more).toContainText('Autre…');
   await more.click();
   await expect(page.getByRole('menu')).toBeVisible();

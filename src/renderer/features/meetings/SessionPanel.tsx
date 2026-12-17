@@ -20,6 +20,7 @@ import { ProposalDialog } from './ProposalDialog';
 import { QuickObjectDialog } from './QuickObjectDialog';
 import { PrivateNoteField, usePrivateNotes } from './PrivateNotes';
 import type { MeetingPrivateNotes } from '../../../core/contracts/api/meetings';
+import { openReceivedFile, receivedOpenNotice } from '../../components/open-received';
 
 /** Notes privées de la réunion, lues une fois pour toute la Tenue. */
 type PrivateState = { notes: MeetingPrivateNotes | null | undefined; reload: () => void };
@@ -185,7 +186,7 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
                     </Button>
                   )}
                   {openable ? (
-                    <Button size="sm" onClick={() => void run(() => call('shell.openPath', { path: a.absolutePath }))} aria-label={`Ouvrir ${a.fileName}`}>
+                    <Button size="sm" onClick={() => void run(() => openReceivedFile(a.absolutePath), receivedOpenNotice)} aria-label={`Ouvrir ${a.fileName}`}>
                       Ouvrir
                     </Button>
                   ) : (

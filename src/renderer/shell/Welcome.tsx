@@ -91,6 +91,13 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 
   // Accueil affiché : aucun espace ouvert, le mot de passe d'une création précédente ne reste pas en mémoire (D-371).
   useEffect(() => dropCreationPassword(), []);
+  // ACC-N08 (lot G4) : à l'arrivée sur l'accueil, le curseur du clavier se pose sur le premier espace récent, sinon sur le nom
+  // de l'espace à créer ; jamais s'il est déjà ailleurs (mot de passe demandé, saisie commencée).
+  const recentLoaded = recent.data !== null && recent.data !== undefined;
+  useEffect(() => {
+    if (!recentLoaded || (document.activeElement && document.activeElement !== document.body)) return;
+    (document.querySelector<HTMLElement>('.recent-open') ?? document.getElementById('ws-name'))?.focus();
+  }, [recentLoaded]);
 
   useEffect(() => {
     // Nom du poste proposé seulement si la personne n'a encore rien saisi : arrivé après sa saisie (poste lent), il la
@@ -313,7 +320,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           </p>
           <form onSubmit={openWithPassword}>
             <FormField label="Mot de passe de l’espace" htmlFor={keyId} required>
-              <input id={keyId} type="password" autoComplete="current-password" value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
+              <input id={keyId} type="password" autoComplete="current-password" autoFocus value={openPassword} onChange={(e) => setOpenPassword(e.target.value)} required />
             </FormField>
             <RememberOnStation id="ws-key-remember" checked={openRemember} onChange={setOpenRemember} />
             <Button variant="primary" type="submit" disabled={busy || !openPassword}>

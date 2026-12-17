@@ -14,6 +14,7 @@ import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
 import { formatSize, useRunner } from './common';
+import { openReceivedFile, receivedOpenNotice } from '../../components/open-received';
 
 const CATEGORY_LABELS: Record<StateCategory, string> = { todo: 'À venir', active: 'En cours', done: 'Tenue', cancelled: 'Annulée' };
 
@@ -84,7 +85,7 @@ export function GuestAttachments({ doc }: { doc: GuestMeetingDocument }) {
                       {fetchingId === a.id ? 'Récupération…' : 'Récupérer'}
                     </Button>
                   ) : (
-                    <Button size="sm" disabled={busy} onClick={() => void run(() => call('shell.openPath', { path }))} aria-label={`Ouvrir ${a.fileName}`}>
+                    <Button size="sm" disabled={busy} onClick={() => void run(() => openReceivedFile(path), receivedOpenNotice)} aria-label={`Ouvrir ${a.fileName}`}>
                       Ouvrir
                     </Button>
                   )}
