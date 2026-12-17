@@ -2,28 +2,28 @@
 
 Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `a7e7ec32`) ; lignes des tranches STU : réponses de la coordination citées dans la cellule ; exception, ligne UC-08 : limites tirées de `DECISIONS.md` des 2026-10-18 et 2026-10-19, citées dans la cellule |
+| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) ; lignes des tranches STU : réponses de la coordination citées dans la cellule |
 |---|---|
 | Catalogue des méthodes, copie, nouvelle méthode | Vérifié sous Linux (e2e `studio.spec.ts`) |
 | Types d’objets, champs, relations — UC-07 | Vérifié sous Linux (e2e `studio.spec.ts`) |
-| Sections de formulaire, fiche projet, vues, tableau de bord — UC-08 | Vérifié sous Linux (e2e `studio-2.spec.ts`, `forms.spec.ts`, `project-form.spec.ts`, `dashboard.spec.ts`) ; **limites décidées le 2026-10-18** (D-UC08-2, D-UC08-5, D-UC08-6, D-UC08-7, D-UC08-8, D-UC08-ACC, `DECISIONS.md`, 2026-10-18 ; précisées le 2026-10-19 par Q-RO, Q-PART, Q-DES, Q-VIS, Q-COPY, Q-ACC-W, Q-RO-IA, Q-DES-W, `DECISIONS.md`, 2026-10-19) : droits par champ non prévus pour l’instant (un compte qui lit un élément en lit tous les champs ; un compte qui peut le modifier peut en modifier tous les champs, sauf les champs calculés) ; vue réservée à des rôles non prévue pour l’instant (le masquage d’une vue dont aucun type n’est lisible : conçu, non disponible ; une capacité « voir la vue » pourra s’ajouter plus tard) ; compte rendu d’une réunion : tout lecteur qui voit le compte rendu le voit en entier ; il nomme les éléments (référence, titre et faits clés — responsable, échéance, date — au moment de la préparation), y compris ceux que ce lecteur ne peut pas lire ; le titre d’un élément repris à l’ordre du jour ou visé par une proposition reste visible au lecteur de la réunion, sans ouvrir l’élément sauf s’il y est désigné (D-UC08-8) ; « Préparer le compte rendu » reste ouvert à tout rédacteur de la réunion, qui peut relire le titre et les faits clés actuels d’éléments qu’il ne lit pas ; lecture seule du lecteur partiel : conçu, non disponible sur le poste qui détient le projet, où le noyau doit l’imposer à un compte de portée partielle au sens du code (lecture limitée à un type ou à des objets, sans « Lire un projet »), sauf sur les actions où il est désigné (D-UC08-2, Q-PART) ; la copie partielle reçue sur un autre poste est déjà en lecture seule (vérifié sous Linux, e2e `copie-partielle.spec.ts`, vert sur l’application assemblée, CH-93) ; un rédacteur de réunion à portée partielle garde les écritures de sa réunion selon ses rôles, ce qui reste permis, sauf le rejet d’une proposition pour un rédacteur limité aux réunions (Q-RO) ; ce rejet, décidé par Q-RO : conçu, non disponible ; refus de l’acceptation d’une proposition : conçu, non disponible ; ce rédacteur peut faire extraire par l’assistant les actions de la transcription de sa réunion et publier ces propositions selon ses rôles, ce qui reste permis (Q-RO-IA) ; refus de l’acceptation de ces propositions et de toute autre demande à l’assistant : conçu, non disponible ; sur une action où il est désigné, un compte de portée partielle en modifie les champs et en change l’état selon ses rôles, ce qui reste permis (Q-DES-W) ; refus de la supprimer et de créer un élément : conçu, non disponible ; accès des personnes désignées : conçu, non disponible (est désignée une personne citée dans tout champ « personne » d’un élément de type action, Q-DES ; en mode « demande d’accès », elle voit dans « Mon travail » la référence et le titre de l’action avec la demande, Q-VIS ; l’action ouverte lui est copiée sur son poste en lecture seule, Q-COPY ; elle ne la modifie pas depuis une copie partielle mais depuis un poste qui détient le projet, Q-ACC-W ; en mode « lecture et modification », elle en modifie les champs et en change l’état, sans la supprimer ni créer d’élément, Q-DES-W) ; réserves : Windows non vérifié, deux postes non vérifiés, recette humaine non faite |
+| Sections de formulaire, fiche projet, vues, tableau de bord — UC-08 | Vérifié sous Linux (e2e `studio-2.spec.ts`, `forms.spec.ts`, `project-form.spec.ts`, `dashboard.spec.ts`) |
 | États et transitions, modèles de workflow, transitions limitées à certains types — UC-10 | Vérifié sous Linux (e2e `studio.spec.ts`, `workflow-models.spec.ts`, `transition-scope.spec.ts`) |
 | Formules, contrôles, dérogations — UC-11 | Vérifié sous Linux (e2e `studio.spec.ts`, `rules.spec.ts`) |
 | Simulation — UC-12 | Vérifié sous Linux (e2e `studio.spec.ts`) |
 | Publication, versions (archiver, restaurer), packs de méthode — UC-13 | Vérifié sous Linux (e2e `studio.spec.ts`, `sm11-versions.spec.ts`, `method-deprecation.spec.ts`) |
-| Packs d’éléments (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`) ; dernière relance levée selon `STATUS.md` (« relance 5 intégrée le 2026-09-30 (levée) ») ; **limites** : « aucune e2e n’installe une vraie extension qui apporte un pack (MC11-G-3) » ; « chemin absolu du fichier encore écrit dans l’historique d’un import fait par la personne (MC11-G-2, relance de G) » |
+| Packs d’éléments (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`, UC-13 dans `STATUS.md`) ; **limite** : aucun parcours automatique n’installe une vraie extension qui apporte un pack |
 | Blocs de modules Risques, Budget, Réunions | Vérifié sous Linux (e2e `studio-2.spec.ts`) ; conditions « objets liés » et sections « liste d’objets » : décrites d’après le code de l’écran, parcours non rejoué à l’écran pour ce texte |
 | Migration d’un projet vers une nouvelle version — UC-14 | Vérifié sous Linux (e2e `migration.spec.ts`) |
-| Passage d’un projet à une copie de sa méthode — UC-14 (stu-T4) | Intégré le 2026-10-25, non fini (REP-20261025-POINT-0534 : modèles de documents de l’ancienne méthode, STU-5 b ; droit « voir tout le projet » non exigé, STU-19) ; e2e `stu-migration-copie.spec.ts` sous Linux ; reprise du tableau de bord personnel (stu-T4-c) : branche STU, non intégrée |
-| Brouillon modifié ailleurs : jamais écrasé en silence, choix proposé (stu-T5a, sur un poste) | Intégré le 2026-10-25 (REP-20261025-POINT-0534) ; e2e `stu-brouillon-conflit.spec.ts` sous Linux (l’écriture « ailleurs » y est simulée : sur un poste, aucun parcours ne modifie aujourd’hui un brouillon ouvert) ; **limite** : entre deux PC, aucun choix n’est proposé et les deux PC peuvent garder des versions différentes du brouillon |
-| Garde de sortie du Studio (brouillon modifié : confirmation avant de quitter, nouveau clic sur **Méthodes** = retour à la galerie des méthodes) | `STATUS.md`, paragraphe sur l’ergonomie : « Studio branché sur la garde de sortie … non vérifié sous Windows » |
+| Passage d’un projet à une copie de sa méthode — UC-14 (stu-T4) | Intégré le 2026-10-25, non fini (REP-20261025-POINT-0534 : modèles de documents de l’ancienne méthode, STU-5 b ) ; e2e `stu-migration-copie.spec.ts` sous Linux ; reprise du tableau de bord personnel (stu-T4-c) : branche STU, non intégrée |
+| Brouillon modifié ailleurs : jamais écrasé en silence, choix proposé (stu-T5a, sur un poste) | Intégré le 2026-10-25 (REP-20261025-POINT-0534) ; e2e `stu-brouillon-conflit.spec.ts` sous Linux (l’écriture « ailleurs » y est simulée : sur un poste, aucun parcours ne modifie aujourd’hui un brouillon ouvert) |
+| Garde de sortie du Studio (brouillon modifié : confirmation avant de quitter, nouveau clic sur **Méthodes** = retour à la galerie des méthodes) | Vérifié sous Linux avec le Studio (UC-07, `studio.spec.ts`) |
 
 > **Mots.** Les écrans de « Méthodes » (l’assistant, l’essai, la publication **et l’éditeur habituel**) disent « étape » (pour une grande étape de la méthode), « statut » (pour l’état d’une carte),
 > « éléments », « nom court », « usage », « exception justifiée », « code de contrôle » et « valeur 1 », « valeur 2 » (au lieu
 > de « workflow », « objet », « clé technique », « trait », « dérogation », « empreinte » et « opérande »). Les raisons de
 > refus d’un passage rendues par le moteur partagé, les écrans des packs d’éléments, la fiche d’un élément, l’historique et les
 > décisions de jalon les disent aussi. **Ce ne sont pas encore tous les mots** : l’aide, les méthodes fournies, les écrans de
-> documents et les écrans d’administration (droits, synchronisation, connecteurs, extensions, portefeuille, import de fichiers)
+> documents et les écrans d’administration (connecteurs, extensions, portefeuille, import de fichiers)
 > gardent les leurs (« objet », « workflow »…). Ces mots sont des choix de
 > l’équipe de conception, que le propriétaire n’a pas relus et que personne n’a encore essayés à l’écran. La liste des mots
 > employés, leur statut et leurs limites sont dans [le glossaire des méthodes](../ergonomie/GLOSSAIRE_METHODES.md).
@@ -47,14 +47,13 @@ Rubrique **Méthodes** (partie **Studio**). Chaque méthode a **une carte**, ran
 
 Une carte dit l’état et la version (« Publiée · version 1.0.0 », avec « · Brouillon 1.1.0 en cours » s’il y en a un), les étapes
 (« 3 étapes : Cadrage → Réalisation → Clôture »), le nombre de points de validation (les étapes qui ont une sortie) et
-« Utilisée par 1 projet » (les projets que votre compte peut lire, corbeille exclue, toutes versions de la méthode). Les
+« Utilisée par 1 projet » (les projets de l’espace, corbeille exclue, toutes versions de la méthode). Les
 documents et les réunions attendus n’y figurent pas encore. Si le contenu d’une méthode ne peut pas être lu, sa carte le dit
 (« Le contenu de cette méthode n’a pas pu être lu. ») et garde ses boutons.
 
 ![Catalogue des méthodes (ancien écran, image à refaire)](images/studio-01-catalogue.webp)
 
-Les boutons d’une carte agissent sur la version qu’elle décrit ; chacun n’apparaît que si votre compte en a le droit (un
-bouton absent n’est jamais grisé) :
+Les boutons d’une carte agissent sur la version qu’elle décrit :
 
 - **Utiliser** ouvre la création d’un projet avec cette méthode et cette version déjà choisies (« Retour » permet d’en
   changer) ;
@@ -64,11 +63,9 @@ bouton absent n’est jamais grisé) :
   **Archiver…** (motif obligatoire) ;
 - une méthode archivée montre **Ouvrir** et **Restaurer**.
 
-Un compte en lecture seule garde **Ouvrir**, **Utiliser** et **Exporter la version…**.
-
 ### Créer une méthode : quatre chemins
 
-Le bandeau **Créer une méthode**, en haut, propose selon vos droits :
+Le bandeau **Créer une méthode**, en haut, propose :
 
 - **Adapter une méthode existante (recommandé)** : choisissez la méthode de départ dans **Partir de**, donnez un **Nom de
   la méthode**, puis **Créer le brouillon** ;
@@ -107,8 +104,7 @@ plus bas. **Créer et essayer ma méthode** crée le brouillon et ouvre directem
 
 > Chantier E1-METHODE-GUIDEE : intégré sur la branche du chantier, essais automatiques sous Linux
 > (`e-methode-questions`, `e-methode-assistant`, e2e `e-methode-assistant.spec.ts`) ; **jamais essayé par une personne** :
-> la simplicité des questions et des mots est un jugement de lecture, pas une mesure. Pas encore vérifié sous Windows. Le
-> bouton n’est offert qu’aux comptes qui ont le droit d’écrire un brouillon.
+> la simplicité des questions et des mots est un jugement de lecture, pas une mesure. Pas encore vérifié sous Windows.
 
 **Créer avec un assistant** (deuxième chemin du bandeau « Créer une méthode ») ouvre la fenêtre « Créer ma méthode », qui pose quelques questions, une page à la fois, puis crée un
 **brouillon ordinaire**. Rien n’est publié. « Retour » ne perd aucune réponse ; « Annuler » demande une confirmation si
@@ -150,11 +146,7 @@ tableau avec dates et responsable » dans le guide des projets).
 étapes et jalons, les rôles de projet, les contrôles de cohérence, les formules, le budget et la charge, les éléments de
 départ, le tableau de bord composé (sauf pour le tableau libre). Il ne pose aucune limite de cartes (réglage du projet).
 La création écrit **une seule** opération (**créer le brouillon** avec sa définition), que le Journal garde comme pour un
-brouillon fait à la main. Si deux postes créent en même temps une méthode du même nom avant de se synchroniser, le point garde
-la création arrivée la première ; celle de l'autre poste est refusée, **mais ce poste garde son brouillon, sous une autre
-identité que celle du point** : ses modifications suivantes peuvent remplacer le brouillon de l'équipe, et ses « Nouvelle
-version » sont refusées par le point. Ne créez pas la même méthode sur deux postes (la correction côté service est demandée au
-coordinateur).
+brouillon fait à la main.
 
 ## Méthodes prêtes à l’emploi
 
@@ -166,17 +158,16 @@ utilisées : **Étapes contrôlées (inspirée de PRINCE2®)**, **Scrum : itéra
 **Cycle en V**, **Services et changements (inspirée d’ITIL®)**, **Agile itératif**, **Agile à échéance fixe**, **Équipes d’équipes agiles**, **Management de projet (inspirée du
 PMBOK® Guide)** et **Hybride : jalons et itérations**. Chacune apporte actions, décisions, réunions (avec leurs propres types de réunion), documents, risques,
 budget, charge, étapes et jalons, et quelques éléments de départ proposés à la création d’un projet (voir plus bas). Aucune n’est installée
-d’office : un compte qui a le droit d’importer une méthode (par défaut l’administrateur) clique sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée) et partagé avec les autres postes en équipe. Dans le tableau « Toutes les versions », son origine est **Prête à l’emploi**.
+d’office : cliquez sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée). Dans le tableau « Toutes les versions », son origine est **Prête à l’emploi**.
 
-**Versions nouvelles « Registre des documents »** (D-264, D-265). Chacune de ces méthodes a des versions nouvelles (2.1.0 pour Étapes contrôlées, Management de projet, Scrum, Kanban, Cycle en V et Services et changements ; 1.1.0 pour Agile itératif, Agile à échéance fixe, Équipes d’équipes agiles et Hybride) : elles portent la vue « Registre des documents » à la place de la vue « Documents ». Des versions plus récentes encore (2.2.0 pour les six premières, 1.2.0 pour les quatre autres ; D-271) gardent cette vue et nomment les montants d’une dépense du budget « Montant commandé » et « Montant payé » (au lieu de « Montant engagé » et « Montant réalisé ») ; les clés des champs ne changent pas. Les versions les plus récentes (2.3.0 pour les six premières, 1.3.0 pour les quatre autres ; D-294) ajoutent un type d’élément **Réserve** (statuts Ouverte, Bloquante, Levée ; un champ de description) et le rôle « réserves » de « Recette et qualité » (Cycle en V 2.3.0 et Agile à échéance fixe 1.3.0 déclarent en plus le rôle « exigences », pour qu’une réunion puisse proposer une exigence) : après un « Validé avec réserves », la fenêtre **Suivre ces réserves ?** s’ouvre sans passer par le Studio (voir le [chapitre 5](05-phases-jalons.md)). Elles ne sont pas installées d’office non plus : l’administrateur les ajoute par **Méthodes prêtes à l’emploi…**. Les anciennes versions restent proposées, sans changement ; un projet existant garde sa version jusqu’à ce qu’une personne la change par la migration de version, qui conserve ses éléments et ses vues.
+**Versions nouvelles « Registre des documents »** (D-264, D-265). Chacune de ces méthodes a des versions nouvelles (2.1.0 pour Étapes contrôlées, Management de projet, Scrum, Kanban, Cycle en V et Services et changements ; 1.1.0 pour Agile itératif, Agile à échéance fixe, Équipes d’équipes agiles et Hybride) : elles portent la vue « Registre des documents » à la place de la vue « Documents ». Des versions plus récentes encore (2.2.0 pour les six premières, 1.2.0 pour les quatre autres ; D-271) gardent cette vue et nomment les montants d’une dépense du budget « Montant commandé » et « Montant payé » (au lieu de « Montant engagé » et « Montant réalisé ») ; les clés des champs ne changent pas. Les versions les plus récentes (2.3.0 pour les six premières, 1.3.0 pour les quatre autres ; D-294) ajoutent un type d’élément **Réserve** (statuts Ouverte, Bloquante, Levée ; un champ de description) et le rôle « réserves » de « Recette et qualité » (Cycle en V 2.3.0 et Agile à échéance fixe 1.3.0 déclarent en plus le rôle « exigences », pour qu’une réunion puisse proposer une exigence) : après un « Validé avec réserves », la fenêtre **Suivre ces réserves ?** s’ouvre sans passer par le Studio (voir le [chapitre 5](05-phases-jalons.md)). Elles ne sont pas installées d’office non plus : ajoutez-les par **Méthodes prêtes à l’emploi…**. Les anciennes versions restent proposées, sans changement ; un projet existant garde sa version jusqu’à ce qu’une personne la change par la migration de version, qui conserve ses éléments et ses vues.
 
 **Méthodes de référence dans la galerie** (SM-12). Six de ces méthodes ont d’office une carte dans « Fournies avec Project
 OS », dans cet ordre : Étapes contrôlées (inspirée de PRINCE2®), Management de projet (inspirée du PMBOK® Guide), Scrum :
 itérations courtes, Kanban : flux continu, Cycle en V, Services et changements (inspirée d’ITIL®). Aucune n’est imposée : la
 « Méthode simple » reste proposée par défaut à chaque nouveau projet. **Limites** : la carte se **voit** d’office, mais la
-méthode ne **sert** à un projet qu’après **Ajouter à l’espace** sur sa carte (même droit et même effet que dans la fenêtre :
-ajout définitif, partagé avec les autres postes ; la phrase est écrite au-dessus des cartes) ; sans ce droit, la carte se lit
-sans bouton ; « Nouveau projet » ne propose pas une méthode qui n’a pas été ajoutée ; quatre autres méthodes de référence
+méthode ne **sert** à un projet qu’après **Ajouter à l’espace** sur sa carte (même effet que dans la fenêtre :
+ajout définitif ; la phrase est écrite au-dessus des cartes) ; « Nouveau projet » ne propose pas une méthode qui n’a pas été ajoutée ; quatre autres méthodes de référence
 prévues n’existent pas encore et n’ont pas de carte ; ces six méthodes figurent aussi dans la fenêtre « Méthodes prêtes à
 l’emploi ». « Agile itératif » et « Hybride : jalons et itérations » ne s’ajoutent que par cette fenêtre.
 
@@ -194,7 +185,7 @@ Une méthode peut proposer des **éléments de départ** : documents à rédiger
 d’un projet, une **étape 3 « Éléments de départ »** les liste, cochés sauf ceux que la méthode propose décochés : décochez ceux
 dont vous n’avez pas besoin, renseignez la date d’une réunion ou une personne si on vous la demande, puis **Créer les
 éléments cochés**. Le projet est déjà créé à cette étape : **Passer cette étape** ne crée rien de plus. Un élément qui ne peut
-pas être créé (droit manquant, valeur refusée) est signalé avec sa raison, sans annuler le projet ni les autres éléments ;
+pas être créé (valeur refusée, par exemple) est signalé avec sa raison, sans annuler le projet ni les autres éléments ;
 **Réessayer les éléments en échec** le recrée. Une méthode sans éléments de départ garde un assistant en deux étapes.
 Une réunion de départ absente du projet (étape quittée sur un échec, décochée, ou projet créé avant) reste proposée dans le projet, rubrique **Réunions**,
 **Planifier une réunion**, champ **Réunion prévue par la méthode** : elle y est créée dans son étape prévue, et jamais une seconde
@@ -264,7 +255,7 @@ clé que le brouillon cite encore : un projet qui suit une ancienne version gard
 retirée a été reprise entre-temps, **Annuler le retrait** la remet quand même, sous une clé neuve, et le dit (ce qui la citait avant
 ne lui est plus rattaché). Le nom court de la méthode ne se montre que dans les réglages détaillés ; les problèmes de la méthode, eux, sont toujours listés en français en haut de l’éditeur, sans chemin technique (certains messages du noyau citent encore une clé interne ; voir « Vérifier et publier »). « Rétablir l’étape … de la version 1.0.0 » n’existe pas encore.
 
-Sans le droit d’écrire un brouillon, la frise et le panneau se lisent seulement : aucun bouton d’édition. Les neuf onglets d’avant
+Les neuf onglets d’avant
 (Général, Champs du projet, Types d’éléments, Statuts, Vues, Tableau de bord, Étapes, Modules, Simulation) sont rangés sous
 **Plus d’options**, puis **Réglages détaillés**, avec les mêmes noms et le même contenu. L’onglet « Étapes » y règle toujours
 les prérequis des jalons ; le bouton « Ouvrir les réglages de l’étape » y mène directement. Un seul mot par chose : une **étape**
@@ -424,7 +415,7 @@ Les constatations de gravité « Information » (par exemple « Tableau libre »
 
 **Essayer ma méthode** (en haut de l’éditeur d’un brouillon) ouvre un **projet d’essai** : il n’existe qu’à l’écran, rien
 n’est enregistré, aucun projet n’est créé, et fermer la fenêtre fait tout disparaître. Il travaille sur la définition
-affichée, enregistrée ou non, et ne demande que le droit de lecture. Vous y ajoutez des cartes, vous les faites passer d’un
+affichée, enregistrée ou non. Vous y ajoutez des cartes, vous les faites passer d’un
 statut à l’autre, vous voyez les passages refusés avec **la raison que donne le logiciel lui-même** (commentaire obligatoire,
 exception justifiée, condition non remplie), les compteurs (terminées, abandonnées, ouvertes, en retard, bloquées, cartes par
 colonne) et, pour un tableau libre, vous créez des colonnes et vous y placez les cartes (seul le nombre de cartes par colonne
@@ -432,7 +423,7 @@ est compté).
 
 L’essai joue **les mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes
 libres** : un essai automatique rejoue le même scénario dans l’essai et dans le vrai moteur, sur quatre méthodes. **Il ne montre
-pas** : les étapes et jalons, les modules, les liens entre éléments et les conditions sur les éléments liés (l’écran dit « n’est pas essayée ici »), les droits, les rappels, les actions automatiques à la clôture, les vues Planning et Calendrier ; son tableau est
+pas** : les étapes et jalons, les modules, les liens entre éléments et les conditions sur les éléments liés (l’écran dit « n’est pas essayée ici »), les rappels, les actions automatiques à la clôture, les vues Planning et Calendrier ; son tableau est
 simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par statut pour montrer les passages, alors que dans un vrai
 projet les colonnes sont libres et ne changent jamais le statut). Les raisons de refus d’un passage
 sont celles du moteur partagé, dans les mêmes mots que les autres textes de « Méthodes » (« élément », « statuts »). L’onglet
@@ -453,8 +444,7 @@ version, et vos projets actuels ne changent pas. Un champ **Note de version (fac
 est montrée sur la page de la version, avec le nom de la personne qui a publié et la date, et ne peut plus être modifiée. Elle affiche aussi la simulation et l’**impact sur les modèles de documents** (une correspondance cassée
 demande une confirmation explicite). Si vous n’avez pas encore essayé la méthode **telle qu’elle est maintenant**, un rappel le
 dit avec **Essayer d’abord** (il ferme cette fenêtre et ouvre l’essai) : il revient dès que vous modifiez la méthode après
-l’essai, et il ne bloque jamais la publication. Publier est réservé aux administrateurs : un compte qui n’a pas ce droit
-ne voit pas **Publier…** (le bouton est absent, pas grisé), sauf dans **Essayer ma méthode** : le bouton y reste affiché à un compte sans ce droit (Demande D-3, hors du lot SM-10, du ressort de SM-23) ; la fenêtre qu’il ouvre n’a alors aucun bouton de publication et rien n’est publié.
+l’essai, et il ne bloque jamais la publication.
 
 ### Vérifier et publier
 
@@ -496,8 +486,7 @@ diffèrent donc de ceux du Studio (Enregistrer, Quitter sans enregistrer, Annule
 **Archiver un brouillon** : un seul geste, un seul libellé : **Archiver** dans le tableau « Toutes les versions » (sous « Plus d’options » ; après une confirmation : « Archiver le
 brouillon « … » v1.0.0 ? Il quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons
 archivés ». Les versions publiées ne sont pas touchées. »), **Archiver ce brouillon…** dans l’éditeur (une fenêtre avec un
-**Motif (facultatif)**) et dans l’essai (confirmation simple, sans motif). Le geste n’est offert qu’aux comptes qui ont le droit
-d’écrire un brouillon ; une version publiée ne s’archive pas ainsi (voir plus bas).
+**Motif (facultatif)**) et dans l’essai (confirmation simple, sans motif). Une version publiée ne s’archive pas ainsi (voir plus bas).
 
 Si le brouillon a été enregistré ailleurs depuis que vous l’avez ouvert, **Enregistrer le brouillon** et **Publier…**
 n’écrasent ni ne publient rien : la fenêtre **Brouillon modifié ailleurs** propose **Garder la mienne** (vos
@@ -506,10 +495,6 @@ abandonnées), **Copier la mienne dans un nouveau brouillon** (vos modifications
 méthode ; le brouillon ouvert reprend l’autre version) ou **Décider plus tard** (vos modifications restent à l’écran ; le
 choix revient au prochain enregistrement). C’est une protection : sur un même poste, aucun parcours ne modifie
 aujourd’hui un brouillon pendant qu’il est ouvert.
-
-**Limite entre deux PC** : si deux PC modifient le même brouillon puis se synchronisent, aucun choix n’est encore
-proposé et chacun peut garder une version différente du brouillon. Ne modifiez pas le même brouillon sur deux PC ; en
-cas de doute, faites-le publier depuis un seul PC.
 
 ![Impact avant publication](images/studio2-04-impact.webp)
 
@@ -522,8 +507,7 @@ nouveaux projets, ou ceux que vous migrez.
 
 > Chantier SM-11 : essais automatiques sous Linux (`sm11-*`) ; jamais regardé par une personne ni essayé sous Windows.
 
-- **Archiver une version** : sur la page d’une version publiée, **Archiver la version 1.0.0…** (réservé aux administrateurs ;
-  absent sans ce droit) demande un **motif** obligatoire. La version n’est plus proposée pour les nouveaux projets ni comme
+- **Archiver une version** : sur la page d’une version publiée, **Archiver la version 1.0.0…** demande un **motif** obligatoire. La version n’est plus proposée pour les nouveaux projets ni comme
   cible d’un changement de version ; son contenu ne change pas, et les projets qui l’utilisent continuent. La page montre
   « Archivée le … par … : motif ». **Restaurer** la rend de nouveau proposée.
 - **Version actuelle · Brouillon** : la page d’une version rappelle la dernière version publiée et le brouillon en cours.
@@ -538,32 +522,13 @@ nouveaux projets, ou ceux que vous migrez.
 - **Une méthode dont le brouillon est archivé** garde son nom court réservé : créer une nouvelle méthode du même nom donne un
   nom court libre (par exemple `…_2`), sans erreur ; un nom court **saisi à la main** qui est celui d’un brouillon archivé est
   refusé (« Ce nom court est déjà pris par un brouillon archivé : restaurez-le depuis « Brouillons archivés », ou choisissez un
-  autre nom court ») : changez aussi le nom court, il ne suit plus le nom une fois saisi. La réserve ne vaut que sur le poste qui
-  connaît l'archive : si un autre poste crée au même moment une méthode sous ce nom court, sa création est acceptée au point ;
-  la restauration du brouillon archivé est alors **refusée** (« appartient à une autre méthode ») et l'archive reste conservée,
-  non restaurable, jusqu'à la gestion des collisions par identité (SM-18). Le poste qui crée en même temps ne reçoit pas
-  l'archivage de l'autre.
+  autre nom court ») : changez aussi le nom court, il ne suit plus le nom une fois saisi.
 - **Journal** : **Archivage** et **Restauration** (versions et brouillons) et **Brouillon archivé** sont inscrits ; les anciennes
   lignes « Dépréciation », « Remise en service » et « Brouillon supprimé » ne changent pas.
-- **Droits : un rôle qui accordait « Supprimer un brouillon de méthode » par capacité** (sans l'accorder par nature « écriture »)
-  ne donne plus l'archivage ni la restauration à l'écran : ajoutez-lui « Archiver un brouillon de méthode » et « Restaurer un
-  brouillon de méthode archivé » dans la grille des droits. Rien ne le fait automatiquement.
 - **Mise à jour à sens unique** : la première ouverture d’un espace avec cette version ajoute la table des brouillons archivés.
   Une sauvegarde automatique est faite avant. Un espace mis à jour ne se rouvre plus avec la version précédente (seul retour : la
   copie faite avant, au prix du travail fait depuis), et un fichier du projet fabriqué par un poste à jour est refusé par un
   poste plus ancien (« version plus récente de Project OS que la vôtre »).
-- **Équipe aux versions mêlées (règle R-ANCIEN)** : mettez à jour **le point d’abord, puis tous les postes**, avant de créer ou
-  copier une méthode. Un point plus ancien refuse durablement **toute création de méthode** faite par un poste à jour (vide,
-  copie, assistant, ou nouvelle version d'une méthode créée depuis la mise à jour : l'opération porte l'identité de la méthode),
-  les modifications qui suivent, les archivages, les restaurations et les publications avec note ou empreinte. Un poste plus
-  ancien ne reçoit ni ces méthodes, ni leurs publications, ni les projets créés avec elles (« Ce poste doit être mis à jour pour
-  créer ce projet »), ni les archivages ; il peut modifier un brouillon archivé ailleurs (ses modifications sont alors refusées).
-  Le fichier du projet est refusé **dans les deux sens** entre un poste à jour et un poste « avant Studio ». Un poste qui
-  modifie un brouillon que l'équipe a archivé garde ce brouillon (ses modifications sont refusées au point, l'archivage reçu
-  n'est pas appliqué chez lui) ; si l'équipe le restaure puis le publie, la publication n'est pas appliquée chez lui plutôt que
-  de figer un autre contenu. Un archivage fait pendant
-  qu’un autre poste modifie le même brouillon est refusé au point : le poste qui a archivé garde son archive, l’équipe garde le
-  brouillon modifié. Limite : cette règle est déduite de la lecture du code, non essayée sur un point réellement plus ancien.
 
 ![Version archivée (image de l’ancien écran « dépréciée », à refaire)](images/studio-04-depreciation.webp)
 
@@ -571,8 +536,7 @@ nouveaux projets, ou ceux que vous migrez.
 
 - **Méthode entière** : **Exporter la version…** (sous « Plus ▾ » d’une carte) ou **Exporter…** (page d’une version) produit un
   fichier (`.json`) ; **Importer un fichier** (bandeau « Créer une méthode ») dans un autre espace ouvre la fenêtre « Importer
-  un pack de méthode », qui montre un aperçu. Le bouton est offert à un compte qui peut lire un fichier de méthode et
-  l’importer, en partage (droit « Importer une définition de méthode ») ou sur ce poste seulement (la fenêtre le dit alors). Une méthode déjà présente n’est jamais remplacée en silence.
+  un pack de méthode », qui montre un aperçu. Une méthode déjà présente n’est jamais remplacée en silence.
 - **Le fichier porte le nom de la personne qui exporte**, avec la date et le nom du logiciel ; **Exporter sans mon nom** le laisse
   vide. Un nom écrit dans la méthode elle-même (description, textes) y reste.
 - **Avant d’importer, l’aperçu dit « Ce qui change »** par rapport à la version précédente de la même méthode, et rien n’est écrit
@@ -617,13 +581,9 @@ l’historique des migrations nomme les deux méthodes. **Annuler la migration**
 d’origine tant que rien n’a changé. Si vous aviez personnalisé le tableau de bord de la méthode d’origine et
 qu’aucun projet n’utilise encore la copie, votre disposition est reprise pour la copie (l’examen l’annonce ; vos projets de
 la méthode d’origine gardent la leur) et un bandeau invite à la revoir ; une annulation du passage ne la retire pas
-(**Revenir à la méthode** dans le tableau de bord le fait). Sur un poste en mode « poste », la disposition reprise reste sur ce
-poste. Un projet ne passe jamais à une méthode sans lien avec la sienne, ni de la copie
+(**Revenir à la méthode** dans le tableau de bord le fait). Un projet ne passe jamais à une méthode sans lien avec la sienne, ni de la copie
 vers la méthode d’origine autrement que par cette annulation. Limites : les modèles de documents de l’ancienne méthode
-ne servent plus au projet (l’écran le dit) ; une copie importée d’un autre espace n’est pas proposée ; en équipe, le
-point de synchronisation doit être mis à jour avant les postes ; seule la disposition du tableau de bord de la personne
-qui fait le passage est reprise (les autres comptes retrouvent celui de la méthode sur ce projet) ; le droit « voir tout le
-projet » n’est pas encore exigé pour changer de méthode (demande STU-19, confiée à PIL).
+ne servent plus au projet (l’écran le dit) ; une copie importée d’un autre espace n’est pas proposée.
 
 ### Estimation à trois points et type Jalon
 

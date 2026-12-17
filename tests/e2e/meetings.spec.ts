@@ -62,7 +62,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
 
   // 2. Préparation : le dossier propose l'action ouverte A-1 ; ordre du jour ordonné.
   await expect(r1.locator('[data-section="due_soon"] li[data-item-ref="A-1"]')).toContainText('Recenser les besoins');
-  await r1.getByRole('button', { name: 'Ajouter A-1 à l’ordre du jour' }).click();
+  await r1.getByRole('button', { name: 'Ajouter à l’ordre du jour : A-1' }).click();
   await expect(r1.locator('.meetings-agenda li').first()).toContainText('A-1 — Recenser les besoins');
   await expect(r1.locator('[data-section="due_soon"] li[data-item-ref="A-1"]')).toContainText('À l’ordre du jour');
   await r1.getByLabel('Nouveau point').fill('Planning de déploiement');
@@ -232,7 +232,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   const r2 = page.locator('.meetings-meeting[data-meeting-ref="R-2"]');
   await expect(r2).toContainText('réunion précédente : R-1');
   await expect(r2.locator('[data-section="previous_outputs"] li[data-item-ref="A-2"]')).toContainText('Rédiger le cahier des charges');
-  await expect(r2.getByRole('button', { name: 'Ajouter A-2 à l’ordre du jour' }).first()).toBeVisible();
+  await expect(r2.getByRole('button', { name: 'Ajouter à l’ordre du jour : A-2' }).first()).toBeVisible();
   await shot(page, 'c06-reunion-suivante');
 
   // 10. Fermer et relancer l'application : tout est conservé.
