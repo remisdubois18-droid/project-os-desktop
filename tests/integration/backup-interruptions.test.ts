@@ -43,7 +43,7 @@ const demo: BackendModule = {
 };
 
 function makeApp(r: string, installation: string, modules: BackendModule[] = BACKEND_MODULES): BackendApp {
-  const app = new BackendApp({
+  const app = new BackendApp({ rememberWithoutProtection: true,
     settingsDir: join(r, `reglages-${installation}`),
     appName: 'Project OS',
     appVersion: '0.0.0-test',
@@ -90,7 +90,7 @@ configureSqliteBinding(${JSON.stringify(resolve(`node_modules/better-sqlite3-mul
 import { BACKEND_MODULES } from './src/backend/modules/registry';
 const [mode, settingsDir, a, b, pw] = process.argv.slice(2);
 const demo = { id: 'demo', migrations: [{ id: 'demo.0001_table', description: 'x', up: (db: any) => db.exec('CREATE TABLE demo_x (id TEXT)') }] };
-const app = new BackendApp({ settingsDir, appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false,
+const app = new BackendApp({ rememberWithoutProtection: true, settingsDir, appName: 'Project OS', appVersion: '0.0.0-test', platform: process.platform, desktop: false,
   defaultWorkspacesDir: settingsDir, defaultUserName: 'Enfant', modules: mode === 'open-migrate' ? [...BACKEND_MODULES, demo] : BACKEND_MODULES });
 async function main() {
   if (mode === 'create') { await app.call('workspace.open', { password: 'essai-chiffrement', rememberOnStation: true, directory: a }); await app.call('backup.create', { destination: b, password: pw }); }

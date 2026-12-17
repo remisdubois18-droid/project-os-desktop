@@ -111,6 +111,7 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
           vault,
           printer,
           keyCipher,
+          ...(init.rememberWithoutProtection && !init.packaged ? { rememberWithoutProtection: true } : {}),
         });
     app = built;
     // Méthodes servies par le principal : appelées ici comme les autres (lot atomique, gardes, filtres compris), puis relayées.

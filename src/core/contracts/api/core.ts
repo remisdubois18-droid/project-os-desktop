@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { isIsoDate } from '../../domain/dates';
+import { workspacePasswordProblem } from '../../domain/workspace-password';
 import type {
   Actor,
   AppInfo,
@@ -36,8 +37,18 @@ import { METHOD_KEY_PATTERN, MODULE_COLUMN_PATTERN, SEMVER_PATTERN } from '../me
 import { MethodElementIdSchema } from '../method-v2';
 import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, replayIdSchema, revSchema, type ModuleApi } from './common';
 
-/** Mot de passe de l'espace (D-315) : même règle que les sauvegardes et le coffre. */
-const workspacePassword = z.string().min(8, 'Le mot de passe de l’espace fait au moins 8 caractères : il sert à rouvrir l’espace sur un autre poste, aucune récupération n’est possible sans lui.').max(1024);
+/**
+ * Nouveau mot de passe de l'espace (D-315 ; D-396, constat SEC-N08) : douze caractères au moins et pas un mot de passe
+ * courant (`workspacePasswordProblem`, même règle et mêmes phrases que l'écran). Un mot de passe déjà choisi, plus court,
+ * ouvre toujours son espace : la règle ne vaut qu'à la création et au changement.
+ */
+const workspacePassword = z
+  .string()
+  .max(1024)
+  .superRefine((value, ctx) => {
+    const problem = workspacePasswordProblem(value);
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  });
 const methodRef = z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32) });
 const shortText = (max: number) => z.string().trim().max(max);
 
@@ -276,7 +287,7 @@ export const coreParams = {
     withoutMissingDocuments: z.boolean().optional(),
     /**
      * Accord pour protéger un espace antérieur au chiffrement (SEC-N02, réponse à `WORKSPACE_NOT_PROTECTED`) : mot de passe
-     * choisi pour lui (8 caractères au moins). Sa base est alors chiffrée, une fois, et le journal le dit.
+     * choisi pour lui (12 caractères au moins, pas un mot de passe courant). Sa base est alors chiffrée, une fois, et le journal le dit.
      */
     protectWithPassword: z.string().min(1).max(1024).optional(),
   }),
@@ -288,7 +299,16 @@ export const coreParams = {
    */
   'workspace.rememberOnStation': z.strictObject({ remember: z.boolean(), password: z.string().min(1).max(1024).optional() }),
   /** Choisit ou change le mot de passe de l'espace ouvert (D-315) ; `current` exigé quand un mot de passe existe déjà. */
-  'workspace.setPassword': z.strictObject({ current: z.string().min(1).max(1024).optional(), password: workspacePassword }),
+  /**
+   * `renewKey` (D-396, constat SEC-N09) : renouvelle aussi la clé des données (la base est réécrite avec une clé neuve) ;
+   * une copie ancienne du dossier ou une ancienne sauvegarde reste ouvrable avec l'ancien mot de passe, la base actuelle non.
+   */
+  'workspace.setPassword': z.strictObject({ current: z.string().min(1).max(1024).optional(), password: workspacePassword, renewKey: z.boolean().optional() }),
+  /**
+   * Comment ce poste garderait la clé d'un espace (D-396, constat SEC-N10), sans espace ouvert : `os` (protection du
+   * système), `none` (aucune). `canRemember` faux : la case « Se souvenir sur ce poste » est refusée sur ce poste.
+   */
+  'workspace.stationProtection': noParams,
   'workspace.close': noParams,
   /**
    * Annule l'ouverture en cours pendant la sauvegarde de sécurité qui précède une mise à jour de l'espace (EC-25) :
@@ -718,6 +738,7 @@ export interface CoreResults {
   'workspace.keyStatus': { passwordSet: boolean; remembered: boolean; protection: 'os' | 'none' };
   'workspace.rememberOnStation': { passwordSet: boolean; remembered: boolean; protection: 'os' | 'none' };
   'workspace.setPassword': { passwordSet: true; remembered: boolean; protection: 'os' | 'none' };
+  'workspace.stationProtection': { protection: 'os' | 'none'; canRemember: boolean };
   'workspace.close': null;
   'workspace.cancelOpening': { cancelled: boolean };
   'workspace.forgetRecent': RecentWorkspace[];
