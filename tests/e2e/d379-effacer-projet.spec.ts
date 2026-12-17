@@ -49,6 +49,8 @@ test('projet supprimé effacé définitivement après avoir tapé son nom', asyn
   await confirm.click();
   await expect(page.getByTestId('projects-notice')).toContainText('« Essai Zorglub » a été effacé définitivement.');
   await expect(page.getByRole('button', { name: /^Supprimés/ })).toHaveCount(0);
+  // D-412 (SEC-N15) : l'encadré reste après le retour à « Actifs » (dernier projet supprimé effacé).
+  await expect(page.locator('[data-erased-copies]')).toContainText('contiennent encore ce qui a été effacé : Project OS ne les modifie pas.');
 
   // Code libre, recherche vide.
   const again = await api<{ code: string }>(page, 'projects.create', { name: 'Nouveau', code: 'ZRG', methodKey: 'builtin.simple', fields: {} });

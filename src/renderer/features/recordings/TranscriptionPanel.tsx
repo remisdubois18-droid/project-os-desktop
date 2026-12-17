@@ -19,6 +19,7 @@ import { MeetingRecordingPanel } from './MeetingRecordingPanel';
 import { MIC_TEST_BLOCKS_CAPTURE, MicrophoneTest, useMicrophoneTestActive } from './MicrophoneTest';
 import { NoticeStepView } from './NoticeStep';
 import { NoticeForm, RecordingCard } from './RecordingsPage';
+import { RetentionFirstChoice } from './RetentionFirstChoice';
 import { TranscriptImportDialog } from './TranscriptImportDialog';
 import { meetingRecordingRead } from './reads';
 import type { Access } from './TranscribeStep';
@@ -155,6 +156,8 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
         onInformed={setInformed}
         form={<NoticeForm key="draft" notice={null} draft={DEFAULT_NOTICE} onSaved={() => state.reload()} />}
       />
+      {/* D-412 (SEC-N15) : à la mise en route, une durée de conservation est proposée (12 mois), jamais imposée. */}
+      {s.notice && rights.notice && <RetentionFirstChoice />}
       <div className="transcription-source" data-step="source">
         <h4>Source du son</h4>
         <MicrophoneTest meetingId={meetingId} disabledReason={micTestBlocked} />

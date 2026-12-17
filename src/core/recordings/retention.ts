@@ -1,9 +1,13 @@
 /**
- * Conservation des enregistrements (R-31 ; mission 2, UC-30, UC-31) : deux règles séparées (audio, transcription),
- * **sans durée par défaut** ; une règle absente ne supprime rien ; aucun minimum légal n'est codé (le responsable de
- * l'espace fixe la durée selon la finalité et la justifie). Fonctions pures : l'application est toujours explicite.
+ * Conservation des enregistrements (R-31 ; mission 2, UC-30, UC-31) : deux règles séparées (audio, transcription) ;
+ * une règle absente ne supprime rien ; aucun minimum légal n'est codé (le responsable de l'espace fixe la durée selon
+ * la finalité et la justifie). Fonctions pures : l'application est toujours explicite.
+ *
+ * D-412 (SEC-N15, choix du propriétaire du 17/12/2026 : « laisser le choix à l'utilisateur mais par défaut proposer
+ * 12 mois ») : à la mise en route des enregistrements, une durée de **12 mois** est **proposée** (présélectionnée,
+ * modifiable, « sans limite » compris) ; rien n'est réglé ni effacé tant que la personne ne l'a pas validée.
  */
-import type { RetentionKind } from '../contracts/api/recordings';
+import type { RetentionDue, RetentionKind, RetentionRule } from '../contracts/api/recordings';
 
 export const RETENTION_LABELS: Record<RetentionKind, string> = {
   audio: 'Audio des enregistrements',
@@ -11,6 +15,49 @@ export const RETENTION_LABELS: Record<RetentionKind, string> = {
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Durée proposée à la mise en route (D-412) : 12 mois, comptés 365 jours (la règle se compte en jours). */
+export const RETENTION_DEFAULT_DAYS = 365;
+export const RETENTION_DEFAULT_LABEL = '12 mois';
+/** Justification proposée avec la durée par défaut, modifiable (la justification reste obligatoire). */
+export const RETENTION_DEFAULT_JUSTIFICATION = 'Durée proposée par Project OS (12 mois), acceptée à la mise en route des enregistrements.';
+
+/**
+ * Mise en route à proposer (D-412) : aucune des deux règles n'a encore été choisie (ni durée, ni « sans limite »). Dès
+ * qu'une règle a été enregistrée une fois, le choix de la personne est gardé tel quel.
+ */
+export function retentionChoicePending(retention: Record<RetentionKind, Pick<RetentionRule, 'setAt'>>): boolean {
+  return retention.audio.setAt === null && retention.transcript.setAt === null;
+}
+
+/**
+ * Échéance d'un élément (D-412) : instant à partir duquel la règle le supprime (créé + durée) ; `null` sans durée. Un élément
+ * est supprimé par la première application de la règle **après** cet instant (à l'ouverture de l'espace si l'application
+ * automatique est activée, sinon quand la règle est appliquée à la main).
+ */
+export function retentionDueAt(createdAt: string, days: number | null): string | null {
+  if (days === null) return null;
+  const t = Date.parse(createdAt);
+  return Number.isNaN(t) ? null : new Date(t + days * DAY_MS).toISOString();
+}
+
+/** Jour d'une date ISO, en français (JJ/MM/AAAA, heure locale du poste). */
+export function dayFr(iso: string): string {
+  return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+
+/** Phrase de l'échéance d'un son ou d'une transcription (D-412), sans majuscule initiale : « effacement prévu le … ». */
+export function retentionDueSentence(due: RetentionDue, now: Date): string {
+  const day = dayFr(due.dueAt);
+  const past = Date.parse(due.dueAt) <= now.getTime();
+  if (due.automatic) {
+    return past
+      ? `durée de conservation dépassée depuis le ${day} : effacement à la prochaine ouverture de l’espace.`
+      : `effacement prévu le ${day} (conservation de ${due.days} jours), à la première ouverture de l’espace après cette date.`;
+  }
+  const manual = 'effacement quand la règle sera appliquée (rubrique « Enregistrements » ; l’effacement automatique n’est pas activé).';
+  return past ? `durée de conservation dépassée depuis le ${day} : ${manual}` : `durée de conservation atteinte le ${day} (${due.days} jours) : ${manual}`;
+}
 
 /** Date limite : un élément créé strictement avant elle serait supprimé ; `null` sans règle (rien n'est supprimé). */
 export function retentionCutoff(days: number | null, now: Date): Date | null {
@@ -33,9 +80,9 @@ export function retentionRuleProblems(days: number | null, justification: string
 
 /** Rappels affichés dans l'écran des réglages (information ; aucune règle juridique). */
 export const RECORDING_NOTES = [
-  'Aucune durée de conservation n’est réglée par défaut : sans règle, rien n’est supprimé. Project OS n’applique aucun « minimum légal » : la durée se fixe selon la finalité, par le responsable de l’espace.',
+  'À la mise en route des enregistrements, une durée de conservation de 12 mois est proposée ; elle se change (une autre durée, ou sans limite) et rien n’est réglé ni supprimé tant qu’elle n’est pas validée. Sans règle, rien n’est supprimé. Project OS n’applique aucun « minimum légal » : la durée se fixe selon la finalité, par le responsable de l’espace.',
   'Appliquer une règle de conservation supprime les éléments de l’espace ; une sauvegarde déjà faite n’est pas modifiée. Le texte d’une transcription est effacé de la base (effacement sécurisé) ; un fichier audio est supprimé par le système de fichiers, sans écrasement de ses octets sur le disque.',
-  'L’application automatique d’une règle n’est jamais activée par défaut : le responsable l’active après avoir vu l’aperçu ; elle s’applique ensuite à chaque ouverture de l’espace, tracée dans l’historique. Modifier la règle la désactive.',
+  'L’application automatique d’une règle n’est jamais activée sans votre accord : à la mise en route, elle est proposée avec la durée et s’active à sa validation si rien ne dépasse déjà la durée ; sinon le responsable l’active après avoir vu l’aperçu. Elle s’applique ensuite à chaque ouverture de l’espace, tracée dans l’historique. Modifier la règle la désactive.',
   'Tant que l’accord d’enregistrement d’une réunion est retiré (ou refusé), aucun envoi de son audio ni de sa transcription n’est possible, même avec un accord d’envoi.',
   'L’application aide au paramétrage, sans prétendre garantir seule la conformité ; l’accord de l’utilisateur ne remplace pas les obligations envers les personnes enregistrées.',
   'Les accords d’enregistrement, la notice, les originaux audio, les transcriptions et leurs règles de conservation restent propres à ce poste, même en mode équipe. Ils ne sont pas synchronisés automatiquement. Le partage avec l’équipe exige une publication explicite, avec ses propres accords et règles de conservation ; les clés des moteurs restent dans le coffre de chaque poste.',

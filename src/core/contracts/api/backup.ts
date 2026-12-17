@@ -193,6 +193,13 @@ export const backupParams = {
   /** Fraîcheur de la dernière sauvegarde réussie, programmée ou chiffrée faite à la main (bandeau « sauvegarde ancienne », D-251). */
   'backup.freshness': noParams,
   /**
+   * Sauvegardes qui gardent encore un élément effacé définitivement (D-412, SEC-N15) : **lecture seule**, aucune sauvegarde
+   * ouverte ni modifiée. `at` : instant de l'effacement (absent : maintenant). Rend les sauvegardes programmées de ce poste
+   * faites avant, la date où leur rotation les aura remplacées, les sauvegardes de sécurité d'avant mise à jour et la
+   * dernière sauvegarde faite à la main avant.
+   */
+  'backup.copiesBefore': z.strictObject({ at: z.string().datetime().optional() }),
+  /**
    * Réponse de la personne au rappel sans programmation (D-371), gardée sur ce poste : `later` — « Plus tard » à la
    * proposition de création ; `snooze` — « Me le rappeler dans 30 jours » au bandeau. Rend la fraîcheur recalculée.
    */
@@ -534,6 +541,31 @@ export interface ScheduleView {
   localAlternative: string | null;
 }
 
+/** Sauvegardes qui contiennent encore un élément effacé à l'instant `at` (D-412, SEC-N15). */
+export interface BackupCopiesBefore {
+  at: string;
+  /** Sauvegarde programmée de cet espace sur ce poste ; `null` : aucune. */
+  scheduled: {
+    /** Garder les N dernières ; `null` : tout garder (jamais remplacées). */
+    keep: number | null;
+    rhythm: 'daily' | 'weekly';
+    /** La programmation tourne sur ce poste (état « prête ») ; sinon rien n'est remplacé tant qu'elle est arrêtée. */
+    running: boolean;
+    /** Sauvegardes programmées faites avant `at`, encore présentes dans le dossier. */
+    before: number;
+    oldest: string | null;
+    newest: string | null;
+    /** Date où la rotation les aura toutes remplacées si chaque passage réussit ; `null` : pas de date à donner. */
+    replacedBy: string | null;
+    /** Elles sont sorties de la rotation (gelées, liste pleine) : jamais effacées par elle. */
+    outsideRotation: boolean;
+  } | null;
+  /** Sauvegardes de sécurité faites avant une mise à jour de l'espace, avant `at` (sous-dossier de l'espace) : jamais remplacées. */
+  beforeUpdate: { count: number; oldest: string | null; newest: string | null };
+  /** Dernière sauvegarde faite à la main (journal de l'espace) avant `at`, ou `null`. */
+  lastManual: string | null;
+}
+
 export interface BackupFreshness {
   /** Une sauvegarde programmée est réglée pour cet espace sur ce poste. */
   configured: boolean;
@@ -650,6 +682,7 @@ export interface BackupResults {
   'backup.scheduleClear': ScheduleView;
   'backup.scheduleRunNow': ScheduleView;
   'backup.freshness': BackupFreshness;
+  'backup.copiesBefore': BackupCopiesBefore;
   'backup.reminderAnswer': BackupFreshness;
   'backup.filesToCheck': FileToCheck[];
   'backup.filesCheckProgress': { pending: number; total: number; generation: number };

@@ -35,6 +35,7 @@ import {
 } from './trash-model';
 import './trash.css';
 import './trash-purge.css';
+import { ErasedCopiesNotice } from '../../components/erased-copies';
 
 type RightOf = boolean | ((projectId: string) => boolean);
 
@@ -246,6 +247,8 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
   const toast = useToast();
   const [ownBusy, setOwnBusy] = useState<string | null>(null);
   const [ownError, setOwnError] = useState<ApiError | null>(null);
+  // D-412 (SEC-N15) : instant du dernier effacement définitif, pour dire quelles sauvegardes en gardent une copie.
+  const [erasedAt, setErasedAt] = useState<string | null>(null);
   const busyId = restoringId ?? ownBusy;
   /** Geste de la corbeille (restauration d'un point ou d'un sondage, suppression définitive) : occupé, erreur dite, liste relue. */
   const act = async (key: string, fn: () => Promise<unknown>, done: string) => {
@@ -265,12 +268,12 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
     void act(entry.id, () => call('trash.restore', { kind: entry.kind as 'report' | 'survey', id: entry.id }), `« ${entry.title} » restauré`);
   const onPurge = async (target: TrashTarget, label: string, project: Project) => {
     const ok = await askConfirm({ title: 'Supprimer définitivement ?', message: purgeConfirmMessage(label), confirmLabel: 'Supprimer définitivement', cancelLabel: 'Garder dans la corbeille' });
-    if (ok) await act(target.id, () => call('trash.purge', { projectId: project.id, targets: [target] }), `« ${label} » supprimé définitivement`);
+    if (ok) await act(target.id, async () => (await call('trash.purge', { projectId: project.id, targets: [target] }), setErasedAt(new Date().toISOString())), `« ${label} » supprimé définitivement`);
   };
   const onEmpty = async (group: TrashGroup) => {
     const n = groupCount(group);
     const ok = await askConfirm({ title: 'Vider la corbeille ?', message: emptyConfirmMessage(n, group.project.name), confirmLabel: 'Vider la corbeille', cancelLabel: 'Garder la corbeille' });
-    if (ok) await act(`empty:${group.project.id}`, () => call('trash.purge', { projectId: group.project.id, targets: groupTargets(group) }), 'Corbeille vidée');
+    if (ok) await act(`empty:${group.project.id}`, async () => (await call('trash.purge', { projectId: group.project.id, targets: groupTargets(group) }), setErasedAt(new Date().toISOString())), 'Corbeille vidée');
   };
   const rows = () => Array.from(tableRef.current?.querySelectorAll<HTMLElement>('tr[data-item-id]') ?? []);
   // Ligne d'où la fiche a été ouverte : si sa restauration la fait disparaître, le focus passe à la ligne qui prend sa place.
@@ -338,6 +341,7 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
       </div>
       <ErrorBanner error={error} />
       <ErrorBanner error={ownError} />
+      {erasedAt && <ErasedCopiesNotice key={erasedAt} at={erasedAt} onClose={() => setErasedAt(null)} />}
       <ErrorBanner error={query.error} />
       {query.data === undefined && !query.error ? (
         <Spinner />
