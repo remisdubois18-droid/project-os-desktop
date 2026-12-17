@@ -227,5 +227,25 @@
       "~ Contrôles de la fiche du projet : modification",
       "~ Réglages des modules : modification"
     ]
+  },
+  "builtin.simple@1.11.0→1.12.0": {
+    "synthese": "+ 1 nouveau type d’élément, + 1 nouveau réglage, ~ 2 réglages modifiés",
+    "detail": [
+      "+ Type d’élément « Ligne budgétaire » ajouté",
+      "+ Statuts de « Cycle d’achat » : ajout",
+      "~ Description de la méthode : modification",
+      "~ Réglages des modules : modification"
+    ]
+  },
+  "builtin.phases@1.9.0→1.10.0": {
+    "synthese": "+ 1 nouveau type d’élément, + 2 nouveaux champs, + 1 nouveau réglage, ~ 2 réglages modifiés",
+    "detail": [
+      "+ Type d’élément « Ligne budgétaire » ajouté",
+      "+ Champ « Ligne budgétaire » ajouté (type d’élément « Commande »)",
+      "+ Champ « Ligne budgétaire » ajouté (type d’élément « Facture »)",
+      "+ Statuts de « Cycle d’achat » : ajout",
+      "~ Description de la méthode : modification",
+      "~ Réglages des modules : modification"
+    ]
   }
 }
