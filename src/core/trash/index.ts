@@ -46,6 +46,21 @@ export interface TrashPurgeResult {
   filesLeft: string[];
 }
 
+/** Compte rendu de l'effacement définitif d'un projet supprimé (D-379) : nombres seulement, aucun contenu. */
+export interface ProjectPurgeResult {
+  purgeId: string;
+  /** Éléments du projet effacés. */
+  items: number;
+  /** Lignes effacées, toutes tables comprises. */
+  rows: number;
+  /** Événements du journal dont le contenu a été remplacé par le jeton. */
+  events: number;
+  /** Fichiers et dossiers retirés du disque. */
+  files: number;
+  /** Fichiers qui n'ont pas pu être retirés (verrouillés par une autre application) : chemins relatifs à l'espace. */
+  filesLeft: string[];
+}
+
 /** Jeton posé dans `events.data` d'un événement effacé ; `changes` devient `[]`. */
 export interface PurgedEventData {
   purged: string;

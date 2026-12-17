@@ -1411,8 +1411,11 @@ est refusé : « Cet élément est supprimé : restaurez-le avant de le modifier
 - Seuls les éléments supprimés depuis leur fiche se retrouvent ici. Les dépendances retirées, les cases à cocher
   retirées, les points d’ordre du jour, les participants et les pièces jointes d’une réunion supprimés ne passent pas
   par cette rubrique.
-- Rien ne se vide et rien ne s’efface tout seul : aucune suppression définitive n’est proposée. Un projet entier se
-  retire autrement : voir « Supprimer un projet » ci-dessous.
+- Rien ne s’efface tout seul. **Supprimer définitivement** (sur une ligne) et **Vider la corbeille** (toute la rubrique)
+  effacent pour de bon les éléments choisis, leurs pièces jointes, commentaires et fichiers ; l’Historique garde la ligne
+  de chaque geste, sans son contenu. Un projet clôturé, archivé ou prêté se rouvre d’abord ; la corbeille d’un projet
+  supprimé (resté actif) se vide aussi (D-326, D-379). Un projet entier s’efface depuis « Projets supprimés » : voir
+  « Supprimer un projet » ci-dessous.
 - L’Historique du projet garde la suppression puis la restauration.
 
 ## Supprimer un projet
@@ -1426,7 +1429,8 @@ supprimé : il garde son statut, et le retrouve quand vous le restaurez.
 « Archivés » et « Tous »), le menu des projets, « Mon travail », les rappels, le portefeuille, les réunions, la liste
 des enregistrements et les formulaires qui proposent des projets. Il ne peut plus être modifié tant qu’il est
 supprimé : toute écriture est refusée avec la phrase « Ce projet est supprimé : restaurez-le avant de le modifier. ».
-Son code reste pris : créer un autre projet avec le même code est refusé, et la phrase le dit.
+Son code reste pris tant qu’il n’est pas effacé définitivement : créer un autre projet avec le même code est refusé, et la
+phrase le dit.
 
 **Ce qui reste.** **Supprimer n’efface rien.** L’historique du projet et du Journal, les éléments, les documents du
 dossier partagé (jamais touchés), les enregistrements et les transcriptions (ils restent sur le poste ; seul le réglage de
@@ -1447,8 +1451,20 @@ Valideur et l’Observateur n’ont ni la section ni la rubrique, et l’écran 
 à lecture limitée ne reçoit ni le nom ni la copie d’un projet supprimé. **Tous les postes doivent être à jour** avant
 d’employer la suppression d’un projet : un poste plus ancien ne sait pas la rejouer.
 
-**Ce qui n’est pas fait.** Aucune suppression définitive, aucun vidage, aucun délai : un projet supprimé reste supprimé
-jusqu’à ce que vous le restauriez. Les dépendances d’autres projets vers ce projet ne sont pas retirées. Tant que le projet est
+**L’effacer définitivement** (D-379). Dans la rubrique **Supprimés**, **Effacer définitivement…** (nommé avec le projet)
+ouvre une fenêtre qui dit ce qui part ; le bouton **Effacer définitivement** n’agit qu’une fois le **nom du projet tapé**
+exactement. Le projet, ses éléments, documents, pièces jointes, réunions, enregistrements et le contenu de son historique
+sont effacés de l’espace et du disque, en un seul geste (tout ou rien, même en cas de panne au milieu) ; les liens d’autres
+projets vers lui partent aussi, comme le fichier d’origine de ses imports ; son **code redevient libre**. Le
+portefeuille garde ses demandes et arbitrages, sans le projet : la demande devenue ce projet redevient « acceptée », et
+l’arbitrage perd la ligne du projet et ses entrées de priorité (le texte de la décision, écrit par vous, n’est pas
+réécrit). Le Journal garde la suite de ses lignes sans leur contenu,
+et une ligne « Projet effacé définitivement » avec la date, la personne et le nombre d’éléments, **sans le nom**. Les
+sauvegardes déjà faites gardent leur copie jusqu’à leur remplacement ; les documents rangés dans un dossier partagé hors
+de l’espace ne sont pas touchés. Un projet clôturé ou archivé se restaure et se rouvre avant de pouvoir être effacé.
+
+**Ce qui n’est pas fait.** Aucun délai d’effacement automatique : un projet supprimé reste supprimé jusqu’à ce que vous
+le restauriez ou l’effaciez. Tant qu’il est seulement supprimé, les dépendances d’autres projets vers lui ne sont pas retirées. Tant que le projet est
 supprimé, la fiche d’un de ses éléments supprimés ne s’ouvre pas (restaurez d’abord le projet) ; ensuite, elle s’ouvre par
 l’Historique, la rubrique « Éléments supprimés » ou un lien direct, comme décrit dans « Éléments supprimés ».
 

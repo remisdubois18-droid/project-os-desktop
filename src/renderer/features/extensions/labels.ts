@@ -55,7 +55,9 @@ export const RUN_OUTCOME_TONES: Record<ExtensionRunOutcome, string> = {
 
 /** Texte de la signature, pour l'inspection, la liste et le détail. */
 export function signatureText(s: ExtensionSignatureInfo): string {
-  if (s.status === 'valid') return `Signée par « ${s.publisher} » — clé ${formatFingerprint(s.fingerprint!)} (identité de la clé et intégrité vérifiées ; le nom est déclaré par l’éditeur)`;
+  // SEC-N16, D-378 : « éditeur vérifié » seulement pour une clé approuvée dans l'espace ; sinon le nom déclaré n'est pas prouvé.
+  if (s.status === 'valid' && s.approvedName) return `Éditeur vérifié : « ${s.approvedName} » — clé approuvée ${formatFingerprint(s.fingerprint!)} (intégrité vérifiée)`;
+  if (s.status === 'valid') return `Signée par la clé ${formatFingerprint(s.fingerprint!)} — éditeur non reconnu (nom déclaré par le paquet, non prouvé : « ${s.publisher} ») ; intégrité vérifiée`;
   if (s.status === 'invalid') return `Signature invalide : ${s.message}`;
   return 'Non signée — non vérifiée (éditeur et intégrité non attestés)';
 }
