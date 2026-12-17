@@ -9,8 +9,8 @@ import { join } from 'node:path';
 import { AUTO_BACKUP_DIR, BACKUP_EXTENSION } from '../../../core/backup/format';
 import type { BackupCopiesBefore } from '../../../core/contracts/api/backup';
 import type { WorkspaceSession } from '../../workspace/session';
-import { nextSlot } from './schedule';
-import type { ScheduleEntry } from './schedule-store';
+import { nextSlot, outsideRotation } from './schedule';
+import { SCHEDULE_FILES_MAX, type ScheduleEntry, type ScheduleWrittenFile } from './schedule-store';
 
 /** `avant-migration-2026-12-17T10-20-30-123Z.posbak` → `2026-12-17T10:20:30.123Z` ; `null` si le nom ne suit pas ce modèle. */
 export function stampOf(fileName: string): string | null {
@@ -49,19 +49,34 @@ export function beforeUpdateCopies(directory: string, at: string): BackupCopiesB
 /**
  * Sauvegardes programmées faites avant `at` et encore présentes, et date à laquelle la rotation « garder les N dernières »
  * les aura toutes remplacées si chaque passage réussit : la N-ième sauvegarde faite depuis l'effacement efface la dernière
- * d'avant. `keep` nul (tout garder) : jamais remplacées. Programmation arrêtée sur ce poste (`running` faux) : pas de date.
+ * d'avant. Mêmes règles que la rotation (`outsideRotation`) : une sauvegarde d'un ancien dossier, gelée après une
+ * incohérence de dates ou de nom non sûr n'est jamais effacée par elle ; elle est comptée à part, sans date. `keep` nul
+ * (tout garder) : jamais remplacées. Programmation arrêtée sur ce poste (`running` faux) : pas de date. Liste suivie pleine :
+ * des sauvegardes plus anciennes, sorties de la liste, peuvent encore être dans le dossier (`listFull`).
  */
-export function scheduledCopies(entry: ScheduleEntry, at: string, now: Date, running: boolean, present: (f: ScheduleEntry['files'][number]) => boolean = (f) => existsSync(join(f.directory, f.name))): NonNullable<BackupCopiesBefore['scheduled']> {
+export function scheduledCopies(
+  entry: ScheduleEntry,
+  at: string,
+  now: Date,
+  running: boolean,
+  workspaceDir: string,
+  probes: { present?: (f: ScheduleWrittenFile) => boolean; outside?: Set<ScheduleWrittenFile> } = {},
+): NonNullable<BackupCopiesBefore['scheduled']> {
+  const present = probes.present ?? ((f: ScheduleWrittenFile) => existsSync(join(f.directory, f.name)));
+  const outside = probes.outside ?? outsideRotation(entry.files, entry.destination, workspaceDir, now);
   const kept = entry.files.filter(present);
-  const before = kept.filter((f) => f.createdAt < at).map((f) => f.createdAt).sort();
-  const after = kept.filter((f) => f.createdAt >= at).length;
+  const beforeFiles = kept.filter((f) => f.createdAt < at);
+  const before = beforeFiles.map((f) => f.createdAt).sort();
+  const rotated = beforeFiles.filter((f) => !outside.has(f));
+  const outsideCount = beforeFiles.length - rotated.length;
+  const after = kept.filter((f) => f.createdAt >= at && !outside.has(f)).length;
   let replacedBy: string | null = null;
-  let outsideRotation = false;
-  if (entry.keep !== null && before.length > 0 && running) {
+  let stuck = 0;
+  if (entry.keep !== null && rotated.length > 0 && running) {
     const remaining = entry.keep - after;
     if (remaining <= 0) {
-      // La rotation aurait déjà dû les remplacer : elles sont hors de sa liste (gelées ou trop anciennes), jamais effacées par elle.
-      outsideRotation = true;
+      // La rotation aurait déjà dû les effacer : elle ne le fera pas (fichier gardé hors de sa vue) ; comptées sans date.
+      stuck = rotated.length;
     } else {
       let slot = nextSlot(entry.rhythm, now);
       for (let i = 1; i < remaining; i++) slot = nextSlot(entry.rhythm, slot);
@@ -76,7 +91,8 @@ export function scheduledCopies(entry: ScheduleEntry, at: string, now: Date, run
     oldest: before[0] ?? null,
     newest: before.at(-1) ?? null,
     replacedBy,
-    outsideRotation,
+    outside: outsideCount + stuck,
+    listFull: entry.files.length >= SCHEDULE_FILES_MAX,
   };
 }
 

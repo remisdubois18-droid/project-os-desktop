@@ -57,16 +57,15 @@ test('conservation : 12 mois proposés, choix validé, date d’effacement, sauv
     await expect(first.getByRole('radio', { name: 'Une autre durée' })).not.toBeChecked();
     await expect(first.getByRole('radio', { name: 'Sans limite : rien n’est effacé' })).not.toBeChecked();
     await expect(first.getByLabel('Pourquoi cette durée (obligatoire)')).toHaveValue(/12 mois/);
-    await expect(first.getByRole('checkbox', { name: /Effacer automatiquement ce qui dépasse cette durée/ })).toBeChecked();
+    await expect(first.getByRole('checkbox', { name: /Effacer automatiquement ce qui dépasse cette durée/ })).not.toBeChecked();
     for (const k of ['audio', 'transcript']) await expect(page.locator(`[data-retention="${k}"]`)).toContainText('aucune (rien n’est supprimé)');
     await first.scrollIntoViewIfNeeded();
     await shot(page, 'd412-01-premier-reglage');
 
-    // 2. Une autre durée : justification exigée, puis validée ; effacement automatique décoché (application à la main).
+    // 2. Une autre durée : justification exigée, puis validée ; effacement automatique laissé décoché (application à la main).
     await first.getByRole('radio', { name: 'Une autre durée' }).check();
     await first.getByLabel('Durée en jours').fill('2');
     await expect(first.getByLabel('Pourquoi cette durée (obligatoire)')).toHaveValue('');
-    await first.getByRole('checkbox', { name: /Effacer automatiquement/ }).uncheck();
     await first.getByRole('button', { name: 'Valider cette durée' }).click();
     await expect(first.getByRole('alert')).toContainText('incomplète');
     await first.getByLabel('Pourquoi cette durée (obligatoire)').fill('Le temps de rédiger le compte rendu');
