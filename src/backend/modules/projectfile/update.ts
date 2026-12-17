@@ -9,6 +9,7 @@
  * `planUpdate` ne lit que : il sert à l'aperçu puis, rejoué dans la transaction, à l'application (`writeUpdate`).
  * Aucun octet de document, de pièce ou d'enregistrement n'est lu, écrit ou supprimé (U12).
  */
+import { allJsonGuards } from '../../workspace/json-guards';
 import { extendEventChain, lastEventSeq as lastSeqWritten } from '../../workspace/event-chain';
 import type { ProjectFileBlocker } from '../../../core/contracts/api/projectfile';
 import { PROJECT_FILE_PHRASES, type ProjectFileBody, type ProjectFileHeader } from '../../../core/contracts/project-file';
@@ -78,7 +79,10 @@ function ignoredColumns(modules: readonly BackendModule[], table: string): Set<s
 /** Tables en ajout seul : un déclencheur refuse la modification ou la suppression (lu de `sqlite_master`, jamais listé en dur). */
 function appendOnlyTables(session: WorkspaceSession): Set<string> {
   const out = new Set<string>();
-  for (const t of session.db.all<{ tbl_name: string; sql: string }>("SELECT tbl_name, sql FROM sqlite_master WHERE type = 'trigger' AND sql IS NOT NULL")) {
+  // Une garde JSON (D-397) refuse une valeur abîmée, pas une modification : sa table n'est pas en ajout seul.
+  const guards = new Set(allJsonGuards().map((g) => g.name));
+  for (const t of session.db.all<{ name: string; tbl_name: string; sql: string }>("SELECT name, tbl_name, sql FROM sqlite_master WHERE type = 'trigger' AND sql IS NOT NULL")) {
+    if (guards.has(t.name)) continue;
     if (/\bBEFORE\s+(UPDATE|DELETE)\b/i.test(t.sql)) out.add(t.tbl_name);
   }
   return out;
