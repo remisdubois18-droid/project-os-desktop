@@ -4,7 +4,7 @@
  * aucune donnée et ne part nulle part. Le bandeau est un texte avec un contour : jamais la couleur seule. Il est distinct de la
  * ligne « N colonnes masquées · Afficher » de D1B (colonnes cachées par un réglage du projet) : autre mot, autre bouton.
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { boardDoneSentence } from '../../../../core/domain/board-done';
 import type { LabelRecord } from '../../../../core/domain/labels';
 import { Button, FormField, Modal } from '../../../components/ui';
@@ -51,6 +51,7 @@ import {
   type FilterNoun,
 } from './kanban-filter-messages';
 import type { FilterKeys } from './use-shared-filter';
+import { useViewToolbarExtra } from './view-toolbar-extra';
 import { DUE_RANGES, EMPTY_FILTER, FILTER_MAX_TEXT, dueRangesOf, isFilterActive, type DueRange, type KanbanFilter } from './kanban-filter';
 
 export interface KanbanFilterBarProps {
@@ -84,12 +85,18 @@ export interface KanbanFilterBarProps {
   labelsLimited?: boolean;
   /** Touches `f` et `x` (TL3) : l'interrupteur du poste, et l'annonce de la dernière touche. Absent : ni case, ni annonce. */
   keys?: FilterKeys;
+  /**
+   * F1 (UI-R01) : les autres outils de la vue (recherche de la Liste, ligne du tableau Kanban…), posés sur la ligne du bouton « Filtrer »
+   * au lieu d'une ligne à eux. Les actions de la page (« Exporter… ») viennent ensuite, au bout de la ligne.
+   */
+  inline?: ReactNode;
 }
 
 const toggle = <T,>(list: readonly T[], value: T, on: boolean): T[] => (on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value));
 
-export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, labelsLimited = false, keys }: KanbanFilterBarProps) {
+export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, labelsLimited = false, keys, inline }: KanbanFilterBarProps) {
   const [open, setOpen] = useState(defaultOpen);
+  const extra = useViewToolbarExtra();
   const active = isFilterActive(filter);
   const set = (patch: Partial<KanbanFilter>) => onChange({ ...filter, ...patch });
   const labelNames = (labels ?? []).filter((l) => filter.labelIds.includes(l.id)).map((l) => l.name);
@@ -139,6 +146,8 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
             {summary && <span className="kanban-filter-summary">{summary}</span>}
           </p>
         )}
+        {inline}
+        {extra && <span className="kanban-filter-extra">{extra}</span>}
       </div>
       {keys && (
         <p className={keys.notice ? 'small muted' : 'sr-only'} role="status" data-testid="kanban-filter-notice">

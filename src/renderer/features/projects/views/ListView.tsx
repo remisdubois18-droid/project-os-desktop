@@ -81,20 +81,25 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
         </p>
       )}
       <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={scope} />
-      <KanbanFilterBar {...filter.barProps} />
+      {/* F1 (UI-R01) : recherche, case et « Exporter… » sur la ligne du bouton « Filtrer » (une seule barre d'outils). */}
+      <KanbanFilterBar
+        {...filter.barProps}
+        inline={
+          <span className="view-toolbar view-toolbar-inline">
+            <label className="sr-only" htmlFor={`search-${view.key}`}>
+              Rechercher
+            </label>
+            <input id={`search-${view.key}`} type="search" placeholder="Rechercher par titre ou référence" value={query} onChange={(e) => setQuery(e.target.value)} />
+            <label className="checkbox">
+              <input type="checkbox" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} />
+              Masquer les éléments terminés ou annulés
+            </label>
+            <span className="muted small" data-testid="list-item-count">{copy ? copyScopeCount(rows.length) : readsEach === null ? '' : readItemCountLabel(rows.length, readsEach)}</span>
+            <ViewActions view={view} ctx={ctx} options={options} />
+          </span>
+        }
+      />
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
-      <div className="view-toolbar">
-        <label className="sr-only" htmlFor={`search-${view.key}`}>
-          Rechercher
-        </label>
-        <input id={`search-${view.key}`} type="search" placeholder="Rechercher par titre ou référence" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <label className="checkbox">
-          <input type="checkbox" checked={hideClosed} onChange={(e) => setHideClosed(e.target.checked)} />
-          Masquer les éléments terminés ou annulés
-        </label>
-        <span className="muted small" data-testid="list-item-count">{copy ? copyScopeCount(rows.length) : readsEach === null ? '' : readItemCountLabel(rows.length, readsEach)}</span>
-        <ViewActions view={view} ctx={ctx} options={options} />
-      </div>
       {labelsLimited && (
         <p className="muted small" data-testid="list-labels-limited">
           {LIST_LABELS_LIMITED}

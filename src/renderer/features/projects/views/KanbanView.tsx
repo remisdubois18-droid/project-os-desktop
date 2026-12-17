@@ -1106,24 +1106,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
       }}
     >
       <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={exportScope} />
-      <KanbanModeNote
-        steps={workflow !== null}
-        methodName={ctx.method.definition.name}
-        limited={board.fallback}
-        {...(statusLayout
-          ? {
-              follow: {
-                mode: followMode(board.board?.statusChoice),
-                canChange: board.canChooseStatus && !moveLocked && !copy,
-                noStatusColumn: statusEligibilityHere === 'no-status-column',
-                onChange: () => {
-                  statusChoice.clearError();
-                  setStatusDialog(true);
-                },
-              },
-            }
-          : {})}
-        menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} archivedCount={archive.cards.length + archive.columns.length} rulesPaused={rulesUi.state?.paused === true} />} />
       {statusDrop.dialog && <KanbanTransitionDialog key={`${statusDrop.dialog.cardRef}:${statusDrop.dialog.kind}`} {...statusDrop.dialog} />}
       {statusDialog && statusLayout && (
         <KanbanStatusDialog
@@ -1140,7 +1122,29 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
           onClose={() => setStatusDialog(false)}
         />
       )}
-      <KanbanFilterBar shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null} />
+      {/* F1 (UI-R01) : la ligne du tableau (colonnes, « Pourquoi ? », menu, suivi du statut) rejoint celle du bouton « Filtrer ». */}
+      <KanbanFilterBar shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={labels.limited ? null : (labels.state?.labels ?? null)} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 && !done.limited ? { done: doneIds.size, total: boxCards } : null}
+        inline={
+          <KanbanModeNote
+            steps={workflow !== null}
+            methodName={ctx.method.definition.name}
+            limited={board.fallback}
+            {...(statusLayout
+              ? {
+                  follow: {
+                    mode: followMode(board.board?.statusChoice),
+                    canChange: board.canChooseStatus && !moveLocked && !copy,
+                    noStatusColumn: statusEligibilityHere === 'no-status-column',
+                    onChange: () => {
+                      statusChoice.clearError();
+                      setStatusDialog(true);
+                    },
+                  },
+                }
+              : {})}
+            menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} archivedCount={archive.cards.length + archive.columns.length} rulesPaused={rulesUi.state?.paused === true} />} />
+        }
+      />
       {dueRangesOf(filter).includes('late') && info.mode === 'free' ? (
         <p className="muted small" data-testid="kanban-date-passed-note">
           {DATE_PASSED_FILTER_NOTE}
