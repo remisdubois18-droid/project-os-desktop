@@ -7,7 +7,10 @@ export function StateBadge({ workflow, state }: { workflow: WorkflowDef | undefi
   const s = findState(workflow, state);
   if (!s) return <span className="badge">{state ?? '—'}</span>;
   return (
-    <span className={`badge badge-${TONE[s.category]}`} style={s.color ? { borderColor: s.color, color: s.color } : undefined} data-state={s.key}>
+    // La couleur de la méthode marque la bordure et une pastille, jamais le texte : le texte garde la couleur du thème, lisible
+    // en clair comme en sombre quelle que soit la couleur choisie dans le Studio (D-380, constat ACC-N02).
+    <span className={`badge badge-${TONE[s.category]}`} style={s.color ? { borderColor: s.color } : undefined} data-state={s.key}>
+      {s.color && <span className="badge-dot" style={{ background: s.color }} aria-hidden="true" />}
       {s.label}
     </span>
   );

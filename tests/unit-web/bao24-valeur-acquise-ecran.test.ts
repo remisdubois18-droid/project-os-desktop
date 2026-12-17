@@ -350,8 +350,7 @@ describe('2b — mots de l’outil, montage et styles', () => {
       'réestim',
       'UTC',
       'moins de 1 : plus cher que prévu',
-      EARNED_VALUE_TEXT.partialRead,
-      EARNED_VALUE_TEXT.noRight,
+      // Application locale (D-313) : les phrases de lecture partielle et de droit manquant ne sont plus au guide.
       EARNED_VALUE_TEXT.notConfigured,
       EARNED_VALUE_TEXT.unavailable,
       EARNED_VALUE_FAILED,

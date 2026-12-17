@@ -131,6 +131,12 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
   const pwId = useId();
   const [path, setPath] = useState(initialPath ?? '');
   const [inspection, setInspection] = useState<BackupInspection | null>(null);
+  /** Résultat de la vérification : il reçoit le focus du clavier quand il paraît (le bouton, désactivé pendant la vérification,
+   * l'avait perdu ; ACC-N04, D-380). */
+  const checkResult = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (inspection) checkResult.current?.focus();
+  }, [inspection]);
   const [directory, setDirectory] = useState('');
   const [asCopy, setAsCopy] = useState(true);
   const [name, setName] = useState('');
@@ -360,7 +366,7 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
         )}
         {inspection && (
           <>
-            <section className="backup-restore-check" aria-label="Résultat de la vérification">
+            <section className="backup-restore-check" aria-label="Résultat de la vérification" tabIndex={-1} ref={checkResult} data-testid="backup-check-result">
               <p>
                 <strong>Sauvegarde valide.</strong>
               </p>

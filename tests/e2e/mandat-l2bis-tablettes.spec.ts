@@ -420,7 +420,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     const suivie = r2.locator('[data-section="since_previous"] li[data-item-ref="RS-1"]');
     await expect(suivie).toContainText('Test hors ligne non fait');
     await expect(suivie).toContainText('Ouverte');
-    await r2.getByRole('button', { name: 'Ajouter RS-1 à l’ordre du jour' }).first().click();
+    await r2.getByRole('button', { name: 'Ajouter à l’ordre du jour : RS-1' }).first().click();
     await expect(r2.locator('.meetings-agenda li', { hasText: 'RS-1' })).toBeVisible();
     await shot(page, 'mandat-l2bis-tablettes-05-reserve-suivie', { hideNotifications: true });
     await r2.getByRole('tab', { name: 'Tenue' }).click();

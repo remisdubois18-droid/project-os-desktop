@@ -1,17 +1,17 @@
 # 16. Partage de projet par le dossier partagé
 
-Cas d’usage : UC-42 (en partie), UC-03 (en partie), UC-37. [Retour au sommaire](README.md)
+Cas d’usage : UC-03 (en partie), UC-37. L’échange d’un projet par fichier est ce qui reste de l’ancien UC-42, retiré de la V1 (D-312, D-313). [Retour au sommaire](README.md)
 
 **Signature des fichiers (chantier F1B-SIGNATURE-FICHIER, ajouté à ce chapitre)** : **intégré sous Linux, postes simulés** (deux applications
 Electron réelles sur la même machine, un coffre chacune). **Jamais essayé** : Windows, un vrai dossier réseau, deux ordinateurs
 réels, un vrai trousseau du système. Les décisions D-87 (4), D-88 et D-94 sont celles du propriétaire ; les points marqués
-« recommandation » ne sont pas confirmés. UC-42 et UC-03 restent **en partie** couverts.
+« recommandation » ne sont pas confirmés.
 
-**État (source : `STATUS.md`, commit `a7e7ec32`)** : livré par le chantier F2-DEPOT-DOSSIER, **intégré sous Linux, postes
+**État (source : `STATUS.md`, copie du 2026-12-17)** : livré par le chantier F2-DEPOT-DOSSIER, **intégré sous Linux, postes
 simulés** — deux applications dans un même processus et deux applications Electron réelles sur la même machine, avec un
 dossier local. **Jamais essayé** : Windows, un vrai dossier réseau, deux ordinateurs réels, une personne devant l’écran. Le
-tableau d’état du dépôt n’est pas encore mis à jour pour cette tranche : rien n’est annoncé ici comme terminé. UC-42 et
-UC-03 ne sont couverts qu’**en partie** : un projet à la fois, à la main.
+tableau d’état du dépôt (`docs/STATUS.md`) ne détaille pas cette tranche : rien n’est annoncé ici comme terminé. Un projet
+à la fois, à la main.
 
 ## À quoi ça sert
 
@@ -29,10 +29,6 @@ La rubrique **Partage de projets** se trouve dans la partie **Paramètres**, gro
 Elle a trois blocs, de haut en bas : **Dossier partagé**, les deux gestes (**Enregistrer un projet dans le dossier partagé**
 et **Ouvrir un projet du dossier partagé**), puis **Mon nom**. Si vous ne partagez rien, vous ne voyez aucun mot nouveau
 ailleurs : ni dans l’écran d’un projet, ni sur l’accueil, ni dans le menu principal.
-
-Dans un **espace d’équipe**, la rubrique reste visible mais n’offre pas les deux gestes : « Dans un espace d’équipe, les projets
-se partagent par les droits et le point de synchronisation. » et « Dans un espace d’équipe, votre nom est celui de votre
-compte. »
 
 ## Dossier partagé
 
@@ -67,7 +63,7 @@ Choisissez le projet dans la liste, lisez l’avertissement, puis **Enregistrer 
 - Le dossier réservé n’est créé qu’au dernier moment : un refus avant l’écriture n’en laisse aucun.
 - **Droits du fichier** : le fichier est créé lisible par son propriétaire et son groupe (droits 0640) sur un système qui les
   applique ; **cela dépend du système, des droits du dossier et du groupe de l’autre personne**, et n’a pas d’effet sous
-  Windows. Si l’autre personne n’a pas le droit de le lire, sa liste le dit (« Illisible avec vos droits »).
+  Windows. Si l’autre personne n’a pas le droit de lire le fichier dans le dossier partagé, sa liste le dit (« Illisible avec vos droits »).
 - Un temporaire d’écriture (nom en `.project-os-tmp`) laissé par une coupure franche n’est jamais supprimé par l’application :
   retirez-le à la main si vous êtes sûr qu’aucune écriture n’est en cours.
 - **Conséquence au portefeuille** : l’enregistrement est inscrit à l’historique comme une action propre à ce poste, et il
@@ -169,7 +165,6 @@ L’échéance d’un prêt et son retard se comptent aussi en jours de travail 
 - **Un prêt fait avant la mise à jour ne porte aucun jour** : l’emprunteur compte avec les siens jusqu’au prochain prêt. Mettez les deux postes à jour avant le retour : un poste en
   retard refuse le fichier (« Ce fichier et votre logiciel ne sont pas à la même version »).
 - **Après « Rendre le projet »** la copie reste lisible chez celui qui a rendu, en lecture seule ; chez celui qui a prêté, le retour n’y change rien.
-- **En espace d’équipe**, rien de tout cela : un espace d’équipe ne donne, ne prête, ne reprend ni ne rend aucun projet par le dossier partagé, et la copie n’est jamais envoyée au point de synchronisation ni aux autres postes.
 - **La charge partagée (portefeuille)** compte la charge d’un projet emprunté avec les jours de travail portés par le prêt, comme la rubrique « Charge » du projet ; la capacité
   de chaque personne et les jours dits sous chaque nom restent ceux de votre espace (la capacité, rangée sur la fiche de la personne, ne voyage pas avec le projet).
 
@@ -242,9 +237,7 @@ C'est **le même fichier du projet** que celui du dossier partagé, rien d'autre
 
 - **Jamais d'écrasement** : si un fichier existe déjà à l'emplacement choisi, rien n'est remplacé et le résultat dit de choisir un autre nom.
 - **Hors de l'espace** : le fichier ne s'écrit jamais dans le dossier de l'espace.
-- **Pas d'espace d'équipe** : dans un espace d'équipe, un projet ne s'exporte pas dans un fichier (les projets se partagent par les droits) ; cette page le dit et ne propose aucun bouton.
 - **Pas pendant un prêt** : un projet que vous avez prêté ou donné ne s'exporte pas tant que le prêt dure ou que vous ne l'avez pas repris (une **copie rendue** s'exporte : D-136) ; l'entrée du menu n'est pas offerte et cette page dit pourquoi. Un fichier signé fabriqué depuis un projet donné pourrait être repris par une autre personne : ce serait un deuxième écrivain.
-- **Droit** : l'export est réservé à qui a le droit d'administration de sauvegarde (une personne seule l'a toujours). Sans lui, ni l'entrée ni la rubrique ne sont offertes, et rien n'est refusé au Journal.
 - **Rien n'est écrit dans le projet** : ni ligne, ni événement. L'export n'ouvre aucun programme.
 
 **Le reprendre sur un autre poste.** Rangez le fichier dans le dossier « projets-partages » du dossier partagé de cet autre poste : il apparaît alors dans la liste de la rubrique « Ouvrir un projet du dossier partagé », où l'autre personne le reconnaît (« C'est bien cette personne ») puis le reprend, comme tout fichier du dossier partagé. Un fichier exporté n'est pas une sauvegarde de l'espace.
@@ -280,7 +273,7 @@ fichier restant dans le dossier partagé.
 - **Ne rien modifier** (ou Échap) : « Rien n’a été modifié. » La fenêtre s’ouvre sur ce bouton ; au clavier, Tab passe au second.
 - La confirmation ne vaut **que pour ce projet** : un autre projet donné à quelqu’un d’autre demande la sienne, un projet qui n’a pas
   été donné depuis ce poste n’en demande jamais. Elle s’arrête avant les 2 minutes si vous reprenez la main ou si le projet est rendu
-  ou repris, si l’état du projet change (clôture, archivage, suppression), si le compte du poste change, ou si vous fermez
+  ou repris, si l’état du projet change (clôture, archivage, suppression), ou si vous fermez
   l’application.
 - Chaque confirmation est **notée** dans l’historique du poste (« Modification confirmée sur un projet prêté ») ; si cette note
   ne peut pas s’écrire, la confirmation n’est pas donnée. Elle devient la dernière activité du projet au portefeuille, comme un don,
@@ -288,7 +281,6 @@ fichier restant dans le dossier partagé.
 - Ce que la personne **ne fait pas elle-même** (une écriture automatique, un import, un connecteur, une extension) n’ouvre jamais de
   fenêtre et reste refusé avec la même phrase : « Rien n’a été modifié. » Rendre, reprendre la main, prolonger et enregistrer dans le
   dossier partagé ne demandent aucune confirmation.
-- Un espace d’équipe ne donne ni ne reprend ni ne rend : cette fenêtre n’y existe pas.
 
 ## Quand un prêt se termine
 

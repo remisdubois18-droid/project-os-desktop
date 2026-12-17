@@ -31,12 +31,11 @@ describe('PIL-DOC : références de simple constat', () => {
     expect(texte).toContain(JUSTE_SUITE);
   });
 
-  it('chapitre 5 : exemple à prénoms, boutons absents avec une note, « voir tout le projet »', () => {
+  it('chapitre 5 : exemple à prénoms', () => {
+    // « Boutons absents avec une note » et « voir tout le projet » portaient sur les droits d’un compte : retirés (D-313).
     const texte = lire('docs/guide/05-phases-jalons.md');
     expect(texte).toContain('Marc');
     expect(texte).toContain('Alpha');
-    expect(texte).toContain("le bouton n'apparaît pas et une note le dit");
-    expect(texte).toContain('demandent aussi de voir tous les éléments du projet');
   });
 
   it('chapitre 1 : « Ce qui me concerne » par défaut dans « Mon travail », comportement actuel', () => {

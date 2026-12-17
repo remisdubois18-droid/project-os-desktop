@@ -90,7 +90,9 @@ test('personnalisation : Mon travail, réunions, tableau de bord, relance', asyn
   await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
   // État de vérification : l'annexe du guide affichée telle quelle (U-14).
   await page.getByRole('tab', { name: 'État de vérification' }).click();
-  await expect(page.getByTestId('help-etats').locator('tr', { hasText: 'UC-01' })).toContainText('Windows non vérifié');
+  await expect(page.getByTestId('help-etats').locator('tr', { hasText: 'UC-01' })).toContainText('vérifié (Linux)');
+  // D-380 : la mention Windows est écrite une fois pour toutes les lignes, au-dessus du tableau.
+  await expect(page.getByTestId('help-etats')).toContainText('« Windows non vérifié » vaut pour toutes les lignes');
   await shot(page, 'u3-07-aide-etat-verification', { hideNotifications: true });
 
   // Relance : la disposition est gardée (« Mon travail », tableau de bord) ; arrivée sur « Mon travail ».

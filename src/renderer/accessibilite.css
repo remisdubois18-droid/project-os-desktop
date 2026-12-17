@@ -59,3 +59,30 @@ main.content,
 .table-wrap {
   position: relative;
 }
+
+/*
+ * Pastille d'état (ACC-N02, D-380) : la couleur choisie par la méthode marque la bordure et ce rond, plus le texte, qui
+ * garde la couleur lisible du thème (« Bloquée » en #b45309 était à 4,4:1 en clair et 2,5:1 en sombre).
+ */
+.badge-dot {
+  display: inline-block;
+  width: 0.5em;
+  height: 0.5em;
+  margin-right: 0.35em;
+  border-radius: 50%;
+  vertical-align: 0.08em;
+}
+
+/* Statut actuel de la fiche : il reçoit le focus après un changement de statut (ACC-N04, D-380). */
+.state-now {
+  margin: 0;
+}
+.state-now:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+.backup-restore-check:focus {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}

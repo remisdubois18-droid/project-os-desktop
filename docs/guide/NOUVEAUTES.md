@@ -8,6 +8,12 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Les pastilles d'état (« Bloquée », « En échec »…) restent lisibles en clair comme en sombre : la couleur de la méthode
+  passe sur leur bordure et un petit rond, le texte garde la couleur du thème.
+- Au clavier, après un changement de statut dans une fiche ou la vérification d'une sauvegarde, vous restez à votre place
+  au lieu de repartir du haut de la page.
+- Le guide d'utilisation ne décrit plus le travail en équipe, retiré ; il présente les demandes, les programmes, les
+  arbitrages et les nouveautés de décembre.
 - Extensions : une extension signée par une clé que vous n'avez jamais approuvée est présentée comme « éditeur non
   reconnu », même si elle se dit « officielle » ; pour l'installer, comparez l'empreinte affichée à celle que l'éditeur
   vous a donnée et cochez l'approbation. Seule une clé approuvée affiche « Éditeur vérifié ».
