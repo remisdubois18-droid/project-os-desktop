@@ -91,7 +91,7 @@ export interface LaunchOptions {
 const DEPLIER_LES_REPLIABLES = `(() => {
   const vus = new WeakSet();
   const ouvrir = () => {
-    for (const d of Array.from(document.querySelectorAll('details.sidebar-more, details.welcome-more, details.studio-more, details.studio-reglages'))) {
+    for (const d of Array.from(document.querySelectorAll('details.sidebar-more, details.welcome-more, details.studio-more, details.studio-reglages, details.templates-new, details.portfolio-details-panel'))) {
       if (vus.has(d)) continue;
       vus.add(d);
       d.open = true;

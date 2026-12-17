@@ -14,6 +14,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
     async ([m, p]) => {
@@ -105,6 +106,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
 
   // 4. Écran « Types de fichiers lus » : lecture seule, fidèle à la matrice.
   await rubrique(nav, 'Types de fichiers lus');
+  await autresGestes(page, 'Tous les formats et leur détail');
   await expect(page.getByRole('heading', { name: 'Types de fichiers lus', exact: true })).toBeVisible();
   // Demande U-4 (guide du ton) : tableau principal sans module, lot ni fidélité ; état court ; phrase sans « (s) ».
   // Formats distincts, pas les lignes format × module (MC73-L-1) : 31 formats couverts ; MPP/MPX partiel reste visible dans le tableau complet.

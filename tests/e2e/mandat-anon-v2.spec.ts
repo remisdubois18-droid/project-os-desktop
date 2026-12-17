@@ -19,6 +19,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
 const PSEUDO = /^Personne \d+$/;
@@ -149,6 +150,7 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
     // Conservation des transcriptions : règle d'un jour.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await rubrique(nav, 'Enregistrements');
+    await autresGestes(page, 'Réglages : notice et conservation');
     const rule = page.locator('[data-retention="transcript"]');
     await rule.getByLabel('Durée (jours) — vide : aucune règle').fill('1');
     await rule.getByLabel('Justification (finalité)').fill('Transcription utile jusqu’au compte rendu');
@@ -166,6 +168,7 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
 
     // Export anonymisé par l'écran de sauvegarde.
     await rubrique(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     await page.getByRole('checkbox', { name: /Anonymiser les données des autres comptes/ }).check();
     await page.getByRole('radio', { name: /En clair/ }).check();
     const out = join(s.root, 'sorties', 'export-anonyme.json');

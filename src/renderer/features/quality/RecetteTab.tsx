@@ -513,11 +513,23 @@ export function RecetteView(p: {
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
   const writable = projectWritable(ctx.project);
   const note = readOnlyNote(ctx.project);
+  // Audit de simplicité (S3, « rien de vide ») : un bloc sans rien à montrer n'est pas affiché ; une recette encore vide tient en une
+  // phrase, au-dessus de « Préparer une campagne ».
+  const rc = overview.reserveCounts;
+  const hasReserves = overview.reserves.length > 0 || rc.open + rc.blocked + rc.lifted + rc.cancelled > 0;
+  const showCampaigns = overview.campaigns.length > 0 || !!p.refusal || !!p.pvError;
+  const showAnomalies = overview.anomalies.open > 0;
+  const nothingYet = !showCampaigns && !showAnomalies && !hasReserves;
   return (
     <div className="quality" data-quality="onglet">
+      {nothingYet && (
+        <p className="muted" data-quality="vide">
+          Aucune campagne, anomalie ni réserve pour l’instant.
+        </p>
+      )}
       {isCopy(ctx.project) && <p className="banner banner-info">{PARTIAL_TEXT}</p>}
       {!writable && <p className="banner banner-info">{note ?? READ_ONLY_TEXT}</p>}
-      {config.campaigns && (
+      {config.campaigns && showCampaigns && (
         <section className="quality-block" aria-labelledby="quality-campaigns-title">
           <h2 id="quality-campaigns-title">Campagnes</h2>
           <CampaignsTable ctx={ctx} def={def} config={config} links={p.links ?? []} overview={overview} byId={byId} pv={writable ? (p.pv ?? null) : null} />
@@ -535,7 +547,7 @@ export function RecetteView(p: {
         </section>
       )}
       {p.failed}
-      {config.anomalies && (
+      {config.anomalies && showAnomalies && (
         <section className="quality-block" aria-labelledby="quality-anomalies-title" data-quality="anomalies">
           <h2 id="quality-anomalies-title">Anomalies ouvertes</h2>
           {overview.anomalies.open === 0 ? (
@@ -551,7 +563,7 @@ export function RecetteView(p: {
           )}
         </section>
       )}
-      {config.reserves && (
+      {config.reserves && hasReserves && (
         <section className="quality-block" aria-labelledby="quality-reserves-title" data-quality="bloc-reserves">
           <h2 id="quality-reserves-title">Réserves</h2>
           <ul className="quality-inline" aria-label="Réserves par état">

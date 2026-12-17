@@ -2,6 +2,7 @@
  * Écran « Journal » (UC-37) : tous les événements de l'espace, filtres, pagination, détail avant/après,
  * export CSV. Lecture seule : l'historique n'est modifiable par personne depuis l'application.
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { Fragment, useId, useMemo, useState } from 'react';
 import type { AuditEvent } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -231,26 +232,27 @@ export function JournalPage() {
       )}
 
       {integrity.data && (
-        <p className="history-audit-integrity" role="status">
-          <Badge tone={integrity.data.ok ? 'success' : 'warning'}>{integrity.data.ok ? 'Intégrité vérifiée' : 'Anomalie d’intégrité'}</Badge>{' '}
-          {integrity.data.messages.join(' ')}
-        </p>
-      )}
-      {integrity.data && (
-        // DATA-N12, D-397 : portée du contrôle dite telle quelle ; la chaîne d'empreintes voit une ligne réécrite, mais qui détient
-        // la clé de la base peut recalculer toute la chaîne : l'empreinte de fin, notée ailleurs, le révèle.
-        <p className="hint" data-testid="history-audit-scope">
-          {integrity.data.chain
-            ? 'Ce contrôle vérifie la numérotation des lignes, les protections de la base et le contenu de chaque ligne, par une chaîne d’empreintes. Une personne qui détient la clé de la base pourrait recalculer toute la chaîne : notez l’empreinte de fin ailleurs (avec une sauvegarde, par exemple) pour comparer plus tard.'
-            : 'Ce contrôle vérifie la numérotation des lignes et les protections de la base, pas leur contenu : une personne qui détient la clé de la base et dispose d’un outil extérieur pourrait réécrire une ligne sans qu’il le voie.'}
-          {integrity.data.chain?.head && (
-            <>
-              {' '}
-              Empreinte du Journal à la ligne n° {integrity.data.chain.headSeq} :{' '}
-              <code data-testid="history-audit-head">{integrity.data.chain.head.slice(0, 16)}</code>.
-            </>
-          )}
-        </p>
+        // Audit de simplicité (S3) : l'intégrité en une pastille ; son détail et sa portée (DATA-N12, D-397) repliés.
+        <div className="history-audit-integrity" role="status">
+          <Badge tone={integrity.data.ok ? 'success' : 'warning'}>{integrity.data.ok ? 'Intégrité vérifiée' : 'Anomalie d’intégrité'}</Badge>
+          <MoreHelp lead={integrity.data.ok ? undefined : integrity.data.messages.join(' ')}>
+            {integrity.data.ok && <p>{integrity.data.messages.join(' ')}</p>}
+            {/* DATA-N12, D-397 : portée du contrôle dite telle quelle ; la chaîne d'empreintes voit une ligne réécrite, mais qui détient
+                la clé de la base peut recalculer toute la chaîne : l'empreinte de fin, notée ailleurs, le révèle. */}
+            <p data-testid="history-audit-scope">
+              {integrity.data.chain
+                ? 'Ce contrôle vérifie la numérotation des lignes, les protections de la base et le contenu de chaque ligne, par une chaîne d’empreintes. Une personne qui détient la clé de la base pourrait recalculer toute la chaîne : notez l’empreinte de fin ailleurs (avec une sauvegarde, par exemple) pour comparer plus tard.'
+                : 'Ce contrôle vérifie la numérotation des lignes et les protections de la base, pas leur contenu : une personne qui détient la clé de la base et dispose d’un outil extérieur pourrait réécrire une ligne sans qu’il le voie.'}
+              {integrity.data.chain?.head && (
+                <>
+                  {' '}
+                  Empreinte du Journal à la ligne n° {integrity.data.chain.headSeq} :{' '}
+                  <code data-testid="history-audit-head">{integrity.data.chain.head.slice(0, 16)}</code>.
+                </>
+              )}
+            </p>
+          </MoreHelp>
+        </div>
       )}
       {integrity.data?.chain && (
         <details className="history-audit-compare">

@@ -8,6 +8,7 @@
  *
  * Aucun jeton ne passe par cet écran : l'API n'en rend jamais.
  */
+import { MoreHelp } from '../../../components/MoreHelp';
 import { useEffect, useId, useState } from 'react';
 import type { ConnectorAnalysis, ConnectorRemoteTest, M365Account, M365AgendaEntry, M365AgendaReading, SyncChoices } from '../../../../core/contracts/api/connectors';
 import { m365Requirements } from '../../../../core/connectors/microsoft/config';
@@ -403,9 +404,11 @@ export function MicrosoftPanel() {
   return (
     <section aria-label="Outlook et Microsoft 365" data-m365-panel>
       <h2>Outlook et Microsoft 365</h2>
-      <p className="small">
-        Lire votre agenda Outlook pour proposer des réunions à un projet, inviter à une réunion (Teams compris) et envoyer un courriel depuis votre compte, déposer un document dans OneDrive ou SharePoint, reprendre des tâches Planner — toujours après un aperçu exact et votre accord. Les jetons de connexion restent dans le coffre de ce poste ; ce compte n’est pas partagé avec l’équipe.
-      </p>
+      <MoreHelp lead="Agenda, Teams, courriel, OneDrive et Planner, toujours après un aperçu et votre accord.">
+        <p>
+          Lire votre agenda Outlook pour proposer des réunions à un projet, inviter à une réunion (Teams compris) et envoyer un courriel depuis votre compte, déposer un document dans OneDrive ou SharePoint, reprendre des tâches Planner — toujours après un aperçu exact et votre accord. Les jetons de connexion restent dans le coffre de ce poste ; ce compte n’est pas partagé avec l’équipe.
+        </p>
+      </MoreHelp>
       <ErrorBanner error={accounts.error} />
       {(accounts.data ?? []).length === 0 && !creating && (
         <EmptyState title="Aucun compte Microsoft 365 sur ce poste">Il faut un identifiant d’application déclaré par le service informatique de votre organisation.</EmptyState>

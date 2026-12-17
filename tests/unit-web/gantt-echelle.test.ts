@@ -25,6 +25,20 @@ describe('échelle du Gantt selon la durée', () => {
     expect(S.ganttScalePlan(700).cellWidth).toBe(120);
   });
 
+  it('D-440 : choix à la main, comme la Frise ; un niveau trop fin pour la durée retombe sur « Automatique »', () => {
+    expect(S.ganttScalePlan(30, 'month').level).toBe('month');
+    expect(S.ganttScalePlan(30, 'week').level).toBe('week');
+    expect(S.ganttScalePlan(700, 'day').level).toBe('day');
+    expect(S.ganttScalePlan(300, 'auto').level).toBe('week');
+    // 30 000 px au plus : 937 jours par jour, 3 000 par semaine, 7 500 par mois.
+    expect(S.ganttScaleAvailable('day', 937)).toBe(true);
+    expect(S.ganttScaleAvailable('day', 938)).toBe(false);
+    expect(S.ganttScaleAvailable('week', 3_001)).toBe(false);
+    expect(S.ganttScaleAvailable('month', 7_500)).toBe(true);
+    expect(S.ganttScaleAvailable('auto', 1_000_000)).toBe(true);
+    expect(S.ganttScalePlan(1_100, 'day').level).toBe('month');
+  });
+
   it('graduations en français : jour, lundi de la semaine, mois ; ligne du haut mois ou année', () => {
     const jours = S.ganttScalePlan(30).scales;
     expect(jours.map((s) => s.unit)).toEqual(['month', 'day']);

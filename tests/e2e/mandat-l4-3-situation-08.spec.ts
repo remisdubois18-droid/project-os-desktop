@@ -18,6 +18,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { setPersonCapacity } from './helpers/capacite';
 import { rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -61,7 +62,7 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
 
   // 6 j pour 4 j : Claire est en surcharge dans la charge partagée.
   await rubrique(page, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
   const claire = page.locator('tr[data-resource="Claire"]');
   await expect(page.locator('[data-portfolio="surcharges"]')).toContainText('Surcharge : Claire');
   await claire.getByRole('button', { name: 'Simuler un arbitrage pour Claire (j)' }).click();
@@ -145,7 +146,7 @@ test('situation 08 : 6 j pour 4 j, report (A) et renfort (B) comparés, A appliq
 
   // Panne puis « Confirmer la reprise » (EXT-C-c) : l'élément en retard change entre la simulation et la confirmation → rien n'est écrit.
   await rubrique(page, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
   await claire.getByRole('button', { name: 'Simuler la reprise du retard de Claire cette semaine (j)' }).click();
   await expect(dialog.locator('[data-scenario-outcome="A"]')).toContainText(`École Jaurès · ${ancien.ref} Ancien relevé : reste en retard repris cette semaine`);
   const rev = (await api<{ rev: number }>(page, 'items.get', { id: ancien.id })).rev;

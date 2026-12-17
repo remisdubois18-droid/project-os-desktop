@@ -126,7 +126,10 @@ function authHeaders(protocol: AssistantProtocol, secret: string | null): Record
   if (!secret) return {};
   switch (protocol) {
     case 'openai':
+    case 'openai-responses':
       return { authorization: `Bearer ${secret}` };
+    case 'claude-code':
+      return {};
     case 'anthropic':
       return { 'x-api-key': secret };
     case 'gemini':
@@ -153,6 +156,19 @@ export function chatBody(protocol: AssistantProtocol, settings: EndpointSettings
       };
     case 'anthropic':
       return { model: settings.model, max_tokens: req.maxTokens, system: req.system, messages: req.messages.map((m) => ({ role: m.role, content: m.content })) };
+    case 'openai-responses':
+      // Compte ChatGPT (D-430) : `store: false` et `stream: true` exigés par OpenAI pour l'usage de l'abonnement ;
+      // `max_output_tokens`, `temperature` et les messages de rôle « system » y sont refusés (consigne dans `instructions`).
+      return {
+        model: settings.model,
+        instructions: req.system,
+        input: req.messages.map((m) => ({ role: m.role, content: m.content })),
+        store: false,
+        stream: true,
+      };
+    case 'claude-code':
+      // Ce qui est remis à Claude Code du poste (D-430) : consigne, messages et modèle, rien d'autre.
+      return { model: settings.model, system: req.system, messages: req.messages.map((m) => ({ role: m.role, content: m.content })) };
     case 'gemini':
       return {
         systemInstruction: { parts: [{ text: req.system }] },
@@ -174,7 +190,12 @@ export function chatUrl(protocol: AssistantProtocol, settings: EndpointSettings)
     case 'openai':
       return `${base}/chat/completions`;
     case 'anthropic':
+    case 'claude-code':
+      // Claude Code : adresse **montrée** comme destination des données (Claude Code l'appelle lui-même) ; Project OS
+      // n'y envoie rien directement.
       return `${base}/v1/messages`;
+    case 'openai-responses':
+      return `${base}/responses`;
     case 'gemini':
       return `${base}/v1beta/models/${encodeURIComponent(settings.model)}:generateContent`;
     case 'azure-openai':
@@ -184,7 +205,7 @@ export function chatUrl(protocol: AssistantProtocol, settings: EndpointSettings)
 
 export function buildChatRequest(protocol: AssistantProtocol, settings: EndpointSettings, secret: string | null, req: AssistantRequest): HttpRequestSpec {
   if (!settings.model.trim()) throw new AssistantError('bad_request', 'Choisissez ou saisissez un modèle.');
-  const headers: Record<string, string> = { 'content-type': 'application/json', accept: 'application/json', ...authHeaders(protocol, secret) };
+  const headers: Record<string, string> = { 'content-type': 'application/json', accept: protocol === 'openai-responses' ? 'text/event-stream' : 'application/json', ...authHeaders(protocol, secret) };
   if (protocol === 'anthropic') headers['anthropic-version'] = ANTHROPIC_API_VERSION;
   return { method: 'POST', url: chatUrl(protocol, settings), headers, body: JSON.stringify(chatBody(protocol, settings, req)) };
 }
@@ -195,12 +216,14 @@ export function buildModelsRequest(protocol: AssistantProtocol, settings: Pick<E
   const headers: Record<string, string> = { accept: 'application/json', ...authHeaders(protocol, secret) };
   switch (protocol) {
     case 'openai':
+    case 'openai-responses':
       return { method: 'GET', url: `${base}/models`, headers, body: null };
     case 'anthropic':
       return { method: 'GET', url: `${base}/v1/models`, headers: { ...headers, 'anthropic-version': ANTHROPIC_API_VERSION }, body: null };
     case 'gemini':
       return { method: 'GET', url: `${base}/v1beta/models`, headers, body: null };
     case 'azure-openai':
+    case 'claude-code':
       return null;
   }
 }
@@ -236,6 +259,16 @@ const KNOWN_PROVIDER_CODES: Readonly<Record<string, string>> = {
   RESOURCE_EXHAUSTED: 'quota ou limite atteints',
   NOT_FOUND: 'modèle ou ressource introuvable',
   DeploymentNotFound: 'déploiement introuvable',
+  // Compte ChatGPT (D-430), codes publiés par OpenAI pour l'usage de l'abonnement.
+  subscription_sharing_user_not_eligible: 'abonnement ChatGPT non admis (Plus ou Pro attendu)',
+  subscription_sharing_usage_limit_exceeded: 'limite d’usage de l’abonnement ChatGPT atteinte (voir ChatGPT, Réglages, Usage)',
+  subscription_sharing_usage_unavailable: 'usage de l’abonnement ChatGPT momentanément indisponible',
+  subscription_sharing_unsupported_capability: 'demande non admise avec un abonnement ChatGPT',
+  subscription_sharing_route_not_supported: 'demande non admise avec un abonnement ChatGPT',
+  subscription_sharing_invalid_user: 'compte ChatGPT à reconnecter',
+  subscription_sharing_user_unavailable: 'compte ChatGPT momentanément indisponible',
+  chatpass_v2_scope_not_authorized: 'droit d’usage de l’abonnement non accordé à la connexion',
+  chatpass_v2_invalid_authorization_context: 'compte ChatGPT à reconnecter',
 };
 
 /** Motif fixe du premier code connu du corps, comparé par égalité exacte ; `null` sinon. Aucun texte du serveur. */
@@ -308,6 +341,8 @@ export const ANTHROPIC_MAX_TOKENS = 'La limite de longueur de réponse a été a
 /** Lecture d'une réponse de conversation (statut HTTP 2xx attendu). */
 export function parseChatResponse(protocol: AssistantProtocol, status: number, bodyText: string, requestedModel: string): AssistantResponse {
   if (status < 200 || status >= 300) throw httpError(status, bodyText);
+  if (protocol === 'openai-responses') return parseResponsesStream(bodyText, requestedModel);
+  if (protocol === 'claude-code') return parseClaudeCodeOutput(bodyText, requestedModel);
   const j = parseJson(bodyText);
   let text: string | null = null;
   let usage: AssistantUsage = { inputTokens: null, outputTokens: null };
@@ -364,6 +399,8 @@ export function parseModelsResponse(protocol: AssistantProtocol, status: number,
   } else {
     for (const m of (Array.isArray(j.data) ? j.data : []).map(obj)) {
       if (typeof m.id !== 'string' || !m.id) continue;
+      // Catalogue d'un compte ChatGPT (D-430) : seules les entrées `visibility: "list"` sont à proposer.
+      if (typeof m.visibility === 'string' && m.visibility !== 'list') continue;
       out.push({ id: m.id, label: typeof m.display_name === 'string' ? m.display_name : null, capabilities: {} });
     }
   }
@@ -371,4 +408,85 @@ export function parseModelsResponse(protocol: AssistantProtocol, status: number,
     throw new AssistantError('invalid_response', 'Liste des modèles illisible : saisissez le modèle explicitement.');
   }
   return out.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** Texte d'un objet « réponse » de l'API Responses : blocs `output_text` des messages produits. */
+function responsesText(response: Record<string, unknown>): string | null {
+  const parts: string[] = [];
+  for (const item of (Array.isArray(response.output) ? response.output : []).map(obj)) {
+    if (item.type !== 'message') continue;
+    for (const c of (Array.isArray(item.content) ? item.content : []).map(obj)) {
+      if (c.type === 'output_text' && typeof c.text === 'string') parts.push(c.text);
+      if (c.type === 'refusal') throw new AssistantError('invalid_response', 'Le modèle a refusé de répondre à cette demande : rien n’a été créé.');
+    }
+  }
+  return parts.length ? parts.join('') : null;
+}
+
+/**
+ * Lecture du flux d'événements de l'API Responses (compte ChatGPT, D-430 : `stream: true` exigé). Seul l'événement
+ * `response.completed` fait foi ; `response.failed`, `response.incomplete` ou `error` : erreur classée, avec un code
+ * connu repris par son motif fixe, jamais le texte du serveur dans ce qui est gardé. Flux sans fin : réponse illisible.
+ */
+export function parseResponsesStream(bodyText: string, requestedModel: string): AssistantResponse {
+  let completed: Record<string, unknown> | null = null;
+  let failure: Record<string, unknown> | null = null;
+  for (const line of bodyText.split(/\r?\n/)) {
+    if (!line.startsWith('data:')) continue;
+    const data = line.slice(5).trim();
+    if (!data || data === '[DONE]') continue;
+    let ev: Record<string, unknown>;
+    try {
+      ev = obj(JSON.parse(data));
+    } catch {
+      continue;
+    }
+    if (ev.type === 'response.completed') completed = obj(ev.response);
+    else if (ev.type === 'response.failed' || ev.type === 'response.incomplete') failure = { error: obj(ev.response).error ?? { code: ev.type } };
+    else if (ev.type === 'error') failure = { error: ev.error ?? ev };
+  }
+  if (!completed) {
+    if (failure) {
+      const e = httpError(400, JSON.stringify(failure));
+      throw new AssistantError('invalid_response', e.message.replace('Requête refusée par le fournisseur (400).', 'Le fournisseur n’a pas terminé la réponse.'), null, e.kept.replace('Requête refusée par le fournisseur (400).', 'Le fournisseur n’a pas terminé la réponse.'));
+    }
+    throw new AssistantError('invalid_response', 'Réponse du fournisseur incomplète (flux sans fin de réponse) : rien n’a été créé.');
+  }
+  const text = responsesText(completed);
+  if (text === null) throw new AssistantError('invalid_response', 'Réponse du fournisseur sans texte exploitable : rien n’a été créé.');
+  const u = obj(completed.usage);
+  return { text, model: typeof completed.model === 'string' && completed.model ? completed.model : requestedModel, usage: { inputTokens: num(u.input_tokens), outputTokens: num(u.output_tokens) } };
+}
+
+/**
+ * Lecture de la sortie de `claude -p --output-format json` (Claude Code du poste, D-430) : `result` est le texte,
+ * `is_error` une erreur (connexion absente, limite de l'abonnement…) dite par un message fixe, sans le texte de Claude
+ * Code dans ce qui est gardé ; `modelUsage` nomme le modèle réellement employé.
+ */
+export function parseClaudeCodeOutput(stdout: string, requestedModel: string): AssistantResponse {
+  let j: Record<string, unknown>;
+  try {
+    // Dernière ligne JSON (Claude Code peut écrire des avertissements avant).
+    const lines = stdout.trim().split(/\r?\n/).filter((l) => l.trim().startsWith('{'));
+    j = obj(JSON.parse(lines.at(-1) ?? ''));
+  } catch {
+    throw new AssistantError('invalid_response', 'Réponse de Claude Code illisible (JSON attendu) : rien n’a été créé. Vérifiez que Claude Code est à jour.');
+  }
+  const result = typeof j.result === 'string' ? j.result : null;
+  if (j.is_error === true || (j.subtype !== undefined && j.subtype !== 'success')) {
+    const said = (result ?? '').slice(0, 300);
+    const login = /log ?in|auth|credential|connect/i.test(said);
+    const limit = /limit|usage|quota|rate/i.test(said);
+    const fixed = login
+      ? 'Claude Code n’est pas connecté à votre compte Claude : ouvrez un terminal, lancez « claude », puis connectez-vous (commande /login).'
+      : limit
+        ? 'Limite d’usage de votre abonnement Claude atteinte : réessayez plus tard.'
+        : 'Claude Code a signalé une erreur : rien n’a été créé.';
+    const kind = login ? 'auth' : limit ? 'rate_limit' : 'server';
+    throw new AssistantError(kind, said ? `${fixed} Message de Claude Code (montré à l’envoi seulement, non conservé) : « ${said} ».` : fixed, null, fixed);
+  }
+  if (result === null || !result.trim()) throw new AssistantError('invalid_response', 'Réponse de Claude Code sans texte exploitable : rien n’a été créé.');
+  const u = obj(j.usage);
+  const used = Object.keys(obj(j.modelUsage));
+  return { text: result, model: used[0] ?? requestedModel, usage: { inputTokens: num(u.input_tokens), outputTokens: num(u.output_tokens) } };
 }

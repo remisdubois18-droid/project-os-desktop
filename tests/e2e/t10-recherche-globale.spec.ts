@@ -223,10 +223,14 @@ test('la barre de gauche et les colonnes du Kanban ne changent pas ; le bouton t
   await ongletProjet(page, 'Kanban', { exact: true });
   const col = page.locator('.kanban-col').first();
   await expect(col).toBeVisible();
+  // Mesure après l'animation d'entrée de la page (D-374) : pendant la translation, la hauteur peut différer d'un centième de pixel.
+  const animationsFinies = () => page.evaluate('Promise.all(document.getAnimations().map((a) => a.finished)).then(() => true)');
+  await animationsFinies();
   const h1 = (await col.boundingBox())!.height;
   await rubrique(page, 'Rechercher');
   await page.keyboard.press('Escape');
-  expect((await col.boundingBox())!.height).toBe(h1);
+  await animationsFinies();
+  expect((await col.boundingBox())!.height).toBeCloseTo(h1, 2);
   await app.close();
 });
 

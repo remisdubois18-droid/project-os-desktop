@@ -16,6 +16,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { holidayDates } from '../../src/core/domain/public-holidays';
 import { setPersonCapacity } from './helpers/capacite';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 /**
  * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
@@ -119,7 +120,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
 
   // 4. Charge partagée du portefeuille : la même personne sur les deux projets, 9 j pour 5 j.
   await rubrique(nav, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
   const sJean = page.locator('tr[data-resource="Jean Martin"]');
   await expect(sJean.locator(`td[data-period="${W.mon}"]`)).toContainText('9 j');
   await expect(page.locator('tr[data-resource="J. Martin"]')).toHaveCount(0);
@@ -162,6 +163,8 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   //    et propose un nom voisin avant d'inscrire une fiche.
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Chantier');
+  // D-434 (S2) : « + Action » est sur le tableau de bord, pas sur une rubrique qui ne crée rien.
+  await ongletProjet(page, 'Tableau de bord');
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Câblage');
   const responsable = dialog.getByLabel('Responsable', { exact: true });
