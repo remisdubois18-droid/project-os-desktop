@@ -53,13 +53,13 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
     ['items.create', { projectId: beta!.id, typeKey: 'decision', title: 'Garder l’ancien serveur six mois' }],
   ]);
 
-  // Rubrique du projet : la vue « Décisions » de la méthode n'est plus au menu du projet, le registre est dans « Gouverner » (D-348).
+  // Rubrique du projet : la vue « Décisions » de la méthode n'est plus au menu du projet, le registre est dans « Risques et décisions » (S6, D-443).
   await ouvrirProjet(page, 'Refonte intranet');
   // La barre des onglets paraît une fois l'écran du projet lu (chargé à la demande, US-018) : attendre avant de la lire.
   await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(0);
   const familles = await ongletsProjet(page);
   expect(familles.flatMap((f) => f.onglets)).not.toContain('Décisions');
-  expect(familles.find((f) => f.famille === 'Gouverner')!.onglets).toContain('Registre des décisions');
+  expect(familles.find((f) => f.famille === 'Risques et décisions')!.onglets).toContain('Registre des décisions');
   await ongletProjet(page, 'Registre des décisions', { exact: true });
   const table = page.locator('.decision-register-table');
   await expect(table.locator('tbody tr')).toHaveCount(2);

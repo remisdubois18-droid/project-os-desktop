@@ -20,10 +20,10 @@ import { calculerReference, methodesFournies, nomFichier, serialiser } from '../
 
 const DOSSIER = join(__dirname, '..', 'fixtures', 'studio-reference');
 
-/** Les 70 méthodes fournies à ce jour (dont AgilePM et SAFe de SM-36, les dix versions « Registre des documents » de D-265, les dix versions « mots du budget » de D-271 et les dix versions « Réserve » de D-294, plus builtin.phases 1.4.0, builtin.simple 1.7.0 et builtin.phases 1.5.0, puis builtin.simple 1.8.0 et builtin.phases 1.6.0 de D-335, puis builtin.simple 1.9.0 et builtin.phases 1.7.0 de D-352, puis builtin.simple 1.10.0 et builtin.phases 1.8.0 de D-362, puis builtin.simple 1.11.0 et builtin.phases 1.9.0 du chantier F3, puis builtin.simple 1.12.0 et builtin.phases 1.10.0 du chantier C7) : une entrée de plus ou de moins impose de revoir la référence (et `ECARTS.md`). */
+/** Les 72 méthodes fournies à ce jour (dont AgilePM et SAFe de SM-36, les dix versions « Registre des documents » de D-265, les dix versions « mots du budget » de D-271 et les dix versions « Réserve » de D-294, plus builtin.phases 1.4.0, builtin.simple 1.7.0 et builtin.phases 1.5.0, puis builtin.simple 1.8.0 et builtin.phases 1.6.0 de D-335, puis builtin.simple 1.9.0 et builtin.phases 1.7.0 de D-352, puis builtin.simple 1.10.0 et builtin.phases 1.8.0 de D-362, puis builtin.simple 1.11.0 et builtin.phases 1.9.0 du chantier F3, puis builtin.simple 1.12.0 et builtin.phases 1.10.0 du chantier C7, puis builtin.simple 1.13.0 et builtin.phases 1.11.0 du lot S6) : une entrée de plus ou de moins impose de revoir la référence (et `ECARTS.md`). */
 const ATTENDUES = [
-  'builtin.simple@1.12.0', 'builtin.simple@1.11.0', 'builtin.simple@1.10.0', 'builtin.simple@1.9.0', 'builtin.simple@1.8.0', 'builtin.simple@1.7.0', 'builtin.simple@1.6.0', 'builtin.simple@1.3.0', 'builtin.simple@1.2.0', 'builtin.simple@1.1.0', 'builtin.simple@1.0.0',
-  'builtin.phases@1.10.0', 'builtin.phases@1.9.0', 'builtin.phases@1.8.0', 'builtin.phases@1.7.0', 'builtin.phases@1.6.0', 'builtin.phases@1.5.0', 'builtin.phases@1.4.0', 'builtin.phases@1.3.0', 'builtin.phases@1.0.0',
+  'builtin.simple@1.13.0', 'builtin.simple@1.12.0', 'builtin.simple@1.11.0', 'builtin.simple@1.10.0', 'builtin.simple@1.9.0', 'builtin.simple@1.8.0', 'builtin.simple@1.7.0', 'builtin.simple@1.6.0', 'builtin.simple@1.3.0', 'builtin.simple@1.2.0', 'builtin.simple@1.1.0', 'builtin.simple@1.0.0',
+  'builtin.phases@1.11.0', 'builtin.phases@1.10.0', 'builtin.phases@1.9.0', 'builtin.phases@1.8.0', 'builtin.phases@1.7.0', 'builtin.phases@1.6.0', 'builtin.phases@1.5.0', 'builtin.phases@1.4.0', 'builtin.phases@1.3.0', 'builtin.phases@1.0.0',
   'builtin.blank@1.1.0', 'builtin.blank@1.0.0',
   'builtin.board@1.0.0', 'builtin.board@1.2.0',
   'pret.etapes@1.0.0', 'pret.iterations_courtes@1.0.0', 'pret.flux@1.0.0', 'pret.cycle_v@1.0.0',
@@ -45,7 +45,7 @@ const ATTENDUES = [
 describe('SM-02 — référence des 58 méthodes fournies', () => {
   it('le catalogue compte exactement les 58 méthodes attendues (clé@version)', () => {
     const vues = methodesFournies().map((m) => `${m.definition.key}@${m.definition.version}`);
-    expect(vues).toHaveLength(70); // 47 + onze versions de D-294 + simple 1.7.0 et phases 1.5.0 (FUN-01) + simple 1.8.0 et phases 1.6.0 (D-335) + simple 1.9.0 et phases 1.7.0 (D-352) + simple 1.10.0 et phases 1.8.0 (D-362) + simple 1.11.0 et phases 1.9.0 (F3) + simple 1.12.0 et phases 1.10.0 (C7)
+    expect(vues).toHaveLength(72); // 47 + onze versions de D-294 + simple 1.7.0 et phases 1.5.0 (FUN-01) + simple 1.8.0 et phases 1.6.0 (D-335) + simple 1.9.0 et phases 1.7.0 (D-352) + simple 1.10.0 et phases 1.8.0 (D-362) + simple 1.11.0 et phases 1.9.0 (F3) + simple 1.12.0 et phases 1.10.0 (C7) + simple 1.13.0 et phases 1.11.0 (S6)
     expect([...vues].sort()).toEqual([...ATTENDUES].sort());
   });
 
@@ -53,7 +53,7 @@ describe('SM-02 — référence des 58 méthodes fournies', () => {
     const premiere = await calculerReference();
     const seconde = await calculerReference();
     const noms = Object.keys(premiere).sort();
-    expect(noms).toHaveLength(70); // 47 + onze versions de D-294 + simple 1.7.0 et phases 1.5.0 (FUN-01) + simple 1.8.0 et phases 1.6.0 (D-335) + simple 1.9.0 et phases 1.7.0 (D-352) + simple 1.10.0 et phases 1.8.0 (D-362) + simple 1.11.0 et phases 1.9.0 (F3) + simple 1.12.0 et phases 1.10.0 (C7)
+    expect(noms).toHaveLength(72); // 47 + onze versions de D-294 + simple 1.7.0 et phases 1.5.0 (FUN-01) + simple 1.8.0 et phases 1.6.0 (D-335) + simple 1.9.0 et phases 1.7.0 (D-352) + simple 1.10.0 et phases 1.8.0 (D-362) + simple 1.11.0 et phases 1.9.0 (F3) + simple 1.12.0 et phases 1.10.0 (C7) + simple 1.13.0 et phases 1.11.0 (S6)
     // (1) deux calculs successifs : mêmes octets.
     for (const nom of noms) expect(serialiser(seconde[nom]), nom).toBe(serialiser(premiere[nom]));
 

@@ -51,7 +51,7 @@ describe('Aide : « Les fonctions principales »', () => {
   });
 
   it('D-359 : situe chaque rubrique dans sa partie ou dans le menu du projet ; plus d’onglet de projet ni de compte', () => {
-    const PARTIES = /« (Ma journée|Portefeuille|Projet|Studio|Paramètres) »|« (Piloter|Gouverner|Produire) »/;
+    const PARTIES = /« (Ma journée|Portefeuille|Projet|Studio|Paramètres) »|l’espace « (Tableau de bord|Tâches|Planning|Risques et décisions|Réunions et communication|Budget et achats|Documents|Fiche projet) »/; // S6 (D-443) : espaces du menu du projet
     // Le Kanban (texte figé par `klibre-ecrans`) se rejoint par « Y aller » ; tous les autres sujets nomment la partie.
     for (const t of FUNCTION_TOPICS.filter((x) => x.id !== 'kanban')) expect(t.text, t.id).toMatch(PARTIES);
     const tout = FUNCTION_TOPICS.map((t) => t.text).join(' ');
@@ -70,7 +70,7 @@ describe('Aide : « Pour commencer »', () => {
   const html = render();
   it('cite les cinq parties et le menu du projet, plus de synchronisation entre postes', () => {
     for (const partie of ['Ma journée', 'Portefeuille', 'Projet', 'Studio', 'Paramètres']) expect(html).toContain(`« ${partie} »`);
-    expect(html).toContain('« Piloter », « Gouverner » et « Produire »');
+    expect(html).toContain('dans un projet, il montre huit espaces');
     expect(html).not.toContain('Personnaliser le menu');
     expect(html).not.toMatch(/synchronis/i);
     expect(html).not.toContain('Deux modèles');

@@ -247,5 +247,19 @@
       "~ Description de la méthode : modification",
       "~ Réglages des modules : modification"
     ]
+  },
+  "builtin.simple@1.12.0→1.13.0": {
+    "detail": [
+      "~ Description de la méthode : modification",
+      "~ Mise en page de la fiche du projet : modification"
+    ],
+    "synthese": "~ 2 réglages modifiés"
+  },
+  "builtin.phases@1.10.0→1.11.0": {
+    "detail": [
+      "~ Description de la méthode : modification",
+      "~ Mise en page de la fiche du projet : modification"
+    ],
+    "synthese": "~ 2 réglages modifiés"
   }
 }

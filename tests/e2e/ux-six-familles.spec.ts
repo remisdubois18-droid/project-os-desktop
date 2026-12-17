@@ -83,16 +83,21 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Alpha tâche', fields: {} });
   await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Bêta tâche', fields: {} });
 
-  // D-348 : menu du projet en trois familles, mêmes clés et libellés — le lien « tab:meetings » mène à « Gouverner ».
-  await expect.poll(async () => (await ongletsProjet(page)).map((f) => f.famille)).toEqual(['Piloter', 'Gouverner', 'Produire']);
+  // S6 (D-443, après D-348) : menu du projet en huit espaces, mêmes clés et libellés — le lien « tab:meetings » mène à « Réunions et communication ».
+  await expect.poll(async () => (await ongletsProjet(page)).map((f) => f.famille)).toEqual(['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet']);
   await expect.poll(async () => ongletsProjet(page)).toEqual([
     // Outils offerts à tout projet depuis D-259 (intégration D-260) ; « Analyses » selon la méthode depuis D-264 (BAO-22 R-1).
-    // D-393 (FUN-N17) : budget générique de la Méthode simple 1.12.0.
-    { famille: 'Piloter', onglets: ['Tableau de bord', 'Planning', 'Points d’avancement', 'Budget', 'Dépendances'] },
+    // D-393 (FUN-N17) : budget générique de la Méthode simple (depuis la 1.12.0).
+    { famille: 'Tableau de bord', onglets: ['Tableau de bord', 'Points d’avancement'] },
+    { famille: 'Tâches', onglets: ['Actions', 'Kanban', 'Calendrier'] },
+    { famille: 'Planning', onglets: ['Planning', 'Dépendances'] },
     // D-317 : la vue « Décisions » de la méthode est remplacée par le registre.
+    { famille: 'Risques et décisions', onglets: ['RAID', 'Registre des décisions'] },
     // D-363 : « Registre des réunions » est un onglet de l'écran « Réunions », plus une rubrique.
-    { famille: 'Gouverner', onglets: ['Fiche projet', 'RAID', 'Registre des décisions', 'Parties prenantes', 'Réunions', 'Communications', 'Sondages', 'Historique'] },
-    { famille: 'Produire', onglets: ['Actions', 'Kanban', 'Calendrier', 'Mises en production', 'Documents', 'Schémas', 'Imports', 'Éléments supprimés'] },
+    { famille: 'Réunions et communication', onglets: ['Réunions', 'Parties prenantes', 'Communications', 'Sondages'] },
+    { famille: 'Budget et achats', onglets: ['Budget'] },
+    { famille: 'Documents', onglets: ['Documents', 'Schémas', 'Imports', 'Mises en production'] },
+    { famille: 'Fiche projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés'] },
   ]);
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(rubriqueProjet(page, 'Réunions', { exact: true })).toHaveAttribute('aria-current', 'page');
