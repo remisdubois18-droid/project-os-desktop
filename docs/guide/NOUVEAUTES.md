@@ -48,6 +48,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   bouton « Autre… » des rubriques est lu par son nom affiché.
 - Le panneau « Rappels » s'ouvre de nouveau sur toute sa largeur, au lieu d'une colonne étroite où le texte et « Fermer »
   sortaient de l'écran.
+- Mot de passe de l'espace mieux protégé : il fait au moins 12 caractères, un mot de passe trop courant est refusé, un
+  indicateur dit s'il est robuste et conseille une phrase de quatre mots. Après plusieurs essais manqués, l'ouverture
+  fait patienter un peu plus à chaque fois. Un mot de passe déjà choisi reste valable.
+- En changeant le mot de passe de l'espace (Coffre à mots de passe), vous pouvez cocher « Renouveler aussi la clé » :
+  une ancienne copie du fichier de clé ne permet plus alors de lire l'espace avec l'ancien mot de passe.
+- La case « Se souvenir sur ce poste » dit comment la clé de l'espace sera gardée ; sur un poste qui ne sait pas la
+  protéger, elle est désactivée.
+- Par précaution, la fenêtre de Project OS ne peut plus lire d'autres fichiers du PC que les siens.
 - Kanban : replier une colonne ne rétrécit plus les autres.
 - Fenêtre « Colonnes » du Kanban : appuyer plusieurs fois de suite sur « Monter » ou « Descendre » déplace la colonne d'autant
   de places ; un appui n'est plus perdu pendant l'enregistrement du précédent.

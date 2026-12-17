@@ -46,7 +46,7 @@ const fakeCipher: KeyCipher = {
 };
 
 function makeApp(r: string, poste: string, keyCipher: KeyCipher | null = null): BackendApp {
-  const app = new BackendApp({
+  const app = new BackendApp({ rememberWithoutProtection: true,
     settingsDir: join(r, `reglages-${poste}`),
     appName: 'Project OS',
     appVersion: '0.0.0-test',

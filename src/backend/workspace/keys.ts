@@ -29,6 +29,7 @@ import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readSync, ren
 import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { PosError } from '../../core/contracts/errors';
+import { workspacePasswordProblem } from '../../core/domain/workspace-password';
 import { DB_KEY_BYTES, isPlainDatabaseHeader } from '../db/sqlite';
 import { hardenFile } from '../util/acl';
 import { writeFileAtomic, writePrivateFileDurable } from '../util/files';
@@ -50,8 +51,6 @@ export const STATION_KEYS_FILE = 'workspace-keys.json';
  * Ne contient ni clé ni nom : seulement de quoi refuser, pour ces espaces, une base en clair ou un fichier de clé retiré.
  */
 export const STATION_PROTECTED_FILE = 'protected-workspaces.json';
-/** Longueur minimale du mot de passe de l'espace (même règle que les sauvegardes et le coffre). */
-export const WORKSPACE_PASSWORD_MIN = 8;
 const SCRYPT = { N: 2 ** 17, r: 8, p: 1 } as const;
 const SCRYPT_MAXMEM = 256 * 1024 * 1024;
 
@@ -95,11 +94,13 @@ function passwordKek(password: string, salt: Buffer, params: { N: number; r: num
   return scryptSync(password.normalize('NFC'), salt, 32, { N: params.N, r: params.r, p: params.p, maxmem: SCRYPT_MAXMEM });
 }
 
-/** Refus d'un mot de passe trop court, avec la même phrase que les sauvegardes. */
+/**
+ * Refus d'un nouveau mot de passe de l'espace trop court ou trop courant (D-396, constat SEC-N08), avec la même phrase
+ * que l'écran. Seulement pour un mot de passe choisi (création, protection, changement) : jamais à l'ouverture.
+ */
 export function requireWorkspacePassword(password: string): void {
-  if (password.length < WORKSPACE_PASSWORD_MIN) {
-    throw new PosError('VALIDATION', `Le mot de passe de l’espace fait au moins ${WORKSPACE_PASSWORD_MIN} caractères : il sert à rouvrir l’espace sur un autre poste, aucune récupération n’est possible sans lui.`);
-  }
+  const problem = workspacePasswordProblem(password);
+  if (problem) throw new PosError('VALIDATION', problem);
 }
 
 /** Fichier de clé neuf pour la clé `key`, chiffrée par `password` (ou sans mot de passe : `null`). */
