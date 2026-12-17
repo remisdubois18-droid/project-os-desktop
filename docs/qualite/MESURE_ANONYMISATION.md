@@ -12,6 +12,20 @@ rappel** mesuré sur un corpus de référence, comme le demande le critère d'ac
 
 Commande : `npx vitest run tests/unit/d344-anonymisation-rappel.test.ts`
 
+## Résultat du 2026-12-17 (Linux, D-378)
+
+Même corpus, plus 10 cas d'**identifiants** (numéro de sécurité sociale, plaque, numéro de poste, date de naissance
+annoncée) : **399 + 1 apparitions, toutes masquées (100 %)** ; identifiants 13 sur 13. Textes neutres : 18, aucune
+étiquette (dont « le poste 2025 est budgété », une date de livraison, une référence « AB-12-CD »). Le cas « numéro de
+sécurité sociale » sort de « hors de portée » (0 sur 7 restants : noms inconnus, noms de trois lettres, faute, surnom).
+
+Sonde indépendante de l'audit du 16/12 (`tests/unit/d378-sonde-masquage.test.ts`) : périmètre annoncé 26 sur 26 ; hors
+périmètre **5 sur 12** (avant : 1 sur 12). Restent en clair, par choix : « Roy » et « Luc » (noms de trois lettres de la
+liste, règle des quatre lettres confirmée par le propriétaire le 17/12/2026), « Nadège », « Thibault », « Fatoumata
+Diallo » (inconnus sans civilité) et deux mentions de santé. Les noms restés en clair sont **surlignés à l'aperçu** d'un
+envoi en ligne (mots à majuscule). Le critère de l'audit (plus de 50 % hors périmètre) n'est donc pas atteint : il
+supposait le masquage des noms de trois lettres, écarté par le propriétaire.
+
 ## Résultat du 2026-12-15 (Linux)
 
 | Genre | Apparitions | Masquées | Rappel |

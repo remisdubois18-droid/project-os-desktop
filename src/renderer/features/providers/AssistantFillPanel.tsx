@@ -22,6 +22,7 @@ import { callIfAllowed } from '../../components/permissions';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import type { ItemFieldMarksContext } from '../types';
 import { FILL_FIELD_MARK, FILL_INTRO, FILL_MARKS_TITLE, FILL_NO_LONGER, FILL_TITLE, FILL_UNSAVED_BLOCK, fillableFields, fillMarkText, LOCAL_TITLE, MASKED_TITLE, sentTextOf } from './anonymize-texts';
+import { SentText } from './SentText';
 
 /** Connexions d'assistant activées dont l'accord nomme l'assistant « Projet » (accord demandé pour le remplissage). */
 export function fillConnections(configs: readonly ProviderConfig[]): ProviderConfig[] {
@@ -332,9 +333,7 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
                 {preview.config.sendsOutside ? 'Les données quittent ce poste.' : 'Les données restent sur ce poste.'}
               </p>
               <strong className="small">{preview.config.sendsOutside ? MASKED_TITLE : LOCAL_TITLE}</strong>
-              <div className="providers-pre" data-sent-text tabIndex={0} role="group" aria-label={preview.config.sendsOutside ? MASKED_TITLE : LOCAL_TITLE}>
-                {sentTextOf(preview.request.body) ?? preview.request.body}
-              </div>
+              <SentText text={sentTextOf(preview.request.body) ?? preview.request.body} outside={preview.config.sendsOutside} />
               <ul className="small muted">
                 {preview.notices.map((n) => (
                   <li key={n}>{n}</li>

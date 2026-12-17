@@ -165,6 +165,12 @@ export interface ExtensionSignatureInfo {
   /** Empreinte SHA-256 de la clé publique (64 hex) : seule identité vérifiée. */
   fingerprint: string | null;
   message: string;
+  /**
+   * Nom sous lequel cette clé est approuvée dans l'espace (politique de signature, ou clé de l'éditeur du produit), lu au
+   * moment de la réponse ; absent si la clé n'y est pas approuvée : « éditeur non reconnu », même signature valide
+   * (SEC-N16, D-378). Seule une clé approuvée vaut « éditeur vérifié ».
+   */
+  approvedName?: string;
 }
 
 /** Permission demandée par le manifeste, telle qu'affichée pour l'accord. */
@@ -211,7 +217,11 @@ export interface ExtensionPolicy {
    */
   ceiling: { permission: string; scope: ExtensionScope }[] | null;
   requireSignature: boolean;
-  /** Éditeurs approuvés (empreintes de clé) ; liste vide = tout éditeur dont la signature est valide. */
+  /**
+   * Éditeurs approuvés (empreintes de clé). Une clé absente de cette liste (et des clés de l'éditeur du produit) n'est
+   * jamais « éditeur vérifié » ; quand la signature est exigée ou la liste non vide, elle s'approuve à l'installation,
+   * empreinte comparée (SEC-N16, D-378), faute de quoi l'extension ne s'installe ni ne s'exécute.
+   */
   approvedPublishers: { fingerprint: string; name: string }[];
   updatedAt: Timestamp | null;
   updatedBy: string | null;
@@ -363,6 +373,12 @@ export interface ExtensionInspection {
   permissionRequests: ExtensionPermissionRequest[];
   /** Vrai si l'installation exige le consentement explicite à une extension non signée (`acceptUnsigned`). */
   requiresUnsignedConsent: boolean;
+  /**
+   * Vrai si la clé, valide, n'est pas approuvée dans l'espace alors que la politique l'exige (signature exigée, ou liste
+   * d'éditeurs approuvés) : l'installation exige `approveKey` égal à son empreinte, comparée par la personne à celle que
+   * l'éditeur lui a communiquée ; la clé est alors ajoutée aux éditeurs approuvés, au journal (SEC-N16, D-378).
+   */
+  requiresKeyApproval: boolean;
   /** Accords en vigueur de l'extension installée (mise à jour ou réinstallation), portée comprise. */
   existingGrants: ExtensionGrant[];
   /**
@@ -455,6 +471,10 @@ export const extensionsParams = {
     checksum: z.string().regex(/^[0-9a-f]{64}$/),
     /** Consentement explicite à une extension non signée (marquée « non vérifiée »). */
     acceptUnsigned: z.boolean().optional(),
+    /** Approbation de la clé de l'éditeur (`requiresKeyApproval`) : son empreinte exacte, comparée par la personne. */
+    approveKey: fingerprintSchema.optional(),
+    /** Nom sous lequel la clé est approuvée (choisi par la personne ; par défaut le nom déclaré par le paquet). */
+    approveName: z.string().trim().min(1).max(200).optional(),
     /** Accords explicites des permissions demandées, avec leur portée (extension à code). */
     grants: z.array(grantInputSchema).max(20).optional(),
     /** Accords existants reconduits explicitement quand `grantsNeedReconfirmation` est vrai ; les autres sont retirés. */
@@ -574,7 +594,7 @@ export interface ExtensionPanelView {
   extensionId: string;
   name: string;
   version: string;
-  /** Éditeur vérifié par la signature, sinon `null` (« non vérifiée »). */
+  /** Nom d'éditeur approuvé de la clé de signature (SEC-N16), sinon `null` (« éditeur non reconnu » ou « non vérifiée »). */
   verifiedPublisher: string | null;
   placement: ExtensionPanelPlacement;
   projectId: string | null;

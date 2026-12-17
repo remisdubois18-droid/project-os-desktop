@@ -77,7 +77,7 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   let dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
   const report = dialog.getByLabel('Rapport d’inspection');
-  await expect(report).toContainText('Signée par « Éditeur de démonstration »');
+  await expect(report).toContainText('éditeur non reconnu (nom déclaré par le paquet, non prouvé : « Éditeur de démonstration »)'); // SEC-N16, D-378
   await expect(report).toContainText('Code : un fichier (code/main.js)');
   await expect(report).toContainText('data.read');
   if (codeRefusal !== null) {
@@ -120,7 +120,7 @@ test('extension à code : signature affichée, accord explicite, échec explicit
 
   // Détail : permission accordée avec sa portée ; environnement isolé indisponible, expliqué.
   const detail = page.getByRole('region', { name: 'Extension Lecture d’un projet (exemple)' });
-  await expect(detail).toContainText('Signée par « Éditeur de démonstration »');
+  await expect(detail).toContainText('éditeur non reconnu (nom déclaré par le paquet, non prouvé : « Éditeur de démonstration »)'); // SEC-N16, D-378
   const code = detail.getByRole('region', { name: 'Exécution isolée' });
   await expect(code).toContainText('les objets de type « action » du projet « Projet de démonstration »');
   const isolation = await api<{ available: boolean }>(page, 'extensions.isolation', {});
