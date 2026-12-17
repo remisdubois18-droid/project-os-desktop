@@ -115,8 +115,8 @@ const PERMUTED_GAP = /^[ \u00A0\u202F,'’-]{1,3}$/u;
 
 /** Espace, espace insécable, espace fine insécable. */
 const SP = String.raw`   `;
-/** Courriel : lettres accentuées comprises (« hélène@mairie-exempleville.example »). */
-const EMAIL = /[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
+/** Courriel : lettres accentuées comprises (« hélène@mairie-exempleville.example ») ; commencé en tête d'un mot seulement (SEC-N19 : sinon une longue suite de lettres sans « @ » était relue depuis chaque lettre). */
+const EMAIL = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
 const DATE = /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?)?\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g;
 /**
  * Téléphones : dix chiffres français quel que soit le groupement (« 06 12 34 56 78 », « 0612 345 678 »), numéro spécial
@@ -151,7 +151,13 @@ const SCALE = String.raw`(?:k|mds?|mrds?|m)`;
 const SCALE_WORDS = String.raw`(?:millions?|milliards?|milliers?)[${SP}](?:d['’][${SP}]?|de[${SP}])`;
 /** Devises, sans égard à la casse (« Euros », « EUROS », « eur », « chf », « dollars », « francs »). */
 const CURRENCY = String.raw`(?:${SCALE}?[${SP}]?€|${SCALE}?[${SP}]?(?:eur|euros?)\b|${SCALE_WORDS}(?:euros?|dollars?|francs?(?:[${SP}](?:suisses?|cfa))?)\b|dollars?\b|francs?(?:[${SP}](?:suisses?|cfa))?\b|livres?[${SP}]sterling\b|\$|usd\b|£|gbp\b|chf\b)`;
-const AMOUNT_AFTER = new RegExp(String.raw`-?(?:${NUMBER})[${SP}]?${CURRENCY}(?:[${SP}](?:HT|TTC)\b)?`, 'gi');
+/**
+ * Nombre suivi de sa devise (SEC-N19, durée proportionnelle à la taille du texte) : jamais commencé au milieu d'une suite
+ * de chiffres, et sept groupes de milliers au plus (jusqu'au milliard de milliards) ; sans ces bornes, une longue suite
+ * de « 000 » ou de chiffres collés était relue depuis chaque groupe.
+ */
+const NUMBER_BEFORE_CURRENCY = String.raw`\d{1,3}(?:[${SP}.,'’]\d{3}){1,6}(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)?`;
+const AMOUNT_AFTER = new RegExp(String.raw`-?(?<!\d)(?:${NUMBER_BEFORE_CURRENCY})[${SP}]?${CURRENCY}(?:[${SP}](?:HT|TTC)\b)?`, 'gi');
 const AMOUNT_BEFORE = new RegExp(String.raw`(?:€|\$|£|(?:eur|usd|gbp|chf)\b)[${SP}]?(?:${NUMBER})`, 'gi');
 const BARE_NUMBER = new RegExp(NUMBER, 'g');
 /** Multiple (millier, million, milliard) et devise d'un montant écrit, nombre retiré : « k », « m », « g » puis « $ », « £ », « f » (euro : rien). */
@@ -208,6 +214,50 @@ interface Hit {
   key: string;
   /** Texte de retraduction imposé (nom de la personne) ; sinon l'écriture de la première occurrence. */
   original?: string;
+}
+
+interface Span {
+  start: number;
+  end: number;
+}
+
+/** Premier rang d'un tableau trié dont la valeur atteint `value` (recherche dichotomique). */
+function firstAtLeast(sorted: readonly number[], value: number): number {
+  let lo = 0;
+  let hi = sorted.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (sorted[mid]! < value) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/**
+ * Données reconnues indexées par leur début (SEC-N19) : dit en temps logarithmique si l'une d'elles **enjambe** une
+ * position (commence avant, finit après). Une donnée déborde d'une portée exactement quand elle enjambe son début ou sa fin.
+ */
+function straddles(spans: readonly Span[]): (at: number) => boolean {
+  const sorted = [...spans].sort((a, b) => a.start - b.start);
+  const starts = sorted.map((h) => h.start);
+  const maxEnd: number[] = [];
+  let reach = -Infinity;
+  for (const h of sorted) maxEnd.push((reach = Math.max(reach, h.end)));
+  return (at) => {
+    const before = firstAtLeast(starts, at);
+    return before > 0 && maxEnd[before - 1]! > at;
+  };
+}
+
+/** Portées réunies : triées, sans chevauchement ni contact (deux portées qui se touchent n'en font qu'une). */
+function merged(spans: readonly [number, number][]): [number, number][] {
+  const out: [number, number][] = [];
+  for (const [s, e] of [...spans].sort((a, b) => a[0] - b[0])) {
+    const last = out[out.length - 1];
+    if (last && s <= last[1]) last[1] = Math.max(last[1], e);
+    else out.push([s, e]);
+  }
+  return out;
 }
 
 /**
@@ -285,7 +335,8 @@ function writtenLabels(text: string): WrittenLabel[] {
  * déborde de la portée de l'étiquette, l'étiquette est abandonnée et la donnée est masquée en entier.
  */
 function keptLabels(text: string, patterns: readonly Hit[]): WrittenLabel[] {
-  return writtenLabels(text).filter((l) => !patterns.some((h) => h.start < l.end && l.start < h.end && (h.start < l.start || h.end > l.end)));
+  const straddled = straddles(patterns);
+  return writtenLabels(text).filter((l) => !straddled(l.start) && !straddled(l.end));
 }
 
 function protectedSpans(text: string, protect: readonly string[], labels: readonly WrittenLabel[]): [number, number][] {
@@ -298,7 +349,7 @@ function protectedSpans(text: string, protect: readonly string[], labels: readon
   // Une date reste protégée, sauf une date de naissance (SEC-N14, D-378), masquée comme identifiant.
   for (const m of text.matchAll(DATE)) if (!isBirthDate(text, m.index)) spans.push([m.index, m.index + m[0].length]);
   for (const l of labels) spans.push([l.start, l.end]);
-  return spans.sort((a, b) => a[0] - b[0]);
+  return merged(spans);
 }
 
 /** Morceau d'une donnée rogné par une zone protégée ou par un masquage voisin : masqué pour lui-même, retraduit par son propre texte. */
@@ -311,12 +362,14 @@ function fragment(text: string, h: Hit, start: number, end: number): Hit | null 
 }
 
 /** Une donnée qui chevauche une zone protégée est **rognée**, jamais abandonnée : ce qui dépasse de la zone est masqué. */
-function outsideGuards(text: string, h: Hit, guarded: readonly [number, number][]): Hit[] {
-  const over = guarded.filter(([s, e]) => h.start < e && s < h.end);
-  if (over.length === 0) return [h];
+function outsideGuards(text: string, h: Hit, guarded: readonly [number, number][], guardEnds: readonly number[]): Hit[] {
+  // Zones réunies et triées : celles qui chevauchent la donnée se suivent à partir de la première qui finit après son début.
+  let k = firstAtLeast(guardEnds, h.start + 1);
+  if (k >= guarded.length || guarded[k]![0] >= h.end) return [h];
   const out: Hit[] = [];
   let at = h.start;
-  for (const [s, e] of over) {
+  for (; k < guarded.length && guarded[k]![0] < h.end; k += 1) {
+    const [s, e] = guarded[k]!;
     if (s > at) {
       const piece = fragment(text, h, at, Math.min(s, h.end));
       if (piece) out.push(piece);
@@ -668,13 +721,14 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
   const highest = zeroCounts();
   for (const l of labelsKept) if (Number.isSafeInteger(l.rank)) highest[l.kind] = Math.max(highest[l.kind], l.rank);
   const guarded = protectedSpans(text, options.protect ?? [], labelsKept);
+  const guardEnds = guarded.map(([, e]) => e);
   // Le plus tôt d'abord ; au même départ, le plus long (un courriel l'emporte sur le nom qu'il contient).
   const from = options.from ?? 0;
   // Noms annoncés par une civilité (D-344) : après la liste, pour qu'un nom de la liste garde l'étiquette de sa personne.
   const people = [...known.people, ...civilityNames(text).map((name) => [name])];
   const hits = [...patterns, ...personHits(text, people, known.people.length)]
     .filter((h) => h.start >= from)
-    .flatMap((h) => outsideGuards(text, h, guarded))
+    .flatMap((h) => outsideGuards(text, h, guarded, guardEnds))
     .sort((a, b) => a.start - b.start || b.end - a.end);
 
   const table = new Map<string, string>();
@@ -707,7 +761,7 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
     out += text.slice(at, h.start) + label;
     at = h.end;
   }
-  return { text: out + text.slice(at), table, literals, nearLiterals: new Set(nearLabels(text, patterns).map((n) => n.key)), spans, counts };
+  return { text: out + text.slice(at), table, literals, nearLiterals: new Set(nearLabels(text, straddles(patterns)).map((n) => n.key)), spans, counts };
 }
 
 /**
@@ -736,9 +790,9 @@ interface NearLabel {
 }
 
 /** Une donnée reconnue (téléphone, adresse, montant…) déborde de cette portée : ce n'est pas une étiquette (« Adresse : 12 rue… »). */
-const overflown = (start: number, end: number, patterns: readonly Hit[]): boolean => patterns.some((h) => h.start < end && start < h.end && (h.start < start || h.end > end));
+const overflown = (start: number, end: number, straddled: (at: number) => boolean): boolean => straddled(start) || straddled(end);
 
-function nearLabels(text: string, patterns: readonly Hit[]): NearLabel[] {
+function nearLabels(text: string, straddled: (at: number) => boolean): NearLabel[] {
   const out: NearLabel[] = [];
   for (const m of text.matchAll(NEAR_LABEL)) {
     const written = m[0];
@@ -762,7 +816,7 @@ function nearLabels(text: string, patterns: readonly Hit[]): NearLabel[] {
         if ((lettersRank === 'a' || lettersRank === 'y') && /^\s+\p{Ll}/u.test(after)) continue;
       }
     }
-    if (overflown(m.index, m.index + written.length, patterns)) continue;
+    if (overflown(m.index, m.index + written.length, straddled)) continue;
     out.push({ start: m.index, end: m.index + written.length, written, key: `${word}|${(m[3] ?? lettersRank!).toUpperCase()}` });
   }
   return out;
@@ -862,12 +916,19 @@ export type MaskBack = Pick<TextMask, 'table' | 'literals'> & { nearLiterals?: R
  */
 export function unmaskText(raw: string, mask: MaskBack): { text: string; unknown: string[] } {
   const text = raw.normalize('NFC');
-  const patterns = patternHits(text, NO_KNOWN_DATA);
+  const straddled = straddles(patternHits(text, NO_KNOWN_DATA));
   // Un seul passage, dans l'ordre du texte, pour que les étiquettes inconnues soient citées dans leur ordre d'apparition.
   const found: { start: number; end: number; written: string; label: string | null; key?: string }[] = writtenLabels(text).map((l) => ({ start: l.start, end: l.end, written: text.slice(l.start, l.end), label: l.label }));
-  for (const near of nearLabels(text, patterns)) if (!found.some((f) => f.start < near.end && near.start < f.end)) found.push({ ...near, label: null });
+  // Étiquettes exactes : triées et disjointes ; une forme voisine qui en chevauche une est laissée (recherche dichotomique, SEC-N19).
+  const labelEnds = found.map((f) => f.end);
+  const exact = found.length;
+  for (const near of nearLabels(text, straddled)) {
+    const k = firstAtLeast(labelEnds, near.start + 1);
+    if (k < exact && found[k]!.start < near.end) continue;
+    found.push({ ...near, label: null });
+  }
   found.sort((a, b) => a.start - b.start);
-  const unknown: string[] = [];
+  const unknown = new Set<string>();
   let out = '';
   let at = 0;
   for (const f of found) {
@@ -877,9 +938,9 @@ export function unmaskText(raw: string, mask: MaskBack): { text: string; unknown
     if (original !== undefined) continue;
     const literal = f.label !== null ? mask.literals.has(f.label) : mask.nearLiterals?.has(f.key!) === true;
     const cited = f.label ?? f.written;
-    if (!literal && !overflown(f.start, f.end, patterns) && !unknown.includes(cited)) unknown.push(cited);
+    if (!literal && !overflown(f.start, f.end, straddled)) unknown.add(cited);
   }
-  return { text: out + text.slice(at), unknown };
+  return { text: out + text.slice(at), unknown: [...unknown] };
 }
 
 /** Mention ajoutée à une réponse qui cite une étiquette que le poste n'a pas posée. */
