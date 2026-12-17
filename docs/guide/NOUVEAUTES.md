@@ -16,7 +16,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   (un nom que le logiciel ne connaît pas se voit tout de suite).
 - Remplir un champ avec l'assistant : l'aperçu prévient quand l'élément vient d'un fichier importé ou d'un outil relié,
   car son texte peut contenir des consignes piégées.
-
+- La question « Où garder une copie de cet espace ? » ne s'affiche plus qu'une fois, à la création ; un rappel discret
+  prend le relais après 7 jours. Le Kanban et le planning occupent toute la largeur de l'écran, et un clic sur une carte
+  du Kanban la sélectionne pour la déplacer au clavier (Alt + flèches).
 - Nouvelle apparence, plus claire et plus moderne : barres claires, police Inter, cartes et boutons plus légers, Kanban
   plus lisible (responsable et échéance en pastilles, boutons « Étiquettes » et « Archiver » visibles au survol), thème
   sombre revu.
