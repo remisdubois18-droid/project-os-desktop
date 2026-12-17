@@ -17,6 +17,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Pages plus simples : chaque page garde une phrase sous son titre, les longues explications se déplient avec
   « En savoir plus » ou « Comment c’est calculé », et les blocs vides ne s’affichent plus (encarts à zéro du tableau
   de bord, matrice des risques ou carte des parties prenantes sans rien dedans, budget sans ligne, recette vide).
+- Portefeuille, Méthodes et Modèles de documents vont à l’essentiel : le Portefeuille s’ouvre sur « Projets à
+  surveiller » (les autres vues sont sous « Autres vues »), Méthodes a un seul bouton « Nouvelle méthode… » et des
+  cartes plus courtes, Modèles de documents un seul bouton « Ajouter un modèle… » et une seule liste.
 - Paramètres s’ouvre sur « Sauvegarde et restauration », qui ne montre plus que « Sauvegarder cet espace » ; vérifier,
   restaurer, exporter et la sauvegarde programmée sont sous « Autres gestes ». Les réglages rares sont rangés sous
   « Avancé ». « Types de fichiers lus » répond à « Quel fichier ? » ; « Services d’IA » et « Enregistrements » vont à

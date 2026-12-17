@@ -16,7 +16,7 @@ import { phasesMethod_1_3_0 } from '../../src/core/methods/builtin';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
 import { launch, sandbox, type Sandbox, choisirFichier } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
-import { carte, cartesCompletes, ouvrirToutesLesVersions, rubrique } from './helpers/studio-galerie';
+import { carte, cartesCompletes, nouvelleMethode, ouvrirToutesLesVersions, rubrique } from './helpers/studio-galerie';
 import { rubrique as ouvrirRubrique } from './helpers/espaces';
 
 const RESTORE_NOTE = 'La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.';
@@ -94,6 +94,9 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
 
   // Texte d'E01, bandeau, rubriques dans l'ordre.
   await expect(page.getByText('Une méthode décrit les étapes, les points de validation, les documents et les réunions de vos projets. Une version publiée ne change plus : chaque projet garde la sienne.')).toBeVisible();
+  // Audit de simplicité (S4, D-448) : un seul bouton « Nouvelle méthode… », replié à l'ouverture, qui déplie le bandeau.
+  await expect(page.getByRole('heading', { level: 2, name: 'Créer une méthode', exact: true })).toBeHidden();
+  await nouvelleMethode(page);
   await expect(page.getByRole('heading', { level: 2, name: 'Créer une méthode', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Fournies avec Project OS (10)', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { level: 2, name: 'Méthodes de l’espace (0)', exact: true })).toBeVisible();
@@ -146,6 +149,7 @@ test('(ii) quatre chemins : adapter, assistant, méthode vide, importer un fichi
   const s = sandbox();
   const { app, page } = await espace(s, 'Chemins');
   await ouvrirMethodes(page);
+  await nouvelleMethode(page);
   const band = page.locator('[data-gallery-paths]');
   await expect(band.getByRole('button')).toHaveText(['Adapter une méthode existante (recommandé)', 'Créer avec un assistant', 'Importer un fichier', 'Créer une méthode vide']);
   const dialog = page.getByRole('dialog');
@@ -173,6 +177,7 @@ test('(ii) quatre chemins : adapter, assistant, méthode vide, importer un fichi
   await bouton(page, 'Ouvrir le brouillon 1.0.0 de « Méthode Atelier »').click();
   await expect(page.getByRole('heading', { name: /Méthode Atelier v1\.0\.0/ })).toBeVisible();
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
+  await nouvelleMethode(page);
 
   // Créer avec un assistant : la fenêtre « Créer ma méthode » (SM-25 : 7 pages ; l'assistant d'avant est sous « Préciser davantage »).
   await bouton(band, 'Créer avec un assistant').click();
@@ -191,6 +196,7 @@ test('(ii) quatre chemins : adapter, assistant, méthode vide, importer un fichi
   await expect(page.getByRole('heading', { name: /Méthode Neuve v1\.0\.0/ })).toBeVisible();
   await expect(page.getByText('Aucune étape : ajoutez la première.')).toBeVisible();
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
+  await nouvelleMethode(page);
 
   // Une erreur sur le nom court ouvre « Plus d’options » d'elle-même : le nom court calculé est déjà pris par un brouillon archivé… ici,
   // un nom court invalide saisi puis replié reste visible avec sa raison.
@@ -307,7 +313,8 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   await expect(c).toContainText('Publiée · version 1.0.0 · Brouillon 1.1.0 en cours');
 
   // Méthode de référence : l'avertissement se lit avant le clic ; après l'ajout, carte ordinaire, « Utiliser » offert, projet créé.
-  await expect(rubrique(page, 'provided').getByText(ADD_NOTE)).toBeVisible();
+  // S4 (D-448) : l'avertissement est lu par chaque « Ajouter », sans être affiché.
+  await expect(rubrique(page, 'provided').getByText(ADD_NOTE)).toBeAttached();
   await expect(bouton(page, 'Ajouter à l’espace la méthode « Cycle en V »')).toHaveAccessibleDescription(ADD_NOTE);
   await bouton(page, 'Ajouter à l’espace la méthode « Cycle en V »').click();
   await expect(bouton(page, 'Utiliser la version 1.0.0 de « Cycle en V »')).toBeVisible();
@@ -427,6 +434,7 @@ test('(vi) noms accessibles de la vue simple : tous distincts, deux méthodes de
   expect(noms).toContain('Utiliser la version 1.0.0 de « Méthode simple », méthode de l’espace');
   expect(noms.join(' | ')).not.toMatch(/user\.|builtin\.|pret\./);
   // Chaque nom désigne un seul bouton pour `getByRole` exact.
+  await nouvelleMethode(page);
   for (const nom of ['Ouvrir la version 1.0.0 de « Méthode Atelier », méthode de l’espace', 'Créer une méthode vide', 'Importer un fichier', 'Méthodes prêtes à l’emploi…']) await expect(bouton(page.locator('[data-gallery-root]'), nom)).toHaveCount(1);
   await app.close();
 });
@@ -446,6 +454,7 @@ test('(vii) clavier seul : chaque sorte d’action de la vue simple, focus rendu
   await publier(page, 'user.clavier', 'Méthode Clavier');
   await ouvrirMethodes(page);
   const dialog = page.getByRole('dialog');
+  await nouvelleMethode(page);
   const band = page.locator('[data-gallery-paths]');
 
   // Les quatre chemins : la fenêtre s'ouvre, le focus y est, Échap la ferme et rend le focus au bouton.

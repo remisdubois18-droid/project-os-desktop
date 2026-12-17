@@ -412,7 +412,7 @@ export function IndicatorsPanel({
           {filtering ? `${plural(shown.length, 'projet affiché', 'projets affichés')} sur ${data.rows.length}` : plural(shown.length, 'projet', 'projets')}
         </span>
       </div>
-      <ProgressChart rows={shown} />
+      <ProgressChart rows={shown} all={data.rows} />
       <section aria-labelledby="portfolio-priorites-title">
         <h2 id="portfolio-priorites-title">Priorités par projet</h2>
         {data.rows.length === 0 ? (

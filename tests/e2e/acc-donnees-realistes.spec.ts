@@ -16,6 +16,7 @@ import { decrire, graves, mesurerAccessibilite, type Mesure } from './helpers/ac
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, partie, rubrique } from './helpers/espaces';
 import { appelPont } from './helpers/pont';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 interface Item { id: string; ref: string; rev: number }
 
@@ -162,11 +163,11 @@ test('espace peuplé : aucune violation axe grave ou critique, menus et fenêtre
     }
   }
 
-  // Onglets internes de l'écran Portefeuille (dépendances entre actions comprises).
+  // Vues de l'écran Portefeuille (dépendances entre actions comprises).
   await rubrique(page, 'Portefeuille');
   for (const o of ['Dépendances', 'Charge partagée', 'Feuille de route', 'Priorités', 'Programmes', 'Arbitrages']) {
-    const onglet = page.locator('#contenu').getByRole('tab', { name: o, exact: true });
-    await onglet.first().click();
+    // Audit de simplicité (S4, D-447) : les vues autres que « Projets à surveiller » sont sous « Autres vues ».
+    await vuePortefeuille(page, o);
     await mesurer(page, `Portefeuille › Portefeuille › ${o}`, releve);
   }
 
