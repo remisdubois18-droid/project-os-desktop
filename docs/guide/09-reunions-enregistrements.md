@@ -748,7 +748,7 @@ au plus, aucun envoi, aucune synchronisation). Activer ou effacer la mesure lais
 
 ## Sondages et questionnaires
 
-La rubrique **Sondages** d’un projet (famille « Gouverner » du menu du projet) sert à recueillir des avis : satisfaction après une réunion, retour
+La rubrique **Sondages** d’un projet (espace « Réunions et communication » du menu du projet) sert à recueillir des avis : satisfaction après une réunion, retour
 d’expérience, choix d’une date, vote. Tout se fait sur le poste, sans serveur ni service en ligne.
 
 Un résultat de sondage est une **information** : il n’écrit jamais une décision. Une décision reste à saisir par une personne,

@@ -11,35 +11,36 @@ Cas d’usage : UC-05, UC-08, UC-15, UC-16. [Retour au sommaire](README.md)
 | Export d’une vue en `.xlsx`, `.ods`, `.csv` — UC-16 | Vérifié sous Linux (e2e `documents-export-vues.spec.ts`) ; ouverture réelle dans Excel et Calc non vérifiée |
 | Gains rapides du lot U1 (ergonomie) | Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`) |
 | Tableau de bord du projet personnalisable (lot U3) | Vérifié sous Linux seulement (e2e `ux-personnalisation.spec.ts`) |
-| Menu du projet rangé en Piloter, Gouverner et Produire (D-348, remplace la barre d’onglets, ses six familles et le menu « Plus ») ; repères de session entre les vues, aide « Comprendre les champs » | Vérifié sous Linux (e2e `d348-cinq-parties.spec.ts`, essais unitaires `projectNavAdapter`) ; aucun test avec de vraies personnes ; **Windows non vérifié** |
+| Menu du projet en huit espaces distincts, seules les rubriques de l’espace ouvert montrées (D-443, remplace Piloter / Gouverner / Produire de D-348 et le bouton « Plus » de D-370) ; repères de session entre les vues, aide « Comprendre les champs » | Vérifié sous Linux (e2e `s6-espaces-projet.spec.ts`, `d348-cinq-parties.spec.ts`, essais unitaires `s6-espaces-projet`) ; aucun test avec de vraies personnes ; **Windows non vérifié** |
 
 La création d’un projet est décrite au [chapitre 1](01-installer-demarrer.md).
 
 ## Le menu du projet
 
 Un projet s’ouvre dans la partie **Projet** de l’application (voir le [chapitre 1](01-installer-demarrer.md#les-cinq-parties-de-lapplication)).
-Il n’a plus de barre d’onglets : ses rubriques forment le **menu de gauche**, sous le nom du projet ouvert et le lien
-**Changer de projet**. Elles sont rangées en trois familles, dans cet ordre :
+Il n’a plus de barre d’onglets : son **menu de gauche**, sous le nom du projet ouvert et le lien **Changer de projet**, montre
+**huit espaces** au plus, chacun réservé à un seul sujet (D-443, choix du 17/12/2026 : « des espaces bien distincts ») :
 
-| Famille | Ce qu’elle réunit | Rubriques possibles (selon la méthode et les modules du projet) |
+| Espace | À quoi il sert | Rubriques possibles (selon la méthode et les modules du projet) |
 |---|---|---|
-| **Piloter** | Suivre et décider de la marche du projet. | **Tableau de bord**, **Étapes et jalons** (si la méthode a des étapes), les vues de planning de la méthode (**Planning**…), **Références**, puis **Points d’avancement**, **Impacts et fins réelles**, **Budget**, **Charge**, **Ressources**, **Lissage**, **Temps**, **Marchés et achats**, **Suivi des sprints**, **Analyses**, **Dépendances** |
-| **Gouverner** | Le cadre et les instances du projet. | **Fiche projet**, **RAID**, **Registre des décisions**, **Propositions** (quand des propositions attendent), **Parties prenantes**, **Réunions** (la liste des réunions de la méthode, **Registre des réunions**, y est un onglet à côté de « Suivi des réunions »), **Communications**, **Sondages**, **Recette**, et **Historique**, toujours en dernier |
-| **Produire** | Le travail et ses livrables. | Les vues de travail de la méthode (**Actions**, **Kanban**, **Calendrier**…), **Documents** et les vues de documents, **Schémas**, **Assistant IA**, **Imports**, **Connecteurs**, **Éléments supprimés** |
+| **Tableau de bord** | Voir ce qui demande votre attention. | **Tableau de bord**, **Points d’avancement**, **Analyses**, **Propositions** (quand des propositions attendent) |
+| **Tâches** | Suivre le travail à faire. | Les vues de travail de la méthode (**Actions**, **Livrables**, **Kanban**, **Calendrier**…), **Suivi des sprints**, **Temps** |
+| **Planning** | Voir et ajuster les dates. | Les vues de planning de la méthode (**Planning** : frise et Gantt), **Étapes et jalons** (si la méthode a des étapes), **Références**, **Dépendances**, **Charge**, **Ressources**, **Lissage** |
+| **Risques et décisions** | Suivre les risques, les décisions et les changements. | **RAID**, **Registre des décisions**, **Impacts et fins réelles**, **Changements** |
+| **Réunions et communication** | Préparer les réunions et informer. | **Réunions** (la liste des réunions de la méthode, **Registre des réunions**, y est un onglet), **Parties prenantes**, **Communications**, **Sondages** |
+| **Budget et achats** | Suivre l’argent prévu, commandé et payé. | **Budget**, **Marchés et achats** |
+| **Documents** | Ranger et produire les documents, recetter, mettre en production. | **Documents** et les vues de documents, **Schémas**, **Recette**, **Imports**, **Mises en production** |
+| **Fiche projet** | Décrire le projet et retrouver son historique. | **Fiche projet**, **Historique**, **Assistant IA**, **Connecteurs**, **Éléments supprimés** |
 
-Une famille vide n’est pas affichée, et une rubrique n’apparaît que si la méthode du projet la prévoit : un projet de la
-**Méthode simple** montre par exemple **Tableau de bord**, **Planning**, **Points d’avancement** et **Dépendances** sous
-« Piloter ». Le nom des vues (**Actions**, **Kanban**…) vient de la méthode ; la rubrique **Actions** du texte ci-dessous
-est la vue qui liste les actions. Une rubrique ajoutée par une extension suit la famille qu’elle déclare.
+**Seul l’espace ouvert montre ses rubriques**, juste sous son nom : dans **Planning**, on ne voit que ce qui touche au
+planning. Cliquer un autre espace l’ouvre sur la dernière rubrique qu’on y avait ouverte pendant la session (la première
+sinon). Un espace d’une seule rubrique (par exemple **Budget et achats** dans un projet de la **Méthode simple**) s’ouvre
+directement, sans sous-liste. Un espace vide n’est pas affiché, et une rubrique n’apparaît que si la méthode du projet la
+prévoit. Le nom des vues (**Actions**, **Kanban**…) vient de la méthode ; la rubrique **Actions** du texte ci-dessous est la
+vue qui liste les actions. Une rubrique ajoutée par une extension rejoint l’espace qui correspond à ce qu’elle déclare :
+jamais un neuvième espace. L’espace **Planning** n’a pas de bouton de création dans l’en-tête : on y ajuste les dates.
 
-**Rubriques montrées d’emblée et bouton « Plus »** (D-370). Pour que le travail de tous les jours tienne dans la fenêtre sans
-faire défiler le menu, chaque famille montre d’abord ses rubriques courantes : **Tableau de bord**, **Étapes et jalons**, les
-vues de planning ; **Fiche projet**, **RAID**, **Registre des décisions**, **Propositions**, **Réunions** ; toutes les vues de
-la méthode (**Actions**, **Kanban**, **Calendrier**…) et **Documents** ; **Suivi des sprints** et les rubriques ajoutées par une
-extension. Les autres (**Budget**, **Charge**, **Points d’avancement**, **Références**, **Parties prenantes**, **Historique**,
-**Schémas**, **Imports**, **Éléments supprimés**…) sont rangées derrière le bouton **Plus (n)** en bas de leur famille. Il
-déplie toute la famille, dans son ordre, et devient **Moins**. Ce choix est gardé sur ce poste. La rubrique affichée reste
-toujours visible dans le menu, même quand sa famille est repliée (par exemple après un lien vers **Budget**).
+Ces espaces remplacent les familles **Piloter**, **Gouverner**, **Produire** et le bouton **Plus** de D-348 et D-370.
 
 Cliquer une rubrique l’affiche à droite ; la rubrique affichée est marquée dans le menu (elle est annoncée comme « page
 actuelle » par les lecteurs d’écran). Si vous avez une saisie commencée et pas enregistrée, l’application demande avant de
@@ -47,7 +48,7 @@ changer de rubrique. Les liens qui mènent à une rubrique (une ligne de « Mon 
 résultat de recherche, une réunion du portefeuille…) ouvrent le projet sur cette rubrique. Dans ce guide, « la rubrique
 « Charge » du projet » désigne toujours une entrée de ce menu.
 
-![Un projet ouvert : son menu Piloter, Gouverner, Produire](images/d348-03-projet-menu.webp)
+![Un projet ouvert et son menu (capture d’avant les huit espaces, à refaire)](images/d348-03-projet-menu.webp)
 
 Les **repères de session** vous évitent de repartir de zéro : quand vous rouvrez le même projet dans la même session,
 l’application reprend la dernière rubrique ouverte et les options de la vue en cours (recherche, éléments terminés
@@ -1175,7 +1176,7 @@ Le Gantt fonctionne sans réseau : il n'appelle aucun serveur et n'emploie que l
 
 ### Les sprints
 
-La rubrique **« Suivi des sprints »** (famille « Piloter » du menu du projet) apparaît seulement si la méthode du projet déclare son **suivi agile**. Aucune méthode n'est agile « par défaut » : c'est la méthode qui dit quel type d'élément est le sprint, quel type porte des points, par quel champ, et quel champ range un élément dans un sprint. Les méthodes fournies ne le déclarent pas d'office : pour l'ajouter, créez un brouillon de la méthode dans **Méthodes**, ouvrez l'onglet « Types d'éléments », dépliez **« Suivi agile (sprints et points) »**, choisissez le type du sprint (il doit avoir une date de début, une date de fin et des statuts), le type qui porte les points, son champ de points (un nombre) et son champ « Sprint » (une référence vers le type du sprint). L'unité affichée (« points », « jours »…) et le nombre de sprints terminés pris dans la vélocité moyenne sont des **valeurs d'exemple, modifiables**. « Écrire le suivi agile dans le brouillon » ne fait que modifier le brouillon : rien n'est enregistré avant « Enregistrer le brouillon », et une méthode dont le suivi agile est incohérent ne se publie pas (« Vérifier » dit pourquoi). Si une méthode reçue d'ailleurs porte un suivi agile incohérent, la rubrique reste masquée, sans erreur.
+La rubrique **« Suivi des sprints »** (espace « Tâches » du menu du projet) apparaît seulement si la méthode du projet déclare son **suivi agile**. Aucune méthode n'est agile « par défaut » : c'est la méthode qui dit quel type d'élément est le sprint, quel type porte des points, par quel champ, et quel champ range un élément dans un sprint. Les méthodes fournies ne le déclarent pas d'office : pour l'ajouter, créez un brouillon de la méthode dans **Méthodes**, ouvrez l'onglet « Types d'éléments », dépliez **« Suivi agile (sprints et points) »**, choisissez le type du sprint (il doit avoir une date de début, une date de fin et des statuts), le type qui porte les points, son champ de points (un nombre) et son champ « Sprint » (une référence vers le type du sprint). L'unité affichée (« points », « jours »…) et le nombre de sprints terminés pris dans la vélocité moyenne sont des **valeurs d'exemple, modifiables**. « Écrire le suivi agile dans le brouillon » ne fait que modifier le brouillon : rien n'est enregistré avant « Enregistrer le brouillon », et une méthode dont le suivi agile est incohérent ne se publie pas (« Vérifier » dit pourquoi). Si une méthode reçue d'ailleurs porte un suivi agile incohérent, la rubrique reste masquée, sans erreur.
 
 **Totaux.** Pour chaque sprint : ses dates, son avancement, les points **engagés** (éléments rangés dans le sprint), **faits** (statut de catégorie « terminé ») et **restants**, et le nombre d'éléments sans points. Un élément **annulé** sort des totaux, et une phrase le dit. Sous le tableau, la liste des éléments de chaque sprint ; un clic sur un sprint ou un élément ouvre sa fiche. Pour ranger un élément dans un sprint, remplissez son champ « Sprint » dans sa fiche : la rubrique ne modifie rien. **Carnet hors sprint** : les points des éléments ni faits ni annulés qui ne sont rangés dans aucun sprint.
 
@@ -1233,7 +1234,7 @@ dit.
 L’encart **Météo du projet** montre la météo du dernier **point d’avancement** : un symbole et un mot — « ☀ Bon »,
 « ⛅ À surveiller » ou « ⛈ En difficulté » —, la date du point, la dernière personne qui l’a modifié (à défaut, celle qui
 l’a fait) et son commentaire. Sans point, il affiche
-« Aucun point d’avancement. ». Le bouton **Points d’avancement** ouvre la rubrique du même nom (famille « Piloter » du menu du projet).
+« Aucun point d’avancement. ». Le bouton **Points d’avancement** ouvre la rubrique du même nom (espace « Tableau de bord » du menu du projet).
 
 La météo est **choisie par la personne** qui fait le point : le logiciel ne la calcule jamais et n’en propose aucune
 d’avance ; les retards et l’avancement restent à côté, dans les autres encarts. Pour faire un point : **Nouveau point**,
@@ -1360,7 +1361,7 @@ est conservé après redémarrage. Dans l’Historique, la case **Commentaires u
 ## Éléments supprimés
 
 Quand vous supprimez un élément depuis sa fiche, rien n’est effacé : il quitte les vues et le tableau de bord, et se
-retrouve dans la rubrique **Éléments supprimés** du projet (famille « Produire » du menu du projet). Le message de
+retrouve dans la rubrique **Éléments supprimés** du projet (espace « Fiche projet » du menu du projet). Le message de
 confirmation de la suppression le rappelle : « Vous pourrez le restaurer depuis la rubrique « Éléments supprimés » du
 projet. »
 
