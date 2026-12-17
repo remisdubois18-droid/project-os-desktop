@@ -55,13 +55,15 @@ export function ProjectMenu<K extends string>({
                   data-espace={g.key}
                   data-rubriques={JSON.stringify(g.tabs.map((t) => ({ key: t.key, label: t.label })))}
                   {...(single ? { 'data-tab': single.key, 'data-rubrique': single.label } : {})}
+                  {...(single ? {} : { 'aria-expanded': open, ...(open ? { 'aria-controls': `project-space-${g.key}` } : {}) })}
                   title={g.purpose}
-                  onClick={() => (single ? onChange(single.key) : onSpace(g))}
+                  // Reclic sur l'espace déjà ouvert : rien ne change (sa rubrique ouverte garde son point et sa saisie).
+                  onClick={() => (single ? onChange(single.key) : open ? onChange(active) : onSpace(g))}
                 >
                   <span className="nav-label">{g.label}</span>
                 </button>
                 {open && !single && (
-                  <ul className="project-space-tabs" aria-label={`Rubriques de « ${g.label} »`}>
+                  <ul className="project-space-tabs" id={`project-space-${g.key}`} aria-label={`Rubriques de « ${g.label} »`}>
                     {g.tabs.map((t) => (
                       <li key={t.key}>
                         <button
