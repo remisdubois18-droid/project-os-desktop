@@ -182,6 +182,9 @@ export interface EdgeContext {
  * construite sur elle, jamais ignorée. Seul l'amont a un remplacement : `link_ends` décrit la cible (`to_id`) ;
  * l'aval (`from_id`, clé étrangère conservée) est toujours présent.
  */
+/** Ordre des références : même règle que `localeCompare(…, 'fr', { numeric: true })`, collateur créé une fois (PERF-N03). */
+const REF_ORDER = new Intl.Collator('fr', { numeric: true });
+
 export function buildEdges(links: Link[], ctx: EdgeContext, today: string): DependencyEdge[] {
   const edges: DependencyEdge[] = [];
   for (const l of links) {
@@ -210,7 +213,7 @@ export function buildEdges(links: Link[], ctx: EdgeContext, today: string): Depe
       createdBy: l.createdBy,
     });
   }
-  return edges.sort((a, b) => Number(b.conflicts.length > 0) - Number(a.conflicts.length > 0) || a.downstream.ref.localeCompare(b.downstream.ref, 'fr', { numeric: true }));
+  return edges.sort((a, b) => Number(b.conflicts.length > 0) - Number(a.conflicts.length > 0) || REF_ORDER.compare(a.downstream.ref, b.downstream.ref));
 }
 
 export const DEPENDENCY_RULES = [

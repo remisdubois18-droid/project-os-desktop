@@ -58,6 +58,12 @@ export interface Db {
   begin(): void;
   commit(): void;
   rollback(): void;
+  /**
+   * Génération de la connexion (PERF-N03) : augmente à chaque annulation (ROLLBACK, ROLLBACK TO, transaction ou lot
+   * annulés) et doit augmenter à chaque réouverture de la connexion native. Ni l'une ni l'autre n'est vue par
+   * `total_changes()` ou `PRAGMA data_version` (remis à zéro par une réouverture) : un résultat gardé la compte dans sa marque.
+   */
+  readonly generation: number;
   readonly inTransaction: boolean;
   readonly path: string;
   /**
@@ -319,7 +325,16 @@ export class SqliteDb implements Db {
   }
 
   exec(sql: string): void {
-    this.db.exec(sql);
+    try {
+      this.db.exec(sql);
+    } finally {
+      if (/^\s*ROLLBACK\b/i.test(sql)) this.undone++;
+    }
+  }
+
+  private undone = 0;
+  get generation(): number {
+    return this.undone;
   }
 
   run(sql: string, ...params: unknown[]): RunResult {
@@ -383,6 +398,7 @@ export class SqliteDb implements Db {
         this.db.exec(`RELEASE SAVEPOINT ${quoteIdent(name)}`);
         return result;
       } catch (e) {
+        this.undone++;
         try {
           this.db.exec(`ROLLBACK TO SAVEPOINT ${quoteIdent(name)}`);
           this.db.exec(`RELEASE SAVEPOINT ${quoteIdent(name)}`);
@@ -403,6 +419,7 @@ export class SqliteDb implements Db {
       this.db.exec('COMMIT');
       return result;
     } catch (e) {
+      this.undone++;
       try {
         this.db.exec('ROLLBACK');
       } catch {
@@ -437,6 +454,7 @@ export class SqliteDb implements Db {
   }
 
   rollback(): void {
+    this.undone++;
     try {
       this.db.exec('ROLLBACK');
     } catch {

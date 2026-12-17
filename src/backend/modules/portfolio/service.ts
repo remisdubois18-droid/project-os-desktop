@@ -82,6 +82,22 @@ const PHASE_NOT_READ = 'Étape réservée aux lecteurs du projet.';
 
 const normalize = foldText;
 
+/** Candidat de la recherche de cibles (PERF-N03). */
+interface TargetCandidate {
+  target: DependencyTarget;
+  text: string;
+  item: Item;
+}
+/** Candidats déjà parcourus et suite du parcours, gardés tant que la base n'a pas changé. */
+interface LazyTargets {
+  seen: TargetCandidate[];
+  rest: Generator<TargetCandidate>;
+  /** Erreur qui a interrompu le parcours : rendue à chaque appel suivant. */
+  failed?: { error: unknown };
+}
+/** Même ordre que `localeCompare(…, 'fr')`, collateur créé une fois (PERF-N03). */
+const NAME_ORDER = new Intl.Collator('fr');
+
 /**
  * Ligne `link_ends` (lot L5, §D8 — même lecture que `links.ts`, recopiée ici : ce fichier-là appartient au lot
  * L5-3 en vol). La charge servie par le lien est renvoyée telle que stockée ; les valeurs absentes replient.
@@ -169,6 +185,65 @@ const chunksOf = <T>(list: readonly T[], size = 400): T[][] => {
 };
 const marks = (n: number): string => new Array<number>(n).fill(0).map(() => '?').join(', ');
 
+/**
+ * Éléments déjà lus, projet par projet, gardés d'un appel du portefeuille à l'autre (PERF-N03, audit du 2026-12-16). Après une
+ * écriture de ce poste, seuls les projets dont les éléments ont changé sont relus : une empreinte par projet (nombre de lignes,
+ * plus grand numéro de ligne, somme des révisions, dernière mise à jour, dernière création, somme de contrôle des
+ * identifiants, longueur totale des colonnes lues), calculée par une
+ * seule requête sans rien décoder, dit lesquels. Une écriture d'une autre connexion (`PRAGMA data_version`) fait tout relire.
+ * Les éléments gardés ne sont jamais modifiés par leurs lecteurs (calculs purs) ; un essai le vérifie en les gelant.
+ */
+export class ItemSnapshot {
+  private readonly byProject = new Map<string, { sig: string; items: Item[] }>();
+  private stamp = '';
+  private dataVersion = -1;
+  private signatures = new Map<string, string>();
+
+  constructor(private readonly db: WorkspaceSession['db']) {}
+
+  /** Empreintes à jour pour la marque `stamp` de la base ; projets dont l'empreinte a changé oubliés. */
+  private refresh(stamp: string): void {
+    if (stamp === this.stamp) return;
+    const version = this.db.get<{ data_version: number }>('PRAGMA data_version')?.data_version ?? -1;
+    if (version !== this.dataVersion) this.byProject.clear();
+    this.dataVersion = version;
+    this.stamp = stamp;
+    this.signatures = new Map(
+      this.db
+        .all<{ project_id: string; sig: string }>(
+          `SELECT project_id, COUNT(*) || ':' || MAX(rowid) || ':' || SUM(rev) || ':' || MAX(updated_at) || ':' || MAX(created_at) || ':' ||
+                  SUM(unicode(substr(id, -1)) + 7 * unicode(substr(id, -2, 1)) + 49 * unicode(substr(id, -3, 1))) || ':' ||
+                  SUM(length(id) + length(type_key) + length(ref) + length(title) + IFNULL(length(state), 0) + length(fields) + length(origin)
+                      + IFNULL(length(phase), 0) + IFNULL(length(deleted_at), 0) + IFNULL(length(method_element), 0) + length(updated_by)
+                      + length(created_by) + length(created_at)) AS sig
+           FROM items GROUP BY project_id`,
+        )
+        .map((r) => [r.project_id, r.sig]),
+    );
+    for (const [id, entry] of this.byProject) if (this.signatures.get(id) !== entry.sig) this.byProject.delete(id);
+  }
+
+  /** Éléments des projets donnés (supprimés compris, ordre `type_key, seq`), relus seulement pour les projets changés. */
+  itemsOf(stamp: string, projectIds: readonly string[]): Map<string, Item[]> {
+    this.refresh(stamp);
+    const out = new Map<string, Item[]>();
+    const missing: string[] = [];
+    for (const id of projectIds) {
+      const kept = this.byProject.get(id);
+      if (kept) out.set(id, kept.items);
+      else missing.push(id);
+    }
+    for (const ids of chunksOf(missing)) {
+      for (const id of ids) out.set(id, []);
+      for (const r of this.db.all<ItemRow>(`SELECT * FROM items WHERE project_id IN (${marks(ids.length)}) ORDER BY project_id, type_key, seq`, ...ids)) {
+        out.get(r.project_id)!.push(toCachedItem(r));
+      }
+      for (const id of ids) this.byProject.set(id, { sig: this.signatures.get(id) ?? '', items: out.get(id)! });
+    }
+    return out;
+  }
+}
+
 /** Cache de lecture d'un appel : projets, définitions et objets chargés une seule fois. */
 class ReadCache {
   private readonly defs = new Map<string, MethodDefinition>();
@@ -180,7 +255,10 @@ class ReadCache {
   readonly projects: ProjectSummary[];
   private readonly projectById: Map<string, Project>;
 
-  constructor(private readonly s: WorkspaceSession) {
+  constructor(
+    private readonly s: WorkspaceSession,
+    private readonly snapshot?: { items: ItemSnapshot; stamp: string },
+  ) {
     this.projects = s.projects.list();
     this.projectById = new Map(this.projects.map((p) => [p.id, p]));
   }
@@ -221,6 +299,14 @@ class ReadCache {
    */
   preloadItems(projectIds: readonly string[]): void {
     const missing = projectIds.filter((id) => !this.itemsByProject.has(id));
+    if (this.snapshot) {
+      // PERF-N03 : éléments gardés d'un appel à l'autre, seuls les projets changés sont relus.
+      for (const [id, items] of this.snapshot.items.itemsOf(this.snapshot.stamp, missing)) {
+        this.itemsByProject.set(id, items);
+        for (const item of items) this.itemById.set(item.id, item);
+      }
+      return;
+    }
     for (const ids of chunksOf(missing)) {
       for (const id of ids) this.itemsByProject.set(id, []);
       const rows = this.s.db.all<ItemRow>(`SELECT * FROM items WHERE project_id IN (${marks(ids.length)}) ORDER BY project_id, type_key, seq`, ...ids);
@@ -312,6 +398,23 @@ class ReadCache {
 export class PortfolioService {
   /** Dernière synthèse calculée et l'état de la base qui l'a produite (EC-19, lot R4). */
   private overviewCache: { key: string; value: PortfolioOverview } | null = null;
+  /**
+   * Résultats gardés des autres lectures du portefeuille (PERF-N03, audit du 2026-12-16) : charge partagée (résultat par
+   * période, et ses entrées communes aux périodes), dépendances, candidats de la recherche de cibles. Même règle que la
+   * synthèse : valables tant que la marque de la base (`dbStamp`) et le reste de la clé (compte, jour, filtre) n'ont pas
+   * changé ; toute écriture les oublie tous. Rendus en copie (`structuredClone`) : un appelant qui modifie sa réponse ne
+   * touche jamais ce qui est gardé.
+   */
+  private readonly kept = new Map<string, unknown>();
+  private keptStamp = '';
+  /**
+   * Lectures de la base (projets, définitions, éléments, extrémités) partagées par les appels du portefeuille tant que la base
+   * n'a pas changé, pour le même compte (PERF-N03) : la synthèse, la charge, les dépendances et la recherche de cibles ne
+   * relisent plus chacune tout l'espace. Toute écriture repart d'une lecture neuve.
+   */
+  private shared: { key: string; cache: ReadCache } | null = null;
+  /** Éléments gardés d'un état de la base à l'autre, relus projet par projet (PERF-N03). */
+  private readonly items: ItemSnapshot;
 
   /**
    * `guests` : port des invitations du poste (`meetingGuests`, fourni par `index.ts` depuis `ctx.app.modules`) ;
@@ -320,7 +423,9 @@ export class PortfolioService {
   constructor(
     private readonly s: WorkspaceSession,
     private readonly guests?: GuestPort,
-  ) {}
+  ) {
+    this.items = new ItemSnapshot(s.db);
+  }
 
   /** Décideur de lecture à blanc de l'appel (mémoire de l'appel seulement). */
   private decider(): ReadDecider {
@@ -335,11 +440,46 @@ export class PortfolioService {
   private dbStamp(): string {
     const changes = this.s.db.get<{ n: number }>('SELECT total_changes() AS n')?.n ?? -1;
     const version = this.s.db.get<{ data_version: number }>('PRAGMA data_version')?.data_version ?? -1;
-    return `${changes}:${version}`;
+    // Génération de la connexion (relecture PERF-N03) : un lot annulé ou une réouverture ne change ni l'un ni l'autre de façon
+    // sûre, une lecture faite avant ne doit pas survivre.
+    return `${changes}:${version}:${this.s.db.generation}`;
+  }
+
+  /** Cache de lecture des appels (PERF-N03) : celui de l'appel précédent si la base et le compte n'ont pas changé. */
+  private readCache(): ReadCache {
+    const stamp = this.dbStamp();
+    const key = `${stamp}|${this.s.actor.id}`;
+    if (this.shared?.key !== key) this.shared = { key, cache: new ReadCache(this.s, { items: this.items, stamp }) };
+    return this.shared.cache;
+  }
+
+  /**
+   * Valeur gardée sous `key` tant que la base n'a pas changé, sinon calculée par `compute` puis gardée (PERF-N03). Une
+   * écriture pendant le calcul (impossible dans le même fil, mais sans coût) empêche de garder. `copy` faux : la valeur
+   * gardée est rendue telle quelle (entrées internes jamais modifiées par leurs lecteurs).
+   */
+  private keep<T>(key: string, compute: () => T, copy = true): T {
+    const stamp = this.dbStamp();
+    if (stamp !== this.keptStamp) {
+      this.kept.clear();
+      this.keptStamp = stamp;
+    }
+    const full = `${key}|${this.s.actor.id}`;
+    if (this.kept.has(full)) {
+      const v = this.kept.get(full) as T;
+      return copy ? structuredClone(v) : v;
+    }
+    const value = compute();
+    if (this.dbStamp() === stamp) {
+      // Borne : quelques clés par état de la base suffisent (périodes, filtres, projets cherchés) ; au-delà, on repart de zéro.
+      if (this.kept.size >= 32) this.kept.clear();
+      this.kept.set(full, copy ? structuredClone(value) : value);
+    }
+    return value;
   }
 
   private selected(cache: ReadCache, includeClosed: boolean): ProjectSummary[] {
-    return cache.projects.filter((p) => includeClosed || ACTIVE.includes(p.status)).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
+    return cache.projects.filter((p) => includeClosed || ACTIVE.includes(p.status)).sort((a, b) => NAME_ORDER.compare(a.name, b.name));
   }
 
   /**
@@ -558,7 +698,7 @@ export class PortfolioService {
    * (« non applicable », raison dite), ni dernière activité. Mode individuel, lecteur de tout : inchangé.
    */
   private computeOverview(today: string, includeClosed: boolean): PortfolioOverview {
-    const cache = new ReadCache(this.s);
+    const cache = this.readCache();
     const reads = this.decider();
     const candidates = this.selected(cache, includeClosed);
     // Chargement groupé avant tout calcul : mêmes lignes que les lectures projet par projet (EC-19).
@@ -706,7 +846,12 @@ export class PortfolioService {
   }
 
   dependencies(today: string, projectId: string | undefined, includeClosed: boolean): DependencyOverview {
-    const cache = new ReadCache(this.s);
+    // PERF-N03 : NOT_FOUND d'un projet inconnu toujours levé, jamais gardé (le calcul lève avant de garder).
+    return this.keep(`dependencies|${today}|${projectId ?? ''}|${includeClosed}`, () => this.computeDependencies(today, projectId, includeClosed));
+  }
+
+  private computeDependencies(today: string, projectId: string | undefined, includeClosed: boolean): DependencyOverview {
+    const cache = this.readCache();
     let edges: DependencyEdge[];
     if (projectId) {
       this.s.projects.get(projectId);
@@ -730,8 +875,6 @@ export class PortfolioService {
   }
 
   targets(projectId: string, fromId: string | undefined, query: string | undefined, limit: number | undefined): DependencyTarget[] {
-    const cache = new ReadCache(this.s);
-    if (!cache.project(projectId)) this.s.projects.get(projectId); // NOT_FOUND
     const q = normalize(query?.trim() ?? '');
     const lim = limit ?? 50;
     // Chantier SEC (correctif D) : la décision de lecture du compte précède la limite. Le filtre d'accès (gardé) ne
@@ -742,35 +885,74 @@ export class PortfolioService {
     // d'un bloc, aucune décision par objet, réponse identique.
     const reads = this.decider();
     const out: DependencyTarget[] = [];
-    // Projets que le compte ne lit pas (« Lire un projet », règle du filtre d'accès) : écartés d'un bloc, avant tout chargement.
-    const projects = this.selected(cache, false)
-      .filter((p) => reads.project(p.id))
-      .sort((a, b) => Number(b.id === projectId) - Number(a.id === projectId));
-    cache.preloadItems(projects.map((p) => p.id));
-    for (const p of projects) {
-      const lookup = cache.typeInfo(cache.def(p));
-      for (const it of cache.liveItems(p.id)) {
-        if (it.id === fromId) continue;
-        const slot = lookup.get(it.typeKey);
-        const state = slot && it.state !== null ? slot.states.get(it.state) : undefined;
-        const t: DependencyTarget = {
-          itemId: it.id,
-          ref: it.ref,
-          title: it.title,
-          typeLabel: slot?.type.label ?? it.typeKey,
-          stateLabel: state?.label ?? null,
-          projectId: p.id,
-          projectName: p.name,
-        };
-        if (q && !normalize(`${t.ref} ${t.title} ${t.projectName} ${t.typeLabel}`).includes(q)) continue;
-        // Texte d'abord (coût : une décision par candidat retenu), puis décision `items.get` avant de compter vers la limite.
-        if (!reads.row(it)) continue;
-        out.push(t);
-        // Même troncature que `slice(0, lim)` : les `lim` premiers retenus, dans l'ordre de parcours (EC-19).
-        if (out.length >= lim) return out;
-      }
+    for (const c of this.targetCandidates(projectId, reads)) {
+      if (c.target.itemId === fromId) continue;
+      if (q && !c.text.includes(q)) continue;
+      // Texte d'abord (coût : une décision par candidat retenu), puis décision `items.get` avant de compter vers la limite.
+      if (!reads.row(c.item)) continue;
+      out.push({ ...c.target });
+      // Même troncature que `slice(0, lim)` : les `lim` premiers retenus, dans l'ordre de parcours (EC-19).
+      if (out.length >= lim) return out;
     }
-    return out.slice(0, lim);
+    return out;
+  }
+
+  /**
+   * Candidats de la recherche de cibles, dans l'ordre de parcours (projet demandé d'abord, puis projets actifs lus par nom) :
+   * cible rendue, texte cherché déjà replié, élément (pour la décision de lecture, prise à chaque appel). Liste gardée tant
+   * que la base n'a pas changé (PERF-N03) et construite au fil de la lecture : une recherche qui trouve vite ses cibles ne
+   * prépare pas tout l'espace ; la suivante reprend où la précédente s'est arrêtée.
+   */
+  private *targetCandidates(projectId: string, reads: ReadDecider): Generator<TargetCandidate> {
+    const list = this.keep(
+      `targets|${projectId}`,
+      (): LazyTargets => {
+        const cache = this.readCache();
+        if (!cache.project(projectId)) this.s.projects.get(projectId); // NOT_FOUND
+        // Projets que le compte ne lit pas (« Lire un projet », règle du filtre d'accès) : écartés d'un bloc, avant tout chargement.
+        const projects = this.selected(cache, false)
+          .filter((p) => reads.project(p.id))
+          .sort((a, b) => Number(b.id === projectId) - Number(a.id === projectId));
+        cache.preloadItems(projects.map((p) => p.id));
+        function* walk(): Generator<TargetCandidate> {
+          for (const p of projects) {
+            const lookup = cache.typeInfo(cache.def(p));
+            for (const it of cache.liveItems(p.id)) {
+              const slot = lookup.get(it.typeKey);
+              const state = slot && it.state !== null ? slot.states.get(it.state) : undefined;
+              const target: DependencyTarget = {
+                itemId: it.id,
+                ref: it.ref,
+                title: it.title,
+                typeLabel: slot?.type.label ?? it.typeKey,
+                stateLabel: state?.label ?? null,
+                projectId: p.id,
+                projectName: p.name,
+              };
+              yield { target, text: normalize(`${target.ref} ${target.title} ${target.projectName} ${target.typeLabel}`), item: it };
+            }
+          }
+        }
+        return { seen: [], rest: walk() };
+      },
+      false,
+    );
+    yield* list.seen;
+    // Parcours interrompu par une erreur (méthode introuvable…) : le générateur est fini, la liste partielle ne sert plus.
+    // Les appels suivants lèvent la même erreur, comme avant que la liste soit gardée (relecture PERF-N03).
+    if (list.failed) throw list.failed.error;
+    for (;;) {
+      let next: IteratorResult<TargetCandidate>;
+      try {
+        next = list.rest.next();
+      } catch (error) {
+        list.failed = { error };
+        throw error;
+      }
+      if (next.done) return;
+      list.seen.push(next.value);
+      yield next.value;
+    }
   }
 
   /**
@@ -779,9 +961,18 @@ export class PortfolioService {
    * alors sur les mêmes entrées. Mode individuel, lecteur de tout : inchangée.
    */
   workload(period: WorkloadPeriodKind, includeClosed: boolean, scenario?: WorkloadScenarioRequest): SharedWorkload {
-    const base = this.workloadBase(period, includeClosed, scenario !== undefined);
+    // PERF-N03 : sans simulation, résultat gardé par période tant que la base et le jour du poste n'ont pas changé ; les
+    // entrées (projets vus, éléments lus, affectations, restes, jours, personnes) sont communes aux périodes.
+    if (!scenario) {
+      const day = toIsoDate(new Date(this.s.now()));
+      return this.keep(`workload|${period}|${includeClosed}|${day}|${this.s.now().slice(0, 10)}`, () => {
+        // Entrées communes aux périodes : `period` n'y est pas lu (il est passé à part au calcul).
+        const base = this.keep(`workload-base|${includeClosed}|${day}|${this.s.now().slice(0, 10)}`, () => ({ ...this.workloadBase(period, includeClosed, false), period: undefined }), false);
+        return computeSharedWorkload(base.projects, period, base.capacities, includeClosed, base.days, base.people, base.asOf);
+      });
+    }
+    const base = this.workloadBase(period, includeClosed, true);
     const shared = computeSharedWorkload(base.projects, period, base.capacities, includeClosed, base.days, base.people, base.asOf);
-    if (!scenario) return shared;
     // Mandat D-288, tranche l4-2 (L4.9-b, c, d, f, EXT-C-b) : simulation en mémoire, sur les mêmes entrées (seuls projets vus, seuls éléments lus) ;
     // aucune écriture, aucun événement : la charge partagée actuelle est la réponse, la simulation s'y ajoute.
     return { ...shared, scenario: simulateWorkloadScenario(base, scenario, shared) };
@@ -792,7 +983,7 @@ export class PortfolioService {
    * personnes, capacités et jour du poste. `withLinks` : liens de dépendance entre éléments lus (pour le report simulé), lus seulement pour une simulation.
    */
   private workloadBase(period: WorkloadPeriodKind, includeClosed: boolean, withLinks: boolean): WorkloadScenarioBase {
-    const cache = new ReadCache(this.s);
+    const cache = this.readCache();
     const reads = this.decider();
     const seen = this.seenProjects(cache, this.selected(cache, includeClosed), reads);
     // CAL-l (D-183 (3), D-184 QL-5) : un projet que ce poste tient par un prêt compte sa charge avec les jours portés, comme son onglet « Charge » ; la capacité reste celle de l'espace.
@@ -866,7 +1057,7 @@ export class PortfolioService {
    * (conflits de dépendance : lus dans `overview`).
    */
   seenForPlanning(includeClosed: boolean): { project: ProjectSummary; card: boolean; def: MethodDefinition; items: Item[]; phases: PortfolioPhasesView | null }[] {
-    const cache = new ReadCache(this.s);
+    const cache = this.readCache();
     const seen = this.seenProjects(cache, this.selected(cache, includeClosed), this.decider());
     const phases = this.phaseViews(seen.filter((x) => x.card).map((x) => x.project), cache);
     return seen.map(({ project, card, items }) => ({ project, card, def: cache.def(project), items, phases: card ? (phases.get(project.id) ?? null) : null }));
