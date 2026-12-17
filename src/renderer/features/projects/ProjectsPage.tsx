@@ -57,7 +57,7 @@ export function ProjectsPage() {
   // Favoris, récents et recherche (T9a) : raccourcis de la personne, rien n'est écrit dans un projet. Les blocs lisent la
   // liste sans filtre d'état (un favori clôturé ou archivé s'y montre avec son statut même quand le filtre vaut « Actifs »).
   const [query, setQuery] = useState('');
-  // D-412 (SEC-N15) : après l'effacement définitif d'un projet, dire quelles sauvegardes en gardent une copie.
+  // D-421 (SEC-N15) : après l'effacement définitif d'un projet, dire quelles sauvegardes en gardent une copie.
   const [erasedAt, setErasedAt] = useState<string | null>(null);
   const [markAnnounce, setMarkAnnounce] = useState('');
   const [markProblem, setMarkProblem] = useState('');

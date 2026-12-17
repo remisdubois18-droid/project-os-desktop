@@ -129,7 +129,7 @@ export function TrashedProjects({
   canRestore: (projectId: string) => boolean;
   announce: (message: string) => void;
   focusTitle: () => void;
-  /** D-412 (SEC-N15) : instant de l'effacement définitif, pour que la page dise quelles sauvegardes en gardent une copie. */
+  /** D-421 (SEC-N15) : instant de l'effacement définitif, pour que la page dise quelles sauvegardes en gardent une copie. */
   onErased?: (at: string) => void;
 }) {
   const [busyId, setBusyId] = useState<string | null>(null);

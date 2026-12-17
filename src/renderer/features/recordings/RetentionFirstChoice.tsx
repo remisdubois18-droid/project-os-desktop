@@ -1,5 +1,5 @@
 /**
- * Mise en route de la conservation des enregistrements (D-412, SEC-N15 ; choix du propriétaire du 17/12/2026 : « laisser
+ * Mise en route de la conservation des enregistrements (D-421, SEC-N15 ; choix du propriétaire du 17/12/2026 : « laisser
  * le choix à l'utilisateur mais par défaut proposer 12 mois »). Montré tant qu'aucune règle n'a été choisie pour l'espace :
  * 12 mois présélectionnés, une autre durée ou « sans limite » au choix ; rien n'est réglé ni effacé avant « Valider ».
  * Le choix ne bloque pas l'enregistrement : sans validation, rien n'est supprimé (comportement d'avant).
@@ -30,7 +30,7 @@ export function RetentionFirstChoiceView({ onSaved }: { onSaved: (message: strin
   const [choice, setChoice] = useState<Choice>('default');
   const [other, setOther] = useState('');
   const [just, setJust] = useState<string | null>(null);
-  // Effacement automatique : proposé, jamais coché d'avance (R-31 : jamais activé par défaut ; question au propriétaire, D-412).
+  // Effacement automatique : proposé, jamais coché d'avance (R-31 : jamais activé par défaut ; question au propriétaire, D-421).
   const [auto, setAuto] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);

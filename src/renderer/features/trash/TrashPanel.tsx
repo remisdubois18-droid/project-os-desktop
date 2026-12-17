@@ -247,7 +247,7 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
   const toast = useToast();
   const [ownBusy, setOwnBusy] = useState<string | null>(null);
   const [ownError, setOwnError] = useState<ApiError | null>(null);
-  // D-412 (SEC-N15) : instant du dernier effacement définitif, pour dire quelles sauvegardes en gardent une copie.
+  // D-421 (SEC-N15) : instant du dernier effacement définitif, pour dire quelles sauvegardes en gardent une copie.
   const [erasedAt, setErasedAt] = useState<string | null>(null);
   const busyId = restoringId ?? ownBusy;
   /** Geste de la corbeille (restauration d'un point ou d'un sondage, suppression définitive) : occupé, erreur dite, liste relue. */

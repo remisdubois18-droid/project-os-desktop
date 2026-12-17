@@ -479,7 +479,7 @@ export function previewRotation(files: readonly ScheduleWrittenFile[], keep: num
 
 /**
  * Place d'une entrée de la liste vis-à-vis de la rotation, pour dire après un effacement quelles sauvegardes programmées le
- * gardent (D-412, lecture seule, mêmes règles que la rotation : `coherentStart`, `locator`, `presentAt`) :
+ * gardent (D-421, lecture seule, mêmes règles que la rotation : `coherentStart`, `locator`, `presentAt`) :
  * - `rotated` : dans le dossier réel de la destination, présente par ses attributs (`presentAt` : fichier ordinaire, même
  *   taille, inscriptible), ni gelée ni de nom non sûr : la rotation la compte et l'effacera ;
  * - `outside` : présente mais que la rotation n'effacera jamais (gelée après une incohérence, ancien dossier, nom non sûr,
@@ -1056,7 +1056,7 @@ export class ScheduleRunner {
   }
 
   /**
-   * Programmation de l'espace ouvert pour dire quelles sauvegardes gardent un élément effacé (D-412) : réglage, programmation
+   * Programmation de l'espace ouvert pour dire quelles sauvegardes gardent un élément effacé (D-421) : réglage, programmation
    * en marche sur ce poste (état « prête ») et heure du poste. Lecture seule.
    */
   async scheduleForCopies(): Promise<{ entry: ScheduleEntry | null; running: boolean; now: Date; session: WorkspaceSession }> {

@@ -1,5 +1,5 @@
 /**
- * D-412 (SEC-N15 ; choix du propriétaire du 17/12/2026 : « laisser le choix à l'utilisateur mais par défaut proposer
+ * D-421 (SEC-N15 ; choix du propriétaire du 17/12/2026 : « laisser le choix à l'utilisateur mais par défaut proposer
  * 12 mois ») — parcours réel dans l'application assemblée :
  * 1. rubrique « Enregistrements », espace neuf : le bloc « Combien de temps garder les enregistrements ? » propose 12 mois,
  *    cochés d'avance ; rien n'est réglé avant « Valider cette durée » (« Règle en vigueur : aucune ») ;
@@ -60,7 +60,7 @@ test('conservation : 12 mois proposés, choix validé, date d’effacement, sauv
     await expect(first.getByRole('checkbox', { name: /Effacer automatiquement ce qui dépasse cette durée/ })).not.toBeChecked();
     for (const k of ['audio', 'transcript']) await expect(page.locator(`[data-retention="${k}"]`)).toContainText('aucune (rien n’est supprimé)');
     await first.scrollIntoViewIfNeeded();
-    await shot(page, 'd412-01-premier-reglage');
+    await shot(page, 'd421-01-premier-reglage');
 
     // 2. Une autre durée : justification exigée, puis validée ; effacement automatique laissé décoché (application à la main).
     await first.getByRole('radio', { name: 'Une autre durée' }).check();
@@ -83,7 +83,7 @@ test('conservation : 12 mois proposés, choix validé, date d’effacement, sauv
     const card = page.locator('[data-recording="comite.wav"]');
     await expect(card.locator('[data-retention-due="audio"]')).toContainText(/Son : durée de conservation atteinte le \d\d\/\d\d\/\d{4} \(2 jours\) : effacement quand la règle sera appliquée/);
     await card.scrollIntoViewIfNeeded();
-    await shot(page, 'd412-02-date-effacement');
+    await shot(page, 'd421-02-date-effacement');
 
     // 4. Trois jours plus tard : la règle appliquée efface le son ; l'encadré dit ce que gardent les sauvegardes.
     writeFileSync(clockFile, String(3 * 86_400_000));
@@ -97,7 +97,7 @@ test('conservation : 12 mois proposés, choix validé, date d’effacement, sauv
     await expect(copies).toContainText(/Les sauvegardes faites avant le \d\d\/\d\d\/\d{4} à \d\d:\d\d contiennent encore ce qui a été effacé : Project OS ne les modifie pas\./);
     await expect(copies).toContainText('Aucune sauvegarde programmée n’est réglée pour cet espace sur ce poste.');
     await expect(copies).toContainText('Les copies faites à la main restent telles quelles');
-    await shot(page, 'd412-03-sauvegardes');
+    await shot(page, 'd421-03-sauvegardes');
     await copies.getByRole('button', { name: 'Fermer' }).click();
     await expect(rule.locator('[data-erased-copies]')).toHaveCount(0);
   } finally {

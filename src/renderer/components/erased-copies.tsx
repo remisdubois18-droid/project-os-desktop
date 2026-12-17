@@ -1,6 +1,6 @@
 /**
  * Après un effacement définitif (corbeille vidée, projet effacé, règle de conservation appliquée) : quelles sauvegardes
- * contiennent encore ce qui a été effacé et quand les sauvegardes programmées seront remplacées (D-412, SEC-N15). Lecture
+ * contiennent encore ce qui a été effacé et quand les sauvegardes programmées seront remplacées (D-421, SEC-N15). Lecture
  * seule (`backup.copiesBefore`) ; si elle échoue, la phrase générale est dite quand même.
  */
 import { erasedCopiesFallback, erasedCopiesSentences } from '../../core/backup/erased-copies';

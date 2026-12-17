@@ -140,7 +140,7 @@ export abstract class RecordingServiceBase {
   }
 
   /**
-   * Mise en route de la conservation (D-412, SEC-N15) : une durée pour le son et la transcription, validée par la
+   * Mise en route de la conservation (D-421, SEC-N15) : une durée pour le son et la transcription, validée par la
    * personne (12 mois proposés par l'écran). Jamais par-dessus un choix déjà fait ; aucun effacement ici. L'effacement
    * automatique n'est activé que pour un genre dont rien ne dépasse déjà la durée (l'aperçu vide vaut aperçu vu).
    */
@@ -190,7 +190,7 @@ export abstract class RecordingServiceBase {
     return { settings: this.settings(), autoEnabled, overdue };
   }
 
-  /** Échéance d'un élément selon la règle en vigueur (D-412) ; `null` sans durée ou élément déjà supprimé. */
+  /** Échéance d'un élément selon la règle en vigueur (D-421) ; `null` sans durée ou élément déjà supprimé. */
   protected dueOf(kind: RetentionKind, createdAt: string, deletedAt: string | null): RetentionDue | null {
     if (deletedAt) return null;
     const rule = this.rule(kind);

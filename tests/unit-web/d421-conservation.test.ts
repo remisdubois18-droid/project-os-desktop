@@ -1,5 +1,5 @@
 /**
- * D-412 (SEC-N15) : fonctions pures de la conservation proposée (12 mois), de l'échéance d'un son ou d'une transcription,
+ * D-421 (SEC-N15) : fonctions pures de la conservation proposée (12 mois), de l'échéance d'un son ou d'une transcription,
  * des phrases après un effacement définitif ; rendu de l'écran de mise en route (12 mois présélectionnés).
  */
 import { createElement } from 'react';

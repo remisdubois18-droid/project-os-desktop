@@ -1,6 +1,6 @@
 /**
  * Section d'espace « Enregistrements » (UC-30, UC-31 ; R-31) : notice aux participants et conservation (audio,
- * transcription : règles séparées, 12 mois proposés à la mise en route (D-412), aperçu, application explicite) ; par réunion : accord
+ * transcription : règles séparées, 12 mois proposés à la mise en route (D-421), aperçu, application explicite) ; par réunion : accord
  * d'enregistrement, import d'un fichier audio, transcription (aperçu des données envoyées, accord pour chaque envoi),
  * extraction d'actions en propositions à valider. La capture du micro se fait dans le panneau de la réunion
  * (`MeetingRecordingPanel`).
@@ -93,7 +93,7 @@ export function NoticeForm({ notice, draft, onSaved }: { notice: RecordingNotice
 function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: RetentionRule; onSaved: () => void }) {
   const { days, justification } = rule;
   const uid = useId();
-  // D-412 : règle jamais choisie → 12 mois (365 jours) proposés dans le champ ; rien n'est enregistré sans « Enregistrer la règle ».
+  // D-421 : règle jamais choisie → 12 mois (365 jours) proposés dans le champ ; rien n'est enregistré sans « Enregistrer la règle ».
   const never = rule.setAt === null;
   const [d, setD] = useState(days === null ? (never ? String(RETENTION_DEFAULT_DAYS) : '') : String(days));
   const [j, setJ] = useState(justification ?? '');

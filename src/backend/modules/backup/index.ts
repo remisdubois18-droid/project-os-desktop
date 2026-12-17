@@ -563,7 +563,7 @@ export const backupModule: BackendModule = {
       'backup.scheduleClear': () => schedule.clear(),
       'backup.scheduleRunNow': () => schedule.runNow(),
       'backup.freshness': () => schedule.freshness(),
-      // D-412 (SEC-N15) : sauvegardes qui gardent un élément effacé ; dates seules, aucune sauvegarde ouverte ni modifiée.
+      // D-421 (SEC-N15) : sauvegardes qui gardent un élément effacé ; dates seules, aucune sauvegarde ouverte ni modifiée.
       'backup.copiesBefore': async (p) => {
         const { entry, running, now, session } = await schedule.scheduleForCopies();
         const at = p.at ?? now.toISOString();
