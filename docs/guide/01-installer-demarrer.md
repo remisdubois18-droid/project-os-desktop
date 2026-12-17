@@ -26,6 +26,14 @@ la taille de l’installateur) avec un script `assembler-installateur.cmd`.
    dans votre profil, sans droits d’administrateur.
 3. Lancez « Project OS » depuis le menu Démarrer.
 
+**Pourquoi Windows affiche une alerte.** Windows avertit pour tout programme qui n’est pas signé par un éditeur
+reconnu : l’installateur porte le nom, la version et l’icône de Project OS, mais aucune signature tant que la diffusion
+et son certificat ne sont pas décidés. L’alerte ne dit donc rien du contenu du fichier. Pour vérifier vous-même que
+l’installateur est bien celui qui vous a été remis, comparez son empreinte : `assembler-installateur.cmd` l’affiche
+(« Empreinte SHA-256 ») ; si vous avez reçu l’installateur d’un seul tenant, tapez dans PowerShell
+`Get-FileHash .\Project-OS-Setup-<version>.exe -Algorithm SHA256` et comparez la valeur avec celle donnée par la
+personne qui vous l’a remis. Une seule lettre différente : n’installez pas.
+
 > Ces étapes sont celles de la recette humaine Windows (étapes H1 de `VERIFICATION_WINDOWS.md` (archivé)),
 > **pas encore faite**. L’installation silencieuse (ancienne « option B ») a été exécutée une fois par le propriétaire
 > (Windows 10, 2026-09-30 ; voir le [sommaire](README.md)).

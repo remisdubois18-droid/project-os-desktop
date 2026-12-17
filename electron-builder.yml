@@ -153,11 +153,16 @@ win:
     # scripts/check-package.mjs, au contenu du dépôt.
     - from: resources/LOGICIELS-LIBRES.txt
       to: LOGICIELS-LIBRES.txt
-  # Pas de signature ni d'édition des métadonnées de l'exécutable tant que la politique de
-  # distribution n'est pas décidée (permet aussi la construction depuis Linux sans Wine).
-  signAndEditExecutable: false
+  # Icône du produit et propriétés de l'exécutable (nom, version, droits) écrites par electron-builder en JavaScript
+  # (resedit, sans Wine ni outil Windows) ; la signature reste coupée tant que la politique de distribution et le
+  # certificat ne sont pas décidés par le propriétaire (OPS-N04, SEC-N06). Essai : tests/unit/ops-n04-icone-proprietes.test.ts.
+  icon: build/icon.ico
+  signExecutable: false
 nsis:
   oneClick: false
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
   perMachine: false
   # build/installer.nsh (CH-98, SEC-H-12) : avertissement avant la désinstallation silencieuse
   # d'une installation existante en mode interactif ; le désinstallateur ne retire plus un
@@ -170,6 +175,7 @@ nsis:
   artifactName: Project-OS-Setup-${version}.${ext}
 linux:
   target: [dir]
+  icon: build/icon.png
   category: Office
   # The Linux reader is qualified separately; no Linux binary is shipped in Windows packages.
   extraResources:
