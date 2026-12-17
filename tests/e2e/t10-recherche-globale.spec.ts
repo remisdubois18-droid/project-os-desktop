@@ -68,7 +68,7 @@ test('bouton, Ctrl + K, un mot de chaque famille, ouverture de la bonne fiche, f
   await expect(dialog(page).getByRole('group', { name: 'Projets' }).getByRole('option')).toHaveCount(1);
   await field(page).fill('marie');
   await announces(page, '1 résultat');
-  await expect(dialog(page).getByRole('group', { name: 'Cartes' }).getByRole('option', { name: /Plan de migration/ })).toBeVisible();
+  await expect(dialog(page).getByRole('group', { name: 'Éléments' }).getByRole('option', { name: /Plan de migration/ })).toBeVisible();
   await field(page).fill('lancement');
   await announces(page, '1 résultat');
   await expect(dialog(page).getByRole('group', { name: 'Réunions' }).getByRole('option', { name: /Réunion de lancement/ })).toBeVisible();
