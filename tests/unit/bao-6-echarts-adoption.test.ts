@@ -107,7 +107,9 @@ describe('portée d’ECharts', () => {
       mkdirSync(dirname(join(root, path)), { recursive: true });
       writeFileSync(join(root, path), text);
     }
-    const r = spawnSync(process.execPath, [SCRIPT], { cwd: root, encoding: 'utf8' });
+    // Copie réduite du dépôt : aucune exception déclarée (les exceptions de main citent des fichiers absents ici, D-426).
+    writeFileSync(join(root, 'exceptions.json'), '[]');
+    const r = spawnSync(process.execPath, [SCRIPT, '--exceptions', join(root, 'exceptions.json')], { cwd: root, encoding: 'utf8' });
     return { status: r.status, out: `${r.stdout}${r.stderr}` };
   }
   const SPLIT = [
