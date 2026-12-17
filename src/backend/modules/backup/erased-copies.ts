@@ -1,5 +1,5 @@
 /**
- * Copies qui gardent un élément effacé définitivement (D-412, SEC-N15) : **lecture seule**. Après un effacement (corbeille
+ * Copies qui gardent un élément effacé définitivement (D-421, SEC-N15) : **lecture seule**. Après un effacement (corbeille
  * vidée, projet effacé, règle de conservation appliquée), l'écran dit quelles sauvegardes le contiennent encore et quand
  * les sauvegardes programmées seront remplacées par leur rotation. Aucune sauvegarde n'est ouverte, modifiée ni effacée :
  * seules les dates (état de la programmation, nom ou date des fichiers, journal) sont lues.

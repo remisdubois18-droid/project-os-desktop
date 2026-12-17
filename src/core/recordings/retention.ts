@@ -3,7 +3,7 @@
  * une règle absente ne supprime rien ; aucun minimum légal n'est codé (le responsable de l'espace fixe la durée selon
  * la finalité et la justifie). Fonctions pures : l'application est toujours explicite.
  *
- * D-412 (SEC-N15, choix du propriétaire du 17/12/2026 : « laisser le choix à l'utilisateur mais par défaut proposer
+ * D-421 (SEC-N15, choix du propriétaire du 17/12/2026 : « laisser le choix à l'utilisateur mais par défaut proposer
  * 12 mois ») : à la mise en route des enregistrements, une durée de **12 mois** est **proposée** (présélectionnée,
  * modifiable, « sans limite » compris) ; rien n'est réglé ni effacé tant que la personne ne l'a pas validée.
  */
@@ -16,14 +16,14 @@ export const RETENTION_LABELS: Record<RetentionKind, string> = {
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** Durée proposée à la mise en route (D-412) : 12 mois, comptés 365 jours (la règle se compte en jours). */
+/** Durée proposée à la mise en route (D-421) : 12 mois, comptés 365 jours (la règle se compte en jours). */
 export const RETENTION_DEFAULT_DAYS = 365;
 export const RETENTION_DEFAULT_LABEL = '12 mois';
 /** Justification proposée avec la durée par défaut, modifiable (la justification reste obligatoire). */
 export const RETENTION_DEFAULT_JUSTIFICATION = 'Durée proposée par Project OS (12 mois), acceptée à la mise en route des enregistrements.';
 
 /**
- * Mise en route à proposer (D-412) : aucune des deux règles n'a encore été choisie (ni durée, ni « sans limite »). Dès
+ * Mise en route à proposer (D-421) : aucune des deux règles n'a encore été choisie (ni durée, ni « sans limite »). Dès
  * qu'une règle a été enregistrée une fois, le choix de la personne est gardé tel quel.
  */
 export function retentionChoicePending(retention: Record<RetentionKind, Pick<RetentionRule, 'setAt'>>): boolean {
@@ -31,7 +31,7 @@ export function retentionChoicePending(retention: Record<RetentionKind, Pick<Ret
 }
 
 /**
- * Échéance d'un élément (D-412) : instant à partir duquel la règle le supprime (créé + durée) ; `null` sans durée. Un élément
+ * Échéance d'un élément (D-421) : instant à partir duquel la règle le supprime (créé + durée) ; `null` sans durée. Un élément
  * est supprimé par la première application de la règle **après** cet instant (à l'ouverture de l'espace si l'application
  * automatique est activée, sinon quand la règle est appliquée à la main).
  */
@@ -46,7 +46,7 @@ export function dayFr(iso: string): string {
   return new Date(iso).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
-/** Phrase de l'échéance d'un son ou d'une transcription (D-412), sans majuscule initiale : « effacement prévu le … ». */
+/** Phrase de l'échéance d'un son ou d'une transcription (D-421), sans majuscule initiale : « effacement prévu le … ». */
 export function retentionDueSentence(due: RetentionDue, now: Date): string {
   const day = dayFr(due.dueAt);
   const past = Date.parse(due.dueAt) <= now.getTime();

@@ -1,5 +1,5 @@
 /**
- * Phrases dites après un effacement définitif (D-412, SEC-N15) : quelles sauvegardes contiennent encore l'élément et quand
+ * Phrases dites après un effacement définitif (D-421, SEC-N15) : quelles sauvegardes contiennent encore l'élément et quand
  * les sauvegardes programmées seront remplacées. Fonctions pures, en français simple ; les sauvegardes ne sont jamais
  * modifiées par Project OS.
  */
