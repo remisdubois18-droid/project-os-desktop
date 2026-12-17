@@ -17,6 +17,7 @@
  *   distinct avant qu'il ne devienne un espace (dans le dossier temporaire, avant l'écriture du manifeste) ; tout
  *   l'historique est conservé et la restauration y est inscrite.
  */
+import { extendEventChain, lastEventSeq } from '../../workspace/event-chain';
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, renameSync, rmdirSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import { open as openAsync, rename as renameAsync } from 'node:fs/promises';
@@ -938,6 +939,7 @@ function makeCopy(staging: string, path: string, manifest: BackupManifest, copy:
         db.run(`INSERT INTO workspace_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value);
       set('id', id);
       set('name', name);
+      const before = lastEventSeq(db);
       db.run(
         `INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id)
          VALUES (?, ?, ?, ?, NULL, 'workspace', ?, 'backup.restored_as_copy', ?, ?, NULL)`,
@@ -955,6 +957,8 @@ function makeCopy(staging: string, path: string, manifest: BackupManifest, copy:
           backup: { fileName: basename(path), createdAt: manifest.createdAt, reason: manifest.reason },
         }),
       );
+      // Trace de la copie chaînée au Journal (D-397) ; base d'avant `core.0022_event_chain` : chaînée à sa mise à jour.
+      extendEventChain(db, before);
     });
   } finally {
     db.close();

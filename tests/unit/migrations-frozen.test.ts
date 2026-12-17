@@ -12,6 +12,8 @@ import { describe, expect, it } from 'vitest';
 import type { Db } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { encodeStartRank } from '../../src/backend/modules/core/migrations';
+import { allJsonGuards } from '../../src/backend/workspace/json-guards';
+import { chainHash, payloadHash } from '../../src/backend/workspace/event-chain';
 import { frozenDefaultListId } from '../../src/backend/modules/checklists/migrations';
 import { cutStartName, planStartColumns, startColumnId, startViewsOf } from '../../src/backend/modules/boards/migrations';
 
@@ -384,6 +386,7 @@ const INTEGRATED: Record<string, string> = {
   'core.0020_item_actuals': 'cf113ea19f98fb6d5ca9ba24bebc7ccf6708670a392a7350bdaca264469bad0b',
   // DATA-N11 (2026-12-17, lot E de l'audit du 16/12) : index `links_project` des liens d'un projet (DDL seul, aucune lecture).
   'core.0021_links_project': '31efd1ee79ff4f9d08dfdf5f0c92f1dc51cc37f34742ad27428fcab6813a2a87',
+  'core.0022_event_chain': '6aa8575212f9845514f585a5c739f22641ddfea71119f2b2fc91e506a7bb6d04',
   // BAO-22 (2026-11-19, D-259 ; demande D2) : analyses (`analyses`), table créée vide (DDL seul, aucune lecture).
   'analyses.0001_init': '159c10bad46cf893952d92302c83342f870b02e965113efd71a0f487566dce50',
   // BAO-9 (2026-11-20, relance D-264/D-265, R-2) : phrase d'envoi du compte rendu (`mailsend_phrases`), table créée vide (DDL seul, aucune lecture).
@@ -473,6 +476,11 @@ const INTEGRATED_HELPERS: Record<string, { fn: () => string; hash: string }> = {
   // `0x01000193` en décimal ; source inchangée (git log de checklists/migrations.ts) et valeur égale à celle du noyau (t7-migration).
   'checklists.0002_lists → frozenDefaultListId': { fn: () => frozenDefaultListId.toString(), hash: 'e12f261b916be5b210eb32b8e6bead7ae222315f796b11365a1c7180165bafdb' },
   'boards.0004_free_columns → planStartColumns': { fn: () => planStartColumns.toString(), hash: '30b08e7f6deb5c86a53bac39e4465eaac2cf8f48721ac8772e64e380f5a168bb' },
+  // D-397 : texte des gardes JSON posées par `core.0022_event_chain` (comparé tel quel à l'ouverture) et calcul des maillons du
+  // Journal (une autre formule romprait la chaîne de tout espace existant).
+  'core.0022_event_chain → allJsonGuards': { fn: () => allJsonGuards().map((g) => g.sql).join(';\n'), hash: 'd4a560b84c5a61452a53d60a857d8d9fdf0b4882b1d7e37acb3ce69c4be3745b' },
+  'core.0022_event_chain → chainHash': { fn: () => chainHash.toString(), hash: 'df4f7179c9942451710b9514c0d377e46fa6bd971c703dc373865322fdfe37c1' },
+  'core.0022_event_chain → payloadHash': { fn: () => payloadHash.toString(), hash: '0e113bba736aff75c77538cb1a726fa9fd934fba425a47ea05f4d192b85dc662' },
 };
 
 describe('migrations livrées figées', () => {
