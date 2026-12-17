@@ -15,6 +15,8 @@ let env: TestEnv;
 beforeEach(() => { env = testEnv(); });
 afterEach(() => env.cleanup());
 const hash = (b: Buffer) => createHash('sha256').update(b).digest('hex');
+/** Outil extérieur (D-397) : la garde JSON de la base refuse l'écriture abîmée ; elle est d'abord retirée, comme le ferait cet outil. */
+const dropJsonGuard = (db: { exec(sql: string): void }) => db.exec('DROP TRIGGER IF EXISTS items_json_guard_update');
 async function workspace() {
   const app = env.makeApp();
   const directory = join(env.workspacesDir, 'audit');
@@ -51,7 +53,10 @@ function corruptArchive(source: string, destination: string, fault: string, vers
       if (fault === 'clé étrangère') {
         db.exec('PRAGMA foreign_keys=OFF');
         db.run('UPDATE items SET project_id = ? WHERE id = ?', 'projet-absent', itemId);
-      } else db.run('UPDATE items SET fields = ? WHERE id = ?', '{"description":"encore récupérable"', itemId);
+      } else {
+        dropJsonGuard(db);
+        db.run('UPDATE items SET fields = ? WHERE id = ?', '{"description":"encore récupérable"', itemId);
+      }
     } finally { db.close(); }
     entries.set(DB_ENTRY, readFileSync(dbPath));
   }
@@ -201,6 +206,7 @@ describe('ARCH-004 : conserver les octets corrompus', () => {
   it.each(['{"description":"reste intact"', '[]', 'null', '{"description":{"objet":"invalide"}}', '{"priorite":"option-inconnue"}'])('refuse lecture/renommage destructif pour %s', async (stored) => {
     const { app, item } = await workspace();
     const db = app.requireSession().db;
+    dropJsonGuard(db);
     db.run('UPDATE items SET fields = ? WHERE id = ?', stored, item.id);
     const count = db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n;
     await expect(app.call('items.get', { id: item.id })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
@@ -211,6 +217,7 @@ describe('ARCH-004 : conserver les octets corrompus', () => {
 
   it('refuse le JSON tronqué dès la réouverture, sans modifier la colonne', async () => {
     const { app, directory, item } = await workspace();
+    dropJsonGuard(app.requireSession().db);
     app.requireSession().db.run('UPDATE items SET fields = ? WHERE id = ?', '{"description":"présent"', item.id);
     await app.call('workspace.close');
     await expect(app.call('workspace.open', { directory })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID', details: { integrity: 'json' } });
