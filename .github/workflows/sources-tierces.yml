@@ -32,11 +32,14 @@ jobs:
   publier:
     name: publier les sources
     runs-on: ubuntu-24.04
+    # Étiquette toujours posée sur un commit de main, même lancé à la demande depuis une autre branche.
+    if: github.ref == 'refs/heads/main'
     timeout-minutes: 120
     permissions:
       # Créer la publication (Release) et y déposer les archives ; rien d'autre.
       contents: write
     env:
+      LC_ALL: C
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
@@ -53,7 +56,9 @@ jobs:
           tag="$(node scripts/publier-sources-tierces.mjs etiquette)"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           node scripts/publier-sources-tierces.mjs noms > "$RUNNER_TEMP/attendus.txt"
-          if gh release view "$tag" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/publies.txt" 2>/dev/null; then
+          # Seuls comptent les fichiers entièrement envoyés (état « uploaded ») d'une publication visible (pas un brouillon
+          # resté d'un envoi interrompu).
+          if gh release view "$tag" --json isDraft,assets --jq 'if .isDraft then "BROUILLON" else (.assets[] | select(.state == "uploaded") | .name) end' > "$RUNNER_TEMP/publies.txt" 2>/dev/null; then
             sort -o "$RUNNER_TEMP/publies.txt" "$RUNNER_TEMP/publies.txt"
             if diff -q "$RUNNER_TEMP/attendus.txt" "$RUNNER_TEMP/publies.txt" >/dev/null; then
               echo "etat=complete" >> "$GITHUB_OUTPUT"
@@ -84,6 +89,8 @@ jobs:
           else
             gh release upload "$TAG" --clobber ./*
           fi
-          gh release view "$TAG" --json assets --jq '.assets[].name' | sort > "$RUNNER_TEMP/publies.txt"
+          # Un envoi interrompu laisse un brouillon : le rendre public une fois tous les fichiers en place.
+          gh release edit "$TAG" --draft=false --latest=false
+          gh release view "$TAG" --json isDraft,assets --jq 'if .isDraft then "BROUILLON" else (.assets[] | select(.state == "uploaded") | .name) end' | sort > "$RUNNER_TEMP/publies.txt"
           diff "$RUNNER_TEMP/attendus.txt" "$RUNNER_TEMP/publies.txt"
           echo "Sources publiées : https://github.com/$GH_REPO/releases/tag/$TAG"

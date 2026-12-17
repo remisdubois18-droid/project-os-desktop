@@ -32,9 +32,9 @@ Téléchargez tous les fichiers dans un même dossier et extrayez-y chaque archi
 avec l'installateur, au même endroit. Les sources de MPXJ et du lecteur OneNote sont dans l'installateur lui-même
 (resources\mpp\sources et resources\one\win32-x64\sources).
 
-Si vous avez reçu Project OS autrement (copie, clé USB, partage), vous pouvez aussi obtenir ces sources sur simple
-demande écrite à l'éditeur de Project OS, à l'adresse indiquée là où Project OS est publié : une copie complète vous est
-fournie, pour le seul coût de sa reproduction et de son envoi. Cette offre vaut pendant au moins trois ans après la
+Que Project OS ait été reçu en ligne ou autrement (copie, clé USB, partage), toute personne peut aussi obtenir ces
+sources sur simple demande écrite à l'éditeur de Project OS, à l'adresse indiquée là où Project OS est publié : une
+copie complète lui est fournie, pour le seul coût de sa reproduction et de son envoi. Cette offre vaut pendant au moins trois ans après la
 dernière diffusion de cette version.
 
 4. Droits accordés pour les bibliothèques sous LGPL
