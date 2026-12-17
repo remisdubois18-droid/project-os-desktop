@@ -56,7 +56,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await dialog.getByLabel('Titre').fill('Déployer');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();
   await dialog.getByLabel('Titre').fill('Choisir la solution');
   await dialog.getByRole('button', { name: 'Créer' }).click();

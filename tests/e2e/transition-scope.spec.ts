@@ -101,7 +101,7 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await ongletProjet(page, 'Liste');
 
-  await page.getByRole('button', { name: 'Créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();
   await dialog.getByLabel('Titre').fill('Choisir l’hébergement');
   await dialog.getByRole('button', { name: 'Créer' }).click();

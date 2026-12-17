@@ -42,9 +42,10 @@ export interface Mesure {
 
 /**
  * Lance axe-core sur la page telle qu'elle est et rend toutes les violations (toutes gravités) et les points à vérifier à la
- * main. `exclure` : sélecteurs laissés hors de la mesure (à justifier à l'appel).
+ * main. `exclure` : sélecteurs laissés hors de la mesure (à justifier à l'appel). `reglesEnPlus` : règles d'axe hors des
+ * étiquettes mesurées, activées en plus (règles expérimentales, ex. `label-content-name-mismatch`, WCAG 2.5.3 ; lot G4).
  */
-export async function mesurerAccessibilite(page: Page, exclure: string[] = []): Promise<Mesure> {
+export async function mesurerAccessibilite(page: Page, exclure: string[] = [], reglesEnPlus: string[] = []): Promise<Mesure> {
   const deja = await page.evaluate('typeof globalThis.axe === "object"');
   if (!deja) {
     await page.evaluate(SOURCE_AXE);
@@ -52,7 +53,8 @@ export async function mesurerAccessibilite(page: Page, exclure: string[] = []): 
   }
   const script = `(async () => {
     const contexte = ${JSON.stringify(exclure)}.length ? { include: [document], exclude: ${JSON.stringify(exclure)}.map((s) => [s]) } : document;
-    const r = await globalThis.axe.run(contexte, { runOnly: { type: 'tag', values: ${JSON.stringify(ETIQUETTES_WCAG)} }, resultTypes: ['violations', 'incomplete'] });
+    const regles = Object.fromEntries(${JSON.stringify(reglesEnPlus)}.map((id) => [id, { enabled: true }]));
+    const r = await globalThis.axe.run(contexte, { runOnly: { type: 'tag', values: ${JSON.stringify(ETIQUETTES_WCAG)} }, rules: regles, resultTypes: ['violations', 'incomplete'] });
     const resume = (v) => ({
       regle: v.id,
       gravite: v.impact || 'inconnue',
