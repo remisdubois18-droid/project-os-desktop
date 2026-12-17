@@ -35,6 +35,11 @@ export interface BackendInit {
   stationKey: Uint8Array | null;
   /** Poste simulé sans trousseau (aiguillage de développement `PROJECT_OS_NO_KEYRING=1`, jamais en empaqueté). */
   noKeyring: boolean;
+  /**
+   * Aiguillage d'essai (D-396, sources seulement, ignoré si `packaged`) : « Se souvenir sur ce poste » permis sans protection
+   * du système (Linux sans trousseau des essais de bout en bout, `PROJECT_OS_REMEMBER_UNPROTECTED=1`). Faux en usage normal.
+   */
+  rememberWithoutProtection: boolean;
   /** Avertissements du durcissement des dossiers du poste, rendus par `vault.status`. */
   storageWarnings: string[];
   /** Méthodes de l'API servies par le processus principal (dialogues, presse-papiers, rappels…). */

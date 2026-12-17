@@ -105,8 +105,8 @@ dossier : un refus n'écrit rien dans l'espace.
   restauré : son ouverture demande alors un mot de passe pour le protéger (accueil et fenêtre de restauration).
 - **Sinon** (espace créé avant D-315, ou poste qui ne connaît pas l'espace) : refus `WORKSPACE_NOT_PROTECTED`, rien n'est
   modifié. L'accueil explique que l'espace n'est pas protégé, avertit que si la personne l'avait déjà protégé sa base a pu
-  être remplacée, et propose de choisir un mot de passe. `workspace.open` avec `protectWithPassword` (8 caractères au
-  moins) le protège alors : clé tirée, enveloppée par ce mot de passe, journal `encrypted`.
+  être remplacée, et propose de choisir un mot de passe. `workspace.open` avec `protectWithPassword` (12 caractères au
+  moins, pas un mot de passe courant, D-396) le protège alors : clé tirée, enveloppée par ce mot de passe, journal `encrypted`.
 
 La clé tirée à la conversion n'est gardée (sur le poste si la case est cochée, sinon en mémoire) qu'une fois la base
 ouverte avec elle ; si le chiffrement échoue et que la base est restée en clair, le fichier de clé provisoire est retiré.
@@ -123,6 +123,39 @@ La clé ouverte par un mot de passe, ou jointe à une sauvegarde, n'est gardée 
 mémoire) qu'après l'ouverture réussie de la base (ouverture de l'espace, restauration) ; une simple vérification de sauvegarde n'écrit rien sur le poste. Les tables
 temporaires de SQLite sont gardées en mémoire (`temp_store = MEMORY`) : aucun fichier temporaire en clair.
 
+## Règle du mot de passe (D-396)
+
+Un mot de passe choisi (création, protection d'un espace antérieur, changement) fait au moins 12 caractères et n'est pas
+un mot de passe courant (`src/core/domain/workspace-password.ts` : petite liste écrite à la main, suites du clavier,
+motifs répétés, variantes à chiffres ajoutés ou lettres remplacées). Un mot de passe déjà choisi, plus court, ouvre
+toujours son espace. Après trois essais manqués (ouverture, mot de passe actuel demandé par le Coffre à mots de passe),
+chaque échec impose une attente avant l'essai suivant (1 s, 2 s, 4 s… 30 s), pendant laquelle l'essai est refusé sans
+calcul (`retryAfterMs`). Le compte suit l'espace (identifiant du manifeste), pas le chemin : passer par un autre chemin
+du même dossier ne le remet pas à zéro.
+
+## Renouvellement de la clé (D-396)
+
+`workspace.setPassword` avec `renewKey: true` tire une clé de données neuve (nouvel identifiant `keyId`) :
+
+1. fichier de clé neuf écrit à part, `project-os-key.json.renouvellement` (chiffré par le nouveau mot de passe) ; clé neuve
+   gardée sur le poste comme l'ancienne (écrite si la case est cochée, sinon en mémoire) ;
+2. copie de la base `workspace.sqlite.renouvellement`, rechiffrée avec la clé neuve, contrôlée (`quick_check`, même
+   identifiant d'espace, l'ancienne clé ne l'ouvre plus), mise sur disque ;
+3. bascule : la copie remplace la base par un renommage, la connexion de la session est rouverte avec la clé neuve ;
+4. l'ancienne clé gardée sur le poste est oubliée, puis `project-os-key.json` et sa copie de secours prennent le contenu
+   neuf ; le fichier à part est retiré. Journal : `key_renewed`. Si l'écriture de cette étape échoue, l'espace est fermé
+   (`INTERNAL`, `keyRenewed: true`) : l'ouverture suivante, avec le nouveau mot de passe, termine le renouvellement.
+
+Un arrêt avant l'étape 3 laisse l'espace tel qu'avant (restes retirés à l'ouverture suivante, clé neuve oubliée). Si le
+mot de passe saisi ouvre le fichier à part mais que sa clé n'ouvre pas la base (arrêt avant la bascule, sans clé gardée),
+le fichier à part est retiré et `WORKSPACE_KEY_NEEDED` (`renewalAbandoned: true`) redemande l'ancien mot de passe. Après
+l'étape 3, l'ouverture essaie d'abord le fichier à part (clé gardée sur le poste, sinon mot de passe saisi) ; s'il ouvre
+la base, il devient le fichier de clé (journal `key_renewal_completed`) et l'ancienne clé du poste est oubliée. Sinon, et
+si l'ancien fichier n'ouvre pas la base, `WORKSPACE_KEY_NEEDED` (`renewalInterrupted: true`) demande le nouveau mot de
+passe (ou, quand l'étape atteinte est inconnue, « le nouveau ; s'il est refusé, l'ancien »), jamais « base endommagée ».
+Un échec de lecture passager de la base ne retire jamais le fichier à part : seul un refus net de la clé (« pas une base
+de données ») le fait.
+
 ## Sauvegardes
 
 - Toute sauvegarde contient `project-os-key.json` (enveloppe par mot de passe seulement) : le fichier, ou sa copie de
@@ -138,11 +171,15 @@ temporaires de SQLite sont gardées en mémoire (`temp_store = MEMORY`) : aucun 
 
 - Mot de passe de l'espace perdu et poste perdu : l'espace est irrécupérable, sauf par une sauvegarde chiffrée dont on a
   le mot de passe.
-- Aucun délai entre deux essais de mot de passe ; seul le coût de scrypt freine un essai en série sur une copie du dossier.
-- Sous Linux sans trousseau, la clé du poste n'est pas protégée par le système.
+- Délai entre deux essais de mot de passe dans l'application seulement (D-396 : après trois échecs, 1 s, 2 s, 4 s… jusqu'à
+  30 s, en mémoire, remis à zéro au redémarrage) ; seul le coût de scrypt freine un essai en série sur une copie du dossier.
+- Sous Linux sans trousseau, la clé d'un espace à mot de passe n'est plus gardée sur le poste (D-396 : « Se souvenir sur
+  ce poste » refusé) ; un espace sans mot de passe y garde encore sa clé sans protection du système.
 - Des restes en clair d'avant la conversion peuvent subsister sur le disque (anciens fichiers, secteurs non réécrits).
-- Changer le mot de passe ne change pas la clé de la base : une ancienne copie de `project-os-key.json` s'ouvre encore avec
-  l'ancien mot de passe.
+- Changer le mot de passe sans « renouveler aussi la clé » ne change pas la clé de la base : une ancienne copie de
+  `project-os-key.json` s'ouvre encore avec l'ancien mot de passe. Avec l'option (voir « Renouvellement de la clé »), elle
+  ne l'ouvre plus ; une ancienne sauvegarde ou une ancienne copie du dossier, qui portent l'ancienne base, restent
+  ouvrables avec l'ancien mot de passe. Les blocs de l'ancien fichier de base libérés sur le disque ne sont pas effacés.
 - Base en clair déposée et fichier de clé retiré, ouverte sur un poste qui n'a jamais ouvert l'espace : ce poste ne peut pas
   la distinguer d'un espace d'avant D-315 ; il ne l'ouvre qu'après accord, en avertissant d'un remplacement possible
   (SEC-N02). Le manifeste reste en clair et non scellé.

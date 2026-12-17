@@ -42,7 +42,7 @@ function makeApp(r: string, installation: string, opts: { osStore: SecretStore; 
     ...(opts.legacyStore === undefined ? {} : { legacyStore: opts.legacyStore }),
     ...(opts.clock === undefined ? {} : { clock: opts.clock }),
   });
-  const app = new BackendApp({
+  const app = new BackendApp({ rememberWithoutProtection: true,
     settingsDir,
     appName: 'Project OS',
     appVersion: '0.0.0-test',
@@ -77,7 +77,7 @@ describe('coffre du poste : états et opérations vault.*', () => {
     const r = root();
     const settingsDir = join(r, 'reglages-acl');
     const warning = `Le durcissement des droits NTFS de « ${settingsDir} » a échoué : accès refusé.`;
-    const app = new BackendApp({
+    const app = new BackendApp({ rememberWithoutProtection: true,
       settingsDir,
       appName: 'Project OS',
       appVersion: '0.0.0-test',
@@ -194,7 +194,7 @@ describe('sauvegarde automatique avant migration : l’état du coffre tranche (
   it('état du coffre non branché et coffre indisponible : échec explicite, jamais d’archive en clair (D-325)', async () => {
     const r = root();
     const dir = await prepare(r);
-    const app = new BackendApp({
+    const app = new BackendApp({ rememberWithoutProtection: true,
       settingsDir: join(r, 'reglages-sans-gestionnaire'),
       appName: 'Project OS',
       appVersion: '0.0.0-test',
