@@ -3,7 +3,8 @@
  */
 import { parseGrantScope } from './grant-scope';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { ContributionOrigin, ExtensionContributionKind, ExtensionPanelPlacement, ExtensionManifest, ExtensionPolicy, ExtensionRunOutcome, ExtensionState, ExtensionSummary, IsolationStatus } from '../../../core/contracts/api/extensions';
+import type { ContributionOrigin, ExtensionContributionKind, ExtensionPanelPlacement, ExtensionManifest, ExtensionPolicy, ExtensionRunOutcome, ExtensionSignatureInfo, ExtensionState, ExtensionSummary, IsolationStatus } from '../../../core/contracts/api/extensions';
+import { PRODUCT_EXTENSION_PUBLISHERS } from '../../../core/extensions/signature';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodStatus } from '../../../core/contracts/method';
 import { compareSemver } from '../../../core/domain/semver';
@@ -13,7 +14,7 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { codeRuleFor } from './code-rule';
 import { extensionHostFor } from './host-port';
-import { type ActiveRun, type ContributionRow, EXTENSION_ENTITY, type ExtensionRow, type GrantRow, type PanelEntry, type VersionRow, storedSignature } from './service-support';
+import { type ActiveRun, type ContributionRow, EXTENSION_ENTITY, type ExtensionRow, type GrantRow, type PanelEntry, type VersionRow, storedForm, storedSignature } from './service-support';
 
 /** Socle commun des couches du service des extensions (voir `service.ts`). */
 export abstract class ExtensionServiceBase {
@@ -63,6 +64,27 @@ export abstract class ExtensionServiceBase {
         { ceiling: null, requireSignature: true, approvedPublishers: [], updatedAt: null, updatedBy: null };
   }
 
+  /**
+   * Nom approuvé d'une empreinte de clé : clés de l'éditeur du produit d'abord, puis éditeurs approuvés de l'espace ;
+   * `null` si la clé n'est approuvée nulle part (SEC-N16, D-378).
+   */
+  protected approvedName(fingerprint: string | null, policy: ExtensionPolicy = this.policy()): string | null {
+    if (!fingerprint) return null;
+    return (PRODUCT_EXTENSION_PUBLISHERS.find((p) => p.fingerprint === fingerprint) ?? policy.approvedPublishers.find((p) => p.fingerprint === fingerprint))?.name ?? null;
+  }
+
+  /** Signature telle qu'affichée : `approvedName` posé seulement pour une signature valide d'une clé approuvée. */
+  protected withApproval(sig: ExtensionSignatureInfo, policy: ExtensionPolicy = this.policy()): ExtensionSignatureInfo {
+    const rest = storedForm(sig);
+    const name = sig.status === 'valid' ? this.approvedName(sig.fingerprint, policy) : null;
+    return name ? { ...rest, approvedName: name } : rest;
+  }
+
+  /** La politique exige une clé approuvée : signature exigée, ou liste d'éditeurs approuvés non vide (SEC-N16). */
+  protected approvalRequired(policy: ExtensionPolicy = this.policy()): boolean {
+    return policy.requireSignature || policy.approvedPublishers.length > 0;
+  }
+
   protected async currentMethods(): Promise<Map<string, { status: MethodStatus; projectCount: number }>> {
     const list = await this.app.call('methods.list', { includeDrafts: true });
     return new Map(list.map((m) => [`${m.key}@${m.version}`, { status: m.status, projectCount: m.projectCount }]));
@@ -105,7 +127,7 @@ export abstract class ExtensionServiceBase {
       updatedAt: r.updated_at,
       stateReason: r.state_reason,
       kind: manifest?.execution ? 'code' : 'content',
-      signature: storedSignature(latest?.signature ?? null),
+      signature: this.withApproval(storedSignature(latest?.signature ?? null)),
     };
   }
 
@@ -259,8 +281,9 @@ export abstract class ExtensionServiceBase {
     if (policy.requireSignature && sig.status !== 'valid') {
       return 'Exécution refusée : la politique de cet espace exige une extension signée, et cette version ne l’est pas (« non vérifiée »).';
     }
-    if (policy.approvedPublishers.length > 0 && (sig.status !== 'valid' || !policy.approvedPublishers.some((p) => p.fingerprint === sig.fingerprint))) {
-      return 'Exécution refusée : l’éditeur de cette extension ne figure pas (ou plus) parmi les éditeurs approuvés de cet espace.';
+    // Signature valide d'une clé jamais approuvée (SEC-N16, D-378) : la clé n'atteste aucun éditeur connu.
+    if (this.approvalRequired(policy) && (sig.status !== 'valid' || this.approvedName(sig.fingerprint, policy) === null)) {
+      return 'Exécution refusée : la clé qui signe cette extension ne figure pas (ou plus) parmi les éditeurs approuvés de cet espace. Comparez son empreinte (détail de l’extension) à celle que l’éditeur vous a communiquée, puis ajoutez-la aux éditeurs approuvés de la politique de signature.';
     }
     return null;
   }

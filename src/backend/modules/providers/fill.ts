@@ -81,6 +81,22 @@ export const FILL_CHANGED = 'L’élément, la connexion ou les données à envo
 export const FILL_UNDO_CHANGED = 'Ce champ a été modifié depuis le remplissage par l’assistant : rien n’a été écrasé. Modifiez-le à la main si besoin.';
 export const FILL_UNDO_DONE = 'Ce remplissage a déjà été annulé.';
 export const FILL_EMPTY = 'La réponse de l’assistant est vide : rien n’a été écrit dans le champ.';
+/**
+ * SEC-N14, D-378 : l'élément vient de l'extérieur (fichier importé, outil relié, proposition tirée d'un document ou
+ * d'une réunion) — son titre et ses valeurs, envoyés avec la demande, peuvent porter des consignes écrites pour orienter
+ * l'assistant. Dit à l'aperçu, avant la confirmation.
+ */
+export const FILL_RECEIVED_NOTICE = (source: string): string =>
+  `Cet élément vient de l’extérieur (${source}) : son titre et ses valeurs partent avec la demande et peuvent contenir des consignes écrites pour orienter l’assistant. Relisez la valeur écrite après le remplissage ; « Annuler » rend la valeur d’avant.`;
+
+/** Origine extérieure d'un élément, en mots, ou `null` pour un élément saisi à la main. */
+export function receivedSource(origin: Item['origin']): string | null {
+  if (origin.kind === 'import') return `fichier importé « ${origin.sourceLabel} »`;
+  if (origin.kind === 'connector') return `outil relié${origin.tool ? ` « ${origin.tool} »` : ''}, « ${origin.sourceLabel} »`;
+  if (origin.kind === 'proposal' && origin.sourceKind !== 'manual') return 'proposition tirée d’une source reçue (document, réunion, assistant ou outil), validée ensuite';
+  return null;
+}
+
 export const FILL_WRITTEN_NOTICE = 'Après votre confirmation, le champ est rempli tout de suite, marqué « rempli par l’assistant » ; « Annuler » rend la valeur d’avant. La réponse de l’assistant n’est gardée nulle part ailleurs que dans le champ.';
 const FILL_FAILED = 'L’envoi à l’assistant a échoué : rien n’a été écrit dans le champ.';
 const FILL_NOT_WRITTEN = 'La réponse a été reçue mais le champ n’a pas pu être écrit (élément modifié pendant l’envoi, ou valeur refusée par la méthode) : rien n’a été écrit.';
@@ -228,6 +244,7 @@ export class FillService {
       request: built.shown,
       notices: [
         FILL_WRITTEN_NOTICE,
+        ...(receivedSource(item.origin) ? [FILL_RECEIVED_NOTICE(receivedSource(item.origin)!)] : []),
         ...(listed ? [(conn.sendsOutside ? FILL_LIST_NOTICE : FILL_LIST_LOCAL_NOTICE)(candidates.length), ...(listed.left > 0 ? [FILL_LIST_LEFT_NOTICE(listed.left)] : [])] : []),
         ...(masked ? masked.notices : []),
         ...(retention ? [retention] : []),
