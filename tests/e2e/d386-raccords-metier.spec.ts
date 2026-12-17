@@ -45,7 +45,7 @@ test('D-386 — dates de la fiche contrôlées, rappel de ce qui reste ouvert à
     await page.getByText('Portail usagers', { exact: true }).first().click();
     await ongletProjet(page, 'Fiche projet');
     const fiche = page.locator('form.sheet');
-    await fiche.evaluate((f) => f.querySelectorAll('details').forEach((d) => d.setAttribute('open', '')));
+    await fiche.evaluate((f) => f.querySelectorAll('details').forEach((d: { setAttribute(n: string, v: string): void }) => d.setAttribute('open', '')));
     await fiche.getByLabel('Date de début', { exact: true }).fill('2027-03-01');
     await fiche.getByLabel('Date de fin prévue', { exact: true }).fill('2027-01-31');
     await expect(fiche.getByTestId('sheet-rules')).toContainText('La date de fin prévue ne peut pas précéder la date de début.');

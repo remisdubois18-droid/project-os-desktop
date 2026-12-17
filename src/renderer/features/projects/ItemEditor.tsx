@@ -529,7 +529,6 @@ export function ItemEditor({
       <ErrorBanner error={error} />
       {item && <DeletedItemBanner item={item} project={deletedProject} right={restoreRight} busy={restoring.busyId === item.id} onRestore={() => void restoreHere()} />}
       {restoring.error && <ErrorBanner error={restoring.error} />}
-      <fieldset className="item-read-only-frame" disabled={!!readOnly}>
       <div className="editor">
         <form id="item-form" className="editor-main" onSubmit={save}>
           {/* Aide au bon endroit (UI-05) : risques et lignes budgétaires — probabilité, impact, prévu, engagé,
@@ -541,6 +540,8 @@ export function ItemEditor({
               </button>
             </p>
           )}
+          {/* D-386 (FUN-N28) : projet clôturé ou archivé, champs figés ; les gestes de lecture (aide, pièces, liens) restent actifs. */}
+          <fieldset className="item-read-only-frame" disabled={!!readOnly}>
           {(ruleCheck.errors.length > 0 || ruleCheck.warnings.length > 0) && (
             <div className="rule-panel" role="status" aria-live="polite">
               {ruleCheck.errors.map((e) => (
@@ -605,6 +606,7 @@ export function ItemEditor({
               </div>
             )}
           />
+          </fieldset>
         </form>
         {item && (
           <aside className="editor-side" aria-label="Statut et historique">
@@ -693,13 +695,21 @@ export function ItemEditor({
               </section>
             )}
             {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
-            {(type.traits.includes('action') || checklistTemplateOf(method.definition, type.key)) && <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} template={checklistTemplateOf(method.definition, type.key)} convert={{ item, def: method.definition, items, onOpenItem }} />}
-            <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
-            <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
+            {(type.traits.includes('action') || checklistTemplateOf(method.definition, type.key)) && (
+              <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+                <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} template={checklistTemplateOf(method.definition, type.key)} convert={{ item, def: method.definition, items, onOpenItem }} />
+              </fieldset>
+            )}
+            <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+              <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
+              <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
+            </fieldset>
             <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
             <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
-            <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
-            <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+            <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+              <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+              <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+            </fieldset>
             <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
             <section>
@@ -757,7 +767,6 @@ export function ItemEditor({
           </aside>
         )}
       </div>
-      </fieldset>
     </Modal>
     {fieldsHelpOpen && <FieldsHelpModal type={type} method={method.definition} onClose={() => setFieldsHelpOpen(false)} />}
     {confirmExit && (
