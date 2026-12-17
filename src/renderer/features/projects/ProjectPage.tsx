@@ -321,8 +321,13 @@ export function ProjectPage({
   // UI-10 : le dernier sous-onglet ouvert est mémorisé et repris à la prochaine ouverture dans la session.
   // S8 (D-444) : espaces et rubriques du projet affiché, pour « Rechercher ou demander » ; retirés quand la page s'en va.
   const navSignature = ctx ? JSON.stringify([ctx.project.id, ctx.project.name, groups]) : '';
+  const openTabRef = useRef<(tab: string) => void>(() => undefined);
+  openTabRef.current = (tab) => {
+    menuSlot?.closeNav();
+    goTab(tab);
+  };
   useEffect(() => {
-    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups });
+    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, openTab: (tab) => openTabRef.current(tab) });
   }, [navSignature]);
   useEffect(() => () => publishProjectNav(null), []);
   // S6 (D-443) : la rubrique est aussi retenue pour son espace, rouverte quand on y revient.

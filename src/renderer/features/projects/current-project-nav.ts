@@ -9,6 +9,8 @@ export interface CurrentProjectNav {
   projectName: string;
   /** Espaces du menu du projet (`projectNavGroups`), dans l'ordre. */
   groups: readonly { key: string; label: string; tabs: readonly { key: string; label: string }[] }[];
+  /** Ouvre une rubrique de ce projet sur l'écran déjà affiché (la route du projet peut déjà nommer cette rubrique). */
+  openTab(tab: string): void;
 }
 
 let current: CurrentProjectNav | null = null;
