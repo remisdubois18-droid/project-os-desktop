@@ -380,9 +380,9 @@ export abstract class DocumentVersions extends DocumentRendering {
       staged = { path: temp, ...copied };
     }
     try {
-      // Sous une racine, le texte de recherche est tiré de la copie écrite, jamais d'une relecture du chemin choisi (même forme que
-      // le relevé d'une copie de travail, `prepareReleve`).
-      const text = converted?.text ?? (controlled !== null ? this.textOf(staged.path, sourcePath) : this.textOf(sourcePath));
+      // Le texte de recherche est tiré de la copie écrite, jamais d'une relecture du chemin choisi (même forme que le relevé
+      // d'une copie de travail, `prepareReleve`) ; hors des racines aussi depuis SEC-N11 (D-413).
+      const text = converted?.text ?? this.textOf(staged.path, sourcePath);
       return { content: staged, text, note: converted ? converted.note : capacityNote(sourcePath, staged.size) };
     } catch (e) {
       removeTemp(staged.path);

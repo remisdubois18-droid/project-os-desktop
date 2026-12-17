@@ -10,7 +10,7 @@
  *
  * Les clés de chemin suivent la règle de nommage de `capture.ts` (`LOCAL_PATH_PARAM`) ; chaque méthode qui en porte une
  * est classée ici : gardée (`GUARDED_PATH_PARAMS`, accès demandé par clé) ou laissée hors de la garde avec sa raison
- * (`UNGUARDED_PATH_PARAMS`). Un essai (`tests/unit/sec-n11-chemins-classes.test.ts`) refuse une méthode à chemin non classée.
+ * (`UNGUARDED_PATH_PARAMS`). Un essai (`tests/unit/sec-n11-chemins.test.ts`) refuse une méthode à chemin non classée.
  */
 
 /**
@@ -123,6 +123,12 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'finance.exportBudget': { targetPath: W },
   'portfolio.exportDependenciesVsdx': { targetPath: W },
   'projectfile.build': { filePath: W },
+  // Fichier d'échange d'une connexion : choisi par la personne (« Parcourir… » ou chemin tapé puis autorisé), puis lu et
+  // écrit par la synchronisation, qui est son rôle ; le fichier déjà réglé d'une connexion est reconnu sans question.
+  'connectors.inspect': { filePath: R },
+  'connectors.create': { filePath: R },
+  'connectors.update': { filePath: R },
+  'workspace.open': { documentsFolderPath: WD },
   'connectors.m365Agenda': { filePath: W },
   'connectors.m365Fetch': { targetPath: W },
   'techlog.export': { path: W },
@@ -142,7 +148,7 @@ export const UNGUARDED_PATH_PARAMS: Readonly<Record<string, string>> = {
   'shell.showItemInFolder': 'confiné par le processus principal à l’espace ouvert, à son dossier des documents et aux aperçus',
   'shell.setUpdateSettings': 'limite : dossier de mise à jour réglé à la main ; l’installateur lu doit porter un avis signé',
   'workspace.create': 'limite : création d’un espace (dossier vide ou nouveau), geste d’entrée de l’accueil',
-  'workspace.open': 'limite : ouverture d’un espace, geste d’entrée de l’accueil ; l’espace ouvert devient la zone de confiance',
+  'workspace.open.directory': 'limite : ouverture d’un espace, geste d’entrée de l’accueil ; l’espace ouvert devient la zone de confiance',
   'workspace.forgetRecent': 'retire un chemin de la liste des espaces récents, aucun fichier lu ni écrit',
   'workspace.allowMount': 'autorisation d’un dossier déjà refusé, donnée explicitement par la personne (D-234)',
   'workspace.forgetMount': 'retire une autorisation, aucun fichier lu ni écrit',
@@ -152,9 +158,6 @@ export const UNGUARDED_PATH_PARAMS: Readonly<Record<string, string>> = {
   'backup.declareFileLost': 'pièce de l’espace ouvert, cherchée dans la liste « Fichiers à vérifier »',
   'backup.replaceDamagedFile.path': 'pièce de l’espace ouvert, cherchée dans la liste « Fichiers à vérifier »',
   'backup.restore.directory': 'limite : dossier vide ou nouveau du nouvel espace, comme `workspace.create`',
-  'connectors.create': 'limite : fichier d’échange gardé par la connexion et relu par la synchronisation',
-  'connectors.update': 'limite : fichier d’échange gardé par la connexion et relu par la synchronisation',
-  'connectors.inspect': 'limite : fichier d’échange gardé par la connexion et relu par la synchronisation',
   'projectfile.inspect': 'limite : fichier du dossier partagé du projet, listé par la partie locale',
   'projectfile.recognize': 'limite : fichier du dossier partagé du projet, listé par la partie locale',
   'projectfile.take': 'limite : fichier du dossier partagé du projet, listé par la partie locale',
