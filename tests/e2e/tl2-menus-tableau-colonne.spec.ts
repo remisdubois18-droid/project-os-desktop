@@ -38,7 +38,7 @@ const focusOnPage = (page: Page) => page.evaluate(() => (globalThis as unknown a
 test('menu partagé : clavier seul (ouvrir, flèches, Début, Fin, Échap, Tab, Maj+Tab), clic sur une entrée, focus rendu', async () => {
   const s = sandbox();
   const { app, page } = await setup(s, 'Projet menus');
-  const more = page.getByRole('button', { name: 'Créer un autre type d’élément' });
+  const more = page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' });
   await expect(more).toHaveAttribute('aria-haspopup', 'menu');
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await expect(more).not.toHaveAttribute('aria-controls');
