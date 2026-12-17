@@ -8,6 +8,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Agenda Microsoft 365 : la date proposée par défaut est celle du jour sur votre poste, même entre minuit et 2 h du
+  matin. Le Journal précise ce que son contrôle d'intégrité vérifie (la numérotation et les protections, pas le contenu
+  des lignes). Une phrase maladroite (« situé(e) ») est reformulée.
 - Project OS a son icône (un « P » blanc sur fond bleu) dans le menu Démarrer, la barre des tâches et l’installateur ;
   les propriétés du programme donnent son nom et sa version. Le guide explique l’alerte de Windows et comment vérifier
   l’empreinte de l’installateur.
