@@ -127,7 +127,8 @@ describe('page et rubriques (E01)', () => {
     expect(decode(html)).toMatch(/<button[^>]*>Méthodes prêtes à l’emploi…<\/button>/);
   });
   it('aucune table dans la galerie hors « Plus d’options » ; les cartes sont une liste', () => {
-    const before = html.slice(0, html.search(/<details[^>]*studio-more/));
+    // « Nouvelle méthode… » (S4, D-448) est aussi un `details.studio-more` : la coupe se fait au repli « Plus d’options ».
+    const before = html.slice(0, html.search(/<details[^>]*studio-gallery-more/));
     expect(before).not.toContain('<table');
     expect(before).toMatch(/<ul[^>]*>\s*<li[^>]*data-gallery-card/);
     expect(gallery(BUILTINS, ADMIN)).not.toContain('<table');

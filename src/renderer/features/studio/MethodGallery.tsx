@@ -26,6 +26,8 @@ import { useQuery } from '../../api/hooks';
 import { Button } from '../../components/ui';
 import { isAllowed } from '../../components/permissions';
 import { MethodCard } from './MethodCard';
+import { MoreHelp } from '../../components/MoreHelp';
+import { OtherActions } from '../../components/OtherActions';
 
 const NO_RIGHTS: GalleryRights = galleryRights(() => false);
 
@@ -123,8 +125,9 @@ const ADD_NOTE_ID = 'gallery-add-note';
 function Cards({ section, onAction }: { section: GallerySection; onAction: (card: GalleryCard, action: CardAction) => void }) {
   return (
     <>
+      {/* Audit de simplicité (S4, D-448) : l'avertissement reste lu par chaque « Ajouter … à l’espace » (aria-describedby), sans être affiché. */}
       {section.addNote && (
-        <p className="muted small" id={ADD_NOTE_ID}>
+        <p className="muted small" id={ADD_NOTE_ID} hidden>
           {GALLERY.addNote}
         </p>
       )}
@@ -151,6 +154,7 @@ export function MethodGallery({
   onLibrary,
   archivedDrafts,
   children,
+  otherActions,
 }: {
   gallery: GalleryModel;
   onPath: (id: PathId) => void;
@@ -161,6 +165,8 @@ export function MethodGallery({
   archivedDrafts?: ReactNode;
   /** Tableau de toutes les versions, rangé sous « Plus d’options ». */
   children?: ReactNode;
+  /** Gestes rares de la page (packs d'éléments), repliés sous « Autres gestes » en bas de page. */
+  otherActions?: ReactNode;
 }) {
   const section = (id: GallerySection['id']) => gallery.sections.find((s) => s.id === id)!;
   const provided = section('provided');
@@ -169,26 +175,34 @@ export function MethodGallery({
   const archived = section('archived');
   return (
     <div className="studio-gallery" data-gallery-root>
+      {/* Audit de simplicité (S4, D-448) : un seul bouton « Nouvelle méthode… », qui déplie les quatre façons de créer. */}
       {gallery.paths.length > 0 && (
-        <section className="studio-gallery-paths" data-gallery-paths>
-          <h2>{GALLERY.pathsTitle}</h2>
-          <ul>
-            {gallery.paths.map((p) => (
-              <li key={p.id} className={p.id === 'adapt' ? 'studio-gallery-path studio-gallery-path-first' : 'studio-gallery-path'}>
-                <button type="button" className={p.id === 'adapt' ? 'btn btn-primary' : 'btn btn-secondary'} data-gallery-path={p.id} data-gallery-focus={`path:${p.id}`} aria-describedby={`gallery-path-text-${p.id}`} onClick={() => onPath(p.id)}>
-                  {p.title}
-                </button>
-                <p id={`gallery-path-text-${p.id}`} className="muted small">
-                  {p.text}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <details className="studio-more studio-gallery-new" data-gallery-new>
+          <summary className="btn btn-primary" data-gallery-focus="new">
+            {GALLERY.newMethod}
+          </summary>
+          <section className="studio-gallery-paths" data-gallery-paths>
+            <h2>{GALLERY.pathsTitle}</h2>
+            <ul>
+              {gallery.paths.map((p) => (
+                <li key={p.id} className={p.id === 'adapt' ? 'studio-gallery-path studio-gallery-path-first' : 'studio-gallery-path'}>
+                  <button type="button" className="btn btn-secondary" data-gallery-path={p.id} data-gallery-focus={`path:${p.id}`} aria-describedby={`gallery-path-text-${p.id}`} onClick={() => onPath(p.id)}>
+                    {p.title}
+                  </button>
+                  <p id={`gallery-path-text-${p.id}`} className="muted small">
+                    {p.text}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </details>
       )}
       <section className="studio-gallery-section" data-gallery-section="provided">
         <h2>{provided.title}</h2>
-        <p className="muted">{GALLERY.referenceNote}</p>
+        <MoreHelp>
+          <p>{GALLERY.referenceNote}</p>
+        </MoreHelp>
         <Cards section={provided} onAction={onAction} />
       </section>
       <section className="studio-gallery-section" data-gallery-section="space">
@@ -219,6 +233,7 @@ export function MethodGallery({
         <h2>{GALLERY.allVersions}</h2>
         {children}
       </details>
+      {otherActions && <OtherActions label={GALLERY.otherActions}>{otherActions}</OtherActions>}
     </div>
   );
 }

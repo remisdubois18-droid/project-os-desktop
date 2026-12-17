@@ -7,6 +7,7 @@
  * D-396 : règle et indicateur de robustesse du nouveau mot de passe (SEC-N08), option « renouveler aussi la clé »
  * (SEC-N09), et « Se souvenir sur ce poste » refusé sur un poste qui ne sait pas protéger la clé (SEC-N10).
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useState, type FormEvent } from 'react';
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -80,9 +81,12 @@ export function EncryptionPanel() {
             {s.passwordSet ? <Badge tone="ok">Mot de passe choisi</Badge> : <Badge tone="warn">Sans mot de passe</Badge>}{' '}
             <Badge tone="warn">Fichiers non chiffrés</Badge>
           </p>
-          <p data-protection-scope>
-            {PROTECTED_SCOPE} {UNPROTECTED_FILES}
-          </p>
+          {/* Audit de simplicité (S3) : le détail déjà lu à la création de l'espace est replié ici. */}
+          <MoreHelp label="Ce que protège ce mot de passe">
+            <p data-protection-scope>
+              {PROTECTED_SCOPE} {UNPROTECTED_FILES}
+            </p>
+          </MoreHelp>
           <p className="muted">
             {!s.remembered
               ? 'Ce poste ne garde pas la clé de l’espace : le mot de passe est demandé à chaque ouverture.'
@@ -154,14 +158,17 @@ export function EncryptionPanel() {
                 <label className="checkbox" htmlFor="enc-renew">
                   <input id="enc-renew" type="checkbox" checked={renewKey} onChange={(e) => setRenewKey(e.target.checked)} /> Renouveler aussi la clé (plus long)
                 </label>
-                <p className="muted">
+                <MoreHelp>
+                <p>
                   {renewKey
                     ? 'La base est réécrite avec une clé neuve : une copie ancienne du fichier de clé ne l’ouvre plus. Une ancienne sauvegarde ou une ancienne copie du dossier reste ouvrable avec l’ancien mot de passe.'
                     : 'Sans renouveler la clé, une copie ancienne du fichier de clé ouvre encore l’espace avec l’ancien mot de passe. Cochez la case si ce mot de passe a pu être connu de quelqu’un.'}
                 </p>
+                </MoreHelp>
               </div>
             )}
-            <Button variant="primary" type="submit" disabled={busy || !next || !next2 || (s.passwordSet && !current)}>
+            {/* S2 (audit de simplicité) : changer un mot de passe déjà choisi est un geste rare, pas l'action de la page. */}
+            <Button variant={s.passwordSet ? 'secondary' : 'primary'} type="submit" disabled={busy || !next || !next2 || (s.passwordSet && !current)}>
               {s.passwordSet ? 'Changer le mot de passe' : 'Choisir ce mot de passe'}
             </Button>
           </form>
