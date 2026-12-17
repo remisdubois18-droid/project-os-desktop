@@ -8,6 +8,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Agenda Microsoft 365 : la date proposée par défaut est celle du jour sur votre poste, même entre minuit et 2 h du
+  matin. Le Journal précise ce que son contrôle d'intégrité vérifie (la numérotation et les protections, pas le contenu
+  des lignes). Une phrase maladroite (« situé(e) ») est reformulée.
 - Project OS a son icône (un « P » blanc sur fond bleu) dans le menu Démarrer, la barre des tâches et l’installateur ;
   les propriétés du programme donnent son nom et sa version. Le guide explique l’alerte de Windows et comment vérifier
   l’empreinte de l’installateur.
@@ -20,6 +23,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   lundi, ou mois) et commence plus haut dans l'écran ; le message après un déplacement (« Annuler ») s'affiche dans le
   bas du diagramme sans le faire bouger. Dans la fiche d'un élément, les longues explications (copie de la carte,
   répétition, liste à cocher, raccourcis du texte) se déplient à la demande.
+- Méthode simple 1.12.0 et Méthode par phases 1.10.0 : le budget est suivi d’office. Rubrique « Budget » (lignes avec
+  montants prévu, commandé et payé), encart au tableau de bord et colonne Budget du portefeuille ; dans la Méthode par
+  phases, une commande ou une facture se relie à une ligne et y est comptée. Aucun seuil d’alerte n’est imposé.
 - Plus d'informations dès le premier coup d'œil sur un portable : l'en-tête du projet est plus compact (les étapes sont
   sur la ligne de la méthode), chaque vue n'a plus qu'une ligne d'outils (« Filtrer », recherche, « Exporter… »), et les
   longues explications (planning, création de l'espace, fiche, sauvegarde) se déplient à la demande.
