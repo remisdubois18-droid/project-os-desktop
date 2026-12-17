@@ -288,6 +288,18 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     return out;
   }
 
+  /**
+   * Décisions reliées à la réunion par « décision prise en réunion » (`decided_in`, décision → réunion) qui ne viennent pas d'une
+   * proposition de la réunion (FUN-N20, D-398) : celles-là sont déjà dites par leur proposition acceptée. Éléments supprimés écartés.
+   */
+  protected decidedHereOf(c: MeetingContext, resultItems: Map<string, Item>): Item[] {
+    const ids = this.s.links
+      .list({ projectId: c.project.id, itemId: c.meeting.id, kind: 'decided_in' })
+      .filter((l) => l.toId === c.meeting.id && !resultItems.has(l.fromId))
+      .map((l) => l.fromId);
+    return [...new Set(ids)].map((id) => this.safeItem(id)).filter((i): i is Item => !!i && !i.deletedAt);
+  }
+
   /** Propositions de la réunion, et celles qu'un assistant a rattachées à elle. */
   protected minutesProposals(c: MeetingContext) {
     return [
@@ -312,6 +324,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     if (state.effective.mode === 'transcription') state = this.spokenState(meetingId, true);
     const resultItems = this.resultItemsOf(proposals);
     const lifts = this.agendaLifts(c);
+    const decidedHere = this.decidedHereOf(c, resultItems);
     const dayItems = this.dayItems(meetingId)?.sections ?? null;
     // Mandat D-288, suites-cr (relances 2 et 3, D-311) : avant la version 1, les sections « éléments » lisent les éléments tels
     // qu'au jour de la réunion (titre, état, champs ; supprimés depuis compris), jamais tels qu'au moment de la publication ;
@@ -341,6 +354,8 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
       // Mandat D-288, suites-cr : levées pendant la réunion (Q7), état du jour gardé après la version 1 (Q8).
       ...(lifts.length ? { lifts } : {}),
       ...(dayItems?.size ? { dayItems } : {}),
+      // FUN-N20 (D-398) : décisions inscrites avant la séance, enregistrées prises en séance.
+      ...(decidedHere.length ? { decidedHere } : {}),
     };
   }
 

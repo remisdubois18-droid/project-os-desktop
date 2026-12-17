@@ -32,6 +32,7 @@ import { AccessFields, accessLinkProblem, HoursFields, hoursProblem, hoursText, 
 import { INVITATION_MAX_BYTES, INVITATION_REFUSALS, invitationTimeSentence, MEETING_PLATFORM_LABELS, readInvitation, type MeetingInvitation } from '../../../core/meetings/invitation';
 import { prefillFromReport, prefillSentence, requestSeanceReport } from './PreparationPanel';
 import { RegisterTabs } from '../projects/RegisterTabs';
+import { meetingToClose, PastMeetingClose } from './PastMeetingClose';
 
 /* ------------------------------------------------------------------ Réunion de comité depuis un point (seance-points) */
 
@@ -516,7 +517,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   );
 }
 
-function MeetingRow({ m, ctx, selected, onSelect }: { m: MeetingSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void }) {
+function MeetingRow({ m, ctx, selected, onSelect, toClose }: { m: MeetingSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; toClose?: { writable: boolean } }) {
   return (
     <li>
       <button type="button" className={`meetings-row ${selected ? 'selected' : ''}`} aria-current={selected ? 'true' : undefined} onClick={onSelect} data-item-ref={m.item.ref}>
@@ -531,6 +532,7 @@ function MeetingRow({ m, ctx, selected, onSelect }: { m: MeetingSummary; ctx: Pr
         </span>
         <StateBadge workflow={findWorkflow(ctx.method.definition, m.item.typeKey)} state={m.item.state} />
       </button>
+      {toClose && <PastMeetingClose m={m} ctx={ctx} writable={toClose.writable} />}
     </li>
   );
 }
@@ -587,7 +589,14 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <ul className="meetings-rows">
               {past.map((m) => (
-                <MeetingRow key={m.item.id} m={m} ctx={ctx} selected={m.item.id === current} onSelect={() => setSelected(m.item.id)} />
+                <MeetingRow
+                  key={m.item.id}
+                  m={m}
+                  ctx={ctx}
+                  selected={m.item.id === current}
+                  onSelect={() => setSelected(m.item.id)}
+                  {...(meetingToClose(m, today) ? { toClose: { writable } } : {})}
+                />
               ))}
             </ul>
           )}

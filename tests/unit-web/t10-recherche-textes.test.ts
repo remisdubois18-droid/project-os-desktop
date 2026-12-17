@@ -29,7 +29,7 @@ describe('t10 — phrases', () => {
     expect(messages.SEARCH_COPY_NOTE).toBe('Les projets que ce poste ne détient qu’en copie partielle ne sont pas cherchés.');
     expect(messages.SEARCH_DRAFT_REFUSAL).toBe('Terminez ou annulez ce que vous écrivez avant d’ouvrir un résultat.');
     expect(messages.SORT_LABEL).toEqual({ relevance: 'Les plus utiles d’abord', recent: 'Les plus récents', project: 'Par projet', title: 'Par titre' });
-    expect(messages.KIND_LABEL).toMatchObject({ project: 'Projets', card: 'Cartes', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher' });
+    expect(messages.KIND_LABEL).toMatchObject({ project: 'Projets', card: 'Éléments', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher' });
   });
   it('pluriel : 1 résultat, 12 résultats, jamais « (s) »', () => {
     expect(messages.resultCountText(1)).toBe('1 résultat');

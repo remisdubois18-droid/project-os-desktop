@@ -96,7 +96,8 @@ describe('assistant « Tous les projets »', () => {
     expect(preview.projectId).toBeNull();
     expect(preview.sent.map((s) => s.label)).toEqual(['Projets en cours', 'Éléments à surveiller', 'Éléments trouvés pour la question']);
     const body = bodyOf(preview);
-    const pRef = /\[(P-\d+)\] Projet : Refonte intranet \| avancement : 0 % \(0 terminés sur 3\) \| éléments en retard : 1/.exec(body)![1]!;
+    // D-398 (FUN-N23) : la décision « hébergeur » n'entre plus dans l'avancement.
+    const pRef = /\[(P-\d+)\] Projet : Refonte intranet \| avancement : 0 % \(0 terminés sur 2\) \| éléments en retard : 1/.exec(body)![1]!;
     expect(body).toContain('Déploiement fibre écoles');
     // La maquette (échéance passée) est à surveiller : en retard.
     expect(body).toMatch(/\[E-\d+\] Projet : Refonte intranet \| A-\d+ \| Relancer le prestataire pour la maquette \| en retard/);

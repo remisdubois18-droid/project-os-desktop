@@ -38,7 +38,7 @@ import type { Item, PhaseOverview, ProjectSummary, Proposal } from '../../../cor
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { dueThisWeek } from '../../../core/domain/my-work-week';
+import { dueThisWeek, openWithDue } from '../../../core/domain/my-work-week';
 import { searchFold } from '../../../core/domain/search-text';
 import { holderAbsenceText } from '../../../core/domain/role-absence';
 import { calendarOfPersons, computeMilestoneWatch, hasItemTrait, type CalendarOfPerson, type MilestoneWatchLine } from '../../../core/reminders/compute';
@@ -64,6 +64,9 @@ export const MY_WORK_MILESTONES = 'milestones-watch';
 export function myWorkEncarts(): readonly string[] {
   return [...MY_WORK_ENCARTS, MY_WORK_WEEK, MY_WORK_MILESTONES];
 }
+
+/** Fenêtre de l'encart replié « À venir » (UX-N11, D-398) : aujourd'hui + 30 jours. */
+export const UPCOMING_DAYS = 30;
 
 /** Lectures faites par projet. */
 const READS = ['projects.get', 'items.list', 'meetings.list', 'proposals.list'] as const;
@@ -114,6 +117,13 @@ export interface ProjectWork {
   decisions: CockpitEntry[];
   /** À faire cette semaine : éléments ouverts à échéance entre aujourd'hui et `weekEnd` (MT-SEMAINE) ; absent = rien. */
   week?: CockpitEntry[];
+  /**
+   * À venir (constat UX-N11, D-398) : éléments ouverts à échéance après la semaine de l'écran, jusqu'à `upcomingEnd` (aujourd'hui + 30
+   * jours) ; absent = rien. Montré replié sous « À faire cette semaine ».
+   */
+  upcoming?: CockpitEntry[];
+  /** Tous les éléments ouverts des types qui portent une échéance, quelle que soit la date (UX-N11, liste « Toutes mes actions ouvertes »). */
+  open?: CockpitEntry[];
   meetings: MeetingSummary[];
   proposals: Proposal[];
   /** Méthodes non lues faute de droit (aucun appel fait). */
@@ -140,6 +150,8 @@ export interface ProjectWork {
 export interface MyWork {
   today: string;
   weekEnd: string;
+  /** Fin de la fenêtre « À venir » (UX-N11) : aujourd'hui + 30 jours. Absente des anciens chargements : rien d'« à venir ». */
+  upcomingEnd?: string;
   projects: ProjectWork[];
   /** Projets actifs listés (avant lecture du détail). */
   activeCount: number;
@@ -178,6 +190,8 @@ export function scopeWork(w: MyWork, scope: MyWorkScope): MyWork {
         ...(p.exits ? { exits: p.exits.filter((x) => x.mine) } : {}),
         ...(p.watch ? { watch: p.watch.filter((l) => l.mine) } : {}),
         week: (p.week ?? []).filter((e) => items.has(e.id)),
+        upcoming: (p.upcoming ?? []).filter((e) => items.has(e.id)),
+        open: (p.open ?? []).filter((e) => items.has(e.id)),
         meetings: p.meetings.filter((m) => meetings.has(m.item.id)),
         proposals: p.proposals.filter((x) => proposalIsMine(p, x)),
       };
@@ -283,7 +297,7 @@ export function scopeOf(mem: ScopeMemory | null, w: MyWork | undefined, encarts:
  */
 
 /** Catégories dont la liste peut être ouverte en entier (les deux encarts tronqués à douze lignes). */
-export type MyWorkListKind = 'overdue' | 'decisions' | 'week';
+export type MyWorkListKind = 'overdue' | 'decisions' | 'week' | 'upcoming' | 'open';
 
 /** Élément d'une liste complète : l'entrée du cockpit et son projet d'origine (avec son état de lecture). */
 export interface MyWorkRow {
@@ -299,6 +313,8 @@ export const MY_WORK_LIST_READS: Record<MyWorkListKind, readonly string[]> = {
   overdue: ['projects.get', 'items.list'],
   decisions: ['projects.get', 'items.list'],
   week: ['projects.get', 'items.list'],
+  upcoming: ['projects.get', 'items.list'],
+  open: ['projects.get', 'items.list'],
 };
 
 /**
@@ -336,7 +352,7 @@ export function listCoverage(w: MyWork, kind: MyWorkListKind): { partial: number
  */
 export function rowMeta(kind: MyWorkListKind, { p, e }: MyWorkRow): string {
   const parts =
-    kind === 'overdue' || kind === 'week'
+    kind !== 'decisions'
       ? [p.project.name, e.assignee, e.date ? `échéance ${formatDateFr(e.date)}` : null]
       : [p.project.name, e.stateLabel, e.assignee ? `décideur : ${e.assignee}` : 'décideur non renseigné', e.date ? `attendue le ${formatDateFr(e.date)}` : null];
   return parts.filter(Boolean).join(' · ');
@@ -452,6 +468,8 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { s
   const isLatest = generations.start();
   const today = toIsoDate(new Date());
   const weekEnd = addDays(today, 6);
+  // « À venir » (UX-N11) : du lendemain de la semaine de l'écran à aujourd'hui + 30 jours.
+  const upcomingEnd = addDays(today, UPCOMING_DAYS);
   // `stageExits` (X-F1) et `milestones` (X-F2) : seul l'écran lit les étapes, les dépendances et les jours de travail ; les autres
   // appelants gardent leur suite d'appels.
   const exits = opts.stageExits === true;
@@ -482,7 +500,7 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { s
   const rows = await Promise.all(projects.map((project) => loadProject(project, rights, today, weekEnd, me, exits, watchCtx)));
   // Aucun projet actif : dire s'il en existe de clôturés ou d'archivés (la personne ne doit pas croire avoir perdu son projet).
   const otherCount = projects.length === 0 ? (await callFor(rights.account, 'projects.list', { status: ['closed', 'archived'] })).filter((p) => p.handedBack === undefined).length : 0;
-  return { today, weekEnd, projects: rows, activeCount: projects.length, otherCount, me, ...(workdaysUnread ? { workdaysUnread } : {}) };
+  return { today, weekEnd, upcomingEnd, projects: rows, activeCount: projects.length, otherCount, me, ...(workdaysUnread ? { workdaysUnread } : {}) };
 }
 
 /** Jours de travail du chargement (X-F2) : communs, et ceux portés par le prêt d'un projet (`null` : jours portés illisibles). */
@@ -595,6 +613,8 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
     project,
     overdue: cockpit?.overdue ?? [],
     week: detail ? dueThisWeek(detail.method.definition, items, today, weekEnd) : [],
+    upcoming: detail ? dueThisWeek(detail.method.definition, items, addDays(weekEnd, 1), addDays(today, UPCOMING_DAYS)) : [],
+    open: detail ? openWithDue(detail.method.definition, items) : [],
     decisions,
     meetings: week,
     proposals,

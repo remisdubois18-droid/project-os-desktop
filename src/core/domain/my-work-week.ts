@@ -27,3 +27,14 @@ export function dueThisWeek(def: MethodDefinition, items: Item[], today: string,
     return due !== null && due >= today && due <= weekEnd;
   });
 }
+
+/**
+ * « Toutes mes actions ouvertes » de « Mon travail » (constat UX-N11, D-398) : tous les éléments ouverts des types qui portent un rôle
+ * « échéance », quelle que soit leur date (en retard, à venir, sans échéance), dans l'ordre de `viewCardEntries` (date utile puis
+ * référence). Mêmes types que « À faire cette semaine » : ce sont les éléments de travail datés par la méthode.
+ */
+export function openWithDue(def: MethodDefinition, items: Item[]): CockpitEntry[] {
+  const typeKeys = (def.objectTypes ?? []).filter((t) => t.roles?.due).map((t) => t.key);
+  if (typeKeys.length === 0) return [];
+  return viewCardEntries(def, typeKeys, items, { limit: items.length }).entries;
+}

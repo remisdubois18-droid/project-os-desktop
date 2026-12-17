@@ -133,10 +133,51 @@ export function countsInProgress(def: MethodDefinition, type: ObjectTypeDef): bo
   return progressTypeFilter(def)(type);
 }
 
+/**
+ * Traits « travail » (constat FUN-N23 de l'audit du 16/12/2026, D-398) : actions, livrables, jalons et documents gérés. Quand la méthode
+ * déclare au moins un type qui porte l'un d'eux, l'avancement ne compte que ces types : parties prenantes, marchés et pièces d'achat,
+ * cas et exécutions de test, hypothèses, problèmes, décisions, réunions… n'y entrent plus. Une méthode qui n'en déclare aucun (méthode
+ * faite au Studio sans traits) garde l'ancienne règle : tous les types à statuts, hors risque, coût et réserve. Aucun marqueur de méthode
+ * n'existe pour cela : la règle est celle du noyau, sans nouvelle version des méthodes fournies.
+ */
+export const PROGRESS_WORK_TRAITS: readonly ObjectTypeDef['traits'][number][] = ['action', 'deliverable', 'milestone', 'document'];
+
+const isWorkType = (t: ObjectTypeDef): boolean => t.traits.some((x) => PROGRESS_WORK_TRAITS.includes(x));
+
 /** Forme préparée de `countsInProgress` pour un parcours des types (type réserve lu une fois). */
 export function progressTypeFilter(def: MethodDefinition): (type: ObjectTypeDef) => boolean {
   const reserve = resolveQualityConfig(def).config?.reserves?.typeKey;
-  return (t) => !!t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost') && t.key !== reserve;
+  const base = (t: ObjectTypeDef): boolean => !!t.workflow && !t.traits.some((x) => x === 'risk' || x === 'cost') && t.key !== reserve;
+  const workOnly = (def.objectTypes ?? []).some((t) => base(t) && isWorkType(t));
+  return (t) => base(t) && (!workOnly || isWorkType(t));
+}
+
+/**
+ * Total de l'avancement (FUN-N23, D-398) : somme des types comptés, terminés parmi les non annulés — le même total que la synthèse du
+ * portefeuille (`done` / `counted`) et que la liste des projets.
+ */
+export function progressTotal(progress: readonly TypeProgress[]): { done: number; counted: number; ratio: number | null } {
+  const done = progress.reduce((n, p) => n + p.done, 0);
+  const counted = progress.reduce((n, p) => n + p.total - p.cancelled, 0);
+  return { done, counted, ratio: counted > 0 ? done / counted : null };
+}
+
+/**
+ * Phrase d'explication de l'avancement (FUN-N23, D-398), au survol des trois écrans qui le montrent (tableau de bord, portefeuille,
+ * liste des projets) : « Avancement : actions, documents et jalons terminés, parmi ceux qui ne sont pas annulés. Les autres éléments
+ * (parties prenantes, marchés…) n'y entrent pas. »
+ */
+export function progressScopeText(def: MethodDefinition): string {
+  const counts = progressTypeFilter(def);
+  const types = def.objectTypes ?? [];
+  const inLabels = types.filter(counts).map((t) => t.pluralLabel.toLocaleLowerCase('fr'));
+  const outLabels = types.filter((t) => !counts(t) && t.workflow).map((t) => t.pluralLabel.toLocaleLowerCase('fr'));
+  const list = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} et ${xs[xs.length - 1]}`);
+  if (inLabels.length === 0) return 'Avancement : aucun type d’élément de la méthode n’y entre.';
+  const head = `Avancement : ${list(inLabels)} terminés, parmi ceux qui ne sont pas annulés.`;
+  if (outLabels.length === 0) return head;
+  const shown = outLabels.slice(0, 4);
+  return `${head} Les autres éléments (${shown.join(', ')}${outLabels.length > shown.length ? '…' : ''}) n’y entrent pas.`;
 }
 
 /**
