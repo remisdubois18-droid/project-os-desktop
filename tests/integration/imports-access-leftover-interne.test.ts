@@ -60,11 +60,18 @@ const INTERNAL_MESSAGE = 'Erreur interne inattendue. L’opération n’a pas é
 /** Erreurs qui ne sont pas des `PosError`, et leur traduction par la frontière de l'API (`toErrorData`). */
 const CASES = [
   {
-    label: 'erreur SQLite (disque plein)',
+    label: 'erreur SQLite (disque plein, DATA-N06)',
     error: () => Object.assign(new Error('database or disk is full'), { name: 'SqliteError', code: 'SQLITE_FULL' }),
+    code: 'STORAGE',
+    message: 'L’opération n’a pas été enregistrée. Le disque de l’espace est plein : libérez de la place, puis réessayez.',
+    details: { systemCode: 'SQLITE_FULL' },
+  },
+  {
+    label: 'erreur SQLite imprévue',
+    error: () => Object.assign(new Error('database or disk is full'), { name: 'SqliteError', code: 'SQLITE_MISUSE' }),
     code: 'INTERNAL',
     message: INTERNAL_MESSAGE,
-    details: { systemCode: 'SQLITE_FULL' },
+    details: { systemCode: 'SQLITE_MISUSE' },
   },
   {
     label: 'contrainte d’unicité',
@@ -121,7 +128,7 @@ describe('import Access : dossier de lecture resté et erreur qui n’est pas un
     expect(err).toMatchObject({ code: c.code, details: c.details });
     expect(err!.message.startsWith(`${c.message} `)).toBe(true);
     expect(err!.message).toContain(READ_LEFTOVER);
-    if (c.code === 'INTERNAL') {
+    if (c.code === 'INTERNAL' || c.code === 'STORAGE') {
       expect(err!.message, 'message natif jamais montré').not.toContain('database or disk is full');
       // COORD-FUITES-D268, relance 2, D14 : la sortie d'erreur ne porte plus le message ni la pile d'une erreur INTERNAL.
       expect(journalHolds(original), 'erreur d’origine absente de la sortie d’erreur (D14)').toBe(false);
@@ -131,11 +138,11 @@ describe('import Access : dossier de lecture resté et erreur qui n’est pas un
   }, 90_000);
 
   it('aperçu, erreur de l’analyse qui n’est pas une PosError : INTERNAL suivi de l’avertissement, code système seul en détail', async () => {
-    const original = Object.assign(new Error('disk I/O error'), { name: 'SqliteError', code: 'SQLITE_IOERR' });
+    const original = Object.assign(new Error('disk I/O error'), { name: 'SqliteError', code: 'SQLITE_NOMEM' });
     throwFrom('analyse', original);
     fault.remaining = 1000;
     const err = await failure(app.call('imports.preview', params()));
-    expect(err).toMatchObject({ code: 'INTERNAL', details: { systemCode: 'SQLITE_IOERR' } });
+    expect(err).toMatchObject({ code: 'INTERNAL', details: { systemCode: 'SQLITE_NOMEM' } });
     expect(err!.message.startsWith(`${INTERNAL_MESSAGE} `)).toBe(true);
     expect(err!.message).toContain(READ_LEFTOVER);
     expect(err!.message).not.toContain('disk I/O error');

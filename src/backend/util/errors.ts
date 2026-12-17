@@ -4,6 +4,7 @@
  * de travail resté, imports) l'emploie sans dépendre de la couche API.
  */
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
+import { fsErrorMessage } from '../../core/backup/errors';
 
 /**
  * Erreur interne expurgée pour l'appelant (CH-80, constat C-5) : la frontière de l'API ne reçoit que le code système (`ENOENT`,
@@ -21,7 +22,35 @@ export function internalErrorData(e: unknown, message: string): PosErrorData {
   };
 }
 
-/** `PosError` gardée ; figée (`IMMUTABLE`) et valeur déjà utilisée (`CONFLICT`) traduites ; sinon `INTERNAL` expurgée. */
+/**
+ * Disque qui refuse l'écriture (DATA-N06) : la base (`SQLITE_FULL`, `SQLITE_IOERR…`, `SQLITE_READONLY…`, codes étendus
+ * compris) ou le système de fichiers (`ENOSPC`, `EDQUOT`, `EIO`, `EROFS`). Code `STORAGE` (l'écran sait qu'un nouvel essai
+ * peut aboutir), phrase qui dit quoi faire ; `null` pour toute autre erreur, laissée à `INTERNAL`.
+ */
+export function storageErrorData(e: unknown): PosErrorData | null {
+  const code = e && typeof e === 'object' ? (e as { code?: unknown }).code : undefined;
+  if (typeof code !== 'string') return null;
+  const kind = code.startsWith('SQLITE_FULL') || code === 'ENOSPC' || code === 'EDQUOT'
+    ? 'full'
+    : code.startsWith('SQLITE_IOERR') || code === 'EIO'
+      ? 'io'
+      : code.startsWith('SQLITE_READONLY') || code === 'EROFS'
+        ? 'readonly'
+        : null;
+  if (!kind) return null;
+  const why =
+    kind === 'full'
+      ? 'Le disque de l’espace est plein : libérez de la place, puis réessayez.'
+      : kind === 'io'
+        ? `${fsErrorMessage('EIO')} Réessayez une fois le support rétabli.`
+        : 'Le dossier de l’espace est en lecture seule : vérifiez l’attribut « Lecture seule » et les droits sur le dossier, puis réessayez.';
+  return { code: 'STORAGE', message: `L’opération n’a pas été enregistrée. ${why}`, details: { systemCode: code } };
+}
+
+/**
+ * `PosError` gardée ; figée (`IMMUTABLE`) et valeur déjà utilisée (`CONFLICT`) traduites ; disque qui refuse l'écriture
+ * (`STORAGE`, DATA-N06) ; sinon `INTERNAL` expurgée.
+ */
 export function toErrorData(e: unknown): PosErrorData {
   if (PosError.is(e)) return e.toData();
   const message = e instanceof Error ? e.message : String(e);
@@ -31,5 +60,7 @@ export function toErrorData(e: unknown): PosErrorData {
   if (message.includes('UNIQUE constraint failed')) {
     return { code: 'CONFLICT', message: 'Cette valeur est déjà utilisée.', details: { message } };
   }
+  const storage = storageErrorData(e);
+  if (storage) return storage;
   return internalErrorData(e, 'Erreur interne inattendue. L’opération n’a pas été enregistrée.');
 }
