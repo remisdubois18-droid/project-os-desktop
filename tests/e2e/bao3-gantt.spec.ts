@@ -80,7 +80,10 @@ test('Gantt : bascule, chemin critique, clavier, souris, liens, Annuler, thème 
   await expect(chart.locator('.wx-bar[data-task-id]')).toHaveCount(4);
   await expect(chart.locator('.wx-links polyline, .wx-links path, .wx-line')).not.toHaveCount(0);
   await expect(chart.locator('.pos-gantt-off').first()).toBeAttached();
+  // F1 (UX-R01) : l'aide du planning est repliée ; « Comment lire le planning ? » la déplie.
+  await view.getByTestId('gantt-help-toggle').click();
   await expect(view.getByTestId('gantt-calendar-sentence')).toBeVisible();
+  await view.getByTestId('gantt-help-toggle').click();
 
   // Liste lisible : marges et chemin critique comptés à la main (C : 3 jours de marge ; A, B, D critiques).
   const row = (it: ItemLite) => view.locator(`tr[data-row-id="${it.id}"]`);
@@ -367,24 +370,17 @@ test('produit construit : aucune adresse cdn.svar.dev hors des cartes de sources
   expect(shipped.some((f) => /GanttView-[\w-]+\.js$/.test(f))).toBe(true);
   expect(shipped.filter((f) => readFileSync(f).includes('cdn.svar.dev'))).toEqual([]);
   const notices = readFileSync('dist/THIRD_PARTY_NOTICES.txt', 'utf8');
-  const block = notices.split(/\n-{78}\n/).find((b) => b.includes('@svar-ui/react-gantt@2.8.3 — MIT'))!;
+  // OPS-R02 : version de SVAR lue dans le paquet installé, jamais recopiée ici (montée corrective sans retouche).
+  const ganttVersion = (JSON.parse(readFileSync('node_modules/@svar-ui/react-gantt/package.json', 'utf8')) as { version: string }).version;
+  const block = notices.split(/\n-{78}\n/).find((b) => b.includes(`@svar-ui/react-gantt@${ganttVersion} — MIT`))!;
   expect(block).toContain('Copyright (c) 2025 XB Software Sp. z o.o');
   expect(block).toContain('Permission is hereby granted, free of charge');
-  // Relance 1 (I4) : chaque paquet @svar-ui livré porte un texte de licence, repris de react-gantt pour les sept livrés sans fichier.
+  // Relance 1 (I4) : chaque paquet @svar-ui livré porte un texte de licence, repris de react-gantt pour ceux livrés sans fichier.
   const svar = notices
     .split(/\n-{78}\n/)
     .map((b) => b.slice(Math.max(0, b.search(/^\S+@\S+ — /m))))
     .filter((b) => b.startsWith('@svar-ui/'));
-  // 27 nom@version @svar-ui installés ; seuls ceux réellement regroupés sont dans l'avis.
   expect(svar.length).toBeGreaterThan(7);
   expect(svar.filter((b) => !b.includes('Permission is hereby granted'))).toEqual([]);
-  expect(svar.filter((b) => b.includes('texte MIT de XB Software repris de @svar-ui/react-gantt@2.8.3/license.txt')).map((b) => b.split(' — ')[0]).sort()).toEqual([
-    '@svar-ui/core-locales@2.6.2',
-    '@svar-ui/grid-locales@2.7.6',
-    '@svar-ui/lib-dom@0.12.2',
-    '@svar-ui/lib-dom@0.14.2',
-    '@svar-ui/lib-react@1.3.0',
-    '@svar-ui/lib-react@1.3.1',
-    '@svar-ui/lib-state@1.10.1',
-  ]);
+  expect(svar.filter((b) => b.includes(`texte MIT de XB Software repris de @svar-ui/react-gantt@${ganttVersion}/license.txt`)).length).toBeGreaterThan(0);
 });

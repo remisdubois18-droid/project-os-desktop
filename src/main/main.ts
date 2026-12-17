@@ -10,7 +10,7 @@ import { forkBackendProcess, type BackendProcess } from './backend-host';
 import { loadStationKey } from './station-key';
 import { initialBounds, loadWindowState, MIN_SIZE, trackWindowState } from './window-state';
 import { displayMediaGrant } from '../backend/app/media-gate';
-import { configureTechLog, logTech } from '../backend/app/tech-log';
+import { configureTechLog } from '../backend/app/tech-log';
 import { safeStorageCipher } from '../backend/app/secrets';
 import { aclStatusMessage, hardenStationStorage, stationAclNotices } from '../backend/util/acl';
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core/contracts/bridge';
@@ -33,6 +33,7 @@ import { cannotInstallReason, confirmUpdate, confirmUpdateSource, fetchTextHttps
 import { recordFakeInstall, updateDevSwitches } from './updates/dev-switches';
 import { existsSync } from 'node:fs';
 import { appBuildFromStamp, buildLine } from './build-info';
+import { startMainTechLog } from './crash-log';
 
 const APP_NAME = 'Project OS';
 // En mode empaqueté, aucune variable d'environnement n'aiguille la page chargée ni les dossiers de données
@@ -621,7 +622,8 @@ if (!app.requestSingleInstanceLock()) {
     // retiré par la pose, ou une DACL qui n'a pas pu être relue, est dit sur la console (le poste n'a pas de journal).
     // Journal technique du poste (SM-05, §47) : dossier de l'application, hors espace ; lignes en liste fermée de champs, aucune donnée sensible.
     configureTechLog(join(app.getPath('userData'), 'logs'));
-    logTech({ code: 'STATION_START' });
+    // OPS-N02 : démarrage avec version et construction, arrêts inattendus des processus, erreurs non rattrapées.
+    startMainTechLog(app, { version: process.env.POS_APP_VERSION ?? app.getVersion(), build: appBuildFromStamp()?.commit });
     const aclNotices = stationAclNotices(hardenStationStorage(app.getPath('userData')));
     for (const line of aclNotices.console) console.warn(line);
     const storageWarnings: string[] = [...aclNotices.warnings];

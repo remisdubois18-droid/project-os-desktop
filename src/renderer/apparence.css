@@ -275,3 +275,36 @@ html .backup-unscheduled-banner { margin: 16px 36px 0; border-radius: var(--radi
   html .backup-fresh-banner,
   html .backup-unscheduled-banner { margin: 12px 12px 0; }
 }
+
+/* ---------- Premier écran (F1, constats UI-R01 et UX-R01 de l'audit du 17/12) : l'information utile sans défiler à 1366×768.
+   En-tête du projet resserré, frise des étapes sur la ligne de la méthode ; une seule ligne d'outils par vue (celle de « Filtrer ») ;
+   aides longues repliées derrière un bouton (« En savoir plus », « Comment lire le planning ? »). Marges et couleurs du design gardées. ---------- */
+html .page.page-project { padding-top: 18px; }
+html .project-header { margin-bottom: 12px; align-items: flex-start; }
+html .project-header h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 6px; }
+html .project-header .project-meta { gap: 6px 10px; }
+html .project-header .phase-stepper { margin: 0; }
+html .project-header .phase-step { padding: 2px 10px 2px 4px; gap: 6px; font-size: 0.86rem; }
+html .project-header .phase-index { width: 18px; height: 18px; font-size: 0.72rem; }
+html .project-header .phase-date { font-size: 0.8rem; }
+
+html .kanban-filter-row > .view-toolbar-inline { display: contents; }
+html .kanban-filter-extra { margin-left: auto; }
+html .kanban-filter-row > .kanban-mode { margin: 0; gap: 4px 16px; }
+html .kanban-filter-row > .gantt-plan-bar { margin: 0; gap: 6px 12px; flex: 1 1 0; min-width: 0; }
+html .gantt-help-toggle { min-height: 24px; font-size: 0.86rem; }
+html .view.gantt .pos-gantt { margin-top: 4px; }
+html .kanban-filter-row > .gantt-plan-bar > p { flex-basis: auto; }
+html .view .kanban-filter { margin-bottom: 10px; }
+
+html .gantt-help { margin: 4px 0 10px; max-width: 72rem; }
+html .gantt-help > p { margin: 0 0 6px; }
+
+html .more-help { white-space: normal; }
+html .more-help-lead { margin: 2px 0 0; }
+html .more-help-toggle { min-height: 24px; font-size: inherit; }
+html .more-help-body { margin-top: 4px; }
+html .more-help-body > p { margin: 0 0 4px; }
+html .kanban-filter-row > .view-toolbar-inline input[type='search'] { max-width: 270px; }
+html .welcome .input-row > input { flex: 1 1 200px; width: auto; min-width: 0; }
+html .welcome { padding-top: 12px; }

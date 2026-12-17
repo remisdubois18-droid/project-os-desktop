@@ -92,7 +92,7 @@ describe('numéro et étiquette d’un installateur remis (dépôt git jetable)'
     expect(verifier(fx())).toEqual({ problems: [], warnings: [] });
     const first = etiqueter(fx());
     expect(first.code).toBe(0);
-    expect(first.messages.join('\n')).toContain('git push origin v0.9.1');
+    expect(first.messages.join('\n')).toContain('Aucun dépôt « origin » : étiquette gardée sur ce poste seulement.');
     const head = String(g(['rev-parse', 'HEAD']).stdout).trim();
     expect(String(g(['rev-parse', 'v0.9.1^{commit}']).stdout).trim()).toBe(head);
     expect(verifier(fx()).problems).toEqual([]);

@@ -26,6 +26,11 @@ describe('adresse de publication des sources', () => {
     expect(notice).toContain('pendant au moins trois ans');
   });
 
+  it('OPS-R04 : l’offre écrite donne une adresse où l’adresser (page des demandes du dépôt public)', () => {
+    const notice = readFileSync(resolve('resources', FREE_SOFTWARE_NOTICE), 'utf8');
+    expect(notice).toContain(`sur simple demande écrite à l'éditeur de Project OS, déposée à l'adresse :\n  https://github.com/${SOURCES_REPO}/issues\n`);
+  });
+
   it('dépôt de publication = dépôt de Project OS (badges du README)', () => {
     expect(readFileSync(resolve('README.md'), 'utf8')).toContain(`https://github.com/${SOURCES_REPO}/actions/`);
   });
@@ -120,6 +125,14 @@ describe('workflow « Sources des logiciels libres »', () => {
     expect(wf).toContain('gh release edit "$TAG" --draft=false --prerelease --latest=false');
     // Réglage fait à chaque passage, hors de la condition « publication incomplète ».
     expect(wf).toMatch(/- name: Réglage et contrôle de la publication\n {8}env:/);
+  });
+  it('OPS-R05 : jeton d’écriture donné aux seules étapes qui parlent à GitHub, jamais au téléchargement des sources', () => {
+    const steps = wf.split(/\n(?= {6}- )/);
+    const withToken = steps.filter((s) => s.includes('GH_TOKEN')).map((s) => /- (?:name: )?(.*)/.exec(s)?.[1]);
+    expect(withToken).toEqual(['Publication attendue', 'Publier', 'Réglage et contrôle de la publication']);
+    const job = wf.slice(wf.indexOf('  publier:'), wf.indexOf('    steps:'));
+    expect(job).not.toContain('GH_TOKEN');
+    expect(steps.find((s) => s.includes('Télécharger et contrôler les sources épinglées'))).not.toContain('GH_TOKEN');
   });
   it('mêmes révisions d’actions que les vérifications', () => {
     const verif = readFileSync(resolve('.github/workflows/verifications.yml'), 'utf8');

@@ -119,10 +119,17 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   (« Vérifications automatiques » sur chaque PR ; « Parcours d'écran » et « Recette Windows » à la demande, aucun passage
   programmé par choix du propriétaire). Ces vérifications ne bloquent une fusion qu'une fois les statuts exigés dans la
   règle de protection de `main` (réglage GitHub du propriétaire, QA-N01).
-- Moteur (OPS-N03) : Electron **44.13.0** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
+- Remise d'un installateur (OPS-R01, D-387) : `npm run dist:win` refuse un commit qui n'est pas dans main, une étiquette
+  publiée sur un autre commit et des sources des logiciels libres absentes en ligne ; sans passage vert des « Parcours
+  d'écran » sur ce commit, il demande confirmation (`POS_REMISE_SANS_PARCOURS=1` pour passer outre). Avant une remise :
+  lancer « Parcours d'écran » sur main (Actions, « Run workflow ») ; le badge du README montre ce passage. L'étiquette
+  `v<version>` est publiée et relue après la construction.
+- Moteur (OPS-N03) : Electron **44.13.2** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
-  recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants ; les 11
+  recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
+  (Electron, outils, interface, autres) ; celle d'Electron est rouge par construction et sert d'alerte : il se monte
+  à la main avec ses sources (D-387) ; les 11
   vulnérabilités modérées de la chaîne de construction (electron-builder) attendent une version qui les lève.
 - Rien n'est encore vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par
   des serveurs simulés dans les essais (aucun compte réel dans les sessions de développement). Pour les IA, la

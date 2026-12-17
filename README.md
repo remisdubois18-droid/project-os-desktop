@@ -10,7 +10,7 @@ budget, documents, réunions et décisions partagent le même projet. L'IA (Clau
 
 ## Où en est-on (16 décembre 2026)
 
-- Application Electron complète, version 0.9.1 en préparation (moteur Electron 44.13.0), construite pour Windows
+- Application Electron complète, version 0.9.1 en préparation (moteur Electron 44.13.2), construite pour Windows
   (installateur NSIS) et Linux. Ce qui change d'une version à l'autre : [docs/guide/NOUVEAUTES.md](docs/guide/NOUVEAUTES.md).
 - Recette Windows de décembre jugée bonne par le propriétaire ; la vérification détaillée reste celle de Linux
   (parcours de bout en bout dans l'application assemblée).

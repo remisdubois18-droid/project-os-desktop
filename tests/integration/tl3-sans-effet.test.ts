@@ -89,7 +89,8 @@ describe('balayage des sources', () => {
     it(`${f} : hook commun et barre « éléments » ; aucune lecture ni écriture directe`, () => {
       const t = read(f);
       expect(t).toContain('useViewFilter');
-      expect(t).toMatch(/<KanbanFilterBar[^>]*\/>/);
+      // F1 (D-384) : la Liste passe ses outils à la barre (`inline={…}`), dont le texte contient des `>` : la barre est cherchée par son ouverture.
+      expect(t).toMatch(/<KanbanFilterBar\s+\{\.\.\.filter\.barProps\}/);
       expect(t).not.toMatch(/label\.get|board\.getDone|history\.|\bcall\(/);
     });
   }
