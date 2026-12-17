@@ -290,8 +290,12 @@ export class ProjectService {
       const issues = [...patched.issues, ...computedPatchIssues(def.projectFields, params.fields)];
       const formulas = applyFormulas(def.projectFields, patched.values, params.name ?? current.name);
       issues.push(...missingRequired(def.projectFields, formulas));
-      // Contrôles de la fiche (FUN-N27) : seulement quand des champs changent, pour qu'un renommage reste possible sur une fiche ancienne.
-      if (params.fields) issues.push(...evaluateProjectRules(def, { name: params.name ?? current.name, fields: formulas }).errors);
+      // Contrôles de la fiche (FUN-N27) : seuls ceux que cette écriture fait échouer sont refusés. Une fiche déjà incohérente (projet
+      // passé d'une ancienne version) reste modifiable pour ses autres champs (renommage, report du budget…) ; jamais au rejeu.
+      if (!this.s.callInfo().replayed) {
+        const before = new Set(evaluateProjectRules(def, { name: current.name, fields: current.fields }).errors.map((e) => e.path));
+        issues.push(...evaluateProjectRules(def, { name: params.name ?? current.name, fields: formulas }).errors.filter((e) => !before.has(e.path)));
+      }
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
       // Fiches de personnes uniques (D-319) : valeurs changées réglées (refus d'un nom voisin, nouvelle fiche inscrite).
       const values = settlePersonFields(this.s, def.projectFields, current.fields, formulas);

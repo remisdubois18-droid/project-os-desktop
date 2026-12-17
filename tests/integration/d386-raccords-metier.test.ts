@@ -66,6 +66,15 @@ describe('FUN-N27 — dates incohérentes refusées', () => {
     });
   }
 
+  it('fiche déjà incohérente reçue d’une ancienne version : ses autres champs restent modifiables, une nouvelle incohérence est refusée', async () => {
+    const p0 = await app.call('projects.create', { name: 'Ancien', methodKey: 'builtin.simple', methodVersion: '1.10.0', fields: { date_debut: '2027-03-01', date_fin: '2027-01-15' } });
+    const { project: p1 } = await app.call('projects.migrate', { id: p0.id, rev: p0.rev, toVersion: '1.11.0' });
+    const p2 = await app.call('projects.update', { id: p1.id, rev: p1.rev, name: 'Ancien renommé', fields: { contexte: 'Repris après migration' } });
+    expect(p2.fields).toMatchObject({ contexte: 'Repris après migration', date_fin: '2027-01-15' });
+    const p3 = await app.call('projects.update', { id: p2.id, rev: p2.rev, fields: { date_fin: '2027-06-30' } });
+    expect(await refusal(app.call('projects.update', { id: p3.id, rev: p3.rev, fields: { date_fin: '2027-01-15' } }))).toBe('La date de fin prévue ne peut pas précéder la date de début.');
+  });
+
   it('par phases : marché et campagne de recette', async () => {
     const p = await app.call('projects.create', { name: 'Achats', methodKey: 'builtin.phases' });
     expect(await refusal(app.call('items.create', { projectId: p.id, typeKey: 'marche', title: 'Marché', fields: { date_debut: '2027-01-01', date_fin: '2026-12-31' } }))).toContain(

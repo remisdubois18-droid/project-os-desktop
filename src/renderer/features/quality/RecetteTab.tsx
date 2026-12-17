@@ -84,9 +84,10 @@ export async function openProcesVerbal(p: {
   let templates = (await p.read('documents.listTemplates', { projectId }, projectId)) ?? [];
   const docTypes = typesWithTrait(def, 'document').map((t) => t.key);
   let proposed = pvTemplateChoice(templates, docTypes);
-  if (!proposed && p.prepare && docTypes[0] && !templates.some(isPvCopy)) {
+  // Une copie restée en brouillon (association interrompue) est reprise par le même geste.
+  if (!proposed && p.prepare && docTypes[0] && !templates.some((t) => t.publishedVersion !== null && isPvCopy(t))) {
     const prepared = await p.prepare(docTypes[0]);
-    if (!prepared.ok) throw new PvPrepareError(prepared.message);
+    if (!prepared.ok) throw new PvPrepareError(prepared.message.replaceAll('« Créer ce livrable »', `« ${PV_BUTTON} »`));
     templates = (await p.read('documents.listTemplates', { projectId }, projectId)) ?? [];
     proposed = pvTemplateChoice(templates, docTypes);
   }
