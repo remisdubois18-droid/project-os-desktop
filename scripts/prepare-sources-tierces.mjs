@@ -14,7 +14,7 @@
 //                         scripts/sources-tierces-libreoffice.json ; outils d'essai odfvalidator, officeotron et veraPDF
 //                         écartés, jamais livrés) ;
 //   electron/             FFmpeg de Chromium 152.0.7977.169 (révision 2b68d2ba fixée par le DEPS de Chromium, configuration
-//                         de construction comprise) et ce qu'Electron v44.13.0 y change (correctifs, réglages de construction) ;
+//                         de construction comprise) et ce qu'Electron v44.13.2 y change (correctifs, réglages de construction) ;
 //   dictionnaires/        dictionnaires Hunspell de Chromium (révision cccf64a8) dont sont tirés les `.bdic` livrés.
 // Les archives tirées de chromium.googlesource.com ne sont pas identiques à l'octet d'un téléchargement à l'autre : elles
 // sont contrôlées par l'empreinte de leur CONTENU (fichiers et liens, triés), pas du fichier compressé.
@@ -42,17 +42,20 @@ const JAVA_RELEASE = 'https://github.com/adoptium/temurin21-binaries/releases/do
  * montée, relever le DEPS d'Electron (chromium_version), la révision de FFmpeg fixée par le DEPS de Chromium, puis la liste
  * `patches/ffmpeg/.patches` et les fichiers ci-dessous (taille, empreinte).
  */
-export const ELECTRON_VERSION = '44.13.0';
+export const ELECTRON_VERSION = '44.13.2';
 export const CHROMIUM_VERSION = '152.0.7977.169';
 const ELECTRON_RAW = `https://raw.githubusercontent.com/electron/electron/v${ELECTRON_VERSION}/`;
 /** Correctifs qu'Electron applique à FFmpeg (dans l'ordre de `.patches`) et réglages de construction : [chemin, taille, SHA-256]. */
 const ELECTRON_FILES = [
-  ['patches/ffmpeg/.patches', 229, 'a535d3fdbf8758c2b3149b53a67da53d21272a16caad6fe0d72191b350e8f3a8'],
+  ['patches/ffmpeg/.patches', 322, 'a099c41b74fb116db54cfa90b648949b71e190ae69eaed00c63fc75900b8bfb3'],
   ['patches/ffmpeg/link_with_loader_path.patch', 1219, 'bc6cdc29ad4ec2641dd59b4c3a25375b9166c35e202e5122cb73190885ec647d'],
   ['patches/ffmpeg/avformat_mov_keep_frag_index_current_on_its_fragment_in.patch', 1183, '674980513978a4586b4792f19cfaca297c88a9dc6784877e104e9381b517c8e7'],
   ['patches/ffmpeg/avcodec_h264_slice_reset_next_output_pic.patch', 1904, 'f7005ec45a85dd9a9f32b3814bac7e43e9da08c4954dffd6fb40b31eea8e7a4b'],
   ['patches/ffmpeg/avformat_mov_zero_uninitialized_tts_data_realloc_slack.patch', 3506, 'af98a92c7b19a3ab9242595dc7b7b1430f0de62493e858e03e8d101a2e5b2889'],
   ['patches/ffmpeg/cherry-pick-42a2a7a2b2ce.patch', 2884, 'b12751781fd75accd298bb60b0fa8e0cd165d6926b39ae67c808f84183bfb4a9'],
+  ['patches/ffmpeg/cherry-pick-53a707254426.patch', 5842, 'c0f7a3b8b46b3def8fe5cd17132063a4e882c3827d315537404d3e83609471d9'],
+  ['patches/ffmpeg/cherry-pick-14908894b769.patch', 1512, '07fcf079d0e931fd69df0959fb357eeb71a9133adc438b072405c5a0a0f851d7'],
+  ['patches/ffmpeg/cherry-pick-878e4c23c639.patch', 10674, '54bbcf8d5568a669a3c5444f0443b5007f82b7d26b564f175207f4cae66e16dc'],
   ['build/args/all.gn', 5123, '3d9ce9e16f7fe8237d7c6c2ea9570f09cc883fda80d7ad462430df7052717a60'],
   ['build/args/release.gn', 902, 'b4490cee911e0ed136a6d095c69a7914cb3f4aa2d5517e3f987a2b5f45d3cd56'],
 ];

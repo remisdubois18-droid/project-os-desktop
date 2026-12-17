@@ -111,7 +111,7 @@ et de transcription conservent leurs ressources et notices propres décrites ci-
 
 | Composant | Version | Licence | Rôle | Revue |
 |---|---|---|---|---|
-| Electron (Chromium + Node) | 44.13.0 | MIT (+ licences Chromium fournies dans `LICENSES.chromium.html`) | Shell desktop — épinglé exactement (politique « versions fixées exactement ») ; montée 44.4.5 → 44.7.0 pour les backports de correctifs amont (SEC-H-4, décision propriétaire actée) ; 44.7.0 → 44.10.2 (même majeure) le 2026-11-04 pour GHSA-jr5w-w6x2-84p9 (certificats intermédiaires eMudhra, faille haute), chantier MAJ-DEPENDANCES-SECURITE (D-144) ; 44.10.2 → 44.13.0 (même majeure, même Chromium 152.0.7977.169, Node 24.24.0, quatre correctifs de sécurité de FFmpeg) le 2026-12-16, OPS-N03 de l'audit du 16/12 (chantier B8). Branche 44 corrigée jusqu'au 2027-03-02 environ ; suivi par Dependabot (`.github/dependabot.yml`) | 2026-12-16 |
+| Electron (Chromium + Node) | 44.13.2 | MIT (+ licences Chromium fournies dans `LICENSES.chromium.html`) | Shell desktop — épinglé exactement (politique « versions fixées exactement ») ; montée 44.4.5 → 44.7.0 pour les backports de correctifs amont (SEC-H-4, décision propriétaire actée) ; 44.7.0 → 44.10.2 (même majeure) le 2026-11-04 pour GHSA-jr5w-w6x2-84p9 (certificats intermédiaires eMudhra, faille haute), chantier MAJ-DEPENDANCES-SECURITE (D-144) ; 44.10.2 → 44.13.0 (même majeure, même Chromium 152.0.7977.169, Node 24.24.0, quatre correctifs de sécurité de FFmpeg) le 2026-12-16, OPS-N03 de l'audit du 16/12 (chantier B8) ; 44.13.0 → 44.13.2 (même Chromium, trois correctifs FFmpeg de plus) le 2026-12-17, chantier F4 (D-387), hors de Dependabot : monté à la main avec ses sources. Branche 44 corrigée jusqu'au 2027-03-02 environ ; suivi par Dependabot (`.github/dependabot.yml`) | 2026-12-16 |
 | Dictionnaires Hunspell du correcteur (`fr-FR-3-0.bdic`, `en-US-10-1.bdic`, archive `hunspell_dictionaries.zip` d'Electron v44.10.2) | Electron 44.10.2 | fr-FR : MPL-2.0 (Dicollecte/Grammalecte) ; en-US : licence SCOWL (permissive) ; textes de l'archive livrés (`LICENSES-hunspell_dictionaries.txt`) | **Données distribuées** dans `resources/dictionaries` (SEC-03, audit du 2026-12-11) : le correcteur ne télécharge plus rien chez Google ; fichiers non modifiés, empreintes dans `resources/dictionaries/NOTICE.txt` ; copyleft MPL limité aux fichiers eux-mêmes | 2026-12-11 |
 | React, React DOM, scheduler | 19.3 / 0.28 | MIT | Interface | 2026-09-26 |
 | zod | 4.6.7 | MIT | Validation des contrats ; 4.6.5 → 4.6.7 le 2026-11-04 (GHSA-mrhx-c7xc-m3w5, mémoire sur collections bornées surdimensionnées, faille haute) | 2026-11-04 |
@@ -180,8 +180,8 @@ reconfirmée sur le paquet réellement installé par `npm install --save-dev --s
   lib-data-provider 1.7.4, lib-dom 0.14.2 et 0.12.2, lib-react 1.3.0 et 1.3.1, lib-state 1.10.1. Parmi eux, **7
   `nom@version` sont livrés** (regroupés dans le code construit) : core-locales 2.6.2, grid-locales 2.7.6, lib-dom 0.12.2
   et 0.14.2, lib-react 1.3.0 et 1.3.1, lib-state 1.10.1 ; les cinq autres ne sont pas regroupés et n'entrent pas dans
-  l'avis. Pour ces sept seulement (liste fermée `SVAR_WITHOUT_LICENSE` de `scripts/licences-lib.mjs`, passage borné
-  accordé à BAO-3), `dist/THIRD_PARTY_NOTICES.txt` reprend le texte MIT de XB Software lu dans
+  l'avis. Pour ces paquets (`borrowsSvarLicense` de `scripts/licences-lib.mjs` : tout paquet `@svar-ui/*` déclaré MIT, règle
+  élargie par D-387 car la liste fermée « nom@version » rendait rouge chaque montée corrective ; passage accordé à BAO-3), `dist/THIRD_PARTY_NOTICES.txt` reprend le texte MIT de XB Software lu dans
   `@svar-ui/react-gantt/license.txt` (SHA-256 `fea7a9fb…99d6`), avec la mention de cette reprise ; essais
   `tests/unit/bao3-avis-licence.test.ts` et `tests/e2e/bao3-gantt.spec.ts` (avis construit). L'écart « 7 » (fiche) /
   « 10 » (ce paragraphe) venait de là : 10 noms sans fichier installés, 7 `nom@version` sans fichier livrés.
@@ -482,7 +482,7 @@ attaquable juridiquement »).
     odfvalidator, officeotron et veraPDF écartés) ;
   - FFmpeg d'Electron (`ffmpeg.dll`, LGPL) : arbre `chromium/third_party/ffmpeg` à la révision `2b68d2ba` que fixe le DEPS
     de Chromium 152.0.7977.169 (configuration de construction comprise), plus les cinq correctifs FFmpeg et les réglages de
-    construction d'Electron v44.13.0 ;
+    construction d'Electron v44.13.2 ;
   - dictionnaires Hunspell de Chromium (révision `cccf64a8`) d'où viennent les `.bdic` livrés.
   Les archives de chromium.googlesource.com changent à l'octet d'un téléchargement à l'autre : elles sont épinglées par
   l'empreinte de leur contenu (`tarContentDigest`, recoupée avec `tarfile` de Python). Le dossier se dépose **au même

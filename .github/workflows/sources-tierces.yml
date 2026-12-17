@@ -38,20 +38,23 @@ jobs:
     permissions:
       # Créer la publication (Release) et y déposer les archives ; rien d'autre.
       contents: write
+    # OPS-R05 (audit du 2026-12-17) : le jeton d'écriture n'est donné qu'aux trois étapes qui parlent à GitHub, jamais
+    # au téléchargement des sources depuis des sites tiers.
     env:
       LC_ALL: C
-      GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # même révision que les workflows Windows
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les workflows Windows
         with:
           persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # même révision que les workflows Windows
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les workflows Windows
         with:
           node-version: ${{ env.NODE_VERSION }}
       # Les scripts n'emploient que Node : aucune dépendance npm à installer.
       - name: Publication attendue
         id: attendu
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           tag="$(node scripts/publier-sources-tierces.mjs etiquette)"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -78,6 +81,7 @@ jobs:
       - name: Publier
         if: steps.attendu.outputs.etat != 'complete'
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.attendu.outputs.tag }}
           ETAT: ${{ steps.attendu.outputs.etat }}
         run: |
@@ -93,6 +97,7 @@ jobs:
       # releases/latest est l'adresse des mises à jour de l'application (docs/exploitation/MISES_A_JOUR.md).
       - name: Réglage et contrôle de la publication
         env:
+          GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.attendu.outputs.tag }}
         run: |
           gh release edit "$TAG" --draft=false --prerelease --latest=false

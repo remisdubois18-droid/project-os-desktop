@@ -7,6 +7,9 @@
  *   d'une méthode, identifiants techniques (UUID), nombres, durées, code système. Tout autre champ est ignoré ; une valeur
  *   d'un champ de la liste qui n'a pas la forme attendue est ignorée aussi : un titre, un nom de personne, un chemin ou
  *   une valeur de champ ne peut donc pas atteindre le fichier, même par erreur d'un appelant. Un événement sans code valide n'est pas écrit.
+ * - OPS-N02 (audit du 2026-12-16, chantier F4 du 17/12) : chaque démarrage écrit `APP_STARTED` avec la version et la
+ *   construction ; un arrêt inattendu d'un processus (`PROCESS_GONE` : cause et code de sortie fournis par Electron) et
+ *   une erreur non rattrapée (`UNCAUGHT_EXCEPTION`, code système seulement, jamais le message) sont écrits aussi.
  * - Au plus 5 fichiers de 1 Mio (`tech-log.jsonl`, puis `.1` à `.4`) : le plus ancien disparaît.
  * - Aucun appel réseau, aucun module réseau importé. Écrire ne fait jamais échouer l'appelant.
  */
@@ -19,7 +22,7 @@ import type { BackendModule, Handlers } from '../modules/types';
 
 export const TECH_LOG_MAX_FILES = 5;
 export const TECH_LOG_MAX_BYTES = 1024 * 1024;
-export const TECH_LOG_FIELDS = ['at', 'code', 'method', 'ref', 'ids', 'count', 'durationMs', 'systemCode'] as const;
+export const TECH_LOG_FIELDS = ['at', 'code', 'method', 'ref', 'ids', 'count', 'durationMs', 'systemCode', 'version', 'build', 'process', 'reason', 'exitCode'] as const;
 
 /** Événement d'entrée : seuls ces champs sont lus ; le reste est ignoré. */
 export interface TechEvent {
@@ -35,12 +38,26 @@ export interface TechEvent {
   durationMs?: number;
   /** Code système d'une erreur (`ENOENT`). */
   systemCode?: string;
+  /** Version de l'application (`0.9.1`). */
+  version?: string;
+  /** Empreinte courte du commit construit (hexadécimal). */
+  build?: string;
+  /** Type de processus selon Electron (`renderer`, `Utility`, `GPU`…). */
+  process?: string;
+  /** Cause d'arrêt selon Electron (`crashed`, `oom`, `killed`, `abnormal-exit`…). */
+  reason?: string;
+  /** Code de sortie d'un processus (entier, éventuellement négatif). */
+  exitCode?: number;
 }
 
 const CODE = /^[A-Z][A-Z0-9_]{1,40}$/;
 const METHOD = /^[a-z][A-Za-z0-9]{0,40}\.[A-Za-z][A-Za-z0-9]{0,60}$/;
 const REF = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+)*@\d+\.\d+\.\d+$/;
 const IDS_MAX = 5;
+const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,6}$/;
+const BUILD = /^[0-9a-f]{7,40}$/;
+const PROCESS = /^[A-Za-z][A-Za-z -]{0,30}$/;
+const REASON = /^[a-z][a-z-]{1,30}$/;
 
 const pattern = (v: unknown, re: RegExp, max: number): string | undefined => (typeof v === 'string' && v.length <= max && re.test(v) ? v : undefined);
 const whole = (v: unknown): number | undefined => (typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : undefined);
@@ -65,6 +82,15 @@ export function sanitizeTechEvent(input: TechEvent, now: Date = new Date()): Rec
   if (durationMs !== undefined) out.durationMs = durationMs;
   const systemCode = pattern(e.systemCode, CODE, 41);
   if (systemCode) out.systemCode = systemCode;
+  const version = pattern(e.version, VERSION, 20);
+  if (version) out.version = version;
+  const build = pattern(e.build, BUILD, 40);
+  if (build) out.build = build;
+  const proc = pattern(e.process, PROCESS, 31);
+  if (proc) out.process = proc;
+  const reason = pattern(e.reason, REASON, 31);
+  if (reason) out.reason = reason;
+  if (typeof e.exitCode === 'number' && Number.isSafeInteger(e.exitCode)) out.exitCode = e.exitCode;
   return out;
 }
 
@@ -137,6 +163,24 @@ export function configureTechLog(dir: string | null): void {
 /** Une ligne au journal du poste ; sans effet tant que le dossier n'est pas configuré ; ne lève jamais. */
 export function logTech(event: TechEvent): void {
   active.append(event);
+}
+
+/** Code système d'une erreur (`ENOENT`), jamais son message (qui peut porter un chemin ou un nom). */
+export function systemCodeOf(error: unknown): string | undefined {
+  const code = error && typeof error === 'object' ? (error as { code?: unknown }).code : undefined;
+  return typeof code === 'string' ? code : undefined;
+}
+
+/**
+ * Erreurs non rattrapées d'un processus, écrites au journal sans changer ce que Node en fait (`uncaughtExceptionMonitor`
+ * observe seulement ; une promesse rejetée sans traitement y passe aussi, sous le mode par défaut de Node). Rend la
+ * fonction qui retire l'écoute.
+ */
+export function watchUncaught(log: (event: TechEvent) => void, proc: Pick<NodeJS.Process, 'on' | 'off'> = process): () => void {
+  const listener = (error: unknown, origin: string) =>
+    log({ code: origin === 'unhandledRejection' ? 'UNHANDLED_REJECTION' : 'UNCAUGHT_EXCEPTION', systemCode: systemCodeOf(error) });
+  proc.on('uncaughtExceptionMonitor', listener);
+  return () => proc.off('uncaughtExceptionMonitor', listener);
 }
 
 export function readTechLog(): string {

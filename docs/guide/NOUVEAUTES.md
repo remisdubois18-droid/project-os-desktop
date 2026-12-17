@@ -8,6 +8,12 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Moteur d'affichage mis à jour (Electron 44.13.2) : trois nouveaux correctifs de sécurité dans la lecture des vidéos
+  (FFmpeg). Composants de l'interface mis à jour (Gantt, éditeur de texte, icônes, lecteur PDF).
+- Le journal technique (« Exporter le journal technique ») dit maintenant quelle version tournait et note les arrêts
+  inattendus d'une fenêtre ou d'une partie de l'application, pour faciliter le dépannage. Il ne contient toujours ni nom,
+  ni texte, ni chemin de fichier.
+- L'avis « LOGICIELS-LIBRES.txt » donne l'adresse où demander par écrit une copie des sources.
 - Le code source des logiciels libres livrés avec Project OS (Java, LibreOffice, FFmpeg, dictionnaires) est publié en
   ligne ; l'avis « LOGICIELS-LIBRES.txt » de l'installation donne son adresse.
 - Les pastilles d'état (« Bloquée », « En échec »…) restent lisibles en clair comme en sombre : la couleur de la méthode
