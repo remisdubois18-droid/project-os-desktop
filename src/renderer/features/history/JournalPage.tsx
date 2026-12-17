@@ -2,6 +2,7 @@
  * Écran « Journal » (UC-37) : tous les événements de l'espace, filtres, pagination, détail avant/après,
  * export CSV. Lecture seule : l'historique n'est modifiable par personne depuis l'application.
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { Fragment, useId, useMemo, useState } from 'react';
 import type { AuditEvent } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -227,16 +228,17 @@ export function JournalPage() {
       )}
 
       {integrity.data && (
-        <p className="history-audit-integrity" role="status">
-          <Badge tone={integrity.data.ok ? 'success' : 'warning'}>{integrity.data.ok ? 'Intégrité vérifiée' : 'Anomalie d’intégrité'}</Badge>{' '}
-          {integrity.data.messages.join(' ')}
-        </p>
-      )}
-      {integrity.data && (
-        // DATA-N12 : portée du contrôle dite telle quelle ; le Journal ne vaut pas preuve contre qui détient la clé de la base.
-        <p className="hint" data-testid="history-audit-scope">
-          Ce contrôle vérifie la numérotation des lignes et les protections de la base, pas leur contenu : une personne qui détient la clé de la base et dispose d’un outil extérieur pourrait réécrire une ligne sans qu’il le voie.
-        </p>
+        // Audit de simplicité (S3) : l'intégrité en une pastille ; son détail et sa portée (DATA-N12) repliés.
+        <div className="history-audit-integrity" role="status">
+          <Badge tone={integrity.data.ok ? 'success' : 'warning'}>{integrity.data.ok ? 'Intégrité vérifiée' : 'Anomalie d’intégrité'}</Badge>
+          <MoreHelp lead={integrity.data.ok ? undefined : integrity.data.messages.join(' ')}>
+            {integrity.data.ok && <p>{integrity.data.messages.join(' ')}</p>}
+            {/* DATA-N12 : portée du contrôle dite telle quelle ; le Journal ne vaut pas preuve contre qui détient la clé de la base. */}
+            <p data-testid="history-audit-scope">
+              Ce contrôle vérifie la numérotation des lignes et les protections de la base, pas leur contenu : une personne qui détient la clé de la base et dispose d’un outil extérieur pourrait réécrire une ligne sans qu’il le voie.
+            </p>
+          </MoreHelp>
+        </div>
       )}
       <ErrorBanner error={error ?? facets.error ?? page.error ?? integrity.error} />
 

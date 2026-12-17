@@ -37,3 +37,16 @@ export function MoreHelp({
     </div>
   );
 }
+
+/**
+ * Règle de calcul d'un total, repliée sous sa valeur (audit de simplicité du 17/12/2026, lot S3) : la formule reste lisible
+ * d'un clic, sans occuper l'écran. Le texte garde la classe `finance-how` des écrans de budget.
+ */
+export function HowComputed({ children, testId }: { children: ReactNode; testId?: string }) {
+  if (children === null || children === undefined || children === '') return null;
+  return (
+    <MoreHelp label="Comment c’est calculé" {...(testId ? { testId } : {})}>
+      <p className="finance-how">{children}</p>
+    </MoreHelp>
+  );
+}

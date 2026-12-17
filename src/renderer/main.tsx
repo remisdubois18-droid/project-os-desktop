@@ -8,6 +8,8 @@ import '@fontsource-variable/inter/wght.css';
 import './apparence.css';
 // Relecture du nouveau design (D-375) : après apparence.css.
 import './relecture.css';
+// Audit de simplicité (17/12/2026) : gestes rares repliés, après relecture.css.
+import './simplicite.css';
 import { installTheme } from './shell/theme';
 
 installTheme();

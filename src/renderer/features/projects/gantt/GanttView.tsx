@@ -15,6 +15,7 @@
  * Arbre (FINITIONS-D280 F2) : sous-éléments en retrait, barre d'un parent calculée (`gantt-model.ts`), jamais déplacée (souris et clavier refusés, dit
  * par une phrase) ; plier et déplier par un bouton (`GanttFold`), état de l'écran seulement ; aucun raccourci nouveau.
  */
+import { MoreHelp } from '../../../components/MoreHelp';
 import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
 import '@svar-ui/react-gantt/style.css';
 import './gantt-recalc.css';
@@ -792,9 +793,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       </div>
 
       <section className="gantt-list" aria-labelledby={`gantt-caption-${view.key}`}>
-        <p className="muted small" id={`gantt-keys-${view.key}`}>
-          {M.KEYBOARD_HINT}
-        </p>
+        {/* Audit de simplicité (S3) : la phrase clavier repliée ; elle reste citée par la liste (aria-describedby). */}
+        <MoreHelp label="Raccourcis clavier">
+          <p id={`gantt-keys-${view.key}`}>{M.KEYBOARD_HINT}</p>
+        </MoreHelp>
         <table className="table gantt-table" data-testid="gantt-table">
           <caption id={`gantt-caption-${view.key}`}>{M.TABLE_CAPTION}</caption>
           <thead>

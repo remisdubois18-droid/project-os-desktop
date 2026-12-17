@@ -5,6 +5,7 @@
  * le planning, les écarts des références et l'échéance des prêts comptent ces jours de travail ; restent en jours du calendrier les répétitions « tous les N jours, semaines ou
  * mois » (dont celles réglées avant la mise à jour, tant qu'on ne change pas leur façon de compter), phrase affichée : `TEAM_PHRASE` (CAL-l ; la transition est close).
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useState } from 'react';
 import { toApiError, type ApiError } from '../../api/client';
 import { saveTeamDays, useWorkcal, type WorkcalView } from '../../api/workcal';
@@ -94,9 +95,11 @@ export function WorkDaysView(p: WorkDaysViewProps) {
       <h2 id="workdays-team-h" tabIndex={-1}>
         {TEAM_TITLE}
       </h2>
-      <p className="workdays-note" data-testid="workdays-team-phrase">
-        {TEAM_PHRASE}
-      </p>
+      <MoreHelp lead="Les jours travaillés de toute l’équipe, sauf pour qui a ses propres jours." label="Ce que ces jours changent">
+        <p className="workdays-note" data-testid="workdays-team-phrase">
+          {TEAM_PHRASE}
+        </p>
+      </MoreHelp>
       {team.source === 'default' && (
         <p className="muted" data-testid="workdays-team-default">
           {TEAM_DEFAULT_NOTE}
@@ -107,11 +110,15 @@ export function WorkDaysView(p: WorkDaysViewProps) {
           {TEAM_READ_ONLY}
         </p>
       )}
-      <p className="muted">{TEAM_COPY_NOTE}</p>
+      <MoreHelp>
+        <p>{TEAM_COPY_NOTE}</p>
+      </MoreHelp>
 
       <section className="workdays-block" aria-labelledby="workdays-team-week-h" data-testid="workdays-team-week">
         <h3 id="workdays-team-week-h">{TEAM_WEEK_TITLE}</h3>
-        <p className="muted">{TEAM_WEEK_HINT}</p>
+        <MoreHelp>
+          <p>{TEAM_WEEK_HINT}</p>
+        </MoreHelp>
         {draft.weekdays === null && <p className="muted">{TEAM_COMPLEX_NOTE}</p>}
         <div className="workdays-week" role="group" aria-label={TEAM_WEEK_TITLE}>
           {WEEKDAY_LABELS.map((day, i) => (
@@ -133,7 +140,9 @@ export function WorkDaysView(p: WorkDaysViewProps) {
 
       <section className="workdays-block" aria-labelledby="workdays-team-closed-h" data-testid="workdays-team-closed">
         <h3 id="workdays-team-closed-h">{TEAM_CLOSED_TITLE}</h3>
-        <p className="muted">{TEAM_CLOSED_HINT}</p>
+        <MoreHelp>
+          <p>{TEAM_CLOSED_HINT}</p>
+        </MoreHelp>
         {draft.closed.length === 0 && <p className="muted">{TEAM_NONE}</p>}
         <ul className="workdays-rows">
           {draft.closed.map((s, i) => (
@@ -169,7 +178,9 @@ export function WorkDaysView(p: WorkDaysViewProps) {
 
       <section className="workdays-block" aria-labelledby="workdays-team-holidays-h" data-testid="workdays-team-holidays">
         <h3 id="workdays-team-holidays-h">{TEAM_HOLIDAYS_TITLE}</h3>
-        <p className="muted">{TEAM_HOLIDAYS_HINT}</p>
+        <MoreHelp lead="Les fériés légaux de métropole sont comptés comme non travaillés.">
+          <p>{TEAM_HOLIDAYS_HINT}</p>
+        </MoreHelp>
         <div className="workdays-pick">
           <label>
             <span>{TEAM_YEAR_LABEL}</span>{' '}
@@ -237,7 +248,9 @@ function TeamRhythms({ view, draft, today, disabled, onDraft }: { view: WorkcalV
   return (
     <section className="workdays-block" aria-labelledby="workdays-team-dated-h" data-testid={RHYTHM_SECTION_ID}>
       <h3 id="workdays-team-dated-h">{RHYTHM_TITLE}</h3>
-      <p className="muted">{RHYTHM_HINT}</p>
+      <MoreHelp>
+        <p>{RHYTHM_HINT}</p>
+      </MoreHelp>
       <label>
         <span>À partir du</span>{' '}
         <input type="date" aria-label={RHYTHM_FROM_LABEL} value={draft.from} disabled={disabled} onChange={(e) => onDraft(withFrom(draft, e.target.value))} />

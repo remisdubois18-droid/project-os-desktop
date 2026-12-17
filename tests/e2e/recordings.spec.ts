@@ -17,6 +17,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
     async ([m, p]) => {
@@ -57,6 +58,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     // 1. Section « Enregistrements » : aucune règle de conservation, aucune notice.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await rubrique(nav, 'Enregistrements');
+    await autresGestes(page, 'Réglages : notice et conservation');
     await expect(page.getByRole('heading', { level: 1, name: 'Enregistrements' })).toBeVisible();
     await expect(page.getByText('Aucune durée de conservation n’est réglée par défaut', { exact: false }).first()).toBeVisible();
     for (const k of ['audio', 'transcript']) await expect(page.locator(`[data-retention="${k}"]`)).toContainText('aucune (rien n’est supprimé)');
