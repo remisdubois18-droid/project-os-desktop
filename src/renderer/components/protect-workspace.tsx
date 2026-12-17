@@ -104,8 +104,7 @@ export function RememberOnStation({ id, checked, onChange }: { id: string; check
       </label>
       {refused ? (
         <p className="muted" data-remember-refused>
-          Ce poste ne sait pas protéger la clé de l’espace (aucun trousseau du système, cas de Linux sans trousseau) : elle n’y est pas gardée, et le mot de
-          passe est demandé à chaque ouverture.
+          Ce poste ne sait pas protéger la clé (aucun trousseau du système) : le mot de passe sera demandé à chaque ouverture.
         </p>
       ) : (
         /* F1 (UX-R01) : une phrase visible ; la précaution est nommée par le bouton qui la déplie. */
@@ -113,8 +112,8 @@ export function RememberOnStation({ id, checked, onChange }: { id: string; check
           <MoreHelp
             lead={
               p.protection === 'os'
-                ? 'Cochée, le mot de passe ne sera plus demandé sur ce poste : la clé de l’espace y sera gardée sous la protection du système (votre compte Windows).'
-                : 'Cochée, le mot de passe ne sera plus demandé sur ce poste, mais aucun trousseau du système ne protège la clé : elle serait lisible par un programme lancé sous votre compte.'
+                ? 'Cochée, le mot de passe ne sera plus demandé ici (clé protégée par votre compte Windows).'
+                : 'Cochée, le mot de passe ne sera plus demandé ici, mais aucun trousseau ne protège la clé.'
             }
             label="Poste prêté ou partagé ?"
           >

@@ -1,7 +1,7 @@
 /**
  * D-396 (audit du 2026-12-16, lot D) sur l'application construite :
  * - SEC-N08 : à la création, un mot de passe courant est refusé avec une explication ; l'indicateur de robustesse passe au
- *   vert pour une phrase de quatre mots, et le conseil est affiché ;
+ *   vert pour une phrase de quatre mots, et le conseil est affiché pour un mot de passe refusé ;
  * - SEC-N09 : « Renouveler aussi la clé (plus long) » au changement de mot de passe : la clé des données change ;
  * - SEC-N10 : sous Linux sans trousseau, la case « Se souvenir sur ce poste » est désactivée, avec l'explication.
  */
@@ -20,10 +20,11 @@ test('mot de passe courant refusé, indicateur, puis clé renouvelée au changem
     await page.getByLabel('Dossier de l’espace').fill(dir);
     await page.getByLabel('Votre nom').fill('Claire');
     const strength = page.locator('#ws-password-strength');
-    await expect(strength).toContainText('phrase de quatre mots');
+    await expect(strength).toHaveAttribute('data-password-strength', 'vide');
     await page.locator('#ws-password').fill('azertyuiop12');
     await expect(strength).toHaveAttribute('data-password-strength', 'refuse');
     await expect(strength).toContainText('trop courant');
+    await expect(strength).toContainText('phrase de quatre mots');
     await page.locator('#ws-password2').fill('azertyuiop12');
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'trop courant' })).toBeVisible();
@@ -64,7 +65,7 @@ test('poste sans trousseau : « Se souvenir sur ce poste » désactivé, avec l�
   const { app, page } = await launch(s, { env: { PROJECT_OS_REMEMBER_UNPROTECTED: '0' } });
   try {
     const remember = page.locator('#ws-remember');
-    await expect(page.locator('[data-remember-refused]')).toContainText('Ce poste ne sait pas protéger la clé de l’espace');
+    await expect(page.locator('[data-remember-refused]')).toContainText('Ce poste ne sait pas protéger la clé');
     await expect(remember).toBeDisabled();
     await expect(remember).not.toBeChecked();
     await shot(page, 'd396-souvenir-refuse');
