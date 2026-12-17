@@ -27,6 +27,7 @@ import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
 import { ImportHierarchyField } from '../projects/wbs/ImportHierarchyField';
 import { ImportProgressField, referenceRowsText, rowProgressText } from '../projects/wbs/ImportProgressField';
+import { ImportLinksField, ImportLinksSummaryView } from '../projects/wbs/ImportLinksField';
 import { SavedMappingBar, ToolProfileBar } from './SavedMappingBar';
 
 export const STATUS_LABELS: Record<ImportRowStatus, string> = {
@@ -365,6 +366,7 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
             )}
             <ImportHierarchyField preview={preview} settings={settings} onChange={onChange} />
             <ImportProgressField preview={preview} settings={settings} onChange={onChange} />
+            <ImportLinksField preview={preview} settings={settings} onChange={onChange} />
             <FormField label="Encodage" htmlFor="imports-encoding" hint={!unread && s.encodingDetected && s.encoding ? `Détecté : ${ENCODING_LABELS[s.encoding]}${s.bom ? ' (avec BOM)' : ''}` : undefined}>
               <select
                 id="imports-encoding"
@@ -766,6 +768,7 @@ function PreviewStep({
             {referenceRowsText(preview.referenceRows)}
           </p>
         )}
+        {preview.links && <ImportLinksSummaryView links={preview.links} done={false} />}
         {preview.decisionsTaken > 0 && (
           <div className="banner banner-warning imports-decisions-confirm">
             <input id="imports-confirm-decisions" type="checkbox" checked={decisionsConfirmed} onChange={(e) => setDecisionsConfirmed(e.target.checked)} />

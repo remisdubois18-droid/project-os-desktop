@@ -5,6 +5,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
+import { ImportLinksSummaryView } from '../projects/wbs/ImportLinksField';
 // Libellés des résultats : table unique du module (`src/core/imports/report.ts`, aussi utilisée par le compte rendu CSV).
 import { OUTCOME_LABELS, externalMatchCount } from '../../../core/imports/report';
 
@@ -47,6 +48,7 @@ export function BatchReport({ batch }: { batch: ImportBatchDetail }) {
           {formatDateTime(batch.decisionConfirmation.confirmedAt)}.
         </p>
       )}
+      {batch.links && <ImportLinksSummaryView links={batch.links} done />}
       <div className="table-wrap">
         <table className="table">
           <caption className="sr-only">Résultat de chaque ligne</caption>

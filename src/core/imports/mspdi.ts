@@ -14,6 +14,7 @@
 import { elements, firstElement, innerText, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, XmlError, type XmlElement } from '../documents/xml';
 import { plural } from '../domain/text';
 import type { CsvIssue, CsvTable } from './csv';
+import { DEFAULT_WORK_TIME, dependencyTypeOf, validMinutesPerDay, type PlanningTaskLinks } from './planning-links';
 import { clipValue, joinBounded, PLANNING_LIMITS, quoteShort, valueCutMessage, type PlanningLimits } from './mpx';
 
 export interface MspdiTask {
@@ -33,10 +34,12 @@ export interface MspdiTask {
   percentComplete: number | null;
   notes: string;
   /**
-   * UID des prédécesseurs, avec le type de lien (`FS`, `SS`, `FF`, `SF`) ; D-337 : `lagDays`, décalage en jours de travail (8 h) quand le fichier en
+   * UID des prédécesseurs, avec le type de lien (`FS`, `SS`, `FF`, `SF`) ; D-337 : `lagDays`, décalage en jours de travail (du projet, `minutesPerDay`) quand le fichier en
    * donne un non nul (`LinkLag` en dixièmes de minute ; un décalage en pourcentage ou en temps écoulé n'est pas lu, voir `lagOf`).
+   * D-424 : `lagUnread` marque un tel décalage non lu (compté à l'import des liens) ; `typeUnknown` garde un code `Type` hors de 0 à 3
+   * (la colonne de texte l'écrit « FS », comme avant ; l'import des liens l'écarte et le compte).
    */
-  predecessors: { uid: string; type: string; lagDays?: number }[];
+  predecessors: { uid: string; type: string; lagDays?: number; lagUnread?: true; typeUnknown?: string }[];
   resourceNames: string[];
   /** D-337 : début et fin réels (`ActualStart`, `ActualFinish`) ; `null` ou absent : non commencée, non finie. */
   actualStart?: string | null;
@@ -63,6 +66,8 @@ export interface MspdiProject {
   issues: CsvIssue[];
   /** Coupures faites par les bornes (`PlanningLimits`, revue MC14-R-1) ; vide si tout a été lu. */
   cut: string[];
+  /** D-424 (relecture) : minutes de travail par jour (`MinutesPerDay` de l'élément `Project`) ; absent ou illisible : 480 (8 h). */
+  minutesPerDay?: number;
 }
 
 const LINK_TYPES = ['FF', 'FS', 'SF', 'SS']; // valeurs 0 à 3 du format
@@ -89,16 +94,19 @@ const dateOf = (v: string) => (/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : n
 const numOf = (v: string) => (v !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
 
 /**
- * Décalage d'un lien en jours de travail de 8 h (D-337) : `LinkLag` en dixièmes de minute ; absent, nul, illisible, en pourcentage (`LagFormat` 19, 20)
- * ou en temps écoulé (4, 6, 8, 10, 12 : compté en heures du calendrier civil, pas en heures de travail) : rien (limite écrite).
+ * Décalage d'un lien en jours de travail (D-337) : `LinkLag` en dixièmes de minute, divisé par la durée du jour du projet (D-424, relecture :
+ * `MinutesPerDay` de l'élément `Project`, 480 minutes par défaut ; un projet en journées de 7 h compte 4 200 dixièmes par jour) ; absent, nul,
+ * illisible, en pourcentage (`LagFormat` 19, 20) ou en temps écoulé (4, 6, 8, 10, 12 : compté en heures du calendrier civil, pas en heures de
+ * travail) : rien (limite écrite).
  */
 const UNREAD_LAG_FORMATS = new Set(['4', '6', '8', '10', '12', '19', '20']);
-function lagOf(l: XmlElement): { lagDays?: number } {
+function lagOf(l: XmlElement, minutesPerDay: number): { lagDays?: number; lagUnread?: true } {
   const raw = numOf(text(l, 'LinkLag'));
   const format = text(l, 'LagFormat');
-  if (raw === null || raw === 0 || UNREAD_LAG_FORMATS.has(format)) return {};
-  // 4 800 dixièmes de minute = 8 h = 1 jour de travail ; arrondi au centième de jour.
-  return { lagDays: Math.round((raw / 4800) * 100) / 100 };
+  if (raw === null || raw === 0) return {};
+  if (UNREAD_LAG_FORMATS.has(format)) return { lagUnread: true };
+  // Dixièmes de minute → jours de travail du projet (4 800 pour un jour de 8 h) ; arrondi au centième de jour.
+  return { lagDays: Math.round((raw / (minutesPerDay * 10)) * 100) / 100 };
 }
 
 /** Dates de la référence n° 0 d'une tâche (D-337) : élément `Baseline` dont `Number` vaut 0 (ou est absent). */
@@ -143,6 +151,8 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
   // Un message par champ du projet (MC17-R-3).
   out.name = textC(root, 'Name', 'Projet');
   out.title = textC(root, 'Title', 'Projet');
+  const minutesPerDay = validMinutesPerDay(numOf(text(root, 'MinutesPerDay')));
+  if (minutesPerDay !== null) out.minutesPerDay = minutesPerDay;
   const resources = elements(firstElement(root, 'Resources') ?? root, 'Resource');
   for (const r of resources) {
     if (text(r, 'IsNull') === '1') continue;
@@ -191,7 +201,11 @@ function readProject(root: XmlElement, out: MspdiProject, limits: Readonly<Plann
       percentComplete: numOf(text(t, 'PercentComplete')),
       notes: textC(t, 'Notes', at),
       predecessors: elements(t, 'PredecessorLink')
-        .map((l) => ({ uid: text(l, 'PredecessorUID'), type: LINK_TYPES[Number(text(l, 'Type') || 1)] ?? 'FS', ...lagOf(l) }))
+        .map((l) => {
+          const code = text(l, 'Type') || '1';
+          const type = LINK_TYPES[Number(code)];
+          return { uid: text(l, 'PredecessorUID'), type: type ?? 'FS', ...(type ? {} : { typeUnknown: code.slice(0, 20) }), ...lagOf(l, out.minutesPerDay ?? DEFAULT_WORK_TIME.minutesPerDay) };
+        })
         .filter((l) => l.uid),
       resourceNames: [...(assigned.get(uid) ?? [])],
       actualStart: dateOf(text(t, 'ActualStart')),
@@ -242,6 +256,7 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
   };
   let chars = 0;
   const rows: CsvTable['rows'] = [];
+  const planningLinks: PlanningTaskLinks[] = [];
   for (const [i, t] of p.tasks.entries()) {
     const line = i + 1;
     const where = `Tâche ${quoteShort(t.id || t.uid)}`;
@@ -279,8 +294,18 @@ export function mspdiTaskTable(p: MspdiProject, limits: Readonly<PlanningLimits>
     }
     chars += size;
     rows.push({ line, cells, issue: t.name ? null : `${where} sans nom.` }); // identifiant cité coupé (MC17-R-2)
+    // D-424 : liens structurés (identifiant unique cité, type, décalage), à côté de la colonne de texte.
+    planningLinks.push({
+      key: t.uid,
+      predecessors: t.predecessors.map((l) => ({
+        key: l.uid,
+        type: l.typeUnknown ? null : dependencyTypeOf(l.type),
+        lagDays: l.lagUnread ? null : (l.lagDays ?? 0),
+        raw: `${quoteShort(idOf.get(l.uid) ?? l.uid, 20)}${l.typeUnknown ? ` type ${l.typeUnknown}` : l.type}${l.lagUnread ? ' (décalage)' : l.lagDays ? `${l.lagDays > 0 ? '+' : ''}${String(l.lagDays).replace('.', ',')}j` : ''}`,
+      })),
+    });
   }
-  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues };
+  return { headers: [...MSPDI_TASK_HEADERS], headerLine: 0, rows, emptyLines: 0, issues, planningLinks };
 }
 
 /** Tableau des ressources (une ressource = une ligne). */
