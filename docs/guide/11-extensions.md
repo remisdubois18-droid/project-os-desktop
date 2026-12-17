@@ -68,6 +68,18 @@ l’espace, un projet, un type d’objet ou un objet), et l’installation reste
 valide » dans la **Politique de signature de l’espace** ; elle exige alors une case d’acceptation supplémentaire et reste
 marquée « non vérifiée ».
 
+**Éditeur vérifié ou non reconnu** (D-378). Une signature prouve que le paquet n’a pas été modifié et qu’il est signé
+par une certaine clé ; elle ne prouve pas le nom d’éditeur que le paquet déclare (n’importe qui peut signer sous le nom
+« Mairie de … »). Seule une clé **approuvée** dans l’espace vaut « Éditeur vérifié », sous le nom donné à
+l’approbation. Une autre clé est présentée comme « Signée par la clé … — **éditeur non reconnu** (nom déclaré par le
+paquet, non prouvé) ». Tant que la signature est exigée, l’installation d’une extension signée par une clé inconnue
+montre son **empreinte** (64 caractères, par groupes de quatre) et une case « L’empreinte est identique à celle que
+l’éditeur m’a communiquée », avec le **nom sous lequel l’approuver** (proposé : le nom déclaré ; mettez celui de
+l’éditeur à qui vous avez demandé l’empreinte) : demandez cette empreinte à l’éditeur par un autre moyen que le fichier (courrier, site
+officiel, téléphone) et comparez-la avant de cocher. La clé rejoint alors les **éditeurs approuvés** de la politique de
+signature (approbation inscrite au Journal) ; les extensions suivantes de la même clé sont reconnues d’emblée. Retirer
+une clé de la liste arrête ses extensions à code jusqu’à une nouvelle approbation.
+
 ![Accord des permissions](images/extensions-code-01-accord.webp)
 
 Permissions possibles, telles que les écrans les présentent :
