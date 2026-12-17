@@ -57,7 +57,7 @@ const STRUCTURED_TABLES = new Set(['method_versions', 'projects', 'items', 'link
  *   ouvert, propres au poste de l'urne ;
  * - `meeting_private_notes` (r3-avant, D-299) : notes privées de l'animateur, propres au poste.
  */
-export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes']);
+export const STATION_ONLY_TABLES: ReadonlySet<string> = new Set(['project_signers', 'survey_ballot_answers', 'survey_ballot_counts', 'meeting_private_notes', 'document_origin_marks']);
 
 type TableDump = { name: string; columns: string[]; rows: Record<string, unknown>[] };
 
