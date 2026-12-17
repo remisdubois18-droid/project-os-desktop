@@ -30,8 +30,25 @@ export const barOf = (scale: RoadmapScale, span: { start: string; end: string })
 /** Repère d'un jour : milieu de la case du jour. */
 export const markOf = (scale: RoadmapScale, iso: string): number => leftOf(scale, iso) + 50 / scale.days;
 
-export const monthsOf = (scale: RoadmapScale): { label: string; left: number; width: number }[] =>
-  monthSegments(scale.from, scale.days, 1).map((m) => ({ label: m.label, left: (m.left / scale.days) * 100, width: (m.width / scale.days) * 100 }));
+/** « sept. 2026 » → « sept. 26 » (colonnes étroites, UI-N07) ; libellé inchangé s'il n'a pas cette forme. */
+export function shortMonthLabel(label: string): string {
+  const m = /^(.+) (\d{4})$/.exec(label);
+  return m ? `${m[1]!} ${m[2]!.slice(2)}` : label;
+}
+
+/**
+ * Mois de la frise : libellé entier (`full`, aussi en bulle), abrégé (`short`, « sept. 26 ») et mois seul (`month`, « sept. » ; l'année pour janvier). Le choix se fait à l'affichage, selon la
+ * largeur réelle de la colonne (requête de conteneur, roadmap-mois.css) : jamais de mois coupé, « juin 202 » (UI-N07).
+ */
+export const monthsOf = (scale: RoadmapScale): { full: string; short: string; month: string; left: number; width: number }[] =>
+  monthSegments(scale.from, scale.days, 1).map((m) => ({
+    full: m.label,
+    short: shortMonthLabel(m.label),
+    // Colonne la plus étroite : janvier porte l'année (« 2027 ») pour garder le repère, les autres mois leur nom seul.
+    month: m.label.startsWith('janv. ') ? m.label.slice(6) : m.label.replace(/ \d{4}$/, ''),
+    left: (m.left / scale.days) * 100,
+    width: (m.width / scale.days) * 100,
+  }));
 
 /** Phrase lue au lecteur d'écran : dit ce que la ligne dessine. */
 export function rowSentence(row: PortfolioRoadmapRow): string {

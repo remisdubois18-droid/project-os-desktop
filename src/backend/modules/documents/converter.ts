@@ -5,7 +5,7 @@
  *
  * - Détection : variable `PROJECT_OS_CONVERTER` (chemin de `soffice`, ou `none` pour n'en utiliser aucun ; choix
  *   réversible, à revoir : un réglage à l'écran pourra la remplacer ; ignorée dans l'application installée,
- *   SEC-A-2), sinon `soffice` du `PATH`, sinon les chemins
+ *   SEC-A-2), sinon `soffice` du `PATH` (développement seulement, dossiers absolus : SEC-N12), sinon les chemins
  *   usuels de Windows, macOS et Linux. Version relevée par `--version`. Une **conversion témoin** par famille (texte,
  *   classeur, présentation, fichiers ODF à plat générés ici) dit ce que le convertisseur sait réellement faire : un
  *   LibreOffice installé sans Writer, Calc ou Impress est « incomplet », jamais « disponible ».

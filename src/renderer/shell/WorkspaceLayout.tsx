@@ -277,6 +277,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             className={route.kind === 'project' && route.projectId === p.id ? 'nav-sub active' : 'nav-sub'}
             aria-current={route.kind === 'project' && route.projectId === p.id ? 'page' : undefined}
             onClick={() => go({ kind: 'project', projectId: p.id })}
+            title={sidebarNames.get(p.id) ?? p.name}
           >
             {sidebarNames.get(p.id) ?? p.name}
           </button>

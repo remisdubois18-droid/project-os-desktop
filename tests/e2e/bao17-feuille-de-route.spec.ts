@@ -46,6 +46,8 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await invoke(page, 'phases.plan', { projectId: travaux.id, phaseKey: 'cadrage', plannedEnd: addDays(today, -5), previousPlannedEnd: null });
   const v1 = await invoke<{ id: string }>(page, 'items.create', { projectId: voirie.id, typeKey: 'action', title: 'Réseaux', fields: { debut: addDays(today, -60), echeance: addDays(today, 10) } });
   await invoke(page, 'links.create', { projectId: travaux.id, fromId: a1.id, toId: v1.id, kind: 'depends_on' });
+  // UI-N07 : une échéance lointaine étale la frise sur plus de 15 mois (colonnes de mois étroites).
+  await invoke(page, 'items.create', { projectId: voirie.id, typeKey: 'action', title: 'Enrobés', fields: { echeance: addDays(today, 420) } });
   const clos = await invoke<{ id: string }>(page, 'projects.create', { name: 'Clos', methodKey: 'builtin.simple' });
   await invoke(page, 'items.create', { projectId: clos.id, typeKey: 'action', title: 'Bilan', fields: { echeance: addDays(today, -100) } });
   const rev = (await invoke<{ project: { rev: number } }>(page, 'projects.get', { id: clos.id })).project.rev;
@@ -73,6 +75,23 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await expect(trv.locator('.sr-only')).toContainText('Étape en cours : Cadrage');
   await expect(trv.locator('.sr-only')).toContainText('dépassée');
   await expect(page.locator('[data-roadmap="feuille"]')).toContainText('ne change rien aux projets');
+  // UI-N07 : aucun mois coupé (« juin 202 ») ; écrit en entier, abrégé (« juin 27 », « juin ») ou rien, le nom entier en bulle.
+  const months = await page.locator('.roadmap-month').evaluateAll((spans) =>
+    spans.map((s) => {
+      const w = globalThis as unknown as { getComputedStyle(n: unknown): { display: string } };
+      const shown = [...s.children].filter((c) => w.getComputedStyle(c).display !== 'none');
+      return { title: s.getAttribute('title'), text: shown.map((c) => c.textContent).join(''), cut: shown.some((c) => {
+          const box = s.getBoundingClientRect();
+          const r = c.getBoundingClientRect();
+          return r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5 || r.height === 0;
+        }),
+      };
+    }),
+  );
+  expect(months.length).toBeGreaterThanOrEqual(15);
+  expect(months.filter((m) => m.cut)).toEqual([]);
+  expect(months.filter((m) => m.text !== '').length).toBeGreaterThanOrEqual(12);
+  for (const m of months) expect(m.title).toMatch(/^\S+ \d{4}$/);
   await shot(page, 'bao17-feuille-de-route-clair');
 
   // Thème sombre : la page se rend (jetons de styles.css).
