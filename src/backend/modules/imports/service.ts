@@ -333,7 +333,7 @@ export class ImportService extends ImportSources {
     });
     const counts = this.countOutcomes(outcomes.map((o) => o.outcome));
     const notAppliedText = notApplied.size ? ` — ${this.notAppliedText(notApplied)}` : '';
-    // D-411 (`keepLinks`) : liens entre les éléments des lignes (écrits ici, ou rapprochés et appliqués), après toutes les lignes.
+    // D-424 (`keepLinks`) : liens entre les éléments des lignes (écrits ici, ou rapprochés et appliqués), après toutes les lignes.
     const links = p.links
       ? writeImportLinks(this.s, projectId, p.links, (index) => {
           const written = itemOfRow.get(index);
@@ -481,7 +481,7 @@ export class ImportService extends ImportSources {
       if (blockers.length) throw new PosError('CONFLICT', 'Ce lot ne peut pas être annulé.', blockers.map((message) => ({ message })));
       let deleted = 0;
       let restored = 0;
-      // D-411 : liens créés par le lot, retirés d'abord (ceux déjà retirés à la main sont passés).
+      // D-424 : liens créés par le lot, retirés d'abord (ceux déjà retirés à la main sont passés).
       let unlinked = 0;
       for (const linkId of parseJson<ImportLinksWritten | null>(b.links ?? 'null', null)?.createdIds ?? []) {
         if (!this.s.db.get('SELECT 1 FROM links WHERE id = ?', linkId)) continue;

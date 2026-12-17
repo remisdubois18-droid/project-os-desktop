@@ -305,11 +305,11 @@ export interface CsvTable {
   /** Lecture arrêtée à la borne `maxRecords` alors que du texte restait (EC-58) : le tableau est incomplet. */
   truncated?: true;
   /**
-   * D-411 (DATA-N08) : table des tâches d'un planning (XML de projet, MPX, `.mpp`) : identifiant et prédécesseurs de chaque
+   * D-424 (DATA-N08) : table des tâches d'un planning (XML de projet, MPX, `.mpp`) : identifiant et prédécesseurs de chaque
    * ligne, dans l'ordre de `rows` ; absent pour tout autre tableau. Lu par l'import quand `keepLinks` est vrai.
    */
   planningLinks?: PlanningTaskLinks[];
-  /** D-411 (relecture) : phrase dite dans le bilan des liens quand la table n'en porte aucun (MPX sans colonne de prédécesseurs). */
+  /** D-424 (relecture) : phrase dite dans le bilan des liens quand la table n'en porte aucun (MPX sans colonne de prédécesseurs). */
   planningLinksNote?: string;
 }
 

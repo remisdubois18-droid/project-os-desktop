@@ -1,5 +1,5 @@
 /**
- * Liens entre tâches d'un planning importé (D-411, constat DATA-N08 ; UC-06, UC-16) : création par le noyau (`links.create`, genre
+ * Liens entre tâches d'un planning importé (D-424, constat DATA-N08 ; UC-06, UC-16) : création par le noyau (`links.create`, genre
  * `depends_on`, type et décalage), dans la transaction de l'import, après les lignes. Même chemin pour l'aperçu (transaction annulée :
  * le bilan dit ce qui sera créé) et pour l'exécution (le bilan dit ce qui a été créé). Chaque création est isolée (transaction
  * imbriquée) : un lien refusé (dépendance circulaire, contrôlée ici en mémoire ; refus du noyau) est écarté et compté, jamais l'import entier.
@@ -23,7 +23,7 @@ export function pushDetail(details: string[], message: string): void {
 }
 
 /**
- * Graphe des dépendances (`depends_on`) en mémoire, pour le contrôle de boucle de l'import (D-411, relecture) : une seule lecture de la base
+ * Graphe des dépendances (`depends_on`) en mémoire, pour le contrôle de boucle de l'import (D-424, relecture) : une seule lecture de la base
  * avant toute écriture, au lieu des requêtes répétées du noyau à chaque lien (temps au carré du nombre de liens). Tous les liens `depends_on`
  * de l'espace sont lus, comme le contrôle du noyau (`LinksService.wouldCycle`, qui suit aussi un lien vers un autre projet).
  */

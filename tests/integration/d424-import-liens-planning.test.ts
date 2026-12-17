@@ -1,5 +1,5 @@
 /**
- * Import d'un planning avec ses liens entre tâches (D-411, constat DATA-N08 ; UC-06, UC-16), API réelle :
+ * Import d'un planning avec ses liens entre tâches (D-424, constat DATA-N08 ; UC-06, UC-16), API réelle :
  * - aller-retour export XML de projet → import dans un projet neuf : les deux liens reviennent, type et décalage identiques ; réimport sans doublon ;
  * - planning de référence (`05-deux-types-de-lien.xml`) : huit liens de quatre types, dates du fichier cohérentes avec eux (aucun retard calculé) ;
  * - lien vers une tâche écartée, dépendance circulaire, type non géré, tâche absente : écartés et comptés, dans l'aperçu et dans le lot ;
@@ -201,7 +201,7 @@ describe('liens écartés et comptés', () => {
   });
 });
 
-describe('relecture D-411', () => {
+describe('relecture D-424', () => {
   const mpxOf = (fields: string, rows: string[]) => ['MPX,Microsoft Project for Windows,4.0,ANSI', '12,1,0,8:00,/,:,am,pm,0,0', `61,${fields}`, ...rows, ''].join('\r\n');
 
   it('MPX sans colonne de prédécesseurs : bilan « 0 lien » qui le dit', async () => {

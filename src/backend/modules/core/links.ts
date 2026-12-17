@@ -153,7 +153,7 @@ export class LinkService {
   }
 
   /**
-   * `internal.cycleChecked` (D-411, relecture) : réservé à l'import d'un planning (`imports/links.ts`), qui a déjà fait le contrôle de boucle en
+   * `internal.cycleChecked` (D-424, relecture) : réservé à l'import d'un planning (`imports/links.ts`), qui a déjà fait le contrôle de boucle en
    * mémoire sur tous les liens `depends_on` de l'espace et les liens qu'il crée ; le contrôle par requêtes n'est alors pas rejoué. Jamais exposé
    * au canal (`handlers.ts` ne passe que `params`) : tout autre appelant garde le contrôle complet. `internal.lastDeletes` (même appelant) :
    * heures du dernier retrait des paires du projet, lues une fois pour tout le lot (`lastDeletesOf`), au lieu de relire l'historique du projet à
@@ -278,7 +278,7 @@ export class LinkService {
 
   /**
    * Heure du dernier retrait de chaque paire du projet (même règle que `pairMemory` : événement « retiré » sans `superseded`), par `pairKey`, en
-   * une lecture de l'historique : pour un appelant qui crée beaucoup de liens dans une même opération (import d'un planning, D-411).
+   * une lecture de l'historique : pour un appelant qui crée beaucoup de liens dans une même opération (import d'un planning, D-424).
    */
   lastDeletesOf(projectId: string): Map<string, string> {
     const out = new Map<string, string>();

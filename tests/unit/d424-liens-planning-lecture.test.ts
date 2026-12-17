@@ -1,5 +1,5 @@
 /**
- * Lecture des liens entre tâches d'un planning (D-411, constat DATA-N08 ; UC-06, UC-16) : XML de projet, MPX et `.mpp` (résultat synthétique),
+ * Lecture des liens entre tâches d'un planning (D-424, constat DATA-N08 ; UC-06, UC-16) : XML de projet, MPX et `.mpp` (résultat synthétique),
  * liste de prédécesseurs de Microsoft Project, conversion des décalages, et calcul des liens à créer (`planImportLinks`). Valeurs comptées à la main.
  */
 import { readFileSync } from 'node:fs';
