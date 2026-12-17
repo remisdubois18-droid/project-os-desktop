@@ -4,6 +4,7 @@
  * la page du projet pose dans la barre (`ProjectMenuSlotContext`). Chaque espace rouvre le dernier écran qu'on y a vu pendant
  * la session. « Aide » toujours en bas ; compte, changement d'espace et bandeaux jamais masqués.
  */
+import { distinctProjectNames } from '../../core/domain/project-homonyms';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { WorkspaceInfo } from '../../core/contracts/entities';
 import { call } from '../api/client';
@@ -264,6 +265,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   );
   // Projets actifs (12 au plus) : dans « Ma journée », sous « Projets » dans le portefeuille, et à choisir dans l'espace « Projet »
   // sans projet ouvert.
+  // FUN-N24 : deux projets actifs de même nom se distinguent par leur code, sinon par leur date de création.
+  const sidebarNames = distinctProjectNames(projects.data ?? []);
   const projectLinks = !projects.error && projects.data && projects.data.length > 0 && (
     // Lecture refusée (aucun compte choisi, droits retirés) : rien de la liste précédente (MC26-COORD-12).
     <ul className="sidebar-sub">
@@ -275,7 +278,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             aria-current={route.kind === 'project' && route.projectId === p.id ? 'page' : undefined}
             onClick={() => go({ kind: 'project', projectId: p.id })}
           >
-            {p.name}
+            {sidebarNames.get(p.id) ?? p.name}
           </button>
         </li>
       ))}

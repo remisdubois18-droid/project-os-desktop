@@ -34,6 +34,7 @@ import { searchFold } from '../../../core/domain/search-text';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
 import type { Db } from '../../db/sqlite';
 import type { AttachmentRef, AttachmentTexts } from './attachment-text';
+import { fieldTexts, itemSkip, parseFields } from './field-text';
 
 /** Familles de sources de l'index (une version de document est une source à part entière). */
 export type IndexKind = 'project' | 'item' | 'comment' | 'case' | 'version' | 'cardfile' | 'meetingfile';
@@ -70,6 +71,7 @@ const TRIGGERS: readonly TriggerSpec[] = [
   { table: 'items', updateOf: ['title'], marks: ["INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'version', id FROM main.document_versions WHERE document_id = R.id;"] },
   { table: 'meeting_details', marks: [mark('item', 'R.meeting_id')] },
   { table: 'meeting_agenda', marks: [mark('item', 'R.meeting_id')] },
+  { table: 'meeting_participants', marks: [mark('item', 'R.meeting_id')] },
   { table: 'card_comments', marks: [mark('comment', 'R.id')] },
   { table: 'checklist_items', marks: [mark('case', 'R.id')] },
   { table: 'checklist_lists', marks: ["INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'case', id FROM main.checklist_items WHERE list_id = R.id;"] },
@@ -77,7 +79,14 @@ const TRIGGERS: readonly TriggerSpec[] = [
   { table: 'card_files', marks: [mark('cardfile', 'R.id')] },
   { table: 'meeting_attachments', marks: [mark('meetingfile', 'R.id')] },
   // Méthode installée ou changée après ses projets (reçue d'un poste plus récent) : rôles et libellés lus d'après elle.
-  { table: 'method_versions', marks: ["INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'item', i.id FROM main.items i JOIN main.projects p ON p.id = i.project_id WHERE p.method_key = R.method_key AND p.method_version = R.version;"] },
+  // D-386 : le texte d'un projet (valeurs de sa fiche) dépend aussi de la méthode.
+  {
+    table: 'method_versions',
+    marks: [
+      "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'item', i.id FROM main.items i JOIN main.projects p ON p.id = i.project_id WHERE p.method_key = R.method_key AND p.method_version = R.version;",
+      "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'project', p.id FROM main.projects p WHERE p.method_key = R.method_key AND p.method_version = R.version;",
+    ],
+  },
 ];
 
 /** Tables dont toutes les lignes sont à indexer à la construction. */
@@ -311,8 +320,15 @@ export class SearchTextIndex {
   private sourceText(kind: IndexKind, id: string): { projectId: string; text: string } | null {
     switch (kind) {
       case 'project': {
-        const p = this.db.get<{ name: string; code: string | null; description: string }>('SELECT name, code, description FROM main.projects WHERE id = ?', id);
-        return p ? { projectId: id, text: [p.name, p.code ?? '', p.description].join('\n') } : null;
+        const p = this.db.get<{ name: string; code: string | null; description: string; fields: string; method_key: string; method_version: string }>(
+          'SELECT name, code, description, fields, method_key, method_version FROM main.projects WHERE id = ?',
+          id,
+        );
+        if (!p) return null;
+        // FUN-N22 : textes de la fiche du projet, comme la recherche directe.
+        const def = this.methodOf(p.method_key, p.method_version);
+        const sheet = def ? fieldTexts(def.projectFields, parseFields(p.fields) ?? {}) : [];
+        return { projectId: id, text: [p.name, p.code ?? '', p.description, ...sheet].join('\n') };
       }
       case 'item':
         return this.itemText(id);
@@ -393,6 +409,7 @@ export class SearchTextIndex {
       const config = resolveMeetingsConfig(def).config;
       parts.push(meetingTypeOf(config ?? ({ meetingTypes: [] } as never), details?.meeting_type).label, details?.general_notes ?? '');
       if (this.hasTable('meeting_agenda')) for (const a of this.db.all<{ title: string; notes: string }>('SELECT title, notes FROM main.meeting_agenda WHERE meeting_id = ?', id)) parts.push(a.title, a.notes);
+      if (this.hasTable('meeting_participants')) for (const r of this.db.all<{ name: string }>('SELECT name FROM main.meeting_participants WHERE meeting_id = ?', id)) parts.push(r.name);
     } else if (type && item.fields !== '{}') {
       let values: FieldValues | null = null;
       try {
@@ -401,7 +418,7 @@ export class SearchTextIndex {
       } catch {
         values = null;
       }
-      if (values) parts.push(renderPlain(textOf(roleValue(type, 'description', values))), textOf(roleValue(type, 'assignee', values)));
+      if (values) parts.push(renderPlain(textOf(roleValue(type, 'description', values))), textOf(roleValue(type, 'assignee', values)), ...fieldTexts(type.fields, values, itemSkip(type.roles)));
     }
     return { projectId: item.project_id, text: parts.join('\n') };
   }
