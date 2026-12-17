@@ -1,7 +1,7 @@
 /**
  * Écrans du quotidien (lot C5 de l'audit du 2026-12-16 : UX-N03, UX-N04, UX-N05, UX-N06, UX-N07, UX-N08, UX-N10, UI-N04),
  * mesurés à 1366×768 sur un projet de la Méthode par phases peuplé :
- * - accueil : règle des 8 caractères visible avant saisie, erreurs rattachées à leur champ et
+ * - accueil : règle des 12 caractères visible avant saisie, erreurs rattachées à leur champ et
  *   effacées dès la saisie, « Afficher le mot de passe » ; au relancement, l'espace récent passe avant la création ;
  * - tableau de bord : retards, blocages, prochain jalon et décisions visibles sans défiler ;
  * - planning : le Gantt et la Frise s'ouvrent sur aujourd'hui, bouton « Aujourd'hui » ;
@@ -55,7 +55,7 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
 
   // --- Accueil (UX-N03, UX-N04) ---
   await expect(page.getByLabel('Nom de l’espace')).toBeVisible();
-  await expect(page.getByText(/8 caractères au minimum/)).toBeVisible();
+  await expect(page.getByText(/12 caractères au minimum/)).toBeVisible();
   await page.getByLabel('Nom de l’espace').fill('Bureau Projets');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Bureau Projets'));
   await page.getByLabel('Votre nom').fill('Camille Martin');
@@ -64,7 +64,7 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   const erreur = page.locator('.field-error[role="alert"]');
   await expect(erreur).toHaveCount(1);
-  await expect(erreur).toContainText(/8 caractères/);
+  await expect(erreur).toContainText(/12 caractères/);
   await expect(page.locator('#ws-password')).toBeFocused();
   await expect(page.locator('.welcome .banner-error, .welcome [role="alert"].banner')).toHaveCount(0);
   await page.screenshot({ path: join(SORTIE, 'accueil-erreur-1366x768.png') });
