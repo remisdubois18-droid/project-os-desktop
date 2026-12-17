@@ -16,6 +16,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   rubrique affichée (« + Risque » dans RAID…) et « Autre… » range les types par famille ; l'élément que vous venez de
   créer est montré et surligné ; les cartes du Kanban sont plus compactes ; à la création d'un espace, la règle des
   8 caractères est écrite d'avance et chaque erreur s'affiche sous son champ, avec « Afficher le mot de passe ».
+- Planning plus lisible : le Gantt choisit son échelle selon la durée du projet (jours, semaines qui commencent le
+  lundi, ou mois) et commence plus haut dans l'écran ; le message après un déplacement (« Annuler ») s'affiche dans le
+  bas du diagramme sans le faire bouger. Dans la fiche d'un élément, les longues explications (copie de la carte,
+  répétition, liste à cocher, raccourcis du texte) se déplient à la demande.
 - Plus d'informations dès le premier coup d'œil sur un portable : l'en-tête du projet est plus compact (les étapes sont
   sur la ligne de la méthode), chaque vue n'a plus qu'une ligne d'outils (« Filtrer », recherche, « Exporter… »), et les
   longues explications (planning, création de l'espace, fiche, sauvegarde) se déplient à la demande.
