@@ -19,14 +19,14 @@
  *  4. fonctions du noyau en mémoire (validation, simulation), pour séparer le moteur de l'écran ;
  *  5. ouverture d'un projet qui utilise la grosse méthode (200 éléments).
  */
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { performance } from 'node:perf_hooks';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { simulateMethod } from '../../src/core/studio/simulation';
 import { methodeVolumineuse } from '../fixtures/studio-volumineuse';
 import { ouvrirToutesLesVersions } from '../e2e/helpers/studio-galerie';
 import { ouvrirReglagesDetailles } from '../e2e/helpers/studio-reglages';
-import { api, createWorkspace, launch, nav, sandbox } from './aides';
+import { api, createWorkspace, launch, sandbox, rubrique } from './aides';
 import { fenetre, releveContraste, releveDebordement, releveFocus } from '../e2e/helpers/sm29-releves';
 
 /** Garde-fou contre un blocage, jamais un seuil du plan. */
@@ -48,7 +48,7 @@ async function chrono(fn: () => Promise<void>): Promise<number> {
 }
 
 async function ouvrirMethodes(page: Page): Promise<void> {
-  await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
+  await rubrique(page, 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
 }
 
@@ -56,7 +56,7 @@ async function ouvrirMethodes(page: Page): Promise<void> {
 async function ouvertureStudio(page: Page, fois: number): Promise<number[]> {
   const out: number[] = [];
   for (let i = 0; i < fois; i++) {
-    await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+    await rubrique(page, 'Projets');
     await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toHaveCount(0);
     out.push(await chrono(() => ouvrirMethodes(page)));
   }
@@ -157,12 +157,14 @@ test('studio-performance : mesures du Studio sur le jeu volumineux ×1 et ×3', 
     for (let i = 0; i < 100; i++) await api(page, 'items.create', { projectId: projet.id, typeKey: 'livrable', title: `Livrable ${i}`, fields: { sorte: sortes[i % sortes.length]!.key } });
     const t: number[] = [];
     for (let i = 0; i < 3; i++) {
-      await nav(page).getByRole('button', { name: 'Méthodes', exact: true }).click();
-      await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+      await rubrique(page, 'Méthodes');
+      await rubrique(page, 'Projets');
       t.push(
         await chrono(async () => {
           await page.getByRole('button', { name: `Projet volumineux ${nom}` }).first().click();
-          await expect(page.getByRole('tab', { name: 'Liste action' })).toBeVisible({ timeout: GARDE_FOU_MS });
+          // D-348 : le projet ouvert a son menu à gauche (« Menu du projet ») et son titre ; plus d'onglets « Liste … ».
+          await expect(page.getByRole('heading', { name: `Projet volumineux ${nom}`, level: 1 })).toBeVisible({ timeout: GARDE_FOU_MS });
+          await expect(page.getByRole('navigation', { name: 'Menu du projet' })).toBeVisible({ timeout: GARDE_FOU_MS });
         }),
       );
     }

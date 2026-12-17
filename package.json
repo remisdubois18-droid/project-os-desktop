@@ -18,6 +18,7 @@
     "test:rapide": "vitest run --config tests/helpers/vitest.rapide.config.mts",
     "test:watch": "vitest",
     "test:e2e": "node scripts/build.mjs && node scripts/run-e2e.mjs",
+    "mesures": "node scripts/build.mjs && node scripts/run-e2e.mjs --config tests/qualite/playwright.config.ts --trace off",
     "lint": "node scripts/lint.mjs",
     "lint:boundaries": "node scripts/check-boundaries.mjs",
     "lint:taille": "node scripts/check-file-size.mjs",
