@@ -108,6 +108,34 @@ export function encartsToSave(home: HomeLayout, list: { key: string; hidden: boo
   return [...kept, ...home.encarts.filter((x) => !known.has(x.key))];
 }
 
+/**
+ * S1 (D-431) : un encart a-t-il quelque chose à montrer (élément, ou note sur ce qui n'a pas pu être lu) ? Mêmes calculs que
+ * son rendu ; un encart inconnu (extension) est toujours montré.
+ */
+export function encartHasContent(key: string, w: MyWork, loaded: MyWork | undefined, scope: MyWorkScope): boolean {
+  const exitsUnread = exitCoverage(w);
+  const exitNote = exitsUnread.rights > 0 || exitsUnread.errors > 0;
+  switch (key) {
+    case 'overdue':
+      return workRows(w, 'overdue').length > 0;
+    case MY_WORK_WEEK:
+      return workRows(w, 'week').length > 0;
+    case 'meetings-week':
+      return w.projects.some((p) => p.meetings.length > 0);
+    case 'decisions':
+      return workRows(w, 'decisions').length > 0 || w.projects.some((p) => (p.exits ?? []).length > 0) || exitNote;
+    case MY_WORK_MILESTONES: {
+      const cov = watchCoverage(w);
+      const hidden = scope === 'mine' && loaded ? watchRows(loaded).length - watchRows(w).length : 0;
+      return watchRows(w).length > 0 || hidden > 0 || exitNote || cov.dependencies.rights > 0 || cov.dependencies.errors > 0;
+    }
+    case 'proposals':
+      return w.projects.some((p) => p.proposals.length > 0);
+    default:
+      return true;
+  }
+}
+
 function Customizer({ home, onSave, onReset, onClose, canSave, reason }: { home: HomeLayout; onSave: (h: HomeLayout) => void; onReset: () => void; onClose: () => void; canSave: boolean; reason: string | null }) {
   // Même ordre que l'écran (`orderedEncarts`), chaque encart une fois.
   const ordered = orderedEncarts(home).filter((e, i, all) => all.findIndex((x) => x.key === e.key) === i);
@@ -425,6 +453,9 @@ export function MyWorkPage() {
     },
   };
 
+  // S1 (D-431, règle C5 « rien de vide affiché ») : un encart sans élément ni note ne s'affiche pas ; tous vides, une phrase les remplace.
+  const shown = w ? encarts.filter((k) => encartHasContent(k, w, loaded, scope)) : [];
+
   const skipped = w ? w.projects.filter((p) => p.skipped.length > 0).length : 0;
   const failed = w ? w.projects.filter((p) => p.failed.length > 0).length : 0;
   // Projets tenus en copie partielle (L5-3) : leurs totaux ne couvrent que le périmètre du compte — dit, pas un
@@ -440,14 +471,15 @@ export function MyWorkPage() {
             {scope === 'mine' ? 'Ce qui vous concerne dans vos projets actifs.' : 'Ce qui demande votre attention dans vos projets actifs.'}
           </p>
         </div>
-        <div className="page-header-actions">
-          <Button onClick={() => setCustomizing(!customizing)} aria-expanded={customizing}>
-            Personnaliser
-          </Button>
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            Nouveau projet
-          </Button>
-        </div>
+        {/* S1 (D-431) : « Nouveau projet » vit dans Portefeuille › Projets (un espace vide garde « Créer mon premier projet ») ;
+            « Personnaliser » n'apparaît qu'avec quelque chose à personnaliser. */}
+        {w && w.activeCount > 0 && (
+          <div className="page-header-actions">
+            <Button onClick={() => setCustomizing(!customizing)} aria-expanded={customizing}>
+              Personnaliser
+            </Button>
+          </div>
+        )}
       </header>
       {customizing && home && prefs && (
         <Customizer
@@ -516,9 +548,14 @@ export function MyWorkPage() {
           « Ce qui me concerne » ne couvre que ce que votre compte peut lire.
         </p>
       )}
-      {w && w.activeCount > 0 && (
+      {w && w.activeCount > 0 && shown.length === 0 && (
+        <p className="muted" role="status" data-testid="my-work-all-clear">
+          Rien ne demande votre attention{mineTail} : aucun retard, rien à faire cette semaine, aucune réunion, décision, jalon ni proposition en attente.
+        </p>
+      )}
+      {w && w.activeCount > 0 && shown.length > 0 && (
         <div className="cockpit-grid cockpit-grid-2 my-work-grid">
-          {encarts.map((k) => (
+          {shown.map((k) => (
             <div key={k}>{render[k]?.()}</div>
           ))}
         </div>

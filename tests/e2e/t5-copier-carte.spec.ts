@@ -12,6 +12,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -42,7 +43,7 @@ async function actionBoard(s: Sandbox, projectName: string) {
   def.workflows = [];
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: def });
   await api(page, 'methods.publish', { key: draft.key, version: draft.version });
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Essai copie/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(projectName);

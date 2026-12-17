@@ -13,11 +13,11 @@ import { pilotagePhasesMethod, pilotageSimpleMethod, sansDatesMethod } from '../
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 async function createProject(page: Page, method: RegExp, name: string): Promise<void> {
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: method }).first().check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(name);

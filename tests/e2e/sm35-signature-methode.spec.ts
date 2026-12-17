@@ -15,7 +15,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { checksumOf } from '../../src/backend/util/hash';
 import { buildPack, serializePack } from '../../src/core/studio/pack';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { ensureTestVault, launch, sandbox, choisirFichier } from './app';
+import { ensureTestVault, launch, sandbox, choisirFichier, optionsCreation } from './app';
 import { carte, cartesCompletes } from './helpers/studio-galerie';
 import { rubrique } from './helpers/espaces';
 
@@ -38,6 +38,7 @@ test('fichier de méthode signé : export par la fenêtre, signataire montré, n
   const s = sandbox();
   const { page } = await launch(s, { depliages: false });
   await page.getByLabel('Nom de l’espace').fill('Signatures');
+  await optionsCreation(page);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Signatures'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');

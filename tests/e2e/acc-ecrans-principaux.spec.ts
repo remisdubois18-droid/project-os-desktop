@@ -16,7 +16,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { decrire, graves, mesurerAccessibilite, type Mesure } from './helpers/accessibilite';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
-import { partie, rubrique } from './helpers/espaces';
+import { partie, rubrique, nouveauProjet } from './helpers/espaces';
 
 
 /** Mesure l'écran en clair puis en sombre ; les violations graves échouent en fin d'essai (toutes relevées d'abord). */
@@ -66,7 +66,7 @@ test('écrans principaux : aucune violation axe grave ou critique, en clair et e
 
   // Assistant « Nouveau projet », méthode simple, puis le projet.
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await expect(page.getByRole('radio', { name: /Méthode simple/ })).toBeChecked();
   await mesurer(page, 'Nouveau projet, choix de la méthode', releve);
   await page.getByRole('button', { name: 'Continuer' }).click();

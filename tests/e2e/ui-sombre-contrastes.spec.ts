@@ -5,7 +5,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox } from './app';
+import { launch, sandbox, optionsCreation } from './app';
 import { partie, type Partie } from './helpers/espaces';
 import { releveContraste } from './helpers/sm29-releves';
 
@@ -57,6 +57,7 @@ test('trois choix de thème, gardés par poste, contrastes AA écran par écran'
 
   // Espace, puis chaque rubrique du menu dans chaque thème.
   await page.getByLabel('Nom de l’espace').fill('Sombre');
+  await optionsCreation(page);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Sombre'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');

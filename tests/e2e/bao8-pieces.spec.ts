@@ -18,6 +18,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { withRecommendedProcurement } from '../../src/core/procurement/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + '\\s€');
 const plain = (s: string) => s.replace(/[  ]/g, ' ');
@@ -51,7 +52,7 @@ test('facture payée saisie dans « Marchés et achats », relue dans l’onglet
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition });
   await api(page, 'methods.publish', { key: draft.key, version: draft.version });
 
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode pièces/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet pièces');

@@ -10,7 +10,7 @@ import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import { addWorkdays } from '../../src/core/domain/workdays';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 test('choisir « jours de travail » au Studio : la date proposée compte les jours de travail, sans rien écrire', async () => {
   const s = sandbox();
@@ -49,7 +49,7 @@ test('choisir « jours de travail » au Studio : la date proposée compte les jo
 
   // Projet créé sur cette version : la date proposée compte les jours de travail (calendrier de l'équipe : lundi à vendredi, fériés d'office).
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode par phases \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet en jours de travail');

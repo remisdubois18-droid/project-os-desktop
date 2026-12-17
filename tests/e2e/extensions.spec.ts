@@ -11,7 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { buildExtension, neutralDocx, neutralMethod } from '../fixtures/extensions/builder';
 import { launch, sandbox, shot, choisirFichier, autoriserExtensionsNonSignees } from './app';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -23,7 +23,7 @@ const nav = (page: Page, name: string) => rubrique(page, name);
 
 async function wizard(page: Page) {
   await nav(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   return page.getByRole('dialog');
 }
 

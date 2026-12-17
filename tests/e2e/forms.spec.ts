@@ -9,6 +9,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { nouveauProjet } from './helpers/espaces';
 
 async function publishFormMethod(page: Page): Promise<void> {
   await page.evaluate(async () => {
@@ -47,7 +48,7 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishFormMethod(page);
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode de test formulaires/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet formulaires');
