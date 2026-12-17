@@ -78,6 +78,8 @@ test('à l’ouverture : l’effet est là une fois ; rouvrir ne refait rien ; �
   // Disposition mesurée dès que les cartes sont là, avant l'effet des règles (même fenêtre, même session).
   // Disposition = position et largeur des colonnes (rien d'inséré au-dessus du tableau, aucune colonne élargie). La hauteur suit le contenu
   // des cartes : la ligne « 2 commentaires » apparaît quand la règle a commenté, avant ou après cette mesure selon la vitesse du poste (D-163).
+  // Après l'entrée de la page (D-374 : glissement de 6 px en 0,18 s) : mesurée pendant, la colonne était 0,6 px plus bas (GitHub, D-383).
+  await page().evaluate('Promise.all(document.getAnimations().map((a) => a.finished)).then(() => true)');
   const boxBefore = (await firstCol(page()).boundingBox())!;
   // Sept jours sur sept : l'échéance du jour compte 1 jour de travail (CAL-d, PD-3), donc « dans 3 jours de travail ou moins » agit aussi sur la carte 1.
   await expect.poll(() => comments(page(), c1.id), { timeout: 30_000 }).toEqual(['Pour aujourd’hui', 'Bientôt dû']);

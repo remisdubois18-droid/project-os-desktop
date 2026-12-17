@@ -814,13 +814,13 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     return null;
   };
   /** Déplace la colonne d'une place (menu ou clavier) ; au bord, une phrase le dit. Calculé sur l'ordre affiché à jour. */
-  const moveNow = async (id: string, delta: -1 | 1): Promise<string | null> => {
+  const moveNow = async (id: string, delta: -1 | 1, opts?: { focus?: boolean }): Promise<string | null> => {
     const target = neighbourPlacement(visibleIds, id, delta);
     if (!target) {
       setLive(delta < 0 ? NO_EDGE_LEFT : NO_EDGE_RIGHT);
       return null;
     }
-    return arrangeColumns({ kind: 'move', id, anchorId: target.anchorId, side: target.side });
+    return arrangeColumns({ kind: 'move', id, anchorId: target.anchorId, side: target.side }, opts);
   };
   columnMoves.latest.current = { ids: visibleIds, busy: arrangeBusy, move: moveNow };
   const moveByKey = columnMoves.moveByKey;
@@ -1376,11 +1376,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             columns={visibleBoard?.columns ?? []}
             placements={shownPlacements(items, visibleBoard?.placements ?? [], statusLayout)}
             allColumns={board.board?.columns ?? []}
-            onMove={async (id, delta) => {
-              const target = neighbourPlacement(visibleIds, id, delta);
-              if (!target) return false;
-              return (await arrangeColumns({ kind: 'move', id, anchorId: target.anchorId, side: target.side }, { focus: false })) === null;
-            }}
+            onMove={(id, delta) => moveByKey(id, delta, { focus: false })}
             items={items}
             intakeId={intakeKey}
             {...(archive.canColumns ? { onArchive: archive.archiveColumn } : {})}
