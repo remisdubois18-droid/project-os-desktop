@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { rubrique } from './helpers/espaces';
 
+import { autresGestes } from './helpers/autres-gestes';
 async function stubSave(app: ElectronApplication, save: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
     (dialog as unknown as Record<string, unknown>).showSaveDialog = async () => ({ canceled: false, filePath: p });
@@ -28,6 +29,7 @@ test('export chiffré par défaut, export en clair après l’avertissement', as
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace export');
   await rubrique(page, 'Sauvegarde et restauration');
+  await autresGestes(page);
 
   // Par défaut : chiffré, mot de passe demandé ; aucun bouton « en clair ».
   await expect(page.getByRole('radio', { name: /Chiffré par un mot de passe/ })).toBeChecked();

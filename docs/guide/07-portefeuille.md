@@ -14,14 +14,17 @@ Cas d’usage : UC-21. [Retour au sommaire](README.md)
 
 ## Indicateurs
 
-Rubrique **Portefeuille** (partie **Portefeuille**), onglet **Indicateurs** : la synthèse **Priorités par projet** vient en premier — une ligne
+Rubrique **Portefeuille** (partie **Portefeuille**) : la page s’ouvre sur **Projets à surveiller**, sa seule vue d’arrivée. Les six
+autres vues — **Dépendances**, **Charge partagée**, **Feuille de route**, **Priorités**, **Programmes**, **Arbitrages** — se
+choisissent sous **Autres vues**, à droite ; **← Projets à surveiller** y ramène (audit de simplicité, D-447). La synthèse
+**Priorités par projet** vient en premier — une ligne
 par projet, cinq colonnes (Projet, Avancement, En retard, Blocages, Prochain jalon) pour repérer une décision sans
 lire douze colonnes. **Chaque valeur ouvre le projet source** sur le bon onglet.
 
 Au-dessus du tableau, une **recherche** (nom ou code de projet) et des **filtres par signal** — En retard, Éléments
 bloqués, Décisions en attente, Jalon dépassé, Dépassement de budget, Dépendances en conflit, chacun avec le nombre de
-projets concernés — restreignent l’affichage sans rien modifier. Le compteur reste explicite (« 3 projets affichés
-sur 12 ») et **Réinitialiser** rend la liste entière. Le détail complet (méthode, étape, risques, budget,
+projets concernés ; seuls les signaux présents sur au moins un projet sont proposés — restreignent l’affichage sans rien modifier. Le compteur reste explicite (« 3 projets affichés
+sur 12 ») et **Réinitialiser**, montré dès qu’un filtre est posé, rend la liste entière. Le détail complet (méthode, étape, risques, budget,
 dépendances, activité — une ligne par projet, douze colonnes) est replié sous **Détails par projet** ; la recherche
 et les filtres s’y appliquent aussi.
 
@@ -33,14 +36,14 @@ assemblé et essayé sous Linux (vérification complète du 2026-11-26) ; Window
 
 ![Synthèse « Priorités par projet » du portefeuille](images/ui-d-05-portefeuille-priorites.webp)
 
-**Graphique d’avancement.** Entre la barre de recherche et la synthèse, des barres horizontales montrent la part
-terminée de chaque projet affiché (en pour cent) : la recherche et les filtres s’y appliquent comme à la synthèse. Un
+**Graphique d’avancement.** Entre la barre de recherche et la synthèse, dès qu’un projet affiché a commencé (part terminée
+au-dessus de 0 %), des barres horizontales montrent la part terminée de chaque projet affiché (en pour cent) : la recherche et les filtres s’y appliquent comme à la synthèse. Un
 projet dont l’avancement est sans objet, ou qui n’a encore aucun objet de travail, n’a pas de barre (jamais « 0 % ») et
 reste nommé dans **Voir les données du graphique**, avec la raison. Aucun montant n’y figure : les projets peuvent avoir
 des devises différentes. Un clic sur une barre ouvre le projet ; au clavier, le même lien est dans la synthèse. Chantier
 BAO-6 : intégré au produit assemblé (2026-11-19) et vérifié sous Linux (e2e `bao-6-graphiques.spec.ts`) ; Windows non vérifié.
 
-Viennent ensuite les **synthèses du portefeuille**, recalculées par le noyau sur les projets retenus par le filtre du
+Viennent ensuite, repliées sous leur titre, les **synthèses du portefeuille**, recalculées par le noyau sur les projets retenus par le filtre du
 portefeuille (actifs, ou actifs + clôturés et archivés si la case « Inclure les projets clôturés et archivés » est
 cochée — le périmètre est écrit au-dessus des totaux ; la recherche et les filtres d’affichage ne modifient pas ces
 valeurs). La règle de calcul de chaque synthèse est repliée sous « Comment est-ce calculé ? ». Dans la liste des
@@ -52,7 +55,7 @@ l’avancement de ce projet.
 
 ![Portefeuille](images/f02-portefeuille.webp)
 
-**Exporter ou imprimer les indicateurs.** Sur l’onglet **Indicateurs**, **Exporter…** (barre du portefeuille, à droite)
+**Exporter ou imprimer les indicateurs.** Sur la vue **Projets à surveiller**, **Exporter…** (barre du portefeuille, à droite)
 enregistre les indicateurs dans un fichier **PDF** (page A4 en largeur) ou **Excel (.xlsx)** (une feuille, valeurs écrites
 comme du texte). Le fichier reprend les **projets affichés** — la recherche et les filtres s’appliquent, comme à la
 synthèse — en deux tableaux (« Priorités par projet », « Détails par projet »), puis les synthèses du portefeuille, qui
@@ -63,11 +66,11 @@ valeurs sont recalculées au moment de l’export. Dans « Détails par projet �
 dernier point d’avancement avec les mots de l’écran (« ☀ Bon », « ⛅ À surveiller », « ⛈ En difficulté »), sans la date du
 point ; elle écrit « — » pour un projet sans point, au-delà des 2 000 premiers projets du fichier. La colonne
 « Dépassement du payé », après « Dépassement », reprend la marque de l’écran (« Dépassement à expliquer » ou « Dépassement du
-commandé ») et écrit « — » sans marque (Windows non vérifié). Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur l’onglet
-« Indicateurs », s’il y a au moins un projet affiché ; le fichier est enregistré hors du
+commandé ») et écrit « — » sans marque (Windows non vérifié). Le graphique d’avancement n’est pas dans le fichier. Le bouton n’apparaît que sur la vue
+« Projets à surveiller », s’il y a au moins un projet affiché ; le fichier est enregistré hors du
 dossier de l’espace.
 
-**Imprimer**, à côté, imprime l’onglet « Indicateurs » tel qu’il est affiché (recherche et filtres compris, graphique
+**Imprimer**, à côté, imprime la vue « Projets à surveiller » telle qu’elle est affichée (recherche et filtres compris, graphique
 d’avancement compris) par la fenêtre d’impression de votre système, sous le titre « Indicateurs du portefeuille » : le
 menu, la barre du portefeuille et les boutons ne sortent pas. Essayé sous Linux ; non vérifié sous Windows.
 
@@ -112,7 +115,7 @@ Son ouverture dans Visio ou LibreOffice Draw n’est pas encore vérifiée.
 
 ## Charge partagée
 
-Onglet **Charge partagée** : la charge de chaque ressource sur **tous les projets**, avec la **capacité** de chaque
+Vue **Charge partagée** (sous **Autres vues**) : la charge de chaque ressource sur **tous les projets**, avec la **capacité** de chaque
 personne : la seule, rangée sur sa fiche (liste des personnes), la même que dans la rubrique « Charge » de chaque projet (D-328). La saisir ou la modifier
 ici la change partout. Un même nom présent dans plusieurs projets est signalé (« homonymie possible ») : le détail permet de
 vérifier.
@@ -141,7 +144,7 @@ de la personne, réduite des jours non travaillés de la ressource ; elle est di
 
 ## Feuille de route
 
-Onglet **Feuille de route** : une ligne par projet que vous voyez, sur une même échelle de temps, en lecture seule. Elle
+Vue **Feuille de route** (sous **Autres vues**) : une ligne par projet que vous voyez, sur une même échelle de temps, en lecture seule. Elle
 ne change rien aux projets.
 
 - La **barre** va du plus petit début à la plus grande fin des éléments datés que vous lisez dans le projet (même règle
@@ -158,7 +161,7 @@ ne change rien aux projets.
 
 ## Priorités et score
 
-Onglet **Priorités** : une aide pour comparer les projets selon des critères communs à l’espace. **Le score est une
+Vue **Priorités** (sous **Autres vues**) : une aide pour comparer les projets selon des critères communs à l’espace. **Le score est une
 aide, jamais une décision** : l’écran le rappelle en permanence (« Aide à la décision : ce classement ne change rien aux
 projets. »). Le classement ne change ni le statut, ni l’étape, ni les dates d’un projet, ni la priorité de ses éléments ;
 un arbitrage se consigne comme une décision dans le projet, avec les outils habituels.
@@ -196,7 +199,7 @@ acceptée. Le score reste une aide, jamais une décision.
   un statut ; la recherche porte sur la référence, l’intitulé, le demandeur et la direction. Les statuts sont : Reçue, En
   qualification, Acceptée, Traitée sans projet, Refusée, Reportée, Devenue projet.
 - **Qualifier.** Un clic sur l’intitulé ouvre la fiche. Sa section **Qualification** note la demande de 1 à 5 sur les
-  mêmes critères de priorité que les projets (onglet **Priorités**, voir plus haut ; sans critère, la fiche renvoie à cet
+  mêmes critères de priorité que les projets (vue **Priorités**, voir plus haut ; sans critère, la fiche renvoie à cet
   onglet). Le **Score** s’affiche en pour cent, ou « Incomplet (n/m) » tant qu’une note manque, ou « Sans critère » ; la
   fiche le rappelle : une aide à la décision, jamais une décision. **Modifier** reprend la saisie tant que la demande
   n’est pas décidée.
@@ -210,7 +213,7 @@ acceptée. Le score reste une aide, jamais une décision.
 
 ## Programmes
 
-L’onglet **Programmes** du Portefeuille regroupe les projets qui servent un même objectif et en donne les totaux.
+La vue **Programmes** du Portefeuille (sous **Autres vues**) regroupe les projets qui servent un même objectif et en donne les totaux.
 
 - **Totaliser par** « programme » ou « direction » : un tableau donne, pour chaque groupe, le nombre de **Projets**,
   l’**Avancement**, les éléments **En retard**, **Bloqués**, les **Décisions en attente** et les **Dépendances en conflit**,
@@ -223,7 +226,7 @@ L’onglet **Programmes** du Portefeuille regroupe les projets qui servent un m�
 
 ## Arbitrages
 
-L’onglet **Arbitrages** du Portefeuille garde les décisions de comité qui touchent plusieurs projets, avec les priorités
+La vue **Arbitrages** du Portefeuille (sous **Autres vues**) garde les décisions de comité qui touchent plusieurs projets, avec les priorités
 du jour. **Un arbitrage enregistré ne se modifie ni ne se supprime** : une décision qui change s’enregistre comme un
 nouvel arbitrage.
 
@@ -232,7 +235,7 @@ nouvel arbitrage.
   projet et on écrit son effet : prioritaire, reporté, arrêté…). Les priorités du jour (critères, notes, scores et rangs des
   projets actifs) sont gardées avec l’arbitrage. **Enregistrer l’arbitrage** le valide ; la fenêtre rappelle qu’il ne se
   modifie plus.
-- **Depuis la simulation de charge** (onglet **Charge partagée**), le bouton **Enregistrer comme arbitrage** ouvre la même
+- **Depuis la simulation de charge** (vue **Charge partagée**), le bouton **Enregistrer comme arbitrage** ouvre la même
   fenêtre avec la case **Joindre la simulation de charge**.
 - **Lire.** Chaque arbitrage est une fiche (référence, intitulé, date de la décision, décision, motifs, projets et effet
   sur chacun ; un clic sur le nom d’un projet ouvre son historique). **Voir les données d’entrée** montre les priorités telles

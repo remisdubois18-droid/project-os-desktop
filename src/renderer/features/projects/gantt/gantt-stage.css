@@ -33,3 +33,19 @@
 html .view.gantt .kanban-filter { margin-bottom: 6px; }
 html .kanban-filter-row > .gantt-plan-bar { row-gap: 2px; }
 html .view.gantt .gantt-stage > .pos-gantt { margin-top: 0; }
+/* D-440 : liste « Échelle » à la hauteur d'un bouton (sous la bascule « Frise | Gantt », ou au bout des outils hors de la bascule). */
+html .view.gantt .gantt-scale-choice,
+html .gantt-switch-slot .gantt-scale-choice {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+}
+html .gantt-switch-slot .gantt-scale-choice > select,
+html .view.gantt .gantt-scale-choice > select {
+  width: auto;
+  min-height: 0;
+  height: 28px;
+  padding-top: 1px;
+  padding-bottom: 1px;
+  font-size: 13px;
+}

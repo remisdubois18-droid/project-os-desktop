@@ -513,15 +513,21 @@ export function DashboardCard({
   tone,
   children,
   testId,
+  empty = false,
 }: {
   title: string;
   count?: number | undefined;
   tone?: 'danger' | 'warning' | undefined;
   children: ReactNode;
   testId: string;
+  /**
+   * Audit de simplicité (17/12/2026, S3, « rien de vide ») : encart sans rien à montrer, masqué à l'écran. Il reste dans la
+   * page (`hidden`), à sa place : l'export du tableau de bord reprend toujours les mêmes encarts, dans le même ordre (BAO-16).
+   */
+  empty?: boolean;
 }) {
   return (
-    <section className={`card cockpit-card ${tone ? `cockpit-${tone}` : ''}`} aria-labelledby={`${testId}-title`} data-cockpit={testId}>
+    <section className={`card cockpit-card ${tone ? `cockpit-${tone}` : ''}`} aria-labelledby={`${testId}-title`} data-cockpit={testId} hidden={empty || undefined}>
       <h2 id={`${testId}-title`}>
         {title}
         {count !== undefined && <span className="cockpit-count">{count}</span>}
