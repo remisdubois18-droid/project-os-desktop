@@ -94,7 +94,8 @@ describe('CAL-c : écran « Mes jours de travail »', () => {
     expect(out).toContain('Jour non travaillé du 10 mars 2031 au 12 mars 2031 (matin) — retiré');
     expect(out).toContain('Rétablir');
     expect(out).not.toContain('1er avril 2031');
-    expect(html(props(view(state({ self: { accountId: null, name: 'Rémi', team: false, admin: true } }))))).toContain('Aucun jour retiré.');
+    // Rien de vide affiché (S4, D-450) : sans jour retiré, pas de liste des jours retirés.
+    expect(html(props(view(state({ self: { accountId: null, name: 'Rémi', team: false, admin: true } }))))).not.toContain('workdays-withdrawn');
   });
   it('une phrase de refus et un enregistrement réussi se disent', () => {
     const v = view(state({ self: { accountId: null, name: 'Rémi', team: false, admin: true } }));
