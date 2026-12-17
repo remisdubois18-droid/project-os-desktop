@@ -8,6 +8,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Disque plein ou en lecture seule : au lieu d'« Erreur interne inattendue », Project OS dit que rien n'a été enregistré,
+  pourquoi, et quoi faire avant de réessayer.
 - Feuille de route du portefeuille : les mois ne sont plus coupés (« juin 202 ») ; sur une longue période ils s'abrègent
   (« juin 27 », puis « juin », janvier portant l'année) et leur nom entier s'affiche au survol. Le nom entier d'un projet
   du menu de gauche s'affiche aussi au survol quand il est trop long.
