@@ -138,6 +138,8 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();
   };
+  // C5 (D-392) : dans « Budget », le bouton principal crée une ligne budgétaire ; les actions se créent depuis le tableau de bord.
+  await ongletProjet(page, 'Tableau de bord');
   await createAction('Analyse des besoins', W.mon, W.tue, '4');
   await createAction('Recette', null, W.fri, '3');
   await ongletProjet(page, 'Charge', { exact: true });
