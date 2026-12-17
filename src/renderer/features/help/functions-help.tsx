@@ -41,7 +41,7 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'documents-projet',
     title: 'Voir un document ou une présentation',
     entry: 'shell:projects',
-    text: 'Ouvrez le projet depuis « {rubrique} » : ses documents sont dans la rubrique « Documents » de son menu, famille « Produire », présente quand la méthode du projet prévoit des documents. Une présentation jointe à une réunion s’affiche dans la console de la réunion.',
+    text: 'Ouvrez le projet depuis « {rubrique} » : ses documents sont dans la rubrique « Documents » de l’espace « Documents » de son menu, présente quand la méthode du projet prévoit des documents. Une présentation jointe à une réunion s’affiche dans la console de la réunion.',
   },
   {
     id: 'compte-rendu',
