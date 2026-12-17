@@ -289,6 +289,9 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   expect(await page.locator('img[src="x"]').count(), 'aucun élément créé par le libellé').toBe(0);
   // Survol de la barre du projet hostile : info-bulle visible, nom en clair (échappé), aucun élément créé.
   const progressFill = await token(page, '--chart-progress');
+  // Le clic sur « Voir les données » peut avoir fait défiler le graphique hors de la fenêtre : Playwright change l'alignement du
+  // défilement à chaque nouvel essai de clic, et l'entrée de page (D-374, 0,18 s) en provoque. On le ramène avant de mesurer la barre.
+  await progress.locator('.chart-canvas').scrollIntoViewIfNeeded();
   const hostileBar = (await progress.locator(`.chart-canvas svg path[fill="${progressFill}"]`).first().boundingBox())!;
   await page.mouse.move(hostileBar.x + hostileBar.width / 2, hostileBar.y + hostileBar.height / 2);
   const progressTip = progress.locator('.chart-tooltip');

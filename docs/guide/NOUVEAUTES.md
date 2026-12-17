@@ -8,6 +8,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Le panneau « Rappels » s'ouvre de nouveau sur toute sa largeur, au lieu d'une colonne étroite où le texte et « Fermer »
+  sortaient de l'écran.
+- Kanban : replier une colonne ne rétrécit plus les autres.
+- Au clavier, après « Prolonger » un prêt de projet, vous arrivez toujours sur le message du résultat.
 - Le code source des logiciels libres livrés avec Project OS (Java, LibreOffice, FFmpeg, dictionnaires) est publié en
   ligne ; l'avis « LOGICIELS-LIBRES.txt » de l'installation donne son adresse.
 - Les pastilles d'état (« Bloquée », « En échec »…) restent lisibles en clair comme en sombre : la couleur de la méthode
