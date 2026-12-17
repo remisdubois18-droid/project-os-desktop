@@ -33,15 +33,12 @@ async function populate() {
   return { app, sorties };
 }
 
-type Doc = Record<string, unknown> & { events: { action: string }[]; exportedAt: string; tables: { name: string }[] };
+type Doc = Record<string, unknown> & { events: { action: string }[]; exportedAt: string };
 
-/**
- * Document comparable : sans date d'export ni lignes de journal des exports (l'export précédent en ajoute une), ni la chaîne
- * d'empreintes du Journal (D-397), qui a un maillon de plus pour cette ligne.
- */
+/** Document comparable : sans date d'export ni lignes de journal des exports (l'export précédent en ajoute une). */
 const comparable = (doc: Doc) => {
   const { exportedAt: _e, ...rest } = doc;
-  return { ...rest, events: doc.events.filter((e) => e.action !== 'data.exported'), tables: doc.tables.filter((t) => t.name !== 'event_chain') };
+  return { ...rest, events: doc.events.filter((e) => e.action !== 'data.exported') };
 };
 
 describe('export au choix (SAV-1, REV-DE-2)', () => {
