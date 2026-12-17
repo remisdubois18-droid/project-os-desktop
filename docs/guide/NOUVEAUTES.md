@@ -16,6 +16,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   rubrique affichée (« + Risque » dans RAID…) et « Autre… » range les types par famille ; l'élément que vous venez de
   créer est montré et surligné ; les cartes du Kanban sont plus compactes ; à la création d'un espace, la règle des
   8 caractères est écrite d'avance et chaque erreur s'affiche sous son champ, avec « Afficher le mot de passe ».
+- Méthode simple 1.12.0 et Méthode par phases 1.10.0 : le budget est suivi d’office. Rubrique « Budget » (lignes avec
+  montants prévu, commandé et payé), encart au tableau de bord et colonne Budget du portefeuille ; dans la Méthode par
+  phases, une commande ou une facture se relie à une ligne et y est comptée. Aucun seuil d’alerte n’est imposé.
 - Plus d'informations dès le premier coup d'œil sur un portable : l'en-tête du projet est plus compact (les étapes sont
   sur la ligne de la méthode), chaque vue n'a plus qu'une ligne d'outils (« Filtrer », recherche, « Exporter… »), et les
   longues explications (planning, création de l'espace, fiche, sauvegarde) se déplient à la demande.
