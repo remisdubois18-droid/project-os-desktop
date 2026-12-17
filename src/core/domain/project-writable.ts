@@ -18,3 +18,16 @@ export function projectWritable(project: WritableInput): boolean {
 export function readOnlyNote(project: Pick<Project, 'status'> & { handedBack?: Project['handedBack'] | undefined }): string | null {
   return project.handedBack === undefined ? null : handedBackBannerText({ counterpartName: project.handedBack.to ?? 'une autre personne', handedBackAt: project.handedBack.at });
 }
+
+/**
+ * Phrase de la fiche d'un élément ouverte en consultation (audit du 2026-12-16, FUN-N28) : pourquoi rien ne s'y modifie et comment
+ * reprendre la main ; `null` pour un projet modifiable.
+ */
+export function projectReadOnlyReason(project: WritableInput): string | null {
+  if (projectWritable(project)) return null;
+  const handed = readOnlyNote(project);
+  if (handed) return handed;
+  if (project.status === 'closed') return 'Ce projet est clôturé : il est consultable mais plus modifiable. Pour le modifier, rouvrez-le depuis sa « Fiche projet » (« Rouvrir le projet… »).';
+  if (project.status === 'archived') return 'Ce projet est archivé : il est consultable mais plus modifiable. Sortez-le des archives puis rouvrez-le depuis sa « Fiche projet » pour le modifier.';
+  return 'Ce projet est en lecture : il est consultable mais plus modifiable.';
+}

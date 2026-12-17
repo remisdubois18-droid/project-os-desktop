@@ -14,7 +14,7 @@ import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { SqliteDb } from '../../src/backend/db/sqlite';
-import { KEY_FILE, PENDING_KEY_FILE, readKeyFile, STATION_KEYS_FILE, StationKeyStore, type KeyCipher } from '../../src/backend/workspace/keys';
+import { KEY_COPY_FILE, KEY_FILE, PENDING_KEY_FILE, readKeyFile, STATION_KEYS_FILE, StationKeyStore, type KeyCipher } from '../../src/backend/workspace/keys';
 import { DB_FILE, MANIFEST_FILE } from '../../src/backend/workspace/layout';
 import { removeTreeSync } from '../../src/backend/util/files';
 
@@ -223,7 +223,9 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
     const db = new SqliteDb(join(dir, DB_FILE), { key });
     db.rekey(null);
     db.close();
+    // Espace antérieur au chiffrement : ni fichier de clé, ni copie de secours.
     rmSync(join(dir, KEY_FILE));
+    rmSync(join(dir, KEY_COPY_FILE));
     expect(readFileSync(join(dir, DB_FILE)).subarray(0, 15).toString()).toBe('SQLite format 3');
     // Conversion précédente interrompue (revue B1) : copie de travail abandonnée, et un processus arrêté en pleine écriture
     // laisse un journal de reprise. La conversion travaille sur une copie : la base d'origine reste lisible jusqu'au bout.
@@ -269,6 +271,7 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
     p1.dispose();
     // État laissé par un arrêt entre le renommage de la base chiffrée et celui de son fichier de clé.
     renameSync(join(dir, KEY_FILE), join(dir, PENDING_KEY_FILE));
+    rmSync(join(dir, KEY_COPY_FILE)); // la copie de secours n'est écrite qu'une fois la conversion finie
     const p2 = makeApp(r, 'p2');
     await expect(p2.call('workspace.open', { directory: dir })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED' });
     expect(existsSync(join(dir, KEY_FILE))).toBe(false);
