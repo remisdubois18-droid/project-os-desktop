@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 test('liste à cocher d’une action : créée, cochée, conservée après relance ; absente d’une décision', async () => {
   const s = sandbox();
@@ -14,7 +15,7 @@ test('liste à cocher d’une action : créée, cochée, conservée après relan
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet à cases');

@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function titles(page: Page, projectName: string): Promise<string[]> {
   return page.evaluate(async (name) => {
@@ -35,7 +35,7 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
 
   // Méthode sans éléments de départ : assistant inchangé, deux étapes.
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await expect(page.getByTestId('wizard-step')).toHaveText('Étape 1 sur 2');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
@@ -64,7 +64,7 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
 
   // Création d'un projet : étape 3 « Éléments de départ ».
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Scrum maison/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await expect(page.getByTestId('wizard-step')).toHaveText('Étape 2 sur 3');
@@ -96,7 +96,7 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
 
   // Étape passée : le projet existe, sans aucun élément.
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Scrum maison/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet sans départ');

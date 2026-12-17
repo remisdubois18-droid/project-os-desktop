@@ -12,7 +12,7 @@ import { IPC_INVOKE_CHANNEL } from '../../src/core/contracts/bridge';
 import { buildGuidedDraft, emptyAnswers, type GuidedAnswers } from '../../src/core/studio/guided';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -165,7 +165,7 @@ test('essai : deux cartes, un passage, un refus expliqué, les compteurs ; aucun
   await expect(page.getByRole('heading', { name: /Essai travaux v1\.0\.0/ })).toBeVisible();
   // La version publiée est proposée à « Nouveau projet ».
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await expect(page.getByRole('radio', { name: /Essai travaux/ })).toBeVisible();
   await app.close();
 });

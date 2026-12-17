@@ -17,6 +17,7 @@ import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -65,7 +66,7 @@ test('budget : « Exporter… » en Excel (cellules typées, risques) et en PDF 
   (definition.modules!.finance as FinanceConfig).budget!.types[0]!.dateField = 'date_commande';
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition });
   await api(page, 'methods.publish', { key: draft.key, version: draft.version });
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode export du budget/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
