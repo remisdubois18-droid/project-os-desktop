@@ -9,6 +9,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { frenchHolidays } from '../../src/core/domain/public-holidays';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 /** Clés des fériés de métropole (le serveur refuse de retirer un férié d'Alsace-Moselle quand la case n'est pas cochée). */
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
@@ -56,7 +57,7 @@ test('communications : retards réels, relance d’un responsable, copie texte /
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet en retard');

@@ -15,7 +15,7 @@ import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import { isWorkday } from '../../src/core/domain/workdays';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -59,7 +59,7 @@ test('dépendance fin → début : même retard au Gantt et aux onglets « Dépe
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Bascule');

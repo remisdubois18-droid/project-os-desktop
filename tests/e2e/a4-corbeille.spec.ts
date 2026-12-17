@@ -9,6 +9,7 @@ import { addDays } from '../../src/core/domain/dates';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -36,7 +37,7 @@ test('supprimer, retrouver dans « Éléments supprimés », restaurer, relancer
   const s = sandbox();
   let { app, page } = await launch(s);
   await createSpace(page, join(s.workspaces, 'Corbeille'), 'Corbeille');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Méthode simple');

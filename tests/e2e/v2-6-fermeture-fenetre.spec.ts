@@ -7,6 +7,7 @@
 import { expect, test, type ElectronApplication } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, reglerRappels } from './app';
+import { nouveauProjet } from './helpers/espaces';
 
 const closeMainWindow = (app: ElectronApplication) => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
 
@@ -25,7 +26,7 @@ test('fermer la fenêtre avec un assistant modifié pose la question ; rien n’
   const wizard = page.getByRole('dialog', { name: /Nouveau projet/ });
   const ask = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
 
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await wizard.getByRole('button', { name: 'Continuer' }).click();
   await wizard.getByLabel('Nom du projet').fill('Projet fermeture');
 

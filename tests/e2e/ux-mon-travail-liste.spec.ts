@@ -15,7 +15,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -113,7 +113,7 @@ test('UI-09 — « Voir les N éléments » : dialogue complet, recherche, filtr
   await app.close();
 });
 
-test('UI-09 — encart vide sans bouton ; « Décisions à prendre » : même dialogue, vide vs aucun résultat', async () => {
+test('UI-09 — encart vide masqué (S1) ; « Décisions à prendre » : même dialogue, vide vs aucun résultat', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await freshWorkspace(page, 'Décisions', join(s.workspaces, 'Decisions'));
@@ -122,12 +122,10 @@ test('UI-09 — encart vide sans bouton ; « Décisions à prendre » : même di
   const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Projet décisions', methodKey: 'builtin.simple' });
   for (let i = 1; i <= 14; i++) await api(page, 'items.create', { projectId: projet.id, typeKey: 'decision', title: `Arbitrage ${i}` });
 
-  const overdue = page.locator('[data-cockpit="my-work-overdue"]');
-  await expect(overdue.getByText('Aucun élément en retard.')).toBeVisible();
-  await expect(overdue.getByRole('button', { name: /Voir les/ })).toHaveCount(0);
-
   const decisions = page.locator('[data-cockpit="my-work-decisions"]');
   await expect(decisions.locator('li[data-item-ref]')).toHaveCount(12);
+  // S1 (D-431) : l'encart sans élément ne s'affiche plus du tout.
+  await expect(page.locator('[data-cockpit="my-work-overdue"]')).toHaveCount(0);
   await decisions.getByRole('button', { name: 'Voir les 14 éléments' }).click();
   const dialog = page.getByRole('dialog', { name: 'Décisions à prendre' });
   await expect(dialog).toBeVisible();
@@ -174,7 +172,7 @@ test('UI-16 — captures du guide : panneau compact, six familles, liste complè
 
   // Méthode d'exemple documentaire : les trois familles du menu du projet sont présentes (D-348).
   await api(page, 'methods.importDefinition', { definition: documentsSimpleMethod() });
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   const wizard = page.getByRole('dialog', { name: /Nouveau projet/ });
   await wizard.getByRole('radio', { name: /exemple documentaire/ }).check();
   await wizard.getByRole('button', { name: 'Continuer' }).click();

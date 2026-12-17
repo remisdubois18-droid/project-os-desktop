@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { partie, rubrique } from './helpers/espaces';
+import { partie, rubrique, nouveauProjet } from './helpers/espaces';
 
 async function screens(page: Page): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
@@ -49,7 +49,7 @@ test('charte appliquée et icônes du menu : règles des icônes, captures des �
   await page.getByLabel('Nom affiché dans l’historique').fill('Personne de démonstration');
   await page.getByRole('dialog').getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Personne de démonstration').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: /Méthode simple/ }).check();
   await dialog.getByRole('button', { name: 'Continuer' }).click();
