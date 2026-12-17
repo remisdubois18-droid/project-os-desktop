@@ -72,7 +72,8 @@ export function spaceFingerprint(db: Db, except: readonly string[] = []): string
   const h = createHash('sha256');
   const tables = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").map((t) => t.name);
   for (const t of tables) {
-    if (except.includes(t)) continue;
+    // La chaîne du Journal (D-397) suit `events` : un événement écrit en plus y ajoute son maillon.
+    if (except.includes(t) || (t === 'event_chain' && except.includes('events'))) continue;
     h.update(`#${t}\n`);
     for (const row of db.all(`SELECT * FROM "${t}" ORDER BY rowid`)) h.update(JSON.stringify(row) + '\n');
   }
