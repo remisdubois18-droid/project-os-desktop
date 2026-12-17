@@ -28,7 +28,7 @@ function meilleureDuree(f: () => unknown): number {
 }
 
 /** Suites qui faisaient croître la durée comme le carré de la taille (mesures de l'audit et de F5). */
-const MOTIFS = ['A', 'a.', 'Ab', 'a-', 'Martin-', '0', '1.', '+3', '000 ', '000,', 'personne : 1 ', 'Mme. ', 'Jean ', 'Aa-Bb '];
+const MOTIFS = ['a@b.fr_', 'A', 'a.', 'Ab', 'a-', 'Martin-', '0', '1.', '+3', '000 ', '000,', 'personne : 1 ', 'Mme. ', 'Jean ', 'Aa-Bb '];
 
 describe('SEC-N19 — durée du masquage avant envoi à une IA', () => {
   for (const motif of MOTIFS) {
@@ -50,6 +50,8 @@ describe('SEC-N19 — durée du masquage avant envoi à une IA', () => {
     const m = maskText('Écrire à jean.martin@mairie.example : 1 200 000 € pour 48 500, MARTIN valide.', LISTE);
     expect(m.text).toBe('Écrire à Courriel 1 : Montant A pour Montant B, Personne 1 valide.');
     expect(maskText('Réf. 12345678 €', LISTE).text).toBe('Réf. Montant A');
+    // Courriels collés (relecture F5) : le second est masqué comme avant.
+    for (const collés of ['a@b.fr_marie@x.fr', 'a@b.fr+jean@x.fr', 'a@b.fr..c@d.fr', 'a@b.fr%c@d.fr']) expect(maskText(collés, LISTE).text).toBe('Courriel 1Courriel 2');
   });
 });
 
