@@ -319,7 +319,9 @@ describe('BAO-4 : Journal et tables propres au poste', () => {
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ entity_kind: 'timesheet', action: 'timesheets.entries_set', project_id: alpha, changes: '[]' });
     expect(JSON.parse(events[0]!.data)).toEqual({ summary: 'Temps passés de Claire saisis' });
-    const text = JSON.stringify(events[0]);
+    // Heure d'inscription écartée : « 10:30:33.751Z » contient « 3.75 » (rouge selon l'heure du passage, PR 98).
+    const { at: _at, ...withoutTime } = events[0] as Record<string, unknown>;
+    const text = JSON.stringify(withoutTime);
     for (const secret of ['7.25', '7,25', '3.75', '1.25', MON, TUE, WED, a.id, 'Migration secrète']) expect(text, secret).not.toContain(secret);
     // Rien de changé : aucune ligne de plus.
     await setFor(claire, [{ itemId: a.id, day: MON, quantity: 7.25 }]);
