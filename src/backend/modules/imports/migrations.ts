@@ -89,4 +89,13 @@ export const importsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    // D-424 (DATA-N08) : liens entre tâches recréés par l'import d'un planning. Bilan (créés, déjà présents, écartés, détail) et identifiants
+    // des liens créés, pour le compte rendu du lot et pour « Annuler le lot » ; `NULL` pour un lot sans liens demandés.
+    id: 'imports.0004_liens',
+    description: 'Import : bilan des liens entre tâches recréés par le lot et identifiants des liens créés',
+    up(db) {
+      db.exec(`ALTER TABLE import_batches ADD COLUMN links TEXT;`);
+    },
+  },
 ];

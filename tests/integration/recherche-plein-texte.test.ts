@@ -224,7 +224,7 @@ describe('pièces jointes des cartes et des réunions (D-322)', () => {
     const service = app.requireSession().service<SearchService>('search', (s) => new SearchService(s));
     // Nom du fichier : trouvé dès la première recherche ; le texte est lu ensuite, en tâche de fond.
     const parNom = (await run(app, 'reception')).hits.filter((h) => h.kind === 'file');
-    expect(parNom).toMatchObject([{ kind: 'file', itemId: carte.id, title: 'pv-reception.pdf', typeLabel: 'sur la carte « Réception des travaux »', parent: 'card' }]);
+    expect(parNom).toMatchObject([{ kind: 'file', itemId: carte.id, title: 'pv-reception.pdf', typeLabel: 'sur l’élément « Réception des travaux »', parent: 'card' }]);
     await service.filesSettled();
     const facade = (await run(app, 'façade fissure')).hits;
     expect(facade).toMatchObject([{ kind: 'file', itemId: carte.id, parent: 'card', snippetField: 'content' }]);

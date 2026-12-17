@@ -72,10 +72,8 @@ test('portefeuille : « Dépassement du commandé » (facultative) et « Dépass
   await shot(page, 'bao8-portefeuille-marque', { hideNotifications: true });
 
   // Le filtre « Dépassement de budget » ne lit que le dépassement du prévu : aucun des deux projets.
-  await page.locator('[data-filter="budgetOverrun"]').check();
-  await expect(page.locator('tr[data-project="Alpha"]')).toHaveCount(0);
-  await expect(page.locator('tr[data-project="Bêta"]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Réinitialiser' }).click();
+  // Audit de simplicité (S4, D-447) : un filtre sans projet n'est pas proposé.
+  await expect(page.locator('[data-filter="budgetOverrun"]')).toHaveCount(0);
   await expect(flags('Bêta')).toHaveText(['Dépassement à expliquer']);
 
   // La cellule ouvre le budget du projet ; « Marquer vu » sur la cause facultative d'Alpha.

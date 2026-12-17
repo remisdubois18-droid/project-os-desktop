@@ -15,7 +15,7 @@ const C = '00000000-0000-7000-8000-000000000002';
 const F = '00000000-0000-7000-8000-000000000003';
 const hit = (parent: 'card' | 'meeting'): SearchHit => ({
   kind: 'file', id: F, projectId: P, itemId: C, projectName: 'Chantier', title: 'pv-reception.pdf', ref: 'A-1',
-  typeLabel: parent === 'card' ? 'sur la carte « Réception »' : 'sur la réunion « Comité »', state: null,
+  typeLabel: parent === 'card' ? 'sur l’élément « Réception »' : 'sur la réunion « Comité »', state: null,
   snippet: 'Réserve : fissure sur la façade nord.', snippetField: 'content', parent,
 });
 
@@ -25,7 +25,7 @@ describe('D-322 — pièces jointes dans la recherche', () => {
     const html = renderToStaticMarkup(createElement(SearchResults, { hits: [hit('card')], listId: 'l', activeIndex: 0, labelledBy: 'h', onActive() {}, onOpen() {}, onKeyDown() {} }));
     expect(html).toContain('Pièces jointes');
     expect(html).toContain('pv-reception.pdf');
-    expect(html).toContain('sur la carte « Réception » · Chantier');
+    expect(html).toContain('sur l’élément « Réception » · Chantier');
     expect(html).toContain('fissure sur la façade nord');
   });
   it('ouverture : la fiche de la carte, ou la réunion dans l’onglet Réunions', () => {

@@ -124,7 +124,7 @@ export const RECONCILIATION_UNREAD = 'Votre compte ne lit pas le budget de ce pr
 export const RECONCILIATION_FREEZE_NOTE =
   'Figé, le rapprochement entre dans le dossier et dans l’historique du projet, avec sa date et son auteur. À l’écran, ses montants ne sont montrés que sur un poste en mode individuel qui lit le budget ; le PDF ne les porte pas.';
 export const RECONCILIATION_TEAM =
-  'Le rapprochement avec le budget n’est offert que sur un poste en mode individuel : en équipe, ses montants ne sont pas encore réservés aux comptes qui lisent tout le budget.';
+  'Le rapprochement avec le budget n’est pas offert dans cet espace.';
 export const RECONCILIATION_FROZEN_SAVE = 'Rapprochement figé dans le dossier : enregistrez le dossier pour le garder.';
 export const RECONCILIATION_REMOVED_SAVE = 'Rapprochement figé retiré : enregistrez le dossier pour confirmer (l’historique du projet garde l’enregistrement qui l’avait figé).';
 export const RECONCILIATION_NO_NAME = 'Votre nom n’est pas connu sur ce poste : le rapprochement ne peut pas être figé sans auteur.';

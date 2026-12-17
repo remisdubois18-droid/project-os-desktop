@@ -35,7 +35,7 @@ describe('DescriptionField', () => {
     const props = { 'aria-describedby': 'h', 'aria-labelledby': 'l', 'aria-invalid': true, value: 'abc' };
     const waiting = field(props);
     expect(waiting).toMatch(/<div[^>]*id="item-f-desc"/);
-    expect(waiting).toContain('Modifier le texte avec ses marques');
+    expect(waiting).toContain('Modifier avec les signes de mise en forme');
     // Une fois le morceau de l'éditeur lu, le même champ rend l'éditeur : barre, aide, `id`, `aria-*` transmis par le champ.
     await import('../../src/renderer/components/rich-editor/RichEditorCore');
     await new Promise((r) => setTimeout(r, 0));
@@ -45,7 +45,7 @@ describe('DescriptionField', () => {
     expect(html).toContain('aria-labelledby="l"');
     expect(html).toContain('aria-invalid="true"');
     expect(html).toContain('role="toolbar"');
-    for (const n of ['Gras', 'Italique', 'Souligné', 'Titre', 'Liste à puces', 'Liste numérotée', 'Lien', 'Modifier le texte avec ses marques']) expect(html).toContain(n);
+    for (const n of ['Gras', 'Italique', 'Souligné', 'Titre', 'Liste à puces', 'Liste numérotée', 'Lien', 'Modifier avec les signes de mise en forme']) expect(html).toContain(n);
     expect(html).toMatch(/aria-pressed="false"/);
     expect(html).toContain('Ctrl+B gras, Ctrl+I italique, Ctrl+U souligné, Ctrl+K lien');
     expect(html).not.toContain('<textarea');
