@@ -233,7 +233,7 @@ describe('relance 2', () => {
     expect(targetOf('projectForm.sections[0].fields').tab).toBe('projectFields');
     const expected: Record<string, string> = {
       format: 'general', formatVersion: 'general', key: 'general', version: 'general', name: 'general', description: 'general',
-      projectFields: 'projectFields', projectForm: 'projectFields', objectTypes: 'types', workflows: 'workflows',
+      projectFields: 'projectFields', projectForm: 'projectFields', projectRules: 'projectFields', objectTypes: 'types', workflows: 'workflows',
       phases: 'phases', projectRoles: 'phases', closure: 'phases', views: 'views', dashboard: 'dashboard', modules: 'modules',
     };
     const keys = Object.keys(MethodDefinitionSchema.shape);

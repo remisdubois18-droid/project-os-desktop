@@ -55,7 +55,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await shot(page, 'u1-r11-tableau-de-bord-vide');
   await start.getByRole('button', { name: 'compléter la fiche du projet' }).click();
   await expect(rubriqueProjet(page, 'Fiche projet')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText(/Méthode : Méthode simple, version 1\.10\.0/)).toBeVisible();
+  await expect(page.getByText(/Méthode : Méthode simple, version 1\.11\.0/)).toBeVisible();
   await expect(page.getByText('Méthode Méthode')).toHaveCount(0);
   await ongletProjet(page, 'Tableau de bord');
   await start.getByRole('button', { name: /ajouter un élément « Action »/ }).click();
@@ -152,7 +152,8 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expect(markHeld).toBeHidden();
   await r1.getByRole('button', { name: 'Fiche et statut' }).click();
   await expect(dialog.getByTestId('held-participants')).toContainText('Alex Durand');
-  await expect(dialog.getByLabel('Participants', { exact: true })).toHaveValue('');
+  // D-386 (FUN-N21) : plus de champ libre « Participants » sur la réunion ; la liste de la tenue est la seule source.
+  await expect(dialog.getByLabel('Participants', { exact: true })).toHaveCount(0);
   await shot(page, 'u1-r3-fiche-participants', { hideNotifications: true });
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 

@@ -30,7 +30,10 @@ const { ChangesTab, UNSET_NOTE } = await import('../../src/renderer/features/cha
 const { ChangesStudioInsert, changesBlockOf } = await import('../../src/renderer/features/changes/StudioInsert');
 
 const BLOCK = { types: [{ typeKey: 'changement', delayField: 'impact_delai', costField: 'impact_cout' }] };
-const withBlock = (block?: unknown): MethodDefinition => (block ? { ...phasesMethod, modules: { changes: block } } : phasesMethod);
+// D-386 (FUN-N19) : la Méthode par phases 1.9.0 porte le bloc ; la base d'essai le retire pour partir d'un « bloc absent ».
+const { changes: _changes, ...modulesWithoutChanges } = phasesMethod.modules ?? {};
+const phasesSansBloc: MethodDefinition = { ...phasesMethod, modules: modulesWithoutChanges };
+const withBlock = (block?: unknown): MethodDefinition => (block ? { ...phasesMethod, modules: { changes: block } } : phasesSansBloc);
 const it_ = (id: string, typeKey: string, state: string, fields: Record<string, unknown> = {}) => ({ id, ref: id.toUpperCase(), title: `T ${id}`, typeKey, state, fields }) as unknown as Item;
 const ITEMS = [
   it_('c1', 'changement', 'approuvee', { impact_delai: 5, impact_cout: 1000 }),
@@ -104,7 +107,7 @@ describe('emplacement du Studio', () => {
   it('rendu : rien sans type de trait change ; bouton d’ouverture sinon', () => {
     const noChange: MethodDefinition = { ...phasesMethod, objectTypes: phasesMethod.objectTypes.filter((t) => !t.traits.includes('change')) };
     expect(renderToStaticMarkup(createElement(ChangesStudioInsert, { draft: noChange, apply: () => undefined }))).toBe('');
-    const html = renderToStaticMarkup(createElement(ChangesStudioInsert, { draft: phasesMethod, apply: () => undefined }));
+    const html = renderToStaticMarkup(createElement(ChangesStudioInsert, { draft: phasesSansBloc, apply: () => undefined }));
     expect(html).toContain('Impacts des demandes de changement…');
     expect(html).toContain('non réglés');
   });

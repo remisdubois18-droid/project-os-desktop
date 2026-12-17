@@ -31,6 +31,9 @@ const FROZEN: Record<string, string> = {
   // D-362 (mots de la navigation en cinq parties) : la 1.9.0 de « simple » et la 1.7.0 de « par phases » deviennent figées.
   'builtin.simple@1.9.0': '2f97e3c9143a3d531ee6433c6949657e8a14f089a78fee4eb2311f2046e434b1',
   'builtin.phases@1.7.0': '338f8856568d2951702d618729e897b4849664fc1dea045bd72d810c94b6bcdd',
+  // Audit du 2026-12-16, chantier F3 (FUN-N19, FUN-N21, FUN-N27) : la 1.10.0 de « simple » et la 1.8.0 de « par phases » deviennent figées.
+  'builtin.simple@1.10.0': 'de9a33fa1f3cea8c36ac0c71c248893e31fe0eb3d3419ed7b0553c5fea192cca',
+  'builtin.phases@1.8.0': '81fce3c6b26525c723874e5e563d4b81dd6326abbfe64798f7fb401337b15fcb',
   'builtin.blank@1.0.0': '266b9e025006d32fc30ba5a03b56c9ad7171a74f204f85269c6166da0b309023',
   // TL1 : la 1.0.0 du Tableau libre est figée (la 1.2.0 est la version courante).
   'builtin.board@1.0.0': '3b356150ba189c5c5cc2ac3b921a2028f3359006377a2fc25ff26c79c2ea6d20',
@@ -38,9 +41,9 @@ const FROZEN: Record<string, string> = {
 
 /** Versions courantes (empreinte mise à jour uniquement en même temps que le numéro de version). */
 const CURRENT: Record<string, string> = {
-  // D-362 : textes alignés sur la navigation en cinq parties (« rubrique », familles du menu du projet), sans autre changement.
-  'builtin.simple@1.10.0': 'de9a33fa1f3cea8c36ac0c71c248893e31fe0eb3d3419ed7b0553c5fea192cca',
-  'builtin.phases@1.8.0': '81fce3c6b26525c723874e5e563d4b81dd6326abbfe64798f7fb401337b15fcb',
+  // Chantier F3 : impacts des changements comptés, participants de réunion en une liste, contrôles « fin après début ».
+  'builtin.simple@1.11.0': '21fa472c283b18bad3e1f65c8e9ff78004d9b7cdd0cf474496553178f22e3f53',
+  'builtin.phases@1.9.0': '0669339a9fd0ae899fae061d0079be91d4c50c968e8204082bbd3b9729d55667',
   'builtin.blank@1.1.0': 'a5b8e7a648eab9df11b7c77c5f5b208f4c239c37c61ccb11a3b10002723d9126',
   // TL1 (2026-10-30) : « Tableau libre » 1.2.0 = 1.0.0 + responsable, début, échéance (1.1.0 jamais diffusée).
   'builtin.board@1.2.0': 'da59472c59cc6bee0903c7ba2960e3d64563b7ca009de3a60fa5b999fa4b7eda',
