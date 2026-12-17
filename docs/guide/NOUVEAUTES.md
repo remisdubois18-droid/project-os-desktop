@@ -12,6 +12,18 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   sortaient de l'écran.
 - Kanban : replier une colonne ne rétrécit plus les autres.
 - Au clavier, après « Prolonger » un prêt de projet, vous arrivez toujours sur le message du résultat.
+- Fiche du projet et méthodes fournies (simple 1.11.0, par phases 1.9.0) : une date de fin avant la date de début est
+  refusée avec une phrase claire (projet, mise en production, marché, campagne de recette) ; la fiche le signale dès la
+  saisie. Les impacts en jours et en euros des demandes de changement sont comptés dans la Méthode par phases. Le champ
+  libre « Participants » de la réunion disparaît : la liste de la tenue est la seule (le passage de version l'annonce).
+- Créer un projet depuis une demande reprend le besoin, les contraintes, les parties prenantes et l'échéance dans la
+  fiche du projet ; un nom déjà pris par un autre projet est signalé, et deux projets de même nom se distinguent par leur
+  date de création. La recherche des demandes lit aussi le demandeur, le besoin et les contraintes.
+- « Procès-verbal » de l'onglet « Recette » prépare seul le modèle fourni quand il manque, au lieu de renvoyer vers
+  « Modèles de documents ».
+- Un projet clôturé ou archivé s'ouvre en consultation seule (fiches non modifiables, phrase qui dit comment le rouvrir).
+  Avant de clôturer, la fenêtre rappelle ce qui reste ouvert et ce qui est en retard. Une réouverture figure au registre
+  des décisions avec son motif ; la recherche trouve aussi les valeurs de la fiche du projet et les participants.
 - Sauvegarde : si une pièce conservée a disparu et que vous n'en avez aucune copie, le refus de sauvegarde la nomme et
   renvoie à « Fichiers à vérifier », où « Je n'ai aucune copie… » la déclare perdue ; la sauvegarde de tout le reste
   redevient possible (et se lance aussitôt si une sauvegarde programmée est réglée).
