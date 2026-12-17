@@ -1,0 +1,39 @@
+/**
+ * Création d'un élément (UX-N07, lot C5, D-392) : bouton principal propre à la rubrique, menu « Autre… » rangé par famille.
+ */
+import { describe, expect, it } from 'vitest';
+import { familyOf, groupedCreateTypes, primaryCreateType } from '../../src/renderer/features/projects/create-menu';
+
+const types = [
+  { key: 'risque', traits: ['risk'] },
+  { key: 'note', traits: [] },
+  { key: 'action', traits: ['action'] },
+  { key: 'ligne', traits: ['cost'] },
+  { key: 'reunion', traits: ['meeting'] },
+  { key: 'livrable', traits: ['deliverable'] },
+  { key: 'changement', traits: ['change'] },
+];
+
+describe('bouton principal', () => {
+  it('suit les types affichés (vue ou rubrique), dans leur ordre', () => {
+    expect(primaryCreateType(types, ['changement', 'risque'])?.key).toBe('changement');
+    expect(primaryCreateType(types, ['inconnu', 'risque'])?.key).toBe('risque');
+  });
+  it('sans type affiché : une action, sinon le premier type', () => {
+    expect(primaryCreateType(types, undefined)?.key).toBe('action');
+    expect(primaryCreateType(types, [])?.key).toBe('action');
+    expect(primaryCreateType([{ key: 'a' }, { key: 'b' }], undefined)?.key).toBe('a');
+  });
+});
+
+describe('menu « Autre… »', () => {
+  it('range par famille, garde l’ordre de la méthode dans une famille, sépare les familles', () => {
+    const g = groupedCreateTypes(types);
+    expect(g.map((x) => x.type.key)).toEqual(['action', 'livrable', 'reunion', 'risque', 'changement', 'ligne', 'note']);
+    expect(g.map((x) => x.separatorBefore)).toEqual([false, false, true, true, false, true, true]);
+  });
+  it('un type sans trait connu va dans la dernière famille', () => {
+    expect(familyOf({ key: 'x' })).toBe(familyOf({ key: 'y', traits: ['autre'] }));
+    expect(familyOf({ key: 'x' })).toBeGreaterThan(familyOf({ key: 'z', traits: ['cost'] }));
+  });
+});

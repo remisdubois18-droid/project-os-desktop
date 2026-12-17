@@ -64,7 +64,8 @@ test('Kanban : toute la largeur sur un grand écran ; un clic sur la carte lui d
       .toBeGreaterThanOrEqual(97);
 
     // 2) Clic sur la carte hors du titre (responsable) : focus sur la carte, pas de fiche ouverte.
-    await carte.locator('.kanban-card-meta').click();
+    // C5 (UI-N04) : la ligne des pastilles n'a plus de cadre à elle (`display: contents`) : clic sur la pastille du responsable.
+    await carte.locator('.kanban-card-meta > span:not(.kanban-card-step)').first().click();
     await expect(carte.locator('.kanban-card-open')).toBeFocused();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     const colonneDe = () => page.locator('.kanban-col', { has: page.locator('.kanban-card', { hasText: 'Préparer la recette' }) }).getAttribute('aria-label');

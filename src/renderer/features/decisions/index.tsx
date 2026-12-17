@@ -30,6 +30,7 @@ export const decisionsFeature: FeatureModule = {
       order: 23,
       group: 'pilotage',
       isAvailable: (ctx) => decisionsAvailable(ctx.method.definition),
+      createTypes: (ctx) => decisionTypes(ctx.method.definition).map((t) => t.key),
       render: (ctx) => <DecisionsTab ctx={ctx} />,
     },
   ],
