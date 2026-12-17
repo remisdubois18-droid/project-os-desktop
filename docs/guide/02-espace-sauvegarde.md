@@ -125,7 +125,9 @@ lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
 
 **Régler**
 
-1. **Dossier des sauvegardes** : saisissez le chemin ou cliquez sur **Parcourir…**.
+1. **Dossier des sauvegardes** : saisissez le chemin ou cliquez sur **Parcourir…**. Un chemin saisi fait apparaître, à
+   l’enregistrement, une fenêtre « Autoriser Project OS à écrire dans ce dossier ? » : **Autoriser** pour continuer.
+   Ensuite, ce dossier réglé est reconnu et la fenêtre ne revient pas.
 2. **Rythme** : **Chaque jour** ou **Chaque semaine** (avec le jour), puis l’heure. C’est l’heure de ce PC. Au premier
    réglage, l’écran propose chaque vendredi à 12:00.
 3. **Anciennes sauvegardes** : **Tout garder (rien n’est jamais effacé)**, ou **Garder seulement les … dernières**

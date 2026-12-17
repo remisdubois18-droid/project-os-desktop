@@ -2,9 +2,10 @@
 import { clipboard, ClipboardItem, dialog, shell, type BrowserWindow, type MessageBoxOptions, type MessageBoxReturnValue, type SaveDialogOptions, type SaveDialogReturnValue } from 'electron';
 import { existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, relative, resolve, sep } from 'node:path';
+import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { ShellApi } from '../core/contracts/api';
 import type { SaveTarget } from '../core/contracts/api/shell';
+import type { PathAccess } from '../core/contracts/path-access';
 import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
 import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
@@ -122,6 +123,52 @@ export function createOpenExternal(
   };
 }
 
+/** Phrase de la confirmation d'un chemin, selon l'accès demandé. */
+const CONFIRM_PATH_TEXT: Record<PathAccess, { title: string; message: string }> = {
+  read: { title: 'Lire un fichier', message: 'Autoriser Project OS à lire ce fichier ?' },
+  write: { title: 'Écrire un fichier', message: 'Autoriser Project OS à écrire ce fichier ?' },
+  readDir: { title: 'Lire un dossier', message: 'Autoriser Project OS à lire ce dossier et son contenu ?' },
+  writeDir: { title: 'Écrire dans un dossier', message: 'Autoriser Project OS à écrire dans ce dossier ?' },
+};
+
+/**
+ * Gestionnaire de `shell.confirmPath` (SEC-N11, D-413) : un chemin hors de l'espace qui n'a pas été choisi dans une fenêtre du
+ * système (chemin tapé, chemin gardé par un écran) n'est lu ou écrit qu'après cette confirmation, posée ICI, dans le processus
+ * principal : elle tient même si l'écran est compromis. Chemin complet exigé ; le chemin montré est celui qui est rendu (forme
+ * normalisée, jamais coupée). « Annuler » est le choix par défaut et celui d'Échap ; une seule confirmation à la fois (un appel
+ * pendant qu'une est ouverte rend `confirmed: false`). Rien n'est lu ni écrit ici.
+ */
+export function createConfirmPath(
+  dialogs: Pick<SaveDialogs, 'showMessageBox'>,
+  getWindow: () => BrowserWindow | null,
+): (p: { path: string; access: PathAccess }) => Promise<{ confirmed: boolean; path: string }> {
+  let confirming = false;
+  return async (p) => {
+    if (!isAbsolute(p.path)) throw new PosError('VALIDATION', 'Indiquez le chemin complet (par exemple C:\\Dossier\\fichier.docx).');
+    const path = resolve(p.path);
+    if (confirming) return { confirmed: false, path };
+    confirming = true;
+    try {
+      const text = CONFIRM_PATH_TEXT[p.access];
+      const box: MessageBoxOptions = {
+        type: 'question',
+        buttons: ['Autoriser', 'Annuler'],
+        defaultId: 1,
+        cancelId: 1,
+        noLink: true,
+        title: text.title,
+        message: text.message,
+        detail: `${path}\n\nCet emplacement est hors de l’espace et n’a pas été choisi dans une fenêtre « Ouvrir » ou « Enregistrer ». N’autorisez que si vous venez de le demander.`,
+      };
+      const w = getWindow() ?? undefined;
+      const answer = w ? await dialogs.showMessageBox(w, box) : await dialogs.showMessageBox(box);
+      return { confirmed: answer.response === 0, path };
+    } finally {
+      confirming = false;
+    }
+  };
+}
+
 /**
  * Confinement de `shell.showItemInFolder` (SEC-A-5) : fichiers de l'espace ouvert, comme `shell.openPath`, ou
  * aperçus produits par l'application — un fichier directement dans un dossier `PREVIEW_PREFIX` sous `tmpdir()`
@@ -151,6 +198,8 @@ export function createShellHandlers(
   const withWindow = <T>(fn: (w: BrowserWindow | undefined) => Promise<T>) => fn(getWindow() ?? undefined);
   // Une seule confirmation de lien à la fois pour toute la fenêtre : l'état est tenu ici, dans le processus principal.
   const openExternal = createOpenExternal(dialog, shell, getWindow);
+  // Une seule confirmation de chemin à la fois (SEC-N11) : l'état est tenu ici, dans le processus principal.
+  const confirmPath = createConfirmPath(dialog, getWindow);
   return {
     'shell.chooseDirectory': (p) =>
       withWindow(async (w) => {
@@ -171,6 +220,7 @@ export function createShellHandlers(
         return r.canceled ? null : (r.filePath ?? null);
       }),
     'shell.chooseSaveTarget': (p) => withWindow((w) => chooseSaveTarget(dialog, w, p)),
+    'shell.confirmPath': (p) => confirmPath(p),
     'shell.openPath': async (p) => {
       const dir = getWorkspaceDir();
       // Chemin réel (écart EC-32) : un lien de l'espace vers un fichier extérieur n'ouvre pas ce fichier.

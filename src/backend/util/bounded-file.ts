@@ -1,5 +1,6 @@
 /** Lecture par descripteur : allocation bornée et détection d’un changement de taille. */
 import { closeSync, constants, fstatSync, lstatSync, openSync, readSync, type Stats } from 'node:fs';
+import { basename } from 'node:path';
 import { getSystemErrorMap } from 'node:util';
 import { PosError } from '../../core/contracts/errors';
 
@@ -73,6 +74,27 @@ export function openNoFollowSync(path: string, flags: number, platform: NoFollow
     closeSync(fd);
     if (attempt >= 2) throw linkRefused(path);
   }
+}
+
+/** Refus d'un fichier choisi qui est un lien symbolique (SEC-N11, D-413) : jamais suivi, même choisi dans une fenêtre. */
+export const LINK_REFUSAL = (path: string): string =>
+  `« ${basename(path)} » est un lien vers un autre emplacement : Project OS ne le suit pas et n’a rien lu ni écrit. Choisissez le fichier lui-même.`;
+
+/** Vrai si le dernier élément de `path` est un lien symbolique (relevé sans le suivre ; absent : faux). */
+export function isSymbolicLinkPath(path: string): boolean {
+  try {
+    return lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() === true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Refuse (`VALIDATION`, message clair) un fichier choisi dont le dernier élément est un lien symbolique, avant toute lecture
+ * (SEC-N11, D-413). Les dossiers du chemin ne sont pas jugés ici (un dossier lié est courant : `/tmp` sous macOS).
+ */
+export function refuseSymbolicLink(path: string): void {
+  if (isSymbolicLinkPath(path)) throw new PosError('VALIDATION', LINK_REFUSAL(path), { path, link: true });
 }
 
 export function readBoundedFile(path: string, max: number, subject = 'Le fichier', options: { noFollow?: boolean; checkMtime?: boolean } = {}): Buffer {

@@ -5,7 +5,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 
 export interface Sandbox {
   root: string;
@@ -74,6 +74,14 @@ export interface LaunchOptions {
   args?: string[];
   /** Variables d'environnement ajoutées (essais seulement, ex. horloge décalée `helpers/horloge-decalee.cjs`). */
   env?: Record<string, string>;
+  /**
+   * SEC-N11 (D-413) : vrai par défaut. La partie locale ne lit ni n'écrit, pour l'écran, un chemin hors de l'espace qui n'a pas
+   * été choisi dans une fenêtre du système. Beaucoup de parcours posent leurs fichiers par le pont, sans fenêtre : par défaut,
+   * le harnais tient pour choisis les chemins du dossier temporaire du système et du dépôt (aiguillage
+   * `PROJECT_OS_E2E_CHEMINS_CHOISIS`, sources seulement, ignoré en empaqueté). `false` : la règle du produit, entière
+   * (`sec-n11-chemins-choisis.spec.ts`).
+   */
+  cheminsLibres?: boolean;
 }
 
 /**
@@ -97,6 +105,14 @@ const DEPLIER_LES_REPLIABLES = `(() => {
   if (document.documentElement) demarrer();
   else document.addEventListener('DOMContentLoaded', demarrer, { once: true });
 })();`;
+
+/**
+ * SEC-N11 (D-413) : aiguillage d'essai des lanceurs du harnais (voir `LaunchOptions.cheminsLibres`) — chemins du dossier
+ * temporaire du système et du dépôt tenus pour choisis dans une fenêtre du système. Sources seulement, ignoré en empaqueté.
+ */
+export function cheminsChoisisEnv(): Record<string, string> {
+  return { PROJECT_OS_E2E_CHEMINS_CHOISIS: [tmpdir(), resolve('.')].join(delimiter) };
+}
 
 /** Application de chaque fenêtre lancée par `launch` : `choisirFichier` en a besoin pour remplacer le dialogue du système. */
 const APPS = new WeakMap<Page, ElectronApplication>();
@@ -135,6 +151,7 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
       PROJECT_OS_WORKSPACES_DIR: s.workspaces,
       ...(opts.noKeyring ? { PROJECT_OS_NO_KEYRING: '1' } : {}),
       ...(opts.simulateAclFailure ? { PROJECT_OS_SIMULATE_ACL_FAILURE: '1' } : {}),
+      ...(opts.cheminsLibres === false ? {} : cheminsChoisisEnv()),
       ...(opts.env ?? {}),
       // CH-88 : en empaqueté, l'application utilise `app.getPath('userData')` (APPDATA) et les dossiers connus
       // du poste (`documents`, `desktop`…), résolus via les valeurs `%USERPROFILE%\…` expansées par processus ;
