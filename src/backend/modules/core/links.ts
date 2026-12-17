@@ -76,20 +76,19 @@ export class LinkService {
   constructor(private readonly s: WorkspaceSession) {}
 
   list(params: { projectId: string; itemId?: string | undefined; kind?: string | undefined; includeIncoming?: boolean | undefined }): Link[] {
-    const rows = this.s.db.all<LinkRow>(
-      `SELECT * FROM links
-       WHERE (project_id = ? OR (? = 1 AND to_id IN (SELECT id FROM items WHERE project_id = ?)))
-         AND (? IS NULL OR from_id = ? OR to_id = ?) AND (? IS NULL OR kind = ?)
-       ORDER BY created_at, id`,
-      params.projectId,
-      params.includeIncoming ? 1 : 0,
-      params.projectId,
-      params.itemId ?? null,
-      params.itemId ?? null,
-      params.itemId ?? null,
-      params.kind ?? null,
-      params.kind ?? null,
-    );
+    // DATA-N11 : clauses posées seulement quand le filtre est donné (un « ? IS NULL OR … » empêche SQLite de lire par
+    // index) ; le projet se lit par `links_project`, les liens entrants par `links_to`.
+    const where: string[] = [params.includeIncoming ? '(project_id = ? OR to_id IN (SELECT id FROM items WHERE project_id = ?))' : 'project_id = ?'];
+    const args: unknown[] = params.includeIncoming ? [params.projectId, params.projectId] : [params.projectId];
+    if (params.itemId !== undefined && params.itemId !== null) {
+      where.push('(from_id = ? OR to_id = ?)');
+      args.push(params.itemId, params.itemId);
+    }
+    if (params.kind !== undefined && params.kind !== null) {
+      where.push('kind = ?');
+      args.push(params.kind);
+    }
+    const rows = this.s.db.all<LinkRow>(`SELECT * FROM links WHERE ${where.join(' AND ')} ORDER BY created_at, id`, ...args);
     const ends = this.replacementEnds(rows);
     return rows.map((r) => {
       const link = toLink(r);
