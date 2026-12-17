@@ -24,7 +24,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-const TITLE = 'Chercher dans les projets, les cartes et les réunions';
+const TITLE = 'Chercher dans les projets, les éléments et les réunions';
 const dialog = (page: Page) => page.getByRole('dialog', { name: TITLE });
 const field = (page: Page) => dialog(page).getByRole('combobox', { name: TITLE });
 const options = (page: Page) => dialog(page).getByRole('listbox').getByRole('option');
@@ -118,7 +118,7 @@ test('archivées, corbeille et quatre tris : cliquer puis attendre l’état et 
   // Par défaut : ce qui est en cours (projet, plan, réunion).
   await announces(page, '3 résultats');
   await expect(options(page).filter({ hasText: 'Carton ancien' })).toHaveCount(0);
-  const archivees = dialog(page).getByLabel('Chercher aussi dans les cartes archivées');
+  const archivees = dialog(page).getByLabel('Chercher aussi dans les éléments archivés');
   const corbeille = dialog(page).getByLabel('Chercher aussi dans la corbeille');
   await expect(archivees).not.toBeChecked();
   await expect(corbeille).not.toBeChecked();
@@ -159,7 +159,7 @@ test('clavier seul : Ctrl + K, saisie, Tab dans l’ordre, flèches, Entrée ; �
   await announces(page, '3 résultats');
   // Ordre de tabulation : champ, archivées, corbeille, ordre, la liste (un seul arrêt).
   await page.keyboard.press('Tab');
-  await expect(dialog(page).getByLabel('Chercher aussi dans les cartes archivées')).toBeFocused();
+  await expect(dialog(page).getByLabel('Chercher aussi dans les éléments archivés')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(dialog(page).getByLabel('Chercher aussi dans la corbeille')).toBeFocused();
   await page.keyboard.press('Tab');

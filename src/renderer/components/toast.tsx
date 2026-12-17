@@ -4,7 +4,7 @@
  * R-51) ; succès et informations disparaissent seuls et trois au plus restent à l'écran (les plus anciens partent
  * d'abord) ; « Tout fermer » apparaît dès que deux notifications sont affichées. Interface inchangée.
  */
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { StatusIcon } from './icons';
 
 export interface Toast {
@@ -100,6 +100,72 @@ export function useToast(): ToastApi {
   return ctx;
 }
 
+/** Marge, en pixels, entre les notifications et le bord de la fenêtre ou le pied d'un dialogue. */
+export const TOASTS_GAP = 16;
+
+/**
+ * Hauteur (`bottom`) à donner à la zone des notifications pour ne pas couvrir le pied du dialogue ouvert (UI-N03, audit du
+ * 16/12/2026) : `null` quand rien n'est à éviter (aucun pied, ou pied hors de la colonne des notifications). La zone se pose
+ * alors juste au-dessus du pied ; les boutons « Annuler » et « Créer » restent visibles. Fonction pure, essayée seule.
+ */
+export function toastsBottomAbove(
+  footer: { top: number; left: number; right: number; bottom: number } | null,
+  view: { width: number; height: number },
+  toastsWidth: number,
+): number | null {
+  if (!footer) return null;
+  const left = view.width - TOASTS_GAP - toastsWidth;
+  const right = view.width - TOASTS_GAP;
+  if (footer.right <= left || footer.left >= right) return null; // pas dans la même colonne
+  if (footer.top >= view.height - TOASTS_GAP) return null; // pied sous le bord de la fenêtre (défile)
+  return Math.max(TOASTS_GAP, Math.round(view.height - footer.top + 8));
+}
+
+/** Pied du dialogue du dessus (le dernier ouvert), ou `null`. */
+function openDialogFooter(): DOMRect | null {
+  const footers = document.querySelectorAll('.modal-backdrop .modal-footer');
+  const last = footers[footers.length - 1];
+  return last ? last.getBoundingClientRect() : null;
+}
+
+/**
+ * Tient la zone des notifications au-dessus du pied du dialogue ouvert, tant qu'une notification est affichée : recalcul à
+ * l'ouverture ou à la fermeture d'un dialogue, quand son contenu change et quand la fenêtre change de taille.
+ */
+function useAboveDialogFooter(zone: { current: HTMLDivElement | null }, active: boolean): void {
+  const [bottom, setBottom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!active || typeof window === 'undefined') {
+      setBottom(null);
+      return;
+    }
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const width = zone.current?.getBoundingClientRect().width ?? 0;
+      setBottom(toastsBottomAbove(openDialogFooter(), { width: window.innerWidth, height: window.innerHeight }, width));
+    };
+    const later = () => {
+      if (frame === 0) frame = window.requestAnimationFrame(measure);
+    };
+    measure();
+    const watcher = new MutationObserver(later);
+    watcher.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+    window.addEventListener('resize', later);
+    return () => {
+      watcher.disconnect();
+      window.removeEventListener('resize', later);
+      if (frame !== 0) window.cancelAnimationFrame(frame);
+    };
+  }, [active, zone]);
+  useLayoutEffect(() => {
+    const el = zone.current;
+    if (!el) return;
+    el.style.bottom = bottom === null ? '' : `${bottom}px`;
+    el.style.maxHeight = bottom === null ? '' : `max(80px, calc(100vh - ${bottom + TOASTS_GAP}px))`;
+  }, [bottom, zone]);
+}
+
 /**
  * Affichage des notifications (sans état) : erreurs les plus récentes d'abord limitées à `MAX_SHOWN_ERRORS`, avec le
  * nombre d'erreurs plus anciennes encore ouvertes ; « Tout fermer » dès deux notifications.
@@ -108,8 +174,10 @@ export function ToastList({ toasts, onClose, onClear }: { toasts: Toast[]; onClo
   const errors = toasts.filter((t) => t.tone === 'error');
   const hiddenErrors = new Set(errors.slice(0, Math.max(0, errors.length - MAX_SHOWN_ERRORS)).map((t) => t.id));
   const shown = toasts.filter((t) => !hiddenErrors.has(t.id));
+  const zone = useRef<HTMLDivElement | null>(null);
+  useAboveDialogFooter(zone, toasts.length > 0);
   return (
-    <div className="toasts" aria-live="polite">
+    <div className="toasts" aria-live="polite" ref={zone}>
       {toasts.length > 1 && (
         <button type="button" className="toasts-clear" onClick={onClear}>
           Tout fermer
