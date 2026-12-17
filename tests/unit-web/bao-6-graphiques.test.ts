@@ -431,7 +431,7 @@ group('montage dans les écrans existants : ajout seulement', () => {
   it('onglet Budget : entre les alertes (totaux) et les lignes', () => {
     const s = read('finance/BudgetTab.tsx');
     expect(s.indexOf('<BudgetChart summary={s} />')).toBeGreaterThan(s.indexOf('data-finance="alertes"'));
-    expect(s.indexOf('<BudgetChart summary={s} />')).toBeLessThan(s.indexOf('data-finance="lignes"'));
+    expect(s.indexOf('<BudgetChart summary={s} />')).toBeLessThan(s.indexOf('aria-labelledby="finance-lines-title" data-finance="lignes"'));
   });
   it('encart du tableau de bord : sous la liste cockpit-figures, qui reste', () => {
     const s = read('finance/BudgetCockpitCard.tsx');

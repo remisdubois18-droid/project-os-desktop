@@ -222,7 +222,8 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
           <DecisionRequestButton decider={o.approval?.role ?? o.decider} label="Préparer la demande de décision de la clôture…" onOpen={() => setRequesting(++opened.current)} />
           {can?.('projects.close') && (
             <p>
-              <Button variant="primary" disabled={kinds.length === 0} onClick={() => setClosing(true)}>
+              {/* S2 (audit de simplicité) : le bouton bleu de la fiche est « Enregistrer la fiche » ; clôturer est un geste rare. */}
+              <Button disabled={kinds.length === 0} onClick={() => setClosing(true)}>
                 Clôturer le projet…
               </Button>
               {kinds.length === 0 && (

@@ -332,10 +332,10 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
         Éléments supprimés
       </h2>
       <div className="trash-scope-switch" role="group" aria-label="Portée de la liste">
-        <Button variant={scope === 'project' ? 'primary' : 'secondary'} size="sm" aria-pressed={scope === 'project'} onClick={() => setScope('project')}>
+        <Button variant="secondary" size="sm" aria-pressed={scope === 'project'} onClick={() => setScope('project')}>
           Ce projet
         </Button>
-        <Button variant={scope === 'all' ? 'primary' : 'secondary'} size="sm" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
+        <Button variant="secondary" size="sm" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
           Tous les projets
         </Button>
       </div>

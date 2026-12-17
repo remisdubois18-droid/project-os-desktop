@@ -6,7 +6,7 @@ import { useState } from 'react';
 import type { DependencyOverview, PortfolioOverview } from '../../../core/contracts/api/portfolio';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { ErrorBanner, Spinner, Tabs } from '../../components/ui';
+import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { IndicatorsPanel } from './IndicatorsPanel';
 import { ExportDependenciesAction } from './ExportDependenciesAction';
 import { DependencyTable, Rules, todayIso } from './shared';
@@ -22,6 +22,51 @@ import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import { isArbitrationAnchor } from '../../../core/decisions';
 
 type PanelKey = 'indicators' | 'dependencies' | 'workload' | 'roadmap' | 'priorities' | 'programs' | 'arbitrations';
+
+/**
+ * Audit de simplicité du 17/12/2026 (lot S4, D-447) : la page sert une action, voir quels projets vont mal. Elle s'ouvre
+ * sur « Projets à surveiller » ; les six autres vues sont rangées sous « Autres vues », une à la fois.
+ */
+export const MAIN_VIEW_LABEL = 'Projets à surveiller';
+export const OTHER_VIEWS: readonly { key: Exclude<PanelKey, 'indicators'>; label: string }[] = [
+  { key: 'dependencies', label: 'Dépendances' },
+  { key: 'workload', label: 'Charge partagée' },
+  { key: 'roadmap', label: 'Feuille de route' },
+  { key: 'priorities', label: 'Priorités' },
+  // Audit du 2026-12-11 (FUN-03, FUN-08) : programmes et directions, arbitrages enregistrés.
+  { key: 'programs', label: 'Programmes' },
+  { key: 'arbitrations', label: 'Arbitrages' },
+];
+
+/** « Autres vues » : un bouton qui déplie la liste des vues ; choisir une vue referme la liste. */
+function OtherViews({ panel, onChoose }: { panel: PanelKey; onChoose: (k: PanelKey) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="portfolio-views" data-print-hide="">
+      <Button size="sm" aria-expanded={open} aria-controls="portfolio-other-views" onClick={() => setOpen((v) => !v)} className="portfolio-views-toggle">
+        Autres vues
+      </Button>
+      <ul id="portfolio-other-views" className="portfolio-views-list" hidden={!open} aria-label="Autres vues du portefeuille">
+        {OTHER_VIEWS.map((v) => (
+          <li key={v.key}>
+            <button
+              type="button"
+              className="link-button"
+              aria-current={panel === v.key ? 'page' : undefined}
+              onClick={() => {
+                setOpen(false);
+                onChoose(v.key);
+              }}
+            >
+              {v.label}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 
 function DependenciesPanel({ includeClosed }: { includeClosed: boolean }) {
   const today = todayIso();
@@ -48,7 +93,7 @@ function DependenciesPanel({ includeClosed }: { includeClosed: boolean }) {
 }
 
 export function PortfolioPage() {
-  // D-332 : arrivée depuis le registre des décisions sur un arbitrage → onglet « Arbitrages », placé sur sa fiche.
+  // D-332 : arrivée depuis le registre des décisions sur un arbitrage → vue « Arbitrages », placée sur sa fiche.
   const { route } = useNavigation();
   const [opening] = useState(() => {
     const anchor = sectionAnchorOf(route, 'portfolio');
@@ -58,42 +103,41 @@ export function PortfolioPage() {
   const [includeClosed, setIncludeClosed] = useState(false);
   const today = todayIso();
   const overview = useQuery<PortfolioOverview>(() => call('portfolio.overview', { today, includeClosed }), [today, includeClosed]);
-  // BAO-16 (ajout) : projets affichés par l'onglet « Indicateurs » (recherche et filtres appliqués), pour l'export.
+  // BAO-16 (ajout) : projets affichés par « Projets à surveiller » (recherche et filtres appliqués), pour l'export.
   const [shownIds, setShownIds] = useState<string[] | null>(null);
+  const viewLabel = panel === 'indicators' ? MAIN_VIEW_LABEL : OTHER_VIEWS.find((v) => v.key === panel)!.label;
   return (
     <div className="page portfolio">
       <header className="page-header">
         <div>
           <h1>Portefeuille</h1>
-          <p className="muted">Indicateurs recalculés à partir de chaque projet, selon sa méthode. Cliquez une valeur pour ouvrir le projet source.</p>
+          <p className="muted">Les projets qui demandent votre attention. Cliquez une valeur pour ouvrir le projet.</p>
         </div>
       </header>
       <div className="portfolio-toolbar">
-        <input id="portfolio-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} />
-        <label htmlFor="portfolio-include-closed">Inclure les projets clôturés et archivés</label>
-        {panel === 'indicators' && overview.data && (
-          <span className="screen-export-bar" data-print-hide="">
-            <PortfolioExportButton today={today} includeClosed={includeClosed} projectIds={shownIds} />
-            <PrintButton root="portfolio" />
-          </span>
+        {panel !== 'indicators' && (
+          <Button size="sm" variant="ghost" onClick={() => setPanel('indicators')} data-print-hide="">
+            ← {MAIN_VIEW_LABEL}
+          </Button>
         )}
+        <h2 className="portfolio-view-title" id="portfolio-view-title">
+          {viewLabel}
+        </h2>
+        <span className="portfolio-toolbar-end">
+          <span className="portfolio-closed">
+            <input id="portfolio-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} />
+            <label htmlFor="portfolio-include-closed">Inclure les projets clôturés et archivés</label>
+          </span>
+          {panel === 'indicators' && overview.data && (
+            <span className="screen-export-bar" data-print-hide="">
+              <PortfolioExportButton today={today} includeClosed={includeClosed} projectIds={shownIds} />
+              <PrintButton root="portfolio" />
+            </span>
+          )}
+          <OtherViews panel={panel} onChoose={setPanel} />
+        </span>
       </div>
-      <Tabs
-        label="Vues du portefeuille"
-        active={panel}
-        onChange={setPanel}
-        panelClassName="tab-panel"
-        tabs={[
-          { key: 'indicators', label: 'Indicateurs' },
-          { key: 'dependencies', label: 'Dépendances' },
-          { key: 'workload', label: 'Charge partagée' },
-          { key: 'roadmap', label: 'Feuille de route' },
-          { key: 'priorities', label: 'Priorités' },
-          // Audit du 2026-12-11 (FUN-03, FUN-08) : programmes et directions, arbitrages enregistrés.
-          { key: 'programs', label: 'Programmes' },
-          { key: 'arbitrations', label: 'Arbitrages' },
-        ]}
-      >
+      <div className="tab-panel" role="region" aria-labelledby="portfolio-view-title" data-portfolio-view={panel}>
         {panel === 'indicators' && (
           <div data-print-root="portfolio">
             <PrintHeading title="Indicateurs du portefeuille" subtitle={`Imprimé le ${today.split('-').reverse().join('/')}`} />
@@ -106,7 +150,7 @@ export function PortfolioPage() {
         {panel === 'priorities' && <PrioritiesPanel includeClosed={includeClosed} />}
         {panel === 'programs' && (overview.error ? <ErrorBanner error={overview.error} /> : <ProgramsPanel overview={overview.data} />)}
         {panel === 'arbitrations' && <ArbitrationsPanel anchor={opening} />}
-      </Tabs>
+      </div>
     </div>
   );
 }

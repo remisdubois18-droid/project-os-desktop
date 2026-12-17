@@ -169,7 +169,8 @@ export function RaidRiskMatrix({ register, rows, shownIds, ctx }: { register: Ri
           </ul>
         </div>
       )}
-      {register.matrix && <Matrix register={register} matrix={register.matrix} rows={rows} shown={shown} ctx={ctx} />}
+      {/* Audit de simplicité (S3, « rien de vide ») : pas de matrice sans aucun risque affiché. */}
+      {register.matrix && shown.size > 0 && <Matrix register={register} matrix={register.matrix} rows={rows} shown={shown} ctx={ctx} />}
       <details className="risks-explain" data-risks="explications">
         <summary>Comment la cotation et le niveau sont calculés</summary>
         <ul>

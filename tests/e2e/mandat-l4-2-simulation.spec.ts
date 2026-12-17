@@ -19,6 +19,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { setPersonCapacity } from './helpers/capacite';
 import { rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -64,7 +65,7 @@ test('simuler un arbitrage : report et reprise du retard (A) contre réaffectati
 
   // Geste du chef de projet : Claire est en surcharge ; il ouvre la simulation depuis sa ligne.
   await rubrique(page, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Charge partagée' }).click();
+  await vuePortefeuille(page, 'Charge partagée');
   const claire = page.locator('tr[data-resource="Claire"]');
   await expect(page.locator('[data-portfolio="surcharges"]')).toContainText('Surcharge : Claire');
   await claire.getByRole('button', { name: 'Simuler un arbitrage pour Claire (j)' }).click();

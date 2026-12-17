@@ -48,7 +48,7 @@ Chaque opération est inscrite au **Journal**.
 
 ## Créer une extension depuis l’espace
 
-**Créer une extension…** : cochez les méthodes et modèles à partager, donnez un **Nom de l’extension**, un
+**Créer une extension…** (sous **Autres gestes**, en bas de la page) : cochez les méthodes et modèles à partager, donnez un **Nom de l’extension**, un
 **Identifiant** et un **Fichier de destination**, puis **Créer le fichier**. Les métadonnées identifiantes des modèles
 sont retirées, mais **cela ne rend pas un modèle anonyme** : l’application vous invite à relire le contenu visible
 (texte, en-têtes, images) avant de partager.

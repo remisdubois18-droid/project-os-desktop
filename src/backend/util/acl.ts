@@ -274,9 +274,14 @@ export function volumeDriveLetter(path: string): string | null {
 
 /**
  * Type du système de fichiers du volume (`NTFS`, `FAT32`, `exFAT`, `ReFS`, `UDF`…) par CIM
- * (`Win32_LogicalDisk`), une fois par lettre de volume : ~0,3 s au premier appel seulement. `null`
- * quand indéterminable (UNC, lecteur réseau mappé, PowerShell indisponible) — `icacls` est alors
- * tenté : un partage Windows accepte les DACL, un volume sans ACL échouera lisiblement.
+ * (`Win32_LogicalDisk`), une fois par lettre de volume. `null` quand indéterminable (UNC, lecteur réseau mappé,
+ * PowerShell indisponible) — `icacls` est alors tenté : un partage Windows accepte les DACL, un volume sans ACL
+ * échouera lisiblement.
+ *
+ * Coût (audit du 17/12/2026, G1, hypothèse mesurée par la sonde tests/integration/g1-creation-windows.test.ts) :
+ * PowerShell et CIM lancés à froid peuvent prendre plusieurs secondes sur un poste chargé, et la partie locale est un
+ * processus neuf à chaque lancement (D-331). Le durcissement ne le demande donc plus avant la pose : seulement quand la pose n'a pas abouti à une DACL conforme (`unhardenedVolumeVerdict`), pour dire « volume sans
+ * ACL » au lieu d'un échec. Sur NTFS, quand la pose aboutit (cas courant), aucune PowerShell n'est lancée.
  */
 export function volumeFileSystem(path: string): string | null {
   if (process.platform !== 'win32') return null;
@@ -299,6 +304,30 @@ export function volumeFileSystem(path: string): string | null {
     fsCache.set(letter, fs);
   }
   return fsCache.get(letter)!;
+}
+
+/** Type du volume déjà relevé dans ce processus (sans rien lancer) ; `undefined` s'il ne l'a pas encore été. */
+function knownVolumeFileSystem(path: string): string | null | undefined {
+  if (process.platform !== 'win32') return null;
+  const letter = volumeDriveLetter(path);
+  if (letter === null) return null;
+  return fsCache.has(letter) ? fsCache.get(letter)! : undefined;
+}
+
+/**
+ * Pose qui n'a pas abouti à une DACL conforme (échec, ou relecture impossible) sur un volume dont le type n'était pas
+ * encore connu (`known` à `undefined`) : le type est relevé maintenant par `lookup` ; volume sans ACL (FAT32, exFAT, UDF)
+ * → `unsupported`, comme quand le type était connu avant la pose. Sinon `null` : le statut de la pose est gardé. Pure
+ * à `lookup` près (essais : tests/unit/acl-ntfs.test.ts).
+ */
+export function unhardenedVolumeVerdict(
+  known: string | null | undefined,
+  pose: { status: AclStatus; conform: boolean },
+  lookup: () => string | null,
+): AclStatus | null {
+  if (known !== undefined || (pose.status.kind === 'applied' && pose.conform)) return null;
+  const fs = lookup();
+  return aclSupportedFileSystem(fs) ? null : { kind: 'unsupported', fileSystem: fs };
 }
 
 /** Vrai quand `icacls` peut poser des ACL sur ce type de volume ; `null` (inconnu) : tentative. */
@@ -840,9 +869,13 @@ export function hardenDirectory(directory: string): AclStatus {
       return { kind: 'skipped' };
     }
   }
-  const fs = volumeFileSystem(directory);
-  if (!aclSupportedFileSystem(fs)) return report(directory, { kind: 'unsupported', fileSystem: fs });
-  const { status, conform } = runIcacls(directory, sid, true);
+  // Type du volume : seulement s'il est déjà connu ici ; sinon relevé après la pose, si elle n'a pas abouti (G1).
+  const known = knownVolumeFileSystem(directory);
+  if (known !== undefined && !aclSupportedFileSystem(known)) return report(directory, { kind: 'unsupported', fileSystem: known });
+  const pose = runIcacls(directory, sid, true);
+  const unsupported = unhardenedVolumeVerdict(known, pose, () => volumeFileSystem(directory));
+  if (unsupported) return report(directory, unsupported);
+  const { status, conform } = pose;
   // `v: 2` seulement sur preuve relue : une relecture impossible ne consomme pas la revérification (`v: 1`). DACL
   // relue sans étranger mais non conforme (héritage non bloqué, compte ou SYSTEM sans attribution) : aucun marqueur.
   if (status.kind === 'applied' && conform) writeAclMarker(directory, sid, ACL_MARKER_VERSION);
@@ -866,9 +899,10 @@ export function hardenFile(path: string): AclStatus {
   } catch (e) {
     return report(path, { kind: 'failed', reason: `le fichier est illisible : ${e instanceof Error ? e.message : String(e)}` });
   }
-  const fs = volumeFileSystem(path);
-  if (!aclSupportedFileSystem(fs)) return report(path, { kind: 'unsupported', fileSystem: fs });
-  return report(path, runIcacls(path, sid, false).status);
+  const known = knownVolumeFileSystem(path);
+  if (known !== undefined && !aclSupportedFileSystem(known)) return report(path, { kind: 'unsupported', fileSystem: known });
+  const pose = runIcacls(path, sid, false);
+  return report(path, unhardenedVolumeVerdict(known, pose, () => volumeFileSystem(path)) ?? pose.status);
 }
 
 /* ------------------------------------------------------------------ dossier des réglages du poste */

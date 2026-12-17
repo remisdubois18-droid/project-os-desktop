@@ -10,7 +10,9 @@ import type { ProjectContext } from '../../types';
 import { TimelineView } from '../views/TimelineView';
 import { SWITCH_GANTT, SWITCH_LABEL, SWITCH_TIMELINE } from './gantt-messages';
 import { planningMode, rememberPlanningMode, type PlanningMode } from './planning-mode';
+import { PlanningSideSlot } from './planning-side-slot';
 import './gantt-switch.css';
+import './gantt-switch-col.css';
 
 const GanttView = lazy(() => import('./GanttView').then((m) => ({ default: m.GanttView })));
 
@@ -25,22 +27,28 @@ function PlanningSwitchFor({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     rememberPlanningMode(ctx.project.id, view.key, next);
     setMode(next);
   };
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
   return (
     <>
-      <div className="gantt-switch" role="radiogroup" aria-label={SWITCH_LABEL} data-testid="planning-switch">
-        {(['timeline', 'gantt'] as const).map((m) => (
-          <label key={m} className={`gantt-switch-option${mode === m ? ' is-checked' : ''}`}>
-            <input type="radio" name={`planning-mode-${view.key}`} checked={mode === m} onChange={() => choose(m)} />
-            <span>{m === 'timeline' ? SWITCH_TIMELINE : SWITCH_GANTT}</span>
-          </label>
-        ))}
+      <div className="gantt-switch-col">
+        <div className="gantt-switch" role="radiogroup" aria-label={SWITCH_LABEL} data-testid="planning-switch">
+          {(['timeline', 'gantt'] as const).map((m) => (
+            <label key={m} className={`gantt-switch-option${mode === m ? ' is-checked' : ''}`}>
+              <input type="radio" name={`planning-mode-${view.key}`} checked={mode === m} onChange={() => choose(m)} />
+              <span>{m === 'timeline' ? SWITCH_TIMELINE : SWITCH_GANTT}</span>
+            </label>
+          ))}
+        </div>
+        {mode === 'gantt' && <div ref={setSlot} className="gantt-switch-slot" />}
       </div>
       {mode === 'timeline' ? (
         <TimelineView view={view} ctx={ctx} />
       ) : (
-        <Suspense fallback={<Spinner />}>
-          <GanttView view={view} ctx={ctx} />
-        </Suspense>
+        <PlanningSideSlot.Provider value={slot}>
+          <Suspense fallback={<Spinner />}>
+            <GanttView view={view} ctx={ctx} />
+          </Suspense>
+        </PlanningSideSlot.Provider>
       )}
     </>
   );

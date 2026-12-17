@@ -12,6 +12,7 @@
  * retirées de l'encart « Avancement » et des indicateurs (`editionsOutOfProgress`), et une phrase le dit ; encart masqué : ni
  * `report.list` ni `timesheets.summary` ne sont lus.
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import type { DashboardBuiltinCard, DashboardCardDef } from '../../../core/contracts/method';
 import {
@@ -170,11 +171,8 @@ function ProgressMeasuresList({ m, timesLoading, indicators }: { m: ProgressMeas
           </>
         )}
       </dl>
-      {m.unit === null ? (
-        <p className="small muted" data-measure="sans-charge">
-          {m.loadShare.status === 'na' ? m.loadShare.reason : null}
-        </p>
-      ) : (
+      {/* Audit de simplicité (S3) : une méthode qui ne suit pas la charge n'a rien à dire ici (plus de phrase technique). */}
+      {m.unit === null ? null : (
         <>
           {!timesLoading && m.notes.length > 0 && (
             <ul className="small muted" data-measure="notes">
@@ -183,9 +181,9 @@ function ProgressMeasuresList({ m, timesLoading, indicators }: { m: ProgressMeas
               ))}
             </ul>
           )}
-          <p className="small muted" data-measure="distinctes">
-            {MEASURE_DISTINCT_TEXT}
-          </p>
+          <MoreHelp>
+            <p data-measure="distinctes">{MEASURE_DISTINCT_TEXT}</p>
+          </MoreHelp>
         </>
       )}
       {!timesLoading && indicators && <TodayIndicators set={indicators} />}
@@ -495,8 +493,10 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
         )}
       </DashboardCard>
     ),
+    // Audit de simplicité (S3, « rien de vide ») : un encart sans rien à montrer est masqué (`empty`) ; « En retard » reste, repère
+    // du tableau de bord. L'encart paraît dès qu'il a un élément.
     'prochaine-reunion': () => (
-      <DashboardCard title="Prochaine réunion" testId="prochaine-reunion">
+      <DashboardCard title="Prochaine réunion" testId="prochaine-reunion" empty={!cockpit.noMeetingType && !cockpit.nextMeeting}>
         {cockpit.noMeetingType ? (
           <p className="muted small">La méthode du projet ne prévoit pas de réunions.</p>
         ) : cockpit.nextMeeting ? (
@@ -545,17 +545,17 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     ),
     blocages: () => (
-      <DashboardCard title="Blocages" count={cockpit.blocked.length} tone={cockpit.blocked.length ? 'warning' : undefined} testId="blocages">
+      <DashboardCard title="Blocages" count={cockpit.blocked.length} tone={cockpit.blocked.length ? 'warning' : undefined} testId="blocages" empty={cockpit.blocked.length === 0}>
         <EntryList entries={cockpit.blocked} ctx={ctx} empty="Aucun élément bloqué." dateLabel="échéance" />
       </DashboardCard>
     ),
     decisions: () => (
-      <DashboardCard title="Décisions attendues" count={cockpit.pendingDecisions.length} testId="decisions">
+      <DashboardCard title="Décisions attendues" count={cockpit.pendingDecisions.length} testId="decisions" empty={cockpit.pendingDecisions.length === 0}>
         <EntryList entries={cockpit.pendingDecisions} ctx={ctx} empty="Aucune décision en attente." />
       </DashboardCard>
     ),
     alertes: () => (
-      <DashboardCard title="À vérifier" count={cockpit.warnings.length} tone={cockpit.warnings.length ? 'warning' : undefined} testId="alertes">
+      <DashboardCard title="À vérifier" count={cockpit.warnings.length} tone={cockpit.warnings.length ? 'warning' : undefined} testId="alertes" empty={cockpit.warnings.length === 0}>
         {cockpit.warnings.length === 0 ? (
           <p className="muted small">Aucune alerte de contrôle.</p>
         ) : (
@@ -573,7 +573,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     ),
     propositions: () => (
-      <DashboardCard title="Propositions à valider" count={pending.data?.length ?? 0} testId="propositions">
+      <DashboardCard title="Propositions à valider" count={pending.data?.length ?? 0} testId="propositions" empty={!!pending.data && pending.data.length === 0}>
         {pending.data && pending.data.length > 0 ? (
           <ul className="cockpit-list">
             {pending.data.slice(0, 6).map((p) => (
