@@ -420,3 +420,61 @@ export function collectProject(db: Db, modules: readonly BackendModule[], projec
 export function tooBigText(what: string, got: number, max: number): string {
   return `Ce projet est trop volumineux pour un fichier du projet : ${got.toLocaleString('fr-FR')} ${what}, ${max.toLocaleString('fr-FR')} au plus.`;
 }
+
+/* ------------------------------------------------------------------ Effacement d'un projet (D-379) ------------ */
+
+/** Lignes d'un projet dans une table : `from` à placer après `SELECT … FROM`, paramètres liés. */
+export interface ProjectRowQuery {
+  table: string;
+  from: string;
+  params: string[];
+  /** Colonnes qui désignent une ligne (clé primaire) ; vide : `rowid`. */
+  key: string[];
+  /** Table de l'espace qui cite le projet par une colonne facultative : la colonne est vidée, la ligne gardée. */
+  nullify?: string;
+}
+
+/**
+ * D-379 (DATA-N07, effacement définitif d'un projet supprimé) : pour chaque table qui peut porter des lignes du projet, la
+ * requête qui les trouve, par la **même** classification que le fichier du projet (portées déclarées des modules, sans liste
+ * codée en dur). Tables reprises et tables exclues du fichier par principe (messagerie du projet, notes de priorité) : leur
+ * portée déclarée, une seule extrémité suffit pour un lien ; tables propres au poste : colonne `project_id`. L'historique
+ * (`events`) n'est pas rendu : il garde sa suite, son effacement est propre à la corbeille. Une table que ce code ne sait pas
+ * classer et qui peut porter des données d'un projet fait tout refuser (rien n'est effacé à moitié).
+ */
+export function projectRowQueries(db: Db, modules: readonly BackendModule[], projectId: string): ProjectRowQuery[] {
+  const schema = readSchema(db);
+  const { classes, unclassified } = classifyTables(modules, schema);
+  for (const t of unclassified.sort()) {
+    if (linkedToProject(t, schema, classes))
+      throw new PosError('VALIDATION', `Cette version du logiciel ne sait pas classer la table « ${t} » : rien n’a été effacé.`, { reason: 'unclassified', table: t });
+  }
+  const scoped = scopedTables(modules);
+  const out: ProjectRowQuery[] = [];
+  for (const name of orderByDependencies([...classes.keys()], schema).reverse()) {
+    if (name === 'events') continue;
+    const cls = classes.get(name)!;
+    const info = schema.get(name)!;
+    const pk = primaryKeyOf(info);
+    if (cls.kind === 'carried' || cls.kind === 'excluded') {
+      const scope = cls.kind === 'carried' ? cls.scope : scoped.get(name)?.scope;
+      const q = scope ? scopeQuery(name, scope, projectId, 'any') : null;
+      if (q) out.push({ table: name, from: q.from, params: q.params, key: pk });
+    } else if (cls.kind === 'station' && info.columns.some((c) => c.name === 'project_id')) {
+      out.push({ table: name, from: `${ident(name)} t WHERE t.project_id = ?`, params: [projectId], key: pk });
+    } else {
+      // Tables de l'espace (portefeuille…) ou du poste qui citent le projet ou l'un de ses éléments par une clé étrangère :
+      // colonne facultative vidée (la ligne appartient à l'espace), sinon ligne effacée.
+      for (const fk of info.foreignKeys) {
+        if (fk.table !== 'projects' && fk.table !== 'items') continue;
+        const col = info.columns.find((c) => c.name === fk.from);
+        if (!col) continue;
+        const from = fk.table === 'projects'
+          ? `${ident(name)} t WHERE t.${ident(col.name)} = ?`
+          : `${ident(name)} t WHERE t.${ident(col.name)} IN (SELECT id FROM items WHERE project_id = ?)`;
+        out.push({ table: name, from, params: [projectId], key: pk, ...(!col.notNull && col.pk === 0 ? { nullify: col.name } : {}) });
+      }
+    }
+  }
+  return out;
+}

@@ -20,9 +20,11 @@ import { existsSync, lstatSync, readdirSync, realpathSync, rmdirSync } from 'nod
 import { join, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { isProjectTrashed } from '../../../core/domain/project-trash';
 import { TRASH_KINDS, type PurgedEventData, type TrashEntry, type TrashKind, type TrashPurgeResult, type TrashTarget } from '../../../core/trash';
 import type { Db } from '../../db/sqlite';
 import { removeQuietly } from '../../util/files';
+import { pruneDamagedFiles } from '../../workspace/file-checks';
 import { workspacePaths } from '../../workspace/layout';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, PurgeOwned, TrashSource } from '../types';
@@ -49,7 +51,7 @@ export function purgeableFile(rel: string, purgedItemIds: ReadonlySet<string>): 
  * Vrai si aucun maillon de `files/…/<fichier>` n'est un lien (lien symbolique, jonction Windows) et si le dossier parent réel reste
  * sous le dossier `files/` réel de l'espace : un dossier remplacé par un lien ne fait jamais effacer un fichier hors de l'espace.
  */
-function safeOnDisk(directory: string, parts: readonly string[]): boolean {
+export function safeOnDisk(directory: string, parts: readonly string[]): boolean {
   try {
     let at = directory;
     for (const p of parts) {
@@ -164,7 +166,9 @@ function contentStillCited(db: Db, sha256: string): boolean {
 
 export function purgeTrash(s: WorkspaceSession, modules: readonly BackendModule[], projectId: string, targets: readonly TrashTarget[] | 'all'): TrashPurgeResult {
   const project = s.projects.get(projectId);
-  s.projects.assertWritable(project);
+  // D-379 (DATA-N07) : la corbeille d'un projet supprimé (resté actif) peut se vider ; clôturé, archivé ou prêté : refus inchangé.
+  if (isProjectTrashed(project) && project.status === 'active') s.projects.assertLentConfirmed(project);
+  else s.projects.assertWritable(project);
   // Dans un lot, la transaction n'est qu'un point de reprise : un lot annulé rendrait les lignes sans leurs fichiers déjà effacés.
   if (s.inBatch) throw new PosError('CONFLICT', TRASH_IN_BATCH_MESSAGE);
   const sources = sourcesOf(modules);
@@ -236,6 +240,7 @@ export function purgeTrash(s: WorkspaceSession, modules: readonly BackendModule[
     if (existsSync(abs)) filesLeft.push(`files/.contents/${sha}`);
     else removed++;
   }
+  pruneDamagedFiles(s.db);
   return { purgeId, purged: counts, events, files: removed, filesLeft };
 }
 

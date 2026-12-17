@@ -113,6 +113,8 @@ BY_SERVICE.analysis = ['analysis.create', 'analysis.update', 'analysis.archive',
 // `restoreSurvey`), qui passent par `assertWritable` (balayages de `reports` et `surveys` ci-dessus).
 MODULE_DIR.trash = 'src/backend/modules/trash';
 BY_SERVICE.trash = ['trash.restore', 'trash.purge', 'trash.empty'];
+// D-379 (ajout seul) : effacement définitif d'un projet supprimé — `trash/purge-project.ts` appelle `assertLentConfirmed` avant tout effacement.
+BY_SERVICE.trash.push('trash.purgeProject');
 
 // GANTT-LIENS (ajout seul) : `links.update` contrôle `assertWritable` dans le service (`core/links.ts`).
 BY_SERVICE.core!.push('links.update');

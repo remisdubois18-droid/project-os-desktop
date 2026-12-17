@@ -8,7 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
-import { hostname } from 'node:os';
+import { hostname, uptime } from 'node:os';
 import { join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 
@@ -20,8 +20,58 @@ export interface LockInfo {
   user?: string;
   /** Présent depuis le protocole de publication atomique (audit ARCH-003). */
   nonce?: string;
+  /**
+   * DATA-N02 : `os.uptime()` (secondes, compte la veille sous Windows et Linux) au moment du verrou. Il ne fait que croître
+   * pendant une session du système et ne dépend pas de l'heure du poste : un uptime actuel plus petit prouve un redémarrage.
+   */
+  uptimeAt?: number;
+  /** DATA-N02, Linux : identifiant du démarrage du système (/proc/sys/kernel/random/boot_id), indépendant de l'heure. */
+  bootId?: string;
+  /** DATA-N02, Linux : heure de lancement du processus (champ 22 de /proc/<pid>/stat), pour ne pas confondre un numéro réattribué. */
+  procStart?: string;
 }
 export interface LockTakeOver { host: string; since: string }
+
+/** Linux : identifiant du démarrage en cours, sinon `null`. */
+function currentBootId(): string | null {
+  if (process.platform !== 'linux') return null;
+  try { return readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim() || null; } catch { return null; }
+}
+
+/** Linux : heure de lancement d'un processus en tops d'horloge depuis le démarrage, sinon `null` (autre système, absent). */
+function processStartOf(pid: number): string | null {
+  if (process.platform !== 'linux') return null;
+  try {
+    const stat = readFileSync(`/proc/${pid}/stat`, 'utf8');
+    return stat.slice(stat.lastIndexOf(')') + 2).split(' ')[19] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Linux : le processus qui a posé ce verrou tourne encore (même numéro, même heure de lancement). */
+function provenAlive(info: LockInfo): boolean {
+  return info.procStart !== undefined && processStartOf(info.pid) === info.procStart;
+}
+
+/**
+ * Verrou du même poste dont le numéro de processus est vivant : vient-il pourtant d'une session du système finie ? Seuls
+ * des repères qui ne dépendent pas de l'heure du poste comptent (une remise à l'heure ne doit jamais libérer un verrou
+ * vivant) : autre identifiant de démarrage (Linux), uptime actuel plus petit que celui du verrou (redémarrage certain),
+ * ou (Linux) processus de ce numéro qui n'est pas celui qui l'a posé. Un processus prouvé vivant n'est jamais concerné.
+ * Sans preuve (ancien verrou, Windows démarré depuis plus longtemps que l'ancienne session), la reprise reste à confirmer.
+ */
+function fromEndedSession(info: LockInfo): boolean {
+  if (provenAlive(info)) return false;
+  const bootId = currentBootId();
+  if (info.bootId && bootId !== null && bootId !== info.bootId) return true;
+  if (typeof info.uptimeAt === 'number' && uptime() + 1 < info.uptimeAt) return true;
+  if (info.procStart) {
+    const now = processStartOf(info.pid);
+    if (now !== null && now !== info.procStart) return true;
+  }
+  return false;
+}
 
 function processAlive(pid: number): boolean {
   try { process.kill(pid, 0); }
@@ -59,7 +109,8 @@ function readOwner(path: string): { info: LockInfo; token: string | null } | nul
     const info = JSON.parse(readFileSync(token ? join(path, token) : path, 'utf8')) as LockInfo;
     if (!Number.isSafeInteger(info.pid) || info.pid <= 0 || typeof info.host !== 'string' || !info.host ||
         typeof info.since !== 'string' || !info.since || typeof info.appVersion !== 'string' ||
-        (info.user !== undefined && typeof info.user !== 'string') || (token && `${info.nonce}.json` !== token)) throw incomplete();
+        (info.user !== undefined && typeof info.user !== 'string') || (token && `${info.nonce}.json` !== token) ||
+        (info.uptimeAt !== undefined && !Number.isFinite(info.uptimeAt)) || (info.bootId !== undefined && typeof info.bootId !== 'string') || (info.procStart !== undefined && typeof info.procStart !== 'string')) throw incomplete();
     return { info, token };
   } catch (e) {
     if (codeOf(e) === 'ENOENT') return null;
@@ -108,7 +159,12 @@ export class WorkspaceLock {
   static acquire(path: string, appVersion: string, now: string, opts: { user?: string; takeOver?: LockTakeOver } = {}): WorkspaceLock {
     const nonce = randomUUID();
     const token = `${nonce}.json`;
-    const info: LockInfo = { pid: process.pid, host: hostname(), since: now, appVersion, nonce, ...(opts.user ? { user: opts.user } : {}) };
+    const procStart = processStartOf(process.pid);
+    const bootId = currentBootId();
+    const info: LockInfo = {
+      pid: process.pid, host: hostname(), since: now, appVersion, nonce, ...(opts.user ? { user: opts.user } : {}),
+      uptimeAt: uptime(), ...(bootId ? { bootId } : {}), ...(procStart ? { procStart } : {}),
+    };
     const prepared = `${path}.${nonce}.pending`;
     mkdirSync(prepared, { mode: 0o700 });
     let published = false;
@@ -143,16 +199,22 @@ export class WorkspaceLock {
               { legacyLock: true, host: current.host, since: current.since, user: current.user ?? null });
           }
           const otherHost = current.host !== info.host;
-          const stale = !otherHost && !processAlive(current.pid);
-          const confirmed = otherHost && opts.takeOver?.host === current.host && opts.takeOver.since === current.since;
+          // DATA-N02 : un numéro vivant ne suffit plus, il a pu être réattribué après un redémarrage.
+          const stale = !otherHost && (!processAlive(current.pid) || fromEndedSession(current));
+          // Même poste, doute : reprise permise après confirmation, sauf si le verrou est celui de ce processus même ou si
+          // (Linux) le processus qui l'a posé tourne encore, reconnu par son heure de lancement.
+          const canTakeOver = otherHost || (current.pid !== process.pid && !provenAlive(current));
+          const confirmed = canTakeOver && opts.takeOver?.host === current.host && opts.takeOver.since === current.since;
           if (!stale && !confirmed) {
             const by = current.user ? ` par « ${current.user} »` : '';
-            throw new PosError('WORKSPACE_LOCKED', !otherHost
-              ? 'Cet espace est déjà ouvert par une autre fenêtre ou instance du logiciel.'
-              : opts.takeOver
+            throw new PosError('WORKSPACE_LOCKED', opts.takeOver && canTakeOver
+              ? otherHost
                 ? `Le verrou de l’espace a changé depuis son affichage : il est maintenant posé par le poste « ${current.host} »${by}. Rien n’a été repris.`
+                : 'Le verrou de l’espace a changé depuis son affichage. Rien n’a été repris.'
+              : !otherHost
+                ? 'Cet espace est déjà ouvert par une autre fenêtre ou instance du logiciel.'
                 : `Cet espace est ouvert sur le poste « ${current.host} »${by}.`,
-            { host: current.host, since: current.since, user: current.user ?? null, otherHost });
+            { host: current.host, since: current.since, user: current.user ?? null, otherHost, canTakeOver });
           }
           if (confirmed) takenOver = current;
           retire(path, owner.token);
