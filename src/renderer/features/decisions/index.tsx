@@ -30,7 +30,7 @@ export const decisionsFeature: FeatureModule = {
       order: 23,
       group: 'pilotage',
       isAvailable: (ctx) => decisionsAvailable(ctx.method.definition),
-      createTypes: (ctx) => decisionTypes(ctx.method.definition).map((t) => t.key),
+      // S2 (audit de simplicité) : la page porte son propre bouton de création ; pas de second bouton bleu dans l'en-tête du projet.
       render: (ctx) => <DecisionsTab ctx={ctx} />,
     },
   ],
