@@ -760,7 +760,8 @@ export function ItemEditor({
             <section>
               <h3>Historique</h3>
               {history.data === null && <p className="muted small">Votre compte ne lit pas l’historique de cet élément.</p>}
-              <ol className="history-list">
+              {/* ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */}
+              <ol className="history-list" tabIndex={0} aria-label="Historique">
                 {history.data?.map((ev) => (
                   <li key={ev.id}>
                     <span className="small muted">

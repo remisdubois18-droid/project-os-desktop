@@ -89,7 +89,7 @@ test('(a)(c) méthode par phases : fenêtre d’office dans un projet neuf ; pro
 
   // « Réserve » est un type d'élément du projet.
   await ongletProjet(page, 'Étapes et jalons');
-  await page.getByRole('button', { name: 'Créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
   await expect(page.getByRole('menuitem', { name: 'Réserve', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
 
