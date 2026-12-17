@@ -9,10 +9,12 @@ Cas d’usage : UC-17, UC-18. [Retour au sommaire](README.md)
 | Encarts Risques et Budget au tableau de bord | Vérifié sous Linux (e2e `risks.spec.ts`) |
 
 > **Les risques sont actifs dans les deux méthodes fournies** (Méthode simple et Méthode par phases : rubrique **RAID**,
-> D-352) ; le **budget** ne l’est dans aucune. La Méthode par phases apporte des marchés et achats d’exemple, sans budget
-> relié. Aucun seuil n’est imposé. Pour utiliser le budget, configurez le module dans le Studio (onglet **Modules**,
-> [chapitre 3](03-methodes-studio.md)), éventuellement en partant de l’**exemple recommandé**, marqué « Valeurs
-> d’exemple non validées », ou importez une méthode d’exemple qui l’active. Les échelles, seuils et catégories des
+> D-352), **le budget aussi** depuis la Méthode simple 1.12.0 et la Méthode par phases 1.10.0 (D-390) : rubrique
+> **Budget** dans Piloter, lignes budgétaires (catégorie, montants prévu, commandé et payé), encart **Budget** au tableau de
+> bord et colonne Budget du portefeuille ; l’enveloppe est le **Budget envisagé** de la fiche. Dans la Méthode par phases,
+> une commande ou une facture reliée à une ligne y est comptée. Aucun seuil d’alerte n’est imposé. Pour aller plus loin
+> (seuil d’alerte, nature, devis, dépense sur plusieurs années, charge), réglez le module dans le Studio (onglet **Modules**,
+> [chapitre 3](03-methodes-studio.md)) ou importez une méthode d’exemple qui l’active. Les échelles, seuils et catégories des
 > captures sont des **exemples**.
 
 ## Risques

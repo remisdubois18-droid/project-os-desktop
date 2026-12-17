@@ -4,7 +4,8 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { evaluateExpression } from '../../src/core/domain/expressions';
 import { validateMethodDefinition, validateMethodDraft } from '../../src/core/domain/method-validation';
 import { withRecommendedFinance } from '../../src/core/finance';
-import { blankMethod, simpleMethod } from '../../src/core/methods/builtin';
+// Base figée sans budget : la 1.12.0 en porte un, que l'exemple recommandé ne remplace pas (D-390).
+import { blankMethod, simpleMethod_1_11_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { resolveProcurementConfig, withRecommendedProcurement } from '../../src/core/procurement';
 
 const KEYS = ['fournisseur', 'marche', 'avenant', 'devis', 'commande', 'facture'];

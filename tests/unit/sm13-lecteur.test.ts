@@ -58,7 +58,7 @@ const messages = (r: { ok: boolean; issues?: { message: string }[] }) => (r.ok ?
 describe('SM-13 (2) (3) (14) : modèle interprété', () => {
   it('(2) pour chacune des méthodes fournies, le modèle porte la définition stockée telle quelle, sans la copier ni la modifier', () => {
     // Témoin des méthodes d'avant le format 2 : les six 2.0.0 (SM-31, SM-32) sont au format 2, lues par les essais sm31-*.
-    expect(FOURNIES).toHaveLength(60); // + builtin.simple 1.11.0 et builtin.phases 1.9.0 (D-386) ; 41 + huit des dix versions de D-294 et builtin.phases 1.4.0, + builtin.simple 1.7.0 et builtin.phases 1.5.0 (audit du 2026-12-11), + builtin.simple 1.8.0 et builtin.phases 1.6.0 (D-335), + builtin.simple 1.9.0 et builtin.phases 1.7.0 (D-352), + builtin.simple 1.10.0 et builtin.phases 1.8.0 (D-362) (agilepm et safe sont exclus de FOURNIES, l. 14) : voir D-265, D-271 et D-294
+    expect(FOURNIES).toHaveLength(62); // + builtin.simple 1.12.0 et builtin.phases 1.10.0 (D-390) ; + builtin.simple 1.11.0 et builtin.phases 1.9.0 (D-386) ; 41 + huit des dix versions de D-294 et builtin.phases 1.4.0, + builtin.simple 1.7.0 et builtin.phases 1.5.0 (audit du 2026-12-11), + builtin.simple 1.8.0 et builtin.phases 1.6.0 (D-335), + builtin.simple 1.9.0 et builtin.phases 1.7.0 (D-352), + builtin.simple 1.10.0 et builtin.phases 1.8.0 (D-362) (agilepm et safe sont exclus de FOURNIES, l. 14) : voir D-265, D-271 et D-294
     for (const def of FOURNIES.filter((d) => d.formatVersion === 1)) {
       const avant = canonicalJson(def);
       const model = interpretMethod(def);
