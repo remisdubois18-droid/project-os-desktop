@@ -16,15 +16,21 @@ const LABELS: Record<Strength, { text: string; tone: string }> = {
 export function PasswordStrength({ value, id }: { value: string; id?: string }) {
   const strength = value ? passwordStrength(value) : null;
   const problem = value ? workspacePasswordProblem(value) : null;
+  // Placé sur la ligne du champ par l'appelant quand il le peut, et seulement une fois la saisie commencée (premier écran, F1 :
+  // « Créer l'espace » visible sans défiler à 1366×768) ; le conseil de la phrase de quatre mots n'apparaît que pour un mot de
+  // passe refusé ou faible.
+  const advice = strength === 'refuse' || strength === 'faible' ? PASSPHRASE_ADVICE : null;
   return (
-    <div id={id} data-password-strength={strength ?? 'vide'} aria-live="polite">
+    <div id={id} data-password-strength={strength ?? 'vide'} aria-live="polite" className="muted">
       {strength && (
-        <p>
-          Robustesse : <Badge tone={LABELS[strength].tone}>{LABELS[strength].text}</Badge>
-          {problem && <span className="muted"> {problem}</span>}
-        </p>
+        <>
+          <span style={{ whiteSpace: 'nowrap' }}>
+            Robustesse : <Badge tone={LABELS[strength].tone}>{LABELS[strength].text}</Badge>
+          </span>
+          {problem && <span> {problem}</span>}
+          {advice && <span> {advice}</span>}
+        </>
       )}
-      <p className="muted">{PASSPHRASE_ADVICE}</p>
     </div>
   );
 }
