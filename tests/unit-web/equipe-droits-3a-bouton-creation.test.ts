@@ -36,7 +36,7 @@ describe('bouton et menu de création selon le droit de créer (n° 27)', () => 
     decision = { permission: 'yes', account: 'A' };
     const html = render();
     expect(html).toContain('>+ Action<');
-    expect(html).toContain('Créer un autre type d’élément');
+    expect(html).toContain('créer un autre type d’élément');
     expect(html).not.toContain('data-create-right-note');
     expect(html).not.toContain('data-create-right="no"');
   });
@@ -45,7 +45,7 @@ describe('bouton et menu de création selon le droit de créer (n° 27)', () => 
     decision = { permission: 'no', account: 'A' };
     const html = render();
     expect(html).not.toContain('Action');
-    expect(html).not.toContain('Créer un autre type d’élément');
+    expect(html).not.toContain('créer un autre type d’élément');
     expect(html).toContain('data-create-right="no"');
     expect(html).toContain('Votre compte ne peut pas créer d’élément dans ce projet.');
   });

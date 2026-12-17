@@ -137,7 +137,7 @@ test('B1 : menus et calendrier lisibles en sombre ; la page ne défile jamais, s
   await lisibleDansLesDeuxThemes(page, 'Calendrier', '.calendar-chip', premier !== today ? 3 : 2);
 
   // ACC-N01 — menu « Autre… » (créer un autre type d'élément).
-  const autre = page.getByRole('button', { name: 'Créer un autre type d’élément' });
+  const autre = page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' });
   await autre.click();
   await expect(page.getByRole('menu')).toBeVisible();
   await lisibleDansLesDeuxThemes(page, 'Menu Autre', '[role="menu"] [role="menuitem"]', 5);

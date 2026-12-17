@@ -65,7 +65,7 @@ test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour
 
   await ongletProjet(page, 'Registre', { exact: true });
   const createRisk = async (title: string, probability?: string, impact?: string) => {
-    await page.getByRole('button', { name: 'Créer un autre type d’élément' }).click();
+    await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
     await page.getByRole('menuitem', { name: 'Risque', exact: true }).click();
     await dialog.getByLabel('Titre').fill(title);
     if (probability) await dialog.getByLabel('Probabilité').selectOption({ label: probability });
