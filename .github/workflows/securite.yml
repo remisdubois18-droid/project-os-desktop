@@ -1,6 +1,6 @@
 name: Sécurité du code
 
-# SEC-N13 (audit du 2026-12-16, décision D-414) : analyse de sécurité du code (CodeQL, gratuite sur un dépôt public) et
+# SEC-N13 (audit du 2026-12-16, décision D-426) : analyse de sécurité du code (CodeQL, gratuite sur un dépôt public) et
 # recherche de secrets (gitleaks) sur chaque PR vers main et chaque push sur main. Aucun passage programmé ni récurrent
 # (choix du propriétaire). Versions des actions et de gitleaks fixées ; gitleaks est téléchargé depuis sa version
 # officielle GitHub et son empreinte SHA-256 est vérifiée avant usage.

@@ -42,7 +42,7 @@ export interface DueRulesOptions {
 
 /**
  * Tours d'échéance finis dans cette fenêtre, posés sur la racine du document (`data-tours-echeance`) : un parcours d'écran
- * attend la fin d'un tour (état visible) au lieu d'une durée fixe pour vérifier que rien de plus n'est écrit (QA-N06, D-414).
+ * attend la fin d'un tour (état visible) au lieu d'une durée fixe pour vérifier que rien de plus n'est écrit (QA-N06, D-426).
  */
 let toursDone = 0;
 function markTourDone(): void {

@@ -379,7 +379,7 @@ FunctionEnd
 !endif
 
 ; -----------------------------------------------------------------------------
-; Effacer aussi les réglages du poste à la désinstallation (OPS-N05, D-415).
+; Effacer aussi les réglages du poste à la désinstallation (OPS-N05, D-427).
 ; Une page du désinstallateur (après l'accueil) propose une case, DÉCOCHÉE par défaut. Cochée, la désinstallation efface
 ; seulement le dossier des réglages de l'application — userData d'Electron, %APPDATA%\Project OS : son nom vient du
 ; `productName` de package.json (« Project OS »), qui donne aussi ${PRODUCT_NAME} ici. Il contient les réglages, la clé

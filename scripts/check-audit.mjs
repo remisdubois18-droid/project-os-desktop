@@ -1,4 +1,4 @@
-// Vulnérabilités connues (SEC-N13, audit du 2026-12-16, D-414) : `npm audit` ne doit rien signaler d'élevé ou de critique,
+// Vulnérabilités connues (SEC-N13, audit du 2026-12-16, D-426) : `npm audit` ne doit rien signaler d'élevé ou de critique,
 // et chaque vulnérabilité modérée ou faible doit figurer, avec sa raison et sa date, dans
 // docs/exploitation/VULNERABILITES_EXCEPTIONS.md. Une exception que `npm audit` ne signale plus fait aussi échouer le
 // contrôle (à retirer), de même qu'une exception dont la date « À revoir le » est absente, illisible ou dépassée.
