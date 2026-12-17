@@ -145,8 +145,8 @@ recherche, ligne de « Mon travail »…), bascule dans la partie **Projet**. Le
 rubrique **RAID** d’un projet au **Studio**, puis revenir dans **Projet**, vous ramène sur **RAID**. Après une fermeture
 complète de l’application, vous arrivez de nouveau sur **Mon travail**.
 
-**Le reste de la barre de gauche.** En haut, le nom de l’espace, sous une ligne « Espace » qui porte le bouton **Rechercher**
-([voir « Chercher partout »](#chercher-partout)). En bas, toujours visible quelle que soit la partie : **Aide**, puis votre nom
+**Le reste de la barre de gauche.** En haut, le nom de l’espace. Le bouton **Rechercher ou demander** est dans la barre du
+haut, à droite des parties ([voir « Chercher partout »](#chercher-partout)). En bas, toujours visible quelle que soit la partie : **Aide**, puis votre nom
 (« Vous êtes : … », **Modifier mon nom**) et le bouton **Changer d’espace**. Chaque entrée du menu porte une petite icône, à
 côté de son libellé ; la couleur ne remplace jamais le texte. En haut à droite du contenu, le bouton **Rappels** montre le
 nombre de rappels du jour.
@@ -190,8 +190,18 @@ s’applique (le fond de la fenêtre native est fixe).
 
 ## Chercher partout
 
-Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace »), ouvre une petite fenêtre ; la combinaison
-**Ctrl + K** (**Cmd + K** sur Mac) fait de même. Tapez : les résultats apparaissent en dessous, rangés par famille —
+Le bouton **Rechercher ou demander**, dans la barre du haut, ouvre une petite fenêtre ; la combinaison
+**Ctrl + K** (**Cmd + K** sur Mac) fait de même. Écrivez ce que vous voulez **faire** ou ce que vous **cherchez**.
+
+- **Aller à.** En tête de la liste, les gestes qui répondent à ce que vous avez écrit, trouvés sans IA : « ajouter un
+  risque », « exporter vers MS Project », « clôturer le projet », « faire une sauvegarde », « brancher l’assistant »…
+  Chaque ligne dit où elle mène (« Projet « … » › Risques et décisions › RAID ») ; un clic ou **Entrée** y va. Dans un projet
+  ouvert, les gestes du projet viennent d’abord ; ailleurs, les pages de l’application.
+- **Demander à l’assistant.** Quand l’assistant IA est branché, le bouton **Demander à l’assistant : « … »** recopie ce
+  que vous avez écrit dans la rubrique **Assistant IA** : vous relisez la question et voyez ce qui part avant de l’envoyer.
+  Rien n’est envoyé tout seul.
+
+Les éléments trouvés apparaissent ensuite, rangés par famille —
 **Projets**, **Cartes**, **Réunions**, **Commentaires**, **Cases à cocher**, **Documents**, **Pièces jointes**. Une carte est tout élément qui a une fiche (action, décision, risque…) ; son type est
 écrit sur la ligne.
 
@@ -217,7 +227,7 @@ Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace 
   clavier à l’endroit d’où vous veniez. Si un formulaire est commencé et pas enregistré (par exemple une méthode en brouillon dans le
   Studio), l’ouverture est refusée avec une phrase (« Terminez ou annulez ce que vous écrivez avant d’ouvrir un résultat. ») plutôt que de le
   perdre. **Ctrl + K** n’est pas pris dans un commentaire ou un champ de texte long, ni quand une autre fenêtre est
-  ouverte : le bouton **Rechercher** reste le chemin sûr.
+  ouverte : le bouton **Rechercher ou demander** reste le chemin sûr.
 - **Ce qui ne change pas.** Chercher n’écrit rien : ni l’avancement ni l’étape d’un projet, ni les rappels, ni le tableau de
   bord, ni le portefeuille, ni la dernière activité, ni le Journal, ni le fichier du projet. **Rien de ce que vous cherchez
   n’est gardé** : pas de recherches récentes, et la fenêtre se rouvre vide.

@@ -27,7 +27,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-const TITLE = 'Chercher dans les projets, les cartes et les réunions';
+const TITLE = 'Rechercher ou demander';
 const dialog = (page: Page) => page.getByRole('dialog', { name: TITLE });
 const field = (page: Page) => dialog(page).getByRole('combobox', { name: TITLE });
 const status = (page: Page) => dialog(page).getByRole('status');

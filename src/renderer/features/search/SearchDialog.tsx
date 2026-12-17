@@ -1,12 +1,18 @@
 /**
- * Fenêtre « Rechercher » (T10) : un champ, deux cases (cartes archivées, corbeille), un choix d'ordre, les résultats rangés par
- * famille. Entrée ou un clic ouvre l'élément et ferme la fenêtre ; Échap ferme sans rien faire et rend le focus au déclencheur.
+ * Fenêtre « Rechercher ou demander » (T10, puis S8 de l'audit de simplicité, D-444) : un champ où l'on écrit ce qu'on veut faire
+ * ou ce qu'on cherche. En tête, « Aller à » : les gestes et les pages qui répondent, trouvés sans IA (`findGestures`), y compris
+ * les rubriques du projet affiché ; puis les éléments trouvés, rangés par famille ; enfin « Demander à l'assistant », qui recopie
+ * la question dans l'assistant (rien ne part sans la relire). Deux cases (cartes archivées, corbeille) et un choix d'ordre. Entrée ou un clic ouvre l'élément et ferme la fenêtre ; Échap ferme sans rien faire et rend le focus au déclencheur.
  * Monté une seule fois par `WorkspaceLayout`, **démonté à la fermeture** : rien de ce qui a été cherché n'est conservé, la
  * fenêtre se rouvre vide.
  */
-import { useId, useState, type KeyboardEvent } from 'react';
+import { useId, useMemo, useState, type KeyboardEvent } from 'react';
 import { Modal } from '../../components/ui';
-import { useNavigation } from '../../shell/navigation';
+import { useNavigation, type Route } from '../../shell/navigation';
+import { routeOf } from '../../shell/menu/model';
+import { requestAssistantQuestion } from '../../shell/menu/assistant-request';
+import { currentProjectNav } from '../projects/current-project-nav';
+import { findGestures, type Gesture } from './gestures';
 import { SearchResults } from './SearchResults';
 import {
   SEARCH_ARCHIVED_LABEL,
@@ -21,6 +27,9 @@ import {
   SEARCH_PLACEHOLDER_HINT,
   SEARCH_SORT_LABEL,
   SEARCH_TITLE,
+  SEARCH_INTRO,
+  ASK_ASSISTANT,
+  ASK_ASSISTANT_NOTE,
   SEARCH_TRASH_LABEL,
   SORT_LABEL,
   noResultText,
@@ -30,17 +39,19 @@ import { groupedHits, hasUnsavedDraft, requestOpening, useSearch } from './use-s
 import type { SearchHit } from '../../../core/contracts/api/search';
 import { SEARCH_SORTS, type SearchSort } from '../../../core/domain/search-rank';
 import './search.css';
+import './search-s8.css';
 
-/** Bouton « Rechercher » de la barre de gauche (sur la ligne du bloc « Espace »). */
+/** Bouton « Rechercher ou demander » de la barre du haut (S8, D-444 ; avant : petit bouton de la barre de gauche). */
 export function SearchButton({ onOpen }: { onOpen(): void }) {
   return (
-    <button type="button" className="search-open" onClick={onOpen} aria-haspopup="dialog" title="Ctrl + K">
-      {SEARCH_BUTTON}
+    <button type="button" className="search-open search-open-top" onClick={onOpen} aria-haspopup="dialog" aria-keyshortcuts="Control+K" title="Ctrl + K">
+      <span aria-hidden="true" className="search-open-icon">⌕</span> <span className="search-open-label">{SEARCH_BUTTON}</span>
+      <kbd className="search-open-kbd" aria-hidden="true">Ctrl K</kbd>
     </button>
   );
 }
 
-export function SearchDialog({ onClose }: { onClose(): void }) {
+export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** Rubriques de l'application présentes (S8). */ entries?: readonly { key: string; label: string }[] }) {
   const { state, controller } = useSearch();
   const { navigate } = useNavigation();
   const listId = useId();
@@ -48,7 +59,34 @@ export function SearchDialog({ onClose }: { onClose(): void }) {
   const [active, setActive] = useState(-1);
   const [refusal, setRefusal] = useState('');
   const hits = groupedHits(state.hits);
-  const activeIndex = Math.min(active, hits.length - 1);
+  // S8 (D-444) : gestes et pages trouvés sans IA, en tête de la liste ; les éléments viennent ensuite (indices décalés).
+  const gestures = useMemo(() => findGestures(state.query, { entries, project: currentProjectNav(), routeOf }), [state.query, entries]);
+  const total = gestures.length + hits.length;
+  const activeIndex = Math.min(active, total - 1);
+  const question = state.query.trim();
+  const canAsk = question.length >= 2 && entries.some((e) => e.key === 'assistant-ia');
+
+  const go = (route: Route) => {
+    if (hasUnsavedDraft()) {
+      setRefusal(SEARCH_DRAFT_REFUSAL);
+      return;
+    }
+    onClose();
+    navigate(route);
+  };
+  const openGesture = (g: Gesture) => go(g.route);
+  const ask = () => {
+    if (hasUnsavedDraft()) {
+      setRefusal(SEARCH_DRAFT_REFUSAL);
+      return;
+    }
+    requestAssistantQuestion(question);
+    go(routeOf('assistant-ia'));
+  };
+  const openAt = (index: number) => {
+    if (index < gestures.length) openGesture(gestures[index]!);
+    else if (hits[index - gestures.length]) open(hits[index - gestures.length]!);
+  };
 
   const open = (hit: SearchHit) => {
     // Un brouillon non enregistré n'est jamais perdu : l'ouverture est refusée avec une phrase.
@@ -63,19 +101,19 @@ export function SearchDialog({ onClose }: { onClose(): void }) {
   };
 
   const move = (e: KeyboardEvent): boolean => {
-    if (e.key === 'ArrowDown' && hits.length > 0) {
+    if (e.key === 'ArrowDown' && total > 0) {
       e.preventDefault();
-      setActive(Math.min(hits.length - 1, activeIndex + 1));
+      setActive(Math.min(total - 1, activeIndex + 1));
       return true;
     }
-    if (e.key === 'ArrowUp' && hits.length > 0) {
+    if (e.key === 'ArrowUp' && total > 0) {
       e.preventDefault();
       setActive(Math.max(0, activeIndex - 1));
       return true;
     }
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      if (activeIndex >= 0 && hits[activeIndex]) open(hits[activeIndex]!);
+      if (activeIndex >= 0 && activeIndex < total) openAt(activeIndex);
       else controller.submit();
       return true;
     }
@@ -96,7 +134,7 @@ export function SearchDialog({ onClose }: { onClose(): void }) {
           data-autofocus
           type="text"
           role="combobox"
-          aria-expanded={hits.length > 0}
+          aria-expanded={total > 0}
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={activeIndex >= 0 ? `${listId}-opt-${activeIndex}` : undefined}
@@ -113,7 +151,7 @@ export function SearchDialog({ onClose }: { onClose(): void }) {
           onKeyDown={move}
         />
         <p id={`${listId}-hint`} className="small muted">
-          {SEARCH_PLACEHOLDER_HINT} {SEARCH_NOT_KEPT}
+          {SEARCH_INTRO} {SEARCH_PLACEHOLDER_HINT} {SEARCH_NOT_KEPT}
         </p>
         <div className="search-options">
           <label className="check">
@@ -141,13 +179,31 @@ export function SearchDialog({ onClose }: { onClose(): void }) {
             {refusal}
           </p>
         )}
-        {hits.length > 0 && (
+        {total > 0 && (
           <>
             <span id={headId} className="sr-only">
-              {count}
+              {count || SEARCH_TITLE}
             </span>
-            <SearchResults hits={hits} listId={listId} activeIndex={activeIndex} labelledBy={headId} onActive={setActive} onOpen={open} onKeyDown={(e) => void move(e)} />
+            <SearchResults
+              gestures={gestures}
+              onGesture={openGesture}
+              hits={hits}
+              listId={listId}
+              activeIndex={activeIndex}
+              labelledBy={headId}
+              onActive={setActive}
+              onOpen={open}
+              onKeyDown={(e) => void move(e)}
+            />
           </>
+        )}
+        {canAsk && (
+          <div className="search-ask" data-search-ask>
+            <button type="button" className="btn btn-sm" onClick={ask}>
+              {ASK_ASSISTANT} : « {question.length > 80 ? `${question.slice(0, 79)}…` : question} »
+            </button>
+            <span className="small muted">{ASK_ASSISTANT_NOTE}</span>
+          </div>
         )}
         {state.more && (
           <button type="button" className="btn btn-sm search-more" onClick={() => controller.loadMore()}>
