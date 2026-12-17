@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { TECH_LOG_FIELDS } from '../../src/backend/app/tech-log';
 import { launch, sandbox } from './app';
 
 test('Aide : « Exporter le journal technique » écrit un fichier de lignes JSON sans donnée sensible', async () => {
@@ -31,10 +32,15 @@ test('Aide : « Exporter le journal technique » écrit un fichier de lignes JSO
   const text = readFileSync(destination, 'utf8');
   for (const line of text.split('\n').filter(Boolean)) {
     const o = JSON.parse(line) as Record<string, unknown>;
-    expect(Object.keys(o).every((k) => ['at', 'code', 'method', 'ref', 'ids', 'count', 'durationMs', 'systemCode'].includes(k))).toBe(true);
+    // Liste fermée de champs (OPS-N02 y ajoute version, construction, processus, cause et code de sortie).
+    expect(Object.keys(o).every((k) => (TECH_LOG_FIELDS as readonly string[]).includes(k))).toBe(true);
   }
   expect(text).not.toContain('Camille');
   expect(text).not.toContain('Espace journal');
   expect(text).not.toContain(s.root);
+  // OPS-N02 : le démarrage dit quelle version tournait.
+  const started = text.split('\n').filter(Boolean).map((l) => JSON.parse(l) as Record<string, unknown>).filter((o) => o.code === 'APP_STARTED');
+  expect(started.map((o) => o.process).sort()).toEqual(['backend', 'main']);
+  for (const o of started) expect(o.version).toMatch(/^\d+\.\d+\.\d+$/);
   await app.close();
 });

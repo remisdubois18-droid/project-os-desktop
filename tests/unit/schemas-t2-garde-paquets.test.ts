@@ -26,6 +26,9 @@ const CORE = walk('src/core/diagrams').map(read);
 const BACKEND = readdirSync('src/backend/modules/documents').filter((f) => f.startsWith('diagram-')).map((f) => read(join('src/backend/modules/documents', f)));
 const ALL_SRC = walk('src').filter((f) => /\.(ts|tsx|css|html)$/.test(f)).map(read);
 
+/** Version exacte (ni ^ ni ~ ni intervalle). */
+const EXACT = /^\d+\.\d+\.\d+$/;
+
 describe('SCHEMAS — paquets écartés et paquets retenus', () => {
   it('aucun paquet tldraw, Excalidraw, Mind Elixir ni bpmn-js dans le verrou ni dans package.json', () => {
     const banned = /(^|\/)(tldraw|@tldraw\/|@excalidraw\/|excalidraw|mind-elixir|bpmn-js|bpmn-moddle|diagram-js|bpmn-font)/i;
@@ -38,16 +41,16 @@ describe('SCHEMAS — paquets écartés et paquets retenus', () => {
     for (const { f, text } of ALL_SRC) expect(banned.test(code(text)), f).toBe(false);
   });
 
-  it('React Flow 12.12.1 et dagre 3.1.3 : versions exactes, en devDependencies seulement', () => {
-    expect(pkg.devDependencies?.['@xyflow/react']).toBe('12.12.1');
-    expect(pkg.devDependencies?.['@dagrejs/dagre']).toBe('3.1.3');
-    expect(pkg.dependencies?.['@xyflow/react']).toBeUndefined();
-    expect(pkg.dependencies?.['@dagrejs/dagre']).toBeUndefined();
-    expect(lock.packages['node_modules/@xyflow/react']?.version).toBe('12.12.1');
-    expect(lock.packages['node_modules/@xyflow/system']?.version).toBe('0.0.84');
-    expect(lock.packages['node_modules/@dagrejs/dagre']?.version).toBe('3.1.3');
-    expect(lock.packages['node_modules/@dagrejs/graphlib']?.version).toBe('4.0.6');
-    expect(lock.packages['node_modules/zustand']?.version).toBe('4.5.7');
+  // OPS-R02 (audit du 17/12) : la version vient de package.json, jamais d'un numéro recopié ici ; une montée corrective
+  // proposée par Dependabot passe sans retouche de l'essai tant que la version reste exacte et la licence permissive.
+  it('React Flow et dagre : versions exactes, en devDependencies seulement, identiques dans le verrou', () => {
+    for (const name of ['@xyflow/react', '@dagrejs/dagre']) {
+      const declared = pkg.devDependencies?.[name];
+      expect(declared, name).toMatch(EXACT);
+      expect(pkg.dependencies?.[name], name).toBeUndefined();
+      expect(lock.packages[`node_modules/${name}`]?.version, name).toBe(declared);
+    }
+    for (const name of ['@xyflow/system', '@dagrejs/graphlib', 'zustand']) expect(lock.packages[`node_modules/${name}`]?.version, name).toMatch(EXACT);
   });
 
   it('fermeture : licences lues dans chaque paquet installé, toutes permissives ; d3-ease est sous BSD-3-Clause', () => {

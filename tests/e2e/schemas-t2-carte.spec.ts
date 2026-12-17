@@ -352,7 +352,12 @@ test('produit construit : les morceaux qui portent React Flow et dagre n’éval
   // Avis de licence : React Flow, dagre et la famille d3 y sont, avec leur texte.
   const notices = readFileSync(join('dist', 'THIRD_PARTY_NOTICES.txt'), 'utf8');
   // `@dagrejs/graphlib` n'a pas d'entrée à lui : son code est déjà inclus dans le fichier de `@dagrejs/dagre` (même auteur, même texte MIT).
-  for (const name of ['@xyflow/react@12.12.1 — MIT', '@xyflow/system@0.0.84 — MIT', '@dagrejs/dagre@3.1.3 — MIT', 'zustand@4.5.7 — MIT', 'use-sync-external-store@1.7.0 — MIT', 'classcat@5.0.5 — MIT', 'd3-zoom@3.0.1 — ISC', 'd3-ease@3.0.2 — BSD-3-Clause']) expect(notices, name).toContain(name);
+  // OPS-R02 : versions lues dans le verrou, jamais recopiées ici (montée corrective sans retouche) ; la licence reste exigée.
+  const lockPkgs = (JSON.parse(readFileSync('package-lock.json', 'utf8')) as { packages: Record<string, { version: string }> }).packages;
+  for (const [pkg, licence] of [['@xyflow/react', 'MIT'], ['@xyflow/system', 'MIT'], ['@dagrejs/dagre', 'MIT'], ['zustand', 'MIT'], ['use-sync-external-store', 'MIT'], ['classcat', 'MIT'], ['d3-zoom', 'ISC'], ['d3-ease', 'BSD-3-Clause']] as const) {
+    const name = `${pkg}@${lockPkgs[`node_modules/${pkg}`]?.version} — ${licence}`;
+    expect(notices, name).toContain(name);
+  }
   expect(notices).toContain('webkid GmbH');
   expect(notices).toContain('Chris Pettitt');
   expect(notices).toContain('Mike Bostock');
