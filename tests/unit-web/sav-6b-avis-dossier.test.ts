@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import type { DirectoryCheck } from '../../src/core/contracts/api/backup';
 import { SyncedFolderNotice } from '../../src/renderer/features/backup/SyncedFolderNotice';
 import { deepFolderWarning } from '../../src/core/domain/deep-folder';
+import { DeepFolderNotice } from '../../src/renderer/shell/DeepFolderNotice';
 import { motsInterdits } from '../e2e/helpers/w4-3-mots';
 
 const view = (check: DirectoryCheck | null) => renderToStaticMarkup(createElement(SyncedFolderNotice, { check, onUse: () => undefined }));
@@ -53,6 +54,22 @@ describe('avis du dossier synchronisé', () => {
     expect(deepFolderWarning(`/home/${'a'.repeat(200)}`, 'linux')).toBeNull();
   });
 
+  it('D-395 : bandeau de l’espace ouvert (dossier profond) : sous Windows seulement, rien hors fenêtre', () => {
+    const deep = `C:\\Users\\${'x'.repeat(40)}\\OneDrive - Commune\\Documents\\Projets en cours\\Mon espace`;
+    const banner = () => renderToStaticMarkup(createElement(DeepFolderNotice, { directory: deep }));
+    expect(banner()).toBe('');
+    const g = globalThis as { window?: unknown };
+    try {
+      g.window = { projectOs: { platform: 'win32' } };
+      expect(banner()).toContain('data-deep-folder="true"');
+      expect(banner()).toContain('plus de 260 signes');
+      expect(renderToStaticMarkup(createElement(DeepFolderNotice, { directory: 'C:\\ProjectOS' }))).toBe('');
+      g.window = { projectOs: { platform: 'linux' } };
+      expect(banner()).toBe('');
+    } finally {
+      delete g.window;
+    }
+  });
   it('mots simples : aucun mot technique interdit', () => {
     const text = view(DROPBOX).replace(/<[^>]+>/g, ' ');
     expect(motsInterdits(text)).toEqual([]);

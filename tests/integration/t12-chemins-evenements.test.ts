@@ -25,9 +25,12 @@ describe('T12a : chemins qui réveillent les règles', () => {
     const follow = read('use-status-follow.ts');
     expect(count(follow, /publishCardMoved\(/g)).toBe(1);
     const execute = follow.slice(follow.indexOf('const execute = async'), follow.indexOf('const start = async'));
-    expect(execute).toContain("await call('items.transition'");
-    expect(execute.indexOf("await call('items.transition'")).toBeLessThan(execute.indexOf('publishCardMoved('));
-    expect(execute.indexOf("await call('board.placeCard'")).toBeLessThan(execute.indexOf('publishCardMoved('));
+    // DATA-N10 (D-395) : passage et rangement écrits dans un même lot (`withBatch`), la publication vient après le lot.
+    expect(execute).toContain("await inBatch('items.transition'");
+    expect(execute).toContain("await inBatch('board.placeCard'");
+    expect(execute.indexOf('withBatch(')).toBeLessThan(execute.indexOf("await inBatch('items.transition'"));
+    expect(execute.indexOf("await inBatch('items.transition'")).toBeLessThan(execute.indexOf('publishCardMoved('));
+    expect(execute.indexOf("await inBatch('board.placeCard'")).toBeLessThan(execute.indexOf('publishCardMoved('));
     expect(execute.indexOf('publishCardMoved(')).toBeLessThan(execute.indexOf('return true'));
     // Un refus (`fail`) rend la main avant toute publication.
     expect(execute.indexOf('fail(req, option, reasons);')).toBeLessThan(execute.indexOf('publishCardMoved('));
