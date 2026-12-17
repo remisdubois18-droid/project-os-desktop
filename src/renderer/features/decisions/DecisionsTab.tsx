@@ -41,8 +41,9 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
           onOpen={open}
           actions={
             writable &&
-            types.map((t) => (
-              <Button key={t.key} variant="primary" onClick={() => ctx.createItem(t.key)}>
+            // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
+            types.map((t, i) => (
+              <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem(t.key)}>
                 {types.length === 1 ? 'Nouvelle décision' : `Nouveau : ${t.label}`}
               </Button>
             ))

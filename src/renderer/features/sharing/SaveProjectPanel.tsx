@@ -64,7 +64,8 @@ export function SaveProjectPanel({
         <strong>{PLAIN_WARNING}</strong> {PLAIN_MORE}
       </p>
       <p>
-        <Button variant="primary" onClick={() => void save()} disabled={busy || !chosen || !folderSet} aria-busy={busy}>
+        {/* S2 (audit de simplicité) : tant que le dossier partagé n'est pas choisi, le bouton bleu est « Choisir le dossier partagé ». */}
+        <Button variant={folderSet ? 'primary' : 'secondary'} onClick={() => void save()} disabled={busy || !chosen || !folderSet} aria-busy={busy}>
           Enregistrer le projet
         </Button>
       </p>
