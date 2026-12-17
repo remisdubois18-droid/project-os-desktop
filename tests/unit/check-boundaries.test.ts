@@ -1,8 +1,8 @@
 /**
  * Frontières d'architecture (`scripts/check-boundaries.mjs`, coordination) : exception nominative de l'isolement des
  * modules backend (`docs/CONTRACTS.md` §9.1 point 8 ; revue MC36-C-5) limitée au couple de fichiers et aux seuls noms
- * permis, par `import { … }` ; tout autre import entre modules reste refusé. Le script est lancé sur un arbre `src/`
- * témoin.
+ * permis, par `import { … }` ; tout autre import entre modules reste refusé ; une exception morte (fichier absent,
+ * passage ou nom plus emprunté) fait échouer le contrôle (ARCH-N03). Le script est lancé sur un arbre `src/` témoin.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -17,14 +17,20 @@ afterEach(() => {
   root = null;
 });
 
-function check(files: Record<string, string>): { status: number | null; out: string } {
+type Exception = { from: string; to: string; names: string[] };
+/** Exception témoin (l'exception réelle audit.ts → sync/station.ts a disparu avec le mode équipe, D-313). */
+const STATION: Exception = { from: 'backend/modules/backup/audit.ts', to: 'backend/modules/sync/station.ts', names: ['retiredStationEventRanges', 'RetiredStationEventRange'] };
+
+/** Lance le script sur un arbre témoin, avec la liste d'exceptions donnée (aucune par défaut : celles du dépôt visent ses fichiers). */
+function check(files: Record<string, string>, exceptions: Exception[] = []): { status: number | null; out: string } {
   root = mkdtempSync(join(tmpdir(), 'frontieres-'));
   const all = { 'src/backend/modules/sync/station.ts': 'export function retiredStationEventRanges() { return []; }\n', ...files };
   for (const [path, text] of Object.entries(all)) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   }
-  const r = spawnSync(process.execPath, [SCRIPT], { cwd: root, encoding: 'utf8' });
+  writeFileSync(join(root, 'exceptions.json'), JSON.stringify(exceptions));
+  const r = spawnSync(process.execPath, [SCRIPT, '--exceptions', join(root, 'exceptions.json')], { cwd: root, encoding: 'utf8' });
   return { status: r.status, out: `${r.stdout}${r.stderr}` };
 }
 
@@ -32,8 +38,8 @@ const AUDIT = 'src/backend/modules/backup/audit.ts';
 
 describe('frontières : exception nominative audit.ts → sync/station.ts', () => {
   it('import des seuls noms permis : accepté (type compris, sur plusieurs lignes)', () => {
-    expect(check({ [AUDIT]: "import { retiredStationEventRanges } from '../sync/station';\n" }).status).toBe(0);
-    expect(check({ [AUDIT]: "import {\n  retiredStationEventRanges,\n  type RetiredStationEventRange,\n} from '../sync/station';\n" }).status).toBe(0);
+    expect(check({ [AUDIT]: "import { retiredStationEventRanges, type RetiredStationEventRange } from '../sync/station';\n" }, [STATION]).status).toBe(0);
+    expect(check({ [AUDIT]: "import {\n  retiredStationEventRanges,\n  type RetiredStationEventRange,\n} from '../sync/station';\n" }, [STATION]).status).toBe(0);
   });
 
   it.each([
@@ -45,14 +51,40 @@ describe('frontières : exception nominative audit.ts → sync/station.ts', () =
     ['un autre fichier de sync', "import { retiredStationEventRanges } from '../sync/service';\n"],
     ['le module sync entier', "import { retiredStationEventRanges } from '../sync';\n"],
   ])('%s : refusé', (_label, text) => {
-    const r = check({ [AUDIT]: text });
+    const r = check({ [AUDIT]: text }, [STATION]);
     expect(r.status).toBe(1);
     expect(r.out).toMatch(/le module backend « backup » ne peut pas importer « sync »/);
   });
 
   it('un autre fichier de backup qui importe le nom permis : refusé', () => {
-    const r = check({ 'src/backend/modules/backup/index.ts': "import { retiredStationEventRanges } from '../sync/station';\n" });
+    const r = check({ 'src/backend/modules/backup/index.ts': "import { retiredStationEventRanges } from '../sync/station';\n" }, [STATION]);
     expect(r.status).toBe(1);
+  });
+});
+
+describe('frontières : une exception morte fait échouer le contrôle (ARCH-N03, D-414)', () => {
+  it('fichier visé absent : refusé, avec le fichier manquant', () => {
+    const r = check({ 'src/core/a.ts': 'export const a = 1;\n' }, [{ ...STATION, to: 'backend/modules/sync/scopes.ts' }]);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain('exception backend/modules/backup/audit.ts → backend/modules/sync/scopes.ts : fichier absent (backend/modules/backup/audit.ts, backend/modules/sync/scopes.ts)');
+  });
+
+  it('fichiers présents mais plus aucun import : refusé', () => {
+    const r = check({ [AUDIT]: 'export const rien = 1;\n' }, [STATION]);
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/plus aucun import ne s'en sert/);
+  });
+
+  it('un nom permis que plus rien n’importe : refusé, avec ce nom', () => {
+    const r = check({ [AUDIT]: "import { retiredStationEventRanges } from '../sync/station';\n" }, [STATION]);
+    expect(r.status).toBe(1);
+    expect(r.out).toMatch(/nom\(s\) permis jamais importé\(s\) \(RetiredStationEventRange\)/);
+  });
+
+  it('la liste du dépôt ne garde que des passages empruntés', () => {
+    const r = spawnSync(process.execPath, [SCRIPT], { encoding: 'utf8' });
+    expect(`${r.stdout}${r.stderr}`).toContain('Frontières d’architecture : conformes.');
+    expect(r.status).toBe(0);
   });
 });
 
