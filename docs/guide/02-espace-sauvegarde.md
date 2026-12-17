@@ -2,7 +2,7 @@
 
 Cas d’usage : UC-02, UC-03. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `a7e7ec32`) |
+| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
 |---|---|
 | Espace local, réouverture automatique, changement d’espace — UC-02 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
 | Espace ouvert sur un autre poste : reprise confirmée — UC-02 | Vérifié sous Linux (e2e `workspace-lock.spec.ts`) |
@@ -87,11 +87,11 @@ un fichier tronqué ou altéré sont refusés sans rien laisser (« Mot de passe
 modifié/endommagé »). Les sauvegardes ne sont **jamais purgées** automatiquement. Les anciennes sauvegardes en
 clair (versions antérieures) restent vérifiables et restaurables sans mot de passe.
 
-> **Contenu complet — fichier sensible** : la sauvegarde contient **toutes les données de l’espace, y compris
-> celles des autres comptes** (historique, opérations de synchronisation, transcriptions) **et le journal des
+> **Contenu complet — fichier sensible** : la sauvegarde contient **toutes les données de l’espace**
+> (historique, transcriptions) **et le journal des
 > opérations du poste** (paramètres des appels, envois aux assistants, destinataires des courriels, appels
-> d’extensions). Elle est écrite **chiffrée** : le mot de passe est à transmettre séparément du fichier, et à la
-> même personne seulement — celle qui a le droit de tout lire. L’export JSON suit le même principe, sauf si
+> d’extensions). Elle est écrite **chiffrée** : le mot de passe est à transmettre séparément du fichier, et à une
+> seule personne de confiance, qui pourra tout lire. L’export JSON suit le même principe, sauf si
 > l’option d’anonymisation est cochée (voir [Exporter](#exporter)). Les secrets d’accès (clés, jetons) n’y sont
 > jamais : ils restent dans le coffre chiffré du poste, hors de l’espace.
 >
@@ -123,8 +123,7 @@ lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
    de passe est gardé dans le coffre de ce PC. Sans lui, les fichiers sont illisibles : aucune récupération n’est
    possible. Notez-le ailleurs.
 
-Le réglage et le mot de passe restent sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports, ni dans
-la synchronisation. Si le dossier est synchronisé par un service en ligne, l’écran le signale : le fichier chiffré
+Le réglage et le mot de passe restent sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports. Si le dossier est synchronisé par un service en ligne, l’écran le signale : le fichier chiffré
 reste utilisable, mais il est envoyé dans le nuage.
 
 **Échéance.** L’écran montre **Programmée**, **Dernière réussite** et **Prochaine échéance**. Si le PC était éteint
@@ -138,8 +137,8 @@ prête. Le message de réussite est « Sauvegarde programmée créée et vérifi
 support est plein ou refuse l’écriture », « Le mot de passe est introuvable dans le coffre »), l’heure et le nombre de
 tentatives. L’application réessaie d’elle-même, tant qu’elle est ouverte : après 30 minutes, puis 1 heure, 2 heures,
 4 heures, et ensuite toutes les 4 heures. **Sauvegarder maintenant** réessaie tout de suite. D’autres états suspendent
-la programmation, avec un message : coffre du poste verrouillé, réglage fait par un autre compte ou sur un autre
-poste, espace déplacé, droit de sauvegarder retiré, réglage écrit par une version plus récente.
+la programmation, avec un message : coffre du poste verrouillé, réglage fait sur un autre
+poste, espace déplacé, réglage écrit par une version plus récente.
 
 **Annuler.** Pendant une sauvegarde, la barre de progression a un bouton **Annuler** ; aucun fichier partiel n’est
 conservé. Pendant une sauvegarde programmée, y compris lancée par **Sauvegarder maintenant**, la barre porte la
@@ -148,16 +147,14 @@ autres écrans de l’espace, dans les secondes qui suivent son départ ; le nom
 pas. Un lecteur d’écran annonce son arrivée et la fin de la sauvegarde ; si vous étiez sur son bouton **Annuler**,
 vous revenez au titre de l’écran quand elle disparaît. Une sauvegarde annulée par vous n’est pas retentée avant
 l’échéance suivante.
-En équipe, une sauvegarde programmée ne peut être annulée que par un compte qui a le droit de sauvegarder
-l’espace : pour les autres, un message le dit, la sauvegarde continue, et le refus est inscrit au journal comme
-un refus de « Créer une sauvegarde de l’espace ». Une fermeture brutale de l’application n’écrit rien : la
+Une fermeture brutale de l’application n’écrit rien : la
 sauvegarde reste due à la réouverture.
 
 **Retirer la programmation…** (avec confirmation) arrête les sauvegardes d’elles-mêmes et retire le mot de passe du
 coffre de ce PC. Les fichiers déjà écrits restent dans le dossier : gardez le mot de passe pour les relire.
 
 **Ce qui est sauvegardé, ou non.** Le fichier a le même contenu qu’une sauvegarde manuelle : toutes les données de
-l’espace, y compris celles des autres comptes, et le journal des opérations du poste. Il n’y a jamais de secret de
+l’espace et le journal des opérations du poste. Il n’y a jamais de secret de
 coffre. Les documents rangés dans le « Dossier des documents » partagé de l’entreprise n’y sont pas : l’écran le
 signale, ils sont à sauvegarder avec ce dossier. Les sauvegardes automatiques de mise à jour (dossier
 `files/backup/auto` de l’espace) sont exclues. Pour le rappel ci-dessous, une sauvegarde chiffrée faite à la main
@@ -168,9 +165,7 @@ est faite comme prévu.
 (programmée ou faite à la main) date de plus de 7 jours, un cadre jaune **Sauvegarde ancienne.** apparaît, dès le
 réglage si la dernière sauvegarde faite à la main est déjà ancienne. Sans aucune sauvegarde réussie, il apparaît 7 jours
 après le réglage.
-Il s’affiche **en haut de chaque écran** de l’espace, sans prendre la main sur le clavier. En équipe, seuls les
-comptes dont le rôle permet de voir la fraîcheur de la sauvegarde le voient (c’est le cas d’un rôle qui administre la
-sauvegarde). Il invite à brancher le support puis à ouvrir **Sauvegarde et restauration**.
+Il s’affiche **en haut de chaque écran** de l’espace, sans prendre la main sur le clavier. Il invite à brancher le support puis à ouvrir **Sauvegarde et restauration**.
 
 **Où garder une copie ? (sans programmation).** Juste après la création d’un espace, un cadre **Où garder une copie de
 cet espace ?** s’affiche en haut de l’écran. **Choisir le dossier de la copie…** puis le choix d’un dossier (clé USB,
@@ -242,7 +237,7 @@ dossier partagé : rubrique **Sauvegarde et restauration** (partie **Paramètres
 pièces**. Chaque pièce rangée dans le dossier partagé est de nouveau comparée à son empreinte enregistrée, avec la même
 liste et la même date à demander. Le contrôle ne change rien, ni dans l’espace ni dans le dossier partagé, et il peut être
 annulé. Si le dossier partagé est encore injoignable, l’écran le dit, sans rien d’autre : rétablissez l’accès, puis
-rejouez le diagnostic. La carte n’apparaît qu’avec le droit de sauvegarder l’espace et celui de rejouer le diagnostic.
+rejouez le diagnostic.
 
 **Ouvrir l’espace restauré** : projets, versions, relations et historique sont présents.
 
@@ -252,7 +247,7 @@ rejouez le diagnostic. La carte n’apparaît qu’avec le droit de sauvegarder 
 
 Rubrique **Sauvegarde et restauration** (partie **Paramètres**), carte **Exporter les données** : fichier JSON reprenant tout l’espace (méthodes,
 projets, éléments, liens, propositions, historique et tables des modules) **ainsi que les journaux du poste**
-(opérations de synchronisation, tests et exécutions des assistants, envois des connecteurs, appels d’extensions —
+(tests et exécutions des assistants, envois des connecteurs, appels d’extensions —
 aucun secret de coffre n’y figure jamais). Un export, complet ou anonymisé, ne contient ni les réponses brutes d’un
 sondage anonyme encore ouvert, ni les demandes de congé, ni les notes privées des réunions : ces données propres au poste ne sont que dans la sauvegarde
 complète. À ne pas confondre avec la sauvegarde `.posbackup`, toujours complète et
@@ -271,7 +266,7 @@ toujours chiffrée, qui sert à restaurer l’espace. Deux formes au choix (**Fo
 Les deux formes suivent la même règle sur les autres comptes :
 
 - **Export complet** (par défaut) : contient les noms et identifiants de tous les comptes — comme la sauvegarde,
-  à remettre seulement à une personne ayant le droit de tout lire.
+  à ne remettre qu’à une personne de confiance.
 - **« Anonymiser les données des autres comptes »** (recommandé pour transmettre l’export) : les noms et
   identifiants des autres comptes sont remplacés par des pseudonymes stables — « Personne 1 », « Personne 2 »…,
   le même libellé partout pour un même compte — y compris dans les transcriptions et les textes qui les citent.
@@ -423,11 +418,9 @@ Pour remettre à un auditeur ou à un tiers le dossier complet d’**un** projet
 versions** avec leur pièce (y compris celles rangées dans le dossier partagé de l’entreprise), les **pièces jointes des
 cartes et des réunions**, les visas, le journal du projet et un index lisible sans Project OS. Menu **Sauvegarde et
 restauration**, carte **Exporter le dossier d’un projet**, sous « Exporter les données ». Raccourci : dans la fiche du
-projet, près de « Clôturer », **Exporter le dossier du projet…** ouvre la même fenêtre, projet déjà choisi (même droit). En espace d’équipe, la carte n’est montrée qu’au compte qui a le droit
-« Exporter le dossier d’un projet » (administration de l’espace, comme « Exporter toutes les données ») ; sur un poste
-seul, elle est toujours montrée.
+projet, près de « Clôturer », **Exporter le dossier du projet…** ouvre la même fenêtre, projet déjà choisi.
 
-1. Choisissez le projet dans la liste (les projets à la corbeille et les copies partielles en lecture seule n’y sont pas ; un projet prêté ou donné peut être
+1. Choisissez le projet dans la liste (les projets à la corbeille n’y sont pas ; un projet prêté ou donné peut être
    exporté, l’index le dit).
 2. **Forme du dossier** :
    - **Dossier chiffré par un mot de passe (recommandé, choisi au départ)** : saisissez le **mot de passe du dossier**

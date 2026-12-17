@@ -155,7 +155,7 @@ describe('CAL-l 6 — mots du calendrier de départ', () => {
     expect(g04).toContain('« lundi à vendredi hors fériés, jours de départ »');
     expect(guide('06-risques-budget.md')).toContain('sinon lundi à vendredi hors fériés, jours de départ.');
     expect(guide('07-portefeuille.md')).toContain('« lundi à vendredi hors fériés, jours de départ »');
-    const g13 = guide('13-comptes-equipe.md');
+    const g13 = guide('13-jours-de-travail.md');
     expect(g13).toContain('Sans réglage, l’application compte lundi à vendredi hors fériés, jours de départ.');
     // La puce des fériés de métropole reste telle quelle, en entier (QL-6 : la formule n'y entre pas).
     expect(g13.replace(/\s+/g, ' ')).toContain(
