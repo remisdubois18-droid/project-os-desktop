@@ -14,6 +14,43 @@ export const DOCUMENTS_FILES_PREFIX = 'files/documents/';
 /** Clé de `workspace_meta` écrite dans l'instantané d'une sauvegarde : liste des chemins de documents non inclus. */
 export const EXCLUDED_DOCUMENTS_META = 'documents_hors_sauvegarde';
 const DOCUMENT_TABLES: readonly string[] = ['document_versions', 'document_template_versions'];
+/**
+ * Clé de `workspace_meta` (F2, DATA-R01) : pièces conservées que la personne a déclarées perdues faute de toute copie. Liste
+ * JSON de `LostFile`. Une pièce déclarée perdue n'est plus exigée (sauvegarde, restauration, contrôles d'ouverture) ; sa
+ * ligne reste dans la base et sa lecture reste refusée (fichier absent ou d'une autre empreinte). Écrite dans la base, elle
+ * voyage avec les sauvegardes : une sauvegarde faite sans la pièce se restaure sans la réclamer.
+ */
+export const LOST_FILES_META = 'pieces_declarees_perdues';
+export interface LostFile { table: string; path: string; sha256: string | null; size: number | null; declaredAt: string }
+const lostKey = (f: { table: string; path: string; sha256: string | null }) => `${f.table}\u0000${f.path}\u0000${f.sha256 ?? ''}`;
+/** Pièces déclarées perdues de la base `db` ; liste illisible ou absente : aucune (la pièce redevient exigée, jamais l'inverse). */
+export function declaredLostFiles(db: Db): LostFile[] {
+  let row: { value: string } | undefined;
+  try {
+    row = db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', LOST_FILES_META);
+  } catch {
+    return [];
+  }
+  if (!row) return [];
+  try {
+    const parsed: unknown = JSON.parse(row.value);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (e): e is LostFile =>
+        !!e && typeof e === 'object' && typeof (e as LostFile).table === 'string' && typeof (e as LostFile).path === 'string' &&
+        ((e as LostFile).sha256 === null || typeof (e as LostFile).sha256 === 'string') && ((e as LostFile).size === null || typeof (e as LostFile).size === 'number') &&
+        typeof (e as LostFile).declaredAt === 'string',
+    );
+  } catch {
+    return [];
+  }
+}
+/** Ajoute une pièce à la liste des pièces déclarées perdues (sans doublon). À appeler dans une transaction. */
+export function writeDeclaredLost(db: Db, file: LostFile): void {
+  const list = declaredLostFiles(db).filter((f) => lostKey(f) !== lostKey(file));
+  list.push(file);
+  db.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', LOST_FILES_META, JSON.stringify(list));
+}
 const documentsFolders = new WeakMap<Db, string>();
 /** Rattache (ou retire, `null`) le dossier des documents réglé sur ce poste à la base ouverte : lu par la sauvegarde. */
 export function attachDocumentsFolder(db: Db, folder: string | null): void {
@@ -96,6 +133,7 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
     { table: 'extension_versions', path: 'stored_path', hash: 'sha256', prefix: 'files/' },
   ];
   const out: RequiredFile[] = [];
+  const lost = new Set(declaredLostFiles(db).map(lostKey));
   for (const d of declarations) {
     const columns = columnsOf(db, d.table);
     if (!columns.has(d.path)) continue;
@@ -110,7 +148,7 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments): Require
       }
       const bytes = row.size === null ? null : Number(row.size);
       const file: RequiredFile = { path: rel, sha256: row.sha256, size: bytes, table: d.table };
-      if (!isSkipped(file, skipDocuments)) out.push(file);
+      if (!isSkipped(file, skipDocuments) && !lost.has(lostKey(file))) out.push(file);
     }
   }
   return out;
