@@ -11,6 +11,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Menu d'un projet en huit espaces bien séparés : Tableau de bord, Tâches, Planning, Risques et décisions, Réunions et
   communication, Budget et achats, Documents, Fiche projet. Seul l'espace ouvert montre ses rubriques : dans Planning, on ne
   voit que le planning. Revenir dans un espace rouvre la dernière page qu'on y avait ouverte.
+- « Rechercher ou demander », en haut de l'écran (ou Ctrl + K) : écrivez ce que vous voulez faire (« ajouter un risque »,
+  « exporter vers MS Project ») et allez-y directement ; si l'assistant IA est branché, la question peut lui être passée
+  (vous la relisez avant l'envoi).
 - Assistant IA : il se branche maintenant sur votre compte Claude (par Claude Code installé sur le poste), votre compte
   ChatGPT (connexion par la page d'OpenAI, usage compté dans votre abonnement Plus ou Pro), une clé API Claude ou une IA
   installée sur le poste (Ollama, LM Studio). Le choix se fait en haut de la rubrique « Assistant IA ».

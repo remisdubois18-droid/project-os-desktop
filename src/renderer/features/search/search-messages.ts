@@ -8,8 +8,14 @@ import type { SearchSort } from '../../../core/domain/search-rank';
 import { SEARCH_TOO_SHORT } from '../../../core/domain/search-text';
 import { plural } from '../../components/text';
 
-export const SEARCH_BUTTON = 'Rechercher';
-export const SEARCH_TITLE = 'Chercher dans les projets, les cartes et les réunions';
+/** S8 (D-444) : une seule entrée pour chercher, aller à un geste ou demander à l'assistant. */
+export const SEARCH_BUTTON = 'Rechercher ou demander';
+export const SEARCH_TITLE = 'Rechercher ou demander';
+export const SEARCH_INTRO = 'Écrivez ce que vous voulez faire (« ajouter un risque », « exporter vers MS Project ») ou ce que vous cherchez.';
+export const GESTURES_HEAD = 'Aller à';
+export const ELEMENTS_HEAD = 'Éléments trouvés';
+export const ASK_ASSISTANT = 'Demander à l’assistant';
+export const ASK_ASSISTANT_NOTE = 'La question est recopiée dans l’assistant : vous la relisez et voyez ce qui part avant de l’envoyer.';
 export const SEARCH_ARCHIVED_LABEL = 'Chercher aussi dans les cartes archivées';
 export const SEARCH_TRASH_LABEL = 'Chercher aussi dans la corbeille';
 export const SEARCH_SORT_LABEL = 'Ordre des résultats';

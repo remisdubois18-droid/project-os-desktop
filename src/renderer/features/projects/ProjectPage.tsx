@@ -20,6 +20,7 @@ import { useNavigation, type Route } from '../../shell/navigation';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { ProjectMenu } from './project-menu/ProjectMenu';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
+import { publishProjectNav } from './current-project-nav';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { documentGenerator, projectTabs } from '../registry';
@@ -318,6 +319,12 @@ export function ProjectPage({
   const active = tabs.length === 0 ? null : shownTab && tabs.some((t) => t.key === shownTab) ? shownTab : tabs[0]!.key;
 
   // UI-10 : le dernier sous-onglet ouvert est mémorisé et repris à la prochaine ouverture dans la session.
+  // S8 (D-444) : espaces et rubriques du projet affiché, pour « Rechercher ou demander » ; retirés quand la page s'en va.
+  const navSignature = ctx ? JSON.stringify([ctx.project.id, ctx.project.name, groups]) : '';
+  useEffect(() => {
+    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups });
+  }, [navSignature]);
+  useEffect(() => () => publishProjectNav(null), []);
   // S6 (D-443) : la rubrique est aussi retenue pour son espace, rouverte quand on y revient.
   const activeSpace = active ? spaceOfTab(groups, active) : undefined;
   useEffect(() => {

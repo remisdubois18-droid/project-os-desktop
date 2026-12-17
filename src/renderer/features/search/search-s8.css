@@ -1,0 +1,28 @@
+/* S8 de l'audit de simplicité (D-444) : « Rechercher ou demander » dans la barre du haut, toujours au même endroit ; gestes
+   en tête de la liste, puis « Demander à l'assistant ». Feuille neuve (les feuilles anciennes gardent leurs valeurs). */
+.spaces-bar { display: flex; align-items: center; gap: 12px; }
+.spaces-bar .search-open-top {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 240px;
+  padding: 5px 10px;
+  border: 1px solid var(--topbar-border, var(--sidebar-border));
+  border-radius: 8px;
+  background: var(--surface, transparent);
+  color: var(--muted-text, inherit);
+  white-space: nowrap;
+}
+.spaces-bar .search-open-top:hover { border-color: var(--accent, #1d4ed8); }
+.search-open-kbd { margin-left: auto; font: inherit; font-size: 0.78rem; opacity: 0.7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+.search-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+/* Fenêtre étroite ou zoom fort : le bouton se réduit (raccourci caché, puis libellé lu mais non affiché), jamais hors de la barre. */
+@media (max-width: 1100px) {
+  .spaces-bar .search-open-top { min-width: 0; }
+  .spaces-bar .search-open-kbd { display: none; }
+}
+@media (max-width: 820px) {
+  .spaces-bar .search-open-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .spaces-bar .search-open-top { position: relative; }
+}
