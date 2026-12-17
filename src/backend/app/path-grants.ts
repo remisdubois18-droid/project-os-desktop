@@ -1,0 +1,261 @@
+/**
+ * Garde des chemins hors de l'espace reçus de l'écran (constat SEC-N11, D-425 ; règle dans `core/contracts/path-access.ts`).
+ *
+ * La partie locale note chaque chemin que le processus principal rend après une fenêtre du système (« Ouvrir »,
+ * « Enregistrer sous », choix d'un dossier, confirmation d'un chemin tapé) : c'est un **accord** de courte durée
+ * (`PATH_GRANT_TTL_MS`). Avant un appel de l'écran à une méthode gardée, chaque chemin est jugé :
+ * 1. dans l'espace ouvert ou dans son dossier des documents : accepté (les services y ont leurs propres contrôles) ;
+ * 2. fichier qui est un lien symbolique : refusé (`VALIDATION`), même choisi ;
+ * 3. chemin connu et légitime (destination de la sauvegarde programmée déjà réglée) ou racine d'essai : accepté ;
+ * 4. couvert par un accord : accepté ; sinon refusé (`FORBIDDEN`, `details.reason = 'path_not_chosen'`).
+ * Un accord d'écriture d'un fichier (« Enregistrer sous ») sert **une fois** : il est consommé par la première écriture
+ * réussie ; le fichier écrit reste lisible le temps de l'accord (rangement d'un export comme document). Un dossier choisi
+ * couvre ce qu'il contient, en lecture et en écriture, le temps de l'accord.
+ * Les chemins sont comparés sur le chemin réel (liens des dossiers résolus, `realPathOf`), à la casse près sous Windows.
+ * Un chemin qui porte un segment `..` est refusé (`VALIDATION`) : `resolve` le replie sur le texte alors que le système
+ * résout d'abord les liens, et la garde jugerait un autre fichier que celui ouvert.
+ * L'accord d'écriture d'un fichier est réservé dès qu'un appel l'utilise (deux appels simultanés n'écrivent pas deux fois),
+ * puis rendu si l'appel échoue. Les accords sont oubliés quand l'espace ouvert change (`clear`).
+ */
+import { isAbsolute, relative, sep, win32 } from 'node:path';
+import type { ApiResponse } from '../../core/contracts/api';
+import { guardedPathParams, PATH_GRANT_TTL_MS, PATH_NOT_CHOSEN, type PathAccess, type PathNotChosenDetails } from '../../core/contracts/path-access';
+import { isSymbolicLinkPath, LINK_REFUSAL } from '../util/bounded-file';
+import { isNetworkPath, realPathOf } from '../util/paths';
+
+interface Grant {
+  scope: 'file' | 'dir';
+  read: boolean;
+  write: boolean;
+  expiresAt: number;
+}
+
+/** Ce que la garde doit savoir de l'état de la partie locale au moment de l'appel. */
+export interface PathGateContext {
+  workspaceDir: string | null;
+  documentsDir: string | null;
+  /** Chemins déjà connus et légitimes pour ce paramètre (ex. destination de la sauvegarde programmée réglée). */
+  known?: (method: string, key: string) => Promise<readonly string[]> | readonly string[];
+}
+
+export interface PathGrantsOptions {
+  now?: () => number;
+  platform?: NodeJS.Platform;
+  ttlMs?: number;
+  /** Racines d'essai (e2e sur les sources seulement, jamais en empaqueté) : tenues pour choisies. */
+  freeRoots?: readonly string[] | null;
+  /** Nombre d'accords gardés au plus (les plus anciens partent d'abord). */
+  max?: number;
+}
+
+/** Chemin avec un segment `..` : refusé avant toute lecture. */
+export const DOTDOT_REFUSAL =
+  'Ce chemin contient « .. » : rien n’a été lu ni écrit. Choisissez le fichier ou le dossier avec le bouton prévu, ou écrivez son chemin complet sans « .. ».';
+const hasDotDot = (path: string) => path.split(/[\\/]/).includes('..');
+
+export const PATH_NOT_CHOSEN_MESSAGE =
+  'Ce chemin n’a pas été choisi dans une fenêtre du système pendant cette session : rien n’a été lu ni écrit. Choisissez-le avec le bouton prévu.';
+
+const isFileAccess = (a: PathAccess) => a === 'read' || a === 'write';
+const wantsWrite = (a: PathAccess) => a === 'write' || a === 'writeDir';
+
+export class PathGrants {
+  private readonly grants = new Map<string, Grant>();
+  private readonly now: () => number;
+  private readonly platform: NodeJS.Platform;
+  private readonly ttl: number;
+  private readonly max: number;
+  private readonly freeRoots: string[];
+  /** Accords d'écriture d'un fichier réservés par un appel en cours (clé : l'objet des paramètres de l'appel). */
+  private readonly reserved = new WeakMap<object, Grant[]>();
+
+  constructor(opts: PathGrantsOptions = {}) {
+    this.now = opts.now ?? Date.now;
+    this.platform = opts.platform ?? process.platform;
+    this.ttl = opts.ttlMs ?? PATH_GRANT_TTL_MS;
+    this.max = opts.max ?? 500;
+    this.freeRoots = (opts.freeRoots ?? []).filter((r) => isAbsolute(r)).map((r) => this.canon(r));
+  }
+
+  /**
+   * Forme comparable d'un chemin : chemin réel, casse ignorée sous Windows. Un chemin réseau n'est pas touché (D-425) : sa
+   * forme écrite, normalisée, sert à le comparer aux accords.
+   */
+  private canon(path: string): string {
+    if (isNetworkPath(path, this.platform)) return win32.normalize(path).toLowerCase();
+    const real = realPathOf(path);
+    return this.platform === 'win32' ? real.toLowerCase() : real;
+  }
+
+  /** Chemin complet : absolu pour le système, ou chemin réseau Windows (absolu aussi sous Windows). */
+  private absolute(path: string): boolean {
+    return isAbsolute(path) || isNetworkPath(path, this.platform);
+  }
+
+  private within(dir: string, target: string): boolean {
+    const rel = relative(dir, target);
+    return rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`));
+  }
+
+  private add(path: string, grant: Omit<Grant, 'expiresAt'>): void {
+    if (typeof path !== 'string' || path === '' || !this.absolute(path)) return;
+    const key = this.canon(path);
+    const now = this.now();
+    for (const [k, g] of this.grants) if (g.expiresAt <= now) this.grants.delete(k);
+    this.grants.delete(key);
+    this.grants.set(key, { ...grant, expiresAt: now + this.ttl });
+    while (this.grants.size > this.max) this.grants.delete(this.grants.keys().next().value!);
+  }
+
+  /**
+   * Résultat d'une méthode du processus principal (fenêtre du système) : le chemin rendu devient un accord. Toute autre
+   * méthode, une fenêtre annulée (`null`) ou une confirmation refusée ne changent rien.
+   */
+  noteChoice(method: string, params: unknown, result: unknown): void {
+    switch (method) {
+      case 'shell.chooseFile':
+        if (typeof result === 'string') this.add(result, { scope: 'file', read: true, write: false });
+        return;
+      case 'shell.chooseSaveFile':
+        if (typeof result === 'string') this.add(result, { scope: 'file', read: true, write: true });
+        return;
+      case 'shell.chooseSaveTarget': {
+        const path = (result as { path?: unknown } | null)?.path;
+        if (typeof path === 'string') this.add(path, { scope: 'file', read: true, write: true });
+        return;
+      }
+      case 'shell.chooseDirectory':
+        if (typeof result === 'string') this.add(result, { scope: 'dir', read: true, write: true });
+        return;
+      case 'shell.confirmPath': {
+        const r = result as { confirmed?: unknown; path?: unknown } | null;
+        const access = (params as { access?: unknown } | null)?.access;
+        if (r?.confirmed !== true || typeof r.path !== 'string') return;
+        if (access === 'read') this.add(r.path, { scope: 'file', read: true, write: false });
+        else if (access === 'write') this.add(r.path, { scope: 'file', read: true, write: true });
+        else if (access === 'readDir') this.add(r.path, { scope: 'dir', read: true, write: false });
+        else if (access === 'writeDir') this.add(r.path, { scope: 'dir', read: true, write: true });
+        return;
+      }
+      default:
+        return;
+    }
+  }
+
+  /** Oublie tous les accords (espace ouvert changé ou fermé). */
+  clear(): void {
+    this.grants.clear();
+  }
+
+  /** Accord valide qui couvre `target` (forme comparable) pour cet accès, ou `null`. */
+  private covering(target: string, access: PathAccess): { key: string; grant: Grant } | null {
+    const now = this.now();
+    const write = wantsWrite(access);
+    for (const [key, grant] of this.grants) {
+      if (grant.expiresAt <= now) continue;
+      if (write ? !grant.write : !grant.read) continue;
+      if (grant.scope === 'file' ? isFileAccess(access) && key === target : this.within(key, target)) return { key, grant };
+    }
+    return null;
+  }
+
+  /**
+   * Juge les chemins d'un appel de l'écran. Rend `null` (appel permis) ou la réponse de refus à rendre telle quelle ; ne lève
+   * jamais. Une valeur qui n'est pas un texte est laissée à la validation du contrat. Synchrone sauf quand un chemin non
+   * couvert doit être comparé aux chemins connus (`ctx.known`) : l'ordre des appels de l'écran est ainsi gardé.
+   */
+  check(method: string, params: unknown, ctx: PathGateContext): ApiResponse | null | Promise<ApiResponse | null> {
+    if (params === null || typeof params !== 'object' || Array.isArray(params)) return null;
+    const pending: { key: string; path: string; access: PathAccess; target: string }[] = [];
+    const taken: Grant[] = [];
+    const refuse = (response: ApiResponse): ApiResponse => {
+      for (const g of taken) g.write = true;
+      return response;
+    };
+    const accept = (): null => {
+      if (taken.length > 0) this.reserved.set(params, taken);
+      return null;
+    };
+    for (const [key, access] of Object.entries(guardedPathParams(method))) {
+      const path = (params as Record<string, unknown>)[key];
+      if (typeof path !== 'string' || path === '') continue;
+      try {
+        const verdict = this.judge(key, path, access, ctx, taken);
+        if (verdict === 'ok') continue;
+        if (typeof verdict === 'string') pending.push({ key, path, access, target: verdict });
+        else return refuse(verdict);
+      } catch {
+        return refuse(this.notChosen(key, path, access));
+      }
+    }
+    if (pending.length === 0) return accept();
+    const known = ctx.known;
+    if (!known) return refuse(this.notChosen(pending[0]!.key, pending[0]!.path, pending[0]!.access));
+    return (async () => {
+      for (const p of pending) {
+        try {
+          const list = await known(method, p.key);
+          if (list.some((k) => typeof k === 'string' && this.absolute(k) && this.canon(k) === p.target)) continue;
+        } catch {
+          /* chemins connus illisibles : refus ci-dessous */
+        }
+        return refuse(this.notChosen(p.key, p.path, p.access));
+      }
+      return accept();
+    })();
+  }
+
+  /** `'ok'` : permis ; une réponse : refus ; sinon la forme comparable du chemin, à chercher parmi les chemins connus. */
+  private judge(key: string, path: string, access: PathAccess, ctx: PathGateContext, taken: Grant[]): 'ok' | ApiResponse | string {
+    if (!this.absolute(path)) return this.notChosen(key, path, access);
+    if (hasDotDot(path)) return { ok: false, error: { code: 'VALIDATION', message: DOTDOT_REFUSAL, details: { path, dotdot: true } } };
+    const target = this.canon(path);
+    for (const root of [ctx.workspaceDir, ctx.documentsDir]) if (root && this.within(this.canon(root), target)) return 'ok';
+    // Chemin réseau : rien n'est lu sur le serveur avant un accord (pas de recherche de lien).
+    if (isFileAccess(access) && !isNetworkPath(path, this.platform) && isSymbolicLinkPath(path)) {
+      return { ok: false, error: { code: 'VALIDATION', message: LINK_REFUSAL(path), details: { path, link: true } } };
+    }
+    if (this.freeRoots.some((root) => this.within(root, target))) return 'ok';
+    const cover = this.covering(target, access);
+    if (cover) {
+      // Écriture d'un fichier : l'accord est réservé tout de suite (usage unique, même pour des appels simultanés).
+      if (access === 'write' && cover.grant.scope === 'file') {
+        cover.grant.write = false;
+        taken.push(cover.grant);
+      }
+      return 'ok';
+    }
+    return target;
+  }
+
+  private notChosen(key: string, path: string, access: PathAccess): ApiResponse {
+    const details: PathNotChosenDetails = { reason: PATH_NOT_CHOSEN, key, path, access };
+    return { ok: false, error: { code: 'FORBIDDEN', message: PATH_NOT_CHOSEN_MESSAGE, details } };
+  }
+
+  /**
+   * Après l'appel : réussi, chaque accord d'écriture d'un fichier qui a servi est consommé (usage unique) ; échoué, les
+   * accords réservés par cet appel sont rendus.
+   */
+  settle(method: string, params: unknown, ok: boolean): void {
+    if (params === null || typeof params !== 'object') return;
+    const taken = this.reserved.get(params);
+    this.reserved.delete(params);
+    if (!ok) {
+      for (const g of taken ?? []) g.write = true;
+      return;
+    }
+    for (const [key, access] of Object.entries(guardedPathParams(method))) {
+      if (access !== 'write') continue;
+      const value = (params as Record<string, unknown>)[key];
+      if (typeof value !== 'string' || !this.absolute(value)) continue;
+      try {
+        const target = this.canon(value);
+        const grant = this.grants.get(target);
+        if (grant && grant.scope === 'file') grant.write = false;
+      } catch {
+        /* chemin illisible : rien à consommer */
+      }
+    }
+  }
+}

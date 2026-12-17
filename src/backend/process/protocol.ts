@@ -56,6 +56,12 @@ export interface BackendInit {
    * horloge décalée des essais de bout en bout (`tests/e2e/helpers/horloge-decalee.cjs`). `null` en usage normal.
    */
   testRequire: string | null;
+  /**
+   * Aiguillage d'essai (sources seulement, ignoré si `packaged`) : dossiers dont les chemins sont tenus pour choisis dans une
+   * fenêtre du système (SEC-N11, D-425), pour que les essais de bout en bout qui posent leurs fichiers par le pont gardent
+   * leurs appels. Absent ou `null` en usage normal : seuls les chemins choisis passent.
+   */
+  e2eChosenRoots?: string[] | null;
 }
 
 /**
