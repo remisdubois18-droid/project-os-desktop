@@ -19,6 +19,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { motsInterdits } from './helpers/w4-3-mots';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { autresGestes } from './helpers/autres-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -49,6 +50,7 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await rubrique(nav, 'Types de fichiers lus');
   await expect(page.getByRole('heading', { name: 'Types de fichiers lus', exact: true })).toBeVisible();
+  await autresGestes(page, 'Tous les formats et leur détail');
   const intro = page.locator('.documents-formats .documents-header');
   await expect(intro).toContainText('modifier dans Project OS, diffuser');
   await expect(intro).toContainText('« écart bloquant »');
