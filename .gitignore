@@ -14,3 +14,7 @@ __pycache__/
 build/*
 # Ressource de construction suivie (script NSIS CH-98, SEC-H-12) ; le reste de build/ (moteur téléchargé) reste ignoré.
 !build/installer.nsh
+# Icône du produit (OPS-N04) : source SVG, .ico Windows (16 à 256 px) et .png 512 px (Linux, fenêtre).
+!build/icon.svg
+!build/icon.ico
+!build/icon.png
