@@ -1025,8 +1025,9 @@ export const phasesMethod_1_10_0: MethodDefinition = {
         { key: 'annulee', label: 'Annulée', category: 'cancelled' },
       ],
       transitions: [
-        { from: ['demande'], to: 'commandee', label: 'Commander', conditions: [{ op: 'filled', field: 'montant_engage', message: 'Renseignez le montant commandé.' }] },
-        { from: ['commandee'], to: 'payee', label: 'Payer', conditions: [{ op: 'filled', field: 'montant_realise', message: 'Renseignez le montant payé.' }] },
+        // Sans montant exigé : une commande ou une facture reliée à la ligne en porte le montant (pas de double saisie).
+        { from: ['demande'], to: 'commandee', label: 'Commander' },
+        { from: ['commandee'], to: 'payee', label: 'Payer' },
         { from: ['demande', 'commandee'], to: 'annulee', label: 'Annuler la dépense', commentRequired: true },
         { from: ['annulee'], to: 'demande', label: 'Rouvrir', commentRequired: true },
       ],

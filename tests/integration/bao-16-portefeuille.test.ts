@@ -39,7 +39,7 @@ beforeEach(async () => {
   await publish('test.usd', 'Méthode en dollars', 'USD');
   p.eur = (await app.call('projects.create', { name: 'Refonte intranet', code: 'EUR1', methodKey: 'test.eur' })).id;
   p.usd = (await app.call('projects.create', { name: 'Filiale américaine', code: 'USD1', methodKey: 'test.usd' })).id;
-  p.none = (await app.call('projects.create', { name: 'Sans budget', code: 'NB', methodKey: 'builtin.simple' })).id;
+  p.none = (await app.call('projects.create', { name: 'Sans budget', code: 'NB', methodKey: 'builtin.simple', methodVersion: '1.11.0' })).id;
   p.secret = (await app.call('projects.create', { name: 'Projet confidentiel', code: 'SEC', methodKey: 'test.eur' })).id;
   await app.call('items.create', { projectId: p.eur, typeKey: 'ligne_budgetaire', title: 'Licences', fields: { montant_prevu: 1500 } } as never);
   await app.call('items.create', { projectId: p.usd, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 200 } } as never);

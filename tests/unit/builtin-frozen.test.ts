@@ -46,7 +46,7 @@ const FROZEN: Record<string, string> = {
 const CURRENT: Record<string, string> = {
   // Chantier C7 (FUN-N17) : budget générique (lignes, prévu, commandé, payé, sans seuil) ; par phases : pièces d'achat reliées à une ligne.
   'builtin.simple@1.12.0': '028a97de6e3f476877753434f3094e006bc96b8cf2aaf75188bc476b71baa467',
-  'builtin.phases@1.10.0': 'cd5d2e334474ba2d3026a8a036ba96d781bf61a0fe69025b02860d2a92cffda2',
+  'builtin.phases@1.10.0': 'fa5353684f01a5b839f5b168440b001f420f9c8bde1722fc3fa122b774db1d36',
   'builtin.blank@1.1.0': 'a5b8e7a648eab9df11b7c77c5f5b208f4c239c37c61ccb11a3b10002723d9126',
   // TL1 (2026-10-30) : « Tableau libre » 1.2.0 = 1.0.0 + responsable, début, échéance (1.1.0 jamais diffusée).
   'builtin.board@1.2.0': 'da59472c59cc6bee0903c7ba2960e3d64563b7ca009de3a60fa5b999fa4b7eda',

@@ -65,10 +65,10 @@ test('portefeuille : « Exporter… » des projets affichés en PDF réel et en 
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publish(page, 'test.eur', 'Méthode en euros', '€');
   await publish(page, 'test.usd', 'Méthode en dollars', 'USD');
-  const mk = async (name: string, code: string, methodKey: string) => (await api<{ id: string }>(page, 'projects.create', { name, code, methodKey })).id;
+  const mk = async (name: string, code: string, methodKey: string, methodVersion?: string) => (await api<{ id: string }>(page, 'projects.create', { name, code, methodKey, ...(methodVersion ? { methodVersion } : {}) })).id; // 1.11.0 : sans budget (C7)
   const eur = await mk('Refonte intranet', 'EUR1', 'test.eur');
   const usd = await mk('Filiale américaine', 'USD1', 'test.usd');
-  await mk('Sans budget', 'NB', 'builtin.simple');
+  await mk('Sans budget', 'NB', 'builtin.simple', '1.11.0');
   await mk('Pilote CRM', 'PIL', 'test.eur');
   await api(page, 'items.create', { projectId: eur, typeKey: 'ligne_budgetaire', title: 'Licences', fields: { montant_prevu: 1500 } });
   await api(page, 'items.create', { projectId: usd, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 200 } });

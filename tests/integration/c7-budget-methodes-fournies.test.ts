@@ -57,5 +57,17 @@ describe('C7 — budget des méthodes fournies (FUN-N17)', () => {
     const l = b.lines.find((x) => x.title === 'Serveur')!;
     expect(l.linked).toMatchObject({ committed: 4200, paid: 4200 });
     expect(b.totals.committed).toBe(4200);
+    expect(b.totals.actual).toBe(4200);
+  });
+
+  it('par phases : un montant saisi sur la ligne ne s’ajoute pas à la pièce reliée, et la ligne avance sans ressaisie', async () => {
+    const p = await app.call('projects.create', { name: 'Achats 2', methodKey: 'builtin.phases' });
+    const ligne = await create(p.id, 'ligne_budgetaire', 'Licences', { montant_prevu: 3000, montant_engage: 2500, montant_realise: 2500 });
+    await create(p.id, 'commande', 'Commande des licences', { ligne_budgetaire: ligne, montant: 2800, date_piece: '2026-11-02' });
+    const b = await app.call('finance.budget', { projectId: p.id });
+    expect(b.totals.committed).toBe(2800);
+    const cfg = (await import('../../src/core/methods/builtin/phases-1.10.0')).phasesMethod_1_10_0;
+    const achat = cfg.workflows.find((w) => w.key === 'achat')!;
+    for (const tr of (achat.transitions ?? []).filter((x) => x.to === 'commandee' || x.to === 'payee')) expect(tr.conditions ?? []).toEqual([]);
   });
 });

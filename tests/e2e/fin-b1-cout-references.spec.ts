@@ -35,7 +35,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: pilotagePhasesMethod() });
-  await api(page, 'projects.create', { name: 'Sans budget', methodKey: 'builtin.phases' });
+  await api(page, 'projects.create', { name: 'Sans budget', methodKey: 'builtin.phases', methodVersion: '1.9.0' }); // version sans budget (C7)
 
   // Projet avec budget : création par l'assistant.
   await rubrique(page, 'Projets');
