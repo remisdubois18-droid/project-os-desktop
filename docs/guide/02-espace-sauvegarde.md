@@ -42,6 +42,11 @@ fonctionne sans réseau.
   personnel). Ce n’est jamais un refus : vous pouvez garder votre choix. Pour garder une copie hors du PC, faites plutôt
   une sauvegarde chiffrée. Un service non reconnu n’est pas signalé. Vérifié sous Linux avec un dossier Dropbox simulé
   (e2e `sav-6b-dossier-synchronise.spec.ts`) ; **Windows et OneDrive réels non vérifiés**.
+- **Dossier profond (Windows).** Si le chemin du dossier de l’espace dépasse 90 signes, l’écran de création, de
+  restauration et l’espace ouvert le signalent : Word et l’Explorateur refusent les chemins de plus de 260 signes, et
+  certaines pièces rangées dessous pourraient ne pas s’ouvrir. Ce n’est jamais un refus ; un dossier proche de la racine
+  du disque (par exemple `C:\ProjectOS`) l’évite. Les nouveaux documents reçoivent un nom de fichier de 60 signes au plus
+  (les documents existants gardent le leur). D-395.
 
 ![Espace ouvert sur un autre poste](images/ec24-reprise-verrou.webp)
 
@@ -60,6 +65,13 @@ fonctionne sans réseau.
   « Vérification des fichiers conservés en arrière-plan » en tête de l’écran), sauf pour les fichiers que ce poste a
   déjà vérifiés et qui n’ont pas changé depuis. Un écart trouvé ainsi s’ajoute à « Fichiers à vérifier ». Une
   sauvegarde relit toujours tout. Sur la page **Sauvegarde**, **Vérifier les fichiers** relit tout sur demande.
+- **Fichiers sans propriétaire** (D-395). Un arrêt brutal pendant une copie (import de plusieurs documents, PC
+  éteint) peut laisser dans le dossier de l’espace un fichier que plus rien ne cite. Ces fichiers ne partent plus dans
+  les sauvegardes. À une ouverture, ceux qui ont plus de 24 heures sont **déplacés, jamais effacés**, dans le dossier
+  `fichiers-mis-de-cote` de l’espace, et le journal dit combien. Seuls sont concernés les pièces jointes des cartes et
+  des réunions, les versions et originaux des documents et les versions des modèles ; vos propres fichiers posés dans
+  le dossier d’un document, les enregistrements, les fichiers importés et les connecteurs ne sont jamais touchés. Vous
+  pouvez supprimer ce dossier quand vous avez vérifié qu’il ne contient rien d’utile.
 - Si l’espace range ses documents dans un **dossier partagé** non réglé sur ce poste, l’accueil demande ce dossier ;
   **Ouvrir sans ces documents** ouvre l’espace et liste les pièces absentes dans « Fichiers à vérifier ».
 - Seule une **base de données réellement abîmée** empêche encore l’ouverture. Le message dit quoi faire : ne pas

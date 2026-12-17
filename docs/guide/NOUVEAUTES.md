@@ -142,6 +142,15 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Un projet supprimé peut être effacé définitivement depuis « Projets », rubrique « Supprimés », en retapant son nom.
 - Import d'un planning : deux tâches de même nom ne sont plus fusionnées ni ignorées, et l'aperçu annonce les lignes
   ignorées.
+- Après un arrêt brutal pendant une copie, les fichiers que plus rien ne cite ne partent plus dans les sauvegardes ;
+  au bout de 24 heures, ils sont déplacés (jamais effacés) dans le dossier « fichiers-mis-de-cote » de l’espace, et le
+  journal dit combien.
+- Sous Windows, un dossier d’espace au chemin très long est signalé (à la création, à la restauration et dans l’espace
+  ouvert), car Word et l’Explorateur refusent les chemins trop longs. Les nouveaux documents ont un nom de fichier plus
+  court (60 signes au plus).
+- Créer un livrable avec son modèle, remplacer un brouillon de modèle, diffuser une édition, ajouter une personne avec
+  sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours de route, rien n’est
+  enregistré à moitié ; on recommence simplement le geste.
 
 ## 0.9.0
 
