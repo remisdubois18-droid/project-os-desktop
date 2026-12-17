@@ -16,6 +16,9 @@ import { closeReasonText, groupedText, isDistinctPair, mergeProposals, personRes
 import { formatDateFr } from '../domain/dates';
 import { computeWorkloadDetailed, formatAmount, isOverload, periodAvailable, periodOf, periodsBetween, resolveFinanceConfig, roundAmount, usableDate, WORKLOAD_CAPACITY_TEXT, WORKLOAD_DAYS_TEXT, workloadDaysResolver, workloadFallbackText, workloadUnusableDatesText, type WorkloadDaysParam, type WorkloadRemainingParam } from '../finance';
 
+/** Ordre alphabétique français (même règle que `localeCompare(…, 'fr')`), collateur créé une fois (PERF-N03). */
+const FR_ORDER = new Intl.Collator('fr');
+
 export interface WorkloadProjectInput {
   project: Project;
   def: MethodDefinition;
@@ -205,14 +208,14 @@ export function computeSharedWorkload(
 
   const alerts: SharedWorkload['alerts'] = [];
   const out: SharedWorkloadGroup[] = [...groups.entries()]
-    .sort(([a], [b]) => a.localeCompare(b, 'fr'))
+    .sort(([a], [b]) => FR_ORDER.compare(a, b))
     .map(([unit, g]) => {
       const keys = [...g.periodKeys].map((k) => (period === 'week' ? k : `${k}-01`)).sort();
       const periods = keys.length ? periodsBetween(period, keys[0]!, keys[keys.length - 1]!) : [];
       // Ressources ayant une capacité dans cette unité et cette période, même sans charge.
       for (const c of capacities) if (c.unit === unit && c.period === period && !g.resources.has(c.resource)) g.resources.set(c.resource, { cells: new Map(), loads: new Map(), unscheduled: 0, late: 0, byProject: new Map() });
       const resources: SharedResource[] = [...g.resources.entries()]
-        .sort(([a], [b]) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b, 'fr')))
+        .sort(([a], [b]) => (a === null ? 1 : b === null ? -1 : FR_ORDER.compare(a, b)))
         .map(([resource, acc]) => {
           const capacity = capacityOf(unit, resource);
           const resourceDays = daysOf(resource);
@@ -252,7 +255,7 @@ export function computeSharedWorkload(
             const { judged } = capacityOfPeriod(p);
             current = { label: p.label, load, capacity: judged, available: periodAvailable(load, judged) };
           }
-          const byProject = [...acc.byProject.values()].sort((a, b) => a.projectName.localeCompare(b.projectName, 'fr'));
+          const byProject = [...acc.byProject.values()].sort((a, b) => FR_ORDER.compare(a.projectName, b.projectName));
           return {
             resource,
             label: resource ?? 'Sans ressource',
@@ -288,7 +291,7 @@ export function computeSharedWorkload(
       ...carriedNotes,
       ...(fallbackText ? [fallbackText] : []),
       ...(unusableText ? [unusableText] : []),
-      ...[...grouped.entries()].sort(([a], [b]) => a.localeCompare(b, 'fr')).map(([alias, name]) => groupedText(alias, name)),
+      ...[...grouped.entries()].sort(([a], [b]) => FR_ORDER.compare(a, b)).map(([alias, name]) => groupedText(alias, name)),
       includeClosed ? 'Tous les projets sont retenus, y compris clôturés et archivés.' : 'Seuls les projets actifs sont retenus.',
       // R-a (D-265) : la règle de l'onglet « Charge » (`computeWorkloadDetailed`) exclut toujours les terminés ; `includeDone` n'y a plus d'effet.
       // BAO-4 (relance 6, R5-D1 b) : avec le jour du serveur, la règle du retard de l'onglet « Charge » ; BAO-5 étape 2 (D15) : et ses restes à faire.
