@@ -16,6 +16,7 @@
  * - `secure_delete` est actif sur la base (`db/sqlite.ts`) : les pages libérées sont écrasées par des zéros.
  * - Les sauvegardes déjà faites ne sont pas réécrites : elles gardent leur copie jusqu'à leur remplacement (limite écrite, D-326).
  */
+import { forgetChainCheck } from '../../workspace/event-chain';
 import { existsSync, lstatSync, readdirSync, realpathSync, rmdirSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { PosError } from '../../../core/contracts/errors';
@@ -205,6 +206,7 @@ export function purgeTrash(s: WorkspaceSession, modules: readonly BackendModule[
         for (const c of o.contents ?? []) contents.add(c);
       }
       const n = eraseEvents(s.db, purgeId, projectId, [...entityIds], targetIds);
+      forgetChainCheck(s.db); // contenus déjà vérifiés remplacés par le jeton (D-397)
       s.db.run('INSERT INTO trash_purges (id, project_id, at, by, counts, events) VALUES (?, ?, ?, ?, ?, ?)', purgeId, projectId, s.now(), s.actor.name, JSON.stringify(counts), n);
       s.record({
         projectId,

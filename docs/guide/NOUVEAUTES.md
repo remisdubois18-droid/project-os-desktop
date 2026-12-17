@@ -12,6 +12,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   changent dans « Changer l'emplacement ou votre nom ») ; ensuite, seulement la liste de vos espaces ou le mot de passe
   demandé. Un espace vide propose un seul bouton, « Créer mon premier projet ». « Mon travail » n'affiche plus les
   encarts vides ni « Nouveau projet » (il est dans Portefeuille › Projets). L'Assistant IA non branché tient en un bouton.
+- Journal : le contrôle d'intégrité vérifie maintenant le contenu de chaque ligne (chaîne d'empreintes) et signale une
+  ligne réécrite ou ajoutée hors de Project OS ; il donne une « empreinte de fin » à noter pour comparer plus tard.
+  L'ouverture d'un grand espace ne relit plus toutes ses données à chaque fois : la base refuse d'elle-même une donnée
+  abîmée.
 - Kanban : une colonne de centaines de cartes s'affiche plus vite et prend moins de mémoire ; les cartes éloignées
   sont dessinées quand on s'en approche.
 - Portefeuille plus rapide sur un gros espace : rouvrir la synthèse, la charge partagée ou chercher une tâche à relier

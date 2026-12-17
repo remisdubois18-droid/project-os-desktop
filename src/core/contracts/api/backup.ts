@@ -242,8 +242,13 @@ export const backupParams = {
    * destination absent : refus.
    */
   'backup.auditExportCsv': z.strictObject({ ...auditFilters, destination: filePath, password: backupPassword, overwrite: z.boolean().optional() }),
-  /** Contrôle d'intégrité du journal : protections actives et continuité des numéros. */
-  'backup.auditIntegrity': noParams,
+  /**
+   * Contrôle d'intégrité du journal : protections actives, continuité des numéros, chaîne d'empreintes (D-397). `compareAt` : empreinte
+   * notée plus tôt (au moins ses 16 premiers signes) pour la ligne `seq`, comparée au maillon enregistré.
+   */
+  'backup.auditIntegrity': z
+    .strictObject({ compareAt: z.strictObject({ seq: z.number().int().min(1), head: z.string().trim().regex(/^[0-9a-fA-F]{16,64}$/) }).optional() })
+    .optional(),
 } as const;
 
 export type BackupOperationKind = 'create' | 'inspect' | 'restore' | 'export';
@@ -593,7 +598,21 @@ export interface AuditIntegrity {
   /** Numéros manquants dans la séquence (suppression hors application). */
   missing: number;
   protections: { noUpdate: boolean; noDelete: boolean };
+  /**
+   * Chaîne d'empreintes du Journal (D-397, DATA-N12), `null` sur une base d'avant sa mise à jour : lignes réécrites hors du
+   * logiciel (`altered`), hors chaîne (`unchained`), effacées par une suppression définitive (`purged`) et empreinte de fin
+   * (`head`, SHA-256 en hexadécimal, à la ligne `headSeq` ; `null` sur un Journal vide), à noter pour comparer plus tard.
+   */
+  chain: { altered: number; unchained: number; purged: number; head: string | null; headSeq: number | null } | null;
+  /** Comparaison demandée (`compareAt`) : la ligne a un maillon (`found`), égal à l'empreinte notée (`same`). */
+  compared: { seq: number; found: boolean; same: boolean } | null;
   messages: string[];
+}
+
+/** Empreinte notée plus tôt pour la ligne `seq` du Journal (D-397). */
+export interface AuditChainCompare {
+  seq: number;
+  head: string;
 }
 
 /** Genre d'une pièce de « Fichiers à vérifier » (D-372). */
