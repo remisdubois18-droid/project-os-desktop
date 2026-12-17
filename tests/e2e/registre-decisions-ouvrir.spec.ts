@@ -67,7 +67,7 @@ test('registre des décisions : chaque ligne ouvre la demande, l’arbitrage ou 
   table = await openRegister();
   await table.locator('tr[data-decision-source="arbitrage"]').filter({ hasText: 'Comité de décembre' }).getByRole('button', { name: /Comité de décembre/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
-  await expect(page.getByRole('tab', { name: 'Arbitrages', selected: true })).toBeVisible();
+  await expect(page.locator('#portfolio-view-title')).toHaveText('Arbitrages');
   const card = page.locator(`[data-anchor="arbitrage:${arbitration.id}"]`);
   await expect(card).toBeFocused();
   await expect(card).toHaveClass(/anchor-target/);
@@ -92,7 +92,7 @@ test('registre des décisions : chaque ligne ouvre la demande, l’arbitrage ou 
   await expect(page.locator('.decision-history li[data-anchor^="milestone:"]')).toBeFocused();
   await ongletProjet(page, 'Registre des décisions', { exact: true });
   await tab.locator('tr[data-decision-source="arbitrage"]').getByRole('button', { name: /Comité de décembre/ }).click();
-  await expect(page.getByRole('tab', { name: 'Arbitrages', selected: true })).toBeVisible();
+  await expect(page.locator('#portfolio-view-title')).toHaveText('Arbitrages');
   await expect(page.locator(`[data-anchor="arbitrage:${arbitration.id}"]`)).toBeFocused();
 
   // Clôture : la décision s'ouvre dans « Fiche projet », sur la ligne de la clôture.

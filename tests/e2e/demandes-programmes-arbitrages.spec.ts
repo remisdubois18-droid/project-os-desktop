@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 async function invoke<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -83,7 +84,7 @@ test('demande qualifiée, acceptée puis devenue projet ; programme, direction e
 
   // Programmes : classement hérité, totaux, filtre de la synthèse.
   await openSection(page, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Programmes' }).click();
+  await vuePortefeuille(page, 'Programmes');
   await expect(page.locator('[data-totaux="program"] [data-groupe="Relation usagers"]')).toContainText('1');
   await expect(page.getByLabel('Direction de Rendez-vous en ligne')).toHaveValue('Population');
   await page.getByLabel('Programme de Projet existant').selectOption({ label: 'Relation usagers' });
@@ -92,12 +93,12 @@ test('demande qualifiée, acceptée puis devenue projet ; programme, direction e
   await expect(page.locator('[data-totaux="direction"] [data-groupe="Population"]')).toBeVisible();
   await expect(page.locator('[data-totaux="direction"] [data-groupe="Sans direction"]')).toBeVisible();
   await shot(page, 'portefeuille-programmes');
-  await page.getByRole('tab', { name: 'Indicateurs' }).click();
+  await vuePortefeuille(page, 'Projets à surveiller');
   await page.locator('#portfolio-direction').selectOption({ label: 'Population (1)' });
   await expect(page.locator('[data-portfolio="compteur"]')).toHaveText('1 projet affiché sur 2');
 
   // Arbitrage enregistré, consultable avec ses données d'entrée.
-  await page.getByRole('tab', { name: 'Arbitrages' }).click();
+  await vuePortefeuille(page, 'Arbitrages');
   await page.getByRole('button', { name: 'Enregistrer un arbitrage' }).click();
   const arb = page.getByRole('dialog', { name: 'Enregistrer un arbitrage' });
   await arb.getByLabel('Intitulé').fill('Comité de décembre');

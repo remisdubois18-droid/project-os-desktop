@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { TECH_LOG_FIELDS } from '../../src/backend/app/tech-log';
 import { launch, sandbox } from './app';
+import { autresGestes } from './helpers/autres-gestes';
 
 test('Aide : « Exporter le journal technique » écrit un fichier de lignes JSON sans donnée sensible', async () => {
   const s = sandbox();
@@ -25,6 +26,7 @@ test('Aide : « Exporter le journal technique » écrit un fichier de lignes JSO
   }, destination);
 
   await page.getByRole('button', { name: 'Aide', exact: true }).first().click();
+  await autresGestes(page);
   await page.getByRole('button', { name: 'Exporter le journal technique' }).click();
   await expect(page.getByText('Journal technique exporté')).toBeVisible();
 
