@@ -34,8 +34,9 @@ import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
 import { storeStationFolder } from '../workspace/station-folder';
 import { openKeyFile, readKeyFile, rewrapKeyFile, StationKeyStore, writeKeyFile, type KeyCipher } from '../workspace/keys';
-import { renewWorkspaceKey } from '../workspace/key-renewal';
-import { attemptsDelayedMessage, PasswordAttempts } from '../workspace/password-attempts';
+import { readRenewKeyFile, renewWorkspaceKey } from '../workspace/key-renewal';
+import { attemptsDelayedMessage, attemptsKey, PasswordAttempts } from '../workspace/password-attempts';
+import { readManifest } from '../workspace/layout';
 import { SqliteDb } from '../db/sqlite';
 import type { NameStatus, StationMounts } from '../../core/contracts/api/core';
 import { attachMountPort, type MountPlace } from '../workspace/mount-port';
@@ -495,6 +496,14 @@ export class BackendApp {
     } catch {
       this.sessionKeyId = null;
     }
+    // Renouvellement de clé terminé à l'ouverture mais fichier de clé pas encore réécrit (D-396) : la clé tenue en mémoire
+    // est celle du fichier à part ; elle est oubliée aussi à la fermeture.
+    try {
+      const renewal = readRenewKeyFile(session.info.directory);
+      this.sessionRenewalKeyId = renewal && renewal.keyId !== this.sessionKeyId ? renewal.keyId : null;
+    } catch {
+      this.sessionRenewalKeyId = null;
+    }
     const store = new WorkspaceContentStore(session.info.directory, this.modules);
     try {
       store.cleanTemporaries();
@@ -539,9 +548,12 @@ export class BackendApp {
     // l'espace redemande son mot de passe. Une clé écrite sur le poste reste.
     if (this.sessionKeyId) this.keys.release(this.sessionKeyId);
     this.sessionKeyId = null;
+    if (this.sessionRenewalKeyId) this.keys.release(this.sessionRenewalKeyId);
+    this.sessionRenewalKeyId = null;
   }
 
   private sessionKeyId: string | null = null;
+  private sessionRenewalKeyId: string | null = null;
   /**
    * Clé d'un espace restauré tenue en mémoire pour l'ouverture qui suit la restauration (D-315) : oubliée après la
    * prochaine ouverture ou création si elle n'a pas servi (revue indépendante : un espace restauré jamais ouvert ne doit
@@ -589,9 +601,20 @@ export class BackendApp {
     );
   }
 
-  /** Refus pendant le délai qui suit plusieurs essais manqués du mot de passe de l'espace du dossier `directory`. */
-  private requirePasswordAttemptAllowed(directory: string, code: 'VALIDATION' | 'WORKSPACE_KEY_NEEDED'): void {
-    const wait = this.passwordAttempts.waitFor(directory);
+  /** Clé du compteur d'essais de l'espace du dossier `directory` : son identifiant si le manifeste se lit, sinon le dossier. */
+  private attemptsKeyOf(directory: string): string {
+    let id: string | null = null;
+    try {
+      id = readManifest(directory).id;
+    } catch {
+      id = null;
+    }
+    return attemptsKey(directory, id);
+  }
+
+  /** Refus pendant le délai qui suit plusieurs essais manqués du mot de passe de l'espace `key` (`attemptsKeyOf`). */
+  private requirePasswordAttemptAllowed(key: string, directory: string, code: 'VALIDATION' | 'WORKSPACE_KEY_NEEDED'): void {
+    const wait = this.passwordAttempts.waitFor(key);
     if (wait <= 0) return;
     throw new PosError(code, attemptsDelayedMessage(wait), { directory, retryAfterMs: wait, ...(code === 'WORKSPACE_KEY_NEEDED' ? { wrongPassword: false, passwordSet: true } : {}) });
   }
@@ -623,7 +646,8 @@ export class BackendApp {
     if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
     if (remember === kept.remembered) return this.keyStatus();
     if (remember) this.requireRememberAllowed();
-    if (file.password && password !== undefined) this.requirePasswordAttemptAllowed(session.info.directory, 'VALIDATION');
+    const attempts = attemptsKey(session.info.directory, session.info.id);
+    if (file.password && password !== undefined) this.requirePasswordAttemptAllowed(attempts, session.info.directory, 'VALIDATION');
     if (!remember && !file.password) {
       throw new PosError('VALIDATION', 'Choisissez d’abord un mot de passe pour cet espace : sans lui, il ne pourrait plus être rouvert une fois ce poste oublié.');
     }
@@ -631,7 +655,7 @@ export class BackendApp {
     // (revue indépendante : oublier un poste sans connaître le mot de passe rendrait l'espace impossible à rouvrir).
     const opened = password === undefined || !file.password ? null : openKeyFile(file, password);
     if (file.password && (!opened || !Buffer.from(opened).equals(Buffer.from(kept.key)))) {
-      if (password !== undefined) this.passwordAttempts.failed(session.info.directory);
+      if (password !== undefined) this.passwordAttempts.failed(attempts);
       throw new PosError(
         'VALIDATION',
         password === undefined
@@ -642,7 +666,7 @@ export class BackendApp {
         { wrongPassword: password !== undefined },
       );
     }
-    if (file.password) this.passwordAttempts.succeeded(session.info.directory);
+    if (file.password) this.passwordAttempts.succeeded(attempts);
     if (remember) {
       this.keys.set(file.keyId, kept.key);
     } else {
@@ -675,19 +699,37 @@ export class BackendApp {
     const file = readKeyFile(directory);
     const kept = file ? this.keys.get(file.keyId) : null;
     if (!file || !kept) throw new PosError('NOT_FOUND', 'La clé de cet espace n’est pas gardée sur ce poste.');
+    const attempts = attemptsKey(directory, session.info.id);
     if (file.password) {
-      if (current !== undefined) this.requirePasswordAttemptAllowed(directory, 'VALIDATION');
+      if (current !== undefined) this.requirePasswordAttemptAllowed(attempts, directory, 'VALIDATION');
       const opened = current === undefined ? null : openKeyFile(file, current);
       if (!opened || !Buffer.from(opened).equals(Buffer.from(kept.key))) {
-        if (current !== undefined) this.passwordAttempts.failed(directory);
+        if (current !== undefined) this.passwordAttempts.failed(attempts);
         throw new PosError('VALIDATION', current === undefined ? 'Saisissez le mot de passe actuel de l’espace pour le changer.' : 'Le mot de passe actuel de l’espace est inexact : rien n’a été changé.', { wrongPassword: current !== undefined });
       }
-      this.passwordAttempts.succeeded(directory);
+      this.passwordAttempts.succeeded(attempts);
     }
     let remembered = kept.remembered;
     if (renewKey) {
       if (!(session.db instanceof SqliteDb)) throw new PosError('UNSUPPORTED', 'Le renouvellement de la clé n’est pas possible pour cet espace.');
-      const renewed = renewWorkspaceKey({ db: session.db, directory, oldFile: file, oldKey: kept.key, remembered: kept.remembered, password: next, keys: this.keys, now: new Date().toISOString() });
+      let renewed: ReturnType<typeof renewWorkspaceKey>;
+      try {
+        // Clé neuve écrite sur ce poste seulement s'il sait la protéger (D-396, SEC-N10), même si l'ancienne y était gardée.
+        renewed = renewWorkspaceKey({ db: session.db, directory, oldFile: file, oldKey: kept.key, remembered: kept.remembered && this.stationProtection().canRemember, password: next, keys: this.keys, now: new Date().toISOString() });
+      } catch (e) {
+        // Échec après la bascule (fichier de clé non réécrit, base non rouverte) : l'espace est fermé, pour qu'aucune
+        // sauvegarde ne joigne l'ancien fichier de clé à la base rechiffrée ; la prochaine ouverture termine le renouvellement.
+        const details = PosError.is(e) ? (e.details as { keyRenewed?: unknown; renewedKeyId?: unknown } | undefined) : undefined;
+        if (details?.keyRenewed === true) {
+          try {
+            this.closeWorkspace();
+          } catch {
+            /* fermeture refusée : l'erreur d'origine est rendue */
+          }
+          if (typeof details.renewedKeyId === 'string' && !this.keys.remembered(details.renewedKeyId)) this.keys.release(details.renewedKeyId);
+        }
+        throw e;
+      }
       if (this.sessionKeyId === file.keyId) this.sessionKeyId = renewed.keyId;
       remembered = this.keys.remembered(renewed.keyId);
     } else {
@@ -741,7 +783,8 @@ export class BackendApp {
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
     this.refuseWhileOpening();
     if (opts.rememberOnStation) this.requireRememberAllowed();
-    if (opts.password !== undefined) this.requirePasswordAttemptAllowed(target, 'WORKSPACE_KEY_NEEDED');
+    const attempts = this.attemptsKeyOf(target);
+    if (opts.password !== undefined) this.requirePasswordAttemptAllowed(attempts, target, 'WORKSPACE_KEY_NEEDED');
     this.closeWorkspace();
     this.forgetReopenError();
     let settle!: () => void;
@@ -759,12 +802,12 @@ export class BackendApp {
         signal: opening.controller.signal,
         onProgress: (step) => this.reportOpening(opening, step),
       });
-      if (opts.password !== undefined) this.passwordAttempts.succeeded(target);
+      if (opts.password !== undefined) this.passwordAttempts.succeeded(attempts);
       return this.attach(session);
     } catch (e) {
       // Mot de passe saisi qui n'ouvre pas l'espace : compté pour le délai croissant (D-396, SEC-N08).
       if (opts.password !== undefined && PosError.is(e) && e.code === 'WORKSPACE_KEY_NEEDED' && (e.details as { wrongPassword?: unknown } | undefined)?.wrongPassword === true) {
-        this.passwordAttempts.failed(target);
+        this.passwordAttempts.failed(attempts);
       }
       throw e;
     } finally {

@@ -229,6 +229,23 @@ describe('SEC-N09 : renouveler la clé au changement du mot de passe', () => {
     expect(new StationKeyStore(join(r, 'reglages-p1'), fakeCipher).remembered(pending.keyId)).toBe(false);
   });
 
+  it('arrêt avant la bascule, clé non gardée : les deux mots de passe sont cités ; le nouveau dit que rien n’a eu lieu, l’ancien ouvre', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'g');
+    const app = makeApp(r, 'p1', { keyCipher: fakeCipher });
+    await app.call('workspace.create', { directory: dir, name: 'G', password: OLD_PW });
+    await app.call('projects.create', { name: 'Témoin', methodKey: 'builtin.simple' });
+    app.dispose();
+    const pending = sealKeyFile(randomBytes(32), NEW_PW, new Date().toISOString());
+    writeKeyFile(dir, pending, RENEW_KEY_FILE);
+    const again = makeApp(r, 'p2', { keyCipher: fakeCipher });
+    await expect(again.call('workspace.open', { directory: dir })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED', message: expect.stringMatching(/s’il est refusé, l’ancien/) });
+    await expect(again.call('workspace.open', { directory: dir, password: NEW_PW })).rejects.toMatchObject({ code: 'WORKSPACE_KEY_NEEDED', details: { renewalAbandoned: true, wrongPassword: false } });
+    expect(existsSync(join(dir, RENEW_KEY_FILE))).toBe(false);
+    await again.call('workspace.open', { directory: dir, password: OLD_PW });
+    expect(await projectNames(again)).toEqual(['Témoin']);
+  });
+
   /** État laissé par un arrêt juste après la bascule : base rechiffrée, fichier de clé (et copie) encore anciens, fichier neuf à part. */
   async function interruptedAfterSwitch(remember: boolean) {
     const { r, dir, app, oldFileBytes, oldFile } = await renewed(remember);

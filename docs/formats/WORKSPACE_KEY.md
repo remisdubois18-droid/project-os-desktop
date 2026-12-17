@@ -130,7 +130,8 @@ un mot de passe courant (`src/core/domain/workspace-password.ts` : petite liste 
 motifs répétés, variantes à chiffres ajoutés ou lettres remplacées). Un mot de passe déjà choisi, plus court, ouvre
 toujours son espace. Après trois essais manqués (ouverture, mot de passe actuel demandé par le Coffre à mots de passe),
 chaque échec impose une attente avant l'essai suivant (1 s, 2 s, 4 s… 30 s), pendant laquelle l'essai est refusé sans
-calcul (`retryAfterMs`).
+calcul (`retryAfterMs`). Le compte suit l'espace (identifiant du manifeste), pas le chemin : passer par un autre chemin
+du même dossier ne le remet pas à zéro.
 
 ## Renouvellement de la clé (D-396)
 
@@ -141,13 +142,19 @@ calcul (`retryAfterMs`).
 2. copie de la base `workspace.sqlite.renouvellement`, rechiffrée avec la clé neuve, contrôlée (`quick_check`, même
    identifiant d'espace, l'ancienne clé ne l'ouvre plus), mise sur disque ;
 3. bascule : la copie remplace la base par un renommage, la connexion de la session est rouverte avec la clé neuve ;
-4. `project-os-key.json` et sa copie de secours prennent le contenu neuf ; le fichier à part et l'ancienne clé gardée sur
-   le poste sont retirés. Journal : `key_renewed`.
+4. l'ancienne clé gardée sur le poste est oubliée, puis `project-os-key.json` et sa copie de secours prennent le contenu
+   neuf ; le fichier à part est retiré. Journal : `key_renewed`. Si l'écriture de cette étape échoue, l'espace est fermé
+   (`INTERNAL`, `keyRenewed: true`) : l'ouverture suivante, avec le nouveau mot de passe, termine le renouvellement.
 
-Un arrêt avant l'étape 3 laisse l'espace tel qu'avant (restes retirés à l'ouverture suivante, clé neuve oubliée). Après
+Un arrêt avant l'étape 3 laisse l'espace tel qu'avant (restes retirés à l'ouverture suivante, clé neuve oubliée). Si le
+mot de passe saisi ouvre le fichier à part mais que sa clé n'ouvre pas la base (arrêt avant la bascule, sans clé gardée),
+le fichier à part est retiré et `WORKSPACE_KEY_NEEDED` (`renewalAbandoned: true`) redemande l'ancien mot de passe. Après
 l'étape 3, l'ouverture essaie d'abord le fichier à part (clé gardée sur le poste, sinon mot de passe saisi) ; s'il ouvre
-la base, il devient le fichier de clé (journal `key_renewal_completed`). Sinon, et si l'ancien fichier n'ouvre pas la
-base, `WORKSPACE_KEY_NEEDED` (`renewalInterrupted: true`) demande le nouveau mot de passe, jamais « base endommagée ».
+la base, il devient le fichier de clé (journal `key_renewal_completed`) et l'ancienne clé du poste est oubliée. Sinon, et
+si l'ancien fichier n'ouvre pas la base, `WORKSPACE_KEY_NEEDED` (`renewalInterrupted: true`) demande le nouveau mot de
+passe (ou, quand l'étape atteinte est inconnue, « le nouveau ; s'il est refusé, l'ancien »), jamais « base endommagée ».
+Un échec de lecture passager de la base ne retire jamais le fichier à part : seul un refus net de la clé (« pas une base
+de données ») le fait.
 
 ## Sauvegardes
 
