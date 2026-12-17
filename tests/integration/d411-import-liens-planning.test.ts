@@ -13,6 +13,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { ImportSettings, ImportTarget } from '../../src/core/contracts/api/imports';
 import type { Link } from '../../src/core/contracts/entities';
 import { criticalPath } from '../../src/core/domain/critical-path';
+import { MPX_NO_PREDECESSORS } from '../../src/core/imports/planning-links';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -197,6 +198,49 @@ describe('liens écartés et comptés', () => {
     expect(preview.links!.details.join(' ')).toContain('la tâche 9 est absente du fichier lu');
     await app.call('imports.execute', { target: { projectId }, sourcePath: path, typeKey: 'action', settings, fingerprint: preview.fingerprint });
     expect(await linksByTitle(projectId)).toEqual(['Concevoir dépend de Cadrer ss 2', 'Recetter dépend de Réaliser fs -1', 'Réaliser dépend de Concevoir fs 0']);
+  });
+});
+
+describe('relecture D-411', () => {
+  const mpxOf = (fields: string, rows: string[]) => ['MPX,Microsoft Project for Windows,4.0,ANSI', '12,1,0,8:00,/,:,am,pm,0,0', `61,${fields}`, ...rows, ''].join('\r\n');
+
+  it('MPX sans colonne de prédécesseurs : bilan « 0 lien » qui le dit', async () => {
+    const path = join(env.root, 'sans-liens.mpx');
+    writeFileSync(path, mpxOf('90,1,50,51', ['70,1,Cadrer,04/01/27,08/01/27', '70,2,Concevoir,06/01/27,15/01/27']), 'latin1');
+    const { preview, settings } = await previewOf({ projectId }, path);
+    expect(preview.problems).toEqual([]);
+    expect(preview.links).toEqual({ created: 0, existing: 0, ignored: 0, adjusted: 0, details: [MPX_NO_PREDECESSORS] });
+    const batch = await app.call('imports.execute', { target: { projectId }, sourcePath: path, typeKey: 'action', settings, fingerprint: preview.fingerprint });
+    expect(batch.links).toEqual(preview.links);
+  });
+
+  it('boucle fermée par un lien déjà dans le projet : écartée par le contrôle en mémoire ; lien retiré à la main : recréé au réimport', async () => {
+    // Une date change à chaque réimport : un import sans aucune ligne à écrire est refusé (les liens seuls ne font pas un lot).
+    const rows = (lastPred: string, end: string) => [`70,1,Cadrer,04/01/27,${end}/01/27,${lastPred}`, '70,2,Concevoir,06/01/27,15/01/27,1', '70,3,Réaliser,18/01/27,29/01/27,2'];
+    const path = join(env.root, 'boucle.mpx');
+    writeFileSync(path, mpxOf('90,1,50,51,70', rows('', '08')), 'latin1');
+    const one = await previewOf({ projectId }, path);
+    await app.call('imports.execute', { target: { projectId }, sourcePath: path, typeKey: 'action', settings: one.settings, fingerprint: one.preview.fingerprint });
+    expect(await linksByTitle(projectId)).toEqual(['Concevoir dépend de Cadrer fs 0', 'Réaliser dépend de Concevoir fs 0']);
+
+    // « Cadrer dépend de Réaliser » fermerait la boucle avec les deux liens du projet.
+    writeFileSync(path, mpxOf('90,1,50,51,70', rows('3', '07')), 'latin1');
+    const two = await previewOf({ projectId }, path);
+    expect(two.preview.links).toMatchObject({ created: 0, existing: 2, ignored: 1 });
+    expect(two.preview.links!.details.join(' ')).toContain('Dépendance circulaire');
+    const batch = await app.call('imports.execute', { target: { projectId }, sourcePath: path, typeKey: 'action', settings: two.settings, fingerprint: two.preview.fingerprint });
+    expect(batch.links).toEqual(two.preview.links);
+    expect(await linksByTitle(projectId)).toHaveLength(2);
+
+    // Un lien retiré à la main est recréé par le réimport suivant (le fichier le porte toujours).
+    const [first] = (await app.call('links.list', { projectId, kind: 'depends_on' })) as Link[];
+    await app.call('links.delete', { id: first!.id });
+    await new Promise((r) => setTimeout(r, 5));
+    writeFileSync(path, mpxOf('90,1,50,51,70', rows('', '06')), 'latin1');
+    const three = await previewOf({ projectId }, path);
+    expect(three.preview.links).toMatchObject({ created: 1, existing: 1, ignored: 0 });
+    await app.call('imports.execute', { target: { projectId }, sourcePath: path, typeKey: 'action', settings: three.settings, fingerprint: three.preview.fingerprint });
+    expect(await linksByTitle(projectId)).toEqual(['Concevoir dépend de Cadrer fs 0', 'Réaliser dépend de Concevoir fs 0']);
   });
 });
 

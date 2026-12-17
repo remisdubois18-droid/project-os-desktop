@@ -4,8 +4,8 @@
  * lecture seule par le module Documents (aperçu, chantier L) et par l'import (NOUVEAU-V7-10). Logique pure : le
  * décodage des octets est fait par l'appelant (`decodeBytes` ; l'en-tête indique souvent « ANSI », Windows-1252).
  *
- * Structure lue : enregistrement d'en-tête `MPX` (le caractère qui suit `MPX` est le séparateur) ; enregistrement 12
- * (ordre des dates et séparateur) ; 30 (en-tête de projet : titre) ; 40/41 et 50 (ressources) ; 60/61 et 70
+ * Structure lue : enregistrement d'en-tête `MPX` (le caractère qui suit `MPX` est le séparateur) ; enregistrement 11 (heures
+ * par jour et par semaine, D-411) ; 12 (ordre des dates et séparateur) ; 30 (en-tête de projet : titre) ; 40/41 et 50 (ressources) ; 60/61 et 70
  * (tâches) ; 71 (notes de la tâche précédente). Les colonnes gardent le libellé donné par le fichier (enregistrements
  * 40 et 60) ; à défaut, un libellé connu du numéro de champ, sinon « Champ MPX n » : aucun champ n'est inventé ni
  * retiré. Les dates sont converties en `AAAA-MM-JJ` selon l'ordre déclaré par le fichier (enregistrement 12) ; une
@@ -151,6 +151,12 @@ export interface MpxProject {
   title: string;
   /** Ordre des dates déclaré (enregistrement 12) : `MDY`, `DMY` ou `YMD` ; `MDY` par défaut (défaut du format). */
   dateOrder: 'MDY' | 'DMY' | 'YMD';
+  /**
+   * D-411 (relecture) : heures de travail par jour et par semaine (enregistrement 11, réglages par défaut du projet : champs 4 et 5,
+   * comme MPXJ les lit) ; absentes ou illisibles : non posées (8 h et 40 h par défaut chez qui s'en sert).
+   */
+  hoursPerDay?: number;
+  hoursPerWeek?: number;
   tasks: MpxTable;
   resources: MpxTable;
   issues: CsvIssue[];
@@ -281,6 +287,18 @@ export function parseMpx(text: string, limits: Readonly<PlanningLimits> = PLANNI
         project.version = cells_[1]?.trim() ?? '';
         project.charset = cells_[2]?.trim() ?? '';
         break;
+      case '11': {
+        // Réglages par défaut : unité de durée, durée fixe, unité de travail, heures par jour, heures par semaine… (D-411).
+        const hours = (v: string | undefined) => {
+          const n = Number((v ?? '').trim().replace(',', '.'));
+          return (v ?? '').trim() !== '' && Number.isFinite(n) && n > 0 && n <= 168 ? n : undefined;
+        };
+        const day = hours(cells_[3]);
+        const week = hours(cells_[4]);
+        if (day !== undefined && day <= 24) project.hoursPerDay = day;
+        if (week !== undefined) project.hoursPerWeek = week;
+        break;
+      }
       case '12': {
         const order = Number(cells_[0]);
         if (Number.isInteger(order) && order >= 0 && order < DATE_ORDERS.length) project.dateOrder = DATE_ORDERS[order]!;

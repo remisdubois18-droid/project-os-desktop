@@ -152,8 +152,16 @@ export class LinkService {
     return { type, lag, given };
   }
 
+  /**
+   * `internal.cycleChecked` (D-411, relecture) : réservé à l'import d'un planning (`imports/links.ts`), qui a déjà fait le contrôle de boucle en
+   * mémoire sur tous les liens `depends_on` de l'espace et les liens qu'il crée ; le contrôle par requêtes n'est alors pas rejoué. Jamais exposé
+   * au canal (`handlers.ts` ne passe que `params`) : tout autre appelant garde le contrôle complet. `internal.lastDeletes` (même appelant) :
+   * heures du dernier retrait des paires du projet, lues une fois pour tout le lot (`lastDeletesOf`), au lieu de relire l'historique du projet à
+   * chaque lien (`pairMemory`) ; même règle, mêmes refus.
+   */
   create(
     params: { projectId: string; fromId: string; toId: string; kind: string; dependencyType?: string | undefined; lagDays?: number | undefined },
+    internal?: { cycleChecked?: true; lastDeletes?: ReadonlyMap<string, string> },
   ): Link {
     // Un seul instant pour l'opération (relance 2) : l'heure de pose écrite ici est celle que les autres postes et le point reprennent au rejeu ; la règle
     // du retrait (`pairMemory`) compare ces heures, qui doivent donc être les mêmes partout.
@@ -171,7 +179,7 @@ export class LinkService {
       }
       if (from.deletedAt || to.deletedAt) throw new PosError('VALIDATION', 'Impossible de lier un élément supprimé.');
       const timing = this.timing(params, params.kind, to.projectId !== project.id);
-      if (params.kind === 'depends_on' && this.wouldCycle(params.fromId, params.toId, params.kind)) {
+      if (params.kind === 'depends_on' && internal?.cycleChecked !== true && this.wouldCycle(params.fromId, params.toId, params.kind)) {
         throw new PosError('VALIDATION', `Dépendance circulaire : ${to.ref} dépend déjà, directement ou non, de ${from.ref}.`);
       }
       const existing = this.s.db.get<LinkRow>('SELECT * FROM links WHERE from_id = ? AND to_id = ? AND kind = ?', params.fromId, params.toId, params.kind);
@@ -213,7 +221,7 @@ export class LinkService {
       } else {
         // Appel local : une paire retirée ici à une heure qui n'est pas encore passée sur l'horloge de ce poste (horloge en retard sur celle d'un
         // autre poste) serait effacée partout ailleurs par la règle du rejeu : refusée plutôt que de laisser ce poste seul avec le lien (relance 2).
-        const lastDelete = this.pairMemory(pair).lastDelete;
+        const lastDelete = internal?.lastDeletes ? (internal.lastDeletes.get(pairKey(pair)) ?? null) : this.pairMemory(pair).lastDelete;
         if (lastDelete !== null && this.s.now() <= lastDelete) {
           throw new PosError('VALIDATION', `Ce lien a été retiré à ${lastDelete}, une heure que l’horloge de ce poste n’a pas encore atteinte : vérifiez l’heure de ce poste, puis recommencez.`);
         }
@@ -266,6 +274,26 @@ export class LinkService {
       });
     }
     return { lastDelete, reserves };
+  }
+
+  /**
+   * Heure du dernier retrait de chaque paire du projet (même règle que `pairMemory` : événement « retiré » sans `superseded`), par `pairKey`, en
+   * une lecture de l'historique : pour un appelant qui crée beaucoup de liens dans une même opération (import d'un planning, D-411).
+   */
+  lastDeletesOf(projectId: string): Map<string, string> {
+    const out = new Map<string, string>();
+    const events = this.s.db.all<{ at: string; data: string | null }>(
+      `SELECT at, data FROM events WHERE project_id = ? AND entity_kind = 'link' AND action = 'deleted' ORDER BY seq`,
+      projectId,
+    );
+    for (const e of events) {
+      const data = e.data ? (JSON.parse(e.data) as ReserveData & { fromId?: unknown; toId?: unknown; kind?: unknown }) : null;
+      if (!data || data.superseded || typeof data.fromId !== 'string' || typeof data.toId !== 'string' || typeof data.kind !== 'string') continue;
+      const key = pairKey({ fromId: data.fromId, toId: data.toId, kind: data.kind });
+      const before = out.get(key);
+      if (before === undefined || e.at > before) out.set(key, e.at);
+    }
+    return out;
   }
 
   /** Met un lien « en réserve » : événement « retiré » qui garde de quoi le reposer (`replacedBy` : le lien gardé ; `null` : effacé par un retrait). */
@@ -475,6 +503,9 @@ interface Pair {
   toId: string;
   kind: string;
 }
+
+/** Clé d'une paire dans un même projet (`lastDeletesOf`). */
+const pairKey = (p: Pick<Pair, 'fromId' | 'toId' | 'kind'>): string => `${p.kind}\u0000${p.fromId}\u0000${p.toId}`;
 
 /** Lien « en réserve » (relance 2) : de quoi reposer la ligne à l'identique (heure et auteur d'origine, type et décalage en valeurs stockées). */
 interface ReserveRow {

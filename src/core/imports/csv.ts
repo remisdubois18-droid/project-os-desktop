@@ -309,6 +309,8 @@ export interface CsvTable {
    * ligne, dans l'ordre de `rows` ; absent pour tout autre tableau. Lu par l'import quand `keepLinks` est vrai.
    */
   planningLinks?: PlanningTaskLinks[];
+  /** D-411 (relecture) : phrase dite dans le bilan des liens quand la table n'en porte aucun (MPX sans colonne de prédécesseurs). */
+  planningLinksNote?: string;
 }
 
 /**

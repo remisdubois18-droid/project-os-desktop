@@ -126,7 +126,9 @@ une ligne dit combien de lignes seront **ignorées**, avec **Voir les lignes ign
 Pour la table **Tâches** d'un planning (XML de Microsoft Project, `.mpx`, `.mpp`), la case **Recréer les liens entre
 les tâches** est cochée par défaut à l'étape **Correspondances**. Les prédécesseurs du fichier deviennent des liens
 « dépend de » du projet, **dans la même opération que les tâches** : fin → début, début → début, fin → fin, début → fin,
-avec leur décalage en jours de travail (8 h par jour, 5 jours par semaine). Le Gantt calcule alors marges, chemin
+avec leur décalage en jours de travail. Un décalage en heures est compté avec la durée du jour du fichier (XML de
+projet : réglage « minutes par jour » ; MPX : heures par jour des réglages du projet ; à défaut, et pour un `.mpp`,
+8 h par jour, 5 jours par semaine). Le Gantt calcule alors marges, chemin
 critique et recalcul comme pour des liens posés à la main.
 
 - L'aperçu le dit avant toute écriture : « 3 liens seront créés, 1 ignoré (…) », avec **Voir le détail des liens
@@ -139,11 +141,15 @@ critique et recalcul comme pour des liens posés à la main.
   proche (4 h → 1 j) ; un décalage en pourcentage, en temps écoulé ou hors de −365 à 365 jours n'est pas repris (lien
   créé sans décalage).
 - **Réimportation du même fichier** : un lien déjà présent avec le même type et le même décalage n'est pas recréé
-  (« déjà présent ») : aucun doublon.
+  (« déjà présent ») : aucun doublon. Le réimport ajoute des liens, il n'en retire jamais : un lien retiré du fichier
+  **reste** dans le projet (retirez-le à la main) ; un lien retiré à la main dans le projet mais toujours présent dans
+  le fichier est **recréé** au réimport suivant (décochez la case pour l'éviter). Un réimport où aucune tâche ne
+  change est refusé (« Aucune ligne à importer ») : il ne recrée donc aucun lien.
 - **Annuler le lot** retire aussi les liens créés par cet import.
 - MPX : les prédécesseurs sont lus de la colonne **Prédécesseurs** (« 2 », « 3FS+2d », « 4DD+1j ») et désignent les
   tâches par leur **N°** ; un fichier sans colonne N° ne peut donc relier aucune tâche (tous ses liens sont comptés
-  comme visant une tâche absente).
+  comme visant une tâche absente). Un fichier sans colonne Prédécesseurs donne le bilan « 0 lien » avec la phrase
+  « Le fichier ne contient pas de colonne de prédécesseurs ».
 - Décochée, la case n'importe aucun lien, comme avant ; la colonne de texte **Prédécesseurs** reste associable à un
   champ texte dans les deux cas.
 
