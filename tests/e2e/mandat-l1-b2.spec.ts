@@ -25,7 +25,7 @@ import { etapes_2_2_0 } from '../../src/core/methods/library/etapes-2.2.0';
 import { DEFAULT_MEETING_TYPE } from '../../src/core/meetings/config';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet as ouvrirNouveauProjet } from './helpers/espaces';
 
 const definition: MethodDefinition = {
   ...structuredClone(phasesMethod_1_0_0),
@@ -113,7 +113,7 @@ async function espaceEtMethode(page: Page, dossier: string): Promise<void> {
 async function nouveauProjet(page: Page, nom: string): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await ouvrirNouveauProjet(page);
   await page.getByRole('radio', { name: /Lancement fictif B2/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(nom);

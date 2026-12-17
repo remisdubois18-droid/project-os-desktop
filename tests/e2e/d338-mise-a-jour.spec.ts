@@ -135,7 +135,7 @@ test('au lancement, dans un espace : bandeau « Nouvelle version »', async () =
     await first.page.locator('#ws-password2').fill('essai-chiffrement');
     await first.page.locator('#ws-remember').check();
     await first.page.getByRole('button', { name: 'Créer l’espace' }).click();
-    await expect(first.page.getByRole('button', { name: 'Nouveau projet' })).toBeVisible();
+    await expect(first.page.getByRole('button', { name: 'Créer mon premier projet' })).toBeVisible();
     // Pas de source au premier lancement : aucun bandeau.
     await expect(first.page.locator('[data-update-banner]')).toHaveCount(0);
     await rubrique(first.page, 'Mises à jour');

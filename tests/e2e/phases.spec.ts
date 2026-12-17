@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule puis réouverture', async () => {
   const s = sandbox();
@@ -16,7 +16,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode par phases/ }).check();
   await expect(page.getByText('Étapes : Cadrage → Réalisation → Clôture')).toBeVisible();
   await page.getByRole('button', { name: 'Continuer' }).click();

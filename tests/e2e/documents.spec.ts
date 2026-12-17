@@ -13,7 +13,7 @@ import { editDocx, IDENTIFYING_PROPS, readPart, setControlText, writeDocx } from
 import { NOTE_BINDINGS, noteMethod } from '../fixtures/documents/method';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -65,7 +65,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await api(page, 'methods.importDefinition', { definition: noteMethod() });
 
   // Projet et données de référence.
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode de test documentaire/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte intranet');

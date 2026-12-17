@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { atelier } from '../helpers/sm22-atelier';
 import { atelierE09 } from '../helpers/sm24-methodes';
-import { launch, sandbox } from './app';
+import { launch, sandbox, optionsCreation } from './app';
 import { rubrique } from './helpers/espaces';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -36,6 +36,7 @@ const frise = (page: Page) => page.getByRole('region', { name: 'Frise des étape
 
 async function creerEspace(page: Page, dossier: string, nom: string) {
   await page.getByLabel('Nom de l’espace').fill(nom);
+  await optionsCreation(page);
   await page.getByLabel('Dossier de l’espace').fill(dossier);
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
