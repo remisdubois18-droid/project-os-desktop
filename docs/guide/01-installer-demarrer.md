@@ -2,15 +2,15 @@
 
 Cas d’usage : UC-01, UC-04, UC-05. [Retour au sommaire](README.md)
 
-| Fonction | État (source : `STATUS.md`, commit `a7e7ec32`) |
+| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
 |---|---|
 | Installateur Windows (version de recette 0.8.0) | Construit, non signé ; **Windows non vérifié** (recettes complètes par un agent faites le 2026-10-04 et le 2026-10-05, voir le [sommaire](README.md) ; Word, Excel, micro réel et dialogues natifs restent au propriétaire) |
 | Premier lancement sans serveur, sans compte, sans IA — UC-01 | Vérifié sous Linux (sources et application empaquetée) |
 | Choisir une méthode fournie ou vierge — UC-04 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
 | Créer un projet, avec paramètres avancés facultatifs — UC-05 | Vérifié sous Linux (e2e `tranche1.spec.ts`) ; aide contextuelle minimale |
-| Gains rapides du lot U1 (ergonomie) | `STATUS.md`, paragraphe sur l’ergonomie : « Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts`, `ux-droits-sans-trace.spec.ts`, essais unitaires de U) » ; **Windows non vérifié** |
+| Gains rapides du lot U1 (ergonomie) | Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts` et essais unitaires) ; **Windows non vérifié** |
 | Cinq parties de l’application (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu de gauche propre à chaque partie, menu du projet rangé en Piloter, Gouverner et Produire, rubrique **Apparence** (D-348, remplace les menus personnalisables) | Vérifié sous Linux (e2e `d348-cinq-parties.spec.ts`, essais unitaires `spaces`) ; aucun test avec de vraies personnes ; **Windows non vérifié** |
-| Charte appliquée : barre latérale sombre, bleu sobre, une icône par entrée du menu | `STATUS.md`, paragraphe sur l’ergonomie : « Charte appliquée et icônes du menu (Q-22) intégrées au moment C MC86 … une icône (`lucide-react`, Q-23) par entrée principale du menu et dans les états vides, bandeaux et notifications » ; **Windows non vérifié** |
+| Charte appliquée : barre latérale sombre, bleu sobre, une icône par entrée du menu | Intégrée au moment C MC86 : une icône par entrée principale du menu, dans les états vides, les bandeaux et les notifications ; la présentation a été reprise par le nouveau design clair et aéré (D-374, voir la rubrique **Apparence**) ; **Windows non vérifié** |
 
 Project OS Desktop s’utilise **sur votre PC, sans serveur, sans abonnement et sans IA**.
 
@@ -72,11 +72,11 @@ arrivez dans la partie **Ma journée**, sur **Mon travail** (toujours le même �
 écran réunit ce qui demande votre attention dans vos projets actifs, en quatre
 encarts : **En retard**, **Réunions de la semaine**, **Décisions à prendre** et **Propositions à valider** (les
 propositions viennent des réunions, des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md)).
-Chaque ligne citée ouvre l’élément dans son projet. Un projet que votre compte ne lit qu’en partie, ou qui n’a pas pu
-être lu en entier, est signalé en bas de page.
+Chaque ligne citée ouvre l’élément dans son projet. Un projet qui n’a pas pu
+être lu en entier est signalé en bas de page.
 Les encarts s’ouvrent sur **Ce qui me concerne** : les actions dont le champ « personne » porte votre nom, les réunions
-dont vous êtes participant, et les propositions de ces réunions. Le bouton **Tous mes projets** montre tout ce que votre
-compte peut lire. Si rien ne vous concerne, l’écran s’ouvre sur **Tous mes projets** et une note le dit.
+dont vous êtes participant, et les propositions de ces réunions. Le bouton **Tous mes projets** montre tout ce que
+vos projets contiennent. Si rien ne vous concerne, l’écran s’ouvre sur **Tous mes projets** et une note le dit.
 Sous les encarts, le bloc **Mes temps de la semaine, tous projets** montre et saisit vos temps de la semaine sur tous vos
 projets : voir « Temps passés », [chapitre 6](06-risques-budget.md).
 
@@ -186,8 +186,7 @@ Le bouton **Rechercher**, en haut de la barre latérale (sur la ligne « Espace 
   notes) — les comptes rendus ne sont pas cherchés. Un commentaire : son texte (jamais le nom de son auteur) ; la ligne
   dit « sur la carte « … » » et un clic ouvre la carte ; un commentaire supprimé ne se trouve plus, un commentaire modifié se
   trouve par son nouveau texte. Une case d’une liste à cocher : son texte, avec le titre de sa liste pour aider (le titre d’une liste ne fait pas trouver une case à lui seul) ; la ligne dit « sur la carte « … » », un clic ouvre la carte, et que la case soit cochée ou non ne change rien. Un document : le texte de **chacune de ses versions**, pas seulement de la dernière (le texte d’un **PDF** importé compris ; un PDF fait d’images scannées, protégé par un mot de passe ou illisible est gardé sans texte, et la note de sa version le dit), avec son titre pour aider (le titre ne fait pas trouver une version à lui seul) ; une ligne par version trouvée, qui dit « Version 1 · 1 visa sur 1 » : le numéro de la version et le décompte des visas de **cette** version (« aucun circuit de visa » s’il n’y en a pas), jamais « validé » — une phrase changée en version 2 se retrouve ainsi sur la version 1 qui la portait. Une pièce jointe d’une carte ou d’une réunion : son nom tout de suite, et son texte (PDF, Word, Excel, PowerPoint, OpenDocument, courriel, texte brut…) une fois lu, quelques instants après l’ouverture de l’espace ; la ligne dit « sur la carte « … » » ou « sur la réunion « … » », et un clic ouvre la carte ou la réunion. Ce texte est lu en mémoire seulement, jamais recopié dans vos fichiers. La rubrique **Documents** d’un projet garde sa propre recherche, sur la dernière version ; les enregistrements et leurs transcriptions, les noms de colonnes,
-  les étiquettes et les modèles de carte ne sont pas cherchés. Les projets que ce poste ne détient qu’en copie partielle ne
-  sont pas cherchés non plus.
+  les étiquettes et les modèles de carte ne sont pas cherchés.
 - **Comment les mots sont compris.** Tous les mots tapés doivent se trouver (ils peuvent être dans le titre et dans la
   description d’un même élément), sans tenir compte des majuscules, des accents ni de l’apostrophe ; un morceau de mot suffit
   (« réuni » trouve « réunion »). Il faut au moins deux lettres : un mot d’une seule lettre est laissé de côté, et si rien

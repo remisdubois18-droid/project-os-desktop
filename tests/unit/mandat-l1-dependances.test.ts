@@ -270,6 +270,7 @@ describe('texte affiché : quels jours comptent pour un lecteur aux droits parti
     const rule = DEPENDENCY_RULES.find((r) => r.startsWith('Conflit signalé'))!;
     expect(rule).toContain('sur les jours de travail du responsable de l’amont si votre compte peut lire ses jours, sinon ceux de son équipe ; pour un projet tenu par un prêt, ceux que porte le prêt ;');
     const guide = readFileSync(join(__dirname, '../../docs/guide/07-portefeuille.md'), 'utf8').replace(/\s+/g, ' ');
-    expect(guide).toContain('en jours de travail du responsable de l’amont si votre compte peut lire ses jours (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt)');
+    // Guide d’une application locale (D-313) : plus de « si votre compte peut lire ses jours ».
+    expect(guide).toContain('en jours de travail du responsable de l’amont (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt)');
   });
 });

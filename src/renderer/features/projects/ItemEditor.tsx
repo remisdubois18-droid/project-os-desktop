@@ -323,6 +323,8 @@ export function ItemEditor({
   // enregistré ; un bouton de statut enregistre alors d'abord la saisie, puis vérifie à nouveau, sans fermer la fiche.
   const saveFirst = saveBeforeTransition(dirty, updateRight);
   const inFlight = useRef(false);
+  /** Statut affiché : reçoit le focus du clavier après un changement de statut (le bouton utilisé disparaît ; ACC-N04, D-380). */
+  const stateNow = useRef<HTMLParagraphElement>(null);
   const [confirmExit, setConfirmExit] = useState(false);
   // « Comprendre les champs » (UI-05) : dialogue ouvert par-dessus la fiche — la saisie n'est ni perdue ni modifiée.
   const [fieldsHelpOpen, setFieldsHelpOpen] = useState(false);
@@ -427,6 +429,7 @@ export function ItemEditor({
       toast.success(`${r.ref} : ${findState(workflow, r.state)?.label ?? r.state}`);
       publishStatusReached({ projectId, itemId: r.id, state: r.state });
       setPendingTransition(null);
+      window.setTimeout(() => stateNow.current?.focus(), 0);
     } catch (err) {
       setError(toApiError(err));
     } finally {
@@ -600,7 +603,10 @@ export function ItemEditor({
             {workflow && (
               <section>
                 <h3>Statut</h3>
-                <StateBadge workflow={workflow} state={item.state} />
+                <p className="state-now" tabIndex={-1} ref={stateNow} data-testid="item-state-now">
+                  <span className="sr-only">Statut actuel : </span>
+                  <StateBadge workflow={workflow} state={item.state} />
+                </p>
                 {!item.deletedAt && dirty && (transitions.data?.length ?? 0) > 0 && (
                   <p className="muted small" data-testid="transition-dirty-hint">
                     {dirtyTransitionHint(updateRight)}
