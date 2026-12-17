@@ -1,6 +1,7 @@
 /**
  * Supprimer un projet (A5, UC-37) : fonctions pures et phrases de l'écran. Rien n'est effacé : un projet supprimé sort des
- * listes et ne se modifie plus, il se retrouve dans « Projets », rubrique « Supprimés », et se restaure en un clic.
+ * listes et ne se modifie plus, il se retrouve dans « Projets », rubrique « Supprimés », et se restaure en un clic. Depuis
+ * cette rubrique, il peut être effacé définitivement après confirmation par son nom (D-379, DATA-N07).
  * Tous les mots de l'écran sont ici : une décision de vocabulaire (ORCH, D-64 (1)) ne change que ce fichier.
  */
 import type { Project, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
@@ -26,6 +27,22 @@ export function projectDeletedMessage(name: string): string {
   return `« ${name} » a été supprimé. Rien n’est effacé : retrouvez-le dans « Projets », rubrique « Supprimés ».`;
 }
 
+/** D-379 (DATA-N07) : effacement définitif d'un projet supprimé. */
+export const PURGE_PROJECT_BUTTON = 'Effacer définitivement…';
+export const PURGE_PROJECT_CONFIRM_LABEL = 'Pour confirmer, tapez le nom du projet';
+export const PURGE_PROJECT_NOT_ACTIVE = 'Restaurez et rouvrez ce projet avant de pouvoir l’effacer.';
+export function purgeProjectDialogTitle(name: string): string {
+  return `Effacer définitivement « ${name} » ?`;
+}
+export const PURGE_PROJECT_LINES: readonly string[] = [
+  'Le projet, ses éléments, ses documents, ses pièces jointes, ses réunions, ses enregistrements et le contenu de son historique sont effacés de cet espace et du disque. Son code redevient libre.',
+  'Cette action ne peut pas être annulée. Le Journal de l’espace garde seulement la date, la personne et le nombre d’éléments effacés, sans le nom du projet.',
+  'Les sauvegardes déjà faites gardent leur copie du projet jusqu’à leur remplacement. Les documents rangés dans un dossier partagé hors de l’espace ne sont pas touchés.',
+];
+export function projectPurgedMessage(name: string): string {
+  return `« ${name} » a été effacé définitivement.`;
+}
+
 export function projectRestoredMessage(name: string): string {
   return `« ${name} » a été restauré : il revient dans vos projets.`;
 }
@@ -38,7 +55,7 @@ export function deleteDialogTitle(name: string): string {
 export function deleteDialogLines(project: Pick<Project, 'name' | 'status'>, itemCount: number, readsEach = true): string[] {
   const lines = [
     'Le projet disparaît de vos listes, de « Mon travail », des rappels, du portefeuille, des réunions et des enregistrements listés. Il ne peut plus être modifié tant qu’il est supprimé.',
-    `Rien n’est effacé : ${readItemCountLabel(itemCount, readsEach, 'aucun élément')}, l’historique, les documents du dossier partagé, les enregistrements et les transcriptions, et les sauvegardes restent tels quels. Il n’existe pas de suppression définitive.`,
+    `Rien n’est effacé : ${readItemCountLabel(itemCount, readsEach, 'aucun élément')}, l’historique, les documents du dossier partagé, les enregistrements et les transcriptions, et les sauvegardes restent tels quels. Une fois supprimé, le projet peut aussi être effacé définitivement depuis « Projets », rubrique « Supprimés ».`,
     'Une capture audio en cours doit être arrêtée avant, ou après la restauration du projet.',
   ];
   if (project.status !== 'active') lines.push(`Le projet ${project.status === 'closed' ? 'clôturé' : 'archivé'} garde son statut : restauré, il le retrouve.`);
