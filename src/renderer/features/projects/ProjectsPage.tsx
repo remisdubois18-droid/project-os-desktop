@@ -1,4 +1,5 @@
 /** Liste des projets de l'espace et création (UC-04, UC-05). */
+import { cardWorkCounts, WORK_COUNTS_TITLE } from './progress-counts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -29,6 +30,10 @@ import { ProjectCopyDialog } from './project-copy/ProjectCopyDialog';
 import { PROJECT_COPY_ENTRY } from './project-copy/project-copy-messages';
 import { lazyScreen } from '../../components/lazy-screen';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
+import { OtherActions } from '../../components/OtherActions';
+
+/** Repli des façons de créer autres que « Nouveau projet » (S4, D-450). */
+export const OTHER_WAYS_TO_CREATE = 'Autres façons de créer';
 
 const STATUS_LABEL = { active: 'Actif', closed: 'Clôturé', archived: 'Archivé' } as const;
 
@@ -177,6 +182,11 @@ export function ProjectsPage() {
           <Button variant="primary" onClick={() => setCreating(true)}>
             Nouveau projet
           </Button>
+        </div>
+      </header>
+      {/* Audit de simplicité (S4, D-450) : un seul bouton de création en tête ; les trois autres façons sont repliées. */}
+      <OtherActions label={OTHER_WAYS_TO_CREATE}>
+        <div className="input-row">
           <Button onClick={openNewBoard}>{NEW_BOARD}</Button>
           <Button onClick={() => setFromModel(true)} data-testid="from-model-open">
             {FROM_MODEL_ENTRY}
@@ -185,7 +195,7 @@ export function ProjectsPage() {
             {PROJECT_COPY_ENTRY}
           </Button>
         </div>
-      </header>
+      </OtherActions>
       {newBoard && (
         <NewBoardField
           trigger={boardTrigger.current}
@@ -197,6 +207,8 @@ export function ProjectsPage() {
       )}
       {fromModel && <NewFromModelDialog projects={everyone.data ?? []} onClose={() => setFromModel(false)} onOpen={(id) => { setFromModel(false); navigate({ kind: 'project', projectId: id, tab: 'view:kanban' }); }} />}
       {duplicating && <ProjectCopyDialog projects={everyone.data ?? []} onClose={() => setDuplicating(false)} onOpen={(id) => { setDuplicating(false); navigate({ kind: 'project', projectId: id }); }} />}
+      {/* S4 (D-450) : les filtres d'état n'apparaissent que s'il existe un projet clôturé, archivé ou supprimé. */}
+      {(onlyClosedExist || trashedList.length > 0 || filter !== 'active') && (
       <div className="view-toolbar" role="group" aria-label="Filtrer les projets">
         {(
           [
@@ -212,6 +224,7 @@ export function ProjectsPage() {
         ))}
         <TrashedChip count={trashedList.length} pressed={filter === 'trashed'} onClick={() => setFilter('trashed')} />
       </div>
+      )}
       {fieldShown && <ProjectSearchField value={searchText} found={shown.length} onChange={setQuery} />}
       <p className="sr-only" role="status" data-testid="project-marks-announce">
         {markAnnounce}
@@ -290,7 +303,8 @@ export function ProjectsPage() {
           // (les éléments d'une copie ne portent pas d'état) ni de date invalide ; badge de réception conservé.
           const copy = isCopy(p);
           const readsEach = copy ? null : (readsEachBy.get(p.id) ?? null);
-          const open = p.counts.todo + p.counts.active;
+          // D-422 (FUN-N23) : même compte que l'avancement (types de travail).
+          const { open, done } = cardWorkCounts(p);
           const late = overdueByProject.get(p.id) ?? 0;
           const modified = neutralDateTime(p.updatedAt);
           return (
@@ -314,7 +328,7 @@ export function ProjectsPage() {
                     copyScopeCount(p.counts.total)
                   ) : readsEach === null ? null : (
                     <>
-                      {open} en cours ou à faire · {plural(p.counts.done, 'terminé', 'terminés')}
+                      <span title={WORK_COUNTS_TITLE}>{open} en cours ou à faire · {plural(done, 'terminé', 'terminés')}</span>
                       {late > 0 && (
                         <>
                           {' · '}

@@ -39,6 +39,13 @@ Excel, PowerPoint, texte…) :
 2. **Ajouter**. Le fichier est **copié dans l’espace** ; l’original n’est pas modifié. Le document devient la version 1 ;
    il est sélectionné dans la liste et **Voir** l’affiche dans l’application.
 
+- **Chemin tapé ou collé.** Un fichier choisi par **Parcourir…** est ajouté directement. Un chemin tapé ou collé dans le
+  champ, hors de l’espace, fait d’abord apparaître une fenêtre du système « Autoriser Project OS à lire ce fichier ? »
+  avec le chemin complet : **Autoriser** l’ajoute, **Annuler** (choix proposé par défaut) ne lit rien. La même fenêtre
+  apparaît partout où un chemin hors de l’espace est tapé (sauvegarde, export, import, extension…), une fois par
+  emplacement et par session.
+- Un **lien** (raccourci symbolique vers un autre fichier) n’est pas ajouté : l’écran le dit, choisissez le fichier
+  lui-même.
 - Un **programme ou un script** (`.exe`, `.bat`, `.lnk`, `.js`…) n’est ni ajouté ni ouvert par l’application, même sous un nom trompeur (`facture.pdf.exe`) : pour le consulter, retrouvez-le dans son dossier.
 - Il n’y a pas de limite de taille d’un document ; au-delà de ce que l’outil de lecture sait lire, le fichier est gardé en
   entier mais son texte n’est pas cherchable (la note de version le dit).
@@ -84,7 +91,7 @@ responsable, leur échéance et leur statut (une ligne « Aucun élément » s�
 1. Préparez un fichier dans votre traitement de texte, avec des **champs à remplir** entre doubles accolades, par
    exemple `Projet : {{projet}}`. Le nom d’un champ est fait de lettres, **accentuées ou non**, de chiffres et de « _ »
    (`{{échéance}}` convient) ; pas d’espace ni de tiret. « Échéance » et « echeance » sont deux champs différents.
-2. Menu **Modèles de documents**, **Importer un modèle…**, **Parcourir…**. Formats acceptés : Word, Excel, PowerPoint
+2. Menu **Modèles de documents**, **Ajouter un modèle…**, **Importer un modèle…**, **Parcourir…**. Formats acceptés : Word, Excel, PowerPoint
    et LibreOffice (la liste exacte s’affiche dans le dialogue).
 3. Choisissez la **Méthode** et le **Type de document**, ou importez le modèle **sans méthode** : le choix de la
    méthode est facultatif et peut se faire plus tard.
@@ -99,9 +106,10 @@ responsable, leur échéance et leur statut (une ligne « Aucun élément » s�
 Le compte rendu **publié** d’une réunion peut être rempli dans un modèle de l’organisation (par exemple « CR Mairie »).
 C’est un modèle **sans méthode** : il ne lit que la réunion et sa version publiée, **jamais un élément du projet**.
 
-1. Menu **Modèles de documents**, bloc **Modèles de compte rendu de réunion**, **Importer un modèle de compte rendu…** :
+1. Menu **Modèles de documents**, **Ajouter un modèle…**, partie **Compte rendu de réunion**, **Importer un modèle de compte rendu…** :
    fichier Word (`.docx`) ou ODT (`.odt`) avec des champs `{{nom}}`. Les variantes à macros (`.docm`…) et les autres formats
-   sont refusés pour cet usage. **Ajouter le modèle neutre de compte rendu** donne un modèle prêt à adapter.
+   sont refusés pour cet usage. **Ajouter le modèle neutre de compte rendu** donne un modèle prêt à adapter. Les modèles de compte rendu figurent dans la
+   liste unique des modèles, marqués **Compte rendu**.
 2. Sur la fiche du modèle, **Utiliser comme modèle de compte rendu de réunion** (le modèle neutre est déjà reconnu), puis
    reliez chaque champ à une donnée de la liste : référence, objet, date, statut et type de la réunion, champs de la
    réunion (hors champs de type référence), participants, sections, version, date de publication, auteur et motif de la
@@ -162,7 +170,7 @@ publication** de la méthode et dans l’écran de migration.
 
 ## Bibliothèque générique
 
-**Modèles de documents**, panneau **Modèles fournis (exemples modifiables)** : dix modèles neutres, sans
+**Modèles de documents**, bouton **Ajouter un modèle…**, partie **Partir d’un exemple fourni** : dix modèles neutres, sans
 appartenance. **Aperçu**, puis **Ajouter à mes modèles** : la copie rejoint vos modèles, dans le champ **Afficher**
 de la liste à « Tous les modèles » ou « Sans méthode » (badge « Bibliothèque générique » qui rappelle son
 origine), sans méthode ; vous pouvez ensuite lui **Choisir la méthode**, la

@@ -12,6 +12,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { ROADMAP_METHOD_KEY, roadmapMethod } from '../fixtures/bao17/methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 async function invoke<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -56,8 +57,12 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await rubrique(page, 'Portefeuille');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   // Les trois onglets d'avant gardent leur nom et leur ordre ; le nouveau vient après.
-  await expect(page.getByRole('tab')).toHaveText(['Indicateurs', 'Dépendances', 'Charge partagée', 'Feuille de route', 'Priorités', 'Programmes', 'Arbitrages']);
-  await page.getByRole('tab', { name: 'Feuille de route' }).click();
+  // Audit de simplicité (S4, D-447) : « Projets à surveiller » d'abord, les six autres vues sous « Autres vues ».
+  await expect(page.locator('#portfolio-view-title')).toHaveText('Projets à surveiller');
+  await page.locator('.portfolio-views-toggle').click();
+  await expect(page.locator('#portfolio-other-views').getByRole('button')).toHaveText(['Dépendances', 'Charge partagée', 'Feuille de route', 'Priorités', 'Programmes', 'Arbitrages']);
+  await page.locator('.portfolio-views-toggle').click();
+  await vuePortefeuille(page, 'Feuille de route');
 
   const rows = page.locator('[data-roadmap-row]');
   await expect(rows).toHaveCount(3);
@@ -99,7 +104,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await page.reload();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Feuille de route', { timeout: 30_000 });
   await rubrique(page, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Feuille de route' }).click();
+  await vuePortefeuille(page, 'Feuille de route');
   await expect(page.locator('[data-roadmap-row]')).toHaveCount(3);
   expect(await page.evaluate('document.documentElement.dataset.theme')).toBe('dark');
   await shot(page, 'bao17-feuille-de-route-sombre');
@@ -107,7 +112,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await page.reload();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Feuille de route', { timeout: 30_000 });
   await rubrique(page, 'Portefeuille');
-  await page.getByRole('tab', { name: 'Feuille de route' }).click();
+  await vuePortefeuille(page, 'Feuille de route');
 
   // Case commune : le projet clôturé apparaît.
   await page.getByLabel('Inclure les projets clôturés et archivés').check();
@@ -118,10 +123,10 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
 
   // Le conflit renvoie à l'onglet « Dépendances ».
   await page.locator('[data-roadmap-row="Travaux"]').getByRole('button', { name: /dépendance en conflit/ }).click();
-  await expect(page.getByRole('tab', { name: 'Dépendances' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#portfolio-view-title')).toHaveText('Dépendances');
 
   // Clavier : Entrée sur le nom du projet l'ouvre.
-  await page.getByRole('tab', { name: 'Feuille de route' }).click();
+  await vuePortefeuille(page, 'Feuille de route');
   await page.locator('[data-roadmap-row="Travaux"]').getByRole('button', { name: 'TRV — Travaux' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { level: 1, name: 'Travaux' })).toBeVisible();

@@ -28,6 +28,7 @@ import {
   lineRoute,
   skippedMessages,
   todayInWords,
+  totalBreakdown,
   type Skipped,
 } from './reminders-model';
 import './reminders.css';
@@ -145,6 +146,11 @@ export function ReminderPanel({
         </div>
       ))}
       {groups.length === 0 && missing.length === 0 && boardTotal === 0 && <p role="status">{REMINDERS_EMPTY}</p>}
+      {totalBreakdown(reminders) && (
+        <p className="muted small" data-testid="reminders-breakdown">
+          {totalBreakdown(reminders)}
+        </p>
+      )}
       {groups.map((g) => (
         <section key={g.key} className="reminders-group" aria-label={g.label} data-group={g.key}>
           <h3>

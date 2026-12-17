@@ -9,7 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox, shot } from './app';
-import { ouvrirProjet } from './helpers/espaces';
+import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { holidayDates } from '../../src/core/domain/public-holidays';
 import { pickPerson } from './helpers/personne';
@@ -71,7 +71,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishTestMethod(page);
 
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode de test finance/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet chiffré');
@@ -80,7 +80,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
 
   // Lignes budgétaires.
   await ongletProjet(page, 'Budget', { exact: true });
-  await expect(page.locator('[data-finance="lignes"]')).toContainText('Aucune ligne budgétaire.');
+  await expect(page.locator('[data-finance="lignes"]')).toContainText('Aucune ligne budgétaire');
   const createLine = async (title: string, category: string, planned: string, committed?: string) => {
     await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
     await dialog.getByLabel('Objet de la dépense').fill(title);
@@ -183,7 +183,7 @@ test('capacité : deux ressources dont les noms ne diffèrent que par un accent 
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   // Les méthodes fournies n'ont plus de charge d'exemple (retrait avant diffusion) : méthode de test publiée explicitement.
   await publishTestMethod(page);
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode de test finance/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet accents');

@@ -10,7 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod, noteMethodRenamed } from '../fixtures/documents/method';
 import { isoToday, launch, sandbox, shot } from './app';
-import { ouvrirProjet } from './helpers/espaces';
+import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 
 test('examiner, accepter puis annuler une migration de méthode', async () => {
@@ -27,7 +27,7 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
 
   // Projet volontairement créé sur l'ancienne version 1.0.0 (paramètres avancés).
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet ancien');

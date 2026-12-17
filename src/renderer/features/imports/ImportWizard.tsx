@@ -27,6 +27,7 @@ import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
 import { ImportHierarchyField } from '../projects/wbs/ImportHierarchyField';
 import { ImportProgressField, referenceRowsText, rowProgressText } from '../projects/wbs/ImportProgressField';
+import { ImportLinksField, ImportLinksSummaryView } from '../projects/wbs/ImportLinksField';
 import { SavedMappingBar, ToolProfileBar } from './SavedMappingBar';
 
 export const STATUS_LABELS: Record<ImportRowStatus, string> = {
@@ -365,6 +366,7 @@ function SourceSummary({ preview, settings, onChange }: { preview: ImportPreview
             )}
             <ImportHierarchyField preview={preview} settings={settings} onChange={onChange} />
             <ImportProgressField preview={preview} settings={settings} onChange={onChange} />
+            <ImportLinksField preview={preview} settings={settings} onChange={onChange} />
             <FormField label="Encodage" htmlFor="imports-encoding" hint={!unread && s.encodingDetected && s.encoding ? `Détecté : ${ENCODING_LABELS[s.encoding]}${s.bom ? ' (avec BOM)' : ''}` : undefined}>
               <select
                 id="imports-encoding"
@@ -655,7 +657,7 @@ function PreviewStep({
       {preview.columns.some((c) => c.target === 'externalKey') && (
         <p className="small muted" data-imports="cle-externe">
           Rapprochement par le numéro de ticket de l’outil d’origine, puis par la référence, puis par le titre. Un élément créé avant, ou à la main, n’a pas de numéro de ticket : il reste rapproché par la
-          référence ou le titre. Les numéros ne sont connus que de ce poste (un import n’est pas partagé avec les autres postes).
+          référence ou le titre. Les numéros restent dans cet espace.
         </p>
       )}
       <div className="imports-toolbar">
@@ -766,6 +768,7 @@ function PreviewStep({
             {referenceRowsText(preview.referenceRows)}
           </p>
         )}
+        {preview.links && <ImportLinksSummaryView links={preview.links} done={false} />}
         {preview.decisionsTaken > 0 && (
           <div className="banner banner-warning imports-decisions-confirm">
             <input id="imports-confirm-decisions" type="checkbox" checked={decisionsConfirmed} onChange={(e) => setDecisionsConfirmed(e.target.checked)} />

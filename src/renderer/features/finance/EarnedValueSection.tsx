@@ -16,6 +16,7 @@
  * `formatDateFr`, phrases, explications et notes du serveur montrées telles quelles, graphique par l'enveloppe commune
  * (`Chart`, forme `line` du modèle commun de BAO-19 : courbe en S, étape 3, FINITIONS-D280 F1).
  */
+import { HowComputed } from '../../components/MoreHelp';
 import './earned-value.css';
 import type { EarnedValueSummary } from '../../../core/contracts/api/finance';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -145,7 +146,7 @@ function Figures({ s }: { s: EarnedValueSummary }) {
           <section key={key} className="finance-kpi finance-ev-kpi" aria-labelledby={`finance-ev-${key}`} data-finance={`valeur-acquise-${key}`}>
             <h3 id={`finance-ev-${key}`}>{label}</h3>
             <p className="finance-kpi-value">{s[key] === null ? <span className="muted">—</span> : formatIndex(s[key])}</p>
-            <p className="small muted finance-how">{explanation(key)}</p>
+            <HowComputed>{explanation(key)}</HowComputed>
           </section>
         ))}
       </div>

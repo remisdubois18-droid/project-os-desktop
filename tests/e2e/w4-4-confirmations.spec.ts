@@ -9,7 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { isoToday, launch, sandbox } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 /** Une boîte du système serait un défaut : elle est refusée et l'essai échoue à la fin. */
 function surveillerBoitesNatives(page: Page): string[] {
@@ -48,7 +48,7 @@ test('revenir sur une migration : fenêtre de l’application ; Échap et « Gar
   const { app, page } = await launch(s);
   const natives = surveillerBoitesNatives(page);
   await creerEspace(page, s.workspaces, 'Confirmations migration');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet ancien');
@@ -91,7 +91,7 @@ test('supprimer un élément : fenêtre de l’application ; « Garder l’élé
   const { app, page } = await launch(s);
   const natives = surveillerBoitesNatives(page);
   await creerEspace(page, s.workspaces, 'Confirmations élément');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet');

@@ -68,7 +68,7 @@ test('bouton, Ctrl + K, un mot de chaque famille, ouverture de la bonne fiche, f
   await expect(dialog(page).getByRole('group', { name: 'Projets' }).getByRole('option')).toHaveCount(1);
   await field(page).fill('marie');
   await announces(page, '1 résultat');
-  await expect(dialog(page).getByRole('group', { name: 'Cartes' }).getByRole('option', { name: /Plan de migration/ })).toBeVisible();
+  await expect(dialog(page).getByRole('group', { name: 'Éléments' }).getByRole('option', { name: /Plan de migration/ })).toBeVisible();
   await field(page).fill('lancement');
   await announces(page, '1 résultat');
   await expect(dialog(page).getByRole('group', { name: 'Réunions' }).getByRole('option', { name: /Réunion de lancement/ })).toBeVisible();
@@ -118,7 +118,7 @@ test('archivées, corbeille et quatre tris : cliquer puis attendre l’état et 
   // Par défaut : ce qui est en cours (projet, plan, réunion).
   await announces(page, '3 résultats');
   await expect(options(page).filter({ hasText: 'Carton ancien' })).toHaveCount(0);
-  const archivees = dialog(page).getByLabel('Chercher aussi dans les cartes archivées');
+  const archivees = dialog(page).getByLabel('Chercher aussi dans les éléments archivés');
   const corbeille = dialog(page).getByLabel('Chercher aussi dans la corbeille');
   await expect(archivees).not.toBeChecked();
   await expect(corbeille).not.toBeChecked();
@@ -159,7 +159,7 @@ test('clavier seul : Ctrl + K, saisie, Tab dans l’ordre, flèches, Entrée ; �
   await announces(page, '3 résultats');
   // Ordre de tabulation : champ, archivées, corbeille, ordre, la liste (un seul arrêt).
   await page.keyboard.press('Tab');
-  await expect(dialog(page).getByLabel('Chercher aussi dans les cartes archivées')).toBeFocused();
+  await expect(dialog(page).getByLabel('Chercher aussi dans les éléments archivés')).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(dialog(page).getByLabel('Chercher aussi dans la corbeille')).toBeFocused();
   await page.keyboard.press('Tab');
@@ -223,10 +223,14 @@ test('la barre de gauche et les colonnes du Kanban ne changent pas ; le bouton t
   await ongletProjet(page, 'Kanban', { exact: true });
   const col = page.locator('.kanban-col').first();
   await expect(col).toBeVisible();
+  // Mesure après l'animation d'entrée de la page (D-374) : pendant la translation, la hauteur peut différer d'un centième de pixel.
+  const animationsFinies = () => page.evaluate('Promise.all(document.getAnimations().map((a) => a.finished)).then(() => true)');
+  await animationsFinies();
   const h1 = (await col.boundingBox())!.height;
   await rubrique(page, 'Rechercher');
   await page.keyboard.press('Escape');
-  expect((await col.boundingBox())!.height).toBe(h1);
+  await animationsFinies();
+  expect((await col.boundingBox())!.height).toBeCloseTo(h1, 2);
   await app.close();
 });
 

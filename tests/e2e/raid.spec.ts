@@ -8,7 +8,7 @@ import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet RAID', async () => {
   const s = sandbox();
@@ -48,7 +48,7 @@ test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet
 
   // Projet de cette méthode : onglet RAID, problème créé, vu une fois.
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode RAID/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Chantier');

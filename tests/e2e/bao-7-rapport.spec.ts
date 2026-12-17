@@ -16,6 +16,7 @@ import { join } from 'node:path';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { launch, sandbox } from './app';
 import { rubriqueProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 async function pdfText(file: string): Promise<{ text: string; width: number; height: number }> {
   const pdfjs = (await import('pdfjs-dist/legacy/build/pdf.mjs')) as any;
@@ -45,7 +46,7 @@ test('rapport d’un point : préparé dans « Communications », exporté en Wo
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet comité');

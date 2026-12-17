@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 async function invoke<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -25,7 +26,7 @@ async function invoke<T>(page: Page, method: string, params: unknown): Promise<T
 async function openPriorities(page: Page): Promise<void> {
   await rubrique(page, 'Portefeuille');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
-  await page.getByRole('tab', { name: 'Priorités' }).click();
+  await vuePortefeuille(page, 'Priorités');
   await expect(page.locator('[data-priorities="avertissement"]')).toHaveText('Aide à la décision : ce classement ne change rien aux projets.');
 }
 

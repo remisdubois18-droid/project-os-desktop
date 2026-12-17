@@ -6,20 +6,20 @@
 import { plural } from '../../../components/text';
 import type { CopyFailure, CopyResult } from './card-copy-run';
 
-export const REUSE_TITLE = 'Réutiliser cette carte';
-export const COPY_BUTTON = 'Copier la carte';
+export const REUSE_TITLE = 'Réutiliser cet élément';
+export const COPY_BUTTON = 'Copier l’élément';
 export const COPY_HELP =
-  'Copier la carte reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les commentaires, ni les pièces jointes, ni la marque « Terminé ». La carte d’origine ne change pas.';
+  'Copier l’élément reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les commentaires, ni les pièces jointes, ni la marque « Terminé ». L’élément d’origine ne change pas.';
 /** Bouton qui déplie l'explication de la section « Réutiliser cette carte » (reste de UX-N08 : aides de la fiche repliées). */
 export const REUSE_HELP_TOGGLE = 'Qu’est-ce qui est repris ?';
 export const COPY_DATES = 'Les dates sont reprises : changez-les si besoin.';
-export const COPY_STEPS = 'La nouvelle carte commence au statut de départ.';
-export const COPY_SAVE_FIRST = 'Enregistrez d’abord la carte : la copie reprend l’état enregistré.';
-export const COPY_ARCHIVED = 'Cette carte est archivée : restaurez-la d’abord pour la copier.';
+export const COPY_STEPS = 'Le nouvel élément commence au statut de départ.';
+export const COPY_SAVE_FIRST = 'Enregistrez d’abord l’élément : la copie reprend l’état enregistré.';
+export const COPY_ARCHIVED = 'Cet élément est archivé : restaurez-le d’abord pour le copier.';
 export const COPY_BUSY = 'Création en cours…';
-export const copied = (ref: string): string => `Carte copiée : ${ref}`;
+export const copied = (ref: string): string => `Élément copié : ${ref}`;
 export const OPEN_COPY = 'Ouvrir la copie';
-export const openCopyName = (ref: string): string => `Ouvrir la carte copiée ${ref}`;
+export const openCopyName = (ref: string): string => `Ouvrir l’élément copié ${ref}`;
 export const COPY_CLOSE = 'Fermer ce message';
 
 /** Raison dite pour un échec : la perte de la confirmation du prêt est nommée, jamais confondue avec un droit manquant. */
@@ -27,7 +27,7 @@ export const LENT_REASON = 'lent_confirmation_required';
 export const reasonOf = (f: CopyFailure): string => (f.reason === LENT_REASON ? 'la confirmation du prêt a été retirée ou a expiré' : f.message.replace(/[.\s]+$/, ''));
 
 /** Phrases d'une copie qui n'est pas allée jusqu'au bout (la carte existe, la phrase dit ce qui manque). */
-export const createFailed = (reason: string): string => `La carte n’a pas été copiée : ${reason}. Rien n’a été écrit.`;
+export const createFailed = (reason: string): string => `L’élément n’a pas été copié : ${reason}. Rien n’a été écrit.`;
 export const labelsMissing = (done: number, total: number, reason: string): string => `${plural(done, 'étiquette posée', 'étiquettes posées')} sur ${total} (${reason}).`;
 export const entriesMissing = (done: number, total: number, reason: string): string => `${plural(done, 'case reprise', 'cases reprises')} sur ${total} (${reason}).`;
 export const addedButHiddenCopy = (ref: string): string => `${ref} est masquée par le filtre actuel.`;

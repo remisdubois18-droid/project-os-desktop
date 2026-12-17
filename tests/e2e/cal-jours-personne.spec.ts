@@ -78,7 +78,7 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   await withdrawn.getByRole('button', { name: /^Rétablir/ }).click();
   await expect(page.getByLabel('Jours non travaillés : début 1')).toHaveValue(from);
   await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
-  await expect(withdrawn).toContainText('Aucun jour retiré.');
+  await expect(withdrawn).toHaveCount(0);
 
   // Refus avant tout appel : une date de fin avant le début.
   await page.getByLabel('Jours non travaillés : fin 1').fill(addDays(today, 1));

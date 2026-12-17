@@ -9,7 +9,8 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot, choisirFichier } from './app';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
+import { autresGestes } from './helpers/autres-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -25,7 +26,9 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 /** Audit US-020 : les packs d'éléments s'ouvrent depuis la page « Méthodes » (plus de rubrique du menu). */
 async function openElementPacks(page: Page): Promise<void> {
   await rubrique(page, 'Méthodes');
-  await page.locator('.page-header').getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
+  // Audit de simplicité (S4, D-448) : geste rare, rangé sous « Autres gestes » en bas de la page « Méthodes ».
+  await autresGestes(page);
+  await page.getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Packs d’éléments', exact: true })).toBeVisible();
 }
 
@@ -211,7 +214,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
 
   // 6. Projet : la fiche d'une action présente les sections du pack ; le workflow du pack bloque sans responsable.
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode cible/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet cible');

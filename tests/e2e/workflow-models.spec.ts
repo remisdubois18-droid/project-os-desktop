@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans un projet', async () => {
   const s = sandbox();
@@ -65,7 +65,7 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
 
   // Projet : une action commence à l'état initial de la copie, et la suit.
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet relu');

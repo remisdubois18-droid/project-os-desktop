@@ -85,7 +85,7 @@ export const LINK_EXISTS = 'Ce lien existe déjà.';
 export const CHANGED_SINCE = 'les dates ont été changées depuis';
 export const LINK_GONE = 'le lien n’existe plus';
 /** Relance 2 : le lien ajouté ici a été remplacé par le même lien posé sur un autre poste (règle du rejeu, plus petit identifiant). */
-export const LINK_REPLACED_UNDONE = 'Le lien ajouté ici avait été remplacé par le même lien posé sur un autre poste (avec le type et le décalage de ce poste) : c’est ce lien qui est retiré.';
+export const LINK_REPLACED_UNDONE = 'Le lien ajouté ici avait été remplacé par un lien identique (avec son propre type et son propre décalage) : c’est ce lien qui est retiré.';
 
 export const excludedReason = (reason: string): string =>
   reason === 'cycle' ? 'dépendances en boucle' : reason === 'out_of_range' ? 'date hors de 2000 à 2999' : reason === 'no_dates' ? 'sans dates' : reason;

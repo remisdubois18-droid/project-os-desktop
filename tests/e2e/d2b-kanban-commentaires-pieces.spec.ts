@@ -12,7 +12,7 @@ import { truncateSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -45,7 +45,7 @@ async function setup(s: Sandbox, projectName: string, count: number) {
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(projectName);
@@ -249,7 +249,7 @@ test('pièces jointes : ajouter, ouvrir, retirer sur place, refus d’un program
   // Retirer : confirmation sur place, « Annuler » garde, confirmer retire ; l'original n'est pas touché.
   await block.getByRole('button', { name: 'Retirer plan.pdf' }).click();
   const confirm = dialog.getByTestId('file-remove-confirm');
-  await expect(confirm).toContainText('Retirer « plan.pdf » de la carte ? Le fichier est retiré de la carte et des autres postes ; une trace reste dans l’historique. L’original n’est pas touché.');
+  await expect(confirm).toContainText('Retirer « plan.pdf » de la carte ? Le fichier est retiré de la carte ; une trace reste dans l’historique. L’original n’est pas touché.');
   await shot(page, 'd2b-06-retrait-pieces');
   await confirm.getByRole('button', { name: 'Annuler' }).click();
   await expect(block.getByTestId('files-counter')).toHaveText('1 pièce jointe');

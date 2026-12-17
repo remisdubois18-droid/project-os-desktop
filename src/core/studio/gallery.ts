@@ -44,6 +44,9 @@ export const GALLERY = {
   title: 'Méthodes',
   lead: 'Une méthode décrit les étapes, les points de validation, les documents et les réunions de vos projets. Une version publiée ne change plus : chaque projet garde la sienne.',
   pathsTitle: 'Créer une méthode',
+  /** Audit de simplicité (S4, D-448) : un seul bouton de création, qui propose ensuite les quatre façons. */
+  newMethod: 'Nouvelle méthode…',
+  otherActions: 'Autres gestes',
   referenceNote: 'Les méthodes de référence sont montrées d’office, dans leur ordre de priorité. Aucune n’est imposée : la « Méthode simple » reste proposée par défaut à chaque nouveau projet.',
   readyTitle: 'Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez',
   readyButton: 'Méthodes prêtes à l’emploi…',
@@ -55,7 +58,7 @@ export const GALLERY = {
   unreadable: 'Le contenu de cette méthode n’a pas pu être lu.',
   noSteps: 'Sans étapes.',
   /** Avertissement d'avant l'ajout d'une méthode de référence : la phrase de la fenêtre « Méthodes prêtes à l’emploi », mot pour mot. */
-  addNote: 'L’ajout est définitif (une version ajoutée peut ensuite être archivée) ; en équipe, il est partagé avec les autres postes.',
+  addNote: 'L’ajout est définitif (une version ajoutée peut ensuite être archivée).',
   /** Phrase d'ARB-R-08, écrite une fois par rubrique et une fois par page d'une version. */
   restoreNote: 'La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.',
   notInSpace: 'Pas encore dans l’espace',
@@ -199,10 +202,17 @@ function stateLine(versions: readonly MethodVersionSummary[], described: MethodV
   return `${state} · version ${described.version}${draft ? ` · Brouillon ${draft.version} en cours` : ''}`;
 }
 
+/** Première phrase d'un texte (jusqu'au premier point suivi d'un blanc) ; le texte entier s'il n'a qu'une phrase. */
+export function firstSentence(text: string): string {
+  const m = /^(.+?[.!?…])(\s|$)/s.exec(text);
+  return (m ? m[1]! : text).trim();
+}
+
 /** Étapes et points de validation d'une définition ; méthode sans étape : sa description, sinon « Sans étapes. ». */
 function stepLines(definition: MethodDefinition): string[] {
   const phases = definition.phases;
-  if (phases.length === 0) return [definition.description?.trim() || GALLERY.noSteps];
+  // Audit de simplicité (S4, D-448) : une ligne par carte, la première phrase de la description ; le reste est sur la page de la version.
+  if (phases.length === 0) return [firstSentence(definition.description?.trim() ?? '') || GALLERY.noSteps];
   const exits = phases.filter((p) => p.exit !== undefined).length;
   return [`${plural(phases.length, 'étape', 'étapes')} : ${phases.map((p) => p.label).join(' → ')}`, plural(exits, 'point de validation', 'points de validation', 'Aucun point de validation')];
 }

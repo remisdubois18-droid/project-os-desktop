@@ -24,6 +24,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
+import { MoreHelp } from '../../components/MoreHelp';
 import { AssistantConversation } from './AssistantConversation';
 import { PORTFOLIO_ASSISTANT, PortfolioConversation } from './PortfolioConversation';
 import { projectAssistantConnections } from './AssistantsTab';
@@ -182,8 +183,11 @@ function ClaudeSetup({ config, onChanged }: { config: ProviderConfig | null; onC
 
       {showKeyForm && (
         <>
-          <div className="banner" data-subscription-note>
-            <strong>Abonnement Claude et clé API, ce n’est pas la même chose.</strong> {SUBSCRIPTION_NOTE}
+          {/* S1 (D-431) : une phrase visible, l'explication repliée. */}
+          <div data-subscription-note>
+            <MoreHelp lead="Un abonnement Claude (Pro, Max…) ne suffit pas : il faut une clé API, facturée à part." label="Pourquoi ?">
+              <p>{SUBSCRIPTION_NOTE}</p>
+            </MoreHelp>
           </div>
           <FormField label="Clé API Anthropic" htmlFor={`${uid}-key`} hint="Elle commence en général par « sk-ant- ». Elle est gardée dans le coffre de ce poste, jamais dans l’espace ni ses sauvegardes.">
             <input id={`${uid}-key`} type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} />

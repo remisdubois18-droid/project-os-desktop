@@ -16,7 +16,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, WorkflowDef } from '../../src/core/contracts/method';
-import { computeCockpit, countsInProgress } from '../../src/core/domain/cockpit';
+import { computeCockpit, countsInProgress, PROGRESS_WORK_TRAITS } from '../../src/core/domain/cockpit';
 import { canonicalJson } from '../../src/core/domain/canonical';
 import { methodBoundIssues, validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { validateFinanceBlock } from '../../src/core/finance/config';
@@ -284,9 +284,9 @@ describe('D-295 : une réserve ne compte pas dans l’avancement (« l’action 
     expect(countsInProgress(d, type(d, 'reserve'))).toBe(false);
     expect(countsInProgress(d, type(d, 'action'))).toBe(true);
     expect(countsInProgress(d, type(d, 'livrable'))).toBe(true);
-    // Sans bloc qualité (1.3.0 n'a pas de type réserve) : rien ne change pour les autres types.
+    // Sans bloc qualité (1.3.0 n'a pas de type réserve) : types à statuts qui portent un trait de travail (D-422, FUN-N23).
     const old = builtin.phasesMethod_1_3_0;
-    for (const t of old.objectTypes) expect(countsInProgress(old, t), t.key).toBe(!!t.workflow);
+    for (const t of old.objectTypes) expect(countsInProgress(old, t), t.key).toBe(!!t.workflow && t.traits.some((x) => PROGRESS_WORK_TRAITS.includes(x)));
   });
 
   it('prédicat unique : méthode faite au Studio (type réserve d’un autre nom), risques et budget toujours exclus', () => {

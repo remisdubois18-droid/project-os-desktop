@@ -74,7 +74,7 @@ export const renameButtonName = (column: string): string => `Renommer la colonne
 export const RENAME_FIELD = 'Nom de la colonne';
 export const RENAME_HINT = 'Entrée enregistre, Échap annule.';
 export const renameSaved = (label: string): string => `La colonne s’appelle maintenant « ${label} ».`;
-export const RENAME_GONE = 'Cette colonne n’existe plus : un autre poste l’a retirée.';
+export const RENAME_GONE = 'Cette colonne n’existe plus : elle a été retirée entre-temps.';
 
 // ---- Ajouter une carte en haut
 /** La carte est créée, mais la seconde écriture (la mettre en tête) a échoué : elle reste en bas de sa colonne. */

@@ -5,7 +5,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function openMethods(page: Page) {
   await rubrique(page, 'Méthodes');
@@ -14,7 +14,7 @@ async function openMethods(page: Page) {
 
 async function wizardChoices(page: Page) {
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   return page.getByRole('dialog');
 }
 
