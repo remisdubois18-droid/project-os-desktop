@@ -1,0 +1,129 @@
+/**
+ * Échelle automatique du diagramme de Gantt (UX-N10, audit du 2026-12-16) : la même règle que la Frise (`core/domain/timeline-scale.ts`,
+ * `autoLevel`) choisit, d'après la durée du planning montré, des jours (jusqu'à 120 jours), des semaines (jusqu'à 365) ou des mois.
+ * Un projet de dix mois ne s'étale plus sur 300 colonnes d'un jour.
+ *
+ * Les semaines commencent le lundi. L'unité « week » de SVAR suit la langue de sa bibliothèque (anglaise, semaine au dimanche), que
+ * la vue ne remplace pas : une unité « semaine » au lundi est déclarée une fois par `registerScaleUnit` (API publique de l'édition gratuite).
+ * Le pas des gestes reste le jour (`lengthUnit` par défaut de SVAR) : déplacer une barre la décale de jours entiers à toute échelle.
+ */
+import { registerScaleUnit } from '@svar-ui/react-gantt';
+import { autoLevel, type TimelineLevel } from '../../../../core/domain/timeline-scale';
+import { MONTHS as MONTHS_LONG } from './gantt-messages';
+
+const DAY_MS = 86_400_000;
+
+/** Lundi 0 h de la semaine de `date` (heure locale). */
+export function mondayOf(date: Date): Date {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d;
+}
+
+function addWeeks(date: Date, n: number): Date {
+  const d = new Date(date);
+  d.setDate(d.getDate() + 7 * n);
+  return d;
+}
+
+/** Semaines (au lundi) touchées par la période [from, to[ : sert de nombre de « semaines » d'un mois, d'un trimestre ou d'une année. */
+function weeksBetween(from: Date, to: Date): number {
+  return Math.round((mondayOf(to).getTime() - mondayOf(from).getTime()) / (7 * DAY_MS));
+}
+
+function monthWeeks(date: Date): number {
+  const start = new Date(date.getFullYear(), date.getMonth(), 1);
+  return weeksBetween(start, new Date(date.getFullYear(), date.getMonth() + 1, 1));
+}
+function quarterWeeks(date: Date): number {
+  const q = Math.floor(date.getMonth() / 3) * 3;
+  return weeksBetween(new Date(date.getFullYear(), q, 1), new Date(date.getFullYear(), q + 3, 1));
+}
+function yearWeeks(date: Date): number {
+  return weeksBetween(new Date(date.getFullYear(), 0, 1), new Date(date.getFullYear() + 1, 0, 1));
+}
+
+/** Nom de l'unité déclarée à SVAR. */
+export const WEEK_UNIT = 'semaine';
+
+let registered = false;
+/** Déclare l'unité « semaine » (lundi) une seule fois. */
+export function registerMondayWeek(): void {
+  if (registered) return;
+  registered = true;
+  registerScaleUnit(WEEK_UNIT, {
+    start: mondayOf,
+    end: (date: Date) => new Date(addWeeks(mondayOf(date), 1).getTime() - 1),
+    isSame: (a: Date, b: Date) => mondayOf(a).getTime() === mondayOf(b).getTime(),
+    add: addWeeks,
+    diff: (next: Date, prev: Date) => weeksBetween(prev, next),
+    smallerCount: { day: 7, hour: 168 },
+    biggerCount: { year: yearWeeks, quarter: quarterWeeks, month: monthWeeks },
+  });
+}
+
+const MONTHS_SHORT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'];
+
+export interface GanttScalePlan {
+  level: TimelineLevel;
+  scales: { unit: string; step: number; format: (d: Date) => string }[];
+  /** Largeur d'une colonne de la ligne du bas : 32 px par jour, 70 px par semaine (10 px par jour), 120 px par mois (4 px par jour, comme la Frise). */
+  cellWidth: number;
+}
+
+/** Jours couverts par les barres (premier début → dernière fin), au moins 1. */
+export function spanDays(tasks: readonly { start?: Date | null; end?: Date | null }[]): number {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const t of tasks) {
+    if (t.start) min = Math.min(min, t.start.getTime());
+    if (t.end) max = Math.max(max, t.end.getTime());
+    else if (t.start) max = Math.max(max, t.start.getTime());
+  }
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return 1;
+  return Math.max(1, Math.round((max - min) / DAY_MS));
+}
+
+/** Échelles de SVAR pour une durée de `days` jours. */
+export function ganttScalePlan(days: number): GanttScalePlan {
+  const level = autoLevel(days);
+  if (level === 'day') {
+    return {
+      level,
+      cellWidth: 32,
+      scales: [
+        { unit: 'month', step: 1, format: (d) => `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}` },
+        { unit: 'day', step: 1, format: (d) => String(d.getDate()) },
+      ],
+    };
+  }
+  if (level === 'week') {
+    return {
+      level,
+      cellWidth: 70,
+      scales: [
+        { unit: 'month', step: 1, format: (d) => `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}` },
+        // Date du lundi de la semaine (« 14 » = semaine du lundi 14).
+        { unit: WEEK_UNIT, step: 1, format: (d) => `${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}` },
+      ],
+    };
+  }
+  return {
+    level,
+    cellWidth: 120,
+    scales: [
+      { unit: 'year', step: 1, format: (d) => String(d.getFullYear()) },
+      { unit: 'month', step: 1, format: (d) => MONTHS_SHORT[d.getMonth()] ?? '' },
+    ],
+  };
+}
+
+/** Vrai si la colonne (`date`, `unit`) contient aujourd'hui (`today`, 0 h locale). */
+export function columnHoldsToday(date: Date, unit: string, today: Date): boolean {
+  const t = new Date(today);
+  t.setHours(0, 0, 0, 0);
+  if (unit === WEEK_UNIT) return mondayOf(date).getTime() === mondayOf(t).getTime();
+  if (unit === 'month') return date.getFullYear() === t.getFullYear() && date.getMonth() === t.getMonth();
+  return false;
+}
