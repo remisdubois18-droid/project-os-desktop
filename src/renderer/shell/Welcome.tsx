@@ -14,6 +14,8 @@ import { WelcomeActionList } from './welcome-actions';
 import { notProtected, ProtectWorkspacePrompt, RememberOnStation } from '../components/protect-workspace';
 import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../components/protection-scope';
 import { MoreHelp } from '../components/MoreHelp';
+import { PasswordStrength } from '../components/password-strength';
+import { WORKSPACE_PASSWORD_MIN, workspacePasswordProblem } from '../../core/domain/workspace-password';
 
 /** Ouverture refusée parce qu'un fichier de document manque dans l'espace (P4D) : peut être un dossier partagé non réglé. */
 function missingDocumentsFile(e: { code: string; details?: unknown }): boolean {
@@ -31,8 +33,6 @@ function keyNeeded(e: { code: string; details?: unknown } | null | undefined): {
   return { passwordSet: d?.passwordSet !== false, wrong: d?.wrongPassword === true };
 }
 
-/** Longueur minimale du mot de passe de l'espace (même règle que les sauvegardes et le coffre). */
-const WORKSPACE_PASSWORD_MIN = 8;
 
 /** Chemin complet : lettre de lecteur, chemin réseau ou racine. Un chemin relatif se lirait depuis le dossier de travail de l'application. */
 const ABSOLUTE_PATH = /^([a-zA-Z]:[\\/]|\\\\|\/)/;
@@ -149,7 +149,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     // le premier champ en défaut reçoit le curseur.
     const found: typeof fieldErrors = {};
     if (!ABSOLUTE_PATH.test(directory.trim())) found['ws-dir'] = FULL_PATH_NEEDED;
-    if (wsPassword.length < WORKSPACE_PASSWORD_MIN) found['ws-password'] = `Le mot de passe de l’espace fait au moins ${WORKSPACE_PASSWORD_MIN} caractères.`;
+    const passwordProblem = workspacePasswordProblem(wsPassword);
+    if (passwordProblem) found['ws-password'] = passwordProblem;
     else if (wsPassword !== wsPassword2) found['ws-password2'] = 'Les deux saisies du mot de passe de l’espace ne sont pas identiques.';
     setFieldErrors(found);
     const first = (['ws-dir', 'ws-password', 'ws-password2'] as const).find((k) => found[k]);
@@ -518,6 +519,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
                 minLength={WORKSPACE_PASSWORD_MIN}
               />
             </FormField>
+            <PasswordStrength value={wsPassword} id="ws-password-strength" />
             {/* F1 (UX-R01) : l'essentiel reste sous le champ (SEC-N03 en une phrase) ; le détail de ce qu'il protège est déplié à la demande. */}
             <MoreHelp label="Ce que protège ce mot de passe" testId="ws-password-more">
               <p>{PROTECTED_SCOPE}</p>

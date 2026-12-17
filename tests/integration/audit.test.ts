@@ -14,7 +14,7 @@ const decryptedText = async (path: string) => (await decryptPayload(path, { pass
 let r: string;
 const apps: BackendApp[] = [];
 const make = (installation: string, userName: string) => {
-  const app = new BackendApp({
+  const app = new BackendApp({ rememberWithoutProtection: true,
     settingsDir: join(r, `reglages-${installation}`),
     appName: 'Project OS',
     appVersion: '0.0.0-test',
