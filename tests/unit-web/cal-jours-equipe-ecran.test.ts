@@ -19,7 +19,7 @@ import {
   toggleHoliday,
 } from '../../src/renderer/features/workdays/workdays-messages';
 import guide04File from '../../docs/guide/04-projets-vues.md?raw';
-import guide13File from '../../docs/guide/13-comptes-equipe.md?raw';
+import guide13File from '../../docs/guide/13-jours-de-travail.md?raw';
 
 const guide04 = guide04File.replace(/\r\n/g, '\n');
 const guide13 = guide13File.replace(/\r\n/g, '\n');

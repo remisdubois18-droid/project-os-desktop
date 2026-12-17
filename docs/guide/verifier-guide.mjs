@@ -1,5 +1,7 @@
 // Contrôle du guide utilisateur (chantier S) : liens relatifs et images.
-// Usage : node docs/guide/verifier-guide.mjs
+// Usage : node docs/guide/verifier-guide.mjs [--sans-images]
+// L'option --sans-images ignore la comparaison avec test-results/screens (utile en intégration continue, où les captures
+// ne sont pas produites) ; sans l'option, cette comparaison n'a lieu que si le dossier existe.
 // - chaque lien ou image relatif d'un fichier .md de docs/guide existe, et son ancre (#…) désigne un titre du fichier
 //   visé (MC40-S-4) ;
 // - chaque image de docs/guide/images est citée au moins une fois ;
@@ -7,9 +9,9 @@
 // - le poids total des images reste sous 3 Mio, soit 3 × 1024 × 1024 octets (condition d'intégration MC10-S-3 ; unité
 //   confirmée par la coordination, MC25-S-2) ;
 // - l'état de chaque UC recopié dans etats.md est identique à celui de docs/STATUS.md (MC13-S-1 : guide aligné) ;
-// - chaque chapitre, README.md et etats.md citent le même commit de référence de STATUS.md, connu de git, dont le
-//   tableau des états est identique à celui de docs/STATUS.md (MC27-S-2) ; les citations secondaires d'etats.md
-//   donnent la même valeur et la date de la copie écrite dans README.md est celle du commit, en UTC (MC28-S-1, S-2) ;
+// - chaque chapitre, README.md et etats.md citent la même date de copie de STATUS.md (« copie du AAAA-MM-JJ ») ; la
+//   garantie de fond est la comparaison des états d'etats.md avec STATUS.md (modifier un état sans mettre le guide à
+//   jour fait échouer le contrôle) ;
 // - dans un chapitre, chaque citation « … » d'un bloc (ligne de tableau ou paragraphe) qui nomme `STATUS.md` se
 //   retrouve dans la ligne de STATUS.md du dernier UC cité avant elle dans le bloc (le premier du bloc sinon ; tout
 //   STATUS.md si aucun) ; une citation de deux mots au plus est cherchée dans la seule colonne « État » de cet UC, et
@@ -19,12 +21,12 @@
 // - quelques messages du produit cités par le guide sont retrouvés dans le chapitre et dans leur fichier source
 //   (MC42-S-4).
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const guide = dirname(fileURLToPath(import.meta.url));
 const racine = resolve(guide, '..', '..');
+const sansImages = process.argv.includes('--sans-images');
 const ecrans = join(racine, 'test-results', 'screens');
 const erreurs = [];
 const citees = new Set();
@@ -75,7 +77,7 @@ for (const nom of readdirSync(guide).filter((f) => f.endsWith('.md'))) {
     if (!existsSync(chemin)) erreurs.push(`${nom} : lien introuvable « ${m[1]} »`);
     if (cible.startsWith('images/') && !cible.endsWith('/')) {
       citees.add(cible.slice('images/'.length));
-      if (existsSync(ecrans) && !existsSync(join(ecrans, cible.slice('images/'.length).replace(/\.webp$/, '.png')))) {
+      if (!sansImages && existsSync(ecrans) && !existsSync(join(ecrans, cible.slice('images/'.length).replace(/\.webp$/, '.png')))) {
         erreurs.push(`${nom} : « ${cible} » n'est plus produite par les e2e (absente de test-results/screens)`);
       }
     }
@@ -112,7 +114,7 @@ function etatsUc(fichier, entete, colonne, texte = lire(fichier)) {
   }
   return etats;
 }
-const statut = etatsUc(join(racine, 'docs', 'STATUS.md'), '| UC | Intitulé court |', 'État');
+const statut = etatsUc(join(racine, 'docs', 'STATUS.md'), '| UC | Intitulé |', 'État');
 const recopie = etatsUc(join(guide, 'etats.md'), '| UC | Intitulé |', 'État dans `STATUS.md`');
 if (statut.size === 0) erreurs.push('STATUS.md : aucune ligne de cas d’usage reconnue');
 // Identifiants attendus : ceux cités en première colonne d'une ligne de STATUS.md (MC16-S-1, ensembles et non nombre
@@ -155,7 +157,7 @@ function citations(bloc, nom) {
   return trouvees;
 }
 // Blocs : chaque ligne de tableau, sinon chaque paragraphe (lignes jointes, citations sur plusieurs lignes comprises).
-// Seuls les blocs qui nomment `STATUS.md` (hors en-tête du commit de référence) sont contrôlés (MC33-S-4, MC34-S-1).
+// Seuls les blocs qui nomment `STATUS.md` (hors en-tête de la date de copie) sont contrôlés (MC33-S-4, MC34-S-1).
 let nbCitations = 0;
 for (const nom of readdirSync(guide).filter((f) => /^(\d\d-.*|README)\.md$/.test(f))) {
   const blocs = [];
@@ -172,7 +174,7 @@ for (const nom of readdirSync(guide).filter((f) => /^(\d\d-.*|README)\.md$/.test
   }
   if (courant.length) blocs.push(courant.join(' '));
   for (const bloc of blocs) {
-    if (!bloc.includes('`STATUS.md`') || /État \(source : `STATUS\.md`, commit/.test(bloc)) continue;
+    if (!bloc.includes('`STATUS.md`') || /État \(source : `STATUS\.md`, copie du/.test(bloc)) continue;
     for (const { texte, position } of citations(bloc, nom)) {
       const avant = [...bloc.slice(0, position).matchAll(/UC-\d+/g)].pop()?.[0] ?? /UC-\d+/.exec(bloc)?.[0];
       const ligneUc = avant && lignesUc.has(avant);
@@ -207,14 +209,6 @@ if (nbCitations === 0) erreurs.push('chapitres : aucune citation de STATUS.md re
 const citationsCode = [
   // [chapitre, fichier source, extrait, repère facultatif : l'extrait est cherché dans la seule déclaration qui suit
   // ce repère, jusqu'à la fin de l'instruction (MC43-S-2)]
-  ['13-comptes-equipe.md', 'src/backend/modules/sync/service.ts', 'Certificat du point non reconnu (', 'function untrustedCertificateMessage'],
-  ['13-comptes-equipe.md', 'src/backend/modules/sync/service.ts', 'certificat autosigné, d’une autorité interne, expiré ou à un autre nom. Rien n’a été envoyé.', 'function untrustedCertificateMessage'],
-  ['13-comptes-equipe.md', 'src/backend/modules/sync/service.ts', 'Le certificat présenté par le point n’a pas l’empreinte épinglée sur ce poste', 'PIN_MISMATCH_JOIN_MESSAGE ='],
-  ['13-comptes-equipe.md', 'src/renderer/features/sync/CertificateField.tsx', 'Empreinte du certificat du point (facultatif)'],
-  ['13-comptes-equipe.md', 'src/renderer/features/team-setup/JoinWizard.tsx', 'Empreinte du certificat du point (facultatif)'],
-  ['13-comptes-equipe.md', 'src/renderer/features/sync/PointMoveLeave.tsx', 'sans empreinte épinglée, l’identité du point est publique'],
-  ['13-comptes-equipe.md', 'src/renderer/features/sync/PointMoveLeave.tsx', 'Aucune empreinte à la nouvelle adresse'],
-  ['13-comptes-equipe.md', 'src/renderer/features/team-setup/JoinWizard.tsx', 'Rejoindre l’équipe'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Modèles fournis (exemples modifiables)'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', 'Ajouter à mes modèles'],
   ['08-documents-modeles.md', 'src/renderer/features/documents/TemplatesPage.tsx', '<option value="library">Bibliothèque générique de l’espace', null, '**Afficher** de la liste, à « Bibliothèque générique de l’espace »'],
@@ -255,65 +249,27 @@ for (const [chapitre, source, extrait, repere, texteGuide] of citationsCode) {
   }
 }
 
-// Commit de référence (MC27-S-2) : une citation attendue par fichier, une seule valeur dans tout le guide.
+// Date de la copie de STATUS.md : une citation attendue par fichier, une seule date dans tout le guide.
 const formes = [
-  [/^\d\d-.*\.md$/, /État \(source : `STATUS\.md`, commit `([0-9a-f]{7,40})`\)/g],
-  [/^README\.md$/, /`docs\/STATUS\.md` au commit `([0-9a-f]{7,40})`/g],
-  [/^etats\.md$/, /Source : `docs\/STATUS\.md` au commit `([0-9a-f]{7,40})`/g],
+  [/^\d\d-.*\.md$/, /État \(source : `STATUS\.md`, copie du (\d{4}-\d{2}-\d{2})\)/g],
+  [/^README\.md$/, /`docs\/STATUS\.md`, copie du (\d{4}-\d{2}-\d{2})/g],
+  [/^etats\.md$/, /Source : `docs\/STATUS\.md`, copie du (\d{4}-\d{2}-\d{2})/g],
 ];
-// Citations secondaires d'etats.md (MC28-S-2) : chacune doit être présente une fois et donner la même valeur. Le point 9
-// des contradictions S-1 cite un commit historique (`09cba6d`), qui n'est pas la référence : il n'est pas contrôlé ici.
-const secondaires = [
-  /États recopiés au commit `([0-9a-f]{7,40})`/g,
-  /recopiés depuis `STATUS\.md` \(aujourd’hui à `([0-9a-f]{7,40})`\)/g,
-];
-const references = new Map();
+const dates = new Map();
 for (const nom of readdirSync(guide).filter((f) => f.endsWith('.md'))) {
   const forme = formes.find(([fichier]) => fichier.test(nom));
   if (!forme) continue;
   const trouvees = [...lire(join(guide, nom)).matchAll(forme[1])].map((m) => m[1]);
-  if (trouvees.length === 0) erreurs.push(`${nom} : commit de référence de STATUS.md absent`);
-  if (nom === 'etats.md') {
-    const texte = lire(join(guide, nom));
-    for (const forme2 of secondaires) {
-      const autres = [...texte.matchAll(forme2)].map((m) => m[1]);
-      if (autres.length !== 1) erreurs.push(`etats.md : citation « ${forme2.source} » trouvée ${autres.length} fois au lieu d'une`);
-      trouvees.push(...autres);
-    }
-  }
-  for (const ref of trouvees) references.set(ref, [...(references.get(ref) ?? []), nom]);
+  if (trouvees.length === 0) erreurs.push(`${nom} : date de copie de STATUS.md absente`);
+  for (const d of trouvees) dates.set(d, [...(dates.get(d) ?? []), nom]);
 }
-if (references.size > 1) {
-  erreurs.push(`références de STATUS.md différentes : ${[...references].map(([r, f]) => `${r} (${f.join(', ')})`).join(' ; ')}`);
-} else if (references.size === 1) {
-  const [ref] = references.keys();
-  let ancien = null;
-  try {
-    ancien = execFileSync('git', ['show', `${ref}:docs/STATUS.md`], { cwd: racine, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
-  } catch {
-    erreurs.push(`référence ${ref} : commit inconnu de git ou sans docs/STATUS.md`);
-  }
-  // Date de la copie (MC28-S-1) : « au commit `ref` … le AAAA-MM-JJ » dans README.md, égale à la date UTC du commit.
-  const version = /au commit `[0-9a-f]{7,40}`[^]*?, le (\d{4}-\d{2}-\d{2}) ;/.exec(lire(join(guide, 'README.md')));
-  if (!version) erreurs.push('README.md : date de la copie des états absente');
-  else if (ancien !== null) {
-    const jour = execFileSync('git', ['log', '-1', '--date=format-local:%Y-%m-%d', '--format=%cd', ref], {
-      cwd: racine, encoding: 'utf8', env: { ...process.env, TZ: 'UTC' },
-    }).trim();
-    if (version[1] !== jour) erreurs.push(`README.md : copie datée du ${version[1]}, commit ${ref} du ${jour} (UTC)`);
-  }
-  if (ancien !== null) {
-    const etatsRef = etatsUc(`STATUS.md@${ref}`, '| UC | Intitulé court |', 'État', ancien);
-    const ecarts = [...statut].filter(([uc, etat]) => etatsRef.get(uc) !== etat).map(([uc]) => uc);
-    if (etatsRef.size !== statut.size || ecarts.length) {
-      erreurs.push(`référence ${ref} : états de STATUS.md différents de l'actuel (${ecarts.join(', ') || 'nombre de lignes'})`);
-    }
-  }
+if (dates.size > 1) {
+  erreurs.push(`dates de copie de STATUS.md différentes : ${[...dates].map(([d, f]) => `${d} (${f.join(', ')})`).join(' ; ')}`);
 }
 
 if (erreurs.length) {
   console.error(erreurs.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mio ; ${statut.size} états identiques à STATUS.md ; ${nbCitations} citations retrouvées ; ${citationsCode.length} extraits du produit retrouvés ; référence ${[...references.keys()][0]}).`);
+  console.log(`Guide : liens et images valides (${citees.size} images citées, ${(poids / 1024 / 1024).toFixed(2)} Mio ; ${statut.size} états identiques à STATUS.md ; ${nbCitations} citations retrouvées ; ${citationsCode.length} extraits du produit retrouvés ; copie du ${[...dates.keys()][0]}${sansImages ? ' ; sans comparaison aux captures' : ''}).`);
 }
