@@ -26,7 +26,7 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   await page.locator('#ws-password').fill('court');
   await page.locator('#ws-password2').fill('court');
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
-  // Contrôle du navigateur (8 caractères au moins) : le formulaire n'est pas envoyé.
+  // Contrôle du navigateur (12 caractères au moins, D-396) : le formulaire n'est pas envoyé.
   await expect(page.locator('#ws-password:invalid')).toHaveCount(1);
   await expect(page.locator('.sidebar-ws-name')).toHaveCount(0);
   await page.locator('#ws-password').fill('premier-mot-de-passe');
