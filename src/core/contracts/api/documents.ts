@@ -24,6 +24,7 @@ import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_I
 // SCHEMAS (ajout) : le contenu d'un schéma est le schéma `zod` du noyau ; le contrat l'importe, il ne le recopie pas.
 import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, diagramModelSchema, type AnyDiagramModel, type DiagramExportFormat } from '../../diagrams';
 import { documentsExportsParams, type DocumentsExportsResults } from './documents-exports';
+import { documentsOpenParams, type DocumentsOpenResults } from './documents-open';
 
 /* ------------------------------------------------------------------ Sources de données et correspondances */
 
@@ -1629,8 +1630,6 @@ export const documentsParams = {
    * versions (point ouvert : la signaler suppose un champ d'avertissement dans le contrat, décision du propriétaire).
    */
   'documents.syncExternal': z.union([z.strictObject({ projectId: idSchema, automatic: z.boolean().optional() }), z.strictObject({ documentId: idSchema })]),
-  /** Prépare l'ouverture : copie de travail (modifiable) ou fichier d'une version (lecture seule). */
-  'documents.pathToOpen': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   /**
    * Aperçu du texte d'une version de document (mission 4 de L ; dernière version par défaut) : paragraphes lus par
    * l'adaptateur du format ou par un lecteur en lecture seule (formats importés comme pièce, FMT-6). Lecture seule.
@@ -1672,6 +1671,7 @@ export const documentsParams = {
   /** Contrôle un dossier candidat (`folderPath`) ou, sans paramètre, le dossier réglé : joignable, inscriptible. */
   'documents.checkFolder': z.strictObject({ folderPath: z.string().min(1).max(1024).optional() }),
   ...documentsExportsParams,
+  ...documentsOpenParams,
 } as const;
 
 /** Paramètres de `documents.generate`. */
@@ -1685,7 +1685,7 @@ export type ListRestriction = NonNullable<GenerateParams['restrictLists']>[numbe
  */
 export const PREVIEW_TRUNCATED_PREFIX = 'Aperçu tronqué';
 
-export interface DocumentsResults extends DocumentsExportsResults {
+export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpenResults {
   'documents.sources': SourceCatalog;
   'documents.listTemplates': TemplateSummary[];
   'documents.getTemplate': TemplateDetail;
@@ -1766,7 +1766,6 @@ export interface DocumentsResults extends DocumentsExportsResults {
   'documents.importFile': DocumentDetail;
   'documents.importVersion': DocumentDetail;
   'documents.syncExternal': { documentId: string; ref: string; version: number }[];
-  'documents.pathToOpen': { path: string; readOnly: boolean; /** Marque « venu d'Internet » posée (Windows, SEC-N17). */ protectedView: boolean; /** Macros, liaisons (avis avant l'ouverture). */ activeContent: string[] };
   'documents.previewFile': { version: number; fileName: string; paragraphs: string[]; one?: OnePreviewMetadata };
   'documents.oneStatus': OneReaderStatus;
   'documents.search': SearchHit[];
