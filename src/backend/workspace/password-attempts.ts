@@ -5,7 +5,7 @@
  * l'essai est refusé sans calcul de la clé : mot de passe juste ou faux y rendent la même réponse. Un essai réussi remet
  * le compteur à zéro.
  *
- * État en mémoire seulement, par dossier d'espace (casse ignorée sous Windows) : relancer l'application le remet à zéro.
+ * État en mémoire seulement, par espace (identifiant du manifeste, sinon dossier) : relancer l'application le remet à zéro.
  * Limite écrite : une copie du dossier attaquée hors de l'application échappe à ce délai ; seul le coût du calcul de la
  * clé (scrypt) et un mot de passe robuste la freinent.
  */
@@ -22,35 +22,36 @@ export function attemptDelayMs(failures: number): number {
   return Math.min(DELAY_BASE_MS * 2 ** (failures - FREE_FAILURES - 1), DELAY_MAX_MS);
 }
 
+/**
+ * Clé du compteur d'un espace : son identifiant (manifeste) quand il est lisible — le même espace atteint par un autre
+ * chemin (lecteur réseau et chemin UNC, lien) garde le même compteur —, sinon son dossier (casse ignorée sous Windows).
+ */
+export function attemptsKey(directory: string, workspaceId: string | null, platform: NodeJS.Platform = process.platform): string {
+  if (workspaceId) return `espace:${workspaceId}`;
+  const full = resolve(directory);
+  return `dossier:${platform === 'win32' ? full.toLowerCase() : full}`;
+}
+
 export class PasswordAttempts {
   private readonly state = new Map<string, { failures: number; nextAllowedAt: number }>();
 
-  constructor(
-    private readonly now: () => number = () => Date.now(),
-    private readonly platform: NodeJS.Platform = process.platform,
-  ) {}
+  constructor(private readonly now: () => number = () => Date.now()) {}
 
-  private key(directory: string): string {
-    const full = resolve(directory);
-    return this.platform === 'win32' ? full.toLowerCase() : full;
-  }
-
-  /** Attente restante (ms) avant un nouvel essai pour l'espace du dossier `directory` ; 0 si l'essai est permis. */
-  waitFor(directory: string): number {
-    const s = this.state.get(this.key(directory));
+  /** Attente restante (ms) avant un nouvel essai pour l'espace `key` (`attemptsKey`) ; 0 si l'essai est permis. */
+  waitFor(key: string): number {
+    const s = this.state.get(key);
     return s ? Math.max(0, s.nextAllowedAt - this.now()) : 0;
   }
 
   /** Note un échec (mot de passe faux), compté depuis sa fin : le calcul de la clé dure déjà environ une seconde. */
-  failed(directory: string): void {
-    const key = this.key(directory);
+  failed(key: string): void {
     const failures = (this.state.get(key)?.failures ?? 0) + 1;
     this.state.set(key, { failures, nextAllowedAt: this.now() + attemptDelayMs(failures) });
   }
 
   /** Essai réussi : compteur remis à zéro. */
-  succeeded(directory: string): void {
-    this.state.delete(this.key(directory));
+  succeeded(key: string): void {
+    this.state.delete(key);
   }
 }
 
