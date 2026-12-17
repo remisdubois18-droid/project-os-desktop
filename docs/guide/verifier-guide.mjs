@@ -126,7 +126,7 @@ if (statut.size < 42) erreurs.push(`STATUS.md : ${statut.size} cas d’usage dan
 if (recopie.size !== statut.size) erreurs.push(`etats.md : ${recopie.size} lignes au lieu de ${statut.size} (STATUS.md)`);
 for (const [uc, etat] of statut) {
   if (!recopie.has(uc)) erreurs.push(`etats.md : ${uc} absent`);
-  else if (recopie.get(uc) !== etat) erreurs.push(`etats.md : ${uc} « ${recopie.get(uc)} » ≠ STATUS.md « ${etat} »`);
+  else if (recopie.get(uc) !== etat) erreurs.push(`etats.md : ${uc} « ${recopie.get(uc)} » ≠ STATUS.md « ${etat} » (recopier : node docs/guide/recopier-etats.mjs)`);
 }
 for (const uc of recopie.keys()) if (!statut.has(uc)) erreurs.push(`etats.md : ${uc} absent de STATUS.md`);
 

@@ -53,8 +53,8 @@ projet par fichier entre deux postes reste décrit au [chapitre 16](16-partage-d
 | UC-35 | Intégrer les éléments validés | vérifié (Linux) | [9](09-reunions-enregistrements.md) |
 | UC-36 | Comptes, rôles, droits | retiré de la V1 (D-312, D-313) | aucun (retiré de la V1) |
 | UC-37 | Historique | vérifié (Linux) | [14](14-historique.md) |
-| UC-38 | Extensions | vérifié (Linux), code isolé compris (bac à sable réel, compte non root) | [11](11-extensions.md) |
+| UC-38 | Extensions | vérifié (Linux), code isolé compris (bac à sable réel, compte non root) ; « éditeur vérifié » réservé aux clés approuvées, empreinte approuvée à l’installation (D-378) | [11](11-extensions.md) |
 | UC-39 | Connecteurs | vérifié (Linux) ; Microsoft 365 contre un Microsoft simulé : connexion sans copier d’adresse, réunion Teams, dépôt et reprise OneDrive/SharePoint, tâches Planner reprises comme actions (D-358) — jamais essayé sur un vrai compte | [12](12-connecteurs-assistants.md) |
 | UC-40 | Fournisseurs | vérifié (Linux) sur serveur simulé | [12](12-connecteurs-assistants.md) |
-| UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) ; masquage mesuré, rappel 100 % sur 387 cas (77,3 % avant), aperçu exigé avant tout envoi (D-344, `docs/qualite/MESURE_ANONYMISATION.md`) ; vérification complète sur le vrai service, à lancer avec sa clé (D-346) | [12](12-connecteurs-assistants.md) |
+| UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) ; masquage mesuré, rappel 100 % sur 387 cas (77,3 % avant), aperçu exigé avant tout envoi (D-344, `docs/qualite/MESURE_ANONYMISATION.md`) ; vérification complète sur le vrai service, à lancer avec sa clé (D-346) ; identifiants masqués, mots à majuscule restés en clair surlignés, dix essais d’injection, avis « élément venu de l’extérieur » au remplissage (D-378, `docs/qualite/INJECTIONS_ASSISTANT.md`) | [12](12-connecteurs-assistants.md) |
 | UC-42 | Collaboration à plusieurs postes | retiré de la V1 (D-312, D-313) | [16](16-partage-de-projet.md) |
