@@ -1,0 +1,8 @@
+/* Longues colonnes du tableau (PERF-N02, audit du 2026-12-16) : au-delà de la 40e carte d'une colonne, une carte hors de l'écran
+   n'est ni mise en page ni dessinée (content-visibility) ; sa hauteur est gardée (contain-intrinsic-size) pour que le défilement,
+   le glisser-déposer et la place d'insertion restent justes. Une carte en cours de glisser, marquée d'un trait d'insertion
+   (dessiné hors de la carte) ou qui a le focus est toujours dessinée. Les 40 premières cartes et les petits tableaux ne changent pas. */
+.kanban-cards > .kanban-card:nth-child(n + 41):not(.dragging):not(.drop-before):not(.drop-after):not(:focus-within) {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 72px;
+}
