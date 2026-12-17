@@ -86,11 +86,13 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await shot(page, '12-phases');
 
   // Réalisation : une action ouverte → passage par exception justifiée motivée.
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
-  await page.getByRole('menuitem', { name: 'Action' }).click();
+  // D-434 (S2) : « Étapes et jalons » ne crée rien ; l'action se crée depuis le tableau de bord (« + Action »).
+  await ongletProjet(page, 'Tableau de bord');
+  await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Migrer les boîtes aux lettres');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
+  await ongletProjet(page, 'Étapes et jalons');
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await dialog.getByRole('radio', { name: 'Passage par exception justifiée' }).check();
   await dialog.getByLabel('Motif de l’exception justifiée').fill('Bascule imposée par la fin du contrat actuel');
@@ -127,6 +129,8 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await page.getByRole('button', { name: 'Rouvrir le projet…' }).click();
   await page.getByRole('dialog').getByLabel('Motif de la réouverture').fill('Réserve budgétaire à lever');
   await page.getByRole('dialog').getByRole('button', { name: 'Rouvrir' }).click();
+  // Projet rouvert : la création revient (D-434 : le bouton « + Action » est sur le tableau de bord, pas sur la fiche).
+  await ongletProjet(page, 'Tableau de bord');
   await expect(page.getByRole('button', { name: '+ Action' })).toBeVisible();
   await ongletProjet(page, 'Historique');
   await expect(page.locator('.project-history')).toContainText('Projet rouvert — motif : « Réserve budgétaire à lever »');

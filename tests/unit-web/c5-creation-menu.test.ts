@@ -19,10 +19,12 @@ describe('bouton principal', () => {
     expect(primaryCreateType(types, ['changement', 'risque'])?.key).toBe('changement');
     expect(primaryCreateType(types, ['inconnu', 'risque'])?.key).toBe('risque');
   });
-  it('sans type affiché : une action, sinon le premier type', () => {
-    expect(primaryCreateType(types, undefined)?.key).toBe('action');
+  it('liste vide (tous les types, tableau de bord) : une action, sinon le premier type', () => {
     expect(primaryCreateType(types, [])?.key).toBe('action');
-    expect(primaryCreateType([{ key: 'a' }, { key: 'b' }], undefined)?.key).toBe('a');
+    expect(primaryCreateType([{ key: 'a' }, { key: 'b' }], [])?.key).toBe('a');
+  });
+  it('S2 : rubrique qui ne déclare rien, aucun bouton (jamais un « + Action » hors sujet)', () => {
+    expect(primaryCreateType(types, undefined)).toBeUndefined();
   });
 });
 

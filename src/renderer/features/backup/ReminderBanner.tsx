@@ -228,12 +228,13 @@ function CopyOffer({ account, onAnswered }: { account: AccountPin; onAnswered: (
         </div>
       )}
       <div className="input-row">
+        {/* S2 (audit de simplicité) : ce cadre accompagne la page ; le bouton bleu reste l'action de la page. */}
         {desktop ? (
-          <Button variant="primary" onClick={() => void choose()} disabled={busy || !password}>
+          <Button onClick={() => void choose()} disabled={busy || !password}>
             Choisir le dossier de la copie…
           </Button>
         ) : (
-          <Button variant="primary" onClick={() => void schedule(typed.trim())} disabled={busy || !password || !typed.trim()}>
+          <Button onClick={() => void schedule(typed.trim())} disabled={busy || !password || !typed.trim()}>
             Programmer la copie
           </Button>
         )}

@@ -345,7 +345,8 @@ export function ProjectPage({
   const activeView = active?.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === active) : undefined;
   const activeModuleTab = active?.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
   const creatable = def.objectTypes;
-  const primaryType = primaryCreateType(creatable, activeView ? activeView.typeKeys : activeModuleTab?.createTypes?.(ctx));
+  // S2 (audit de simplicité) : le tableau de bord propose une action ; une rubrique sans type déclaré n'a pas de bouton dans l'en-tête.
+  const primaryType = primaryCreateType(creatable, active === 'cockpit' ? [] : activeView ? activeView.typeKeys : activeModuleTab?.createTypes?.(ctx));
   const editingItem = editor?.mode === 'edit' ? ctx.items.find((i) => i.id === editor.itemId) : undefined;
   const projectMenu = (
     <ProjectMenu

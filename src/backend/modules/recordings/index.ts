@@ -139,6 +139,7 @@ export const recordingsModule: BackendModule = {
       'recordings.settings': () => svc().settings(),
       'recordings.setNotice': (p) => svc().setNotice(p.notice),
       'recordings.setRetention': (p) => svc().setRetention(p),
+      'recordings.setupRetention': (p) => svc().setupRetention(p),
       'recordings.setAutoRetention': (p) => svc().setAutoRetention(p),
       'recordings.previewRetention': (p) => svc().previewRetention(p.kind),
       'recordings.applyRetention': (p) => svc().applyRetention(p),
