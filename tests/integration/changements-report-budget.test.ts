@@ -16,7 +16,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedFinance } from '../../src/core/finance';
-import { phasesMethod } from '../../src/core/methods/builtin';
+import { phasesMethod_1_9_0 as phasesMethod } from '../../src/core/methods/builtin'; // version sans budget : withRecommendedFinance n'y remplace rien (C7)
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let current: BackendApp | null = null;
