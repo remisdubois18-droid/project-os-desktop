@@ -1,5 +1,7 @@
 /**
- * Chantier Q — configuration Playwright des parcours exploratoires (hors `npm run verify`).
+ * Chantier Q — configuration Playwright des parcours exploratoires et du banc du Studio (hors `npm run verify`).
+ * PERF-N01 (D-414) : `npm run mesures` les lance À LA DEMANDE (avant une remise, par exemple) ; aucun passage programmé
+ * ni récurrent (choix du propriétaire). Chiffres de référence : `docs/STATUS.md`, section « Mesures à la demande ».
  * Lancement **toujours par `scripts/run-e2e.mjs`** (son dossier temporaire reçoit HOME et XDG_*, puis est retiré) :
  * `node scripts/build.mjs && node scripts/run-e2e.mjs --config tests/qualite/playwright.config.ts`, ou avec un trousseau
  * réel : `sh tests/qualite/avec-trousseau.sh` (qui redirige aussi le cache de `npx`, `npm_config_cache`). Lancé
