@@ -62,7 +62,9 @@ export function useRunner() {
       setError(null);
       try {
         const r = await fn();
-        if (success) toast.success(typeof success === 'function' ? success(r) : success);
+        // Un message vide (rendu par une fonction) n'annonce rien.
+        const message = success === undefined ? '' : typeof success === 'function' ? success(r) : success;
+        if (message) toast.success(message);
         return r;
       } catch (e) {
         const apiError = toApiError(e);

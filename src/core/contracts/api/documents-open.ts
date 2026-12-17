@@ -1,0 +1,31 @@
+/**
+ * Contrat de l'ouverture d'un fichier par le logiciel du poste, module `documents` (audit du 16/12/2026, D-377 ; lot G3 de
+ * l'audit du 17/12/2026, D-390). Branché dans `documents.ts` par trois lignes (import, `...documentsOpenParams`,
+ * `extends DocumentsOpenResults`). Lectures : aucune donnée de l'espace n'est écrite, appels non captés.
+ */
+import { z } from 'zod';
+import { idSchema } from './common';
+
+/** Ce que l'écran doit savoir avant de confier un fichier au système (SEC-N17). */
+export interface OpenPreparation {
+  /** Marque « venu d'Internet » posée (Windows) : Word, Excel et PowerPoint ouvriront le fichier en mode protégé. */
+  protectedView: boolean;
+  /** Macros, liaisons, ressources chargées à l'ouverture : avis avant l'ouverture s'il y en a. */
+  activeContent: string[];
+}
+
+export const documentsOpenParams = {
+  /** Prépare l'ouverture : copie de travail (modifiable) ou fichier d'une version (lecture seule). */
+  'documents.pathToOpen': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
+  /**
+   * Prépare l'ouverture d'une pièce reçue (pièce d'une carte, pièce jointe d'une réunion ou de sa copie invitée, fichier des
+   * diapositives) : fichier de l'espace ouvert seulement (refus sinon). Une pièce n'étant jamais produite par Project OS, la
+   * marque « venu d'Internet » est posée (Windows) ; le contenu actif est rendu pour l'avis.
+   */
+  'documents.prepareFileOpen': z.strictObject({ path: z.string().min(1).max(4096) }),
+};
+
+export interface DocumentsOpenResults {
+  'documents.pathToOpen': OpenPreparation & { path: string; readOnly: boolean };
+  'documents.prepareFileOpen': OpenPreparation;
+}

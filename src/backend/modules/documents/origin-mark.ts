@@ -15,6 +15,9 @@
 import type { Db } from '../../db/sqlite';
 import { INTERNET_ZONE, PROTECTED_ZONE_MIN, writeZoneMark, zoneMarkIo, type ZoneMarkIo } from '../../util/zone-mark';
 import { closeSync, openSync, readSync } from 'node:fs';
+import { isAbsolute } from 'node:path';
+import { PosError } from '../../../core/contracts/errors';
+import { isWithinDirectory } from '../../util/paths';
 import { ADAPTERS, adapterFor, adapterOf, type DocumentFormatAdapter } from './adapters';
 import { isToolCapacityError } from './package';
 
@@ -116,4 +119,17 @@ export const unverifiable = (a: string): boolean => UNVERIFIABLE.test(a) || a ==
 /** Vrai si un de ces messages dit un accès hors du poste à l'ouverture, ou un contenu non vérifiable. */
 export function reachesOutside(activeContent: readonly string[]): boolean {
   return activeContent.some((a) => EXTERNAL_ACCESS.test(a) || unverifiable(a));
+}
+
+/**
+ * Pièce reçue (pièce d'une carte, pièce jointe d'une réunion ou de sa copie invitée ; lot G3 de l'audit du 17/12, SEC-N17) :
+ * fichier de l'espace ouvert seulement (refus sinon). Une pièce n'est jamais produite par Project OS : elle est traitée comme
+ * venue d'Internet (zone 3, même prudence qu'un document reçu sans origine relevée) ; la marque est posée sur Windows, et le
+ * contenu actif est rendu pour l'avis avant l'ouverture.
+ */
+export function prepareReceivedFileOpen(workspaceDir: string, path: string, io: ZoneMarkIo = zoneMarkIo): { protectedView: boolean; activeContent: string[] } {
+  if (!isAbsolute(path) || !isWithinDirectory(workspaceDir, path, { strict: true })) {
+    throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace de travail ouvert peuvent être préparés pour l’ouverture.');
+  }
+  return { protectedView: writeZoneMark(path, INTERNET_ZONE, io), activeContent: activeContentOf(path) };
 }

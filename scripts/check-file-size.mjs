@@ -11,7 +11,7 @@ const ROOT = resolve('src');
 /** Fichiers au-delà de la limite le 2026-12-15 → nombre de lignes à ne pas dépasser (dette restante, hors backend). */
 const KNOWN = new Map([
   ['src/core/documents/wordml.ts', 1886],
-  ['src/core/contracts/api/documents.ts', 1792],
+  ['src/core/contracts/api/documents.ts', 1791],
   ['src/renderer/features/projects/views/KanbanView.tsx', 1555],
   ['src/core/connectors/spreadsheet.ts', 1533],
 ]);
