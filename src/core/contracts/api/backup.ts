@@ -220,6 +220,11 @@ export const backupParams = {
     source: filePath,
     password: z.string().min(1).max(1024).optional(),
   }),
+  /**
+   * F2 (DATA-R01) : « Je n'ai aucune copie » — déclare perdue une pièce de « Fichiers à vérifier » (absente ou modifiée,
+   * `declarable`). Elle n'est plus exigée par la sauvegarde ni par la restauration ; rien n'est effacé. Trace au Journal.
+   */
+  'backup.declareFileLost': z.strictObject({ path: filePath }),
 
   /** Journal de l'espace, filtré et paginé (plus récents d'abord). */
   'backup.auditQuery': z.strictObject({
@@ -611,6 +616,8 @@ export interface FileToCheck {
   version: string | null;
   /** Date d'enregistrement de la pièce (ISO). */
   date: string | null;
+  /** F2 (DATA-R01) : la pièce bloque la sauvegarde et peut être déclarée perdue (`backup.declareFileLost`). */
+  declarable: boolean;
 }
 
 /** Réponse de `backup.checkDirectory` (SAV-6b). */
@@ -643,6 +650,7 @@ export interface BackupResults {
   'backup.filesCheckProgress': { pending: number; total: number; generation: number };
   'backup.verifyFiles': { checked: number; problems: number };
   'backup.replaceDamagedFile': { replaced: FileToCheck; remaining: FileToCheck[] };
+  'backup.declareFileLost': { declared: FileToCheck; remaining: FileToCheck[] };
   'backup.auditQuery': AuditPage;
   'backup.auditFacets': AuditFacets;
   /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). Enveloppe POSENC. */

@@ -23,13 +23,20 @@ export function RelaysPanel({ relays, loading, name, confirmName, reload }: { re
   const [result, setResult] = useState<{ headline: string; lines: string[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const lastRow = useRef<string | null>(null);
+  // Focus demandé après un geste, posé par un effet : les effets du panneau passent après le nettoyage de la fenêtre qui se ferme dans
+  // le même rendu (`Modal` rend alors le focus à son déclencheur). Appelé tout de suite, il pouvait précéder ce retour et le perdre
+  // (« Prolonger » : focus resté sur le bouton au lieu du message, QA-R02 de l'audit du 17/12/2026).
+  const [focusRequest, setFocusRequest] = useState<{ id: string | null } | null>(null);
+  useEffect(() => {
+    if (focusRequest) focusId(focusRequest.id);
+  }, [focusRequest]);
 
   // La ligne de la fenêtre ouverte disparaît (autre écriture) : la fenêtre se ferme, le focus va au titre.
   useEffect(() => {
     if (pending && relays && !relays.some((r) => r.id === pending.relay.id && r.state === 'open')) {
       setPending(null);
       setDialogError(null);
-      focusId(relayFocusTarget({ kind: 'dialog-closed', rowStillListed: false, rowId: pending.relay.id }));
+      setFocusRequest({ id: relayFocusTarget({ kind: 'dialog-closed', rowStillListed: false, rowId: pending.relay.id }) });
     }
   }, [pending, relays]);
 
@@ -37,12 +44,12 @@ export function RelaysPanel({ relays, loading, name, confirmName, reload }: { re
     setResult(actionResultView(action, relay.projectName, extra));
     setError(null);
     reload();
-    focusId(relayFocusTarget({ kind: 'relay-acted' }));
+    setFocusRequest({ id: relayFocusTarget({ kind: 'relay-acted' }) });
   };
   const refused = (e: unknown): void => {
     setError(refusalMessage(toApiError(e)));
     setResult(null);
-    focusId(relayFocusTarget({ kind: 'relay-refused' }));
+    setFocusRequest({ id: relayFocusTarget({ kind: 'relay-refused' }) });
   };
 
   const handBack = async (r: ProjectRelayView) => {

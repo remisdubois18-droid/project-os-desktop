@@ -26,7 +26,8 @@ describe('D-362 — passage aux versions « cinq parties » sans perte', () => {
     ['Méthode par phases', 'builtin.phases', '1.7.0', '1.8.0'],
   ] as const) {
     it(`${label} ${from} → ${to} : plan vide, éléments, valeurs et historique gardés`, async () => {
-      expect((await app.call('projects.create', { name: 'Neuf', methodKey: key })).methodVersion).toBe(to);
+      // D-386 : la version courante a avancé (simple 1.11.0, phases 1.9.0) ; le passage de ces versions reste vérifié ici.
+      expect((await app.call('methods.get', { key, version: to })).definition.version).toBe(to);
 
       const p0 = await app.call('projects.create', { name: 'Ancien', code: 'ANC', methodKey: key, methodVersion: from });
       const p1 = await app.call('projects.update', { id: p0.id, rev: p0.rev, fields: { objectifs: 'Un objectif', contexte: 'Un contexte' } });
