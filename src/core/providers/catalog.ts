@@ -15,7 +15,7 @@
  */
 import type { ProviderStatus } from './status';
 
-export const ASSISTANT_PROTOCOLS = ['openai', 'anthropic', 'gemini', 'azure-openai'] as const;
+export const ASSISTANT_PROTOCOLS = ['openai', 'anthropic', 'gemini', 'azure-openai', 'openai-responses', 'claude-code'] as const;
 export type AssistantProtocol = (typeof ASSISTANT_PROTOCOLS)[number];
 
 export const ASSISTANT_PROTOCOL_LABELS: Record<AssistantProtocol, string> = {
@@ -23,14 +23,19 @@ export const ASSISTANT_PROTOCOL_LABELS: Record<AssistantProtocol, string> = {
   anthropic: 'API Anthropic (messages)',
   gemini: 'API Gemini (generateContent)',
   'azure-openai': 'API Azure OpenAI (déploiements)',
+  'openai-responses': 'API OpenAI Responses (compte ChatGPT)',
+  'claude-code': 'Claude Code installé sur ce poste',
 };
 
 /** Capacités de fournisseur (contrats). `transcription` : esquissée seulement (lots P3, P4). */
 export const PROVIDER_CAPABILITIES = ['assistant', 'transcription'] as const;
 export type ProviderCapability = (typeof PROVIDER_CAPABILITIES)[number];
 
-/** Authentification : aucune, clé obligatoire, clé facultative (point d'accès local ou générique). */
-export type ProviderAuth = 'none' | 'api-key' | 'optional-api-key';
+/**
+ * Authentification : aucune, clé obligatoire, clé facultative (point d'accès local ou générique), ou **compte** de la
+ * personne (D-430) : connexion par le navigateur, jetons gardés dans le coffre du poste, jamais une clé saisie.
+ */
+export type ProviderAuth = 'none' | 'api-key' | 'optional-api-key' | 'account';
 
 export interface ProviderDescriptor {
   id: string;
@@ -91,6 +96,40 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     docsUrl: 'https://platform.claude.com/docs/en/api/overview',
     status: 'simulated',
     evidence: SIMULATED,
+  },
+  // D-430 : abonnements de la personne. ChatGPT : « Sign in with ChatGPT » ouvert par OpenAI aux logiciels libres
+  // installés sur le poste (usage compté dans l'abonnement Plus ou Pro). Claude : Anthropic interdit à un logiciel tiers
+  // de reprendre la connexion claude.ai ; seule voie permise, Claude Code non modifié, installé et connecté par la
+  // personne elle-même sur son poste — Project OS le lance sans aucun outil et ne voit jamais ses identifiants.
+  {
+    id: 'chatgpt-account',
+    label: 'Compte ChatGPT (abonnement)',
+    capability: 'assistant',
+    protocol: 'openai-responses',
+    defaultBaseUrl: 'https://api.openai.com/v1',
+    auth: 'account',
+    runsLocally: false,
+    models: 'listed',
+    requires: [],
+    compatibility: `Connexion avec le compte ChatGPT de la personne (abonnement Plus ou Pro) par la page de connexion d’OpenAI ; l’usage compte dans les limites de l’abonnement. ${TO_VERIFY}`,
+    docsUrl: 'https://developers.openai.com/siwc/token-sharing-open-source',
+    status: 'simulated',
+    evidence: 'tests/integration/d430-compte-chatgpt.test.ts',
+  },
+  {
+    id: 'claude-code',
+    label: 'Compte Claude (par Claude Code du poste)',
+    capability: 'assistant',
+    protocol: 'claude-code',
+    defaultBaseUrl: 'https://api.anthropic.com',
+    auth: 'none',
+    runsLocally: false,
+    models: 'manual',
+    requires: [],
+    compatibility: `Claude Code doit être installé sur ce poste par l’installateur d’Anthropic et connecté par la personne avec son compte Claude ; Project OS le lance sans aucun outil (ni fichier, ni commande, ni Internet) et ne lit jamais ses identifiants. ${TO_VERIFY}`,
+    docsUrl: 'https://code.claude.com/docs/en/legal-and-compliance',
+    status: 'simulated',
+    evidence: 'tests/integration/d430-claude-code.test.ts',
   },
   {
     id: 'gemini',

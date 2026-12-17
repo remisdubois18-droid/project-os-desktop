@@ -8,6 +8,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Assistant IA : il se branche maintenant sur votre compte Claude (par Claude Code installé sur le poste), votre compte
+  ChatGPT (connexion par la page d'OpenAI, usage compté dans votre abonnement Plus ou Pro), une clé API Claude ou une IA
+  installée sur le poste (Ollama, LM Studio). Le choix se fait en haut de la rubrique « Assistant IA ».
 - Kanban : une colonne de centaines de cartes s'affiche plus vite et prend moins de mémoire ; les cartes éloignées
   sont dessinées quand on s'en approche.
 - Portefeuille plus rapide sur un gros espace : rouvrir la synthèse, la charge partagée ou chercher une tâche à relier
