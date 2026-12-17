@@ -114,8 +114,9 @@ import { KanbanTransitionDialog } from './KanbanTransitionDialog';
 import { groupedKept } from './kanban-status-messages';
 import { followMode, groupedMoveSplit, layoutFromBoard, shownPlacements, useStatusChoice, useStatusDrop } from './use-status-follow';
 
-/** Pistes de la grille posées en ligne seulement quand une colonne est repliée : la règle de `styles.css` pour les autres, une bande étroite pour les repliées. */
-const OPEN_TRACK = 'minmax(min(200px, 100%), 1fr)';
+/** Pistes de la grille posées en ligne seulement quand une colonne est repliée : la même largeur plancher que la règle des feuilles
+ * (`--kanban-col-min` d'`apparence.css`, 200 px sans elle) pour les autres, afin que replier une colonne n'en rétrécisse aucune ; une bande étroite pour les repliées. */
+const OPEN_TRACK = 'minmax(min(var(--kanban-col-min, 200px), 100%), 1fr)';
 const FOLDED_TRACK = '48px';
 
 /** Colonne du tableau avec les cartes terminées du tableau (elles ne comptent pas dans la limite, D3). */
