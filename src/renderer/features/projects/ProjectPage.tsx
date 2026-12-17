@@ -41,6 +41,7 @@ import { KanbanView } from './views/KanbanView';
 import { ListTreeSwitch } from './wbs/ListTreeSwitch';
 import { PlanningSwitch } from './gantt/PlanningSwitch';
 import { ViewActions } from './views/view-actions';
+import { ViewToolbarExtra } from './views/view-toolbar-extra';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 import { callIfAllowed, callOrIfAllowed, decisionFor } from '../../components/permissions';
 import { PartialReadNotice } from './partial-read-notice';
@@ -361,8 +362,9 @@ export function ProjectPage({
 
   return (
     <div className="page page-project" {...(copy ? { 'data-partial': 'copy' } : {})}>
-      <header className="page-header">
-        <div>
+      {/* F1 (UI-R01) : en-tête resserré, la frise des étapes sur la ligne de la méthode, pour que le contenu de la rubrique arrive tôt. */}
+      <header className="page-header project-header">
+        <div className="project-title">
           <h1 ref={heading} tabIndex={-1}>
             {project.name}
             {project.code && <span className="muted"> · {project.code}</span>}
@@ -371,12 +373,12 @@ export function ProjectPage({
             <Badge title="Méthode et version épinglées pour ce projet">{methodBadgeLabel(ctx.method, project)}</Badge>
             {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
             <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : readsEach === null ? '' : readItemCountLabel(ctx.items.length, readsEach)}</span>
+            {phases.data && <PhaseStepper overview={phases.data} />}
           </div>
         </div>
         {!copy && projectWritable(project) && primaryType && <CreateItemGroup projectId={project.id} primaryType={primaryType} creatable={creatable} onCreate={ctx.createItem} />}
       </header>
       {copy && <CopyBanner projectName={project.name} />}
-      {phases.data && <PhaseStepper overview={phases.data} />}
       {itemNotice && (
         <p className="muted small" role="status" data-testid="item-notice">
           {itemNotice}
@@ -395,12 +397,12 @@ export function ProjectPage({
             openItem={(pid, itemId) => (pid === project.id ? setPendingItem(itemId) : navigate({ kind: 'project', projectId: pid, itemId }))}
           />
         )}
-        {activeView && activeView.kind !== 'list' && (
-          <div className="view-toolbar">
-            <ViewActions view={activeView} ctx={ctx} options={DEFAULT_VIEW_TABLE_OPTIONS} />
-          </div>
+        {/* F1 (UI-R01) : « Exporter… » des vues autres que la Liste rejoint la ligne du bouton « Filtrer » (la Liste a le sien, avec ses options). */}
+        {activeView && (
+          <ViewToolbarExtra.Provider value={activeView.kind !== 'list' ? <ViewActions view={activeView} ctx={ctx} options={DEFAULT_VIEW_TABLE_OPTIONS} /> : null}>
+            {renderView(activeView, ctx)}
+          </ViewToolbarExtra.Provider>
         )}
-        {activeView && renderView(activeView, ctx)}
         {/* Ouvert avec un paramètre (l3-1b) : contexte qui le porte, et nouveau montage à chaque ouverture ainsi demandée. */}
         {activeModuleTab && (
           <Fragment key={opening && opening.tab === active ? `ouverture-${opening.seq}` : 'direct'}>
