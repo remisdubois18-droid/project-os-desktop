@@ -119,24 +119,74 @@ function decodeURIComponentBytes(s: string): string {
   return s.replace(/%([0-9A-Fa-f]{2})/g, (_, h: string) => String.fromCharCode(parseInt(h, 16)));
 }
 
-/** Texte d'une partie HTML : balises retirées, blocs en fins de ligne, entités usuelles décodées. */
+/**
+ * Texte d'une partie HTML : balises retirées, blocs en fins de ligne, entités usuelles décodées. Durée proportionnelle à
+ * la taille (SEC-N19) : une balise jamais refermée (« < » sans « > », « <script » sans « </script> ») ou une longue suite
+ * d'espaces ne fait plus relire la fin du texte depuis chaque signe.
+ */
 export function htmlText(html: string): string {
-  return html
-    .replace(/<(script|style|head)[\s\S]*?<\/\1\s*>/gi, '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/(p|div|tr|li|h[1-6]|table)\s*>/gi, '\n')
-    .replace(/<[^>]*>/g, '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\d{1,7});/g, (_, d: string) => safeCodePoint(Number(d)))
-    .replace(/&#x([0-9a-f]{1,6});/gi, (_, h: string) => safeCodePoint(parseInt(h, 16)))
-    .replace(/&amp;/gi, '&')
-    .replace(/[ \t]+\n/g, '\n')
+  return trimLineEnds(
+    withoutTags(
+      withoutBlocks(html, ['script', 'style', 'head'])
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<\/(p|div|tr|li|h[1-6]|table)\s*>/gi, '\n'),
+    )
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&#(\d{1,7});/g, (_, d: string) => safeCodePoint(Number(d)))
+      .replace(/&#x([0-9a-f]{1,6});/gi, (_, h: string) => safeCodePoint(parseInt(h, 16)))
+      .replace(/&amp;/gi, '&'),
+  )
     .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+/**
+ * Blocs retirés avec leur contenu, de l'ouverture (« <script », sans égard à la casse) à la première fermeture de même nom
+ * (« </script > ») ; une ouverture sans fermeture reste. Une fois une fermeture absente, ce nom n'est plus cherché.
+ */
+function withoutBlocks(html: string, names: readonly string[]): string {
+  const opening = new RegExp(`<(${names.join('|')})`, 'gi');
+  const unclosed = new Set<string>();
+  let out = '';
+  let at = 0;
+  for (let m = opening.exec(html); m; m = opening.exec(html)) {
+    const name = m[1]!.toLowerCase();
+    if (unclosed.has(name)) continue;
+    const closing = new RegExp(`<\\/${name}\\s*>`, 'gi');
+    closing.lastIndex = m.index + m[0].length;
+    const end = closing.exec(html);
+    if (!end) {
+      unclosed.add(name);
+      if (unclosed.size === names.length) break;
+      continue;
+    }
+    out += html.slice(at, m.index);
+    at = end.index + end[0].length;
+    opening.lastIndex = at;
+  }
+  return out + html.slice(at);
+}
+
+/** Balises retirées (« <…> ») ; un « < » qui n'est suivi d'aucun « > » reste tel quel. */
+function withoutTags(html: string): string {
+  const last = html.lastIndexOf('>');
+  return html.slice(0, last + 1).replace(/<[^>]*>/g, '') + html.slice(last + 1);
+}
+
+/** Espaces et tabulations retirés en fin de ligne (pas en fin de texte : `trim` s'en charge). */
+function trimLineEnds(text: string): string {
+  const lines = text.split('\n');
+  for (let i = 0; i < lines.length - 1; i += 1) {
+    const line = lines[i]!;
+    let end = line.length;
+    while (end > 0 && (line[end - 1] === ' ' || line[end - 1] === '\t')) end -= 1;
+    if (end < line.length) lines[i] = line.slice(0, end);
+  }
+  return lines.join('\n');
 }
 
 const safeCodePoint = (n: number) => (n > 0 && n <= 0x10ffff && (n < 0xd800 || n > 0xdfff) ? String.fromCodePoint(n) : '');

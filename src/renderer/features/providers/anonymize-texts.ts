@@ -39,6 +39,18 @@ const SENTENCE_STARTERS = new Set(
   ).split(' '),
 );
 
+const BEFORE_SENTENCE_WORD = /[ \t\u00A0\u202F"«»“”'’(\[-]/u;
+/**
+ * Le mot qui commence à `at` ouvre-t-il une phrase (début du texte, ou « . ! ? : » et saut de ligne avant les espaces,
+ * guillemets et parenthèses) ? Lu à rebours depuis le mot, jamais tout le début du texte (SEC-N19 : durée proportionnelle
+ * à la taille).
+ */
+function sentenceStartAt(text: string, at: number): boolean {
+  let i = at - 1;
+  while (i >= 0 && BEFORE_SENTENCE_WORD.test(text[i]!)) i -= 1;
+  return i < 0 || /[.!?:\n]/u.test(text[i]!);
+}
+
 export function capitalsToCheck(text: string): CapitalSpan[] {
   const out: CapitalSpan[] = [];
   for (const m of text.matchAll(/\p{Lu}[\p{L}'’-]*/gu)) {
@@ -49,9 +61,7 @@ export function capitalsToCheck(text: string): CapitalSpan[] {
     if (before !== undefined && /[\p{L}\p{N}]/u.test(before)) continue;
     if (LABEL_WORDS.has(word) && LABEL_AFTER.test(text.slice(m.index + word.length))) continue;
     if (word === word.toUpperCase() && letters <= 4) continue;
-    const head = text.slice(0, m.index).replace(/[ \t\u00A0\u202F"«»“”'’(\[-]+$/u, '');
-    const sentenceStart = head === '' || /[.!?:\n]$/u.test(head);
-    if (sentenceStart && SENTENCE_STARTERS.has(word.toLowerCase())) continue;
+    if (SENTENCE_STARTERS.has(word.toLowerCase()) && sentenceStartAt(text, m.index)) continue;
     out.push({ start: m.index, end: m.index + word.length });
   }
   return out;
