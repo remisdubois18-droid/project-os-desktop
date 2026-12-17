@@ -629,7 +629,7 @@ describe('(8) pathToOpen d’un gros .one', () => {
     writeLarge(source, GROS, 17);
     const doc = await importFile(source, 'Gros carnet');
     const v1 = doc.versions[0]!;
-    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: v1.id })).toEqual({ path: v1.absolutePath, readOnly: true });
+    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: v1.id })).toMatchObject({ path: v1.absolutePath, readOnly: true, protectedView: false });
     chmodSync(v1.absolutePath, 0o644);
     const fd = openSync(v1.absolutePath, 'r+');
     const last = Buffer.alloc(1);
@@ -660,6 +660,6 @@ describe('(9) sauvegarde et restauration sur place', () => {
     expect(restored.versions.map((v) => [v.version, v.size, v.sha256, v.note, v.intact])).toEqual([[1, GROS, sha, NOTE, true]]);
     expect(fileSha(restored.workingPath!)).toBe(sha);
     expect(restored.workingCopy).toBe('unchanged');
-    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id })).toEqual({ path: restored.workingPath, readOnly: false });
+    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id })).toMatchObject({ path: restored.workingPath, readOnly: false, protectedView: false });
   }, 120_000);
 });

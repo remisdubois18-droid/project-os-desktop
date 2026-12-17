@@ -144,7 +144,7 @@ describe('version altérée sur place, même taille et même date (UC-27)', () =
     freeze(v1.absolutePath);
     // Observations avant l'altération : la version est intacte, et peut être ouverte.
     expect((await app.call('documents.get', { documentId: d.item.id })).versions[0]!.intact).toBe(true);
-    expect(await app.call('documents.pathToOpen', { documentId: d.item.id, versionId: v1.id })).toEqual({ path: v1.absolutePath, readOnly: true });
+    expect(await app.call('documents.pathToOpen', { documentId: d.item.id, versionId: v1.id })).toMatchObject({ path: v1.absolutePath, readOnly: true, protectedView: false });
     expect((await app.call('documents.previewFile', { documentId: d.item.id, versionId: v1.id })).paragraphs.join('\n')).toContain('Objectif : ');
 
     rewriteInPlace(v1.absolutePath, sameSizeVariant(source, 'Objectif : ', 'OBJECTIF : '));
@@ -488,7 +488,7 @@ describe('copie de travail absente, recréée depuis la dernière version (UC-26
     expect(existsSync(d.workingPath!)).toBe(false);
     // Version rétablie : copie recréée, mêmes octets que la version.
     rewriteInPlace(v1.absolutePath, original);
-    expect(await app.call('documents.pathToOpen', { documentId: d.item.id })).toEqual({ path: d.workingPath, readOnly: false });
+    expect(await app.call('documents.pathToOpen', { documentId: d.item.id })).toMatchObject({ path: d.workingPath, readOnly: false, protectedView: false });
     expect(sha256(readFileSync(d.workingPath!))).toBe(v1.sha256);
     // Version absente : signalée, rien n'est écrit.
     rmSync(d.workingPath!);
