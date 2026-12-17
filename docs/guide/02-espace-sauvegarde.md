@@ -46,7 +46,7 @@ fonctionne sans réseau.
   restauration et l’espace ouvert le signalent : Word et l’Explorateur refusent les chemins de plus de 260 signes, et
   certaines pièces rangées dessous pourraient ne pas s’ouvrir. Ce n’est jamais un refus ; un dossier proche de la racine
   du disque (par exemple `C:\ProjectOS`) l’évite. Les nouveaux documents reçoivent un nom de fichier de 60 signes au plus
-  (les documents existants gardent le leur). D-395.
+  (les documents existants gardent le leur). D-420.
 
 ![Espace ouvert sur un autre poste](images/ec24-reprise-verrou.webp)
 
@@ -65,7 +65,7 @@ fonctionne sans réseau.
   « Vérification des fichiers conservés en arrière-plan » en tête de l’écran), sauf pour les fichiers que ce poste a
   déjà vérifiés et qui n’ont pas changé depuis. Un écart trouvé ainsi s’ajoute à « Fichiers à vérifier ». Une
   sauvegarde relit toujours tout. Sur la page **Sauvegarde**, **Vérifier les fichiers** relit tout sur demande.
-- **Fichiers sans propriétaire** (D-395). Un arrêt brutal pendant une copie (import de plusieurs documents, PC
+- **Fichiers sans propriétaire** (D-420). Un arrêt brutal pendant une copie (import de plusieurs documents, PC
   éteint) peut laisser dans le dossier de l’espace un fichier que plus rien ne cite. Ces fichiers ne partent plus dans
   les sauvegardes. À une ouverture, ceux qui ont plus de 24 heures sont **déplacés, jamais effacés**, dans le dossier
   `fichiers-mis-de-cote` de l’espace (un sous-dossier par date et heure), et le journal dit combien. Seuls sont concernés les pièces jointes des cartes et

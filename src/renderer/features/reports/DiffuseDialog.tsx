@@ -115,7 +115,7 @@ export function DiffuseDialog({
         caller,
         { projectId, projectName, report, kind, typeKey: type.key, documentId, ...(carrier ? { carrier: { def, title: carrier.title, allowed: () => carrierAllowed(projectId) } } : {}), sections: () => permittedSections(projectId) },
         running,
-        // Lot de l'écran (D-395) avec l'appel réel seulement : un appel d'essai injecté garde ses appels successifs.
+        // Lot de l'écran (D-420) avec l'appel réel seulement : un appel d'essai injecté garde ses appels successifs.
         caller === (call as Caller) ? (withBatch as unknown as Atomic<Caller>) : undefined,
       ),
     );

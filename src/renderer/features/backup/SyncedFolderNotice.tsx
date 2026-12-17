@@ -38,7 +38,7 @@ export function useSyncedFolderCheck(path: string): DirectoryCheck | null {
 }
 
 /**
- * Avis affiché sous le champ du dossier d'un espace : dossier synchronisé (SAV-6b), dossier profond sous Windows (D-395,
+ * Avis affiché sous le champ du dossier d'un espace : dossier synchronisé (SAV-6b), dossier profond sous Windows (D-420,
  * DATA-N14 : chemin de plus de 90 signes, des pièces pourraient ne pas s'ouvrir dans Word) ; rien sinon. Jamais un refus.
  */
 export function SyncedFolderNotice({ check, onUse, disabled }: { check: DirectoryCheck | null; onUse: (directory: string) => void; disabled?: boolean }) {

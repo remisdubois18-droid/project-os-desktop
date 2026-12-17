@@ -4,9 +4,9 @@
  * ordinaire, déjà répliquée ; aucune opération de rejeu nouvelle. Ordre : inspection (rien n'est écrit), import d'un modèle
  * neuf, liens, abandon de l'ancien. Un échec avant l'import ne change rien ; après, les deux modèles restent.
  *
- * DATA-N10 (D-395) : avec `atomic` (l'écran passe `withBatch`), l'import du modèle neuf et la reprise de ses liens forment un seul
+ * DATA-N10 (D-420) : avec `atomic` (l'écran passe `withBatch`), l'import du modèle neuf et la reprise de ses liens forment un seul
  * lot (D-314) : un échec ou un arrêt entre les deux ne laisse plus un modèle neuf sans ses liens (rien n'est créé ; un fichier déjà
- * copié par l'import annulé est hors des sauvegardes et mis de côté plus tard, D-395). L'abandon de l'ancien brouillon reste
+ * copié par l'import annulé est hors des sauvegardes et mis de côté plus tard, D-420). L'abandon de l'ancien brouillon reste
  * après la validation, hors du lot : il retire un fichier du disque, qu'une annulation du lot ne saurait pas remettre.
  */
 import type { Binding, TemplateSlot } from '../../../core/contracts/api/documents';

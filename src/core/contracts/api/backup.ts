@@ -627,7 +627,7 @@ export interface DirectoryCheck {
   /** Dossier du PC proposé à la place (inexistant au moment de l'appel), ou `null` (non synchronisé, aucune proposition). */
   alternative: string | null;
   /**
-   * D-395 (DATA-N14), ajout : avertissement « dossier profond » sous Windows (au-delà de 90 signes, `deepFolderWarning`), ou
+   * D-420 (DATA-N14), ajout : avertissement « dossier profond » sous Windows (au-delà de 90 signes, `deepFolderWarning`), ou
    * `null`. Avertissement seulement, jamais un refus.
    */
   deepFolder: string | null;

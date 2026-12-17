@@ -23,7 +23,7 @@ export function personIdNamed(state: PeopleState, name: string): string | null {
   return state.people.find((p) => sameName(p.name, name))?.id ?? state.people.find((p) => p.aliases.some((a) => sameName(a.name, name)))?.id ?? null;
 }
 
-/** Fiche de ce nom, inscrite si elle n'existe pas encore (`c` : appel d'un lot, D-395 ; l'appelant prévient alors de l'ajout). */
+/** Fiche de ce nom, inscrite si elle n'existe pas encore (`c` : appel d'un lot, D-420 ; l'appelant prévient alors de l'ajout). */
 export async function personIdFor(name: string, c: CallFn = call): Promise<{ id: string; added: boolean }> {
   const known = personIdNamed(await c('people.list', undefined), name);
   if (known !== null) return { id: known, added: false };
@@ -44,7 +44,7 @@ export function useSavePersonCapacity() {
     try {
       if (person.id) await call('resources.setCapacity', { personId: person.id, unit, period, capacity });
       else {
-        // DATA-N10 (D-395) : nouvelle fiche et sa capacité dans un seul lot (D-314) : un arrêt entre les deux ne laisse plus une
+        // DATA-N10 (D-420) : nouvelle fiche et sa capacité dans un seul lot (D-314) : un arrêt entre les deux ne laisse plus une
         // personne inscrite sans la capacité saisie.
         const { added } = await withBatch(async (inBatch) => {
           const found = await personIdFor(person.name, inBatch);
