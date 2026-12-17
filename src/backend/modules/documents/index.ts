@@ -23,6 +23,8 @@ import { validateLinkedDeliverables } from './deliverable-validation';
 import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal } from './service-support';
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
+import { activeContentOf } from './origin-mark';
+import { readZoneId } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import { mkdtempSync, rmSync, copyFileSync, writeFileSync } from 'node:fs';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -332,13 +334,15 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.importFile': (p) => {
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL); // Avant toute lecture ou conversion.
+      // SEC-N17 (D-377) : marque « venu d'Internet » du fichier choisi, relevée sur l'original (jamais sur une copie).
+      const sourceZone = readZoneId(p.sourcePath);
       const ext = extname(p.sourcePath).toLowerCase();
       if (ext === '.one') {
         // T2c (D-SD-14 A) : taille relevée d'abord, sans suivre les liens ni lire ; au-delà de 16 Mio, chemin « trop gros
         // pour le lecteur » (copie en flux, sans texte, avec la note de la décision), le lecteur n'est pas lancé. Ce relevé de la
         // taille précède toute marche du chemin (limite écrite de D234-IMPORT-DOCUMENT-SANS-LIEN) : un relevé, jamais une lecture du
         // contenu ; la copie contrôlée, au service ou ci-dessous, refait tous les contrôles.
-        if (oneBeyondReader(p.sourcePath)) return documents.importFile(p);
+        if (oneBeyondReader(p.sourcePath)) return documents.importFile({ ...p, sourceZone });
         // D234-IMPORT-DOCUMENT-SANS-LIEN : sous le dossier des documents ou celui de l'espace, le lecteur ne reçoit que les octets
         // d'une copie contrôlée (jamais lue à travers un lien ni un second nom) ; ailleurs, le fichier choisi, comme avant.
         const recheck = afterOneRead(ctx, 'documents.importFile', p), source = documents.withChosenSourceCopy(p.sourcePath, (path) => snapshotOne(path));
@@ -347,11 +351,11 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
           await recheck();
           if (!outcome.ok) throw outcome.error;
           const read = outcome.value;
-          return documents.importFile(p, read.content);
+          return documents.importFile({ ...p, sourceZone }, read.content);
         })();
       }
       // D-288 (Doc-F, ajout) : un ancien format converti garde son fichier d'origine (`original`, la source avant conversion).
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourcePath: snapshot, ...(c ? { conversionNote: conversionNote(c), original: source } : {}) }, read)));
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourceZone, sourcePath: snapshot, ...(c ? { conversionNote: conversionNote(c), original: source } : {}) }, read)));
       // D234-IMPORT-DOCUMENT-SANS-LIEN : un ancien format, une publication et un PDF (texte lu par pdf.js, audit FUN-09) sont lus par
       // leur chemin avant le service ; sous le dossier des documents ou celui de l'espace, toute la chaîne part d'une copie
       // contrôlée. Les autres formats : contrôle au service.
@@ -360,6 +364,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.importVersion': (p) => {
       const documents = d();
       if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
+      const sourceZone = readZoneId(p.sourcePath); // SEC-N17 (D-377), comme pour `documents.importFile`.
       const ext = extname(p.sourcePath).toLowerCase();
       if (ext === '.one') {
         if (oneBeyondReader(p.sourcePath)) {
@@ -368,7 +373,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
           return (async () => {
             await releveFirst(p.documentId);
             await recheck();
-            return documents.importVersion(p);
+            return documents.importVersion({ ...p, sourceZone });
           })();
         }
         // D234-IMPORT-DOCUMENT-SANS-LIEN : copie contrôlée d'abord, comme pour `documents.importFile`.
@@ -380,11 +385,11 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
           const read = outcome.value;
           await releveFirst(p.documentId);
           await recheck();
-          return documents.importVersion(p, read.content);
+          return documents.importVersion({ ...p, sourceZone }, read.content);
         })();
       }
       // D-288 (Doc-F, ajout) : même chose pour une nouvelle version (original gardé avec elle).
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n'), original: source } : {}) }, read)));
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourceZone, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n'), original: source } : {}) }, read)));
       // D234-IMPORT-DOCUMENT-SANS-LIEN : ancien format, publication ou PDF sous une racine, la chaîne part d'une copie contrôlée.
       return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' || ext === '.pdf' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
@@ -418,7 +423,12 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       if (!documents.isOneDocument(p.documentId)) return documents.syncExternal(p, [p.documentId]);
       return syncWithOne(documents, p, afterOneRead(ctx, 'documents.syncExternal', p), [p.documentId]);
     },
-    'documents.pathToOpen': (p) => d().pathToOpen(p.documentId, p.versionId),
+    // SEC-N17 (D-377) : marque « venu d'Internet » reposée sur le fichier confié au système (Windows), et contenu actif
+    // (macros, liaisons) rendu pour que l'écran prévienne avant l'ouverture.
+    'documents.pathToOpen': (p) => {
+      const documents = d(), target = documents.pathToOpen(p.documentId, p.versionId);
+      return { ...target, protectedView: documents.markForOpening(p.documentId, target.path), activeContent: activeContentOf(target.path) };
+    },
     'documents.previewFile': (p) => {
       const documents = d(), version = documents.versionFile(p.documentId, p.versionId);
       if (extname(version.fileName).toLowerCase() !== '.one') return previewFileText(documents, p, version);
@@ -482,6 +492,7 @@ export const documentsModule: BackendModule = {
     const db = session.db;
     return owned(
       deleteRowsWhere(db, 'document_working_copies', 'document_id', itemIds),
+      deleteRowsWhere(db, 'document_origin_marks', 'document_id', itemIds),
       deleteRowsWhere(db, 'document_versions', 'document_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] }),
       deleteRowsWhere(db, 'document_details', 'document_id', itemIds, { fileColumns: ['working_path'] }),
     );
@@ -525,7 +536,7 @@ export const documentsModule: BackendModule = {
   replication: {
     replicatedTables: ['document_details', 'document_versions', 'document_templates', 'document_template_versions'],
     // `document_template_links` (SM-19) : lien propre au poste, comme la copie de travail ; réplication du lien : Demande D5 de SM-19.
-    stationTables: ['document_working_copies', 'document_template_links'],
+    stationTables: ['document_working_copies', 'document_template_links', 'document_origin_marks'],
     managedFiles: [
       {
         table: 'document_versions',
