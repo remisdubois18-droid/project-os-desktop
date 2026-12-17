@@ -63,6 +63,13 @@ test('S8 : rechercher ou demander, gestes trouvés sans IA et question passée �
     await expect(dialogue(page)).toHaveCount(0);
     await expect(espaceProjet(page, 'Risques et décisions')).toHaveAttribute('aria-current', 'true');
     await expect(rubriqueProjet(page, 'RAID', { exact: true })).toHaveAttribute('aria-current', 'page');
+    // Même geste après être passé ailleurs dans le projet : la rubrique s'ouvre encore (la route nomme déjà RAID).
+    await espaceProjet(page, 'Planning').click();
+    await expect(espaceProjet(page, 'Planning')).toHaveAttribute('aria-current', 'true');
+    await page.keyboard.press('Control+K');
+    await champ(page).fill('ajouter un risque');
+    await dialogue(page).locator('[data-gesture]').first().click();
+    await expect(rubriqueProjet(page, 'RAID', { exact: true })).toHaveAttribute('aria-current', 'page');
 
     // Hors projet : « sauvegarde » mène à la page de sauvegarde, sans IA.
     await partie(page, 'Ma journée');
@@ -71,6 +78,12 @@ test('S8 : rechercher ou demander, gestes trouvés sans IA et question passée �
     await dialogue(page).locator('[data-gesture]').filter({ hasText: 'Faire ou restaurer une sauvegarde' }).click();
     await expect(page.getByRole('heading', { level: 1, name: /Sauvegarde/ })).toBeVisible();
     expect(server.requests).toHaveLength(0);
+    // Aucun assistant branché : rien à qui demander, le bouton n'est pas proposé.
+    await bouton.click();
+    await champ(page).fill('Quels projets sont en retard ?');
+    await expect(dialogue(page).locator('[data-search-gestures], [role="status"]').first()).toBeVisible();
+    await expect(dialogue(page).getByRole('button', { name: /^Demander à l’assistant/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
 
     // L'assistant branché (serveur simulé) reçoit la question écrite ; rien ne part avant l'envoi par la personne.
     await appelPont(page, 'vault.create', { password: 'mot-de-passe-coffre-assistant-ia' });
@@ -94,6 +107,12 @@ test('S8 : rechercher ou demander, gestes trouvés sans IA et question passée �
     await demander.click();
     const conv = page.locator('[data-portfolio-assistant]');
     await expect(conv.getByLabel('Votre question')).toHaveValue('Quels projets sont en retard ?');
+    expect(chats()).toHaveLength(0);
+    // Depuis l'assistant déjà affiché : la nouvelle question remplace le champ.
+    await page.keyboard.press('Control+K');
+    await champ(page).fill('Quelles décisions attendent ?');
+    await dialogue(page).getByRole('button', { name: /^Demander à l’assistant/ }).click();
+    await expect(conv.getByLabel('Votre question')).toHaveValue('Quelles décisions attendent ?');
     expect(chats()).toHaveLength(0);
   } finally {
     await app.close();
