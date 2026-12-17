@@ -41,11 +41,31 @@ import { plural } from '../../../core/domain/text';
 import { verifiedLabel } from '../../../core/providers/status';
 import type { AssistantRequest } from '../../../core/providers';
 import { lastVerification, runVerification, verifiedProviders } from './verification';
+import { CHATGPT_CONNECTION_LABEL, CHATGPT_HOST_SLOT, CHATGPT_NOT_CONNECTED, CHATGPT_PROVIDER_ID, CHATGPT_RECONNECT, ChatGptAccounts, chatGptEndpoints, chatGptSecretsOf, readChatGptRecord } from './chatgpt-account';
+import { claudeCodeStatus, runClaudeCode } from './claude-code-runner';
+import { CLAUDE_CODE_CONNECTION_LABEL, CLAUDE_CODE_MODELS, CLAUDE_CODE_PROVIDER_ID, CLAUDE_CODE_TIMEOUT_SECONDS, claudeCodeAuthLabel } from '../../../core/providers/claude-code';
 import { type AssistantInput, CAPABILITY_SOURCE_LABELS, CONSENT_LOST, type ConfigRow, DEFAULT_MAX_TOKENS, DEFAULT_TIMEOUT_SECONDS, type FailedRunBase, type FailedRunRecord, type LedgerRunRow, PROVIDER_ENTITY, PROVIDER_RUN_ENTITY, type Prepared, RUN_TASKS, type RunLedger, type RunRow, TEST_PROMPT, TEST_TIMEOUT_SECONDS, type TestRow, addUsage, catalogEntry, costsOf, mergeModels, scopeOf } from './service-support';
 
 const secretKey = (id: string) => `providers/${id}`;
 /** Envoi sans aperçu fait, ou avec un aperçu déjà utilisé ou expiré (D-344). */
 const NOT_PREVIEWED = 'Aucun aperçu en cours pour cet envoi (jamais fait, déjà confirmé ou vieux de plus de 15 minutes) : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.';
+
+const FIXED_ADDRESS_CHANGED = 'L’adresse de cette connexion par compte a été modifiée : rien n’est envoyé. Supprimez la connexion puis rebranchez votre compte.';
+
+/**
+ * Adresse imposée (D-430) : une connexion par compte n'envoie qu'au service de ce compte (API ChatGPT ; Claude Code, qui
+ * choisit seul sa destination), jamais à une adresse gardée dans l'espace, qui peut venir d'ailleurs.
+ */
+function fixedBaseUrlOf(d: ProviderDescriptor): string | null {
+  if (d.id === CHATGPT_PROVIDER_ID) return chatGptEndpoints().api;
+  if (d.protocol === 'claude-code') return d.defaultBaseUrl;
+  return null;
+}
+
+function assertFixedAddress(r: { base_url: string | null }, d: ProviderDescriptor): void {
+  const fixed = fixedBaseUrlOf(d);
+  if (fixed && r.base_url !== fixed) throw new PosError('VALIDATION', FIXED_ADDRESS_CHANGED);
+}
 
 export class ProviderService {
   /**
@@ -57,6 +77,8 @@ export class ProviderService {
   readonly #secrets: SecretStore;
   /** Aperçus faits, à confirmer une fois (D-344, constat SEC-08). */
   readonly #previews = new PreviewMemory<true>();
+  /** Comptes ChatGPT (D-430) : connexions en cours, jetons du coffre, renouvellement. */
+  readonly #chatgpt: ChatGptAccounts;
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -67,6 +89,23 @@ export class ProviderService {
     },
   ) {
     this.#secrets = secrets;
+    this.#chatgpt = new ChatGptAccounts(
+      {
+        usable: () => secrets.available(),
+        read: (id) => secrets.get(secretKey(id)),
+        write: (id, value) => secrets.set(secretKey(id), value),
+        remove: (id) => secrets.delete(secretKey(id)),
+        readHost: () => secrets.get(CHATGPT_HOST_SLOT),
+        writeHost: (value) => secrets.set(CHATGPT_HOST_SLOT, value),
+        isLocked: (e) => isVaultLockedError(e),
+      },
+      () => Date.parse(this.s.clockNow()),
+      // Navigateur du système ouvert par le processus principal (confirmation « Ouvrir <hôte> ? ») ; hors application de
+      // bureau, l'adresse reste montrée, à ouvrir ou à copier.
+      { open: async (url) => (await this.call('shell.openExternal', { url })).opened },
+      // L'adresse du compte n'est jamais écrite dans l'espace (montrée à l'écran seulement).
+      (id) => this.s.tx(() => this.record(id, 'key_set', 'Compte ChatGPT connecté : jetons gardés dans le coffre du poste, jamais dans l’espace')),
+    );
   }
 
   /* ------------------------------------------------------------------------------- Catalogue */
@@ -118,7 +157,12 @@ export class ProviderService {
   }
 
   /** Clé liée à l'adresse actuelle (R1-M-1) : une clé saisie pour une autre origine n'est jamais envoyée. */
-  #keyOf(r: Pick<ConfigRow, 'id' | 'base_url'>): BoundSecret {
+  #keyOf(r: Pick<ConfigRow, 'id' | 'base_url' | 'provider_id'>): BoundSecret {
+    // Compte (D-430) : jetons liés à l'origine de l'API ; « présent » seulement s'ils sont lisibles pour cette adresse.
+    if (findProvider(r.provider_id)?.auth === 'account') {
+      const read = readChatGptRecord(this.#stored(r.id), originOf(r.base_url));
+      return read.state === 'ok' ? { state: 'ok', secret: read.record.accessToken } : { state: 'absent', secret: null };
+    }
     return readBoundSecret(this.#stored(r.id), originOf(r.base_url));
   }
 
@@ -159,6 +203,7 @@ export class ProviderService {
       if (d.requires.includes('apiVersion') && !o.apiVersion) out.push('Saisissez la version d’API (aucune valeur n’est supposée).');
       if (key.state === 'other-address') out.push('Clé à ressaisir : celle de ce poste a été saisie pour une autre adresse.');
       else if (d.auth === 'api-key' && key.state !== 'ok') out.push('Enregistrez la clé du fournisseur (coffre du poste).');
+      else if (d.auth === 'account' && key.state !== 'ok') out.push('Connectez votre compte (bouton « Se connecter avec ChatGPT »).');
     } else if (!engineReadiness().ok) out.push(`Moteur de transcription incomplet : ${engineReadiness().detail} (le contrôle du moteur le redit).`);
     if (!lastTest || !lastTest.ok || !lastTest.current) out.push(local ? 'Lancez le contrôle du moteur (bouton « Vérifier le moteur ») : il n’utilise pas le réseau.' : 'Lancez un test de connexion réussi sur ce réglage (adresse et modèle actuels).');
     return out;
@@ -187,11 +232,12 @@ export class ProviderService {
       model: r.model,
       options: o,
       destination: embedded ? LOCAL_STT_DESTINATION : endpoint ? destinationLabel(endpoint) : 'adresse à saisir',
-      sendsOutside: embedded ? false : endpoint ? !endpoint.loopback : true,
+      sendsOutside: embedded ? false : d.protocol === 'claude-code' ? true : endpoint ? !endpoint.loopback : true,
       embedded,
       hasKey: key.state === 'ok',
       keyToReEnter: key.state === 'other-address',
       vaultAvailable: this.#secrets.available(),
+      ...(d.auth === 'account' ? { account: { name: this.#chatgpt.accountOf(r.id, originOf(r.base_url)), pending: this.#chatgpt.pendingOf(r.id), lastError: this.#chatgpt.lastErrorOf(r.id) } } : {}),
       enabled: r.enabled === 1,
       consent: parseJson(r.consent ?? 'null', null),
       lastTest,
@@ -216,6 +262,8 @@ export class ProviderService {
   }
 
   private checkSettings(d: ProviderDescriptor, baseUrl: string | null, o: ProviderOptions): void {
+    const fixed = fixedBaseUrlOf(d);
+    if (fixed && baseUrl !== fixed) throw new PosError('VALIDATION', `L’adresse de « ${d.label} » est fixée (${fixed}) : elle ne se change pas.`);
     if (baseUrl) {
       const c = checkEndpoint(baseUrl, o.allowInsecure ?? false);
       // Une adresse illisible est refusée ; une liaison non chiffrée non acceptée reste enregistrée mais bloque l'activation.
@@ -235,7 +283,7 @@ export class ProviderService {
     if (reason) throw new PosError('VALIDATION', reason);
     const options = p.options ?? {};
     const local = d.transcriptionProtocol === LOCAL_STT_PROTOCOL;
-    const baseUrl = local ? null : p.baseUrl?.trim() || d.defaultBaseUrl;
+    const baseUrl = local ? null : p.baseUrl?.trim() || fixedBaseUrlOf(d) || d.defaultBaseUrl;
     this.checkSettings(d, baseUrl, options);
     const id = newId();
     const label = p.label?.trim() || d.label;
@@ -337,6 +385,7 @@ export class ProviderService {
     const r = this.row(p.id);
     if (r.archived_at) throw new PosError('IMMUTABLE', 'Cette connexion est retirée.');
     if (this.descriptor(r).auth === 'none') throw new PosError('VALIDATION', `« ${r.label} » ne demande aucune clé (moteur embarqué ou sans authentification).`);
+    if (this.descriptor(r).auth === 'account') throw new PosError('VALIDATION', `« ${r.label} » se connecte avec votre compte, jamais par une clé saisie.`);
     const key = p.key.trim();
     if (!key) throw new PosError('VALIDATION', 'Clé vide.');
     const origin = originOf(r.base_url);
@@ -350,6 +399,7 @@ export class ProviderService {
 
   clearKey(p: { id: string }): ProviderConfig {
     const r = this.row(p.id);
+    if (this.descriptor(r).auth === 'account') this.#chatgpt.forget(r.id);
     const removed = this.#secrets.delete(secretKey(r.id));
     if (removed) this.s.tx(() => this.record(r.id, 'key_cleared', `Clé de « ${r.label} » effacée du coffre du poste`));
     return this.get(r.id);
@@ -359,15 +409,46 @@ export class ProviderService {
 
   /** Message conservé sans la clé ni aucun fragment reconnaissable (revue du moment C, C3). */
   #scrub(id: string, text: string): string {
-    return scrubSecrets(text, [rawSecret(this.#stored(id))], { keyLike: true });
+    const stored = this.#stored(id);
+    return scrubSecrets(text, chatGptSecretsOf(stored) ?? [rawSecret(stored)], { keyLike: true });
   }
 
   /** Clé à envoyer : seulement si elle est liée à l'adresse actuelle ; sinon refus lisible, rien n'est envoyé. */
   #secretFor(r: ConfigRow, d: ProviderDescriptor): string | null {
     if (d.auth === 'none') return null;
+    if (d.auth === 'account') {
+      // Jeton du coffre ; renouvelé au moment de l'envoi s'il échoit (`#send`).
+      const read = readChatGptRecord(this.#secrets.get(secretKey(r.id)), originOf(r.base_url));
+      if (read.state === 'absent') throw new PosError('VALIDATION', CHATGPT_NOT_CONNECTED);
+      if (read.state === 'reconnect') throw new PosError('VALIDATION', CHATGPT_RECONNECT);
+      return read.record.accessToken;
+    }
     const key = readBoundSecret(this.#secrets.get(secretKey(r.id)), originOf(r.base_url));
     if (key.state === 'other-address') throw new PosError('VALIDATION', SECRET_OTHER_ADDRESS);
     return key.secret;
+  }
+
+  /**
+   * Seul passage des demandes d'assistant (D-430) : Claude Code du poste pour le protocole `claude-code` ; jeton du
+   * compte renouvelé avant l'échéance (et une seule reprise après un refus 401) pour une connexion par compte ; sinon
+   * le transport HTTP borné.
+   */
+  async #send(configId: string, spec: HttpRequestSpec, timeoutMs: number): Promise<{ status: number; text: string }> {
+    const r = this.row(configId);
+    const d = this.descriptor(r);
+    assertFixedAddress(r, d);
+    if (d.protocol === 'claude-code') {
+      if (spec.method !== 'POST') throw new AssistantError('bad_request', 'Claude Code ne fournit pas de liste de modèles.');
+      return runClaudeCode(spec.body ?? '', timeoutMs);
+    }
+    if (d.auth !== 'account') return sendHttp(spec, timeoutMs);
+    const origin = originOf(r.base_url);
+    if (originOf(spec.url) !== origin) throw new AssistantError('bad_request', 'L’adresse de la requête n’est pas celle de la connexion : rien n’a été envoyé.');
+    const withToken = (token: string): HttpRequestSpec => ({ ...spec, headers: { ...spec.headers, authorization: `Bearer ${token}` } });
+    const token = await this.#chatgpt.accessToken(configId, origin);
+    const res = await sendHttp(withToken(token), timeoutMs);
+    if (res.status !== 401) return res;
+    return sendHttp(withToken(await this.#chatgpt.accessToken(configId, origin, token)), timeoutMs);
   }
 
   async test(id: string): Promise<ProviderTestResult> {
@@ -397,6 +478,19 @@ export class ProviderService {
       } else {
         // Transcription (API compatible OpenAI) : même liste des modèles ; le test n'envoie jamais d'audio.
         const listProtocol = d.protocol ?? (d.transcriptionProtocol === 'openai-audio' ? 'openai' : null);
+        if (d.protocol === 'claude-code') {
+          // Claude Code du poste (D-430) : présent et connecté ? Rien d'autre que ce contrôle n'est envoyé.
+          let auth: Awaited<ReturnType<typeof claudeCodeStatus>>;
+          try {
+            auth = await claudeCodeStatus();
+          } catch (e) {
+            steps.push({ label: 'Claude Code', ok: false, detail: errorMessages(e).join(' ') });
+            throw e;
+          }
+          steps.push({ label: 'Claude Code', ok: auth.connected, detail: claudeCodeAuthLabel(auth) });
+          if (!auth.connected) throw new AssistantError('auth', 'Connectez Claude Code à votre compte Claude : ouvrez un terminal, lancez « claude », puis suivez la connexion (commande /login).');
+          listed = CLAUDE_CODE_MODELS.map((m) => ({ id: m.id, label: m.label, capabilities: {} }));
+        }
         if (!listProtocol) throw new AssistantError('bad_request', `« ${d.label} » n’a pas encore d’adaptateur.`);
         if (!r.base_url) throw new AssistantError('bad_request', 'Saisissez l’adresse du point d’accès.');
         const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
@@ -415,10 +509,10 @@ export class ProviderService {
           throw new AssistantError('auth', 'Enregistrez la clé du fournisseur avant le test.');
         }
         const settings = { baseUrl: endpoint.url!, model: r.model ?? '', apiVersion: o.apiVersion ?? null };
-        const modelsReq = buildModelsRequest(listProtocol, settings, secret);
+        const modelsReq = listProtocol === 'claude-code' ? null : buildModelsRequest(listProtocol, settings, secret);
         if (modelsReq) {
           try {
-            const res = await sendHttp(modelsReq, timeoutMs);
+            const res = await this.#send(id, modelsReq, timeoutMs);
             listed = parseModelsResponse(listProtocol, res.status, res.text);
             steps.push({ label: 'Liste des modèles', ok: true, detail: `${plural(listed.length, 'modèle lu', 'modèles lus')} auprès du fournisseur.` });
           } catch (e) {
@@ -430,7 +524,7 @@ export class ProviderService {
             }
             steps.push({ label: 'Liste des modèles', ok: false, detail: `${err.message} Saisissez le modèle explicitement.`, kept: `${err.kept} Saisissez le modèle explicitement.` });
           }
-        } else {
+        } else if (listProtocol !== 'claude-code') {
           steps.push({ label: 'Liste des modèles', ok: true, detail: 'Non fournie par ce protocole : modèle (déploiement) saisi explicitement.' });
         }
         if (!r.model) {
@@ -444,7 +538,7 @@ export class ProviderService {
           // Anthropic : les modèles récents réfléchissent avant de répondre et la réflexion compte dans la limite (16 ne suffit pas).
           const testMax = d.protocol === 'anthropic' ? CLAUDE_TEST_MAX_TOKENS : 16;
           const chat = buildChatRequest(d.protocol, settings, secret, { system: 'Test de connexion.', messages: [{ role: 'user', content: TEST_PROMPT }], maxTokens: testMax });
-          const res = await sendHttp(chat, timeoutMs);
+          const res = await this.#send(id, chat, d.protocol === 'claude-code' ? Math.max(timeoutMs, 120_000) : timeoutMs);
           const answer = parseChatResponse(d.protocol, res.status, res.text, r.model);
           measured = true;
           steps.push({ label: 'Requête de test', ok: true, detail: `Réponse reçue du modèle « ${answer.model} » (message fixe, aucune donnée de l’espace).` });
@@ -544,7 +638,7 @@ export class ProviderService {
     const endpoint = checkEndpoint(r.base_url ?? '', o.allowInsecure ?? false);
     if (!d.protocol || !endpoint.ok || !r.model) throw new AssistantError('bad_request', 'Réglage de la connexion incomplet.');
     const spec = buildChatRequest(d.protocol, { baseUrl: endpoint.url!, model: r.model, apiVersion: o.apiVersion ?? null }, this.#secretFor(r, d), request);
-    const res = await sendHttp(spec, (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000);
+    const res = await this.#send(r.id, spec, (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000);
     return parseChatResponse(d.protocol, res.status, res.text, r.model).text;
   }
 
@@ -580,6 +674,41 @@ export class ProviderService {
   }
 
   /**
+   * Compte ChatGPT (D-430) : la connexion « ChatGPT (mon compte) » de l'espace est reprise ou créée désactivée, puis la
+   * page de connexion d'OpenAI est ouverte dans le navigateur du système. Le retour est attendu en arrière-plan : la
+   * connexion rendue porte l'adresse (à ouvrir ou copier si le navigateur n'a pas été ouvert) ; une fois les jetons
+   * gardés, la trace « compte connecté » avertit l'écran, qui lance le test. Rien n'est activé.
+   */
+  async connectChatGpt(): Promise<ProviderConfig> {
+    const cfg = this.list().find((c) => c.providerId === CHATGPT_PROVIDER_ID) ?? this.create({ providerId: CHATGPT_PROVIDER_ID, label: CHATGPT_CONNECTION_LABEL });
+    // Jetons liés à la seule API du compte, jamais à l'adresse gardée dans l'espace (relecture D-430, B1).
+    const api = chatGptEndpoints().api;
+    const origin = originOf(api);
+    if (!origin || cfg.baseUrl !== api) throw new PosError('VALIDATION', FIXED_ADDRESS_CHANGED);
+    await this.#chatgpt.connect(cfg.id, origin);
+    return this.get(cfg.id);
+  }
+
+  /** Abandon d'une connexion ChatGPT en cours (le navigateur n'a pas été utilisé). */
+  cancelChatGpt(p: { id: string }): ProviderConfig {
+    this.#chatgpt.cancel(this.row(p.id).id);
+    return this.get(p.id);
+  }
+
+  /**
+   * Compte Claude par Claude Code du poste (D-430) : la connexion « Claude (mon compte) » est reprise ou créée
+   * désactivée, le modèle demandé (alias, « sonnet » par défaut) retenu, puis le test lancé (Claude Code présent et
+   * connecté, courte demande fixe). Rien n'est activé.
+   */
+  async connectClaudeCode(p: { model?: string | undefined }): Promise<ClaudeConnection> {
+    let cfg = this.list().find((c) => c.providerId === CLAUDE_CODE_PROVIDER_ID) ?? this.create({ providerId: CLAUDE_CODE_PROVIDER_ID, label: CLAUDE_CODE_CONNECTION_LABEL, options: { timeoutSeconds: CLAUDE_CODE_TIMEOUT_SECONDS } });
+    const model = p.model ?? cfg.model ?? CLAUDE_CODE_MODELS[0].id;
+    if (model !== cfg.model) cfg = this.update({ id: cfg.id, rev: cfg.rev, model });
+    const test = await this.test(cfg.id);
+    return { config: this.get(cfg.id), test, models: CLAUDE_CODE_MODELS.map((m) => m.id) };
+  }
+
+  /**
    * Liste des modèles lue auprès du fournisseur (sans test enregistré, sans aucune donnée de l'espace) ; fusionnée dans
    * les modèles connus de la connexion. Une erreur rend le seul texte fixe (`kept`), épuré de la clé.
    */
@@ -594,7 +723,7 @@ export class ProviderService {
     if (!req) return [];
     let listed: ModelInfo[];
     try {
-      const res = await sendHttp(req, Math.min(o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS, TEST_TIMEOUT_SECONDS) * 1000);
+      const res = await this.#send(id, req, Math.min(o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS, TEST_TIMEOUT_SECONDS) * 1000);
       listed = parseModelsResponse(d.protocol, res.status, res.text);
     } catch (e) {
       if (isVaultLockedError(e)) throw e;
@@ -692,7 +821,10 @@ export class ProviderService {
     if (!d.protocol || !r.base_url || !r.model) throw new PosError('VALIDATION', 'Réglage incomplet : adresse et modèle sont nécessaires.');
     const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
     if (!endpoint.ok) throw new PosError('VALIDATION', 'Adresse du point d’accès refusée.', endpoint.problems.map((message) => ({ message })));
-    return { r, d, o, endpoint, protocol: d.protocol, baseUrl: r.base_url, model: r.model };
+    assertFixedAddress(r, d);
+    // Claude Code envoie toujours chez Anthropic, quelle que soit l'adresse affichée : masquage et aperçu en tiennent compte.
+    const sendsOutside = d.protocol === 'claude-code' || !endpoint.loopback;
+    return { r, d, o, endpoint, protocol: d.protocol, baseUrl: r.base_url, model: r.model, sendsOutside };
   }
 
   /**
@@ -707,12 +839,12 @@ export class ProviderService {
    * (étiquettes déterministes : les corps sont identiques) ; rien n'en est gardé.
    */
   async #maskFor(p: AssistantInput): Promise<MaskedForSend | null> {
-    const { endpoint } = this.openAssistant(p.configId);
-    return maskIfOutside(this.s, this.call as unknown as AnonymizeCall, { sendsOutside: !endpoint.loopback, projectId: p.projectId }, p.text.trim());
+    const { sendsOutside } = this.openAssistant(p.configId);
+    return maskIfOutside(this.s, this.call as unknown as AnonymizeCall, { sendsOutside, projectId: p.projectId }, p.text.trim());
   }
 
   #prepare(p: AssistantInput, moment: 'preview' | 'run', masked: MaskedForSend | null): Prepared {
-    const { r, d, o, endpoint, model } = this.openAssistant(p.configId);
+    const { r, d, o, endpoint, model, sendsOutside } = this.openAssistant(p.configId);
     const project = this.s.projects.get(p.projectId);
     this.s.projects.assertWritable(project);
     const def = this.s.projects.methodOf(project);
@@ -731,7 +863,7 @@ export class ProviderService {
     if (moment === 'run') checkConsent(consent, { assistant: p.assistant, task, source: p.recordingGuard ? 'transcription' : 'text' });
     const { gaps } = checkPreviewConsent(consent, { assistant: p.assistant, task });
     // « store: false » (IA-ANON, étape 2 ; effet non vérifié, voir `retention.ts`) : seulement en ligne, pour le seul service OpenAI.
-    const settings = { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null, noRetention: retentionPlan({ providerId: d.id, protocol: d.protocol!, sendsOutside: !endpoint.loopback }).noRetention };
+    const settings = { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null, noRetention: retentionPlan({ providerId: d.id, protocol: d.protocol!, sendsOutside }).noRetention };
     let secret: string | null = null;
     if (d.auth !== 'none') secret = this.#secretFor(r, d);
     if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
@@ -749,11 +881,11 @@ export class ProviderService {
     const bodies = specs.map((x) => x.body ?? '');
     const fingerprint = checksumOf({ config: [r.id, Number(r.rev)], url: spec.url, bodies, projectId: project.id, target: type.key, source: p.sourceItemId ?? null });
     const preview: AssistantPreview = {
-      config: { id: r.id, label: r.label, providerLabel: d.label, model, destination: destinationLabel(endpoint), sendsOutside: !endpoint.loopback },
+      config: { id: r.id, label: r.label, providerLabel: d.label, model, destination: destinationLabel(endpoint), sendsOutside },
       assistant,
       target: { key: type.key, label: type.label },
       // Mentions d'IA-ANON (étiquettes posées, paramètre transmis sur la conservation) : seulement pour une connexion hors du poste.
-      dataSent: [...assistant.dataSent, ...(masked ? masked.notices : []), ...[retentionNotice(body, !endpoint.loopback)].filter((n): n is string => n !== null)],
+      dataSent: [...assistant.dataSent, ...(masked ? masked.notices : []), ...[retentionNotice(body, sendsOutside)].filter((n): n is string => n !== null)],
       request: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body },
       requests: specs.map((x) => ({ method: x.method, url: x.url, headers: redactHeaders(x.headers), body: x.body ?? '' })),
       size: bodies.reduce((n, b) => n + b.length, 0),
@@ -840,7 +972,7 @@ export class ProviderService {
         sentParts++;
         sentChars += (request.body ?? '').length;
         sentBodies.push(request.body ?? '');
-        const res = await sendHttp(request, prepared.timeoutMs);
+        const res = await this.#send(preview.config.id, request, prepared.timeoutMs);
         const answer = parseChatResponse(descriptor.protocol!, res.status, res.text, preview.config.model);
         responses.push(answer.text);
         usage = addUsage(usage, answer.usage);
@@ -1242,7 +1374,7 @@ export class ProviderService {
   runLedger(): RunLedger {
     return {
       connection: (configId) => {
-        const { r, d, o, endpoint, baseUrl, model } = this.openAssistant(configId);
+        const { r, d, o, endpoint, baseUrl, model, sendsOutside } = this.openAssistant(configId);
         return {
           configId: r.id,
           rev: Number(r.rev),
@@ -1251,7 +1383,7 @@ export class ProviderService {
           model,
           baseUrl,
           destination: destinationLabel(endpoint),
-          sendsOutside: !endpoint.loopback,
+          sendsOutside,
           timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000,
           maxTokens: o.maxTokens ?? DEFAULT_MAX_TOKENS,
           costs: costsOf(o),
@@ -1259,14 +1391,14 @@ export class ProviderService {
         };
       },
       chatRequest: (conn, request) => {
-        const { r, d, o, endpoint, protocol, baseUrl, model } = this.openAssistant(conn.configId);
+        const { r, d, o, endpoint, protocol, baseUrl, model, sendsOutside } = this.openAssistant(conn.configId);
         if (baseUrl !== conn.baseUrl || model !== conn.model) throw new PosError('VALIDATION', 'La connexion a été modifiée depuis sa lecture : rien n’a été envoyé.');
         let secret: string | null = null;
         if (d.auth !== 'none') secret = this.#secretFor(r, d);
         if (d.auth === 'api-key' && !secret) throw new PosError('VALIDATION', 'Aucune clé enregistrée dans le coffre du poste pour cette connexion.');
         let spec: HttpRequestSpec;
         try {
-          spec = buildChatRequest(protocol, { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null, noRetention: retentionPlan({ providerId: d.id, protocol, sendsOutside: !endpoint.loopback }).noRetention }, secret, request);
+          spec = buildChatRequest(protocol, { baseUrl: endpoint.url!, model, apiVersion: o.apiVersion ?? null, noRetention: retentionPlan({ providerId: d.id, protocol, sendsOutside }).noRetention }, secret, request);
         } catch (e) {
           throw new PosError('VALIDATION', errorMessages(e).join(' '));
         }
@@ -1280,7 +1412,7 @@ export class ProviderService {
         if (!origin || origin !== originOf(stored.base_url)) throw new AssistantError('bad_request', 'L’adresse de la requête n’est pas celle de la connexion : rien n’a été envoyé.');
         const protocol = this.descriptor(stored).protocol;
         if (!protocol) throw new AssistantError('bad_request', 'Cette connexion n’a pas d’adaptateur d’assistant : rien n’a été envoyé.');
-        const res = await sendHttp(spec, conn.timeoutMs);
+        const res = await this.#send(conn.configId, spec, conn.timeoutMs);
         const answer = parseChatResponse(protocol, res.status, res.text, conn.model);
         return { text: answer.text, model: answer.model, usage: answer.usage };
       },

@@ -20,11 +20,15 @@ afterAll(async () => {
   env?.cleanup();
 });
 
-const tested = PROVIDER_CATALOG.filter((p) => p.status === 'simulated' && p.capability === 'assistant');
+// D-430 : le compte ChatGPT et Claude Code du poste ont leurs propres essais (service de connexion simulé, programme
+// d'essai), cités par leur champ `evidence`.
+const OWN_EVIDENCE = new Set(['tests/integration/d430-compte-chatgpt.test.ts', 'tests/integration/d430-claude-code.test.ts']);
+const tested = PROVIDER_CATALOG.filter((p) => p.status === 'simulated' && p.capability === 'assistant' && !OWN_EVIDENCE.has(p.evidence ?? ''));
 
 describe('chaque fournisseur « testé sur serveur simulé » passe le test de connexion et produit des propositions', () => {
   it('tous les fournisseurs d’assistant du catalogue sont couverts', () => {
-    expect(tested.map((p) => p.id).sort()).toEqual(PROVIDER_CATALOG.filter((p) => p.capability === 'assistant').map((p) => p.id).sort());
+    expect(tested.map((p) => p.id).sort()).toEqual(PROVIDER_CATALOG.filter((p) => p.capability === 'assistant' && !OWN_EVIDENCE.has(p.evidence ?? '')).map((p) => p.id).sort());
+    expect(PROVIDER_CATALOG.filter((p) => OWN_EVIDENCE.has(p.evidence ?? '')).map((p) => p.id).sort()).toEqual(['chatgpt-account', 'claude-code']);
   });
 
   for (const d of tested) {

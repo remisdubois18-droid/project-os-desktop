@@ -6,7 +6,7 @@
  * 2) espace tout neuf : un seul bouton, « Créer mon premier projet » ; ni « Nouveau projet », ni « Personnaliser », ni
  *    proposition de copie ;
  * 3) réouverture (clé non gardée sur le poste) : le mot de passe seul, titré du nom de l'espace ; le reste replié ;
- * 4) Assistant IA non branché : une phrase et « Brancher Claude… », qui ouvre le champ de la clé.
+ * 4) Assistant IA non branché : le choix de la façon de brancher, sans champ ; l'explication de la clé repliée.
  */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
@@ -45,10 +45,13 @@ test('ouverture : un seul chemin par écran, le reste replié', async () => {
     // 4) Assistant IA non branché.
     await partie(page, 'Ma journée');
     await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Assistant IA', exact: true }).click();
+    // Rien de branché : le choix de la façon de brancher (D-430), sans champ ; la clé n'apparaît qu'une fois la façon choisie.
+    await expect(page.getByLabel('Clé API Anthropic')).toHaveCount(0);
+    await page.locator('[data-assistant-ways]').getByLabel(/Une clé API Claude/).check();
     const setup = page.locator('[data-claude-setup]');
-    await expect(setup.getByLabel('Clé API Anthropic')).toHaveCount(0);
-    await setup.getByRole('button', { name: 'Brancher Claude…' }).click();
     await expect(setup.getByLabel('Clé API Anthropic')).toBeVisible();
+    // L'explication abonnement / clé API est repliée derrière « Pourquoi ? ».
+    await expect(setup.locator('[data-subscription-note] .more-help-body')).toBeHidden();
     await app.close();
 
     // 3) Réouverture : la clé n'est pas gardée sur ce poste, le mot de passe seul.

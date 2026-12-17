@@ -9,6 +9,8 @@
  * Étape 4d (D-271, réponse 14) : section « Dépassements » sous les alertes, repliée, historique lu à la demande (`BudgetOverrunSection.tsx`).
  * Sous-étape 4c-3 (D-274) : sous une ligne qui a des pièces d'achat liées, l'explication du module des achats et l'écart avec les montants saisis.
  */
+import { OtherActions } from '../../components/OtherActions';
+import { HowComputed } from '../../components/MoreHelp';
 import { Fragment } from 'react';
 import type { BudgetAmounts, BudgetGroup, BudgetSummary } from '../../../core/contracts/api/finance';
 import type { ChangeNotice } from '../../../core/contracts/entities';
@@ -151,6 +153,25 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   // Colonnes du tableau « Lignes » (la rangée des pièces s'étend sous la ligne, après la référence).
   const lineColumnCount = 4 + (showYear ? 1 : 0) + (o?.natureConfigured ? 1 : 0) + lineAmounts.length + lineCols.length + (o ? 1 : 0) + 1;
 
+  // Audit de simplicité (S3, règle « rien de vide ») : sans aucune ligne, ni totaux à 0 €, ni prévision, ni formule ; une phrase
+  // et le bouton de création.
+  if (s.lines.length === 0)
+    return (
+      <div className="finance">
+        <div className="finance-toolbar">
+          {writable &&
+            s.types.map((t) => (
+              <Button key={t.typeKey} variant="primary" onClick={() => ctx.createItem(t.typeKey)}>
+                Nouvel élément : {t.label}
+              </Button>
+            ))}
+        </div>
+        <div data-finance="lignes">
+          <EmptyState title="Aucune ligne budgétaire">Les totaux et la prévision paraissent dès la première ligne.</EmptyState>
+        </div>
+      </div>
+    );
+
   return (
     <div className="finance">
       <div className="finance-toolbar">
@@ -171,7 +192,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
             <p className="finance-kpi-value">
               <Amount value={k.value} currency={s.currency} />
             </p>
-            <p className="small muted finance-how">{explanation(k.key)?.text}</p>
+            <HowComputed>{explanation(k.key)?.text}</HowComputed>
           </section>
         ))}
         {untracked.map((m) => (
@@ -328,15 +349,16 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
       </div>
 
       {others.length > 0 && (
-        <section className="finance-block" aria-labelledby="finance-explain-title" data-finance="explications">
-          <h2 id="finance-explain-title">Comment ces résultats sont calculés</h2>
-          <ul className="finance-explain">
-            {others.map((e) => (
-              <li key={e.key}>
-                <strong>{e.label} :</strong> {e.text}
-              </li>
-            ))}
-          </ul>
+        <section className="finance-block" aria-label="Comment ces résultats sont calculés" data-finance="explications">
+          <OtherActions label="Comment ces résultats sont calculés">
+            <ul className="finance-explain">
+              {others.map((e) => (
+                <li key={e.key}>
+                  <strong>{e.label} :</strong> {e.text}
+                </li>
+              ))}
+            </ul>
+          </OtherActions>
         </section>
       )}
     </div>
