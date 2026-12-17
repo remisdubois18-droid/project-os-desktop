@@ -12,6 +12,7 @@ import { writeDocx } from '../fixtures/documents/docx-builder';
 import { buildExtension, neutralDocx, neutralMethod } from '../fixtures/extensions/builder';
 import { launch, sandbox, shot, choisirFichier, autoriserExtensionsNonSignees } from './app';
 import { rubrique } from './helpers/espaces';
+import { autresGestes } from './helpers/autres-gestes';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -191,6 +192,7 @@ test('créer une extension depuis l’espace puis l’inspecter : contributions 
   }, docx);
 
   await nav(page, 'Extensions');
+  await autresGestes(page);
   await page.getByRole('button', { name: 'Créer une extension…' }).click();
   const dialog = page.getByRole('dialog');
   // EC-33 : retirer les métadonnées ne rend pas un modèle anonyme.

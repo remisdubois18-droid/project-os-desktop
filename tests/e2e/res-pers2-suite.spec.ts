@@ -14,6 +14,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { holidayDates } from '../../src/core/domain/public-holidays';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { vuePortefeuille } from './helpers/vues-portefeuille';
 
 /**
  * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
@@ -88,7 +89,7 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
   };
   const openShared = async () => {
     await rubrique(nav, 'Portefeuille');
-    await page.getByRole('tab', { name: 'Charge partagée' }).click();
+    await vuePortefeuille(page, 'Charge partagée');
     await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('3 j');
   };
   const proposals = page.locator('[data-people="propositions"]');

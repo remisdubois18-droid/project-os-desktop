@@ -25,9 +25,18 @@ export function progressChartModel(rows: readonly PortfolioProjectRow[]): ChartM
   };
 }
 
-export function ProgressChart({ rows }: { rows: readonly PortfolioProjectRow[] }) {
+/** Vrai quand au moins un projet a commencé (part terminée au-dessus de 0 %) : sinon le graphique n'aurait aucune barre. */
+export function anyProgress(rows: readonly PortfolioProjectRow[]): boolean {
+  return rows.some((r) => r.progress.applicable && r.progress.value.ratio !== null && r.progress.value.ratio > 0);
+}
+
+/**
+ * Audit de simplicité (S4, D-447) : pas de graphique quand aucun projet du portefeuille n'a commencé (`all`, toutes les lignes) ;
+ * le tableau dit déjà « — » ou 0 %. Une fois montré, il suit la recherche et les filtres (`rows`).
+ */
+export function ProgressChart({ rows, all = rows }: { rows: readonly PortfolioProjectRow[]; all?: readonly PortfolioProjectRow[] }) {
   const open = useOpenProject();
-  if (rows.length === 0) return null;
+  if (rows.length === 0 || !anyProgress(all)) return null;
   const model = progressChartModel(rows);
   return (
     <section aria-labelledby="portfolio-avancement-title">

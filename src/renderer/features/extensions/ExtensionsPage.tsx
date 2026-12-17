@@ -17,6 +17,8 @@ import { KIND_LABELS, METHOD_STATUS_LABELS, STATE_LABELS, STATE_TONES, capabilit
 import { useCodePlatformGate } from './code-platform';
 import './extensions.css';
 import { plural } from '../../components/text';
+import { MoreHelp } from '../../components/MoreHelp';
+import { OtherActions } from '../../components/OtherActions';
 
 const refreshOn = (n: { entityKind: string }[]) => n.some((x) => ['extension', 'method', 'document_template'].includes(x.entityKind));
 
@@ -246,13 +248,15 @@ export function ExtensionsPage() {
       <header className="page-header">
         <div>
           <h1>Extensions</h1>
-          <p className="muted">
-            Des méthodes et des modèles de documents prêts à l’emploi, installés depuis un fichier. Une extension à code ne s’exécute que dans un
-            environnement isolé et vérifié, avec les seules permissions accordées ; le logiciel fonctionne entièrement sans extension.
-          </p>
+          <p className="muted">Des méthodes et des modèles de documents prêts à l’emploi, installés depuis un fichier.</p>
+          <MoreHelp>
+            <p>
+              Une extension à code ne s’exécute que dans un environnement isolé et vérifié, avec les seules permissions accordées ; le logiciel
+              fonctionne entièrement sans extension.
+            </p>
+          </MoreHelp>
         </div>
         <div className="extension-actions">
-          <Button onClick={() => setDialog('create')}>Créer une extension…</Button>
           <Button variant="primary" onClick={() => setDialog('install')}>
             Installer une extension…
           </Button>
@@ -318,6 +322,10 @@ export function ExtensionsPage() {
       <ErrorBanner error={detail.error} />
       {detail.data && <Detail ext={detail.data} onChanged={() => { list.reload(); detail.reload(); }} />}
       <PolicyPanel />
+      {/* Audit de simplicité (S4) : créer une extension est un geste de développeur, replié sous « Autres gestes ». */}
+      <OtherActions>
+        <Button onClick={() => setDialog('create')}>Créer une extension…</Button>
+      </OtherActions>
       {dialog === 'install' && (
         <InstallDialog
           onClose={() => setDialog(null)}
