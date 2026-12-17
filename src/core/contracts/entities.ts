@@ -193,7 +193,7 @@ export interface ProjectSummary extends Project {
   /** Nombre d'objets non supprimés, par catégorie d'état (objets sans workflow : `none`). */
   counts: { total: number; todo: number; active: number; done: number; cancelled: number; none: number };
   /**
-   * Ajout D-398 (FUN-N23) : mêmes nombres, limités aux types qui comptent dans l'avancement (`countsInProgress`, règle unique du tableau
+   * Ajout D-422 (FUN-N23) : mêmes nombres, limités aux types qui comptent dans l'avancement (`countsInProgress`, règle unique du tableau
    * de bord et du portefeuille). `open` : à faire ou en cours. Absent d'un ancien service : l'écran retombe sur `counts`.
    */
   work?: { open: number; done: number; cancelled: number };

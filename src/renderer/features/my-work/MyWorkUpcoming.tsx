@@ -1,5 +1,5 @@
 /**
- * « À venir (30 jours) » et « Tous mes éléments ouverts » de « Mon travail » (constat UX-N11 de l'audit du 16/12/2026, D-398).
+ * « À venir (30 jours) » et « Tous mes éléments ouverts » de « Mon travail » (constat UX-N11 de l'audit du 16/12/2026, D-422).
  *
  * Sous « À faire cette semaine », une partie repliée par défaut liste les éléments ouverts dont l'échéance tombe après la semaine de
  * l'écran et au plus tard dans 30 jours ; un bouton ouvre la liste complète de tous les éléments ouverts à échéance (en retard, à

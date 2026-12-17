@@ -63,7 +63,7 @@ export function minutesSourceSnapshot(input: MinutesInput): unknown {
       key,
       items: sortedBy(items, (i) => i.id).map(itemSource),
     })),
-    // D-398 : décisions enregistrées prises en séance, écrites seulement s'il y en a (aucune empreinte existante ne change) ; une
+    // D-422 : décisions enregistrées prises en séance, écrites seulement s'il y en a (aucune empreinte existante ne change) ; une
     // décision prise en séance après le brouillon le rend périmé.
     ...(input.decidedHere?.length ? { decidedHere: sortedBy(input.decidedHere, (i) => i.id).map(itemSource) } : {}),
     // Mandat D-288, suites-cr : écrits seulement s'ils existent (les empreintes des autres brouillons ne changent pas).

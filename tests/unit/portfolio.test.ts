@@ -81,7 +81,7 @@ describe('indicateurs par projet', () => {
       item(p, 'ligne_budgetaire', 'demande', { montant_prevu: 1000, montant_engage: 1500 }),
     ];
     const row = computeProjectRow(input(p, simpleMethod, items), TODAY);
-    // Avancement : 1 terminée / 3 actions non annulées ; décisions hors de l'avancement (D-398, FUN-N23) ; risques et budget exclus.
+    // Avancement : 1 terminée / 3 actions non annulées ; décisions hors de l'avancement (D-422, FUN-N23) ; risques et budget exclus.
     expect(row.progress).toMatchObject({ applicable: true, value: { done: 1, counted: 3 } });
     expect(row.overdue).toMatchObject({ applicable: true, value: [{ date: '2026-09-01' }] });
     expect(row.blocked.applicable && row.blocked.value).toHaveLength(1);

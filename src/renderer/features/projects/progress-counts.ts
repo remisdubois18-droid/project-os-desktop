@@ -1,5 +1,5 @@
 /**
- * Nombres de la carte d'un projet (liste des projets, favoris et récents ; constat FUN-N23 de l'audit du 16/12/2026, D-398) : à faire ou
+ * Nombres de la carte d'un projet (liste des projets, favoris et récents ; constat FUN-N23 de l'audit du 16/12/2026, D-422) : à faire ou
  * en cours, et terminés, parmi les types qui comptent dans l'avancement (`ProjectSummary.work`, règle unique du tableau de bord et du
  * portefeuille) ; un ancien service sans `work` : tous les éléments (`counts`), comme avant.
  */

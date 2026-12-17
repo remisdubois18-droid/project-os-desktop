@@ -134,7 +134,7 @@ export function countsInProgress(def: MethodDefinition, type: ObjectTypeDef): bo
 }
 
 /**
- * Traits « travail » (constat FUN-N23 de l'audit du 16/12/2026, D-398) : actions, livrables, jalons et documents gérés. Quand la méthode
+ * Traits « travail » (constat FUN-N23 de l'audit du 16/12/2026, D-422) : actions, livrables, jalons et documents gérés. Quand la méthode
  * déclare au moins un type qui porte l'un d'eux, l'avancement ne compte que ces types : parties prenantes, marchés et pièces d'achat,
  * cas et exécutions de test, hypothèses, problèmes, décisions, réunions… n'y entrent plus. Une méthode qui n'en déclare aucun (méthode
  * faite au Studio sans traits) garde l'ancienne règle : tous les types à statuts, hors risque, coût et réserve. Aucun marqueur de méthode
@@ -153,7 +153,7 @@ export function progressTypeFilter(def: MethodDefinition): (type: ObjectTypeDef)
 }
 
 /**
- * Total de l'avancement (FUN-N23, D-398) : somme des types comptés, terminés parmi les non annulés — le même total que la synthèse du
+ * Total de l'avancement (FUN-N23, D-422) : somme des types comptés, terminés parmi les non annulés — le même total que la synthèse du
  * portefeuille (`done` / `counted`) et que la liste des projets.
  */
 export function progressTotal(progress: readonly TypeProgress[]): { done: number; counted: number; ratio: number | null } {
@@ -163,7 +163,7 @@ export function progressTotal(progress: readonly TypeProgress[]): { done: number
 }
 
 /**
- * Phrase d'explication de l'avancement (FUN-N23, D-398), au survol des trois écrans qui le montrent (tableau de bord, portefeuille,
+ * Phrase d'explication de l'avancement (FUN-N23, D-422), au survol des trois écrans qui le montrent (tableau de bord, portefeuille,
  * liste des projets) : « Avancement : éléments terminés (actions, documents et jalons), parmi ceux qui ne sont pas annulés. Les autres
  * éléments (parties prenantes, marchés…) n'y entrent pas. » (tournure neutre : « éléments » porte l'accord, quel que soit le genre des types).
  */

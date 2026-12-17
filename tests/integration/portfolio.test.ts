@@ -71,7 +71,7 @@ describe('indicateurs du portefeuille', () => {
     expect(r.risks.applicable && r.risks.value.open).toBe(1);
     expect(r.risks.applicable && r.risks.value.highest).not.toBeNull();
     expect(r.budget).toMatchObject({ applicable: true, value: { planned: 1000, committed: 1200, overrun: true } });
-    // D-398 (FUN-N23) : la décision n'entre plus dans l'avancement (seuls les types de travail).
+    // D-422 (FUN-N23) : la décision n'entre plus dans l'avancement (seuls les types de travail).
     expect(r.progress).toMatchObject({ applicable: true, value: { done: 0, counted: 1 } });
 
     const done = await app.call('items.transition', { id: a.id, rev: a.rev, to: 'terminee' });

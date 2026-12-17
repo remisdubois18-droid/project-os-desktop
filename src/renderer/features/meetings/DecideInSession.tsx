@@ -1,5 +1,5 @@
 /**
- * « Enregistrer la décision prise en séance » (constat FUN-N20 de l'audit du 16/12/2026, D-398). Depuis un point de l'ordre du jour
+ * « Enregistrer la décision prise en séance » (constat FUN-N20 de l'audit du 16/12/2026, D-422). Depuis un point de l'ordre du jour
  * qui traite une décision déjà inscrite (élément de trait `decision` encore ouvert), la personne enregistre que la décision a été prise
  * pendant la réunion : date de la décision (préremplie avec le jour de la réunion, rôle « date » du type quand la méthode en a un),
  * passage à l'état « terminé » du workflow par la transition ordinaire de la méthode (`items.transition` : mêmes conditions, même

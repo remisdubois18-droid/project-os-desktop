@@ -88,7 +88,7 @@ const byDateThenRef = (a: PortfolioItemRef, b: PortfolioItemRef): number => {
 interface TypeSlot {
   type: ObjectTypeDef;
   states: ReadonlyMap<string, WorkflowStateDef>;
-  /** Type « travail » pour l'avancement (`progressTypeFilter`, D-398) : actions, livrables, jalons et documents quand la méthode en déclare ; sinon workflow déclaré, hors risques et lignes budgétaires. */
+  /** Type « travail » pour l'avancement (`progressTypeFilter`, D-422) : actions, livrables, jalons et documents quand la méthode en déclare ; sinon workflow déclaré, hors risques et lignes budgétaires. */
   work: boolean;
 }
 

@@ -74,7 +74,7 @@ export function MarksReason({ reason }: { reason: string | null }) {
 /** Entrée d'un bloc : même forme que la carte du projet, avec son statut et les nombres que la liste montre déjà. */
 function MarkEntry({ project, late, readsEach, onOpen, homonym }: { project: ProjectSummary; late: number; readsEach: boolean | null; onOpen: () => void; homonym: boolean }) {
   const copy = isCopy(project);
-  // D-398 (FUN-N23) : même compte que l'avancement (types de travail).
+  // D-422 (FUN-N23) : même compte que l'avancement (types de travail).
   const { open, done } = cardWorkCounts(project);
   return (
     <button type="button" className="mark-card" onClick={onOpen}>
