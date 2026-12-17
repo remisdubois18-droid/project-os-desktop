@@ -283,7 +283,7 @@ describe('(2) pathToOpen contrôle l’empreinte d’un grand document', () => {
     const sha = writeLarge(source, GRAND, 5);
     const doc = await importFile(source);
     const v1 = doc.versions[0]!;
-    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: v1.id })).toEqual({ path: v1.absolutePath, readOnly: true });
+    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id, versionId: v1.id })).toMatchObject({ path: v1.absolutePath, readOnly: true, protectedView: false });
 
     // Un octet changé à la fin, même taille : seule l'empreinte le voit.
     chmodSync(v1.absolutePath, 0o644);
@@ -312,7 +312,7 @@ describe('(2) pathToOpen contrôle l’empreinte d’un grand document', () => {
       closeSync(fd2);
     }
     const pic = await picPendant(async () => {
-      expect(await app.call('documents.pathToOpen', { documentId: doc.item.id })).toEqual({ path: working, readOnly: false });
+      expect(await app.call('documents.pathToOpen', { documentId: doc.item.id })).toMatchObject({ path: working, readOnly: false, protectedView: false });
     });
     expect(fileSha(working)).toBe(sha);
     expect(pic.tas).toBeLessThan(SEUIL_TAS);
@@ -336,7 +336,7 @@ describe('(3) sauvegarde et restauration d’un grand document', () => {
     expect(fileSha(restored.versions[0]!.absolutePath)).toBe(sha);
     expect(fileSha(restored.workingPath!)).toBe(sha);
     expect(restored.workingCopy).toBe('unchanged');
-    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id })).toEqual({ path: restored.workingPath, readOnly: false });
+    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id })).toMatchObject({ path: restored.workingPath, readOnly: false, protectedView: false });
   }, 240_000);
 });
 

@@ -291,7 +291,7 @@ describe.each(PLATFORMS)('revue — %s', (_label, flag) => {
     unlinkSync(doc.workingPath!);
     symlinkSync(target, doc.workingPath!);
     const opened = await app.call('documents.pathToOpen', { documentId: doc.item.id });
-    expect(opened).toEqual({ path: doc.workingPath, readOnly: false });
+    expect(opened).toMatchObject({ path: doc.workingPath, readOnly: false, protectedView: false });
     expect(lstatSync(doc.workingPath!).isFile()).toBe(true);
     expect(sha256(readFileSync(doc.workingPath!))).toBe(doc.versions[0]!.sha256);
     expect(fileState(target)).toEqual([targetSha, 0o444]);

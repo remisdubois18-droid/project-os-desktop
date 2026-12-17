@@ -25,6 +25,11 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - La question « Où garder une copie de cet espace ? » ne s'affiche plus qu'une fois, à la création ; un rappel discret
   prend le relais après 7 jours. Le Kanban et le planning occupent toute la largeur de l'écran, et un clic sur une carte
   du Kanban la sélectionne pour la déplacer au clavier (Alt + flèches).
+- Documents reçus de l'extérieur mieux protégés : un document téléchargé garde sous Windows sa marque « venu d'Internet »
+  (Word, Excel et PowerPoint l'ouvrent en mode protégé) ; un avis prévient avant d'ouvrir un document à macros ou qui va
+  chercher un élément sur un autre ordinateur ; un fichier qui n'est pas un document connu (script, aide compilée,
+  connexion à distance…) n'est jamais ouvert d'un clic, il est montré dans son dossier ; sans LibreOffice, l'aperçu d'un
+  document qui irait chercher un élément au dehors est refusé au lieu d'être confié à Office.
 - Nouvelle apparence, plus claire et plus moderne : barres claires, police Inter, cartes et boutons plus légers, Kanban
   plus lisible (responsable et échéance en pastilles, boutons « Étiquettes » et « Archiver » visibles au survol), thème
   sombre revu.

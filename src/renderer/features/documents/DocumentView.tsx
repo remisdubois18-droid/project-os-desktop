@@ -3,6 +3,9 @@ import { useMemo, useState, type FormEvent } from 'react';
 import type { Divergence, DocumentDetail, DocumentVersion, NativeBlock, NativeDocument, NativeEditBlock } from '../../../core/contracts/api/documents';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
+import { askConfirm } from '../../components/confirm-dialog';
+import { canOpenDirectly } from '../../../core/documents/program-files';
+import { activeContentWarning, NOT_OPENABLE_SHOWN } from './open-warning';
 import { plural } from '../../components/text';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
@@ -399,7 +402,15 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
 
   const open = async (versionId?: string) => {
     const target = await run(() => call('documents.pathToOpen', { documentId, ...(versionId ? { versionId } : {}) }));
-    if (target) await run(() => call('shell.openPath', { path: target.path }), target.readOnly ? 'Version ouverte en consultation (lecture seule)' : 'Document ouvert dans l’éditeur du poste');
+    if (!target) return;
+    // SEC-N18 (D-377) : un type hors de la liste autorisée n'est jamais confié au système ; il est montré dans son dossier.
+    if (!canOpenDirectly(target.path)) {
+      await run(() => call('shell.showItemInFolder', { path: target.path }), NOT_OPENABLE_SHOWN);
+      return;
+    }
+    // SEC-N17 (D-377) : macros, liaisons ou ressources chargées à l'ouverture : avis avant de confier le fichier au système.
+    if (target.activeContent.length > 0 && !(await askConfirm(activeContentWarning(target.activeContent, target.protectedView)))) return;
+    await run(() => call('shell.openPath', { path: target.path }), target.readOnly ? 'Version ouverte en consultation (lecture seule)' : 'Document ouvert dans l’éditeur du poste');
   };
 
 
@@ -428,7 +439,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
         <div className="documents-actions">
           {d.currentVersion !== null && (
             <Button variant="primary" disabled={busy} onClick={() => void open()} title={writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined}>
-              {writable ? 'Ouvrir pour modifier' : 'Consulter'}
+              {!canOpenDirectly(latest?.fileName ?? '') ? 'Afficher dans le dossier' : writable ? 'Ouvrir pour modifier' : 'Consulter'}
             </Button>
           )}
           {latest?.intact && (

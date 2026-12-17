@@ -16,6 +16,8 @@
  * (`service-native.ts`) → reprise et divergences (`service-reuse.ts`) → ce fichier (génération, import, schémas,
  * archivage, rejeu des versions déclarées). Aides sans état : `service-support.ts` et `copy-io.ts`.
  */
+import { noteImportedOrigin } from './origin-mark';
+import { INTERNET_ZONE, readZoneId } from '../../util/zone-mark';
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import type { Binding, DocumentDetail, DocumentVersion, GenerationReport, TemplateSlot } from '../../../core/contracts/api/documents';
@@ -281,8 +283,11 @@ export class DocumentService extends DocumentReuse {
     conversionNote?: string | undefined;
     /** D-288 (Doc-F, ajout) : fichier d'origine d'un ancien format converti, gardé tel quel avec la version 1. */
     original?: string | undefined;
+    /** SEC-N17 (D-377) : zone de Windows relevée sur le fichier choisi par le gestionnaire (`undefined` : relevée ici). */
+    sourceZone?: number | null | undefined;
   }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
     refuseProgramFile(p.sourcePath);
+    const sourceZone = p.sourceZone !== undefined ? p.sourceZone : readZoneId(p.sourcePath);
     const imported = this.importedContent(p.sourcePath, converted, p.original);
     const { content, text } = imported;
     const note = [p.conversionNote, imported.note].filter(Boolean).join('\n') || null;
@@ -302,6 +307,7 @@ export class DocumentService extends DocumentReuse {
         const plan = this.planFileVersion(item, details, content, 'imported', text, note, 1);
         this.declareCreation(project.id, item, type.key, p.title, p.fields, p.origin, null, details, [plan]);
         this.writeVersion(plan, details, written, extname(p.sourcePath).toLowerCase() === '.one' ? { undo: undoWorking, discard } : undefined);
+        noteImportedOrigin(this.s.db, item.id, sourceZone, this.s.now());
         const anchor = imported.original ? this.keepOriginal(item.id, plan.id, imported.original, written) : null;
         this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', `Document importé : ${basename(p.sourcePath)} (version 1)`, { ref: item.ref, fileName: basename(p.sourcePath), ...(anchor ? { original: anchor } : {}) });
         return item.id;
@@ -348,8 +354,9 @@ export class DocumentService extends DocumentReuse {
     }
   }
 
-  importVersion(p: { documentId: string; sourcePath: string; note?: string | undefined; original?: string | undefined }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
+  importVersion(p: { documentId: string; sourcePath: string; note?: string | undefined; original?: string | undefined; sourceZone?: number | null | undefined }, converted?: ConvertedPieceText | PreparedPieceContent): DocumentDetail {
     refuseProgramFile(p.sourcePath);
+    const sourceZone = p.sourceZone !== undefined ? p.sourceZone : readZoneId(p.sourcePath); // SEC-N17 (D-377)
     const { content, text, note, original } = this.importedContent(p.sourcePath, converted, p.original);
     const written: string[] = [];
     const undoWorking: (() => void)[] = [];
@@ -376,6 +383,7 @@ export class DocumentService extends DocumentReuse {
         plans.push(this.planFileVersion(c.item, c.details, content, 'imported', text, [p.note, note].filter(Boolean).join('\n') || null, next));
         this.declareVersions(c.project.id, c.item.id, plans);
         for (const plan of plans) this.writeVersion(plan, c.details, written, plan.source === 'imported' && extname(p.sourcePath).toLowerCase() === '.one' ? { undo: undoWorking, discard } : undefined);
+        noteImportedOrigin(this.s.db, c.item.id, sourceZone, this.s.now());
         const anchor = original ? this.keepOriginal(c.item.id, plans[plans.length - 1]!.id, original, written) : null;
         if (releve) this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plans[0]!.number}`, { ref: c.item.ref, version: plans[0]!.number });
         this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${next} importée : ${basename(p.sourcePath)}`, { ref: c.item.ref, version: next, ...(anchor ? { original: anchor } : {}) });
@@ -746,6 +754,8 @@ export class DocumentService extends DocumentReuse {
         note: v.note ?? null,
         projectId: details.project_id,
       });
+      // SEC-N17 (D-377) : une version importée ou modifiée sur un autre poste vient de l'extérieur pour ce poste.
+      if (v.source !== 'generated') noteImportedOrigin(this.s.db, item.id, INTERNET_ZONE, this.s.now());
       if (v.source === 'generated') {
         if (tv && details.template_id !== tv.template_id) this.s.db.run('UPDATE document_details SET template_id = ? WHERE document_id = ?', tv.template_id, item.id);
         this.record(project.id, DOCUMENT_ENTITY, item.id, 'generated', `Version ${v.number} générée depuis un modèle${(() => { const t = parseCarryOver(v.report); return t ? carryOverEventSuffix(t) : ''; })()}`, { ref: item.ref, version: v.number });

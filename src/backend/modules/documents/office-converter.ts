@@ -19,9 +19,10 @@
  *   script (`-EncodedCommand`, aucune interprétation d'un nom de fichier).
  *
  * Limites écrites, non vérifiées sous Windows à cette révision (aucun poste Windows avec Office dans les sessions) :
- * comportement réel de chaque application, contenu lié d'un document Word ou PowerPoint (images liées) que l'application
- * peut aller chercher (ouverture hors du mode protégé d'Office : écart de sécurité par rapport à LibreOffice, à
- * arbitrer), PowerPoint de la personne repris s'il tournait déjà (rien n'y est fermé, réglages rendus), stratégie de l'organisation qui interdit l'automation (refus expliqué).
+ * comportement réel de chaque application ; ouverture hors du mode protégé d'Office (l'automation ne permet pas
+ * d'exporter depuis ce mode) : depuis D-377 (SEC-N07), un document dont l'inspection repère une ressource chargée hors du
+ * poste n'est jamais confié à Office (`converter.ts`), et Word ne met à jour ni liens ni champs ; un ancien format binaire
+ * (.doc, .xls, .ppt), que le produit n'inspecte pas, reste confié à Office avec ces réglages (limite écrite) ; PowerPoint de la personne repris s'il tournait déjà (rien n'y est fermé, réglages rendus), stratégie de l'organisation qui interdit l'automation (refus expliqué).
  */
 import { existsSync } from 'node:fs';
 import { win32 } from 'node:path';
@@ -98,7 +99,7 @@ if (-not $names.ContainsKey($family)) { exit 2 }
 $session = (Get-Process -Id $PID).SessionId
 function Get-AppIds { @(Get-Process -Name $names[$family] -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $session } | ForEach-Object { $_.Id }) }
 $before = @(Get-AppIds)
-$app = $null; $doc = $null; $mine = @(); $settings = $null; $failed = $false
+$app = $null; $doc = $null; $mine = @(); $settings = $null; $wordOptions = $null; $failed = $false
 try {
   if ($family -eq 'text') { $app = New-Object -ComObject Word.Application }
   elseif ($family -eq 'spreadsheet') { $app = New-Object -ComObject Excel.Application }
@@ -110,6 +111,9 @@ try {
   $settings = @($app.DisplayAlerts, $app.AutomationSecurity)
   if ($family -eq 'text') {
     $app.Visible = $false; $app.DisplayAlerts = 0; $app.AutomationSecurity = 3
+    # SEC-N07 (D-377) : liens et champs jamais mis à jour à l'ouverture ni à l'impression (réglages de Word rendus ensuite).
+    $wordOptions = @($app.Options.UpdateLinksAtOpen, $app.Options.UpdateFieldsAtPrint, $app.Options.UpdateLinksAtPrint)
+    $app.Options.UpdateLinksAtOpen = $false; $app.Options.UpdateFieldsAtPrint = $false; $app.Options.UpdateLinksAtPrint = $false
     # FileName, ConfirmConversions, ReadOnly, AddToRecentFiles, PasswordDocument (factice : un document protégé est refusé)
     $doc = $app.Documents.Open($in, $false, $true, $false, 'project-os-sans-mot-de-passe')
     # FileName, FileFormat, LockComments, Password, AddToRecentFiles (faux : rien dans les fichiers récents)
@@ -140,6 +144,7 @@ try {
 } finally {
   if ($doc -ne $null) { try { $doc.Close($false) } catch { try { $doc.Close() } catch {} } }
   if ($app -ne $null) {
+    if ($wordOptions -ne $null) { try { $app.Options.UpdateLinksAtOpen = $wordOptions[0]; $app.Options.UpdateFieldsAtPrint = $wordOptions[1]; $app.Options.UpdateLinksAtPrint = $wordOptions[2] } catch {} }
     # Fermée seulement si l'application a été lancée pour cette conversion (ou ne tournait pas avant) et n'a plus aucun
     # document ouvert ; sinon ses réglages sont rendus tels qu'ils étaient. Vrai aussi après un échec.
     $open = 1

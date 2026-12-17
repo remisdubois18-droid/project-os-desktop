@@ -279,7 +279,7 @@ describe.each(PLATFORMS)('copie de travail remplacée par un lien — %s', (_lab
     linkInPlace(doc.workingPath!);
     const targetMode = statSync(target).mode & 0o777;
     expect((await app.call('documents.get', { documentId: doc.item.id })).workingCopy).toBe('missing');
-    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id })).toEqual({ path: doc.workingPath, readOnly: false });
+    expect(await app.call('documents.pathToOpen', { documentId: doc.item.id })).toEqual({ path: doc.workingPath, readOnly: false, protectedView: false, activeContent: [] });
     const st = lstatSync(doc.workingPath!);
     expect(st.isSymbolicLink()).toBe(false);
     expect(st.isFile()).toBe(true);
