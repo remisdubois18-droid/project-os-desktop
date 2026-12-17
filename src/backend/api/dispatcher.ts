@@ -396,7 +396,7 @@ export class ApiDispatcher {
       data = await (handler as (p: unknown) => unknown)(params);
     } catch (e) {
       const error = toErrorData(e);
-      if (error.code === 'INTERNAL') {
+      if (error.code === 'INTERNAL' || error.code === 'STORAGE') {
         printInternal(method, error);
         logInternal(method, error);
       }
