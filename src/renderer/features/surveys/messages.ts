@@ -20,8 +20,7 @@ export const ANONYMITY_LIMITS: readonly string[] = [
   'Si tout le monde répond la même chose, chacun sait ce que chacun a répondu.',
   'Un commentaire peut révéler son auteur (un nom, un style, un fait connu).',
   'Tant que le sondage est ouvert, une sauvegarde complète de l’espace contient les bulletins, sans nom ni date, et les garde après la clôture ; une personne qui lit directement le fichier de la base, ou qui compare deux sauvegardes faites entre deux bulletins, peut retrouver une réponse.',
-  'En équipe : si ce poste est perdu avant la clôture, ses bulletins sont perdus ; restauré depuis une sauvegarde, il perd les bulletins déposés après elle.',
-  'En équipe : si deux postes ouvrent le même sondage en même temps, un seul devient le poste de l’urne ; les bulletins déposés sur l’autre ne sont pas comptés, et cet autre poste le dit.',
+  'Si ce poste est perdu avant la clôture, ses bulletins sont perdus ; restauré depuis une sauvegarde, il perd les bulletins déposés après elle.',
 ];
 
 export const ANONYMITY_TITLE = 'Sondage anonyme : ce qui est garanti, et ce qui ne l’est pas';

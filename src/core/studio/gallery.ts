@@ -58,7 +58,7 @@ export const GALLERY = {
   unreadable: 'Le contenu de cette méthode n’a pas pu être lu.',
   noSteps: 'Sans étapes.',
   /** Avertissement d'avant l'ajout d'une méthode de référence : la phrase de la fenêtre « Méthodes prêtes à l’emploi », mot pour mot. */
-  addNote: 'L’ajout est définitif (une version ajoutée peut ensuite être archivée) ; en équipe, il est partagé avec les autres postes.',
+  addNote: 'L’ajout est définitif (une version ajoutée peut ensuite être archivée).',
   /** Phrase d'ARB-R-08, écrite une fois par rubrique et une fois par page d'une version. */
   restoreNote: 'La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.',
   notInSpace: 'Pas encore dans l’espace',

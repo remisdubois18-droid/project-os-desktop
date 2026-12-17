@@ -122,7 +122,7 @@ test('remplir un champ avec l’assistant puis annuler, depuis la fiche de l’�
     // Relance 1 (I6) : le champ affiché porte la valeur retraduite, et la marque est à côté de lui, dans le formulaire.
     // EDITEUR (D-258) : la fiche ouverte montre l'éditeur riche, rechargé avec la valeur remplie ; la suite lit la zone de texte « avec ses marques ».
     await expect(page.getByTestId('rich-editor-input')).toHaveText(FILLED);
-    await page.getByRole('button', { name: 'Modifier le texte avec ses marques' }).click();
+    await page.getByRole('button', { name: 'Modifier avec les signes de mise en forme' }).click();
     const descriptionField = page.locator('textarea#item-f-description');
     await expect(descriptionField).toHaveValue(FILLED);
     const fieldMark = page.locator('[data-field-fill-mark="description"]');
