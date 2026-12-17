@@ -531,6 +531,14 @@ export const coreMigrations: Migration[] = [
       db.exec(`ALTER TABLE items ADD COLUMN percent_complete INTEGER; ALTER TABLE items ADD COLUMN actual_start TEXT; ALTER TABLE items ADD COLUMN actual_end TEXT;`);
     },
   },
+  {
+    id: 'core.0021_links_project',
+    description:
+      'Liens d’un projet lus par index (audit du 2026-12-16, DATA-N11) : index `links_project` sur `links (project_id, created_at, id)`, l’ordre de la liste ; aucune ligne réécrite ; à sens unique (D-139)',
+    up(db) {
+      db.exec(`CREATE INDEX links_project ON links (project_id, created_at, id);`);
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */
