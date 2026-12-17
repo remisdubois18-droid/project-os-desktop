@@ -149,15 +149,12 @@ test('Gantt : échelle selon la durée, aujourd’hui marqué, annonce d’un ge
   const fiche = page.getByRole('dialog');
   await expect(fiche.getByTestId('item-state-now')).toBeVisible();
   await stable(page);
-  const hauteurs = await fiche.evaluate((d) => {
-    const side = d.querySelector('.editor-side');
-    // Hauteur du contenu (premier enfant → dernier), la grille étirant les deux colonnes à la même hauteur.
-    const contenu = (el: Element | null | undefined) => {
-      const k = el ? Array.from(el.children).filter((c) => c.getBoundingClientRect().height > 0) : [];
-      return k.length ? Math.round(k[k.length - 1]!.getBoundingClientRect().bottom - k[0]!.getBoundingClientRect().top) : 0;
-    };
-    return { colonne: contenu(side) };
-  });
+  // Hauteur du contenu de la colonne de droite (premier enfant → dernier), la grille étirant les deux colonnes à la même hauteur.
+  const hauteurs = await page.evaluate<{ colonne: number }>(`(() => {
+    const side = document.querySelector('[role="dialog"] .editor-side');
+    const k = side ? Array.from(side.children).filter((c) => c.getBoundingClientRect().height > 0) : [];
+    return { colonne: k.length ? Math.round(k[k.length - 1].getBoundingClientRect().bottom - k[0].getBoundingClientRect().top) : 0 };
+  })()`);
   writeFileSync(join(SORTIE, 'fiche.json'), JSON.stringify(hauteurs, null, 2));
   // Colonne de droite d'une action neuve à 1366×768 : 2 264 px avant (aides dépliées), 1 742 px après.
   expect.soft(hauteurs.colonne, 'hauteur de la colonne de droite de la fiche').toBeLessThanOrEqual(1800);
