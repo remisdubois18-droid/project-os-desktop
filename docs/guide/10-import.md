@@ -110,6 +110,17 @@ colonnes ont changé d’ordre. Une colonne enregistrée absente du fichier ou u
 reste non importée : rien n’est deviné. Limites : une ligne du fichier correspond à un élément (pas de somme de
 plusieurs lignes) et le rapprochement avec les éléments existants se fait par titre.
 
+## Planning : tâches de même nom (D-379)
+
+Dans un planning (XML de Microsoft Project, `.mpx`, `.mpp`), deux tâches peuvent porter le même nom (« Essais »,
+« Recette » dans deux phases). Leur **identificateur unique** les distingue : les deux sont créées, avec l’avertissement
+« Même titre que la ligne N, avec un autre identifiant ». Au réimport du **même fichier** (même nom de fichier), chaque
+tâche est retrouvée par cet identifiant : rien n’est créé en double, et une tâche renommée est mise à jour. Un autre
+planning qui réutilise les mêmes numéros n’est jamais rapproché par eux (seulement par le titre) ; s’il porte le même
+nom de fichier, l’application le reconnaît quand la plupart des tâches retrouvées par identifiant ont un autre titre,
+le dit dans l’aperçu (« autre planning probable ») et ne rapproche alors que par le titre. En tête de l’aperçu,
+une ligne dit combien de lignes seront **ignorées**, avec **Voir les lignes ignorées**.
+
 ## Importer un planning Microsoft Project `.mpp` (lecteur facultatif)
 
 Chantier IMP-MPP (2026-11-18), **non encore intégré au produit assemblé** à cette révision. Le fichier `.mpp` est lu

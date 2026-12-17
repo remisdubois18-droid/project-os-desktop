@@ -4,7 +4,7 @@
  * l'ouverture. Le reste de l'espace s'utilise normalement ; chaque pièce se remplace depuis une sauvegarde ou par un fichier,
  * accepté seulement si son empreinte est celle enregistrée.
  */
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import type { FileToCheck } from '../../../core/contracts/api/backup';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -89,12 +89,62 @@ function ReplaceForm({ file, from, onDone, onCancel }: { file: FileToCheck; from
   );
 }
 
+/** Événement de la fenêtre émis après « Vérifier les fichiers » : le bandeau relit sa liste. */
+const FILES_CHECKED_EVENT = 'pos:files-checked';
+
+/**
+ * D-379 (DATA-N05) : les empreintes des fichiers conservés sont relues en arrière-plan après l'ouverture. Tant qu'il en reste,
+ * l'avancement est relu toutes les deux secondes ; la liste est relue quand elle a changé.
+ */
+function useFileCheckProgress(onListChanged: () => void): { pending: number; total: number } | null {
+  const [progress, setProgress] = useState<{ pending: number; total: number; generation: number } | null>(null);
+  useEffect(() => {
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let generation: number | null = null;
+    const poll = () => {
+      call('backup.filesCheckProgress')
+        .then((p) => {
+          if (stopped) return;
+          setProgress(p);
+          if (generation !== null && p.generation !== generation) onListChanged();
+          generation = p.generation;
+          if (p.pending > 0) timer = setTimeout(poll, 2000);
+        })
+        .catch(() => undefined);
+    };
+    poll();
+    const again = () => {
+      onListChanged();
+      if (timer) clearTimeout(timer);
+      poll();
+    };
+    window.addEventListener(FILES_CHECKED_EVENT, again);
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      window.removeEventListener(FILES_CHECKED_EVENT, again);
+    };
+  }, []);
+  return progress;
+}
+
 export function FilesToCheckPanel() {
   const query = useQuery(() => call('backup.filesToCheck'), []);
   const [files, setFiles] = useState<FileToCheck[] | null>(null);
   const [open, setOpen] = useState<{ path: string; from: 'backup' | 'file' } | null>(null);
+  const progress = useFileCheckProgress(() => {
+    setFiles(null);
+    query.reload();
+  });
   const list = files ?? query.data ?? [];
-  if (list.length === 0) return null;
+  if (list.length === 0) {
+    return progress && progress.pending > 0 ? (
+      <p className="muted small files-check-progress" role="status" data-testid="files-check-progress">
+        Vérification des fichiers conservés en arrière-plan : {progress.total - progress.pending} sur {progress.total}.
+      </p>
+    ) : null;
+  }
   return (
     <section className="banner banner-warning files-to-check" aria-labelledby="files-to-check-title" data-testid="files-to-check">
       <h2 id="files-to-check-title">Fichiers à vérifier</h2>
@@ -137,6 +187,50 @@ export function FilesToCheckPanel() {
           </li>
         ))}
       </ul>
+    </section>
+  );
+}
+
+/**
+ * « Vérifier les fichiers » (D-379, DATA-N05), page Sauvegarde : relit maintenant l'empreinte de tous les fichiers conservés de
+ * l'espace ouvert, sans la mémoire du poste. Un écart rejoint « Fichiers à vérifier ».
+ */
+export function VerifyFilesCard({ disabled }: { disabled: boolean }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [result, setResult] = useState<{ checked: number; problems: number } | null>(null);
+  const verify = () => {
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    call('backup.verifyFiles')
+      .then((r) => {
+        setResult(r);
+        window.dispatchEvent(new Event(FILES_CHECKED_EVENT));
+      })
+      .catch((err) => setError(toApiError(err)))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <section className="card backup-card" aria-labelledby="backup-verify-files">
+      <h2 id="backup-verify-files">Vérifier les fichiers de l’espace</h2>
+      <p className="muted">
+        Relit chaque document, modèle, enregistrement et pièce jointe conservés et compare son empreinte à celle enregistrée. À
+        l’ouverture, ce contrôle se fait en arrière-plan ; une sauvegarde le refait toujours en entier.
+      </p>
+      <Button disabled={disabled || busy} onClick={verify}>
+        {busy ? 'Vérification…' : 'Vérifier les fichiers'}
+      </Button>
+      <ErrorBanner error={error} />
+      {result && (
+        <p role="status" data-testid="verify-files-result">
+          {result.checked === 0
+            ? 'Aucun fichier conservé à vérifier.'
+            : `${result.checked} ${result.checked > 1 ? 'fichiers vérifiés' : 'fichier vérifié'} : ${
+                result.problems === 0 ? 'tous conformes.' : `${result.problems} à vérifier, voir « Fichiers à vérifier » en tête de l’espace.`
+              }`}
+        </p>
+      )}
     </section>
   );
 }
