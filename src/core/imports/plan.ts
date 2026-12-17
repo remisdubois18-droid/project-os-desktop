@@ -28,6 +28,9 @@ import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy
 import { assignProgress } from './progress';
 import { TOOL_PROFILES } from './profiles';
 
+/** Colonne de l'identifiant unique d'une tâche dans la table lue d'un planning (`mspdi.ts`, `mpx.ts`, `mpp.ts`). */
+export const PLANNING_UID_HEADER = 'Identificateur unique';
+
 /**
  * Nom court de l'outil d'un profil (« GLPI », « Redmine », « monday.com ») pour la provenance d'un élément importé (S35-a,
  * mandat D-288 x-c-connecteurs) : le libellé du profil sans sa précision entre parenthèses ; `undefined` sans profil connu.
@@ -200,7 +203,13 @@ export function buildPlan(input: PlanInput): Plan {
   // d'un autre outil (profil différent, quand les deux sont connus) ne rapproche rien.
   // Numéros connus de chaque élément (S28) : celui de sa provenance, puis ceux retenus par les lots précédents ; un numéro
   // d'un autre outil (profil différent, quand les deux sont connus) ne compte pas.
-  const sameTool = (source: string | null | undefined) => !(settings.externalSource && source && source !== settings.externalSource);
+  // D-379 (DATA-N09) : un planning (Microsoft Project, MPX, MPP) dont l'« Identificateur unique » n'est relié à rien est
+  // rapproché par cet identifiant, propre au fichier : sa provenance est le nom du fichier, jamais confondue avec un autre
+  // planning qui réutilise les mêmes numéros. Deux tâches de même nom restent deux tâches.
+  const uidColumn = table.headers.indexOf(PLANNING_UID_HEADER);
+  const planningUid = uidColumn >= 0 && table.headers.includes(OUTLINE_LEVEL_HEADER) && !mapping.includes('externalKey') ? uidColumn : -1;
+  const toolSource = settings.externalSource ?? (planningUid >= 0 ? `Planning « ${input.fileName} »`.slice(0, 80) : undefined);
+  const sameTool = (source: string | null | undefined) => !(toolSource && source && source !== toolSource);
   const keysOf = new Map<string, Set<string>>();
   const addKey = (itemId: string, key: string) => keysOf.set(itemId, (keysOf.get(itemId) ?? new Set()).add(normalizeKey(key)));
   for (const it of typeItems) if (it.origin.kind === 'import' && it.origin.externalKey && sameTool(it.origin.externalSource)) addKey(it.id, it.origin.externalKey);
@@ -210,6 +219,24 @@ export function buildPlan(input: PlanInput): Plan {
   for (const it of typeItems) {
     for (const k of keysOf.get(it.id) ?? []) byExternal.set(k, [...(byExternal.get(k) ?? []), it]);
   }
+  // Garde-fou (relecture D-379) : un autre planning portant le même nom de fichier réutilise les mêmes identifiants (Microsoft
+  // Project numérote depuis 1). Si la plupart des tâches retrouvées par identifiant ont un autre titre, ce n'est pas le même
+  // planning : aucun rapprochement par identifiant, et les identifiants de ce fichier ne sont pas retenus.
+  let uidTrusted = planningUid >= 0;
+  if (uidTrusted) {
+    const titleCol = mapping.indexOf('title');
+    let found = 0;
+    let differ = 0;
+    for (const r of table.rows) {
+      const key = r.cells[planningUid]?.trim();
+      const same = key ? (byExternal.get(normalizeKey(key)) ?? []) : [];
+      if (same.length !== 1) continue;
+      found++;
+      if (titleCol < 0 || normalizeLabel(r.cells[titleCol] ?? '') !== normalizeLabel(same[0]!.title)) differ++;
+    }
+    if (found > 0 && differ * 2 > found) uidTrusted = false;
+  }
+  let otherPlanningWarned = false;
   const hasOtherKey = (it: Item, key: string): boolean => {
     const known = keysOf.get(it.id);
     return !!known && known.size > 0 && !known.has(normalizeKey(key));
@@ -227,7 +254,7 @@ export function buildPlan(input: PlanInput): Plan {
   const workflow = findWorkflow(def, type.key);
   const refSeen = new Map<string, number>(); // référence → première ligne
   const keySeen = new Map<string, number>(); // clé externe → première ligne
-  const titleSeen = new Map<string, { line: number; ref: string | null }>(); // titre → première ligne
+  const titleSeen = new Map<string, { line: number; ref: string | null; key: string | null }>(); // titre → première ligne
   const claimed = new Map<string, number>(); // objet rapproché → ligne
 
   const rows: PlannedRow[] = table.rows.map((r, index) => {
@@ -243,7 +270,7 @@ export function buildPlan(input: PlanInput): Plan {
     const patch: FieldValues = {};
     let titleValue: string | null = null;
     let refValue: string | null = null;
-    let externalKey: string | null = null;
+    let externalKey: string | null = planningUid >= 0 ? r.cells[planningUid]!.trim() || null : null;
     let stateKey: string | null | undefined;
     let phaseValue: string | null | undefined;
 
@@ -292,7 +319,11 @@ export function buildPlan(input: PlanInput): Plan {
     const rv = refValue as string | null;
     const tv = titleValue as string | null;
     const ek = externalKey as string | null;
-    const sameKey = ek ? (byExternal.get(normalizeKey(ek)) ?? []) : [];
+    const sameKey = ek && (planningUid < 0 || uidTrusted) ? (byExternal.get(normalizeKey(ek)) ?? []) : [];
+    if (planningUid >= 0 && !uidTrusted && !otherPlanningWarned) {
+      otherPlanningWarned = true;
+      warn('other_planning', `Les identifiants de ce planning désignent des tâches de titres différents déjà importées depuis un fichier de même nom : autre planning probable, rapprochement par titre seulement.`);
+    }
     // Clé externe d'abord ; plusieurs objets de même clé : aucun rapprochement par clé (jamais un choix au hasard).
     if (sameKey.length === 1) match = { itemId: sameKey[0]!.id, ref: sameKey[0]!.ref, title: sameKey[0]!.title, by: 'external' };
     else if (sameKey.length > 1) warn('duplicate_external_key', `${sameKey.length} objets portent déjà ce numéro de ticket (${sameKey.map((i) => i.ref).join(', ')}) : pas de rapprochement par numéro de ticket.`);
@@ -331,9 +362,12 @@ export function buildPlan(input: PlanInput): Plan {
     }
     if (duplicateOf === null && tv) {
       const first = titleSeen.get(normalizeLabel(tv));
-      if (!first) titleSeen.set(normalizeLabel(tv), { line: r.line, ref: rv ? normalizeLabel(rv) : null });
+      if (!first) titleSeen.set(normalizeLabel(tv), { line: r.line, ref: rv ? normalizeLabel(rv) : null, key: ek ? normalizeKey(ek) : null });
       else if (first.ref && rv && first.ref !== normalizeLabel(rv)) {
         warn('same_title_other_ref', `Même titre que la ligne ${first.line}, avec une autre référence : vérifiez qu’il ne s’agit pas d’un doublon.`);
+      } else if (first.key && ek && first.key !== normalizeKey(ek)) {
+        // D-379 : deux lignes du fichier qui portent des identifiants différents sont deux objets ; l'avertissement reste.
+        warn('same_title_other_ref', `Même titre que la ligne ${first.line}, avec un autre ${planningUid >= 0 ? 'identifiant' : 'numéro de ticket'} : les deux sont gardées, vérifiez qu’il ne s’agit pas d’un doublon.`);
       } else {
         duplicateOf = first.line;
         warn('duplicate_title', `Doublon de la ligne ${first.line} (même titre).`);
@@ -416,7 +450,7 @@ export function buildPlan(input: PlanInput): Plan {
       !!state &&
       findState(workflow, state.key)?.category === 'done';
     if (decisionTaken) warn('decision_taken', `Décision importée comme prise (statut « ${state!.label} ») : confirmation distincte demandée avant l’import.`);
-    const sourceLabel = `${input.fileName}, ligne ${r.line}${rv && !(match && match.by === 'ref') ? ` (référence d’origine « ${rv} »)` : ''}${ek ? ` (numéro de ticket « ${ek} »)` : ''}`;
+    const sourceLabel = `${input.fileName}, ligne ${r.line}${rv && !(match && match.by === 'ref') ? ` (référence d’origine « ${rv} »)` : ''}${ek ? (planningUid >= 0 ? ` (identifiant unique « ${ek} »)` : ` (numéro de ticket « ${ek} »)`) : ''}`;
     return {
       index,
       line: r.line,
@@ -440,8 +474,8 @@ export function buildPlan(input: PlanInput): Plan {
       statePath: path,
       phaseValue,
       sourceLabel,
-      externalKey: ek,
-      externalSource: ek ? (settings.externalSource ?? null) : null,
+      externalKey: planningUid >= 0 && !uidTrusted ? null : ek,
+      externalSource: ek && (planningUid < 0 || uidTrusted) ? (toolSource ?? null) : null,
     };
   });
 

@@ -203,6 +203,13 @@ export const backupParams = {
    */
   'backup.filesToCheck': noParams,
   /**
+   * D-379 (DATA-N05) : avancement du contrôle des empreintes en arrière-plan après l'ouverture. `pending` fichiers restent à
+   * relire ; `generation` change quand la liste « Fichiers à vérifier » s'allonge.
+   */
+  'backup.filesCheckProgress': noParams,
+  /** D-379 : « Vérifier les fichiers » — relit maintenant l'empreinte de tous les fichiers conservés de l'espace ouvert. */
+  'backup.verifyFiles': noParams,
+  /**
    * Remplace une pièce de « Fichiers à vérifier » : depuis une sauvegarde (`from: 'backup'`, `source` = fichier `.posbackup`,
    * `password` si elle est chiffrée par mot de passe) ou par un fichier choisi (`from: 'file'`). Accepté seulement si
    * l'empreinte et la taille correspondent à celles enregistrées ; sinon `VALIDATION` et rien n'est remplacé.
@@ -633,6 +640,8 @@ export interface BackupResults {
   'backup.freshness': BackupFreshness;
   'backup.reminderAnswer': BackupFreshness;
   'backup.filesToCheck': FileToCheck[];
+  'backup.filesCheckProgress': { pending: number; total: number; generation: number };
+  'backup.verifyFiles': { checked: number; problems: number };
   'backup.replaceDamagedFile': { replaced: FileToCheck; remaining: FileToCheck[] };
   'backup.auditQuery': AuditPage;
   'backup.auditFacets': AuditFacets;

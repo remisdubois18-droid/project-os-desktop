@@ -6,6 +6,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
+import { VerifyFilesCard } from './FilesToCheck';
 import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
 import { DocumentsReplayCard } from './RestoreDiagnostic';
@@ -631,6 +632,7 @@ export function BackupPage() {
             Vérifier une sauvegarde…
           </Button>
         </section>
+        <VerifyFilesCard disabled={running} />
         {canRestore.allowed && (
           <section className="card backup-card" aria-labelledby="backup-restore">
             <h2 id="backup-restore">Restaurer une sauvegarde</h2>

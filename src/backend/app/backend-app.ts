@@ -19,6 +19,7 @@ import { MANIFEST_FILE } from '../workspace/layout';
 import { requireFullPath, WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/manager';
 import type { Clock, WorkspaceSession } from '../workspace/session';
 import type { LockTakeOver } from '../workspace/lock';
+import { VERIFIED_FILES_FILE, VerifiedFiles } from '../workspace/file-checks';
 import { AppSettingsStore, MAX_RECENT } from './settings';
 import { MemorySecretStore, scopedSecrets, type SecretStore } from './secrets';
 
@@ -186,6 +187,7 @@ export class BackendApp {
       ...(vault ? { vaultInfo: () => vault.state() } : {}),
       documentsFolderOf: (workspaceId) => this.settings.get().documentsFolders[workspaceId] ?? null,
       storeDocumentsFolder: (workspaceId, folder) => storeStationFolder(this.settings, workspaceId, folder),
+      verifiedFiles: new VerifiedFiles(join(opts.settingsDir, VERIFIED_FILES_FILE)),
       ...(opts.clock ? { clock: opts.clock } : {}),
     });
     const contexts = new Map<BackendModule, ModuleContext>(
