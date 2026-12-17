@@ -32,6 +32,7 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Sécurité des fichiers : un fichier ou un dossier hors de votre espace n’est lu ou écrit que si vous l’avez choisi
   avec « Parcourir… ». Un chemin tapé ou collé fait apparaître une fenêtre « Autoriser Project OS à … ? » (Annuler par
   défaut). Un lien vers un autre fichier n’est plus ajouté aux documents : choisissez le fichier lui-même.
+- Désinstallation : une case, décochée au départ, permet d'effacer aussi les réglages et les clés gardées sur le poste ; vos espaces et vos sauvegardes ne sont jamais touchés. Quatre fiches d'exploitation expliquent comment installer, mettre à jour, déplacer un espace et désinstaller.
 - Disque plein ou en lecture seule : au lieu d'« Erreur interne inattendue », Project OS dit que rien n'a été enregistré,
   pourquoi, et quoi faire avant de réessayer.
 - Feuille de route du portefeuille : les mois ne sont plus coupés (« juin 202 ») ; sur une longue période ils s'abrègent

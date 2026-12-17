@@ -34,6 +34,7 @@ RequestExecutionLevel user
 !insertmacro MUI_PAGE_INSTFILES
 !else
 !insertmacro MUI_PAGE_INSTFILES
+!insertmacro customUnWelcomePage
 !insertmacro MUI_UNPAGE_INSTFILES
 !endif
 !insertmacro MUI_LANGUAGE "French"
