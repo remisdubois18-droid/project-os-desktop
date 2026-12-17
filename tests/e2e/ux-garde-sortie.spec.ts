@@ -116,7 +116,8 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await expect(page.locator('[data-project-panel]')).toHaveAttribute('data-project-panel', (await secondTab.getAttribute('data-tab'))!);
 
   // ---------------------------------------------------------------- Fiche d'un objet : création
-  // Saisie puis « Annuler » : dialogue ; « Continuer la saisie » garde le titre.
+  // Saisie puis « Annuler » : dialogue ; « Continuer la saisie » garde le titre. « + Action » est sur le tableau de bord (D-434).
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
   await page.getByRole('button', { name: '+ Action' }).click();
   const createDialog = page.getByRole('dialog', { name: 'Action — création' });
   await createDialog.getByLabel('Titre').fill('Première tâche');
