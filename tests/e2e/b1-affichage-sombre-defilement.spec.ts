@@ -15,7 +15,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { decrire, graves, mesurerAccessibilite } from './helpers/accessibilite';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
-import { ouvrirProjet, partie, rubrique } from './helpers/espaces';
+import { ouvrirProjet, partie, rubrique, nouveauProjet } from './helpers/espaces';
 
 type Contraste = { texte: string; ratio: number; couleur: string; fond: string };
 
@@ -105,7 +105,7 @@ test('B1 : menus et calendrier lisibles en sombre ; la page ne défile jamais, s
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace B1');
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet B1');

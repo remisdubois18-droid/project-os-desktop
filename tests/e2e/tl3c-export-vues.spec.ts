@@ -15,7 +15,7 @@ import { parseCsv } from '../../src/core/imports/csv';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -45,7 +45,7 @@ async function start(s: Sandbox) {
   return { app, page };
 }
 async function createBoard(page: Page, name: string, titles = TITLES, fieldsOf: (n: number) => Record<string, string> = () => ({})) {
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(name);
@@ -312,7 +312,7 @@ test('changement de vue et de projet : le choix, le nombre et la phrase ne garde
 
   // Un second projet sans filtre : aucune trace de l'ancien (ni nombre, ni choix, ni filtre).
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet B');
@@ -392,7 +392,7 @@ test('Kanban en étapes fixes (méthode simple) : les deux nombres sont ceux de 
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Etapes fixes');

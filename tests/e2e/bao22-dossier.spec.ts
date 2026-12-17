@@ -13,6 +13,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod_1_11_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -78,7 +79,7 @@ test('dossier d’opportunité : saisi, relu après relance, PDF réel enregistr
   });
   await api(page, 'methods.updateDraft', { key: draft.key, version: draft.version, definition: { ...draft.definition, modules: { ...(draft.definition.modules ?? {}), analyses: {} } } });
   await api(page, 'methods.publish', { key: draft.key, version: draft.version });
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: new RegExp(WITH_ANALYSES) }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(PROJECT);

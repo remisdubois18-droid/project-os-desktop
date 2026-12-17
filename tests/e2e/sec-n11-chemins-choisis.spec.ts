@@ -12,7 +12,8 @@ import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { makePng } from '../fixtures/visionneuse/image-builder';
 import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { nouveauProjet, rubrique } from './helpers/espaces';
+import { autresGestes } from './helpers/autres-gestes';
 
 type Box = { title?: string; message?: string; detail?: string; buttons?: string[] };
 
@@ -70,7 +71,8 @@ test('document : tapé puis autorisé, choisi par « Parcourir… », lien refus
   const { app, page } = await launch(s, { cheminsLibres: false });
   try {
     await espace(page, s, 'Espace chemins');
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
+    await page.getByRole('radio', { name: /Méthode simple/ }).check();
     await page.getByRole('button', { name: 'Continuer' }).click();
     await page.getByLabel('Nom du projet').fill('Projet chemins');
     await page.getByRole('button', { name: 'Créer le projet' }).click();
@@ -151,6 +153,7 @@ test('sauvegarde programmée : dossier tapé autorisé une fois, puis reconnu (r
     await espace(page, s, 'Espace programmé');
     await ensureTestVault(page);
     await rubrique(page, 'Sauvegarde et restauration');
+    await autresGestes(page);
     const card = page.getByTestId('backup-schedule');
     await card.getByLabel('Dossier des sauvegardes').fill(cle);
     await card.getByLabel('Mot de passe de la programmation', { exact: true }).fill('mot-de-passe-programme-e2e');
