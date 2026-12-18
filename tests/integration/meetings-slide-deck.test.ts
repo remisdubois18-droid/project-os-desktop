@@ -7,7 +7,6 @@
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { BackendApp } from '../../src/backend/app/backend-app';
 import { CONVERTER_ENV, converterStatus, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';

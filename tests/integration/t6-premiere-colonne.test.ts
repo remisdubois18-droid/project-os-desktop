@@ -6,7 +6,6 @@
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { BackendApp } from '../../src/backend/app/backend-app';
 import { PosError } from '../../src/core/contracts/errors';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { compareFreeColumns } from '../../src/core/domain/board';
@@ -18,17 +17,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 const VIEW = 'kanban';
-
-async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {
-  try {
-    await p;
-  } catch (e) {
-    expect(e).toBeInstanceOf(PosError);
-    expect((e as PosError).code, (e as PosError).message).toBe(code);
-    return e as PosError;
-  }
-  throw new Error(`Refus ${code} attendu`);
-}
 
 async function setup() {
   env = testEnv();

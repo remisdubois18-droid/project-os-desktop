@@ -10,7 +10,7 @@ import type { AutomationState, RunRecord } from '../../../../core/contracts/api/
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import type { Item } from '../../../../core/contracts/entities';
-import { call, callFor, toApiError, type AccountPin } from '../../../api/client';
+import { callFor, toApiError, type AccountPin } from '../../../api/client';
 import { subscribeCardEvents } from './automation-events';
 import { runDueRepeat, undoDueRun, type DueCall, type DueRights } from './automation-due';
 import { readButtonContext, LENT_REASON, type RunRights } from './automation-run';

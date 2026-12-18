@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { PROJECT_FILES_DIR } from '../../src/core/contracts/project-file';
-import { signerOf, forge, table } from './f1a-montage';
+import { forge, table } from './f1a-montage';
 import { call, depositKit, spaceFingerprint, tree, type DepositKit } from './f2-montage';
 
 let kit: DepositKit;

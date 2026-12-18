@@ -18,7 +18,7 @@ import { addMeeting, addMeetingKind, homonymMeetingKind, meetingKinds, updateMee
 import { suggestPlural } from '../../src/core/studio/plural';
 import { comparisonChoices, fromFlat, numberFromText, numberRefusal, ruleNotes, ruleProblems, ruleSentence, toFlat, type FlatRule } from '../../src/core/studio/rule-editing';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 /** Méthode fictive : « Montant estimé » (nombre), « Date de lancement » (date), « Secteur » (liste), « Commentaire » (texte), « Urgent » (case). */
 function quartier(): MethodDefinition {

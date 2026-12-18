@@ -10,8 +10,7 @@
  * - une écriture interrompue ne laisse ni fichier partiel ni temporaire (comportement des archives) ;
  * - le chiffrement reste obligatoire (enveloppe POSENC, jamais de clair sur disque).
  */
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { decryptPayload, peekPosencHeader } from '../../src/backend/modules/backup/crypto';

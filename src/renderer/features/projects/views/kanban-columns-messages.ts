@@ -3,7 +3,6 @@
  * « clé », « identifiant »…) ; fonctions pures, essayées sans écran. Les pluriels passent par `plural`.
  */
 import { COLUMN_RANK_OVERFLOW_MESSAGE, PROVISIONAL_COLUMN_LABEL } from '../../../../core/domain/board';
-import { plural } from '../../../components/text';
 
 /* ------------------------------------------------------------------------------------------------ Ligne du tableau */
 export const WHY_BUTTON = 'Pourquoi ?';

@@ -151,7 +151,7 @@ function valueText(field: string, value: Scalar, ctx: DescribeContext): string {
   return typeof value === 'string' ? `« ${value} »` : String(value);
 }
 
-function describeLinked(c: LinkedCondition, ctx: DescribeContext): string {
+function describeLinked(c: LinkedCondition, _ctx: DescribeContext): string {
   const via = 'link' in c.via ? `par le lien « ${c.via.link} »` : `par leur champ « ${c.via.reference} »`;
   const states = c.states ? ` au statut ${c.states.join(' ou ')}` : '';
   const what = `éléments « ${c.typeKey} » reliés ${via}${states}`;

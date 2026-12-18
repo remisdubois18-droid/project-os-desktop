@@ -35,7 +35,6 @@ import {
   Inbox,
   Info,
   KeyRound,
-  LayoutGrid,
   ListChecks,
   Mic,
   Package,

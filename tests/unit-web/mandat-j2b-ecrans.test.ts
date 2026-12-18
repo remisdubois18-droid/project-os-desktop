@@ -19,7 +19,7 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 import { evidenceFactsOf } from '../../src/core/domain/obligations';
 import { VisaPanelView, type VisaPanelViewProps } from '../../src/renderer/features/docreviews/VisaPanelView';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 const mocks = vi.hoisted(() => ({ queries: [] as unknown[], n: 0, fetchers: [] as (() => Promise<unknown>)[], call: vi.fn(), callIfAllowed: vi.fn(), permissionFor: vi.fn() }));
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
@@ -82,7 +82,7 @@ describe('Studio — la case des réserves', () => {
 });
 
 describe('« Documents à fournir » — manque « avec réserves », où agir, sections à rédiger', () => {
-  const item = (o: Partial<Item> = {}): Item => ({ id: 'pv1', ref: 'PV-1', title: 'PV de recette', typeKey: 'pv', methodElement: 'doc_pv', state: 'done', deletedAt: null, rev: 3, fields: {} } as unknown as Item);
+  const item = (_o: Partial<Item> = {}): Item => ({ id: 'pv1', ref: 'PV-1', title: 'PV de recette', typeKey: 'pv', methodElement: 'doc_pv', state: 'done', deletedAt: null, rev: 3, fields: {} } as unknown as Item);
   const render = (def: MethodDefinition, verdict: string, sections: Map<string, { current: number | null; counts: Map<number, number> }>) => {
     const workflow = def.workflows.find((w) => w.key === def.objectTypes.find((t) => t.key === 'pv')!.workflow)!;
     const done = workflow.states.find((s) => s.category === 'done')!.key;

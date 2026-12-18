@@ -34,7 +34,6 @@ function errorOf(fn: () => unknown): (Error & { code?: string; details?: unknown
   }
   return undefined;
 }
-const flagged = (list: string[], part: string) => list.some((m) => m.includes(part));
 const rewrite = (path: string, name: string, fn: (xml: string) => string) =>
   writeZip(path.replace(/(\.\w+)$/, '-b$1'), zipEntries(path).map((e) => (e.name === name ? { name: e.name, data: Buffer.from(fn(e.data.toString('utf8'))) } : { name: e.name, data: e.data })));
 

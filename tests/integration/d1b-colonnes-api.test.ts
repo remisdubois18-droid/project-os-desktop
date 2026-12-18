@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { PosError } from '../../src/core/contracts/errors';
-import type { Item, Project } from '../../src/core/contracts/entities';
+import type { Project } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { rankBetween, rankFromIndex } from '../../src/core/domain/rank';
 import { replayAsOldPost } from './t4-poste-ancien';
@@ -17,7 +17,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 
-const WS = { kind: 'workspace' } as const;
 const VIEW = 'kanban';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -521,7 +520,6 @@ describe('Journal (h)', () => {
 
 describe('export, sauvegarde (i)', () => {
   const PW = 'mot-de-passe-de-test';
-  const tableOf = (doc: { tables: { name: string; rows: Record<string, unknown>[] }[] }, name: string) => doc.tables.find((t) => t.name === name)!;
 
   it('sauvegarde restaurée et espace rouvert : mêmes colonnes, mêmes placements, mêmes réglages', async () => {
     const { app, libre, fixe, l1, l2 } = await setup();

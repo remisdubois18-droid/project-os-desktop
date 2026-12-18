@@ -11,7 +11,6 @@
  *   période est celle de la fiche de la personne (`resources.setCapacity`, D-328 : une seule, commune à tous les projets).
  */
 import { z } from 'zod';
-import type { Timestamp } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
 import { idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, type ModuleApi } from './common';

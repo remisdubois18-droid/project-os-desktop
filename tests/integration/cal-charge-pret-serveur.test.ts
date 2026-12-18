@@ -8,12 +8,9 @@
  * Données : l'élément « Poser les cloisons » de Claire, 10 j du vendredi 7 au lundi 10 août 2026. Jours portés (Claire absente la semaine du 10) : 10 et 0 ;
  * jours de l'espace de Marie (lundi à vendredi) : 5 et 5 ; jours du calendrier : 7,5 et 2,5.
  */
-import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { BackendApp } from '../../src/backend/app/backend-app';
 import * as workcalRead from '../../src/backend/modules/workcal/read';
-import { pilotageSimpleMethod } from '../fixtures/example-methods';
-import { testEnv, type TestEnv } from '../helpers/backend';
+import { type TestEnv } from '../helpers/backend';
 import { call, relayKit, spaceFingerprint, type RelayKit, type Station } from './f3-montage';
 import { pathIn, setDay, sql, takeAt } from './f3-retour-montage';
 import { setCapacity } from '../helpers/capacite';

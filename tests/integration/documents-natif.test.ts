@@ -25,7 +25,6 @@ let projectId: string;
 let templateId: string;
 const ids: Record<string, string> = {};
 const KEY = 'test.recette';
-const WS = { kind: 'workspace' } as const;
 
 const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
 const create = async (typeKey: string, title: string, fields: Record<string, unknown> = {}) => (await app.call('items.create', { projectId, typeKey, title, fields: fields as never })).id;

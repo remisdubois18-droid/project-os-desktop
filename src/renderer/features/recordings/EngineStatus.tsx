@@ -71,7 +71,6 @@ export function ModelInstallActions() {
       },
       () => undefined,
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   /** Suit une installation lancée ailleurs jusqu'à sa fin, puis relit l'état du moteur. */
   const watchUntilDone = () => {

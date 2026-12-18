@@ -20,7 +20,6 @@ let projectId: string;
 let templateId: string;
 const ids: Record<string, string> = {};
 const KEY = 'test.recette';
-const WS = { kind: 'workspace' } as const;
 type Table = Extract<NativeBlock, { kind: 'table' }>;
 type Field = Extract<NativeBlock, { kind: 'field' }>;
 

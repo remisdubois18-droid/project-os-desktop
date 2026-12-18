@@ -9,7 +9,6 @@ import type { RecordingsApi } from '../../../core/contracts/api';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers } from '../types';
 import { recordingsMigrations } from './migrations';
-import { PosError } from '../../../core/contracts/errors';
 import { RECORDING_CAPTURE_ENTITY, RECORDING_CONSENT_ENTITY, RECORDING_ENTITY, RECORDING_RETENTION_ENTITY, RECORDING_TRANSCRIPT_ENTITY, endMicrophoneTest } from './service-support';
 import { RecordingService, resolveRecordingsAccessTarget } from './service';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';

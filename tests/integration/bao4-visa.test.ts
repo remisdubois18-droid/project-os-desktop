@@ -26,15 +26,6 @@ afterEach(() => {
   env = undefined;
 });
 
-const refused = async (p: Promise<unknown>) => {
-  try {
-    await p;
-  } catch (e) {
-    return e as { code: string; message: string };
-  }
-  throw new Error('Un refus était attendu.');
-};
-
 describe('BAO-4 R-c : espace individuel', () => {
   it('m3 : seul (espace individuel), la personne du poste vise, refuse et retire sur ses propres temps', async () => {
     env = testEnv();

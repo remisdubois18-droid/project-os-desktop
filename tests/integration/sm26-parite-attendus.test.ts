@@ -9,7 +9,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { atelier } from '../helpers/sm22-atelier';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
 
 let env: TestEnv;
 let app: BackendApp;

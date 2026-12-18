@@ -20,7 +20,7 @@ import { MAX_CONCURRENT_RUNS } from '../../core/extensions';
 import type { ExtensionHost, HostCall, HostReply, HostRunOutcome, HostRunRequest, RunClock } from '../../backend/modules/extensions/host-port';
 import { PausableDeadline } from './deadline';
 import { SlidingWindowRate } from './rate';
-import { MECHANISM, WEAKENING_SWITCHES, linuxChecks, platformStatus, report, windowsChecks } from './probe';
+import { WEAKENING_SWITCHES, linuxChecks, platformStatus, report, windowsChecks } from './probe';
 import { CHANNEL_FROM_SANDBOX, CHANNEL_TO_SANDBOX, PRELOAD_SOURCE, bootstrapUrl } from './sandbox-page';
 
 const PARTITION = 'pos-extension-host';

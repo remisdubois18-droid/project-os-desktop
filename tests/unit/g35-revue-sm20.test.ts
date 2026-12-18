@@ -8,7 +8,7 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 import { addMeeting, updateMeeting } from '../../src/core/studio/meeting-editing';
 import { setPointLevel } from '../../src/core/studio/milestone-editing';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 function atelier(level: 'required' | 'info'): MethodDefinition {
   const d: Souple = structuredClone(phasesMethod);

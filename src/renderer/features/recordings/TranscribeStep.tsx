@@ -16,7 +16,7 @@ import { Button, ErrorBanner, FormField } from '../../components/ui';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { decodeAudioToWav } from './decodeAudio';
 import { EngineStatusView, useOnModelInstalled } from './EngineStatus';
-import { durationNote, engineView, failureOf, needsPreviewAndCheckbox, transcribeOnPoste, type CallFn, type DurationNote, type EngineView, type FailureView } from './transcription-model';
+import { durationNote, engineView, failureOf, transcribeOnPoste, type CallFn, type DurationNote, type EngineView, type FailureView } from './transcription-model';
 import { keptPartialSentence, progressView, type ProgressView } from './transcription-progress';
 import { CANCEL_CONFIRM, DEFAULT_LANGUAGE, LANGUAGE_NOTE, LANGUAGES, LOCAL_SENTENCE, ONLINE_CANNOT_CANCEL, PREPARING_ENGINE, PREPARING_SOUND } from './transcription-text';
 

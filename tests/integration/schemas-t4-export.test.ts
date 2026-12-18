@@ -192,7 +192,7 @@ describe('SCHEMAS T4 — export PNG (dessiné dans la fenêtre, contrôlé par l
   });
 
   it('document : un document qui n’est pas un schéma est refusé', async () => {
-    const id = await create(sampleMindmap(), 'Carte');
+    await create(sampleMindmap(), 'Carte');
     const { width, height } = dims(sampleMindmap(), 'Carte');
     const txt = join(env.root, 'note.txt');
     writeFileSync(txt, 'Une note.\n');

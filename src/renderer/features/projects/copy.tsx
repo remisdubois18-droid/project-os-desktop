@@ -134,7 +134,6 @@ export function CopyItemView({ item, method, projectId, onClose }: { item: Item;
     : Object.entries(item.fields).map(([key, v]) => ({ key, label: key, text: displayValue(undefined, v as FieldValue) }));
   const created = neutralDateTime(item.createdAt);
   const updated = neutralDateTime(item.updatedAt);
-  const byId = new Map([[item.id, item]]);
 
   return (
     <Modal
