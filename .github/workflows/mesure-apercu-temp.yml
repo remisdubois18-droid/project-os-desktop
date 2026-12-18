@@ -2,7 +2,7 @@ name: Mesure temporaire de l'aperçu Word (à retirer avant fusion)
 on:
   push:
     branches: [claude/project-thread-2hlxd0]
-    paths: ['.github/workflows/mesure-apercu-temp.yml', 'scripts/windows/mesure-apercu-temp.ps1']
+    paths: ['.github/workflows/mesure-apercu-temp.yml', 'tests/integration/mesure-apercu-temp.test.ts']
 permissions:
   contents: read
 jobs:
@@ -11,7 +11,13 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
       - shell: pwsh
         run: ./scripts/windows/installer-libreoffice.ps1
       - shell: pwsh
-        run: ./scripts/windows/mesure-apercu-temp.ps1
+        run: |
+          npx vitest run tests/integration/mesure-apercu-temp.test.ts
+          Get-Content mesure-apercu.txt
