@@ -91,7 +91,7 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
         setBusy(false);
       }
     },
-    [q.reload, projectId],
+    [data.hidden, q.reload, projectId],
   );
   return {
     ready: skip || q.data !== undefined || q.error !== null,
