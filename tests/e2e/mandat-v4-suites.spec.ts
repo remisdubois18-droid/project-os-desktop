@@ -22,6 +22,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { tousLesProjets } from './helpers/projets-filtre';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -146,7 +147,7 @@ test('D — demande de décision du Go MEP avec deux porteurs : le message cite 
   const avant = (await api<unknown[]>(page, 'history.list', { projectId: projet.id })).length;
 
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Tous', exact: true }).click();
+  await tousLesProjets(page);
   await page.locator('.project-card', { hasText: 'Mise en production' }).click();
   await ongletProjet(page, 'Étapes et jalons');
   // « Documents à fournir » : fourni par PV-2 (version 2, visée).

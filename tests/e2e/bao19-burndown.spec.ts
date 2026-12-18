@@ -12,6 +12,7 @@ import { iterationsCourtes_2_0_0 } from '../../src/core/methods/library/iteratio
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { tousLesProjets } from './helpers/projets-filtre';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -70,7 +71,7 @@ test('Burndown : historique sous les droits, jours de travail, courbe et ligne i
   await walk(page, a, ['prete', 'en_cours', 'terminee']);
 
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Tous', exact: true }).click();
+  await tousLesProjets(page);
   await page.locator('.project-card', { hasText: 'Portail' }).click();
   await ongletProjet(page, 'Suivi des sprints', { exact: true });
   const section = page.locator('section[data-agile="burndown"]');
