@@ -103,7 +103,12 @@ test('exemple recommandé depuis le Studio, puis registre et carte dans un proje
   await expect(dialog.getByLabel('Personne', { exact: true })).toHaveValue(NOMS.claire);
   await dialog.getByLabel('Influence').selectOption({ label: 'Forte' });
   await dialog.getByLabel('Intérêt').selectOption({ label: 'Fort' });
-  await dialog.getByLabel('Attentes').fill('Être consultée avant chaque jalon');
+  // « Attentes » est un texte long : éditeur de texte mis en forme, chargé à la demande (sur une machine lente, la zone n'est pas
+  // encore un champ quand on y écrit) — on attend l'éditeur prêt, puis on y tape.
+  const attentes = dialog.locator('#item-f-attentes [data-testid="rich-editor-input"]');
+  await expect(attentes).toHaveAttribute('contenteditable', 'true');
+  await attentes.click();
+  await page.keyboard.type('Être consultée avant chaque jalon');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
 
