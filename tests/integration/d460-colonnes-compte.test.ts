@@ -18,7 +18,7 @@ import { expectedSchemaObjects } from '../../src/backend/modules/backup/schema';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 
 const AT = '2026-11-01T08:00:00.000Z';
-const NEW = ['timesheets.0005_drop_visa_author_account', 'recordings.0014_drop_author_account', 'providers.0010_drop_author_account'];
+const NEW = ['timesheets.0005_drop_visa_author_account', 'recordings.0014_drop_author_account', 'providers.0010_drop_author_account', 'providers.0011_drop_answer_account'];
 /** Colonnes retirées, par table. */
 const DROPPED: Record<string, string> = {
   timesheets_visas: 'created_by_account_id',
@@ -106,11 +106,12 @@ function legacyBase(): SqliteDb {
 const columns = (db: SqliteDb, table: string) => db.all<{ name: string }>('SELECT name FROM pragma_table_info(?)', table).map((c) => c.name);
 
 describe('D-460 : colonnes du compte de l’auteur retirées par migration', () => {
-  it('les trois migrations suivent la dernière de leur module', () => {
+  it('les migrations de D-460 sont les dernières de leur module', () => {
     for (const id of NEW) {
       const mod = BACKEND_MODULES.find((m) => id.startsWith(`${m.id}.`))!;
       const ids = (mod.migrations ?? []).map((m) => m.id);
-      expect(ids.at(-1), id).toBe(id);
+      const mine = NEW.filter((n) => ids.includes(n));
+      expect(ids.slice(-mine.length), id).toEqual(mine);
     }
   });
 
@@ -163,3 +164,30 @@ describe('D-460 : colonnes du compte de l’auteur retirées par migration', () 
 function order(id: string): number {
   return BACKEND_MODULES.flatMap((m) => (m.migrations ?? []).map((x) => x.id)).indexOf(id);
 }
+
+describe('D-460 : réponses gardées de l’ancien mode équipe effacées (choix du propriétaire du 18/12/2026)', () => {
+  it('providers.0011 efface les réponses d’un compte, garde celles du poste, retire la colonne et son index', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'pos-d460-'));
+    dirs.push(dir);
+    const db = new SqliteDb(join(dir, 'workspace.sqlite'));
+    migrate(db, modules(['providers.0011_drop_answer_account']), '0.0.0-test', AT);
+    const insert = (id: string, account: string | null, question: string) =>
+      db.run(
+        `INSERT INTO provider_answers (id, run_id, scope_project_id, account_id, by_name, assistant, task, question, answer, sources, warnings, context_reads, at, deleted_at)
+         VALUES (?, 'run1', NULL, ?, 'Alix Martin', 'admin', 'admin.question', ?, 'Réponse', '[]', '[]', '[]', ?, NULL)`,
+        id,
+        account,
+        question,
+        AT,
+      );
+    insert('a-poste', null, 'Question du poste');
+    insert('a-equipe', 'acc-alix', 'Question de l’équipe');
+    expect(migrate(db, modules(), '0.0.0-test', AT)).toEqual(['providers.0011_drop_answer_account']);
+    expect(db.all<{ id: string; question: string }>('SELECT id, question FROM provider_answers ORDER BY id')).toEqual([{ id: 'a-poste', question: 'Question du poste' }]);
+    expect(columns(db, 'provider_answers')).not.toContain('account_id');
+    const indexes = db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'provider_answers'").map((i) => i.name);
+    expect(indexes).toContain('provider_answers_at');
+    expect(indexes).not.toContain('provider_answers_account');
+    db.close();
+  });
+});

@@ -353,7 +353,6 @@ export class AskService {
         keptId = this.answers.keep({
           runId,
           scopeProjectId: projectIdOf(p),
-          accountId: actor.accountId,
           byName: this.session.actor.name,
           assistant: p.assistant,
           task: p.task,

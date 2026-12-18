@@ -413,6 +413,8 @@ const INTEGRATED: Record<string, string> = {
   'timesheets.0005_drop_visa_author_account': 'd3869c10e0e76a4c707e46bb9e0ee388d7f304b34b3e13c93e438c592aa42a15',
   'recordings.0014_drop_author_account': '901d0de719c36d0f63a6001e3ca47017d9e43be56541e803b0426c4a6d3c0cbd',
   'providers.0010_drop_author_account': '217481c69eaf892df8e47a44efe22a36c267835da50b3a513ab52ef896ae3845',
+  // D-460, choix du propriétaire (18/12/2026) : réponses gardées de l'ancien mode équipe effacées, colonne du compte retirée.
+  'providers.0011_drop_answer_account': '1cdcfe0aa88e37dc0806b4f052da8ffac51adf3dbcfeeb3f365486ca01bff6ce',
 };
 
 /**

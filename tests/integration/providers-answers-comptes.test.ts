@@ -92,7 +92,7 @@ describe('effacement, schéma et fuites', () => {
 
   it('schéma : aucune clé étrangère, aucune colonne project_id, portée nullable', () => {
     const cols = db().all<{ name: string; notnull: number }>(`SELECT name, "notnull" FROM pragma_table_info('provider_answers') ORDER BY cid`);
-    expect(cols.map((c) => c.name)).toEqual(['id', 'run_id', 'scope_project_id', 'account_id', 'by_name', 'assistant', 'task', 'question', 'answer', 'sources', 'warnings', 'context_reads', 'at', 'deleted_at']);
+    expect(cols.map((c) => c.name)).toEqual(['id', 'run_id', 'scope_project_id', 'by_name', 'assistant', 'task', 'question', 'answer', 'sources', 'warnings', 'context_reads', 'at', 'deleted_at']);
     expect(cols.find((c) => c.name === 'scope_project_id')!.notnull).toBe(0);
     expect(db().all(`SELECT * FROM pragma_foreign_key_list('provider_answers')`)).toEqual([]);
     expect(cols.map((c) => c.name)).not.toContain('project_id');
@@ -115,10 +115,10 @@ describe('effacement, schéma et fuites', () => {
     expect(JSON.stringify(await app.call('providers.runs', {}))).not.toMatch(/Question témoin|Réponse témoin/);
   });
 
-  it('mode individuel : réponse gardée sans compte', async () => {
+  it('mode individuel : réponse gardée, sans colonne de compte (D-460)', async () => {
     await askAll();
     expect(await app.call('providers.answers')).toHaveLength(1);
-    expect(db().get<{ n: number }>('SELECT COUNT(*) AS n FROM provider_answers WHERE account_id IS NULL')!.n).toBe(1);
+    expect(db().get<{ n: number }>('SELECT COUNT(*) AS n FROM provider_answers')!.n).toBe(1);
   });
 
 });
