@@ -2,8 +2,7 @@
  * Service des listes à cocher d'une carte (T7a ; P3b pour la liste unique d'origine). Toute écriture : transaction, trace au
  * Journal, identifiants créés par `session.newEntityId()` (imposés au rejeu), **sauf** la liste « par défaut » d'une carte,
  * dont l'identifiant est calculé de la carte (`defaultListId`) : deux postes qui ajoutent la première case en même temps créent
- * la même ligne. Le droit d'écriture sur l'action est contrôlé avant l'appel (catalogue d'accès + `access.ts`) ; le service
- * garde les règles propres : trait `action`, élément non supprimé, projet modifiable.
+ * la même ligne. Le service garde les règles propres : trait `action`, élément non supprimé, projet modifiable.
  *
  * Résumés du Journal (leçon L1) : la référence de la carte seulement, jamais le texte d'une case ni le titre d'une liste ; ces
  * textes sont dans des clés lisibles de `data` (modèle `comments/service.ts`).
@@ -181,21 +180,9 @@ export class ChecklistService {
     return { id, item_id: a.item.id, project_id: a.project.id, position: DEFAULT_LIST_POSITION, title: DEFAULT_LIST_TITLE, updated_at: at };
   }
 
-  /**
-   * « Le dernier qui écrit l'emporte » : un rejeu (au point ou chez un autre poste) d'une écriture **absolue** plus ancienne que
-   * celle déjà en place **pour le même champ** ne l'écrase pas. Sans cette garde, deux postes qui posent deux valeurs sur le même champ
-   * en même temps les appliqueraient dans des ordres différents (le poste applique les opérations reçues après les siennes) et
-   * divergeraient. L'heure comparée est celle de la dernière écriture **de ce champ** (`updated_at` d'une liste, `details_at` d'une case :
-   * jamais l'heure d'une autre écriture de la ligne, qui ferait sauter à tort un rejeu sur un autre champ) ; à égalité exacte l'ordre
-   * d'arrivée décide (limite écrite). Ne vaut que pour `renameList` et `setDetails` ; cocher et renommer une case gardent leur comportement.
-   */
-  private olderThanHere(writtenAt: string | null): boolean {
-    return writtenAt !== null && this.s.callInfo().replayed && writtenAt > this.s.now();
-  }
-
-  /** Titre jugé (`normalizeListTitle`) : `kept`, le titre déjà gardé (renommer) ; au rejeu, aucun refus nouveau (B2, B3 de D-274). */
+  /** Titre jugé (`normalizeListTitle`) : `kept`, le titre déjà gardé (renommer). */
   private checkedTitle(raw: string, kept: string | null = null): string {
-    const r = normalizeListTitle(raw, { replayed: this.s.callInfo().replayed, kept });
+    const r = normalizeListTitle(raw, { kept });
     if (!r.ok) throw new PosError('VALIDATION', r.message, [{ path: 'title', message: r.message }]);
     return r.title;
   }
@@ -352,7 +339,7 @@ export class ChecklistService {
       const list = this.listRow(id);
       const a = this.writable(list.item_id);
       const title = this.checkedTitle(rawTitle, list.title);
-      if (title === list.title || this.olderThanHere(list.updated_at)) return this.build(list.item_id);
+      if (title === list.title) return this.build(list.item_id);
       this.s.db.run('UPDATE checklist_lists SET title = ?, updated_at = ?, updated_by = ? WHERE id = ?', title, this.s.now(), this.s.actor.name, id);
       this.record(a, 'listRenamed', `Liste renommée sur ${a.item.ref}`, id, { [TITLE_BEFORE]: list.title, [TITLE_AFTER]: title });
       return this.build(list.item_id);
@@ -394,12 +381,12 @@ export class ChecklistService {
     return this.s.tx(() => {
       const row = this.row(id);
       const a = this.writable(row.item_id);
-      const checked = normalizeAssignee(rawAssignee, { replayed: this.s.callInfo().replayed, kept: row.assignee ?? null });
+      const checked = normalizeAssignee(rawAssignee, { kept: row.assignee ?? null });
       if (!checked.ok) throw new PosError('VALIDATION', checked.message, [{ path: 'assignee', message: checked.message }]);
       // D-328 : le responsable d'une case est une fiche de la liste des personnes (comme un champ « personne », D-319) ; une valeur inchangée ne bloque rien.
       let who = checked;
       if (checked.value !== null && checked.value !== (row.assignee ?? null)) {
-        const settled = settlePersonName(this.s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY), checked.value, 'Responsable de la case', { lenient: this.s.callInfo().replayed });
+        const settled = settlePersonName(this.s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY), checked.value, 'Responsable de la case');
         if (!settled.ok) throw new PosError('VALIDATION', settled.message, [{ path: 'assignee', message: settled.message }]);
         who = { ok: true, value: settled.name };
       }
@@ -407,7 +394,7 @@ export class ChecklistService {
       if (!due.ok) throw new PosError('VALIDATION', due.message, [{ path: 'dueOn', message: due.message }]);
       const assigneeChanged = who.value !== (row.assignee ?? null);
       const dueChanged = due.value !== (row.due_on ?? null);
-      if ((!assigneeChanged && !dueChanged) || this.olderThanHere(row.details_at ?? null)) return this.build(row.item_id);
+      if (!assigneeChanged && !dueChanged) return this.build(row.item_id);
       const at = this.s.now();
       this.s.db.run('UPDATE checklist_items SET assignee = ?, due_on = ?, details_at = ?, updated_at = ?, updated_by = ? WHERE id = ?', who.value, due.value, at, at, this.s.actor.name, id);
       const summary =
@@ -434,15 +421,12 @@ export class ChecklistService {
       const row = this.row(id);
       const a = this.writable(row.item_id);
       const existing = row.converted_item_id ?? null;
-      // À l'origine : une seule carte par case, refus clair. Au rejeu (deux postes qui convertissent la même case en même temps, chacun
-      // ayant écrit sa référence avant de recevoir l'autre) : fusion **déterministe**, la plus petite référence est gardée partout, sans quoi
-      // les postes garderaient chacun la leur (une opération refusée par le point ne défait pas l'écriture de son poste d'origine).
-      if (existing !== null && !this.s.callInfo().replayed) throw new PosError('CONFLICT', 'Cette case a déjà une carte.');
+      // Une seule carte par case, refus clair.
+      if (existing !== null) throw new PosError('CONFLICT', 'Cette case a déjà une carte.');
       const target = this.s.db.get<{ project_id: string; deleted_at: string | null }>('SELECT project_id, deleted_at FROM items WHERE id = ?', itemId);
       if (!target || target.project_id !== row.project_id || target.deleted_at) {
         throw new PosError('VALIDATION', 'Cette carte ne peut pas être liée à la case.');
       }
-      if (existing !== null && itemId >= existing) return this.build(row.item_id);
       this.s.db.run('UPDATE checklist_items SET converted_item_id = ?, updated_at = ?, updated_by = ? WHERE id = ?', itemId, this.s.now(), this.s.actor.name, id);
       this.record(a, 'converted', `Carte créée depuis une case de ${a.item.ref}`, id, { 'Case': row.text });
       return this.build(row.item_id);

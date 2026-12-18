@@ -6,7 +6,6 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ApiMethod, ApiParams, ApiResponse, ApiResult } from '../../core/contracts/api';
 import type { InvokeOptions } from '../../core/contracts/bridge';
-import { PARAMS_WITHHELD } from '../../core/contracts/capture';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
 import { BatchGate } from './batch-gate';
 import type { Actor, AppBuild, AppInfo, ChangeNotice, RecentWorkspace, WorkspaceInfo, WorkspaceOpening } from '../../core/contracts/entities';
@@ -14,7 +13,7 @@ import { newId } from '../../core/domain/ids';
 import { ApiDispatcher, toErrorData } from '../api/dispatcher';
 import { BACKEND_MODULES } from '../modules/registry';
 import { WorkspaceContentStore } from '../content-store/store';
-import type { BackendModule, CaptureHook, CapturePort, FilesPort, HandlerTable, ModuleContext } from '../modules/types';
+import type { BackendModule, FilesPort, HandlerTable, ModuleContext } from '../modules/types';
 import { MANIFEST_FILE } from '../workspace/layout';
 import { requireFullPath, WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/manager';
 import type { Clock, WorkspaceSession } from '../workspace/session';
@@ -123,8 +122,8 @@ export class BackendApp {
   /** Disques montés sans lettre autorisés sur ce poste et mémoire des refus récents (D233-DISQUE-SANS-LETTRE). */
   private readonly mountPermits: MountPermits;
   /**
-   * Répartiteur d'API, **privé** (SEC-D1, D-46) : le reste du produit passe par `invoke`, `call`, `checkAccess`, `registerHandlers`,
-   * et le module `sync` n'atteint `replay` que par le port de capture ci-dessous. `private` TypeScript (pas `#`) : l'essai
+   * Répartiteur d'API, **privé** (SEC-D1, D-46) : le reste du produit passe par `invoke`, `call`, `checkAccess`, `registerHandlers`.
+   * `private` TypeScript (pas `#`) : l'essai
    * d'enregistrements (zone M) lit encore le champ par conversion de type.
    */
   private readonly dispatcher = new ApiDispatcher();
@@ -148,8 +147,6 @@ export class BackendApp {
   private opening: Opening | null = null;
   /** Réouverture du démarrage annoncée (`prepareReopen`) et pas encore terminée (revue NOUVEAU-C-5). */
   private reopening = false;
-  /** Crochet de capture (module `sync`, P3-1). */
-  private captureHook: CaptureHook | null = null;
   /** Magasin des contenus de chaque session rattachée (C5, K-21) : une instance par session, construite au rattachement. */
   private readonly contentStores = new WeakMap<WorkspaceSession, WorkspaceContentStore>();
   /**
@@ -207,39 +204,11 @@ export class BackendApp {
           requireSession: () => this.requireSession(),
           secrets: scopedSecrets(store, m.id, SHARED_SECRET_KEYS[m.id] ?? []),
           media: scopedMediaGate(this.microphone, m.id),
-          capture: this.capturePortFor(m.id),
           files: this.filesPort,
           print: scopedPrintPort(printer ?? null, m.id),
         },
       ]),
     );
-    this.dispatcher.setCapturePolicy({
-      declaredModules: this.modules.filter((m) => m.replication).map((m) => m.id),
-      uncaptured: this.modules.flatMap((m) => m.replication?.uncapturedMethods ?? []),
-      external: this.modules.flatMap((m) => m.replication?.externalMethods ?? []),
-    });
-    this.dispatcher.setOperationEnd((op, ok, error) => {
-      // Session de la première transaction de l'opération (l'espace peut avoir changé pendant un long appel, P31-12).
-      const session = (op.session as WorkspaceSession | null) ?? this.session;
-      const hook = session?.captureHook;
-      if (!session || session.isClosed || !hook?.onCallEnd) return;
-      // Hors de tout appel : ce que le crochet écrit n'appartient à aucune opération.
-      session.outsideOperation(() =>
-        hook.onCallEnd!({
-          operationId: op.id,
-          method: op.method,
-          params: op.uncaptured && PARAMS_WITHHELD.includes(op.uncaptured) ? null : op.params,
-          uncaptured: op.uncaptured,
-          replayed: !!op.replay,
-          ok,
-          error,
-          transactions: op.transactions,
-          createdIds: [...op.createdIds],
-          actor: op.replay?.actor ?? session.actor,
-          session,
-        }),
-      );
-    });
     // Coffre du poste (CH-87) : ses opérations appartiennent à l'application, pas à un module ; elles
     // ne rendent que l'état du coffre (aucune valeur de secret ne traverse l'API).
     this.dispatcher.register({
@@ -250,24 +219,6 @@ export class BackendApp {
     if (vault) this.dispatcher.register(createVaultHandlers(vault, (action, data) => this.recordVaultEvent(action, data)));
     for (const m of this.modules) if (m.createHandlers) this.dispatcher.register(m.createHandlers(contexts.get(m)!), { module: m.id });
     this.dispatcher.setGuards(this.modules.flatMap((m) => (m.guardApi ? [m.guardApi(contexts.get(m)!)] : [])));
-    this.dispatcher.setResultFilters(this.modules.flatMap((m) => (m.filterApiResult ? [m.filterApiResult(contexts.get(m)!)] : [])));
-  }
-
-  /* ------------------------------------------------------------ Capture et rejeu (P3-1) */
-
-  /** Capture et rejeu : réservés au module `sync` (D3-2) ; tout autre module reçoit `FORBIDDEN`. */
-  private capturePortFor(moduleId: string): CapturePort {
-    const forbid = (): never => {
-      throw new PosError('FORBIDDEN', `Le module « ${moduleId} » ne peut ni capter ni rejouer d’opération (réservé à la synchronisation).`);
-    };
-    if (moduleId !== 'sync') return { setHook: forbid, replay: forbid };
-    return {
-      setHook: (hook) => {
-        this.captureHook = hook;
-        if (this.session) this.session.captureHook = hook;
-      },
-      replay: (op) => this.dispatcher.replay(op),
-    };
   }
 
   /* ------------------------------------------------------------ API */
@@ -495,7 +446,6 @@ export class BackendApp {
     // Autorisations du poste pour les disques montés sans lettre (D233) : le port lit les réglages à chaque appel ; création et ouverture passent par ici.
     attachMountPort(session.db, this.mountPermits.portFor(session.info.id));
     this.session = session;
-    session.captureHook = this.captureHook;
     this.unsubscribeSession = session.onChange((n) => {
       for (const l of this.changeListeners) {
         try { l(n); } catch { /* Une notification ne remet pas en cause une transaction durable. */ }

@@ -16,14 +16,13 @@ export type DetailCheck<T> = { ok: true; value: T } | { ok: false; message: stri
 
 /**
  * Responsable : blancs de bord retirés, vide = aucun, 200 signes au plus. Un caractère invisible ou trompeur est refusé (`rejectsText`,
- * CH-12), sauf pour le responsable déjà gardé (`kept`, comparé après `trim()` : l'écran le renvoie avec l'échéance) ; au rejeu (`replayed`),
- * seuls contrôles et marques de direction sont refusés (B2, B3 de D-274).
+ * CH-12), sauf pour le responsable déjà gardé (`kept`, comparé après `trim()` : l'écran le renvoie avec l'échéance).
  */
-export function normalizeAssignee(raw: string | null, { replayed = false, kept = null }: { replayed?: boolean; kept?: string | null } = {}): DetailCheck<string | null> {
+export function normalizeAssignee(raw: string | null, { kept = null }: { kept?: string | null } = {}): DetailCheck<string | null> {
   if (raw === null) return { ok: true, value: null };
   const value = raw.trim();
   if (value === '') return { ok: true, value: null };
-  if (rejectsText(value, { replayed, kept })) return { ok: false, message: 'Le nom du responsable contient un caractère qui ne peut pas s’écrire.' };
+  if (rejectsText(value, { kept })) return { ok: false, message: 'Le nom du responsable contient un caractère qui ne peut pas s’écrire.' };
   if (value.length > CASE_ASSIGNEE_MAX) return { ok: false, message: `Le nom du responsable fait ${CASE_ASSIGNEE_MAX} signes au plus.` };
   return { ok: true, value };
 }

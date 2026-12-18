@@ -19,7 +19,7 @@ import {
 } from '../../../core/timesheets';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { timesheetsMigrations } from './migrations';
-import { TimesheetsService, type Caller } from './service';
+import { TimesheetsService } from './service';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 const SERVICE = 'timesheets';
@@ -28,25 +28,19 @@ const TABLES = ['timesheets_entries', 'timesheets_remaining', 'timesheets_review
 
 function createTimesheetsHandlers(ctx: ModuleContext): Handlers<keyof TimesheetsApi & string> {
   const svc = () => ctx.requireSession().service(SERVICE, (s) => new TimesheetsService(s));
-  /**
-   * Les lectures (`week`, `summary`, `reviewSettings`) sont toujours permises au catalogue : le dispatcher sort avant de résoudre le compte. En équipe, ce garde refait ce
-   * que toute méthode ordinaire subit (comme `workcal.get`) : sans compte choisi sur ce poste, aucun droit ; le refus d'un compte protégé
-   * dont le code a perdu son vérificateur vient du contrôle d'accès lui-même (`callerChecked`). Lu par `access.status`, toujours permise.
-   */
-  const caller = async (): Promise<Caller> => ({ team: false });
   return {
-    'timesheets.week': async (p) => svc().week(p.projectId, p.weekOf, p.personId, await caller()),
-    'timesheets.summary': async (p) => svc().summary(p.projectId, await caller()),
-    'timesheets.set': async (p) => svc().set(p.projectId, undefined, p.entries, await caller(), p.expectedPersonId),
-    'timesheets.setFor': async (p) => svc().set(p.projectId, p.personId, p.entries, await caller()),
-    'timesheets.setRemaining': async (p) => svc().setRemaining(p.projectId, p.itemId, p.remaining, await caller()),
-    'timesheets.erasePerson': async (p) => svc().erasePerson(p.projectId, p.personId, await caller()),
+    'timesheets.week': async (p) => svc().week(p.projectId, p.weekOf, p.personId),
+    'timesheets.summary': async (p) => svc().summary(p.projectId),
+    'timesheets.set': async (p) => svc().set(p.projectId, undefined, p.entries, p.expectedPersonId),
+    'timesheets.setFor': async (p) => svc().set(p.projectId, p.personId, p.entries),
+    'timesheets.setRemaining': async (p) => svc().setRemaining(p.projectId, p.itemId, p.remaining),
+    'timesheets.erasePerson': async (p) => svc().erasePerson(p.projectId, p.personId),
     // R-c — visa au choix par projet.
-    'timesheets.reviewSettings': async (p) => svc().reviewSettings(p.projectId, await caller()),
-    'timesheets.setReviewSettings': async (p) => svc().setReviewSettings(p.projectId, p.mode, p.period, await caller()),
-    'timesheets.approve': async (p) => svc().decide(p.projectId, p.personId, { start: p.start, end: p.end }, 'approved', null, await caller()),
-    'timesheets.refuse': async (p) => svc().decide(p.projectId, p.personId, { start: p.start, end: p.end }, 'refused', p.reason, await caller()),
-    'timesheets.unapprove': async (p) => svc().decide(p.projectId, p.personId, { start: p.start, end: p.end }, null, null, await caller()),
+    'timesheets.reviewSettings': async (p) => svc().reviewSettings(p.projectId),
+    'timesheets.setReviewSettings': async (p) => svc().setReviewSettings(p.projectId, p.mode, p.period),
+    'timesheets.approve': async (p) => svc().decide(p.projectId, p.personId, { start: p.start, end: p.end }, 'approved', null),
+    'timesheets.refuse': async (p) => svc().decide(p.projectId, p.personId, { start: p.start, end: p.end }, 'refused', p.reason),
+    'timesheets.unapprove': async (p) => svc().decide(p.projectId, p.personId, { start: p.start, end: p.end }, null, null),
   };
 }
 
@@ -63,7 +57,7 @@ export const timesheetsModule: BackendModule = {
     }));
     // Étape 2 — lecteur des restes à faire pour la charge du projet (`finance.workload`, recalcul en lecture partielle) : même clé, sans import.
     session.service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, (s) => ({
-      forProject: (projectId, reads) => s.service(SERVICE, (x) => new TimesheetsService(x)).remainingForWorkload(projectId, reads),
+      forProject: (projectId) => s.service(SERVICE, (x) => new TimesheetsService(x)).remainingForWorkload(projectId),
     }));
     // D-274 — source S1 du réalisé valorisé par élément, pour la valeur acquise (BAO-24 étape 2a) : interne au serveur, aucune méthode d'API.
     session.service<TimesheetsValuedSource>(TIMESHEETS_VALUED_SERVICE, (s) => ({

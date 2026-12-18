@@ -22,14 +22,6 @@ import type { ImportApplyParams } from '../../../core/contracts/api/imports';
 
 export const IMPORT_ENTITY = 'import';
 
-/** Motifs d'une ligne non appliquée au rejeu d'un lot (REP-IMP-3) ; le premier est repris par les essais et le guide. */
-export const NOT_APPLIED = {
-  stale: 'élément modifié depuis l’aperçu (ou supprimé, ou introuvable)',
-  duplicate: 'clé externe déjà présente dans le projet',
-} as const;
-
-export const normalizeExternalKey = (key: string): string => key.trim().toUpperCase();
-
 export interface BatchRow {
   id: string;
   project_id: string;

@@ -76,7 +76,7 @@ describe('cleanLine : aide commune (collage et modèles)', () => {
   });
 });
 
-describe('validateTemplateDraft : règle nouvelle à l’origine, rejeu sans refus nouveau (B2, B3)', () => {
+describe('validateTemplateDraft : règle nouvelle (B2, B3 ; rejeu retiré, D-428 lot 3)', () => {
   it.each([
     ['U+00AD', 'a\u00adb'],
     ['U+061C', 'a\u061cb'],
@@ -84,40 +84,12 @@ describe('validateTemplateDraft : règle nouvelle à l’origine, rejeu sans ref
     ['étiquette', 'a\u{e0067}b'],
   ])('à l’origine, un titre qui porte %s est refusé, phrase inchangée', (_name, title) => {
     expect(validateTemplateDraft(draft({ title }))).toBe(TITLE_REFUSED);
-    expect(validateTemplateDraft(draft({ title }), { replayed: false })).toBe(TITLE_REFUSED);
   });
   it('à l’origine, une famille est admise dans le titre, une étiquette et une case', () => {
     expect(validateTemplateDraft(draft({ title: FAMILY, labelNames: [FAMILY], entries: [FAMILY] }))).toBeNull();
   });
-  it.each([
-    ['titre', draft({ title: 'a\u00adb' })],
-    ['étiquette', draft({ labelNames: ['a\u00adb'] })],
-    ['case', draft({ entries: ['a\u00adb'] })],
-    ['clé de champ', draft({ fields: { 'a\u00adb': 'x' } })],
-  ])('au rejeu, U+00AD dans un(e) %s est gardé tel quel (aucun refus)', (_name, d) => {
-    expect(validateTemplateDraft(d, { replayed: true })).toBeNull();
-  });
   it('à l’origine, une clé de champ qui porte U+00AD est refusée', () => {
     expect(validateTemplateDraft(draft({ fields: { 'a\u00adb': 'x' } }))).toBe(KEY_REFUSED);
-  });
-  it.each([
-    ['contrôle', 'a\u0000b'],
-    ['saut de ligne', 'a\nb'],
-    ['U+2028', 'a\u2028b'],
-    ['U+202E', '\u202eabc'],
-    ['U+200F', 'a\u200fb'],
-    ['U+2066', 'a\u2066b'],
-    ['blanc au début', ' a'],
-    ['vide', ''],
-  ])('au rejeu, %s reste refusé', (_name, title) => {
-    expect(validateTemplateDraft(draft({ title }), { replayed: true })).toBe(TITLE_REFUSED);
-  });
-  it.each([
-    ['contrôle', 'a\u0000b'],
-    ['U+202E', 'a\u202eb'],
-    ['blanc au bout', 'a '],
-  ])('au rejeu, une clé de champ avec %s reste refusée', (_name, key) => {
-    expect(validateTemplateDraft(draft({ fields: { [key]: 'x' } }), { replayed: true })).toBe(KEY_REFUSED);
   });
 });
 

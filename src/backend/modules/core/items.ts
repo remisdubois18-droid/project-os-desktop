@@ -230,7 +230,7 @@ export class ItemService {
         references: (v) => this.checkReferences(type, project.id, v),
         phaseIssues: resolved.issues,
       });
-      if (!this.s.callInfo().replayed && isBlankText(params.title) && !issues.some((i) => i.path === 'title')) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
+      if (isBlankText(params.title) && !issues.some((i) => i.path === 'title')) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
       // Fiches de personnes uniques (D-319) : un champ « personne » porte le nom exact d'une fiche ; une nouvelle fiche est inscrite ici.
       const values = settlePersonFields(this.s, type.fields, {}, decided);
@@ -305,7 +305,7 @@ export class ItemService {
       const marked = params.fields ? paidOverrunGoneMark(def, type.key, current.fields, computed, params.fields) : computed;
       // Fiches de personnes uniques (D-319) : valeurs changées réglées (refus d'un nom voisin, nouvelle fiche inscrite).
       const values = params.fields && !patched.issues.length ? settlePersonFields(this.s, type.fields, current.fields, marked) : marked;
-      if (!title || (!this.s.callInfo().replayed && isBlankText(title))) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
+      if (!title || isBlankText(title)) issues.push({ path: 'title', message: 'Le titre est obligatoire.' });
       issues.push(...missingRequired(type.fields, values), ...this.checkReferences(type, project.id, values, current.id), ...resolved.issues);
       if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: values }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', issues);
@@ -483,7 +483,7 @@ export class ItemService {
     if (row.project_id !== projectId) return refuse('Le parent doit appartenir au même projet.');
     // Au rejeu (relance 1), un parent supprimé entre-temps sur un autre poste est accepté : refuser ferait diverger les postes
     // (l'élément existe là où il a été créé). L'arbre le montre « parent supprimé » ; cycle et profondeur restent contrôlés.
-    if (row.deleted_at && !this.s.callInfo().replayed) return refuse(`Le parent choisi (${row.ref}) est supprimé : restaurez-le d’abord.`);
+    if (row.deleted_at) return refuse(`Le parent choisi (${row.ref}) est supprimé : restaurez-le d’abord.`);
     const verdict = judgeParentMove({
       itemId: item.id,
       itemRef: item.ref,

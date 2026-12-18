@@ -42,7 +42,6 @@ describe('BAO-13 D8 — feuille de route : libellé de l’étape pris dans la v
           current: 'cadrage',
           milestoneLabel: null,
         },
-        card: true,
         dependencyConflicts: 0,
       },
       '2026-06-15',

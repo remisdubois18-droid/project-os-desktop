@@ -1,5 +1,6 @@
 /**
- * Lectures du module : ligne d'un élément relue telle quelle (`readRow`, jamais d'exception) et décideur des lectures (`readDecider`).
+ * Lectures du module : ligne d'un élément relue telle quelle (`readRow`, jamais d'exception). Le décideur des lectures
+ * (`readDecider`) est retiré (D-428, lot 3).
  */
 import type { FieldValues } from '../../../core/contracts/entities';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -36,20 +37,4 @@ export function readRow(s: WorkspaceSession, id: string): ReadRow | null {
   } catch {
     return null;
   }
-}
-
-export type ReadDecider = ReturnType<typeof readDecider>;
-
-/**
- * Décideur des lectures et droits nommés du module. V1 sans équipe (D-313) : la seule personne du poste lit tout et tient tous les droits
- * nommés ; la décision d'accès qu'il interrogeait (`session.checkServiceWrite`) est retirée (D-428, lot 1). Les branches qui en dépendent
- * dans `service.ts` sont retirées avec lui au lot 3 de D-428.
- */
-export function readDecider(_s: WorkspaceSession) {
-  return {
-    project: (_id: string): boolean => true,
-    allItems: (_id: string): boolean => true,
-    reads: (_r: Omit<ReadRow, 'deleted'>): boolean => true,
-    may: (_method: string, _projectId: string): boolean => true,
-  };
 }

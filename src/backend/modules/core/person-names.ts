@@ -27,7 +27,7 @@ function registryOf(s: WorkspaceSession): PeopleRegistry {
 export function settlePersonFields(s: WorkspaceSession, defs: readonly FieldDef[], before: FieldValues, after: FieldValues): FieldValues {
   if (!defs.some((d) => d.type === 'person')) return after;
   const registry = registryOf(s);
-  const plan = settlePersonValues(defs, before, after, registry.directory(), { lenient: s.callInfo().replayed });
+  const plan = settlePersonValues(defs, before, after, registry.directory());
   if (!plan.ok) throw new PosError('VALIDATION', 'Certaines valeurs sont invalides.', plan.issues);
   if (plan.register.length) registry.register(plan.register);
   return plan.values;
@@ -35,7 +35,7 @@ export function settlePersonFields(s: WorkspaceSession, defs: readonly FieldDef[
 
 /** D-328 : personne d'un rôle de projet réglée comme un champ « personne » (fiche gardée, alias remplacé, voisin refusé, nouveau inscrit). */
 export function settleRolePerson(s: WorkspaceSession, raw: string, label: string): string {
-  const plan = settlePersonName(registryOf(s), raw, label, { lenient: s.callInfo().replayed });
+  const plan = settlePersonName(registryOf(s), raw, label);
   if (!plan.ok) throw new PosError('VALIDATION', plan.message, [{ path: 'person', message: plan.message }]);
   return plan.name;
 }

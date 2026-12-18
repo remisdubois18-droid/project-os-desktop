@@ -1,13 +1,8 @@
 /**
  * Service des étiquettes d'un projet (D2a, UC-37, UC-42). Toute écriture : transaction, une ligne au Journal par geste (genre
  * `label`, résumé en français dans `data.summary`, aucun champ technique), identifiants d'étiquette créés par
- * `session.newEntityId()` (imposés au rejeu).
- *
- * Règles de rejeu : les gardes de **règle** (bornes, doublon de nom, couleur de la palette, projet modifiable, carte supprimée)
- * ne s'appliquent qu'à l'origine ; une opération reçue déjà acceptée n'est jamais refusée pour une règle. Au rejeu ne restent que
- * les gardes d'existence qui protègent les données : étiquette ou carte introuvable pour une pose, et étiquette et carte du même
- * projet. Rien n'est calculé d'après l'état du poste qui rejoue : nom et couleur sont des valeurs absolues reçues ; le retrait
- * supprime l'étiquette et toutes ses poses par `label_id`.
+ * `session.newEntityId()`. Gardes : bornes, doublon de nom, couleur de la palette, projet modifiable, carte supprimée, étiquette ou
+ * carte introuvable, étiquette et carte du même projet. Le retrait supprime l'étiquette et toutes ses poses par `label_id`.
  *
  * Poser une étiquette ne change ni `rev`, ni `updated_at`, ni `updated_by` de la carte (comme le rang de D1A).
  */
@@ -52,15 +47,11 @@ const toRecord = (r: LabelRow): LabelRecord => ({ id: r.id, name: r.name, color:
 export class LabelService {
   constructor(private readonly s: WorkspaceSession) {}
 
-  private get replayed(): boolean {
-    return this.s.callInfo().replayed;
-  }
-
   /** Projet connu ; copie partielle : consultation seulement. `write` : projet modifiable (à l'origine). */
   private project(projectId: string, write: boolean): Project {
     const project = this.s.projects.get(projectId);
     if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : ses étiquettes ne se modifient pas.');
-    if (write && !this.replayed) this.s.projects.assertWritable(project);
+    if (write) this.s.projects.assertWritable(project);
     return project;
   }
 
@@ -96,15 +87,13 @@ export class LabelService {
     return this.s.tx(() => {
       const project = this.project(p.projectId, true);
       let name = p.name.trim();
-      if (!this.replayed) {
-        const others = this.rows(project.id);
-        const check = validateLabelName(p.name, others);
-        if (!check.ok) throw new PosError('VALIDATION', check.message);
-        name = check.name;
-        const full = validateNewLabelCount(others.length);
-        if (full) throw new PosError('VALIDATION', full);
-        if (!isLabelColor(p.color)) throw new PosError('VALIDATION', BAD_COLOR, [{ path: 'color', message: BAD_COLOR }]);
-      }
+      const others = this.rows(project.id);
+      const check = validateLabelName(p.name, others);
+      if (!check.ok) throw new PosError('VALIDATION', check.message);
+      name = check.name;
+      const full = validateNewLabelCount(others.length);
+      if (full) throw new PosError('VALIDATION', full);
+      if (!isLabelColor(p.color)) throw new PosError('VALIDATION', BAD_COLOR, [{ path: 'color', message: BAD_COLOR }]);
       const id = this.s.newEntityId();
       const now = this.s.now();
       const who = this.s.actor.name;
@@ -123,15 +112,12 @@ export class LabelService {
       const row = this.label(project.id, p.id);
       let name = row.name;
       if (p.name !== undefined) {
-        if (this.replayed) name = p.name.trim();
-        else {
-          const check = validateLabelName(p.name, this.rows(project.id).filter((o) => o.id !== row.id));
-          if (!check.ok) throw new PosError('VALIDATION', check.message);
-          name = check.name;
-        }
+        const check = validateLabelName(p.name, this.rows(project.id).filter((o) => o.id !== row.id));
+        if (!check.ok) throw new PosError('VALIDATION', check.message);
+        name = check.name;
       }
       const color = p.color ?? row.color;
-      if (p.color !== undefined && !this.replayed && !isLabelColor(p.color)) throw new PosError('VALIDATION', BAD_COLOR, [{ path: 'color', message: BAD_COLOR }]);
+      if (p.color !== undefined && !isLabelColor(p.color)) throw new PosError('VALIDATION', BAD_COLOR, [{ path: 'color', message: BAD_COLOR }]);
       const summary = updatedSummary({ name: row.name, color: row.color }, { name, color });
       if (summary === null) return this.state(project.id);
       this.s.db.run('UPDATE labels SET name = ?, color = ?, updated_at = ?, updated_by = ? WHERE id = ?', name, color, this.s.now(), this.s.actor.name, row.id);
@@ -148,13 +134,11 @@ export class LabelService {
     return this.s.tx(() => {
       const project = this.project(p.projectId, true);
       const existing = this.s.db.get<LabelRow>('SELECT id, project_id, name, color FROM labels WHERE id = ? AND project_id = ?', p.id, project.id);
-      if (!existing && !this.replayed) throw new PosError('NOT_FOUND', UNKNOWN_LABEL, { id: p.id });
+      if (!existing) throw new PosError('NOT_FOUND', UNKNOWN_LABEL, { id: p.id });
       const poses = this.s.db.all<AssignmentRow>('SELECT item_id, label_id FROM label_assignments WHERE label_id = ? AND project_id = ?', p.id, project.id);
       this.s.db.run('DELETE FROM label_assignments WHERE label_id = ? AND project_id = ?', p.id, project.id);
-      if (existing) {
-        this.s.db.run('DELETE FROM labels WHERE id = ?', existing.id);
-        this.record(project, project.id, 'removed', removedSummary(existing.name, cardsWithLabel(poses.map((r) => ({ itemId: r.item_id, labelId: r.label_id })), p.id)));
-      }
+      this.s.db.run('DELETE FROM labels WHERE id = ?', existing.id);
+      this.record(project, project.id, 'removed', removedSummary(existing.name, cardsWithLabel(poses.map((r) => ({ itemId: r.item_id, labelId: r.label_id })), p.id)));
       return this.state(project.id);
     });
   }
@@ -168,11 +152,9 @@ export class LabelService {
       if (label.project_id !== item.projectId) throw new PosError('VALIDATION', OTHER_PROJECT);
       const present = this.s.db.get<AssignmentRow>('SELECT item_id, label_id FROM label_assignments WHERE item_id = ? AND label_id = ?', item.id, label.id);
       if (present) return this.state(project.id);
-      if (!this.replayed) {
-        if (item.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : restaurez-la avant de lui poser une étiquette.');
-        const full = validateAttachCount(Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM label_assignments WHERE item_id = ?', item.id)?.n ?? 0));
-        if (full) throw new PosError('VALIDATION', full);
-      }
+      if (item.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : restaurez-la avant de lui poser une étiquette.');
+      const full = validateAttachCount(Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM label_assignments WHERE item_id = ?', item.id)?.n ?? 0));
+      if (full) throw new PosError('VALIDATION', full);
       this.s.db.run('INSERT INTO label_assignments (item_id, label_id, project_id, created_at, created_by) VALUES (?, ?, ?, ?, ?)', item.id, label.id, project.id, this.s.now(), this.s.actor.name);
       this.record(project, item.id, 'attached', attachedSummary(item.ref, label.name), { ref: item.ref, title: item.title });
       return this.state(project.id);
@@ -207,10 +189,10 @@ export class LabelService {
       const cards = p.itemIds.map((id) => this.s.db.get<{ id: string; project_id: string; ref: string; deleted_at: string | null }>('SELECT id, project_id, ref, deleted_at FROM items WHERE id = ?', id));
       if (cards.some((c) => c === undefined || c.project_id !== project.id)) throw new PosError('NOT_FOUND', UNKNOWN_CARD);
       const rows = cards as { id: string; project_id: string; ref: string; deleted_at: string | null }[];
-      if (!this.replayed && rows.some((c) => c.deleted_at !== null)) throw new PosError('IMMUTABLE', DELETED_CARD);
+      if (rows.some((c) => c.deleted_at !== null)) throw new PosError('IMMUTABLE', DELETED_CARD);
       const has = (id: string): boolean => this.s.db.get('SELECT 1 AS x FROM label_assignments WHERE item_id = ? AND label_id = ?', id, label.id) !== undefined;
       const todo = rows.filter((c) => has(c.id) !== p.attached);
-      if (p.attached && !this.replayed) {
+      if (p.attached) {
         for (const card of todo) {
           const full = validateAttachCount(Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM label_assignments WHERE item_id = ?', card.id)?.n ?? 0));
           if (full) throw new PosError('VALIDATION', full);

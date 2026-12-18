@@ -168,7 +168,6 @@ export function lentWriteGate(session: WorkspaceSession, projectId: string): voi
   if (verdict.kind !== 'ask') return;
   const call = session.lentCallInfo();
   const op = call.handle;
-  if (call.replayed) return;
   purge(session, st);
   const automatic = !op || call.service;
   const win = st.windows.get(projectId);
@@ -199,11 +198,9 @@ export function lentWriteGate(session: WorkspaceSession, projectId: string): voi
 }
 
 /**
- * Copie rendue (F3D, C3) : refus **en entier** pour tout appelant, sans jeton ni fenêtre, sans ligne au Journal (C2). Rien au rejeu
- * (comme F3B).
+ * Copie rendue (F3D, C3) : refus **en entier** pour tout appelant, sans jeton ni fenêtre, sans ligne au Journal (C2).
  */
 function handedBackGate(session: WorkspaceSession, projectId: string): void {
-  if (session.lentCallInfo().replayed) return;
   const info = handedBackOf(session, projectId).get(projectId);
   if (!info) return;
   const name = info.to ?? 'une autre personne';
@@ -226,7 +223,7 @@ const STALE = 'Cette confirmation n’est plus valable : refaites la modificatio
 export function confirmLentWrite(session: WorkspaceSession, input: { projectId: string; token: string }): LentConfirmed {
   const st = stateOf(session);
   const call = session.lentCallInfo();
-  if (!call.handle || call.depth !== 0 || call.service || call.replayed) {
+  if (!call.handle || call.depth !== 0 || call.service) {
     throw new PosError('FORBIDDEN', 'Seule la personne devant l’application peut confirmer une modification.');
   }
   purge(session, st);

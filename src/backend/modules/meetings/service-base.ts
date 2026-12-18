@@ -238,13 +238,11 @@ export abstract class MeetingServiceBase {
 
   /**
    * Pièce projetée donnée à la proposition (L2bis-E1) : une pièce **de cette réunion** ; nom et empreinte relevés sur sa
-   * ligne (répliquée : même résultat au rejeu). Au rejeu, une pièce introuvable n'empêche pas la proposition déjà acceptée
-   * au point : la provenance est seulement omise (jamais devinée).
+   * ligne. Une pièce introuvable refuse la proposition.
    */
   protected presentedSource(c: MeetingContext, p: { attachmentId: string; slide?: number | undefined }): PresentedSource | null {
     const row = this.s.db.get<AttachmentRow>('SELECT * FROM meeting_attachments WHERE id = ?', p.attachmentId);
     if (!row || row.meeting_id !== c.meeting.id) {
-      if (this.s.callInfo().replayed) return null;
       throw new PosError('VALIDATION', 'La pièce projetée n’est pas une pièce jointe de cette réunion : rien n’a été enregistré.', { attachmentId: p.attachmentId });
     }
     return { attachmentId: row.id, fileName: row.file_name, sha256: row.sha256, slide: p.slide ?? null };

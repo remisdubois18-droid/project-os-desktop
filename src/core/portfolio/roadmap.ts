@@ -4,8 +4,8 @@
  *   frise) ; aucun élément daté : `span` nul (« Aucune date »), jamais une barre inventée ; aucune date n'est réécrite ;
  * - jalons datés : éléments de trait `milestone` avec une date (rôles `date`, `due`, `start`, même ordre que le
  *   prochain jalon du tableau du portefeuille) ; un jalon sans date n'est jamais placé ;
- * - étapes, fins prévues et jalons de sortie : seulement pour un projet dont la fiche est lue (`card`) et dont la vue
- *   des étapes est donnée ; sinon « Étapes non lues » ;
+ * - étapes, fins prévues et jalons de sortie : seulement pour un projet dont la vue des étapes est donnée ; sinon
+ *   « Étapes non lues » (marque `card` retirée, D-428 lot 3) ;
  * - conflits de dépendance : nombre fourni par l'appelant (`portfolio.overview`), jamais recompté ici.
  * Les éléments donnés sont ceux que le compte lit (règle « projet vu » du service) ; un élément supprimé est ignoré.
  */
@@ -17,7 +17,7 @@ import { phaseMilestoneLabel } from '../domain/phases';
 import { planningSpan } from '../domain/workday-spans';
 import type { PortfolioPhasesView } from './indicators';
 
-/** Raison affichée quand le compte voit le projet sans lire sa fiche. */
+/** Raison affichée quand la vue des étapes n'est pas donnée. */
 export const ROADMAP_PHASES_NOT_READ = 'Étapes non lues';
 const NO_PHASES = 'Sans objet : la méthode n’a pas d’étapes.';
 
@@ -28,8 +28,6 @@ export interface RoadmapProjectInput {
   items: readonly Item[];
   /** Vue des étapes (méthode à étapes, fiche lue) ; null sinon. */
   phases: PortfolioPhasesView | null;
-  /** Fiche du projet lue (« Lire un projet »). */
-  card: boolean;
   dependencyConflicts: number;
 }
 
@@ -45,7 +43,7 @@ const byDateThenRef = (a: PortfolioRoadmapMilestone, b: PortfolioRoadmapMileston
 
 function phasesOf(input: RoadmapProjectInput, today: string): Indicator<PortfolioRoadmapPhase[]> {
   if (input.def.phases.length === 0) return { applicable: false, reason: NO_PHASES };
-  if (!input.card || !input.phases) return { applicable: false, reason: ROADMAP_PHASES_NOT_READ };
+  if (!input.phases) return { applicable: false, reason: ROADMAP_PHASES_NOT_READ };
   const view = input.phases;
   const currentIndex = view.phases.findIndex((p) => p.key === view.current);
   return {
@@ -85,7 +83,7 @@ export function computeRoadmapRow(input: RoadmapProjectInput, today: string): Po
   }
   return {
     projectId: input.project.id,
-    code: input.card ? input.project.code : null,
+    code: input.project.code,
     name: input.project.name,
     status: input.project.status,
     span: start !== null && end !== null ? { start, end } : null,

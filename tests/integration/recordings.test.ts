@@ -1615,11 +1615,8 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
       'recording_transcripts',
       'recordings',
     ]);
-    const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
-    const methods = Object.keys(API_PARAM_SCHEMAS).filter((m) => m.startsWith('recordings.'));
-    expect(methods.length).toBeGreaterThan(20);
-    for (const m of methods) expect(dispatcher.uncapturedReason(m, {}), m).not.toBeNull();
-    expect(dispatcher.uncapturedReason('recordings.startCapture', { meetingId, mimeType: 'audio/webm' })).toBe('declared');
+    // Capture retirée (D-428, lot 3) : la déclaration `uncapturedMethods` reste écrite, sans règle du répartiteur à vérifier.
+    expect(Object.keys(API_PARAM_SCHEMAS).filter((m) => m.startsWith('recordings.')).length).toBeGreaterThan(20);
   });
 });
 

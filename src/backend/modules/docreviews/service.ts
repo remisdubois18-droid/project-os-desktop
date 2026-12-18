@@ -1,28 +1,21 @@
 /**
  * Service du circuit de visa d'un document (BAO-21, étape 3 ; UC-27, UC-36, UC-37, UC-42). Toute écriture : transaction, une ligne
  * au Journal par geste (genre `document_review`, **rattachée à l'élément document** : `entityId` = le document, jamais le circuit),
- * identifiants créés par `session.newEntityId()` (imposés au rejeu), valeurs absolues. Le droit d'écriture sur le document est
- * contrôlé avant l'appel (catalogue d'accès + `access.ts`) ; le service garde les règles propres.
+ * identifiants créés par `session.newEntityId()`, valeurs absolues. Le service garde les règles propres.
  *
  * **Ce service ne pose jamais un visa de lui-même et n'écrit jamais dans un élément** : il n'appelle ni transition, ni mise à jour
  * d'élément, ni aucun autre service d'écriture. Chaque visa écrit est celui qu'une personne vient de donner par son appel. Le
  * statut du document reste le workflow de son type, changé par un geste humain (UC-27, R-07).
  *
- * Règles de rejeu. **Toujours**, à l'origine, au point et au rejeu d'une opération reçue : le document, le circuit et le relecteur
- * existent, le document n'est pas supprimé, le projet est modifiable, et les **gardes** de `core/doc-reviews` : seul le compte nommé
- * pose ou change son visa (`actor.id === reviewer_account_id` ; au rejeu, l'acteur est le compte auteur) ; un visa reçu ne s'inscrit
- * que pour un relecteur sans compte et par l'ouvreur ; rien ne change dans un circuit clos ou retiré. Sans elles, une opération
- * forgée, acceptée au point, poserait le visa d'un autre. **À l'origine et au point seulement** (jamais au rejeu d'une opération
- * reçue du point, qui l'a déjà acceptée) : version existante du document, relecteurs nommés (comptes actifs, homonyme refusé), un
- * seul circuit ouvert par document, motif, cause, source et bornes des textes. Rien n'est calculé d'après l'état du poste qui rejoue.
+ * Contrôles : le document, le circuit et le relecteur existent, le document n'est pas supprimé, le projet est modifiable, et les
+ * **gardes** de `core/doc-reviews` (un visa reçu ne s'inscrit que pour un relecteur sans compte et par l'ouvreur ; rien ne change dans
+ * un circuit clos ou retiré) ; version existante du document, relecteurs nommés, un seul circuit ouvert par document, motif, cause,
+ * source et bornes des textes.
  *
- * Rôle au moment du visa et date déclarée (mandat D-288, j4b ; D-298, D-301) : à `giveVisa`, `inscribeVisa` et `changeVisa`, **au
- * poste d'origine**, le service calcule toujours ce que tient le relecteur (`givenAs`, règle unique `visaStandingOf`, rôles du projet
- * lus par `phases.overview`) et l'ajoute aux paramètres journalisés de l'opération (`journalUnder`, relance 1) ; une valeur envoyée par
- * l'appel est comparée (différente : refus). Le point et le rejeu reçu lisent la valeur portée, jamais recalculée (le Suppléant a pu
- * changer entre-temps ailleurs). La date déclarée d'un visa
- * reçu (`receivedOn`) est contrôlée au poste d'origine (jamais dans le futur, jamais avant l'ouverture du circuit), portée telle quelle
- * ensuite.
+ * Rôle au moment du visa et date déclarée (mandat D-288, j4b ; D-298, D-301) : à `giveVisa`, `inscribeVisa` et `changeVisa`, le service
+ * calcule toujours ce que tient le relecteur (`givenAs`, règle unique `visaStandingOf`, rôles du projet lus par `phases.overview`) ;
+ * une valeur envoyée par l'appel est comparée (différente : refus). La date déclarée d'un visa reçu (`receivedOn`) est contrôlée
+ * (jamais dans le futur, jamais avant l'ouverture du circuit).
  *
  * Données des événements (forme fixée ; règle des fuites, D-267) : référence et titre du document, identifiant du circuit, version,
  * relecteur(s), visa, motif, cause, source, et un résumé en français (`summary`, comme les commentaires : la fiche de l'élément
@@ -140,12 +133,6 @@ const validDate = (iso: string): boolean => {
 
 export class DocReviewService {
   constructor(private readonly s: WorkspaceSession) {}
-
-  /** Contrôles d'usage (version, relecteurs, textes) : à l'origine et au point, pas au rejeu d'une opération reçue du point. */
-  get checkedHere(): boolean {
-    const info = this.s.callInfo();
-    return !(info.replayed && info.replaySource === 'received');
-  }
 
   private pass<T>(check: ReviewCheck<T>): T {
     if (check.ok) return check.value;
@@ -323,18 +310,16 @@ export class DocReviewService {
       const d = this.writable(input.documentId);
       let reviewers: ReviewerIdentity[] = input.reviewers.map((r) => ({ accountId: r.accountId, name: normalizeReviewText(r.name) }));
       const dueOn = input.dueOn ?? null;
-      if (this.checkedHere) {
-        if (!detail || detail.item.id !== d.item.id) throw new PosError('VALIDATION', 'Un circuit de visa s’ouvre sur un document : cet élément n’en est pas un.');
-        const version = detail.versions.find((v) => v.id === input.versionId);
-        if (!version || version.documentId !== d.item.id || version.version !== input.version) {
-          throw new PosError('VALIDATION', 'Cette version du document n’existe pas (ou plus) : rouvrez le document et choisissez la version à viser.', [{ path: 'versionId', message: 'Version inconnue de ce document.' }]);
-        }
-        if (dueOn !== null && !validDate(dueOn)) throw new PosError('VALIDATION', 'La date souhaitée n’est pas une date du calendrier.', [{ path: 'dueOn', message: 'Date invalide.' }]);
-        if (this.s.db.get('SELECT 1 AS x FROM doc_review_circuits WHERE document_id = ? AND state = ? LIMIT 1', d.item.id, 'open')) {
-          throw new PosError('VALIDATION', 'Un circuit de visa est déjà ouvert sur ce document : utilisez « Clore le circuit » ou « Retirer le circuit » avant d’en ouvrir un autre.');
-        }
-        reviewers = this.pass(checkReviewers(input.reviewers, [])); // aucun compte en V1 (D-313) : paramètre retiré au lot 3 de D-428
+      if (!detail || detail.item.id !== d.item.id) throw new PosError('VALIDATION', 'Un circuit de visa s’ouvre sur un document : cet élément n’en est pas un.');
+      const version = detail.versions.find((v) => v.id === input.versionId);
+      if (!version || version.documentId !== d.item.id || version.version !== input.version) {
+        throw new PosError('VALIDATION', 'Cette version du document n’existe pas (ou plus) : rouvrez le document et choisissez la version à viser.', [{ path: 'versionId', message: 'Version inconnue de ce document.' }]);
       }
+      if (dueOn !== null && !validDate(dueOn)) throw new PosError('VALIDATION', 'La date souhaitée n’est pas une date du calendrier.', [{ path: 'dueOn', message: 'Date invalide.' }]);
+      if (this.s.db.get('SELECT 1 AS x FROM doc_review_circuits WHERE document_id = ? AND state = ? LIMIT 1', d.item.id, 'open')) {
+        throw new PosError('VALIDATION', 'Un circuit de visa est déjà ouvert sur ce document : utilisez « Clore le circuit » ou « Retirer le circuit » avant d’en ouvrir un autre.');
+      }
+      reviewers = this.pass(checkReviewers(input.reviewers, [])); // aucun compte en V1 (D-313) : paramètre retiré au lot 3 de D-428
       const id = this.s.newEntityId();
       const now = this.s.now();
       this.s.db.run(
@@ -357,10 +342,9 @@ export class DocReviewService {
     });
   }
 
-  /** Motif tel qu'il est gardé : contrôlé à l'origine et au point ; valeur absolue reçue au rejeu. */
+  /** Motif tel qu'il est gardé, contrôlé. */
   private reasonOf(verdict: VisaVerdict, raw: string | undefined): string | null {
-    if (this.checkedHere) return this.pass(checkVisaText(verdict, raw));
-    return normalizeReviewText(raw) || null;
+    return this.pass(checkVisaText(verdict, raw));
   }
 
   private visaData(r: ReviewerRow, verdict: VisaVerdict, reason: string | null, inscribed: boolean, source: string | null, receivedOn: string | null = null, givenAs: VisaStanding | null = null): Record<string, unknown> {
@@ -382,30 +366,21 @@ export class DocReviewService {
   }
 
   /**
-   * Date déclarée d'un visa reçu (D-301) : contrôlée **au poste d'origine seulement** (jour local de la personne qui la saisit) ;
-   * valeur portée telle quelle au point et au rejeu. Un point dans un autre fuseau horaire jugerait sinon un autre « aujourd'hui » et
-   * refuserait une opération acceptée à l'origine (relecture j4b, M4).
+   * Date déclarée d'un visa reçu (D-301) : contrôlée sur le jour local de la personne qui la saisit.
    */
   private receivedOn(raw: string | undefined, circuit: CircuitRow): string | null {
     if (raw === undefined) return null;
-    if (!this.s.callInfo().replayed) {
-      const error = receivedOnError(raw, this.today(), dayOfInstant(circuit.created_at));
-      if (error) throw new PosError('VALIDATION', error, [{ path: 'receivedOn', message: error }]);
-    }
+    const error = receivedOnError(raw, this.today(), dayOfInstant(circuit.created_at));
+    if (error) throw new PosError('VALIDATION', error, [{ path: 'receivedOn', message: error }]);
     return raw;
   }
 
   /**
-   * Rôle tenu au moment du visa (D-298), **avant toute écriture de l'opération**. Au poste d'origine, le service le calcule toujours par
-   * la règle unique (`visaStandingOf`, rôles lus par `phases.overview`), au jour qui compte (date déclarée d'un visa reçu, sinon
-   * aujourd'hui), et l'ajoute aux paramètres journalisés (`journalUnder` de la même méthode, clé `givenAs` de `JOURNAL_ADDABLE_KEYS`) :
-   * le point et le rejeu reçu lisent la valeur portée par l'opération, jamais recalculée. Une valeur envoyée par l'appel est comparée à
-   * celle calculée (différente : refus). Appel interne d'une autre opération (non journalisable sous lui-même) sans valeur envoyée :
-   * aucune valeur gardée, pour que tous les postes écrivent la même chose (le rejeu de l'opération englobante n'en porterait pas).
+   * Rôle tenu au moment du visa (D-298), **avant toute écriture de l'opération** : le service le calcule toujours par la règle unique
+   * (`visaStandingOf`, rôles lus par `phases.overview`), au jour qui compte (date déclarée d'un visa reçu, sinon aujourd'hui). Une
+   * valeur envoyée par l'appel est comparée à celle calculée (différente : refus).
    */
   private originStanding(method: 'docReview.giveVisa' | 'docReview.inscribeVisa' | 'docReview.changeVisa', input: VisaInput & { receivedOn?: string | undefined }): VisaStanding | null {
-    const call = this.s.callInfo();
-    if (call.replayed) return input.givenAs === undefined ? null : canonicalStanding(input.givenAs);
     const r = this.s.db.get<ReviewerRow>('SELECT * FROM doc_review_reviewers WHERE id = ?', input.reviewerId);
     // Relecteur inconnu : la transaction le refusera (NOT_FOUND) ; rien n'est calculé.
     if (!r) return null;
@@ -416,16 +391,8 @@ export class DocReviewService {
       if (!sameStanding(input.givenAs, expected)) {
         throw new PosError('CONFLICT', 'Les rôles du projet ou les absences ont changé depuis l’affichage de l’encart : rouvrez la fiche du document et recommencez.', [{ path: 'givenAs', message: 'Les rôles du projet ont changé : rouvrez l’encart.' }]);
       }
-      return expected;
     }
-    // Aucune opération journalisée (rien ne sera rejoué ailleurs) : la valeur calculée est rangée telle quelle.
-    if (call.operationId === null) return expected;
-    // Appel de premier niveau de cette méthode : la valeur calculée est portée par l'opération (le rejeu la lira telle quelle).
-    if (call.depth === 0 && call.method === method) {
-      this.s.journalUnder(method, { ...input, givenAs: expected });
-      return expected;
-    }
-    return null;
+    return expected;
   }
 
   /** Écrit le visa **que la personne de l'appel vient de donner** : jamais appelé sans geste d'une personne. */
@@ -460,9 +427,7 @@ export class DocReviewService {
       const d = this.writable(circuit.document_id);
       this.pass(guardInscribe(circuitFacts(circuit), reviewerFacts(reviewer), this.s.actor.id));
       let source = normalizeReviewText(input.source);
-      if (this.checkedHere) {
-        source = this.pass(checkSource(input.source));
-      }
+      source = this.pass(checkSource(input.source));
       const reason = this.reasonOf(input.verdict, input.reason);
       const receivedOn = this.receivedOn(input.receivedOn, circuit);
       this.write(reviewer, input.verdict, reason, true, source, null, receivedOn, givenAs);
@@ -482,16 +447,14 @@ export class DocReviewService {
       const inscribed = reviewer.inscribed === 1;
       let cause = normalizeReviewText(input.cause);
       let source = inscribed ? (input.source === undefined ? reviewer.source : normalizeReviewText(input.source) || reviewer.source) : null;
-      if (this.checkedHere) {
-        cause = this.pass(checkCause(input.cause));
-        if (!inscribed && input.source !== undefined) throw new PosError('VALIDATION', 'Une source ne se dit que pour un visa reçu, inscrit pour un relecteur sans compte.', [{ path: 'source', message: 'Sans objet.' }]);
-        if (inscribed && input.source !== undefined) source = this.pass(checkSource(input.source));
-        if (!inscribed && input.receivedOn !== undefined) throw new PosError('VALIDATION', 'Une date de visa reçu ne se dit que pour un visa reçu, inscrit pour un relecteur sans compte.', [{ path: 'receivedOn', message: 'Sans objet.' }]);
-      }
+      cause = this.pass(checkCause(input.cause));
+      if (!inscribed && input.source !== undefined) throw new PosError('VALIDATION', 'Une source ne se dit que pour un visa reçu, inscrit pour un relecteur sans compte.', [{ path: 'source', message: 'Sans objet.' }]);
+      if (inscribed && input.source !== undefined) source = this.pass(checkSource(input.source));
+      if (!inscribed && input.receivedOn !== undefined) throw new PosError('VALIDATION', 'Une date de visa reçu ne se dit que pour un visa reçu, inscrit pour un relecteur sans compte.', [{ path: 'receivedOn', message: 'Sans objet.' }]);
       const reason = this.reasonOf(input.verdict, input.reason);
       // j4b : nouvelle date (déclarée si elle est dite, sinon celle du changement) et nouveau relevé ; les anciens restent à l'historique.
       const receivedOn = inscribed ? this.receivedOn(input.receivedOn, circuit) : null;
-      if (this.checkedHere && input.verdict === reviewer.verdict && reason === reviewer.reason && source === reviewer.source && receivedOn === reviewer.received_on) {
+      if (input.verdict === reviewer.verdict && reason === reviewer.reason && source === reviewer.source && receivedOn === reviewer.received_on) {
         throw new PosError('VALIDATION', 'Rien n’est changé : le visa et son motif sont ceux déjà en place.');
       }
       this.write(reviewer, input.verdict, reason, inscribed, source, cause, receivedOn, givenAs);

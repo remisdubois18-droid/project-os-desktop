@@ -69,7 +69,6 @@ import {
   absenceState,
   canonicalAbsences,
   delegatesAt,
-  plannedDelegateRoles,
   sameDelegates,
 } from '../../../core/domain/role-absence';
 
@@ -180,14 +179,8 @@ type AbsenceParam =
     }
   | { withdraw: string };
 
-/** Relevé d'une absence (titulaire, délégataires prévus) : calculé au poste d'origine, porté par l'opération (`absenceRecord`). */
+/** Relevé d'une absence (titulaire, délégataires prévus), calculé par le noyau ; l'appelant peut envoyer celui qu'il voit (`absenceRecord`). */
 type AbsenceRecord = Pick<ProjectRoleAbsence, 'holder' | 'delegates'>;
-
-/** Forme fixe d'un relevé (comptes `null` plutôt qu'absents). */
-const recordOf = (r: { holder: { person: string; accountId?: string | null | undefined }; delegates: readonly { roleKey: string; label: string; person: string | null; accountId?: string | null | undefined }[] }): AbsenceRecord => ({
-  holder: { person: r.holder.person, accountId: r.holder.accountId ?? null },
-  delegates: r.delegates.map((d) => ({ roleKey: d.roleKey, label: d.label, person: d.person ?? null, accountId: d.accountId ?? null })),
-});
 
 /** Jalon tel que la garde de l'approbation réservée le lit (définition ou modèle interprété) : décideur, approbation, délégataires. */
 type ApprovalSource = { deciderRole?: string | null | undefined; approval?: MilestoneApproval | undefined; delegateRoles?: readonly string[] | undefined } | null | undefined;
@@ -613,7 +606,7 @@ export class PhaseService {
     return [...declared, ...orphans];
   }
 
-  /** Jour local de l'opération (AAAA-MM-JJ) : heure d'origine au rejeu (`now()`), jamais l'horloge du point. */
+  /** Jour local de l'opération (AAAA-MM-JJ), lu sur `now()`. */
   private today(): string {
     return dayOfInstant(this.s.now()) ?? this.s.now().slice(0, 10);
   }
@@ -644,7 +637,7 @@ export class PhaseService {
     absence?: AbsenceParam | undefined;
     absenceRecord?: AbsenceRecord | undefined;
   }): PhaseOverview {
-    // Relevé d'une absence déclarée, calculé et journalisé **avant toute écriture** (jalons-suites ; modèle de j4b, R1).
+    // Relevé d'une absence déclarée, calculé **avant toute écriture** (jalons-suites ; modèle de j4b, R1).
     const record = this.originAbsenceRecord(params);
     this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
@@ -657,7 +650,7 @@ export class PhaseService {
       const entry = assigned[params.roleKey] ?? null;
       const raw = params.person?.trim() || null;
       // Absence datée du titulaire (j4a) : l'appel n'écrit que l'absence, jamais l'attribution.
-      if (params.absence) return this.writeAbsence(project, def, params.roleKey, role?.label ?? null, assigned, held, raw, params.accountId, params.absence, record, params.absenceRecord);
+      if (params.absence) return this.writeAbsence(project, params.roleKey, role?.label ?? null, assigned, held, raw, params.accountId, params.absence, record, params.absenceRecord);
       // Compte associé : V1 individuelle (D-313), l'espace n'a aucun compte.
       if (raw !== null && params.accountId) {
         throw new PosError('VALIDATION', `Compte inconnu dans cet espace : ${params.accountId}.`);
@@ -706,27 +699,13 @@ export class PhaseService {
   /**
    * Relevé d'une absence déclarée (mandat D-288, jalons-suites ; suite de j4a, relance 1, et de j4b, R1), **avant toute écriture de
    * l'opération** :
-   * - au poste d'origine, le noyau le calcule toujours (titulaire actuel, `delegatesAt`, règle unique) et, pour un appel de premier niveau
-   *   journalisé, l'ajoute aux paramètres journalisés (`journalUnder` de la même méthode, clé `absenceRecord` de `JOURNAL_ADDABLE_KEYS`) ;
-   *   la comparaison avec un relevé envoyé par l'appelant se fait dans la transaction, après le contrôle des droits ;
-   * - au point et au rejeu reçu : la valeur portée par l'opération (`absenceRecord`, sinon la forme d'avant, dans `absence`), jamais
-   *   recalculée.
+ * le noyau le calcule toujours (titulaire actuel, `delegatesAt`, règle unique) ; la comparaison avec un relevé envoyé par l'appelant
+   * se fait dans la transaction.
    * Retrait, rôle non attribué ou projet introuvable : `null` (la transaction refuse avec ses phrases d'avant).
    */
   private originAbsenceRecord(params: { projectId: string; roleKey: string; absence?: AbsenceParam | undefined; absenceRecord?: AbsenceRecord | undefined }): AbsenceRecord | null {
     const a = params.absence;
     if (!a || 'withdraw' in a) return null;
-    const call = this.s.callInfo();
-    if (call.replayed) {
-      if (params.absenceRecord) return recordOf(params.absenceRecord);
-      return a.holder && a.delegates ? recordOf({ holder: a.holder, delegates: a.delegates }) : null;
-    }
-    const sent = params.absenceRecord !== undefined || (a.holder !== undefined && a.delegates !== undefined);
-    // Appel interne d'une autre opération journalisée sans relevé envoyé : rien ne le porterait au rejeu de l'opération englobante
-    // (les postes divergeraient) ; refusé avant toute écriture (aucun appelant interne aujourd'hui).
-    if (!sent && call.operationId !== null && !(call.depth === 0 && call.method === 'phases.assignRole')) {
-      throw new PosError('VALIDATION', 'Titulaire et délégataires de l’absence à fournir pour un appel interne : rien n’a été appliqué.');
-    }
     // Lectures sans phrase propre : un refus du service ici (projet ou méthode introuvable) est laissé à la transaction, qui refuse après le
     // contrôle des droits avec ses phrases d'avant.
     let expected: AbsenceRecord;
@@ -744,30 +723,20 @@ export class PhaseService {
       if (e instanceof PosError) return null;
       throw e;
     }
-    // Appel de premier niveau journalisé, sans relevé envoyé : le relevé calculé voyage avec l'opération. Envoyé (égal, sinon refusé dans
-    // la transaction) : déjà porté par les paramètres. Aucune opération journalisée : rien ne sera rejoué.
-    if (params.absenceRecord === undefined && call.operationId !== null && call.depth === 0 && call.method === 'phases.assignRole') {
-      this.s.journalUnder('phases.assignRole', { ...params, absenceRecord: expected });
-    }
     return expected;
   }
 
   /**
    * Absence datée du titulaire d'un rôle (mandat D-288, j4a, S04-b ; D-297, D-64 ; relance 1, C1 à C3, C7), dans la transaction
    * d'`assignRole`. Une absence seule est une écriture.
-   * - **Poste d'origine** (appel direct) : rôle de la méthode, attribué ; `person` et `absence.holder` sont le titulaire actuel ;
-   *   `absence.delegates` est exactement le relevé A+ de la règle unique (`delegatesAt`) — l'appelant dit ce qu'il voit, le noyau le
-   *   contrôle, rien n'est choisi hors méthode ; la même absence encore en place est refusée ; en équipe, un compte qui tient un rôle
-   *   délégataire prévu ne la déclare pas (C7).
-   * - **Rejeu** : le titulaire et les délégataires relevés **voyagent avec l'opération** (ses paramètres), l'identifiant aussi
-   *   (`newEntityId`, identifiants imposés `createdIds`). Au point : dates et rôles délégataires contrôlés contre la méthode (règles
-   *   sans état local). Opération reçue du point : aucun contrôle de l'état local, le point fait foi (`replaySource === 'received'`).
-   * - Retirer : marque `withdrawnAt`, rien n'est effacé ; deux retraits de la même absence : l'ordre du point décide.
+   * - Rôle de la méthode, attribué ; `person` et `absence.holder` sont le titulaire actuel ; `absence.delegates` est exactement le
+   *   relevé A+ de la règle unique (`delegatesAt`) — l'appelant dit ce qu'il voit, le noyau le contrôle, rien n'est choisi hors
+   *   méthode ; la même absence encore en place est refusée.
+   * - Retirer : marque `withdrawnAt`, rien n'est effacé ; une absence déjà retirée est refusée.
    * Trace : action `role_assigned`, clé `absences.<rôle>.<absence>` (hors du préfixe `roles.`), valeur = l'absence entière lisible.
    */
   private writeAbsence(
     project: Project,
-    def: MethodDefinition,
     roleKey: string,
     methodLabel: string | null,
     assigned: Record<string, StoredRole>,
@@ -778,8 +747,6 @@ export class PhaseService {
     record: AbsenceRecord | null,
     sentRecord: AbsenceRecord | undefined,
   ): void {
-    const info = this.s.callInfo();
-    const received = info.replayed && info.replaySource === 'received';
     const entry = assigned[roleKey] ?? null;
     const list = [...(entry?.absences ?? [])];
     let kind: 'added' | 'withdrawn';
@@ -787,64 +754,46 @@ export class PhaseService {
     let change: { before: string | null; after: string | null };
     if ('withdraw' in absence) {
       const i = list.findIndex((a) => a.id === absence.withdraw);
-      if (i < 0) {
-        if (received) return; // le point l'a acceptée : rien ici à marquer (aucun refus d'une opération reçue)
-        throw new PosError('VALIDATION', 'Absence inconnue pour ce rôle.');
-      }
+      if (i < 0) throw new PosError('VALIDATION', 'Absence inconnue pour ce rôle.');
       const at = this.s.now();
-      const already = list[i]!.withdrawnAt;
-      if (already) {
-        // Deux postes qui retirent la même absence : au rejeu, la marque de l'opération reçue remplace l'autre (l'ordre du point décide,
-        // le poste dont le retrait est refusé reçoit celui retenu) ; rien à écrire si elle est la même. Appel direct : refus dit.
-        if (!info.replayed) throw new PosError('VALIDATION', 'Cette absence est déjà retirée.');
-        if (already === at) return;
-      }
+      if (list[i]!.withdrawnAt) throw new PosError('VALIDATION', 'Cette absence est déjà retirée.');
       target = { ...list[i]!, withdrawnAt: at };
       list[i] = target;
       kind = 'withdrawn';
       change = { before: absenceChangeValue(target), after: null };
     } else {
       const refused = absenceDatesError(absence.from, absence.to);
-      if (refused && !received) throw new PosError('VALIDATION', refused);
-      // Relevé (jalons-suites) : celui calculé au poste d'origine, ou porté par l'opération au rejeu ; jamais pris de l'appelant.
+      if (refused) throw new PosError('VALIDATION', refused);
+      // Relevé (jalons-suites) : celui calculé ici ; jamais pris de l'appelant.
       if (!record) {
-        if (info.replayed) throw new PosError('VALIDATION', 'Titulaire et délégataires de l’absence manquants dans l’opération : rien n’a été appliqué.');
         if (!methodLabel) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${roleKey}.`);
         throw new PosError('VALIDATION', `Le rôle « ${methodLabel} » n’est attribué à personne : attribuez-le avant de déclarer l’absence de son titulaire.`);
       }
       const { holder, delegates } = record;
-      if (!info.replayed) {
-        if (!methodLabel) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${roleKey}.`);
-        const current = held[roleKey] ?? null;
-        if (!current) throw new PosError('VALIDATION', `Le rôle « ${methodLabel} » n’est attribué à personne : attribuez-le avant de déclarer l’absence de son titulaire.`);
-        // Titulaire envoyé par l'appelant (forme d'avant) : comparé au titulaire actuel, comme avant.
-        const sentHolder = absence.holder ? { person: absence.holder.person, accountId: absence.holder.accountId ?? null } : holder;
-        const sameHolder = sentHolder.person === current.person && sentHolder.accountId === (current.accountId ?? null);
-        if (person !== current.person || !sameHolder || (accountId !== undefined && (accountId ?? null) !== (current.accountId ?? null))) {
-          throw new PosError('VALIDATION', `L’absence se déclare pour la personne qui tient le rôle « ${methodLabel} » (${current.person}) ; changez d’abord l’attribution.`);
-        }
-        // Délégataires vus par l'appelant (forme d'avant) ou relevé envoyé : comparés au relevé calculé ici, jamais retenus à sa place.
-        // Chaque relevé envoyé est comparé (`absenceRecord` et la forme d'avant, s'ils sont tous deux présents).
-        const staleHolder = sentRecord !== undefined && (sentRecord.holder.person !== holder.person || (sentRecord.holder.accountId ?? null) !== holder.accountId);
-        const staleDelegates = [sentRecord?.delegates, absence.delegates].some(
-          (sent) => sent !== undefined && !sameDelegates(sent.map((d) => ({ ...d, person: d.person ?? null, accountId: d.accountId ?? null })), delegates),
-        );
-        if (staleHolder) {
-          throw new PosError('CONFLICT', `Le titulaire du rôle « ${methodLabel} » a changé depuis l’ouverture de la fenêtre (${holder.person}) : rouvrez-la pour voir la personne à jour.`);
-        }
-        if (staleDelegates) {
-          throw new PosError('CONFLICT', 'Les délégataires prévus ont changé depuis l’ouverture de la fenêtre : rouvrez-la pour voir les personnes à jour.');
-        }
-        const twin = list.find((a) => !a.withdrawnAt && a.from === absence.from && a.to === absence.to && a.holder.person === holder.person && (a.holder.accountId ?? null) === holder.accountId);
-        if (twin) {
-          throw new PosError('VALIDATION', `Cette absence est déjà déclarée (${absencePeriodText(twin)}). Pour mettre à jour ses délégataires, retirez-la puis déclarez-la de nouveau.`);
-        }
-      } else if (!received) {
-        // Au point : rôles délégataires contrôlés contre la méthode (règle sans état local) ; jamais un délégataire hors méthode.
-        const planned = plannedDelegateRoles(def, roleKey);
-        if (delegates.length !== planned.length || delegates.some((d, i) => d.roleKey !== planned[i])) {
-          throw new PosError('VALIDATION', 'Délégataires hors de ceux que la méthode prévoit pour ce rôle : rien n’a été appliqué.');
-        }
+      if (!methodLabel) throw new PosError('VALIDATION', `Rôle inconnu pour la méthode du projet : ${roleKey}.`);
+      const current = held[roleKey] ?? null;
+      if (!current) throw new PosError('VALIDATION', `Le rôle « ${methodLabel} » n’est attribué à personne : attribuez-le avant de déclarer l’absence de son titulaire.`);
+      // Titulaire envoyé par l'appelant (forme d'avant) : comparé au titulaire actuel, comme avant.
+      const sentHolder = absence.holder ? { person: absence.holder.person, accountId: absence.holder.accountId ?? null } : holder;
+      const sameHolder = sentHolder.person === current.person && sentHolder.accountId === (current.accountId ?? null);
+      if (person !== current.person || !sameHolder || (accountId !== undefined && (accountId ?? null) !== (current.accountId ?? null))) {
+        throw new PosError('VALIDATION', `L’absence se déclare pour la personne qui tient le rôle « ${methodLabel} » (${current.person}) ; changez d’abord l’attribution.`);
+      }
+      // Délégataires vus par l'appelant (forme d'avant) ou relevé envoyé : comparés au relevé calculé ici, jamais retenus à sa place.
+      // Chaque relevé envoyé est comparé (`absenceRecord` et la forme d'avant, s'ils sont tous deux présents).
+      const staleHolder = sentRecord !== undefined && (sentRecord.holder.person !== holder.person || (sentRecord.holder.accountId ?? null) !== holder.accountId);
+      const staleDelegates = [sentRecord?.delegates, absence.delegates].some(
+        (sent) => sent !== undefined && !sameDelegates(sent.map((d) => ({ ...d, person: d.person ?? null, accountId: d.accountId ?? null })), delegates),
+      );
+      if (staleHolder) {
+        throw new PosError('CONFLICT', `Le titulaire du rôle « ${methodLabel} » a changé depuis l’ouverture de la fenêtre (${holder.person}) : rouvrez-la pour voir la personne à jour.`);
+      }
+      if (staleDelegates) {
+        throw new PosError('CONFLICT', 'Les délégataires prévus ont changé depuis l’ouverture de la fenêtre : rouvrez-la pour voir les personnes à jour.');
+      }
+      const twin = list.find((a) => !a.withdrawnAt && a.from === absence.from && a.to === absence.to && a.holder.person === holder.person && (a.holder.accountId ?? null) === holder.accountId);
+      if (twin) {
+        throw new PosError('VALIDATION', `Cette absence est déjà déclarée (${absencePeriodText(twin)}). Pour mettre à jour ses délégataires, retirez-la puis déclarez-la de nouveau.`);
       }
       target = { id: this.s.newEntityId(), from: absence.from, to: absence.to, holder, delegates };
       list.push(target);

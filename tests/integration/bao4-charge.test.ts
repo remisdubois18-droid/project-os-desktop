@@ -113,7 +113,7 @@ describe('BAO-4 étape 2 : le reste à faire dans la charge du projet', () => {
     expect(s.rows.find((r) => r.itemId === b.id)!.byPerson).toEqual([{ personId: w.person('Paul'), name: 'Paul', actual: 0, planned: 4 }]);
   });
 
-  it('le lecteur des restes ne rend que les éléments demandés, et rien quand le module ne le fournit pas', async () => {
+  it('le lecteur des restes rend les restes du projet, et rien quand le module ne le fournit pas', async () => {
     // Relance 7 (n4) : horloge fixée (seule `Date`), jeudi 19 novembre 2026, 23 h 59 du poste — jamais de bascule de minuit entre la lecture du
     // serveur et l'attente. 23 h 59 locales : le jour UTC peut déjà être le lendemain, le jour attendu reste le jour local.
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 19, 23, 59, 0) });
@@ -124,7 +124,6 @@ describe('BAO-4 étape 2 : le reste à faire dans la charge du projet', () => {
     await w.setFor('Paul', b.id, 1);
     const source = w.app.requireSession().service<WorkloadRemainingSource>(TIMESHEETS_REMAINING_SERVICE, () => NO_REMAINING_SOURCE);
     expect([...source.forProject(w.alpha)!.byItem]).toEqual([[a.id, 6], [b.id, 3]]);
-    expect([...source.forProject(w.alpha, (id) => id === b.id)!.byItem]).toEqual([[b.id, 3]]);
     // Jour **local** du poste (comme les réunions et les rapports), jamais le jour UTC.
     expect(source.forProject(w.alpha)!.asOf).toBe('2026-11-19');
     expect(source.forProject('inconnu')).toBeNull();

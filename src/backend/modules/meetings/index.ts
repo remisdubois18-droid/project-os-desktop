@@ -7,7 +7,6 @@ import type { MeetingsApi } from '../../../core/contracts/api';
 import { validateMeetingsConfig } from '../../../core/meetings/config';
 import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../types';
-import { meetingGuestPorts } from './guests';
 import { meetingsMigrations } from './migrations';
 import { exportMinutes } from './minutes-export';
 import { MeetingService } from './service';
@@ -209,5 +208,4 @@ export const meetingsModule: BackendModule = {
    */
   objectFileDirs: [{ table: 'meeting_details', idColumn: 'meeting_id', dir: 'meetings' }],
   /** Port des invités (R-48, lot L4.3) : lu par le contrôle d'accès (`projectReach` « invité », permission dérivée). */
-  meetingGuests: meetingGuestPorts,
 };

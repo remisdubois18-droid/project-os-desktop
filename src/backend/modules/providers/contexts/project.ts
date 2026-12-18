@@ -3,7 +3,7 @@
  * tranche T1b). Règle des lectures (D9 = A) : le projet entier doit être lisible (`projects.get`, jamais une copie
  * partielle), un appel `items.list` par type choisi, sans `filterResult` : un type n'est envoyé que si le compte en lit
  * **chaque** élément vivant. Aucune lecture publique « le compte lit chaque élément d'un type » n'existe entre modules
- * (`readsAllLiveItems` est privée, le module `access` ne s'importe pas) : la lecture entière d'un type se déduit des
+ * (module de contrôle d'accès retiré, D-428) : la lecture entière d'un type se déduit des
  * permissions effectives du compte (`access.myPermissions`, capacité `items.get`) — une permission **sans règle** dont
  * la portée couvre le projet ou ce type. Un type lu seulement par règle (« @moi ») ou par objet, ou dont le droit ne
  * se lit pas avec certitude, est nommé « non lisible en entier » et rien n'en part (par défaut : non). Chaque lecture

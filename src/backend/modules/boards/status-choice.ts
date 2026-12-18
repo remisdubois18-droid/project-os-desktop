@@ -3,8 +3,7 @@
  * (table `board_status_choice`, une ligne par projet). Absence de ligne : le statut suit la colonne (audit US-029, `followsStatusOf`) ;
  * seul un « Non » enregistré fait du tableau un simple rangement.
  *
- * Règles de rejeu (comme le reste du module, `service.ts`) : les gardes de **règle** (projet modifiable, statuts communs) ne valent qu'à
- * l'origine ; au rejeu, la valeur absolue reçue est appliquée. Même valeur : aucune écriture, aucun événement. Le choix ne touche aucun
+ * Gardes : projet modifiable, statuts communs. Même valeur : aucune écriture, aucun événement. Le choix ne touche aucun
  * élément : c'est le dépôt d'une carte, à l'écran, qui passe par `items.transition` (mêmes droits et conditions que la fiche).
  *
  * `statusLayout` rend, pour un tableau, ce que lit la règle unique du noyau (`core/domain/board-status.ts`) : le choix et les
@@ -65,11 +64,9 @@ export class BoardStatusChoiceService {
     return this.s.tx(() => {
       const project = this.s.projects.get(p.projectId);
       if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : son tableau ne se règle pas.');
-      if (!this.s.callInfo().replayed) {
-        this.s.projects.assertWritable(project);
-        const def = this.s.projects.methodOf(project);
-        if (statusEligibility(def, def.views, {}) === 'no-shared-status') throw new PosError('VALIDATION', STATUS_CHOICE_INELIGIBLE);
-      }
+      this.s.projects.assertWritable(project);
+      const def = this.s.projects.methodOf(project);
+      if (statusEligibility(def, def.views, {}) === 'no-shared-status') throw new PosError('VALIDATION', STATUS_CHOICE_INELIGIBLE);
       const current = readStatusChoice(this.s, project.id);
       if (current && current.followsStatus === p.followsStatus) return { projectId: project.id, statusChoice: current };
       const now = this.s.now();

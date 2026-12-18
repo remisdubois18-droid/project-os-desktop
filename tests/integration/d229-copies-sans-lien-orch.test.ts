@@ -1,10 +1,7 @@
 /**
  * D229-COPIES-SANS-LIEN (UC-26, UC-42 ; décision du propriétaire du 2026-11-15, point 8, option (a)) — corrections d'ORCH
  * après la revue de la relance 2 :
- * - B1 (réception, `displaceLocalVersions`) : le fichier d'une version cédée est lu SANS suivre de lien et contrôlé contre
- *   la taille et l'empreinte de la version avant d'être gardé sous `recovered/` ; remplacé par un lien (même sans cible) ou
- *   porteur d'autres octets : la version cède quand même sa place (le point fait foi, B1-a : une réception refusée n'est
- *   jamais rejouée) mais rien n'en est gardé, rien n'est lu hors de l'espace, et l'historique le dit.
+ * - B1 (réception d'une opération, `displaceLocalVersions`) : retiré avec le rejeu (D-428, lot 3).
  * - I1 (imports, `removeQuietly`) : un dossier de lot que `lstat` voit comme un dossier mais dont le chemin réel n'est pas à
  *   sa place (jonction vers un chemin de volume sous Windows, que Node ne voit pas comme un lien) n'est jamais parcouru :
  *   seule l'entrée elle-même est retirée, le dossier visé et ses fichiers restent intacts.
@@ -14,7 +11,7 @@
  * Windows simulé par `NO_FOLLOW_OPEN.flag = 0` ; chemin réel des imports injecté par `IMPORT_PLACE` (jamais une variable
  * d'environnement). Les essais qui posent un lien de fichier s'ignorent, avec leur motif, sur un poste qui refuse d'en créer.
  */
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, renameSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { removeTreeSync } from '../../src/backend/util/files';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -22,12 +19,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import { PosError } from '../../src/core/contracts/errors';
-import { DocumentService } from '../../src/backend/modules/documents/service';
 import { ImportService } from '../../src/backend/modules/imports/service';
 import { IMPORT_PLACE } from '../../src/backend/modules/imports/service-support';
 import { NO_FOLLOW_OPEN } from '../../src/backend/util/bounded-file';
-import { sha256 } from '../../src/backend/util/hash';
-import type { WorkspaceSession } from '../../src/backend/workspace/session';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -53,10 +47,6 @@ let env: TestEnv;
 let app: BackendApp;
 let projectId: string;
 
-function service(): DocumentService {
-  const session = (app as unknown as { session: WorkspaceSession }).session;
-  return session.service('documents', (s) => new DocumentService(s));
-}
 async function rejection(p: Promise<unknown>): Promise<PosError> {
   try {
     await p;
@@ -67,27 +57,6 @@ async function rejection(p: Promise<unknown>): Promise<PosError> {
 }
 async function importDocx(title: string, body = 'Texte de départ'): Promise<DocumentDetail> {
   return app.call('documents.importFile', { projectId, typeKey: 'note', sourcePath: writeDocx(join(env.root, `${title}.docx`), p(body)), title });
-}
-const fileState = (path: string): [string, number] => [sha256(readFileSync(path)), statSync(path).mode & 0o777];
-type Displace = {
-  docContext(id: string): { project: unknown; item: unknown; details: unknown };
-  displaceLocalVersions(project: unknown, item: unknown, details: unknown, fromNumber: number, keepIds: ReadonlySet<string>, cleanup: string[]): void;
-};
-/** Dernière trace de l'historique du document (texte), écrite par la cession. */
-const lastNote = (documentId: string): string =>
-  String((JSON.parse(app.requireSession().db.get<{ data: string }>("SELECT data FROM events WHERE entity_id = ? AND action = 'documents.version_displaced' ORDER BY rowid DESC LIMIT 1", documentId)?.data ?? '{}') as { summary?: string }).summary ?? '');
-function displace(documentId: string): { error: unknown; cleanup: string[] } {
-  const svc = service() as unknown as Displace;
-  const c = svc.docContext(documentId);
-  const cleanup: string[] = [];
-  // Comme dans le produit (réception d'une opération) : dans une transaction.
-  const session = app.requireSession() as unknown as { tx<T>(fn: () => T): T };
-  try {
-    session.tx(() => svc.displaceLocalVersions(c.project, c.item, c.details, 1, new Set(), cleanup));
-    return { error: null, cleanup };
-  } catch (e) {
-    return { error: e, cleanup };
-  }
 }
 
 describe.each(PLATFORMS)('ORCH — %s', (_label, flag) => {
@@ -104,77 +73,6 @@ describe.each(PLATFORMS)('ORCH — %s', (_label, flag) => {
     NO_FOLLOW_OPEN.flag = REAL_FLAG;
     vi.restoreAllMocks();
     env.cleanup();
-  });
-
-  const recoveredOf = (doc: DocumentDetail) => join(dirname(doc.workingPath!), 'recovered');
-  const recoveredEntries = (doc: DocumentDetail) => (existsSync(recoveredOf(doc)) ? readdirSync(recoveredOf(doc)) : []);
-
-  it.skipIf(linkRefusal !== null)(`(B1) fichier de la version cédée remplacé par un lien vers un fichier hors de l’espace : rien n’est lu ni gardé, la version cède sa place${IGNORE}`, async () => {
-    const doc = await importDocx('Compte rendu');
-    const secret = join(env.root, 'ailleurs', 'secret.docx');
-    writeFileSync(secret, 'SECRET DU POSTE');
-    const before = fileState(secret);
-    const versionFile = doc.versions[0]!.absolutePath;
-    unlinkSync(versionFile);
-    symlinkSync(secret, versionFile);
-    const { error, cleanup } = displace(doc.item.id);
-    expect(error).toBeNull();
-    expect(recoveredEntries(doc)).toEqual([]);
-    expect(cleanup).toEqual([versionFile]);
-    expect(fileState(secret)).toEqual(before);
-    expect(lastNote(doc.item.id)).toMatch(/Le fichier de la version 1 n’a pas été gardé dans le dossier « recovered »/);
-  });
-
-  it.skipIf(linkRefusal !== null)(`(B1) fichier de la version cédée remplacé par un lien sans cible : rien n’est créé, la version cède sa place${IGNORE}`, async () => {
-    const doc = await importDocx('Compte rendu');
-    const absent = join(env.root, 'ailleurs', 'absent.docx');
-    const versionFile = doc.versions[0]!.absolutePath;
-    unlinkSync(versionFile);
-    symlinkSync(absent, versionFile);
-    const { error, cleanup } = displace(doc.item.id);
-    expect(error).toBeNull();
-    expect(existsSync(absent)).toBe(false);
-    expect(recoveredEntries(doc)).toEqual([]);
-    expect(cleanup).toEqual([versionFile]);
-    expect(lastNote(doc.item.id)).toMatch(/n’a pas été gardé/);
-  });
-
-  it('(B1) fichier de la version cédée porteur d’autres octets : jamais gardé sous « recovered », la version cède sa place, l’historique le dit', async () => {
-    const doc = await importDocx('Compte rendu');
-    const versionFile = doc.versions[0]!.absolutePath;
-    chmodSync(versionFile, 0o644);
-    writeFileSync(versionFile, 'autres octets que ceux de la version');
-    const { error, cleanup } = displace(doc.item.id);
-    expect(error).toBeNull();
-    expect(recoveredEntries(doc)).toEqual([]);
-    expect(cleanup).toEqual([versionFile]);
-    expect(lastNote(doc.item.id)).toMatch(/n’a pas été gardé/);
-  });
-
-  it('(B1) cas sain : la version cédée est gardée sous « recovered », octets identiques, fichier d’origine à retirer par l’appelant', async () => {
-    const doc = await importDocx('Compte rendu');
-    const v1 = doc.versions[0]!;
-    const { error, cleanup } = displace(doc.item.id);
-    expect(error).toBeNull();
-    expect(recoveredEntries(doc)).toEqual([v1.fileName]);
-    expect(sha256(readFileSync(join(recoveredOf(doc), v1.fileName)))).toBe(v1.sha256);
-    expect(cleanup).toEqual([v1.absolutePath]);
-    expect(lastNote(doc.item.id)).not.toMatch(/n’a pas été gardé/);
-  });
-
-  it('(B1) dossier « versions » remplacé par un lien : rien n’est lu ni retiré à travers lui, la version cède sa place', async () => {
-    const doc = await importDocx('Compte rendu');
-    const versions = dirname(doc.versions[0]!.absolutePath);
-    const moved = join(env.root, 'ailleurs', 'versions-visees');
-    renameSync(versions, moved);
-    symlinkSync(moved, versions, 'junction');
-    const before = readdirSync(moved).map((f) => [f, ...fileState(join(moved, f))]);
-    const { error, cleanup } = displace(doc.item.id);
-    expect(error).toBeNull();
-    expect(cleanup).toEqual([]);
-    expect(recoveredEntries(doc)).toEqual([]);
-    expect(readdirSync(moved).map((f) => [f, ...fileState(join(moved, f))])).toEqual(before);
-    expect(lastNote(doc.item.id)).toMatch(/n’a pas été gardé/);
   });
 
   /** Parcours complet sans aucun refus : relevé demandé, relevé du projet, import d'une version, ouverture d'une copie absente, archivage. */

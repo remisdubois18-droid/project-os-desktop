@@ -70,12 +70,6 @@ export class CardFileService {
     this.deps = deps;
   }
 
-  /** Contrôles d'usage (bornes, programme) : à l'origine et au point, pas au rejeu d'une opération reçue du point. */
-  private get checkedHere(): boolean {
-    const info = this.s.callInfo();
-    return !(info.replayed && info.replaySource === 'received');
-  }
-
   private card(itemId: string): { item: Item; project: Project } {
     const item = this.s.items.get(itemId);
     return { item, project: this.s.projects.get(item.projectId) };
@@ -200,14 +194,11 @@ export class CardFileService {
 
   private async addFromRef(c: { item: Item; project: Project }, ref: FileRef, projectId: string | undefined): Promise<CardFileList> {
     if (projectId !== c.project.id) throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de la carte : pièce refusée.');
-    const replayed = this.s.callInfo().replayed;
     const fileName = cardFileName(ref.fileName);
-    if (this.checkedHere) {
-      if (!isAttachable(ref.fileName) || !isAttachable(fileName)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
-      if (this.count(c.item.id) >= CARD_FILE_MAX_PER_ITEM) throw new PosError('VALIDATION', cardFileLimitMessage());
-      if (ref.size > CARD_FILE_MAX_BYTES) throw new PosError('VALIDATION', cardFileTooBigMessage());
-    }
-    // Identifiant créé dans l'opération (imposé au rejeu) ; le chemin en découle, déterministe.
+    if (!isAttachable(ref.fileName) || !isAttachable(fileName)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
+    if (this.count(c.item.id) >= CARD_FILE_MAX_PER_ITEM) throw new PosError('VALIDATION', cardFileLimitMessage());
+    if (ref.size > CARD_FILE_MAX_BYTES) throw new PosError('VALIDATION', cardFileTooBigMessage());
+    // Identifiant créé dans l'opération ; le chemin en découle, déterministe.
     const id = this.s.newEntityId();
     assertPathId(id, CARD_FILE_INVALID_MESSAGE);
     const relativePath = `files/cards/${c.item.id}/${id}-${fileName}`;
@@ -219,11 +210,10 @@ export class CardFileService {
           await files.materialize(ref, relativePath);
           placed = true;
         } catch (e) {
-          // À l'origine : rien n'est posé, rien n'est enregistré. Au rejeu seulement, la ligne est écrite quand même : la passe de
-          // réception de `sync` posera le fichier (un dossier bloqué sur un poste ne fait pas échouer l'opération acceptée).
-          if (!replayed) throw new PosError('INTERNAL', `La copie du fichier dans l’espace a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la carte.`, { cause: ioCode(e) });
+          // Rien n'est posé, rien n'est enregistré.
+          throw new PosError('INTERNAL', `La copie du fichier dans l’espace a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la carte.`, { cause: ioCode(e) });
         }
-      } else if (!replayed) {
+      } else {
         throw new PosError('NOT_FOUND', CARD_FILE_CONTENT_ABSENT_MESSAGE);
       }
     }

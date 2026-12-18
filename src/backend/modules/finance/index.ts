@@ -15,18 +15,12 @@ function createFinanceHandlers(ctx: ModuleContext): Handlers<keyof FinanceApi & 
   return {
     'finance.config': (p) => f().config(p.projectId),
     'finance.validateConfig': (p) => ({ issues: validateFinanceBlock(p.block, p.definition) }),
-    // BAO-8, étape 3 : coût des ressources en totaux. Le droit est lu d'abord dans l'aperçu des permissions du compte
-    // (`access.myPermissions`, aucune trace de refus ; modèle `baselines.compare`) : sans `resources.project` sur le projet,
-    // **aucun appel** ; sinon `resources.project`, sous les droits du compte. De sa réponse, le droit des taux (`rateAccess`)
-    // est lu d'abord (`resourceCostForBudget`) : sans lui, « non montré (droit) », que la méthode configure la charge ou non ;
-    // avec lui, méthode sans charge → « non configuré » (relance 1, m1).
-    // Un échec de cette lecture facultative ne casse pas le budget (relance 1, m2). Aperçu des permissions illisible : le droit
-    // n'est pas établi → « non montré (droit) ». `resources.project` en échec : « non lu : sa lecture a échoué », **seulement**
-    // pour un compte dont l'aperçu, relu sur l'espace, accorde aussi les taux ; un refus (`FORBIDDEN`), ou tout autre compte :
-    // « non montré (droit) ». L'erreur n'est ni rendue ni journalisée ici (son texte pourrait porter un nom ou un taux).
+    // BAO-8, étape 3 : coût des ressources en totaux, lu par `resources.project`. De sa réponse, le droit des taux (`rateAccess`,
+    // toujours vrai en V1, D-428) est lu d'abord (`resourceCostForBudget`) ; méthode sans charge → « non configuré » (relance 1, m1).
+    // Un échec de cette lecture facultative ne casse pas le budget (relance 1, m2) : « non lu : sa lecture a échoué » ; un refus
+    // (`FORBIDDEN`) : « non montré (droit) ». L'erreur n'est ni rendue ni journalisée ici (son texte pourrait porter un nom ou un taux).
     // Seulement quand l'opération est la lecture du budget ou son export : lu au sein d'une autre opération (point d'avancement,
-    // tableau de bord, écriture captée), le budget est rendu sans ce coût — `resources.*` est déclaré non capté, un appel
-    // imbriqué rendrait toute l'opération non captée (`capture-precablage`), et le coût n'a rien à faire dans ces usages.
+    // tableau de bord), le budget est rendu sans ce coût, qui n'a rien à faire dans ces usages.
     'finance.budget': async (p) => {
       const summary = f().budget(p.projectId);
       const root = ctx.requireSession().callInfo().method;
