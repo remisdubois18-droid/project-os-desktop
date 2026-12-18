@@ -8,6 +8,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- « Voir » un document Word, Excel ou PowerPoint s'affiche en quelques secondes : sous Windows, le premier aperçu attendait
+  inutilement une demi-minute avant même de commencer.
 - L’avertissement « chemin du dossier long » (Windows) ne pousse plus les écrans vers le bas : c’est une petite pastille en bas
   à gauche, qu’un clic déplie ; « Ne plus afficher » s’en souvient pour ce dossier.
 - « Mon travail » tient en une colonne : en tête, une seule liste « À faire aujourd’hui » (les retards d’abord, puis la

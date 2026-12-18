@@ -17,17 +17,18 @@ import { fileURLToPath } from 'node:url';
 export const PLAFOND_AVERTISSEMENTS = 57;
 
 const racine = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const binaire = join(racine, 'node_modules', '.bin', process.platform === 'win32' ? 'oxlint.cmd' : 'oxlint');
+// Lancé par node, sans interpréteur de commandes : un dossier dont le chemin contient une espace (« projet OS test »)
+// était coupé par cmd.exe avec `oxlint.cmd` (recette Windows du 18/12/2026).
+const binaire = join(racine, 'node_modules', 'oxlint', 'bin', 'oxlint');
 if (!existsSync(binaire)) {
   console.error('Analyse du code : oxlint absent (lancer npm ci).');
   process.exit(2);
 }
 const chemins = process.argv.slice(2);
-const r = spawnSync(binaire, ['-c', join(racine, '.oxlintrc.json'), '-f', 'json', '--report-unused-disable-directives-severity=error', ...(chemins.length > 0 ? chemins : ['src', 'tests', 'scripts'])], {
+const r = spawnSync(process.execPath, [binaire, '-c', join(racine, '.oxlintrc.json'), '-f', 'json', '--report-unused-disable-directives-severity=error', ...(chemins.length > 0 ? chemins : ['src', 'tests', 'scripts'])], {
   cwd: racine,
   encoding: 'utf8',
   maxBuffer: 64 * 1024 * 1024,
-  shell: process.platform === 'win32',
 });
 let rapport;
 try {

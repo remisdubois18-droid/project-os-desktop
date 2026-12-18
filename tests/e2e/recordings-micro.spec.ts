@@ -15,7 +15,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
-import { cheminsChoisisEnv, sandbox, shot, type Sandbox, optionsCreation } from './app';
+import { cheminsChoisisEnv, choisirRacinesEssaiEmpaquete, moteurLocalAbsentEnv, sandbox, shot, type Sandbox, optionsCreation } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
@@ -73,6 +73,7 @@ async function launchWithFakeMic(s: Sandbox, wav: string): Promise<{ app: Electr
       PROJECT_OS_USER_DATA: s.userData,
       PROJECT_OS_WORKSPACES_DIR: s.workspaces,
       ...cheminsChoisisEnv(),
+      ...(executablePath ? {} : moteurLocalAbsentEnv(s)),
       // CH-88 : en empaqueté, les aiguillages PROJECT_OS_* sont ignorés (SEC-A-1) ; l'isolement du poste passe
       // par les variables de profil du système — identique à `launch()` de app.ts. Sans elles, l'exécutable
       // empaqueté utiliserait le vrai profil utilisateur (constat CH-93 : réouverture du dernier espace).
@@ -89,6 +90,7 @@ async function launchWithFakeMic(s: Sandbox, wav: string): Promise<{ app: Electr
   const page = await app.firstWindow();
   page.on('pageerror', (e) => console.error('[renderer error]', e));
   await page.waitForLoadState('domcontentloaded');
+  if (executablePath) await choisirRacinesEssaiEmpaquete(app);
   return { app, page };
 }
 

@@ -4,13 +4,14 @@
  * avertissements au plafond).
  */
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const SCRIPT = resolve('scripts/lint.mjs');
-const OXLINT = resolve('node_modules/.bin/oxlint');
+// Lancé par node (comme scripts/lint.mjs) : `node_modules/.bin/oxlint` n'est pas exécutable tel quel sous Windows.
+const OXLINT = resolve('node_modules/oxlint/bin/oxlint');
 let root: string | null = null;
 afterEach(() => {
   if (root) rmSync(root, { recursive: true, force: true });
@@ -60,6 +61,18 @@ describe('analyse du code : pièges refusés', () => {
     expect(r.status).toBe(0);
   });
 
+  it('dépôt rangé dans un dossier dont le chemin contient une espace (recette Windows du 18/12)', () => {
+    const dir = tree({ 'projet OS test/src/e.ts': 'export const ok = 1;\n' });
+    const depot = join(dir, 'projet OS test');
+    mkdirSync(join(depot, 'scripts'));
+    copyFileSync(SCRIPT, join(depot, 'scripts', 'lint.mjs'));
+    copyFileSync(resolve('.oxlintrc.json'), join(depot, '.oxlintrc.json'));
+    symlinkSync(resolve('node_modules'), join(depot, 'node_modules'), 'junction');
+    const r = spawnSync(process.execPath, [join(depot, 'scripts', 'lint.mjs'), 'src'], { cwd: depot, encoding: 'utf8' });
+    expect(`${r.stdout}${r.stderr}`).toMatch(/1 fichiers, 0 erreur\(s\), 0 avertissement\(s\)/);
+    expect(r.status).toBe(0);
+  });
+
   it('hooks React dans src/renderer : appel conditionnel refusé, dépendance oubliée signalée', () => {
     const dir = tree({
       'src/renderer/x.tsx':
@@ -69,7 +82,7 @@ describe('analyse du code : pièges refusés', () => {
         '  useEffect(() => {\n    console.log(id);\n  }, []);\n  return null;\n}\n',
     });
     copyFileSync(resolve('.oxlintrc.json'), join(dir, '.oxlintrc.json'));
-    const r = spawnSync(OXLINT, ['-c', '.oxlintrc.json', 'src'], { cwd: dir, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, [OXLINT, '-c', '.oxlintrc.json', 'src'], { cwd: dir, encoding: 'utf8' });
     const out = `${r.stdout}${r.stderr}`;
     expect(out).toMatch(/rules-of-hooks/);
     expect(out).toMatch(/exhaustive-deps/);
