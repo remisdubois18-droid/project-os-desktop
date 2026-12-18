@@ -70,7 +70,7 @@ describe('confinement des écritures sous une racine (D-6)', () => {
   });
 
   it('la racine within est un lien : refusée', async (ctx) => {
-    const { within, outside } = layout();
+    const { outside } = layout();
     const filesLink = link(outside, join(root, 'files-lien'), ctx);
     if (!filesLink) return;
     expect(() => writeFileAtomic(join(filesLink, 'x.txt'), 'données', { within: filesLink, failure: 'échec' })).toThrowError(PosError);

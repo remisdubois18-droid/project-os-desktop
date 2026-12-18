@@ -609,11 +609,6 @@ export function DraftEditor({
   };
   const removingStep = def.phases.find((p) => p.key === removing);
   const removingCitations = removing ? stepCitations(def, removing) : null;
-  const goToTab = (t: EditorTab) => {
-    setShowMore(true);
-    setShowSettings(true);
-    setTab(t);
-  };
 
   return (
     <div className="page studio-editor">

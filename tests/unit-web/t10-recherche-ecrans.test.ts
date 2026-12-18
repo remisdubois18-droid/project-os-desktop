@@ -36,7 +36,6 @@ function harness(search: SearchDeps['search'], accountChosen: () => Promise<bool
   const flush = () => new Promise((r) => setTimeout(r, 0));
   return { c, timers, fire, seen, flush };
 }
-const params = (query: string) => ({ query, includeArchived: false, includeTrash: false, sort: 'relevance' as const, offset: 0, limit: 50 });
 
 afterEach(() => {
   (globalThis as unknown as { window: object }).window = {};

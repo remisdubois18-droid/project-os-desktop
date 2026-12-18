@@ -610,7 +610,7 @@ test('filtre : une pose qui fait sortir la carte du filtre, ajout rapide masqué
 const col = (page: Page, state: string) => page.locator(`.kanban-col[aria-label="Colonne ${START_COLUMN[state] ?? state}"]`);
 const countOf = (page: Page, state: string) => col(page, state).locator('.kanban-col-header .count');
 const limitDialog = (page: Page, name: string) => page.getByRole('dialog', { name: `Limite de cartes de la colonne « ${name} »` });
-const setLimitUi = async (page: Page, state: string, name: string, value: string) => {
+const setLimitUi = async (page: Page, _state: string, name: string, value: string) => {
   await openLimitDialog(page, name); // TL2 : la porte est l'entrée « Limite de cartes… » du menu de la colonne
   const dlg = limitDialog(page, name);
   await expect(dlg).toBeVisible();

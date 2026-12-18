@@ -6,7 +6,6 @@
  * Chaque essai neuf est marqué [rouge attendu] ou [témoin : vert avant et après].
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 /** Import différé : module neuf, absent avant le code ; les témoins du fichier restent exécutables. */
 const mots = () => import('../../src/core/domain/workday-words');

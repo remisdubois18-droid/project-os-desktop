@@ -5,7 +5,7 @@
  * **cliquent** puis on attend l'état (jamais `check()` ni `uncheck()` sur une case qui suit l'écriture). Chaque lancement appelle
  * `applyHostedDisplay`. Essai écrit dans la même passe que le code (écart à la règle « essais d'abord », dit au journal de la fiche).
  */
-import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';

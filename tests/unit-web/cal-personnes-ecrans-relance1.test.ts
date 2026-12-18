@@ -6,7 +6,7 @@
 import pageSource from '../../src/renderer/features/workdays/MyWorkDaysPage.tsx?raw';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { WorkcalPerson, WorkcalState, WorkcalWithdrawn } from '../../src/core/contracts/api/workcal';
 import type { WorkcalView } from '../../src/renderer/api/workcal';
 import { MyWorkDaysView, type MyWorkDaysViewProps } from '../../src/renderer/features/workdays/MyWorkDaysPage';

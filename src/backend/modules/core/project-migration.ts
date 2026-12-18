@@ -54,7 +54,6 @@ interface ResolutionRow {
   migration_at: string;
 }
 
-const DECISION_WORDS: Record<LeftBehindDecision, string> = { complete: 'à compléter', not_applicable: 'non applicable' };
 const KIND_WORDS: Record<LeftBehindKind, string> = { phase: 'Étape', deliverable: 'Document', meeting: 'Réunion', point: 'Point de validation' };
 
 interface PhaseRowSnapshot {

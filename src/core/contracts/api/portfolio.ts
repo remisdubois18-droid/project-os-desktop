@@ -18,7 +18,7 @@ import { z } from 'zod';
 import type { Id, ProjectStatus, Timestamp } from '../entities';
 import type { StateCategory } from '../method';
 import type { WorkloadDays, WorkloadPeriod, WorkloadPeriodKind } from './finance';
-import { noParams, type ModuleApi } from './common';
+import { type ModuleApi } from './common';
 
 /* ------------------------------------------------------------------ Briques communes */
 

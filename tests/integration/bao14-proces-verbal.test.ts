@@ -29,7 +29,6 @@ let templateId: string;
 const ids: Record<string, string> = {};
 
 const KEY = 'test.recette';
-const WS = { kind: 'workspace' } as const;
 
 async function create(typeKey: string, title: string, fields: Record<string, unknown> = {}): Promise<string> {
   return (await app.call('items.create', { projectId, typeKey, title, fields: fields as never })).id;

@@ -88,7 +88,7 @@ async function prepare(s: ReturnType<typeof sandbox>) {
 }
 
 /** Ouvre l'onglet « Compte rendu » de R-1. */
-async function openMinutes(page: Page, nav: ReturnType<Page['getByRole']>) {
+async function openMinutes(page: Page, _nav: ReturnType<Page['getByRole']>) {
   await ouvrirProjet(page, 'Refonte');
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();

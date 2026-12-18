@@ -62,7 +62,6 @@ describe('réserves suivies sur une application réelle', () => {
   const types = followTypes(def);
   if (!types.ok) throw new Error(types.reason);
   let projectId: string;
-  const ownerAccount: { id: string | null } = { id: null };
   const items = async (includeDeleted = false) => (await app.call('items.list', { projectId, ...(includeDeleted ? { includeDeleted: true } : {}) })) as Item[];
   const relates = async () => (await app.call('links.list', { projectId })).filter((l) => l.kind === 'relates');
   const rev = async () => (await app.call('projects.get', { id: projectId })).project.rev;

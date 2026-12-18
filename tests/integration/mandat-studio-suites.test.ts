@@ -14,8 +14,8 @@ import { addMeeting, addMeetingKind, updateMeeting } from '../../src/core/studio
 import { addRule, fromFlat, toFlat, updateRule } from '../../src/core/studio/rule-editing';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
+type Souple = any;
 
 const KEY = 'user.amenagement_quartier';
 const DELIB = 'doc_delib';

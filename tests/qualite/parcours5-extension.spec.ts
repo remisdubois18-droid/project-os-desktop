@@ -9,7 +9,7 @@ import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CSV_BOM, csvLines, readCsvCell } from '../../src/core/domain/csv';
 import { decodeBytes, readTable } from '../../src/core/imports';
-import { api, apiRaw, createWorkspace, espaceRouvert, launch, nav, sandbox, stubSaveDialog } from './aides';
+import { api, apiRaw, createWorkspace, espaceRouvert, launch, sandbox, stubSaveDialog, rubrique } from './aides';
 import { ongletProjet } from '../e2e/helpers/onglets-projet';
 
 function readSheet(path: string): string[][] {
@@ -27,7 +27,7 @@ test('parcours 5 : connexion installée, maître explicite par champ respecté, 
   const a1 = await api<It>(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Recenser les besoins', fields: { echeance: '2026-10-01' } });
 
   // 1. Installer : connexion au tableur, « Échéance » maître fichier, « Titre » maître Project OS.
-  await nav(page).getByRole('button', { name: 'Connecteurs', exact: true }).click();
+  await rubrique(page, 'Connecteurs');
   await page.getByRole('button', { name: 'Nouvelle connexion' }).first().click();
   await page.getByLabel('Nom de la connexion').fill('Échange');
   await stubSaveDialog(app, sheet);

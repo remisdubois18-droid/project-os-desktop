@@ -18,7 +18,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Item, PhaseOverview } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { formatDateFr, toIsoDate } from '../../src/core/domain/dates';
+import { formatDateFr } from '../../src/core/domain/dates';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0';
 
@@ -40,7 +40,6 @@ const { cancelMyWork, currentPerson, defaultScope, exitCoverage, exitMeta, hasDe
 const { MyWorkFullList } = await import('../../src/renderer/features/my-work/MyWorkFullList');
 type MyWork = Awaited<ReturnType<typeof loadMyWork>>;
 
-const today = toIsoDate(new Date());
 const ENCARTS = ['overdue', 'meetings-week', 'decisions', 'proposals', 'this-week'];
 
 /** Méthode à étapes avec un rôle « Sponsor » décideur de la fin du cadrage (comme `tests/integration/phase-roles.test.ts`). */
