@@ -5,7 +5,7 @@
  * d'enregistrement prêts ou non (`meetingRecordingRead`). La raison « test du micro indisponible » et les droits sont ceux du panneau
  * Transcription (`micTestUnavailableReason`, `transcriptionRights` : une seule règle).
  *
- * L'encart **se lit sans écrire** : lectures par `meetingRecordingRead`, `callIfAllowed` et `permissionFor` (aucun refus inscrit) ;
+ * L'encart **se lit sans écrire** : lectures par `meetingRecordingRead` et `call` ;
  * seul le geste « Tester le micro » ouvre le micro, sans rien écrire.
  *
  * Son à enregistrer (mandat D-288, tranche rd-0e ; RD-0e) : la source (« Micro seul » ou « Micro et son du poste ») se choisit

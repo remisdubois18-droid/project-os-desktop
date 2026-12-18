@@ -7,9 +7,8 @@
  * Composant commun (dossier de BAO-9) : la page « Connecteurs » et l'onglet « Communications » ne peuvent pas importer
  * `features/mailsend/` (isolement des modules d'interface), comme la boîte d'envoi.
  *
- * Lectures sans trace (`callIfAllowed`, `decisionFor`) : sans droit de lecture, rien n'est rendu ; sans droit de régler, la
- * phrase employée est montrée en lecture seule. Le noyau contrôle chaque appel ; l'écriture part épinglée au compte de la
- * décision (D-116). Même règle de la phrase qu'au serveur (`minutesPhraseProblem`), dite avant tout appel.
+ * Lectures et écriture par `call` (poste seul, sans comptes ni droits en V1 : D-313) ; une lecture rendue vide (`null`) ne
+ * rend rien, un réglage refusé par le noyau est dit. Le noyau contrôle chaque appel. Même règle de la phrase qu'au serveur (`minutesPhraseProblem`), dite avant tout appel.
  *
  * Brouillon (relecture de niveau 3, relance 1, m4) : une phrase réglée ailleurs (autre poste, autre fenêtre) pendant que la
  * personne modifie le champ **n'efface pas** sa modification : l'écran dit en une phrase qu'une version plus récente est
@@ -294,7 +293,7 @@ export interface MinutesPhrasesRead extends MinutesPhraseSettings {
 }
 
 /**
- * « En lecture » (rien lu encore) distinct de « sans droit » (`callIfAllowed` rend `null`) et d'un échec : dans ces deux cas,
+ * « En lecture » (rien lu encore) distinct d'une lecture vide (`null`) et d'un échec : dans ces deux cas,
  * rien n'est réglé pour ce compte et la phrase du produit sert, comme avant. Une relecture après un avis garde les réglages lus.
  */
 export function minutesPhrasesRead(q: { data: MailPhrases | null | undefined; loading: boolean }): MinutesPhrasesRead {
@@ -304,7 +303,7 @@ export function minutesPhrasesRead(q: { data: MailPhrases | null | undefined; lo
 }
 
 /**
- * Phrases réglées pour le projet (R-2), lues par `callIfAllowed` ; sans droit de lecture, la phrase du produit sert. Relues
+ * Phrases réglées pour le projet (R-2), lues par `call` ; sans réglage lu, la phrase du produit sert. Relues
  * quand une phrase est réglée, ici ou reçue d'un autre poste.
  */
 export function useMinutesPhrases(projectId: string): MinutesPhrasesRead {

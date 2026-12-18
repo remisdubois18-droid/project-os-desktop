@@ -158,9 +158,7 @@ export function FillMarksList({ marks, busy, onUndo, refOf }: { marks: readonly 
 }
 
 /**
- * Marques et connexions lues seulement si le compte en a le droit dans ce projet (`callIfAllowed`, lecture du droit
- * sans trace) : la fiche s'ouvre aussi pour un Observateur ou un Contributeur sans le groupe de l'IA, et un appel pour
- * voir inscrirait un refus au Journal. Sans le droit, rien n'est montré (le noyau contrôle de toute façon chaque appel).
+ * Marques et connexions lues par `call` ; une lecture vide (`null`) ne montre rien (le noyau contrôle chaque appel).
  */
 async function readMarks(projectId: string, itemId?: string): Promise<FillMark[]> {
   try {

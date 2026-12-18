@@ -361,7 +361,7 @@ export interface ProgressReport extends ProgressReportSummary {
   deckHidden?: true;
 }
 
-/** Sections facultatives d'un rapport : l'écran n'envoie que celles qu'il a le droit de lire (`permissionFor`). */
+/** Sections facultatives d'un rapport : l'écran n'envoie que celles qu'il demande. */
 export const REPORT_SECTIONS = ['risks', 'budget', 'baseline'] as const;
 export type ReportSection = (typeof REPORT_SECTIONS)[number];
 
@@ -410,7 +410,7 @@ const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format 
 const weather = z.enum(WEATHER_LEVELS);
 const note = z.string().max(REPORT_NOTE_MAX, `Commentaire trop long (${REPORT_NOTE_MAX} signes au plus).`);
 
-/** Schéma d'un élément du cliché : revalidé au rejeu (entrée non fiable). */
+/** Schéma d’un élément du cliché : validé à l’écriture et revalidé à la lecture (entrée non fiable). */
 export const reportSnapshotItemSchema = z.strictObject({
   id: idSchema,
   ref: z.string().max(REPORT_REF_MAX),
@@ -477,7 +477,7 @@ export const reportDeckOptionsSchema = z
   .optional();
 export type ReportDeckOptions = NonNullable<z.infer<typeof reportDeckOptionsSchema>>;
 
-/** Bornes des valeurs figées (tranche l3-1) : celles du cliché, une entrée non fiable au rejeu est revalidée. */
+/** Bornes des valeurs figées (tranche l3-1) : celles du cliché, une entrée non fiable est revalidée. */
 const LABEL_MAX = 500;
 const frozenEntrySchema = z.strictObject({
   id: idSchema,
@@ -536,7 +536,7 @@ export const reportFrozenSchema = z.strictObject({
 
 /**
  * Annexe gardée d'un point (tranche l3-4b) : colonne `annex`, à part du cliché. Revalidée à chaque lecture (ligne illisible : aucune
- * annexe, jamais une exception) et au rejeu de `report.update` (le serveur la refait depuis les documents relus).
+ * annexe, jamais une exception) et à `report.update` (le serveur la refait depuis les documents relus).
  */
 export const reportAnnexSchema = z.strictObject({
   editions: z

@@ -4,7 +4,7 @@
  * les rappels existants la montrent sans rien changer (« Échéances proches », puis « En retard »). Calcul par la règle pure
  * `computeCommunicationPlan` sur `ctx.items`.
  *
- * Les communications du projet sont lues **sans trace** par `callIfAllowed` pour proposer leur titre ; « Ouvrir » sélectionne la
+ * Les communications du projet sont lues par `call` pour proposer leur titre ; « Ouvrir » sélectionne la
  * communication trouvée dans la liste de l'onglet (`onOpen`). Une communication renommée, archivée ou en double est signalée,
  * jamais devinée. L'application n'envoie rien.
  */

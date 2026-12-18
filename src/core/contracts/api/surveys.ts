@@ -7,15 +7,12 @@
  *   des tables répliquées de portée projet ; le contrat de méthode et les champs des éléments ne changent pas ;
  * - états : brouillon → ouvert → clos ; ouvert, le questionnaire n'est plus modifiable ; mode (nominatif ou anonyme) et seuil
  *   sont figés à l'ouverture ; un sondage anonyme clos ne se rouvre pas (une copie reste possible) ;
- * - **en équipe, le point fait foi** (relance 3) : une modification (`survey.update`) ou une ouverture (`survey.open`) reçue du
- *   point s'applique sur un poste quel que soit l'état qu'il s'était donné seul, questions comprises, sans jamais toucher à ses
- *   bulletins ; le point n'accepte une ouverture, une clôture (`survey.close`) ou un retrait (`survey.remove`) que pour le
- *   sondage tel que l'appelant le voyait : même révision **et** même `definition` (relance 5 — la révision seule ne suffit pas,
- *   deux postes peuvent arriver au même numéro avec deux questionnaires) ;
+ * - une ouverture, une clôture (`survey.close`) ou un retrait (`survey.remove`) n'est accepté que pour le sondage tel que
+ *   l'appelant le voyait : même révision **et** même `definition` quand elle est donnée (relances 3 et 5) ;
  * - une réponse nominative est **posée en entier** (`survey.answer`), jamais fusionnée ;
  * - **sondage anonyme** (réponse du propriétaire du 2026-11-19 : « Non, anonymat total ») : un bulletin (`survey.castBallot`)
  *   n'écrit que des tables propres au poste de l'urne, sans nom, sans heure, sans ordre, sans identifiant de bulletin ; il n'est
- *   ni capté, ni journalisé, ni rejoué, et n'écrit aucun événement. La synthèse est calculée une seule fois, à la clôture, sur le
+ *   ni journalisé, et n'écrit aucun événement. La synthèse est calculée une seule fois, à la clôture, sur le
  *   poste de l'urne, puis écrite sur le sondage (`surveyClosingSchema`) ; les bulletins sont supprimés
  *   dans la même transaction. Sous le seuil (`max(5, seuil)`, par sondage et par question) : aucune synthèse, aucun chiffre ;
  * - `survey.responses` (réponses nominatives une à une) est classée « écriture » au catalogue des droits pour n'être lue que
@@ -159,17 +156,15 @@ export const surveyParams = {
   'survey.create': z.strictObject({ projectId: idSchema, mode: z.enum(SURVEY_MODES), threshold: threshold.optional(), questionnaire: QuestionnaireSchema, meetingId: idSchema.optional() }),
   'survey.update': z.strictObject({ id: idSchema, rev: revSchema, mode: z.enum(SURVEY_MODES).optional(), threshold: threshold.optional(), questionnaire: QuestionnaireSchema.optional() }),
   'survey.copy': z.strictObject({ id: idSchema }),
-  // `station` : poste de l'urne d'un sondage anonyme (valeur `station` de `survey.get`), vérifiée à l'origine, reprise telle quelle au rejeu.
+  // `station` : poste de l'urne d'un sondage anonyme (valeur `station` de `survey.get`), vérifiée par le service.
   // `discardBallots` : exigé quand ce poste tient encore des bulletins d'une ouverture non retenue (ils sont alors supprimés, et c'est dit).
-  // `definition` (relance 3) : ce que l'ouverture fige, tel que l'appelant le voit (`surveyDefinition`). À l'origine et au point, elle
-  // doit être celle du sondage, sinon l'ouverture est refusée ; reçue du point, elle s'applique sur le poste (questions comprises).
-  // L'écran l'envoie toujours. Sans elle (appel direct ancien), l'ouverture reçue ne peut pas corriger un brouillon modifié ici seulement.
+  // `definition` (relance 3) : ce que l'ouverture fige, tel que l'appelant le voit (`surveyDefinition`) ; elle doit être celle du
+  // sondage, sinon l'ouverture est refusée (CONFLICT). L'écran l'envoie toujours. Sans elle (appel direct), seule la révision est contrôlée.
   'survey.open': z.strictObject({ id: idSchema, rev: revSchema, station: z.string().min(1).max(200).nullable().optional(), discardBallots: z.boolean().optional(), definition: definitionSchema.optional() }),
   // `definition` (relance 5) : le sondage tel que l'appelant le voit (`surveyDefinition`), même forme que pour `survey.open`.
-  // **La révision est un compteur, pas une version** : deux postes qui font chacun « modifier puis ouvrir » arrivent à la même
-  // révision avec deux questionnaires. À l'origine et au point, une clôture ou un retrait n'est accepté que si cette définition
-  // est celle du sondage (refus CONFLICT, `reason: 'definition_changed'`) ; reçus du point, ils s'appliquent sans ce contrôle.
-  // L'écran l'envoie toujours. Sans elle (appel direct), seule la révision est contrôlée.
+  // **La révision est un compteur, pas une version** : une clôture ou un retrait n'est accepté que si cette définition est celle
+  // du sondage (refus CONFLICT, `reason: 'definition_changed'`). L'écran l'envoie toujours. Sans elle (appel direct), seule la
+  // révision est contrôlée.
   'survey.close': z.strictObject({ id: idSchema, rev: revSchema, definition: definitionSchema.optional() }),
   'survey.remove': z.strictObject({ id: idSchema, rev: revSchema, definition: definitionSchema.optional() }),
   // Réponse nominative posée en entier. Même nom déjà présent : `onDuplicate` est exigé (l'écran demande, jamais en silence).

@@ -119,7 +119,7 @@ function ParetoTable({ result }: { result: ReturnType<typeof computePareto> }) {
   );
 }
 
-/** Choix du type et du champ, puis « Compter » : lit `ctx.items` (ce que l'écran a déjà) et les cartes archivées par `callIfAllowed`. */
+/** Choix du type et du champ, puis « Compter » : lit `ctx.items` (ce que l'écran a déjà) et les cartes archivées par `call`. */
 function ParetoCounter({ ctx, data, onChange }: { ctx: ProjectContext; data: ParetoData; onChange: (d: ParetoData) => void }) {
   const fields = useMemo(() => countableFields(ctx.method.definition), [ctx.method.definition]);
   const keyOf = (f: { typeKey: string; fieldKey: string }) => `${f.typeKey}/${f.fieldKey}`;

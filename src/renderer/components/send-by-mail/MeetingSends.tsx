@@ -4,8 +4,7 @@
  * genre, objet, destinataires, version du compte rendu envoyée, issue — et, d'un clic, la reprise des destinataires d'un
  * envoi dans les formulaires d'envoi ouverts de la réunion (`recipients-reuse.ts`).
  *
- * Lectures sans trace (`callIfAllowed`) : comptes de messagerie du projet, traces de chaque compte, traces Outlook du
- * projet ; une lecture non permise à ce compte est omise, jamais tentée « pour voir ». Seules les traces rattachées à la
+ * Lectures par `call` : comptes de messagerie du projet, traces de chaque compte, traces Outlook du projet. Seules les traces rattachées à la
  * réunion sont montrées (`meetingSends`, noyau). Rien n'est rendu tant qu'aucun envoi n'est rattaché à la réunion.
  * Relu à chaque avis sur une messagerie, un compte ou un envoi Outlook, un compte ou un droit (`access.*`).
  */
