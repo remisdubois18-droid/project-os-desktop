@@ -74,7 +74,7 @@ async function switchTo(name: string) {
 
 const baseCreate = { methodKey: 'user.source', methodVersion: '1.0.0', key: 'suivi_taches', version: '1.0.0', name: 'Suivi des tâches', workflows: ['suivi'], forms: ['tache'], templates: [] };
 
-describe('packs d’éléments (UC-13, EC-39)', () => {
+describe('ensembles d’éléments réutilisables (UC-13, EC-39)', () => {
   it('créer, exporter, importer par copie dans un autre espace, sans remplacement, persistance', async () => {
     const created = await app.call('packs.create', { ...baseCreate, author: '' });
     expect(created).toMatchObject({ key: 'suivi_taches', version: '1.0.0', author: '', origin: 'created', counts: { workflows: 1, forms: 1, templates: 0 } });
@@ -90,7 +90,7 @@ describe('packs d’éléments (UC-13, EC-39)', () => {
     expect(exported.checksum).toBe(created.checksum);
     // MC11-G-2 : nom du fichier seul dans l'historique, jamais son chemin local.
     const exportedEvent = (await app.call('history.list', { entityId: 'suivi_taches@1.0.0' })).find((e) => e.action === 'exported')!;
-    expect(exportedEvent.data).toEqual({ file: 'pack.json', checksum: created.checksum, summary: 'Pack d’éléments « Suivi des tâches » v1.0.0 exporté (fichier « pack.json »)' });
+    expect(exportedEvent.data).toEqual({ file: 'pack.json', checksum: created.checksum, summary: 'Ensemble d’éléments réutilisables « Suivi des tâches » v1.0.0 exporté (fichier « pack.json »)' });
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ format: 'project-os/element-pack', formatVersion: 1, key: 'suivi_taches' });
     await expect(app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: file })).rejects.toMatchObject({ code: 'CONFLICT' });
     await expect(app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: join(env.workspacesDir, 'A', 'x.json') })).rejects.toThrow();
@@ -104,7 +104,7 @@ describe('packs d’éléments (UC-13, EC-39)', () => {
     expect((await app.call('packs.import', { path: file, checksum: created.checksum })).created).toBe(false);
     // MC11-G-2 : l'historique garde le nom du fichier seul, jamais son chemin local.
     const importedEvent = (await app.call('history.list', { entityId: 'suivi_taches@1.0.0' })).find((e) => e.action === 'imported')!;
-    expect(importedEvent.data).toEqual({ checksum: created.checksum, summary: 'Pack d’éléments « Suivi des tâches » v1.0.0 importé depuis le fichier « pack.json »' });
+    expect(importedEvent.data).toEqual({ checksum: created.checksum, summary: 'Ensemble d’éléments réutilisables « Suivi des tâches » v1.0.0 importé depuis le fichier « pack.json »' });
 
     // Même clé et version avec un autre contenu : refus ; copie sous une autre clé proposée ; rien n'est remplacé.
     await app.call('methods.importDefinition', { definition: sourceMethod() });
@@ -211,7 +211,7 @@ describe('packs d’éléments (UC-13, EC-39)', () => {
     const imported = events.find((e) => e.action === 'imported')!;
     expect(imported.data).toMatchObject({ source: { kind: 'extension', ...via }, summary: expect.stringContaining('par l’extension « ext.suivi » version 2.1.0') });
     // MC10-G-1 : l'extension et le pack sont cités, jamais le chemin temporaire d'extraction.
-    expect((imported.data as { summary: string }).summary).toBe('Pack d’éléments « Suivi des tâches » v1.0.0 importé par l’extension « ext.suivi » version 2.1.0');
+    expect((imported.data as { summary: string }).summary).toBe('Ensemble d’éléments réutilisables « Suivi des tâches » v1.0.0 importé par l’extension « ext.suivi » version 2.1.0');
     // Réinstallation : identique, rien ne change ; provenance conservée après réouverture.
     expect((await app.call('packs.import', { path: file, checksum: preview.pack.checksum, via })).created).toBe(false);
     await app.call('workspace.close');

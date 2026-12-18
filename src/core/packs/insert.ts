@@ -37,7 +37,7 @@ function planNotes(plan: FieldPlan, labelOf: (k: string) => string, typeLabel: s
   // Deux champs du pack de même libellé : la reprise d'une insertion à l'autre peut les intervertir (revue R2-G-2).
   const labels = [...plan.map.keys()].map(labelOf);
   const twice = [...new Set(labels.filter((l, i) => labels.indexOf(l) !== i))];
-  if (twice.length) notes.push(`Attention : plusieurs champs du pack s’appellent ${twice.map((l) => `« ${l} »`).join(', ')} : vérifiez à quels champs ils correspondent.`);
+  if (twice.length) notes.push(`Attention : plusieurs champs de l’ensemble s’appellent ${twice.map((l) => `« ${l} »`).join(', ')} : vérifiez à quels champs ils correspondent.`);
   if (plan.reused.length) notes.push(`Champs réutilisés dans « ${typeLabel} » : ${plan.reused.map(labelOf).join(', ')}.`);
   if (plan.added.length) notes.push(`Champs ajoutés à « ${typeLabel} » : ${plan.added.map((f) => `${f.label} (${f.key})`).join(', ')}.`);
   for (const s of plan.skipped) notes.push(`Champ « ${s.label} » non inséré : ${s.reason}.`);
@@ -73,7 +73,7 @@ export function insertForm(draft: MethodDefinition, element: FormElement, target
   // Champ du pack ni placé ni nécessaire à une formule placée (pack modifié à la main) : ignoré, et dit (revue LG4-4).
   const needed = new Set(fieldClosure(placedKeys, element.fields).map((f) => f.key));
   for (const f of element.fields) {
-    if (!needed.has(f.key) && !dropped.has(f.key)) notes.push(`Champ « ${f.label} » du pack non placé dans une section : ignoré.`);
+    if (!needed.has(f.key) && !dropped.has(f.key)) notes.push(`Champ « ${f.label} » de l’ensemble non placé dans une section : ignoré.`);
   }
   let type = enableForm(original);
   if (!original.form && type.form) notes.push(`Les champs existants de « ${original.label} » sont regroupés dans la section « ${type.form.sections[0]!.label} ».`);
@@ -156,7 +156,7 @@ export function insertWorkflow(draft: MethodDefinition, element: WorkflowElement
     // formulaire (revue LG5-2) ; un champ écarté n'a que la note de son écart.
     const neededWf = new Set(fieldClosure(stillCited, element.fields).map((f) => f.key));
     for (const f of element.fields) {
-      if (!neededWf.has(f.key) && !dropped.has(f.key)) notes.push(`Champ « ${f.label} » du pack cité par aucune transition gardée : ignoré.`);
+      if (!neededWf.has(f.key) && !dropped.has(f.key)) notes.push(`Champ « ${f.label} » de l’ensemble cité par aucune transition gardée : ignoré.`);
     }
     wf = remapWorkflow(wf, plan.map);
     if (type.fields.some((f) => f.key === 'category') && (element.workflow.transitions ?? []).some((t) => usesPseudoCategory(t, element))) {

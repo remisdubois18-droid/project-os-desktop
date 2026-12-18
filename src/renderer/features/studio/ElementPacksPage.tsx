@@ -19,10 +19,10 @@ import { plural } from '../../components/text';
 import { FileChoice } from '../../components/file-choice';
 import './element-packs.css';
 
-const FILTERS = [{ name: 'Pack d’éléments Project OS', extensions: ['json'] }];
+const FILTERS = [{ name: 'Éléments réutilisables Project OS', extensions: ['json'] }];
 
 async function browse(): Promise<string | null> {
-  return call('shell.chooseFile', { title: 'Choisir un pack d’éléments', filters: FILTERS });
+  return call('shell.chooseFile', { title: 'Choisir un ensemble d’éléments réutilisables', filters: FILTERS });
 }
 
 /** Situation des modèles référencés : trouvé (empreinte identique) ou absent, avec les modèles de même nom proposés. */
@@ -40,7 +40,7 @@ export function TemplateRefs({ resolutions }: { resolutions: TemplateRefResoluti
             </>
           ) : (
             <>
-              <Badge tone="warning">Modèle absent</Badge> aucun modèle de l’espace n’a ce code de contrôle. Aucun fichier n’est transporté par un pack.
+              <Badge tone="warning">Modèle absent</Badge> aucun modèle de l’espace n’a ce code de contrôle. Aucun fichier n’est transporté par un ensemble.
               {r.sameName.length > 0 && (
                 <span>
                   {' '}
@@ -114,7 +114,7 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
         forms,
         templates: refs.map((templateId) => ({ templateId })),
       });
-      toast.success(`Pack « ${r.name} » v${r.version} créé`);
+      toast.success(`Ensemble « ${r.name} » v${r.version} créé`);
       onClose();
     } catch (err) {
       setError(toApiError(err));
@@ -125,14 +125,14 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
 
   return (
     <Modal
-      title="Créer un pack d’éléments"
+      title="Créer un ensemble d’éléments réutilisables"
       onClose={onClose}
       wide
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" type="submit" form="packs-create-form" disabled={busy || !valid}>
-            Créer le pack
+            Créer l’ensemble
           </Button>
         </>
       }
@@ -140,7 +140,7 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
       <form id="packs-create-form" onSubmit={(e) => void submit(e)} className="packs-form">
         <ErrorBanner error={error} />
         <p className="muted">
-          Un pack d’éléments copie des jeux de statuts et des formulaires d’une méthode, et référence des modèles documentaires par leur code de contrôle. Il
+          Un ensemble d’éléments réutilisables copie des jeux de statuts et des formulaires d’une méthode, et référence des modèles documentaires par leur code de contrôle. Il
           n’appartient à personne d’autre que vous et reste indépendant de la méthode d’origine.
         </p>
         <FormField label="Méthode d’origine" htmlFor="packs-method">
@@ -193,10 +193,10 @@ function CreateDialog({ packs, onClose }: { packs: PackSummary[]; onClose: () =>
           </div>
         )}
         <div className="packs-grid">
-          <FormField label="Nom du pack" htmlFor="packs-name">
+          <FormField label="Nom de l’ensemble" htmlFor="packs-name">
             <input id="packs-name" value={name} maxLength={120} onChange={(e) => setName(e.target.value)} />
           </FormField>
-          <FormField label="Nom court" htmlFor="packs-key" hint={existing.length ? `Versions déjà présentes : ${existing.join(', ')}` : 'Identifie les versions successives du pack.'}>
+          <FormField label="Nom court" htmlFor="packs-key" hint={existing.length ? `Versions déjà présentes : ${existing.join(', ')}` : 'Identifie les versions successives de l’ensemble.'}>
             <input
               id="packs-key"
               value={effectiveKey}
@@ -235,7 +235,7 @@ function ExportDialog({ pack, onClose }: { pack: PackSummary; onClose: () => voi
     setError(null);
     try {
       const r = await call('packs.export', { key: pack.key, version: pack.version, path: path.trim(), overwrite: confirmed });
-      toast.success(`Pack exporté${r.replaced ? ' (fichier existant remplacé)' : ''} : ${r.path}`);
+      toast.success(`Ensemble exporté${r.replaced ? ' (fichier existant remplacé)' : ''} : ${r.path}`);
       onClose();
     } catch (e) {
       setError(toApiError(e));
@@ -263,7 +263,7 @@ function ExportDialog({ pack, onClose }: { pack: PackSummary; onClose: () => voi
           id="packs-export-path"
           value={path}
           choose={async () => {
-            const target = await call('shell.chooseSaveTarget', { title: 'Exporter le pack d’éléments', defaultPath: `${pack.key}-${pack.version}.json`, filters: FILTERS });
+            const target = await call('shell.chooseSaveTarget', { title: 'Exporter l’ensemble d’éléments réutilisables', defaultPath: `${pack.key}-${pack.version}.json`, filters: FILTERS });
             if (!target) return null;
             setConfirmed(target.replaceConfirmed);
             return target.path;
@@ -305,7 +305,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
     try {
       const copy = preview.state === 'conflict';
       const r = await call('packs.import', { path: preview.path, checksum: preview.pack.checksum, ...(copy ? { targetKey } : {}) });
-      toast.success(r.created ? `Pack « ${r.detail.name} » v${r.detail.version} importé` : 'Pack déjà présent : rien n’a changé');
+      toast.success(r.created ? `Ensemble « ${r.detail.name} » v${r.detail.version} importé` : 'Ensemble déjà présent : rien n’a changé');
       onClose();
     } catch (e) {
       setError(toApiError(e));
@@ -316,7 +316,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
   const p = preview?.pack;
   return (
     <Modal
-      title="Importer un pack d’éléments"
+      title="Importer un ensemble d’éléments réutilisables"
       onClose={onClose}
       wide
       footer={
@@ -331,7 +331,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <ErrorBanner error={error} />
-      <FormField label="Fichier du pack" htmlFor="packs-import-path" hint="Il est lu dès qu’il est choisi.">
+      <FormField label="Fichier de l’ensemble" htmlFor="packs-import-path" hint="Il est lu dès qu’il est choisi.">
         <FileChoice
           id="packs-import-path"
           value={path}
@@ -345,7 +345,7 @@ function ImportDialog({ onClose }: { onClose: () => void }) {
         />
       </FormField>
       {preview && p && (
-        <section className="packs-preview" aria-label="Aperçu du pack d’éléments">
+        <section className="packs-preview" aria-label="Aperçu de l’ensemble d’éléments réutilisables">
           <h3>
             {p.name} <span className="muted">v{p.version}</span> <code className="packs-key">{p.key}</code>
           </h3>
@@ -381,7 +381,7 @@ function PackDetailPanel({ pack, all, onExport }: { pack: PackSummary; all: Pack
   if (!detail.data) return <Spinner />;
   const d = detail.data;
   return (
-    <section className="packs-detail" aria-label={`Pack ${d.name} v${d.version}`}>
+    <section className="packs-detail" aria-label={`Ensemble ${d.name} v${d.version}`}>
       <header className="packs-detail-header">
         <h2>
           {d.name} <span className="muted">v{d.version}</span>
@@ -452,14 +452,14 @@ export function ElementPacksPage({ onBack }: { onBack: () => void }) {
     <div className="page packs-page">
       <header className="page-header">
         <div>
-          <h1>Packs d’éléments</h1>
+          <h1>Éléments réutilisables</h1>
           <p className="muted">Jeux de statuts et formulaires réutilisables, partagés par fichier ; insérés par copie dans le brouillon d’une méthode.</p>
         </div>
         <div className="create-group">
           <Button onClick={onBack}>Retour aux méthodes</Button>
-          <Button onClick={() => setDialog('import')}>Importer un pack…</Button>
+          <Button onClick={() => setDialog('import')}>Importer un ensemble…</Button>
           <Button variant="primary" onClick={() => setDialog('create')}>
-            Créer un pack…
+            Créer un ensemble…
           </Button>
         </div>
       </header>
@@ -467,14 +467,14 @@ export function ElementPacksPage({ onBack }: { onBack: () => void }) {
       {packs.loading && !packs.data ? (
         <Spinner />
       ) : list.length === 0 ? (
-        <EmptyState title="Aucun pack d’éléments">Créez un pack depuis une méthode, ou importez le fichier d’un pack reçu.</EmptyState>
+        <EmptyState title="Aucun ensemble d’éléments réutilisables">Créez un ensemble depuis une méthode, ou importez le fichier d’un ensemble reçu.</EmptyState>
       ) : (
         <div className="packs-split">
           <table className="table packs-table">
-            <caption className="sr-only">Packs d’éléments de l’espace</caption>
+            <caption className="sr-only">Éléments réutilisables de l’espace</caption>
             <thead>
               <tr>
-                <th scope="col">Pack</th>
+                <th scope="col">Ensemble</th>
                 <th scope="col">Version</th>
                 <th scope="col">Contenu</th>
                 <th scope="col">Origine</th>
