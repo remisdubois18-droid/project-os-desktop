@@ -305,7 +305,11 @@ export function ItemEditor({
   const restoring = useRestoreItem(() => void window.setTimeout(() => document.getElementById('item-title')?.focus(), 150));
   // Le focus va au titre de la fiche une fois le bandeau et le bouton disparus (jamais sur un bouton qui n'existe plus).
   const restoreHere = async () => {
-    if (item) await restoring.restore(item, deletedProject);
+    if (!item) return;
+    // Projet relu s'il ne l'est pas encore (clic avant la fin de la lecture, poste lent : le message disait « ce projet »,
+    // recette du PC du 18/12) : le message nomme toujours le projet où l'élément revient.
+    const project = deletedProject ?? (await call('projects.get', { id: projectId }).then((d) => d?.project ?? null, () => null));
+    await restoring.restore(item, project);
   };
   // Historique de l'élément : lu seulement si le droit est acquis (lecture sans trace, MC69-U-2).
   const history = useQuery(() => (item ? call('history.list', { entityId: item.id, limit: 50 }) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
