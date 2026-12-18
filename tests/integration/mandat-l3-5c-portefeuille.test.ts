@@ -99,10 +99,11 @@ const sheetXml = (file: string) => zipEntries(file).find((e) => e.name === 'xl/w
 const rowsOf = (file: string) => readSheet(sheetXml(file), [], new Set(), false).records.map((r) => r.cells.filter((c) => c !== ''));
 const exportXlsx = async (w: W, name: string) => {
   const r = await w.app.call('documents.exportPortfolio', { today: TODAY, projectIds: [w.p.id, w.q.id], format: 'xlsx', targetPath: join(w.out, name) });
-  // La date d'impression du pied de page change d'un export à l'autre : elle n'est pas comparée. La « Dernière activité » suit
+  // La date d'impression du pied de page et la ligne « Produit par Project OS le … à HH:MM » changent d'un export à l'autre
+  // (rouge quand les deux exports tombaient de part et d'autre d'une minute, vérifications du 18/12/2026) : non comparées. La « Dernière activité » suit
   // l'historique (la diffusion en est une) : elle est remplacée par une marque.
   return rowsOf(r.path)
-    .filter((cells) => !cells.some((c) => /Imprimé le|imprimé le/.test(c)))
+    .filter((cells) => !cells.some((c) => /Imprimé le|imprimé le|^Produit par Project OS le /.test(c)))
     .map((cells) => cells.map((c) => (/^\d\d\/\d\d\/\d{4} · /.test(c) ? '<dernière activité>' : c)));
 };
 
