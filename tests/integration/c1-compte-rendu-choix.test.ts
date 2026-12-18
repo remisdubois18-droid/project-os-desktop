@@ -171,7 +171,7 @@ describe('C1 : correction d’un texte transcrit', () => {
 
 describe('C1 : choix du mode et texte parlé classé par point', () => {
   it('défaut produit « mes notes » ; choix par réunion ; défaut réglable ; « résumé par une IA » jamais un défaut', async () => {
-    expect(await info()).toMatchObject({ team: false, chosenMode: null, defaultMode: null, effectiveMode: 'notes', fallbackReason: null, recordings: [] });
+    expect(await info()).toMatchObject({ chosenMode: null, defaultMode: null, effectiveMode: 'notes', fallbackReason: null, recordings: [] });
     await expect(app.call('meetings.setMinutesMode', { meetingId, mode: 'ia', asDefault: true })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/réunion par réunion/) });
     const other = (await app.call('meetings.schedule', { projectId, title: 'Autre', date: '2026-10-02' })).meeting.id;
     const { rec } = await transcribed();

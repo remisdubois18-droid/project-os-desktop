@@ -3,7 +3,7 @@
  *  - phrases exactes de `timeline-messages.ts` (aucun « (s) », aucun mot interdit par `t8-planning-textes`, jamais « absence ») ;
  *  - `use-plan-days.ts` avec des modules simulés : ordre des lectures, droit « non » ou « selon l'élément » = aucun appel, échec, projet passé (reprise H1, ORCH) ;
  *  - rendu de la vue avec la lecture simulée : en-tête, bandes de l'équipe, hachures des barres tirées de la seule réponse du serveur ;
- *  - Références : écarts en jours de travail de l'équipe ; `COPY_NOTE`.
+ *  - Références : écarts en jours de travail de l'équipe.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -388,11 +388,3 @@ describe('CAL-h — Références : écarts en jours de travail de l’équipe (l
   });
 });
 
-describe('CAL-h — phrase des copies (COPY_NOTE)', () => {
-  it('phrase neuve exacte, sous-chaîne « copiées sur les ordinateurs de toute l’équipe » gardée', async () => {
-    const { COPY_NOTE } = await import('../../src/renderer/features/workdays/people-workdays-messages');
-    expect(COPY_NOTE).toContain('copiées sur les ordinateurs de toute l’équipe');
-    expect(COPY_NOTE).toContain('pour les comptes qui lisent le projet');
-    expect(COPY_NOTE).not.toContain('ne s’affichent que pour la personne, pour l’Administrateur et pour les comptes qui lisent tout l’espace');
-  });
-});

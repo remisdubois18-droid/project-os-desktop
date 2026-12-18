@@ -60,9 +60,9 @@ const circuit = (o: Partial<DocReviewCircuit>): DocReviewCircuit => ({
 const INSCRIT_21 = new Date(2026, 11, 21, 10).toISOString();
 const luc = (o: Partial<DocReviewReviewer> = {}) =>
   reviewer({ id: 'r-luc', verdict: 'favorable', inscribed: true, source: 'courriel du 19/12', givenByName: 'Claire', givenAt: INSCRIT_21, receivedOn: '2026-12-19', givenAs: LUC_RELEVE, ...o });
-const list = (...reviewers: DocReviewReviewer[]): DocReviewList => ({ documentId: 'd1', team: false, circuits: [circuit({ reviewers })] });
+const list = (...reviewers: DocReviewReviewer[]): DocReviewList => ({ documentId: 'd1', circuits: [circuit({ reviewers })] });
 const props = (o: Partial<Props> = {}): Props => ({
-  list: list(luc()), versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }], currentVersion: 2, canWrite: true, people: null, mode: { kind: 'idle' }, busy: false, error: null, fieldError: null, notice: null, onMode: () => undefined, onSubmit: () => undefined, ...o,
+  list: list(luc()), versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }], currentVersion: 2, canWrite: true, mode: { kind: 'idle' }, busy: false, error: null, fieldError: null, notice: null, onMode: () => undefined, onSubmit: () => undefined, ...o,
 });
 const html = (o: Partial<Props> = {}) => renderToStaticMarkup(createElement(VisaPanelView, props(o)));
 const roleLine = (h: string, id: string) => h.match(new RegExp(`data-testid="visa-reviewer-${id}"[^>]*>.*?data-testid="visa-reviewer-role">([^<]*)</span>`))?.[1] ?? null;

@@ -28,7 +28,7 @@ const day = (d: number) => ({ day: d, part: 'day' });
 const state = {
   team: { source: 'default', rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null },
   people: [{ name: 'Claire', account: null, rhythm: { weeks: [[1, 2, 3, 4].map(day)], anchor: null }, rhythms: [], off: [], worked: [] }],
-  self: { accountId: null, name: 'Moi', team: false, admin: true },
+  self: { name: 'Moi' },
   project: null,
   withdrawn: [],
   holidaysConfirmed: true,

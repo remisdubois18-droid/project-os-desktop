@@ -128,8 +128,8 @@ export function readPersonRows(db: Db): { people: PersonRow[]; days: PersonDayRo
 /** Jours des personnes que `view` lit : toutes, ou celle du compte (`account`). Dates retirées comprises, restaurables. */
 function peopleOf(db: Db, view: PeopleView | null): { people: WorkcalPerson[]; withdrawn: WorkcalWithdrawn[] } {
   const rows = readPersonRows(db);
-  const readable = (p: PersonRow): boolean => view === null || view.seeAll || (p.account !== null && p.account === view.self.accountId);
-  const mine = rows.people.filter((p) => p.removed_at === null && readable(p));
+  const readable = view === null || view.seeAll;
+  const mine = rows.people.filter((p) => p.removed_at === null && readable);
   const people: WorkcalPerson[] = mine
     .map((p) => {
       const days = rows.days.filter((d) => d.person === p.id && d.removed_at === null);
@@ -173,7 +173,7 @@ export function readWorkcal(db: Db, view: PeopleView | null = null): WorkcalStat
       .map((r) => ({ scope: 'team' as const, person: null, account: null, kind: 'rhythm' as const, from: r.from_day, to: r.from_day, part: 'day' as const, key: '', removedAt: r.removed_at!, removedBy: r.removed_by ?? '', rhythm: parseRhythm(r.rhythm) })),
     ...personWithdrawn,
   ];
-  const self: WorkcalSelf = view?.self ?? { accountId: null, name: '', team: false, admin: false };
+  const self: WorkcalSelf = view?.self ?? { name: '' };
   const carried = readCarried(db);
   return { team: teamOf(team, days, rhythms), people, self, project: null, ...(carried.length > 0 ? { carried } : {}), withdrawn, holidaysConfirmed: !HOLIDAYS_ARE_HYPOTHESIS };
 }

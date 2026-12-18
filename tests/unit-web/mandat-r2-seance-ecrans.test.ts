@@ -39,7 +39,6 @@ const entry = (at: string, agendaId: string): SessionLogEntry => ({ at, kind: 'p
 const START = '2026-12-08T09:58:00.000Z';
 const source = (over: Partial<MinutesSourceInfo> = {}): MinutesSourceInfo => ({
   meetingId: 'm1',
-  team: false,
   chosenMode: 'transcription',
   defaultMode: null,
   effectiveMode: 'transcription',

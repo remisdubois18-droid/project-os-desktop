@@ -161,16 +161,8 @@ describe('BAO-8 étape 3 — coût des ressources : totaux à la main', () => {
 
 describe('BAO-8 étape 3, relance 1 — ce que le budget prend de `resources.project` (m1), lecture en panne (m2), phrases (m3)', () => {
   const zero = { cost: 0, load: 0, unratedLoad: 0 };
-  it('m1 — sans le droit des taux : toujours `null` (donc « non montré (droit) »), que la charge soit configurée ou non', () => {
-    expect(resourceCostForBudget({ rateAccess: false, configured: false, cost: null })).toBeNull();
-    expect(resourceCostForBudget({ rateAccess: false, configured: true, cost: null })).toBeNull();
-    // Même un coût présent par erreur n'est pas pris sans le droit.
-    expect(resourceCostForBudget({ rateAccess: false, configured: true, cost: costOf(actions(), RATES) })).toBeNull();
-    for (const configured of [true, false]) expect(resourcesOutlook({ cost: resourceCostForBudget({ rateAccess: false, configured, cost: null }), currency: '€', forecast: 2000 }).status).toBe('hidden');
-  });
-
   it('m1 — avec le droit des taux et une méthode qui ne configure pas la charge : état `not_configured`, aucun montant', () => {
-    const cost = resourceCostForBudget({ rateAccess: true, configured: false, cost: null });
+    const cost = resourceCostForBudget({ configured: false, cost: null });
     expect(cost).toEqual({ configured: false, unit: '', total: zero, remaining: zero });
     const r = resourcesOutlook({ cost, currency: '€', forecast: 2000 });
     expect(r.status).toBe('not_configured');
@@ -180,12 +172,12 @@ describe('BAO-8 étape 3, relance 1 — ce que le budget prend de `resources.pro
   });
 
   it('m1 — avec le droit et la charge configurée : les deux totaux et l’unité, rien d’autre du coût reçu', () => {
-    const cost = resourceCostForBudget({ rateAccess: true, configured: true, cost: costOf(actions(), RATES) })!;
+    const cost = resourceCostForBudget({ configured: true, cost: costOf(actions(), RATES) })!;
     expect(Object.keys(cost).sort()).toEqual(['configured', 'remaining', 'total', 'unit']);
     expect(cost.total).toEqual({ cost: 4800, load: 12, unratedLoad: 0 });
     expect(JSON.stringify(cost)).not.toMatch(/PERS|marie|paul|450|300/);
     // Droit accordé mais coût absent (ne devrait pas arriver) : choix prudent, « non montré ».
-    expect(resourceCostForBudget({ rateAccess: true, configured: true, cost: null })).toBeNull();
+    expect(resourceCostForBudget({ configured: true, cost: null })).toBeNull();
   });
 
   it('m2 — lecture en panne : état `unavailable`, phrase distincte de « (droit) », aucun montant, quel que soit le coût passé', () => {

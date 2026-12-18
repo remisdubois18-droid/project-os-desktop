@@ -146,7 +146,7 @@ describe('RD-3a — bloc « Préparer le compte rendu » : chaque état', () => 
     const rec = { id: 'r1', createdAt: T('10:00:00'), fileName: 'c.webm', source: 'audio', audioDeletedAt: null, transcripts: [{ version: 1, deletedAt: null }] } as never;
     const built = processingInput(
       { meeting: { id: 'm1' }, agenda: [], minutesDraft: null, editable: { content: true } } as never,
-      { recs: { recordings: [rec], captures: [] }, src: { team: false, selectedRecordingId: 'r1', marks: [], draftBase: null } as never, engine: 'local' },
+      { recs: { recordings: [rec], captures: [] }, src: { selectedRecordingId: 'r1', marks: [], draftBase: null } as never, engine: 'local' },
       { phase: 'interrupted', step: 'transcribing', recordingId: 'r1' },
       null,
       true,
@@ -224,7 +224,7 @@ describe('RD-3a — la chaîne d’un clic', () => {
   it('transcription, choix « Le texte parlé » pour cette réunion, régénération avec la révision lue ; marque effacée', async () => {
     const seen: string[] = [];
     answers = {
-      'meetings.minutesSource': { team: false, chosenMode: null, recordings: [{ recordingId: 'r1' }] },
+      'meetings.minutesSource': { chosenMode: null, recordings: [{ recordingId: 'r1' }] },
       'meetings.setMinutesMode': {},
       'meetings.get': { minutesDraft: { rev: 3, regenerationBase: true } },
       'meetings.generateMinutes': { generatedAt: '2026-12-08T11:05:00.000Z' },
@@ -240,7 +240,7 @@ describe('RD-3a — la chaîne d’un clic', () => {
   });
 
   it('choix IA gardé ; choix déjà « texte parlé » : aucun changement de choix', async () => {
-    answers = { 'meetings.minutesSource': { team: false, chosenMode: 'ia', recordings: [] }, 'meetings.get': { minutesDraft: null }, 'meetings.generateMinutes': { generatedAt: '2026-12-08T11:05:00.000Z' } };
+    answers = { 'meetings.minutesSource': { chosenMode: 'ia', recordings: [] }, 'meetings.get': { minutesDraft: null }, 'meetings.generateMinutes': { generatedAt: '2026-12-08T11:05:00.000Z' } };
     await runClosure('m1', 'r1', { transcribe: false, transcriber: null });
     expect(calls.map((c) => c.method)).toEqual(['meetings.minutesSource', 'meetings.get', 'meetings.generateMinutes']);
     expect(calls[2]!.params).toEqual({ meetingId: 'm1' });
@@ -279,7 +279,6 @@ describe('RD-3a — la chaîne d’un clic', () => {
   it('enregistrement retenu différent de celui transcrit : dit à la fin, le retenu n’est pas changé (relance 1, R3)', async () => {
     answers = {
       'meetings.minutesSource': {
-        team: false,
         chosenMode: 'transcription',
         selectedRecordingId: 'rY',
         recordings: [
@@ -298,13 +297,13 @@ describe('RD-3a — la chaîne d’un clic', () => {
   });
 
   it('brouillon ancien, choix « Mes notes » : rien n’est écrit, ni le choix ni le brouillon (relance 2, R1)', async () => {
-    answers = { 'meetings.minutesSource': { team: false, chosenMode: 'notes', recordings: [{ recordingId: 'r1' }] }, 'meetings.get': { minutesDraft: { rev: 2, regenerationBase: false } } };
+    answers = { 'meetings.minutesSource': { chosenMode: 'notes', recordings: [{ recordingId: 'r1' }] }, 'meetings.get': { minutesDraft: { rev: 2, regenerationBase: false } } };
     expect(await runClosure('m1', 'r1', { transcribe: false, transcriber: null })).toEqual({ phase: 'old_draft' });
     expect(calls.map((c) => c.method)).toEqual(['meetings.minutesSource', 'meetings.get']);
   });
 
   it('brouillon ancien sans base de régénération : jamais remplacé par la chaîne (relance 1, R1)', async () => {
-    answers = { 'meetings.minutesSource': { team: false, chosenMode: 'transcription', recordings: [] }, 'meetings.get': { minutesDraft: { rev: 2, regenerationBase: false } }, 'meetings.generateMinutes': { generatedAt: T('11:00:00') } };
+    answers = { 'meetings.minutesSource': { chosenMode: 'transcription', recordings: [] }, 'meetings.get': { minutesDraft: { rev: 2, regenerationBase: false } }, 'meetings.generateMinutes': { generatedAt: T('11:00:00') } };
     expect(await runClosure('m1', 'r1', { transcribe: false, transcriber: null })).toEqual({ phase: 'old_draft' });
     expect(calls.map((c) => c.method)).not.toContain('meetings.generateMinutes');
     const old = { generatedAt: T('10:45:00'), spoken: false, old: true };
@@ -321,7 +320,7 @@ describe('RD-3a — la chaîne d’un clic', () => {
 
   it('conflit de la régénération (corrections touchées) : « à trancher », sans réponse à la place de la personne', async () => {
     const conflict = Object.assign(new Error('Conflit'), { code: 'CONFLICT', details: { rev: 3, sections: [{ key: 'participants' }] } });
-    answers = { 'meetings.minutesSource': { team: false, chosenMode: 'transcription', recordings: [] }, 'meetings.get': { minutesDraft: { rev: 3, regenerationBase: true } }, 'meetings.generateMinutes': conflict };
+    answers = { 'meetings.minutesSource': { chosenMode: 'transcription', recordings: [] }, 'meetings.get': { minutesDraft: { rev: 3, regenerationBase: true } }, 'meetings.generateMinutes': conflict };
     expect(await runClosure('m1', 'r1', { transcribe: false, transcriber: null })).toEqual({ phase: 'conflict' });
     expect(calls.filter((c) => c.method === 'meetings.generateMinutes')).toHaveLength(1);
   });

@@ -165,12 +165,12 @@ export function ResourceCardDialog({ personId, projectId, projectName, unit, cur
             </dl>
 
             <h3>Taux</h3>
-            {card.rateAccess && card.rate ? <RateForm key={JSON.stringify(card.rate)} card={card} rate={card.rate} unit={unit} currency={currency} onSaved={q.reload} /> : <NoRightNote>{NO_RATE_ACCESS}</NoRightNote>}
+            {card.rate ? <RateForm key={JSON.stringify(card.rate)} card={card} rate={card.rate} unit={unit} currency={currency} onSaved={q.reload} /> : <NoRightNote>{NO_RATE_ACCESS}</NoRightNote>}
 
             <h3>Capacités et jours de travail (lecture)</h3>
             <Capacities card={card} projectId={projectId} projectName={projectName} />
 
-            <h3>Charge {card.rateAccess ? 'et coût prévus ' : 'prévue '}par projet</h3>
+            <h3>Charge et coût prévus par projet</h3>
             {card.projects.length === 0 ? (
               <p className="muted small">Aucune charge prévue ni affectation dans les projets que vous lisez.</p>
             ) : (
@@ -182,11 +182,9 @@ export function ResourceCardDialog({ personId, projectId, projectName, unit, cur
                       <th scope="col" className="finance-num">
                         Charge prévue
                       </th>
-                      {card.rateAccess && (
-                        <th scope="col" className="finance-num">
-                          Coût prévu
-                        </th>
-                      )}
+                      <th scope="col" className="finance-num">
+                        Coût prévu
+                      </th>
                       <th scope="col">Affectations</th>
                     </tr>
                   </thead>
@@ -197,12 +195,10 @@ export function ResourceCardDialog({ personId, projectId, projectName, unit, cur
                         <td className="finance-num">
                           {formatAmount(p.load)} {p.unit}
                         </td>
-                        {card.rateAccess && (
-                          <td className="finance-num" data-resources="fiche-cout">
-                            {p.cost ? costText(p.cost, p.currency, p.unit) : '—'}
-                            {p.cost?.rateNote && <span className="small muted" style={{ display: 'block' }}>{p.cost.rateNote}</span>}
-                          </td>
-                        )}
+                        <td className="finance-num" data-resources="fiche-cout">
+                          {p.cost ? costText(p.cost, p.currency, p.unit) : '—'}
+                          {p.cost?.rateNote && <span className="small muted" style={{ display: 'block' }}>{p.cost.rateNote}</span>}
+                        </td>
                         <td>
                           {p.assignments.length === 0
                             ? 'aucune (charge des éléments dont elle est la personne)'
