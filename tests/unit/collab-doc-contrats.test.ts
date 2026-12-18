@@ -36,7 +36,7 @@ const SAMPLES: Record<(typeof RECORD_METHODS)[number], unknown> = {
     content: { workflows: [], forms: [], templates: [] },
     origin: 'created',
     source: null,
-    summary: 'Pack d’éléments « Pack » v1.0.0 créé',
+    summary: 'Ensemble d’éléments réutilisables « Pack » v1.0.0 créé',
   },
 };
 

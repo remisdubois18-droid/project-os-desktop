@@ -163,7 +163,7 @@ describe('rangées « Par année » (4c-2)', () => {
     expect(s.lines[0]!.linked!.sources).toEqual(extra.lines!['id-B-1']!.sources);
   });
 
-  it('ordre : années croissantes (même hors de la ligne), puis « Non réparti », « Année non connue », « Sans année » ; lignes annulées exclues', () => {
+  it('ordre : années croissantes (même hors de la ligne), puis « Non réparti », « Année non connue », « Sans année » ; lignes annulées, non comptées', () => {
     const s = run([
       item('B-1', { montant_prevu: 100 }),
       TWO_YEARS,

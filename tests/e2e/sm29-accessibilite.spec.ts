@@ -158,7 +158,7 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
   await clavier(page, page.getByRole('button', { name: 'Continuer' }));
   await ecrire(page, page.getByLabel('Nom du projet'), 'Projet au clavier');
   await clavier(page, page.getByRole('button', { name: 'Créer le projet' }));
-  await expect(page.getByText('Méthode au clavier · v1.0.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode au clavier, version 1.0.0.')).toBeVisible();
 
   // Faire évoluer la méthode : nouvelle version, une étape de plus, enregistrer, publier.
   await rubriqueAuClavier(page, 'Studio', 'Méthodes');
@@ -196,7 +196,7 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
   await expect(migrer).toBeEnabled();
   await clavier(page, migrer);
   await expect(migration).toBeHidden();
-  await expect(page.getByText('Méthode au clavier · v1.1.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode au clavier, version 1.1.0.')).toBeVisible();
 
   console.log(`CLAVIER | §60 : ${appuis} appuis sur Tab, aucun clic, aucun contrôle hors de l'ordre de tabulation`);
   expect(erreurs).toEqual([]);

@@ -672,7 +672,7 @@ export class ExtensionService extends ExtensionInstall {
           'utf8',
         );
         if (packBytes > METHOD_PACK_MAX_BYTES) {
-          packLimits.push(`La méthode « ${record.name} » ${record.version} dépasse la taille maximale d’un pack de méthode (${METHOD_PACK_MAX_BYTES / 1024 / 1024} Mo).`);
+          packLimits.push(`La méthode « ${record.name} » ${record.version} dépasse la taille maximale d’un fichier de méthode (${METHOD_PACK_MAX_BYTES / 1024 / 1024} Mo).`);
         }
         // Borne d'export de la définition (SM-04, ARB-I-19), contrôlée ici comme dans `studio.exportPack` : refus avant tout export,
         // rien d'inscrit (NOUVEAU-R4-1), au lieu d'un échec tracé en cours d'export.

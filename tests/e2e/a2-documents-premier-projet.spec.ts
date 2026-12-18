@@ -248,7 +248,7 @@ test('méthode vierge : onglet et ajout de fichier, mais pas de carte « modèle
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet minimal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode vierge · v1.1.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode vierge, version 1.1.0.')).toBeVisible();
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.locator('[data-example-model="unavailable"]')).toContainText('Pas de modèle d’exemple pour cette méthode');
   await expect(page.locator('[data-example-model="offer"]')).toHaveCount(0);
@@ -384,7 +384,7 @@ test('projet resté en 1.3.0 : pas d’onglet « Documents » ; la migration de 
   await page.getByRole('button', { name: 'Paramètres avancés' }).click();
   await page.getByLabel('Version de la méthode').selectOption('1.3.0');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple · v1.3.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.3.0.')).toBeVisible();
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Documents');
 
   const dialog = page.getByRole('dialog');
@@ -399,7 +399,7 @@ test('projet resté en 1.3.0 : pas d’onglet « Documents » ; la migration de 
   await shot(page, 'a2-10-migration-1-6-0');
   await dialog.getByRole('button', { name: 'Migrer vers la version 1.6.0' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText('Méthode simple · v1.6.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.6.0.')).toBeVisible();
   await shot(page, 'a2-11-fiche-projet-migre');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Documents');
   await ongletProjet(page, 'Actions', { exact: true });

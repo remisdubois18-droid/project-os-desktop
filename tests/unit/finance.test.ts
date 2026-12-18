@@ -114,9 +114,9 @@ describe('agrégats budgétaires', () => {
   it('explique chaque calcul', () => {
     const planned = b.explanations.find((e) => e.key === 'planned')!;
     expect(planned.text).toBe(
-      'Somme du champ « Montant prévu » de 4 lignes non annulées (Lignes budgétaires) ; 1 ligne sans valeur comptée pour 0 ; 1 ligne annulée exclue = 3 500,1 €.',
+      'Total « Montant prévu » sur 4 lignes (Lignes budgétaires) ; 1 ligne sans montant, comptée pour 0 ; 1 ligne annulée, non comptée = 3 500,1 €.',
     );
-    expect(b.explanations.find((e) => e.key === 'actual')!.text).toContain('3 lignes sans valeur comptées pour 0');
+    expect(b.explanations.find((e) => e.key === 'actual')!.text).toContain('3 lignes sans montant, comptées pour 0');
     expect(b.explanations.find((e) => e.key === 'variance_committed')!.text).toBe(
       'Total prévu − total commandé = 3 500,1 € − 2 500,2 € = 999,9 € (marge restante).',
     );
@@ -276,7 +276,7 @@ describe('relance 2 : défauts corrigés', () => {
     const b = computeBudget(multi, multiState, [line({ montant_prevu: 100 }), frais]);
     const planned = b.explanations.find((e) => e.key === 'planned')!.text;
     expect(planned).not.toContain('sans valeur');
-    expect(planned).toContain('1 ligne dont le type ne configure pas ce montant');
+    expect(planned).toContain('1 ligne dont le type n’a pas ce montant');
   });
 
   it('refuse un seuil d’alerte supérieur à 1 (sans effet : le dépassement est déjà une alerte)', () => {

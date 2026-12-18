@@ -40,7 +40,7 @@ async function setup(s: Sandbox, projectName: string, count: number) {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(projectName);
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText(/Méthode simple · v/)).toBeVisible();
+  await expect(page.getByTitle(/Méthode du projet : Méthode simple,/)).toBeVisible();
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});

@@ -142,7 +142,7 @@ function probeMethod(objectTypes: ObjectTypeDef[], workflows: WorkflowDef[]): Me
     formatVersion: METHOD_FORMAT_VERSION,
     key: 'pack.essai',
     version: '1.0.0',
-    name: 'Essai d’un élément de pack',
+    name: 'Essai d’un élément d’ensemble',
     description: '',
     projectFields: [],
     objectTypes,
@@ -190,7 +190,7 @@ export function contentIssues(content: ElementPackContent): Issue[] {
   // Portée d'une transition par types (`typeKeys`) : propre à la méthode d'origine, jamais admise dans un pack (ADR G-2).
   content.workflows.forEach((w, i) => {
     if ((w.workflow.transitions ?? []).some((t) => t.typeKeys !== undefined)) {
-      issues.push({ path: `workflows.${i}`, message: `Statuts « ${w.workflow.label} » : une transition porte un périmètre par types (typeKeys), propre à une méthode : non admis dans un pack.` });
+      issues.push({ path: `workflows.${i}`, message: `Statuts « ${w.workflow.label} » : une transition porte un périmètre par types (typeKeys), propre à une méthode : non admis dans un ensemble.` });
     }
   });
   return issues;
@@ -206,42 +206,42 @@ export function parseElementPack(text: string, checksumOf: ChecksumFn): ElementP
     return parseUnguarded(text, checksumOf);
   } catch (e) {
     // Imbrication excessive (conditions ou expressions très profondes) : dépassement de pile de la lecture (M2-G-7).
-    if (e instanceof RangeError) throw new PosError('VALIDATION', 'Le pack est trop imbriqué pour être lu : il n’est pas importé.');
+    if (e instanceof RangeError) throw new PosError('VALIDATION', 'L’ensemble est trop imbriqué pour être lu : il n’est pas importé.');
     throw e;
   }
 }
 
 function parseUnguarded(text: string, checksumOf: ChecksumFn): ElementPack {
-  if (text.length > ELEMENT_PACK_MAX_BYTES) throw new PosError('VALIDATION', `Le pack dépasse la taille maximale (${ELEMENT_PACK_MAX_BYTES / 1024} Kio).`);
+  if (text.length > ELEMENT_PACK_MAX_BYTES) throw new PosError('VALIDATION', `L’ensemble dépasse la taille maximale (${ELEMENT_PACK_MAX_BYTES / 1024} Kio).`);
   let raw: unknown;
   try {
     raw = JSON.parse(text.replace(/^﻿/, ''));
   } catch {
-    throw new PosError('VALIDATION', 'Le fichier n’est pas un pack d’éléments lisible (JSON invalide).');
+    throw new PosError('VALIDATION', 'Le fichier n’est pas un ensemble d’éléments réutilisables lisible (JSON invalide).');
   }
   const head = raw as { format?: unknown; formatVersion?: unknown } | null;
   if (typeof head !== 'object' || head === null || head.format !== ELEMENT_PACK_FORMAT) {
     if (typeof head === 'object' && head !== null && head.format === 'project-os/method-pack') {
-      throw new PosError('VALIDATION', 'Ce fichier est un pack de méthode : importez-le depuis la section « Méthodes ».');
+      throw new PosError('VALIDATION', 'Ce fichier est une méthode exportée : importez-le depuis la section « Méthodes ».');
     }
-    throw new PosError('VALIDATION', 'Ce fichier n’est pas un pack d’éléments Project OS.');
+    throw new PosError('VALIDATION', 'Ce fichier n’est pas un ensemble d’éléments réutilisables Project OS.');
   }
   if (typeof head.formatVersion === 'number' && head.formatVersion > ELEMENT_PACK_FORMAT_VERSION) {
-    throw new PosError('VALIDATION', `Ce pack a été créé par une version plus récente du logiciel (format ${head.formatVersion}) : mettez à jour Project OS pour l’importer.`);
+    throw new PosError('VALIDATION', `Cet ensemble a été créé par une version plus récente du logiciel (format ${head.formatVersion}) : mettez à jour Project OS pour l’importer.`);
   }
   const parsed = ElementPackSchema.safeParse(raw);
   if (!parsed.success) {
     throw new PosError(
       'VALIDATION',
-      'Le pack d’éléments est mal formé.',
+      'L’ensemble d’éléments réutilisables est mal formé.',
       parsed.error.issues.slice(0, 20).map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
     );
   }
   const pack = parsed.data as ElementPack;
   if (checksumOf(envelopeOf(pack)) !== pack.checksum) {
-    throw new PosError('VALIDATION', 'Le pack a été modifié après sa création (code de contrôle invalide) : il n’est pas importé. Demandez un nouvel export à son auteur.');
+    throw new PosError('VALIDATION', 'L’ensemble a été modifié après sa création (code de contrôle invalide) : il n’est pas importé. Demandez un nouvel export à son auteur.');
   }
   const issues = contentIssues(pack.content);
-  if (issues.length > 0) throw new PosError('VALIDATION', 'Le pack contient des éléments incohérents : il n’est pas importé.', issues.slice(0, 20));
+  if (issues.length > 0) throw new PosError('VALIDATION', 'L’ensemble contient des éléments incohérents : il n’est pas importé.', issues.slice(0, 20));
   return pack;
 }
