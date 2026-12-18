@@ -323,8 +323,8 @@ export abstract class RecordingCapture extends RecordingServiceBase {
     })();
     const name = `capture-${c.started_at.slice(0, 16).replace(/[:T]/g, '-')}${partial ? '-partielle' : ''}${c.mime_type === 'audio/ogg' ? '.ogg' : '.webm'}`;
     this.s.db.run(
-      `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by, created_by_account_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       c.meeting_id,
       c.project_id,
@@ -336,7 +336,6 @@ export abstract class RecordingCapture extends RecordingServiceBase {
       digest,
       this.s.now(),
       this.s.actor.name,
-      this.s.actor.id,
     );
     this.record(c.project_id, RECORDING_ENTITY, id, partial ? 'captured_partial' : 'captured', `Audio capté pour la réunion « ${title} » (${source === 'microphone+system' ? 'micro et son du poste, ' : ''}${Math.round(this.activeMs(c) / 1000)} s, ${Math.ceil(size / 1024)} Ko${partial ? ', capture interrompue : partie synchronisée conservée' : ''})`, {
       meetingId: c.meeting_id,
@@ -602,8 +601,8 @@ export abstract class RecordingCapture extends RecordingServiceBase {
           throw new PosError('CONFLICT', `L’accord d’enregistrement de la réunion « ${m.title} » a changé pendant l’import : rien n’a été enregistré.`);
         }
         this.s.db.run(
-          `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by, created_by_account_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           id,
           m.id,
           m.projectId,
@@ -615,7 +614,6 @@ export abstract class RecordingCapture extends RecordingServiceBase {
           copied.sha256,
           this.s.now(),
           this.s.actor.name,
-          this.s.actor.id,
         );
         this.record(m.projectId, RECORDING_ENTITY, id, 'imported', `Audio « ${name} » importé pour la réunion « ${m.title} » (accord du ${consent.at.slice(0, 10)} par ${consent.by_name})`, { meetingId: m.id });
       });
@@ -665,8 +663,8 @@ export abstract class RecordingCapture extends RecordingServiceBase {
         // Aucun son n'est conservé pour cette ligne : `audio_deleted_at` est posé dès l'import (marque interne, jamais
         // montrée : `toSummary` rend `audioDeletedAt: null`). Ainsi le contrôle des fichiers conservés de l'espace
         // (`workspace/integrity.ts`, ouverture et sauvegarde) n'exige aucun fichier pour ce chemin vide.
-        `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by, created_by_account_id, source_kind, source_platform, authorized_by, authorized_on, audio_deleted_at, audio_deleted_by)
-         VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, 'transcript', ?, ?, ?, ?, ?)`,
+        `INSERT INTO recordings (id, meeting_id, project_id, consent_id, file_path, file_name, mime_type, size, sha256, created_at, created_by, source_kind, source_platform, authorized_by, authorized_on, audio_deleted_at, audio_deleted_by)
+         VALUES (?, ?, ?, ?, '', ?, ?, ?, ?, ?, ?, 'transcript', ?, ?, ?, ?, ?)`,
         id,
         m.id,
         m.projectId,
@@ -677,7 +675,6 @@ export abstract class RecordingCapture extends RecordingServiceBase {
         sha256(bytes),
         now,
         this.s.actor.name,
-        this.s.actor.id,
         platform,
         authorizedBy,
         p.authorizedOn ?? null,
@@ -685,8 +682,8 @@ export abstract class RecordingCapture extends RecordingServiceBase {
         'transcription importée (sans son)',
       );
       this.s.db.run(
-        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id)
-         VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by)
+         VALUES (?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         transcriptId,
         id,
         m.id,
@@ -702,7 +699,6 @@ export abstract class RecordingCapture extends RecordingServiceBase {
         parsed.text.length,
         now,
         this.s.actor.name,
-        this.s.actor.id,
       );
       this.record(m.projectId, RECORDING_ENTITY, id, 'imported', `Transcription « ${name} » importée (${platform}, autorisée par ${authorizedBy})`, { meetingId: m.id });
     });

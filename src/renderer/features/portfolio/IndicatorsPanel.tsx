@@ -338,7 +338,7 @@ export function IndicatorsPanel({
   useEffect(() => {
     onShownChange?.(shownKey ? shownKey.split(',') : []);
   }, [shownKey, onShownChange]);
-  // BAO-7, étape 3 (CH-259, ajout) : météo des projets affichés, lue par `callIfAllowed` (aucun refus inscrit).
+  // BAO-7, étape 3 (CH-259, ajout) : météo des projets affichés, lue par `call`.
   const weather = usePortfolioWeather(shown.map((r) => r.projectId));
   const filtering = query.trim() !== '' || filters.size > 0 || program !== undefined || direction !== undefined;
   const nameOf = (id: string) => data.rows.find((r) => r.projectId === id)?.name ?? id;

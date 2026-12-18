@@ -1,7 +1,7 @@
 /**
  * Chargeur du centre de rappels (A4, UC-15) : son propre chargement (plus de collision avec « Mon travail », dont le
- * compteur de chargement est unique). Droits lus sans trace (`readProjectRights`, `callIfAllowed`) : aucun appel refusé
- * n'est inscrit au Journal ; une lecture sautée faute de droit ou en échec est **dite**, jamais une liste vide trompeuse.
+ * compteur de chargement est unique). Lectures par `call` (`readProjectRights` permet tout en V1, D-313) ; une lecture
+ * sautée ou en échec est **dite**, jamais une liste vide trompeuse.
  * Le centre et le déclencheur de la notification de bureau partagent un seul chargement en cours (`loadRemindersShared`).
  */
 import type { PhaseOverview, ProjectSummary } from '../../../core/contracts/entities';
@@ -50,7 +50,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
   const skipped: Skipped = { projects: 0, failed: 0, phases: 0 };
   const rights = await readProjectRights(RIGHTS, isLatest);
   rights.ensureCurrent();
-  // Jours de travail (CAL-e, D-162) : lus une fois, par le crochet unique, sous le compte décidé (`callFor`, D-121) — aucune lecture du tableau de bord.
+  // Jours de travail (CAL-e, D-162) : lus une fois, par le crochet unique (`call`) — aucune lecture du tableau de bord.
   // Non lus (échec) : les nombres restent en jours du calendrier, et l'écran le dit.
   // CAL-i (D-177) : un seul `workcal.get` donne aussi le calendrier de chaque projet tenu par un prêt (jamais la liste des relais).
   let calendars: WorkcalCalendars | null = null;

@@ -107,7 +107,6 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'projects.restore': (p) => s().projects.untrash(p),
     'baselines.list': (p) => s().baselines.list(p.projectId),
     'baselines.capture': (p) => s().baselines.capture(p),
-    'baselines.apply': (p) => s().baselines.apply(p),
     'baselines.compare': (p) => s().baselines.compare(p.projectId, p.baselineId),
     'phases.overview': (p) => s().phases.overview(p.projectId),
     'phases.decide': (p) => s().phases.decide(p),

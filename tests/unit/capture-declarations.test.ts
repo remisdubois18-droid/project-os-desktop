@@ -21,7 +21,6 @@ import {
   SECRET_METHOD_PATTERNS,
   SECRET_PARAM,
   STATION_METHOD_PATTERNS,
-  REPLAY_ONLY_METHODS,
   matchesMethodPattern,
 } from '../../src/core/contracts/capture';
 import { SqliteDb } from '../../src/backend/db/sqlite';
@@ -164,13 +163,6 @@ describe('déclarations de réplication (P3-1)', () => {
     // Méthodes à secret connues à ce jour (clés des fournisseurs, secrets des connecteurs).
     for (const m of ['providers.setKey', 'providers.clearKey', 'connectors.setSecret']) expect(secrets, m).toContain(m);
     console.info(`[P3-1] méthodes à secret (${secrets.length}) : ${secrets.join(', ')}`);
-  });
-
-  it('baselines.apply (S3 de COLLAB_CONFLITS) : méthode de rejeu seul, capturable, sans chemin local ni secret', () => {
-    expect(REPLAY_ONLY_METHODS.filter((m) => m === 'baselines.apply')).toHaveLength(1);
-    expect(API_PARAM_SCHEMAS['baselines.apply']).toBeDefined();
-    expect(matchesMethodPattern('baselines.apply', STATION_METHOD_PATTERNS)).toBe(false);
-    expect(paramKeys('baselines.apply').sort()).toEqual(['changeId', 'label', 'projectId', 'snapshot']);
   });
 });
 

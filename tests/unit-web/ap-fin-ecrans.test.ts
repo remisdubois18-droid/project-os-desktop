@@ -14,7 +14,7 @@ import pageSource from '../../src/renderer/features/recordings/RecordingsPage.ts
 
 const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({
+  ({
     call: (method: string) => {
       calls.push(method);
       return Promise.resolve({ providers: [], assistants: [] });

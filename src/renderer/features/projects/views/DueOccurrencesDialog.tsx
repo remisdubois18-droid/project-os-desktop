@@ -1,8 +1,8 @@
 /**
  * « Mois précédents » (« Occurrences précédentes ») : les occurrences rangées d'une échéance qui se répète, **en lecture** (T11b, D-112). Chaque
  * occurrence est la carte telle qu'elle était quand elle a été cochée « Terminé » : échéance, commentaires, cases. Rien ne s'écrit d'ici ; pour
- * en reprendre une, on la restaure depuis les cartes archivées du tableau (T4), ou on annule l'avance juste après. Un compte qui ne lit pas une
- * carte ne voit pas ses commentaires ni ses cases (lecture par `callIfAllowed`, aucun refus inscrit). Titres et textes rendus par React, sans interprétation.
+ * en reprendre une, on la restaure depuis les cartes archivées du tableau (T4), ou on annule l'avance juste après. Commentaires et cases lus
+ * par `call`. Titres et textes rendus par React, sans interprétation.
  */
 import { useState } from 'react';
 import type { DueOccurrenceRecord } from '../../../../core/contracts/api/automations';

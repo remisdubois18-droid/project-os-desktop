@@ -124,14 +124,14 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
       const f = packs.get(c.id);
       const base = { ...c, method: null, template: null };
       if (!f || !f.preview) {
-        const message = `Pack d’éléments illisible : ${f?.readError ?? 'aucune information'}`;
+        const message = `Ensemble d’éléments réutilisables illisible : ${f?.readError ?? 'aucune information'}`;
         findings.push({ severity: 'blocking', code: 'element_pack', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
         return { ...base, pack: null, action: 'refused', message };
       }
       const p = f.preview;
       const pack = { key: p.pack.key, version: p.pack.version, name: p.pack.name, counts: p.pack.counts };
       if (p.state === 'conflict') {
-        const message = `La version ${p.pack.version} du pack « ${p.pack.key} » existe déjà dans la bibliothèque des packs avec un autre contenu : une extension ne la remplace pas et ne l’importe pas sous une autre clé. L’extension doit être corrigée par son auteur (nouvelle version ou autre clé).`;
+        const message = `La version ${p.pack.version} de l’ensemble « ${p.pack.key} » existe déjà dans la bibliothèque des éléments réutilisables avec un autre contenu : une extension ne la remplace pas et ne l’importe pas sous une autre clé. L’extension doit être corrigée par son auteur (nouvelle version ou autre clé).`;
         findings.push({ severity: 'blocking', code: 'element_pack_conflict', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
         return { ...base, pack, action: 'refused', message };
       }
@@ -139,7 +139,7 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
         findings.push({
           severity: 'info',
           code: 'element_pack_templates',
-          message: `Pack « ${p.pack.name} » : ${plural(p.pack.counts.templates, 'modèle référencé', 'modèles référencés')} par empreinte ; ${p.pack.counts.templates > 1 ? 'ils se rattachent' : 'il se rattache'} dans la bibliothèque des packs (les modèles eux-mêmes ne sont pas dans le pack).`,
+          message: `Ensemble « ${p.pack.name} » : ${plural(p.pack.counts.templates, 'modèle référencé', 'modèles référencés')} par empreinte ; ${p.pack.counts.templates > 1 ? 'ils se rattachent' : 'il se rattache'} dans la bibliothèque des éléments réutilisables (les modèles eux-mêmes ne sont pas dans l’ensemble).`,
           contributionId: c.id,
         });
       }
@@ -148,14 +148,14 @@ export function buildInstallPlan(input: InstallPlanInput): InstallPlan {
         ...base,
         pack,
         action: 'add',
-        message: `Pack d’éléments « ${p.pack.name} » ${p.pack.version} ajouté à la bibliothèque des packs (${plural(p.pack.counts.workflows, 'jeu de statuts', 'jeux de statuts')}, ${plural(p.pack.counts.forms, 'formulaire', 'formulaires')}) ; il reste dans la bibliothèque des packs si l’extension est désactivée ou désinstallée.`,
+        message: `Ensemble d’éléments réutilisables « ${p.pack.name} » ${p.pack.version} ajouté à la bibliothèque des éléments réutilisables (${plural(p.pack.counts.workflows, 'jeu de statuts', 'jeux de statuts')}, ${plural(p.pack.counts.forms, 'formulaire', 'formulaires')}) ; il reste dans la bibliothèque des éléments réutilisables si l’extension est désactivée ou désinstallée.`,
       };
     }
     if (c.kind === 'method') {
       const f = methods.get(c.id);
       const base = { ...c, template: null };
       if (!f || !f.preview) {
-        const message = `Pack de méthode illisible : ${f?.readError ?? 'aucune information'}`;
+        const message = `Fichier de méthode illisible : ${f?.readError ?? 'aucune information'}`;
         findings.push({ severity: 'blocking', code: 'method_pack', message: `Contribution « ${c.id} » : ${message}`, contributionId: c.id });
         return { ...base, method: null, action: 'refused', message };
       }

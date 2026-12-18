@@ -18,7 +18,6 @@ import { projectBudget } from '../../../core/finance/project-budget';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound } from './errors';
-import type { ApiParsedParams } from '../../../core/contracts/api';
 import type { BaselineSnapshotParams } from '../../../core/contracts/api/core';
 
 interface BaselineRow {
@@ -55,29 +54,7 @@ export class BaselineService {
   }
 
   /**
-   * Taille maximale de l'opération `baselines.apply` telle que le journal de synchronisation l'écrira et que le poste
-   * l'enverra (même borne que `ImportService.MAX_REPLICATED_BYTES`) : une référence plus grosse est **refusée** avant toute
-   * écriture, jamais tronquée ni envoyée en partie.
-   */
-  static readonly MAX_REPLICATED_BYTES = 4 * 1024 * 1024;
-  /** Octets de l'enveloppe d'une opération journalisée (compte, horloge, nœud, heure, identifiant créé : < 1 Kio). */
-  private static readonly OPERATION_ENVELOPE_BYTES = 2048;
-
-  private static journalBytes(params: ApiParsedParams<'baselines.apply'>): number {
-    return Buffer.byteLength(JSON.stringify(params), 'utf8') + BaselineService.OPERATION_ENVELOPE_BYTES;
-  }
-
-  private static tooLarge(bytes: number): PosError {
-    return new PosError(
-      'VALIDATION',
-      `Cette référence est trop volumineuse pour être partagée avec l’équipe en une seule opération (${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo, limite ${BaselineService.MAX_REPLICATED_BYTES / 1024 / 1024} Mo). Rien n’a été enregistré.`,
-    );
-  }
-
-  /**
-   * Écrit une référence : numéro, ligne et événement d'historique. Chemin commun de la capture (instantané calculé là, une
-   * fois) et de son rejeu (`apply`, instantané reçu tel quel). Identifiant imposé, heure et auteur sont ceux de
-   * l'opération, donc les mêmes sur tous les postes.
+   * Écrit une référence capturée : numéro, ligne et événement d'historique (instantané calculé une fois par la capture).
    */
   private insert(project: Project, id: string, label: string, changeId: string | undefined, snapshot: BaselineSnapshotParams): Baseline {
     const number = Number(this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(number), 0) AS n FROM project_baselines WHERE project_id = ?', project.id)?.n ?? 0) + 1;
@@ -162,32 +139,6 @@ export class BaselineService {
       const label = params.label.trim();
       const snapshot: BaselineSnapshotParams = { methodVersion: project.methodVersion, items, milestones, budget: this.currentBudget(project, def) };
       return this.insert(project, this.s.newEntityId(), label, undefined, snapshot);
-    });
-  }
-
-  /**
-   * Méthode interne `baselines.apply` (écrite pour le rejeu entre postes, retiré par D-428 ; jamais appelée : garde du dispatcher).
-   * L'instantané est celui de l'auteur : **aucun calcul** ici. Les droits de l'auteur sont revalidés comme pour une
-   * capture ; l'état « approuvée » de la demande de changement a été vérifié par l'auteur et n'est pas rejugé. Rejouée
-   * deux fois (même identifiant imposé) : une seule ligne.
-   */
-  apply(params: ApiParsedParams<'baselines.apply'>): Baseline {
-    return this.s.tx(() => {
-      const project = this.s.projects.get(params.projectId);
-      this.s.projects.assertWritable(project);
-      const bytes = BaselineService.journalBytes(params);
-      if (bytes > BaselineService.MAX_REPLICATED_BYTES) throw BaselineService.tooLarge(bytes);
-      const id = this.s.newEntityId();
-      const existing = this.s.db.get<BaselineRow>('SELECT * FROM project_baselines WHERE id = ?', id);
-      if (existing) return this.toBaseline(existing);
-      if (params.changeId) {
-        const change = this.s.items.get(params.changeId);
-        if (change.projectId !== project.id) throw new PosError('VALIDATION', 'La référence doit être liée à une demande de changement du projet.');
-        if (this.s.db.get('SELECT 1 FROM project_baselines WHERE change_id = ?', change.id)) {
-          throw new PosError('CONFLICT', 'Une référence existe déjà pour cette demande de changement.');
-        }
-      }
-      return this.insert(project, id, params.label.trim(), params.changeId, params.snapshot);
     });
   }
 

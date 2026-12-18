@@ -436,7 +436,7 @@ export function StudioPage() {
                 setScreen({ kind: 'packs' });
               }}
             >
-              Packs d’éléments
+              Éléments réutilisables
             </Button>
           }
         >

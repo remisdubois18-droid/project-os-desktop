@@ -76,7 +76,7 @@ describe('L2bis-D4 : sources projetables', () => {
     for (const f of ['note.docx', 'plan.svg', 'scan.bmp', 'scan.tif', 'photo.heic', '.pdf']) expect(isPdfOrImageFile(f), f).toBe(false);
   });
   const doc = (id: string, over: Partial<DocumentSummary> = {}): DocumentSummary => ({ item: { id, title: `Doc ${id}` } as DocumentSummary['item'], typeLabel: 'Document', stateLabel: null, category: null, templateId: null, templateName: null, currentVersion: 1, archived: false, workingCopy: 'unchanged', awaitingReview: false, updatedAt: '2026-12-07T09:00:00Z', ...over });
-  /** `callIfAllowed` simulé : `droits` dit, par méthode, si le compte a le droit « yes » ; sinon `null` sans appel. */
+  /** Lecteur injecté à la place de `call` : `droits` dit, par méthode, si la lecture rend sa liste (« yes »), rien (`null`) ou échoue (« panne »). */
   const asker = (droits: Record<string, 'yes' | 'no' | 'panne'>, listed: DocumentSummary[], diagrams: DocumentSummary[]) => {
     const calls: Array<[string, unknown, unknown]> = [];
     const ask = (async (method: string, params: unknown, projectId: unknown) => {
@@ -88,7 +88,7 @@ describe('L2bis-D4 : sources projetables', () => {
     }) as unknown as Ask;
     return { ask, calls };
   };
-  it('accès limité : sans le droit « yes » sur documents.list, aucun document du projet n’est proposé', async () => {
+  it('lecture vide de documents.list (`null`) : aucun document du projet n’est proposé', async () => {
     const { ask, calls } = asker({ 'documents.list': 'no', 'documents.listDiagrams': 'yes' }, [doc('d1')], []);
     expect(await projectDocuments('p1', ask)).toEqual([]);
     // Lectures pour le projet de la réunion (pas pour l'espace).

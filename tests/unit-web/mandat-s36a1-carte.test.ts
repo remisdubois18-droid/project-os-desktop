@@ -1,8 +1,8 @@
 /**
  * Mandat D-288, tranche s36a1 (S36-a) — carte « Exporter le dossier d'un projet » de l'écran « Sauvegarde et restauration ».
  *
- * Rendu statique (`react-dom/server`, les effets ne s'exécutent pas), comme les autres essais de l'écran ; `useQuery` simulé : la
- * décision du droit est rendue selon la méthode lue (`deps[0]`), la liste des projets en contient un à la corbeille. Les gestes
+ * Rendu statique (`react-dom/server`, les effets ne s'exécutent pas), comme les autres essais de l'écran ; `call` ne répond jamais,
+ * `useQuery` simulé : la liste des projets en contient un à la corbeille (aucune lecture de droit, V1 : D-313). Les gestes
  * (choix du projet, mots de passe, avertissement) sont éprouvés par leurs règles exportées et par les gestionnaires réels de la
  * fenêtre d'avertissement ; le parcours complet est dans `tests/e2e/mandat-s36a1-dossier-projet.spec.ts`.
  */
@@ -13,7 +13,6 @@ import backupPageSource from '../../src/renderer/features/backup/BackupPage.tsx?
 import type { ProjectDossierResult } from '../../src/core/contracts/api/backup';
 import { DOSSIER_PLAIN_WARNING } from '../../src/core/backup/dossier';
 
-let right: 'yes' | 'no' | 'partial' | undefined;
 const PROJECTS = [
   { id: 'p2', name: 'Refonte RH' },
   { id: 'p1', name: 'Intranet' },
@@ -25,13 +24,9 @@ const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<typeof import('../../src/renderer/api/client')>()),
   call: (m: string) => (calls.push(m), new Promise(() => undefined)),
-  callFor: (_a: unknown, m: string) => (calls.push(m), new Promise(() => undefined)),
 }));
 vi.mock('../../src/renderer/api/hooks', () => ({
-  useQuery: (fn: () => unknown, deps: unknown[]) => {
-    if (deps[0] === 'backup.exportProjectDossier') {
-      return { data: right === undefined ? undefined : { permission: right, account: 'acc' }, error: null, loading: right === undefined, reload: () => undefined };
-    }
+  useQuery: (fn: () => unknown) => {
     if (String(fn).includes('projects.list')) return { data: PROJECTS, error: null, loading: false, reload: () => undefined };
     return { data: undefined, error: null, loading: true, reload: () => undefined };
   },
@@ -43,7 +38,6 @@ const m = await import('../../src/renderer/features/backup/ProjectDossierExport'
 const card = () => renderToStaticMarkup(createElement(m.ProjectDossierExport, { busy: false }));
 
 beforeEach(() => {
-  right = undefined;
   calls.length = 0;
 });
 
@@ -62,14 +56,13 @@ function buttons(node: ReactNode): { text: string; onClick?: () => void; disable
   return out;
 }
 
-describe('carte « Exporter le dossier d’un projet » : droit', () => {
+describe('carte « Exporter le dossier d’un projet » : présence', () => {
   it('V1 locale sans droits (D-428) : toujours montrée ; le rendu n’appelle rien', () => {
     expect(card()).toContain('id="backup-dossier"');
     expect(calls).toEqual([]);
   });
 
-  it('montrée avec le droit, sous « Exporter les données » dans l’écran', () => {
-    right = 'yes';
+  it('montrée sous « Exporter les données » dans l’écran', () => {
     const html = card();
     expect(html).toContain('id="backup-dossier"');
     expect(html).toContain('Exporter le dossier d’un projet');
@@ -84,7 +77,6 @@ describe('carte « Exporter le dossier d’un projet » : droit', () => {
 
 describe('carte : formulaire', () => {
   it('chiffré coché au départ, mot de passe et confirmation, bouton désactivé tant que rien n’est choisi', () => {
-    right = 'yes';
     const html = card();
     expect(html).toMatch(/<input type="radio" name="backup-dossier-form" checked=""[^>]*\/> Dossier chiffré par un mot de passe/);
     expect(html).toContain('Dossier en clair, lisible sans Project OS');
@@ -97,7 +89,6 @@ describe('carte : formulaire', () => {
   });
 
   it('liste des projets : hors corbeille et hors copies partielles, par nom', () => {
-    right = 'yes';
     const html = card();
     expect(html).toContain('<option value="p1">Intranet</option><option value="p2">Refonte RH</option>');
     expect(html).not.toContain('Ancien projet');

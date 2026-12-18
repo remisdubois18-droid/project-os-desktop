@@ -7,9 +7,8 @@
  * montre « — », jamais un niveau inventé. Symbole et mot : la pastille commune `WeatherTag` (`components/weather-tag.tsx`,
  * CH-268) et `weatherText` du noyau, comme l'encart.
  *
- * Lecture : une seule, `callIfAllowed('report.latestByProject', { projectIds })` sur les projets affichés (recherche et filtres
- * appliqués), coupés à `REPORT_PROJECTS_MAX` ; relue quand la liste change, qu'un point change ou que les droits changent. Sans droit : aucun appel,
- * donc aucun refus inscrit au Journal ; le serveur ne rend de toute façon que les projets que le compte lit, sans dire les autres.
+ * Lecture : une seule, `call('report.latestByProject', { projectIds })` sur les projets affichés (recherche et filtres
+ * appliqués), coupés à `REPORT_PROJECTS_MAX` ; relue quand la liste change ou qu'un point change.
  * L'export du portefeuille ne reprend pas encore cette colonne (demande à BAO-16, plus tard).
  */
 import type { ChangeNotice } from '../../../core/contracts/entities';
@@ -32,7 +31,7 @@ export interface PortfolioWeatherData {
   weather: ProjectWeather[] | null;
 }
 
-/** Lecture de la météo des projets affichés : coupée à la borne, par `callIfAllowed` seulement ; aucun appel sans projet. */
+/** Lecture de la météo des projets affichés : coupée à la borne, par `call` ; aucun appel sans projet. */
 export async function loadPortfolioWeather(projectIds: readonly string[]): Promise<PortfolioWeatherData> {
   const asked = projectIds.slice(0, REPORT_PROJECTS_MAX);
   if (asked.length === 0) return { asked, weather: [] };

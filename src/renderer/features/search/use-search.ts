@@ -1,8 +1,7 @@
 /**
  * Logique de la fenêtre « Rechercher » (T10), sans écran : une recherche part **après une pause de saisie (300 ms) ou à Entrée** ;
  * **un compteur de requêtes écarte toute réponse plus ancienne que la dernière demande** (jamais d'écrasement par une réponse en
- * retard) ; le droit est demandé **sans trace** (`callIfAllowed`) avant le premier appel : un compte non choisi voit une phrase,
- * la méthode n'est pas appelée (aucun refus n'est inscrit). **Rien n'est gardé** : ni stockage du navigateur, ni liste de
+ * retard) ; la recherche part par `call('search.run')` ; une réponse vide (`null`) est dite par une phrase. **Rien n'est gardé** : ni stockage du navigateur, ni liste de
  * recherches récentes ; l'état meurt avec la fenêtre.
  */
 import { useEffect, useRef, useState } from 'react';

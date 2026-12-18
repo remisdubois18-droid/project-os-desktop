@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PackPreview } from '../../src/core/contracts/api/studio';
 
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({
+  ({
     call: vi.fn(() => new Promise(() => undefined)),
     onAppEvent: () => () => undefined,
     toApiError: (e: unknown) => e,

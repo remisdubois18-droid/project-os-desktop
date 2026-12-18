@@ -2,10 +2,10 @@
  * Chargeur de « Pour vous » (BAO-21, étape 2 ; UC-16, UC-37, UC-42), séparé du chargeur des rappels : il ne les retarde pas et est
  * annulé à la sortie de l'espace (`cancelActivity`, comme `cancelReminders`).
  *
- * Source unique, filtrée par les droits : `history.list` (genres `item`, `comment` et, depuis l'étape 3, `document_review`), appelé projet par projet sous le compte
- * décidé, seulement si le droit est acquis (`readProjectRights`, `callFor`) — aucun refus inscrit au Journal. Le résultat est déjà
+ * Source unique : `history.list` (genres `item`, `comment` et, depuis l'étape 3, `document_review`), appelé projet par projet par `call`
+ * (`readProjectRights` permet tout en V1, D-313). Le résultat est déjà
  * réduit aux éléments que le compte lit (`filterHistoryEvents`). Aucun `items.get` : titres et références viennent des événements.
- * Une lecture sautée (droit manquant, échec) est **dite**, jamais une liste vide trompeuse.
+ * Une lecture sautée (échec) est **dite**, jamais une liste vide trompeuse.
  *
  * Identité : la règle de `readScreenScope` (compte courant en équipe, nom du profil hors équipe), appliquée à **une seule** lecture de
  * `access.status`, celle dont viennent aussi le compte et les personnes (relance 1 : deux lectures pouvaient nommer deux comptes). Si

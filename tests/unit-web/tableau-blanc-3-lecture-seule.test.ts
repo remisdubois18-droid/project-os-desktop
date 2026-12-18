@@ -92,7 +92,6 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
     return fake.answer(method, params);
   },
 }));
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({ ...(await orig<object>()), permissionFor: async () => 'yes' }));
 vi.mock('../../src/renderer/components/toast', async (orig) => ({ ...(await orig<object>()), useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }) }));
 vi.mock('../../src/renderer/components/leave-guard', async (orig) => ({ ...(await orig<object>()), useDirtyGuard: () => undefined }));
 

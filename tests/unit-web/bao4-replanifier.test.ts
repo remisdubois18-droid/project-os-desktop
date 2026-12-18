@@ -1,17 +1,15 @@
 /**
- * BAO-4 relance D-264, étape R-d — écran « À replanifier » de l'onglet « Temps » : lectures et droits (le vrai `callIfAllowed` s'exécute,
- * l'aperçu des droits est simulé), proposition appliquée par `items.update`, refus du service dit tel quel et rien de gardé, et
+ * BAO-4 relance D-264, étape R-d — écran « À replanifier » de l'onglet « Temps » : lectures (seul `call` est simulé), proposition
+ * appliquée par `items.update`, refus du service dit tel quel et rien de gardé, et
  * construction de la liste (pure) sur le jour du **serveur** (`summary.asOf`), jamais l'horloge de l'écran.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const net = vi.hoisted(() => ({ calls: [] as { method: string; params: unknown }[], decisions: {} as Record<string, string>, refuse: null as string | null }));
+const net = vi.hoisted(() => ({ calls: [] as { method: string; params: unknown }[], refuse: null as string | null }));
 vi.mock('../../src/renderer/api/client', async (orig) => {
   const actual = await orig<typeof import('../../src/renderer/api/client')>();
   const answer = async (method: string, params?: unknown): Promise<unknown> => {
     net.calls.push({ method, params });
-    if (method === 'access.status') return { team: true, currentAccount: { id: 'a1' } };
-    if (method === 'access.myPermissions') return { account: { id: 'a1' }, capabilities: Object.entries(net.decisions).map(([m, decision]) => ({ method: m, decision })) };
     if (method === 'items.list') return ((params as { ids?: string[] }).ids ?? []).map((id) => ({ id }));
     if (method === 'finance.workload') return { configured: true, resources: [], unscheduled: [] };
     if (method === 'people.list') return { people: [{ id: 'c', name: 'Claire Martin', accountId: null, aliases: [{ name: 'C. Martin' }] }], distinct: [] };
@@ -22,7 +20,7 @@ vi.mock('../../src/renderer/api/client', async (orig) => {
     }
     return null;
   };
-  return { ...actual, call: (m: string, p?: unknown) => answer(m, p), callFor: (_a: unknown, m: string, p?: unknown) => answer(m, p) };
+  return { ...actual, call: (m: string, p?: unknown) => answer(m, p) };
 });
 
 import type { TimesheetSummary } from '../../src/core/contracts/api/timesheets';
@@ -33,17 +31,15 @@ import { applyEnd, buildReplan, loadReplan, loadShares, replanCandidates } from 
 import type { WorkcalCalendars } from '../../src/core/domain/workcal-resolve';
 import { directoryOf } from '../../src/core/people';
 
-const methods = () => net.calls.map((c) => c.method).filter((m) => !m.startsWith('access.'));
+const methods = () => net.calls.map((c) => c.method);
 beforeEach(() => {
   net.calls = [];
-  net.decisions = {};
   net.refuse = null;
 });
 afterEach(() => vi.useRealTimers());
 
-describe('R-d — lectures et droits de l’écran', () => {
-  it('droit accordé : bouton offert ; « Appliquer » écrit la fin par `items.update` (version de l’élément jointe)', async () => {
-    net.decisions = { 'items.list': 'granted', 'finance.workload': 'granted', 'items.update': 'granted' };
+describe('R-d — lectures de l’écran', () => {
+  it('bouton offert (projet modifiable) ; « Appliquer » écrit la fin par `items.update` (version de l’élément jointe)', async () => {
     expect((await loadReplan('p1', ['a-1'])).canApply).toBe(true);
     net.calls = [];
     expect(await applyEnd({ id: 'i1', rev: 2 }, 'echeance', '2026-10-15')).toBeNull();
@@ -51,7 +47,6 @@ describe('R-d — lectures et droits de l’écran', () => {
   });
 
   it('relecture m4 — aucun candidat : aucun appel ; sinon `items.list` ne lit que les candidats (`ids`)', async () => {
-    net.decisions = { 'items.list': 'granted', 'finance.workload': 'granted', 'items.update': 'granted' };
     expect(await loadReplan('p1', [])).toEqual({ items: [], workload: null, people: null, canApply: false });
     expect(net.calls).toEqual([]);
     await loadReplan('p1', ['a-1', 'a-3']);
@@ -70,8 +65,7 @@ describe('R-d — lectures et droits de l’écran', () => {
     expect(replanCandidates({ configured: false, rows } as never)).toEqual([]);
   });
 
-  it('relecture m5 — avec les droits : liste des personnes lue par `callIfAllowed` ; relance 6 (r2) : `resources.project` n’est plus lu à chaque relecture des candidats', async () => {
-    net.decisions = { 'items.list': 'granted', 'finance.workload': 'granted', 'people.list': 'granted', 'resources.project': 'granted', 'items.update': 'granted' };
+  it('relecture m5 — liste des personnes lue par `call` ; relance 6 (r2) : `resources.project` n’est plus lu à chaque relecture des candidats', async () => {
     const r = await loadReplan('p1', ['a-1']);
     expect(methods()).toEqual(['items.list', 'finance.workload', 'people.list']);
     expect(r.people!.people.map((p) => [p.name, p.aliases])).toEqual([['Claire Martin', ['C. Martin']]]);
@@ -79,7 +73,6 @@ describe('R-d — lectures et droits de l’écran', () => {
   });
 
   it('relance 6 (r2) — parts lues à part (`loadShares`, une fois par ouverture) : un seul appel `resources.project`, seules les parts gardées', async () => {
-    net.decisions = { 'resources.project': 'granted' };
     const shares = await loadShares('p1');
     expect(methods()).toEqual(['resources.project']);
     expect(net.calls.find((c) => c.method === 'resources.project')!.params).toEqual({ projectId: 'p1' });

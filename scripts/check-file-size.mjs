@@ -18,7 +18,7 @@ const ZONES = [
     // Au-delà de la limite le 2026-12-15 (dette restante, hors backend) ; plafonds abaissés le 2026-12-17 (D-426).
     known: new Map([
       ['src/core/documents/wordml.ts', 1886],
-      ['src/core/contracts/api/documents.ts', 1791],
+      ['src/core/contracts/api/documents.ts', 1705],
       ['src/renderer/features/projects/views/KanbanView.tsx', 1537],
       ['src/core/connectors/spreadsheet.ts', 1532],
     ]),

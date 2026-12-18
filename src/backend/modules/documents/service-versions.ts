@@ -26,6 +26,7 @@ import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
 import { type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, publicReport, workingFileName } from './service-support';
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
+import { setAsideUncitedVersion } from '../../workspace/orphan-files';
 
 /** Couche des versions du service des documents (voir `service.ts`). */
 export abstract class DocumentVersions extends DocumentRendering {
@@ -423,6 +424,45 @@ export abstract class DocumentVersions extends DocumentRendering {
   }
 
   /**
+   * D-461 (suite de D-420) : un fichier déjà au nom de la nouvelle version, resté sans sa ligne après un arrêt brutal pendant
+   * l'enregistrement d'une version précédente, bloquait cette version (« Un fichier de version existe déjà… ») jusqu'à sa mise de
+   * côté à une ouverture 24 h plus tard. Il est mis de côté maintenant s'il est prouvé qu'aucune ligne ne le cite
+   * (`setAsideUncitedVersion`, règles du relevé des fichiers sans propriétaire), avec une ligne au Journal ; sinon rien ne bouge et
+   * l'écriture garde son refus. Lu dans la transaction de la version : aucun autre enregistrement ne peut s'intercaler.
+   */
+  private setAsideLeftVersion(relativePath: string, target: string): void {
+    if (lstatSync(target, { throwIfNoEntry: false }) === undefined) return;
+    const moved = setAsideUncitedVersion(this.s.db, this.s.info.directory, relativePath, new Date(this.s.now()));
+    if (moved === null) return;
+    const folder = moved.slice(0, moved.indexOf('/files/'));
+    const line = {
+      projectId: null,
+      entityKind: 'workspace',
+      entityId: this.s.info.id,
+      action: 'orphan_files_set_aside',
+      data: {
+        count: 1,
+        left: 0,
+        folder,
+        summary: `Le fichier « ${basename(relativePath)} », resté sans sa version après un arrêt brutal, occupait la place de la nouvelle version : il a été mis de côté dans « ${folder} » du dossier de l’espace. Rien n’a été effacé.`,
+      },
+    } as const;
+    const { id } = this.s.tx(() => this.s.record(line));
+    // Le fichier a bougé sur le disque, la ligne est dans la transaction de la version : si cette transaction est annulée ensuite
+    // (copie de travail retenue, autre plan en échec), la ligne disparaît alors que le fichier reste mis de côté. Relue dès la fin
+    // de l'enregistrement (transaction synchrone, finie avant toute micro-tâche) et réécrite seule si elle manque.
+    const session = this.s;
+    queueMicrotask(() => {
+      try {
+        if (session.isClosed || session.db.get('SELECT 1 AS x FROM events WHERE id = ?', id) !== undefined) return;
+        session.tx(() => session.record(line));
+      } catch {
+        /* espace fermé entre-temps : le fichier reste mis de côté, sans ligne */
+      }
+    });
+  }
+
+  /**
    * Écrit une version décidée : fichier de version, puis copie de travail (sauf relevé `external`, dont la copie est la
    * source) et sa base, puis la ligne. `oneUndo` (import d'un `.one`) : la copie de travail précédente est d'abord
    * copiée en flux à côté d'elle, pour être rétablie si la transaction échoue (`undo`) ; ce double est retiré dans tous
@@ -432,6 +472,7 @@ export abstract class DocumentVersions extends DocumentRendering {
     // Rien n'est écrit à travers un lien de dossier (version, copie de travail ; D229-COPIES-SANS-LIEN (4)).
     this.assertFolderInPlace(details.document_id, dirname(plan.relativePath));
     const target = this.absWrite(plan.relativePath);
+    this.setAsideLeftVersion(plan.relativePath, target);
     const { content, stored } = plan;
     if (Buffer.isBuffer(content)) writeFileAtomic(target, content, { readOnly: true, failure: WRITE_FAILURE });
     else publishVersionFile(content, target);

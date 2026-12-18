@@ -24,11 +24,6 @@ vi.mock('react', async (importOriginal) => {
   const useState = ((init: unknown) => (S.states.length > 0 ? [S.states.shift(), () => undefined] : real.useState(init))) as typeof real.useState;
   return { ...real, default: { ...real, useState }, useState };
 });
-vi.mock('../../src/renderer/components/permissions', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  permissionFor: async () => 'yes',
-  callIfAllowed: () => Promise.resolve(null),
-}));
 
 const { DiffuseDialog } = await import('../../src/renderer/features/reports/DiffuseDialog');
 const steps = await import('../../src/renderer/features/reports/diffuse-steps');

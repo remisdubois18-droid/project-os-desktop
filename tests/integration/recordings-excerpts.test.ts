@@ -4,8 +4,8 @@
  *   `recording_excerpts` (propre au poste) ; la proposition ne porte que la mention « issue d'un enregistrement non
  *   partagé ». Recherche du texte brut de la citation : absent de `proposals` ; présent seulement dans la transcription
  *   et `recording_excerpts` (tables locales).
- * - ADK9-4, point (f) : migration `recordings.0003_author_account` (anciennes lignes, règle prudente) et compte auteur
- *   rempli à chaque création.
+ * ADK9-4, point (f) : migration `recordings.0003_author_account` rejouée sur des lignes existantes (la colonne est retirée
+ * ensuite par `recordings.0014_drop_author_account`, D-460 ; essai du retrait dans `d460-colonnes-compte.test.ts`).
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -101,12 +101,11 @@ describe('citation d’enregistrement propre au poste (ADK9-6, K14-5)', () => {
   }, 60_000);
 });
 
-describe('migration recordings.0003_author_account (ADK9-4, anciennes lignes)', () => {
+describe('migration recordings.0003_author_account (ADK9-4, anciennes lignes ; colonne retirée ensuite par 0014, D-460)', () => {
   const migration = recordingsMigrations.find((m) => m.id === 'recordings.0003_author_account')!;
-  /** Remet la base dans l'état d'avant 0003 (colonnes retirées), puis rejoue 0003. */
+  /** Base dans l'état d'avant 0003 (colonnes retirées depuis par 0014, D-460) : rejoue 0003 sur des lignes existantes. */
   const replay = (x: BackendApp) => {
     const db = x.requireSession().db;
-    db.exec('ALTER TABLE recordings DROP COLUMN created_by_account_id; ALTER TABLE recording_transcripts DROP COLUMN created_by_account_id;');
     migration.up(db);
     return (table: string, id: string) => db.get<{ a: string | null }>(`SELECT created_by_account_id AS a FROM ${table} WHERE id = ?`, id)!.a;
   };

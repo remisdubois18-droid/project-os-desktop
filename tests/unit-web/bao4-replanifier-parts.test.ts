@@ -2,8 +2,8 @@
  * BAO-4 relance 7 (n2, UC-18) — fréquence de lecture des parts des affectations dans la section « À replanifier » de l'onglet « Temps ».
  * `resources.project` est lu **une fois à l'ouverture** de l'onglet (dès qu'il y a un candidat), jamais à chaque changement de la liste
  * des candidats ; il est relu seulement sur un avis d'affectation du projet. La section est rendue (`react-dom/server`) plusieurs fois avec
- * un `useQuery` simulé qui, comme le vrai, relance sa lecture quand ses clés changent ; le vrai `loadShares` et le vrai `callIfAllowed`
- * s'exécutent, seul le client est simulé. Mutation visée (relecture C2) : parts relues à chaque `[projectId, candidateKey]`.
+ * un `useQuery` simulé qui, comme le vrai, relance sa lecture quand ses clés changent ; le vrai `loadShares` s'exécute, seul `call`
+ * est simulé. Mutation visée (relecture C2) : parts relues à chaque `[projectId, candidateKey]`.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -21,13 +21,11 @@ const hooks = vi.hoisted(() => ({
 vi.mock('../../src/renderer/api/client', async (orig) => {
   const actual = await orig<typeof import('../../src/renderer/api/client')>();
   const answer = async (method: string): Promise<unknown> => {
-    if (method === 'access.status') return { team: true, currentAccount: { id: 'a1' } };
-    if (method === 'access.myPermissions') return { account: { id: 'a1' }, capabilities: [{ method: 'resources.project', decision: 'granted' }] };
     net.calls.push(method);
     if (method === 'resources.project') return { items: [{ itemId: 'a-1', parts: [{ personId: 'c', name: 'Claire Martin', percent: 40 }], rest: 60 }] };
     return null;
   };
-  return { ...actual, call: (m: string) => answer(m), callFor: (_a: unknown, m: string) => answer(m) };
+  return { ...actual, call: (m: string) => answer(m) };
 });
 // `useQuery` simulé : une case par appel dans l'ordre du rendu ; la lecture part au premier rendu et chaque fois que les clés changent.
 vi.mock('../../src/renderer/api/hooks', async (orig) => ({
