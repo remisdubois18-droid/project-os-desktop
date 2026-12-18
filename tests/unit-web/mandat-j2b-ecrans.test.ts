@@ -4,7 +4,7 @@
  * - Studio (`StepDeliverables`) : la case « Un visa « Favorable avec réserves » ne suffit pas » sous les rôles, au niveau « visas »
  *   seulement ; cochée quand la méthode l'exclut ; dite en lecture seule.
  * - « Documents à fournir » (`ExpectedDocuments`) : le manque « avec réserves » et l'endroit où agir ; le nombre de sections « à
- *   rédiger » de la version qui fait preuve ; la lecture `readSectionsToWrite` (DOCX seulement, `callIfAllowed`, jamais 0 sur échec).
+ *   rédiger » de la version qui fait preuve ; la lecture `readSectionsToWrite` (DOCX seulement, jamais 0 sur échec).
  * - Encart « Visas » (`VisaPanelView`) : « 3 sections à rédiger dans la version 2 — le visa reste possible » sur le circuit et près
  *   de la version à viser ; rien quand le nombre n'est pas lu.
  */
@@ -21,7 +21,7 @@ import { VisaPanelView, type VisaPanelViewProps } from '../../src/renderer/featu
 
 type Souple = any;
 
-const mocks = vi.hoisted(() => ({ queries: [] as unknown[], n: 0, fetchers: [] as (() => Promise<unknown>)[], call: vi.fn(), callIfAllowed: vi.fn(), permissionFor: vi.fn() }));
+const mocks = vi.hoisted(() => ({ queries: [] as unknown[], n: 0, fetchers: [] as (() => Promise<unknown>)[], call: vi.fn(), callIfAllowed: vi.fn() }));
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fetcher: () => Promise<unknown>) => {
@@ -30,8 +30,12 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     return { data, loading: false, error: null, reload: () => undefined };
   },
 }));
-vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: mocks.call }));
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({ ...(await orig<object>()), callIfAllowed: mocks.callIfAllowed, permissionFor: mocks.permissionFor }));
+// V1 locale sans droits (D-428) : un seul `call`. Les lectures autrefois gardées (`mocks.callIfAllowed`, nom gardé) : la lecture en blocs
+// toujours ; les autres quand l'essai n'a pas réglé `mocks.call`.
+vi.mock('../../src/renderer/api/client', async (orig) => ({
+  ...(await orig<object>()),
+  call: (m: string, p: unknown) => (m !== 'documents.readNative' && mocks.call.getMockImplementation() ? mocks.call(m, p) : mocks.callIfAllowed(m, p)),
+}));
 vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, info: () => undefined, error: () => undefined }) }));
 vi.mock('../../src/renderer/features/studio/ArchiveDialogs', () => ({ useCan: () => false }));
 
@@ -56,7 +60,6 @@ beforeEach(() => {
   mocks.queries = [];
   mocks.n = 0;
   mocks.fetchers = [];
-  mocks.permissionFor.mockReset();
   mocks.call.mockReset();
   mocks.callIfAllowed.mockReset();
 });
@@ -124,19 +127,19 @@ describe('« Documents à fournir » — manque « avec réserves », où agir, 
   });
 });
 
-describe('readSectionsToWrite — DOCX seulement, sous l’aperçu des droits, jamais 0 sur échec', () => {
+describe('readSectionsToWrite — DOCX seulement, jamais 0 sur échec', () => {
   const v = (fileName = 'PV.docx', intact = true) => ({ id: 'v2', fileName, intact });
   const MARK = '[Valeur absente : À rédiger — contexte]';
   const doc = { editable: true, blocks: [{ kind: 'text', text: MARK, links: [{ key: 'contexte', text: MARK, missing: true }], spans: [] }] };
 
-  it('lit la version désignée par documents.readNative avec callIfAllowed', async () => {
+  it('lit la version désignée par documents.readNative', async () => {
     mocks.callIfAllowed.mockResolvedValue(doc);
     expect(await readSectionsToWrite('p1', 'd1', v())).toBe(1);
-    expect(mocks.callIfAllowed).toHaveBeenCalledWith('documents.readNative', { documentId: 'd1', versionId: 'v2' }, 'p1');
+    expect(mocks.callIfAllowed).toHaveBeenCalledWith('documents.readNative', { documentId: 'd1', versionId: 'v2' });
     expect(mocks.call).not.toHaveBeenCalled();
   });
 
-  it('accès limité : droit refusé (callIfAllowed rend null, sans appel) — aucun nombre', async () => {
+  it('réponse vide — aucun nombre', async () => {
     mocks.callIfAllowed.mockResolvedValue(null);
     expect(await readSectionsToWrite('p1', 'd1', v())).toBeNull();
   });
@@ -259,7 +262,6 @@ describe('VisaPanel.load (relance 1) — l’encart se charge sans le nombre, le
   const doc = (n: number) => ({ editable: true, blocks: Array.from({ length: n }, () => ({ kind: 'text', text: MARK, links: [{ key: 'k', text: MARK, missing: true }], spans: [] })) });
 
   it('loadVisaPanel : circuits, versions et droit ; aucune lecture en blocs', async () => {
-    mocks.permissionFor.mockResolvedValue('yes');
     mocks.callIfAllowed.mockImplementation(async (m: string) => (m === 'docReview.list' ? list : m === 'documents.get' ? { versions, currentVersion: 2 } : null));
     const loaded = await loadVisaPanel('p1', 'd1');
     expect(mocks.callIfAllowed.mock.calls.map((c) => c[0])).toEqual(['docReview.list', 'documents.get']);
@@ -267,7 +269,6 @@ describe('VisaPanel.load (relance 1) — l’encart se charge sans le nombre, le
   });
 
   it('loadVisaSections : version courante et versions à circuit (DOCX seulement) ; une version en panne n’est pas dite', async () => {
-    mocks.permissionFor.mockResolvedValue('yes');
     mocks.callIfAllowed.mockImplementation(async (m: string, p: { versionId?: string }) => {
       if (m === 'docReview.list') return list;
       if (m === 'documents.get') return { versions, currentVersion: 2 };
@@ -282,7 +283,7 @@ describe('VisaPanel.load (relance 1) — l’encart se charge sans le nombre, le
     expect(sections).toEqual(new Map([[2, 11]]));
   });
 
-  it('accès limité : visas non lus (list null) ou versions non lues — aucune lecture du nombre', async () => {
+  it('visas non lus (list null) ou versions non lues — aucune lecture du nombre', async () => {
     mocks.callIfAllowed.mockResolvedValue(null);
     const loaded = await loadVisaPanel('p1', 'd1');
     expect(loaded).toEqual({ list: null, versions: null, currentVersion: null, canWrite: false, files: null });

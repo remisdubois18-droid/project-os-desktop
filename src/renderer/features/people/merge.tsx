@@ -8,7 +8,7 @@ import { useCallback, useId, useMemo, useState } from 'react';
 import { directoryOf, mergeProposals, type MergeProposal } from '../../../core/people';
 import { useQuery } from '../../api/hooks';
 import { usePeopleChanged, type MergeProposalsProps } from '../../components/people-context';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { NoRightNote } from '../../components/pilot-rights';
 import { Button } from '../../components/ui';
 import { MergeDialog, useCanMerge } from './merge-dialog';
@@ -23,7 +23,7 @@ import { PeopleListDialog } from './PeopleList';
 export function MergeProposalsBlock({ names, onMerged }: MergeProposalsProps) {
   const titleId = useId();
   // I1 (relance 1) : lue seulement avec le droit (`null` : pas le droit — le bloc ne rend rien, aucun refus inscrit).
-  const list = useQuery(() => callIfAllowed('people.list', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
+  const list = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   usePeopleChanged(list.reload);
   const canMerge = useCanMerge();
   const [open, setOpen] = useState<MergeProposal | null>(null);

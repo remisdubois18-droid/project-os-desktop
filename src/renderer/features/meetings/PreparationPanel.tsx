@@ -25,7 +25,6 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { formatDateFr } from '../../../core/domain/dates';
 import { atomicWhy, withBatch, ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { LibreOfficeHelp } from '../../components/viewer/LibreOfficeHelp';
 import type { ProjectContext } from '../types';
@@ -252,7 +251,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
   const canAgenda = detail.editable.agenda;
   const canContent = detail.editable.content;
   // Points d'avancement que le compte lit (sans le droit : aucun, sans refus inscrit).
-  const reports = useQuery(() => callIfAllowed('report.list', { projectId }, projectId), [projectId]);
+  const reports = useQuery(() => call('report.list', { projectId }), [projectId]);
   // Point remis par « Préparer la réunion de comité… » (seance-points) : lu au montage, retiré ensuite (une seule remise).
   const [reportId, setReportId] = useState(() => peekSeanceReport(meetingId) ?? '');
   useEffect(() => {
@@ -262,7 +261,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
   // Documents du projet que le compte lit (même liste que la console de séance).
   const docs = useQuery(() => projectDocuments(projectId), [projectId]);
   const [docId, setDocId] = useState('');
-  const doc = useQuery<DocumentDetail | null>(() => (docId ? callIfAllowed('documents.get', { documentId: docId }, projectId) : Promise.resolve(null)), [docId]);
+  const doc = useQuery<DocumentDetail | null>(() => (docId ? call('documents.get', { documentId: docId }) : Promise.resolve(null)), [docId]);
   const [versionId, setVersionId] = useState('');
   const agendaItemIds = detail.agenda.map((p) => p.itemId).filter((x): x is string => !!x);
   const r = report.data ?? null;

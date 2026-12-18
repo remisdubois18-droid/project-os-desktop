@@ -8,9 +8,9 @@ import type { PhaseOverview, ProjectSummary } from '../../../core/contracts/enti
 import { toIsoDate } from '../../../core/domain/dates';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { calendarOfPersons, computeReminders, MODULE_DEADLINES, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
-import { callFor } from '../../api/client';
+import { call } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
-import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
+import { loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
 import type { Skipped } from './reminders-model';
 import { boardCardItems, type BoardCardProject, type CaseCard, type CaseCardProject } from '../../../core/reminders/board-cards';
 import { lateCount } from '../../../core/domain/checklist-cases';
@@ -56,7 +56,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
   let calendars: WorkcalCalendars | null = null;
   let loaded: CalendarsByProject | null = null;
   try {
-    loaded = await loadCalendarsByProject(rights.account);
+    loaded = await loadCalendarsByProject();
     calendars = loaded.common;
   } catch (e) {
     if (e instanceof SupersededLoadError) throw e;
@@ -68,7 +68,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
   const calendarOf: CalendarOfPerson | null = calendars ? calendarOfPersons(calendars, today) : null;
   const carriedOf = new Map<string, CalendarOfPerson | null>();
   for (const [id, cals] of loaded?.byProject ?? []) carriedOf.set(id, cals ? calendarOfPersons(cals, today) : null);
-  const list: ProjectSummary[] | null = await callIfAllowed('projects.list', { status: ['active'] });
+  const list: ProjectSummary[] | null = await call('projects.list', { status: ['active'] });
   rights.ensureCurrent();
   if (list === null) return { today, reminders: computeReminders([], today, calendarOf), skipped: { ...skipped, list: true }, boardProjects: [], caseProjects: [] };
 
@@ -84,16 +84,16 @@ export async function loadReminders(): Promise<RemindersLoad> {
         continue;
       }
       rights.ensureCurrent();
-      const detail = await callFor(rights.account, 'projects.get', { id: summary.id });
+      const detail = await call('projects.get', { id: summary.id });
       rights.ensureCurrent();
-      const items = await callFor(rights.account, 'items.list', { projectId: summary.id });
+      const items = await call('items.list', { projectId: summary.id });
       let phases: ReminderPhases | null = null;
       if (detail.method.definition.phases.length > 0) {
         if (!can('phases.overview')) skipped.phases++;
         else {
           rights.ensureCurrent();
           try {
-            const overview: PhaseOverview = await callFor(rights.account, 'phases.overview', { projectId: summary.id });
+            const overview: PhaseOverview = await call('phases.overview', { projectId: summary.id });
             phases = { current: overview.current, phases: overview.phases };
           } catch (e) {
             if (e instanceof SupersededLoadError) throw e;
@@ -114,7 +114,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
       if (can('checklist.counts')) {
         rights.ensureCurrent();
         try {
-          const { counts } = await callFor(rights.account, 'checklist.counts', { projectId: summary.id });
+          const { counts } = await call('checklist.counts', { projectId: summary.id });
           lateCards = items
             .filter((i) => !i.deletedAt && !i.copy && lateCount(counts[i.id]?.dues ?? [], today) > 0)
             .map((i) => ({ id: i.id, ref: i.ref, title: i.title, dues: counts[i.id]!.dues }));
@@ -127,7 +127,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
       if ((cards.length > 0 || lateCards.length > 0) && can('board.getArchive')) {
         rights.ensureCurrent();
         try {
-          const state = await callFor(rights.account, 'board.getArchive', { projectId: summary.id });
+          const state = await call('board.getArchive', { projectId: summary.id });
           const archived = hiddenIds(state.cards, state.columns);
           cards = cards.filter((c) => !archived.has(c.id));
           lateCards = lateCards.filter((c) => !archived.has(c.id));
@@ -140,7 +140,7 @@ export async function loadReminders(): Promise<RemindersLoad> {
         if (can('board.getDone')) {
           rights.ensureCurrent();
           try {
-            doneIds = new Set((await callFor(rights.account, 'board.getDone', { projectId: summary.id })).done.map((r) => r.itemId));
+            doneIds = new Set((await call('board.getDone', { projectId: summary.id })).done.map((r) => r.itemId));
           } catch (e) {
             if (e instanceof SupersededLoadError) throw e;
           }

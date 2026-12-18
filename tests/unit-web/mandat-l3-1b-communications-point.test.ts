@@ -18,12 +18,13 @@ import { pointCommunicationContext } from '../../src/core/reports';
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
 const state: { records: unknown[]; canWrite: boolean | null; chosen: unknown; contextCalls: unknown[] } = { records: [], canWrite: true, chosen: null, contextCalls: [] };
+/** Lectures du point (V1 locale sans droits, D-428 : simple `call`). */
 const callIfAllowed = vi.fn();
 
 vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => ({ data: state.records, error: null, loading: false, reload: () => undefined }) }));
-vi.mock('../../src/renderer/components/permissions', async (original) => ({
-  ...(await original<typeof import('../../src/renderer/components/permissions')>()),
-  callIfAllowed: (...args: unknown[]) => callIfAllowed(...args),
+vi.mock('../../src/renderer/api/client', async (original) => ({
+  ...(await original<typeof import('../../src/renderer/api/client')>()),
+  call: (...args: unknown[]) => callIfAllowed(...args),
 }));
 vi.mock('../../src/renderer/components/send-by-mail/SendByMail', () => ({ SendByMail: () => null }));
 vi.mock('../../src/renderer/components/send-by-mail/PhraseSettings', () => ({ MinutesPhraseSettings: () => null }));
@@ -155,7 +156,7 @@ describe('mandat-l3-1b — panne et accès limité', () => {
     expect(plain(html)).toContain('l’ajouter demande le droit de modification du projet');
   });
 
-  it('lecture du point : refusée sans trace, en échec, d’un autre projet → introuvable ; jamais `report.latest`', async () => {
+  it('lecture du point : vide, en échec, d’un autre projet → introuvable ; jamais `report.latest`', async () => {
     callIfAllowed.mockResolvedValueOnce(null);
     expect(await loadChosenPoint('p', 'r1')).toMatchObject({ reportId: 'r1', found: false, point: { reportDate: null, context: null, frozen: null } });
     callIfAllowed.mockRejectedValueOnce(new Error('Point introuvable.'));
@@ -165,7 +166,6 @@ describe('mandat-l3-1b — panne et accès limité', () => {
     callIfAllowed.mockResolvedValueOnce({ id: 'r1', projectId: 'p', reportDate: '2026-11-19', snapshot: [], context: { weather: 'watch' } });
     expect(await loadChosenPoint('p', 'r1')).toMatchObject({ found: true, point: { reportDate: '2026-11-19', context: { weather: 'watch' }, frozen: null } });
     expect(callIfAllowed.mock.calls.map((c) => c[0])).toEqual(['report.get', 'report.get', 'report.get', 'report.get']);
-    expect(callIfAllowed.mock.calls.every((c) => c[2] === 'p')).toBe(true);
   });
 });
 

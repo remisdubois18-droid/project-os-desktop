@@ -2,8 +2,8 @@
  * Vue en arbre d'une vue Liste (BAO-2, D-259, UC-16) : les mêmes éléments, colonnes, recherche, masquage et filtre que la
  * Liste, plus le numéro hiérarchique et les cumuls (charge, dates, avancement ; calculés, jamais écrits). Motif `treegrid`
  * de WAI-ARIA : une ligne active (tabindex 0), ↑ ↓ → ← Entrée, Alt + Maj + → « abaisser », Alt + Maj + ← « remonter ».
- * Chaque changement est annoncé (`aria-live`) avec « Annuler ». Les gestes ne s'affichent que si le compte a le droit
- * (`permissionFor`, sans appel « pour voir »). Copie partielle : arbre à plat, aucune écriture, une phrase.
+ * Chaque changement est annoncé (`aria-live`) avec « Annuler ». Les gestes ne s'affichent que si le projet est modifiable
+ * (V1 sans comptes ni droits, D-428). Copie partielle : arbre à plat, aucune écriture, une phrase.
  */
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { MethodDefinition, ViewDef } from '../../../../core/contracts/method';
@@ -14,8 +14,6 @@ import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { viewCellText, viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
 import type { WbsRollup, WbsRollups } from '../../../../core/domain/wbs-rollup';
 import { call, toApiError } from '../../../api/client';
-import { useQuery } from '../../../api/hooks';
-import { permissionFor } from '../../../components/permissions';
 import { Button, EmptyState } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
@@ -188,8 +186,7 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
     [def, view, ctx.items, options, cells, kept, collapsed, sort],
   );
   const writable = !copy && projectWritable(ctx.project);
-  const right = useQuery(() => (writable ? permissionFor('items.setParent', ctx.project.id) : Promise.resolve('no' as const)), [ctx.project.id, writable]);
-  const canMove = writable && right.data === 'yes';
+  const canMove = writable;
   const [activeId, setActiveId] = useState<string | null>(null);
   const [live, setLive] = useState<{ text: string; move: ParentMove | null } | null>(null);
   const rowsEl = useRef(new Map<string, HTMLTableRowElement>());

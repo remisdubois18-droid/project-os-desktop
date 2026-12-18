@@ -29,11 +29,11 @@ import {
 import { atomicWhy, call, undoNotSavedSentence, withBatch, type Atomic } from '../../api/client';
 import { PersonInput } from '../../components/PersonInput';
 import type { PersonChoice } from '../../components/people-context';
-import { decisionFor } from '../../components/permissions';
 import { Button, Modal, Spinner } from '../../components/ui';
 import { readScreenScope } from '../projects/views/use-current-person';
 import { failedText, LOAD_FAILED, partialText, loadHandover, loadPeopleNames, screenHandoverReads, type HandoverLoad } from './handover-load';
 import { copyHandoverMessage, reassignActions, undoHandover, type HandoverCall, type HandoverUndo } from './handover-writes';
+import { ALWAYS_YES } from './scenario-writes';
 import { personOutsideUnit, reassignChoices } from './WorkloadScenarioDialog';
 import './handover.css';
 
@@ -92,7 +92,6 @@ export function replacementWarning(typed: string, focus: string, choices: readon
 }
 
 const appCall = call as unknown as HandoverCall;
-const decide = async (method: string, projectId: string) => ({ permission: (await decisionFor(method, projectId)).permission });
 
 /** Compte rendu ligne à ligne : réaffectées (« repris par … »), refusées et pourquoi. */
 export function HandoverOutcomeView({ to, written, refused }: { to: string; written: readonly HandoverCandidate[]; refused: readonly { candidate: HandoverCandidate; why: string }[] }) {
@@ -258,7 +257,7 @@ export function HandoverDialog({ person, people, onClose, onDone }: { person: st
     messageGeneration.current += 1;
     setMessages(null);
     setCopied({});
-    const r = await reassignActions(appCall, decide, { from: focus, to, candidates: selected }, withBatch as unknown as Atomic<HandoverCall>);
+    const r = await reassignActions(appCall, ALWAYS_YES, { from: focus, to, candidates: selected }, withBatch as unknown as Atomic<HandoverCall>);
     setBusy(false);
     setMessage(r.text);
     if (!r.ok) return;

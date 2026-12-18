@@ -10,9 +10,8 @@ import { useState } from 'react';
 import etats from '../../../../docs/guide/etats.md?raw';
 import nouveautes from '../../../../docs/guide/NOUVEAUTES.md?raw';
 import { buildLine } from '../../../core/domain/app-build';
-import { ApiError, call, callFor, toApiError } from '../../api/client';
+import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { decisionFor } from '../../components/permissions';
 import { Button, ErrorBanner, Tabs } from '../../components/ui';
 import { plural } from '../../components/text';
 import { OtherActions } from '../../components/OtherActions';
@@ -32,19 +31,13 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
     setExportError(null);
     setExportDone(null);
     try {
-      // Droit lu, puis appel sous le compte pour lequel il a été décidé (D-121).
-      const decision = await decisionFor('techlog.export');
-      if (decision.permission !== 'yes') {
-        setExportError(new ApiError('FORBIDDEN', 'Ce compte n’a pas le droit d’exporter le journal technique.'));
-        return;
-      }
       const target = await call('shell.chooseSaveTarget', {
         title: 'Exporter le journal technique',
         defaultPath: 'journal-technique.jsonl',
         filters: [{ name: 'Journal technique (lignes JSON)', extensions: ['jsonl'] }],
       });
       if (!target) return;
-      const r = await callFor(decision.account, 'techlog.export', { path: target.path, overwrite: target.replaceConfirmed });
+      const r = await call('techlog.export', { path: target.path, overwrite: target.replaceConfirmed });
       setExportDone(`Journal technique exporté : ${plural(r.lines, 'ligne', 'lignes')}${r.replaced ? ' ; fichier existant remplacé' : ''}.`);
     } catch (e) {
       setExportError(toApiError(e));

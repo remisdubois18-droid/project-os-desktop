@@ -13,7 +13,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { invitationDefaults } from '../../../core/connectors/microsoft/invitation';
 import { recipientsOf, type SendRoute } from '../../../core/connectors/send-choice';
 import { findType } from '../../../core/domain/method-model';
-import { onAppEvent, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { AddParticipants } from '../../components/send-by-mail/AddParticipants';
@@ -39,7 +39,6 @@ export function InvitationMailPanel({ ctx }: { ctx: MeetingPanelContext }) {
       meetingDate={roles?.date ? meeting?.fields[roles.date] : undefined}
       editable={ctx.editable}
       routes={smtp}
-      account={routes.data?.account}
       timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}
     />
   );
@@ -54,7 +53,6 @@ export function InvitationMailForm(props: {
   meetingDate: unknown;
   editable: boolean;
   routes: SendRoute[];
-  account: AccountPin;
   timeZone: string;
 }) {
   const uid = useId();
@@ -88,7 +86,7 @@ export function InvitationMailForm(props: {
       invitation: { start: `${date}T${start}`, end: `${date}T${end}`, timeZone: props.timeZone, ...(location.trim() ? { location: location.trim() } : {}) },
     },
   };
-  const inputKey = inputKeyOf(props.account, what);
+  const inputKey = inputKeyOf(what);
   currentKey.current = inputKey;
   const preview = previewOf(state, inputKey);
   const consent = consentOf(state, inputKey);
@@ -113,12 +111,12 @@ export function InvitationMailForm(props: {
       if (!ready) return;
       setNotice(null);
       setState(NOTHING);
-      const next = await askPreview(props.account, inputKey, what);
+      const next = await askPreview(inputKey, what);
       setState(afterInput(next, currentKey.current));
     });
   const send = () =>
     run(async () => {
-      const attempt = await attemptSend(state, props.account, inputKey, what);
+      const attempt = await attemptSend(state, inputKey, what);
       setState(attempt.state);
       if (attempt.error) throw attempt.error;
       if (!attempt.sent) return;

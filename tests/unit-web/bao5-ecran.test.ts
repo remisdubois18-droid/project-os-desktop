@@ -118,23 +118,19 @@ describe('BAO-5 — garde-fous lus dans les sources', () => {
     expect(tab.isAvailable(ctx(undefined))).toBe(false);
     expect(resourcesFeature.sections ?? []).toEqual([]);
   });
-  it('aucune lecture « pour voir » : toute lecture d’écran passe par `callIfAllowed` ou `permissionFor` ; `call` ne sert qu’aux deux écritures', () => {
-    for (const [name, source] of [['ResourcesTab', tabSource], ['ResourceCardDialog', cardSource]] as const) {
-      const direct = [...source.matchAll(/[^A-Za-z]call\('([a-zA-Z.]+)'/g)].map((m) => m[1]);
-      expect(direct.every((m) => m === 'resources.assign' || m === 'resources.setRate'), `${name} : ${direct.join(', ')}`).toBe(true);
-    }
-    // L'onglet lit par `readProjectResources` : le droit d'abord (sans trace), l'appel seulement s'il est acquis.
+  it('lectures simples (V1 locale sans droits, D-428) ; l’onglet lit par `readProjectResources`', () => {
+    // L'onglet lit par `readProjectResources` : une seule lecture, toujours partie.
     expect(tabSource).toContain('readProjectResources(projectId)');
     expect(tabSource).not.toContain("'resources.project'");
-    expect(readSource).toContain("decisionFor('resources.project', projectId)");
-    expect([...readSource.matchAll(/[^A-Za-z]call(?:For)?\(/g)]).toHaveLength(1);
+    expect(readSource).toContain("call('resources.project', { projectId })");
+    expect([...readSource.matchAll(/[^A-Za-z]call\(/g)]).toHaveLength(1);
     // L'écran ne calcule plus la charge : ni produit, ni arrondi dans les lignes des personnes.
     const rowsCode = messagesSource.slice(messagesSource.indexOf('export function personRows'));
     for (const sign of ['Math.round', '* p.percent', 'it.load', 'r.items']) expect(rowsCode, sign).not.toContain(sign);
-    expect(cardSource).toContain("callIfAllowed('resources.person'");
+    expect(cardSource).toContain("call('resources.person'");
     // D-328 : la capacité vient de la fiche (`resources.person`), plus de lecture du portefeuille.
     expect(cardSource).not.toContain('portfolio.capacities');
-    expect(cardSource).toContain("callIfAllowed('finance.workload'");
+    expect(cardSource).toContain("call('finance.workload'");
   });
   it('aucun mot d’évaluation ni de comparaison entre personnes dans les écrans', () => {
     // Commentaires retirés : seuls le code et les textes affichés sont lus.

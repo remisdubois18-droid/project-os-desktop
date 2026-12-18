@@ -5,7 +5,7 @@
  * l'exécution et, si la méthode le déclare, à sa campagne. La rendre « Bloquante » ou la lever reste un geste de la personne dans
  * la fiche (aucune transition lancée ici).
  *
- * Droits : `links.create` et `links.delete` lus sans trace (`readChainRights`, `decisionFor`) seulement s'il existe une exécution
+ * Droits : `links.create` et `links.delete` accordés (`readChainRights`, D-428), lus seulement s'il existe une exécution
  * en échec visible et si le projet se modifie ; sans liens lus, la phrase, sans liste ni geste. Copie partielle : seules les
  * réserves lues sont listées, et la page le dit.
  */
@@ -15,7 +15,7 @@ import type { FailedExecution } from '../../../core/quality/chains';
 import { reserveDraft } from '../../../core/quality/chains';
 import type { QualityConfig } from '../../../core/quality/config';
 import { LinkedCreate, type LinkedCall } from '../../components/linked-create';
-import { decisionFor, type Permission } from '../../components/permissions';
+import type { Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
 import type { ProjectContext } from '../types';
 
@@ -27,10 +27,9 @@ export const NO_CAMPAIGN_FIELD =
   'La méthode ne relie pas une réserve à sa campagne (champ non déclaré) : la réserve ouverte ici est reliée à l’exécution seulement. Elle compte pour le procès-verbal de la campagne si elle est bloquante, mais n’apparaît pas dans ses listes.';
 export const PARTIAL_RESERVES = 'Seules les réserves visibles dans votre périmètre sont listées.';
 
-/** Droits de lier et de délier, lus sans trace pour le projet (aucun appel « pour voir »). */
-export async function readChainRights(projectId: string): Promise<{ link: Permission; unlink: Permission }> {
-  const [link, unlink] = await Promise.all([decisionFor('links.create', projectId), decisionFor('links.delete', projectId)]);
-  return { link: link.permission, unlink: unlink.permission };
+/** Droits de lier et de délier : accordés (V1 sans comptes ni droits, D-428). */
+export async function readChainRights(_projectId: string): Promise<{ link: Permission; unlink: Permission }> {
+  return { link: 'yes', unlink: 'yes' };
 }
 
 const STATUS_TEXT = { open: 'ouverte', blocked: 'bloquante', lifted: 'levée', cancelled: 'annulée' } as const;

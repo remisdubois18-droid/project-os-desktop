@@ -50,17 +50,10 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     return { data: undefined, error: null, loading: true };
   },
 }));
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({
+// V1 locale sans droits (D-428) : les lectures autrefois gardées passent par le simple `call`.
+vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
-  decisionFor: async (method: string) => {
-    state.decisionCalls.push(method);
-    return { permission: state.perms[method] ?? 'yes', account: undefined };
-  },
-  permissionFor: async (method: string) => {
-    state.permCalls.push(method);
-    return state.perms[method] ?? 'yes';
-  },
-  callIfAllowed: async (method: string) => {
+  call: async (method: string) => {
     state.allowedCalls.push(method);
     return state.allowed;
   },
@@ -189,20 +182,13 @@ describe('RAID : colonne « Traitement »', () => {
     expect(h).not.toContain('>Traitement<');
   });
 
-  it('chargeur : liens par `callIfAllowed` ; droits par `permissionFor` (sans trace) ; projet en lecture : aucun droit lu', async () => {
+  it('chargeur : liens lus ; projet modifiable : gestes offerts (V1 locale sans droits, D-428) ; liens non lus : aucun geste', async () => {
     state.allowed = [];
     expect(await loadTreatments('p1', false)).toEqual({ links: [], create: false, undo: false });
     expect(state.allowedCalls).toEqual(['links.list']);
-    expect(state.permCalls).toEqual([]);
-    state.permCalls.length = 0;
     expect(await loadTreatments('p1', true)).toEqual({ links: [], create: true, undo: true });
-    expect([...state.permCalls].sort()).toEqual(['items.create', 'items.delete', 'links.create', 'links.delete']);
-    state.perms['links.create'] = 'partial';
-    expect(await loadTreatments('p1', true)).toMatchObject({ create: false, undo: false });
     state.allowed = null;
-    state.permCalls.length = 0;
     expect(await loadTreatments('p1', true)).toEqual({ links: null, create: false, undo: false });
-    expect(state.permCalls).toEqual([]);
   });
 });
 
@@ -282,15 +268,7 @@ describe('Recette : exécutions en échec', () => {
     expect(h).not.toContain('Ouvrir une réserve pour');
   });
 
-  it('droits `links.*` lus seulement s’il existe une exécution en échec visible', async () => {
-    state.run = true;
-    recette(qitems().filter((i) => i.id !== 'x1'));
-    await new Promise((r) => setTimeout(r, 0));
-    expect(state.decisionCalls.filter((m) => m.startsWith('links.'))).toEqual([]);
-    state.decisionCalls.length = 0;
-    recette();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(state.decisionCalls.filter((m) => m.startsWith('links.')).sort()).toEqual(['links.create', 'links.delete']);
+  it('droits `links.*` : toujours acquis (V1 locale sans droits, D-428)', async () => {
     expect(await readChainRights('p1')).toEqual({ link: 'yes', unlink: 'yes' });
   });
 });
@@ -413,9 +391,8 @@ describe('Recette : garde du procès-verbal', () => {
     expect(denied).toContain('data-quality="pv-sans-liens"');
     expect(denied).toContain('une réserve bloquante reliée seulement par un lien n’est pas comptée');
     expect(denied).not.toMatch(/<button[^>]*disabled[^>]*data-quality="proces-verbal"/);
-    // Sans le bouton (droit absent), la phrase n'est pas dite.
-    state.pv.data = { permission: 'no', account: undefined };
-    expect(recette(qitems(), {}, { generateDocument: () => undefined })).not.toContain('data-quality="pv-sans-liens"');
+    // Sans le bouton (projet clôturé), la phrase n'est pas dite.
+    expect(recette(qitems(), { status: 'closed' }, { generateDocument: () => undefined })).not.toContain('data-quality="pv-sans-liens"');
   });
 
   it('tableau des campagnes : les réserves reliées seulement par lien sont dites à côté du compte (même règle que la garde)', () => {
@@ -430,10 +407,9 @@ describe('Recette : garde du procès-verbal', () => {
     expect(renderToStaticMarkup(createElement(RecetteTab, { ctx: ctxOf(def, items, undefined) }))).not.toContain('data-count="reserves-liens"');
   });
 
-  it('sans le droit `documents.generate` : bouton « Procès-verbal » absent', () => {
-    state.pv.data = { permission: 'no', account: undefined };
-    expect(recette(qitems(), {}, { generateDocument: () => undefined })).not.toContain('data-quality="proces-verbal"');
-    state.pv.data = { permission: 'yes', account: undefined };
+  it('sans la fenêtre de génération ou projet clôturé : bouton « Procès-verbal » absent (V1 locale sans droits, D-428)', () => {
+    expect(recette(qitems(), {})).not.toContain('data-quality="proces-verbal"');
+    expect(recette(qitems(), { status: 'closed' }, { generateDocument: () => undefined })).not.toContain('data-quality="proces-verbal"');
     expect(recette(qitems(), {}, { generateDocument: () => undefined })).toContain('data-quality="proces-verbal"');
   });
 });

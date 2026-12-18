@@ -11,7 +11,7 @@ import type { CommentCounts } from '../../../../core/contracts/api/comments';
 import { lateCount } from '../../../../core/domain/checklist-cases';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { useQuery } from '../../../api/hooks';
-import { callIfAllowed } from '../../../components/permissions';
+import { call } from '../../../api/client';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 
@@ -35,18 +35,18 @@ export function useCardCounts(ctx: ProjectContext): CardCounts {
   const projectId = ctx.project.id;
   const copy = isCopy(ctx.project);
   const comments = useQuery<CommentCounts | null>(
-    () => (copy ? Promise.resolve(null) : callIfAllowed('comment.counts', { projectId }, projectId)),
+    () => (copy ? Promise.resolve(null) : call('comment.counts', { projectId })),
     [projectId, copy],
     (n) => n.some((x) => (x.entityKind === 'comment' && x.projectId === projectId) || x.entityKind.startsWith('access')),
   ).data;
   const files = useQuery<CardFileCounts | null>(
-    () => (copy ? Promise.resolve(null) : callIfAllowed('cardfile.counts', { projectId }, projectId)),
+    () => (copy ? Promise.resolve(null) : call('cardfile.counts', { projectId })),
     [projectId, copy],
     (n) => n.some((x) => (x.entityKind === 'card_file' && x.projectId === projectId) || x.entityKind.startsWith('access')),
   ).data;
   const today = toIsoDate(new Date());
   const cases = useQuery<ChecklistCounts | null>(
-    () => (copy ? Promise.resolve(null) : callIfAllowed('checklist.counts', { projectId }, projectId)),
+    () => (copy ? Promise.resolve(null) : call('checklist.counts', { projectId })),
     [projectId, copy],
     (n) => n.some((x) => (x.entityKind === 'checklist' && x.projectId === projectId) || x.entityKind.startsWith('access')),
   ).data;

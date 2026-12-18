@@ -2,7 +2,7 @@
  * Packs de méthode (UC-13) : export d'une version publiée vers un fichier choisi, import avec
  * aperçu (contenu, validation, simulation, conflits) et sans remplacement silencieux.
  */
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { PackPreview } from '../../../core/contracts/api/studio';
 import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
 import { METHOD_KEY_PATTERN } from '../../../core/contracts/method';
@@ -11,7 +11,6 @@ import { Badge, Button, ErrorBanner, FormField, Modal, formatDateTime } from '..
 import { FileChoice } from '../../components/file-choice';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
-import { isAllowed } from '../../components/permissions';
 import { isLibraryKey } from '../../../core/studio/library';
 import { importRoute } from '../../../core/studio/pack-import';
 import { ChangesView, type ChangesState } from './ChangesView';
@@ -233,19 +232,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
   const [targetKey, setTargetKey] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  // Partage en équipe (stu-T6) : import par `methods.importDefinition` (groupe « Méthodes »). Un compte qui n'a que le droit du
-  // groupe « Studio » importe par `studio.importPack` : la méthode reste sur ce poste (dit à l'écran), sans régression.
-  const [canShare, setCanShare] = useState<boolean | null>(null);
-  useEffect(() => {
-    let live = true;
-    isAllowed('methods.importDefinition').then(
-      (ok) => live && setCanShare(ok),
-      () => live && setCanShare(false),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
+  // Import par `methods.importDefinition` (stu-T6) : toujours permis sur le poste (V1 sans comptes ni droits, D-428).
 
   const read = async (chosen: string) => {
     setBusy(true);
@@ -268,9 +255,9 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
   const blocked = preview?.collision === 'other_key';
   // Chemin d'import et avertissement « sur ce poste seulement » : droits de SM-12 (3), fichier qui porte l'origine de la méthode (SM-18).
   const route = preview
-    ? importRoute({ canShare: canShare === true, envelope: preview.envelope ?? 1, hasIdentity: preview.carriesOrigin === true, hasDefinition: !!preview.definition })
+    ? importRoute({ canShare: true, envelope: preview.envelope ?? 1, hasIdentity: preview.carriesOrigin === true, hasDefinition: !!preview.definition })
     : null;
-  const sharing: PackSharing = canShare === null ? 'unknown' : !canShare ? 'no-right' : preview?.definition && route?.localOnly ? 'file-origin' : 'shared';
+  const sharing: PackSharing = preview?.definition && route?.localOnly ? 'file-origin' : 'shared';
 
   const doImport = async () => {
     if (!preview || !route) return;
@@ -306,7 +293,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" disabled={busy || canShare === null || !preview || preview.issues.length > 0 || keyInvalid || blocked} onClick={() => void doImport()}>
+          <Button variant="primary" disabled={busy || !preview || preview.issues.length > 0 || keyInvalid || blocked} onClick={() => void doImport()}>
             {needsOtherKey ? 'Importer sous le nouveau nom court' : 'Importer'}
           </Button>
         </>

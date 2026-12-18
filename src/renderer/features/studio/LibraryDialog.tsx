@@ -12,7 +12,6 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
-import { isAllowed } from '../../components/permissions';
 
 const STATE_LABELS: Record<LibraryEntryState, { text: string; tone: string }> = {
   absent: { text: 'Pas encore dans l’espace', tone: 'neutral' },
@@ -110,18 +109,8 @@ export function LibraryDialog({
   const [states, setStates] = useState<LibraryEntryState[] | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  const [canReinstate, setCanReinstate] = useState(false);
-
-  useEffect(() => {
-    let live = true;
-    isAllowed('methods.reinstate').then(
-      (ok) => live && setCanReinstate(ok),
-      () => live && setCanReinstate(false),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
+  // V1 sans comptes ni droits (D-428) : rétablir une méthode est toujours permis.
+  const canReinstate = true;
 
   useEffect(() => {
     let live = true;

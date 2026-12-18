@@ -15,9 +15,9 @@ import type { StateCategory, WorkflowDef } from '../../../../core/contracts/meth
 import { visibleColumns } from '../../../../core/domain/board-archive';
 import { cutColumnName, fixedBoardColumns, freeBoardColumns, validateColumnLabel, type BoardMode } from '../../../../core/domain/board';
 import { effectivePlacements, type StatusLayout } from '../../../../core/domain/board-status';
-import { callFor } from '../../../api/client';
+import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { decisionFor, permissionFor, type Permission } from '../../../components/permissions';
+import type { Permission } from '../../../components/permissions';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { orderColumn } from './kanban-order';
@@ -153,18 +153,13 @@ export function useBoardState(ctx: ProjectContext, viewKey: string, mode: BoardM
   const projectId = ctx.project.id;
   const copy = isCopy(ctx.project);
   const skip = copy || mode === 'mixed';
-  // Une seule lecture : droits d'abord (sans trace de refus), puis l'état du tableau si le compte peut le lire. Relue quand le
-  // tableau change (notice du genre `board`) ou quand les comptes ou les droits changent.
+  // Une seule lecture : l'état du tableau. Relue quand le tableau change (notice du genre `board`).
   const q = useQuery(
     async () => {
       if (skip) return { read: 'yes' as Permission, arrange: 'no' as Permission, limit: 'no' as Permission, status: 'no' as Permission, board: null as BoardState | null };
-      const decided = await decisionFor('board.get', projectId);
-      const read = decided.permission;
-      if (read !== 'yes') return { read, arrange: 'no' as Permission, limit: 'no' as Permission, status: 'no' as Permission, board: null as BoardState | null };
-      const arrange = await permissionFor('board.createColumn', projectId);
-      const limit = await permissionFor('board.setLimit', projectId);
-      const status = await permissionFor('board.setStatusChoice', projectId);
-      return { read, arrange, limit, status, board: await callFor(decided.account, 'board.get', { projectId, viewKey }) };
+      // V1 sans comptes ni droits (D-428) : tout est permis ; la lecture seule reste décidée plus bas (`readOnly`).
+      const yes = 'yes' as Permission;
+      return { read: yes, arrange: yes, limit: yes, status: yes, board: await call('board.get', { projectId, viewKey }) as BoardState | null };
     },
     [projectId, viewKey, mode, skip],
     (notices) => notices.some((n) => (n.entityKind === 'board' && n.projectId === projectId) || n.entityKind.startsWith('access')),

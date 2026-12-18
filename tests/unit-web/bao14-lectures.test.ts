@@ -1,7 +1,7 @@
 /**
- * BAO-14 relance 1 — l'onglet « Recette » lit `links.list` et `phases.overview` par `callIfAllowed` et le droit d'écrire par
- * `decisionFor` (`items.create`, `items.delete`) : jamais un appel direct « pour voir », qui inscrirait un refus au Journal en
- * équipe. Les lectures de `useQuery` sont exécutées au rendu par un double de `useQuery`.
+ * BAO-14 relance 1 — l'onglet « Recette » lit `links.list` et `phases.overview` par le client (`call` ; V1 sans comptes ni droits,
+ * D-428 : plus d'aperçu des droits). Les lectures de `useQuery` sont exécutées au rendu par un double de `useQuery` ; le rendu ne
+ * lève pas (garde de la déclaration tardive d'un `call` local, corrigée au lot 2).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -11,9 +11,6 @@ import { item } from '../fixtures/bao14/items';
 import { methodeRecette } from '../fixtures/bao14/methode';
 
 const spies = vi.hoisted(() => ({
-  callIfAllowed: vi.fn(async () => null),
-  decisionFor: vi.fn(async () => ({ permission: 'yes' as const, account: undefined })),
-  callFor: vi.fn(async () => null),
   call: vi.fn(async () => null),
 }));
 
@@ -24,8 +21,7 @@ vi.mock('../../src/renderer/api/hooks', async (orig) => ({
     return { data: undefined, error: null, loading: true, reload: () => undefined };
   },
 }));
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({ ...(await orig<object>()), callIfAllowed: spies.callIfAllowed, decisionFor: spies.decisionFor }));
-vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), callFor: spies.callFor, call: spies.call }));
+vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: spies.call }));
 
 const { RecetteTab } = await import('../../src/renderer/features/quality/RecetteTab');
 
@@ -42,19 +38,16 @@ describe('lectures de l’onglet', () => {
     for (const s of Object.values(spies)) s.mockClear();
   });
 
-  it('liens et décisions de jalon lus par `callIfAllowed` ; droits par `decisionFor` ; aucun appel direct', () => {
+  it('liens et décisions de jalon lus par `call`', () => {
     render();
-    const read = spies.callIfAllowed.mock.calls.map((c) => (c as unknown[])[0]);
+    const read = spies.call.mock.calls.map((c) => (c as unknown[])[0]);
     expect(read).toContain('links.list');
     if ((def.phases?.length ?? 0) > 0) expect(read).toContain('phases.overview');
-    expect(spies.decisionFor.mock.calls.map((c) => (c as unknown[])[0]).sort()).toEqual(['items.create', 'items.delete']);
-    expect(spies.callFor).not.toHaveBeenCalled();
-    expect(spies.call).not.toHaveBeenCalled();
   });
 
-  it('projet en lecture : aucun droit d’écrire demandé', () => {
+  it('projet en lecture : le rendu ne lève pas, aucune écriture', () => {
     render({ status: 'archived' } as Partial<Project>);
-    expect(spies.decisionFor).not.toHaveBeenCalled();
-    expect(spies.callFor).not.toHaveBeenCalled();
+    const methods = spies.call.mock.calls.map((c) => (c as unknown[])[0] as string);
+    expect(methods.filter((m) => !m.endsWith('.list') && !m.endsWith('.overview'))).toEqual([]);
   });
 });

@@ -22,24 +22,16 @@ import { RelayBanner } from '../../src/renderer/features/sharing/RelayBanner';
 
 /* ------------------------------------------------------------------------------------------------ simulacres du bandeau (CarriedDates) */
 const log: string[] = [];
-let permission: 'yes' | 'no' = 'yes';
 let readError: Error | null = null;
 let workcalState: WorkcalState | null = null;
 let bannerRelays: ProjectRelayView[] = [];
 let carriedFn: (() => Promise<unknown>) | null = null;
 let carriedQuery: { data: unknown; loading: boolean } = { data: undefined, loading: true };
 
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({
-  ...(await orig<object>()),
-  decisionFor: async (method: string) => {
-    log.push(`droit:${method}`);
-    return { permission, account: 'compte-décidé' };
-  },
-}));
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
-  callFor: async (account: unknown, method: string) => {
-    log.push(`${method}@${String(account)}`);
+  call: async (method: string) => {
+    log.push(method);
     if (readError) throw readError;
     return workcalState;
   },
@@ -235,16 +227,15 @@ describe('CAL-i : bandeau et dates portées (`RelayBanner`, `CarriedDates`), lec
   const details = (html: string): string => html.slice(html.indexOf('<details'), html.indexOf('</details>') + '</details>'.length);
   beforeEach(() => {
     log.length = 0;
-    permission = 'yes';
     readError = null;
     workcalState = marie([{ projectId: 'p', calendar: porte() }]);
     bannerRelays = [relay({ workdays: 'carried' })];
   });
 
-  it('`carried` : droit lu, puis un seul `workcal.get` sous le compte décidé ; la liste repliable montre les dates de `lentCopySummary`, sans champ modifiable', async () => {
+  it('`carried` : un seul `workcal.get` (V1 locale sans comptes ni droits, D-428) ; la liste repliable montre les dates de `lentCopySummary`, sans champ modifiable', async () => {
     const { html, read } = await render();
     expect(read).toBe(true);
-    expect(log).toEqual(['droit:workcal.get', 'workcal.get@compte-décidé']);
+    expect(log).toEqual(['workcal.get']);
     expect(html).toContain('Ce projet compte avec les jours de travail portés par le prêt de Paul, en lecture seule.');
     const list = details(html);
     expect(list).toContain('<summary>Dates portées par ce prêt</summary>');
@@ -282,15 +273,9 @@ describe('CAL-i : bandeau et dates portées (`RelayBanner`, `CarriedDates`), lec
     readError = new Error('refus simulé');
     const { html, read } = await render();
     expect(read).toBe(true);
-    expect(log).toEqual(['droit:workcal.get', 'workcal.get@compte-décidé']);
+    expect(log).toEqual(['workcal.get']);
     expect(html).toContain(CARRIED_DATES_UNREAD);
     expect(html).not.toContain('<details');
-  });
-  it('droit refusé : aucun appel `workcal.get` (aucun refus inscrit), sa phrase', async () => {
-    permission = 'no';
-    const { html } = await render();
-    expect(log).toEqual(['droit:workcal.get']);
-    expect(html).toContain(CARRIED_DATES_UNREAD);
   });
   it('plusieurs projets portés : la liste montre les dates de CE projet, jamais celles d’un autre (D-180)', async () => {
     const autre = copy([], team({ closed: [{ from: '2027-03-03', to: '2027-03-03', part: 'day' }] }));

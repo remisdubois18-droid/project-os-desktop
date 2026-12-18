@@ -17,11 +17,11 @@ import { findWorkflow } from '../../../core/domain/method-model';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { computeCommunicationPlan, creationOffer, type PlanCommunication, type PlanRow, type StakeholdersConfig } from '../../../core/stakeholders';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { Button, FormField, Modal, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
-import { CreationNotice, useCreationRight } from '../../components/creation-right';
+import { CreationNotice } from '../../components/creation-right';
 import './comm-plan.css';
 
 function CommunicationCell({ row, onOpen }: { row: PlanRow; onOpen: (title: string) => void }) {
@@ -160,18 +160,17 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
   const [creating, setCreating] = useState(false);
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
   // Lecture facultative, sans trace : `null` si le droit n'est pas acquis (aucun appel « pour voir »).
-  const q = useQuery(() => callIfAllowed('communications.list', { projectId, includeArchived: true }, projectId), [projectId], concerns);
+  const q = useQuery(() => call('communications.list', { projectId, includeArchived: true }), [projectId], concerns);
   const communications = useMemo<PlanCommunication[] | null>(() => (q.data ? q.data.map((c) => ({ id: c.id, title: c.title, archived: c.archived })) : null), [q.data]);
   const today = toIsoDate(new Date());
   const plan = useMemo(() => computeCommunicationPlan(def, config, ctx.items, communications, today), [def, config, ctx.items, communications, today]);
-  const createRight = useCreationRight(projectId);
   if (!plan) return null;
   // Tant que les communications ne sont pas lues, rien n'est affirmé sur elles (ni « introuvable », ni « non lue »).
   if (q.loading && q.data === undefined) return <Spinner />;
   const type = def.objectTypes.find((t) => t.key === plan.typeKey)!;
   const workflow = findWorkflow(def, plan.typeKey);
   // Bouton de création selon le droit du compte (lu sans trace) : refusé → aucun bouton, et c'est dit.
-  const offer = creationOffer(projectWritable(ctx.project), createRight?.permission);
+  const offer = creationOffer(projectWritable(ctx.project), 'yes');
   const late = plan.rows.filter((r) => r.late).length;
 
   return (

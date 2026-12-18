@@ -15,7 +15,7 @@ import { Button, EmptyState, FormField, Tabs } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { NewStakeholderDialog, UNMASKED_EXPLANATION, UNMASKED_MENTION } from './NewStakeholderDialog';
-import { CreationNotice, useCreationRight } from '../../components/creation-right';
+import { CreationNotice } from '../../components/creation-right';
 import { RaciMatrixView } from './RaciMatrix';
 import { ReuseDialog } from './ReuseDialog';
 
@@ -176,7 +176,6 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
   const cfg = state.config?.types.find((t) => t.typeKey === typeKey) ?? state.config?.types[0];
   const reg = useMemo(() => (cfg ? computeStakeholderRegister(def, cfg, ctx.items) : null), [def, cfg, ctx.items]);
   const rowsById = useMemo(() => new Map((reg?.rows ?? []).map((r) => [r.id, r])), [reg]);
-  const createRight = useCreationRight(ctx.project.id);
 
   if (!state.config || !cfg || !reg) {
     return (
@@ -201,7 +200,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
   const type = def.objectTypes.find((t) => t.key === cfg.typeKey)!;
   const personField = cfg.personField ? type.fields.find((f) => f.key === cfg.personField) : undefined;
   // Boutons de création selon le droit du compte (lu sans trace) : refusé → aucun bouton, et c'est dit.
-  const offer = creationOffer(projectWritable(ctx.project), createRight?.permission);
+  const offer = creationOffer(projectWritable(ctx.project), 'yes');
 
   const tabs: { key: SubTab; label: string }[] = [
     { key: 'registre', label: 'Registre et carte' },
@@ -259,7 +258,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
           <Register reg={reg} ctx={ctx} />
         </>
       )}
-      {reusing && createRight && <ReuseDialog ctx={ctx} config={cfg} create={createRight} onClose={() => setReusing(false)} />}
+      {reusing && <ReuseDialog ctx={ctx} config={cfg} onClose={() => setReusing(false)} />}
       {creating && (
         <NewStakeholderDialog
           type={type}

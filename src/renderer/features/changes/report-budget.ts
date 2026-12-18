@@ -56,7 +56,6 @@ import { lineYearsOutlook } from '../../../core/finance/budget-years';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { formatAmount } from '../../../core/finance/format';
 import { budgetCurrencyOf } from '../../../core/resources/cost';
-import { permissionFor } from '../../components/permissions';
 import { REALLOCATED_LINK, REALLOCATED_TO_LINK, RELEASED_LINK, RELEASED_PLANNED_LINK, REPORTED_LINK } from './load';
 
 export interface BudgetReportSetup {
@@ -143,10 +142,8 @@ export const envelopeValueOf = (setup: BudgetReportSetup, project: { fields: Rea
  * (`links.delete`) et `remove` (`items.delete`) servent à « Annuler » ; `envelope` (`projects.update`, lu **hors** du droit qui montre le bouton)
  * relève l'enveloppe et la remet.
  */
-export async function loadBudgetReportRights(projectId: string): Promise<{ report: boolean; unlink: boolean; remove: boolean; envelope: boolean }> {
-  const methods = ['items.create', 'links.create', 'links.delete', 'items.delete', 'projects.update'];
-  const [create, link, unlink, remove, update] = await Promise.all(methods.map((m) => permissionFor(m, projectId)));
-  return { report: create === 'yes' && link === 'yes', unlink: unlink === 'yes', remove: remove === 'yes', envelope: update === 'yes' };
+export async function loadBudgetReportRights(_projectId: string): Promise<{ report: boolean; unlink: boolean; remove: boolean; envelope: boolean }> {
+  return { report: true, unlink: true, remove: true, envelope: true };
 }
 
 const targetsOf = (links: readonly Link[] | null | undefined, changeId: string) => (links ?? []).filter((l) => l.fromId === changeId && l.kind === REPORTED_LINK).map((l) => l.toId);
@@ -420,9 +417,8 @@ export interface SavingRights {
   envelope: boolean;
 }
 
-export async function loadSavingRights(projectId: string): Promise<SavingRights> {
-  const [update, link, unlink, envelope] = await Promise.all(['items.update', 'links.create', 'links.delete', 'projects.update'].map((m) => permissionFor(m, projectId)));
-  return { effect: update === 'yes' && link === 'yes', update: update === 'yes', unlink: unlink === 'yes', envelope: envelope === 'yes' };
+export async function loadSavingRights(_projectId: string): Promise<SavingRights> {
+  return { effect: true, update: true, unlink: true, envelope: true };
 }
 
 export const SAVING_NO_RIGHTS = 'Votre compte ne peut pas modifier d’élément ou poser de lien dans ce projet : l’économie reste à constater plus tard.';

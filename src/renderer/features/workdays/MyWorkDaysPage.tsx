@@ -196,7 +196,7 @@ export function MyWorkDaysPage() {
     setBusy(true);
     setError(null);
     try {
-      const after = await savePersonDays(view, { account: target.account, name: target.account === null ? target.name : null, ...paramsOfDraft(draft) });
+      const after = await savePersonDays({ account: target.account, name: target.account === null ? target.name : null, ...paramsOfDraft(draft) });
       setSaved(true);
       // Le brouillon repart de l'état enregistré, même quand le serveur n'a rien changé (aucune fausse alerte de la garde de sortie).
       if (!other) setDraft(draftOf(personOf(after.people, target)));

@@ -20,5 +20,3 @@ export const MODEL_STAYS_HERE = 'Ce modèle reste sur cet ordinateur : il ne par
 export const MODEL_SIZE_PROMISE = 'Un modèle garde les colonnes et leurs limites, les étiquettes et les modèles de carte. Il ne garde ni droit, ni commentaire, ni pièce jointe.';
 export const MODEL_TOO_MANY_CARDS = (n: number): string => `Ce tableau compte ${n} cartes : un modèle garde ${MODEL_CARDS_MAX} cartes d’exemple au plus. Gardez seulement la structure.`;
 export const MODEL_SAVED = (name: string): string => `Le modèle « ${name} » est gardé.`;
-export const MODEL_NO_ACCOUNT = 'Choisissez votre compte pour garder des modèles de tableau.';
-export const MODEL_NO_RIGHT = 'Vous ne pouvez pas garder de modèle de tableau.';

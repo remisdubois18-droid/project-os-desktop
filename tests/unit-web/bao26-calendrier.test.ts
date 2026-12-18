@@ -13,7 +13,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { countWorkdays, createWorkCalendar } from '../../src/core/domain/workdays';
 import { keyDelta, planCalendarMove, shownDateKey, spanAfterMove, successorsReport } from '../../src/renderer/features/projects/calendar-move/calendar-move-plan';
-import { DEPS_UNREAD, NO_DATE, ONLY_BY_BUTTON, OUT_OF_RANGE, READONLY_COPY, READONLY_RIGHTS } from '../../src/renderer/features/projects/calendar-move/calendar-move-messages';
+import { DEPS_UNREAD, NO_DATE, ONLY_BY_BUTTON, OUT_OF_RANGE, READONLY_COPY } from '../../src/renderer/features/projects/calendar-move/calendar-move-messages';
 import calendarSource from '../../src/renderer/features/projects/views/CalendarView.tsx?raw';
 
 const rights = vi.hoisted(() => ({ value: true as boolean | undefined }));
@@ -126,12 +126,6 @@ describe('vue Calendrier', () => {
     expect(html).not.toContain('aria-keyshortcuts');
     expect(html).toContain(READONLY_COPY);
   });
-  it('droit encore inconnu : rien de glissable, aucune phrase de refus', () => {
-    rights.value = undefined;
-    const html = render(project());
-    expect(html).not.toContain('draggable="true"');
-    expect(html).not.toContain('ne se changent pas');
-  });
   it('passage borné : le clic qui ouvre la fiche est gardé ; aucune logique de date ni écriture dans la vue', () => {
     expect(calendarSource).toContain('onClick={() => ctx.openItem(i.id)}');
     expect(calendarSource).toContain('{...move.chipProps(i)}');
@@ -164,13 +158,6 @@ describe('relance 1 de l’étape 3 : suivantes contrôlées sur la période de 
     const w = { ok: true as const, writes: [{ ref: 'A-2' }, { ref: 'A-3' }] as never, kept: [], note: null };
     expect(successorsReport(w)).toEqual({ parts: ['2 suivantes ne respectent plus leur lien : A-2, A-3.', ONLY_BY_BUTTON], push: true });
   });
-  it('droit refusé : phrase « votre compte ne peut pas modifier », rien de glissable, aucun raccourci', () => {
-    rights.value = false;
-    const view = def.views.find((v) => v.kind === 'calendar')!;
-    const p = { id: 'p1', name: 'Alpha', status: 'active', rev: 1, fields: {}, methodKey: 'builtin.simple', methodVersion: '1.6.0' };
-    const html = renderToStaticMarkup(createElement(CalendarView, { view, ctx: { project: p, method: { definition: def }, items: [week, meeting], openItem: () => undefined } as never }));
-    expect(html).toContain(READONLY_RIGHTS);
-    expect(html).not.toContain('draggable="true"');
-    expect(html).not.toContain('aria-keyshortcuts');
-  });
+  // V1 locale sans comptes ni droits (D-428) : les cas « droit refusé » et « droit encore inconnu » sont retirés.
+
 });

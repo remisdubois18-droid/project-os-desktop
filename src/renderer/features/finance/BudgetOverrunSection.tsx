@@ -6,13 +6,9 @@
  * Règle des fuites (D-267) :
  * - repliée (état de départ, à chaque ouverture de l'onglet) : l'état présent seulement, lu sur le budget déjà reçu ;
  *   **aucun appel** `history.list` ;
- * - l'aperçu du droit de lire l'historique est lu sans trace (`permissionFor`) ; à `'no'` : aucun appel, l'état présent et la
- *   phrase, aucun bouton ; à `'yes'` **ou `'partial'`** (réponse 20) : bouton « Afficher les dépassements passés » ;
- * - à l'ouverture, le droit est relu (`decisionFor`) et, s'il n'est pas `'no'`, l'historique de chaque ligne du budget est lu
- *   par `history.list({ entityId })`, **sans `projectId`**, pour le compte de cet aperçu ; le noyau décide ligne par ligne :
- *   une ligne lue dont le compte ne lit pas l'historique est refusée (refus inscrit par le noyau, au plus un par ligne et
- *   par minute — écart voulu avec la règle d'abstention de `permissions.ts`, fiche, relance 1, point 6) et reste à l'état
- *   présent, avec la phrase de la ligne ;
+ * - V1 locale sans comptes ni droits (D-428) : le bouton « Afficher les dépassements passés » est toujours offert ; à l'ouverture,
+ *   l'historique de chaque ligne du budget est lu par `history.list({ entityId })`, **sans `projectId`** ; une ligne que le
+ *   noyau refuse reste à l'état présent, avec la phrase de la ligne ;
  * - les événements sont ceux que le filtre d'accès existant rend au compte ; la reconstruction est celle du noyau
  *   (`budgetOverrunSection`), la même que l'export.
  *
@@ -34,16 +30,16 @@ import {
   BUDGET_OVERRUN_NO_HISTORY,
   budgetOverrunEpisodeText,
   budgetOverrunSection,
-  gatedOverrunHistory,
+  readOverrunHistory,
   overrunGestureText,
   readOverrunLine,
   type BudgetOverrunEpisode,
   type BudgetOverrunHistory,
+  type OverrunHistoryQuery,
 } from '../../../core/finance/budget-overruns';
 import { formatAmount } from '../../../core/finance/format';
-import { callFor, onAppEvent, toApiError, type AccountPin } from '../../api/client';
-import { useQuery } from '../../api/hooks';
-import { decisionFor, permissionFor, type Decision, type Permission } from '../../components/permissions';
+import { call, onAppEvent, toApiError } from '../../api/client';
+import type { Permission } from '../../components/permissions';
 import { Button, ErrorBanner } from '../../components/ui';
 
 export const OVERRUN_SHOW_PAST = 'Afficher les dépassements passés';
@@ -51,43 +47,31 @@ export const OVERRUN_HIDE_PAST = 'Masquer les dépassements passés';
 export const OVERRUN_REFRESH = 'Actualiser';
 
 export interface OverrunHistoryDeps {
-  decisionFor: (method: string, projectId: string) => Promise<Decision>;
-  callFor: typeof callFor;
+  list: (params: OverrunHistoryQuery) => Promise<HistoryEvent[]>;
 }
 
-/** Résultat d'une lecture : l'historique par ligne (`null` : aperçu `'no'`, rien n'a été lu) et le compte de l'aperçu. */
+const DEFAULT_DEPS: OverrunHistoryDeps = { list: (q) => call('history.list', q) };
+
+/** Résultat d'une lecture : l'historique par ligne (`null` : rien n'a été lu). */
 interface OverrunRead {
   history: Map<string, HistoryEvent[] | null> | null;
-  account: AccountPin;
 }
 
-async function readAll(open: boolean, projectId: string, lines: readonly { id: string }[], deps: OverrunHistoryDeps): Promise<OverrunRead> {
-  let account: AccountPin;
-  const history = await gatedOverrunHistory(
-    open,
-    async () => {
-      const decision = await deps.decisionFor('history.list', projectId);
-      account = decision.account;
-      return decision;
-    },
-    (pin, q) => deps.callFor(pin, 'history.list', q),
-    lines,
-  );
-  return { history, account };
+async function readAll(open: boolean, lines: readonly { id: string }[], deps: OverrunHistoryDeps): Promise<OverrunRead> {
+  return { history: open ? await readOverrunHistory(deps.list, lines) : null };
 }
 
 /**
- * Historique des lignes du budget, par ligne ; `null` sans lecture. Section fermée : aucun appel (pas même l'aperçu). Section
- * ouverte : l'aperçu du droit `history.list` d'abord ; à `'no'`, aucun appel ; sinon `history.list` est appelé pour le compte
- * de cet aperçu, une ligne du budget après l'autre, sans `projectId` (garde du noyau : `gatedOverrunHistory`).
+ * Historique des lignes du budget, par ligne ; `null` sans lecture. Section fermée : aucun appel. Section ouverte : `history.list`
+ * est appelé une ligne du budget après l'autre, sans `projectId`.
  */
 export async function loadOverrunHistory(
   open: boolean,
-  projectId: string,
+  _projectId: string,
   lines: readonly { id: string }[],
-  deps: OverrunHistoryDeps = { decisionFor, callFor },
+  deps: OverrunHistoryDeps = DEFAULT_DEPS,
 ): Promise<BudgetOverrunHistory | null> {
-  return (await readAll(open, projectId, lines, deps)).history;
+  return (await readAll(open, lines, deps)).history;
 }
 
 /** Avis qui vide l'historique gardé : droits, comptes ou espace changés — jamais un refus inscrit (`access_denial`). */
@@ -117,9 +101,9 @@ export class OverrunHistoryStore {
   private running = 0;
 
   constructor(
-    private readonly projectId: string,
+    _projectId: string,
     private readonly onChange: () => void = () => undefined,
-    private readonly deps: OverrunHistoryDeps = { decisionFor, callFor },
+    private readonly deps: OverrunHistoryDeps = DEFAULT_DEPS,
   ) {}
 
   state(): OverrunHistoryState {
@@ -199,7 +183,7 @@ export class OverrunHistoryStore {
   private loadAll(): Promise<void> {
     return this.run(async (generation) => {
       const lines = this.lines;
-      const read = await readAll(true, this.projectId, lines, this.deps);
+      const read = await readAll(true, lines, this.deps);
       if (generation !== this.generation) return;
       this.read = read;
       // Lignes arrivées au budget pendant la lecture : lues à leur tour, elles seules.
@@ -214,12 +198,12 @@ export class OverrunHistoryStore {
     await this.run((generation) => this.fill(generation, ids));
   }
 
-  /** Relit les lignes données pour le compte de la lecture gardée (appel épinglé : refusé sans trace si le compte a changé). */
+  /** Relit les lignes données de la lecture gardée. */
   private async fill(generation: number, ids: readonly string[]): Promise<void> {
     const read = this.read;
     if (!read?.history) return;
     for (const id of ids) {
-      const events = await readOverrunLine((q) => this.deps.callFor(read.account, 'history.list', q), id);
+      const events = await readOverrunLine(this.deps.list, id);
       if (generation !== this.generation || this.read !== read) return;
       read.history = new Map(read.history).set(id, events);
     }
@@ -324,11 +308,6 @@ export function BudgetOverrunView({ summary, def, right, open, past, loading, er
 
 /** Section montée dans l'onglet Budget : repliée au départ ; l'historique est lu à l'ouverture, puis ligne par ligne (`OverrunHistoryStore`). */
 export function BudgetOverrunSection({ projectId, summary, def, onOpenItem }: { projectId: string; summary: BudgetSummary; def: MethodDefinition; onOpenItem: (id: string) => void }) {
-  const right = useQuery(
-    () => permissionFor('history.list', projectId),
-    [projectId],
-    (n) => overrunHistoryReset(n),
-  );
   const [, redraw] = useState(0);
   const store = useRef<OverrunHistoryStore | null>(null);
   const lines = summary.lines;
@@ -354,7 +333,7 @@ export function BudgetOverrunSection({ projectId, summary, def, onOpenItem }: { 
     <BudgetOverrunView
       summary={summary}
       def={def}
-      right={right.data}
+      right="yes"
       open={state.open}
       past={state.past}
       loading={state.loading}

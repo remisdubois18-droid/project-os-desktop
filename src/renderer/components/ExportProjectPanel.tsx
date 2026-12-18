@@ -8,9 +8,8 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ProjectSummary } from '../../core/contracts/entities';
 import { portableFileName } from '../../core/domain/archive-paths';
-import { call, callFor, toApiError } from '../api/client';
+import { call, toApiError } from '../api/client';
 import { useQuery } from '../api/hooks';
-import { decisionFor } from './permissions';
 import { Button, FormField, Spinner } from './ui';
 import {
   EXPORT_BUSY, EXPORT_DIALOG_TITLE, EXPORT_PICK_PROJECT, EXPORT_SECTION_TITLE, EXPORT_TEAM, EXPORT_EXISTS, EXPORT_FAILED, EXPORT_FILE_TYPE, EXPORT_INTRO, EXPORT_LENT, EXPORT_NOT_INCLUDED, EXPORT_PLAIN_MORE, EXPORT_PLAIN_WARNING, EXPORT_SIGNED, EXPORT_SUBMIT,
@@ -36,11 +35,9 @@ export function useExportOffer(projectId: string | null, skip = false): ExportOf
   const q = useQuery(
     async (): Promise<ExportOffer> => {
       if (skip) return { ready: true, allowed: false, lent: false };
-      const d = await decisionFor('projectfile.build', projectId);
-      if (d.permission !== 'yes') return { ready: true, allowed: false, lent: false };
       let lent = false;
       if (projectId !== null) {
-        const relays = (await callFor(d.account, 'projectfile.relays', {})) as { projectId: string; role: string; state: string }[];
+        const relays = (await call('projectfile.relays', {})) as { projectId: string; role: string; state: string }[];
         lent = relays.some((r) => r.projectId === projectId && r.role === 'gave' && r.state === 'open');
       }
       return { ready: true, allowed: true, lent };

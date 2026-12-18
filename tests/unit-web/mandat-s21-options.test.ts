@@ -290,7 +290,7 @@ describe('lecture seule tant qu’aucune option n’est choisie', () => {
     expect(start).toBeGreaterThan(0);
     const section = sectionSource.slice(start);
     expect(section).not.toMatch(/\bcall\(|rcall|applyReport|undoReport|items\.(update|create|transition|delete)|links\.(create|delete)|projects\.update/);
-    // Les lectures de la comparaison passent par le droit lu sans trace (`callIfAllowed`), jamais un appel direct.
-    expect(String(R.loadApproverLinks)).toContain('callIfAllowed');
+    // V1 locale sans droits (D-428) : la lecture des liens d'approbation est une simple lecture.
+    expect(String(R.loadApproverLinks)).toContain('links.list');
   });
 });

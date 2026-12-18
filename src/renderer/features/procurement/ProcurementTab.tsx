@@ -18,7 +18,7 @@ import { formatAmount } from '../../../core/finance/format';
 import { payableInvoiceTypes, paymentMention, piecesWithoutReadableContract } from '../../../core/procurement';
 import { assigneeOf, reminderWork } from '../../../core/reminders/compute';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { call } from '../../api/client';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
@@ -39,12 +39,12 @@ export function Money({ value, currency }: { value: number | null; currency: str
 /** Lecture du résumé, seulement si le droit est acquis (sinon `null`, sans appel). */
 export function useProcurement(ctx: ProjectContext) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
-  return useQuery(() => callIfAllowed('procurement.summary', { projectId: ctx.project.id }, ctx.project.id), [ctx.project.id], concerns);
+  return useQuery(() => call('procurement.summary', { projectId: ctx.project.id }), [ctx.project.id], concerns);
 }
 
 /** « dans N jours de travail » : compte unique des rappels (`reminderWork`), jours de la personne responsable ou de l'équipe. */
 function useNoticeText(ctx: ProjectContext) {
-  const wc = useQuery(() => callIfAllowed('workcal.get', {}), []);
+  const wc = useQuery(() => call('workcal.get', {}), []);
   return (c: ProcurementContractRow, today: string): string | null => {
     if (!c.noticeDeadline || c.noticeDaysLeft === null) return null;
     const state = wc.data as WorkcalState | null | undefined;
@@ -209,8 +209,6 @@ export function ProcurementTab({ ctx }: { ctx: ProjectContext }) {
 function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
   const q = useProcurement(ctx);
   const noticeText = useNoticeText(ctx);
-  // Droit de créer (`items.create`) lu sans appel « pour voir » ; « selon le type » (`partial`) vaut refus : aucun bouton.
-  const createRight = useQuery(() => permissionFor('items.create', ctx.project.id), [ctx.project.id]);
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer les marchés et achats." />;
   if (q.data === undefined) return <Spinner />;
   const s = q.data;
@@ -241,7 +239,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
       </div>
     );
   }
-  const writable = projectWritable(ctx.project) && createRight.data === 'yes';
+  const writable = projectWritable(ctx.project);
   const today = s.today || toIsoDate(new Date());
   const outside = piecesWithoutReadableContract(s);
   const others = s.alerts.filter((a) => !s.contracts.some((c) => c.id === a.itemId));

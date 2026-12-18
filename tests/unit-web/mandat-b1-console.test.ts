@@ -91,11 +91,8 @@ describe('L2bis-D4 : sources projetables', () => {
   it('accès limité : sans le droit « yes » sur documents.list, aucun document du projet n’est proposé', async () => {
     const { ask, calls } = asker({ 'documents.list': 'no', 'documents.listDiagrams': 'yes' }, [doc('d1')], []);
     expect(await projectDocuments('p1', ask)).toEqual([]);
-    // Droits lus pour le projet de la réunion (pas pour l'espace).
-    for (const [, params, projectId] of calls) {
-      expect(params).toEqual({ projectId: 'p1' });
-      expect(projectId).toBe('p1');
-    }
+    // Lectures pour le projet de la réunion (pas pour l'espace).
+    for (const [, params] of calls) expect(params).toEqual({ projectId: 'p1' });
   });
   it('schémas natifs exclus ; archivés et sans version exclus ; le reste dans l’ordre de documents.list', async () => {
     const { ask } = asker({ 'documents.list': 'yes', 'documents.listDiagrams': 'yes' }, [doc('d1'), doc('schema'), doc('arch', { archived: true }), doc('vide', { currentVersion: null }), doc('d2')], [doc('schema')]);

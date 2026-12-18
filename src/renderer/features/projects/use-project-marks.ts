@@ -13,14 +13,13 @@ import { useCallback, useMemo } from 'react';
 import { addFavorite, createMarksQueue, EMPTY_MARKS, removeFavorite, type MarksIO } from '../../../core/domain/project-marks';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 
 const DOC = { format: 'project-os/ui-projects', version: 1 } as const;
 
 /** Entrées réelles : l'API du module `ui`. */
 const apiIO: MarksIO = {
   async read() {
-    const prefs = await callIfAllowed('ui.getPreferences', undefined);
+    const prefs = await call('ui.getPreferences', undefined);
     if (!prefs) return null;
     const entry = prefs.entries.find((e) => e.scope === 'projects');
     const marks = entry && entry.scope === 'projects' ? { favorites: entry.data.favorites, recent: entry.data.recent } : EMPTY_MARKS;

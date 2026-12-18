@@ -21,7 +21,6 @@ import { plural } from '../../components/text';
 import { usePrefs } from '../../shell/menu/usePreferences';
 import { ProjectsCompare } from './ProjectsCompare';
 import { askConfirm } from '../../components/confirm-dialog';
-import { permissionFor } from '../../components/permissions';
 
 const CHANGE_LABELS: Record<MigrationPlan['fields'][number]['change'], string> = {
   added: 'Nouveau champ',
@@ -119,8 +118,6 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
   const switching = target.key !== project.methodKey;
   // Retouche de la coordination (MANDAT-AUTONOMIE l3-2, CH-329) : un compte sans le droit de migrer examine la migration mais ne
   // voit pas un bouton qui échouerait (« FORBIDDEN ») ; tant que la réponse n'est pas connue, le bouton reste inactif.
-  const migrateRight = useQuery(() => permissionFor('projects.migrate', project.id), [project.id], (n) => n.some((x) => x.entityKind.startsWith('access'))).data;
-  const mayMigrate = migrateRight === 'yes' || migrateRight === 'partial';
   // Disposition personnelle du tableau de bord : copiée (jamais déplacée : l'ancienne sert encore aux autres projets de la
   // méthode actuelle) vers la clé de la copie, seulement si aucun projet de l'espace n'utilise encore la copie (la portée vaut
   // pour tous les projets du compte sur une méthode : elle changerait leur tableau de bord) et si la portée est enregistrable
@@ -196,8 +193,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          {migrateRight === 'no' && <span className="small muted" data-migration="sans-droit">Vous n’avez pas le droit de migrer ce projet : demandez à un administrateur.</span>}
-          <Button variant="primary" disabled={busy || !p || p.blocking.length > 0 || (p.dataLoss.length > 0 && !acceptLoss) || !mayMigrate} onClick={() => void migrate()}>
+          <Button variant="primary" disabled={busy || !p || p.blocking.length > 0 || (p.dataLoss.length > 0 && !acceptLoss)} onClick={() => void migrate()}>
             {switching ? `Passer à « ${target.name} » v${toVersion}` : `Migrer vers la version ${toVersion}`}
           </Button>
         </>

@@ -16,7 +16,6 @@ import type { DataClassAccordState, DataClassesState } from '../../../core/contr
 import { classNouns, DATA_SETTINGS_NEVER, DATA_SETTINGS_SCOPE, type DataClassKey } from '../../../core/providers/data-classes';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed, isAllowed } from '../../components/permissions';
 import { Button, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
 import { MoreHelp } from '../../components/MoreHelp';
 
@@ -101,8 +100,7 @@ function AccordRow({ accord, canSet, onDone }: { accord: DataClassAccordState; c
 
 export function DataSettingsPanel() {
   const uid = useId();
-  const state = useQuery(() => callIfAllowed('assistantSettings.dataClasses', undefined), []);
-  const right = useQuery(() => isAllowed('assistantSettings.setDataClasses'), []);
+  const state = useQuery(() => call('assistantSettings.dataClasses', undefined), []);
   const [draft, setDraft] = useState<DataClassKey[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -111,7 +109,8 @@ export function DataSettingsPanel() {
   // Sans le droit de lire le réglage, rien n'est montré (et rien n'est demandé).
   if (state.data === null) return null;
   const data = state.data;
-  const canSet = right.data === true;
+  // V1 sans comptes ni droits (D-428) : le réglage se change toujours sur le poste.
+  const canSet = true;
   const current = data ? data.classes.filter((c) => c.allowed).map((c) => c.key) : [];
   const chosen = draft ?? current;
   const changed = data !== undefined && (chosen.length !== current.length || chosen.some((k) => !current.includes(k)));
@@ -169,21 +168,17 @@ export function DataSettingsPanel() {
               </div>
             ))}
           </fieldset>
-          {canSet ? (
-            <div className="providers-actions">
-              <Button size="sm" variant="primary" disabled={!changed || busy} onClick={save}>
-                Enregistrer le réglage
-              </Button>
-              {changed && <span className="small muted">Réglage modifié, non enregistré.</span>}
-              {saved && !changed && (
-                <span className="small" role="status">
-                  Réglage enregistré.
-                </span>
-              )}
-            </div>
-          ) : (
-            <p className="small muted">Seul un administrateur peut changer ce réglage.</p>
-          )}
+          <div className="providers-actions">
+            <Button size="sm" variant="primary" disabled={!changed || busy} onClick={save}>
+              Enregistrer le réglage
+            </Button>
+            {changed && <span className="small muted">Réglage modifié, non enregistré.</span>}
+            {saved && !changed && (
+              <span className="small" role="status">
+                Réglage enregistré.
+              </span>
+            )}
+          </div>
           <p className="small muted" data-setting-state>
             {data.setAt ? `Dernier réglage : le ${formatDateTime(data.setAt)}${data.setBy ? `, par ${data.setBy}` : ''}.` : 'Jamais réglé sur ce poste : le minimum seul.'}
           </p>

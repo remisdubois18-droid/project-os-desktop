@@ -6,8 +6,8 @@
  * l'hôte réel et l'adresse complète. L'écran n'ajoute aucune fenêtre et ne fait aucun appel « pour voir » : seulement au geste de la
  * personne, et par `callIfAllowed` (en équipe, un appel refusé serait inscrit au Journal).
  */
+import { call } from '../../api/client';
 import { useState } from 'react';
-import { callIfAllowed } from '../permissions';
 import { RICH_LINK_NOT_ALLOWED, RICH_LINK_OPEN_FAILED, richLinkTitle } from './labels';
 import './rich-link.css';
 
@@ -19,7 +19,7 @@ export function RichLinkButton({ text, address }: { text: string; address: strin
     setBusy(true);
     setError(null);
     try {
-      const result = await callIfAllowed('shell.openExternal', { url: address });
+      const result = await call('shell.openExternal', { url: address });
       if (result === null) setError(RICH_LINK_NOT_ALLOWED);
     } catch (e) {
       setError(e instanceof Error && e.message ? e.message : RICH_LINK_OPEN_FAILED);

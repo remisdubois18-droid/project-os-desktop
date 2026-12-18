@@ -144,13 +144,10 @@ describe('SONDAGES — gardes de source', () => {
     expect(code).toContain('setLeaveGuard?.(() => false)');
   });
 
-  it('lectures facultatives par `callIfAllowed` ; l’urne vérifie le droit et le projet avant de s’ouvrir', () => {
+  it('lectures simples (V1 locale sans droits, D-428) ; l’urne vérifie le projet avant de s’ouvrir', () => {
     const code = stripComments(tabSource);
-    for (const read of ['survey.list', 'survey.get', 'survey.results', 'survey.responses']) {
-      expect(code, read).toContain(`callIfAllowed('${read}'`);
-      expect(code, read).not.toContain(`call('${read}'`);
-    }
-    expect(code).toMatch(/permissionFor\('survey\.castBallot', projectId\)[\s\S]{0,400}call\('survey\.checkUrn'/);
+    for (const read of ['survey.list', 'survey.get', 'survey.results', 'survey.responses']) expect(code, read).toContain(`call('${read}'`);
+    expect(code).toMatch(/call\('survey\.checkUrn'[\s\S]{0,200}openUrn\(/);
   });
 
   it('un vote n’est jamais une décision : aucun appel n’écrit une décision ni un élément', () => {

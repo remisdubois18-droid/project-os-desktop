@@ -13,7 +13,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { formatAmount, roundAmount } from '../../../core/finance/format';
 import { weekDays } from '../../../core/timesheets';
-import { callFor, toApiError, type AccountPin } from '../../api/client';
+import { call, toApiError } from '../../api/client';
 import { loadCalendarsByProject } from '../../api/workcal';
 import { readProjectRights } from '../../components/permissions';
 import { dayTotal, draftChanges, entryAccess, rowTotal, type Draft, type DraftChanges } from './model';
@@ -38,8 +38,6 @@ export interface ProjectWeek {
 }
 
 export interface WeekAll {
-  /** Compte de la lecture : chaque enregistrement part sous lui (`callFor`). */
-  account: AccountPin;
   days: string[];
   team: boolean;
   /** La personne de la liste rattachée au compte ; `null` : aucune. */
@@ -136,11 +134,10 @@ export function somethingToSay(data: Pick<WeekAll, 'projects' | 'failed'>): bool
  */
 export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () => true): Promise<WeekAll> {
   const rights = await readProjectRights(['timesheets.set'], isLatest);
-  const account = rights.account;
   rights.ensureCurrent();
   // F3D : une copie rendue sort de « Mon travail » (même règle que ses encarts) ; elle n'est ni lue ni comptée.
   // Ordre de lecture stable : par nom (l'ordre de `projects.list` suit la dernière modification, il changerait à chaque saisie).
-  const listed = (await callFor(account, 'projects.list', { status: ['active'] }))
+  const listed = (await call('projects.list', { status: ['active'] }))
     .filter((p) => p.handedBack === undefined)
     .sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }) || (a.id < b.id ? -1 : 1));
   type Read = { kind: 'shown'; value: Omit<ProjectWeek, 'calendars'> } | { kind: 'omitted' | 'failed' | 'untracked' };
@@ -149,7 +146,7 @@ export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () =
       rights.ensureCurrent();
       let week: TimesheetWeek;
       try {
-        week = await callFor(account, 'timesheets.week', { projectId: project.id, weekOf });
+        week = await call('timesheets.week', { projectId: project.id, weekOf });
       } catch (e) {
         // Projet devenu illisible ou introuvable entre les deux lectures : omis sans nom ni compte (règle des fuites D-267).
         return { kind: toApiError(e).code === 'NOT_FOUND' ? 'omitted' : 'failed' };
@@ -164,13 +161,12 @@ export async function loadWeekAll(weekOf: string, isLatest: () => boolean = () =
   const shown = read.flatMap((r) => (r.kind === 'shown' ? [r.value] : []));
   rights.ensureCurrent();
   // Jours de travail : un seul appel pour tout le panneau (jours communs et jours portés par projet prêté) ; illisibles : rien de signalé.
-  const calendars = shown.length > 0 ? await loadCalendarsByProject(account).catch(() => null) : null;
+  const calendars = shown.length > 0 ? await loadCalendarsByProject().catch(() => null) : null;
   const calendarsOf = (projectId: string): WorkcalCalendars | null => {
     if (!calendars) return null;
     return calendars.byProject.has(projectId) ? calendars.byProject.get(projectId)! : calendars.common;
   };
   return {
-    account,
     days: shown[0]?.week.days ?? weekDays(weekOf),
     team: shown.some((p) => p.week.team),
     self: shown.find((p) => p.week.self !== null)?.week.self ?? null,
@@ -187,7 +183,7 @@ export type SaveResult = { projectId: string; name: string; ok: true; cells: num
  * `expectedPersonId` (jamais un choix de personne). Chaque projet est atomique ; il n'y a pas d'atomicité entre projets : l'échec d'un
  * projet n'arrête pas les suivants, et son message est gardé pour l'écran.
  */
-export async function saveWeekAll(data: Pick<WeekAll, 'account' | 'self' | 'projects'>, drafts: Drafts): Promise<SaveResult[]> {
+export async function saveWeekAll(data: Pick<WeekAll, 'self' | 'projects'>, drafts: Drafts): Promise<SaveResult[]> {
   const self = data.self;
   if (!self) return [];
   const results: SaveResult[] = [];
@@ -195,7 +191,7 @@ export async function saveWeekAll(data: Pick<WeekAll, 'account' | 'self' | 'proj
     const entries = projectChanges(p, drafts.get(p.projectId) ?? NO_DRAFT).entries.map((e) => ({ itemId: e.itemId, day: e.day, quantity: e.quantity }));
     if (entries.length === 0) continue;
     try {
-      const r = await callFor(data.account, 'timesheets.set', { projectId: p.projectId, entries, expectedPersonId: self.id });
+      const r = await call('timesheets.set', { projectId: p.projectId, entries, expectedPersonId: self.id });
       results.push({ projectId: p.projectId, name: p.name, ok: true, cells: r.written + r.removed });
     } catch (e) {
       results.push({ projectId: p.projectId, name: p.name, ok: false, message: toApiError(e).message });

@@ -1,6 +1,6 @@
 /**
  * Relève d'une personne : lectures (mandat D-288, tranche l4-5 ; S12-a), sans React. Les lectures sont **injectées** (`HandoverReads`), comme
- * `slip-load.ts` : l'écran les branche sur l'application (`screenHandoverReads`, droits lus sans trace par `callIfAllowed`), les essais sur un
+ * `slip-load.ts` : l'écran les branche sur l'application (`screenHandoverReads`, appels directs), les essais sur un
  * serveur réel ou sur des réponses écrites. Aucune écriture.
  *
  * Tous les projets que le compte liste (actifs, clos, archivés ; copies comprises) : fiche et méthode, éléments lus, parts d'affectation. Un projet
@@ -16,9 +16,7 @@ import { PROJECT_STATUSES } from '../../../core/contracts/entities';
 import { plural } from '../../../core/domain/text';
 import { directoryOf } from '../../../core/people';
 import { handoverPlan, type HandoverPlan, type HandoverProjectInput } from '../../../core/resources/handover';
-import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
-import { callFor, type AccountPin } from '../../api/client';
-import { callIfAllowed, decisionFor } from '../../components/permissions';
+import { call } from '../../api/client';
 
 /**
  * Lectures d'une relève. `null` : non lue (droit absent, rien d'appelé) ; `'partial'` : droit « selon l'élément », rien d'appelé ; une exception :
@@ -34,30 +32,22 @@ export interface HandoverReads {
   people?(): Promise<PeopleState | null>;
 }
 
-/** Comme `callIfAllowed`, mais distingue le droit « selon l'élément » (`'partial'`) du droit absent (`null`) ; rien n'est appelé dans les deux cas. */
-async function readIfAllowed<M extends ApiMethod>(method: M, params: ApiParams<M>, projectId: string): Promise<ApiResult<M> | null | 'partial'> {
-  const d = await decisionFor(method, projectId);
-  if (d.permission === 'partial') return 'partial';
-  if (d.permission !== 'yes') return null;
-  return (callFor as (a: AccountPin, m: M, p: ApiParams<M>) => Promise<ApiResult<M>>)(d.account, method, params);
-}
-
-/** Lectures de l'écran : droits lus sans trace (`callIfAllowed`), aucun refus inscrit. */
+/** Lectures de l'écran : appels directs (V1 sans comptes ni droits, D-428). */
 export function screenHandoverReads(): HandoverReads {
   return {
-    projects: () => callIfAllowed('projects.list', { status: [...PROJECT_STATUSES] }),
+    projects: () => call('projects.list', { status: [...PROJECT_STATUSES] }),
     project: async (id) => {
-      const d = await readIfAllowed('projects.get', { id }, id);
-      return d === null || d === 'partial' ? d : { project: d.project, def: d.method.definition };
+      const d = await call('projects.get', { id });
+      return { project: d.project, def: d.method.definition };
     },
-    items: (id) => readIfAllowed('items.list', { projectId: id }, id),
-    resources: (id) => callIfAllowed('resources.project', { projectId: id }, id),
-    people: () => callIfAllowed('people.list', undefined),
+    items: (id) => call('items.list', { projectId: id }),
+    resources: (id) => call('resources.project', { projectId: id }),
+    people: () => call('people.list', undefined),
   };
 }
 
 /** Liste des personnes (`people.list`, droit lu sans trace) : noms, ou `null` si elle ne se lit pas (saisie libre, avec avertissement). */
-export async function loadPeopleNames(read: () => Promise<PeopleState | null> = () => callIfAllowed('people.list', undefined)): Promise<string[] | null> {
+export async function loadPeopleNames(read: () => Promise<PeopleState | null> = () => call('people.list', undefined)): Promise<string[] | null> {
   try {
     const list = await read();
     return list ? list.people.map((p) => p.name) : null;

@@ -41,8 +41,7 @@ describe('passage — garde du geste « Proposer » offert aux panneaux de la r�
 
   it('MeetingContent : `propose` remis aux panneaux par cette garde seulement ; fenêtre des réunions avec les natures de la source', () => {
     const code = stripComments(viewSource);
-    expect(code).toContain("permissionFor('meetings.createProposal', ctx.project.id)");
-    expect(code).toMatch(/const propose = meetingProposeOffered\(\{ permission, editable: d\.editable\.content, def: ctx\.method\.definition \}\) \? setProposing : undefined;/);
+    expect(code).toMatch(/const propose = meetingProposeOffered\(\{ permission: 'yes', editable: d\.editable\.content, def: ctx\.method\.definition \}\) \? setProposing : undefined;/);
     expect(code).toContain('...(propose ? { propose } : {})');
     expect(code).toContain('origin={{ excerptLabel: proposing.excerptLabel, natures: proposing.natures }}');
   });

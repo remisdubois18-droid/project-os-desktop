@@ -60,8 +60,8 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   await expect(page.getByTestId('workdays-saved')).toHaveText('Jours enregistrés.');
 
   // Persistant : relu du serveur, et au retour sur l'écran.
-  const state = await bridgeCall<{ people: { name: string; account: string | null; off: unknown[]; rhythms: { from: string }[] }[]; self: { team: boolean; name: string } }>(page, 'workcal.get');
-  expect(state.self.team).toBe(false);
+  const state = await bridgeCall<{ people: { name: string; account: string | null; off: unknown[]; rhythms: { from: string }[] }[]; self: { name: string } }>(page, 'workcal.get');
+  expect(state.self).not.toHaveProperty('team');
   expect(state.people).toHaveLength(1);
   expect(state.people[0]).toMatchObject({ account: null, off: [{ from, to, part: 'am' }], rhythms: [{ from: addDays(today, 10) }] });
   await rubrique(page, 'Projets');

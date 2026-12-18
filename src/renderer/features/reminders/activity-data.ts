@@ -17,9 +17,9 @@
  */
 import { computeForYou, type ActivityResult } from '../../../core/activity';
 import type { ProjectSummary } from '../../../core/contracts/entities';
-import { call, callFor } from '../../api/client';
+import { call } from '../../api/client';
 import { peopleFrom, withPeopleList } from '../../components/people-context';
-import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
+import { loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
 
 /** Horizon lu : 14 jours, et au plus 200 événements par projet (l'écran le dit). */
 export const ACTIVITY_DAYS = 14;
@@ -79,7 +79,7 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
   const profileName = profile.name.trim();
   const meName = profileName ? profileName : null;
   if (meName === null) return { ...EMPTY_ACTIVITY, team };
-  const peopleList = await callIfAllowed('people.list', undefined).catch((e: unknown) => {
+  const peopleList = await call('people.list', undefined).catch((e: unknown) => {
     if (e instanceof SupersededLoadError) throw e;
     return null;
   });
@@ -94,10 +94,8 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
 
   const rights = await readProjectRights(RIGHTS, isLatest);
   rights.ensureCurrent();
-  // Le compte des droits (relu par `readProjectRights`) doit être celui de la lecture ci-dessus.
-  if (rights.account !== (team ? accountId : undefined)) throw new SupersededLoadError();
   const skipped: ActivitySkipped = { projects: 0, failed: 0 };
-  const list: ProjectSummary[] | null = await callIfAllowed('projects.list', { status: ['active'] });
+  const list: ProjectSummary[] | null = await call('projects.list', { status: ['active'] });
   rights.ensureCurrent();
   const inputs: Parameters<typeof computeForYou>[0][number][] = [];
   if (list === null) skipped.list = true;
@@ -110,9 +108,9 @@ export async function loadActivity(now: Date = new Date()): Promise<ActivityLoad
         continue;
       }
       rights.ensureCurrent();
-      const detail = await callFor(rights.account, 'projects.get', { id: summary.id });
+      const detail = await call('projects.get', { id: summary.id });
       rights.ensureCurrent();
-      const events = await callFor(rights.account, 'history.list', { projectId: summary.id, kinds: ['item', 'comment', 'document_review'], limit: ACTIVITY_EVENTS_PER_PROJECT });
+      const events = await call('history.list', { projectId: summary.id, kinds: ['item', 'comment', 'document_review'], limit: ACTIVITY_EVENTS_PER_PROJECT });
       inputs.push({ id: summary.id, name: summary.name, definition: detail.method.definition, events });
     } catch (e) {
       if (e instanceof SupersededLoadError) throw e;

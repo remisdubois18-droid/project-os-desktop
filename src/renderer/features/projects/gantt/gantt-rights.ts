@@ -1,5 +1,5 @@
 /**
- * Droits de la vue Gantt (BAO-3) : lus sans trace (`decisionFor`, D-121), jamais par un appel d'essai. Copie partielle, projet non modifiable
+ * Droits de la vue Gantt (BAO-3) : injectés (`decide`) ; à l'écran toujours « oui » (`ALWAYS_YES`, D-428). Copie partielle, projet non modifiable
  * (`projectWritable`) : lecture seule **sans aucune lecture de droit**. Un droit « selon l'élément » (`partial`) ou absent vaut « non » : le Gantt ne
  * propose pas un geste qu'il ne peut pas garantir.
  */
@@ -17,6 +17,8 @@ export interface GanttRights {
 export const NO_RIGHTS: GanttRights = { items: false, linkCreate: false, linkDelete: false, linkUpdate: false };
 
 type Decide = (method: string, projectId: string) => Promise<{ permission: string }>;
+/** Décision de l'écran : le poste a tous les droits (V1 sans comptes ni droits, D-428) ; seules restent les gardes copie et projet modifiable. */
+export const ALWAYS_YES: Decide = async () => ({ permission: 'yes' });
 
 export async function ganttRights(a: { projectId: string; copy: boolean; writable: boolean; decide: Decide }): Promise<GanttRights> {
   if (a.copy || !a.writable) return NO_RIGHTS;

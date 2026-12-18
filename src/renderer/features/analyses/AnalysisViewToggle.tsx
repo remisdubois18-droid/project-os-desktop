@@ -25,7 +25,7 @@ import {
   type ResolvedAnalysesView,
 } from '../../../core/analyses/view-preference';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import './analyses-dessin.css';
 
 export const VIEW_SESSION_ONLY = 'Ce choix d’affichage vaut pour cette session seulement : choisissez votre compte pour le garder.';
@@ -46,11 +46,11 @@ type SaveOutcome = 'saved' | 'session' | 'failed';
 
 /** Relit le document du compte, applique le changement, puis l'écrit à la cible que l'espace indique ; sans cible, rien. */
 async function save(change: (doc: AnalysesView | null) => AnalysesView): Promise<SaveOutcome> {
-  const prefs = await callIfAllowed('ui.getPreferences', undefined);
+  const prefs = await call('ui.getPreferences', undefined);
   const target = preferenceTarget(prefs);
   if (!prefs || target === null) return 'session';
   const data = change(analysesViewOf(prefs.entries));
-  const done = target === 'station' ? await callIfAllowed('ui.setStationPreferences', { scope: ANALYSES_SCOPE, data }) : await callIfAllowed('ui.setPreferences', { scope: ANALYSES_SCOPE, data });
+  const done = target === 'station' ? await call('ui.setStationPreferences', { scope: ANALYSES_SCOPE, data }) : await call('ui.setPreferences', { scope: ANALYSES_SCOPE, data });
   return done === null ? 'session' : 'saved';
 }
 
@@ -77,7 +77,7 @@ export function viewFor(prefs: { accountKey: string | null; entries: readonly { 
   return { ...stored, ...sessionChoices.get(prefs?.accountKey ?? '') };
 }
 
-type Prefs = NonNullable<Awaited<ReturnType<typeof callIfAllowed<'ui.getPreferences'>>>>;
+type Prefs = Awaited<ReturnType<typeof call<'ui.getPreferences'>>>;
 const isPreferences = (v: unknown): v is Prefs => typeof v === 'object' && v !== null && Array.isArray((v as { entries?: unknown }).entries);
 
 export interface AnalysisViewState {
@@ -92,7 +92,7 @@ export interface AnalysisViewState {
 
 export function useAnalysisView(): AnalysisViewState {
   const q = useQuery(
-    () => callIfAllowed('ui.getPreferences', undefined),
+    () => call('ui.getPreferences', undefined),
     [],
     (n) => n.some((x) => x.entityKind.startsWith('ui_') || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   );

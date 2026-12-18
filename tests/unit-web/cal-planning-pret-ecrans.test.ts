@@ -51,18 +51,11 @@ let teamCalendar: unknown = null;
 let teamFn: (() => Promise<unknown>) | null = null;
 let baselineCompare: unknown = null;
 
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({
-  ...(await orig<object>()),
-  decisionFor: async () => ({ permission: 'yes', account: 'compte-décidé' }),
-}));
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
-  call: async (method: string) => {
+  call: async (method: string, params: { projectId?: string; from?: string; to?: string }) => {
     calls.push(method);
-    return method === 'access.status' ? { team: false, currentAccount: null } : {};
-  },
-  callFor: async (_account: unknown, method: string, params: { projectId?: string; from?: string; to?: string }) => {
-    calls.push(method);
+    if (method === 'access.status') return { team: false, currentAccount: null };
     if (method === 'workcal.get') return state;
     // Le serveur après la reprise : les calendriers du projet (copie illisible : il refuse), puis le noyau.
     if (method === 'planning.workdays') return { projectId: params.projectId, ...planningDays({ calendars: calendarsForProject(state, params.projectId!), def: simpleMethod, items: ITEMS, typeKeys: view.typeKeys, from: params.from!, to: params.to! }) };
@@ -146,9 +139,9 @@ const hatch = (html: string, ref: string) => [...bar(html, ref).matchAll(/class=
 const grayed = (html: string) => [...html.matchAll(/data-day="([^"]+)"[^>]*data-off="/g)].map((x) => x[1]);
 
 describe('Reprise H1 — Planning d’un projet emprunté (lecture du vrai crochet)', () => {
-  it('les jours de l’équipe sont lus pour le projet : `loadCalendarsFor(compte, projet)`, un seul `workcal.get`', async () => {
+  it('les jours de l’équipe sont lus pour le projet : `loadCalendarsFor(projet)`, un seul `workcal.get`', async () => {
     await loadPlanDays(WIN);
-    expect(loadArgs).toEqual([['compte-décidé', 'p1']]);
+    expect(loadArgs).toEqual([['p1']]);
     expect(calls.filter((c) => c === 'workcal.get')).toHaveLength(1);
   });
   it('en-tête et bande de l’équipe grisés le 11 seulement ; jamais le 12 ; phrase des jours du projet', async () => {
@@ -200,9 +193,9 @@ describe('Reprise H1 — Références d’un projet emprunté : écarts comptés
       changed: [{ id: 'l1', ref: 'L-1', title: 'Maquettes', changes: [{ field: 'due', label: 'Échéance', baseline: '2031-03-11', current: '2031-03-12', days: 1 }, { field: 'start', label: 'Début', baseline: '2031-03-10', current: '2031-03-11', days: 1 }] }],
     };
   });
-  it('les jours sont lus pour le projet : `loadCalendarsFor(compte, projet)`', async () => {
+  it('les jours sont lus pour le projet : `loadCalendarsFor(projet)`', async () => {
     await renderWithDays();
-    expect(loadArgs).toEqual([['compte-décidé', 'p1']]);
+    expect(loadArgs).toEqual([['p1']]);
   });
   it('« +1 jour de travail » du 11 au 12, « 0 jour de travail » du 10 au 11, avec la phrase des jours de l’équipe', async () => {
     const html = await renderWithDays();
@@ -230,9 +223,9 @@ const advance = async (who: string | null, nextDue: string) => {
 };
 
 describe('Reprise H1 — échéance qui se répète (F3) d’un projet emprunté : « tombe un jour non travaillé » avec les jours portés', () => {
-  it('les jours sont lus pour le projet : `loadCalendarsFor(compte, projet)`', async () => {
+  it('les jours sont lus pour le projet : `loadCalendarsFor(projet)`', async () => {
     await advance('Claire', '2031-03-13');
-    expect(loadArgs).toEqual([['compte-décidé', 'p1']]);
+    expect(loadArgs).toEqual([['p1']]);
   });
   it('carte de Claire due le 13 : « (jours du projet) » ; carte sans responsable due le 11 : de même ; due le 12 : rien n’est ajouté', async () => {
     expect(await advance('Claire', '2031-03-13')).toBe('Occurrence rangée telle quelle. Échéance avancée au 13/03/2031. Cette date tombe un jour non travaillé (jours du projet) : elle n’est pas déplacée.');
