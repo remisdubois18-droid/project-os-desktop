@@ -78,7 +78,7 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
   );
   const run = useCallback(
     async (method: string, params: unknown): Promise<string | null> => {
-      if (data.hidden) return 'Choisissez un compte.';
+      if (data.hidden) return 'Les règles sont encore en chargement : réessayez dans un instant.';
       setBusy(true);
       try {
         await (call as unknown as (m: string, p: unknown) => Promise<unknown>)(method, params);
