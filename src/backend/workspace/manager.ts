@@ -30,6 +30,7 @@ import {
 } from './layout';
 import { WorkspaceSession, type Clock } from './session';
 import { checkNewStationFolder, folderHoldsDocument } from './station-folder';
+import { refuseBroadFolder } from '../util/system-folders';
 import { setAsideOrphans, setAsideSummary } from './orphan-files';
 import {
   KEY_COPY_FILE,
@@ -242,6 +243,9 @@ export class WorkspaceManager {
    */
   create(directoryInput: string, name: string, actor: Actor, password: string | null = null, rememberOnStation = false): WorkspaceSession {
     const directory = resolve(requireFullPath(directoryInput));
+    // D-461 : jamais dans un dossier du système, la racine d'un disque ou un dossier qui contient le dossier personnel (règle de
+    // la confirmation d'un chemin tapé, `util/system-folders.ts`).
+    refuseBroadFolder(directory, 'un espace de travail', 'Rien n’a été créé.');
     try {
       return this.createIn(directory, name, actor, password, rememberOnStation);
     } catch (e) {

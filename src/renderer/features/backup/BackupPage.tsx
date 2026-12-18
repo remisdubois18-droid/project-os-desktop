@@ -7,6 +7,7 @@ import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '.
 import { useToast } from '../../components/toast';
 import { RestoreBackupDialog } from './RestoreBackupDialog';
 import { VerifyFilesCard } from './FilesToCheck';
+import { SetAsideLine } from './SetAsideLine';
 import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
 import { DocumentsReplayCard } from './RestoreDiagnostic';
@@ -633,6 +634,8 @@ export function BackupPage() {
           </Button>
         </section>
         <VerifyFilesCard disabled={running} />
+        {/* D-461 : fichiers mis de côté (D-420), vidés seulement par ce geste ; rien quand il n'y en a pas. */}
+        <SetAsideLine busy={running} />
         {canRestore.allowed && (
           <section className="card backup-card" aria-labelledby="backup-restore">
             <h2 id="backup-restore">Restaurer une sauvegarde</h2>

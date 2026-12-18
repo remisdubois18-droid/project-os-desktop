@@ -47,6 +47,12 @@ fonctionne sans réseau.
   certaines pièces rangées dessous pourraient ne pas s’ouvrir. Ce n’est jamais un refus ; un dossier proche de la racine
   du disque (par exemple `C:\ProjectOS`) l’évite. Les nouveaux documents reçoivent un nom de fichier de 60 signes au plus
   (les documents existants gardent le leur). D-420.
+- **Dossier du système refusé** (D-461). Un espace ne peut être créé ni restauré, et le dossier des documents ne peut
+  pas être réglé, dans un dossier du système (Windows, Program Files, ProgramData ; `/etc`, `/usr`…) ou dans un dossier
+  qui contient votre dossier personnel (`C:\`, `C:\Users`, votre dossier personnel lui-même) ; un espace ne peut pas
+  non plus être à la racine d’un disque (`D:\`). Un message le dit et rien n’est créé. Choisissez un dossier à vous,
+  par exemple dans vos Documents ou `D:\Projets\Mon espace`. Le dossier des documents, lui, peut être la racine d’un
+  disque à part (disque USB dédié `E:\`, disque de données `D:\`) ou d’un partage, jamais celle du disque de Windows.
 
 ![Espace ouvert sur un autre poste](images/ec24-reprise-verrou.webp)
 
@@ -70,8 +76,12 @@ fonctionne sans réseau.
   les sauvegardes. À une ouverture, ceux qui ont plus de 24 heures sont **déplacés, jamais effacés**, dans le dossier
   `fichiers-mis-de-cote` de l’espace (un sous-dossier par date et heure), et le journal dit combien. Seuls sont concernés les pièces jointes des cartes et
   des réunions, les versions et originaux des documents et les versions des modèles ; vos propres fichiers posés dans
-  le dossier d’un document, les enregistrements, les fichiers importés et les connecteurs ne sont jamais touchés. Vous
-  pouvez supprimer ce dossier quand vous avez vérifié qu’il ne contient rien d’utile.
+  le dossier d’un document, les enregistrements, les fichiers importés et les connecteurs ne sont jamais touchés. Quand
+  il y en a, la page **Sauvegarde**, sous **Autres gestes**, montre **Fichiers mis de côté** (combien, quelle taille) et
+  **Vider…** : après une confirmation, ces fichiers sont supprimés **définitivement** (ils ne sont dans aucune
+  sauvegarde) et le journal le dit ; l’application ne le fait jamais d’elle-même (D-461). Un fichier de version resté
+  sans sa version après un arrêt brutal, qui empêchait d’enregistrer la version suivante, est mis de côté tout de suite
+  à l’enregistrement suivant, dès qu’il est prouvé que plus rien ne le cite.
 - Si l’espace range ses documents dans un **dossier partagé** non réglé sur ce poste, l’accueil demande ce dossier ;
   **Ouvrir sans ces documents** ouvre l’espace et liste les pièces absentes dans « Fichiers à vérifier ».
 - Seule une **base de données réellement abîmée** empêche encore l’ouverture. Le message dit quoi faire : ne pas
