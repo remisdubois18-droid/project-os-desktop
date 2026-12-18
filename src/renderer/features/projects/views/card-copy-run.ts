@@ -1,8 +1,8 @@
 /**
  * Suite de copie d'une carte (T5a, UC-16, UC-37, UC-42) : une suite d'opérations **existantes**, pilotée ici, sans React, avec `call`
- * injecté (un essai d'intégration la rejoue contre le vrai module avec deux postes ; aucune méthode de copie n'existe côté serveur).
+ * injecté (un essai d'intégration la joue contre le vrai module ; aucune méthode de copie n'existe côté serveur).
  *
- * Ordre fixe : (a) lire avant d'écrire (étiquettes et liste à cocher de la carte, **seulement si le droit est acquis**) ;
+ * Ordre fixe : (a) lire avant d'écrire (étiquettes et liste à cocher de la carte, **seulement si `CopyRights` le permet**) ;
  * (b) `items.create` ; (c) rangement juste sous l'original (`items.reorder` dans la colonne qui reçoit les cartes nouvelles,
  * `board.placeCard` avec rang sinon) ; (d) `label.attach` pour chaque étiquette ; (e) `checklist.addList` puis `checklist.add` pour chaque liste et chaque case, dans l'ordre (T7a ; cases décochées).
  * Ni commentaires, ni pièces jointes, ni « Terminé », ni archive : la recette (`card-copy.ts`) ne les contient pas. L'écran l'exécute dans
@@ -23,7 +23,7 @@ import { compareItemsByRank } from '../../../../core/domain/rank';
 /** Appel d'une méthode de l'API (le `call` du renderer, ou celui d'un poste d'essai). */
 export type CopyCall = (method: string, params: unknown) => Promise<unknown>;
 
-/** Droits **déjà lus** sans trace (`permissionFor`) : la suite n'appelle jamais une méthode qu'ils refusent. */
+/** Gestes permis à la copie, décidés par l'appelant avant la suite : la suite n'appelle jamais une méthode qu'ils excluent. */
 export interface CopyRights {
   readLabels: boolean;
   readChecklist: boolean;
@@ -284,7 +284,7 @@ export function planCopyPlacements(input: PlacementInput, originals: readonly st
 
 /* ------------------------------------------------------------------------------------ Carte créée depuis un modèle (T5b) */
 
-/** Ce que la suite lit et écrit pour une carte née d'un modèle (droits **déjà lus** sans trace, comme `CopyRights`). */
+/** Ce que la suite lit et écrit pour une carte née d'un modèle (gestes permis décidés par l'appelant, comme `CopyRights`). */
 export type TemplateRunRights = Pick<CopyRights, 'readLabels' | 'attachLabels' | 'addEntries' | 'placeCard'>;
 
 export interface TemplateRecipe {

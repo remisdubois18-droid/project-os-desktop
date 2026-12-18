@@ -232,6 +232,18 @@ export const backupParams = {
    * `declarable`). Elle n'est plus exigée par la sauvegarde ni par la restauration ; rien n'est effacé. Trace au Journal.
    */
   'backup.declareFileLost': z.strictObject({ path: filePath }),
+  /**
+   * D-461 : fichiers mis de côté (dossier `fichiers-mis-de-cote/` à la racine de l'espace, D-420) — nombre de fichiers et
+   * taille ; `null` si le dossier est vide, absent, ou n'est pas un vrai dossier (lien, jonction). Lecture seule.
+   */
+  'backup.setAsideFiles': noParams,
+  /**
+   * D-461 : vide le dossier des fichiers mis de côté, à la demande de la personne (jamais de lui-même) : seuls les fichiers et
+   * dossiers ordinaires sous `fichiers-mis-de-cote/` sont supprimés, définitivement ; un lien ou une jonction n'est jamais
+   * suivi (laissé en place, compté dans `left`). Refusé (`CONFLICT`) pendant une sauvegarde, une vérification, une
+   * restauration ou un export, et dans un lot. Une ligne au Journal quand un fichier a été supprimé.
+   */
+  'backup.emptySetAside': noParams,
 
   /** Journal de l'espace, filtré et paginé (plus récents d'abord). */
   'backup.auditQuery': z.strictObject({
@@ -675,6 +687,12 @@ export interface FileToCheck {
   declarable: boolean;
 }
 
+/** D-461 : contenu du dossier des fichiers mis de côté (fichiers ordinaires seulement, liens non suivis). */
+export interface SetAsideFiles {
+  files: number;
+  bytes: number;
+}
+
 /** Réponse de `backup.checkDirectory` (SAV-6b). */
 export interface DirectoryCheck {
   /** Service et racine synchronisée reconnus, ou `null` (dossier du PC, chemin relatif ou service non reconnu). */
@@ -712,6 +730,9 @@ export interface BackupResults {
   'backup.verifyFiles': { checked: number; problems: number };
   'backup.replaceDamagedFile': { replaced: FileToCheck; remaining: FileToCheck[] };
   'backup.declareFileLost': { declared: FileToCheck; remaining: FileToCheck[] };
+  'backup.setAsideFiles': SetAsideFiles | null;
+  /** `removed` fichiers supprimés (`bytes` octets) ; `left` éléments laissés en place (lien, fichier retenu, autre élément). */
+  'backup.emptySetAside': { removed: number; bytes: number; left: number };
   'backup.auditQuery': AuditPage;
   'backup.auditFacets': AuditFacets;
   /** `replaced` : un fichier existant a été remplacé (remplacement confirmé, R-41). Enveloppe POSENC. */

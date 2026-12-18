@@ -21,14 +21,12 @@ export const packsModule: BackendModule = {
       'packs.export': (p) => svc().export(p),
       'packs.read': (p) => svc().read(p.path),
       'packs.import': (p) => svc().import(p),
-      'packs.record': (p) => svc().record(p),
       'packs.resolveTemplates': (p) => svc().resolveTemplates(p.key, p.version),
     };
   },
   /**
-   * Réplication (DOC-3, UC-13, UC-42) : `packs.create` et `packs.import` se journalisent sous `packs.record` (pack complet :
-   * ni chemin du fichier lu, ni modèle à relire) ; `packs_versions` (immuable) est rejouée telle quelle sur les autres postes.
-   * Restent propres au poste : l'export vers un fichier choisi, la lecture d'un fichier, la résolution des modèles.
+   * Déclaration de réplication (DOC-3, UC-13, UC-42) gardée pour ses lecteurs locaux (fichier du projet, magasin, corbeille :
+   * D-428) ; capture et rejeu entre postes retirés (D-428), `uncapturedMethods` sans effet. `packs_versions` est immuable.
    */
   replication: {
     replicatedTables: ['packs_versions'],

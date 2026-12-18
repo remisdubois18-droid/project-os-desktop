@@ -6,7 +6,8 @@
  *
  * Rendu statique (`react-dom/server`, sans DOM), même double de `useQuery` que `mandat-l3-3-temps-panne.test.ts` : un premier rendu
  * recueille les lectures, l'essai attend leur issue réelle, puis un second rendu les rend dans le même ordre. L'aide commune
- * `useReadsEachItem` est remplacée par sa réponse (oui, non, pas encore lue) : c'est elle que l'écran reçoit d'un compte limité.
+ * `useReadsEachItem` est remplacée par sa réponse (oui, non, pas encore lue) : en V1 (D-313), « non » est la réponse pour une copie
+ * reçue, qui ne porte qu'une partie des éléments. Seul `call` est simulé (`timesheets.summary` rend le résumé de l'essai).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -41,11 +42,9 @@ vi.mock('../../src/renderer/features/projects/reads-each-item', async (importOri
 vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({
   usePrefs: () => ({ canSave: true, cannotSaveReason: null, dashboard: () => null, save: async () => undefined, reset: async () => undefined }),
 }));
-vi.mock('../../src/renderer/components/permissions', async (importOriginal) => ({
+vi.mock('../../src/renderer/api/client', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  permissionFor: async () => 'no',
-  callIfAllowed: (m: string) => (m === 'timesheets.summary' ? Q.timesheets() : Promise.resolve(null)),
-  isAllowed: async () => false,
+  call: (m: string) => (m === 'timesheets.summary' ? Q.timesheets() : Promise.resolve(null)),
 }));
 vi.mock('../../src/renderer/features/registry', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/renderer/features/registry')>();

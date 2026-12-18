@@ -98,8 +98,8 @@ export const providersModule: BackendModule = {
     const dataClasses = () => dataClassStore(ctx.requireSession());
     const fills = () => fillService(ctx.requireSession(), ask(), call);
     const formulas = () => formulaService(ctx.requireSession(), ask(), call);
-    /** Compte qui règle et état de l'équipe : poste seul en V1 (D-312). */
-    const accessStatus = async () => ({ team: false, accountId: null });
+    /** État de l'équipe : poste seul en V1 (D-312, D-313). */
+    const accessStatus = async () => ({ team: false });
     /** État montré : les connexions ne sont lues que si le compte y a droit (sinon aucun accord n'est listé). */
     const dataClassesState = async () => {
       const { team } = await accessStatus();
@@ -117,12 +117,12 @@ export const providersModule: BackendModule = {
     return {
       'assistantSettings.dataClasses': () => dataClassesState(),
       'assistantSettings.setDataClasses': async (p) => {
-        dataClasses().set(p.classes, (await accessStatus()).accountId);
+        dataClasses().set(p.classes);
         return dataClassesState();
       },
       'assistantSettings.acceptDataClasses': async (p) => {
         if (p.consent !== true) throw new PosError('VALIDATION', 'L’accord explicite sur les données envoyées est obligatoire.');
-        dataClasses().accept(svc().get(p.configId), p.classes, (await accessStatus()).accountId);
+        dataClasses().accept(svc().get(p.configId), p.classes);
         return dataClassesState();
       },
       'assistantFill.formulaPreview': (p) => formulas().preview(p),

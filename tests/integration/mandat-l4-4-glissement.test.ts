@@ -1,7 +1,7 @@
 /**
  * Mandat D-288, tranche l4-4 (situation 10 ; S10-b en partie, S10-a) contre le vrai serveur — simuler un glissement entre projets, en lecture seule.
  *
- * Le vrai code de l'écran (`slip-load.ts` : lectures de l'écran `screenSlipReads`, droits lus sans trace par `callIfAllowed`, jours lus comme le
+ * Le vrai code de l'écran (`slip-load.ts` : lectures de l'écran `screenSlipReads` par `call`, jours lus comme le
  * Gantt par `loadTeamCalendar` et `loadDueDays`) est branché sur l'application par un pont d'essai (`window.projectOs`), comme
  * `changements-report-planning.test.ts`. Jour du serveur fixé au mercredi 9 décembre 2026 (horloge simulée, `Date` seulement).
  *

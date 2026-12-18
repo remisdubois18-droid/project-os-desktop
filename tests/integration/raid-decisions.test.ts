@@ -2,7 +2,7 @@
  * BAO-11, étape 3 — décisions et réunions par le vrai client de l'interface contre une application réelle (pont d'essai) :
  * lier une décision à une réunion du projet (`links.create`, genre `decided_in`), délier (`links.delete`), refus d'une
  * réunion d'un autre projet (règle existante des liens), Journal : l'événement de lien existant (« décision prise en
- * réunion »). Lecture des liens par `callIfAllowed` ; droits d'écrire lus sans trace (aucun refus inscrit).
+ * réunion »). Lecture des liens par `call` ; droit d'écrire toujours acquis en V1 (D-313).
  * Limite écrite : le serveur ne contrôle pas que la cible est une réunion (`links.ts`) ; seul l'écran le restreint.
  */
 import { join } from 'node:path';

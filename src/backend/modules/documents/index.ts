@@ -25,14 +25,13 @@ import { previewTooLarge } from './package';
 import { activeContentOf, prepareReceivedFileOpen } from './origin-mark';
 import { readZoneId } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
-import { mkdtempSync, rmSync, copyFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { printHtml } from '../../../core/documents/print-html';
 import { checkFileName } from './export-board';
 import { MINUTES_RENDER_SERVICE, type MinutesRenderService } from '../../../core/documents/minutes-sources';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { FileRef } from '../../../core/contracts/capture';
 import { viewVersion } from './view';
 import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { exportBoard } from './export-board';
@@ -143,31 +142,6 @@ async function syncWithOne(documents: DocumentService, params: ExternalSyncParam
     }
   }
   return documents.externalSyncResult(params, recorded, refused);
-}
-
-/**
- * Textes de recherche à recalculer au rejeu : une version dont le texte n'a pas voyagé (`text: null`, > 1 Mio) est relue
- * depuis le contenu reçu (magasin des contenus, copié sous son vrai nom pour que l'adaptateur de son format le lise).
- * Contenu absent ou illisible : texte vide (jamais un échec du rejeu).
- */
-function recomputeTexts(ctx: ModuleContext, service: DocumentService, p: { versions: { versionId: string; fileName: string; text?: string | null | undefined; contentIndex?: number | undefined }[]; fileRefs: FileRef[] }): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const v of p.versions) {
-    if (v.text !== null || v.contentIndex === undefined) continue;
-    const ref = p.fileRefs[v.contentIndex];
-    if (!ref || !ctx.files.has(ref)) continue;
-    const dir = mkdtempSync(join(tmpdir(), 'pos-texte-'));
-    try {
-      const copy = join(dir, v.fileName);
-      copyFileSync(ctx.files.pathOf(ref), copy);
-      out.set(v.versionId, service.textOfReceived(copy));
-    } catch {
-      /* texte vide : la ligne s'écrit quand même */
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  }
-  return out;
 }
 
 /**
@@ -321,13 +295,6 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const documents = d();
       return documents.previewMinutes(p.versionId, await ctx.app.call('meetings.get', { meetingId: p.meetingId }), p.minutesVersion);
     },
-    // Méthodes internes de rejeu (DOC-1a) : écrivent les lignes d'un document créé ou versionné sur un autre poste. Jamais
-    // appelées à la main (garde `REPLAY_ONLY_METHODS` du répartiteur) ; les octets sont déjà au magasin (réception avant rejeu).
-    'documents.recordCreation': (p) => d().recordCreation(p, recomputeTexts(ctx, d(), p)),
-    'documents.recordVersion': (p) => d().recordVersion(p, recomputeTexts(ctx, d(), p)),
-    // DOC-2 : un modèle (et ses versions) créé sur un autre poste ; le fichier arrive par le magasin des contenus d'espace.
-    'documents.recordTemplate': (p) => d().recordTemplate(p),
-    'documents.recordTemplateVersion': (p) => d().recordTemplateVersion(p),
     'documents.list': (p) => d().list(p.projectId, p.includeArchived),
     'documents.get': (p) => d().get(p.documentId),
     'documents.generate': (p) => d().generate(p),
@@ -524,8 +491,8 @@ export const documentsModule: BackendModule = {
   /**
    * Déclarations de tables et de fichiers gérés des documents (DOC-1a, DOC-2), lues par le fichier de projet et la
    * corbeille. Capture et rejeu sont retirés (D-313, D-428) : `generate`, `importFile`, `importVersion`, `syncExternal`,
-   * `setArchived` et les gestes de modèles écrivent directement ; les méthodes `documents.record*` restent des opérations
-   * internes que le distributeur refuse à l'appel direct (`REPLAY_ONLY_METHODS`). Les versions sont des fichiers gérés ;
+   * `setArchived` et les gestes de modèles écrivent directement ; les anciennes méthodes internes `documents.record*` sont
+   * retirées (D-460). Les versions sont des fichiers gérés ;
    * `locate` dit où est le fichier sur ce poste (« Dossier des documents » réglé, P4B).
    */
   replication: {

@@ -289,4 +289,36 @@ export const providersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'providers.0010_drop_author_account',
+    description:
+      'Restes du mode équipe (D-460, suite de D-428) : la V1 est individuelle ; le compte de l’auteur des traces d’envoi, des réglages et des accords de données, jamais lu, est retiré',
+    up(db) {
+      // Colonnes écrites sans jamais être lues depuis D-313 : `by_name` / `set_by` gardent le nom de l'auteur. Aucun index, déclencheur
+      // ni contrainte ne les cite. `provider_answers.account_id` est retiré à part (`0011`).
+      db.exec(`
+        ALTER TABLE provider_runs DROP COLUMN account_id;
+        ALTER TABLE provider_fills DROP COLUMN account_id;
+        ALTER TABLE provider_formula_runs DROP COLUMN account_id;
+        ALTER TABLE provider_data_consents DROP COLUMN account_id;
+        ALTER TABLE provider_data_settings DROP COLUMN set_by_account_id;
+      `);
+    },
+  },
+  {
+    id: 'providers.0011_drop_answer_account',
+    description:
+      'Réponses gardées de l’assistant (D-460, choix du propriétaire du 18/12/2026) : les réponses de l’ancien mode équipe, cachées depuis D-313, sont effacées ; la colonne du compte est retirée',
+    up(db) {
+      // Depuis D-313, la liste ne montre que les réponses sans compte (`account_id` nul) : les autres, écrites en équipe, ne
+      // sont visibles de personne. Le propriétaire a choisi de les effacer (pas de les montrer). `secure_delete` est actif
+      // (db/sqlite.ts) : le contenu effacé ne reste pas dans les pages libérées.
+      db.exec(`
+        DELETE FROM provider_answers WHERE account_id IS NOT NULL;
+        DROP INDEX provider_answers_account;
+        ALTER TABLE provider_answers DROP COLUMN account_id;
+        CREATE INDEX provider_answers_at ON provider_answers (at);
+      `);
+    },
+  },
 ];

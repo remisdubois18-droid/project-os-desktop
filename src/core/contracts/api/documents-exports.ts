@@ -8,7 +8,7 @@
  *   texte à imprimer ; le serveur relit tout sous les droits du compte (`ctx.app.call`) ;
  * - **aucun refus inscrit au Journal pour voir** (piège D-257) : une lecture facultative (jalon d'étape, budget, risques,
  *   propositions, dernières modifications, documents, météo, marchés et achats, graphique du budget) n'est faite que si elle est demandée dans `sections` et que son encart est
- *   affiché ; l'écran ne la demande que si le compte a le droit (`permissionFor`) ;
+ *   affiché ;
  * - PDF : document imprimable commun (`printHtml`), port d'impression du processus principal, contrôle `%PDF-` avant
  *   écriture ; classeur : brique commune `core/documents/print-workbook.ts` (une feuille, toute valeur en texte) ;
  * - destination : aide R-41 (jamais dans l'espace ; remplacement seulement avec `overwrite`, venu de

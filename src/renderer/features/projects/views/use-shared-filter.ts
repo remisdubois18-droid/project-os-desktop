@@ -181,8 +181,8 @@ export function useFilterKeys(active: boolean, what: FilterNoun): { frameProps: 
 
 /**
  * Ce que le filtre lit pour une vue autre que le Kanban, et seulement quand cela sert : les étiquettes ne se lisent pas en copie
- * partielle ; la marque « Terminé » ne se lit que si un type de la vue peut la porter (et jamais en copie). Le droit de lire est
- * demandé sans trace avant tout appel (`permissionFor`, dans `useLabelsState` et `useDoneState`).
+ * partielle ; la marque « Terminé » ne se lit que si un type de la vue peut la porter (et jamais en copie). Lectures par `call`
+ * (`useLabelsState` et `useDoneState`).
  */
 export function viewFilterReads(a: { def: MethodDefinition; typeKeys: readonly string[]; copy: boolean }): { labels: boolean; done: boolean } {
   return { labels: !a.copy, done: !a.copy && a.typeKeys.some((k) => cardHasDoneBox(a.def, k)) };

@@ -13,7 +13,7 @@ import studioPageSource from '../../src/renderer/features/studio/StudioPage.tsx?
 import { atelier, ID_ATELIER } from '../fixtures/studio-diff/atelier';
 
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({
+  ({
     call: vi.fn(() => new Promise(() => undefined)),
     onAppEvent: () => () => undefined,
     toApiError: (e: unknown) => e,

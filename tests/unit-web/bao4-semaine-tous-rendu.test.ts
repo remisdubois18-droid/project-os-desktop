@@ -30,7 +30,7 @@ vi.mock('../../src/renderer/api/client', async (orig) => {
     witness.calls.push(String(typeof args[0] === 'string' ? args[0] : args[1]));
     return {};
   };
-  return { ...(await orig<object>()), call: note, callFor: note };
+  return { ...(await orig<object>()), call: note };
 });
 
 const { WeekAllProjectsPanel } = await import('../../src/renderer/features/timesheets/WeekAllProjects');
