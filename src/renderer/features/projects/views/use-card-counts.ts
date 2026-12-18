@@ -1,8 +1,8 @@
 /**
  * Compteurs de la carte du tableau (D2B) : une lecture par projet et par sorte (commentaires, pièces jointes) pour tout le
  * tableau, relue aux notifications de changement des commentaires et des pièces jointes (modèle : `module-columns.tsx`). T7a : une troisième
- * lecture, `checklist.counts` (progression des cases « Cases 2/5 »), sur le même modèle. Le droit de lire les compteurs vise le projet entier : un
- * compte à lecture limitée n'en reçoit aucun (`callIfAllowed` s'abstient, aucun refus inscrit) et la carte n'affiche rien.
+ * lecture, `checklist.counts` (progression des cases « Cases 2/5 »), sur le même modèle. Lectures par `call` ; une lecture vide ou
+ * en échec : la carte n'affiche rien.
  * Copie partielle : aucun appel.
  */
 import type { CardFileCounts } from '../../../../core/contracts/api/cardfiles';

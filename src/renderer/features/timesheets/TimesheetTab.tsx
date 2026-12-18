@@ -2,11 +2,9 @@
  * Onglet « Temps » d'un projet (BAO-4, UC-18) : grille de la semaine d'une personne (lignes : éléments ; colonnes : jours) et tableau
  * « prévu, réalisé, reste à faire, écart » par élément.
  *
- * Droits : le **serveur** décide tout, par projet et par élément. L'écran n'appelle jamais « pour voir » : les lectures sont toujours
- * permises au catalogue (le service filtre) ; la saisie de ses temps n'est offerte qu'au compte qui en tient le droit dans ce projet, lu
- * dans l'aperçu de ses droits (`permissionFor` ; D-260 : un Observateur lit, il ne saisit pas ; D-261 : un Valideur saisit les siens) ; la réestimation, que si le
- * serveur le dit par ligne (`canReestimate`) ; la saisie pour une autre personne, que s'il le dit (`canManage`). Chaque appel part sous le compte lu au chargement (`callFor`) : un changement de compte entre la lecture
- * et l'enregistrement est refusé par le noyau, jamais écrit sous un autre compte.
+ * Droits : le **serveur** décide, par projet et par élément. La saisie de ses temps est offerte sur un projet modifiable (droit
+ * « yes » en V1 sans comptes ni droits, D-313) ; la réestimation, que si le serveur le dit par ligne (`canReestimate`) ; la saisie pour
+ * une autre personne, que s'il le dit (`canManage`). Chaque appel part par `call`.
  * Aucune surveillance : aucun classement, aucune alerte de feuille non remplie, aucun total comparé entre personnes.
  */
 import { useCallback, useId, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';

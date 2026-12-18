@@ -3,12 +3,12 @@
  * citée (facultative), les montants du retour sur investissement **tapés par la personne** (investissement de départ, gains
  * et coûts de chaque année, devise, taux facultatif), puis le résultat calculé sur le poste (`computeRoi`, noyau) avec ses
  * définitions et l'exemple. **Aucune reprise du budget** (D-274) : aucun appel `finance.*`, aucun bouton « reprendre du
- * budget ». Les matrices citables sont lues par `callIfAllowed` seulement (`loadCitableMatrices`). Le dossier n'est pas
+ * budget ». Les matrices citables sont lues par `call` (`loadCitableMatrices`). Le dossier n'est pas
  * l'ancienne « Expression_Besoin » : aucun besoin détaillé.
  *
  * Mandat D-288, tranche x-d (EXT-D4) : section facultative « Rapprochement » **sur demande**, selon une seule règle
  * (`reconciliationAccess`, noyau) : offerte seulement sur un poste en mode individuel avec le droit « Lire le budget » (aperçu des droits,
- * sans trace). Le bouton « Rapprocher du budget » lit le budget une fois (`callIfAllowed`), montre côte à côte les hypothèses tapées, le
+ * sans trace). Le bouton « Rapprocher du budget » lit le budget une fois (`call`), montre côte à côte les hypothèses tapées, le
  * budget approuvé et le réalisé, puis « Figer ce rapprochement » en pose une copie datée et signée dans le dossier (enregistrée par
  * « Enregistrer », comme le reste). Les montants tapés ne sont jamais remplacés. Ailleurs (en équipe, ou sans le droit), un rapprochement
  * figé se dit par sa date et son auteur, jamais par ses montants ; le retrait reste offert à qui lit le budget.

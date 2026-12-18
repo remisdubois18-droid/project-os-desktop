@@ -4,7 +4,7 @@
  *
  * Le clic (ou Entrée) appelle `shell.openExternal` : le PROCESSUS PRINCIPAL rejuge l'adresse et pose la confirmation, qui montre
  * l'hôte réel et l'adresse complète. L'écran n'ajoute aucune fenêtre et ne fait aucun appel « pour voir » : seulement au geste de la
- * personne, et par `callIfAllowed` (en équipe, un appel refusé serait inscrit au Journal).
+ * personne, par `call`.
  */
 import { call } from '../../api/client';
 import { useState } from 'react';

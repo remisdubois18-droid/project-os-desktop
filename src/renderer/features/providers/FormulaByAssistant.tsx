@@ -9,7 +9,7 @@
  *
  * Chantier IA-REF (suite de D12 d'IA-ANON) : sous l'aide, le tableau « Envois » montre les demandes de formule faites
  * depuis ce poste, sans contenu, aux mêmes colonnes que celui de l'onglet Assistants ; il est relu après chaque envoi.
- * Lecture par `callIfAllowed` : un compte sans le droit ne fait aucun appel (aucun refus inscrit au Journal).
+ * Lecture par `call`.
  */
 import { useId, useRef, useState } from 'react';
 import type { FormulaPreview, FormulaRun } from '../../../core/contracts/api/assistantFill';
@@ -93,9 +93,8 @@ export function FormulaProposalView({ proposal, onApply }: { proposal: Proposal;
 export type FormulaRunsRead = readonly FormulaRun[] | null | 'unreadable';
 
 /**
- * Envois des demandes de formule, lus seulement si le compte en a le droit (`callIfAllowed`, lecture du droit sans
- * trace) : `null` sans le droit — rien n'est alors montré, aucun appel n'est fait et aucun refus n'est inscrit ;
- * `'unreadable'` si la lecture échoue (celle du droit ou celle des envois) — l'écran le dit en une phrase.
+ * Envois des demandes de formule, lus par `call` : `null` (réponse vide) — rien n'est alors montré ; `'unreadable'` si la
+ * lecture échoue — l'écran le dit en une phrase.
  */
 export async function readFormulaRuns(): Promise<FormulaRun[] | null | 'unreadable'> {
   try {

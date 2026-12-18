@@ -2,7 +2,7 @@
  * Entrées « Clôturer le projet… » et « Rouvrir le projet… » du menu du tableau (TL2, P2) : une seconde porte sur les fenêtres de la
  * fiche du projet, jamais une seconde règle. Les fenêtres, les genres de décision, les phrases d'indisponibilité et l'affichage
  * d'erreur sont ceux de `ClosurePanel.tsx` (rendus par `ClosureEntryDialogs`, dans `KanbanBoardMenu.tsx`). Les contrôles de clôture
- * sont lus **à l'ouverture de l'entrée seulement**, par `callIfAllowed` (aucun refus inscrit au Journal). Rien ici ne change l'étape,
+ * sont lus **à l'ouverture de l'entrée seulement**, par `call`. Rien ici ne change l'étape,
  * l'avancement ou le tableau de bord (D-66, D-69) : la clôture est la décision de projet que la fiche offrait déjà.
  */
 import { useState } from 'react';

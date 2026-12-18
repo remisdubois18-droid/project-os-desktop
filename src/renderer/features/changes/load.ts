@@ -1,6 +1,5 @@
 /**
- * Lectures de l'onglet « Changements » (BAO-15). Chaque lecture facultative passe par le droit lu sans trace
- * (`decisionFor`, `callIfAllowed`) : sans le droit, rien n'est appelé et aucun refus n'est inscrit au Journal.
+ * Lectures de l'onglet « Changements » (BAO-15), par `call` (poste seul, sans droits en V1 : D-313).
  * Aucune méthode d'API nouvelle : `links.list` existe.
  */
 import type { BaselineComparison, Link } from '../../../core/contracts/entities';

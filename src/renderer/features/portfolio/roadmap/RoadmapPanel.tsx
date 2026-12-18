@@ -3,7 +3,7 @@
  * fins prévues des étapes (▲), jalons datés (◆), repère « aujourd'hui », nombre de dépendances en conflit. Lecture seule.
  * Marques distinguées par leur forme et leur texte, jamais par la seule couleur ; barres en HTML et CSS (jetons de
  * `styles.css`), sans ECharts. Chaque ligne a sa phrase pour le lecteur d'écran ; le nom du projet est un bouton
- * (clic ou Entrée) qui ouvre le projet. Lecture par `callIfAllowed` : sans le droit, aucun appel, aucun refus inscrit.
+ * (clic ou Entrée) qui ouvre le projet. Lecture par `call`.
  */
 import { useId } from 'react';
 import type { PortfolioRoadmap, PortfolioRoadmapRow } from '../../../../core/contracts/api/portfolio';

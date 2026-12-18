@@ -9,7 +9,7 @@
  * - dates : `items.update` avec `rev`, puis « Annuler » (`gantt-write.ts`) ; un geste qui bouge un élément (ou un lien ajouté ou changé ici) repousse
  *   juste assez ses successeurs non terminés et non annulés (`successor-shift.ts` du noyau, `gantt-shift.ts`), jamais avancés (D-258), en un seul
  *   « Annuler » ;
- * - droits : lus sans trace (`decisionFor`, `callIfAllowed`), `projectWritable`, `isCopy` ; sinon lecture seule, dite par une phrase.
+ * - gestes : selon `projectWritable` et `isCopy` (aucun droit lu en V1, D-313) ; sinon lecture seule, dite par une phrase.
  * Accessibilité : une liste lisible au lecteur d'écran donne chaque ligne (début, fin, durée, marges, critique, prédécesseurs) ; Alt + flèches y déplacent
  * et allongent d'un jour de travail ; chaque changement est annoncé dans une zone `aria-live` ; « Annuler » est un bouton atteignable au clavier.
  * Arbre (FINITIONS-D280 F2) : sous-éléments en retrait, barre d'un parent calculée (`gantt-model.ts`), jamais déplacée (souris et clavier refusés, dit
