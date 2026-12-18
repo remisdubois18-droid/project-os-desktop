@@ -21,7 +21,6 @@ import type { DocumentsFolderChange, DocumentsFolderRefusal, DocumentsFolderStat
 import type { Db } from '../../db/sqlite';
 import { DOCUMENTS_FILES_PREFIX, attachDocumentsFolder, documentsFolderOf, requiredFiles } from '../../workspace/integrity';
 import { MOUNT_ADVICE, mountLabelOf, mountPermitted } from '../../workspace/mount-port';
-import { isNetworkDirectory } from '../../workspace/network';
 import { TEMP_SUFFIX, copyFileAtomic, removeQuietly } from '../../util/files';
 import { sha256Fd } from '../../util/hash';
 import { isPlacePart, placeReads, walkPlaceSync, type PlaceLevel, type PlaceReads } from '../../util/place';
@@ -859,7 +858,7 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
     if (!isAbsolute(input.folder!)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier des documents (par exemple Z:\\Documents ProjectOS).');
     // D-461 : jamais un dossier du système ni un dossier qui contient le dossier personnel ; racine d'un partage ou d'un lecteur
     // réseau dédié acceptée, jamais celle d'un disque du poste (même règle que `checkNewStationFolder`).
-    refuseBroadFolder(target, 'le dossier des documents', 'Le réglage n’a pas été modifié.', { allowRoot: isNetworkDirectory(target) });
+    refuseBroadFolder(target, 'le dossier des documents', 'Le réglage n’a pas été modifié.', { allowNetworkRoot: true });
     if (isWithinDirectory(workspaceDir, target) || isWithinDirectory(target, workspaceDir)) {
       throw new PosError('VALIDATION', 'Le dossier des documents doit être situé en dehors du dossier de l’espace (et ne pas le contenir). Choisissez un autre dossier.', { path: target });
     }
