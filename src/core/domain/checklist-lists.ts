@@ -17,13 +17,12 @@ export type ListTitleCheck = { ok: true; title: string } | { ok: false; message:
 
 /**
  * Titre normalisé (blancs de bord retirés) ou refus en français : vide, caractère invisible ou trompeur (`rejectsText`, CH-12), trop
- * long (jamais coupé). Le titre déjà gardé (`kept`, comparé après `trim()`) n'est pas jugé de nouveau ; au rejeu (`replayed`), seuls
- * contrôles et marques de direction sont refusés (B2, B3 de D-274).
+ * long (jamais coupé). Le titre déjà gardé (`kept`, comparé après `trim()`) n'est pas jugé de nouveau.
  */
-export function normalizeListTitle(raw: string, { replayed = false, kept = null }: { replayed?: boolean; kept?: string | null } = {}): ListTitleCheck {
+export function normalizeListTitle(raw: string, { kept = null }: { kept?: string | null } = {}): ListTitleCheck {
   const title = raw.trim();
   if (isBlankText(title)) return { ok: false, message: 'Le titre de la liste est obligatoire.' };
-  if (rejectsText(title, { replayed, kept })) return { ok: false, message: 'Le titre de la liste contient un caractère qui ne peut pas s’écrire.' };
+  if (rejectsText(title, { kept })) return { ok: false, message: 'Le titre de la liste contient un caractère qui ne peut pas s’écrire.' };
   if (title.length > CHECKLIST_LIST_TITLE_MAX) return { ok: false, message: `Le titre d’une liste fait ${CHECKLIST_LIST_TITLE_MAX} signes au plus.` };
   return { ok: true, title };
 }

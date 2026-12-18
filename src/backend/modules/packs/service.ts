@@ -97,12 +97,11 @@ export class PacksService {
   }
 
   /**
-   * Enregistre une version (jamais de remplacement) : le geste local (création, import) se journalise sous `packs.record`
-   * (pack complet, sans chemin ni lecture à refaire) puis écrit par `applyRecord`, le même chemin que le rejeu des autres
-   * postes. Un seul instant pour la ligne et l'opération : les autres postes la reprennent à l'identique (concordance).
+   * Enregistre une version (jamais de remplacement) : le geste local (création, import) écrit par `applyRecord`, en un
+   * seul instant pour la ligne et l'opération.
    */
   private commit(pack: ElementPack, origin: PackOrigin, summaryText: string, source: PackSource | null): PackDetail {
-    // Paramètres validés une fois ici : c'est leur forme qui est journalisée, écrite à l'origine et rejouée ailleurs.
+    // Paramètres validés une fois ici : c'est leur forme qui est écrite.
     const params = packsParams['packs.record'].parse({
       key: pack.key,
       version: pack.version,
@@ -117,17 +116,13 @@ export class PacksService {
       source,
       summary: summaryText,
     });
-    // Appel imbriqué (installation d'une extension, `extensions.install`, chemin local) : l'opération de premier niveau
-    // reste locale, comme avant ; seul un geste direct de la bibliothèque se journalise sous `packs.record`.
-    if (this.s.callInfo().depth === 0) this.s.journalUnder('packs.record', params);
     const at = this.s.now();
     this.s.atInstant(at, () => this.applyRecord(params));
     return this.get(pack.key, pack.version);
   }
 
   /**
-   * Rejeu d'un pack reçu d'un autre poste (`packs.record`, jamais appelée directement : garde du dispatcher). Écrit au nom
-   * du compte auteur de l'opération, à son heure.
+   * `packs.record` : opération interne, jamais appelée directement (le distributeur la refuse, `REPLAY_ONLY_METHODS`).
    */
   record(p: PackRecordParams): { key: string; version: string } {
     this.applyRecord(p);
@@ -135,9 +130,8 @@ export class PacksService {
   }
 
   /**
-   * Chemin unique d'écriture d'une version de pack (geste local et rejeu). Une version présente à l'identique ne change
-   * rien (rejeu répété) ; présente avec un autre contenu : refus, la version n'est jamais remplacée. Heure et auteur sont
-   * ceux de l'opération (`now()` et `actor` suivent le rejeu).
+   * Chemin unique d'écriture d'une version de pack. Une version présente à l'identique ne change rien ; présente avec un
+   * autre contenu : refus, la version n'est jamais remplacée. Heure et auteur sont ceux de l'opération.
    */
   private applyRecord(p: PackRecordParams): void {
     this.s.tx(() => {

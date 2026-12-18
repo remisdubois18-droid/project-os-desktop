@@ -1,15 +1,14 @@
 /**
  * Service des boutons du Kanban (T11a, UC-16, UC-37, UC-42). Toute écriture : transaction, une ligne au Journal par geste (genre
- * `automation`), identifiants de bouton créés par `session.newEntityId()` (imposés au rejeu), identifiant d'exécution **dérivé de sa clé**
- * (`runIdFor`) : deux postes qui réclament la même clé convergent sur une seule ligne.
+ * `automation`), identifiants de bouton créés par `session.newEntityId()`, identifiant d'exécution **dérivé de sa clé** (`runIdFor`) :
+ * une même clé ne s'exécute qu'une fois.
  *
- * **Aucune méthode ne déclenche de geste** : un bouton pressé chez le poste A produit chez lui des écritures ordinaires (déplacer, cocher…)
- * par les méthodes existantes ; le poste B reçoit ces écritures et la ligne d'exécution, et n'exécute rien.
+ * **Aucune méthode ne déclenche de geste** : un bouton pressé produit des écritures ordinaires (déplacer, cocher…) par les méthodes
+ * existantes, puis la ligne d'exécution.
  *
- * Règles de rejeu. **Toujours** (origine, point, rejeu d'une opération reçue) : le projet existe et n'est pas une copie partielle ; les
- * identifiants désignés (bouton, exécution, carte, colonne, modèle) sont ceux **du projet annoncé** (une opération forgée, acceptée au
- * point, ne doit jamais toucher un autre projet) ; la forme des gestes et du bilan ; la machine d'états d'une exécution. **À l'origine
- * seulement** : projet modifiable (clos, archivé, prêté sans accord → refus), plafonds, bouton pausé ou mis de côté, date du poste.
+ * Contrôles : le projet existe, n'est pas une copie partielle et est modifiable (clos, archivé, prêté sans accord → refus) ; les
+ * identifiants désignés (bouton, exécution, carte, colonne, modèle) sont ceux **du projet annoncé** ; la forme des gestes et du bilan ;
+ * la machine d'états d'une exécution ; plafonds, bouton pausé ou mis de côté, date du poste.
  * Résumés du Journal : aucune référence quand l'entité est une exécution ou un bouton, aucun titre, aucun nom de bouton, aucun nombre
  * (le nom et les nombres vont dans des clés lisibles de `data`).
  */
@@ -133,19 +132,6 @@ const MODE_CLOCK_MESSAGE = 'La date du poste est invalide ou trop éloignée de 
 export class AutomationService {
   constructor(private readonly s: WorkspaceSession) {}
 
-  private get replayed(): boolean {
-    return this.s.callInfo().replayed;
-  }
-
-  /**
-   * Le point décide, le rejeu reçu applique (règle de `labels/service.ts`, `boards/templates.ts`) : à l'origine et au point on juge ; une opération déjà acceptée
-   * par le point et rejouée sur un autre poste (`'received'`) est appliquée telle quelle.
-   */
-  private get decides(): boolean {
-    const info = this.s.callInfo();
-    return !(info.replayed && info.replaySource === 'received');
-  }
-
   /** Répétition de cartes lue pour le contrôle de sa façon de compter. */
   private storedCardRepeat(row: CardRepeatRow | undefined): StoredRepeat {
     if (!row) return null;
@@ -159,11 +145,11 @@ export class AutomationService {
     return this.s.db.get<{ last: string | null }>(`SELECT MAX(occurrence_on) AS last FROM automation_runs WHERE source_kind = 'repeat' AND source_id = ?`, repeatId)?.last ?? null;
   }
 
-  /** Projet de l'appel ; copie partielle refusée toujours ; modifiable seulement à l'origine (clos, archivé, prêté sans accord). */
+  /** Projet de l'appel ; copie partielle refusée toujours ; à l'écriture, modifiable (clos, archivé, prêté sans accord : refus). */
   private project(projectId: string, write: boolean): Project {
     const project = this.s.projects.get(projectId);
     if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : ses boutons ne se règlent pas.');
-    if (write && !this.replayed) this.s.projects.assertWritable(project);
+    if (write) this.s.projects.assertWritable(project);
     return project;
   }
 
@@ -287,7 +273,7 @@ export class AutomationService {
       const registry = this.s.service<PeopleRegistry>(PEOPLE_REGISTRY_SERVICE, () => NO_PEOPLE_REGISTRY);
       const steps = spec.value.steps.map((st) => {
         if (st.kind !== 'assignee' || st.who !== 'person' || st.name === undefined) return st;
-        const settled = settlePersonName(registry, st.name, 'Responsable donné par le bouton', { lenient: this.replayed });
+        const settled = settlePersonName(registry, st.name, 'Responsable donné par le bouton');
         if (!settled.ok) throw new PosError('VALIDATION', settled.message, [{ path: 'spec', message: settled.message }]);
         return { ...st, name: settled.name };
       });
@@ -301,10 +287,8 @@ export class AutomationService {
         this.record(project.id, project.id, 'automation.button_saved', SUMMARY.saved(p.scope), { Bouton: name.value });
         return this.state(project.id);
       }
-      if (!this.replayed) {
-        const active = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM automation_buttons WHERE project_id = ? AND view_key = ? AND archived_at IS NULL', project.id, p.viewKey)?.n ?? 0);
-        if (active >= BUTTONS_PER_BOARD_MAX) throw new PosError('VALIDATION', `Un tableau porte ${BUTTONS_PER_BOARD_MAX} boutons au plus : mettez-en un de côté avant d’en ajouter un autre.`);
-      }
+      const active = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM automation_buttons WHERE project_id = ? AND view_key = ? AND archived_at IS NULL', project.id, p.viewKey)?.n ?? 0);
+      if (active >= BUTTONS_PER_BOARD_MAX) throw new PosError('VALIDATION', `Un tableau porte ${BUTTONS_PER_BOARD_MAX} boutons au plus : mettez-en un de côté avant d’en ajouter un autre.`);
       const id = this.s.newEntityId();
       this.s.db.run(
         `INSERT INTO automation_buttons (id, project_id, view_key, scope, title, steps, paused, archived_at, archived_by, created_at, created_by, updated_at, updated_by)
@@ -358,19 +342,17 @@ export class AutomationService {
       if (p.sourceKind === 'repeat') return this.beginRepeatRun(project, p);
       if (!UUID.test(p.occurrenceOn)) throw new PosError('VALIDATION', 'Identifiant invalide (forme d’un identifiant créé par l’application attendue) : rien n’a été appliqué.');
       const button = this.button(project.id, p.sourceId);
-      // Un bouton de carte est pressé sur une carte du projet ; un bouton de tableau, sur aucune carte précise (toujours, même au rejeu).
+      // Un bouton de carte est pressé sur une carte du projet ; un bouton de tableau, sur aucune carte précise (toujours).
       if ((button.scope === 'card') !== (p.cardId !== undefined)) throw new PosError('VALIDATION', 'Ce bouton ne se presse pas ainsi : un bouton de carte se presse sur une carte, un bouton de tableau sur le tableau.');
       const card = p.cardId === undefined ? null : this.card(project.id, p.cardId);
       const id = runIdFor('button', button.id, p.occurrenceOn);
       const existing = this.s.db.get<RunRow>('SELECT * FROM automation_runs WHERE id = ?', id);
-      if (!this.replayed) {
-        if (card?.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : restaurez-la avant d’utiliser un bouton.');
-        if (button.archived_at !== null) throw new PosError('IMMUTABLE', 'Ce bouton est mis de côté : remettez-le en service avant de l’utiliser.');
-        if (button.paused === 1) throw new PosError('IMMUTABLE', 'Ce bouton est en pause : reprenez-le avant de l’utiliser.');
-        if (!isIsoDate(p.today)) throw new PosError('VALIDATION', 'La date du poste est invalide.');
-        if (existing) throw new PosError('CONFLICT', 'Cette exécution a déjà été faite.');
-      }
-      this.claim(project.id, id, existing, { kind: 'button', sourceId: button.id, card: card?.id ?? '', occurrenceOn: p.occurrenceOn, station: p.station });
+      if (card?.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : restaurez-la avant d’utiliser un bouton.');
+      if (button.archived_at !== null) throw new PosError('IMMUTABLE', 'Ce bouton est mis de côté : remettez-le en service avant de l’utiliser.');
+      if (button.paused === 1) throw new PosError('IMMUTABLE', 'Ce bouton est en pause : reprenez-le avant de l’utiliser.');
+      if (!isIsoDate(p.today)) throw new PosError('VALIDATION', 'La date du poste est invalide.');
+      if (existing) throw new PosError('CONFLICT', 'Cette exécution a déjà été faite.');
+      this.claim(project.id, id, { kind: 'button', sourceId: button.id, card: card?.id ?? '', occurrenceOn: p.occurrenceOn, station: p.station });
       const summary = card ? `Bouton utilisé sur ${card.ref}` : 'Bouton du tableau utilisé';
       this.record(project.id, card?.id ?? project.id, 'automation.run_started', summary, { Bouton: button.title, ...(card ? { ref: card.ref } : {}) });
       return this.toRun(this.run(project.id, id), new Map([[button.id, button.title]]), true);
@@ -404,21 +386,17 @@ export class AutomationService {
       const type = findType(def, item.typeKey);
       const view = def.views.find((v) => v.kind === 'kanban' && v.typeKeys.includes(item.typeKey));
       if (!view) throw new PosError('VALIDATION', 'Cette carte n’est dans aucun tableau : son échéance ne se répète pas.');
-      if (!this.replayed) {
-        if (item.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : restaurez-la avant de régler sa répétition.');
-        if (!type || (type.workflow && !hasDoneState(def, type.key))) throw new PosError('VALIDATION', !type ? UNKNOWN_TYPE : NO_DONE_STATE);
-        const key = dueKeyOf(type);
-        if (!key || !isIsoDate(item.fields[key])) throw new PosError('VALIDATION', 'Donnez d’abord une échéance à la carte : la répétition part de cette date.');
-        // En jours de travail, l'échéance de la carte va de 2000-01-01 à 2999-12-31 (CAL-l).
-        if (rule.unit === 'workday' && (String(item.fields[key]) < '2000-01-01' || String(item.fields[key]) > '2999-12-31')) throw new PosError('VALIDATION', WORKDAY_BOUNDS_MESSAGE);
-      }
-      // Façon de compter (CAL-l, D-184 QL-3) : changement implicite refusé, explicite contrôlé sans calendrier ; à l'origine et au point.
+      if (item.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : restaurez-la avant de régler sa répétition.');
+      if (!type || (type.workflow && !hasDoneState(def, type.key))) throw new PosError('VALIDATION', !type ? UNKNOWN_TYPE : NO_DONE_STATE);
+      const key = dueKeyOf(type);
+      if (!key || !isIsoDate(item.fields[key])) throw new PosError('VALIDATION', 'Donnez d’abord une échéance à la carte : la répétition part de cette date.');
+      // En jours de travail, l'échéance de la carte va de 2000-01-01 à 2999-12-31 (CAL-l).
+      if (rule.unit === 'workday' && (String(item.fields[key]) < '2000-01-01' || String(item.fields[key]) > '2999-12-31')) throw new PosError('VALIDATION', WORKDAY_BOUNDS_MESSAGE);
+      // Façon de compter (CAL-l, D-184 QL-3) : changement implicite refusé, explicite contrôlé sans calendrier .
       const stored: StoredRepeat = !existing ? null : readRule(existing.unit, existing.every, existing.anchor_day) === null ? 'unreadable' : { unit: readRule(existing.unit, existing.every, existing.anchor_day)!.unit, state: existing.archived_at !== null ? 'aside' : existing.paused === 1 ? 'paused' : 'active' };
-      if (this.decides) {
-        const advanced = p.modeChange === true && (!existing || existing.archived_at !== null) && this.s.db.get('SELECT 1 AS x FROM automation_due_occurrences WHERE project_id = ? AND card = ? AND undone = 0', project.id, item.id) !== undefined;
-        const judged = judgeModeChange({ kind: 'due', stored, unit: rule.unit, modeChange: p.modeChange === true, advancedFromCard: advanced });
-        if (!judged.ok) throw new PosError('VALIDATION', judged.why, [{ path: 'rule', message: judged.why }]);
-      }
+      const advanced = p.modeChange === true && (!existing || existing.archived_at !== null) && this.s.db.get('SELECT 1 AS x FROM automation_due_occurrences WHERE project_id = ? AND card = ? AND undone = 0', project.id, item.id) !== undefined;
+      const judged = judgeModeChange({ kind: 'due', stored, unit: rule.unit, modeChange: p.modeChange === true, advancedFromCard: advanced });
+      if (!judged.ok) throw new PosError('VALIDATION', judged.why, [{ path: 'rule', message: judged.why }]);
       const modeChanged = p.modeChange === true && stored !== null && stored !== 'unreadable' && repeatModeOf(stored.unit) !== repeatModeOf(rule.unit);
       if (existing) {
         this.s.db.run(
@@ -445,42 +423,40 @@ export class AutomationService {
     if (!isIsoDate(p.occurrenceOn)) throw new PosError('VALIDATION', 'La date de la carte à créer est invalide : rien n’a été créé.');
     const id = runIdFor('repeat', repeat.id, p.occurrenceOn);
     const existing = this.s.db.get<RunRow>('SELECT * FROM automation_runs WHERE id = ?', id);
-    if (!this.replayed) {
-      if (!isIsoDate(p.today) || !isNearDay(p.today, this.s.now().slice(0, 10), TODAY_SKEW_DAYS)) throw new PosError('VALIDATION', 'La date du poste est invalide ou trop éloignée de l’horloge : vérifiez la date de l’ordinateur.');
-      if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : aucune carte n’est créée.');
-      if (repeat.archived_at !== null) throw new PosError('IMMUTABLE', 'Cette répétition est mise de côté : aucune carte n’est créée.');
-      if (repeat.paused === 1) throw new PosError('IMMUTABLE', 'Cette répétition est en pause : aucune carte n’est créée.');
-      const rule = readRepeat(repeat.unit, repeat.every, repeat.first_on, repeat.due_offset);
-      if (!rule) throw new PosError('VALIDATION', 'Cette répétition est illisible : mettez-la de côté et recréez-la.');
-      // Une date future ou hors de la cadence ne se réclame pas : sinon un compte limité réclamerait d'avance les dates à venir et bloquerait la répétition pour tous.
-      if (p.occurrenceOn > p.today) throw new PosError('VALIDATION', 'Cette date n’est pas encore venue : aucune carte n’est créée.');
-      if (rule.unit === 'workday') {
-        // CAL-l (D-184 QL-1) : le serveur résout lui-même le calendrier de la personne responsable de la carte créée (modèle, sinon valeur par défaut du champ), sinon de
-        // l'équipe, et les jours portés pour un projet emprunté ; jamais un calendrier envoyé par l'écran.
-        const done = this.s.db.all<{ occurrence_on: string }>(`SELECT occurrence_on FROM automation_runs WHERE source_kind = 'repeat' AND source_id = ?`, repeat.id).map((r) => r.occurrence_on);
-        const tpl = this.s.db.get<{ type_key: string; fields: string }>('SELECT type_key, fields FROM board_card_templates WHERE id = ? AND project_id = ?', repeat.template_id, project.id);
-        let who: string | null = null;
-        if (tpl) {
-          try {
-            const fields = JSON.parse(tpl.fields) as unknown;
-            who = templateAssigneeOf(this.s.projects.methodOf(project), tpl.type_key, typeof fields === 'object' && fields !== null ? (fields as Record<string, unknown>) : {});
-          } catch {
-            who = null;
-          }
-        }
-        let calendar;
+    if (!isIsoDate(p.today) || !isNearDay(p.today, this.s.now().slice(0, 10), TODAY_SKEW_DAYS)) throw new PosError('VALIDATION', 'La date du poste est invalide ou trop éloignée de l’horloge : vérifiez la date de l’ordinateur.');
+    if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : aucune carte n’est créée.');
+    if (repeat.archived_at !== null) throw new PosError('IMMUTABLE', 'Cette répétition est mise de côté : aucune carte n’est créée.');
+    if (repeat.paused === 1) throw new PosError('IMMUTABLE', 'Cette répétition est en pause : aucune carte n’est créée.');
+    const rule = readRepeat(repeat.unit, repeat.every, repeat.first_on, repeat.due_offset);
+    if (!rule) throw new PosError('VALIDATION', 'Cette répétition est illisible : mettez-la de côté et recréez-la.');
+    // Une date future ou hors de la cadence ne se réclame pas : sinon un compte limité réclamerait d'avance les dates à venir et bloquerait la répétition pour tous.
+    if (p.occurrenceOn > p.today) throw new PosError('VALIDATION', 'Cette date n’est pas encore venue : aucune carte n’est créée.');
+    if (rule.unit === 'workday') {
+      // CAL-l (D-184 QL-1) : le serveur résout lui-même le calendrier de la personne responsable de la carte créée (modèle, sinon valeur par défaut du champ), sinon de
+      // l'équipe, et les jours portés pour un projet emprunté ; jamais un calendrier envoyé par l'écran.
+      const done = this.s.db.all<{ occurrence_on: string }>(`SELECT occurrence_on FROM automation_runs WHERE source_kind = 'repeat' AND source_id = ?`, repeat.id).map((r) => r.occurrence_on);
+      const tpl = this.s.db.get<{ type_key: string; fields: string }>('SELECT type_key, fields FROM board_card_templates WHERE id = ? AND project_id = ?', repeat.template_id, project.id);
+      let who: string | null = null;
+      if (tpl) {
         try {
-          calendar = readCalendarOf(this.s.db, who, { asOf: p.today, projectId: project.id }).calendar;
-        } catch (e) {
-          if (e instanceof PosError) throw e; // copie illisible : `carried_unreadable`, rien n'est écrit, jamais les jours de l'emprunteur
-          throw new PosError('VALIDATION', 'Les jours de travail n’ont pas pu être lus : aucune carte n’est créée.');
+          const fields = JSON.parse(tpl.fields) as unknown;
+          who = templateAssigneeOf(this.s.projects.methodOf(project), tpl.type_key, typeof fields === 'object' && fields !== null ? (fields as Record<string, unknown>) : {});
+        } catch {
+          who = null;
         }
-        if (!isWorkdayOccurrence(rule, calendar, p.occurrenceOn, done)) throw new PosError('VALIDATION', 'Cette date n’est pas une date de la répétition : aucune carte n’est créée.');
-      } else if (!isOccurrenceOf(rule, p.occurrenceOn)) throw new PosError('VALIDATION', 'Cette date n’est pas une date de la répétition : aucune carte n’est créée.');
-      if (!this.s.db.get('SELECT id FROM board_card_templates WHERE id = ? AND project_id = ? AND archived_at IS NULL', repeat.template_id, project.id)) throw new PosError('IMMUTABLE', 'Le modèle de carte de cette répétition n’existe plus ou est mis de côté : aucune carte n’est créée.');
-      if (existing) throw new PosError('CONFLICT', 'Cette répétition a déjà été faite pour cette date.');
-    }
-    this.claim(project.id, id, existing, { kind: 'repeat', sourceId: repeat.id, card: '', occurrenceOn: p.occurrenceOn, station: p.station });
+      }
+      let calendar;
+      try {
+        calendar = readCalendarOf(this.s.db, who, { asOf: p.today, projectId: project.id }).calendar;
+      } catch (e) {
+        if (e instanceof PosError) throw e; // copie illisible : `carried_unreadable`, rien n'est écrit, jamais les jours de l'emprunteur
+        throw new PosError('VALIDATION', 'Les jours de travail n’ont pas pu être lus : aucune carte n’est créée.');
+      }
+      if (!isWorkdayOccurrence(rule, calendar, p.occurrenceOn, done)) throw new PosError('VALIDATION', 'Cette date n’est pas une date de la répétition : aucune carte n’est créée.');
+    } else if (!isOccurrenceOf(rule, p.occurrenceOn)) throw new PosError('VALIDATION', 'Cette date n’est pas une date de la répétition : aucune carte n’est créée.');
+    if (!this.s.db.get('SELECT id FROM board_card_templates WHERE id = ? AND project_id = ? AND archived_at IS NULL', repeat.template_id, project.id)) throw new PosError('IMMUTABLE', 'Le modèle de carte de cette répétition n’existe plus ou est mis de côté : aucune carte n’est créée.');
+    if (existing) throw new PosError('CONFLICT', 'Cette répétition a déjà été faite pour cette date.');
+    this.claim(project.id, id, { kind: 'repeat', sourceId: repeat.id, card: '', occurrenceOn: p.occurrenceOn, station: p.station });
     this.record(project.id, project.id, 'automation.repeat_started', 'Carte qui se répète : création commencée', {});
     return this.toRun(this.run(project.id, id), new Map(), true);
   }
@@ -496,21 +472,19 @@ export class AutomationService {
       const tpl = this.s.db.get<{ id: string; archived_at: string | null }>('SELECT id, archived_at FROM board_card_templates WHERE id = ? AND project_id = ?', p.templateId, project.id);
       if (!tpl) throw new PosError('NOT_FOUND', 'Le modèle de carte choisi n’existe pas dans ce projet.', { id: p.templateId });
       if (p.column !== '' && !this.s.db.get('SELECT id FROM board_columns WHERE id = ? AND project_id = ? AND view_key = ?', p.column, project.id, p.viewKey)) throw new PosError('NOT_FOUND', 'La colonne choisie n’existe pas dans ce tableau.', { id: p.column });
-      if (!this.replayed && tpl.archived_at !== null) throw new PosError('IMMUTABLE', 'Ce modèle de carte est mis de côté : choisissez-en un autre.');
+      if (tpl.archived_at !== null) throw new PosError('IMMUTABLE', 'Ce modèle de carte est mis de côté : choisissez-en un autre.');
       const now = this.s.now();
       const who = this.s.actor.name;
       if (p.id !== undefined) {
         const row = this.s.db.get<CardRepeatRow>('SELECT * FROM automation_card_repeats WHERE id = ? AND project_id = ?', p.id, project.id);
         if (!row) throw new PosError('NOT_FOUND', UNKNOWN_CARD_REPEAT, { id: p.id });
         if (row.view_key !== p.viewKey) throw new PosError('VALIDATION', 'Une répétition garde son tableau : créez-en une autre.');
-        // Façon de compter (CAL-l, D-184 QL-3) : un changement implicite est refusé, un changement explicite (marque) est contrôlé sans calendrier ; à l'origine et au point.
+        // Façon de compter (CAL-l, D-184 QL-3) : un changement implicite est refusé, un changement explicite (marque) est contrôlé sans calendrier .
         const stored = this.storedCardRepeat(row);
         const marked = p.modeChangeOn !== undefined;
-        if (this.decides) {
-          if (marked && !this.replayed && !isNearDay(p.modeChangeOn!, this.s.now().slice(0, 10), TODAY_SKEW_DAYS)) throw new PosError('VALIDATION', MODE_CLOCK_MESSAGE);
-          const judged = judgeModeChange({ kind: 'card', stored, unit: v.value.unit, firstOn: v.value.firstOn, modeChangeOn: p.modeChangeOn ?? null, lastOn: this.lastDoneOn(row.id) });
-          if (!judged.ok) throw new PosError('VALIDATION', judged.why, [{ path: 'repeat', message: judged.why }]);
-        }
+        if (marked && !isNearDay(p.modeChangeOn!, this.s.now().slice(0, 10), TODAY_SKEW_DAYS)) throw new PosError('VALIDATION', MODE_CLOCK_MESSAGE);
+        const judged = judgeModeChange({ kind: 'card', stored, unit: v.value.unit, firstOn: v.value.firstOn, modeChangeOn: p.modeChangeOn ?? null, lastOn: this.lastDoneOn(row.id) });
+        if (!judged.ok) throw new PosError('VALIDATION', judged.why, [{ path: 'repeat', message: judged.why }]);
         const modeChanged = marked && stored !== null && stored !== 'unreadable' && repeatModeOf(stored.unit) !== repeatModeOf(v.value.unit);
         this.s.db.run(
           'UPDATE automation_card_repeats SET template_id = ?, target_column = ?, unit = ?, every = ?, first_on = ?, due_offset = ?, paused = ?, updated_at = ?, updated_by = ? WHERE id = ?',
@@ -519,10 +493,8 @@ export class AutomationService {
         this.record(project.id, project.id, 'automation.repeat_saved', modeChanged ? SUMMARY.repeatMode(v.value.unit) : SUMMARY.repeatSaved, {});
         return this.state(project.id);
       }
-      if (!this.replayed) {
-        const active = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM automation_card_repeats WHERE project_id = ? AND view_key = ? AND archived_at IS NULL', project.id, p.viewKey)?.n ?? 0);
-        if (active >= CARD_REPEATS_PER_BOARD_MAX) throw new PosError('VALIDATION', `Un tableau porte ${CARD_REPEATS_PER_BOARD_MAX} cartes qui se répètent au plus : mettez-en une de côté avant d’en ajouter une autre.`);
-      }
+      const active = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM automation_card_repeats WHERE project_id = ? AND view_key = ? AND archived_at IS NULL', project.id, p.viewKey)?.n ?? 0);
+      if (active >= CARD_REPEATS_PER_BOARD_MAX) throw new PosError('VALIDATION', `Un tableau porte ${CARD_REPEATS_PER_BOARD_MAX} cartes qui se répètent au plus : mettez-en une de côté avant d’en ajouter une autre.`);
       this.s.db.run(
         `INSERT INTO automation_card_repeats (id, project_id, view_key, template_id, target_column, unit, every, first_on, due_offset, paused, archived_at, archived_by, created_at, created_by, updated_at, updated_by)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?)`,
@@ -548,18 +520,11 @@ export class AutomationService {
     });
   }
 
-  /** Écrit la ligne « réclamée », ou, si la même clé existe déjà (rejeu), garde de façon déterministe celle du plus petit (auteur, compte). */
-  private claim(projectId: string, id: string, existing: RunRow | undefined, a: { kind: RunKind; sourceId: string; card: string; occurrenceOn: string; station: string }): void {
+  /** Écrit la ligne « réclamée » (la clé a été vérifiée libre par l'appelant). */
+  private claim(projectId: string, id: string, a: { kind: RunKind; sourceId: string; card: string; occurrenceOn: string; station: string }): void {
     const now = this.s.now();
     const who = this.s.actor.name;
     const account = this.s.actor.id;
-    if (existing) {
-      // Rejeu d'une réclamation déjà connue (même clé chez l'autre poste) : les deux postes convergent sur UNE ligne. Rien d'autre n'est écrit
-      // (aucun geste n'est rejoué).
-      const keep = `${existing.started_by}\u0000${existing.started_account}` <= `${who}\u0000${account}`;
-      if (!keep) this.s.db.run('UPDATE automation_runs SET started_at = ?, started_by = ?, started_account = ?, started_station = ? WHERE id = ?', now, who, account, a.station, id);
-      return;
-    }
     this.s.db.run(
       `INSERT INTO automation_runs (id, project_id, source_kind, source_id, target_card, occurrence_on, status, effects, started_at, started_by, started_account, started_station, finished_at, undone_at, undone_by)
        VALUES (?, ?, ?, ?, ?, ?, 'started', '', ?, ?, ?, ?, NULL, NULL, NULL)`,
@@ -576,22 +541,20 @@ export class AutomationService {
     if (!isIsoDate(p.occurrenceOn)) throw new PosError('VALIDATION', 'L’échéance de la carte est invalide : rien n’a avancé.');
     const id = runIdFor('due', repeat.series, p.occurrenceOn);
     const existing = this.s.db.get<RunRow>('SELECT * FROM automation_runs WHERE id = ?', id);
-    if (!this.replayed) {
-      if (!isIsoDate(p.today)) throw new PosError('VALIDATION', 'La date du poste est invalide.');
-      if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : l’échéance n’avance pas.');
-      if (repeat.archived_at !== null) throw new PosError('IMMUTABLE', 'Cette répétition est mise de côté : l’échéance n’avance pas.');
-      if (repeat.paused === 1) throw new PosError('IMMUTABLE', 'Cette répétition est en pause : l’échéance n’avance pas.');
-      // BAO-18 : pour une action à statuts, les refus disent « action » ; une carte sans statuts garde les phrases de T11b.
-      const type = findType(this.s.projects.methodOf(project), card.typeKey);
-      const action = isStatusType(type);
-      if (repeat.target_card !== card.id) throw new PosError('CONFLICT', action ? ACTION_NOT_CARRIER : 'Cette carte ne porte plus la répétition : rien n’a avancé.');
-      if (card.deletedAt) throw new PosError('IMMUTABLE', action ? ACTION_DELETED : 'Cette carte est supprimée : restaurez-la avant de la cocher.');
-      const key = dueKeyOf(type);
-      if (!type || !key || card.fields[key] !== p.occurrenceOn) throw new PosError('CONFLICT', action ? ACTION_DUE_CHANGED : 'L’échéance de la carte a changé : rien n’a avancé.');
-      if (type.workflow ? stateCategory(this.s.projects.methodOf(project), card.typeKey, card.state) !== 'done' : !this.s.db.get('SELECT item_id FROM board_done WHERE item_id = ?', card.id)) throw new PosError('IMMUTABLE', type.workflow ? NOT_AT_DONE_STATE : 'La carte n’est pas cochée « Terminé » : l’échéance n’avance pas.');
-      if (existing) throw new PosError('CONFLICT', 'Cette échéance a déjà avancé.');
-    }
-    this.claim(project.id, id, existing, { kind: 'due', sourceId: repeat.series, card: card.id, occurrenceOn: p.occurrenceOn, station: p.station });
+    if (!isIsoDate(p.today)) throw new PosError('VALIDATION', 'La date du poste est invalide.');
+    if (this.s.db.get<{ paused: number }>('SELECT paused FROM automation_settings WHERE project_id = ?', project.id)?.paused === 1) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : l’échéance n’avance pas.');
+    if (repeat.archived_at !== null) throw new PosError('IMMUTABLE', 'Cette répétition est mise de côté : l’échéance n’avance pas.');
+    if (repeat.paused === 1) throw new PosError('IMMUTABLE', 'Cette répétition est en pause : l’échéance n’avance pas.');
+    // BAO-18 : pour une action à statuts, les refus disent « action » ; une carte sans statuts garde les phrases de T11b.
+    const type = findType(this.s.projects.methodOf(project), card.typeKey);
+    const action = isStatusType(type);
+    if (repeat.target_card !== card.id) throw new PosError('CONFLICT', action ? ACTION_NOT_CARRIER : 'Cette carte ne porte plus la répétition : rien n’a avancé.');
+    if (card.deletedAt) throw new PosError('IMMUTABLE', action ? ACTION_DELETED : 'Cette carte est supprimée : restaurez-la avant de la cocher.');
+    const key = dueKeyOf(type);
+    if (!type || !key || card.fields[key] !== p.occurrenceOn) throw new PosError('CONFLICT', action ? ACTION_DUE_CHANGED : 'L’échéance de la carte a changé : rien n’a avancé.');
+    if (type.workflow ? stateCategory(this.s.projects.methodOf(project), card.typeKey, card.state) !== 'done' : !this.s.db.get('SELECT item_id FROM board_done WHERE item_id = ?', card.id)) throw new PosError('IMMUTABLE', type.workflow ? NOT_AT_DONE_STATE : 'La carte n’est pas cochée « Terminé » : l’échéance n’avance pas.');
+    if (existing) throw new PosError('CONFLICT', 'Cette échéance a déjà avancé.');
+    this.claim(project.id, id, { kind: 'due', sourceId: repeat.series, card: card.id, occurrenceOn: p.occurrenceOn, station: p.station });
     this.record(project.id, card.id, 'automation.due_started', `Échéance qui se répète : avance sur ${card.ref}`, { ref: card.ref });
     return this.toRun(this.run(project.id, id), new Map(), true);
   }
@@ -600,9 +563,7 @@ export class AutomationService {
     return this.s.tx(() => {
       const project = this.project(p.projectId, true);
       const row = this.run(project.id, p.runId);
-      // Rejeu du bilan d'une avance déjà terminée chez ce poste (l'autre poste l'a terminée avant de nous recevoir) : fusion déterministe, jamais un refus.
-      const rival = this.replayed && ((row.source_kind === 'due' && p.nextCard !== undefined) || row.source_kind === 'repeat') && (row.status === 'done' || row.status === 'partial');
-      if (!rival && !canTransitionRun(row.status, p.status)) throw new PosError('IMMUTABLE', 'Cette exécution est déjà terminée.');
+      if (!canTransitionRun(row.status, p.status)) throw new PosError('IMMUTABLE', 'Cette exécution est déjà terminée.');
       const effects = parseEffects(p.effects);
       if (!effects) throw new PosError('VALIDATION', 'Le bilan de cette exécution est invalide ou trop long (16 Ko au plus) : rien n’a été enregistré.');
       if (!effectsFit(effects)) throw new PosError('VALIDATION', 'Le bilan de cette exécution est trop long (16 Ko au plus).');
@@ -613,10 +574,9 @@ export class AutomationService {
       }
       if (p.nextCard !== undefined && row.source_kind !== 'due') throw new PosError('VALIDATION', 'Une carte suivante ne se donne que pour une échéance qui se répète.');
       const now = this.s.now();
-      if (!rival) this.s.db.run('UPDATE automation_runs SET status = ?, effects = ?, finished_at = ? WHERE id = ?', p.status, JSON.stringify(effects), now, row.id);
+      this.s.db.run('UPDATE automation_runs SET status = ?, effects = ?, finished_at = ? WHERE id = ?', p.status, JSON.stringify(effects), now, row.id);
       if (row.source_kind === 'due') {
-        if (rival) this.mergeRivalFinish(project, row, p.status, JSON.stringify(effects), p.nextCard!);
-        else if (p.nextCard !== undefined) this.advanceSeries(project, row, p.nextCard);
+        if (p.nextCard !== undefined) this.advanceSeries(project, row, p.nextCard);
         this.recordFinish(project.id, row, 'automation.due_finished', 'Échéance avancée', { 'Cartes touchées': effects.cards.length, ...(p.status === 'partial' ? { Terminé: 'en partie' } : {}) }, true);
         return this.toRun(this.run(project.id, row.id), new Map(), true);
       }
@@ -626,12 +586,6 @@ export class AutomationService {
         project.id, project.id, RUNS_WITH_EFFECTS_MAX,
       );
       if (row.source_kind === 'repeat') {
-        // Deux postes ont créé la carte de la même date avant de se recevoir : chacun a terminé SA ligne. À la réception, le bilan le plus petit (texte du
-        // bilan, puis état) l'emporte partout, quel que soit l'ordre d'arrivée : les tables convergent. La carte de l'autre poste reste une carte ordinaire.
-        if (rival) {
-          if (`${row.effects}\u0000${row.status}` > `${JSON.stringify(effects)}\u0000${p.status}`) this.s.db.run('UPDATE automation_runs SET status = ?, effects = ?, finished_at = ? WHERE id = ?', p.status, JSON.stringify(effects), now, row.id);
-          return this.toRun(this.run(project.id, row.id), new Map(), true);
-        }
         const created = effects.cards.find((c) => c.created);
         const ref = created ? (this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE id = ?', created.id)?.ref ?? null) : null;
         this.record(project.id, created?.id ?? project.id, 'automation.repeat_finished', ref ? `Carte créée par une répétition : ${ref}` : 'Carte qui se répète : aucune carte créée', {
@@ -659,7 +613,7 @@ export class AutomationService {
         const repeat = this.s.db.get<DueRepeatRow>('SELECT * FROM automation_due_repeats WHERE series = ?', row.source_id);
         // Annuler entièrement une avance remet la série sur la carte rangée ; seulement si une occurrence plus récente ne l'a pas déjà fait avancer.
         if (occ && p.status === 'undone') {
-          if (!this.replayed && repeat && repeat.target_card !== occ.next_card) throw new PosError('CONFLICT', 'Une occurrence plus récente existe : annulez-la d’abord.');
+          if (repeat && repeat.target_card !== occ.next_card) throw new PosError('CONFLICT', 'Une occurrence plus récente existe : annulez-la d’abord.');
           this.s.db.run('UPDATE automation_due_occurrences SET undone = 1 WHERE id = ?', occ.id);
           if (repeat && repeat.target_card === occ.next_card) this.s.db.run('UPDATE automation_due_repeats SET target_card = ?, updated_at = ?, updated_by = ? WHERE series = ?', occ.card, now, who, repeat.series);
         }
@@ -696,7 +650,7 @@ export class AutomationService {
     if (next.id === row.target_card) throw new PosError('VALIDATION', 'La carte suivante doit être une autre carte que l’occurrence rangée.');
     const repeat = this.s.db.get<DueRepeatRow>('SELECT * FROM automation_due_repeats WHERE series = ? AND project_id = ?', row.source_id, project.id);
     if (!repeat) throw new PosError('NOT_FOUND', UNKNOWN_REPEAT, { id: row.source_id });
-    if (!this.replayed && repeat.target_card !== row.target_card) throw new PosError('CONFLICT', 'Cette carte ne porte plus la répétition : rien n’a avancé.');
+    if (repeat.target_card !== row.target_card) throw new PosError('CONFLICT', 'Cette carte ne porte plus la répétition : rien n’a avancé.');
     const now = this.s.now();
     const who = this.s.actor.name;
     this.s.db.run(
@@ -705,28 +659,6 @@ export class AutomationService {
       row.id, project.id, repeat.series, row.target_card, next.id, row.occurrence_on, now, who, this.s.actor.id,
     );
     this.s.db.run('UPDATE automation_due_repeats SET target_card = ?, updated_at = ?, updated_by = ? WHERE series = ?', next.id, now, who, repeat.series);
-  }
-
-  /**
-   * Deux postes ont avancé la même échéance avant de se recevoir : chacun a terminé SA ligne. À la réception, le bilan du plus petit (auteur, compte)
-   * l'emporte partout (même règle que la réclamation), quel que soit l'ordre d'arrivée : les tables convergent. La carte propre du perdant reste une
-   * carte ordinaire du tableau (rien n'est supprimé) ; c'est dit en Limites.
-   */
-  private mergeRivalFinish(project: Project, row: RunRow, status: 'done' | 'partial', effectsJson: string, nextCardId: string): void {
-    const next = this.card(project.id, nextCardId);
-    const occ = this.s.db.get<DueOccurrenceRow>('SELECT * FROM automation_due_occurrences WHERE id = ?', row.id);
-    const who = this.s.actor.name;
-    const account = this.s.actor.id;
-    if (occ && `${occ.created_by}\u0000${occ.account}` <= `${who}\u0000${account}`) return; // le bilan déjà en place est celui du plus petit : rien ne change
-    const now = this.s.now();
-    this.s.db.run('UPDATE automation_runs SET status = ?, effects = ?, finished_at = ? WHERE id = ?', status, effectsJson, now, row.id);
-    if (!occ) {
-      this.advanceSeries(project, row, next.id);
-      return;
-    }
-    const repeat = this.s.db.get<DueRepeatRow>('SELECT * FROM automation_due_repeats WHERE series = ? AND project_id = ?', occ.series, project.id);
-    this.s.db.run('UPDATE automation_due_occurrences SET next_card = ?, created_at = ?, created_by = ?, account = ? WHERE id = ?', next.id, now, who, account, occ.id);
-    if (repeat && repeat.target_card === occ.next_card) this.s.db.run('UPDATE automation_due_repeats SET target_card = ?, updated_at = ?, updated_by = ? WHERE series = ?', next.id, now, who, repeat.series);
   }
 
   private recordFinish(projectId: string, row: RunRow, action: string, summary: string, extra: Record<string, unknown>, withRef: boolean): void {

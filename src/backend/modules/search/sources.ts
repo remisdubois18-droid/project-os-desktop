@@ -4,8 +4,8 @@
  * `tests/unit/t10-sources.test.ts` compare cette liste à `PRAGMA table_info` d'un espace neuf : si la migration d'un autre
  * chantier change une colonne lue, l'essai casse au lieu de renvoyer des résultats faux.
  *
- * INVARIANT (écrit aussi dans `contracts/api/search.ts`) : `search.run` rend un résultat **brut, non filtré** ; il n'est appelé
- * que par le dispatcher de l'API, dont le filtre de droits (`filterResult`, module `access`) le réduit avant toute sortie.
+ * INVARIANT (écrit aussi dans `contracts/api/search.ts`) : le service rend un résultat **brut** ; il n'est appelé que par le
+ * gestionnaire `search.run`, qui le met en forme et le coupe avant toute sortie (`shapeSearch`).
  * Aucun module n'appelle `search.run`.
  *
  * Données hostiles (D-60 (14)) : l'archive est jointe à `items` avec `project_id` égal ; un commentaire dont le projet diffère de

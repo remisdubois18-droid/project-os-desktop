@@ -2,8 +2,7 @@
  * Module backend « planning » — responsable : chantier CAL-JOURS-DE-TRAVAIL, lot CAL-h (D-175 ; UC-16, UC-36 visés). **Lecture seule** : aucune migration, aucune table, aucune
  * réplication, aucune écriture, aucun événement. Méthode d'API : `planning.workdays` (contrat : src/core/contracts/api/planning.ts).
  *
- * Le gestionnaire rend la réponse **entière** du projet ; le filtre de droits du module `access` la réduit aux éléments que le compte lit avant toute sortie
- * (`filterModuleView`), comme `baselines.compare` et `finance.workload`.
+ * Le gestionnaire rend la réponse **entière** du projet (V1 sans équipe : la personne du poste lit tout, D-313, D-428).
  */
 import type { PlanningApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';

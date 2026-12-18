@@ -9,15 +9,15 @@ import { describe, expect, it } from 'vitest';
 import * as text from '../../src/core/domain/text';
 import { CONTROL_CHARS, DIRECTION_CHARS, hasInvisibleChar } from '../../src/core/domain/text';
 
-type J = { replayed?: boolean; kept?: string | null };
+type J = { stored?: boolean; kept?: string | null };
 const rejectsText = (value: string, j?: J): boolean => {
   const aid = (text as Record<string, unknown>).rejectsText as ((v: string, j?: J) => boolean) | undefined;
   expect(typeof aid, '`rejectsText` est exportée par `text.ts`').toBe('function');
   return aid!(value, j);
 };
 /** L'ancienne composition, recopiée des quatre appelants avant la reprise. */
-const before = (value: string, { replayed = false, kept = null }: J = {}): boolean =>
-  value.trim() !== kept && (replayed ? CONTROL_CHARS.test(value) || DIRECTION_CHARS.test(value) : hasInvisibleChar(value));
+const before = (value: string, { stored = false, kept = null }: J = {}): boolean =>
+  value.trim() !== kept && (stored ? CONTROL_CHARS.test(value) || DIRECTION_CHARS.test(value) : hasInvisibleChar(value));
 
 const FAMILY = '\u{1f468}\u200d\u{1f469}\u200d\u{1f467}';
 
@@ -25,27 +25,27 @@ describe('`rejectsText` : les personnes', () => {
   it('Marc, « a U+00AD b » : refusé à l’origine ; reçu : admis ; gardé (blancs autour) : admis', () => {
     const v = 'a\u00adb';
     expect(rejectsText(v)).toBe(true);
-    expect(rejectsText(v, { replayed: false, kept: null })).toBe(true);
-    expect(rejectsText(v, { replayed: true })).toBe(false);
+    expect(rejectsText(v, { stored: false, kept: null })).toBe(true);
+    expect(rejectsText(v, { stored: true })).toBe(false);
     expect(rejectsText(`  ${v} `, { kept: v })).toBe(false);
     expect(rejectsText(v, { kept: v })).toBe(false);
   });
   it('Paul, « a U+202E b » : refusé à l’origine, au rejeu, et s’il diffère de la valeur gardée', () => {
     const v = 'a\u202eb';
     expect(rejectsText(v)).toBe(true);
-    expect(rejectsText(v, { replayed: true })).toBe(true);
+    expect(rejectsText(v, { stored: true })).toBe(true);
     expect(rejectsText(v, { kept: 'a\u202ebc' })).toBe(true);
-    expect(rejectsText(v, { replayed: true, kept: 'autre' })).toBe(true);
+    expect(rejectsText(v, { stored: true, kept: 'autre' })).toBe(true);
   });
-  it.each([[{}], [{ replayed: true }], [{ kept: FAMILY }], [{ replayed: true, kept: 'autre' }]])('Claire, une famille : admise (%j)', (j: J) => {
+  it.each([[{}], [{ stored: true }], [{ kept: FAMILY }], [{ stored: true, kept: 'autre' }]])('Claire, une famille : admise (%j)', (j: J) => {
     expect(rejectsText(FAMILY, j)).toBe(false);
     expect(rejectsText(`Équipe ${FAMILY}`, j)).toBe(false);
   });
   it('Hugo : « a U+2028 b » refusé à l’origine et au rejeu ; « a U+061C b » refusé à l’origine, admis au rejeu', () => {
     expect(rejectsText('a\u2028b')).toBe(true);
-    expect(rejectsText('a\u2028b', { replayed: true })).toBe(true);
+    expect(rejectsText('a\u2028b', { stored: true })).toBe(true);
     expect(rejectsText('a\u061cb')).toBe(true);
-    expect(rejectsText('a\u061cb', { replayed: true })).toBe(false);
+    expect(rejectsText('a\u061cb', { stored: true })).toBe(false);
   });
 });
 
@@ -71,14 +71,14 @@ const VALUES: [string, string][] = [
   ['blancs et U+00AD', ' a\u00adb '],
 ];
 const COMBOS = (v: string): J[] => [
-  { replayed: false, kept: null },
-  { replayed: true, kept: null },
-  { replayed: false, kept: v.trim() },
-  { replayed: true, kept: v.trim() },
+  { stored: false, kept: null },
+  { stored: true, kept: null },
+  { stored: false, kept: v.trim() },
+  { stored: true, kept: v.trim() },
 ];
 
 describe('équivalence avec l’ancienne composition', () => {
-  it.each(VALUES)('%s : même réponse pour les quatre combinaisons `replayed` × `kept`', (_n, v) => {
+  it.each(VALUES)('%s : même réponse pour les quatre combinaisons `stored` × `kept`', (_n, v) => {
     for (const j of COMBOS(v)) expect(rejectsText(v, j), JSON.stringify(j)).toBe(before(v, j));
     expect(rejectsText(v)).toBe(before(v));
   });

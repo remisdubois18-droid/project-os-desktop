@@ -140,13 +140,13 @@ export const DIRECTION_CHARS = new RegExp('[\\u200e\\u200f\\u202a-\\u202e\\u2066
  * Refus d'un texte saisi ou reçu (BAO-16-D14, CH-12), composition unique des noms de règles, responsables de case, titres de
  * listes et textes de modèles de carte. Rend `true` si le texte est refusé :
  * - **à l'origine** (saisie au poste) : `hasInvisibleChar`, sans option (la liste unique ; emoji composés admis) ;
- * - **au rejeu** ou à la lecture d'une valeur reçue (`replayed`) : `CONTROL_CHARS` et `DIRECTION_CHARS` seuls (B2, B3 de D-274),
- *   pour que deux postes de versions différentes ne divergent pas ;
+ * - à la **lecture d'une valeur gardée** (`stored`, modèle ou copie déjà écrits) : `CONTROL_CHARS` et `DIRECTION_CHARS` seuls
+ *   (B2, B3 de D-274), pour qu'une valeur ancienne ne devienne pas illisible par la règle nouvelle ;
  * - la **valeur déjà gardée** (`kept`, comparée à `value` après `trim()`) n'est jamais jugée de nouveau.
  * Aucune option `tab` ni `lineBreaks` : aucun appelant n'en a besoin (un besoin futur est une demande).
  */
-export function rejectsText(value: string, { replayed = false, kept = null }: { replayed?: boolean; kept?: string | null } = {}): boolean {
-  return value.trim() !== kept && (replayed ? CONTROL_CHARS.test(value) || DIRECTION_CHARS.test(value) : hasInvisibleChar(value));
+export function rejectsText(value: string, { stored = false, kept = null }: { stored?: boolean; kept?: string | null } = {}): boolean {
+  return value.trim() !== kept && (stored ? CONTROL_CHARS.test(value) || DIRECTION_CHARS.test(value) : hasInvisibleChar(value));
 }
 
 /**

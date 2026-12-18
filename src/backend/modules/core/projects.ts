@@ -181,15 +181,6 @@ export class ProjectService {
       });
   }
 
-  /**
-   * Rejeu : la version portée par l'opération doit exister ici et ne pas être un brouillon. Une version dépréciée suit le
-   * refus habituel de `create` (inchangé). Le refus est un `NOT_FOUND` à texte fixe, sans `details`.
-   */
-  private requireKnownVersion(methodKey: string, version: string): void {
-    const row = this.s.db.get<{ status: string }>('SELECT status FROM method_versions WHERE method_key = ? AND version = ?', methodKey, version);
-    if (!row || row.status === 'draft') throw new PosError('NOT_FOUND', 'Ce poste doit être mis à jour pour créer ce projet.');
-  }
-
   create(params: {
     name: string;
     code?: string | undefined;
@@ -199,18 +190,9 @@ export class ProjectService {
     fields?: FieldValues | undefined;
   }): Project {
     return this.s.tx(() => {
-      const call = this.s.callInfo();
-      // Version portée par l'opération rejouée : ce poste doit la connaître (publiée ou dépréciée), sinon refus en entier,
-      // avant toute lecture du code, tout identifiant tiré et toute écriture. Message fixe : jamais la clé ni la version reçues.
-      if (call.replayed && params.methodVersion !== undefined) this.requireKnownVersion(params.methodKey, params.methodVersion);
       const version = params.methodVersion ?? this.s.methods.latestPublished(params.methodKey);
       if (!version) throw new PosError('VALIDATION', 'Aucune version publiée de cette méthode n’est disponible.');
       const method = this.s.methods.get(params.methodKey, version);
-      // Appel de premier niveau sans version : la version résolue par CE poste est portée par l'opération journalisée, pour
-      // que tous les postes créent le projet dans la même version (ou le refusent) au lieu de le résoudre chacun de leur côté.
-      if (params.methodVersion === undefined && !call.replayed && call.operationId !== null && call.depth === 0 && call.method === 'projects.create') {
-        this.s.journalUnder('projects.create', { ...params, methodVersion: version });
-      }
       if (method.status === 'draft') throw new PosError('VALIDATION', 'Un projet ne peut utiliser qu’une version de méthode publiée.');
       if (method.status === 'deprecated') {
         throw new PosError('VALIDATION', `La version ${method.version} de cette méthode est archivée : choisissez une version en vigueur.`);
@@ -223,7 +205,7 @@ export class ProjectService {
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
       // Fiches de personnes uniques (D-319) : un champ « personne » du projet porte le nom exact d'une fiche.
       const values = settlePersonFields(this.s, method.definition.projectFields, {}, formulas);
-      if (!call.replayed && isBlankText(params.name)) throw new PosError('VALIDATION', 'Le nom du projet est obligatoire.');
+      if (isBlankText(params.name)) throw new PosError('VALIDATION', 'Le nom du projet est obligatoire.');
       const code = params.code?.trim() || null;
       const taken = code ? this.codeTaken(code) : null;
       if (taken) throw new PosError('CONFLICT', taken);
@@ -271,18 +253,16 @@ export class ProjectService {
       const current = this.get(params.id);
       requireRev(current.rev, params.rev);
       this.assertWritable(current);
-      if (params.name !== undefined && !this.s.callInfo().replayed && isBlankText(params.name)) throw new PosError('VALIDATION', 'Le nom du projet est obligatoire.');
+      if (params.name !== undefined && isBlankText(params.name)) throw new PosError('VALIDATION', 'Le nom du projet est obligatoire.');
       const def = this.methodOf(current);
       const patched = params.fields ? applyFieldPatch(def.projectFields, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
       const issues = [...patched.issues, ...computedPatchIssues(def.projectFields, params.fields)];
       const formulas = applyFormulas(def.projectFields, patched.values, params.name ?? current.name);
       issues.push(...missingRequired(def.projectFields, formulas));
       // Contrôles de la fiche (FUN-N27) : seuls ceux que cette écriture fait échouer sont refusés. Une fiche déjà incohérente (projet
-      // passé d'une ancienne version) reste modifiable pour ses autres champs (renommage, report du budget…) ; jamais au rejeu.
-      if (!this.s.callInfo().replayed) {
-        const before = new Set(evaluateProjectRules(def, { name: current.name, fields: current.fields }).errors.map((e) => e.path));
-        issues.push(...evaluateProjectRules(def, { name: params.name ?? current.name, fields: formulas }).errors.filter((e) => !before.has(e.path)));
-      }
+      // passé d'une ancienne version) reste modifiable pour ses autres champs (renommage, report du budget…).
+      const before = new Set(evaluateProjectRules(def, { name: current.name, fields: current.fields }).errors.map((e) => e.path));
+      issues.push(...evaluateProjectRules(def, { name: params.name ?? current.name, fields: formulas }).errors.filter((e) => !before.has(e.path)));
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
       // Fiches de personnes uniques (D-319) : valeurs changées réglées (refus d'un nom voisin, nouvelle fiche inscrite).
       const values = settlePersonFields(this.s, def.projectFields, current.fields, formulas);

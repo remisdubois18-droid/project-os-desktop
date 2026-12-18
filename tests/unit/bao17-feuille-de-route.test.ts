@@ -46,7 +46,6 @@ const input = (over: Partial<RoadmapProjectInput>): RoadmapProjectInput => ({
   def,
   items: [],
   phases: null,
-  card: true,
   dependencyConflicts: 0,
   ...over,
 });
@@ -126,10 +125,10 @@ describe('BAO-17 — étapes et fins prévues', () => {
     ]);
   });
 
-  it('fiche non lue : « Étapes non lues », même si une vue est passée par erreur ; code retiré', () => {
-    const row = computeRoadmapRow(input({ card: false, phases: phasesView('cadrage', { cadrage: '2026-02-28' }) }), TODAY);
+  it('vue des étapes absente : « Étapes non lues » ; code gardé (marque `card` retirée, D-428 lot 3)', () => {
+    const row = computeRoadmapRow(input({ phases: null }), TODAY);
     expect(row.phases).toEqual({ applicable: false, reason: ROADMAP_PHASES_NOT_READ });
-    expect(row.code).toBeNull();
+    expect(row.code).toBe('P1');
   });
 
   it('méthode sans étapes : sans objet', () => {

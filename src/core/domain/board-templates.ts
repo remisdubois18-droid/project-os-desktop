@@ -45,8 +45,8 @@ export interface TemplateDraft {
 }
 
 const clean = (v: string): boolean => v !== '' && v === cleanLine(v);
-/** Texte gardé ou reçu d'un autre poste (rejeu, lecture) : non vide, sans blanc aux bouts, sans contrôle ni marque de direction (`rejectsText` au rejeu). */
-const kept = (v: string): boolean => v !== '' && v === v.trim() && !rejectsText(v, { replayed: true });
+/** Texte gardé (lecture d'un modèle ou d'une copie) : non vide, sans blanc aux bouts, sans contrôle ni marque de direction (`rejectsText` d'une valeur gardée). */
+const kept = (v: string): boolean => v !== '' && v === v.trim() && !rejectsText(v, { stored: true });
 
 /** Valeurs de champ admises (celles de `fieldValueSchema`) : texte, nombre, booléen, liste de textes, rien. */
 const isFieldValue = (v: unknown): boolean => v === null || typeof v === 'string' || typeof v === 'boolean' || (typeof v === 'number' && Number.isFinite(v)) || (Array.isArray(v) && v.every((x) => typeof x === 'string'));
@@ -65,15 +65,12 @@ export function fieldsProblem(fields: unknown, { fresh = false }: { fresh?: bool
   return null;
 }
 
-/**
- * Problème de forme d'un modèle à enregistrer (décision pure), ou `null`. À l'origine, la règle de `cleanLine` ; au rejeu
- * (`replayed`), seuls contrôles, marques de direction et blancs aux bouts sont refusés (aucun refus nouveau, B2, B3).
- */
-export function validateTemplateDraft(d: TemplateDraft, { replayed = false }: { replayed?: boolean } = {}): string | null {
-  const ok = replayed ? kept : clean;
+/** Problème de forme d'un modèle à enregistrer (décision pure, règle de `cleanLine`), ou `null`. */
+export function validateTemplateDraft(d: TemplateDraft): string | null {
+  const ok = clean;
   if (!ok(d.title)) return 'Le titre du modèle est obligatoire et ne contient ni saut de ligne ni caractère de contrôle.';
   if (d.title.length > TEMPLATE_TITLE_MAX) return `Le titre d’un modèle tient en ${TEMPLATE_TITLE_MAX} signes au plus.`;
-  const fields = fieldsProblem(d.fields, { fresh: !replayed });
+  const fields = fieldsProblem(d.fields, { fresh: true });
   if (fields) return fields;
   if (d.labelNames.length > TEMPLATE_LABELS_MAX) return `Un modèle garde ${TEMPLATE_LABELS_MAX} étiquettes au plus.`;
   if (d.labelNames.some((n) => !ok(n) || n.length > TEMPLATE_LABEL_NAME_MAX)) return `Un nom d’étiquette est vide, trop long (${TEMPLATE_LABEL_NAME_MAX} signes au plus) ou contient un caractère de contrôle.`;

@@ -184,21 +184,16 @@ describe('ARCH-002 : un COMMIT ne devient pas un rollback de notification', () =
     expect((await app.call('history.list', { entityId: saved.item.id })).length).toBeGreaterThan(0);
   });
 
-  it('continue les listeners session sains et ne remet pas la capture transactionnelle en arrière', async () => {
+  it('continue les listeners session sains (capture transactionnelle retirée, D-428 lot 3)', async () => {
     const { app } = await workspace();
     const s = app.requireSession();
     const notices = vi.fn();
-    const captured = vi.fn();
-    const original = s.captureHook;
-    s.captureHook = { ...original!, onTransaction: captured };
     s.onChange(() => { throw new Error('premier écouteur indisponible'); });
     s.onChange(notices);
     const created = await app.call('projects.create', { name: 'Commit notifié', methodKey: 'builtin.simple' });
     expect(created.name).toBe('Commit notifié');
-    expect(captured).toHaveBeenCalledTimes(1);
     expect(notices).toHaveBeenCalledTimes(1);
     expect((await app.call('projects.list')).filter((p) => p.id === created.id)).toHaveLength(1);
-    s.captureHook = original;
   });
 });
 

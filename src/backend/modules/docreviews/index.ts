@@ -19,8 +19,8 @@ function createDocReviewHandlers(ctx: ModuleContext): Handlers<keyof DocReviewsA
     'docReview.list': (p) => c().list(p.documentId),
     'docReview.open': async (p) => {
       const service = c();
-      // Version et nature de l'élément : lues par l'API des documents (droits de l'appel), jamais au rejeu d'une opération reçue.
-      const detail = service.checkedHere ? await ctx.app.call('documents.get', { documentId: p.documentId }) : null;
+      // Version et nature de l'élément : lues par l'API des documents.
+      const detail = await ctx.app.call('documents.get', { documentId: p.documentId });
       return service.open(p, detail);
     },
     'docReview.giveVisa': (p) => c().giveVisa(p),

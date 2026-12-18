@@ -23,8 +23,7 @@ import { PACKAGE_DIFF_LIMITS, type VersionChanges, type VersionMerge, type Versi
 import { readerFor } from './readers';
 import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
-import type { FileRef } from '../../../core/contracts/capture';
-import { type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type RecordCreationParams, type RecordVersionParams, type RecordedVersion, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, publicReport, workingFileName } from './service-support';
+import { type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, publicReport, workingFileName } from './service-support';
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, normSearch, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
 import { DocumentRendering } from './service-rendering';
 
@@ -497,61 +496,6 @@ export abstract class DocumentVersions extends DocumentRendering {
   }
 
   /* ------------------------------------------------------------ Réplication : déclarer, rejouer */
-
-  /**
-   * Versions décidées → forme de l'opération « enregistrer » : aucun chemin, aucun octet (le contenu est désigné par
-   * `fileRefs`, au premier niveau). Texte de recherche > 1 Mio : `null`, recalculé par le récepteur.
-   */
-  protected recordedVersions(plans: readonly VersionPlan[]): { versions: RecordedVersion[]; fileRefs: FileRef[] } {
-    const fileRefs: FileRef[] = [];
-    const versions = plans.map((v): RecordedVersion => {
-      const common = {
-        versionId: v.id,
-        number: v.number,
-        source: v.source,
-        fileName: v.fileName,
-        templateVersionId: v.templateVersionId,
-        bindings: v.bindings,
-        referenceValues: v.referenceValues,
-        report: v.report as Record<string, unknown> | null,
-        text: v.text.length <= DOCUMENT_RECORD_LIMITS.textBytes ? v.text : null,
-        stateAtCreation: v.state,
-        note: v.note,
-      };
-      fileRefs.push({ sha256: v.stored.sha256, size: v.stored.size, fileName: v.fileName });
-      return { ...common, contentIndex: fileRefs.length - 1 };
-    });
-    return { versions, fileRefs };
-  }
-
-  /** Nouveau document : objet du noyau (déjà créé), ses compléments et ses versions décidées. */
-  protected declareCreation(projectId: string, item: Item, typeKey: string, title: string, fields: FieldValues | undefined, origin: Provenance | undefined, templateId: string | null, details: DetailsRow, plans: readonly VersionPlan[]): void {
-    const params: RecordCreationParams = {
-      projectId,
-      documentId: item.id,
-      typeKey,
-      title,
-      ...(fields ? { fields } : {}),
-      ...(origin && origin.kind === 'import' ? { origin } : {}),
-      templateId,
-      workingName: basename(details.working_path),
-      ...this.recordedVersions(plans),
-    };
-    this.declareRecord('documents.recordCreation', params);
-  }
-
-  /** Document existant : versions décidées (relevé éventuel puis nouvelle version) et archivage éventuel. */
-  protected declareVersions(projectId: string, documentId: string, plans: readonly VersionPlan[], archived?: boolean): void {
-    const rows = this.versionRows(documentId);
-    const params: RecordVersionParams = {
-      projectId,
-      documentId,
-      baseVersionId: rows[rows.length - 1]?.id ?? null,
-      ...this.recordedVersions(plans),
-      ...(archived !== undefined ? { archived } : {}),
-    };
-    this.declareRecord('documents.recordVersion', params);
-  }
 
   /**
    * D-288 (doc-h2) : provenance d'une fusion de deux versions enregistrées (`documents.saveNativeVersion`, `merge`). La version de

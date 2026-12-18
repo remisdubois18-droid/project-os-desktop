@@ -1,6 +1,6 @@
 /**
  * Service du module « activity » (BAO-21, étape 2) : la marque « vu jusqu'ici » de « Pour vous », propre au poste et au compte.
- * La clé du compte vient de la session (`access.status`), jamais d'un paramètre. Aucun événement ; aucune lecture de l'historique.
+ * La clé du compte vient de la session (acteur du poste), jamais d'un paramètre. Aucun événement ; aucune lecture de l'historique.
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { ActivitySeen } from '../../../core/contracts/api/activity';

@@ -3,21 +3,17 @@ import { ApiDispatcher } from '../../src/backend/api/dispatcher';
 import { PosError } from '../../src/core/contracts/errors';
 import { currentCall } from '../../src/backend/workspace/call-context';
 
-it('revalide des paramètres et tous les guards sans handler, filtre ou capture', async () => {
+it('revalide des paramètres et tous les guards sans handler', async () => {
   const dispatcher = new ApiDispatcher();
   const handler = vi.fn(() => null);
   const first = vi.fn(() => {});
   const second = vi.fn(async () => {});
-  const filter = vi.fn((_call, value) => value);
-  const end = vi.fn();
   dispatcher.register({ 'backup.progress': handler });
   dispatcher.setGuards([first, second]);
-  dispatcher.setResultFilters([filter]);
-  dispatcher.setOperationEnd(end);
   await dispatcher.checkAccess('backup.progress', {});
   expect(first).toHaveBeenCalledOnce(); expect(second).toHaveBeenCalledOnce();
   expect(first).toHaveBeenCalledWith({ method: 'backup.progress', params: undefined });
-  expect(handler).not.toHaveBeenCalled(); expect(filter).not.toHaveBeenCalled(); expect(end).not.toHaveBeenCalled();
+  expect(handler).not.toHaveBeenCalled();
 });
 
 it('un droit révoqué après une première autorisation refuse la revalidation', async () => {

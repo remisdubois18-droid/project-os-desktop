@@ -233,9 +233,8 @@ export class ProjectMigrationService {
     return plan;
   }
 
-  /** Copie rendue (F3D, C4) : refus en entier, sans jeton ni ligne au Journal ; rien au rejeu. */
+  /** Copie rendue (F3D, C4) : refus en entier, sans jeton ni ligne au Journal. */
   private refuseHandedBack(projectId: string): void {
-    if (this.s.lentCallInfo().replayed) return;
     const back = this.s.handedBack(projectId);
     if (!back) return;
     const name = back.to ?? 'une autre personne';
@@ -266,10 +265,8 @@ export class ProjectMigrationService {
       }
       if (plan.blocking.length) {
         // (J) : une ligne au journal technique (méthode d'API, clé@version, nombre) ; ni libellé d'étape ou de document, ni valeur, ni nom (liste fermée du journal).
-        if (!this.s.callInfo().replayed) {
-          const undecided = plan.leftBehind.filter((i) => i.decision === null).length;
-          logTech({ code: 'MIGRATION_REFUSED', method: 'projects.migrate', ref: `${toKey}@${params.toVersion}`, count: undecided > 0 ? undecided : plan.blocking.length });
-        }
+        const undecided = plan.leftBehind.filter((i) => i.decision === null).length;
+        logTech({ code: 'MIGRATION_REFUSED', method: 'projects.migrate', ref: `${toKey}@${params.toVersion}`, count: undecided > 0 ? undecided : plan.blocking.length });
         throw new PosError('VALIDATION', plan.blocking[0]!, plan.blocking.map((message) => ({ message })));
       }
       const missing = plan.stateMappings.filter((m) => {
@@ -406,7 +403,7 @@ export class ProjectMigrationService {
 
   /**
    * Annulable tant que rien n'a été fait dans le projet depuis la migration. La trace d'un refus d'accès (`access_denial`, inscrite
-   * par le module `access` dans l'historique du projet de la cible) n'est pas une activité du projet : rien n'y a changé
+   * autrefois par le module de contrôle d'accès, retiré, dans l'historique du projet de la cible) n'est pas une activité du projet : rien n'y a changé
    * (COORD-FUITES-D268, relance 3, CH-194) — sinon un appel refusé de n'importe quel compte rendait la migration non annulable.
    * Seule cette trace est sortie du compte : ce n'est pas un geste. Les gestes d'administration des droits sur le projet comptent
    * comme toute activité — attribution ou retrait d'un rôle de portée « projet », partage (`access_assignment`), changement de

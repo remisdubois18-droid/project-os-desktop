@@ -185,47 +185,18 @@ export class LinkService {
       const existing = this.s.db.get<LinkRow>('SELECT * FROM links WHERE from_id = ? AND to_id = ? AND kind = ?', params.fromId, params.toId, params.kind);
       const pair: Pair = { projectId: project.id, fromId: params.fromId, toId: params.toId, kind: params.kind };
       const toProjectId = to.projectId !== project.id ? to.projectId : null;
-      let id: string | null = null;
-      if (this.s.callInfo().replayed) {
-        // Rejeu (GANTT-LIENS, relances 1 et 2 ; demande D7 de BAO-12) : la même paire posée sur deux postes avant synchronisation. Jamais le refus
-        // d'un autre type (réservé à l'appel local) ; l'identifiant imposé est pris. Règle, la même sur chaque poste et au point, quel que soit
-        // l'ordre d'arrivée : un lien posé au plus tard à l'heure du dernier retrait de la paire est effacé ; parmi les autres, le plus petit
-        // identifiant est la ligne `links`, les autres restent « en réserve » (événement « retiré » avec `superseded`, `pairMemory`).
-        id = this.s.newEntityId();
-        const memory = this.pairMemory(pair);
-        const mine: ReserveRow = { id, createdAt: this.s.now(), createdBy: this.s.actor.name, type: timing.type, lag: timing.lag, toProjectId };
-        if (memory.lastDelete !== null && mine.createdAt <= memory.lastDelete) {
-          // Posé avant un retrait de la paire déjà connu ici : effacé, comme au point et sur les autres postes ; gardé en mémoire (un retrait de cet
-          // identifiant rejoué plus tard retrouve sa paire).
-          this.reserve(pair, mine, null);
-          return reserveLink(pair, mine);
-        }
-        if (existing && id >= existing.id) {
-          this.reserve(pair, mine, existing.id);
-          return toLink(existing);
-        }
-        if (existing) {
-          const end = this.endOf(existing.id);
-          this.reserve(pair, rowReserve(existing, toProjectId), id);
-          this.s.db.run('DELETE FROM links WHERE id = ?', existing.id);
-          this.insertRow(pair, mine, end);
-          this.recordCreated(pair, mine, { replaces: existing.id });
-          return toLink(this.s.db.get<LinkRow>('SELECT * FROM links WHERE id = ?', id)!);
-        }
-      } else if (existing) {
+      if (existing) {
         // Un seul lien par paire (I1, GANTT-LIENS) : même type et même décalage → le lien rendu comme avant ; sinon refus.
         const now = rowTiming(existing);
         if (now.type === (timing.type ?? 'fs') && now.lag === (timing.lag ?? 0)) return toLink(existing);
         throw new PosError('VALIDATION', 'Ce lien existe déjà : changez son type par « Changer… ».');
-      } else {
-        // Appel local : une paire retirée ici à une heure qui n'est pas encore passée sur l'horloge de ce poste (horloge en retard sur celle d'un
-        // autre poste) serait effacée partout ailleurs par la règle du rejeu : refusée plutôt que de laisser ce poste seul avec le lien (relance 2).
-        const lastDelete = internal?.lastDeletes ? (internal.lastDeletes.get(pairKey(pair)) ?? null) : this.pairMemory(pair).lastDelete;
-        if (lastDelete !== null && this.s.now() <= lastDelete) {
-          throw new PosError('VALIDATION', `Ce lien a été retiré à ${lastDelete}, une heure que l’horloge de ce poste n’a pas encore atteinte : vérifiez l’heure de ce poste, puis recommencez.`);
-        }
-        id = this.s.newEntityId();
       }
+      // Une paire retirée à une heure que l'horloge de ce poste n'a pas encore atteinte (horloge reculée) est refusée (relance 2).
+      const lastDelete = internal?.lastDeletes ? (internal.lastDeletes.get(pairKey(pair)) ?? null) : this.pairMemory(pair).lastDelete;
+      if (lastDelete !== null && this.s.now() <= lastDelete) {
+        throw new PosError('VALIDATION', `Ce lien a été retiré à ${lastDelete}, une heure que l’horloge de ce poste n’a pas encore atteinte : vérifiez l’heure de ce poste, puis recommencez.`);
+      }
+      const id = this.s.newEntityId();
       const mine: ReserveRow = { id, createdAt: this.s.now(), createdBy: this.s.actor.name, type: timing.type, lag: timing.lag, toProjectId };
       this.insertRow(pair, mine, null);
       this.recordCreated(pair, mine, {});
@@ -448,8 +419,6 @@ export class LinkService {
           this.settlePair(reserved);
           return null;
         }
-        // Rejeu d'un retrait déjà fait ici (le même lien retiré sur deux postes, relance 1, D7 de BAO-12), ou d'un lien jamais reçu : rien à écrire.
-        if (this.s.callInfo().replayed) return null;
         throw notFound('Lien', id);
       }
       this.s.projects.assertWritable(this.s.projects.get(row.project_id));
@@ -527,6 +496,3 @@ const rowReserve = (r: LinkRow, toProjectId: string | null): ReserveRow => ({
   toProjectId,
 });
 
-/** Lien rendu par un rejeu dont la pose est effacée par un retrait déjà connu (aucune ligne). */
-const reserveLink = (pair: Pair, r: ReserveRow): Link =>
-  toLink({ id: r.id, project_id: pair.projectId, from_id: pair.fromId, to_id: pair.toId, kind: pair.kind, created_at: r.createdAt, created_by: r.createdBy, dep_type: r.type, lag_days: r.lag });

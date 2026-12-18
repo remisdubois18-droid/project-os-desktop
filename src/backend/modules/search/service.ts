@@ -1,8 +1,8 @@
 /**
  * Service de la recherche globale (T10) : **lecture seule, par projet et par pages**, restreinte aux candidats de l'index plein
  * texte en mémoire quand il sert (`text-index.ts`, audit FUN-09 ; sinon lecture directe de tout). Aucune écriture dans l'espace,
- * aucun résultat gardé entre deux appels, aucune trace de la requête. Rend un résultat **brut non coupé** que le filtre de droits (module
- * `access`) réduit avant toute sortie (`contracts/api/search.ts`, `sources.ts`).
+ * aucun résultat gardé entre deux appels, aucune trace de la requête. Rend un résultat **brut non coupé** que le gestionnaire met en forme
+ * et coupe avant toute sortie (`shapeSearch`, `rank.ts`).
  *
  * Ce que l'on cherche : projet (nom, code, description) ; carte (titre, référence, description et responsable, **par les rôles
  * de la méthode** — jamais en parcourant toutes les valeurs) ; réunion (titre, référence, type, notes générales et points de

@@ -6,11 +6,10 @@
  *
  * - **Écriture** (`keep`) : après l'envoi réussi, par `ask-service.ts` ; si elle échoue, l'appelant rend la réponse avec
  *   l'avertissement « non gardée » et la trace d'envoi reste (jamais de réponse perdue en silence, plan AP A8).
- * - **Lecture** (`list`) : seulement les réponses du **compte choisi** (`access.status().currentAccount`, jamais un
- *   paramètre : m12), non effacées. Les droits sont **relus à chaque appel**, sans mémoire d'un appel à l'autre : le
+ * - **Lecture** (`list`) : seulement les réponses de l'acteur du poste (jamais un paramètre : m12), non effacées. Les droits sont **relus à chaque appel**, sans mémoire d'un appel à l'autre : le
  *   projet doit être sur ce poste et lu en entier (`projects.get`), et chaque lecture notée à l'assemblage du contexte est
  *   relue par le contrôle d'accès (`ctx.app.checkAccess`). Sinon la réponse est rendue **masquée** (sans contenu) ; le
- *   refus est inscrit au Journal une fois par minute au plus (déduplication du module `access`).
+ *   refus est inscrit au Journal une fois par minute au plus.
  * - **Effacement** (`erase`) : auteur seul (autre compte, compte désactivé ou réponse inconnue : `NOT_FOUND`) ; le contenu
  *   est vidé, la ligne reste comme trace. Possible même masquée.
  * - Réponse d'un compte désactivé, ou d'un profil d'avant le passage en équipe (`account_id` nul) : visible de personne,
