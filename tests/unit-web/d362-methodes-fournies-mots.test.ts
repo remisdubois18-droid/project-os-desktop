@@ -2,10 +2,10 @@
  * D-362 (suite de D-359) — les textes des méthodes fournies parlent la langue de la navigation en cinq parties.
  *
  * (1) Aucune version courante d'une méthode fournie ni de la bibliothèque ne dit plus « onglet » dans un texte montré : une
- *     partie d'un projet est une « rubrique » de son menu (Piloter, Gouverner, Produire).
- * (2) Les descriptions des méthodes simple et par phases rangent les rubriques par famille : chaque rubrique citée est
- *     vérifiée dans le menu que l'écran calcule pour cette méthode (`projectNavGroups`, onglets réels du registre), dans la
- *     famille où la description la place. Une description qui ment sur le menu rougit ici.
+ *     partie d'un projet est une « rubrique » de son menu (rangée dans un espace depuis S6).
+ * (2) Les descriptions des méthodes simple et par phases rangent les rubriques par espace (S6, D-443) : chaque rubrique citée est
+ *     vérifiée dans le menu que l'écran calcule pour cette méthode (`projectNavGroups`, onglets réels du registre), dans
+ *     l'espace où la description la place. Une description qui ment sur le menu rougit ici.
  */
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
@@ -63,37 +63,48 @@ describe('D-362 — mots des méthodes fournies', () => {
     }
   });
 
-  it('versions courantes : simple 1.12.0 et par phases 1.10.0 (D-393, après les 1.11.0 et 1.9.0 de D-386)', () => {
-    expect(simpleMethod.version).toBe('1.12.0');
-    expect(phasesMethod.version).toBe('1.10.0');
+  it('versions courantes : simple 1.13.0 et par phases 1.11.0 (S6, D-443, après les 1.12.0 et 1.10.0 de D-393)', () => {
+    expect(simpleMethod.version).toBe('1.13.0');
+    expect(phasesMethod.version).toBe('1.11.0');
   });
 
-  it('méthode simple : chaque rubrique citée est dans la famille annoncée', () => {
+  // S6 (D-443) : les descriptions nomment les huit espaces du menu du projet ; chaque rubrique citée est dans l'espace annoncé.
+  it('méthode simple : chaque rubrique citée est dans l’espace annoncé', () => {
     const menu = menuOf(simpleMethod);
-    expect(simpleMethod.description).toMatch(/Piloter : .* ; Gouverner : .* ; Produire : /);
-    expect(menu.Piloter).toEqual(expect.arrayContaining(['Tableau de bord', 'Planning', 'Points d’avancement']));
-    expect(menu.Gouverner).toEqual(expect.arrayContaining(['Fiche projet', 'RAID', 'Registre des décisions', 'Parties prenantes', 'Réunions', 'Communications']));
-    expect(menu.Produire).toEqual(expect.arrayContaining(['Actions', 'Kanban', 'Calendrier', 'Mises en production', 'Documents']));
+    expect(simpleMethod.description).toMatch(/huit espaces : Tableau de bord .* ; Tâches .* ; Planning ; Risques et décisions .* ; Réunions et communication .* ; Budget et achats .* ; Documents .* ; Fiche projet /);
+    expect(Object.keys(menu)).toEqual(['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet']);
+    expect(menu['Tableau de bord']).toEqual(expect.arrayContaining(['Tableau de bord', 'Points d’avancement']));
+    expect(menu['Tâches']).toEqual(expect.arrayContaining(['Actions', 'Kanban', 'Calendrier']));
+    expect(menu['Risques et décisions']).toEqual(expect.arrayContaining(['RAID', 'Registre des décisions']));
+    expect(menu['Réunions et communication']).toEqual(expect.arrayContaining(['Réunions', 'Parties prenantes', 'Communications']));
+    expect(menu['Budget et achats']).toEqual(['Budget']);
+    expect(menu.Documents).toEqual(expect.arrayContaining(['Documents', 'Mises en production']));
+    expect(menu['Fiche projet']).toContain('Fiche projet');
   });
 
-  it('méthode par phases : chaque rubrique citée est dans la famille annoncée', () => {
+  it('méthode par phases : chaque rubrique citée est dans l’espace annoncé', () => {
     const menu = menuOf(phasesMethod);
-    expect(phasesMethod.description).toMatch(/Piloter : .* ; Gouverner : .* ; Produire : /);
+    expect(phasesMethod.description).toMatch(/huit espaces : Tableau de bord ; Tâches .* ; Planning .* ; Risques et décisions .* ; Réunions et communication .* ; Budget et achats .* ; Documents .* ; Fiche projet /);
     expect(phasesMethod.description).toContain('marchés et achats');
-    expect(menu.Piloter).toEqual(expect.arrayContaining(['Étapes et jalons', 'Planning', 'Références', 'Marchés et achats']));
-    expect(menu.Gouverner).toEqual(expect.arrayContaining(['Fiche projet', 'RAID', 'Registre des décisions', 'Parties prenantes', 'Réunions', 'Recette']));
-    expect(menu.Produire).toEqual(expect.arrayContaining(['Livrables', 'Actions', 'Changements', 'Mises en production', 'Documents']));
+    expect(menu['Tâches']).toEqual(expect.arrayContaining(['Livrables', 'Actions']));
+    expect(menu.Planning).toEqual(expect.arrayContaining(['Planning', 'Étapes et jalons', 'Références']));
+    expect(menu['Risques et décisions']).toEqual(expect.arrayContaining(['RAID', 'Registre des décisions', 'Changements']));
+    expect(menu['Réunions et communication']).toEqual(expect.arrayContaining(['Réunions', 'Parties prenantes']));
+    expect(menu['Budget et achats']).toEqual(expect.arrayContaining(['Budget', 'Marchés et achats']));
+    expect(menu.Documents).toEqual(expect.arrayContaining(['Documents', 'Recette', 'Mises en production']));
+    expect(menu['Fiche projet']).toContain('Fiche projet');
   });
 
-  it('les renvois des champs nomment une rubrique qui existe dans la bonne famille', () => {
+  it('les renvois des champs nomment une rubrique qui existe dans le bon espace', () => {
     for (const def of [simpleMethod, phasesMethod]) {
       const menu = menuOf(def);
-      expect(def.projectForm?.sections.find((s) => s.key === 'cadrage')?.description).toBe('Repris par la note de cadrage : rubrique « Documents » (Produire), « Créer un livrable… ».');
-      expect(menu.Produire).toContain('Documents');
+      expect(def.projectForm?.sections.find((s) => s.key === 'cadrage')?.description).toBe('Repris par la note de cadrage : espace « Documents », « Créer un livrable… ».');
+      expect(menu.Documents).toContain('Documents');
       const all = texts(def).join('\n');
       expect(all).toContain('depuis la rubrique « RAID »');
       expect(all).toContain('(rubrique « Communications »)');
-      expect(menu.Gouverner).toEqual(expect.arrayContaining(['RAID', 'Communications']));
+      expect(menu['Risques et décisions']).toContain('RAID');
+      expect(menu['Réunions et communication']).toContain('Communications');
     }
   });
 });

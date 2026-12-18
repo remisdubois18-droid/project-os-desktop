@@ -6,10 +6,8 @@
  * par compte ; les filtres de projet, de genre, d'auteur, de dates et de texte s'appliquent en SQL.
  */
 import { chainAt, hasEventChain, verifyEventChain } from '../../workspace/event-chain';
-import { acceptedAlertsSuffix, withoutAcceptedAlertsSuffix } from '../../../core/meetings/similarity';
 import type { AuditChainCompare, AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
-import type { Change, FieldValues } from '../../../core/contracts/entities';
-import { PosError } from '../../../core/contracts/errors';
+import type { Change } from '../../../core/contracts/entities';
 import { CSV_BOM, csvLines } from '../../../core/domain/csv';
 import { journalActionText } from '../../../core/journal/action-labels';
 import type { Db } from '../../db/sqlite';

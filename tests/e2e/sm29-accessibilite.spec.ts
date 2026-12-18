@@ -45,16 +45,6 @@ async function ecrire(page: Page, cible: Locator, texte: string): Promise<void> 
   await page.keyboard.press('Control+A');
   await page.keyboard.type(texte);
 }
-/** Choisit une option d'une liste au clavier : le focus y arrive par Tab, les flèches changent le choix. */
-async function choisir(page: Page, liste: Locator, option: string): Promise<void> {
-  appuis += await tabUntilFocused(page, liste, MAX_TAB);
-  for (let i = 0; i < 20; i++) {
-    const courant = await liste.evaluate((el) => (el as unknown as { selectedOptions: { 0?: { textContent: string | null } } }).selectedOptions[0]?.textContent ?? '');
-    if (courant.trim() === option) return;
-    await page.keyboard.press('ArrowDown');
-  }
-  throw new Error(`Option « ${option} » introuvable au clavier.`);
-}
 
 /**
  * Choisit un bouton radio au clavier, comme le fait le navigateur : Tab n'atteint qu'un radio par groupe (le coché, sinon le premier),
@@ -73,6 +63,11 @@ async function choisirRadio(page: Page, groupe: Locator, cible: Locator): Promis
 /** Ouvre une rubrique du menu du projet au clavier (D-348 : des boutons dans l'ordre de tabulation). */
 async function onglet(page: Page, nom: string): Promise<void> {
   const entree = rubriqueProjet(page, nom, { exact: true });
+  // D-443 : rubrique d'un espace fermé — ouvrir d'abord l'espace au clavier.
+  if ((await entree.count()) === 0) {
+    const espace = page.getByRole('navigation', { name: 'Menu du projet' }).locator(`[data-espace][data-rubriques*='"label":${JSON.stringify(nom)}']`).first();
+    await clavier(page, espace);
+  }
   await clavier(page, entree);
   await expect(entree).toHaveAttribute('aria-current', 'page');
 }

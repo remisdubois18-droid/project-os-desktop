@@ -18,7 +18,7 @@ import {
 } from '../../src/core/domain/obligations';
 import { phasesMethod } from '../../src/core/methods/builtin';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 /** Méthode v2 : « cadrage » (un point et sa sortie), « realisation » (sortie seule), « cloture » (ni sortie ni point). */
 function methode(): MethodDefinition {

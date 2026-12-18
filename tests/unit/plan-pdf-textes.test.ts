@@ -1,6 +1,6 @@
 /** PLAN-PDF (UC-16) — textes de la fenêtre « Exporter la frise en PDF » : les phrases suivent les bornes du noyau ; le cliché bloque ce que le serveur refuserait. */
 import { describe, expect, it } from 'vitest';
-import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_IDS_PER_GROUP, TIMELINE_PRINT_MAX_UNITS } from '../../src/core/documents/timeline-print';
+import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS_PER_GROUP, TIMELINE_PRINT_MAX_UNITS } from '../../src/core/documents/timeline-print';
 import { TIMELINE_PRINT_ENTRY, TIMELINE_PRINT_NONE, printBlock, timelinePrintDone, timelinePrintHeadline, timelinePrintTooBig, type TimelinePrintSnapshot } from '../../src/renderer/features/projects/views/timeline-print-messages';
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `id${i}`);

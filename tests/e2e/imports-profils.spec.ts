@@ -48,7 +48,6 @@ async function openWithProfile(app: ElectronApplication, page: Page, projectId: 
   await expect(page.getByText(/Profil « .* » appliqué/)).toBeVisible();
 }
 
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
 const counts = (page: Page) => page.getByRole('list', { name: 'Synthèse de l’aperçu' });
 
 test('profils d’outils : Jira puis Asana, second export, mises à jour sans doublon, annulation du lot', async () => {

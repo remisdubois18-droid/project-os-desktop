@@ -29,7 +29,7 @@ describe('registre unique des décisions (FUN-07)', () => {
   it('réunit décisions, jalons et visas d’un projet, avec la réunion et le pourquoi, triés (non datées d’abord, puis les plus récentes)', async () => {
     const { app, alpha, beta } = await base();
     // Une décision à instruire, sans date.
-    const open = await app.call('items.create', { projectId: alpha.id, typeKey: 'decision', title: 'Choisir l’hébergeur' });
+    await app.call('items.create', { projectId: alpha.id, typeKey: 'decision', title: 'Choisir l’hébergeur' });
     // Une décision prise, datée, motivée, prise en comité.
     let taken = await app.call('items.create', {
       projectId: alpha.id,

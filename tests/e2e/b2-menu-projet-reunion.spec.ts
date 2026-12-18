@@ -1,9 +1,9 @@
 /**
  * Chantier B2 de l'audit du 16/12/2026 (D-370), sur l'application assemblée, fenêtre 1366×768.
  *
- * UX-N01 — à l'ouverture d'un projet « Méthode par phases », Tableau de bord, Planning, RAID, Réunions, Actions, Kanban,
- * Calendrier et Documents sont visibles dans le menu du projet sans le faire défiler ; « Dépendances » est rangé derrière
- * « Plus (n) » de « Piloter », qui déplie la famille, et ce choix est gardé après un changement de partie.
+ * UX-N01 (repris par S6, D-443) — à l'ouverture d'un projet « Méthode par phases », les huit espaces du menu du projet sont
+ * visibles sans faire défiler le menu ; les rubriques d'un espace (Planning, RAID, Réunions, Actions, Kanban, Calendrier,
+ * Documents) apparaissent quand on l'ouvre, elles aussi sans défilement.
  *
  * UX-N02 — dans une réunion ouverte, les onglets de la réunion et le titre « Ordre du jour » sont dans la fenêtre sans
  * défilement ; les outils (transcription, sondages, envois) sont dessous, dans un bloc repliable dont le repli est gardé ;
@@ -12,8 +12,8 @@
 import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
-import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, partie, nouveauProjet } from './helpers/espaces';
+import { espaceProjet, ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 async function fenetre(app: ElectronApplication, largeur: number, hauteur: number): Promise<void> {
   await app.evaluate(
@@ -76,35 +76,17 @@ test('B2 : rubriques du quotidien visibles sans défiler, réunion ouverte sur s
   await fenetre(app, 1366, 768);
   await page.waitForTimeout(300);
 
-  // UX-N01 — les huit rubriques du critère, sans défilement du menu, à l'ouverture du projet.
+  // UX-N01 (S6) — les huit espaces, sans défilement du menu, à l'ouverture du projet ; les rubriques de chaque espace, une fois ouvert.
   await expect(rubriqueProjet(page, 'Tableau de bord')).toHaveAttribute('aria-current', 'page');
-  for (const nom of ['Tableau de bord', 'Planning', 'RAID', 'Réunions', 'Actions', 'Kanban', 'Calendrier', 'Documents']) {
+  const espaces = ['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet'];
+  for (const nom of espaces) expect.soft(await visibleSansDefiler(espaceProjet(page, nom)), `espace « ${nom} » visible sans faire défiler à 1366×768`).toBe(true);
+  await shot(page, 'b2-menu-projet-1366x768');
+  for (const nom of ['Planning', 'RAID', 'Réunions', 'Actions', 'Kanban', 'Calendrier', 'Documents']) {
+    await ongletProjet(page, nom, { exact: true });
     const entree = rubriqueProjet(page, nom, { exact: true });
     await expect(entree, `rubrique « ${nom} »`).toHaveCount(1);
     expect.soft(await visibleSansDefiler(entree), `« ${nom} » visible sans faire défiler le menu à 1366×768`).toBe(true);
   }
-  await shot(page, 'b2-menu-projet-1366x768');
-
-  // « Dépendances » rangé derrière « Plus » de « Piloter » ; « Plus » déplie, « Moins » replie ; le choix est gardé.
-  const menu = page.getByRole('navigation', { name: 'Menu du projet' });
-  await expect(rubriqueProjet(page, 'Dépendances', { exact: true })).toHaveCount(0);
-  const plus = menu.locator('[data-plus="piloter"]');
-  await expect(plus).toHaveAttribute('aria-expanded', 'false');
-  await expect(plus).toHaveText(/^Plus \(\d+\)/);
-  await plus.click();
-  await expect(plus).toHaveAttribute('aria-expanded', 'true');
-  await expect(plus).toHaveText(/^Moins/);
-  await expect(rubriqueProjet(page, 'Dépendances', { exact: true })).toBeVisible();
-  await partie(page, 'Portefeuille');
-  await ouvrirProjet(page, 'Refonte B2');
-  await expect(rubriqueProjet(page, 'Dépendances', { exact: true })).toBeVisible();
-  await menu.locator('[data-plus="piloter"]').click();
-  await expect(rubriqueProjet(page, 'Dépendances', { exact: true })).toHaveCount(0);
-  // Une rubrique rangée ouverte (lien, aide d'essai) reste visible, sa famille repliée.
-  await ongletProjet(page, 'Historique', { exact: true });
-  await menu.locator('[data-plus="gouverner"]').click();
-  await expect(menu.locator('[data-plus="gouverner"]')).toHaveAttribute('aria-expanded', 'false');
-  await expect(rubriqueProjet(page, 'Historique', { exact: true })).toHaveAttribute('aria-current', 'page');
 
   // UX-N02 — une réunion ouverte.
   await ongletProjet(page, 'Réunions', { exact: true });

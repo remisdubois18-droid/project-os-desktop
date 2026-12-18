@@ -44,7 +44,6 @@ async function world() {
 }
 type W = Awaited<ReturnType<typeof world>>;
 
-const db = (w: W) => w.app.requireSession().db;
 const word = async (w: W, name: string) => docxAdapter.read((await w.app.call('report.exportWord', { projectId: w.p.id, reportId: w.point.id, targetPath: join(env.root, name), sections: [...ALL] })).written.path).text;
 const deck = async (w: W, name: string) => pptxAdapter.read((await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(env.root, name), sections: [...ALL] })).written.path).text;
 const pdfHtml = async (w: W, name: string) => {

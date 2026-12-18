@@ -35,7 +35,6 @@ const sent: string[] = [];
     on: () => () => undefined,
   } as unknown as ProjectOsBridge,
 };
-const WS = { kind: 'workspace' } as const;
 
 describe('décisions : réunion liée', () => {
   let env: TestEnv;

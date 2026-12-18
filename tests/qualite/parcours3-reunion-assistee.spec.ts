@@ -6,7 +6,7 @@
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
-import { api, createWorkspace, launch, nav, sandbox, type Sandbox } from './aides';
+import { api, createWorkspace, launch, sandbox, type Sandbox, rubrique } from './aides';
 import { ongletProjet } from '../e2e/helpers/onglets-projet';
 
 const NOTES = 'Comité du lundi : Alice envoie le compte rendu avant le 5 octobre. Bob prépare le budget révisé.';
@@ -21,7 +21,7 @@ async function preparer(
   const project = await api<{ id: string }>(page, 'projects.create', { name: 'Réunion assistée', methodKey: 'builtin.simple' });
 
   // 1. Préparer et tenir la réunion R-1 : notes générales enregistrées.
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Réunion assistée' }).first().click();
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
@@ -35,7 +35,7 @@ async function preparer(
   await r1.getByRole('button', { name: 'Enregistrer les notes générales' }).click();
 
   // 2. Fournisseur local (protocole compatible OpenAI) vers le serveur simulé ; activation consentie.
-  await nav(page).getByRole('button', { name: 'Services d’IA', exact: true }).click();
+  await rubrique(page, 'Services d’IA');
   await page.locator('tr[data-provider="ollama"]').getByRole('button', { name: 'Configurer…' }).click();
   const cfg = page.getByRole('dialog');
   await cfg.getByLabel('Adresse du point d’accès').fill(server.base.openai);
@@ -51,7 +51,7 @@ async function preparer(
   await expect(row).toContainText('Activée');
 
   // 3. Assistant : notes de la réunion envoyées, propositions à valider, validation humaine de l'une.
-  await nav(page).getByRole('button', { name: 'Projets', exact: true }).click();
+  await rubrique(page, 'Projets');
   await page.getByRole('button', { name: 'Réunion assistée' }).first().click();
   await ongletProjet(page, 'Assistant IA', { exact: true });
   if (opts.reunionSource) {

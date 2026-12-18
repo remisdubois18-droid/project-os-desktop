@@ -16,7 +16,6 @@ import type {
   ImportSettings,
   ImportTarget,
 } from '../../../core/contracts/api/imports';
-import type { MethodVersionSummary } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';

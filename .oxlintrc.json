@@ -1,0 +1,16 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react"],
+  "categories": { "correctness": "off" },
+  "rules": {
+    "no-unreachable": "error",
+    "no-unsafe-finally": "error"
+  },
+  "overrides": [
+    {
+      "files": ["src/renderer/**/*.ts", "src/renderer/**/*.tsx"],
+      "rules": { "react/rules-of-hooks": "error", "react/exhaustive-deps": "warn" }
+    }
+  ],
+  "ignorePatterns": ["scripts/sheetjs/vendor/**", "dist/**", "release/**", "test-results/**"]
+}

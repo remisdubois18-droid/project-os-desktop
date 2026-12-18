@@ -379,8 +379,6 @@ export function savingTraces(links: readonly Link[] | null | undefined, changeId
   return { released: of(RELEASED_LINK), releasedPlanned: of(RELEASED_PLANNED_LINK), reallocated: of(REALLOCATED_LINK), reallocatedTo: of(REALLOCATED_TO_LINK) };
 }
 
-const traceCount = (t: SavingTraceIds) => t.released.length + t.releasedPlanned.length + t.reallocated.length + t.reallocatedTo.length;
-
 /**
  * Décisions approuvées et leur effet posé, comme l'écran les montre (bloc « Écarts au budget et décisions ») : traces du report
  * (`changes.reported` vers une ligne budgétaire ou un élément non lu, datées par le lien) et traces de l'effet d'une économie.

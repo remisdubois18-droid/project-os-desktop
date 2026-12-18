@@ -10,7 +10,7 @@
  * - Un compte sans clé (équipe, aucun compte choisi) ne peut rien écrire : l'étoile est inactive avec sa raison.
  */
 import { useCallback, useMemo } from 'react';
-import { addFavorite, createMarksQueue, EMPTY_MARKS, removeFavorite, type MarksIO, type ProjectMarks } from '../../../core/domain/project-marks';
+import { addFavorite, createMarksQueue, EMPTY_MARKS, removeFavorite, type MarksIO } from '../../../core/domain/project-marks';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { callIfAllowed } from '../../components/permissions';

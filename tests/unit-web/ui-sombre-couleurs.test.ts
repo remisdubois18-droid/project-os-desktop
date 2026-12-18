@@ -68,7 +68,7 @@ describe('aucune couleur codée en dur', () => {
   // Seule exception (D-375) : l'aperçu des thèmes de la rubrique « Apparence » (`.theme-preview…`) dessine les deux thèmes
   // tels qu'ils sont, quel que soit le thème affiché ; ses couleurs sont donc fixes par nature.
   const sansApercuDesThemes = (css: string) => css.replace(/[^{}]*\.theme-preview[^{}]*\{[^}]*\}/g, '');
-  it.each(files)('%s', (path, css) => {
+  it.each(files)('%s', (_path, css) => {
     const bad = strip(sansApercuDesThemes(css)).split('\n').filter((l) => COLOR.test(l));
     expect(bad, bad.join('\n')).toEqual([]);
   });
@@ -148,7 +148,7 @@ const TEXT_ON: [string, string[]][] = [
   ['--sidebar-subtext', ['--sidebar-active']],
 ];
 
-describe.each([['clair', light], ['sombre', dark]] as const)('contrastes AA — thème %s', (n, t) => {
+describe.each([['clair', light], ['sombre', dark]] as const)('contrastes AA — thème %s', (_n, t) => {
   // Barres de frise « à faire » et « annulé » : blanc sur les deux jetons, vérifié dans les deux thèmes
   // (clair corrigé par UI-FRISE, D-255 ; anciennes valeurs #5b7fc7 à 3,96 et #9aa3b0 à 2,55).
   for (const bg of ['--timeline-todo', '--timeline-cancelled']) it(`--on-accent sur ${bg} ≥ 4,5`, () => expect(ratio(t['--on-accent']!, t[bg]!)).toBeGreaterThanOrEqual(4.5));

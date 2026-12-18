@@ -35,19 +35,19 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'chercher-partout',
     title: 'Chercher partout',
     entry: 'shell:projects',
-    text: 'Le bouton « Rechercher » de la barre de gauche, ou Ctrl + K, ouvre une fenêtre qui cherche dans les projets, les cartes, les réunions et les commentaires. Les cartes archivées et la corbeille se cherchent en cochant leur case, et un clic sur un résultat l’ouvre dans la partie « Projet ».',
+    text: 'Le bouton « Rechercher ou demander » de la barre du haut, ou Ctrl + K, ouvre une fenêtre : écrivez ce que vous voulez faire (« ajouter un risque ») pour y aller directement, ou ce que vous cherchez dans les projets, les éléments, les réunions et les commentaires. Si l’assistant IA est branché, la question peut lui être passée. Les éléments archivés et la corbeille se cherchent en cochant leur case, et un clic sur un résultat l’ouvre dans la partie « Projet ».',
   },
   {
     id: 'documents-projet',
     title: 'Voir un document ou une présentation',
     entry: 'shell:projects',
-    text: 'Ouvrez le projet depuis « {rubrique} » : ses documents sont dans la rubrique « Documents » de son menu, famille « Produire », présente quand la méthode du projet prévoit des documents. Une présentation jointe à une réunion s’affiche dans la console de la réunion.',
+    text: 'Ouvrez le projet depuis « {rubrique} » : ses documents sont dans la rubrique « Documents » de l’espace « Documents » de son menu, présente quand la méthode du projet prévoit des documents. Une présentation jointe à une réunion s’affiche dans la console de la réunion.',
   },
   {
     id: 'compte-rendu',
     title: 'Le compte rendu d’une réunion',
     entry: 'shell:meetings',
-    text: 'Quand une réunion est tenue, son brouillon de compte rendu est préparé dans l’onglet « Compte rendu » de la réunion. Relisez-le, corrigez-le, puis publiez-le pour le figer. Les réunions de tous les projets se retrouvent dans « {rubrique} » (partie « Portefeuille »), et celles d’un projet dans la famille « Gouverner » de son menu.',
+    text: 'Quand une réunion est tenue, son brouillon de compte rendu est préparé dans l’onglet « Compte rendu » de la réunion. Relisez-le, corrigez-le, puis publiez-le pour le figer. Les réunions de tous les projets se retrouvent dans « {rubrique} » (partie « Portefeuille »), et celles d’un projet dans l’espace « Réunions et communication » de son menu.',
   },
   {
     id: 'transcription',

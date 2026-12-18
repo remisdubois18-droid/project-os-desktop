@@ -115,7 +115,7 @@ test('menu partagé : clavier seul (ouvrir, flèches, Début, Fin, Échap, Tab, 
 });
 
 /* ------------------------------------------------------------------------------------------------------ Étape 3 : colonne */
-import { activeAttr, activeText, api, boardMenuButton, chooseColumnEntry, column, columnMenuButton, headers, refsIn, setupBoard } from './helpers/tl2-menus';
+import { activeAttr, activeText, api, chooseColumnEntry, column, columnMenuButton, headers, refsIn, setupBoard } from './helpers/tl2-menus';
 
 test('menu de la colonne et renommer sur place : titre, entrée, Entrée, Échap, sortie du champ, nom invalide, 61 signes, relu chez un autre poste', async () => {
   test.setTimeout(180_000);

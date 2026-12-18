@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
-import { quoteIdent, SqliteDb } from '../../src/backend/db/sqlite';
+import { quoteIdent } from '../../src/backend/db/sqlite';
 import { readMigrations } from '../../src/backend/modules/backup/archive';
 import { expectedSchemaObjects } from '../../src/backend/modules/backup/schema';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';

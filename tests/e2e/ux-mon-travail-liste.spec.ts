@@ -170,7 +170,7 @@ test('UI-16 — captures du guide : panneau compact, six familles, liste complè
 
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
 
-  // Méthode d'exemple documentaire : les trois familles du menu du projet sont présentes (D-348).
+  // Méthode d'exemple documentaire : le menu du projet commence par le tableau de bord et finit par la fiche projet (S6, D-443).
   await api(page, 'methods.importDefinition', { definition: documentsSimpleMethod() });
   await nouveauProjet(page);
   const wizard = page.getByRole('dialog', { name: /Nouveau projet/ });
@@ -179,7 +179,7 @@ test('UI-16 — captures du guide : panneau compact, six familles, liste complè
   await wizard.getByLabel('Nom du projet').fill('Refonte intranet');
   await wizard.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
-  await expect.poll(async () => (await ongletsProjet(page)).map((f) => f.famille)).toEqual(['Piloter', 'Gouverner', 'Produire']);
+  await expect.poll(async () => { const e = (await ongletsProjet(page)).map((f) => f.famille); return [e[0], e.at(-1)]; }).toEqual(['Tableau de bord', 'Fiche projet']);
   await shot(page, 'ui-d-02-six-familles', { hideNotifications: true });
 
   // Réunion en trois zones nommées : avant / pendant / après.

@@ -76,8 +76,6 @@ async function survey(app: BackendApp, ids: string[]) {
   return JSON.stringify(out);
 }
 
-const archive = (app: BackendApp, projectId: string, itemIds: string[]) => app.call('board.archiveCards', { projectId, viewKey: VIEW, itemIds });
-const restore = (app: BackendApp, projectId: string, itemIds: string[]) => app.call('board.restoreCards', { projectId, viewKey: VIEW, cards: itemIds.map((itemId) => ({ itemId, columnId: null })) });
 
 
 const ALL: CopyRights = { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, placeCard: true, reorder: true };

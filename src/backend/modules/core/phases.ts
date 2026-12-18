@@ -7,7 +7,6 @@ import type {
   CheckResult,
   ClosureOverview,
   LeftBehindDecision,
-  LeftBehindKind,
   Item,
   MilestoneApprovalView,
   MilestoneDecision,

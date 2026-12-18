@@ -28,7 +28,6 @@ import { useConvertRights } from './views/use-case-convert';
 import {
   ADD_CASE,
   ADD_LIST,
-  CASE_DETAILS_SAVED,
   CASE_DUE_LABEL,
   CASE_LATE,
   CASE_WHO_LABEL,

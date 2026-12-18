@@ -9,7 +9,7 @@ import { validateMethodDraft } from '../../src/core/domain/method-validation';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { addMeeting, attendanceCheckOn, meetingKinds, meetingsAt, meetingTypeChoices, removeMeeting, roleChoices, setAttendanceCheck, updateMeeting } from '../../src/core/studio/meeting-editing';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 function atelier(): MethodDefinition {
   const d: Souple = structuredClone(phasesMethod);

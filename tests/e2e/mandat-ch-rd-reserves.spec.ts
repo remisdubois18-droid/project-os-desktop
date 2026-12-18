@@ -255,7 +255,7 @@ test('(e)(g) méthode sans type réserve : avis non modal ; clôture avec réser
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
   const notice = page.locator('[data-reserve-follow="avis"]');
   await expect(notice).toContainText('La méthode de ce projet n’a pas de type de réserve suivie');
-  await expect(notice).toContainText('La version 1.10.0 de cette méthode a un type « Réserve »'); // CH-RD-M (D-294) ; 1.10.0 courante depuis C7 (D-393)
+  await expect(notice).toContainText('La version 1.11.0 de cette méthode a un type « Réserve »'); // CH-RD-M (D-294) ; 1.11.0 courante depuis C7 (D-393)
   await expect(page.getByRole('dialog', { name: 'Suivre ces réserves ?' })).toHaveCount(0);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await shot(page, 'mandat-ch-rd-avis');

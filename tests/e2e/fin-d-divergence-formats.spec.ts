@@ -10,7 +10,7 @@ import { expect, test, type ElectronApplication, type Page } from '@playwright/t
 import { copyFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { NOTE_BINDINGS, noteMethod } from '../fixtures/documents/method';
+import { noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { editZip } from '../fixtures/formats/odf-builder';
 import { isoToday, launch, sandbox, shot } from './app';

@@ -11,7 +11,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 import { NOMS, methodeEssai } from '../fixtures/bao12/methode';
 import { lettres, matriceDe, poser } from '../fixtures/bao12/raci';
 
-const WS = { kind: 'workspace' } as const;
 let env: TestEnv;
 let app: BackendApp;
 let projectId: string;

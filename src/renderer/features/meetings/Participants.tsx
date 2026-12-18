@@ -12,8 +12,6 @@
 import { useState, type FormEvent } from 'react';
 import { ATTENDANCES, PARTICIPANT_EMAIL_MAX, type Attendance, type MeetingDetail, type Participant } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
-import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { ATTENDANCE_LABELS, useRunner } from './common';
 

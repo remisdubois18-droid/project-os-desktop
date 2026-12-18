@@ -34,6 +34,7 @@ import { simpleMethod_1_12_0 } from './simple-1.12.0';
 /** Une entrée par version publiée ; les versions courantes (`simpleMethod`, `phasesMethod`, `blankMethod`) sont celles de leur fichier de version. */
 export const BUILTIN_METHODS: readonly MethodDefinition[] = [
   simpleMethod,
+  simpleMethod_1_12_0,
   simpleMethod_1_11_0,
   simpleMethod_1_10_0,
   simpleMethod_1_9_0,
@@ -45,6 +46,7 @@ export const BUILTIN_METHODS: readonly MethodDefinition[] = [
   simpleMethod_1_1_0,
   simpleMethod_1_0_0,
   phasesMethod,
+  phasesMethod_1_10_0,
   phasesMethod_1_9_0,
   phasesMethod_1_8_0,
   phasesMethod_1_7_0,

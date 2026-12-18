@@ -15,7 +15,6 @@ import { changeCheckKind, withClosure, withDeliverableTypes, withExit } from '..
 
 type Json = Record<string, any>;
 /** Définition d'essai : forme libre (membres neufs posés et lus sans contrainte de type) ; le contrat la juge à l'exécution. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Souple = any;
 
 /** Méthode source des éléments de pack : une sorte avec formulaire en sections et étapes. */

@@ -17,7 +17,7 @@
 import type { MethodDefinition } from '../../../src/core/contracts/method';
 import { phasesMethod_1_3_0 } from '../../../src/core/methods/builtin';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 export const INTERVENTION_RESEAU_KEY = 'exemple.intervention_reseau';
 export const INTERVENTION_RESEAU_NOM = 'Intervention réseau';

@@ -93,7 +93,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | 71 | Registres des réunions et des marchés dans leur écran (plus en double dans le menu du projet) | D-363 |
 | — | Thème sombre : menus déroulants et calendrier lisibles ; la page ne défile plus, seule la zone de contenu (audit du 16/12, B1) | D-367 |
 | — | Menu du projet : rubriques du quotidien d'emblée, les autres derrière « Plus » ; réunion ouverte sur Avant / Pendant / Après, outils repliables dessous (audit du 16/12, B2) | D-370 |
-| — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire | D-348 |
+| — | Cinq parties (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu du projet à gauche en Piloter / Gouverner / Produire (remplacé par les huit espaces de D-443) | D-348 |
 | — | Méthodes prêtes à l’emploi proposées dans « Nouveau projet » ; modèles de documents fournis face à une méthode, au Studio | D-356 |
 | 78 | Espace protégé : base en clair refusée, fichiers non chiffrés dits à l’écran | D-368 |
 | — | Méthodes fournies simple 1.10.0 et par phases 1.8.0 : descriptions rangées par Piloter / Gouverner / Produire, « rubrique » au lieu de « onglet » (passage sans perte) | D-362 |
@@ -113,6 +113,8 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Portefeuille sur de gros espaces (60 projets de 500 objets) : appels répétés presque immédiats, premier calcul après une modification réduit (synthèse 351 → 182 ms, cibles 166 → 59 ms, charge de la semaine 417 → 292 ms) ; essais `perf-n03-portefeuille-garde.test.ts`, banc RW-R-2 (audit du 16/12, PERF-N03) | D-398 |
 | — | Longues colonnes du Kanban dessinées à l'approche de l'écran au-delà de la 40e carte : tableau de 1 500 cartes, mémoire de l'écran 915 → 662 Mo, retour au tableau 282 → 185 ms ; essai `perf-n02-kanban-longue-colonne.spec.ts` (audit du 16/12, PERF-N02) | D-399 |
 | — | Un seul bouton bleu par page (audit de simplicité du 17/12, S2) : en-tête du projet sans « + Action » hors sujet ni doublon, un seul bouton bleu dans Budget, Marchés, Décisions, Documents, Fiche projet, Méthodes, Modèles, Sauvegarde, Partage, Jours de travail, Coffre, accueil et réouverture ; boutons de choix enfoncés en teinte douce ; garde `s7-un-bouton-bleu.spec.ts` sur les 60 pages parcourues (S7, règle C1) | D-434 |
+| — | Menu du projet en huit espaces bien distincts (audit de simplicité, S6) : seul l'espace ouvert montre ses rubriques, l'espace Planning sans bouton de création ; méthodes fournies simple 1.13.0 et par phases 1.11.0 | D-443 |
+| — | « Rechercher ou demander » (audit de simplicité, S8) : une seule entrée dans la barre du haut (et Ctrl + K) ; gestes trouvés sans IA en tête (« Aller à », chemin projet › espace › rubrique), puis les éléments ; « Demander à l’assistant » recopie la question dans l'assistant branché, rien ne part sans relecture | D-444 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -137,7 +139,9 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
   (Electron, outils, interface, autres) ; celle d'Electron est rouge par construction et sert d'alerte : il se monte
   à la main avec ses sources (D-387) ; les 11
-  vulnérabilités modérées de la chaîne de construction (electron-builder) attendent une version qui les lève.
+  vulnérabilités modérées de la chaîne de construction (electron-builder 26.18.1, deux avis : glob et semver) attendent une
+  version qui les lève : exceptions datées dans `docs/exploitation/VULNERABILITES_EXCEPTIONS.md`, contrôlées par
+  `scripts/check-audit.mjs` (D-426).
 - Rien n'est encore vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par
   des serveurs simulés dans les essais (aucun compte réel dans les sessions de développement). Pour les IA, la
   vérification complète (D-346, bouton « Vérifier les réponses ») se lance dans l'application avec sa propre clé : elle
@@ -177,3 +181,20 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   demande un test avec de vraies personnes, non mené ; guides et textes d'aide mis à jour (D-359 : chapitres 1 et 4
   réécrits, « rubrique » du menu du projet partout, y compris dans les méthodes fournies depuis D-362 ; captures refaites, sauf celles du chapitre 13, sans parcours) ;
   les réglages de menu de la partie locale (module `ui`) ne servent plus à l'écran.
+
+## Mesures à la demande
+
+`npm run mesures` (PERF-N01, D-426) : build, puis banc du Studio et parcours de qualité de `tests/qualite/` (17 essais,
+environ 2 min). Lancé à la demande, avant une remise par exemple ; aucun passage programmé ni récurrent (choix du
+propriétaire). Aucun budget n'échoue : les chiffres se comparent d'une fois à l'autre. Référence du 2026-12-17, session
+Linux à 4 cœurs partagés (médianes) :
+
+| Mesure | Jeu ×1 | Jeu ×3 plafonné |
+|---|---|---|
+| Page « Méthodes » ouverte (catalogue fourni seul / avec les deux jeux) | 221 ms / 271 ms | — |
+| Validation d'une méthode par l'API (aller-retour) | 125 ms | 326 ms |
+| Import d'une méthode (validation, empreinte, écriture) | 370 ms | 765 ms |
+| Grosse méthode chargée dans le Studio (copie, brouillon validé et simulé) | 542 ms | 939 ms |
+| Projet de 200 éléments ouvert depuis la liste | 203 ms | 142 ms |
+
+Non mesurés par ce banc : temps de démarrage et mémoire au repos (aucun budget écrit à ce jour).

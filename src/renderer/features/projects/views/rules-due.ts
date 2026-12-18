@@ -27,7 +27,7 @@ import {
   type SkipReason,
 } from '../../../../core/domain/automation-rules';
 import { findType } from '../../../../core/domain/method-model';
-import { calendarFor, calendarsOf, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
+import { calendarFor, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
 import { calendarsForProject } from '../../../../core/domain/workcal-lent';
 import type { WorkCalendar } from '../../../../core/domain/workdays';
 import type { WorkcalState } from '../../../../core/contracts/api/workcal';

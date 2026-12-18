@@ -6,7 +6,7 @@
  * publier le compte rendu → planifier la réunion suivante : A-2 est suggérée → fermer, relancer : tout est conservé.
  * UC couverts : UC-29, UC-30, UC-32, UC-33, UC-34, UC-35.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { isoToday, launch, sandbox, shot } from './app';

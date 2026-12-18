@@ -27,7 +27,6 @@ let templateId: string;
 const ids: Record<string, string> = {};
 
 const KEY = 'test.recette';
-const WS = { kind: 'workspace' } as const;
 const ORPHAN = 'reserves_campagne';
 const WARNING = `« ${ORPHAN} » : correspondance sans emplacement dans le modèle (ignorée).`;
 const def = methodePV(KEY);

@@ -20,11 +20,12 @@ import { useNavigation, type Route } from '../../shell/navigation';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { ProjectMenu } from './project-menu/ProjectMenu';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
+import { publishProjectNav } from './current-project-nav';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { documentGenerator, projectTabs } from '../registry';
 import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
-import { projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged } from './projectNavAdapter';
+import { entryTabOf, projectNavGroups, rememberedNavTab, rememberNavTab, navScopeChanged, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './copy';
@@ -295,8 +296,8 @@ export function ProjectPage({
     goTab(initialTab ?? rememberedNavTab(projectId), initialTab && initialAnchor ? { anchor: initialAnchor } : undefined);
   }, [projectId, initialTab, initialAnchor]);
 
-  // D-348 : les rubriques sont rangées en trois familles (Piloter, Gouverner, Produire) par l'adaptateur de présentation — les clés
-  // restent celles attendues par `showTab`, `showView`, `initialTab` et les liens réunions/portefeuille.
+  // S6 (D-443) : les rubriques sont rangées en huit espaces au plus par l'adaptateur de présentation — les clés restent celles
+  // attendues par `showTab`, `showView`, `initialTab` et les liens réunions/portefeuille.
   const copy = ctx ? isCopy(ctx.project) : false;
   const moduleTabs = ctx && !copy ? projectTabs().filter((t) => t.isAvailable(ctx)) : [];
   const groups = ctx
@@ -318,9 +319,22 @@ export function ProjectPage({
   const active = tabs.length === 0 ? null : shownTab && tabs.some((t) => t.key === shownTab) ? shownTab : tabs[0]!.key;
 
   // UI-10 : le dernier sous-onglet ouvert est mémorisé et repris à la prochaine ouverture dans la session.
+  // S8 (D-444) : espaces et rubriques du projet affiché, pour « Rechercher ou demander » ; retirés quand la page s'en va.
+  const openTabRef = useRef<(tab: string) => void>(() => undefined);
+  openTabRef.current = (tab) => {
+    menuSlot?.closeNav();
+    goTab(tab);
+  };
+  // Publier coûte une affectation : refait à chaque nouveau contexte ou menu, sans comparer.
   useEffect(() => {
-    if (active) rememberNavTab(projectId, active);
-  }, [projectId, active]);
+    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, openTab: (tab) => openTabRef.current(tab) });
+  });
+  useEffect(() => () => publishProjectNav(null), []);
+  // S6 (D-443) : la rubrique est aussi retenue pour son espace, rouverte quand on y revient.
+  const activeSpace = active ? spaceOfTab(groups, active) : undefined;
+  useEffect(() => {
+    if (active) rememberNavTab(projectId, active, activeSpace);
+  }, [projectId, active, activeSpace]);
   // Onglet demandé indisponible (l'écran en montre un autre) : le paramètre d'ouverture est oublié, il ne revient pas plus tard.
   useEffect(() => {
     if (opening && active !== null && opening.tab !== active) setOpening(null);
@@ -346,13 +360,25 @@ export function ProjectPage({
   const activeModuleTab = active?.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
   const creatable = def.objectTypes;
   // S2 (audit de simplicité) : le tableau de bord propose une action ; une rubrique sans type déclaré n'a pas de bouton dans l'en-tête.
-  const primaryType = primaryCreateType(creatable, active === 'cockpit' ? [] : activeView ? activeView.typeKeys : activeModuleTab?.createTypes?.(ctx));
+  // S6 (D-443) : la frise et le Gantt servent à ajuster les dates — pas de bouton de création dans l'espace « Planning ».
+  const primaryType = primaryCreateType(
+    creatable,
+    active === 'cockpit' ? [] : activeView ? (activeView.kind === 'timeline' ? undefined : activeView.typeKeys) : activeModuleTab?.createTypes?.(ctx),
+  );
   const editingItem = editor?.mode === 'edit' ? ctx.items.find((i) => i.id === editor.itemId) : undefined;
   const projectMenu = (
     <ProjectMenu
-      groups={groups}
-      // `ctx` non nul : la famille « Gouverner » fournit toujours au moins deux rubriques — `active` est défini.
+      groups={groups.map((g) => ({ ...g, purpose: SPACE_PURPOSES[g.key] }))}
+      // `ctx` non nul : l'espace « Fiche projet » fournit toujours au moins une rubrique — `active` est défini.
       active={active!}
+      onSpace={(g) => {
+        const k = entryTabOf(projectId, { key: g.key as NonNullable<typeof activeSpace>, label: g.label, tabs: g.tabs });
+        if (!k) return;
+        afterLeaveGuards(() => {
+          menuSlot?.closeNav();
+          goTab(k);
+        });
+      }}
       onChange={(k) => {
         // Rubrique changée : un formulaire « sali » (fiche projet, autre panneau) demande d'abord (UI-02) ; le menu replié sur petite
         // fenêtre ne se ferme qu'une fois le départ accepté.

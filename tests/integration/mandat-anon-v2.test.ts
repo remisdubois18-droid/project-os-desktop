@@ -21,8 +21,8 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
+type Souple = any;
 
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
 const PSEUDO = /^Personne \d+$/;
@@ -74,7 +74,6 @@ let env: TestEnv;
 let app: BackendApp;
 let n = 0;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const call = (m: string, params?: unknown) => (app.call as unknown as (m: string, p?: unknown) => Promise<any>)(m, params);
 
 beforeEach(async () => {
