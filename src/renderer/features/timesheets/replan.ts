@@ -78,7 +78,7 @@ export async function loadReplan(projectId: string, ids: readonly string[]): Pro
 export type ReplanShares = ReadonlyMap<string, readonly { name: string | null; percent: number }[]>;
 
 /**
- * Relance 6 (r2) — parts des affectations du projet, lues par `callIfAllowed('resources.project', …)` (aucun appel sans le droit) ; seules
+ * Relance 6 (r2) — parts des affectations du projet, lues par `call('resources.project', …)` ; seules
  * les parts sont gardées (ni charge, ni coût, ni taux, ni titre). `null` : non lues. Appelée une fois par ouverture de l'onglet.
  */
 export async function loadShares(projectId: string): Promise<ReplanShares | null> {
