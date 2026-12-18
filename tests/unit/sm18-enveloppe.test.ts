@@ -70,7 +70,7 @@ describe('SM-18 — enveloppe 2 : tous ses membres', () => {
   });
   it('une dépendance mal formée est refusée', () => {
     const bad = { ...pack, dependencies: [{ kind: 'document_template', typeKey: 'document', sha256: 'pas-une-empreinte' }] };
-    expect(refus(() => parsePack(reseal(bad as unknown as Record<string, unknown>), checksumOf))).toBe('Le pack de méthode est mal formé.');
+    expect(refus(() => parsePack(reseal(bad as unknown as Record<string, unknown>), checksumOf))).toBe('Le fichier de méthode est mal formé.');
   });
 });
 

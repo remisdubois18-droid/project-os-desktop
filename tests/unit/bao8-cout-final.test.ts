@@ -144,7 +144,7 @@ describe('4a — coût final estimé d’une ligne (exemples de la fiche)', () =
     expect(one({ montant_prevu: 10000, devis: 9000 }).forecastVariance).toBe(1000);
   });
 
-  it('ligne annulée exclue du total du coût final estimé', () => {
+  it('ligne annulée, non comptée du total du coût final estimé', () => {
     const s = run(method(), [item('B-1', { montant_prevu: 10000 }), item('B-2', { montant_prevu: 5000, devis: 4000 }, 'annulee')]);
     expect(s.outlook!.totals.forecast).toBe(10000);
   });

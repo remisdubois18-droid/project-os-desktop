@@ -18,10 +18,10 @@ import { FindingsList } from './SimulationPanel';
 import { ORIGIN_LABELS, STATUS_LABELS } from './labels';
 import { statutsSansPrefixe } from './mots-methodes';
 
-const FILTERS = [{ name: 'Pack de méthode Project OS', extensions: ['json'] }];
+const FILTERS = [{ name: 'Fichier de méthode Project OS', extensions: ['json'] }];
 
 async function browse(kind: 'open' | 'save', defaultPath?: string): Promise<string | null> {
-  const opts = { title: kind === 'open' ? 'Choisir un pack de méthode' : 'Exporter la méthode', filters: FILTERS, ...(defaultPath ? { defaultPath } : {}) };
+  const opts = { title: kind === 'open' ? 'Choisir un fichier de méthode' : 'Exporter la méthode', filters: FILTERS, ...(defaultPath ? { defaultPath } : {}) };
   return kind === 'open' ? call('shell.chooseFile', opts) : call('shell.chooseSaveFile', opts);
 }
 
@@ -42,7 +42,7 @@ export function ExportDialog({ method, onClose }: { method: MethodVersionSummary
     setError(null);
     try {
       const r = await call('studio.exportPack', { key: method.key, version: method.version, path: path.trim(), overwrite, ...(anonymous ? { anonymous: true } : {}), ...(signed ? { sign: true } : {}) });
-      toast.success(`Pack exporté${r.signed ? ' et signé' : ''} : ${r.path}`);
+      toast.success(`Fichier de méthode exporté${r.signed ? ' et signé' : ''} : ${r.path}`);
       onClose();
     } catch (e) {
       const err = toApiError(e);
@@ -135,7 +135,7 @@ function changesState(preview: PackPreview): ChangesState | null {
 function Preview({ preview }: { preview: PackPreview }) {
   const warningCount = preview.findings.filter((f) => f.severity === 'warning').length;
   return (
-    <div className="studio-preview" aria-label="Aperçu du pack">
+    <div className="studio-preview" aria-label="Aperçu du fichier de méthode">
       <h3>
         {preview.name} <span className="muted">v{preview.version}</span>
       </h3>
@@ -287,7 +287,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
 
   return (
     <Modal
-      title="Importer un pack de méthode"
+      title="Importer un fichier de méthode"
       onClose={onClose}
       wide
       footer={
@@ -300,7 +300,7 @@ export function ImportDialog({ onClose, onImported }: { onClose: () => void; onI
       }
     >
       <ErrorBanner error={error} />
-        <FormField label="Fichier du pack" htmlFor="studio-import-path" hint="Un fichier exporté depuis Project OS ; il est lu dès qu’il est choisi.">
+        <FormField label="Fichier de méthode" htmlFor="studio-import-path" hint="Un fichier exporté depuis Project OS ; il est lu dès qu’il est choisi.">
           <FileChoice
             id="studio-import-path"
             value={path}

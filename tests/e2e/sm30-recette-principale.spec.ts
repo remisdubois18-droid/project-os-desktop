@@ -389,7 +389,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     const a = await projetNomme(page, 'Projet A');
     const fiche = (await api<Json>(page, 'projects.get', { id: a.id })).project as Json;
     expect(fiche.methodVersion).toBe('1.0.0');
-    await expect(page.getByText('Méthode Atelier · v1.0.0')).toBeVisible();
+    await expect(page.getByTitle('Méthode du projet : Méthode Atelier, version 1.0.0.')).toBeVisible();
     expect(await api<Json[]>(page, 'items.list', { projectId: a.id })).toHaveLength(0);
     await ongletProjet(page, 'Étapes et jalons');
     const documents = page.locator('[data-expected-documents]');
@@ -518,7 +518,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await ouvrirProjet('Projet A');
     await ongletProjet(page, 'Fiche projet');
     await expect(page.getByText('Ce projet suit la version 1.0.0 de « Méthode Atelier ». La version 1.1.0 existe : rien ne change pour ce projet tant que vous ne changez pas de version.')).toBeVisible();
-    await expect(page.getByText('Méthode Atelier · v1.0.0')).toBeVisible();
+    await expect(page.getByTitle('Méthode du projet : Méthode Atelier, version 1.0.0.')).toBeVisible();
     // Avant toute migration : l'état historique de A (étape 20).
     const vue = await api<Json>(page, 'phases.overview', { projectId: a.id });
     expect(vue.current).toBe('etude');
@@ -531,7 +531,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await creerProjet(page, '1.1.0', 'Projet B', { Criticité: 'Standard', 'Le projet contient des données personnelles': 'Non', 'Fournisseur externe': 'Oui' });
     const b = await projetNomme(page, 'Projet B');
     expect(b.methodVersion).toBe('1.1.0');
-    await expect(page.getByText('Méthode Atelier · v1.1.0')).toBeVisible();
+    await expect(page.getByTitle('Méthode du projet : Méthode Atelier, version 1.1.0.')).toBeVisible();
     expect(await api<Json[]>(page, 'items.list', { projectId: b.id })).toHaveLength(0);
     // Le projet A n'a pas bougé.
     expect((await projetNomme(page, 'Projet A')).methodVersion).toBe('1.0.0');
@@ -596,7 +596,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     const avantB = await instantane(page, b.id);
     await dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByText('Méthode Atelier · v1.1.0')).toBeVisible();
+    await expect(page.getByTitle('Méthode du projet : Méthode Atelier, version 1.1.0.')).toBeVisible();
     expect((await projetNomme(page, 'Projet A')).methodVersion).toBe('1.1.0');
     expect(await instantane(page, b.id)).toEqual(avantB);
   });
@@ -620,7 +620,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await ongletProjet(page, 'Fiche projet');
     await page.getByRole('button', { name: 'Annuler la migration' }).click();
     await page.getByRole('dialog', { name: 'Annuler la migration ?' }).getByRole('button', { name: 'Annuler la migration' }).click();
-    await expect(page.getByText('Méthode Atelier · v1.0.0')).toBeVisible();
+    await expect(page.getByTitle('Méthode du projet : Méthode Atelier, version 1.0.0.')).toBeVisible();
     await expect(page.locator('.migration-history')).toContainText('annulée le');
     const retour = await instantane(page, a.id);
     expect(retour.version).toBe('1.0.0');

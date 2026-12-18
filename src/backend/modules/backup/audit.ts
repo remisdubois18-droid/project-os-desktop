@@ -104,7 +104,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   recording_share_grant: 'Demande de partage',
   recording_share_authorization: 'Autorisation de partage',
   recording_share_gap: 'Écart avec le point',
-  element_pack: 'Pack d’éléments',
+  element_pack: 'Ensemble d’éléments réutilisables',
   ui_template: 'Modèle d’équipe',
   checklist: 'Liste à cocher',
   mail_account: 'Compte de messagerie',
