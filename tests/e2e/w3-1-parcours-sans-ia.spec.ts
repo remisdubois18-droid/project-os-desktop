@@ -303,7 +303,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(page.locator('.project-card', { hasText: 'Déploiement messagerie' })).toContainText('Archivé');
   await controlerEcran(page, 'Liste des projets archivés');
 
-  const titre = 'Chercher dans les projets, les éléments et les réunions';
+  const titre = 'Rechercher ou demander';
   await rubrique(page, 'Rechercher');
   const recherche = page.getByRole('dialog', { name: titre });
   await recherche.getByRole('combobox', { name: titre }).fill('bascule');
@@ -407,7 +407,7 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   await expect(dialog().getByRole('button', { name: 'Planifier' })).toBeDisabled();
   await dialog().getByRole('button', { name: 'Annuler' }).click();
   await expect(dialog()).toBeHidden();
-  const titre = 'Chercher dans les projets, les éléments et les réunions';
+  const titre = 'Rechercher ou demander';
   await rubrique(page, 'Rechercher');
   const recherche = page.getByRole('dialog', { name: titre });
   await recherche.getByRole('combobox', { name: titre }).fill('e');

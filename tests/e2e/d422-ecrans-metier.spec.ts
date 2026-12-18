@@ -120,9 +120,9 @@ test('Mon travail « À venir », rappels détaillés, réunion « À clore », 
   await expect(page.locator('.project-card', { hasText: 'Refonte du site' })).toContainText('2 en cours ou à faire · 0 terminé');
 
   // UX-N14 — un marché par son numéro, dans « Éléments ».
-  await page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Rechercher', exact: true }).click();
-  const search = page.getByRole('dialog', { name: /^Chercher dans/ });
-  await search.getByRole('combobox', { name: /^Chercher dans/ }).fill('2026-DSI-014');
+  await page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: 'Rechercher ou demander', exact: true }).click();
+  const search = page.getByRole('dialog', { name: 'Rechercher ou demander' });
+  await search.getByRole('combobox', { name: 'Rechercher ou demander' }).fill('2026-DSI-014');
   await expect(search.getByRole('group', { name: 'Éléments' }).getByRole('option', { name: /Maintenance des copieurs/ })).toBeVisible();
   await shot(page, 'd422-03-recherche-marche', { hideNotifications: true });
   await app.close();
