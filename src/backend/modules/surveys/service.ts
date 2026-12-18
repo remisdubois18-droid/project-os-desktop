@@ -492,6 +492,8 @@ export class SurveyService {
       requireRev(Number(row.rev), p.rev);
       this.writableProject(row.project_id);
       this.requireSeen(row, p.definition);
+      // Questionnaire enregistré repassé par le contrôle du noyau avant d'être figé (ligne venue d'un ancien espace ou d'un fichier).
+      this.questionnaireOf(row);
       const t = surveyTransition(row.state, row.mode, 'open');
       if (!t.ok) throw new PosError('VALIDATION', t.message);
       const mode = row.mode;

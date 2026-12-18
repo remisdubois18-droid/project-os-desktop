@@ -159,6 +159,16 @@ describe('colonne des cartes nouvelles (UC-16, UC-37)', () => {
     expect((await shown(app, libre.id)).Fait).toEqual([]);
   });
 
+  it('espace ancien où la colonne d’accueil est archivée (état posé en base) : les cartes nouvelles suivent la première colonne non archivée', async () => {
+    const { app, libre, a, b, l1, l2, l3, card } = await setup();
+    await setIntake(app, libre.id, b.id, a.id, [l1.id, l2.id, l3.id]);
+    // L'archivage de la colonne d'accueil est refusé par l'application ; un espace ancien peut pourtant être dans cet état.
+    app.requireSession().db.run('INSERT INTO board_archived_columns (column_id, project_id, view_key, archived_at, archived_by) VALUES (?, ?, ?, ?, ?)', b.id, libre.id, VIEW, new Date().toISOString(), 'Essai');
+    const created = await card(libre.id, 'Après l’archivage ancien');
+    const view = await shown(app, libre.id);
+    expect(view['À faire']).toContain(created.ref);
+  });
+
   it('opérations forgées : formes hostiles, clé en trop, carte d’un autre projet — refusées en entier, rien d’écrit', async () => {
     const { app, libre, a, b, l1, l2, l3, note } = await setup();
     const a1 = (await app.call('items.create', { projectId: (await app.call('projects.list', {})).find((p) => p.name === 'Autre libre')!.id, typeKey: 'action', title: 'Étrangère' }))!;
