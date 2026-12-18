@@ -1,0 +1,24 @@
+name: Mesure temporaire t5 sous Windows (à retirer avant fusion)
+on:
+  push:
+    branches: [claude/project-thread-2hlxd0]
+    paths: ['.github/workflows/mesure-t5-temp.yml']
+permissions:
+  contents: read
+jobs:
+  mesure:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.21.0'
+      - shell: pwsh
+        run: |
+          npm.cmd ci --no-audit --no-fund
+          node node_modules/electron/install.js
+      - shell: pwsh
+        run: npx vitest run tests/integration/t5-copie.test.ts --silent=false
