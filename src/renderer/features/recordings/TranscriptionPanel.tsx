@@ -2,7 +2,7 @@
  * Panneau « Transcription » de l'écran de la réunion (C2, UC-31) : un seul endroit pour prévenir les participants,
  * enregistrer ou importer un son, transcrire (avancement, annulation) et lire le résultat. Il prend la place de l'ancien
  * panneau « Enregistrement » (même clé `recordings`) dont il garde la capture du micro (variante intégrée).
- * Ouvrir l'écran est une lecture : aucune écriture, aucun refus de droit inscrit au Journal (`reads.ts`, `permissionFor`).
+ * Ouvrir l'écran est une lecture : aucune écriture (`reads.ts`).
  */
 import { useState } from 'react';
 import { RECORDING_AUDIO_TYPES, RECORDING_MAX_BYTES, type CaptureSummary } from '../../../core/contracts/api/recordings';
@@ -10,7 +10,6 @@ import { gapSentences } from '../../../core/recordings/collection-gaps';
 import { DEFAULT_NOTICE } from '../../../core/recordings/notice-default';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { MeetingPanelContext } from '../types';
 import { EngineStatusView, useOnModelInstalled } from './EngineStatus';
@@ -46,16 +45,11 @@ export function CaptureGapsView({ captures }: { captures: readonly CaptureSummar
 }
 
 /**
- * Droits lus par le panneau (et par l'encart « Avant la séance », r3-avant) : une seule lecture, sans refus inscrit. `prepare` : le
- * compte peut préparer le moteur ; `micTest` : il peut tester le micro pour ce projet.
+ * Droits lus par le panneau (et par l'encart « Avant la séance », r3-avant) : tous accordés (V1 sans comptes ni droits, D-428).
+ * `prepare` : préparer le moteur ; `micTest` : tester le micro pour ce projet.
  */
-export async function transcriptionRights(projectId: string) {
-  return {
-    prepare: (await permissionFor('providers.create')) === 'yes' && (await permissionFor('providers.enable')) === 'yes',
-    notice: (await permissionFor('recordings.setNotice')) === 'yes',
-    write: (await permissionFor('recordings.transcribe', projectId)) !== 'no',
-    micTest: (await permissionFor('recordings.testMicrophone', projectId)) !== 'no',
-  };
+export async function transcriptionRights(_projectId: string) {
+  return { prepare: true, notice: true, write: true, micTest: true };
 }
 
 /**
@@ -79,7 +73,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const projectId = ctx.project.project.id;
   const state = useQuery(() => meetingRecordingRead(meetingId, projectId), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   // Lecture seule, sans refus inscrit : `callIfAllowed` s'abstient quand le droit n'est pas acquis (`null` : état illisible pour ce compte).
-  const engineQ = useQuery(() => callIfAllowed('providers.localEngine', {}), [], (n) => n.some((x) => x.entityKind.startsWith('provider')));
+  const engineQ = useQuery(() => call('providers.localEngine', {}), [], (n) => n.some((x) => x.entityKind.startsWith('provider')));
   const rightsQ = useQuery(() => transcriptionRights(projectId), [projectId]);
   useOnModelInstalled(engineQ.reload);
   const [informed, setInformed] = useState(false);

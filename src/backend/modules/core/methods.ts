@@ -18,7 +18,7 @@ import {
   type MethodStatus,
 } from '../../../core/contracts/method';
 import { assertGuardedJson } from '../../../core/domain/input-guard';
-import { newId, UUID_PATTERN } from '../../../core/domain/ids';
+import { newId } from '../../../core/domain/ids';
 import { interpretMethod, minimalForm, readDraft, storedFormatRefusal, UNKNOWN_FORMAT_SENTENCE, type MethodModel } from '../../../core/domain/method-reader';
 import { draftReservedKeyIssues, methodBoundIssues, validateMethodDefinition, validateMethodDraft } from '../../../core/domain/method-validation';
 import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver';
@@ -203,10 +203,10 @@ export class MethodService {
 
   /**
    * Refus d'une définition d'un format inconnu de ce poste (SM-13) : la phrase unique, seule, et une ligne au journal technique
-   * (code, méthode d'API, clé et version si elles en ont la forme) — jamais au rejeu, jamais une valeur de la définition.
+   * (code, méthode d'API, clé et version si elles en ont la forme) — jamais une valeur de la définition.
    */
   private unknownFormat(method: string, ref: string | undefined): PosError {
-    if (!this.s.callInfo().replayed) logTech({ code: 'METHOD_FORMAT_UNKNOWN', method, ...(ref ? { ref } : {}) });
+    logTech({ code: 'METHOD_FORMAT_UNKNOWN', method, ...(ref ? { ref } : {}) });
     return new PosError('VALIDATION', UNKNOWN_FORMAT_SENTENCE);
   }
 
@@ -336,9 +336,8 @@ export class MethodService {
     return [...methodBoundIssues(def), ...this.barIssues(def)];
   }
 
-  /** Refus d'écriture : garde déjà passée ; bornes et clés réservées (jamais au rejeu), puis barre quand elle est demandée. */
+  /** Refus d'écriture : garde déjà passée ; bornes et clés réservées, puis barre quand elle est demandée. */
   private assertWritable(def: MethodDefinition, opts: { bar: boolean; draft?: boolean }): void {
-    if (this.s.callInfo().replayed) return;
     const issues = [...(opts.draft ? draftReservedKeyIssues(def) : []), ...methodBoundIssues(def), ...(opts.bar ? this.barIssues(def) : [])];
     if (issues.length) throw new PosError('VALIDATION', issues[0]!.message, issues);
   }
@@ -367,14 +366,6 @@ export class MethodService {
     );
   }
 
-  /** Une autre clé porte-t-elle déjà cette identité (versions ou archives) ? */
-  private uidCarriedElsewhere(uid: string, key: string): boolean {
-    return (
-      !!this.s.db.get('SELECT 1 FROM method_versions WHERE method_uid = ? AND method_key <> ?', uid, key) ||
-      !!this.s.db.get('SELECT 1 FROM method_draft_archive WHERE method_uid = ? AND method_key <> ?', uid, key)
-    );
-  }
-
   private versionsOfKey(key: string): { all: string[]; released: string[] } {
     const rows = this.s.db.all<{ version: string; status: string }>('SELECT version, status FROM method_versions WHERE method_key = ?', key);
     return { all: rows.map((r) => r.version), released: rows.filter((r) => r.status !== 'draft').map((r) => r.version) };
@@ -390,10 +381,8 @@ export class MethodService {
     methodUid?: string;
   }): MethodVersionRecord {
     return this.s.tx(() => {
-      const call = this.s.callInfo();
-      const replayed = call.replayed;
-      // SM-11 : l'identité est tirée par le service et portée par l'opération (voir plus bas) ; un appel local ne la fournit jamais.
-      if (params.methodUid !== undefined && !replayed) throw new PosError('VALIDATION', 'L’identité d’une méthode ne se fournit pas : elle est attribuée à la création.');
+      // SM-11 : l'identité est tirée par le service ; un appel ne la fournit jamais.
+      if (params.methodUid !== undefined) throw new PosError('VALIDATION', 'L’identité d’une méthode ne se fournit pas : elle est attribuée à la création.');
       let key: string;
       let version: string;
       let definition: MethodDefinition;
@@ -402,8 +391,7 @@ export class MethodService {
       if (params.key !== undefined) {
         if (!METHOD_KEY_PATTERN.test(params.key)) throw new PosError('VALIDATION', 'Nom court de méthode invalide.', [{ path: 'key', message: 'Nom court invalide.' }]);
         if (params.key.startsWith('builtin.')) throw new PosError('VALIDATION', 'Le préfixe « builtin. » est réservé aux méthodes fournies.');
-        // Réservation contrôlée à l'appel local seulement : un rejeu reçu d'un poste plus ancien est appliqué tel quel.
-        if (isLibraryKey(params.key) && !replayed) throw new PosError('VALIDATION', 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi.');
+        if (isLibraryKey(params.key)) throw new PosError('VALIDATION', 'Le préfixe « pret. » est réservé aux méthodes prêtes à l’emploi.');
       }
       if (params.version !== undefined && !SEMVER_PATTERN.test(params.version)) {
         throw new PosError('VALIDATION', 'Version attendue au format MAJEUR.MINEUR.CORRECTIF.');
@@ -432,8 +420,8 @@ export class MethodService {
         if (params.key !== undefined && this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ?', key)) {
           throw new PosError('CONFLICT', `Une méthode utilise déjà le nom court ${key}.`);
         }
-        // Clé gardée par un brouillon archivé : réservée à la création locale (sinon une restauration mêlerait deux méthodes).
-        if (params.key !== undefined && !replayed && this.keyArchived(key)) throw new PosError('CONFLICT', ARCHIVED_NAME_TAKEN);
+        // Clé gardée par un brouillon archivé : réservée (sinon une restauration mêlerait deux méthodes).
+        if (params.key !== undefined && this.keyArchived(key)) throw new PosError('CONFLICT', ARCHIVED_NAME_TAKEN);
         version = params.version ?? '1.0.0';
         definition = initial
           ? { ...structuredClone(initial), key, version, name }
@@ -462,28 +450,8 @@ export class MethodService {
       }
 
       // Identité (SM-11, ARB-R-01) : une nouvelle version reprend l'identité de sa clé (nulle si elle n'en a pas) ; une méthode
-      // neuve (vide, copiée, assistant) en reçoit une. Au rejeu, la valeur portée par l'opération est contrôlée, jamais retirée de nouveau.
-      let uid: string | null;
-      if (newVersionOfKey) {
-        uid = this.uidOfKey(key);
-        if (replayed && (params.methodUid ?? null) !== uid) {
-          throw new PosError('CONFLICT', 'Cette création ne correspond pas à l’identité de la méthode sur ce poste : rien n’a été appliqué.');
-        }
-      } else if (replayed) {
-        uid = params.methodUid ?? null;
-        if (uid !== null && this.uidCarriedElsewhere(uid, key)) {
-          throw new PosError('CONFLICT', 'Cette création ne correspond pas à l’identité de la méthode sur ce poste : rien n’a été appliqué.');
-        }
-      } else {
-        uid = newId();
-      }
-      // Appel de premier niveau : l'identité tirée ici est portée par l'opération journalisée (rien d'autre n'est ajouté),
-      // pour que chaque poste retrouve la même au rejeu (entrée `methods.createDraft` de `JOURNAL_ADDABLE_KEYS`, D-173).
-      if (!replayed && uid !== null && call.operationId !== null && call.depth === 0 && call.method === 'methods.createDraft') {
-        const { methodUid: _ignored, ...rest } = params;
-        void _ignored;
-        this.s.journalUnder('methods.createDraft', { ...rest, methodUid: uid });
-      }
+      // neuve (vide, copiée, assistant) en reçoit une.
+      const uid: string | null = newVersionOfKey ? this.uidOfKey(key) : newId();
 
       // Filiation (stu-T4) : une copie a pour parent la clé copiée (et la version copiée) ; une nouvelle version garde le parent de sa clé.
       let derivedFrom: string | null;
@@ -538,8 +506,8 @@ export class MethodService {
       const checksum = checksumOf(definition);
       if (checksum === row.checksum) return this.record(row);
       // stu-T5a : brouillon modifié depuis sa lecture (autre fenêtre, autre personne sur ce poste, réception) : jamais écrasé
-      // en silence. Au rejeu, le contrôle est levé : la dernière écriture reste appliquée (conflit entre PC : STU-5 c, SD).
-      if (baseChecksum !== undefined && baseChecksum !== row.checksum && !this.s.callInfo().replayed) {
+      // en silence.
+      if (baseChecksum !== undefined && baseChecksum !== row.checksum) {
         // Seule l'empreinte actuelle est rendue : le contenu se relit par `methods.get`, soumis au droit de lecture (relecture F5).
         throw new PosError('CONFLICT', 'Ce brouillon a été modifié depuis que vous l’avez ouvert : choisissez quelle version garder.', {
           currentChecksum: row.checksum,
@@ -628,7 +596,7 @@ export class MethodService {
         throw new PosError(
           'CONFLICT',
           'Ce brouillon a été modifié depuis que vous l’avez ouvert : rouvrez-le avant de l’archiver.',
-          this.s.callInfo().replayed ? undefined : { currentChecksum: row.checksum },
+          { currentChecksum: row.checksum },
         );
       }
       // Identité lue par l'écran avec l'empreinte : une autre identité sous la même clé@version (même contenu, autre brouillon) n'est jamais archivée.
@@ -644,17 +612,12 @@ export class MethodService {
   }
 
   /**
-   * Ancien appel (forme inchangée, ARB-I-06 (4)) : ARCHIVE le brouillon, sous l'identifiant de l'opération (le même à l'origine,
-   * au point et sur chaque poste qui rejoue). Archive de cet identifiant déjà présente (réalignement) : rien à faire.
+   * Ancien appel (forme inchangée, ARB-I-06 (4)) : ARCHIVE le brouillon, sous l'identifiant de l'opération. Archive de cet
+   * identifiant déjà présente : rien à faire.
    */
   deleteDraft(key: string, version: string): null {
     return this.s.tx(() => {
       const id = this.s.callInfo().operationId ?? newId();
-      // Rejeu : l'archive porte l'identifiant de l'opération, et `restoreDraft` n'accepte que la forme d'un identifiant de
-      // l'application (constat 7) ; un identifiant d'une autre forme rendrait l'archive non restaurable : refus en entier.
-      if (this.s.callInfo().replayed && !UUID_PATTERN.test(id)) {
-        throw new PosError('VALIDATION', 'Identifiant reçu invalide : rien n’a été appliqué.');
-      }
       if (this.s.db.get('SELECT 1 FROM method_draft_archive WHERE id = ?', id)) return null;
       const row = this.row(key, version);
       if (row.status !== 'draft') throw new PosError('IMMUTABLE', 'Seul un brouillon peut être archivé.');
@@ -664,31 +627,15 @@ export class MethodService {
   }
 
   /**
-   * Restaure un brouillon archivé à la version annoncée (SM-11). À l'appel local, la version doit être celle que le calcul
-   * donne maintenant ; au rejeu, elle doit être libre et supérieure à la dernière version diffusée ici. Définition inchangée
-   * hors `version` : même empreinte quand la version est gardée.
+   * Restaure un brouillon archivé à la version annoncée (SM-11) : la version doit être celle que le calcul donne maintenant.
+   * Définition inchangée hors `version` : même empreinte quand la version est gardée.
    */
   restoreDraft(id: string, version: string): MethodVersionRecord {
     return this.s.tx(() => {
       const archived = this.s.db.get<ArchiveRow>('SELECT * FROM method_draft_archive WHERE id = ?', id);
-      if (!archived) {
-        // Rejeu d'une restauration dont l'effet est déjà là (copie réalignée sur le point : archive retirée, brouillon présent, ligne
-        // « restored » au Journal) : rien à écrire, le brouillon restauré est rendu (constat 8). Sans cette ligne, l'archive absente reste une erreur.
-        // Seulement à la même version : une autre restauration du même brouillon archivé, à une autre version, est refusée (R8).
-        if (this.s.callInfo().replayed) {
-          const done = this.s.db.get<{ entity_id: string }>(
-            `SELECT entity_id FROM events WHERE entity_kind = 'method' AND action = 'restored' AND json_extract(data, '$.archiveId') = ? ORDER BY seq DESC LIMIT 1`,
-            id,
-          );
-          const at = done ? done.entity_id.lastIndexOf('@') : -1;
-          if (done && at > 0 && done.entity_id.slice(at + 1) === version && this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ? AND version = ?', done.entity_id.slice(0, at), done.entity_id.slice(at + 1))) {
-            return this.get(done.entity_id.slice(0, at), done.entity_id.slice(at + 1));
-          }
-        }
-        throw new PosError('NOT_FOUND', 'Brouillon archivé introuvable.');
-      }
+      if (!archived) throw new PosError('NOT_FOUND', 'Brouillon archivé introuvable.');
       // Identité : la clé porte-t-elle déjà, dans ses versions, une autre méthode que celle de l'archive (création rejouée sous une clé
-      // gardée, constats 1, 6, 10) ? Alors rien n'est restauré, à l'appel local comme au rejeu ; l'archive reste conservée.
+      // gardée, constats 1, 6, 10) ? Alors rien n'est restauré ; l'archive reste conservée.
       if (archived.method_uid !== null) {
         const carried = this.s.db.get<{ method_uid: string }>(
           'SELECT method_uid FROM method_versions WHERE method_key = ? AND method_uid IS NOT NULL AND method_uid <> ? LIMIT 1',
@@ -698,12 +645,7 @@ export class MethodService {
         if (carried) throw new PosError('CONFLICT', RESTORE_OTHER_METHOD);
       }
       const { all, released } = this.versionsOfKey(archived.method_key);
-      if (this.s.callInfo().replayed) {
-        const latest = maxSemver(released);
-        if (all.includes(version) || (latest !== null && compareSemver(version, latest) <= 0)) {
-          throw new PosError('CONFLICT', 'Cette restauration ne peut pas être appliquée ici : la version est déjà prise ou n’est pas plus récente que la dernière version diffusée.');
-        }
-      } else if (restoreTarget(archived.version, all, released).version !== version) {
+      if (restoreTarget(archived.version, all, released).version !== version) {
         throw new PosError('CONFLICT', RESTORE_VERSION_CHANGED);
       }
       const original = JSON.parse(archived.definition) as MethodDefinition;
@@ -771,10 +713,10 @@ export class MethodService {
           { key: def.key, version: def.version, existingChecksum: existing.checksum, importedChecksum: checksum },
         );
       }
-      // Barre unique (SM-04) : bornes et zéro bloquant à l'import d'un fichier de méthode ou de la bibliothèque. Ni le rejeu, ni la
-      // méthode reçue dans un fichier du projet (relais, D-139 Q-RELAIS : reprise avec avertissement, `verify.ts`) n'y sont soumis.
-      // Relais du fichier du projet (D-139 Q-RELAIS) et rejeu : seules la garde et la structure s'appliquent.
-      const lenient = (this.s.callInfo().method ?? '').startsWith('projectfile.') || this.s.callInfo().replayed;
+      // Barre unique (SM-04) : bornes et zéro bloquant à l'import d'un fichier de méthode ou de la bibliothèque. La méthode reçue
+      // dans un fichier du projet (relais, D-139 Q-RELAIS : reprise avec avertissement, `verify.ts`) n'y est pas soumise : seules la
+      // garde et la structure s'appliquent.
+      const lenient = (this.s.callInfo().method ?? '').startsWith('projectfile.');
       if (!lenient) {
         const issues = [...methodBoundIssues(def), ...this.barIssues(def)];
         if (issues.length) throw new PosError('VALIDATION', 'Cette méthode contient des erreurs : elle ne peut pas être importée.', issues);
@@ -809,15 +751,11 @@ export class MethodService {
   }
 
   /**
-   * Espace réservé `pret.` (méthodes prêtes à l'emploi, stu-T3a). Appel qui n'est pas un rejeu, quelle que soit sa
-   * profondeur (écran, extension qui importe un pack) : la définition doit être exactement une entrée de la bibliothèque de
-   * cette installation. Rejeu (opération reçue d'un autre poste, ou sur le point) : seul le cas sûr est refusé — clé et
-   * version connues de la bibliothèque locale avec un autre contenu ; une entrée inconnue (bibliothèque locale plus
-   * ancienne) est acceptée telle quelle, la définition complète voyageant avec l'opération.
+   * Espace réservé `pret.` (méthodes prêtes à l'emploi, stu-T3a), quelle que soit la profondeur de l'appel (écran, extension qui
+   * importe un pack) : la définition doit être exactement une entrée de la bibliothèque de cette installation.
    */
   private assertLibraryDefinition(def: MethodDefinition): void {
     const known = libraryEntry(def.key, def.version);
-    if (this.s.callInfo().replayed && !known) return;
     if (matchesLibrary(def)) return;
     throw new PosError(
       'VALIDATION',
@@ -885,23 +823,21 @@ export class MethodService {
       }
       const stored: unknown = JSON.parse(row.definition);
       assertGuardedJson(stored);
-      const replayed = this.s.callInfo().replayed;
       // Refus de publication : une ligne au journal technique du poste (SM-10 critère (7), SM-05 : code, méthode, clé et version, nombre ;
-      // aucun message, aucun nom ; jamais au rejeu).
+      // aucun message, aucun nom).
       const refused = (message: string, issues: Issue[]): PosError => {
-        if (!replayed) logTech({ code: 'PUBLISH_REFUSED', method: 'methods.publish', ref: `${key}@${version}`, count: issues.length });
+        logTech({ code: 'PUBLISH_REFUSED', method: 'methods.publish', ref: `${key}@${version}`, count: issues.length });
         return new PosError('VALIDATION', message, issues);
       };
       const v = validateMethodDefinition(stored);
       if (!v.ok) throw refused('La méthode contient des erreurs à corriger avant publication.', v.issues);
-      if (v.definition && !replayed) {
+      if (v.definition) {
         // Bornes d'écriture et barre unique (P3, contrôle « erreur » impossible) : les blocs de modules suivent, avec leurs phrases.
         const barred = [...methodBoundIssues(v.definition), ...this.barIssues(v.definition).filter((i) => !i.path?.startsWith('modules.'))];
         if (barred.length) throw refused('La méthode contient des erreurs à corriger avant publication.', barred);
       }
       // Blocs de modules : une version publiée est immuable, un bloc invalide y serait figé (EC-15).
-      // Éléments de départ : jamais refusés au rejeu (publication faite sur un autre poste, plus ancien ou plus récent : appliquée).
-      const moduleIssues = (v.definition ? this.moduleBlockIssues(v.definition) : []).filter((i) => !(replayed && i.path?.startsWith(`modules.${STARTER_MODULE_ID}`)));
+      const moduleIssues = v.definition ? this.moduleBlockIssues(v.definition) : [];
       if (moduleIssues.length) {
         const starterOnly = moduleIssues.every((i) => i.path?.startsWith(`modules.${STARTER_MODULE_ID}`));
         throw refused(
@@ -909,8 +845,8 @@ export class MethodService {
           moduleIssues,
         );
       }
-      // Corruption de modèle (SM-29, Demande DC de SM-24) : jamais au rejeu (le fichier d'un modèle est propre à ce poste).
-      const damaged = v.definition && !replayed ? this.damagedTemplateIssues(key, v.definition) : [];
+      // Corruption de modèle (SM-29, Demande DC de SM-24).
+      const damaged = v.definition ? this.damagedTemplateIssues(key, v.definition) : [];
       if (damaged.length) throw refused('Un modèle de document lié à la méthode est abîmé : rien n’a été publié.', damaged);
       const latest = this.latestReleased(key);
       if (latest && compareSemver(version, latest) <= 0) {

@@ -41,7 +41,6 @@ const base: FormProps = {
   projectCode: 'P-12',
   editable: true,
   routes: [smtp],
-  account: undefined,
   versions: [{ version: 2, publishedAt: '2026-11-18T10:00:00.000Z' }],
   minutes: 'published',
   onReload: () => undefined,
@@ -64,9 +63,9 @@ describe('panneau « messagerie du projet » : prérempli de la phrase réglée 
       expect(panel).toMatch(/minutesMailBody\([\s\S]*?\},\s*(?:props\.)?phrases\)/);
     }
     const hook = src('PhraseSettings.tsx');
-    expect(hook).toMatch(/export function useMinutesPhrases[\s\S]*?callIfAllowed\('mailsend\.phrase', \{ projectId \}, projectId\)/);
+    expect(hook).toMatch(/export function useMinutesPhrases[\s\S]*?call\('mailsend\.phrase', \{ projectId \}\)/);
     // L'aide du remplissage, elle, n'appelle toujours rien (garde de R-1).
-    expect(src('phrase.tsx')).not.toMatch(/mailsend|callIfAllowed/);
+    expect(src('phrase.tsx')).not.toMatch(/mailsend|\bcall\(/);
   });
 });
 
@@ -151,13 +150,12 @@ describe('réglage de la phrase (projet et espace)', () => {
     expect(src('PhraseSettings.tsx')).toMatch(/<PhraseSettingsForm key=\{`\$\{props\.level\}-\$\{projectId \?\? ''\}`\}/);
   });
 
-  it('lectures sans trace ; écriture épinglée au compte de la décision ; placée dans les deux écrans', () => {
+  it('lecture et écriture directes (V1 locale sans comptes ni droits, D-428) ; placée dans les deux écrans', () => {
     const settings = src('PhraseSettings.tsx');
-    expect(settings).toMatch(/callIfAllowed\('mailsend\.phrase'/);
-    expect(settings).toMatch(/decisionFor\(setter/);
-    expect(settings).toMatch(/callFor\(data\.account, 'mailsend\.setProjectPhrase'/);
-    expect(settings).toMatch(/callFor\(data\.account, 'mailsend\.setWorkspacePhrase'/);
-    expect(settings).not.toMatch(/\bcall\(/);
+    expect(settings).toMatch(/\bcall\('mailsend\.phrase'/);
+    expect(settings).toMatch(/\bcall\('mailsend\.setProjectPhrase'/);
+    expect(settings).toMatch(/\bcall\('mailsend\.setWorkspacePhrase'/);
+    expect(settings).not.toMatch(/decisionFor|callFor/);
     expect(src('CommunicationsTab.tsx')).toMatch(/<MinutesPhraseSettings level="project" projectId=\{projectId\} \/>/);
     expect(src('ConnectorsPage.tsx')).toMatch(/<MinutesPhraseSettings level="workspace" \/>/);
   });

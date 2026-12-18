@@ -169,7 +169,7 @@ export class LinkService {
       if (!LINK_KIND_PATTERN.test(params.kind)) throw new PosError('VALIDATION', 'Genre de lien invalide.');
       if (params.fromId === params.toId) throw new PosError('VALIDATION', 'Un élément ne peut pas être lié à lui-même.');
       // Fuite n° 11 (EQUIPE-DROITS 1a, CH-264) : projet introuvable décidé comme un projet non lu pendant une opération de service.
-      const project = this.s.projects.getForWrite(params.projectId, 'link', 'links.create');
+      const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
       const from = this.s.items.get(params.fromId);
       const to = this.s.items.get(params.toId);
@@ -185,49 +185,18 @@ export class LinkService {
       const existing = this.s.db.get<LinkRow>('SELECT * FROM links WHERE from_id = ? AND to_id = ? AND kind = ?', params.fromId, params.toId, params.kind);
       const pair: Pair = { projectId: project.id, fromId: params.fromId, toId: params.toId, kind: params.kind };
       const toProjectId = to.projectId !== project.id ? to.projectId : null;
-      let id: string | null = null;
-      if (this.s.callInfo().replayed) {
-        // Rejeu (GANTT-LIENS, relances 1 et 2 ; demande D7 de BAO-12) : la même paire posée sur deux postes avant synchronisation. Jamais le refus
-        // d'un autre type (réservé à l'appel local) ; l'identifiant imposé est pris. Règle, la même sur chaque poste et au point, quel que soit
-        // l'ordre d'arrivée : un lien posé au plus tard à l'heure du dernier retrait de la paire est effacé ; parmi les autres, le plus petit
-        // identifiant est la ligne `links`, les autres restent « en réserve » (événement « retiré » avec `superseded`, `pairMemory`).
-        this.s.authorizeServiceWrite('link', 'links.create', { projectId: project.id, typeKey: from.typeKey, objectId: from.id });
-        id = this.s.newEntityId();
-        const memory = this.pairMemory(pair);
-        const mine: ReserveRow = { id, createdAt: this.s.now(), createdBy: this.s.actor.name, type: timing.type, lag: timing.lag, toProjectId };
-        if (memory.lastDelete !== null && mine.createdAt <= memory.lastDelete) {
-          // Posé avant un retrait de la paire déjà connu ici : effacé, comme au point et sur les autres postes ; gardé en mémoire (un retrait de cet
-          // identifiant rejoué plus tard retrouve sa paire).
-          this.reserve(pair, mine, null);
-          return reserveLink(pair, mine);
-        }
-        if (existing && id >= existing.id) {
-          this.reserve(pair, mine, existing.id);
-          return toLink(existing);
-        }
-        if (existing) {
-          const end = this.endOf(existing.id);
-          this.reserve(pair, rowReserve(existing, toProjectId), id);
-          this.s.db.run('DELETE FROM links WHERE id = ?', existing.id);
-          this.insertRow(pair, mine, end);
-          this.recordCreated(pair, mine, { replaces: existing.id });
-          return toLink(this.s.db.get<LinkRow>('SELECT * FROM links WHERE id = ?', id)!);
-        }
-      } else if (existing) {
+      if (existing) {
         // Un seul lien par paire (I1, GANTT-LIENS) : même type et même décalage → le lien rendu comme avant ; sinon refus.
         const now = rowTiming(existing);
         if (now.type === (timing.type ?? 'fs') && now.lag === (timing.lag ?? 0)) return toLink(existing);
         throw new PosError('VALIDATION', 'Ce lien existe déjà : changez son type par « Changer… ».');
-      } else {
-        // Appel local : une paire retirée ici à une heure qui n'est pas encore passée sur l'horloge de ce poste (horloge en retard sur celle d'un
-        // autre poste) serait effacée partout ailleurs par la règle du rejeu : refusée plutôt que de laisser ce poste seul avec le lien (relance 2).
-        const lastDelete = internal?.lastDeletes ? (internal.lastDeletes.get(pairKey(pair)) ?? null) : this.pairMemory(pair).lastDelete;
-        if (lastDelete !== null && this.s.now() <= lastDelete) {
-          throw new PosError('VALIDATION', `Ce lien a été retiré à ${lastDelete}, une heure que l’horloge de ce poste n’a pas encore atteinte : vérifiez l’heure de ce poste, puis recommencez.`);
-        }
-        this.s.authorizeServiceWrite('link', 'links.create', { projectId: project.id, typeKey: from.typeKey, objectId: from.id });
-        id = this.s.newEntityId();
       }
+      // Une paire retirée à une heure que l'horloge de ce poste n'a pas encore atteinte (horloge reculée) est refusée (relance 2).
+      const lastDelete = internal?.lastDeletes ? (internal.lastDeletes.get(pairKey(pair)) ?? null) : this.pairMemory(pair).lastDelete;
+      if (lastDelete !== null && this.s.now() <= lastDelete) {
+        throw new PosError('VALIDATION', `Ce lien a été retiré à ${lastDelete}, une heure que l’horloge de ce poste n’a pas encore atteinte : vérifiez l’heure de ce poste, puis recommencez.`);
+      }
+      const id = this.s.newEntityId();
       const mine: ReserveRow = { id, createdAt: this.s.now(), createdBy: this.s.actor.name, type: timing.type, lag: timing.lag, toProjectId };
       this.insertRow(pair, mine, null);
       this.recordCreated(pair, mine, {});
@@ -420,8 +389,6 @@ export class LinkService {
       const before = rowTiming(row);
       const after = { type: params.dependencyType === undefined ? before.type : (timing.type ?? 'fs'), lag: params.lagDays === undefined ? before.lag : (timing.lag ?? 0) };
       if (after.type === before.type && after.lag === before.lag) return toLink(row);
-      const from = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', row.from_id);
-      this.s.authorizeServiceWrite('link', 'links.update', { projectId: row.project_id, ...(from ? { typeKey: from.type_key } : {}), objectId: row.from_id });
       this.s.db.run('UPDATE links SET dep_type = ?, lag_days = ? WHERE id = ?', after.type === 'fs' ? null : after.type, after.lag === 0 ? null : after.lag, row.id);
       this.s.record({
         projectId: row.project_id,
@@ -448,19 +415,13 @@ export class LinkService {
         const reserved = this.reservedPair(id);
         if (reserved) {
           this.s.projects.assertWritable(this.s.projects.get(reserved.projectId));
-          const from = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', reserved.fromId);
-          this.s.authorizeServiceWrite('delete', 'links.delete', { projectId: reserved.projectId, ...(from ? { typeKey: from.type_key } : {}), objectId: reserved.fromId });
           this.s.record({ projectId: reserved.projectId, entityKind: 'link', entityId: id, action: 'deleted', data: { fromId: reserved.fromId, toId: reserved.toId, kind: reserved.kind } });
           this.settlePair(reserved);
           return null;
         }
-        // Rejeu d'un retrait déjà fait ici (le même lien retiré sur deux postes, relance 1, D7 de BAO-12), ou d'un lien jamais reçu : rien à écrire.
-        if (this.s.callInfo().replayed) return null;
         throw notFound('Lien', id);
       }
       this.s.projects.assertWritable(this.s.projects.get(row.project_id));
-      const from = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', row.from_id);
-      this.s.authorizeServiceWrite('delete', 'links.delete', { projectId: row.project_id, ...(from ? { typeKey: from.type_key } : {}), objectId: row.from_id });
       // Projet de la cible lu avant la suppression, pour tracer une dépendance entre projets comme à sa création
       // (`toProjectId`, demande F-6 / F-9) ; une cible supprimée logiquement garde son projet. Quand l'objet est
       // hors de la copie détenue, l'extrémité de remplacement posée avec le lien le donne encore (lot L5, §D7) ;
@@ -535,6 +496,3 @@ const rowReserve = (r: LinkRow, toProjectId: string | null): ReserveRow => ({
   toProjectId,
 });
 
-/** Lien rendu par un rejeu dont la pose est effacée par un retrait déjà connu (aucune ligne). */
-const reserveLink = (pair: Pair, r: ReserveRow): Link =>
-  toLink({ id: r.id, project_id: pair.projectId, from_id: pair.fromId, to_id: pair.toId, kind: pair.kind, created_at: r.createdAt, created_by: r.createdBy, dep_type: r.type, lag_days: r.lag });

@@ -19,10 +19,7 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
   call: async (m: string) => {
     log.push(`call:${m}`);
-    return m === 'access.status' ? { team: false, currentAccount: null } : {};
-  },
-  callFor: async (_acc: unknown, m: string) => {
-    log.push(`callFor:${m}`);
+    if (m === 'access.status') return { team: false, currentAccount: null };
     if (m === 'automation.list') return { paused: false, dueRepeats: [{ cardId: 'c1', archivedAt: null, paused: false, series: 's1', viewKey: 'kanban', unit: 'week', every: 1, anchorDay: 1 }], runs: [] };
     if (m === 'items.get') return { id: 'c1', typeKey: 'action', fields: {} };
     return {};

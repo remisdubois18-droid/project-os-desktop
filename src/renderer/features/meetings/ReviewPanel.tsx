@@ -16,7 +16,6 @@ import { useState, type FormEvent } from 'react';
 import type { MeetingDetail, MeetingProposal, SessionCaptureTiming, SessionLogEntry } from '../../../core/contracts/api/meetings';
 import { findQuote, passageAround, pieceAt, pieceAtMs, proposalInstant, type CaptureWindow, type PassageRange, type PieceShown, type ProposalInstant, type Timed } from '../../../core/meetings/proposal-source';
 import { durationClock, gapSentence, localClock } from '../../../core/recordings/collection-gaps';
-import { callIfAllowed } from '../../components/permissions';
 import { useQuery } from '../../api/hooks';
 import type { FieldValue, Item, Proposal } from '../../../core/contracts/entities';
 import { CONFIRM_REASON_LABELS, ASSISTANT_NATURE_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
@@ -115,13 +114,13 @@ export function proposalSourceView(mp: MeetingProposal, detail: Pick<MeetingDeta
 }
 
 /** Lit les captures, la source du compte rendu et la version retenue du texte, une fois pour toutes les propositions. */
-export function useSourceData(detail: MeetingDetail, projectId: string): SourceData | null {
+export function useSourceData(detail: MeetingDetail, _projectId: string): SourceData | null {
   const meetingId = detail.meeting.id;
   const any = detail.proposals.length > 0;
-  const caps = useQuery(() => (any ? callIfAllowed('recordings.captures', { meetingId }, projectId) : Promise.resolve(null)), [meetingId, any]);
-  const src = useQuery(() => (any ? callIfAllowed('meetings.minutesSource', { meetingId }, projectId) : Promise.resolve(null)), [meetingId, any]);
+  const caps = useQuery(() => (any ? call('recordings.captures', { meetingId }) : Promise.resolve(null)), [meetingId, any]);
+  const src = useQuery(() => (any ? call('meetings.minutesSource', { meetingId }) : Promise.resolve(null)), [meetingId, any]);
   const selected = src.data?.recordings.find((r) => r.recordingId === src.data?.selectedRecordingId) ?? null;
-  const tr = useQuery(() => (selected ? callIfAllowed('recordings.transcript', { id: selected.transcriptId }, projectId) : Promise.resolve(null)), [selected?.transcriptId ?? '']);
+  const tr = useQuery(() => (selected ? call('recordings.transcript', { id: selected.transcriptId }) : Promise.resolve(null)), [selected?.transcriptId ?? '']);
   if (!any || (!caps.data && !src.data)) return null;
   const t = tr.data && !tr.data.deletedAt ? tr.data : null;
   return {
@@ -506,9 +505,9 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
 
 /** Propositions de l'assistant rattachées à la réunion (source « assistant »), lues avec les droits du compte. */
 function AssistantProposals({ detail, ctx }: { detail: MeetingDetail; ctx: ProjectContext }) {
-  const q = useQuery(() => callIfAllowed('proposals.list', { projectId: ctx.project.id, sourceKind: 'ai', sourceId: detail.meeting.id }, ctx.project.id), [detail.meeting.id, ctx.project.id]);
+  const q = useQuery(() => call('proposals.list', { projectId: ctx.project.id, sourceKind: 'ai', sourceId: detail.meeting.id }), [detail.meeting.id, ctx.project.id]);
   // Toutes les propositions en attente du projet (doublons de toute origine, comme l'onglet « Assistants »).
-  const pendingAll = useQuery(() => callIfAllowed('proposals.list', { projectId: ctx.project.id, status: ['pending'] }, ctx.project.id), [ctx.project.id]);
+  const pendingAll = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id]);
   const all = q.data ?? [];
   if (!all.length) return null;
   const pending = all.filter((p) => p.status === 'pending').length;

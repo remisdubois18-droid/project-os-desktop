@@ -16,7 +16,7 @@ import { answerClose, registerClosePresenter } from '../../components/leave-guar
 import { isLibraryKey } from '../../../core/studio/library';
 import { simulateMethod, type SimulationReport } from '../../../core/studio/simulation';
 import type { ApiParams } from '../../../core/contracts/api';
-import { ApiError, call, callFor, toApiError } from '../../api/client';
+import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Modal, Spinner, Tabs } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -24,9 +24,8 @@ import { NavigationContext } from '../../shell/navigation';
 import { reconcileCriticality, setCriticality } from '../../../core/studio/criticality';
 import { projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
 import { FieldsEditor } from './FieldsEditor';
-import { decisionFor, isAllowed } from '../../components/permissions';
 import { addStep, citedStepKeys, collectOtherStepKeys, duplicateStep, moveStep, moveStepTo, removeStep, renameStep, restoreStepKeyed, stepCitations, type RemovedStep } from '../../../core/studio/editing';
-import { ABANDON_LABEL, FRISE, MOTS, needsTrialReminder, publishErrorMessage, PUBLISH_FORBIDDEN, TRY_LABEL, triedMark } from './mots-methodes';
+import { ABANDON_LABEL, FRISE, MOTS, needsTrialReminder, publishErrorMessage, TRY_LABEL, triedMark } from './mots-methodes';
 import { SIMULATION_TRIAL_LINK } from './trial-view';
 import { TrialPanel } from './TrialPanel';
 import { FormLayoutEditor } from './FormLayoutEditor';
@@ -80,13 +79,10 @@ function safeSimulate(def: MethodDefinition): SimulationReport | null {
 }
 
 /**
- * Écrit le brouillon : droit lu (`decisionFor`) puis appel sous le compte qui l'a décidé (`callFor`, D-121, D-116). Sans droit :
- * `null`, rien n'est appelé et aucun refus n'est inscrit.
+ * Écrit le brouillon (V1 sans comptes ni droits, D-428 : appel direct). `null` n'est plus rendu, le type le garde pour l'écran.
  */
 export async function writeDraft(params: ApiParams<'methods.updateDraft'>): Promise<MethodVersionRecord | null> {
-  const decision = await decisionFor('methods.updateDraft');
-  if (decision.permission !== 'yes') return null;
-  return callFor(decision.account, 'methods.updateDraft', params);
+  return call('methods.updateDraft', params);
 }
 
 /** Région des problèmes : cible du bouton « Vérifier la méthode (n problèmes) » de l'en-tête (E05). */
@@ -140,17 +136,17 @@ export function DraftEditor({
   // Essai à l'écran (UC-12) : fenêtre ouverte, et marque de la dernière définition ouverte dans l'essai (rappel avant publication).
   const [trying, setTrying] = useState(false);
   const [tried, setTried] = useState<string | null>(null);
-  // « Abandonner ce brouillon » écrit : offert à qui a le droit d'écrire un brouillon (lecture sans trace) ; « Essayer » ne demande que la lecture.
-  const canAbandon = useQuery(() => isAllowed('methods.archiveDraft'), [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
+  // « Abandonner ce brouillon », écrire et publier : toujours offerts (V1 sans comptes ni droits, D-428).
+  const canAbandon = true;
   const [archiving, setArchiving] = useState(false);
   // Erreur propre à la fenêtre d'archivage (constat 17) : jamais celle d'un enregistrement refusé plus tôt.
   const [archiveError, setArchiveError] = useState<ApiError | null>(null);
   const savedChecksumRef = useRef<string | null>(null);
   const pendingFocus = useRef<string[] | null>(null);
   // Frise des étapes (SM-09) : étape choisie, annonce, mises au point demandées, retrait annulable, clés des autres versions.
-  const canEdit = useQuery(async () => (await decisionFor('methods.updateDraft')).permission === 'yes', [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
-  // Publier (SM-10, ARB-I-11) : droit lu sans trace ; sans lui, « Publier… » et le bouton de la fenêtre sont absents.
-  const canPublish = useQuery(async () => (await decisionFor('methods.publish')).permission === 'yes', [], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
+  const canEdit = true;
+  // Publier (SM-10, ARB-I-11).
+  const canPublish = true;
   // Fermeture de la fenêtre (SM-10, ARB-R-17) : dialogue à trois choix, ouvert quand le processus principal le demande.
   const [closeAsk, setCloseAsk] = useState(false);
   const dirtyRef = useRef(false);
@@ -437,16 +433,10 @@ export function DraftEditor({
       if (dirty) {
         if (!(await save())) return;
       } else if (!(await unchangedElsewhere())) return;
-      // Droit lu puis appel sous le compte qui l'a décidé (D-121) ; sans droit, rien n'est appelé.
-      const decision = await decisionFor('methods.publish');
-      if (decision.permission !== 'yes') {
-        setError(Object.assign(new Error(PUBLISH_FORBIDDEN), { code: 'FORBIDDEN' }) as ApiError);
-        return;
-      }
       // La note n'est envoyée que si elle est remplie (une installation plus ancienne refuserait le paramètre neuf).
       // L'empreinte publiée est celle du brouillon enregistré ou relu ici : un poste resté en arrière ne fige jamais un autre contenu.
       const published = dirty ? savedChecksumRef.current : baseChecksum;
-      const r = await callFor(decision.account, 'methods.publish', { key: methodKey, version, ...(releaseNote ? { releaseNote } : {}), ...(published ? { checksum: published } : {}) });
+      const r = await call('methods.publish', { key: methodKey, version, ...(releaseNote ? { releaseNote } : {}), ...(published ? { checksum: published } : {}) });
       toast.success(`Version ${r.version} publiée`);
       setPublishing(false);
       onPublished(r);
@@ -501,18 +491,11 @@ export function DraftEditor({
       else setError(e);
     };
     try {
-      // Droit lu puis appel sous le compte qui l'a décidé (D-121) ; sans droit, rien n'est appelé.
-      const decision = await decisionFor('methods.archiveDraft');
-      if (decision.permission !== 'yes') {
-        fail(Object.assign(new Error('Vous n’avez pas le droit de faire cela : demandez à un administrateur.'), { code: 'FORBIDDEN' }) as ApiError);
-        setTrying(false);
-        return;
-      }
       // « Enregistrer puis archiver » : l'état enregistré devient celui qu'on archive. Sinon, l'état déjà enregistré (la fenêtre l'a dit).
       // Enregistrement refusé : la fenêtre le dit et rien n'est archivé ; conflit : elle se ferme et le choix s'ouvre (voir `save`).
       if (afterSave && !(await save(baseChecksum, (e) => setArchiveError(notArchived(e))))) return;
       const checksum = (afterSave ? savedChecksumRef.current : null) ?? baseChecksum ?? (await call('methods.get', { key: methodKey, version })).checksum;
-      await callFor(decision.account, 'methods.archiveDraft', { key: methodKey, version, checksum, ...(methodUid ? { methodUid } : {}), ...(reason ? { reason } : {}) });
+      await call('methods.archiveDraft', { key: methodKey, version, checksum, ...(methodUid ? { methodUid } : {}), ...(reason ? { reason } : {}) });
       toast.success('Brouillon archivé');
       setTrying(false);
       setArchiving(false);

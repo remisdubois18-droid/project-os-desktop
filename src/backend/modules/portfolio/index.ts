@@ -29,10 +29,7 @@ import { portfolioRoadmap } from './roadmap';
 import { PortfolioService } from './service';
 
 function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioApi | keyof PortfolioDemandApi) & string> {
-  // Port des invitations (module des réunions), le même que celui du contrôle d'accès (`ctx.app.modules`) : la règle
-  // « projet vu » du portefeuille ne tient jamais une lecture d'invité pour une lecture ordinaire (SEC-2a, AC-1).
-  const guests = () => ctx.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null;
-  const svc = () => ctx.requireSession().service('portfolio', (s) => new PortfolioService(s, guests()));
+  const svc = () => ctx.requireSession().service('portfolio', (s) => new PortfolioService(s));
   return {
     'portfolio.overview': (p) => svc().overview(p.today, p.includeClosed ?? false),
     'portfolio.dependencies': (p) => svc().dependencies(p.today, p.projectId, p.includeClosed ?? false),

@@ -46,10 +46,9 @@ import { requireRev } from '../core/errors';
 import { checkEndpoint, hostOf, originOf } from '../../../core/providers/endpoint';
 import { remotePut, remoteRestore } from './remote';
 import { backupFileName, DEFAULT_SHEET_NAME, encodeExchange, exchangeFormat, readBytes, readExchange, readExchangeBytes, renderWorkbook, truncatedSheetProblem, writeExchange, type ExchangeFile, type ExchangeFormat } from './files';
-import type { ServiceWriteTarget } from '../types';
 import { plural } from '../../../core/domain/text';
 import { meetingHoursOfRow, type MeetingHours, type MeetingHoursColumns } from '../../../core/contracts/api/meetings';
-import { type Analysis, type ApplyIo, type ApplyParams, CONNECTOR_SYNC_ENTITY, type ConnectionRow, DeferredFailure, DryRun, EMPTY_COUNTS, INCOMING_MANUAL, type LinkRow, PARTIAL_CREATE_REFUSED, POLICY_WITHOUT_ACCOUNT, type RenderedSheet, RollbackSimulation, SOURCE_MANUAL, type Snapshot, type WriteAccount, calendarSheet, fileNameOf, formulaProblem, incomingCalendar, pathPart, publicRow, readIncomingCalendar, removedRowProblem, sameBytes, verdictCounts } from './service-support';
+import { type Analysis, type ApplyIo, type ApplyParams, CONNECTOR_SYNC_ENTITY, type ConnectionRow, DeferredFailure, DryRun, EMPTY_COUNTS, INCOMING_MANUAL, type LinkRow, POLICY_WITHOUT_ACCOUNT, type RenderedSheet, RollbackSimulation, SOURCE_MANUAL, type Snapshot, type WriteAccount, calendarSheet, fileNameOf, formulaProblem, incomingCalendar, pathPart, publicRow, readIncomingCalendar, removedRowProblem, sameBytes, verdictCounts } from './service-support';
 import { ConnectorSettings } from './service-settings';
 
 
@@ -190,16 +189,9 @@ export class ConnectorService extends ConnectorSettings {
       const made = new Map<string, string>();
       const refused = this.refusals(conn, project, type, rows, writer, made);
       let touched = false;
-      // Compte partiel (CONN-S2a) : aucune création par un connecteur dans un type que le compte ne lit pas en entier ;
-      // le refus précis de la décision d'accès, s'il existe, garde la priorité.
-      const partial = rows.some((r) => r.op?.kind === 'create') && this.partialFor(project.id, type.key, writer);
       for (const row of rows) {
         let why = refused.get(row.id);
         if (why) why = `Écriture refusée pour le compte « ${writer.accountName} » : ${why}`;
-        else if (partial && row.op?.kind === 'create') {
-          made.delete(row.id);
-          why = PARTIAL_CREATE_REFUSED;
-        }
         if (!why) continue;
         touched = true;
         row.errors.push(why);
@@ -658,7 +650,7 @@ export class ConnectorService extends ConnectorSettings {
         this.writeSheetRow(conn, a.project, sheet!.type, row, syncId, created, uid);
       } catch (e) {
         const where = `${row.line ? `Ligne ${row.line}` : row.ref ?? row.title}${row.ref ? ` (${row.ref})` : ''}`;
-        // Un refus de la décision d'accès garde son code (P31-15) : il n'est pas un conflit de données.
+        // Un refus (`FORBIDDEN` : projet prêté, copie rendue, lecture seule) garde son code (P31-15) : il n'est pas un conflit de données.
         if (PosError.is(e) && e.code === 'FORBIDDEN') throw new PosError('FORBIDDEN', `${where} : ${errorMessages(e).join(' ; ')}. Rien n’a été modifié ; relancez l’analyse.`, e.details);
         throw new PosError('CONFLICT', `${where} : ${errorMessages(e).join(' ; ')}. Rien n’a été modifié ; relancez l’analyse.`);
       }
@@ -700,23 +692,6 @@ export class ConnectorService extends ConnectorSettings {
     return sheet!.rows;
   }
 
-  /**
-   * Le compte qui écrit est-il partiel pour ce type (CONN-S2a) ? Oui s'il ne lit pas sans condition tous les objets de ce
-   * type dans le projet. Même critère que `ImportService.partialAccount` (`allOfType` de `imports/reads.ts`), refait ici
-   * parce qu'un module n'importe pas un autre (`lint:boundaries`) : décision à blanc `items.get` au nom du compte qui
-   * écrit (celui de la politique pour une application par politique), sans trace ; décision qui échoue : partiel.
-   * Mode individuel (aucune décision installée) : tout est lu.
-   */
-  private partialFor(projectId: string, typeKey: string, account: WriteAccount): boolean {
-    const operation = { kind: 'connector' as const, operationId: newId(), ...account };
-    const ask = (target: ServiceWriteTarget) => this.s.checkServiceWrite({ operation, action: 'update', method: 'items.get', target }).allowed;
-    try {
-      return !(ask({ projectId }) || ask({ projectId, typeKey }));
-    } catch {
-      return true;
-    }
-  }
-
   /** Écritures du noyau d'une ligne (création, mise à jour, transitions, suppression). */
   private writeSheetRow(conn: ConnectionRow, project: Project, type: ObjectTypeDef, row: PlannedSheetRow, syncId: string, created: Map<string, Item>, externalKey?: string): void {
     const op = row.op!;
@@ -755,8 +730,8 @@ export class ConnectorService extends ConnectorSettings {
 
   /**
    * Simulation des écritures d'une synchronisation, au nom du compte de l'opération, dans une transaction annulée
-   * (P31-15) : un point de reprise isole chaque ligne ; seuls les refus de la décision d'accès (`FORBIDDEN`) sont
-   * rendus (les autres erreurs restent celles de l'application). Sans décision installée (mode individuel), aucun refus.
+   * (P31-15) : un point de reprise isole chaque ligne ; seuls les refus (`FORBIDDEN` : garde du projet prêté ou de la copie
+   * rendue, lecture seule) sont rendus (les autres erreurs restent celles de l'application).
    */
   private refusals(conn: ConnectionRow, project: Project, type: ObjectTypeDef, rows: PlannedSheetRow[], account: WriteAccount, made?: Map<string, string>): Map<string, string> {
     const out = new Map<string, string>();

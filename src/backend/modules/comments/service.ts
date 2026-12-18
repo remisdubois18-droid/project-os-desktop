@@ -1,8 +1,7 @@
 /**
  * Service des commentaires d'une carte (D2B, UC-37, UC-42). Toute écriture : transaction, une ligne au Journal par geste
  * (genre `comment`, rattachée à la carte, résumé en français dans `data.summary`, ancien et nouveau texte dans `data`),
- * identifiants créés par `session.newEntityId()` (imposés au rejeu). Le droit d'écriture sur la carte est contrôlé avant
- * l'appel (catalogue d'accès + `access.ts`) ; le service garde les règles propres.
+ * identifiants créés par `session.newEntityId()`. Le service garde les règles propres.
  *
  * Règles de rejeu. **Toujours**, à l'origine, au point et au rejeu d'une opération reçue : la carte et la ligne existent, la
  * carte n'est pas supprimée, le projet est modifiable, **seul l'auteur modifie ou supprime** (garde qui protège les données :
@@ -51,12 +50,6 @@ const TEXT_AFTER = 'Texte après';
 export class CommentService {
   constructor(private readonly s: WorkspaceSession) {}
 
-  /** Contrôles d'usage (bornes, texte) : à l'origine et au point, pas au rejeu d'une opération reçue du point. */
-  private get checkedHere(): boolean {
-    const info = this.s.callInfo();
-    return !(info.replayed && info.replaySource === 'received');
-  }
-
   private rows(itemId: string): Row[] {
     return this.s.db.all<Row>('SELECT * FROM card_comments WHERE item_id = ? ORDER BY id', itemId);
   }
@@ -99,15 +92,10 @@ export class CommentService {
     return c;
   }
 
-  private isTeam(): boolean {
-    return false;
-  }
-
-  /** Seul l'auteur modifie ou supprime : la phrase dit le nom de l'auteur en équipe, le profil du poste en espace individuel. */
+  /** Seul l'auteur modifie ou supprime (le profil de ce poste). */
   private assertAuthor(row: Row): void {
     if (canChangeComment(row.author_id, this.s.actor.id)) return;
-    const message = this.isTeam() ? `Ce commentaire a été écrit par ${row.created_by} : seul son auteur peut le modifier ou le supprimer.` : COMMENT_NOT_AUTHOR_MESSAGE;
-    throw new PosError('FORBIDDEN', message);
+    throw new PosError('FORBIDDEN', COMMENT_NOT_AUTHOR_MESSAGE);
   }
 
   private record(c: { item: Item; project: Project }, action: string, summary: string, commentId: string, before: string | null, after: string | null): void {
@@ -145,13 +133,11 @@ export class CommentService {
     return this.s.tx(() => {
       const c = this.writable(itemId);
       let text = raw;
-      if (this.checkedHere) {
-        const checked = validateCommentText(raw);
-        if (!checked.ok) throw new PosError('VALIDATION', checked.message, [{ path: 'text', message: checked.message }]);
-        text = checked.text;
-        const count = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM card_comments WHERE item_id = ?', itemId)?.n ?? 0);
-        if (count >= COMMENT_MAX_PER_ITEM) throw new PosError('VALIDATION', commentLimitMessage());
-      }
+      const checked = validateCommentText(raw);
+      if (!checked.ok) throw new PosError('VALIDATION', checked.message, [{ path: 'text', message: checked.message }]);
+      text = checked.text;
+      const count = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM card_comments WHERE item_id = ?', itemId)?.n ?? 0);
+      if (count >= COMMENT_MAX_PER_ITEM) throw new PosError('VALIDATION', commentLimitMessage());
       const id = this.s.newEntityId();
       const now = this.s.now();
       const who = this.s.actor.name;
@@ -172,11 +158,9 @@ export class CommentService {
       this.assertAuthor(row);
       if (row.deleted_at) throw new PosError('IMMUTABLE', COMMENT_DELETED_MESSAGE);
       let text = raw;
-      if (this.checkedHere) {
-        const checked = validateCommentText(raw);
-        if (!checked.ok) throw new PosError('VALIDATION', checked.message, [{ path: 'text', message: checked.message }]);
-        text = checked.text;
-      }
+      const checked = validateCommentText(raw);
+      if (!checked.ok) throw new PosError('VALIDATION', checked.message, [{ path: 'text', message: checked.message }]);
+      text = checked.text;
       if (text === row.text) return this.thread(row.item_id);
       const now = this.s.now();
       this.s.db.run('UPDATE card_comments SET text = ?, edited_at = ?, updated_at = ?, updated_by = ? WHERE id = ?', text, now, now, this.s.actor.name, id);

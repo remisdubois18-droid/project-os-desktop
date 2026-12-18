@@ -43,10 +43,10 @@ import { searchFold } from '../../../core/domain/search-text';
 import { holderAbsenceText } from '../../../core/domain/role-absence';
 import { calendarOfPersons, computeMilestoneWatch, hasItemTrait, type CalendarOfPerson, type MilestoneWatchLine } from '../../../core/reminders/compute';
 import { lineDueLabel } from '../../../core/reminders/due-label';
-import { call, callFor } from '../../api/client';
+import { call } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { plural } from '../../components/text';
-import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError, type ProjectRights } from '../../components/permissions';
+import { loadGenerations, readProjectRights, SupersededLoadError, type ProjectRights } from '../../components/permissions';
 
 /**
  * Encart « À faire cette semaine » (MT-SEMAINE) : clé ajoutée ici, après les encarts du modèle (`MY_WORK_ENCARTS`, contrat d'un
@@ -480,7 +480,7 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { s
   const me = resolveMe ? await resolveMe() : null;
   rights.ensureCurrent();
   // F3D (D-136, Q3) : une copie rendue sort de « Mon travail » ; elle reste dans la liste des projets.
-  const projects = (await callFor(rights.account, 'projects.list', { status: ['active'] })).filter((p) => p.handedBack === undefined);
+  const projects = (await call('projects.list', { status: ['active'] })).filter((p) => p.handedBack === undefined);
   // Jalons à surveiller (X-F2) : jours de travail lus une fois, comme le centre de rappels (`workcal.get`, toujours permise) ; en échec, la
   // proximité reste comptée en jours du calendrier et l'encart le dit.
   let calendars: CalendarsByProject | null = null;
@@ -488,7 +488,7 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { s
   if (watch && projects.length > 0) {
     rights.ensureCurrent();
     try {
-      calendars = await loadCalendarsByProject(rights.account);
+      calendars = await loadCalendarsByProject();
     } catch (e) {
       if (e instanceof SupersededLoadError) throw e;
       workdaysUnread = true;
@@ -499,7 +499,7 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { s
   // LIV-20261006-0735-U) ; aucun appel d'un chargement dépassé.
   const rows = await Promise.all(projects.map((project) => loadProject(project, rights, today, weekEnd, me, exits, watchCtx)));
   // Aucun projet actif : dire s'il en existe de clôturés ou d'archivés (la personne ne doit pas croire avoir perdu son projet).
-  const otherCount = projects.length === 0 ? (await callFor(rights.account, 'projects.list', { status: ['closed', 'archived'] })).filter((p) => p.handedBack === undefined).length : 0;
+  const otherCount = projects.length === 0 ? (await call('projects.list', { status: ['closed', 'archived'] })).filter((p) => p.handedBack === undefined).length : 0;
   return { today, weekEnd, upcomingEnd, projects: rows, activeCount: projects.length, otherCount, me, ...(workdaysUnread ? { workdaysUnread } : {}) };
 }
 
@@ -524,7 +524,7 @@ function projectCalendar(ctx: WatchContext, projectId: string): { calendarOf?: C
  */
 export async function currentPerson(): Promise<Me | null> {
   try {
-    const list = await callIfAllowed('people.list', undefined).catch(() => null);
+    const list = await call('people.list', undefined).catch(() => null);
     const own = list?.people.find((p) => p.me);
     if (own) return { name: own.name, accountId: null };
     const name = (await call('profile.get')).name.trim();
@@ -559,11 +559,11 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
       return empty;
     }
   };
-  const detail = await ifCan('projects.get', () => callFor(rights.account, 'projects.get', { id: project.id }), null);
-  const items = await ifCan('items.list', () => callFor(rights.account, 'items.list', { projectId: project.id }), []);
+  const detail = await ifCan('projects.get', () => call('projects.get', { id: project.id }), null);
+  const items = await ifCan('items.list', () => call('items.list', { projectId: project.id }), []);
   const cockpit = detail ? computeCockpit(detail.method.definition, items, today) : null;
-  const meetings = await ifCan('meetings.list', () => callFor(rights.account, 'meetings.list', { projectId: project.id }), [] as MeetingSummary[]);
-  const proposals = await ifCan('proposals.list', () => callFor(rights.account, 'proposals.list', { projectId: project.id, status: ['pending'] }), [] as Proposal[]);
+  const meetings = await ifCan('meetings.list', () => call('meetings.list', { projectId: project.id }), [] as MeetingSummary[]);
+  const proposals = await ifCan('proposals.list', () => call('proposals.list', { projectId: project.id, status: ['pending'] }), [] as Proposal[]);
   const week = meetings.filter((m) => !!m.date && m.date >= today && m.date <= weekEnd && m.category !== 'cancelled');
   // Ce qui me concerne (PIL-M) : éléments désignés parmi les éléments lus ; réunions dont je suis participant, parmi celles de la
   // semaine et les sources des propositions (participants lus seulement si `meetings.get` est permis ; refus ou échec : non compté,
@@ -577,7 +577,7 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
     for (const meetingId of toCheck) {
       rights.ensureCurrent();
       try {
-        const detail = await callFor(rights.account, 'meetings.get', { meetingId });
+        const detail = await call('meetings.get', { meetingId });
         const isMe = (p: { accountId: string | null; name: string }) => (me.accountId ? p.accountId === me.accountId : p.name === me.name);
         if (detail.participants.some(isMe)) meetingIds.push(meetingId);
       } catch (e) {
@@ -599,7 +599,7 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
     else {
       rights.ensureCurrent();
       try {
-        overview = await callFor(rights.account, 'phases.overview', { projectId: project.id });
+        overview = await call('phases.overview', { projectId: project.id });
         const x = stageExitOf(def, overview, me);
         if (withExits) exits = x ? [x] : [];
       } catch (e) {
@@ -652,7 +652,7 @@ async function watchOf(
     else {
       rights.ensureCurrent();
       try {
-        edges = (await callFor(rights.account, 'portfolio.dependencies', { today: ctx.today, projectId: project.id })).edges;
+        edges = (await call('portfolio.dependencies', { today: ctx.today, projectId: project.id })).edges;
       } catch (e) {
         if (e instanceof SupersededLoadError) throw e;
         unread = 'error';

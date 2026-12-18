@@ -1,7 +1,7 @@
 /**
  * BAO-16, lot B du nettoyage des textes (D-274, CH-248 ; UC-16) : noms de règles, responsables de case, titres de listes, par les
  * aides communes de `text.ts` (CH-12). À l'origine, `hasInvisibleChar` sans option, sauf pour la valeur déjà gardée (`kept`,
- * comparée après `trim()`) ; au rejeu, `CONTROL_CHARS` et `DIRECTION_CHARS` seuls (B2, B3 ; correction 1). Phrases de refus
+ * comparée après `trim()`) (B2, B3 ; correction 1 ; règle « au rejeu » retirée avec le rejeu, D-428 lot 3). Phrases de refus
  * inchangées. Échappements seuls (B1).
  */
 import { readFileSync } from 'node:fs';
@@ -17,7 +17,7 @@ const RULE_REFUSED = 'Le nom d’une règle ne peut pas contenir de caractère d
 const ASSIGNEE_REFUSED = 'Le nom du responsable contient un caractère qui ne peut pas s’écrire.';
 const LIST_REFUSED = 'Le titre de la liste contient un caractère qui ne peut pas s’écrire.';
 
-type J = { replayed?: boolean; kept?: string | null };
+type J = { kept?: string | null };
 /** Les trois aides, ramenées à « valeur gardée » ou « phrase de refus ». */
 const AIDS: [string, (v: string, j?: J) => string, string][] = [
   ['nom de règle', (v, j) => { const r = cleanRuleName(v, j); return r.ok ? `ok:${r.value}` : r.message; }, RULE_REFUSED],
@@ -47,30 +47,12 @@ describe.each(CASES)('$name', ({ aid, refused }) => {
     ['U+202E', 'a\u202eb'],
   ])('à l’origine, %s refusé, phrase d’aujourd’hui', (_n, v) => {
     expect(aid(v)).toBe(refused);
-    expect(aid(v, { replayed: false, kept: null })).toBe(refused);
+    expect(aid(v, { kept: null })).toBe(refused);
   });
   it('valeur déjà gardée (`kept`) avec U+00AD : admise telle quelle, comparée après `trim()`', () => {
     expect(aid('a\u00adb', { kept: 'a\u00adb' })).toBe('ok:a\u00adb');
     expect(aid('  a\u00adb ', { kept: 'a\u00adb' })).toBe('ok:a\u00adb');
     expect(aid('a\u00adbc', { kept: 'a\u00adb' })).toBe(refused);
-  });
-  it.each([
-    ['U+00AD', 'a\u00adb'],
-    ['U+061C', 'a\u061cb'],
-    ['U+200B', 'a\u200bb'],
-    ['étiquette', 'a\u{e0067}b'],
-  ])('au rejeu, %s gardé tel quel (aucun refus nouveau)', (_n, v) => {
-    expect(aid(v, { replayed: true })).toBe(`ok:${v}`);
-  });
-  it.each([
-    ['contrôle', 'a\u0000b'],
-    ['saut de ligne', 'a\nb'],
-    ['U+2028 (limite écrite)', 'a\u2028b'],
-    ['U+202E', 'a\u202eb'],
-    ['U+200E', 'a\u200eb'],
-    ['U+2068', 'a\u2068b'],
-  ])('au rejeu, %s reste refusé', (_n, v) => {
-    expect(aid(v, { replayed: true })).toBe(refused);
   });
 });
 
@@ -101,7 +83,6 @@ describe('cleanRuleName : B5 (correction 4)', () => {
   });
   it('un nom gardé avec U+00AD n’est pas modifié par le second nettoyage', () => {
     expect(cleanRuleName('Rè\u00adgle', { kept: 'Rè\u00adgle' })).toEqual({ ok: true, value: 'Rè\u00adgle' });
-    expect(cleanRuleName('Rè\u00adgle', { replayed: true })).toEqual({ ok: true, value: 'Rè\u00adgle' });
   });
 });
 

@@ -9,7 +9,7 @@
  */
 import type { ContributionOrigin, ExtensionState } from '../../../core/contracts/api/extensions';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 
 const STATE_SUFFIX: Record<ExtensionState, string> = { active: '', disabled: ', désactivée', uninstalled: ', désinstallée' };
 
@@ -24,7 +24,7 @@ export interface ExtensionOrigins {
 }
 
 export function useExtensionOrigins(): ExtensionOrigins {
-  const origins = useQuery(() => callIfAllowed('extensions.origins', {}), [], (n) => n.some((x) => x.entityKind === 'extension' || x.entityKind.startsWith('access')));
+  const origins = useQuery(() => call('extensions.origins', {}), [], (n) => n.some((x) => x.entityKind === 'extension' || x.entityKind.startsWith('access')));
   const data = origins.error ? undefined : (origins.data ?? undefined);
   return {
     method: (key, version) => extensionOriginText(data?.methods[`${key}@${version}`]),

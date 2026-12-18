@@ -1,11 +1,9 @@
 /**
- * État des menus du tableau et de la colonne (TL2) : renommage en cours, ajout en tête ouvert, droits lus **sans trace**
- * (`permissionFor`, jamais un appel pour voir : un refus serait inscrit au Journal d'un compte limité), focus rendu. `KanbanView`
+ * État des menus du tableau et de la colonne (TL2) : renommage en cours, ajout en tête ouvert, droits (tous accordés,
+ * D-428), focus rendu. `KanbanView`
  * ne reçoit que du câblage ; tout ce qui est ouvert se remet à zéro quand le tableau change (le composant est réutilisé).
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { permissionFor } from '../../../components/permissions';
-import { useQuery } from '../../../api/hooks';
 
 export interface MenuRights {
   /** Renommer une colonne (`board.updateColumn`). */
@@ -17,19 +15,11 @@ export interface MenuRights {
 }
 
 const NONE: MenuRights = { rename: false, create: false, reorder: false, place: false };
+const ALL: MenuRights = { rename: true, create: true, reorder: true, place: true };
 
-/** Droits des menus du tableau, lus sans trace ; relus quand les comptes ou les droits changent. Rien n'est lu quand `skip` est vrai. */
-export function useMenuRights(projectId: string, skip: boolean): MenuRights {
-  const q = useQuery(
-    async (): Promise<MenuRights> => {
-      if (skip) return NONE;
-      const [rename, create, reorder, place] = await Promise.all(['board.updateColumn', 'items.create', 'items.reorder', 'board.placeCard'].map((m) => permissionFor(m, projectId)));
-      return { rename: rename === 'yes', create: create === 'yes', reorder: reorder === 'yes', place: place === 'yes' };
-    },
-    [projectId, skip],
-    (notices) => notices.some((n) => n.entityKind.startsWith('access')),
-  );
-  return q.data ?? NONE;
+/** Droits des menus du tableau : tous accordés (V1 sans comptes ni droits, D-428), aucun quand `skip` est vrai. */
+export function useMenuRights(_projectId: string, skip: boolean): MenuRights {
+  return skip ? NONE : ALL;
 }
 
 type FocusTarget = { kind: 'title'; columnId: string } | { kind: 'menu'; columnId: string } | { kind: 'board' };

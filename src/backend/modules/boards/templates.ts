@@ -6,11 +6,9 @@
  *
  * Une ligne de Journal par geste, de genre `board`, rattachée au projet, de résumé **sans nom, sans titre, sans nombre**.
  *
- * Règles de rejeu : les identifiants du modèle et de ses cases sont créés par `session.newEntityId()` (imposés au rejeu) ; les
- * gardes d'identité et de forme (projet, type connu de la méthode, texte propre, bornes, doublons) valent à l'origine **et** au rejeu
- * (décisions pures : même réponse partout) ; les gardes de règle (projet modifiable, champs acceptés par `items.create`, 50 modèles,
- * droit d'écrire) ne valent qu'à l'origine. Un modèle d'un autre projet ou absent est refusé en entier (aucun modèle n'est jamais
- * supprimé : un identifiant inconnu est forgé).
+ * Les identifiants du modèle et de ses cases sont créés par `session.newEntityId()`. Gardes : identité et forme (projet, type connu
+ * de la méthode, texte propre, bornes, doublons), projet modifiable, champs acceptés par `items.create`, 50 modèles. Un modèle d'un
+ * autre projet ou absent est refusé en entier (aucun modèle n'est jamais supprimé : un identifiant inconnu est forgé).
  */
 import { PosError } from '../../../core/contracts/errors';
 import type { BoardTemplateRecord, BoardTemplatesState } from '../../../core/contracts/api/boards';
@@ -47,14 +45,10 @@ interface TemplateRow {
 export class BoardTemplateService {
   constructor(private readonly s: WorkspaceSession) {}
 
-  private get replayed(): boolean {
-    return this.s.callInfo().replayed;
-  }
-
   private project(projectId: string, write: boolean): { project: Project; def: MethodDefinition } {
     const project = this.s.projects.get(projectId);
     if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : ses modèles de carte ne se règlent pas.');
-    if (write && !this.replayed) this.s.projects.assertWritable(project);
+    if (write) this.s.projects.assertWritable(project);
     return { project, def: this.s.projects.methodOf(project) };
   }
 
@@ -94,16 +88,14 @@ export class BoardTemplateService {
       const { project, def } = this.project(p.projectId, true);
       const type = findType(def, p.typeKey);
       if (!type) throw new PosError('NOT_FOUND', TEMPLATE_UNKNOWN_TYPE_MESSAGE);
-      const problem = validateTemplateDraft(p, { replayed: this.replayed });
+      const problem = validateTemplateDraft(p);
       if (problem) throw new PosError('VALIDATION', problem);
-      if (!this.replayed) {
-        const active = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM board_card_templates WHERE project_id = ? AND archived_at IS NULL', project.id);
-        if (Number(active?.n ?? 0) >= TEMPLATES_MAX) throw new PosError('VALIDATION', templatesTooMany());
-        // Les champs sont jugés comme `items.create` les juge (même fonction), sans créer de carte ; les champs qui renvoient à d'autres
-        // éléments sont contrôlés à la création de la carte (le modèle ne lit pas les éléments du projet).
-        const decision = decideCreation({ type, workflow: findWorkflow(def, type.key), title: p.title, fields: p.fields as never, references: () => [], phaseIssues: [] });
-        if (decision.issues.length > 0) throw new PosError('VALIDATION', 'Certaines valeurs du modèle sont invalides.', decision.issues);
-      }
+      const active = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM board_card_templates WHERE project_id = ? AND archived_at IS NULL', project.id);
+      if (Number(active?.n ?? 0) >= TEMPLATES_MAX) throw new PosError('VALIDATION', templatesTooMany());
+      // Les champs sont jugés comme `items.create` les juge (même fonction), sans créer de carte ; les champs qui renvoient à d'autres
+      // éléments sont contrôlés à la création de la carte (le modèle ne lit pas les éléments du projet).
+      const decision = decideCreation({ type, workflow: findWorkflow(def, type.key), title: p.title, fields: p.fields as never, references: () => [], phaseIssues: [] });
+      if (decision.issues.length > 0) throw new PosError('VALIDATION', 'Certaines valeurs du modèle sont invalides.', decision.issues);
       const id = this.s.newEntityId();
       const now = this.s.now();
       const who = this.s.actor.name;
@@ -126,7 +118,7 @@ export class BoardTemplateService {
   private setArchived(p: { projectId: string; id: string; typeKey: string }, archive: boolean): { changed: boolean } {
     const { project } = this.project(p.projectId, true);
     const row = this.s.db.get<{ id: string; project_id: string; type_key: string; archived_at: string | null; archived_by: string | null }>('SELECT id, project_id, type_key, archived_at, archived_by FROM board_card_templates WHERE id = ?', p.id);
-    // Un type annoncé qui n'est pas celui du modèle est une opération forgée (le droit se décide sur ce type) : refusée en entier, à l'origine comme au rejeu.
+    // Un type annoncé qui n'est pas celui du modèle est une opération forgée (le droit se décide sur ce type) : refusée en entier.
     if (!row || row.project_id !== project.id || row.type_key !== p.typeKey) throw new PosError('NOT_FOUND', TEMPLATE_UNKNOWN_MESSAGE);
     if (archive && row.archived_at !== null) {
       // Deux postes archivent le même modèle avant de se synchroniser : le geste le plus récent (instant, puis nom) donne la date et l'auteur

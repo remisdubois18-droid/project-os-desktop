@@ -20,7 +20,6 @@ import { useQuery } from '../../api/hooks';
 import { MoreHelp } from '../../components/MoreHelp';
 import { PersonInput } from '../../components/PersonInput';
 import { usePeople } from '../../components/people-context';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { Button, ErrorBanner } from '../../components/ui';
 import { ChecklistCaseConvert } from './ChecklistCaseConvert';
 import type { ConvertResult } from './views/case-convert-run';
@@ -92,7 +91,7 @@ function CaseDetails({ entry, editable, busy, run, ctx }: { entry: ChecklistEntr
   useEffect(() => setDue(entry.dueOn ?? ''), [entry.dueOn]);
   const late = isCaseLate(entry, ctx.today);
   const converted = useQuery<string | null>(
-    () => (entry.convertedItemId ? callIfAllowed('items.get', { id: entry.convertedItemId }, ctx.projectId).then((i) => i?.ref ?? null) : Promise.resolve(null)),
+    () => (entry.convertedItemId ? call('items.get', { id: entry.convertedItemId }).then((i) => i?.ref ?? null) : Promise.resolve(null)),
     [entry.convertedItemId, ctx.projectId],
   );
   // « Au départ du champ » : l'enregistrement part quand la personne quitte le champ, jamais à chaque touche ni par un bouton par case.
@@ -404,15 +403,13 @@ export function ChecklistPanel({
     [itemId],
     (n) => n.some((x) => x.entityId === itemId || x.projectId === projectId),
   );
-  // Droit d'écriture : un compte qui ne peut certainement pas écrire ne voit pas les commandes (le refus reste dit par le serveur sinon).
-  const right = useQuery(() => permissionFor('checklist.add', projectId), [projectId]);
   const [text, setText] = useState('');
   const [title, setTitle] = useState('');
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const pendingFocus = useRef<FocusTarget | null>(null);
   const focusTimer = useRef<number | undefined>(undefined);
-  const editable = !deleted && right.data !== 'no';
+  const editable = !deleted;
   const today = todayProp ?? toIsoDate(new Date());
   const convertRights = useConvertRights(projectId, deleted || !convert);
   const [converting, setConverting] = useState<ChecklistEntry | null>(null);

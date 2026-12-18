@@ -4,7 +4,7 @@
  */
 import { documentReviewSignal } from '../../../core/documents/columns';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { concernsDocuments } from './common';
@@ -13,7 +13,7 @@ const MAX = 5;
 
 export function DocumentsCockpitCard({ ctx }: { ctx: ProjectContext }) {
   // Sans le droit de lire les documents, aucun appel n'est fait (donc aucun refus inscrit au Journal) : la carte le dit.
-  const docs = useQuery(() => callIfAllowed('documents.list', { projectId: ctx.project.id }, ctx.project.id), [ctx.project.id], concernsDocuments(ctx.project.id));
+  const docs = useQuery(() => call('documents.list', { projectId: ctx.project.id }), [ctx.project.id], concernsDocuments(ctx.project.id));
   if (docs.data === null) {
     return (
       <DashboardCard title="Documents à examiner" testId="documents">

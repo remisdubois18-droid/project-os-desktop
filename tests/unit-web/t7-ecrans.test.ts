@@ -61,8 +61,8 @@ describe('T7a : panneau des listes', () => {
     expect(editor).toMatch(/<ChecklistPanel key=\{item\.id\} itemId=\{item\.id\}/);
     expect(editor).not.toContain('function ChecklistBlock');
   });
-  it('lit le droit avant d’écrire, garde les repères d’essai existants, aucun HTML écrit', () => {
-    expect(panel).toContain("permissionFor('checklist.add', projectId)");
+  it('aucune lecture de droit (V1 locale, D-428), garde les repères d’essai existants, aucun HTML écrit', () => {
+    expect(panel).not.toContain('permissionFor');
     expect(panel).toContain('data-testid="checklist-block"');
     expect(panel).toContain('data-testid="checklist-counter"');
     expect(panel).toContain('data-checklist-entry=');

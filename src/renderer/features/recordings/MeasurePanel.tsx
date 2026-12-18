@@ -8,7 +8,6 @@ import type { MeasureOutcome, TranscriptionMeasure, TranscriptionMeasures } from
 import { ratioText, summaryText } from '../../../core/recordings/transcription-measure';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { Button, ErrorBanner } from '../../components/ui';
 import { formatElapsed } from './transcription-progress';
 import { failureText } from './transcription-text';
@@ -105,8 +104,7 @@ export function MeasureView(p: MeasureViewProps) {
 }
 
 export function MeasurePanel({ projectId }: { projectId: string }) {
-  const q = useQuery(() => callIfAllowed('recordings.measures', {}), [], (n) => n.some((x) => x.entityKind.startsWith('recording')));
-  const canSet = useQuery(async () => (await permissionFor('recordings.setMeasure')) === 'yes', []);
+  const q = useQuery(() => call('recordings.measures', {}), [], (n) => n.some((x) => x.entityKind.startsWith('recording')));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -131,7 +129,7 @@ export function MeasurePanel({ projectId }: { projectId: string }) {
   return (
     <MeasureView
       measures={latest ?? q.data}
-      canSet={!!canSet.data}
+      canSet
       busy={busy}
       copied={copied}
       error={error}
@@ -139,7 +137,7 @@ export function MeasurePanel({ projectId }: { projectId: string }) {
       onClear={() => void act(() => call('recordings.setMeasure', { clear: true }))}
       onCopy={() =>
         void act(async () => {
-          const r = await callIfAllowed('communications.copy', { projectId, text: summaryText(q.data!) }, projectId).catch(() => null);
+          const r = await call('communications.copy', { projectId, text: summaryText(q.data!) }).catch(() => null);
           setCopied(r ? 'Résumé copié : relisez-le avant de l’envoyer, il ne contient que des nombres.' : 'La copie n’est pas disponible ici.');
         })
       }

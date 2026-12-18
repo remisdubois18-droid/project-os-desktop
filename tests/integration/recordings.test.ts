@@ -19,7 +19,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { RecordingService, resolveRecordingsAccessTarget } from '../../src/backend/modules/recordings/service';
+import { RecordingService } from '../../src/backend/modules/recordings/service';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { ZipReader } from '../../src/backend/util/zip';
 import { DEFAULT_REPLY, DEFAULT_TRANSCRIPT, startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
@@ -183,15 +183,13 @@ describe('UC-30 : accord avant tout enregistrement', () => {
     expect(actions).toEqual(expect.arrayContaining(['recording_refused', 'recording_granted', 'recording_withdrawn']));
   });
 
-  it('format non accepté refusé ; cible d’accès résolue sur la table du module', async () => {
+  it('format non accepté refusé', async () => {
     await granted();
     const txt = join(root, 'sources', 'note.txt');
     writeFileSync(txt, 'texte');
     await expect(app.call('recordings.importAudio', { meetingId, sourcePath: txt })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Format audio non accepté/) });
     const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
-    const session = (app as unknown as { requireSession(): Parameters<typeof resolveRecordingsAccessTarget>[1] }).requireSession();
-    expect(resolveRecordingsAccessTarget({ method: 'recordings.previewSend', params: { recordingId: rec.id } }, session)).toEqual({ projectId, objectId: meetingId });
-    expect(resolveRecordingsAccessTarget({ method: 'recordings.meeting', params: { meetingId } }, session)).toEqual({ projectId, objectId: meetingId });
+    expect(rec.meetingId).toBe(meetingId);
   });
 
   it('E7 : contenu non conforme à l’extension (texte nommé .mp3) refusé, rien copié', async () => {
@@ -1617,11 +1615,8 @@ describe('capture du micro (mission 3, point 1 ; R-31, D3-6)', () => {
       'recording_transcripts',
       'recordings',
     ]);
-    const dispatcher = (app as unknown as { dispatcher: { uncapturedReason(m: string, p: unknown): string | null } }).dispatcher;
-    const methods = Object.keys(API_PARAM_SCHEMAS).filter((m) => m.startsWith('recordings.'));
-    expect(methods.length).toBeGreaterThan(20);
-    for (const m of methods) expect(dispatcher.uncapturedReason(m, {}), m).not.toBeNull();
-    expect(dispatcher.uncapturedReason('recordings.startCapture', { meetingId, mimeType: 'audio/webm' })).toBe('declared');
+    // Capture retirée (D-428, lot 3) : la déclaration `uncapturedMethods` reste écrite, sans règle du répartiteur à vérifier.
+    expect(Object.keys(API_PARAM_SCHEMAS).filter((m) => m.startsWith('recordings.')).length).toBeGreaterThan(20);
   });
 });
 

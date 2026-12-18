@@ -10,7 +10,7 @@ import type { SearchHit, SearchResult } from '../../../core/contracts/api/search
 import type { SearchSort } from '../../../core/domain/search-rank';
 import { parseQuery } from '../../../core/domain/search-text';
 import { dirtyGuards } from '../../components/leave-guard';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { requestDocument } from '../../shell/menu/document-request';
 import { requestMeeting } from '../../shell/menu/meeting-request';
 import type { Route } from '../../shell/navigation';
@@ -179,7 +179,7 @@ export class SearchController {
 /** Dépendances réelles : le droit sans trace, puis l'appel. */
 export function realDeps(): SearchDeps {
   return {
-    search: (p) => callIfAllowed('search.run', p),
+    search: (p) => call('search.run', p),
     accountChosen: () => Promise.resolve(true),
     setTimer: (fn, ms) => setTimeout(fn, ms),
     clearTimer: (h) => clearTimeout(h as ReturnType<typeof setTimeout>),

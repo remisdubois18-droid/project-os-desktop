@@ -6,7 +6,6 @@
  */
 import type { PacksApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers } from '../types';
-import { resolvePacksAccessTarget } from './access';
 import { packsMigrations } from './migrations';
 import { PacksService } from './service';
 
@@ -26,7 +25,6 @@ export const packsModule: BackendModule = {
       'packs.resolveTemplates': (p) => svc().resolveTemplates(p.key, p.version),
     };
   },
-  resolveAccessTarget: resolvePacksAccessTarget,
   /**
    * Réplication (DOC-3, UC-13, UC-42) : `packs.create` et `packs.import` se journalisent sous `packs.record` (pack complet :
    * ni chemin du fichier lu, ni modèle à relire) ; `packs_versions` (immuable) est rejouée telle quelle sur les autres postes.

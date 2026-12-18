@@ -6,7 +6,6 @@ import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model'
 import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import { takeRequestedDocument } from '../../shell/menu/document-request';
 import { StateBadge } from '../projects/StateBadge';
@@ -74,7 +73,6 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSumma
  */
 export async function syncExternalChanges(projectId: string, trigger: 'retour' | 'demande', toast: Pick<ReturnType<typeof useToast>, 'success' | 'info' | 'error'>): Promise<void> {
   try {
-    if (trigger === 'retour' && (await permissionFor('documents.syncExternal', projectId)) !== 'yes') return;
     const recorded = await call('documents.syncExternal', trigger === 'retour' ? { projectId, automatic: true } : { projectId });
     for (const r of recorded) toast.success(`${r.ref} : modification hors application enregistrée comme version ${r.version}`);
     if (trigger === 'demande' && recorded.length === 0) toast.info('Vérification faite : aucune nouvelle version enregistrée. Une copie encore ouverte ou verrouillée dans l’éditeur du poste n’a pas pu être relue : fermez-la, puis relancez la vérification.');
@@ -94,7 +92,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
     () =>
       query.trim()
         ? call('documents.search', { projectId: ctx.project.id, query, includeArchived: archived })
-        : callIfAllowed('documents.list', { projectId: ctx.project.id, includeArchived: archived }, ctx.project.id).then((docs) => (docs ?? []).map<SearchHit>((d) => ({ document: d, matchedIn: [], excerpt: null }))),
+        : call('documents.list', { projectId: ctx.project.id, includeArchived: archived }).then((docs) => (docs ?? []).map<SearchHit>((d) => ({ document: d, matchedIn: [], excerpt: null }))),
     [ctx.project.id, query, archived],
     concernsDocuments(ctx.project.id),
   );

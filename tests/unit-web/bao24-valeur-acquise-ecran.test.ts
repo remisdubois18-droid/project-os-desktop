@@ -3,10 +3,9 @@
  * rendue (`react-dom/server`) à partir du vrai calcul (`computeEarnedValue`, cas chiffré de la fiche) et des vraies réponses sans
  * chiffre (`earnedValueHidden`). Seuls `useQuery` et l'appel au serveur sont remplacés.
  *
- * - la section n'est lue que si l'aperçu des droits (`permissionFor`, sans trace) rend `'yes'` ; `'partial'` vaut un refus ;
- *   la lecture passe par `callIfAllowed`, jamais par `call` ;
+ * - la section est toujours lue (V1 sans comptes ni droits, D-428), par sa dépendance `read` (à l'écran, `call`) ;
  * - chiffres seulement si `status === 'shown'` et `peopleReason !== 'no_right'` ; sinon la phrase de `message`, seule ;
- * - aucun chiffre gardé après une relecture en échec, un droit perdu, ou pour un autre projet ;
+ * - aucun chiffre gardé après une relecture en échec, ou pour un autre projet ;
  * - aucun calcul à l'écran : les valeurs, les explications et les notes du serveur, telles quelles.
  */
 import { createElement } from 'react';
@@ -45,25 +44,19 @@ const result = () =>
   });
 const shown = (peopleReason: 'counted' | 'no_rate' | 'no_load' = 'counted'): EarnedValueSummary =>
   earnedValueShown(result(), { peopleReason, linesCounted: true, currency: '€', notes: [{ key: 'note.progress', text: NOTE }] });
-const load = (summary: EarnedValueSummary | null, right: 'yes' | 'no' | 'partial' = 'yes', projectId = 'p') => ({ projectId, right, summary });
+const load = (summary: EarnedValueSummary | null, projectId = 'p') => ({ projectId, summary });
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, '’').replace(/\s+/g, ' ');
 const view = (data: unknown, error: unknown = null, projectId = 'p') => renderToStaticMarkup(createElement(EarnedValueView, { projectId, state: { data, error } } as never)).replace(/\s/g, ' ');
 /** Un montant suivi de sa devise, ou un indice « 0,81 » : ce qu'aucun état sans chiffre ne doit montrer. */
 const FIGURE = /\d\s?€|\d,\d\d/;
 
-describe('2b — lecture : l’aperçu des droits d’abord, puis `callIfAllowed`', () => {
-  const deps = (right: 'yes' | 'no' | 'partial', answer: EarnedValueSummary | null = shown()) => {
-    const asked: unknown[][] = [];
+describe('2b — lecture directe (V1 sans comptes ni droits, D-428)', () => {
+  const deps = (answer: EarnedValueSummary | null = shown()) => {
     const calls: unknown[][] = [];
     return {
-      asked,
       calls,
       d: {
-        permissionFor: async (...a: unknown[]) => {
-          asked.push(a);
-          return right;
-        },
-        callIfAllowed: (async (...a: unknown[]) => {
+        read: (async (...a: unknown[]) => {
           calls.push(a);
           return answer;
         }) as never,
@@ -71,43 +64,25 @@ describe('2b — lecture : l’aperçu des droits d’abord, puis `callIfAllowed
     };
   };
 
-  it('aperçu « no » : aucun appel `finance.earnedValue`, rien à montrer', async () => {
-    const x = deps('no');
-    expect(await loadEarnedValue('p', x.d)).toEqual({ projectId: 'p', right: 'no', summary: null });
-    expect(x.asked).toEqual([['finance.earnedValue', 'p']]);
-    expect(x.calls).toEqual([]);
-  });
-
-  it('aperçu « partial » : traité comme un refus, aucun appel', async () => {
-    const x = deps('partial');
-    expect(await loadEarnedValue('p', x.d)).toEqual({ projectId: 'p', right: 'partial', summary: null });
-    expect(x.calls).toEqual([]);
-    expect(view(await loadEarnedValue('p', x.d))).toBe('');
-  });
-
-  it('aperçu « yes » : un seul appel, par `callIfAllowed`, pour ce projet, sans date d’état (celle du jour, lue par le serveur)', async () => {
-    const x = deps('yes');
+  it('un seul appel, pour ce projet, sans date d’état (celle du jour, lue par le serveur)', async () => {
+    const x = deps();
     const out = await loadEarnedValue('p', x.d);
-    expect(x.asked).toEqual([['finance.earnedValue', 'p']]);
-    expect(x.calls).toEqual([['finance.earnedValue', { projectId: 'p' }, 'p']]);
-    expect(out).toEqual({ projectId: 'p', right: 'yes', summary: shown() });
+    expect(x.calls).toEqual([['finance.earnedValue', { projectId: 'p' }]]);
+    expect(out).toEqual({ projectId: 'p', summary: shown() });
   });
 
-  it('`callIfAllowed` qui s’abstient (droit perdu entre les deux lectures) : rien à montrer', async () => {
-    const x = deps('yes', null);
-    const out = await loadEarnedValue('p', x.d);
-    expect(out).toEqual({ projectId: 'p', right: 'yes', summary: null });
+  it('réponse vide : rien à montrer', async () => {
+    const out = await loadEarnedValue('p', deps(null).d);
+    expect(out).toEqual({ projectId: 'p', summary: null });
     expect(view(out)).toBe('');
   });
 
-  it('source : ni `call` ni `callFor` dans les fichiers de la section ; `permissionFor` puis `callIfAllowed` ; relecture à tout avis', () => {
+  it('source : un seul fichier de section ; ni aperçu des droits ni appel épinglé ; aucune date d’état', () => {
     const dir = 'src/renderer/features/finance/';
     const files = fs.readdirSync(dir).filter((f) => /^EarnedValue.*\.tsx$/.test(f));
     expect(files).toEqual(['EarnedValueSection.tsx']);
     const src = fs.readFileSync(dir + files[0], 'utf8');
-    expect(src).not.toMatch(/\bcall\(|\bcallFor\b|api\/client/);
-    expect(src).toMatch(/permissionFor/);
-    expect(src).toMatch(/callIfAllowed/);
+    expect(src).not.toMatch(/\bcallFor\b|permissionFor|callIfAllowed/);
     expect(src).not.toMatch(/asOf\s*:/);
   });
 });
@@ -257,17 +232,14 @@ describe('2b — états sans chiffre : la phrase du serveur, seule (D-267)', () 
   });
 
   it('la phrase ne dépend ni des taux ni du projet : deux réponses sans chiffre donnent le même rendu', () => {
-    expect(view(load(earnedValueHidden('no_right', '2026-03-31')))).toBe(view(load(earnedValueHidden('no_right', '2026-03-31'), 'yes', 'q'), null, 'q'));
+    expect(view(load(earnedValueHidden('no_right', '2026-03-31')))).toBe(view(load(earnedValueHidden('no_right', '2026-03-31'), 'q'), null, 'q'));
   });
 });
 
 describe('2b — aucun chiffre gardé (C4 : `useQuery` garde les données précédentes)', () => {
-  it('sans le droit (`no`, `partial`), avant la première lecture, ou sans réponse : rien, pas même le titre', () => {
+  it('avant la première lecture, ou sans réponse : rien, pas même le titre', () => {
     expect(view(undefined)).toBe('');
-    expect(view(load(null, 'no'))).toBe('');
-    expect(view(load(shown(), 'no'))).toBe('');
-    expect(view(load(shown(), 'partial'))).toBe('');
-    expect(view(load(null, 'yes'))).toBe('');
+    expect(view(load(null))).toBe('');
   });
 
   it('relecture en échec après un affichage : plus aucun chiffre de la lecture précédente, une phrase fixe sans le texte de l’erreur', () => {
@@ -277,14 +249,13 @@ describe('2b — aucun chiffre gardé (C4 : `useQuery` garde les données préc�
     expect(html).not.toMatch(/—|€|<table|data-chart|5 000|0,81|Paul/);
   });
 
-  it('échec sans droit établi (première lecture, ou droit déjà perdu) : rien', () => {
+  it('échec à la première lecture : rien', () => {
     expect(view(undefined, { code: 'INTERNAL', message: 'x' })).toBe('');
-    expect(view(load(null, 'no'), { code: 'INTERNAL', message: 'x' })).toBe('');
   });
 
   it('données d’un autre projet (changement de projet avant la relecture) : rien', () => {
-    expect(view(load(shown(), 'yes', 'autre'))).toBe('');
-    expect(view(load(shown(), 'yes', 'autre'), { code: 'INTERNAL', message: 'x' })).toBe('');
+    expect(view(load(shown(), 'autre'))).toBe('');
+    expect(view(load(shown(), 'autre'), { code: 'INTERNAL', message: 'x' })).toBe('');
   });
 
   it('données d’une autre forme (résumé du budget, droit seul) : rien, sans lever', () => {
@@ -293,7 +264,7 @@ describe('2b — aucun chiffre gardé (C4 : `useQuery` garde les données préc�
     expect(view(null)).toBe('');
   });
 
-  it('la section montée lit par `useQuery` sans filtre d’avis (relecture à tout avis) et suit ses données : affichage, puis droit perdu, puis échec', () => {
+  it('la section montée lit par `useQuery` sans filtre d’avis (relecture à tout avis) et suit ses données : affichage, puis réponse vide, puis échec', () => {
     const render = () => renderToStaticMarkup(createElement(EarnedValueSection, { projectId: 'p' })).replace(/\s/g, ' ');
     queryArgs.length = 0;
     query = { data: load(shown()), error: null };
@@ -301,7 +272,7 @@ describe('2b — aucun chiffre gardé (C4 : `useQuery` garde les données préc�
     expect(queryArgs).toHaveLength(1);
     expect(queryArgs[0]).toHaveLength(2);
     expect(queryArgs[0]![1]).toEqual(['p']);
-    query = { data: load(null, 'no'), error: null };
+    query = { data: load(null), error: null };
     expect(render()).toBe('');
     query = { data: load(shown()), error: { code: 'INTERNAL', message: 'x' } };
     expect(render()).not.toMatch(/€|0,81/);

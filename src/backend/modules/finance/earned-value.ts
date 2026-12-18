@@ -3,22 +3,15 @@
  * **agrégats seuls** (aucun identifiant, titre, nom, taux, ni coût par personne ou par élément). Niveau 3 : un total peut révéler
  * le taux d'une personne seule sur un projet (coût ÷ charge) ; rien ne sort sans le droit des taux (règle des fuites D-267).
  *
- * Ordre, **avant toute autre lecture** (corrections de la relecture du moment A, n° 3) :
- *   1. `access.myPermissions({ projectId })` (toujours permise, aucune trace de refus) : le compte ne lit pas tout le projet
- *      (`items.list` ni `always` ni `granted` ; relance 1, R1 : de même `finance.config`, `finance.budget` ou `projects.get`,
- *      lectures de l'étape 5 décidées ici par `earnedValueReadsDecided`, aucune n'est tentée pour être refusée) → `partial_read`,
- *      aucun autre appel ;
- *   2. `resourcesReadable` de cette même réponse, puis `ratesReadable(access.myPermissions())` **sans projet** (le droit des taux
- *      se lit sur l'espace) → sinon `no_right` : aucun chiffre, ni `resources.project`, ni `timesheets.summary`, ni la source S1 ;
- *   3. aperçu illisible (appel qui lève) → `unavailable`, aucun autre appel ;
+ * Ordre (les étapes 1 à 3 de l'ancienne lecture des droits du compte sont sans objet en V1, aucun compte ni droit : D-312,
+ * D-428) :
  *   4. `finance.config` : budget ou charge non configurés → `not_configured`, avant la source S1 (qui rendrait `null`) ;
- *   5. lectures, **sous les droits du compte** (`ctx.app.call`) : `projects.get` (méthode du projet), `items.list`, `finance.budget`
+ *   5. lectures par `ctx.app.call` : `projects.get` (méthode du projet), `items.list`, `finance.budget`
  *      (lignes), `resources.project` (coût budgété par élément, terminés compris, annulés absents : aide de BAO-5, jamais recalculée),
  *      `timesheets.summary` (toujours permise ; seuls `itemId`, `actual`, `remaining`, `planned`, `remainingSource` sont lus, jamais
  *      `byPerson`) ; puis la source
- *      interne S1 du réalisé valorisé de BAO-4 (`TIMESHEETS_VALUED_SERVICE`, `until` = date d'état, `reads` = éléments rendus par
- *      `items.list`) et les jours de travail (`readCalendars`, même règle que `FinanceService.workDays`).
- * `resources.project` qui rend `rateAccess: false` malgré l'aperçu → `no_right`. Toute lecture en échec, source S1 absente (`null`)
+ *      interne S1 du réalisé valorisé de BAO-4 (`TIMESHEETS_VALUED_SERVICE`, `until` = date d'état) et les jours de travail (`readCalendars`, même règle que `FinanceService.workDays`).
+ * Toute lecture en échec, source S1 absente (`null`)
  * comprise → `unavailable`, phrase fixe : l'erreur n'est **ni rendue ni journalisée** (son texte peut porter un nom ou un taux).
  *
  * Calcul : `computeEarnedValue` (noyau, étape 1), une seule règle. Le coût budgété d'un élément est réparti par période par
@@ -73,12 +66,10 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
     const items = await ctx.app.call('items.list', { projectId: p.projectId });
     const budget = await ctx.app.call('finance.budget', { projectId: p.projectId });
     const resources = await ctx.app.call('resources.project', { projectId: p.projectId });
-    if (!resources.rateAccess) return earnedValueHidden('no_right', asOf);
     const cost = resources.cost;
     if (!cost || !cost.configured) return earnedValueHidden('unavailable', asOf);
     const times = await ctx.app.call('timesheets.summary', { projectId: p.projectId });
-    const read = new Set(items.map((it) => it.id));
-    const valued = session.service<TimesheetsValuedSource>(TIMESHEETS_VALUED_SERVICE, () => NO_VALUED_SOURCE).forProject(p.projectId, { until: asOf, reads: (id) => read.has(id) });
+    const valued = session.service<TimesheetsValuedSource>(TIMESHEETS_VALUED_SERVICE, () => NO_VALUED_SOURCE).forProject(p.projectId, { until: asOf });
     // Source absente ou illisible : jamais un coût réel à 0 à sa place.
     if (!valued) return earnedValueHidden('unavailable', asOf);
 

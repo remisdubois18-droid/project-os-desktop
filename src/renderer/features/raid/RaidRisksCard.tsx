@@ -5,7 +5,7 @@
  */
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { LevelTag } from './RaidRiskMatrix';
@@ -16,7 +16,7 @@ const MAX = 5;
 export function RaidRisksCard({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
   // `callIfAllowed` : un compte sans droit sur les risques n'appelle pas `risks.register`, donc aucun refus inscrit (D9, D-267).
-  const reg = useQuery(() => callIfAllowed('risks.register', { projectId: ctx.project.id, scope: 'open' }, ctx.project.id), [ctx.project.id], concerns);
+  const reg = useQuery(() => call('risks.register', { projectId: ctx.project.id, scope: 'open' }), [ctx.project.id], concerns);
   const r = reg.data;
   if (r === null) {
     return (

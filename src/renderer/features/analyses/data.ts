@@ -1,13 +1,11 @@
 /**
- * Données de l'onglet « Analyses » (BAO-22) : lecture des analyses et droit d'écrire, **sans appel pour voir** (MC69-U-2,
- * défaut trouvé à D-257) : la liste passe par `callIfAllowed` (abstention, donc aucun refus inscrit au Journal en équipe, si le
- * compte ne lit pas les analyses du projet) ; le droit d'écrire est lu par `permissionFor` (aperçu des droits, sans trace).
- * Un projet clos, une copie ou une copie rendue ne s'écrivent jamais (`projectWritable`), quel que soit le droit.
+ * Données de l'onglet « Analyses » (BAO-22) : lecture des analyses et droit d'écrire. V1 sans comptes ni droits (D-428) : la liste
+ * passe par `call`, le droit d'écrire suit le seul projet modifiable. Un projet clos, une copie ou une copie rendue ne s'écrivent jamais (`projectWritable`), quel que soit le droit.
  */
 import type { AnalysisRecord } from '../../../core/contracts/api/analyses';
 import type { Project } from '../../../core/contracts/entities';
 import { projectWritable } from '../../../core/domain/project-writable';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { call } from '../../api/client';
 import { readsEachItem } from '../projects/reads-each-item';
 
 export interface AnalysesView {
@@ -20,14 +18,14 @@ export interface AnalysesView {
 type WritableProject = Pick<Project, 'id' | 'status'> & { copy?: true | undefined; handedBack?: Project['handedBack'] | undefined };
 
 export async function loadAnalyses(project: WritableProject, includeArchived: boolean): Promise<AnalysesView> {
-  const records = await callIfAllowed('analysis.list', { projectId: project.id, includeArchived }, project.id);
+  const records = await call('analysis.list', { projectId: project.id, includeArchived });
   if (records === null) return { records: null, canWrite: false };
-  const canWrite = projectWritable(project) && (await permissionFor('analysis.create', project.id)) === 'yes';
+  const canWrite = projectWritable(project);
   return { records, canWrite };
 }
 
 /**
- * Cartes archivées du projet (identifiants), pour les écarter d'un comptage : lecture par `callIfAllowed` seulement. `null` : le
+ * Cartes archivées du projet (identifiants), pour les écarter d'un comptage : lecture par `call`. `null` : le
  * compte ne peut pas les lire (aucun appel fait) ; le comptage est alors refusé à l'écran plutôt que de compter des cartes archivées.
  */
 /**
@@ -42,7 +40,7 @@ export async function readsAllItems(project: Pick<Project, 'id'> & { copy?: true
 }
 
 export async function loadArchivedIds(projectId: string): Promise<Set<string> | null> {
-  const state = await callIfAllowed('board.getArchive', { projectId }, projectId);
+  const state = await call('board.getArchive', { projectId });
   if (state === null) return null;
   return new Set([...state.cards.map((c) => c.itemId), ...state.columns.flatMap((c) => c.cardIds)]);
 }
@@ -55,16 +53,12 @@ export interface CitableMatrix {
 }
 
 /**
- * Étape 3 : matrices de décision du projet (archivées comprises, pour nommer celle qui est citée), lues par `callIfAllowed`
+ * Étape 3 : matrices de décision du projet (archivées comprises, pour nommer celle qui est citée), lues par `call`
  * seulement ; `null` : le compte ne lit pas les analyses (aucun appel fait). Aucune lecture `finance.*`.
  */
 export async function loadCitableMatrices(projectId: string): Promise<CitableMatrix[] | null> {
-  const records = await callIfAllowed('analysis.list', { projectId, includeArchived: true }, projectId);
+  const records = await call('analysis.list', { projectId, includeArchived: true });
   if (records === null) return null;
   return records.filter((r) => r.kind === 'decision_matrix').map((r) => ({ id: r.id, title: r.title, archived: r.archived }));
 }
 
-/** Étape 3 : le bouton « Exporter en PDF… » n'est montré que si l'aperçu des droits (sans trace) rend `yes`. */
-export async function canExportOpportunityPdf(projectId: string): Promise<boolean> {
-  return (await permissionFor('analysis.exportPdf', projectId)) === 'yes';
-}

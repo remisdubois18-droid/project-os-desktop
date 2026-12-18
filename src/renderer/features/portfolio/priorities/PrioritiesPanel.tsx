@@ -3,16 +3,14 @@
  * par projet et par critère (saisie au clavier), score pondéré, rang proposé et détail, graphique en barres du score
  * (`Chart` de BAO-6, pour cent du score maximal). **Le score est une aide, jamais une décision** : la phrase
  * « Aide à la décision : ce classement ne change rien aux projets. » reste toujours visible.
- * Droits : lecture par `callIfAllowed` (sans le droit : aucun appel, aucun refus inscrit) ; critères modifiables si
- * `portfolio.saveCriterion` est accordé ; une note modifiable seulement si `permissionFor('portfolio.setScore', projet)`
- * vaut `yes` et que le projet est actif. Sinon lecture seule, dite.
+ * Critères toujours modifiables sur le poste (V1 sans comptes ni droits, D-428) ; une note modifiable seulement si le
+ * projet est actif et lu. Sinon lecture seule, dite.
  */
 import { useState } from 'react';
 import type { PortfolioCriterion, PortfolioCriterionDirection, PortfolioPriorities, PortfolioPriorityRow } from '../../../../core/contracts/api/portfolio';
 import { call, type ApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Chart } from '../../../components/chart/Chart';
-import { callIfAllowed, permissionFor } from '../../../components/permissions';
 import { plural } from '../../../components/text';
 import { ErrorBanner, Spinner } from '../../../components/ui';
 import { Rules, useOpenProject } from '../shared';
@@ -316,12 +314,10 @@ export function PrioritiesBody({ state, actions, error }: { state: PrioritiesSta
 }
 
 export async function loadPriorities(includeClosed: boolean): Promise<PrioritiesData | null> {
-  const data = await callIfAllowed('portfolio.priorities', { includeClosed });
+  const data = await call('portfolio.priorities', { includeClosed });
   if (!data) return null;
-  const canEditCriteria = (await permissionFor('portfolio.saveCriterion')) === 'yes';
   const candidates = data.rows.filter((r) => r.state !== 'not_read' && r.status === 'active');
-  const decisions = await Promise.all(candidates.map(async (r) => [r.projectId, await permissionFor('portfolio.setScore', r.projectId)] as const));
-  return { data, canEditCriteria, writable: new Set(decisions.filter(([, p]) => p === 'yes').map(([id]) => id)) };
+  return { data, canEditCriteria: true, writable: new Set(candidates.map((r) => r.projectId)) };
 }
 
 export function PrioritiesPanel({ includeClosed }: { includeClosed: boolean }) {

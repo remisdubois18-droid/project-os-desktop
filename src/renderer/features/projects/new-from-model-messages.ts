@@ -29,7 +29,6 @@ export const FROM_MODEL_CANCEL = 'Annuler';
 export const FROM_MODEL_CLOSE = 'Fermer';
 export const FROM_MODEL_PICK = 'Choisissez un modèle ou un tableau.';
 export const FROM_MODEL_NAME_REQUIRED = BOARD_COPY_NAME_REQUIRED;
-export const FROM_MODEL_NO_ACCOUNT = 'Choisissez votre compte pour garder des modèles de tableau.';
 export const FROM_MODEL_STAYS_HERE = 'Vos modèles restent sur cet ordinateur. Ils sont dans la sauvegarde de l’espace, et ils disparaissent si cet ordinateur rejoint une équipe.';
 export const FROM_MODEL_CARDS_HELP = `Un modèle peut garder jusqu’à ${MODEL_CARDS_MAX} cartes d’exemple.`;
 export const fromModelCounts = (c: { columns: number; labels: number; templates: number; cards: number }): string => {

@@ -27,7 +27,6 @@ import { assigneeOf } from '../../../core/reminders/work';
 import { call, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
-import { callIfAllowed, decisionFor } from '../../components/permissions';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { readScreenScope } from '../projects/views/use-current-person';
 import { isCopy } from '../projects/copy-text';
@@ -49,12 +48,9 @@ import { levelingWrites } from './leveling-writes';
  */
 async function loadLevelDays(projectId: string): Promise<{ team: WorkCalendar; calendars: LevelDaysRead['calendars']; read: LevelDaysRead } | null> {
   try {
-    const get = await decisionFor('workcal.get');
-    if (get.permission !== 'yes') return null;
-    const people = await decisionFor('workcal.people');
-    const calendars = await loadCalendarsFor(get.account, projectId);
+    const calendars = await loadCalendarsFor(projectId);
     const scope = await readScreenScope();
-    return { team: calendarFor(null, calendars).calendar, calendars, read: { calendars, readsPeople: people.permission === 'yes', me: scope.me ?? '' } };
+    return { team: calendarFor(null, calendars).calendar, calendars, read: { calendars, readsPeople: true, me: scope.me ?? '' } };
   } catch {
     return null;
   }
@@ -70,9 +66,9 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId || x.action.startsWith('workcal.') || x.entityKind.startsWith('workcal')) || accessChanged(n);
   const workload = useQuery(() => call('finance.workload', { projectId }), [projectId], concerns);
   const days = useQuery(() => loadLevelDays(projectId), [projectId], planRefresh(projectId));
-  const links = useQuery(() => callIfAllowed('links.list', { projectId, kind: 'depends_on', includeIncoming: true }, projectId), [projectId], concerns);
+  const links = useQuery(() => call('links.list', { projectId, kind: 'depends_on', includeIncoming: true }), [projectId], concerns);
   const rights = useQuery<ItemsUpdatePermission>(
-    () => (copy || !writable ? Promise.resolve('no' as const) : decisionFor('items.update', projectId).then((d) => d.permission)),
+    () => Promise.resolve(copy || !writable ? 'no' : 'yes'),
     [projectId, copy, writable],
     accessChanged,
   );

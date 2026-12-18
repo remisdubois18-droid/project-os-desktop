@@ -42,8 +42,10 @@ export type ScenarioCall = GanttCall & {
   (method: 'resources.assign', params: { projectId: string; itemId: string; parts: { personId: string; percent: number }[] }): Promise<ResourceItem>;
   (method: 'items.list', params: { projectId: string }): Promise<Item[]>;
 };
-/** Droit lu sans trace (`decisionFor`) : « yes », « partial » ou « no ». */
+/** Droit d'une écriture : « yes », « partial » ou « no » (essais) ; à l'écran, toujours « yes » (`ALWAYS_YES`, V1 sans droits, D-428). */
 export type ScenarioDecide = (method: string, projectId: string) => Promise<{ permission: string }>;
+/** Décision de l'écran : le poste a tous les droits (V1 sans comptes ni droits, D-428). */
+export const ALWAYS_YES: ScenarioDecide = async () => ({ permission: 'yes' });
 
 /* ------------------------------------------------------------------ Phrases (une seule source : écran, essais, guide) */
 

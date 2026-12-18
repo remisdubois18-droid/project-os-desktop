@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { takeOpenRequest } from '../../components/diagram/open-request';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { call } from '../../api/client';
 import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DiagramEditor } from './DiagramEditor';
@@ -21,11 +21,10 @@ export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
   const [open, setOpen] = useState<string | null>(() => takeOpenRequest(projectId));
   const [creating, setCreating] = useState(false);
   const list = useQuery(
-    () => callIfAllowed('documents.listDiagrams', { projectId }, projectId).then((d) => d ?? []),
+    () => call('documents.listDiagrams', { projectId }).then((d) => d ?? []),
     [projectId],
     (notices) => notices.some((n) => n.projectId === projectId),
   );
-  const canCreate = useQuery(() => permissionFor('documents.createDiagram', projectId).then((p) => p !== 'no'), [projectId], () => false);
   // Un autre projet : l'éditeur ouvert ne vaut plus (au montage, la demande d'ouverture a déjà été lue ci-dessus).
   const shownProject = useRef(projectId);
   useEffect(() => {
@@ -42,7 +41,7 @@ export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
       <div className="diagrams-toolbar">
         <h2 className="diagrams-toolbar-title">Schémas</h2>
         <span className="diagrams-toolbar-spacer" />
-        {writable && canCreate.data === true && (
+        {writable && (
           <Button variant="primary" onClick={() => setCreating(true)} data-testid="diagram-new">
             Nouveau schéma
           </Button>

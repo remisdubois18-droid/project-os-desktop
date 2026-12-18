@@ -55,10 +55,11 @@ export interface CapturedCall {
 export const STATION_METHOD_PATTERNS: readonly string[] = ['app.*', 'profile.*', 'workspace.*', 'shell.*', 'backup.*', 'sync.*', 'vault.*'];
 
 /**
- * Méthodes **internes de rejeu** : elles n'existent que pour être rejouées par le module `sync` (opération journalisée à la
- * place d'un appel local, `journalUnder` de `call-context.ts`). Un appel direct — d'un écran ou d'un gestionnaire — est
- * refusé par le dispatcher (`FORBIDDEN`) : l'acceptation humaine d'un aperçu (règle 5 de `docs/CONTRACTS.md`) ne se
- * contourne pas par une méthode appelable. Liste de noms exacts ou de motifs (`matchesMethodPattern`) ; REP-IMP.
+ * Méthodes **internes** (anciennes méthodes de rejeu du module `sync`, retiré ; capture et rejeu retirés, D-313, D-428) :
+ * aucun chemin ne les appelle plus. Un appel direct — d'un écran ou d'un gestionnaire — est refusé par le dispatcher
+ * (`FORBIDDEN`) : l'acceptation humaine d'un aperçu (règle 5 de `docs/CONTRACTS.md`) ne se contourne pas par une méthode
+ * appelable. Liste de noms exacts ou de motifs (`matchesMethodPattern`) ; REP-IMP. Retrait des gestionnaires et des schémas :
+ * reste ouvert (D-428, lot 3).
  */
 export const REPLAY_ONLY_METHODS: readonly string[] = [
   'imports.apply',

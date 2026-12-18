@@ -29,7 +29,7 @@ const versions = [
   { version: 1, publishedAt: '2026-11-18T10:00:00.000Z' },
 ];
 type FormProps = Parameters<typeof MinutesMailForm>[0];
-const base: FormProps = { meetingId: 'r1', meetingTitle: 'Comité de pilotage', projectName: 'Refonte', projectCode: 'P-12', editable: true, routes: [smtp], account: undefined, versions, minutes: 'published', onReload: () => undefined };
+const base: FormProps = { meetingId: 'r1', meetingTitle: 'Comité de pilotage', projectName: 'Refonte', projectCode: 'P-12', editable: true, routes: [smtp], versions, minutes: 'published', onReload: () => undefined };
 const form = (over: Partial<FormProps> = {}) => renderToStaticMarkup(createElement(MinutesMailForm, { ...base, ...over }));
 
 describe('panneau « Envoyer le compte rendu (messagerie du projet) » — rendu', () => {
@@ -135,25 +135,25 @@ describe('aperçu et envoi du panneau : la pièce et la réunion partent à l’
   const what: SendInput = { kind: 'smtp', input: { id: 'm1', to: ['alice@exemple.test'], subject: 'Compte rendu — Comité de pilotage', body: 'Bonjour', meetingId: 'r1', minutes: { version: 2, format: 'docx' } } };
 
   it('sans accord : aucun appel d’envoi ; avec accord : même réunion, même pièce, empreinte de l’aperçu (espace individuel : aucun compte épinglé)', async () => {
-    const key = inputKeyOf(undefined, what);
-    const shown = await askPreview(undefined, key, what);
+    const key = inputKeyOf(what);
+    const shown = await askPreview(key, what);
     expect(calls).toEqual([{ method: 'connectors.mailPreviewSend', params: what.input, expected: undefined }]);
-    expect((await attemptSend(shown, undefined, key, what)).sent).toBeNull();
+    expect((await attemptSend(shown, key, what)).sent).toBeNull();
     expect(calls).toHaveLength(1);
-    const done = await attemptSend(withConsent(shown, key, true), undefined, key, what);
+    const done = await attemptSend(withConsent(shown, key, true), key, what);
     expect(done.sent).not.toBeNull();
     expect(calls[1]).toEqual({ method: 'connectors.mailSend', params: { ...what.input, fingerprint: 'e-piece', consent: true }, expected: undefined });
   });
 
   it('la pièce est dans la clé : autre version ou autre format, l’aperçu et l’accord ne valent plus', async () => {
-    const key = inputKeyOf(undefined, what);
-    const agreed = withConsent(await askPreview(undefined, key, what), key, true);
+    const key = inputKeyOf(what);
+    const agreed = withConsent(await askPreview(key, what), key, true);
     for (const minutes of [{ version: 1, format: 'docx' as const }, { version: 2, format: 'html' as const }]) {
       const changed: SendInput = { kind: 'smtp', input: { ...what.input, minutes } };
-      const other = inputKeyOf(undefined, changed);
+      const other = inputKeyOf(changed);
       expect(other).not.toBe(key);
       calls.length = 0;
-      expect((await attemptSend(agreed, undefined, other, changed)).sent).toBeNull();
+      expect((await attemptSend(agreed, other, changed)).sent).toBeNull();
       expect(calls).toEqual([]);
     }
   });
@@ -175,15 +175,15 @@ describe('relecture des voies : avis qui comptent', () => {
 
 describe('sources : lectures sans trace, voies existantes, rien de gardé, une ligne au registre', () => {
   it('le panneau ne lit qu’avec le droit acquis et n’envoie que par l’état commun', () => {
-    expect(panelSource).toContain("callIfAllowed('meetings.get'");
+    expect(panelSource).toContain("call('meetings.get'");
     expect(panelSource).toContain('loadSendRoutes(projectId)');
-    // Aucun appel nu : ni `call(`, ni `callFor(` dans le module ; l'aperçu et l'envoi passent par `consent.ts` (épinglés).
+    // Seule lecture directe : la réunion (V1 locale sans droits, D-428) ; l'aperçu et l'envoi passent par `consent.ts`.
     for (const [path, text] of Object.entries(SOURCES).filter(([p]) => p.includes('/features/mailsend/'))) {
-      expect(text, path).not.toMatch(/\bcall\(|\bcallFor\(/);
+      expect(text.replace("call('meetings.get'", ''), path).not.toMatch(/\bcall\(|\bcallFor\(/);
       for (const forbidden of [/localStorage/, /sessionStorage/, /indexedDB/, /preferences\./, /connectors\.mailSends/, /connectors\.m365/]) expect(text, path).not.toMatch(forbidden);
     }
-    expect(panelSource).toMatch(/askPreview\(props\.account, inputKey, what\)/);
-    expect(panelSource).toMatch(/attemptSend\(state, props\.account, inputKey, what\)/);
+    expect(panelSource).toMatch(/askPreview\(inputKey, what\)/);
+    expect(panelSource).toMatch(/attemptSend\(state, inputKey, what\)/);
     // Jamais d'aperçu sans pièce depuis ce panneau.
     expect(panelSource).toContain('if (block || version === null) return;');
   });

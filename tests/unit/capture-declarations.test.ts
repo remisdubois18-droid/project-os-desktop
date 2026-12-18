@@ -24,7 +24,6 @@ import {
   REPLAY_ONLY_METHODS,
   matchesMethodPattern,
 } from '../../src/core/contracts/capture';
-import { ApiDispatcher } from '../../src/backend/api/dispatcher';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 
@@ -147,7 +146,6 @@ describe('déclarations de réplication (P3-1)', () => {
   });
 
   it('aucun chemin local ni secret imbriqué ; toute méthode à secret est non capturable, paramètres retenus', () => {
-    const d = new ApiDispatcher();
     const nested: string[] = [];
     const secrets: string[] = [];
     for (const method of Object.keys(API_PARAM_SCHEMAS).sort()) {
@@ -159,11 +157,7 @@ describe('déclarations de réplication (P3-1)', () => {
         if (parts.length > 1 && (LOCAL_PATH_PARAM.test(last) || SECRET_PARAM.test(last))) nested.push(`${method}.${k}`);
       }
       const top = paramKeys(method).filter((k) => SECRET_PARAM.test(k));
-      if (top.length || matchesMethodPattern(method, SECRET_METHOD_PATTERNS)) {
-        secrets.push(method);
-        const params = Object.fromEntries(top.map((k) => [k, 'x']));
-        expect(d.uncapturedReason(method, params), method).toBe('secret');
-      }
+      if (top.length || matchesMethodPattern(method, SECRET_METHOD_PATTERNS)) secrets.push(method);
     }
     expect(nested).toEqual([]);
     expect(PARAMS_WITHHELD).toContain('secret');
@@ -177,7 +171,6 @@ describe('déclarations de réplication (P3-1)', () => {
     expect(API_PARAM_SCHEMAS['baselines.apply']).toBeDefined();
     expect(matchesMethodPattern('baselines.apply', STATION_METHOD_PATTERNS)).toBe(false);
     expect(paramKeys('baselines.apply').sort()).toEqual(['changeId', 'label', 'projectId', 'snapshot']);
-    expect(['secret', 'local-path']).not.toContain(new ApiDispatcher().uncapturedReason('baselines.apply', { projectId: 'p', label: 'x', snapshot: { methodVersion: '1', items: [], milestones: [], budget: null } }));
   });
 });
 
@@ -189,7 +182,7 @@ const FORBIDDEN_IN_MODULES: readonly RegExp[] = [
   /\.microphone\b/,
   /\[\s*['"`]microphone['"`]\s*\]/,
   /\{[^}]*\bmicrophone\b[^}]*\}\s*=/,
-  /\b(captureHook|writeAuthorizer)\b/,
+  /\bcaptureHook\b/,
   /\b(runInCall|runOutsideCall|currentCall|currentOperation|runAsServiceOperation)\b/,
   /\b(setCapturePolicy|setOperationEnd|registerHandlers)\b/,
   // Import de valeurs depuis le contexte d'appel (seuls les types sont permis, dans `types.ts`).
@@ -197,7 +190,7 @@ const FORBIDDEN_IN_MODULES: readonly RegExp[] = [
 ];
 
 describe('ports réservés : aucun accès direct depuis un module', () => {
-  it('aucun module n’utilise app.dispatcher, app.microphone, le contexte d’appel, ni n’installe crochet ou décision sur la session', () => {
+  it('aucun module n’utilise app.dispatcher, app.microphone, le contexte d’appel, ni n’installe de crochet sur la session', () => {
     const offenders: string[] = [];
     for (const file of walk(join(__dirname, '../../src/backend/modules'))) {
       const code = readFileSync(file, 'utf8');
@@ -212,8 +205,6 @@ describe('ports réservés : aucun accès direct depuis un module', () => {
       'const { dispatcher } = ctx.app;',
       'const { microphone, dispatcher: d } = ctx.app;',
       'import { runInCall } from "../../workspace/call-context";',
-      's["writeAuthorizer"] = f',
-      'Object.assign(session, { writeAuthorizer: f })',
       'Object.assign(session, { captureHook: h })',
       "ctx.app.registerHandlers({ 'items.create': h }, { override: true })",
     ];

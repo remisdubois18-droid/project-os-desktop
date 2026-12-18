@@ -19,7 +19,6 @@ import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { notifyPeopleChanged, usePeopleChanged } from '../../components/people-context';
 import { MergeDialog, useCanMerge, usePeopleRight } from './merge-dialog';
-import { callIfAllowed } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
@@ -192,10 +191,10 @@ export function PeoplePage() {
 export function PeopleList() {
   const toast = useToast();
   // I1 (relance 1) : lue seulement avec le droit (`null` : pas le droit — l'écran le dit, aucun refus inscrit au Journal).
-  const list = useQuery(() => callIfAllowed('people.list', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
+  const list = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   usePeopleChanged(list.reload);
   // D-328 : la capacité unique de chaque personne.
-  const caps = useQuery(() => callIfAllowed('resources.capacities', undefined), [], capacityChanged);
+  const caps = useQuery(() => call('resources.capacities', undefined), [], capacityChanged);
   usePeopleChanged(caps.reload);
   const canMerge = useCanMerge();
   const canEdit = canMerge === true;

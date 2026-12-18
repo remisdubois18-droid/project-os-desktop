@@ -19,7 +19,6 @@ import { planningSpan } from '../../../../core/domain/workday-spans';
 import { assigneeOf } from '../../../../core/reminders/compute';
 import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { callIfAllowed, decisionFor } from '../../../components/permissions';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { shiftDays } from '../gantt/gantt-dates';
@@ -69,15 +68,9 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
   const projectId = ctx.project.id;
   const copy = isCopy(ctx.project);
   const writable = projectWritable(ctx.project);
-  // Droit lu sans trace, seulement pour un projet modifiable (copie ou projet clos : aucune lecture).
-  const rights = useQuery<boolean>(
-    () => (copy || !writable ? Promise.resolve(false) : decisionFor('items.update', projectId).then((d) => d.permission === 'yes')),
-    [projectId, copy, writable],
-    accessChanged,
-  );
-  // Copie ou projet non modifiable : jamais de geste, même si un droit lu plus tôt (autre projet) est encore en mémoire.
-  const can = !copy && writable && rights.data === true;
-  const refusal = copy || !writable || rights.data === false ? M.readOnlySentence(copy, writable) : null;
+  // Copie ou projet non modifiable : jamais de geste (seules gardes en V1, sans comptes ni droits, D-428).
+  const can = !copy && writable;
+  const refusal = copy || !writable ? M.readOnlySentence(copy, writable) : null;
 
   // Lectures des jours et des liens : seulement si le geste est offert (aucune lecture inutile).
   const team = useQuery(() => (can ? loadTeamCalendar(projectId) : Promise.resolve(null)), [projectId, can], planRefresh(projectId));
@@ -92,7 +85,7 @@ export function useCalendarMove(ctx: ProjectContext): CalendarMove {
   );
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId) || accessChanged(n);
   const links = useQuery(
-    () => (can ? callIfAllowed('links.list', { projectId, kind: 'depends_on', includeIncoming: true }, projectId) : Promise.resolve(null)),
+    () => (can ? call('links.list', { projectId, kind: 'depends_on', includeIncoming: true }) : Promise.resolve(null)),
     [projectId, can],
     concerns,
   );

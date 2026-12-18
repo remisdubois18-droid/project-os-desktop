@@ -333,7 +333,7 @@ export function WorkDaysPage() {
     setBusy(true);
     setError(null);
     try {
-      const after = await saveTeamDays(view, paramsOfTeamDraft(draft));
+      const after = await saveTeamDays(paramsOfTeamDraft(draft));
       setDraft(draftOfTeam(after.team, draft.from));
       setSaved(true);
       q.reload();

@@ -27,10 +27,10 @@ export interface WorkloadRemaining {
 export const TIMESHEETS_REMAINING_SERVICE = 'timesheets.remaining';
 export interface WorkloadRemainingSource {
   /**
-   * Restes connus des éléments du projet. `reads` (lecture partielle) : seuls les éléments pour lesquels il rend vrai sont **lus et
-   * comptés** — rien d'un autre élément n'entre dans la réponse. Jamais d'erreur : illisibles, `null` (aucun reste appliqué).
+   * Restes connus des éléments du projet (filtre `reads` de lecture partielle retiré, D-428 lot 3). Jamais d'erreur : illisibles,
+   * `null` (aucun reste appliqué).
    */
-  forProject(projectId: string, reads?: (itemId: string) => boolean): WorkloadRemaining | null;
+  forProject(projectId: string): WorkloadRemaining | null;
 }
 export const NO_REMAINING_SOURCE: WorkloadRemainingSource = { forProject: () => null };
 

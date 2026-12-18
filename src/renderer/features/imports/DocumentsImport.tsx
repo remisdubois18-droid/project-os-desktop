@@ -44,7 +44,7 @@ import type { DocumentCandidate, DocumentScan, ImportBatchDetail } from '../../.
 import { normalizeLabel } from '../../../core/imports/convert';
 import { versionOrderNotes } from '../../../core/imports/plan';
 import { ApiError, call, toApiError } from '../../api/client';
-import { loadGenerations, permissionFor, type Permission } from '../../components/permissions';
+import { loadGenerations, type Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -108,8 +108,6 @@ export function forgetUnrecorded(projectId: string, accountId: string | undefine
   else unrecorded.delete(projectId);
 }
 
-const RECORD_METHOD = 'imports.recordDocuments';
-const CREATE_METHOD = 'documents.importFile';
 const NOTHING = 'Aucun document n’a été créé.';
 const RECORD_REFUSAL = `Import refusé : votre compte n’a pas la permission « Enregistrer des documents importés » sur ce projet, le lot ne pourrait pas être tracé. ${NOTHING}`;
 const CREATE_REFUSAL = `Import refusé : votre compte n’a pas la permission « Importer un document » sur ce projet. ${NOTHING}`;
@@ -140,22 +138,12 @@ const READ_LOST = 'Le lot d’import n’a pas été enregistré : les droits de
 export const ALREADY_PRESENT = 'Déjà présent dans le projet.';
 export const GAINED_SKIP = 'Non importé : le dossier ou le projet a changé depuis la lecture ; relisez le dossier.';
 
-/** Droit lu sans trace ; une lecture qui échoue vaut refus (prudent : rien n'est proposé ni créé). */
-async function right(method: string, projectId: string): Promise<Permission> {
-  try {
-    return await permissionFor(method, projectId);
-  } catch {
-    return 'no';
-  }
-}
-
 /**
- * Le compte peut-il importer un dossier dans ce projet ? Il faut enregistrer le lot (sans condition) et créer des
- * documents (`partial` admis : un droit limité à un type ; le noyau décide fichier par fichier). Mode individuel : oui.
+ * Le poste peut-il importer un dossier dans ce projet ? Oui : V1 n'a ni comptes ni droits (D-428) ; l'écran garde seulement
+ * ses propres gardes (projet modifiable, documents présents).
  */
-export async function folderImportAllowed(projectId: string): Promise<boolean> {
-  const [record, create] = await Promise.all([right(RECORD_METHOD, projectId), right(CREATE_METHOD, projectId)]);
-  return record === 'yes' && create !== 'no';
+export async function folderImportAllowed(_projectId: string): Promise<boolean> {
+  return true;
 }
 
 /**

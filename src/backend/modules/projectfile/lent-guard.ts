@@ -21,12 +21,10 @@ import { canonicalJson } from '../../../core/domain/canonical';
 import { newId } from '../../../core/domain/ids';
 import { LENT_WINDOW_MINUTES, handedBackVerdict, lentVerdict, type LentVerdict } from '../../../core/domain/relay-guard';
 import { handedBackRefusalText, lentFallbackText } from '../../../core/domain/relay-text';
-import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { HandedBackInfo } from '../types';
 import { RELAY_TABLE, todayOf, type RelayRow } from './relay';
-import { isTeamSpace, refusal } from './service';
 
 /** Durée de l'accord donné par la confirmation, pour un projet (horloge du poste, injectée dans les essais). */
 export const LENT_WINDOW_MS = LENT_WINDOW_MINUTES * 60_000;
@@ -108,12 +106,12 @@ function toHandedBack(row: RelayRow): HandedBackInfo | null {
 
 /**
  * Copies rendues de ce poste (F3D, C4) : fonction fournie au noyau (`BackendModule.handedBackOf`) et à la session. Avec
- * `projectId`, au plus une entrée ; sans, **une seule requête** pour tous les projets. Vide en espace d'équipe (C6) ou sans table.
+ * `projectId`, au plus une entrée ; sans, **une seule requête** pour tous les projets. Vide sans table.
  */
 export function handedBackOf(session: WorkspaceSession, projectId?: string): Map<string, HandedBackInfo> {
   const out = new Map<string, HandedBackInfo>();
   const st = stateOf(session);
-  if (!hasRelayTable(session, st) || isTeamSpace(session)) return out;
+  if (!hasRelayTable(session, st)) return out;
   try {
     const rows =
       projectId === undefined
@@ -157,7 +155,7 @@ function purge(session: WorkspaceSession, st: GuardState): void {
 
 /**
  * Fonction de rappel donnée au noyau (`BackendModule.lentWriteGate`). Ne fait rien pour un projet non donné depuis ce poste, pour
- * celui qui tient le projet, pour une ligne fermée, en espace d'équipe, ni pour une opération rejouée.
+ * celui qui tient le projet, pour une ligne fermée, ni pour une opération rejouée.
  */
 export function lentWriteGate(session: WorkspaceSession, projectId: string): void {
   const st = stateOf(session);
@@ -166,12 +164,10 @@ export function lentWriteGate(session: WorkspaceSession, projectId: string): voi
     handedBackGate(session, projectId);
     return;
   }
-  if (isTeamSpace(session)) return;
   const verdict = verdictOf(session, row);
   if (verdict.kind !== 'ask') return;
   const call = session.lentCallInfo();
   const op = call.handle;
-  if (call.replayed) return;
   purge(session, st);
   const automatic = !op || call.service;
   const win = st.windows.get(projectId);
@@ -202,11 +198,9 @@ export function lentWriteGate(session: WorkspaceSession, projectId: string): voi
 }
 
 /**
- * Copie rendue (F3D, C3) : refus **en entier** pour tout appelant, sans jeton ni fenêtre, sans ligne au Journal (C2). Rien au rejeu
- * ni en espace d'équipe (comme F3B).
+ * Copie rendue (F3D, C3) : refus **en entier** pour tout appelant, sans jeton ni fenêtre, sans ligne au Journal (C2).
  */
 function handedBackGate(session: WorkspaceSession, projectId: string): void {
-  if (isTeamSpace(session) || session.lentCallInfo().replayed) return;
   const info = handedBackOf(session, projectId).get(projectId);
   if (!info) return;
   const name = info.to ?? 'une autre personne';
@@ -223,16 +217,15 @@ const STALE = 'Cette confirmation n’est plus valable : refaites la modificatio
 
 /**
  * `projectfile.confirmLentWrite` : pose l'accord de la personne pour le rejeu de l'appel refusé. Refusée hors d'un appel de
- * premier niveau (une extension, un connecteur ou un import ne peuvent pas s'accorder l'autorisation), en espace d'équipe, et
- * pour tout jeton inconnu, éteint ou d'un autre projet : refus **en entier**, rien d'écrit.
+ * premier niveau (une extension, un connecteur ou un import ne peuvent pas s'accorder l'autorisation), et pour
+ * tout jeton inconnu, éteint ou d'un autre projet : refus **en entier**, rien d'écrit.
  */
 export function confirmLentWrite(session: WorkspaceSession, input: { projectId: string; token: string }): LentConfirmed {
   const st = stateOf(session);
   const call = session.lentCallInfo();
-  if (!call.handle || call.depth !== 0 || call.service || call.replayed) {
+  if (!call.handle || call.depth !== 0 || call.service) {
     throw new PosError('FORBIDDEN', 'Seule la personne devant l’application peut confirmer une modification.');
   }
-  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
   purge(session, st);
   const pending = st.refusals.get(input.token);
   if (!pending || pending.projectId !== input.projectId) throw new PosError('VALIDATION', STALE);

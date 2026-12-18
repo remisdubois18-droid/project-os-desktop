@@ -34,7 +34,6 @@ const detail = (over: Partial<MeetingDetail> = {}): MeetingDetail =>
   }) as unknown as MeetingDetail;
 const source = (over: Partial<MinutesSourceInfo> = {}): MinutesSourceInfo => ({
   meetingId: 'm1',
-  team: false,
   chosenMode: 'transcription',
   defaultMode: null,
   effectiveMode: 'transcription',
@@ -68,14 +67,12 @@ describe('fonctions pures', () => {
     expect(pageOfPassages(list, 2).map((x) => x.rank)).toEqual(Array.from({ length: 50 }, (_, i) => 200 + i));
     expect(pageOfPassages(list, 0)).toHaveLength(100);
   });
-  it('choix grisés avec la raison dite : équipe, sans transcription, sans service d’IA', () => {
+  it('choix grisés avec la raison dite : sans transcription, sans service d’IA', () => {
     expect(disabledReason('notes', source(), false)).toBeNull();
     expect(disabledReason('transcription', source(), false)).toBeNull();
     expect(disabledReason('transcription', source({ recordings: [] }), false)).toMatch(/Aucune transcription/);
     expect(disabledReason('ia', source(), false)).toMatch(/Aucun service d’IA n’est activé pour les résumés : c’est facultatif/);
     expect(disabledReason('ia', source(), true)).toBeNull();
-    expect(disabledReason('notes', source({ team: true }), false)).toBeNull();
-    expect(disabledReason('transcription', source({ team: true }), false)).toMatch(/Espace d’équipe/);
   });
   it('base du brouillon actuel', () => {
     expect(draftBaseSentence(source({ draftBase: { mode: 'transcription', spokenIncluded: true } }), true)).toBe('Le brouillon actuel a été préparé à partir du texte parlé.');
@@ -126,11 +123,10 @@ describe('résumé par une IA : fonctions pures', () => {
     const actionsOnly = cfg({ id: 'c2', consent: { by: 'A', at: 'x', destination: 'ce poste', dataSent: [], assistants: ['meeting-actions'], kinds: ['meeting.text', 'meeting.transcription', 'instructions.fixed'] } });
     expect(summaryConnections([cfg({}), actionsOnly, cfg({ id: 'c3', enabled: false }), cfg({ id: 'c4', capability: 'transcription' })])).toEqual([{ id: 'c1', label: 'Mon service' }]);
   });
-  it('raisons de l’indisponibilité : équipe, sans service d’IA, sans transcription', () => {
-    expect(aiUnavailableReason({ team: true, connections: 1, hasTranscript: true })).toMatch(/Espace d’équipe/);
-    expect(aiUnavailableReason({ team: false, connections: 0, hasTranscript: true })).toBe('Aucun service d’IA n’est activé pour les résumés : c’est facultatif, voir « Services d’IA ».');
-    expect(aiUnavailableReason({ team: false, connections: 1, hasTranscript: false })).toMatch(/Aucune transcription/);
-    expect(aiUnavailableReason({ team: false, connections: 1, hasTranscript: true })).toBeNull();
+  it('raisons de l’indisponibilité : sans service d’IA, sans transcription', () => {
+    expect(aiUnavailableReason({ connections: 0, hasTranscript: true })).toBe('Aucun service d’IA n’est activé pour les résumés : c’est facultatif, voir « Services d’IA ».');
+    expect(aiUnavailableReason({ connections: 1, hasTranscript: false })).toMatch(/Aucune transcription/);
+    expect(aiUnavailableReason({ connections: 1, hasTranscript: true })).toBeNull();
   });
   it('provenance (assistant, modèle, destination, relecteur, date) et section reprise', () => {
     const line = provenanceLine({ model: 'modele-a', destination: 'api.exemple.invalid', by: 'Camille', at: '2026-10-28T09:00:00Z' });
@@ -157,10 +153,5 @@ describe('résumé par une IA : rendu statique', () => {
     expect(out).toContain(NOT_KEPT_NOTICE);
     expect(out).not.toContain('Envoyer');
     expect(out).not.toContain('data-ai-answer');
-  });
-  it('équipe : indisponible, sans chemin de réactivation', () => {
-    const out = html(createElement(MinutesAiSummary, { ...props, source: source({ team: true }), connections: [{ id: 'c1', label: 'x' }] }));
-    expect(out).toContain('Espace d’équipe');
-    expect(out).not.toContain('désactivez-la');
   });
 });

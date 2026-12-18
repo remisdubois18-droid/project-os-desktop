@@ -12,7 +12,7 @@
  *   que celle de `ProjectPage.tsx` avant la lecture ciblée (lue dans le source, jamais recopiée), aucun refus au Journal ;
  *   lien direct vers un projet supprimé : avis seul, aucune fiche, qui ne se rouvre pas à la restauration du projet.
  * - **Équipe** : un « Observateur » voit la fiche et la phrase de droits, sans bouton ; un compte à lecture limitée n'a ni
- *   bouton ni ligne de refus au Journal (cet essai ne prouve que l'absence de page, `PartialReadNotice` : il ne prouve pas le
+ *   bouton ni ligne de refus au Journal (cet essai ne prouve que l'absence de page : il ne prouve pas le
  *   code neuf) ; un « Contributeur » restaure ; un Contributeur qui enregistre le titre d'une fiche supprimée reçoit une
  *   phrase claire, rien n'est écrit.
  * Postes : un seul poste réel ; aucun second PC. `POS_E2E_WINDOW=1024x700` rejoue le même fichier en petite fenêtre.

@@ -44,7 +44,7 @@ import { useReadsEachItem } from './reads-each-item';
 import { committeeIndicators } from '../../../core/reports/report-values';
 import { EDITIONS_UNREAD_TEXT, editionIdsOf, editionsExcludedText, editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import type { CommitteeIndicators } from '../../../core/contracts/api/reports';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { BoardSpreadSection } from './BoardSpreadSection';
 import { DashboardExportButton } from '../../components/print/DashboardExportButton';
 import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
@@ -388,16 +388,16 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   // Tranche l3-5 (D-291 Q26) : éditions diffusées des points (`report.list`, réduit par le serveur aux documents lus, lecture permise
   // seulement), retirées de l'avancement si elles ne portent aucun document attendu par la méthode (règle unique `editionsOutOfProgress`).
   // Lecture en échec : rien n'est retiré, et l'encart le dit (choix de la session, à confirmer).
-  const reports = useQuery(() => (progressShown ? callIfAllowed('report.list', { projectId: ctx.project.id }, ctx.project.id) : Promise.resolve(null)), [ctx.project.id, progressShown], concerns);
+  const reports = useQuery(() => (progressShown ? call('report.list', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, progressShown], concerns);
   const editionIds = reports.error ? '' : [...editionIdsOf(reports.data ?? [])].sort().join('\n');
   const excluded = useMemo(() => editionsOutOfProgress(ctx.method.definition, ctx.items, editionIds ? editionIds.split('\n') : []), [ctx.method.definition, ctx.items, editionIds]);
   const cockpit = useMemo(() => computeCockpit(ctx.method.definition, ctx.items, today, excluded), [ctx.method.definition, ctx.items, today, excluded]);
   // Lectures facultatives : appelées seulement si le droit est acquis (lecture sans trace, MC69-U-2).
-  const pending = useQuery(() => callIfAllowed('proposals.list', { projectId: ctx.project.id, status: ['pending'] }, ctx.project.id), [ctx.project.id], concerns);
-  const recent = useQuery(() => callIfAllowed('history.list', { projectId: ctx.project.id, limit: 8 }, ctx.project.id), [ctx.project.id], concerns);
+  const pending = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id], concerns);
+  const recent = useQuery(() => call('history.list', { projectId: ctx.project.id, limit: 8 }), [ctx.project.id], concerns);
   const byId = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
   const hasPhases = ctx.method.definition.phases.length > 0;
-  const phases = useQuery(() => (hasPhases ? callIfAllowed('phases.overview', { projectId: ctx.project.id }, ctx.project.id) : Promise.resolve(null)), [ctx.project.id, hasPhases], concerns);
+  const phases = useQuery(() => (hasPhases ? call('phases.overview', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, hasPhases], concerns);
   const phaseLabel = (key: string | null) => ctx.method.definition.phases.find((p) => p.key === key)?.label ?? '';
   const moduleCards = cockpitCards().filter((c) => c.isAvailable(ctx));
   const milestoneDate = phases.data?.phases.find((p) => p.key === phases.data?.current)?.plannedEnd ?? null;
@@ -407,7 +407,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   // y compris après une lecture réussie : l'ancien tableau n'est plus montré) : non lu, et dit ; jamais lu comme un zéro ni « en cours ».
   const tracksLoad = !!resolveFinanceConfig(ctx.method.definition).config?.workload;
   const times = useQuery(
-    () => (tracksLoad && progressShown ? callIfAllowed('timesheets.summary', { projectId: ctx.project.id }, ctx.project.id) : Promise.resolve(null)),
+    () => (tracksLoad && progressShown ? call('timesheets.summary', { projectId: ctx.project.id }) : Promise.resolve(null)),
     [ctx.project.id, tracksLoad, progressShown],
     concerns,
   );

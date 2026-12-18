@@ -7,7 +7,6 @@ import { chmodSync, existsSync, readdirSync, readFileSync, writeFileSync } from 
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { resolvePacksAccessTarget } from '../../src/backend/modules/packs/access';
 import { packsModule } from '../../src/backend/modules/packs';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { checkTableScopes } from '../../src/backend/modules/projectfile/scopes';
@@ -284,11 +283,6 @@ describe('packs d’éléments (UC-13, EC-39)', () => {
     await expect(app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: join(env.workspacesDir, 'A', 'pack.json'), overwrite: true })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(existsSync(join(env.workspacesDir, 'A', 'pack.json'))).toBe(false);
     await expect(app.call('packs.export', { key: 'suivi_taches', version: '1.0.0', path: join(env.root, 'absent', 'pack.json') })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-  });
-
-  it('cible d’accès : la bibliothèque est un contenu de l’espace', () => {
-    expect(resolvePacksAccessTarget({ method: 'packs.create', params: {} })).toEqual({ projectId: null });
-    expect(resolvePacksAccessTarget({ method: 'documents.getTemplate', params: {} })).toBeUndefined();
   });
 });
 

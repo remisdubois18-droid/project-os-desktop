@@ -14,14 +14,13 @@ import { createHash } from 'node:crypto';
 import { readFileSync, renameSync } from 'node:fs';
 import type { ProjectFileRefreshed } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
-import { PROJECT_FILE_FORMAT, PROJECT_FILE_FORMAT_VERSION, PROJECT_FILE_LIMITS, PROJECT_FILE_PHRASES, type ProjectFileHeader } from '../../../core/contracts/project-file';
+import { PROJECT_FILE_FORMAT, PROJECT_FILE_FORMAT_VERSION, PROJECT_FILE_LIMITS, type ProjectFileHeader } from '../../../core/contracts/project-file';
 import { parseProjectFileBody } from '../../../core/domain/project-file';
 import type { SecretStore } from '../../app/secrets';
 import { removeQuietly } from '../../util/files';
 import type { WorkspaceSession } from '../../workspace/session';
 import { listProjectFiles } from './list';
 import { readProjectFile, readProjectFileHeader } from './read';
-import { isTeamSpace, refusal } from './service';
 import { ensureOwnSigner, readOwnSigner, signHeader } from './signature';
 import { writeNewFile } from './write';
 import { DEPOSIT_MODE } from './shared';
@@ -98,7 +97,6 @@ async function refreshOne(session: WorkspaceSession, secrets: SecretStore, profi
 }
 
 export async function refreshOwnFiles(session: WorkspaceSession, secrets: SecretStore, profile: Actor): Promise<ProjectFileRefreshed> {
-  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
   const listed = await listProjectFiles(session, { profile, secrets });
   let refreshed = 0;
   let left = 0;

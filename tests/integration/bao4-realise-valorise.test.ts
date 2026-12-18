@@ -110,22 +110,6 @@ describe('BAO-4 S1 : réalisé valorisé par élément et par jour', () => {
     expect(tuesday.unratedQuantity).toBe(1);
   }, 120_000);
 
-  it('`reads` faux : l’élément est absent, ses temps sans taux ne sont pas comptés ; `reads` qui lève : `null`', async () => {
-    const w = await twoItems();
-    await w.setFor('Hugo', w.b, MON, 4);
-    const v = w.source().forProject(w.alpha, { until: WED, reads: (id) => id !== w.b })!;
-    expect(w.byItem(v)).toEqual([[w.a, [[MON, 1100], [TUE, 200]]]]);
-    expect(v.unratedQuantity).toBe(0);
-    expect(
-      w.source().forProject(w.alpha, {
-        until: WED,
-        reads: () => {
-          throw new Error('lecture');
-        },
-      }),
-    ).toBeNull();
-  }, 120_000);
-
   it('élément à la corbeille (choix prudent de la session) : absent, ses temps sans taux non comptés', async () => {
     const w = await twoItems();
     await w.setFor('Hugo', w.b, MON, 4);

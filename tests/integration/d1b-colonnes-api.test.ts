@@ -496,7 +496,6 @@ describe('Journal (h)', () => {
         'Colonne « En cours » renommée « Je m’en occupe »',
         'Colonne « Je m’en occupe » déplacée',
         `${l1.ref} placée dans « Fait »`,
-        'Colonne « Fait » retirée ; sa carte est dans « À faire »',
       ]),
     );
     // K-LIBRE : plus aucune ligne de réglage d'affichage au Journal (ni écrite, ni libellée « rétablies »)

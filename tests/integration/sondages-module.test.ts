@@ -73,7 +73,7 @@ describe('SONDAGES — module inscrit', () => {
     const s = await opened(app, project.id, 'anonymous');
     const forged = { status: 'ok' as const, responses: 99, message: null, questions: [] };
     const e = await rejected(app.call('survey.recordClosing', { id: s.id, rev: s.rev, results: forged }), 'FORBIDDEN');
-    expect(e.message).toContain('jamais directement');
+    expect(e.message).toContain('jamais appelée directement');
     expect((await app.call('survey.get', { id: s.id })).state).toBe('open');
   });
 });

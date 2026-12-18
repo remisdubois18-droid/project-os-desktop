@@ -25,9 +25,8 @@ import type { MailPhrases, MailPhraseWrite } from '../../../core/contracts/api/m
 import { COMMUNICATION_VARIABLES } from '../../../core/communications';
 import { chosenMinutesPhrase, MINUTES_MAIL_PHRASES, MINUTES_MAIL_VARIABLES, MINUTES_PHRASE_SOURCE_LABELS, minutesPhraseProblem, type MinutesPhraseSettings, type MinutesPhraseSource } from '../../../core/connectors/send-choice';
 import type { ChangeNotice } from '../../../core/contracts/entities';
-import { callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed, decisionFor } from '../permissions';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../ui';
 import './send-by-mail.css';
 
@@ -246,20 +245,17 @@ export function phrasesShown(phrases: MailPhrases, level: PhraseLevel, written: 
 interface Loaded {
   phrases: MailPhrases | null;
   canSet: boolean;
-  account: AccountPin;
 }
 
-async function loadPhrases(level: PhraseLevel, projectId: string | undefined): Promise<Loaded> {
-  const setter = level === 'project' ? 'mailsend.setProjectPhrase' : 'mailsend.setWorkspacePhrase';
-  const decision = await decisionFor(setter, projectId);
-  const phrases = await callIfAllowed('mailsend.phrase', projectId ? { projectId } : {}, projectId);
-  return { phrases, canSet: decision.permission === 'yes', account: decision.account };
+async function loadPhrases(projectId: string | undefined): Promise<Loaded> {
+  const phrases = await call('mailsend.phrase', projectId ? { projectId } : {});
+  return { phrases, canSet: true };
 }
 
 /** Réglage d'un niveau. Rien n'est rendu sans droit de lecture (ni pendant la lecture). */
 export function MinutesPhraseSettings(props: { level: 'workspace' } | { level: 'project'; projectId: string }) {
   const projectId = props.level === 'project' ? props.projectId : undefined;
-  const q = useQuery(() => loadPhrases(props.level, projectId), [props.level, projectId], phraseNotice);
+  const q = useQuery(() => loadPhrases(projectId), [props.level, projectId], phraseNotice);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -274,7 +270,7 @@ export function MinutesPhraseSettings(props: { level: 'workspace' } | { level: '
     setNotice(null);
     try {
       const done =
-        props.level === 'project' ? await callFor(data.account, 'mailsend.setProjectPhrase', { projectId: props.projectId, body, rev }) : await callFor(data.account, 'mailsend.setWorkspacePhrase', { body, rev });
+        props.level === 'project' ? await call('mailsend.setProjectPhrase', { projectId: props.projectId, body, rev }) : await call('mailsend.setWorkspacePhrase', { body, rev });
       setWritten({ level: props.level, projectId, ...done });
       setNotice(body === null ? 'Réglage retiré.' : 'Phrase enregistrée.');
       q.reload();
@@ -312,6 +308,6 @@ export function minutesPhrasesRead(q: { data: MailPhrases | null | undefined; lo
  * quand une phrase est réglée, ici ou reçue d'un autre poste.
  */
 export function useMinutesPhrases(projectId: string): MinutesPhrasesRead {
-  const q = useQuery(() => callIfAllowed('mailsend.phrase', { projectId }, projectId), [projectId], phraseNotice);
+  const q = useQuery(() => call('mailsend.phrase', { projectId }), [projectId], phraseNotice);
   return minutesPhrasesRead(q);
 }

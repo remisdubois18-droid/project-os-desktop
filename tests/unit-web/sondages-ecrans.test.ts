@@ -15,6 +15,7 @@ import summarySource from '../../src/renderer/features/surveys/SummaryView.tsx?r
 import indexSource from '../../src/renderer/features/surveys/index.tsx?raw';
 import fileSource from '../../src/renderer/features/surveys/FileResponses.tsx?raw';
 import registrySource from '../../src/renderer/features/registry.ts?raw';
+import { withoutTags } from '../helpers/texte-html';
 
 vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
   call: (method: string) => Promise.reject(new Error(`appel inattendu : ${method}`)),
@@ -113,9 +114,9 @@ describe('SONDAGES — synthèse à l’écran', () => {
     const html = renderToStaticMarkup(createElement(SummaryView, { summary }));
     const withheld = html.slice(html.indexOf('data-survey-result="duree"'), html.indexOf('data-survey-result="avis"'));
     expect(withheld).toContain('pas assez de réponses');
-    expect(withheld.replace(/<[^>]+>/g, '')).not.toMatch(/\d/);
+    expect(withoutTags(withheld)).not.toMatch(/\d/);
     const none = renderToStaticMarkup(createElement(SummaryView, { summary: { status: 'insufficient', responses: null, message: INSUFFICIENT_MESSAGE, questions: [] } }));
-    expect(none.replace(/<[^>]+>/g, '')).toBe(INSUFFICIENT_MESSAGE);
+    expect(withoutTags(none)).toBe(INSUFFICIENT_MESSAGE);
   });
 
   it('l’écran ne recalcule rien : aucune fonction de calcul du noyau n’est importée', () => {
@@ -144,13 +145,10 @@ describe('SONDAGES — gardes de source', () => {
     expect(code).toContain('setLeaveGuard?.(() => false)');
   });
 
-  it('lectures facultatives par `callIfAllowed` ; l’urne vérifie le droit et le projet avant de s’ouvrir', () => {
+  it('lectures simples (V1 locale sans droits, D-428) ; l’urne vérifie le projet avant de s’ouvrir', () => {
     const code = stripComments(tabSource);
-    for (const read of ['survey.list', 'survey.get', 'survey.results', 'survey.responses']) {
-      expect(code, read).toContain(`callIfAllowed('${read}'`);
-      expect(code, read).not.toContain(`call('${read}'`);
-    }
-    expect(code).toMatch(/permissionFor\('survey\.castBallot', projectId\)[\s\S]{0,400}call\('survey\.checkUrn'/);
+    for (const read of ['survey.list', 'survey.get', 'survey.results', 'survey.responses']) expect(code, read).toContain(`call('${read}'`);
+    expect(code).toMatch(/call\('survey\.checkUrn'[\s\S]{0,200}openUrn\(/);
   });
 
   it('un vote n’est jamais une décision : aucun appel n’écrit une décision ni un élément', () => {

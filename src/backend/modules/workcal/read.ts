@@ -128,8 +128,8 @@ export function readPersonRows(db: Db): { people: PersonRow[]; days: PersonDayRo
 /** Jours des personnes que `view` lit : toutes, ou celle du compte (`account`). Dates retirées comprises, restaurables. */
 function peopleOf(db: Db, view: PeopleView | null): { people: WorkcalPerson[]; withdrawn: WorkcalWithdrawn[] } {
   const rows = readPersonRows(db);
-  const readable = (p: PersonRow): boolean => view === null || view.seeAll || (p.account !== null && p.account === view.self.accountId);
-  const mine = rows.people.filter((p) => p.removed_at === null && readable(p));
+  const readable = view === null || view.seeAll;
+  const mine = rows.people.filter((p) => p.removed_at === null && readable);
   const people: WorkcalPerson[] = mine
     .map((p) => {
       const days = rows.days.filter((d) => d.person === p.id && d.removed_at === null);
@@ -173,7 +173,7 @@ export function readWorkcal(db: Db, view: PeopleView | null = null): WorkcalStat
       .map((r) => ({ scope: 'team' as const, person: null, account: null, kind: 'rhythm' as const, from: r.from_day, to: r.from_day, part: 'day' as const, key: '', removedAt: r.removed_at!, removedBy: r.removed_by ?? '', rhythm: parseRhythm(r.rhythm) })),
     ...personWithdrawn,
   ];
-  const self: WorkcalSelf = view?.self ?? { accountId: null, name: '', team: false, admin: false };
+  const self: WorkcalSelf = view?.self ?? { name: '' };
   const carried = readCarried(db);
   return { team: teamOf(team, days, rhythms), people, self, project: null, ...(carried.length > 0 ? { carried } : {}), withdrawn, holidaysConfirmed: !HOLIDAYS_ARE_HYPOTHESIS };
 }
@@ -183,20 +183,12 @@ export function readWorkcal(db: Db, view: PeopleView | null = null): WorkcalStat
 const hasTable = (db: Db, name: string): boolean => !!db.get("SELECT 1 AS x FROM sqlite_master WHERE type = 'table' AND name = ?", name);
 
 /**
- * Espace d'équipe : même règle que `isTeamSpace` de `projectfile/service.ts` (`access_settings.team = '1'`), relue ici en lecture seule ; un essai
- * vérifie que les deux s'accordent. Un tout ancien espace sans la table n'est pas d'équipe.
- */
-export function isTeamDb(_db: Db): boolean {
-  return false; // V1 individuelle (D-313)
-}
-
-/**
  * Ce poste tient-il ce projet par un prêt ? La ligne la plus récente de `project_relays` (table propre au poste, lue en lecture seule ; absente = aucun
  * prêt) porte `role = 'holds'` et `kind = 'lend'`, qu'elle soit ouverte ou fermée par « Rendre » (copie rendue, F3D). Une **reprise sans accord**
- * (`kind = 'takeover'`) n'est pas un prêt : la copie reçue est ignorée (point (k)). Jamais en équipe : aucune copie n'y est servie.
+ * (`kind = 'takeover'`) n'est pas un prêt : la copie reçue est ignorée (point (k)).
  */
 export function heldByLend(db: Db, projectId: string): boolean {
-  if (isTeamDb(db) || !hasTable(db, 'project_relays')) return false;
+  if (!hasTable(db, 'project_relays')) return false;
   const latest = db.get<{ role: string; kind: string }>('SELECT role, kind FROM project_relays WHERE project_id = ? ORDER BY opened_at DESC, rowid DESC LIMIT 1', projectId);
   return latest?.role === 'holds' && latest.kind === 'lend';
 }
@@ -220,9 +212,9 @@ export function carriedStateOf(db: Db, projectId: string): 'carried' | 'unreadab
   return c.state === 'ok' ? 'carried' : c.state === 'unreadable' ? 'unreadable' : null;
 }
 
-/** Les projets tenus par un prêt sur ce poste avec leur calendrier porté (`null` : illisible). Absent en équipe. */
+/** Les projets tenus par un prêt sur ce poste avec leur calendrier porté (`null` : illisible). */
 function readCarried(db: Db): WorkcalCarried[] {
-  if (isTeamDb(db) || !hasTable(db, 'project_relays') || !hasTable(db, 'workcal_project_copies')) return [];
+  if (!hasTable(db, 'project_relays') || !hasTable(db, 'workcal_project_copies')) return [];
   const out: WorkcalCarried[] = [];
   for (const { project_id } of db.all<{ project_id: string }>('SELECT DISTINCT project_id FROM project_relays ORDER BY project_id')) {
     const c = readCarried1(db, project_id);

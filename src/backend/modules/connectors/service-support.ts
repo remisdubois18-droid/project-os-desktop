@@ -120,15 +120,11 @@ export type StoredPolicy = Extract<ConnectorPolicyInput, { mode: 'policy' }> & {
   configuredById?: string;
 };
 
-/** Compte au nom duquel une synchronisation écrit dans le projet (décision d'accès des écritures de service, D3-3). */
+/** Compte au nom duquel une synchronisation écrit dans le projet (opération de service, D3-3). */
 export interface WriteAccount {
   accountId: string;
   accountName: string;
 }
-
-/** Motif d'une création refusée à un compte partiel (CONN-S2a) ; ne cite aucun objet que le compte ne lit pas. */
-export const PARTIAL_CREATE_REFUSED =
-  'Création refusée : ce compte ne voit pas tous les objets de ce type dans le projet, aucun objet n’est créé. Les mises à jour des objets qu’il peut modifier restent permises.';
 
 export const POLICY_WITHOUT_ACCOUNT = 'La politique a été enregistrée sans le compte qui l’a configurée : reconfirmez-la (ses écritures se font au nom de ce compte).';
 

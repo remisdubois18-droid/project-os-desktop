@@ -29,7 +29,7 @@ import { libraryBindings } from '../../../core/documents/library-minutes';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
 import { plural } from '../../../core/domain/text';
 import { type RecordTemplateParams, type RecordTemplateVersionParams, type RecordedTemplateVersion, TEMPLATE_ENTITY, type TemplateRow, type TemplateVersionRow, WRITE_FAILURE, fileSize, safeFileName } from './service-support';
-import { type HeldVersionFile, OTHER_NAME_KEPT, chosenSourceLink, closeQuietly, hasOtherName, linkTookPlace, onWindows, templateLinkRefusal, templateOtherNameRefusal } from './copy-io';
+import { OTHER_NAME_KEPT, chosenSourceLink, closeQuietly, hasOtherName, linkTookPlace, onWindows, templateLinkRefusal, templateOtherNameRefusal } from './copy-io';
 import { DocumentServiceBase } from './service-base';
 
 /** Couche des modèles du service des documents (voir `service.ts`). */
@@ -515,8 +515,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     const kept = keptBindings(previous, stored.inspection.slots);
     const params = documentsParams['documents.recordTemplateVersion'].parse({ templateId: t.id, ...this.recordedTemplateVersion(versionId, next, stored, kept, p.note ?? null) });
     try {
-      this.declareRecord('documents.recordTemplateVersion', params);
-      this.inOneInstant(() => this.applyTemplateVersionRecord(params, { verifyIds: false, authoritative: true }));
+      this.inOneInstant(() => this.applyTemplateVersionRecord(params, { verifyIds: false }));
     } catch (e) {
       this.removeTemplateFile(stored.relativePath);
       throw e;
@@ -619,14 +618,9 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
    * Après l'ouverture, les dossiers du chemin sont revus et le descripteur est recoupé avec le chemin (`holdTemplateVersionFile`) :
    * un dossier devenu lien dans l'intervalle, que l'ouverture a traversé, est refusé (CONFLICT, rien inscrit) ; un fichier qui a
    * plus d'un nom (lien physique) compte comme un lien (relance 4), un autre nœud sans lien est refusé comme « changé pendant la publication ».
-   * Rejeu reçu : jamais refusé (le point fait foi, règle de D229-COPIES-SANS-LIEN, revue B1-a) ; le descripteur est ouvert en
-   * silence dans la transaction, juste après le relevé, et recoupé de même ; la version est inscrite, rien n'est protégé à
-   * travers un lien (fichier ou dossier du chemin, vu au relevé, à l'ouverture ou au recoupement) et l'historique le dit.
-   * Fichier absent au rejeu reçu (pas encore posé) : aucun descripteur, aucune protection, sans message.
    */
   publishTemplateVersion(versionId: string, methodVersion?: string): TemplateDetail {
-    const received = this.receivedHere();
-    const held: HeldVersionFile = { fd: null, linked: false, changed: false, named: false };
+    let held: number | null = null;
     let templateId: string;
     try {
       templateId = this.inOneInstant(() => {
@@ -637,17 +631,9 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
         // CR-MODELE (point 2) : un modèle de compte rendu (marque déduite de ce brouillon) se publie sans rattachement.
         const minutes = !this.association(t) && this.minutesMarked(t);
         if (!minutes) this.requireAssociation(t, 'le publier');
-        // D231-MODELES-SANS-LIEN (2) : lien (même sans cible) à la place du fichier ou d'un dossier : refus avant toute inscription
-        // (geste local) ; reçu : jamais refusé, la protection est seulement omise et l'historique le dit.
-        if (received) held.linked = this.copyLink(v.relative_path) !== null;
-        else this.assertTemplatePathInPlace(v.relative_path, 'publish');
-        if (!held.linked) {
-          const opened = this.holdTemplateVersionFile(v.relative_path, received);
-          held.fd = opened.fd;
-          held.linked = opened.linked;
-          held.changed = opened.changed;
-          held.named = opened.named;
-        }
+        // D231-MODELES-SANS-LIEN (2) : lien (même sans cible) à la place du fichier ou d'un dossier : refus avant toute inscription.
+        this.assertTemplatePathInPlace(v.relative_path, 'publish');
+        held = this.holdTemplateVersionFile(v.relative_path);
         const validation = this.validateBindingsOf(v.id, methodVersion);
         const errors = validation.issues.filter((i) => i.severity === 'error');
         if (errors.length) {
@@ -672,24 +658,24 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
           TEMPLATE_ENTITY,
           t.id,
           'template_published',
-          `Modèle « ${t.name} » : version ${v.version} publiée (${minutes ? 'modèle de compte rendu de réunion' : `méthode ${t.method_key} ${validation.methodVersion}`})${held.linked ? ' ; le fichier ou un dossier de cette version est un lien : Project OS n’y a rien protégé ni changé' : held.named ? ' ; ce fichier a un autre nom ailleurs sur le disque (lien physique) : rien protégé' : held.changed ? ' ; le fichier de cette version a changé pendant la publication : rien protégé' : ''}`,
-          { version: Number(v.version), methodVersion: minutes ? null : validation.methodVersion, ...(minutes ? { minutes: true } : {}), ...(held.linked || held.changed || held.named ? { notProtected: true } : {}) },
+          `Modèle « ${t.name} » : version ${v.version} publiée (${minutes ? 'modèle de compte rendu de réunion' : `méthode ${t.method_key} ${validation.methodVersion}`})`,
+          { version: Number(v.version), methodVersion: minutes ? null : validation.methodVersion, ...(minutes ? { minutes: true } : {}) },
         );
         return t.id;
       });
     } catch (e) {
-      if (held.fd !== null) closeQuietly(held.fd);
+      if (held !== null) closeQuietly(held);
       throw e;
     }
     // Jamais de `chmod` à travers un lien : `fchmod` sur le descripteur ouvert sans suivre de lien et recoupé avec le chemin
-    // (D231-MODELES-SANS-LIEN (2)), dans les deux contextes.
-    if (held.fd !== null) {
+    // (D231-MODELES-SANS-LIEN (2)).
+    if (held !== null) {
       try {
-        fchmodSync(held.fd, 0o444);
+        fchmodSync(held, 0o444);
       } catch {
         /* la protection du fichier est une précaution ; l'empreinte reste contrôlée à l'usage */
       } finally {
-        closeQuietly(held.fd);
+        closeQuietly(held);
       }
     }
     return this.getTemplate(templateId);
@@ -700,38 +686,34 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
    * dossiers du chemin sont revus (`copyLink`, un dossier remplacé par un lien depuis le relevé est traversé par l'ouverture,
    * qui ne refuse que le dernier élément), le fichier ne doit avoir qu'un nom (`nlink` du descripteur : un lien physique est un
    * fichier ordinaire au relevé, mais protéger ce nom protégerait aussi l'autre, hors de l'espace) et l'identité du descripteur
-   * (appareil et numéro de nœud, `fstat`) doit être celle du chemin (`lstat`). Lien : descripteur fermé ; geste local : refus
-   * CONFLICT (rien inscrit) ; rejeu reçu : `linked` (aucun `fchmod`, l'historique le dit), jamais un refus. Fichier à plusieurs
-   * noms : même traitement avec son propre texte (« a un autre nom ailleurs sur le disque (lien physique) », jamais « remplacé par
-   * un lien ») ; rejeu reçu : `named`. Limite : le réalignement (`realign.ts`, hors de la tranche, `carryLinkedTree`) reporte les
-   * fichiers des versions par lien physique et peut laisser un second nom dans « .<nom>.realign-ancien » quand il ne peut pas
-   * retirer la copie précédente : la publication de ce brouillon est alors refusée tant que cet autre nom existe. Autre nœud à ce chemin sans lien : refus CONFLICT « a changé pendant la publication » ; rejeu reçu : `changed`. Fichier absent
-   * ou illisible : aucun descripteur (la protection est une précaution). Limite : sans numéro de nœud fiable (zéro, certains
-   * systèmes FAT), seuls le relevé des dossiers et le nombre de noms s'appliquent.
+   * (appareil et numéro de nœud, `fstat`) doit être celle du chemin (`lstat`). Lien : descripteur fermé, refus CONFLICT (rien
+   * inscrit). Fichier à plusieurs noms : même refus avec son propre texte (« a un autre nom ailleurs sur le disque (lien
+   * physique) », jamais « remplacé par un lien »). Limite : le réalignement (`realign.ts`, hors de la tranche, `carryLinkedTree`)
+   * reporte les fichiers des versions par lien physique et peut laisser un second nom dans « .<nom>.realign-ancien » quand il ne
+   * peut pas retirer la copie précédente : la publication de ce brouillon est alors refusée tant que cet autre nom existe. Autre
+   * nœud à ce chemin sans lien : refus CONFLICT « a changé pendant la publication ». Fichier absent ou illisible : aucun
+   * descripteur (`null`, la protection est une précaution). Limite : sans numéro de nœud fiable (zéro, certains systèmes FAT),
+   * seuls le relevé des dossiers et le nombre de noms s'appliquent.
    */
-  protected holdTemplateVersionFile(relativePath: string, received: boolean): HeldVersionFile {
+  protected holdTemplateVersionFile(relativePath: string): number | null {
     const path = this.abs(relativePath);
     const root = this.abs('files/documents');
     let fd: number;
     try {
       fd = openNoFollowSync(path, READ_NONBLOCK);
     } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'ELOOP') return { fd: null, linked: false, changed: false, named: false };
-      if (!received) throw templateLinkRefusal(path, root, 'publish');
-      return { fd: null, linked: true, changed: false, named: false };
+      if ((e as NodeJS.ErrnoException).code !== 'ELOOP') return null;
+      throw templateLinkRefusal(path, root, 'publish');
     }
     const place = this.placeOfHeld(relativePath, fd);
-    if (place === 'in-place') return { fd, linked: false, changed: false, named: false };
+    if (place === 'in-place') return fd;
     closeQuietly(fd);
-    if (!received) {
-      if (place === 'changed') {
-        throw new PosError('CONFLICT', 'Le fichier de cette version a changé pendant la publication : Project OS n’y a rien protégé ni publié. Réessayez.', { path });
-      }
-      if (place === 'names') throw templateOtherNameRefusal(path, 'publish');
-      const link = this.copyLink(relativePath);
-      throw templateLinkRefusal(link ?? path, root, 'publish', this.placeRefusalOf(link));
+    if (place === 'changed') {
+      throw new PosError('CONFLICT', 'Le fichier de cette version a changé pendant la publication : Project OS n’y a rien protégé ni publié. Réessayez.', { path });
     }
-    return { fd: null, linked: place === 'link', changed: place === 'changed', named: place === 'names' };
+    if (place === 'names') throw templateOtherNameRefusal(path, 'publish');
+    const link = this.copyLink(relativePath);
+    throw templateLinkRefusal(link ?? path, root, 'publish', this.placeRefusalOf(link));
   }
 
   /**
@@ -755,20 +737,17 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
   /**
    * Abandonne un brouillon. Geste local : un dossier du chemin remplacé par un lien ou une jonction refuse l'abandon, rien
    * n'est supprimé (le retirer rendrait inscriptible puis supprimerait le fichier visé, hors de l'espace) ; un lien à la place
-   * du fichier est retiré lui-même. Rejeu reçu : jamais refusé (le point fait foi), la ligne est retirée, le fichier n'est ni
-   * retiré ni rendu inscriptible à travers un lien et l'historique le dit.
+   * du fichier est retiré lui-même.
    */
   discardTemplateDraft(versionId: string): null {
     const v = this.versionRow(versionId);
-    const received = this.receivedHere();
-    let linkedDir: string | null = null;
     this.inOneInstant(() => {
       if (v.status !== 'draft') throw new PosError('IMMUTABLE', 'Une version publiée ne peut pas être supprimée.');
       const t = this.templateRow(v.template_id);
-      linkedDir = this.copyLink(dirname(v.relative_path));
-      if (linkedDir !== null && !received) throw templateLinkRefusal(linkedDir, this.abs('files/documents'), 'remove', this.placeRefusalOf(linkedDir));
+      const linkedDir = this.copyLink(dirname(v.relative_path));
+      if (linkedDir !== null) throw templateLinkRefusal(linkedDir, this.abs('files/documents'), 'remove', this.placeRefusalOf(linkedDir));
       // Sous Windows, retirer un fichier à plusieurs noms en retire l'attribut « lecture seule » commun : geste local refusé, rien retiré.
-      if (linkedDir === null && !received && onWindows() && hasOtherName(this.abs(v.relative_path))) throw templateOtherNameRefusal(this.abs(v.relative_path), 'remove');
+      if (onWindows() && hasOtherName(this.abs(v.relative_path))) throw templateOtherNameRefusal(this.abs(v.relative_path), 'remove');
       this.s.db.run('DELETE FROM document_template_versions WHERE id = ?', v.id);
       const remaining = this.templateVersions(t.id).length;
       if (remaining === 0) {
@@ -778,15 +757,12 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       }
       else this.touchTemplate(t.id);
       const said = remaining === 0 ? `Modèle « ${t.name} » abandonné avant publication` : `Modèle « ${t.name} » : brouillon v${v.version} abandonné`;
-      this.record(null, TEMPLATE_ENTITY, t.id, 'template_draft_discarded', `${said}${linkedDir !== null ? ' ; un dossier de cette version est un lien : Project OS n’y a rien retiré ni changé' : ''}`, {
-        version: Number(v.version),
-        ...(linkedDir !== null ? { notRemoved: true } : {}),
-      });
+      this.record(null, TEMPLATE_ENTITY, t.id, 'template_draft_discarded', said, { version: Number(v.version) });
     });
-    const removal = linkedDir === null ? this.removeTemplateFile(v.relative_path) : 'removed';
+    const removal = this.removeTemplateFile(v.relative_path);
     if (removal !== 'removed') {
       // Rien retiré, vu seulement au second relevé : un dossier remplacé par un lien depuis l'inscription, ou un fichier à plusieurs
-      // noms sous Windows (rejeu reçu, ou autre nom posé depuis le premier relevé) ; l'historique le dit aussi.
+      // noms sous Windows (autre nom posé depuis le premier relevé) ; l'historique le dit aussi.
       const why = removal === 'folder-link' ? 'un dossier de cette version est devenu un lien pendant l’abandon : Project OS n’y a rien retiré ni changé' : `fichier de cette version : ${OTHER_NAME_KEPT}`;
       this.inOneInstant(() =>
         this.record(null, TEMPLATE_ENTITY, v.template_id, 'template_draft_file_kept', `Modèle : brouillon v${v.version} abandonné ; ${why}`, {
@@ -879,7 +855,6 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
   protected writeNewTemplate(draft: Omit<RecordTemplateParams, 'fileRefs'> & { fileRefs: FileRef[] }, stored: Awaited<ReturnType<DocumentTemplates['storeTemplateFile']>>): void {
     try {
       const params = documentsParams['documents.recordTemplate'].parse({ ...draft, originRef: draft.originRef == null ? null : draft.originRef.slice(0, 200) });
-      this.declareRecord('documents.recordTemplate', params);
       this.inOneInstant(() => this.applyTemplateRecord(params, { verifyIds: false }));
     } catch (e) {
       this.removeTemplateFile(stored.relativePath);
@@ -974,12 +949,10 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
   }
 
   /**
-   * Nouvelle version (brouillon) d'un modèle existant. Au point (rejeu non reçu) et à l'origine, la règle de l'import est
-   * refaite : modèle présent et non archivé, aucun brouillon en cours, numéro = suivant. Une version déposée au même numéro
-   * par un autre membre est **refusée avec son nom** (le fichier de l'auteur est conservé par la synchronisation) : les
-   * versions de modèle ne s'enregistrent qu'en ligne (D-SD-15 B), ce refus n'est qu'un filet.
+   * Nouvelle version (brouillon) d'un modèle existant. La règle de l'import est refaite : modèle présent et non archivé,
+   * aucun brouillon en cours, numéro = suivant.
    */
-  protected applyTemplateVersionRecord(p: RecordTemplateVersionParams, opts: { verifyIds: boolean; authoritative: boolean }): { templateId: string; versionId: string } {
+  protected applyTemplateVersionRecord(p: RecordTemplateVersionParams, opts: { verifyIds: boolean }): { templateId: string; versionId: string } {
     if (opts.verifyIds) {
       const versionId = this.s.newEntityId();
       if (versionId !== p.version.versionId) throw new PosError('CONFLICT', 'Rejeu divergent : la version créée n’a pas l’identifiant de l’original. Rien n’a été appliqué.', { versionId: p.version.versionId });
@@ -992,18 +965,16 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       if (same.template_id === p.templateId && same.sha256 === file.sha256 && Number(same.size) === file.size) return { templateId: p.templateId, versionId: p.version.versionId };
       throw new PosError('CONFLICT', 'Une version de modèle de même identifiant existe déjà avec un autre contenu : rien n’a été appliqué.', { versionId: p.version.versionId });
     }
-    if (opts.authoritative) {
-      if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant d’en ajouter une nouvelle version.');
-      const versions = this.templateVersions(t.id);
-      const taken = versions.find((v) => Number(v.version) === p.version.number);
-      if (taken) {
-        throw new PosError('CONFLICT', `${taken.created_by} a déjà ajouté la version ${p.version.number} du modèle « ${t.name} » avant vous ; votre fichier est conservé sur votre poste.`, { templateId: t.id, version: p.version.number });
-      }
-      const draft = versions.find((v) => v.status === 'draft');
-      if (draft) throw new PosError('CONFLICT', `Une version brouillon du modèle « ${t.name} » (version ${draft.version}, de ${draft.created_by}) existe déjà : publiez-la ou abandonnez-la avant d’en ajouter une autre ; votre fichier est conservé sur votre poste.`, { templateId: t.id });
-      const last = versions[versions.length - 1];
-      if (p.version.number !== (last ? Number(last.version) : 0) + 1) throw new PosError('CONFLICT', 'La version indiquée ne suit pas la dernière version du modèle.', { templateId: t.id });
+    if (t.archived_at) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : désarchivez-le avant d’en ajouter une nouvelle version.');
+    const versions = this.templateVersions(t.id);
+    const taken = versions.find((v) => Number(v.version) === p.version.number);
+    if (taken) {
+      throw new PosError('CONFLICT', `${taken.created_by} a déjà ajouté la version ${p.version.number} du modèle « ${t.name} » avant vous ; votre fichier est conservé sur votre poste.`, { templateId: t.id, version: p.version.number });
     }
+    const draft = versions.find((v) => v.status === 'draft');
+    if (draft) throw new PosError('CONFLICT', `Une version brouillon du modèle « ${t.name} » (version ${draft.version}, de ${draft.created_by}) existe déjà : publiez-la ou abandonnez-la avant d’en ajouter une autre ; votre fichier est conservé sur votre poste.`, { templateId: t.id });
+    const last = versions[versions.length - 1];
+    if (p.version.number !== (last ? Number(last.version) : 0) + 1) throw new PosError('CONFLICT', 'La version indiquée ne suit pas la dernière version du modèle.', { templateId: t.id });
     this.insertRecordedTemplateVersion(t.id, p.version, file);
     this.touchTemplate(t.id);
     this.record(null, TEMPLATE_ENTITY, t.id, 'template_version_imported', `Modèle « ${t.name} » : version ${p.version.number} importée (brouillon)`, { version: p.version.number, fileName: p.version.fileName });
@@ -1017,7 +988,6 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
 
   /** Rejeu de `documents.recordTemplateVersion` : écrit la nouvelle version (brouillon) ; au point, les règles de l'import sont refaites. */
   recordTemplateVersion(p: RecordTemplateVersionParams): { templateId: string; versionId: string } {
-    const authoritative = this.s.callInfo().replaySource !== 'received';
-    return this.inOneInstant(() => this.applyTemplateVersionRecord(p, { verifyIds: true, authoritative }));
+    return this.inOneInstant(() => this.applyTemplateVersionRecord(p, { verifyIds: true }));
   }
 }

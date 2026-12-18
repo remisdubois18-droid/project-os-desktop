@@ -10,15 +10,13 @@ import { useState } from 'react';
 import type { ArchivedDraft, MethodVersionSummary } from '../../../core/contracts/entities';
 import { maxSemver } from '../../../core/domain/semver';
 import { projectsUsingPhrase, restoreAnnouncement, restoredSentence, restoreTarget, type RestoreTarget } from '../../../core/studio/versions';
-import { ApiError, toApiError } from '../../api/client';
-import { useQuery } from '../../api/hooks';
+import { call, ApiError, toApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, formatDateTime, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { callIfAllowed, isAllowed } from '../../components/permissions';
 
-/** Droit lu sans trace (relu à chaque changement de compte ou de rôle) : sans lui, aucun bouton. */
-export function useCan(method: Parameters<typeof isAllowed>[0]): boolean {
-  return useQuery(() => isAllowed(method), [method], (n) => n.some((x) => x.entityKind.startsWith('access'))).data === true;
+/** Droit d'un geste du Studio : toujours accordé sur le poste (V1 sans comptes ni droits, D-428). */
+export function useCan(_method: string): boolean {
+  return true;
 }
 
 const NOT_ALLOWED = 'Vous n’avez pas le droit de faire cela : demandez à un administrateur.';
@@ -34,7 +32,7 @@ export function ArchiveVersionDialog({ summary, onClose }: { summary: MethodVers
     setBusy(true);
     setError(null);
     try {
-      const done = await callIfAllowed('methods.deprecate', { key: summary.key, version: summary.version, reason: reason.trim() });
+      const done = await call('methods.deprecate', { key: summary.key, version: summary.version, reason: reason.trim() });
       if (!done) {
         setError(forbidden());
         return;
@@ -164,7 +162,7 @@ export function ArchivedDraftsSection({
     setError(null);
     try {
       const target = describeRestore(d, methods);
-      const done = await callIfAllowed('methods.restoreDraft', { id: d.id, version: d.restoreAs });
+      const done = await call('methods.restoreDraft', { id: d.id, version: d.restoreAs });
       if (!done) {
         setError(forbidden());
         return;

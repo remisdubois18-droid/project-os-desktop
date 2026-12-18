@@ -16,7 +16,7 @@ const sources = import.meta.glob('../../src/backend/**/*.ts', { query: '?raw', i
 /** Aide d'écriture du module qui transmet son argument `action` tel quel à `this.s.record` (sans préfixe de module). */
 const RAW_HELPER = /private record\([^)]*\baction: string[^)]*\)[^{]*\{\s*this\.s\.record\(\{[^}]*\baction[,\s]/;
 
-/** Actions inscrites à l'historique ; les contrôles d'accès (`checkServiceWrite`) emploient aussi `action:`. */
+/** Actions inscrites à l'historique. */
 function recordedActions(): Map<string, string> {
   const found = new Map<string, string>();
   const add = (a: string, file: string) => {
@@ -24,14 +24,12 @@ function recordedActions(): Map<string, string> {
   };
   for (const [file, text] of Object.entries(sources)) {
     const rawHelper = RAW_HELPER.test(text);
-    // Les appels de contrôle d'accès sont retirés avant la lecture (ils emploient aussi `action:`).
-    const body = text.replace(/checkServiceWrite\([^)]*\)/g, '');
-    for (const m of body.matchAll(/\baction: '([a-z_]+)'/g)) add(m[1]!, file);
+    for (const m of text.matchAll(/\baction: '([a-z_]+)'/g)) add(m[1]!, file);
     // Aide du module : premier argument simple, composé ou appel sans virgule (`r`, `r.id`, `this.row(id)`), appel
     // éventuellement écrit sur plusieurs lignes (MC26-COORD-11, -13). Restent non lus : action en variable, en ternaire,
     // en 4ᵉ argument, insérée en SQL, ou premier argument qui contient une virgule ; nouveau préfixe de module sans
     // libellé de module non signalé.
-    if (rawHelper) for (const m of body.matchAll(/\bthis\.record\(\s*[\w.]+(?:\([^(),]*\))?,\s*'([a-z_]+)'/g)) add(m[1]!, file);
+    if (rawHelper) for (const m of text.matchAll(/\bthis\.record\(\s*[\w.]+(?:\([^(),]*\))?,\s*'([a-z_]+)'/g)) add(m[1]!, file);
   }
   return found;
 }

@@ -56,7 +56,7 @@ describe('invitationIcs', () => {
 
 const smtp: SendRoute = { kind: 'smtp', accountId: 'm1', label: 'Messagerie du projet — Boîte du projet (projet@exemple.test)' };
 type FormProps = Parameters<typeof InvitationMailForm>[0];
-const props: FormProps = { meetingId: 'r1', meetingTitle: 'Comité de pilotage', meetingDate: '2026-11-17T14:00', editable: true, routes: [smtp], account: undefined, timeZone: 'Europe/Paris' };
+const props: FormProps = { meetingId: 'r1', meetingTitle: 'Comité de pilotage', meetingDate: '2026-11-17T14:00', editable: true, routes: [smtp], timeZone: 'Europe/Paris' };
 const form = (over: Partial<FormProps> = {}) => renderToStaticMarkup(createElement(InvitationMailForm, { ...props, ...over }));
 
 describe('panneau « Inviter par la messagerie du projet »', () => {

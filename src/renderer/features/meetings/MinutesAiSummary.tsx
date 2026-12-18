@@ -29,8 +29,7 @@ export function summaryConnections(configs: readonly (Pick<ProviderConfig, 'id' 
 }
 
 /** Raison pour laquelle le résumé n'est pas disponible, `null` s'il l'est. */
-export function aiUnavailableReason(a: { team: boolean; connections: number; hasTranscript: boolean }): string | null {
-  if (a.team) return 'Espace d’équipe : le résumé par une IA n’est proposé qu’en espace individuel.';
+export function aiUnavailableReason(a: { connections: number; hasTranscript: boolean }): string | null {
   if (a.connections === 0) return 'Aucun service d’IA n’est activé pour les résumés : c’est facultatif, voir « Services d’IA ».';
   if (!a.hasTranscript) return 'Aucune transcription de cette réunion sur ce poste : rien à résumer.';
   return null;
@@ -64,7 +63,7 @@ export function MinutesAiSummary({ detail, source, connections, onChanged }: { d
   const [preview, setPreview] = useState<AskPreview | null>(null);
   const [result, setResult] = useState<AskResult | null>(null);
   const hasTranscript = source.recordings.length > 0;
-  const why = aiUnavailableReason({ team: source.team, connections: connections.length, hasTranscript });
+  const why = aiUnavailableReason({ connections: connections.length, hasTranscript });
   const meetingId = detail.meeting.id;
   // IA du PC en priorité (IA-ANON, étape 2) : sans choix de la personne, une connexion de ce poste d'abord.
   const chosen = configId ?? localFirst(connections)?.id ?? '';
@@ -89,7 +88,7 @@ export function MinutesAiSummary({ detail, source, connections, onChanged }: { d
       <h4>Résumé par une IA (facultatif)</h4>
       {why ? (
         <p className="small muted" role="status" data-ai-unavailable>
-          {why} {source.team || connections.length > 0 ? '' : REACTIVATE_HINT}
+          {why} {connections.length > 0 ? '' : REACTIVATE_HINT}
         </p>
       ) : (
         <>

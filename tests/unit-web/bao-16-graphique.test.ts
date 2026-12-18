@@ -14,13 +14,8 @@ import type { BudgetSummary } from '../../src/core/contracts/api/finance';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import type { DashboardOverlay } from '../../src/core/ui/layout';
 
-const state: { allowed: Set<string> } = { allowed: new Set() };
 const calls: { method: string; params: unknown }[] = [];
 vi.mock('../../src/renderer/api/client', () => ({ call: async (method: string, params: unknown) => (calls.push({ method, params }), {}) }));
-vi.mock('../../src/renderer/components/permissions', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  permissionFor: async (m: string) => (state.allowed.has(m) ? 'yes' : 'no'),
-}));
 
 const core = await import('../../src/core/documents/chart-svg');
 const screen = await import('../../src/renderer/features/finance/BudgetCockpitChart');
@@ -56,7 +51,6 @@ const summary = (over: Partial<BudgetSummary> = {}): BudgetSummary => ({
 });
 
 beforeEach(() => {
-  state.allowed = new Set();
   calls.length = 0;
 });
 
@@ -107,73 +101,43 @@ describe('E5 — boîte « Exporter… » du tableau de bord', () => {
   const def: MethodDefinition = withRecommendedFinance(BUILTIN_METHODS.find((m) => m.key === 'builtin.simple' && m.version === '1.11.0')!) // base sans budget (D-393);
   const overlay = (hidden: string[]): DashboardOverlay => ({ format: 'project-os/ui-dashboard', version: 1, methodKey: def.key, seenMethodVersion: def.version, order: [], hidden, known: [] });
 
-  it('`budgetChart` lu par `finance.budget`, demandé seulement si l’encart est affiché et le budget lisible', async () => {
+  it('`budgetChart` lu par `finance.budget`, demandé seulement si l’encart est affiché (V1 sans comptes ni droits, D-428)', () => {
     expect(DASHBOARD_SECTION_METHODS.budgetChart).toBe('finance.budget');
     const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
-    expect(await dashboardExportSections(plan, 'p')).not.toContain('budgetChart');
-    state.allowed = new Set(['finance.budget']);
-    expect(await dashboardExportSections(plan, 'p')).toEqual(expect.arrayContaining(['budget', 'budgetChart']));
+    expect(dashboardExportSections(plan)).toEqual(expect.arrayContaining(['budget', 'budgetChart']));
     const hidden = dashboardExportPlan({ def, moduleData: {}, overlay: overlay(['module:finance']), methodVersion: def.version });
-    expect(await dashboardExportSections(hidden, 'p')).not.toContain('budgetChart');
+    expect(dashboardExportSections(hidden)).not.toContain('budgetChart');
   });
 
   const NOTE = 'Le graphique du budget est dans le PDF, suivi de son tableau de valeurs ; dans le classeur Excel, ses valeurs sont un tableau.';
 
-  it('la note « Les graphiques ne sont pas dans le fichier » a disparu ; le graphique du budget est annoncé avec l’encart', async () => {
-    state.allowed = new Set(['finance.budget']);
+  it('la note « Les graphiques ne sont pas dans le fichier » a disparu ; le graphique du budget est annoncé avec l’encart', () => {
     const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
-    const shown = dashboardExportText(plan, await dashboardExportSections(plan, 'p'));
+    const shown = dashboardExportText(plan, dashboardExportSections(plan));
     expect(shown.notes.join(' ')).not.toMatch(/graphiques ne sont pas/i);
     expect(shown.notes).toContain(NOTE);
     const hiddenPlan = dashboardExportPlan({ def, moduleData: {}, overlay: overlay(['module:finance']), methodVersion: def.version });
-    const hidden = dashboardExportText(hiddenPlan, await dashboardExportSections(hiddenPlan, 'p'));
+    const hidden = dashboardExportText(hiddenPlan, dashboardExportSections(hiddenPlan));
     expect(hidden.notes.join(' ')).not.toMatch(/graphique/i);
   });
 
-  // Relance 3 (relecture de niveau 3 d'E5, m3) : la note suit les lectures **envoyées** au serveur (`dashboardExportSections`,
-  // même plan, mêmes droits), jamais la seule présence de l'encart.
-  it('m3 — compte sans lecture du budget : la boîte n’annonce pas le graphique ; avec la lecture, elle l’annonce', async () => {
+  // Relance 3 (relecture de niveau 3 d'E5, m3) : la note suit les sections **envoyées** au serveur, jamais la seule présence de l'encart.
+  it('m3 — sections reçues sans `budgetChart` : pas de note, quel que soit l’encart affiché', () => {
     const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
     expect(plan.cards.some((c) => c.kind === 'module' && c.key === 'finance')).toBe(true);
-    state.allowed = new Set(['phases.overview', 'risks.register']);
-    const without = dashboardExportText(plan, await dashboardExportSections(plan, 'p'));
-    expect(without.notes.join(' ')).not.toMatch(/graphique/i);
-    state.allowed = new Set(['finance.budget']);
-    expect(dashboardExportText(plan, await dashboardExportSections(plan, 'p')).notes).toContain(NOTE);
-    // Sections reçues sans `budgetChart` (lecture refusée) : pas de note, quel que soit l'encart affiché.
+    expect(dashboardExportText(plan, dashboardExportSections(plan)).notes).toContain(NOTE);
     expect(dashboardExportText(plan, ['budget']).notes).not.toContain(NOTE);
   });
 
-  // Relance 4 (m6) : les sections sont relues au clic ; la boîte suit les sections réellement envoyées.
-  it('m6 — droit du budget perdu après l’affichage : au clic, ni `budgetChart`, ni appel refusé, ni note du graphique', async () => {
+  // Relance 4 (m6) : les sections sont recalculées au clic ; la boîte suit les sections réellement envoyées.
+  it('m6 — au clic : sections des encarts affichés envoyées, et rendues à la boîte', async () => {
     const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
-    state.allowed = new Set(['finance.budget', 'phases.overview', 'risks.register']);
-    const shownBefore = await dashboardExportSections(plan, 'p');
-    expect(shownBefore).toContain('budgetChart');
-    state.allowed = new Set(['phases.overview', 'risks.register']); // rôle retiré pendant que l'écran est ouvert
     const seen: (readonly DashboardExportSection[])[] = [];
     await sendDashboardExport(plan, { id: 'p' }, { format: 'pdf', targetPath: '/x.pdf', overwrite: false }, (s) => seen.push(s));
-    const sent = calls.find((c) => c.method === 'documents.exportDashboard')!.params as { sections: string[] };
-    expect(sent.sections).not.toContain('budgetChart');
-    expect(sent.sections).not.toContain('budget');
-    expect(calls.filter((c) => c.method === 'documents.exportDashboard')).toHaveLength(1);
-    expect(dashboardExportText(plan, seen[0]!).notes.join(' ')).not.toMatch(/graphique/i);
-  });
-
-  it('m6 — second clic après une perte de droit : relecture à chaque clic, sans cache entre deux clics', async () => {
-    const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
-    const args = { format: 'pdf', targetPath: '/x.pdf', overwrite: false } as const;
-    const sentSections = () => calls.filter((c) => c.method === 'documents.exportDashboard').map((c) => (c.params as { sections: string[] }).sections);
-    state.allowed = new Set(['finance.budget', 'phases.overview', 'risks.register']);
-    await sendDashboardExport(plan, { id: 'p' }, args);
-    state.allowed = new Set(['phases.overview', 'risks.register']); // droit perdu entre deux clics
-    const seen: (readonly DashboardExportSection[])[] = [];
-    await sendDashboardExport(plan, { id: 'p' }, args, (s) => seen.push(s));
-    const [first, second] = sentSections();
-    expect(first).toContain('budgetChart');
-    expect(second).not.toContain('budgetChart');
-    expect(second).not.toContain('budget');
-    expect(seen[0]).toEqual(second);
+    const sent = calls.filter((c) => c.method === 'documents.exportDashboard').map((c) => (c.params as { sections: string[] }).sections);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain('budgetChart');
+    expect(seen[0]).toEqual(sent[0]);
   });
 
   it('la note affichée après l’envoi suit les sections envoyées (`sent`), pas la lecture anticipée', () => {
@@ -187,11 +151,11 @@ describe('E5 — boîte « Exporter… » du tableau de bord', () => {
     expect(notes(null, ['budgetChart'])).toContain(NOTE);
   });
 
-  it('m6 — le bouton ne garde plus de mémo des droits : relecture au clic (`sendDashboardExport`)', () => {
+  it('m6 — le bouton ne garde aucun mémo : sections recalculées au clic (`sendDashboardExport`)', () => {
     const src = fs.readFileSync('src/renderer/components/print/DashboardExportButton.tsx', 'utf8');
     expect(src).not.toMatch(/useMemo/);
     expect(src).not.toMatch(/sections: await pending/);
     expect(src).toContain('sendDashboardExport(plan, project');
-    expect(src).toContain('shownSections(sent, ahead.data)');
+    expect(src).toContain('shownSections(sent, ahead)');
   });
 });

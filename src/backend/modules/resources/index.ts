@@ -45,7 +45,6 @@ export const resourcesModule: BackendModule = {
   onSessionOpen(session) {
     session.service<ResourceAssignmentsSource>(RESOURCE_ASSIGNMENTS_SERVICE, (s) => ({
       forProject: (projectId) => service(s).workloadAssignments(projectId),
-      forProjectIfReadable: (projectId) => service(s).readableWorkloadAssignments(projectId),
     }));
     session.service<ResourceRatesSource>(RESOURCE_RATES_SERVICE, (s) => ({ stored: () => service(s).storedRates() }));
     // D-328 : la capacité unique de chaque personne, lue par la charge des projets et du portefeuille.

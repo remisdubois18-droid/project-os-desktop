@@ -115,15 +115,14 @@ export const tooManyConditionsMessage = (): string => `Une règle pose ${RULE_CO
  * Nom d'une règle (facultatif) : blancs réduits, **coupé** à 60 signes par la seule coupe du noyau (`cutColumnName`, idempotente, jamais au
  * milieu d'une paire de substitution ni d'un accent décomposé). Un nom saisi qui porte un caractère invisible ou trompeur est **refusé**
  * (`rejectsText`, composition unique de `text.ts`, CH-12 ; emoji composés admis, D-267, réponse 1), sauf s'il est, après `trim()`, le nom
- * déjà gardé (`kept` : l'éditeur le renvoie avec la règle) ; au rejeu (`replayed`), seuls contrôles et marques de direction sont refusés
- * (B2, B3 de D-274). Après la coupe,
+ * déjà gardé (`kept` : l'éditeur le renvoie avec la règle). Après la coupe,
  * un nom sans invisible est nettoyé encore (B5 : un ZWJ final ou un sélecteur orphelin laissé par la coupe) ; un nom gardé ou reçu qui en
  * porte reste tel quel. Rend `''` pour « sans nom ».
  */
-export function cleanRuleName(raw: unknown, { replayed = false, kept = null }: { replayed?: boolean; kept?: string | null } = {}): Check<string> {
+export function cleanRuleName(raw: unknown, { kept = null }: { kept?: string | null } = {}): Check<string> {
   if (raw === undefined || raw === null) return { ok: true, value: '' };
   if (typeof raw !== 'string') return bad('Le nom d’une règle est un texte.');
-  const refused = rejectsText(raw, { replayed, kept });
+  const refused = rejectsText(raw, { kept });
   if (refused) return bad('Le nom d’une règle ne peut pas contenir de caractère de commande, de marque de direction ou de signe invisible.');
   const text = raw.replace(/\s+/g, ' ').trim();
   const cut = cutColumnName(text);

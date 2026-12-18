@@ -1,8 +1,8 @@
 /**
  * Service de la recherche globale (T10) : **lecture seule, par projet et par pages**, restreinte aux candidats de l'index plein
  * texte en mémoire quand il sert (`text-index.ts`, audit FUN-09 ; sinon lecture directe de tout). Aucune écriture dans l'espace,
- * aucun résultat gardé entre deux appels, aucune trace de la requête. Rend un résultat **brut non coupé** que le filtre de droits (module
- * `access`) réduit avant toute sortie (`contracts/api/search.ts`, `sources.ts`).
+ * aucun résultat gardé entre deux appels, aucune trace de la requête. Rend un résultat **brut non coupé** que le gestionnaire met en forme
+ * et coupe avant toute sortie (`shapeSearch`, `rank.ts`).
  *
  * Ce que l'on cherche : projet (nom, code, description) ; carte (titre, référence, description et responsable, **par les rôles
  * de la méthode** — jamais en parcourant toutes les valeurs) ; réunion (titre, référence, type, notes générales et points de
@@ -200,9 +200,8 @@ export class SearchService {
       return true;
     };
 
-    // Versions des documents (X-S) : jamais dans un espace d'équipe (choix de la session, à confirmer, Q4 / D-289) ; aucune ligne,
-    // donc rien à filtrer ni à deviner, pour aucun compte.
-    const documents = wants('document') && !this.teamSpace();
+    // Versions des documents (X-S).
+    const documents = wants('document');
     const candidates = await this.candidates(words, p.projectId);
     const ids = (projectId: string, kind: IndexKind): Ids => (candidates === null ? null : (candidates.get(projectId)?.get(kind) ?? []));
     const projects = p.projectId === undefined ? this.s.db.all<ProjectRow>(SQL.projects) : this.s.db.all<ProjectRow>(SQL.project, p.projectId);
@@ -621,11 +620,6 @@ export class SearchService {
       out.set(c.version_id, { documentId: c.document_id, state: c.state, verdicts: byCircuit.get(c.id) ?? [] });
     }
     return out;
-  }
-
-  /** Espace d'équipe : jamais en V1 individuelle (D-313). */
-  private teamSpace(): boolean {
-    return false;
   }
 
   /**

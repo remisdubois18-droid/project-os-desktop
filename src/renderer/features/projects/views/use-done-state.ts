@@ -1,8 +1,6 @@
 /**
  * État de la case « Terminé » du tableau et de la fiche (D3, UC-16, UC-37) : lecture des marques du projet (`board.getDone`) et
- * des droits, écriture sérialisée. Même repli que les étiquettes (D2a) : `board.getDone` vise le projet entier, donc un compte à
- * lecture limitée y est refusé (voulu) ; l'écran n'appelle pas pour voir (`permissionFor` ne laisse aucun refus inscrit), ne montre
- * ni case, ni état, ni compteur, ni critère, et ne dit rien. Copie partielle : aucun appel. La marque est un repère du tableau
+ * écriture sérialisée (droits tous accordés en V1, D-428). Copie partielle : aucun appel. La marque est un repère du tableau
  * (D-66) : rien d'ici n'est lu par un calcul du projet.
  *
  * Écriture : valeur absolue. Pas de `disabled` sur l'élément qui a le focus : les envois d'une même carte sont sérialisés et un
@@ -12,9 +10,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { BoardDoneState } from '../../../../core/contracts/api/boards';
 import type { BoardDoneRecord } from '../../../../core/domain/board-done';
-import { call, callFor, toApiError } from '../../../api/client';
+import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { decisionFor, permissionFor, type Permission } from '../../../components/permissions';
+import type { Permission } from '../../../components/permissions';
 import { doneFailed } from './kanban-done-messages';
 import { publishCardEvent } from './automation-events';
 
@@ -57,11 +55,8 @@ export function useDoneState(a: { projectId: string; readOnly: boolean; copy: bo
   const q = useQuery(
     async () => {
       if (copy) return { read: 'yes' as Permission, write: 'no' as Permission, state: null as BoardDoneState | null };
-      const decided = await decisionFor('board.getDone', projectId);
-      const read = decided.permission;
-      if (read !== 'yes') return { read, write: 'no' as Permission, state: null as BoardDoneState | null };
-      const write = await permissionFor('board.setDone', projectId);
-      return { read, write, state: await callFor(decided.account, 'board.getDone', { projectId }) };
+      // V1 sans comptes ni droits (D-428) : lecture et écriture permises ; la lecture seule reste décidée par `doneAccess`.
+      return { read: 'yes' as Permission, write: 'yes' as Permission, state: (await call('board.getDone', { projectId })) as BoardDoneState | null };
     },
     [projectId, copy],
     (notices) => notices.some((n) => (n.entityKind === 'board' && n.projectId === projectId) || n.entityKind.startsWith('access') || (n.entityKind === 'project' && n.entityId === projectId)),

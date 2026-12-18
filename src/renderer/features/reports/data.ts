@@ -1,12 +1,12 @@
 /**
- * Lectures des écrans des points d'avancement (BAO-7). Toute lecture facultative passe par `callIfAllowed` ou les droits lus
- * sans trace (`readProjectRights`) : jamais un appel « pour voir », qui inscrirait un refus au Journal en équipe.
+ * Lectures des écrans des points d'avancement (BAO-7). V1 sans comptes ni droits (D-428) : appels directs, `readProjectRights`
+ * ne garde que la garde « chargement dépassé ».
  */
 import type { ReportSection } from '../../../core/contracts/api/reports';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { useQuery } from '../../api/hooks';
-import { permissionFor, readProjectRights } from '../../components/permissions';
+import { readProjectRights } from '../../components/permissions';
 
 export const concernsReports = (projectId: string) => (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId && (x.entityKind === 'report' || x.entityKind === 'project'));
 
@@ -57,11 +57,7 @@ export function useReportRights(project: { id: string; copy?: true; status: 'act
   return q.data ?? null;
 }
 
-/** Sections facultatives que le compte lit (droits lus sans trace) : le serveur ne lit que celles-là (un seul chemin, export et diffusion). */
-export async function permittedSections(projectId: string): Promise<ReportSection[]> {
-  const out: ReportSection[] = [];
-  if ((await permissionFor('risks.register', projectId)) === 'yes') out.push('risks');
-  if ((await permissionFor('finance.budget', projectId)) === 'yes') out.push('budget');
-  if ((await permissionFor('baselines.compare', projectId)) === 'yes') out.push('baseline');
-  return out;
+/** Sections facultatives lues (toutes en V1, sans comptes ni droits, D-428) : un seul chemin, export et diffusion. */
+export async function permittedSections(_projectId: string): Promise<ReportSection[]> {
+  return ['risks', 'budget', 'baseline'];
 }

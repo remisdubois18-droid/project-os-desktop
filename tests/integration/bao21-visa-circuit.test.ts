@@ -50,7 +50,7 @@ describe('aucune validation à la place d’une personne', () => {
   it('balayage du module : aucun appel d’écriture d’élément, de transition ni d’un autre service ; un seul point écrit un visa', () => {
     const dir = join(__dirname, '../../src/backend/modules/docreviews');
     const files = readdirSync(dir).filter((f) => f.endsWith('.ts'));
-    expect(files.sort()).toEqual(['access.ts', 'index.ts', 'migrations.ts', 'service.ts']);
+    expect(files.sort()).toEqual(['index.ts', 'migrations.ts', 'service.ts']);
     const code = files.map((f) => readFileSync(join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')).join('\n');
     // Aucune transition, aucune écriture d'élément, aucun appel d'API d'écriture d'un autre module.
     for (const forbidden of ['transition', 'items.update', 'items.create', '.items.update', 'setState', 'UPDATE items', 'INSERT INTO items', 'document_details', 'document_versions']) expect(code).not.toContain(forbidden);
@@ -75,7 +75,6 @@ describe('poste seul (R2-4)', () => {
     // Un relecteur « avec compte » n'existe pas hors équipe.
     expect(await failure(w.app.call('docReview.open', { documentId: w.doc.item.id, versionId: w.v1.id, version: 1, reviewers: [{ accountId: profile.id, name: profile.name }] }))).toMatchObject({ code: 'VALIDATION' });
     const list = await w.app.call('docReview.open', { documentId: w.doc.item.id, versionId: w.v1.id, version: 1, reviewers });
-    expect(list.team).toBe(false);
     const circuit = list.circuits[0]!;
     expect(circuit.openedByName).toBe(profile.name);
     expect(circuit.reviewers.map((r) => [r.name, r.accountId, r.canGive, r.canInscribe])).toEqual([['Lucie', null, false, true], [profile.name, null, false, true]]);

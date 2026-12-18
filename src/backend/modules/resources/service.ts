@@ -1,11 +1,8 @@
 /**
  * Service des ressources (BAO-5 ; UC-18) : taux des personnes, affectations des éléments à plusieurs personnes, coût prévu.
  *
- * **Droits** (données personnelles) : le taux d'une personne et tout coût (par personne, par élément, total d'un projet — un coût
- * divisé par une charge donne un taux) ne sont rendus qu'à un compte qui a le droit d'écrire les taux **sur l'espace**
- * (`resources.setRate`), jugé par une décision à blanc, sans trace (`rateAccess`, comme `workcal/service.ts`). Tout autre compte
- * reçoit `rateAccess: false`, `rates: null`, `cost: null` : jamais un refus, donc rien au Journal. Les éléments et les
- * affectations rendus sont les seuls que le compte lit (décision à blanc `projects.get` puis `items.get`, élément par élément).
+ * **Lecture** : poste seul (D-313), la personne du poste lit les taux, les coûts, les éléments et les affectations
+ * (champ `rateAccess` retiré du contrat, D-428).
  *
  * **Écritures** : une transaction ; un événement **propre au poste** (genres `resource_rate` et `resource_assignment`, déclarés
  * `stationEventKinds`) — celui d'un taux dit qui l'a changé et pour qui, **jamais le montant** ; celui d'une affectation dit les
@@ -27,7 +24,6 @@ import type { Item, Project } from '../../../core/contracts/entities';
 import type { FinanceConfigState, WorkloadPeriodKind } from '../../../core/contracts/api/finance';
 import type { AssignmentPart, PersonAssignment, PersonCapacity, PersonLoad, PersonProject, PersonRate, ProjectResources, ResourceCard, ResourceItem } from '../../../core/contracts/api/resources';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { newId } from '../../../core/domain/ids';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { normalizeName } from '../../../core/domain/workcal-resolve';
@@ -35,9 +31,7 @@ import { formatAmount, resolveFinanceConfig, roundAmount } from '../../../core/f
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectory, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS, personIdResolver, type StoredPersonCapacity, REMOVED_PERSON_LABEL, resolveParts, restOf, validateParts, type KnownPerson, type StoredPart, type StoredRate, type StoredRatesView, type WorkloadAssignments, type WorkloadPart } from '../../../core/resources';
 import { budgetCurrencyOf, computeResourceCost, rateContextOf, type CostParts } from '../../../core/resources/cost';
-import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { ServiceWriteTarget } from '../types';
 
 interface RateRow {
   person_id: string;
@@ -62,8 +56,6 @@ interface AssignmentRow {
   percent: number;
 }
 
-/** Nature de l'opération déclarée à la décision d'accès (décision à blanc, sans trace). */
-const RESOURCES_DECISION = 'resources' as string as ServiceOperationKind;
 const UNKNOWN_PERSON = 'Cette personne n’est plus dans la liste des personnes : rouvrez l’onglet et recommencez.';
 const UNKNOWN_ITEM = 'Élément introuvable dans ce projet.';
 
@@ -76,31 +68,11 @@ const percentText = (p: { name: string | null; percent: number }): string => `${
 export class ResourcesService {
   constructor(private readonly s: WorkspaceSession) {}
 
-  /* ------------------------------------------------------------------------------------------ Droits (décisions à blanc) */
-
-  /** Ce que la décision d'accès répondrait à ce compte, **sans trace** ; une décision qui échoue vaut un refus. Espace individuel : oui. */
-  private may(method: string, target: ServiceWriteTarget): boolean {
-    try {
-      const actor = this.s.actor;
-      const operation = { kind: RESOURCES_DECISION, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
-      return this.s.checkServiceWrite({ operation, action: 'update', method, target }).allowed;
-    } catch {
-      return false;
-    }
-  }
-
-  /** Ce compte lit-il les taux et les coûts ? Le droit d'écrire les taux **sur l'espace** : un responsable limité à un projet ne l'a pas. */
-  rateAccess(): boolean {
-    return this.may('resources.setRate', { projectId: null });
-  }
-
-  /** Éléments des types qui portent une charge (non supprimés), que le compte lit : tous s'il lit tout le projet, sinon un par un. */
+  /** Éléments des types qui portent une charge (non supprimés). */
   private readItems(project: Project, state: FinanceConfigState): Item[] {
     const typeKeys = (state.config?.workload?.types ?? []).map((t) => t.typeKey);
     if (typeKeys.length === 0) return [];
-    const items = this.s.items.list({ projectId: project.id, typeKeys });
-    if (this.may('items.get', { projectId: project.id })) return items;
-    return items.filter((i) => this.may('items.get', { projectId: project.id, typeKey: i.typeKey, objectId: i.id, subject: { title: i.title, state: i.state, fields: i.fields } }));
+    return this.s.items.list({ projectId: project.id, typeKeys });
   }
 
   /* ------------------------------------------------------------------------------------------ Lectures des tables */
@@ -181,14 +153,6 @@ export class ResourcesService {
     } catch {
       return NO_ASSIGNMENTS;
     }
-  }
-
-  /**
-   * Les mêmes affectations, rendues seulement au compte qui lit « Budget et charge » du projet (`resources.project` : la décision d'un
-   * appel direct, à blanc, sans trace) ; sinon aucune (D-267, question 6 : charge partagée du portefeuille).
-   */
-  readableWorkloadAssignments(projectId: string): WorkloadAssignments {
-    return this.may('resources.project', { projectId }) ? this.workloadAssignments(projectId) : NO_ASSIGNMENTS;
   }
 
   /**
@@ -278,18 +242,15 @@ export class ResourcesService {
     const dir = this.directory();
     const resolve = this.resolver(dir);
     const names = new Map(dir.people.map((p) => [p.id, normalizeName(p.name)]));
-    // La liste des personnes à affecter n'est rendue qu'à qui lit la liste (`people.list`) ; les parts déjà posées gardent leur nom.
-    const people = this.may('people.list', { projectId: null }) ? dir.people.map((p) => ({ personId: p.id, name: normalizeName(p.name) })).sort(byFrenchName) : [];
-    const rateAccess = this.rateAccess();
-    const byPerson = rateAccess ? this.ratesByPerson(resolve) : null;
-    const rates = byPerson ? [...byPerson].map(([id, rows]) => ResourcesService.toPersonRate(id, rows)).sort((a, b) => (names.get(a.personId) ?? '').localeCompare(names.get(b.personId) ?? '', 'fr')) : null;
-    if (!ctx) return { configured: false, unit: '', currency: budgetCurrencyOf(state), items: [], people, loads: [], rateAccess, rates, cost: null };
+    const people = dir.people.map((p) => ({ personId: p.id, name: normalizeName(p.name) })).sort(byFrenchName);
+    const byPerson = this.ratesByPerson(resolve);
+    const rates = [...byPerson].map(([id, rows]) => ResourcesService.toPersonRate(id, rows)).sort((a, b) => (names.get(a.personId) ?? '').localeCompare(names.get(b.personId) ?? '', 'fr'));
+    if (!ctx) return { configured: false, unit: '', currency: budgetCurrencyOf(state), items: [], people, loads: [], rates, cost: null };
     const read = this.readItems(project, state);
     const parts = this.partsOf(projectId, resolve);
     const items = read.filter((i) => stateCategory(def, i.typeKey, i.state) !== 'cancelled').map((i) => ResourcesService.resourceItem(def, state, i, parts.get(i.id) ?? [], names));
-    // Un seul calcul de la charge, celui du coût (`computeResourceCost`). Sans le droit du taux, il est fait **sans aucun taux** et
-    // seule la charge par personne en est gardée : trois champs recopiés un par un, jamais un coût ni une « charge sans taux ».
-    const computed = this.costOf(def, state, read, dir, parts, byPerson ?? new Map());
+    // Un seul calcul de la charge, celui du coût (`computeResourceCost`).
+    const computed = this.costOf(def, state, read, dir, parts, byPerson);
     const loads = computed.people.map((p): PersonLoad => ({ personId: p.personId, name: p.name, load: p.load }));
     return {
       configured: true,
@@ -298,10 +259,8 @@ export class ResourcesService {
       items,
       people,
       loads,
-      rateAccess,
       rates,
-      // Tout coût suit le droit du taux : par personne, par élément (terminés compris) et total du projet.
-      cost: byPerson ? computed : null,
+      cost: computed,
     };
   }
 
@@ -311,15 +270,11 @@ export class ResourcesService {
     if (!entry) throw new PosError('NOT_FOUND', UNKNOWN_PERSON, { id: personId });
     const name = normalizeName(entry.name);
     const resolve = this.resolver(dir);
-    const rateAccess = this.rateAccess();
     const byPerson = this.ratesByPerson(resolve);
-    // Autres écritures et compte lié : seulement pour qui lit la liste des personnes.
-    const listed = this.may('people.list', { projectId: null });
     const projects: PersonProject[] = [];
     // Projets en cours ou clos seulement : ni la corbeille (écartée par `list`), ni les archives.
     for (const summary of this.s.projects.list()) {
       if (summary.deletedAt || summary.status === 'archived') continue;
-      if (!this.may('projects.get', { projectId: summary.id })) continue;
       const project = this.s.projects.get(summary.id);
       const def = this.s.projects.methodOf(project);
       const state = resolveFinanceConfig(def);
@@ -343,13 +298,12 @@ export class ResourcesService {
         currency: ctx.currency,
         assignments,
         load: line?.load ?? 0,
-        cost: rateAccess ? { cost: line?.cost ?? 0, unratedLoad: line?.unratedLoad ?? 0, rateNote: line?.notApplied?.text ?? null } : null,
+        cost: { cost: line?.cost ?? 0, unratedLoad: line?.unratedLoad ?? 0, rateNote: line?.notApplied?.text ?? null },
       });
     }
     return {
-      person: { id: entry.id, name, aliases: listed ? entry.aliases.map(normalizeName) : [], accountId: listed ? entry.accountId : null },
-      rateAccess,
-      rate: rateAccess ? ResourcesService.toPersonRate(personId, byPerson.get(personId) ?? []) : null,
+      person: { id: entry.id, name, aliases: entry.aliases.map(normalizeName), accountId: entry.accountId },
+      rate: ResourcesService.toPersonRate(personId, byPerson.get(personId) ?? []),
       capacities: this.capacities().filter((c) => c.personId === personId),
       projects: projects.sort(byFrenchName),
     };
@@ -515,7 +469,7 @@ export class ResourcesService {
       const types = (state.config?.workload?.types ?? []).map((t) => t.typeKey);
       if (types.length === 0) throw new PosError('VALIDATION', 'La méthode de ce projet ne configure pas la charge : il n’y a rien à affecter.');
       const item = this.s.items.list({ projectId, ids: [itemId] }).find((i) => i.id === itemId);
-      if (!item || !this.may('items.get', { projectId, typeKey: item.typeKey, objectId: item.id, subject: { title: item.title, state: item.state, fields: item.fields } })) {
+      if (!item) {
         throw new PosError('NOT_FOUND', UNKNOWN_ITEM);
       }
       if (!types.includes(item.typeKey)) throw new PosError('VALIDATION', 'Cet élément n’est pas d’un type qui porte une charge : on ne lui affecte personne.');

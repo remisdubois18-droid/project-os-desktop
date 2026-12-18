@@ -2,15 +2,14 @@
  * Encart « Météo du projet » du tableau de bord (BAO-7, UC-15) : météo du dernier point d'avancement (posée par une personne,
  * jamais calculée), date du point, commentaire, lien vers les points. Le texte vient de la règle du noyau `weatherCardText`
  * (Demande BAO-16-R2), que l'export du tableau de bord lit aussi.
- * Relance D-267, constat n1 : `report.latest` rend lui-même `null` quand le projet n'a aucun point ; le cas « non lu » se
- * décide donc **avant** l'appel, d'après le droit (`permissionFor`), jamais d'après la valeur rendue. Sans droit, rien n'est
- * appelé (aucun refus inscrit), l'encart dit « non lu » et le lien vers les points n'est pas montré.
+ * Relance D-267, constat n1 : `report.latest` rend lui-même `null` quand le projet n'a aucun point. V1 sans comptes ni droits
+ * (D-428) : la météo se lit toujours.
  */
 import type { ApiResult } from '../../../core/contracts/api';
 import { weatherCardText } from '../../../core/reports';
 import { useQuery } from '../../api/hooks';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { call } from '../../api/client';
 import type { ProjectContext } from '../types';
 import { concernsReports } from './data';
 import { WeatherTag } from './Weather';
@@ -19,8 +18,7 @@ import { WeatherTag } from './Weather';
 export type WeatherCardLoad = { read: false } | { read: true; latest: ApiResult<'report.latest'> };
 
 export async function loadWeatherCard(projectId: string): Promise<WeatherCardLoad> {
-  if ((await permissionFor('report.latest', projectId)) !== 'yes') return { read: false };
-  return { read: true, latest: await callIfAllowed('report.latest', { projectId }, projectId) };
+  return { read: true, latest: await call('report.latest', { projectId }) };
 }
 
 export function ReportsCockpitCard({ ctx }: { ctx: ProjectContext }) {

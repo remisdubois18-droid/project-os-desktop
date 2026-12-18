@@ -28,7 +28,6 @@ export const BOARD_COPY_PROMISES: readonly string[] = [
   'Aucun droit n’est copié : ce tableau sera à vous seul.',
   'Le tableau d’origine n’est pas modifié.',
 ];
-export const BOARD_COPY_NO_CREATE = 'Vous ne pouvez pas créer de tableau.';
 export const boardCopyWhyNoCards = (n: number): string => `Ce tableau compte ${n} cartes : on en copie ${BOARD_COPY_CARDS_MAX} au plus. Copiez seulement la structure.`;
 export const BOARD_COPY_NAME_REQUIRED = 'Donnez un nom au nouveau tableau.';
 export const BOARD_COPY_NAME_TOO_LONG = 'Ce nom est trop long : 200 signes au plus.';

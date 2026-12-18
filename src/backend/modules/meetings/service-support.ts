@@ -293,19 +293,17 @@ export function parsePresentedEvent(data: string | null): { proposalId: string; 
 }
 
 /** Notes privées en espace d'équipe (hors V1, D-289 Q4). */
-export const PRIVATE_NOTES_TEAM = 'Les notes privées ne sont disponibles que dans un espace individuel : en espace d’équipe, d’autres comptes pourraient les lire sur ce poste.';
 
 /**
  * Heures demandées → heures gardées (mandat D-288, heures) : fin après le début (le contrat la refuse déjà : seconde garde) ; fuseau
- * envoyé par l'écran du poste d'origine, jugé connu de ce poste à l'origine seulement. Au rejeu (opération reçue d'un autre poste), le
- * fuseau est repris tel quel : jamais remplacé par celui du poste qui rejoue, jamais refusé parce qu'il ne le connaîtrait pas.
+ * envoyé par l'écran, refusé s'il est inconnu de ce poste.
  */
-export function judgedHours(h: MeetingHours | null, replayed: boolean): MeetingHours | null {
+export function judgedHours(h: MeetingHours | null): MeetingHours | null {
   if (!h) return null;
   if (!MEETING_TIME_PATTERN.test(h.start) || !MEETING_TIME_PATTERN.test(h.end)) throw new PosError('VALIDATION', 'Heure attendue au format HH:MM.', { field: 'hours' });
   if (h.end <= h.start) throw new PosError('VALIDATION', MEETING_HOURS_ORDER_REFUSAL, { field: 'hours' });
   const timeZone = h.timeZone.trim();
-  if (!replayed && !isKnownTimeZone(timeZone)) throw new PosError('VALIDATION', `Fuseau horaire inconnu de ce poste (« ${timeZone} ») : les heures de la réunion ne peuvent pas être enregistrées.`, { field: 'hours' });
+  if (!isKnownTimeZone(timeZone)) throw new PosError('VALIDATION', `Fuseau horaire inconnu de ce poste (« ${timeZone} ») : les heures de la réunion ne peuvent pas être enregistrées.`, { field: 'hours' });
   return { start: h.start, end: h.end, timeZone };
 }
 

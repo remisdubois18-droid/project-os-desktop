@@ -93,21 +93,17 @@ describe('écriture du brouillon (D-121)', () => {
     vi.doMock('../../src/renderer/api/client', () => ({
       call: vi.fn(async (m: string) => {
         calls.push(`call:${m}`);
-        return null;
-      }),
-      callFor: vi.fn(async (account: unknown, m: string) => {
-        calls.push(`callFor:${String(account)}:${m}`);
         return { definition: {}, checksum: 'c' };
       }),
       onAppEvent: () => () => undefined,
       toApiError: (e: unknown) => e,
     }));
   };
-  it('mode individuel : aucune lecture des droits, appel par callFor sans compte, brouillon rendu', async () => {
+  it('V1 locale (D-428) : aucune lecture des droits, appel direct, brouillon rendu', async () => {
     const calls: string[] = [];
     mockClient(calls);
     const { writeDraft } = await import('../../src/renderer/features/studio/DraftEditor');
     expect(await writeDraft({ key: 'user.m', version: '1.0.0', definition: def() })).not.toBeNull();
-    expect(calls).toEqual(['callFor:undefined:methods.updateDraft']);
+    expect(calls).toEqual(['call:methods.updateDraft']);
   });
 });

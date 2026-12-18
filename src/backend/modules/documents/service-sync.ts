@@ -112,7 +112,6 @@ export abstract class DocumentSync extends DocumentVersions {
         // Un document archivé, supprimé ou d'un projet clôturé n'accepte pas de nouvelle version : signalé tel quel.
         if (c.item.deletedAt || !c.details || c.details.archived_at || projectWriteRefusal(c.project) !== null || this.s.handedBack(c.project.id)) return null; // F3D : une copie rendue se traite comme un projet clos
         const plan = this.planFileVersion(c.item, c.details, prep.staged, 'external', prep.text, prep.note, this.nextVersion(documentId));
-        this.declareVersions(c.project.id, c.item.id, [plan]);
         this.writeVersion(plan, c.details, written);
         this.digests.delete(this.abs(c.details.working_path));
         this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plan.number}`, { ref: c.item.ref, version: plan.number });
@@ -280,7 +279,6 @@ export abstract class DocumentSync extends DocumentVersions {
         if (sha256(current) !== snapshot.source.sha256 || read.sha256 !== snapshot.source.sha256) throw new PosError('CONFLICT', 'La copie OneNote a changé pendant sa lecture. Aucune version n’a été créée ; actualisez les documents.');
         const { content, text } = this.importedContent(path, read);
         const plan = this.planFileVersion(c.item, c.details, content, 'external', text, read.note, this.nextVersion(c.item.id));
-        this.declareVersions(c.project.id, c.item.id, [plan]);
         this.writeVersion(plan, c.details, written);
         this.digests.delete(path);
         this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plan.number}`, { ref: c.item.ref, version: plan.number });

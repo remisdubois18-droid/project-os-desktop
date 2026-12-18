@@ -38,7 +38,7 @@ describe('CAL-c : mode individuel (la seule personne écrit tout)', () => {
   it('écrit les jours d’un nom ; trimé ; lu par `workcal.get` ; un compte est refusé (pas de comptes)', async () => {
     const a = await individual();
     const state = await a.call('workcal.setPerson', { account: null, name: '  Claire ', rhythms: [], off: [span('2031-03-10', '2031-03-14')], worked: [day('2031-03-15', 'am')] });
-    expect(state.self).toMatchObject({ team: false, accountId: null });
+    expect(state.self).toEqual({ name: 'Testeur' });
     expect(state.people).toEqual([expect.objectContaining({ name: 'Claire', account: null, off: [span('2031-03-10', '2031-03-14')], worked: [day('2031-03-15', 'am')] })]);
     expect((await a.call('workcal.get')).people.map((p) => p.name)).toEqual(['Claire']);
     await expect(a.call('workcal.setPerson', { account: 'x', name: null, ...empty })).rejects.toMatchObject({ code: 'VALIDATION' });

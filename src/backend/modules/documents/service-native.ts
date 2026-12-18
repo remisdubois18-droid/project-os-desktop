@@ -238,7 +238,6 @@ export abstract class DocumentNative extends DocumentSync {
             ? 'Modifiée dans Project OS'
             : `Modifiée dans Project OS à partir de la version ${sourceNumber}`;
         const plans: VersionPlan[] = [this.planFileVersion(c.item, c.details, content, 'imported', text, [origin, p.note].filter(Boolean).join(' — '), next)];
-        this.declareVersions(c.project.id, c.item.id, plans);
         for (const plan of plans) this.writeVersion(plan, c.details, written);
         // Action d'historique existante (comme `saveDiagramVersion`) : connue du filtrage des lecteurs partiels (relecture R6).
         // doc-h2 : la provenance d'une fusion est portée par cet événement (ajout seul, aucune migration), relue par `mergeField`.

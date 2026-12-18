@@ -3,10 +3,8 @@
  * construction de la liste (pure). Les propositions sont **calculées par le produit, sans IA** (`core/timesheets/replan.ts`) ; une
  * personne les valide ou non.
  *
- * Droits (fiche BAO-4, R-d) : les éléments ne sont lus que par `callIfAllowed('items.list', …)` et la capacité par
- * `callIfAllowed('finance.workload', …)` — jamais un appel « pour voir » qui inscrirait un refus au Journal en équipe ; « Appliquer cette
- * date » n'est offert que si l'aperçu des droits rend `'yes'` pour `items.update` (`'partial'` : pas de bouton, prudent). L'écriture est la
- * modification ordinaire de l'élément (`items.update` : droits du compte, Journal et réplication d'un élément) ; un refus du service est
+ * Droits : tous accordés (V1 sans comptes ni droits, D-428). L'écriture est la modification ordinaire de l'élément (`items.update` :
+ * Journal et réplication d'un élément) ; un refus du service est
  * rendu tel quel et **rien n'est gardé**. Le jour de référence est celui du serveur (`summary.asOf`), jamais l'horloge de l'écran.
  *
  * Relecture m4/m5 : seuls les éléments candidats (ouverts, reste positif) sont lus (`items.list` avec `ids`), et rien n'est lu sans
@@ -30,7 +28,6 @@ import { directoryOf, personResolver, type PeopleDirectory } from '../../../core
 import { restOf } from '../../../core/resources';
 import { itemDates, lateItems, lateItemsText, proposeEnd, type DateProposal } from '../../../core/timesheets';
 import { call, toApiError, type ApiError } from '../../api/client';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
 
 export interface ReplanData {
   /** Éléments candidats lus ; `null` : lecture non permise sans condition (aucun appel fait). */
@@ -61,14 +58,14 @@ export async function loadReplan(projectId: string, ids: readonly string[]): Pro
   if (ids.length === 0) return none;
   const items: Item[] = [];
   for (let i = 0; i < ids.length; i += IDS_MAX) {
-    const part = await callIfAllowed('items.list', { projectId, ids: ids.slice(i, i + IDS_MAX) }, projectId);
+    const part = await call('items.list', { projectId, ids: ids.slice(i, i + IDS_MAX) });
     if (part === null) return { ...none, items: null };
     items.push(...part);
   }
   if (items.length === 0) return none;
-  const workload = await callIfAllowed('finance.workload', { projectId }, projectId).catch(() => null);
-  const list = await callIfAllowed('people.list', undefined).catch(() => null);
-  const canApply = (await permissionFor('items.update', projectId)) === 'yes';
+  const workload = await call('finance.workload', { projectId }).catch(() => null);
+  const list = await call('people.list', undefined).catch(() => null);
+  const canApply = true;
   return {
     items,
     workload,
@@ -85,7 +82,7 @@ export type ReplanShares = ReadonlyMap<string, readonly { name: string | null; p
  * les parts sont gardées (ni charge, ni coût, ni taux, ni titre). `null` : non lues. Appelée une fois par ouverture de l'onglet.
  */
 export async function loadShares(projectId: string): Promise<ReplanShares | null> {
-  const r = await callIfAllowed('resources.project', { projectId }, projectId).catch(() => null);
+  const r = await call('resources.project', { projectId }).catch(() => null);
   if (!r) return null;
   return new Map(r.items.filter((x) => x.parts.length > 0).map((x) => [x.itemId, x.parts.map((p) => ({ name: p.name, percent: p.percent }))]));
 }

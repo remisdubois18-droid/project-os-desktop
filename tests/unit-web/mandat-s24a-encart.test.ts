@@ -11,24 +11,16 @@ import type { ProjectRoleView } from '../../src/core/contracts/entities';
 
 const mocks = vi.hoisted(() => ({ decisions: new Map<string, string>(), invoked: [] as string[], fail: false }));
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({
+// V1 locale sans droits (D-428) : la lecture des rôles est un simple appel.
+vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
-  callIfAllowed: async (method: string) => {
-    if ((mocks.decisions.get(method) ?? 'no') !== 'yes') return null;
+  call: async (method: string) => {
     mocks.invoked.push(method);
     if (mocks.fail) throw new Error('lecture impossible');
     return { roles: [ROLE('rssi', 'RSSI', 'Paul Durand')] };
   },
 }));
 
-// Un appel direct (sans l'aperçu des droits) serait vu ici : il ne doit jamais partir.
-vi.mock('../../src/renderer/api/client', async (orig) => ({
-  ...(await orig<object>()),
-  call: async (method: string) => {
-    mocks.invoked.push(`call:${method}`);
-    return { roles: [ROLE('rssi', 'RSSI', 'Paul Durand')] };
-  },
-}));
 
 const { VisaPanelView } = await import('../../src/renderer/features/docreviews/VisaPanelView');
 const { loadVisaRoles } = await import('../../src/renderer/features/docreviews/VisaPanel');
@@ -45,7 +37,6 @@ const circuit = (o: Partial<DocReviewCircuit>): DocReviewCircuit => ({
 });
 const list: DocReviewList = {
   documentId: 'd1',
-  team: false,
   circuits: [
     circuit({ id: 'c1', reviewers: [reviewer({ id: 'r-paul', verdict: 'favorable', inscribed: true, source: 'courriel du 12/12', givenByName: 'Claire', givenAt: '2026-12-12T09:30:00.000Z' })] }),
     circuit({ id: 'c2', state: 'open', endedAt: null, endedByName: null, rev: 1, reviewers: [reviewer({ id: 'r-sophie', name: 'Sophie Bernard', canInscribe: true }), reviewer({ id: 'r-claire', position: 1, name: 'Claire' })] }),
@@ -53,7 +44,7 @@ const list: DocReviewList = {
 };
 const ROLES = [ROLE('rssi', 'RSSI', 'Paul Durand'), ROLE('metier', 'Référent métier', 'Sophie Bernard')];
 const props = (o: Partial<Props> = {}): Props => ({
-  list, versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }], currentVersion: 2, canWrite: true, people: null, mode: { kind: 'idle' }, busy: false, error: null, fieldError: null, notice: null, onMode: () => undefined, onSubmit: () => undefined, ...o,
+  list, versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }], currentVersion: 2, canWrite: true, mode: { kind: 'idle' }, busy: false, error: null, fieldError: null, notice: null, onMode: () => undefined, onSubmit: () => undefined, ...o,
 });
 const html = (o: Partial<Props> = {}) => renderToStaticMarkup(createElement(VisaPanelView, props(o)));
 /** Contenu d'une ligne de relecteur (rendu statique). */
@@ -81,26 +72,19 @@ describe('encart « Visas » : le rôle du relecteur est dit sur sa ligne', () =
   });
 });
 
-describe('loadVisaRoles : lecture des rôles par l’aperçu des droits', () => {
+describe('loadVisaRoles : lecture des rôles', () => {
   beforeEach(() => {
     mocks.decisions = new Map();
     mocks.invoked = [];
     mocks.fail = false;
   });
 
-  it('sans droit sur phases.overview : aucun appel, rôles null', async () => {
-    expect(await loadVisaRoles('p1')).toBeNull();
-    expect(mocks.invoked).toEqual([]);
-  });
-
-  it('avec le droit : les rôles du projet', async () => {
-    mocks.decisions.set('phases.overview', 'yes');
+  it('les rôles du projet', async () => {
     expect(await loadVisaRoles('p1')).toEqual([ROLE('rssi', 'RSSI', 'Paul Durand')]);
     expect(mocks.invoked).toEqual(['phases.overview']);
   });
 
   it('panne de la lecture : rôles null, jamais d’erreur (les visas restent montrés)', async () => {
-    mocks.decisions.set('phases.overview', 'yes');
     mocks.fail = true;
     expect(await loadVisaRoles('p1')).toBeNull();
   });

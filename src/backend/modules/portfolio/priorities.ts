@@ -5,7 +5,7 @@
  * d'un élément) ; le score n'est jamais stocké, il est recalculé à la lecture par `core/domain/weighted-score.ts`.
  *
  * Lecture (`portfolio.priorities`) : projets vus par la règle de la synthèse (`PortfolioService.seenForPlanning`, aucun
- * refus inscrit) ; notes et score seulement pour un projet dont la fiche est lue (`card`), sinon « non lues ».
+ * refus inscrit) ; notes et score de chaque projet (marque `card` retirée, D-428 lot 3).
  * Écritures :
  * - `saveCriterion`, `archiveCriterion` : ressource de l'espace (comme les critères du portefeuille), tracées par
  *   `record({ projectId: null, … })` avec auteur, heure, avant et après ; un critère n'est jamais supprimé (« mis de
@@ -101,7 +101,7 @@ export function portfolioPriorities(s: WorkspaceSession, svc: PortfolioService, 
   // Projets vus (règle de la synthèse) ; les clôturés et archivés sont comptés comme écartés tant que la case n'est pas cochée.
   const seenAll = svc.seenForPlanning(true);
   const seen = includeClosed ? seenAll : seenAll.filter((x) => x.project.status === 'active');
-  const readable = seen.filter((x) => x.card).map((x) => x.project.id);
+  const readable = seen.map((x) => x.project.id);
   const notes = new Map<string, Record<string, number>>();
   for (const id of readable) notes.set(id, {});
   if (readable.length > 0) {
@@ -123,9 +123,9 @@ export function portfolioPriorities(s: WorkspaceSession, svc: PortfolioService, 
     SCORE_OPTIONS,
   );
   const byProject = new Map(computed.rows.map((r) => [r.key, r]));
-  const rows: PortfolioPriorityRow[] = seen.map(({ project, card }) => {
-    const base = { projectId: project.id, code: card ? project.code : null, name: project.name, status: project.status };
-    const r = card ? byProject.get(project.id) : undefined;
+  const rows: PortfolioPriorityRow[] = seen.map(({ project }) => {
+    const base = { projectId: project.id, code: project.code, name: project.name, status: project.status };
+    const r = byProject.get(project.id);
     if (!r) return { ...base, state: 'not_read', scores: {}, score: null, rated: 0, total: active.length, rank: null, tied: false, detail: [] };
     return {
       ...base,
