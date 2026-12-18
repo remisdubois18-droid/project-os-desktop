@@ -11,9 +11,9 @@
  * joué jusqu'à l'écran, sans le journal du faux Office ni son nombre de pages. Sans Office, il ne peut pas l'être.
  */
 import { expect, test } from '@playwright/test';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { writeFakeOffice } from '../fixtures/formats/fake-office';
 import { writePptx } from '../fixtures/formats/pptx-builder';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
@@ -58,7 +58,12 @@ test('séance : .pptx joint rendu en diapositives par PowerPoint du poste, sans 
     await r1.getByLabel('Nouveau point').fill('Hébergement');
     await r1.getByRole('button', { name: 'Ajouter le point' }).click();
     await r1.getByRole('tab', { name: 'Tenue' }).click();
-    const deck = writePptx(join(s.root, 'comite.pptx'), {});
+    // PowerPoint réel (application installée) : présentation écrite par python-pptx à partir de son modèle issu de PowerPoint
+    // (comite-powerpoint.pptx, deux diapositives). Le .pptx minimal fait à la main était refusé à l'ouverture (« HRESULT
+    // E_FAIL », recette du PC du 18/12, déjà vu le 16/12 : D-373) ; le faux Office des sources n'en lit pas le contenu.
+    const deck = join(s.root, 'comite.pptx');
+    if (installee) copyFileSync(resolve(__dirname, '../fixtures/formats/presentation/comite-powerpoint.pptx'), deck);
+    else writePptx(deck, {});
     await r1.getByLabel('Chemin du fichier à joindre').fill(deck);
     await r1.getByRole('button', { name: 'Joindre', exact: true }).click();
     await expect(r1.locator('[data-attachment="comite.pptx"]')).toBeVisible();
