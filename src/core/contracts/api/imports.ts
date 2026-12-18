@@ -144,8 +144,8 @@ const savedMappingParams = z.strictObject({
 });
 
 /**
- * Bornes de `imports.apply` (REP-IMP-3, E) : l'aperçu refuse la ligne qui les dépasserait, de sorte qu'un plan accepté à
- * l'aperçu est toujours journalisable (sinon « Paramètres invalides pour la méthode de journalisation » en équipe).
+ * Bornes d'une ligne de lot (REP-IMP-3, E) : l'aperçu refuse la ligne qui les dépasserait (clé externe, libellé de provenance,
+ * message), au lieu de la tronquer.
  */
 export const IMPORT_APPLY_LIMITS = { externalKey: 500, sourceLabel: 2000, message: 20_000 } as const;
 
@@ -248,13 +248,6 @@ export const importsParams = {
      */
     confirmDecisionsTaken: z.boolean().optional(),
   }),
-  /**
-   * Application d'un lot d'import **déjà converti** (REP-IMP, décision d'ORCH 2026-10-26) : le plan confirmé (lignes
-   * converties, décisions, clé externe), **jamais** un chemin ni un octet du fichier source. Méthode **interne de rejeu** :
-   * `imports.execute` la journalise à sa place (« journaliser sous ») pour que les autres postes reçoivent les éléments ;
-   * un appel direct est refusé (l'aperçu confirmé est l'acceptation humaine, règle 5 de `docs/CONTRACTS.md`).
-   */
-  'imports.apply': applyParams,
   /** Lots d'import d'un projet (du plus récent au plus ancien). */
   'imports.list': z.strictObject({ projectId: idSchema }),
   /** Détail d'un lot : paramètres, fichier conservé, résultat de chaque ligne. */
@@ -656,7 +649,6 @@ export interface ImportsResults {
   'imports.odbStatus': OdbReaderStatus;
   'imports.preview': ImportPreview;
   'imports.execute': ImportBatchDetail;
-  'imports.apply': ImportBatchDetail;
   'imports.list': ImportBatch[];
   'imports.get': ImportBatchDetail;
   'imports.revert': ImportBatchDetail;
