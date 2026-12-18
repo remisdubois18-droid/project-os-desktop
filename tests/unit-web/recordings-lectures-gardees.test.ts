@@ -23,7 +23,7 @@ class FakeApiError extends Error {
   }
 }
 
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   ApiError: FakeApiError,
   toApiError: (e: unknown) => e,
   call: vi.fn(async (method: string, params?: unknown) => {

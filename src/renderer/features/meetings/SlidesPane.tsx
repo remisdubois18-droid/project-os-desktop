@@ -201,14 +201,14 @@ function helpOf(e: unknown, fallback: ConverterFamily): HelpNeeded | undefined {
 }
 
 /** Appel de lecture ; remplaçable par les essais. */
-export type AskIfAllowed = typeof call;
+export type ReadCall = typeof call;
 
 /**
  * Documents du projet proposés à la projection : ceux que `documents.list` rend, non
  * archivés, avec une version courante, hors schémas natifs (pas encore projetables). Sans la liste des schémas (refus
  * ou panne) : **aucun** document, plutôt que des schémas proposés qui échoueraient à l'ouverture.
  */
-export async function projectDocuments(projectId: string, ask: AskIfAllowed = call): Promise<DocumentSummary[]> {
+export async function projectDocuments(projectId: string, ask: ReadCall = call): Promise<DocumentSummary[]> {
   return (await projectSlideDocuments(projectId, ask)).documents;
 }
 
@@ -217,7 +217,7 @@ export async function projectDocuments(projectId: string, ask: AskIfAllowed = ca
  * `projectDocuments` ; les schémas sont ceux de `documents.listDiagrams`, non archivés, avec une version. Sans la liste des schémas :
  * ni documents ni schémas (règle B-1 inchangée).
  */
-export async function projectSlideDocuments(projectId: string, ask: AskIfAllowed = call): Promise<{ documents: DocumentSummary[]; diagrams: DocumentSummary[] }> {
+export async function projectSlideDocuments(projectId: string, ask: ReadCall = call): Promise<{ documents: DocumentSummary[]; diagrams: DocumentSummary[] }> {
   const [all, diagrams] = await Promise.all([ask('documents.list', { projectId }), ask('documents.listDiagrams', { projectId }).catch(() => null)]);
   if (!all || !diagrams) return { documents: [], diagrams: [] };
   const skip = new Set(diagrams.map((d) => d.item.id));

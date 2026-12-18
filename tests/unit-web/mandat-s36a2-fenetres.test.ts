@@ -2,8 +2,8 @@
  * Mandat D-288, tranche s36a2 (S36-a, suite) — fenêtre « Ouvrir un dossier exporté » et raccourci « Exporter le dossier du projet… »
  * de la fiche du projet.
  *
- * Rendu statique (`react-dom/server`, les effets ne s'exécutent pas), comme l'essai de la carte de s36a1 ; `useQuery` simulé : la
- * décision du droit est rendue selon la méthode lue (`deps[0]`). Les gestes sont éprouvés par les règles exportées ; le parcours
+ * Rendu statique (`react-dom/server`, les effets ne s'exécutent pas), comme l'essai de la carte de s36a1 ; `call` ne répond jamais et
+ * `useQuery` reste en chargement : aucune lecture de droit (V1, D-313). Les gestes sont éprouvés par les règles exportées ; le parcours
  * complet est dans `tests/e2e/mandat-s36a2-dossier-relu.spec.ts`.
  */
 import { createElement } from 'react';
@@ -14,19 +14,14 @@ import projectSheetSource from '../../src/renderer/features/projects/ProjectShee
 import backupIndexSource from '../../src/renderer/features/backup/index.tsx?raw';
 import type { ProjectDossierCheck, ProjectDossierResult } from '../../src/core/contracts/api/backup';
 
-let right: 'yes' | 'no' | 'partial' | undefined;
 const calls: string[] = [];
 
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<typeof import('../../src/renderer/api/client')>()),
   call: (m: string) => (calls.push(m), new Promise(() => undefined)),
-  callFor: (_a: unknown, m: string) => (calls.push(m), new Promise(() => undefined)),
 }));
 vi.mock('../../src/renderer/api/hooks', () => ({
-  useQuery: (_fn: () => unknown, deps: unknown[]) => {
-    if (deps[0] === 'backup.exportProjectDossier') {
-      return { data: right === undefined ? undefined : { permission: right, account: 'acc' }, error: null, loading: right === undefined, reload: () => undefined };
-    }
+  useQuery: () => {
     return { data: undefined, error: null, loading: true, reload: () => undefined };
   },
 }));
@@ -36,7 +31,6 @@ const open = await import('../../src/renderer/features/backup/ProjectDossierOpen
 const exp = await import('../../src/renderer/features/backup/ProjectDossierExport');
 
 beforeEach(() => {
-  right = undefined;
   calls.length = 0;
 });
 
@@ -130,8 +124,7 @@ describe('raccourci « Exporter le dossier du projet… » de la fiche du projet
     expect(calls).toEqual([]);
   });
 
-  it('présent avec le droit, près de « Clôturer » ; absent pour une copie partielle ou un projet à la corbeille', () => {
-    right = 'yes';
+  it('présent près de « Clôturer » ; absent pour une copie partielle ou un projet à la corbeille', () => {
     expect(shortcut()).toContain('Exporter le dossier du projet…');
     expect(shortcut({ ...project, copy: { from: 'x' } })).toBe('');
     expect(shortcut({ ...project, deletedAt: '2026-11-01T00:00:00.000Z' })).toBe('');

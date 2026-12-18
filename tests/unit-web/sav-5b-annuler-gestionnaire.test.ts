@@ -36,7 +36,7 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => {
     H.calls.push(method);
     return {};
   };
-  return { ...real, call: record, callFor: async (_a: unknown, method: string) => record(method) };
+  return { ...real, call: record };
 });
 
 const { ScheduleCard, KeepLoweringConfirm } = await import('../../src/renderer/features/backup/BackupPage');

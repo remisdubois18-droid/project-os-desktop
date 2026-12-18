@@ -25,7 +25,6 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
     calls.push(m);
     return {};
   },
-  callFor: async () => ({}),
 }));
 vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   ...(await orig<object>()),

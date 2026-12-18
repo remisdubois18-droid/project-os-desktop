@@ -16,7 +16,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const calls: { method: string; params: unknown }[] = [];
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({
+  ({
     ApiError: class extends Error {},
     toApiError: (e: unknown) => e,
     hasBridge: () => false,

@@ -32,10 +32,6 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
     calls.push(m);
     return {};
   },
-  callFor: async (_a: unknown, m: string) => {
-    calls.push(m);
-    return {};
-  },
 }));
 vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   ...(await orig<object>()),

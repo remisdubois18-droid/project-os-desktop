@@ -10,7 +10,7 @@ import { cycleV_2_2_0 } from '../../src/core/methods/library';
 import viewSource from '../../src/renderer/features/meetings/MeetingView.tsx?raw';
 import { methodeRecette } from '../fixtures/bao14/methode';
 
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: (method: string) => Promise.reject(new Error(`appel inattendu : ${method}`)),
 }));
 

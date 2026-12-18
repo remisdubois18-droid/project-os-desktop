@@ -2,7 +2,7 @@
  * Mandat D-288, tranche X-Q — écrans des chaînes (rendu react-dom/server, `useQuery` simulé, reconnu par ce qu'il lit) :
  * - RAID : colonne « Traitement » (deux sens), boutons « Créer une action de traitement » et « Le risque s’est réalisé »
  *   seulement avec les droits à « oui » et un projet modifiable ; projet archivé ; `links.list` refusé (phrase sans liste) ;
- *   droits lus sans trace (`permissionFor`) et jamais pour un projet en lecture ;
+ *   droits toujours acquis en V1 (D-313), jamais offerts pour un projet en lecture ;
  * - Recette : « Exécutions en échec » et « Ouvrir une réserve » ; droits `links.*` lus seulement s'il existe une exécution en
  *   échec visible ; copie partielle (`PARTIAL_TEXT`) ; panneau de refus du procès-verbal (`role=alert`) ; `generate` direct
  *   sans réserve bloquante ;

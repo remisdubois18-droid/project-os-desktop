@@ -1,7 +1,7 @@
 /**
  * BAO-11, étape 2 — section « Revues des risques » de l'onglet RAID (rendu react-dom/server) : nombres, état de chaque
- * revue avec la mention du calendrier, résiduel ; « Marquer revu » seulement avec le droit de modifier (sans droit, le
- * bouton n'existe pas et rien n'est appelé) ; sans droit de lire le registre, aucune revue.
+ * revue avec la mention du calendrier, résiduel ; « Marquer revu » seulement quand le projet se modifie (sinon le bouton
+ * n'existe pas et rien n'est appelé) ; registre non lu (`denied`), aucune revue. Seul `call` est simulé.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -10,7 +10,7 @@ import type { Item, MethodVersionRecord, Project } from '../../src/core/contract
 import { departureCalendarOf } from '../../src/core/reminders/compute';
 import { raidItems, raidMethod } from '../fixtures/raid/projet';
 
-const state = vi.hoisted(() => ({ levels: undefined as unknown, side: undefined as unknown, calls: [] as string[], permission: 'yes' as string }));
+const state = vi.hoisted(() => ({ levels: undefined as unknown, side: undefined as unknown, calls: [] as string[] }));
 // Chaque lecture est reconnue par ce qu'elle demande, jamais par son rang d'appel dans l'onglet.
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fetcher: () => unknown) => {
@@ -20,12 +20,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     return { data: undefined, error: null, loading: true };
   },
 }));
-vi.mock('../../src/renderer/api/client', () => ({ call: async (m: string) => void state.calls.push(m), callFor: async (_a: unknown, m: string) => void state.calls.push(m) }));
-vi.mock('../../src/renderer/components/permissions', () => ({
-  callIfAllowed: async (m: string) => void state.calls.push(m),
-  decisionFor: async () => ({ permission: state.permission, account: null }),
-  permissionFor: async () => state.permission,
-}));
+vi.mock('../../src/renderer/api/client', () => ({ call: async (m: string) => void state.calls.push(m) }));
 
 const { RaidTab } = await import('../../src/renderer/features/raid/RaidTab');
 const { canWrite } = await import('../../src/renderer/features/raid/raid-data');
@@ -54,7 +49,7 @@ beforeEach(() => {
 });
 
 describe('revues dans l’onglet RAID', () => {
-  it('nombres, état et mention du calendrier, résiduel ; bouton « Marquer revu » avec le droit', () => {
+  it('nombres, état et mention du calendrier, résiduel ; bouton « Marquer revu » quand le projet se modifie', () => {
     const h = render(ready, { data: { calendar: { calOf: departureCalendarOf, originOf: () => 'team' }, canReview: true }, error: null, loading: false });
     expect(h).toContain('data-raid="revues"');
     expect(h).toContain('En retard : 1 · À faire : 0 · À planifier : 2');
@@ -66,14 +61,14 @@ describe('revues dans l’onglet RAID', () => {
     expect(state.calls).toEqual([]);
   });
 
-  it('sans droit de modifier : aucun bouton ; aucun calendrier lu : mention', () => {
+  it('projet non modifiable (`canReview` faux) : aucun bouton ; aucun calendrier lu : mention', () => {
     const h = render(ready, { data: { calendar: null, canReview: false }, error: null, loading: false });
     expect(h).not.toContain('Marquer revu');
     expect(h).not.toContain('scope="col">Action<');
     expect(h).toContain('Aucun calendrier de travail ne se lit : les écarts sont comptés en jours du calendrier.');
   });
 
-  it('sans droit de lire le registre : aucune revue, la phrase seule', () => {
+  it('registre non lu (`denied`) : aucune revue, la phrase seule', () => {
     const h = render({ data: { status: 'denied' }, error: null, loading: false }, { data: { calendar: null, canReview: true }, error: null, loading: false });
     expect(h).not.toContain('data-raid="revues"');
     expect(h).not.toContain('Marquer revu');

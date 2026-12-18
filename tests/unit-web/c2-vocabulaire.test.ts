@@ -14,7 +14,7 @@ import { DEFAULT_NOTICE } from '../../src/core/recordings/notice-default';
 import { PROVIDER_CATALOG } from '../../src/core/providers';
 import { planDuration } from '../../src/core/recordings/transcription-plan';
 
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({ ApiError: class extends Error {}, toApiError: (e: unknown) => e, call: vi.fn(async () => undefined), onAppEvent: () => () => undefined }));
+vi.mock('../../src/renderer/api/client', async () => ({ ApiError: class extends Error {}, toApiError: (e: unknown) => e, call: vi.fn(async () => undefined), onAppEvent: () => () => undefined }));
 vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => ({ data: undefined, error: null, loading: false, reload: () => undefined }) }));
 
 const { TranscribeView, FailureBox } = await import('../../src/renderer/features/recordings/TranscribeStep');

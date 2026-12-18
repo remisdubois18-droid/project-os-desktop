@@ -9,8 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 let compare: unknown = null;
 const baseline = { id: 'b1', projectId: 'p1', number: 1, label: 'Initiale', changeId: null, capturedAt: '2031-03-01T10:00:00.000Z', capturedBy: 'Paul', itemCount: 1 };
 
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({ ...(await orig<object>()), decisionFor: async () => ({ permission: 'yes', account: 'a' }) }));
-vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async () => ({}), callFor: async () => ({}) }));
+vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async () => ({}) }));
 vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   ...(await orig<object>()),
   useQuery: (fn: () => Promise<unknown>) => {

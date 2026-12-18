@@ -14,7 +14,7 @@ import { simpleMethod } from '../../src/core/methods/builtin/simple';
 
 type Handler = (params: unknown) => unknown;
 let handlers: Record<string, Handler> = {};
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: async (method: string, params: unknown) => {
     const h = handlers[method];
     if (!h) throw new Error(`appel inattendu : ${method}`);

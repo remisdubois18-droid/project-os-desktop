@@ -12,7 +12,7 @@ import teamsIcs from '../fixtures/mandat-ti-invitation/teams.ics?raw';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({
+  ({
     ApiError: class extends Error {},
     toApiError: (e: unknown) => e,
     hasBridge: () => false,

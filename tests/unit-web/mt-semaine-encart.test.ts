@@ -12,7 +12,7 @@ import { simpleMethod_1_3_0 } from '../../src/core/methods/builtin/simple-1.3.0'
 type Handler = (params: unknown) => unknown;
 let handlers: Record<string, Handler> = {};
 const calls: string[] = [];
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: async (method: string, params: unknown) => {
     calls.push(method);
     const h = handlers[method];

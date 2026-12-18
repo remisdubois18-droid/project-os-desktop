@@ -1,7 +1,7 @@
 /**
  * BAO-17 (D-259), relance 1 — chargement des deux écrans et promesses rejetées des formulaires.
- * - Chargement des onglets « Priorités » et « Feuille de route » (espace individuel, D-313 : tout est permis) : le vrai
- *   `callIfAllowed` s'exécute, l'appel part une fois.
+ * - Chargement des onglets « Priorités » et « Feuille de route » (espace individuel, D-313) : seul `call` est simulé, l'appel
+ *   part une fois.
  * - Un enregistrement refusé (nom de critère en double, plafond de 20) ne laisse aucune promesse rejetée non rattrapée :
  *   la promesse rendue par `runForm` se résout toujours (sans `.catch`, `resolves` échoue).
  */
@@ -15,7 +15,7 @@ vi.mock('../../src/renderer/api/client', async (orig) => {
     if (method === 'portfolio.priorities') return { includeClosed: false, criteria: [], rows: net.rows, bounds: { score: { min: 1, max: 5 }, weight: { min: 1, max: 10 } }, maxActiveCriteria: 20, excluded: { count: 0 }, rules: [] };
     return { rows: [] };
   };
-  return { ...actual, call: (m: string) => answer(m), callFor: (_a: unknown, m: string) => answer(m) };
+  return { ...actual, call: (m: string) => answer(m) };
 });
 
 import { runForm } from '../../src/renderer/features/portfolio/priorities/model';
