@@ -8,6 +8,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
+  modèle met du temps à se charger ; le champ du titre attend le modèle.
 - Un fichier ou un dossier choisi dans une fenêtre « Ouvrir » ou « Enregistrer » reste accessible à l’application 2 heures
   (au lieu de 30 minutes), et chaque usage relance ces 2 heures, jusqu’à 8 heures au plus après le choix : plus besoin de
   le choisir de nouveau en cours de travail.

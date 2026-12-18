@@ -87,7 +87,9 @@ describe('D-461 : vidage prudent des fichiers mis de côté', () => {
     expect(existsSync(linked)).toBe(true);
     expect(existsSync(alone)).toBe(false);
     expect(readFileSync(version, 'utf8')).toBe('version');
-    // Hors de Windows, le même fichier lié n'est qu'un nom retiré (l'attribut n'est pas touché).
+    // Hors de Windows, le même fichier lié n'est qu'un nom retiré (l'attribut n'est pas touché). Sur un vrai Windows, le
+    // système refuse de retirer un fichier en lecture seule : cette moitié n'a de sens qu'ailleurs.
+    if (process.platform === 'win32') return;
     expect(emptySetAside(ws)).toMatchObject({ removed: 1, left: 0 });
     expect(readFileSync(version, 'utf8')).toBe('version');
   });

@@ -102,8 +102,9 @@ test('onglet « Temps » : saisie d’une semaine, correction, réestimation, ta
   const table = page.locator('[data-timesheets="tableau"]');
   const row = (ref: string) => table.locator(`tbody tr[data-item="${ref}"]`);
   const values = async (ref: string) => Promise.all(['prevu', 'realise', 'reste', 'origine', 'ecart'].map((c) => row(ref).locator(`[data-col="${c}"]`).first().evaluate((el) => (el.firstChild?.textContent ?? '').trim())));
-  expect(await values('A-1')).toEqual(['10', '3,5', '6,5', 'calculé', '0']);
-  expect(await values('A-2')).toEqual(['2', '0,5', '1,5', 'calculé', '0']);
+  // Lecture répétée : le tableau se relit après l'enregistrement (lu trop tôt sur le PC de la recette du 18/12).
+  await expect.poll(() => values('A-1')).toEqual(['10', '3,5', '6,5', 'calculé', '0']);
+  await expect.poll(() => values('A-2')).toEqual(['2', '0,5', '1,5', 'calculé', '0']);
   await expect(table.locator('tfoot [data-col="realise"]')).toHaveText('4 charge réalisée');
 
   // Correction : une case changée, une case vidée (le temps est retiré).

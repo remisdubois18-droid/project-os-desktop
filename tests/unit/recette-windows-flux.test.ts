@@ -671,8 +671,10 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
       expect(a2.split(`test('${titre}',`).length - 1, titre).toBe(1);
       expect(EXCLUS.some((e) => e.titre === titre), titre).toBe(false);
     }
-    // Les deux branches de a2 : « if (hasSoffice()) » dans le corps du premier, dans voirWordGenere() pour le second.
-    expect(a2.match(/if \(hasSoffice\(\)\)/g)).toHaveLength(2);
+    // Les deux parcours de a2 passent par voirWordGenere(), seule branche « if (hasSoffice()) » (le premier s'en sert pour
+    // décider de sa capture ; recette du PC du 18/12 : une page affichée sans LibreOffice du PATH est admise).
+    expect(a2.match(/if \(hasSoffice\(\)\)/g)).toHaveLength(1);
+    expect(a2).toContain('if (await voirWordGenere(page)) {');
     expect(a2).toContain('await voirWordGenere(page);');
     for (const fichier of fichiersLibreOffice(RACINE)) {
       expect(lire(`tests/e2e/${fichier}`), fichier).toContain(`test.info().annotations.push({ type: '${ANNOTATION_LIBREOFFICE}', `);
