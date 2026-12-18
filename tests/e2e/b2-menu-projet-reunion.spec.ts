@@ -13,7 +13,7 @@ import { expect, test, type ElectronApplication, type Locator, type Page } from 
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { espaceProjet, ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, partie, nouveauProjet } from './helpers/espaces';
+import { nouveauProjet } from './helpers/espaces';
 
 async function fenetre(app: ElectronApplication, largeur: number, hauteur: number): Promise<void> {
   await app.evaluate(
