@@ -16,6 +16,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { tousLesProjets } from './helpers/projets-filtre';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -70,7 +71,7 @@ async function preparer(page: Page, dossier: string) {
 
 async function ouvrir(page: Page) {
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Tous', exact: true }).click();
+  await tousLesProjets(page);
   await page.locator('.project-card', { hasText: 'Mise en production' }).click();
   await ongletProjet(page, 'Étapes et jalons');
 }
