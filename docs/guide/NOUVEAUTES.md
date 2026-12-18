@@ -8,6 +8,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Un fichier ou un dossier choisi dans une fenêtre « Ouvrir » ou « Enregistrer » reste accessible à l’application 2 heures
+  (au lieu de 30 minutes), et chaque usage relance ces 2 heures : plus besoin de le choisir de nouveau en cours de travail.
 - Page **Sauvegarde**, sous « Autres gestes » : quand des fichiers ont été mis de côté après un arrêt brutal, une ligne
   dit combien et quelle place ils prennent, et **Vider…** les supprime pour de bon après confirmation. Une version
   bloquée par un fichier resté d'un arrêt brutal s'enregistre maintenant sans attendre le lendemain.

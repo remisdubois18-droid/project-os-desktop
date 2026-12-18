@@ -154,7 +154,10 @@ export class PathGrants {
     for (const [key, grant] of this.grants) {
       if (grant.expiresAt <= now) continue;
       if (write ? !grant.write : !grant.read) continue;
-      if (grant.scope === 'file' ? isFileAccess(access) && key === target : this.within(key, target)) return { key, grant };
+      if (grant.scope === 'file' ? isFileAccess(access) && key === target : this.within(key, target)) {
+        grant.expiresAt = now + this.ttl; // chaque usage prolonge l'accord : un fichier qu'on remplit ne se redemande pas (D-461)
+        return { key, grant };
+      }
     }
     return null;
   }

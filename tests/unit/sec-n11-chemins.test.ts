@@ -162,14 +162,26 @@ describe('registre des accords (PathGrants)', () => {
     expect(await judge(g, 'documents.setFolder', { folderPath: dir })).toBeNull();
   });
 
-  it('accord de courte durée : refusé après PATH_GRANT_TTL_MS', async () => {
+  it('accord de durée limitée : refusé PATH_GRANT_TTL_MS après le choix s’il n’a pas servi', async () => {
     let now = 1_000;
     const g = new PathGrants({ now: () => now });
     const p = file('f/a.zip');
     g.noteChoice('shell.chooseFile', {}, p);
+    now += PATH_GRANT_TTL_MS;
+    expect(reasonOf(await judge(g, 'packs.read', { path: p }))).toBe('path_not_chosen');
+  });
+
+  it('chaque usage prolonge l’accord de PATH_GRANT_TTL_MS (2 heures, D-461)', async () => {
+    expect(PATH_GRANT_TTL_MS).toBe(2 * 60 * 60 * 1000);
+    let now = 1_000;
+    const g = new PathGrants({ now: () => now });
+    const p = file('f/b.zip');
+    g.noteChoice('shell.chooseFile', {}, p);
     now += PATH_GRANT_TTL_MS - 1;
     expect(await judge(g, 'packs.read', { path: p })).toBeNull();
-    now += 2;
+    now += PATH_GRANT_TTL_MS - 1;
+    expect(await judge(g, 'packs.read', { path: p })).toBeNull();
+    now += PATH_GRANT_TTL_MS;
     expect(reasonOf(await judge(g, 'packs.read', { path: p }))).toBe('path_not_chosen');
   });
 
