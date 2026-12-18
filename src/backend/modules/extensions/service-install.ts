@@ -24,7 +24,6 @@ import { parseJson } from '../../util/json';
 import { ZipReader } from '../../util/zip';
 import { workspacePaths } from '../../workspace/layout';
 import { parseGrantHosts, serializeGrantHosts, widenedOrigins } from './grant-hosts';
-import { readDecider } from './reads';
 import { verifyExtensionSignature } from './signature';
 import { type Analysis, type CheckedGrant, type ContributionRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantInput, type GrantRow, addMinutes, canonicalScope, message, storedForm, storedSignature } from './service-support';
 import { ExtensionServiceBase } from './service-base';
@@ -912,11 +911,7 @@ export abstract class ExtensionInstall extends ExtensionServiceBase {
   }
 
   protected async grants(extensionId: string): Promise<ExtensionGrant[]> {
-    // Libellé de portée (chantier `sec-fuites-modules`, correctif C) : un projet que le compte de l'appel ne lit pas
-    // (« Lire un projet », décision à blanc, sans trace) n'est pas nommé — même mot que les refus du contrôle d'accès.
-    // Mode individuel : tout est lu, libellés inchangés.
-    const reads = readDecider(this.s, 'extension');
-    const shown = (id: string): string => (reads.project(id) ? this.projectName(id) : '(projet non visible)');
+    const shown = (id: string): string => this.projectName(id);
     return this.grantRows(extensionId).filter((g) => g.node === null).map((g) => {
       // Accord illisible : affiché comme tel (il n'ouvre rien au courtier), jamais comme la portée la plus large.
       const scope = parseGrantScope(g.scope);

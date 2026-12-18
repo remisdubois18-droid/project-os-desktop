@@ -10,7 +10,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers } from '../types';
 import { recordingsMigrations } from './migrations';
 import { RECORDING_CAPTURE_ENTITY, RECORDING_CONSENT_ENTITY, RECORDING_ENTITY, RECORDING_RETENTION_ENTITY, RECORDING_TRANSCRIPT_ENTITY, endMicrophoneTest } from './service-support';
-import { RecordingService, resolveRecordingsAccessTarget } from './service';
+import { RecordingService } from './service';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 type Call = ConstructorParameters<typeof RecordingService>[1];
@@ -86,7 +86,6 @@ export const recordingsModule: BackendModule = {
     stationEventKinds: RECORDINGS_STATION_EVENT_KINDS,
   },
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM recordings WHERE project_id = ? LIMIT 1', projectId),
-  resolveAccessTarget: resolveRecordingsAccessTarget,
   // Conservation automatique (R-31) : seulement les règles activées par le responsable ; une erreur n'empêche jamais
   // l'ouverture de l'espace (elle est tracée). Service à part, sans appel imbriqué (aucun envoi ici).
   onSessionOpen: (session) => {

@@ -41,7 +41,7 @@ import { scopeCovers } from '../../../core/extensions/scope';
 import { withinCeiling } from './ceiling';
 import { avoidReservedName } from '../../../core/domain/archive-paths';
 import { plural, slugify } from '../../../core/domain/text';
-import { EXTENSION_FORMAT, EXTENSION_FORMAT_VERSION, EXTENSION_MANIFEST_FILE, EXTENSION_MAX_BYTES, CONTRIBUTION_FILES, DEFAULT_RUN_LIMITS, panelDescriptionSchema, panelElementCount, panelLinkedItems, panelValuesProblem, type PanelDescription, EXTENSION_CODE_MAX_BYTES, capabilityPermission, checkPlannedEntries, uniqueContributionIds, checkNewManifestFields, normalizeAppVersion, parseManifest, serializeManifest, type PlannedEntry } from '../../../core/extensions';
+import { EXTENSION_FORMAT, EXTENSION_FORMAT_VERSION, EXTENSION_MANIFEST_FILE, EXTENSION_MAX_BYTES, CONTRIBUTION_FILES, DEFAULT_RUN_LIMITS, panelDescriptionSchema, panelElementCount, panelLinkedItems, panelValuesProblem, type PanelDescription, EXTENSION_CODE_MAX_BYTES, checkPlannedEntries, uniqueContributionIds, checkNewManifestFields, normalizeAppVersion, parseManifest, serializeManifest, type PlannedEntry } from '../../../core/extensions';
 import { METHOD_PACK_FORMAT, METHOD_PACK_FORMAT_VERSION, METHOD_PACK_FORMAT_VERSION_MAX, METHOD_PACK_MAX_BYTES, buildPack, serializePack } from '../../../core/studio/pack';
 import { METHOD_WRITE_LIMITS } from '../../../core/domain/method-validation';
 import { jsonByteLength } from '../../../core/contracts/api/common';
@@ -53,9 +53,7 @@ import { workspacePaths } from '../../workspace/layout';
 import { RunBroker } from './broker';
 import { parseGrantHosts } from './grant-hosts';
 import { codeRuleFor } from './code-rule';
-import { readDecider, UNKNOWN_TARGET_ID, type ReadDecider } from './reads';
-import { callDesignation, type CallDesignation } from './call-targets';
-import { type CallRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantRow, NEUTRAL_CALL_CAPABILITY, NEUTRAL_CALL_MESSAGE, NEUTRAL_CALL_TARGET, NEUTRAL_RUN_MESSAGE, type PanelEntry, type RunRow, addMinutes, message, safeRunMessage, storedSignature, technicalDetail } from './service-support';
+import { type CallRow, EXTENSION_ENTITY, EXTENSION_PATH_EXAMPLE, type ExtensionRow, type GrantRow, type PanelEntry, type RunRow, addMinutes, message, safeRunMessage, storedSignature, technicalDetail } from './service-support';
 import { ExtensionInstall } from './service-install';
 
 
@@ -365,16 +363,11 @@ export class ExtensionService extends ExtensionInstall {
       const scope = parseGrantScope(g.scope);
       return scope && this.grantWithinCeiling(g, this.policy().ceiling) ? [scope] : [];
     });
-    // Lecture du compte du panneau (chantier `sec-fuites-modules`, correctif B ; `e.accountId` est le compte actif,
-    // vérifié ci-dessus) : décision à blanc, sans trace ; mode individuel : tout est lu.
-    const account = readDecider(this.s, 'extension');
     for (const itemId of panelLinkedItems(e.description)) {
       const row = this.s.db.get<{ project_id: string; type_key: string; deleted_at: string | null }>('SELECT project_id, type_key, deleted_at FROM items WHERE id = ?', itemId);
       if (!row || row.deleted_at !== null) return false;
       if (e.placement === 'project' && row.project_id !== e.projectId) return false;
       if (!reads.some((x) => scopeCovers(x, { projectId: row.project_id, typeKey: row.type_key, objectId: itemId }))) return false;
-      // Objet que le compte ne lit pas (droits retirés depuis la publication) : même issue qu'un objet supprimé.
-      if (!account.item(itemId)) return false;
     }
     return panelDescriptionSchema.safeParse(e.description).success;
   }
@@ -564,21 +557,7 @@ export class ExtensionService extends ExtensionInstall {
     };
   }
 
-  /**
-   * Journal d'activité, vu par le compte de l'appel (décision SEC-2 du propriétaire, chantier `sec-fuites-modules`,
-   * correctif A) : toutes les exécutions restent listées (dates, compte, statut, nombres) ; pour une exécution qui a
-   * touché un objet ou un projet que ce compte ne lit pas, le message libre, les objets écrits et, pour chacun de ses
-   * appels, la cible et le message sont remplacés par une mention neutre, ainsi que le nom d'une capacité inconnue du
-   * courtier (texte choisi par l'extension). Lecteur de tout l'espace et mode individuel : journal inchangé. Aucun
-   * raccourci « lit tout » : chaque cible est décidée (avec mémoire), même pour le propriétaire (la cible d'espace,
-   * accordée par une copie partielle, ne prouve pas qu'un compte lit tout).
-   *
-   * Invité de réunion (tranche SEC-2e, même méthode que le Journal de l'espace, SEC-2c) : le journal d'activité est un
-   * historique ; un objet que le compte ne tient que d'une invitation (réunion, objet produit, pièce jointe : port
-   * `meetingGuests.guestsOf` du module des réunions, relu des modules installés) n'y vaut pas lecture — l'exécution qui
-   * l'a touché est masquée comme pour un non-lecteur (`reads.ts`, option `invited`). Un invité qui a aussi un vrai droit
-   * de lecture la voit comme avant. Les panneaux (`panels`) gardent la décision de `items.get`, invitation comprise.
-   */
+  /** Journal d'activité d'une extension : ses dernières exécutions et leurs appels. */
   activity(id: string, limit = 50): { runs: ExtensionRunRecord[]; calls: ExtensionCallRecord[] } {
     this.requireRow(id);
     const runs = this.s.db.all<RunRow>('SELECT * FROM extension_runs WHERE extension_id = ? ORDER BY started_at DESC, id DESC LIMIT ?', id, limit);
@@ -588,54 +567,10 @@ export class ExtensionService extends ExtensionInstall {
           ...runs.map((x) => x.id),
         )
       : [];
-    const guests = this.app.modules.find((m) => m.meetingGuests)?.meetingGuests ?? null;
-    const accountId = this.s.actor.id;
-    const reads = readDecider(this.s, 'extension', guests ? (objectId) => guests.guestsOf(this.s, objectId).includes(accountId) : undefined);
-    const records = runs.map((x) => this.runRecord(x));
-    const hidden = this.runsTouchingUnread(records, reads);
     return {
-      runs: records.map((r) => (hidden.has(r.id) ? { ...r, message: NEUTRAL_RUN_MESSAGE, appliedWrites: r.appliedWrites && { ...r.appliedWrites, items: [] } } : r)),
-      calls: calls.map((c) => {
-        const r = { runId: c.run_id, seq: c.seq, at: c.at, capability: c.capability, target: c.target, allowed: c.allowed === 1, code: c.code, message: c.message };
-        if (!hidden.has(c.run_id)) return r;
-        const known = capabilityPermission(c.capability) !== null || c.capability === 'isolation';
-        return { ...r, capability: known ? c.capability : NEUTRAL_CALL_CAPABILITY, target: NEUTRAL_CALL_TARGET, message: NEUTRAL_CALL_MESSAGE };
-      }),
+      runs: runs.map((x) => this.runRecord(x)),
+      calls: calls.map((c) => ({ runId: c.run_id, seq: c.seq, at: c.at, capability: c.capability, target: c.target, allowed: c.allowed === 1, code: c.code, message: c.message })),
     };
-  }
-
-  /**
-   * Exécutions qui ont désigné un projet ou un objet que le compte ne lit pas : TOUTES les cibles de leur journal (pas
-   * seulement la page affichée), relues par `callDesignation`, et les objets écrits par politique. Cible inconnue :
-   * décidée comme un objet introuvable (`UNKNOWN_TARGET_ID`).
-   */
-  private runsTouchingUnread(records: ExtensionRunRecord[], reads: ReadDecider): Set<string> {
-    const readable = (d: CallDesignation): boolean => {
-      switch (d.kind) {
-        case 'none':
-          return true;
-        case 'project':
-          return reads.project(d.projectId);
-        case 'items':
-          return d.typeKeys ? d.typeKeys.every((t) => reads.allOfType(d.projectId, t)) : reads.allItems(d.projectId);
-        case 'item':
-          return reads.item(d.itemId);
-        case 'unknown':
-          return reads.item(UNKNOWN_TARGET_ID);
-      }
-    };
-    const hidden = new Set<string>();
-    for (const r of records) if (r.appliedWrites?.items.some((x) => !reads.item(x.itemId))) hidden.add(r.id);
-    const ids = records.map((r) => r.id);
-    for (let i = 0; i < ids.length; i += 400) {
-      const batch = ids.slice(i, i + 400);
-      const rows = this.s.db.all<{ run_id: string; target: string }>(
-        `SELECT DISTINCT run_id, target FROM extension_calls WHERE run_id IN (${batch.map(() => '?').join(', ')})`,
-        ...batch,
-      );
-      for (const row of rows) if (!hidden.has(row.run_id) && !readable(callDesignation(row.target))) hidden.add(row.run_id);
-    }
-    return hidden;
   }
 
   /* ------------------------------------------------------------ Création (partage) */

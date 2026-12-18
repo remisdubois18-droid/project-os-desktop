@@ -43,12 +43,6 @@ export function nativeFormatRefusal(fileName: string): string {
 }
 
 export const DOCUMENT_ENTITY = 'document';
-/**
- * Identifiant qui ne désigne aucun élément : cible non résolue du raccourci « lecteur de tout l'espace » (REGEN). Plus
- * long que tout identifiant valide (`idSchema` : 64 caractères au plus) : aucun élément, copie, invitation ou portée
- * objet ne peut le porter.
- */
-export const UNRESOLVED_REFERENCE = 'uc08-regen:aucun-element:identifiant-volontairement-plus-long-que-tout-identifiant-valide';
 export const TEMPLATE_ENTITY = 'document_template';
 
 /** Résultat interne de la lecture d’une copie privée par le convertisseur ; jamais fourni par l’API publique. */
@@ -172,9 +166,9 @@ export type RecordTemplateVersionParams = z.infer<(typeof documentsParams)['docu
 export type RecordedTemplateVersion = RecordTemplateParams['version'];
 /**
  * Bornes de la liste des sources de reprise (B4) : 50 projets (un écran de choix reste lisible), 200 documents par projet,
- * 2 000 décisions de lecture par appel (chaque décision traverse le moteur d'accès). Modifiables par les essais seulement.
+ * 2 000 projets et documents examinés par appel. Modifiables par les essais seulement.
  */
-export const REUSE_SOURCE_LIMITS = { projects: 50, documentsPerProject: 200, decisions: 2000 };
+export const REUSE_SOURCE_LIMITS = { projects: 50, documentsPerProject: 200, examined: 2000 };
 
 /** Date de suppression d'un projet, si le contrat des projets en porte une (A5) ; sinon `null`. */
 export const projectDeletedAt = (project: object): string | null => {

@@ -14,7 +14,6 @@
  */
 import type { SurveysApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
-import { resolveSurveyAccessTarget } from './access';
 import { exportResponses, exportResults } from './export';
 import { readForm, readSurveyFile, writeFormFile, writeResponseFile } from './files';
 import { surveysMigrations } from './migrations';
@@ -64,7 +63,6 @@ export const surveysModule: BackendModule = {
   id: 'surveys',
   migrations: surveysMigrations,
   createHandlers: createSurveyHandlers,
-  resolveAccessTarget: resolveSurveyAccessTarget,
   // Corbeille commune (DATA-03, D-326) : sondages retirés, restaurés ou supprimés définitivement par le module `trash`.
   trashSources: [{ kind: 'survey', list: surveysInTrash, restore: restoreSurvey, purge: purgeSurveys }],
   purgeItemData: (session, scope) => purgeSurveyItemData(session, scope.projectId, scope.itemIds),

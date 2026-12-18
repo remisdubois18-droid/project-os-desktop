@@ -5,7 +5,6 @@ import type { ImportBatch, ImportBatchDetail, ImportDelimiter, ImportEncoding, I
 import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
-import { newId } from '../../../core/domain/ids';
 import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
 import { plural } from '../../../core/domain/text';
@@ -13,70 +12,19 @@ import type { PlannedRow } from '../../../core/imports';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { toolNameOf } from '../../../core/imports/plan';
-import { readDecider, type GuestPort, type ReadDecider } from './reads';
 import type { ImportApplyParams } from '../../../core/contracts/api/imports';
 import type { Analysis, Applied, BatchRow, BeforeSnapshot, RowRecord } from './service-support';
 
 /** Socle commun des couches du service des imports (voir `service.ts`). */
 export abstract class ImportServiceBase {
-  /**
-   * `guests` : port des invitations du poste (`meetingGuests`, fourni par `index.ts` depuis `ctx.app.modules`, comme le
-   * portefeuille) ; omis, inconnu — refus prudent dans la règle « projet listé » (`reads.narrow`, `listedProject`).
-   */
   constructor(
     protected readonly s: WorkspaceSession,
     protected readonly assertActive: () => void = () => {},
-    protected readonly guests?: GuestPort,
   ) {}
 
   protected checkActive(): void {
     if (this.s.isClosed) throw new PosError('CONFLICT', 'L’espace a été fermé pendant la lecture ; relancez l’aperçu.');
     this.assertActive();
-  }
-
-  /**
-   * Compte partiel (décisions SEC-1, SEC-3 et SEC-4, chantier `sec-fuites-modules`), critère unique de l'import d'un
-   * tableau et de l'import d'un dossier de documents : propriété des seules permissions du compte, jamais des données
-   * (sinon la réponse dirait qu'un objet caché existe). Non partiel : le compte lit sans condition tout objet de **chaque
-   * type** de la méthode dans ce projet (`allOfType`, qui couvre la lecture de tout le projet ou de tout l'espace), que
-   * ce type ait des objets ou non — l'import peut rapprocher une référence de tout type (avertissement « autre type »),
-   * lier par un champ « référence », et l'empreinte porte les révisions de tous les objets du projet ; `items.list` ne
-   * rend que des objets de types de la méthode. Jamais la décision sur une cible d'espace : la permission dérivée
-   * « copie partielle » l'accorde à un compte partiel dès que le poste détient une copie (`access/reach.ts`).
-   * Conservateur : un compte qui lit tout par une règle (même toujours vraie) ou par des portées « objet » est partiel.
-   */
-  protected partialAccount(projectId: string, def: MethodDefinition): { reads: ReadDecider; partial: boolean } {
-    const reads = readDecider(this.s, 'import', this.guests);
-    return { reads, partial: !def.objectTypes.every((t) => reads.allOfType(projectId, t.key)) };
-  }
-
-  /**
-   * Le projet figure-t-il dans la liste des projets du compte (`projects.list`) ? Décision SEC-9 du propriétaire
-   * (2026-10-24) : le nom d'un projet listé est montré dans l'aperçu, même si le compte ne lit pas sa fiche. Règle de
-   * `projects.list` (`filterResult` et `listsProject` du module `access`, sans port de lecture — D-SEC-4) reproduite
-   * comme la règle « projet vu » du portefeuille (`PortfolioService.seenItems`, tranche SEC-2a), décisions à blanc sans
-   * trace : jamais plus large que `projects.list`, plus étroite en cas de doute (nom masqué). Nom montré si
-   * - « Lire un projet » est accordé (`reads.project`, même décision que le filtre de la liste) : le compte lit déjà le
-   *   nom par `projects.get` ; règle de la tranche SEC-2e, inchangée — y compris pour un compte, atypique, qui lirait la
-   *   fiche sans « Lister les projets » (seul écart « plus que `projects.list` », sans rien révéler que `projects.get`
-   *   ne rende) ;
-   * - sinon, si la liste des projets est accordée (`reads.lists`) et, sans lecture sans condition de tous les objets
-   *   (`allItems` refusé ; accordé sans la fiche : non listé, prudent), un objet vivant (`objects` : `items.list` sans les supprimés) dont le type est lu sans
-   *   condition (`allOfType` : seule une permission sans règle de portée « type » l'accorde alors), ou un objet lu dont
-   *   la lecture ordinaire de portée « type » ou « objet », hors invitation, est prouvée (`reads.narrow`).
-   * Une invitation de réunion, `items.list` seule sur un objet, une lecture de portée espace ou projet (avec ou sans
-   * règle) ne rendent donc jamais le nom. Écarts connus, toujours « moins listé » : ceux de `seenItems` (dont le projet
-   * détenu en copie partielle, listé par `projects.list` mais non ici). Décision qui échoue : non listé.
-   */
-  protected listedProject(projectId: string, objects: readonly Item[], reads: ReadDecider): boolean {
-    if (reads.project(projectId)) return true;
-    if (!reads.lists() || reads.allItems(projectId)) return false;
-    for (const i of objects) {
-      if (i.deletedAt) continue;
-      if (reads.allOfType(projectId, i.typeKey)) return true;
-      if (reads.reads(i) && reads.narrow(i)) return true;
-    }
-    return false;
   }
 
   protected targetContext(target: ImportTarget, typeKey: string): Analysis['context'] {
@@ -97,9 +45,9 @@ export abstract class ImportServiceBase {
   }
 
   /**
-   * Écritures au nom de l'import (pré-câblage P3-2, D3-3, EC-44) : chaque objet créé, modifié ou supprimé est soumis à la
-   * décision d'accès pour le compte qui lance l'import. Dans l'aperçu (simulation), un refus apparaît sur sa ligne ; à
-   * l'exécution, il annule l'import entier (rien n'est importé).
+   * Écritures au nom de l'import (D3-3, EC-44) : chaque objet créé, modifié ou supprimé passe par les gardes ordinaires des
+   * services (projet prêté ou rendu, lecture seule). Dans l'aperçu (simulation), un refus apparaît sur sa ligne ; à l'exécution,
+   * il annule l'import entier (rien n'est importé).
    */
   protected asImport<T>(batchId: string, fn: () => T): T {
     const actor = this.s.actor;
@@ -277,8 +225,7 @@ export abstract class ImportServiceBase {
   }
 
   /**
-   * Motifs empêchant l'annulation d'un lot (vide = annulation possible), dont les refus de la décision d'accès des
-   * écritures de service, à blanc, pour le compte qui annulerait (revue P31-14 : visibles avant l'annulation).
+   * Motifs empêchant l'annulation d'un lot (vide = annulation possible), visibles avant l'annulation (revue P31-14).
    */
   protected revertBlockers(b: BatchRow, rows: RowRecord[]): string[] {
     const lot = this.lotBlockers(b);
@@ -342,26 +289,7 @@ export abstract class ImportServiceBase {
     if (before?.stateChanged) {
       reasons.push(`L’import a changé le statut de ${current.ref} : ce changement ne s’annule que depuis la fiche de l’élément.`);
     }
-    const refusal = this.revertRefusal(b, r, before);
-    if (refusal) reasons.push(`${current.ref} : ${refusal}`);
     return reasons;
-  }
-
-  /** Décision à blanc de l'écriture qu'annulerait la ligne `r` (suppression d'un objet créé, retour aux valeurs d'avant). */
-  protected revertRefusal(b: BatchRow, r: RowRecord, before: BeforeSnapshot | null): string | null {
-    if (!r.item_id || (r.outcome === 'updated' && !before)) return null;
-    const actor = this.s.actor;
-    const operation = { kind: 'import' as const, operationId: b.id, accountId: actor.id, accountName: actor.name };
-    const target = { projectId: b.project_id, typeKey: b.type_key, objectId: r.item_id };
-    let decision;
-    if (r.outcome === 'created') {
-      decision = this.s.checkServiceWrite({ operation, action: 'delete', method: 'items.delete', target });
-    } else {
-      const current = this.s.items.get(r.item_id);
-      const subject = { title: before!.title, state: current.state, fields: { ...current.fields, ...before!.fields } };
-      decision = this.s.checkServiceWrite({ operation, action: 'update', method: 'items.update', target: { ...target, subject } });
-    }
-    return decision.allowed ? null : decision.message;
   }
 
   protected toBatch(b: BatchRow, rows: RowRecord[]): ImportBatch {
@@ -388,40 +316,10 @@ export abstract class ImportServiceBase {
     };
   }
 
-  /**
-   * SEC-4A (Q1 de la coordination, D-267 au plus strict) : le compte de l'appel lit-il tout le projet, sans condition ?
-   * Fiche du projet et tout élément (décision (a) : `reads.project && reads.allItems`, cibles « projet » seulement) : ni
-   * invitation, ni copie détenue (jamais de cible d'espace, voir `reads.ts`), ni portées « type » couvrantes. Mode
-   * individuel : toujours vrai. Décision qui échoue : non (côté prudent ; le lot est caché et répond comme un identifiant
-   * inconnu, jamais par une erreur qui lui serait propre).
-   */
-  protected readsWholeProject(projectId: string): boolean {
-    try {
-      const reads = readDecider(this.s, 'import', this.guests);
-      return reads.project(projectId) && reads.allItems(projectId);
-    } catch {
-      return false;
-    }
-  }
-
-  /**
-   * Lots du projet tels que l'API les montre (`imports.list`, SEC-4A) : aucun pour un compte qui ne lit pas tout le
-   * projet (nom du fichier, nombres, auteur et motif d'annulation sont des données du projet entier).
-   */
+  /** Lots du projet (`imports.list`) ; projet inconnu : refusé. */
   listShown(projectId: string): ImportBatch[] {
     this.s.projects.get(projectId);
-    return this.readsWholeProject(projectId) ? this.list(projectId) : [];
-  }
-
-  /**
-   * Le lot existe-t-il sans être montré au compte de l'appel (`imports.get`, `imports.exportReport`, SEC-4A) ? Lot
-   * introuvable : faux (la lecture répond « introuvable »). La garde vit ici et dans les gestionnaires, jamais dans
-   * `get()` : la lecture interne sert de réponse à l'import, à l'annulation et à l'enregistrement de documents, dont
-   * l'écriture est déjà validée.
-   */
-  hidden(id: string): boolean {
-    const row = this.s.db.get<{ project_id: string }>('SELECT project_id FROM import_batches WHERE id = ?', id);
-    return !!row && !this.readsWholeProject(row.project_id);
+    return this.list(projectId);
   }
 
   /** Refus d'un identifiant de lot inconnu (texte unique du module). */
@@ -464,20 +362,5 @@ export abstract class ImportServiceBase {
 
   protected documentTypes(def: MethodDefinition): ObjectTypeDef[] {
     return typesWithTrait(def, 'document');
-  }
-
-  /**
-   * Le compte de l'appel peut-il appeler la méthode d'écriture `method` sur `target` (création) ? Décision à blanc
-   * (`checkServiceWrite`, décision ordinaire d'un appel direct), sans trace ni écriture ; mode individuel : oui. Une
-   * décision qui échoue vaut refus.
-   */
-  protected mayWrite(method: 'imports.recordDocuments' | 'documents.importFile', target: { projectId: string | null; typeKey?: string }): boolean {
-    const actor = this.s.actor;
-    const operation = { kind: 'import' as const, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
-    try {
-      return this.s.checkServiceWrite({ operation, action: 'create', method, target }).allowed;
-    } catch {
-      return false;
-    }
   }
 }

@@ -4,7 +4,7 @@
  * ligne sont **déterministes** (tirés de la date) : mêmes lignes sur tous les postes et au rejeu, sans identifiant à imposer ; ressaisir une
  * date retirée rétablit la même ligne. Les lectures passent par `read.ts`.
  *
- * Droit : l'administrateur seul écrit (catalogue, nature « administration ») ; tout le monde lit. Rien d'écrit si une valeur est refusée.
+ * Droit : V1 sans équipe (D-313), la seule personne du poste lit et écrit tout. Rien d'écrit si une valeur est refusée.
  */
 import { createHash } from 'node:crypto';
 import { PosError } from '../../../core/contracts/errors';
@@ -12,8 +12,6 @@ import type { WorkcalPart, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, Work
 import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { canonicalSpans, normalizeName, normalizeRhythm } from '../../../core/domain/workcal-resolve';
 import { createWorkCalendar } from '../../../core/domain/workdays';
-import { newId } from '../../../core/domain/ids';
-import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readPeople, readPersonRows, readTeamRows, readWorkcal, TEAM_ID, type PeopleView, type TeamDayRow, type TeamRhythmRow } from './read';
 
@@ -52,44 +50,18 @@ export interface SetPersonInput {
   worked: WorkcalSpan[];
 }
 
-/** Nature de l'opération déclarée à la décision d'accès (décision à blanc, sans trace). */
-const WORKCAL_DECISION = 'workcal' as string as ServiceOperationKind;
 const nameKey = (name: string): string => `n:${createHash('sha256').update(name).digest('hex').slice(0, 16)}`;
 
 export class WorkcalService {
   constructor(private readonly s: WorkspaceSession) {}
 
-  private isTeam(): boolean {
-    return false;
-  }
-
   /**
-   * Ce compte a-t-il ce droit du catalogue ? Décision à blanc, **sans trace** (jamais un appel pour voir) et pour l'auteur réel, y compris
-   * au rejeu (`session.actor`). Espace individuel : toujours oui (la seule personne).
+   * Qui appelle, et ce qu'il lit des jours des personnes (D-136 Q2). V1 sans équipe (D-313) : la seule personne du poste lit et écrit tout.
+   * Les champs `accountId`, `team` et `admin` de `WorkcalSelf` restent au contrat tant que l'écran les lit (retrait au lot 2 de D-428).
    */
-  private may(method: string): boolean {
-    const actor = this.s.actor;
-    const operation = { kind: WORKCAL_DECISION, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
-    return this.s.checkServiceWrite({ operation, action: 'update', method, target: { projectId: null } }).allowed;
-  }
-
-  /** Qui appelle, et ce qu'il lit des jours des personnes (D-136 Q2). */
   private view(): PeopleView {
-    const team = this.isTeam();
-    const actor = this.s.actor;
-    const accountId = team && this.s.db.get('SELECT 1 AS x FROM access_accounts WHERE id = ?', actor.id) ? actor.id : null;
-    const self: WorkcalSelf = { accountId, name: actor.name, team, admin: this.writesForOthers() };
-    return { seeAll: this.may('workcal.people'), self };
-  }
-
-  /** Écrire les jours d'une autre personne exige de tous les lire (D-156 (d)) : `workcal.setTeam` **et** `workcal.people`. */
-  private writesForOthers(): boolean {
-    return this.may('workcal.setTeam') && this.may('workcal.people');
-  }
-
-  /** Ce compte lit-il les jours de toutes les personnes ? (décision à blanc, sans trace). */
-  readsEverything(): boolean {
-    return this.may('workcal.people');
+    const self: WorkcalSelf = { accountId: null, name: this.s.actor.name, team: false, admin: true };
+    return { seeAll: true, self };
   }
 
   get(): WorkcalState {
@@ -191,10 +163,9 @@ export class WorkcalService {
   }
 
   /**
-   * Jours d'une personne : l'état complet voulu (valeurs absolues). D-150 : une personne **à compte** (`account`) est écrite par son compte
-   * ou par l'Administrateur, tout autre compte est refusé ; une personne **sans compte** (`name`) par l'Administrateur seul ; espace
-   * individuel : la seule personne écrit tout (un nom, jamais un compte). Rien d'écrit si une valeur est refusée. Journal : qui, pour
-   * qui, **sans aucune date** (l'événement n'a pas de projet : un lecteur partiel le reçoit).
+   * Jours d'une personne : l'état complet voulu (valeurs absolues). V1 sans équipe (D-313) : la seule personne du poste écrit tout, par un
+   * nom, jamais par un compte (l'espace n'a pas de comptes). Rien d'écrit si une valeur est refusée. Journal : qui, pour qui, **sans aucune
+   * date**.
    */
   setPerson(input: SetPersonInput): WorkcalState {
     const refuse = (message: string, path?: string): never => {
@@ -203,29 +174,11 @@ export class WorkcalService {
     const name = input.name === null ? null : normalizeName(input.name);
     if (input.account !== null && input.name !== null) return refuse('Les jours d’une personne sont rattachés à un compte ou à un nom, pas aux deux.');
     if (input.account === null && !name) return refuse('Indiquez le compte ou le nom de la personne.', 'name');
-    const team = this.isTeam();
+    // L'espace n'a pas de comptes (D-313) : une personne s'écrit par son nom.
+    if (input.account !== null) return refuse('Cet espace n’a pas de comptes : indiquez le nom de la personne.', 'account');
     const db = this.s.db;
-    let personId: string;
-    let shown: string;
-    let accountId: string | null = null;
-    if (input.account !== null) {
-      const account = undefined as { id: string; name: string } | undefined; // V1 individuelle (D-313) : aucun compte
-      // D-156 (a) : en espace individuel, la seule personne écrit tout, y compris les jours d'un compte encore présent (jamais un compte inconnu).
-      if (!team && !account) return refuse('Cet espace n’a pas de comptes : indiquez le nom de la personne.', 'account');
-      // Le droit se décide avant l'existence : un compte qui n'est ni la personne ni l'Administrateur n'apprend rien (ni nom, ni existence).
-      if (team && this.s.actor.id !== input.account && !this.writesForOthers()) this.deny(account?.name ?? 'un compte inconnu');
-      if (!account) throw new PosError('NOT_FOUND', 'Ce compte n’existe pas.');
-      accountId = account.id;
-      personId = `a:${account.id}`;
-      shown = account.name;
-    } else {
-      shown = name!;
-      personId = nameKey(shown);
-      if (team && !this.writesForOthers()) this.deny(shown);
-      // D-156 (b) : seule la **création** d'une ligne par un nom de compte est refusée ; une ligne déjà là reste modifiable et retirable.
-      // Aussi en espace individuel (comptes gardés après le retour, D-156 (a)) : la personne d'un compte s'écrit par son compte,
-      // jamais par une seconde ligne à son nom, masquée ensuite par la ligne du compte (intégration de CAL-c, D-157).
-    }
+    const shown = name!;
+    const personId = nameKey(shown);
     const periods = this.validatePeriods(input).map((r) => ({ ...r, id: `${personId}|r:${r.from}` }));
     const wantedDays = [
       ...canonicalSpans(input.off).map((c) => ({ id: `${personId}|off:${c.from}:${c.to}:${c.part}`, kind: 'off' as const, ...c })),
@@ -250,7 +203,7 @@ export class WorkcalService {
       const created = !person;
       if (!created && !person.removed_at && dayAdded.length + dayRestored.length + dayRemoved.length + rhAdded.length + rhRestored.length + rhChanged.length + rhRemoved.length === 0) return this.get();
 
-      if (created) db.run('INSERT INTO workcal_people (id, name, account, rhythm, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, NULL, NULL, NULL, ?, ?)', personId, accountId !== null ? '' : shown, accountId, now, who);
+      if (created) db.run('INSERT INTO workcal_people (id, name, account, rhythm, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, NULL, NULL, NULL, ?, ?)', personId, shown, null, now, who);
       else db.run('UPDATE workcal_people SET removed_at = NULL, removed_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', now, who, personId);
       for (const d of dayAdded) db.run('INSERT INTO workcal_person_days (id, person, kind, from_day, to_day, part, removed_at, removed_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)', d.id, personId, d.kind, d.from, d.to, d.part, now, who);
       for (const d of dayRestored) db.run('UPDATE workcal_person_days SET removed_at = NULL, removed_by = NULL, updated_at = ?, updated_by = ? WHERE id = ?', now, who, d.id);
@@ -268,18 +221,6 @@ export class WorkcalService {
       this.s.record({ projectId: null, entityKind: 'workcal_person', entityId: personId, action: 'workcal.person_set', changes: [], data: { summary, person: shown } });
       return this.get();
     });
-  }
-
-  /** Refus d'un compte qui n'est ni la personne ni l'Administrateur ; le vrai refus est inscrit au Journal (poste seul, sans date). */
-  private deny(person: string): never {
-    // Le message ne nomme pas la personne visée : un refus n'apprend rien à qui n'a pas le droit (le Journal du poste, lui, la nomme).
-    const message = 'Seule la personne elle-même ou l’Administrateur écrit ces jours de travail.';
-    try {
-      this.s.outsideOperation(() => this.s.tx(() => this.s.record({ projectId: null, entityKind: 'workcal_person', entityId: 'workcal.setPerson', action: 'workcal.person_refused', changes: [], data: { summary: `Refus : ${this.s.actor.name} a voulu changer les jours de travail de ${person}`, person } })));
-    } catch {
-      // La trace d'un refus ne doit jamais masquer le refus.
-    }
-    throw new PosError('FORBIDDEN', message);
   }
 
   /** Rythmes datés voulus, rangés, chacun sous sa forme canonique ; refuse en entier une date hors bornes, une date répétée, un rythme impossible. */

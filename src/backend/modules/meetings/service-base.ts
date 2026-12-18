@@ -39,50 +39,6 @@ export abstract class MeetingServiceBase {
     this.deps = deps;
   }
 
-  /**
-   * Marques de dépôt (SD-CONTENUS-EMPREINTE, CH-299). La forme `fileRef` lit le magasin de ce poste **par empreinte**, sans
-   * décision d'accès sur le contenu : à l'origine, en espace d'équipe, elle n'est donc acceptée que pour un contenu que
-   * l'appel `sourcePath` **en cours** de ce service vient d'y déposer. Clé : réunion, empreinte, taille. Marque posée juste
-   * avant le rappel hors opération, **consommée** par la forme `fileRef`, et bornée dans le `finally` de l'appel `sourcePath`
-   * (aucune marque ne survit aux appels en cours). Mémoire seule (une instance par session, la même pour l'appel et son
-   * rappel) : jamais un paramètre, jamais en base ni sur disque, jamais lue au rejeu. Deux compteurs plutôt qu'un ensemble :
-   * deux ajouts simultanés du même fichier sur la même réunion ont chacun leur marque, et la fin de l'un ne retire pas celle de l'autre.
-   */
-  protected readonly staged = new Map<string, { calls: number; marks: number }>();
-  protected static stagedKey(targetId: string, ref: { sha256: string; size: number }): string {
-    return `${targetId}\n${ref.sha256}\n${ref.size}`;
-  }
-  protected markStaged(key: string): void {
-    const e = this.staged.get(key) ?? { calls: 0, marks: 0 };
-    this.staged.set(key, { calls: e.calls + 1, marks: e.marks + 1 });
-  }
-  protected takeStaged(key: string): boolean {
-    const e = this.staged.get(key);
-    if (!e || e.marks <= 0) return false;
-    e.marks -= 1;
-    return true;
-  }
-  protected endStaged(key: string): void {
-    const e = this.staged.get(key);
-    if (!e) return;
-    e.calls -= 1;
-    e.marks = Math.min(e.marks, e.calls);
-    if (e.calls <= 0) this.staged.delete(key);
-  }
-
-  /**
-   * Espace d'équipe (`access_settings.team`, lecture seule) : en espace individuel, la marque de dépôt n'est pas exigée.
-   * **Fermé en cas d'erreur** : un réglage illisible vaut espace d'équipe — la marque est exigée, la garde ne s'ouvre
-   * jamais sur une lecture en échec (la forme `sourcePath`, qui pose sa marque, reste servie).
-   */
-  protected teamSpace(): boolean {
-    try {
-      return false;
-    } catch {
-      return true;
-    }
-  }
-
   /* ------------------------------------------------------------ Contexte et règles */
 
   protected context(meetingId: string): MeetingContext {

@@ -19,7 +19,7 @@ import { PosError } from '../../src/core/contracts/errors';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { RecordingService, resolveRecordingsAccessTarget } from '../../src/backend/modules/recordings/service';
+import { RecordingService } from '../../src/backend/modules/recordings/service';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { ZipReader } from '../../src/backend/util/zip';
 import { DEFAULT_REPLY, DEFAULT_TRANSCRIPT, startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
@@ -183,15 +183,13 @@ describe('UC-30 : accord avant tout enregistrement', () => {
     expect(actions).toEqual(expect.arrayContaining(['recording_refused', 'recording_granted', 'recording_withdrawn']));
   });
 
-  it('format non accepté refusé ; cible d’accès résolue sur la table du module', async () => {
+  it('format non accepté refusé', async () => {
     await granted();
     const txt = join(root, 'sources', 'note.txt');
     writeFileSync(txt, 'texte');
     await expect(app.call('recordings.importAudio', { meetingId, sourcePath: txt })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/Format audio non accepté/) });
     const rec = await app.call('recordings.importAudio', { meetingId, sourcePath: audio });
-    const session = (app as unknown as { requireSession(): Parameters<typeof resolveRecordingsAccessTarget>[1] }).requireSession();
-    expect(resolveRecordingsAccessTarget({ method: 'recordings.previewSend', params: { recordingId: rec.id } }, session)).toEqual({ projectId, objectId: meetingId });
-    expect(resolveRecordingsAccessTarget({ method: 'recordings.meeting', params: { meetingId } }, session)).toEqual({ projectId, objectId: meetingId });
+    expect(rec.meetingId).toBe(meetingId);
   });
 
   it('E7 : contenu non conforme à l’extension (texte nommé .mp3) refusé, rien copié', async () => {

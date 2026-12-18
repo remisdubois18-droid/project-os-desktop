@@ -12,9 +12,6 @@
  * - L'empreinte ne porte que sur le contenu : l'avertissement d'un dossier de travail resté du lecteur Access
  *   (`WORK_DIRECTORY_LEFT`) est montré dans l'aperçu et ajouté au message d'un refus, jamais compté dans l'empreinte ni
  *   inscrit dans l'historique ; après une exécution réussie, il est consigné au journal du poste.
- * - Compte partiel (`partialAccount`, décisions SEC-1, SEC-3 et SEC-4) : l'import d'un tableau ne fait que mettre à jour
- *   des objets lus, l'import d'un dossier de documents ne fait que rattacher des fichiers aux documents lus ; rien n'est
- *   créé, et la réponse ne dépend jamais d'un objet caché.
  * Les écritures passent toutes par les services du noyau (`session.items`, `session.projects`).
  *
  * US-053 (D-343) : le service est découpé par sous-domaine en couches qui s'héritent, chacune n'appelant que les
@@ -35,7 +32,7 @@ import { writeFileAtomic } from '../../util/files';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { parseJson } from '../../util/json';
 import type { ImportApplyParams } from '../../../core/contracts/api/imports';
-import { type Analysis, type Applied, type BeforeSnapshot, IMPORT_ENTITY, NOT_APPLIED, NO_BATCH_DOCUMENT_REFUSAL, OUTCOME_OF_STATUS, PARTIAL_DOCUMENT_REFUSAL, type PreparedDatabase, type RowRecord, attachedDocument, keyOfRow, normalizeExternalKey, planKeysOf, referenceOf, removeQuietly, safeFileName, withLeftoverNotice } from './service-support';
+import { type Analysis, type Applied, type BeforeSnapshot, IMPORT_ENTITY, NOT_APPLIED, OUTCOME_OF_STATUS, type PreparedDatabase, type RowRecord, keyOfRow, normalizeExternalKey, planKeysOf, referenceOf, removeQuietly, safeFileName, withLeftoverNotice } from './service-support';
 import { ImportSources } from './service-sources';
 import { linksText, writeImportLinks, type ImportLinksWritten } from './links';
 
@@ -250,7 +247,7 @@ export class ImportService extends ImportSources {
     const projectId = this.ensureProject(context, p.target);
     const results = new Map<number, Applied>();
     // Rejeu d'un lot reçu (REP-IMP-3, B, F, H) : une ligne qui ne peut plus s'appliquer (élément modifié, supprimé ou
-    // illisible, clé externe déjà présente, création refusée à un compte partiel) est ignorée et comptée, jamais
+    // illisible, clé externe déjà présente) est ignorée et comptée, jamais
     // silencieusement ; les autres lignes s'appliquent. Exécution locale : le plan vient d'être contrôlé, tout échec annule le lot.
     const replayed = this.s.callInfo().replayed;
     const notApplied = new Map<number, string>();
@@ -395,7 +392,6 @@ export class ImportService extends ImportSources {
    * précèdent celui de la révision.
    */
   private replayGuard(projectId: string, context: Analysis['context']): { refuse: (w: NonNullable<ImportApplyParams['rows'][number]['write']>, itemId: string | null, touched: ReadonlySet<string>) => string | null } {
-    const account = this.partialAccount(projectId, context.def);
     // Clés externes présentes avant le lot : deux lignes du même lot qui portent la même clé s'appliquent toutes deux
     // (comme à l'exécution locale, le plan les avait avertis), seule une clé d'un objet antérieur au lot est un doublon.
     const keys = new Map<string, { ref: string; source: string | undefined }[]>();
@@ -407,13 +403,11 @@ export class ImportService extends ImportSources {
     return {
       refuse: (w, itemId, touched) => {
         if (w.decision === 'create') {
-          if (account.partial) return NOT_APPLIED.partial;
           const same = w.externalKey ? (keys.get(normalizeExternalKey(w.externalKey)) ?? []) : [];
           return same.some((x) => !w.externalSource || !x.source || x.source === w.externalSource) ? NOT_APPLIED.duplicate : null;
         }
         const row = itemId ? this.s.db.get<{ rev: number; deleted_at: string | null; project_id: string; type_key: string }>('SELECT rev, deleted_at, project_id, type_key FROM items WHERE id = ?', itemId) : undefined;
         if (!itemId || !row || row.deleted_at || row.project_id !== projectId || row.type_key !== context.type.key) return NOT_APPLIED.stale;
-        if (account.partial && !account.reads.row(this.s.items.get(itemId))) return NOT_APPLIED.stale;
         if (w.rev !== null && !touched.has(itemId) && Number(row.rev) !== w.rev) return NOT_APPLIED.stale;
         return null;
       },
@@ -430,7 +424,7 @@ export class ImportService extends ImportSources {
 
   /**
    * Rejeu d'un lot reçu d'un autre poste (`imports.apply`, jamais appelée directement : garde du dispatcher). Écrit au nom
-   * du compte auteur du rejeu ; la décision d'accès de chaque écriture est celle des écritures de service d'un import.
+   * du compte auteur du rejeu.
    */
   apply(p: ImportApplyParams): ImportBatchDetail {
     this.asImport(p.batchId, () => this.s.tx(() => this.applyBatch(p, null)));
@@ -561,19 +555,8 @@ export class ImportService extends ImportSources {
     } catch {
       throw new PosError('NOT_FOUND', `Dossier introuvable ou illisible : ${p.directory}`);
     }
-    // Compte partiel (SEC-4) : rapprochement sur les seuls documents lus ; chaque fichier est soit rattaché au document
-    // lu de même titre, soit refusé (il créerait un document) avec le même message — titre d'un document caché ≡ titre
-    // nouveau. Aucun fichier n'est alors importable : l'assistant ne coche ni n'importe un fichier qui porte un motif.
-    // Non partiel (mode individuel, lecteur de tout) : réponse inchangée.
-    const account = this.partialAccount(project.id, def);
-    // Tranche SEC-2b : un compte qui peut créer des documents (`documents.importFile`, ligne Documents) sans pouvoir
-    // enregistrer le lot (`imports.recordDocuments`, ligne Import) créerait les documents avant le refus du lot : aucun
-    // fichier ne lui est importable. Décisions à blanc, sans trace. Un compte qui ne peut créer aucun document n'est pas
-    // concerné (rien ne serait créé) : réponse inchangée.
-    const untraceable = !this.mayWrite('imports.recordDocuments', { projectId: project.id }) && this.mayWrite('documents.importFile', { projectId: project.id, typeKey: type.key });
     const all = this.s.items.list({ projectId: project.id, typeKeys: [type.key] });
-    const existing = account.partial ? all.filter((i) => account.reads.row(i)) : all;
-    const byTitle = new Map(existing.map((i) => [normalizeLabel(i.title), i]));
+    const byTitle = new Map(all.map((i) => [normalizeLabel(i.title), i]));
     const files = entries.map((name) => {
       const path = join(p.directory, name);
       const stat = statSync(path);
@@ -584,13 +567,10 @@ export class ImportService extends ImportSources {
       let problem: string | null = null;
       if (name.startsWith('~$') || name.startsWith('.')) problem = 'Fichier temporaire ou caché : non importé.';
       else if (size === 0) problem = 'Fichier vide : non importé.';
-      else if (account.partial) problem = same ? attachedDocument(same) : PARTIAL_DOCUMENT_REFUSAL;
-      else if (untraceable) problem = NO_BATCH_DOCUMENT_REFUSAL;
       return { fileName: name, path, size, extension, title: title.slice(0, 500), match: same ? { itemId: same.id, ref: same.ref, title: same.title } : null, problem, modifiedAt: stat.mtime.toISOString() };
     });
     // S06 (s06-versions) : versions d'un même document proposées parmi les seuls fichiers importables (règle pure du plan
-    // d'import) ; rapprochement du titre proposé sur les mêmes documents lus que les fichiers. Un compte partiel ou sans lot
-    // n'a aucun fichier importable, donc aucun groupe (rien ne dit qu'un document caché porte ce titre).
+    // d'import) ; rapprochement du titre proposé sur les mêmes documents que les fichiers.
     const versionGroups = groupDocumentVersions(files.filter((f) => f.problem === null)).map((g) => {
       const same = byTitle.get(normalizeLabel(g.title));
       return { ...g, title: g.title.slice(0, 500), match: same ? { itemId: same.id, ref: same.ref, title: same.title } : null };
@@ -613,20 +593,13 @@ export class ImportService extends ImportSources {
       const def = this.s.projects.methodOf(project);
       const type = this.documentTypes(def).find((t) => t.key === p.typeKey);
       if (!type) throw new PosError('VALIDATION', `Le type « ${p.typeKey} » n’est pas un type de document de la méthode.`);
-      // Compte partiel (SEC-4) : aucune ligne « créé » — même refus pour tout document (lu, caché, introuvable, de ce lot
-      // ou d'un autre), décidé avant toute lecture de l'objet : rien ne dit que l'objet existe.
-      // Non partiel : un objet qu'il ne lit pas (autre projet) donne le refus d'un identifiant introuvable (celui
-      // d'`items.get`) ; sa référence n'est jamais rendue.
-      const account = this.partialAccount(project.id, def);
       /** S06 : documents créés plus haut dans ce lot, seuls à pouvoir recevoir une version ajoutée (`updated`). */
       const createdHere = new Set<string>();
       const rows: RowRecord[] = p.results.map((r, index) => {
         let item: Item | null = null;
         if (r.outcome === 'created' || r.outcome === 'updated') {
-          if (account.partial) throw new PosError('VALIDATION', `Ligne ${index + 1} : ${PARTIAL_DOCUMENT_REFUSAL}`);
           if (!r.itemId) throw new PosError('VALIDATION', `Ligne ${index + 1} : élément créé non indiqué.`);
           item = this.s.items.get(r.itemId);
-          if (!account.reads.row(item)) throw new PosError('NOT_FOUND', 'Élément introuvable.', { id: r.itemId });
           if (item.projectId !== project.id || item.typeKey !== type.key) throw new PosError('VALIDATION', `${item.ref} n’est pas un document de ce projet.`);
           if (p.batchId && (item.origin.kind !== 'import' || item.origin.importId !== p.batchId)) {
             throw new PosError('VALIDATION', `${item.ref} ne porte pas la provenance de ce lot d’import.`);

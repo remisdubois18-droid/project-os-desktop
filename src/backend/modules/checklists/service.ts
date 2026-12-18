@@ -26,7 +26,6 @@ import {
   groupEntriesByList,
   normalizeListTitle,
 } from '../../../core/domain/checklist-lists';
-import { newId } from '../../../core/domain/ids';
 import { isBlankText } from '../../../core/domain/text';
 import { findType } from '../../../core/domain/method-model';
 import { checklistTemplateOf } from '../../../core/domain/checklist-templates';
@@ -201,38 +200,17 @@ export class ChecklistService {
     return r.title;
   }
 
-  /**
-   * L'appelant lit-il cette carte ? Décision de lecture d'`items.get` **à blanc** (sans trace au Journal, comme le filtre de
-   * `checklist.counts`) ; carte absente ou décision qui échoue : non. Jamais d'exception ni de message transmis.
-   */
-  private canRead(itemId: string, projectId: string): boolean {
-    const card = this.s.db.get<{ type_key: string; title: string; state: string | null; fields: string | null }>('SELECT type_key, title, state, fields FROM items WHERE id = ?', itemId);
-    if (!card) return false;
-    try {
-      let fields: unknown = {};
-      try {
-        fields = card.fields === null ? {} : JSON.parse(card.fields);
-      } catch {
-        fields = {};
-      }
-      const operation = { kind: 'checklist' as never, operationId: this.s.callInfo().operationId ?? newId(), accountId: this.s.actor.id, accountName: this.s.actor.name };
-      return this.s.checkServiceWrite({
-        operation,
-        action: 'update',
-        method: 'items.get',
-        target: { projectId, typeKey: card.type_key, objectId: itemId, subject: { title: card.title, state: card.state, fields: fields as never } },
-      }).allowed;
-    } catch {
-      return false;
-    }
+  /** La carte existe-t-elle encore (supprimée comprise) ? */
+  private cardExists(itemId: string): boolean {
+    return !!this.s.db.get('SELECT 1 AS x FROM items WHERE id = ?', itemId);
   }
 
-  /** Identifiant de la carte créée depuis une case, **seulement** si elle existe, n'est pas supprimée et que l'appelant la lit. */
+  /** Identifiant de la carte créée depuis une case, **seulement** si elle existe et n'est pas supprimée. */
   private visibleConverted(itemId: string | null): string | null {
     if (itemId === null || itemId === undefined) return null;
     const card = this.s.db.get<{ project_id: string; deleted_at: string | null }>('SELECT project_id, deleted_at FROM items WHERE id = ?', itemId);
     if (!card || card.deleted_at) return null;
-    return this.canRead(itemId, card.project_id) ? itemId : null;
+    return itemId;
   }
 
   list(itemId: string): Checklist {
@@ -241,8 +219,7 @@ export class ChecklistService {
   }
 
   /**
-   * Progression des cartes d'un projet qui ont au moins une case, **limitée aux cartes que l'appelant peut lire** (décision de
-   * lecture d'`items.get` à blanc, sans trace) : ni identifiant ni nombre ni échéance d'une carte non lisible.
+   * Progression des cartes d'un projet qui ont au moins une case (cartes encore présentes seulement).
    */
   counts(projectId: string): ChecklistCounts {
     this.s.projects.get(projectId);
@@ -252,7 +229,7 @@ export class ChecklistService {
     );
     const counts: ChecklistCounts['counts'] = {};
     for (const r of rows) {
-      if (!this.canRead(r.item_id, projectId)) continue;
+      if (!this.cardExists(r.item_id)) continue;
       const dues = this.s.db
         .all<{ due_on: string }>('SELECT due_on FROM checklist_items WHERE item_id = ? AND done = 0 AND due_on IS NOT NULL ORDER BY due_on LIMIT ?', r.item_id, CHECKLIST_MAX_ENTRIES)
         .map((d) => d.due_on);
@@ -462,7 +439,7 @@ export class ChecklistService {
       // les postes garderaient chacun la leur (une opération refusée par le point ne défait pas l'écriture de son poste d'origine).
       if (existing !== null && !this.s.callInfo().replayed) throw new PosError('CONFLICT', 'Cette case a déjà une carte.');
       const target = this.s.db.get<{ project_id: string; deleted_at: string | null }>('SELECT project_id, deleted_at FROM items WHERE id = ?', itemId);
-      if (!target || target.project_id !== row.project_id || target.deleted_at || !this.canRead(itemId, target.project_id)) {
+      if (!target || target.project_id !== row.project_id || target.deleted_at) {
         throw new PosError('VALIDATION', 'Cette carte ne peut pas être liée à la case.');
       }
       if (existing !== null && itemId >= existing) return this.build(row.item_id);

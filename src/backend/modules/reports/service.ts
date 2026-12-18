@@ -77,7 +77,6 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { calendarsForProject } from '../../../core/domain/workcal-lent';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../core/domain/workdays';
-import { newId } from '../../../core/domain/ids';
 import {
   AUTHOR_PARTIAL_SCOPE,
   budgetGapLine,
@@ -112,15 +111,12 @@ import type { BackendApp } from '../../app/backend-app';
 import type { PrintPort } from '../../app/print-gate';
 import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
-import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
 import { scrubPurgedJson, type TrashEntry } from '../../../core/trash';
 import type { PurgeOwned } from '../types';
 
 type RecordParams = ReportsApi['report.record']['parsed'];
 
-/** Nature des décisions à blanc de ce module (lecture seule ; message jamais rendu). */
-const REPORT_DECISION = 'report' as string as ServiceOperationKind;
 const ENTITY = 'report';
 const REF = 'Point d’avancement';
 
@@ -303,15 +299,13 @@ export class ReportService {
 
   /* ------------------------------------------------------------------ décisions à blanc */
 
-  /** Le compte de l'appel a-t-il cette lecture sur le projet (ou sur ce type) ? Décision à blanc, sans trace ; échec : non. */
-  private may(method: string, projectId: string, typeKey?: string): boolean {
-    try {
-      const actor = this.s.actor;
-      const operation = { kind: REPORT_DECISION, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
-      return this.s.checkServiceWrite({ operation, action: 'update', method, target: typeKey ? { projectId, typeKey } : { projectId } }).allowed;
-    } catch {
-      return false;
-    }
+  /**
+   * Le compte de l'appel a-t-il cette lecture sur le projet (ou sur ce type) ? V1 sans équipe (D-313) : toujours oui, la seule personne du
+   * poste lit tout ; la décision d'accès interrogée ici (`session.checkServiceWrite`) est retirée (D-428, lot 1). Cette aide, `readsEachItem`
+   * et les branches « lecteur partiel » qui en dépendent sont retirées au lot 3 de D-428.
+   */
+  private may(_method: string, _projectId: string, _typeKey?: string): boolean {
+    return true;
   }
 
   /**
@@ -330,20 +324,9 @@ export class ReportService {
     return this.may('finance.budget', projectId) && this.may('items.list', projectId) && this.readsEachItem(projectId, true);
   }
 
-  /**
-   * Le compte de l'appel lit-il chaque élément du projet (supprimés compris si `withDeleted`) ? Une décision à blanc d'`items.get`,
-   * sans trace : la réponse de l'aide unique du contrôle d'accès (`everyItem` ; EQUIPE-DROITS étape 2, annonce P-6, passage CH-294) —
-   * tout le projet sans condition, sinon élément par élément avec ses valeurs, comme un appel direct d'`items.get`. Ligne illisible
-   * ou décision qui échoue : non (côté prudent). Mode individuel : oui.
-   */
-  private readsEachItem(projectId: string, withDeleted: boolean): boolean {
-    try {
-      const actor = this.s.actor;
-      const operation = { kind: REPORT_DECISION, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
-      return this.s.checkServiceWrite({ operation, action: 'update', method: 'items.get', target: { projectId, everyItem: withDeleted ? 'withDeleted' : 'live' } }).allowed;
-    } catch {
-      return false;
-    }
+  /** Le compte de l'appel lit-il chaque élément du projet ? V1 sans équipe (D-313) : toujours oui (voir `may`, retrait au lot 3 de D-428). */
+  private readsEachItem(_projectId: string, _withDeleted: boolean): boolean {
+    return true;
   }
 
   /**

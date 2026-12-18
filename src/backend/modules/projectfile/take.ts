@@ -20,7 +20,7 @@ import { checkAfterUpdate, planUpdate, writeUpdate } from './update';
 import { verifyProjectFile } from './verify';
 import { fileError, type ReadFile } from './read';
 import { RELAY_TABLE, alreadyTaken, relayInspection } from './relay';
-import { isTeamSpace, refusal } from './service';
+import { refusal } from './service';
 
 export interface TakeInput {
   session: WorkspaceSession;
@@ -41,7 +41,6 @@ export interface TakeInternals extends ApplyInternals {
 
 export async function takeProject(input: TakeInput, internals: TakeInternals = {}): Promise<ProjectFileTaken> {
   const { session, read, profile } = input;
-  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
   // Le fichier remplacé entre l'aperçu et la reprise est refusé (code de contrôle) ; l'en-tête, lui, n'est pas couvert par ce code.
   if (input.expected.bodySha256 !== read.bodySha256) throw fileError('altered');
   // Le signataire vu à l'aperçu : un autre fichier reconnu mis à la place, ou un en-tête resigné, est refusé.

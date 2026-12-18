@@ -14,7 +14,7 @@ import { newId } from '../../core/domain/ids';
 import { ApiDispatcher, toErrorData } from '../api/dispatcher';
 import { BACKEND_MODULES } from '../modules/registry';
 import { WorkspaceContentStore } from '../content-store/store';
-import type { BackendModule, CaptureHook, CapturePort, FilesPort, HandlerTable, ModuleContext, WriteAuthorizer, WriteAuthorizerPort } from '../modules/types';
+import type { BackendModule, CaptureHook, CapturePort, FilesPort, HandlerTable, ModuleContext } from '../modules/types';
 import { MANIFEST_FILE } from '../workspace/layout';
 import { requireFullPath, WorkspaceManager, workspaceInfo, type OpeningStep } from '../workspace/manager';
 import type { Clock, WorkspaceSession } from '../workspace/session';
@@ -148,9 +148,8 @@ export class BackendApp {
   private opening: Opening | null = null;
   /** Réouverture du démarrage annoncée (`prepareReopen`) et pas encore terminée (revue NOUVEAU-C-5). */
   private reopening = false;
-  /** Crochet de capture (module `sync`, P3-1) et décision des écritures de service (module `access`, P3-2). */
+  /** Crochet de capture (module `sync`, P3-1). */
   private captureHook: CaptureHook | null = null;
-  private writeAuthorizer: WriteAuthorizer | null = null;
   /** Magasin des contenus de chaque session rattachée (C5, K-21) : une instance par session, construite au rattachement. */
   private readonly contentStores = new WeakMap<WorkspaceSession, WorkspaceContentStore>();
   /**
@@ -209,7 +208,6 @@ export class BackendApp {
           secrets: scopedSecrets(store, m.id, SHARED_SECRET_KEYS[m.id] ?? []),
           media: scopedMediaGate(this.microphone, m.id),
           capture: this.capturePortFor(m.id),
-          writes: this.writesPortFor(m.id),
           files: this.filesPort,
           print: scopedPrintPort(printer ?? null, m.id),
         },
@@ -255,7 +253,7 @@ export class BackendApp {
     this.dispatcher.setResultFilters(this.modules.flatMap((m) => (m.filterApiResult ? [m.filterApiResult(contexts.get(m)!)] : [])));
   }
 
-  /* ------------------------------------------------------------ Capture et écritures de service (P3-1, P3-2) */
+  /* ------------------------------------------------------------ Capture et rejeu (P3-1) */
 
   /** Capture et rejeu : réservés au module `sync` (D3-2) ; tout autre module reçoit `FORBIDDEN`. */
   private capturePortFor(moduleId: string): CapturePort {
@@ -269,23 +267,6 @@ export class BackendApp {
         if (this.session) this.session.captureHook = hook;
       },
       replay: (op) => this.dispatcher.replay(op),
-    };
-  }
-
-  /** Décision des écritures de service : réservée au module `access` (D3-3) ; tout autre module reçoit `FORBIDDEN`. */
-  private writesPortFor(moduleId: string): WriteAuthorizerPort {
-    if (moduleId !== 'access') {
-      return {
-        setAuthorizer: () => {
-          throw new PosError('FORBIDDEN', `Le module « ${moduleId} » ne peut pas installer la décision des écritures de service (réservé au contrôle d’accès).`);
-        },
-      };
-    }
-    return {
-      setAuthorizer: (authorizer) => {
-        this.writeAuthorizer = authorizer;
-        if (this.session) this.session.writeAuthorizer = authorizer;
-      },
     };
   }
 
@@ -515,7 +496,6 @@ export class BackendApp {
     attachMountPort(session.db, this.mountPermits.portFor(session.info.id));
     this.session = session;
     session.captureHook = this.captureHook;
-    session.writeAuthorizer = this.writeAuthorizer;
     this.unsubscribeSession = session.onChange((n) => {
       for (const l of this.changeListeners) {
         try { l(n); } catch { /* Une notification ne remet pas en cause une transaction durable. */ }

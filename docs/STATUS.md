@@ -114,6 +114,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Longues colonnes du Kanban dessinées à l'approche de l'écran au-delà de la 40e carte : tableau de 1 500 cartes, mémoire de l'écran 915 → 662 Mo, retour au tableau 282 → 185 ms ; essai `perf-n02-kanban-longue-colonne.spec.ts` (audit du 16/12, PERF-N02) | D-399 |
 | — | Un seul bouton bleu par page (audit de simplicité du 17/12, S2) : en-tête du projet sans « + Action » hors sujet ni doublon, un seul bouton bleu dans Budget, Marchés, Décisions, Documents, Fiche projet, Méthodes, Modèles, Sauvegarde, Partage, Jours de travail, Coffre, accueil et réouverture ; boutons de choix enfoncés en teinte douce ; garde `s7-un-bouton-bleu.spec.ts` sur les 60 pages parcourues (S7, règle C1) | D-434 |
 | — | Menu du projet en huit espaces bien distincts (audit de simplicité, S6) : seul l'espace ouvert montre ses rubriques, l'espace Planning sans bouton de création ; méthodes fournies simple 1.13.0 et par phases 1.11.0 | D-443 |
+| — | Restes du mode équipe retirés du moteur, premier lot : fausses décisions de droits, prédicat « espace d'équipe », lecteurs partiels, crochets de cible d'accès et déploiement du point de synchronisation ; protections locales (prêt, copie rendue, projet clôturé, corbeille) inchangées (audit du 16/12, ARCH-N02) | D-428 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

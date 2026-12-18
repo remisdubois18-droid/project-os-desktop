@@ -120,10 +120,8 @@ describe('paragraphes bornés', () => {
 });
 
 describe('effectiveMinutesMode', () => {
-  const base = { team: false, chosen: null, defaultMode: null, hasTranscript: true } as const;
-  it('équipe → notes avec la raison ; sans transcription → notes avec la raison ; choix > défaut > notes', () => {
-    expect(effectiveMinutesMode({ ...base, team: true, chosen: 'transcription' })).toMatchObject({ mode: 'notes', fallback: expect.stringMatching(/Espace d’équipe/) });
-    expect(effectiveMinutesMode({ ...base, team: true })).toEqual({ mode: 'notes', fallback: null });
+  const base = { chosen: null, defaultMode: null, hasTranscript: true } as const;
+  it('sans transcription → notes avec la raison ; choix > défaut > notes', () => {
     expect(effectiveMinutesMode({ ...base, chosen: 'transcription', hasTranscript: false })).toEqual({ mode: 'notes', fallback: NO_TRANSCRIPT_FALLBACK });
     expect(effectiveMinutesMode({ ...base, chosen: 'transcription' })).toEqual({ mode: 'transcription', fallback: null });
     expect(effectiveMinutesMode({ ...base, defaultMode: 'transcription' }).mode).toBe('transcription');

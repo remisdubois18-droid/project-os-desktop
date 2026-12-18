@@ -8,7 +8,6 @@
  */
 import type { DocReviewsApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
-import { resolveDocReviewAccessTarget } from './access';
 import { docReviewsMigrations } from './migrations';
 import { DocReviewService } from './service';
 import { visaDecisionEntry } from '../../../core/decisions';
@@ -42,7 +41,6 @@ export const docReviewsModule: BackendModule = {
   },
   migrations: docReviewsMigrations,
   createHandlers: createDocReviewHandlers,
-  resolveAccessTarget: resolveDocReviewAccessTarget,
   // Registre unique des décisions (D-317) : chaque visa posé ou reçu est une décision sur une version du document.
   readDecisions: (session, scope) => session.service('docreviews', (s) => new DocReviewService(s)).visaFacts(scope.projectIds).map(visaDecisionEntry),
   /**

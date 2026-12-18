@@ -1,7 +1,6 @@
 /**
  * Lecture du texte parlé d'une réunion pour le compte rendu (C1) : **lecture seule** des tables des enregistrements,
- * bornée à l'espace individuel (jamais en équipe : les brouillons voyagent, les enregistrements non), tolérante à
- * l'absence des tables, sans jamais lire le texte pour l'empreinte (`text_sha256` seulement). Précédents :
+ * tolérante à l'absence des tables, sans jamais lire le texte pour l'empreinte (`text_sha256` seulement). Précédents :
  * `providers/service.ts` (lecture de `recording_transcripts`), `documents/service.ts` (`isShared`).
  */
 import type { SessionCaptureTiming } from '../../../core/contracts/api/meetings';
@@ -14,15 +13,6 @@ import type { WorkspaceSession } from '../../workspace/session';
 export const SPOKEN_MAX_SEGMENTS = 20_000;
 
 type Db = WorkspaceSession['db'];
-
-/** Espace d'équipe (réglage d'accès « team ») : aucune table d'enregistrement n'y est lue. */
-export function isTeamSpace(_db: Db): boolean {
-  try {
-    return false;
-  } catch {
-    return false;
-  }
-}
 
 /** Dernière transcription non supprimée d'un enregistrement de la réunion, sans son texte. */
 export interface SpokenTranscript {
@@ -94,11 +84,11 @@ interface Row {
 
 /**
  * Transcriptions des enregistrements **de cette réunion** (jamais d'une autre), une par enregistrement : la version la plus
- * récente non supprimée (`withSegments` faux : passages non lus, pour les appels qui n'en ont pas besoin). Vide en équipe, sans les tables, ou en cas d'erreur de lecture.
+ * récente non supprimée (`withSegments` faux : passages non lus, pour les appels qui n'en ont pas besoin). Vide sans les tables, ou en cas d'erreur de lecture.
  */
 export function readSpokenTranscripts(db: Db, meetingId: string, withSegments = true): SpokenTranscript[] {
   try {
-    if (isTeamSpace(db) || !hasTable(db, 'recordings') || !hasTable(db, 'recording_transcripts')) return [];
+    if (!hasTable(db, 'recordings') || !hasTable(db, 'recording_transcripts')) return [];
     // rd-4g : lecture tolérante de la colonne de la partielle (absente avant `recordings.0012_partial`).
     const partial = !!db.get(`SELECT 1 AS x FROM pragma_table_info('recording_transcripts') WHERE name = 'partial_until_ms'`);
     const rows = db.all<Row>(

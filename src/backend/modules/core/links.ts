@@ -169,7 +169,7 @@ export class LinkService {
       if (!LINK_KIND_PATTERN.test(params.kind)) throw new PosError('VALIDATION', 'Genre de lien invalide.');
       if (params.fromId === params.toId) throw new PosError('VALIDATION', 'Un élément ne peut pas être lié à lui-même.');
       // Fuite n° 11 (EQUIPE-DROITS 1a, CH-264) : projet introuvable décidé comme un projet non lu pendant une opération de service.
-      const project = this.s.projects.getForWrite(params.projectId, 'link', 'links.create');
+      const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
       const from = this.s.items.get(params.fromId);
       const to = this.s.items.get(params.toId);
@@ -191,7 +191,6 @@ export class LinkService {
         // d'un autre type (réservé à l'appel local) ; l'identifiant imposé est pris. Règle, la même sur chaque poste et au point, quel que soit
         // l'ordre d'arrivée : un lien posé au plus tard à l'heure du dernier retrait de la paire est effacé ; parmi les autres, le plus petit
         // identifiant est la ligne `links`, les autres restent « en réserve » (événement « retiré » avec `superseded`, `pairMemory`).
-        this.s.authorizeServiceWrite('link', 'links.create', { projectId: project.id, typeKey: from.typeKey, objectId: from.id });
         id = this.s.newEntityId();
         const memory = this.pairMemory(pair);
         const mine: ReserveRow = { id, createdAt: this.s.now(), createdBy: this.s.actor.name, type: timing.type, lag: timing.lag, toProjectId };
@@ -225,7 +224,6 @@ export class LinkService {
         if (lastDelete !== null && this.s.now() <= lastDelete) {
           throw new PosError('VALIDATION', `Ce lien a été retiré à ${lastDelete}, une heure que l’horloge de ce poste n’a pas encore atteinte : vérifiez l’heure de ce poste, puis recommencez.`);
         }
-        this.s.authorizeServiceWrite('link', 'links.create', { projectId: project.id, typeKey: from.typeKey, objectId: from.id });
         id = this.s.newEntityId();
       }
       const mine: ReserveRow = { id, createdAt: this.s.now(), createdBy: this.s.actor.name, type: timing.type, lag: timing.lag, toProjectId };
@@ -420,8 +418,6 @@ export class LinkService {
       const before = rowTiming(row);
       const after = { type: params.dependencyType === undefined ? before.type : (timing.type ?? 'fs'), lag: params.lagDays === undefined ? before.lag : (timing.lag ?? 0) };
       if (after.type === before.type && after.lag === before.lag) return toLink(row);
-      const from = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', row.from_id);
-      this.s.authorizeServiceWrite('link', 'links.update', { projectId: row.project_id, ...(from ? { typeKey: from.type_key } : {}), objectId: row.from_id });
       this.s.db.run('UPDATE links SET dep_type = ?, lag_days = ? WHERE id = ?', after.type === 'fs' ? null : after.type, after.lag === 0 ? null : after.lag, row.id);
       this.s.record({
         projectId: row.project_id,
@@ -448,8 +444,6 @@ export class LinkService {
         const reserved = this.reservedPair(id);
         if (reserved) {
           this.s.projects.assertWritable(this.s.projects.get(reserved.projectId));
-          const from = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', reserved.fromId);
-          this.s.authorizeServiceWrite('delete', 'links.delete', { projectId: reserved.projectId, ...(from ? { typeKey: from.type_key } : {}), objectId: reserved.fromId });
           this.s.record({ projectId: reserved.projectId, entityKind: 'link', entityId: id, action: 'deleted', data: { fromId: reserved.fromId, toId: reserved.toId, kind: reserved.kind } });
           this.settlePair(reserved);
           return null;
@@ -459,8 +453,6 @@ export class LinkService {
         throw notFound('Lien', id);
       }
       this.s.projects.assertWritable(this.s.projects.get(row.project_id));
-      const from = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', row.from_id);
-      this.s.authorizeServiceWrite('delete', 'links.delete', { projectId: row.project_id, ...(from ? { typeKey: from.type_key } : {}), objectId: row.from_id });
       // Projet de la cible lu avant la suppression, pour tracer une dépendance entre projets comme à sa création
       // (`toProjectId`, demande F-6 / F-9) ; une cible supprimée logiquement garde son projet. Quand l'objet est
       // hors de la copie détenue, l'extrémité de remplacement posée avec le lien le donne encore (lot L5, §D7) ;

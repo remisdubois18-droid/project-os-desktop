@@ -10,23 +10,11 @@ import type { PanelDescription } from '../../../core/extensions';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { RunBroker } from './broker';
-import { UNKNOWN_TARGET_ID } from './reads';
 import { UNSIGNED } from './signature';
 
 
 export const EXTENSION_ENTITY = 'extension';
 
-/** Mentions neutres du journal d'activité (décision SEC-2) : exécution ou appel qui a touché ce que le compte ne lit pas. */
-export const NEUTRAL_RUN_MESSAGE = 'Détail non présenté : cette exécution a touché un élément ou un projet que ce compte ne lit pas.';
-export const NEUTRAL_CALL_TARGET = 'élément non présenté';
-export const NEUTRAL_CALL_MESSAGE = 'Détail non présenté (élément ou projet que ce compte ne lit pas).';
-/**
- * Capacité d'un appel d'une exécution masquée, quand son nom n'est pas une capacité connue du courtier : le nom est alors
- * un texte choisi par l'extension (jusqu'à 64 caractères), donc un message libre au sens de SEC-2.
- */
-export const NEUTRAL_CALL_CAPABILITY = 'capacité non présentée';
-/** Cible du journal que la relecture ne reconnaît pas : sentinelle « objet inconnu », définie dans `reads.ts` (voir là). */
-export { UNKNOWN_TARGET_ID };
 
 export interface ExtensionRow {
   id: string;

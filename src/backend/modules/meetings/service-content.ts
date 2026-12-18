@@ -15,10 +15,9 @@ import { buildPreparation, meetingDate } from '../../../core/meetings/preparatio
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/config';
 import { acceptedAlertsSuffix, proposalAlerts } from '../../../core/meetings/similarity';
 import { proposalNatures } from '../../../core/meetings/proposable';
-import type { WorkspaceSession } from '../../workspace/session';
 import { assertPathId, copyFailureReason, ioCode } from '../../util/managed-file';
 import { removeQuietly } from '../../util/files';
-import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow, MAX_ATTACHMENT_BYTES, MEETING_PATH_ID_MESSAGE, MEETING_SOURCE_KIND, type MeetingContext, PRIVATE_NOTES_TEAM, judgedAccessLink, judgedHours, safeFileName, toAgenda, toParticipant } from './service-support';
+import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow, MAX_ATTACHMENT_BYTES, MEETING_PATH_ID_MESSAGE, MEETING_SOURCE_KIND, type MeetingContext, judgedAccessLink, judgedHours, safeFileName, toAgenda, toParticipant } from './service-support';
 import { MeetingMinutesInput } from './service-minutes-input';
 
 /** Couche du contenu du service des réunions (voir `service.ts`). */
@@ -240,8 +239,6 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       const refusal = projectWriteRefusal(c.project);
       if (refusal) throw new PosError('FORBIDDEN', refusal);
       if (c.category === 'cancelled') throw new PosError('IMMUTABLE', 'Cette réunion est annulée : son contenu n’est plus modifiable.');
-      // Lecture « fermée » de l'espace d'équipe (relance 1, R3) : un réglage illisible vaut espace d'équipe, notes indisponibles.
-      if (this.teamSpace()) throw new PosError('VALIDATION', PRIVATE_NOTES_TEAM);
       if (p.agendaId !== null && !this.agenda(p.meetingId).some((x) => x.id === p.agendaId)) throw new PosError('VALIDATION', 'Ce point n’appartient pas à cette réunion : rien n’a été écrit.');
       const key = p.agendaId ?? '';
       if (p.text.trim() === '') {
@@ -263,7 +260,6 @@ export abstract class MeetingContent extends MeetingMinutesInput {
   /** Lecture à part des notes privées de ce poste (D-299) ; vide en espace d'équipe. Notes d'un point retiré : non rendues. */
   privateNotes(meetingId: string): MeetingPrivateNotes {
     this.context(meetingId);
-    if (this.teamSpace()) return { available: false, general: '', points: [] };
     const rows = this.s.db.all<{ agenda_id: string; text: string }>('SELECT agenda_id, text FROM meeting_private_notes WHERE meeting_id = ?', meetingId);
     const byPoint = new Map(rows.map((r) => [r.agenda_id, r.text]));
     return {
@@ -284,43 +280,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       this.ensureDetails(c);
       let title = params.title?.trim() ?? '';
       if (params.itemId) {
-        // Lecture exigée (chantier `fuites-preparation-divergences`, troisième tour) : l'appel n'est contrôlé que sur la
-        // réunion, et l'intitulé repris (« réf. — titre »), puis rendu à tout lecteur de la réunion, ou les refus qui
-        // suivent (autre projet, supprimé, déjà inscrit) diraient à un rédacteur de la réunion ce que porte un élément
-        // qu'il ne lit pas. Décision « à blanc » de `items.get` sur cet élément, pour le compte de l'appel (celle d'un
-        // appel direct, permissions dérivées comprises : décision du module `access`, toujours accordée en mode
-        // individuel), **avant** toute autre réponse ; même refus pour un élément illisible et pour un identifiant
-        // introuvable (seule une lecture de tout l'espace, ou une copie détenue par le poste, couvre ce dernier ; ce compte
-        // reçoit alors « introuvable » comme avant).
-        // Nature « meeting » : absente de `ServiceOperationKind` (contrat de la coordination, même point ouvert que la
-        // nature « document » des écarts) ; la décision ne s'en sert que pour le libellé de son message, non rendu ici.
-        let found: Item | null = null;
-        try {
-          found = this.s.items.get(params.itemId);
-        } catch (e) {
-          if (!PosError.is(e) || e.code !== 'NOT_FOUND') throw e;
-        }
-        const actor = this.s.actor;
-        const operation = {
-          kind: 'meeting' as string as Parameters<WorkspaceSession['checkServiceWrite']>[0]['operation']['kind'],
-          operationId: this.s.callInfo().operationId ?? c.meeting.id,
-          accountId: actor.id,
-          accountName: actor.name,
-          label: `Point de l’ordre du jour de ${c.meeting.ref}`,
-        };
-        const designated = found
-          ? { projectId: found.projectId, typeKey: found.typeKey, objectId: found.id, subject: { title: found.title, state: found.state, fields: found.fields } }
-          : { projectId: null, objectId: params.itemId };
-        const read = this.s.checkServiceWrite({ operation, action: 'link', method: 'items.get', target: designated });
-        if (!read.allowed) {
-          throw new PosError(
-            'FORBIDDEN',
-            `Point refusé : l’élément demandé n’existe pas ou le compte « ${actor.name} » ne peut pas le lire (« Lire un objet ») — un point de l’ordre du jour ne reprend qu’un élément que le compte lit. Demandez cette permission à une personne qui gère les droits de l’espace, ou inscrivez un point par son seul intitulé.`,
-            { capability: 'items.get', reason: 'agenda_item', itemId: params.itemId },
-          );
-        }
-        // Introuvable et lecture accordée (lecture de tout l'espace, copie détenue) : « introuvable », comme avant.
-        const target = found ?? this.s.items.get(params.itemId);
+        const target = this.s.items.get(params.itemId);
         if (target.projectId !== c.project.id) throw new PosError('VALIDATION', 'Le point doit porter sur un élément du même projet.');
         if (target.deletedAt) throw new PosError('VALIDATION', 'Impossible d’inscrire un élément supprimé à l’ordre du jour.');
         if (target.id === c.meeting.id) throw new PosError('VALIDATION', 'Une réunion ne peut pas figurer à son propre ordre du jour.');
@@ -608,25 +568,13 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       }
       // Dépôt dans le magasin : jamais une opération (empreinte calculée pendant la copie, borne confirmée).
       const ref = await deps.files.stage(p.sourcePath, { maxBytes: MAX_ATTACHMENT_BYTES });
-      // Marque de dépôt : seul ce rappel, pour cette réunion et ce contenu, est accepté en forme `fileRef` à l'origine.
-      const key = MeetingContent.stagedKey(c.meeting.id, ref);
-      this.markStaged(key);
-      try {
-        return await this.s.outsideOperation(() => deps.call({ meetingId: p.meetingId, fileRef: ref, projectId: c.project.id }));
-      } finally {
-        this.endStaged(key);
-      }
+      return await this.s.outsideOperation(() => deps.call({ meetingId: p.meetingId, fileRef: ref, projectId: c.project.id }));
     }
     const ref = p.fileRef!;
     if (p.projectId !== c.project.id) {
       throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de la réunion : pièce refusée.');
     }
-    // À l'origine, en espace d'équipe : sans marque de dépôt, le refus exact du contenu absent — avant toute lecture du
-    // magasin, que le contenu y soit ou non (jamais un signe d'existence). Un rejeu applique une opération déjà décidée.
     const replayed = this.s.callInfo().replayed;
-    if (!replayed && this.teamSpace() && !this.takeStaged(MeetingContent.stagedKey(c.meeting.id, ref))) {
-      throw new PosError('NOT_FOUND', ATTACHMENT_CONTENT_ABSENT_MESSAGE);
-    }
     const fileName = safeFileName(ref.fileName);
     // Identifiant de la ligne créé dans l'opération (imposé au rejeu) ; le chemin déclaré en découle, déterministe.
     const id = this.s.newEntityId();

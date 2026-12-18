@@ -20,11 +20,11 @@ import { mergeMinutesSections, mergeRegeneratedSections } from '../../../core/me
 import { plural } from '../../../core/domain/text';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
 import { buildMinutes, spokenClassification, SURVEYS_SECTION_KEY, SURVEYS_SECTION_TITLE, type MinutesInput } from '../../../core/meetings/minutes';
-import { AI_SUMMARY_SECTION_KEY, classifySpoken, SPOKEN_SECTION_KEY, spokenTooLong, TEAM_NOTES_ONLY } from '../../../core/meetings/spoken';
+import { AI_SUMMARY_SECTION_KEY, classifySpoken, SPOKEN_SECTION_KEY, spokenTooLong } from '../../../core/meetings/spoken';
 import { meetingDate } from '../../../core/meetings/preparation';
 import { meetingTypeOf } from '../../../core/meetings/config';
 import { checksumOf, sha256 } from '../../util/hash';
-import { isTeamSpace, readSpokenTranscripts } from './spoken';
+import { readSpokenTranscripts } from './spoken';
 import { SESSION_LOG_MAX_ENTRIES, sameAsLast, type SessionLogEntry, type SessionLogKind } from '../../../core/meetings/session-log';
 import { type MeetingContext, type MinutesGenerateParams, type MinutesGenerateResolution, type MinutesRow, assertTransportable, regenerationOf, toVersion, unionSpeakers, withRegeneration } from './service-support';
 import { MeetingContent } from './service-content';
@@ -61,8 +61,6 @@ export class MeetingService extends MeetingContent {
       } else if (p.agendaId !== undefined || p.attachmentId !== undefined || p.slide !== undefined) {
         throw new PosError('VALIDATION', 'La fermeture des diapositives ne donne rien d’autre : rien n’a été écrit.');
       }
-      // Espace d'équipe : le texte parlé n'y est jamais lu, le journal non plus (D-289 Q4) ; rien n'est écrit, sans refus.
-      if (isTeamSpace(this.s.db)) return { written: false };
       const last = this.s.db.get<{ at: string; kind: SessionLogKind; agenda_id: string | null; attachment_id: string | null; slide: number | null }>(
         'SELECT at, kind, agenda_id, attachment_id, slide FROM meeting_session_log WHERE meeting_id = ? ORDER BY seq DESC LIMIT 1',
         p.meetingId,
@@ -109,12 +107,12 @@ export class MeetingService extends MeetingContent {
     }
     return {
       meetingId,
-      team: st.team,
+      team: false, // V1 sans équipe (D-313) : champ du contrat retiré avec l'écran (D-428, lot 2)
       chosenMode: st.chosen,
       defaultMode: st.defaultMode,
       effectiveMode: st.effective.mode,
       fallbackReason: st.effective.fallback,
-      isDefault: !st.team && choice?.is_default === 1,
+      isDefault: choice?.is_default === 1,
       recordings: st.transcripts.map((t) => ({
         recordingId: t.recordingId,
         fileName: t.fileName,
@@ -133,17 +131,12 @@ export class MeetingService extends MeetingContent {
     };
   }
 
-  private assertNotTeam(): void {
-    if (isTeamSpace(this.s.db)) throw new PosError('VALIDATION', TEAM_NOTES_ONLY);
-  }
-
-  /** Choisit comment préparer le compte rendu de cette réunion (propre au poste, espace individuel seulement). */
+  /** Choisit comment préparer le compte rendu de cette réunion (propre au poste). */
   setMinutesMode(p: { meetingId: string; mode: MinutesMode; recordingId?: string | undefined; asDefault?: boolean | undefined }): MinutesSourceInfo {
     this.s.tx(() => {
       const c = this.context(p.meetingId);
       this.assertContentWritable(c);
       this.ensureDetails(c);
-      this.assertNotTeam();
       if (p.asDefault && p.mode === 'ia') throw new PosError('VALIDATION', 'Le résumé par une IA ne peut pas devenir votre choix habituel : il reste une demande de votre part, réunion par réunion.');
       if (p.recordingId && !readSpokenTranscripts(this.s.db, p.meetingId).some((t) => t.recordingId === p.recordingId)) {
         throw new PosError('VALIDATION', 'Cet enregistrement n’a pas de transcription pour cette réunion : rien n’a été changé.');
@@ -170,7 +163,6 @@ export class MeetingService extends MeetingContent {
       const c = this.context(p.meetingId);
       this.assertContentWritable(c);
       this.ensureDetails(c);
-      this.assertNotTeam();
       if (!this.agenda(p.meetingId).some((x) => x.id === p.agendaId)) throw new PosError('VALIDATION', 'Ce point n’appartient pas à cette réunion : aucun repère posé.');
       const t = readSpokenTranscripts(this.s.db, p.meetingId).find((x) => x.recordingId === p.recordingId);
       if (!t) throw new PosError('VALIDATION', 'Cet enregistrement n’a pas de transcription pour cette réunion : aucun repère posé.');

@@ -4,7 +4,6 @@
  */
 import type { CardFileApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
-import { resolveCardFileAccessTarget } from './access';
 import { cardfilesMigrations } from './migrations';
 import { CardFileService } from './service';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
@@ -30,7 +29,6 @@ export const cardfilesModule: BackendModule = {
   purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'card_files', 'item_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] })),
   migrations: cardfilesMigrations,
   createHandlers: createCardFileHandlers,
-  resolveAccessTarget: resolveCardFileAccessTarget,
   /**
    * Réplication : `card_files` est répliquée, de portée projet (colonne `project_id`) ; `cardfile.add` est capturée en forme
    * `fileRef` (la forme `sourcePath`, non captée, dépose le contenu au magasin puis appelle la même méthode par

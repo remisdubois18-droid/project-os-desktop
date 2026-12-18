@@ -6,8 +6,7 @@
  * Pré-câblages P3-1 et P3-2 (D3-2, D3-3) : l'auteur des écritures est le compte auteur pendant un rejeu (l'historique
  * peut nommer un auteur distinct que le rejeu porte, EC-56 : les droits restent ceux du compte auteur) ; les services
  * qui créent une entité répliquée prennent son identifiant par `newEntityId()` (imposé au rejeu) ; chaque transaction
- * d'un appel qui écrit dans l'historique est signalée au crochet de capture, dans la transaction ; une écriture faite au
- * nom d'une opération de service passe par la décision d'accès (`authorizeServiceWrite`).
+ * d'un appel qui écrit dans l'historique est signalée au crochet de capture, dans la transaction.
  */
 import { extendEventChain } from './event-chain';
 import { PosError } from '../../core/contracts/errors';
@@ -31,15 +30,10 @@ import type {
   ItemTransitionHooks,
   ProjectCreateHooks,
   ProjectDataProbes,
-  ServiceWriteAction,
-  ServiceWriteDecision,
-  ServiceWriteInput,
-  ServiceWriteTarget,
   LentWriteGate,
   HandedBackOf,
   HandedBackInfo,
   ViewColumnProviders,
-  WriteAuthorizer,
 } from '../modules/types';
 import type { WorkspaceLock } from './lock';
 import { stopFileChecks } from './file-checks';
@@ -98,8 +92,6 @@ export class WorkspaceSession {
   private baseActor: Actor;
   /** Crochet de capture (module `sync`, pré-câblage P3-1) ; `null` : aucune capture. */
   captureHook: CaptureHook | null = null;
-  /** Décision des écritures de service (module `access`, pré-câblage P3-2) ; `null` : tout est permis. */
-  writeAuthorizer: WriteAuthorizer | null = null;
   readonly appVersion: string;
   info: WorkspaceInfo;
   private readonly clock: Clock;
@@ -278,7 +270,7 @@ export class WorkspaceSession {
   /**
    * Exécute `fn` hors de l'opération en cours (trace d'un refus, boucle, minuterie) : ses écritures sont signalées
    * `outside-call` et ne comptent pas dans l'opération (revue P31-3). L'auteur est le compte actif du poste ; une
-   * opération de service en cours reste appliquée (décision d'accès). Jamais dans une transaction ouverte (erreur).
+   * opération de service en cours reste appliquée. Jamais dans une transaction ouverte (erreur).
    */
   outsideOperation<T>(fn: () => T): T {
     // Dans une transaction ouverte, les écritures appartiendraient quand même à la transaction de l'opération (LP31-3).
@@ -480,34 +472,11 @@ export class WorkspaceSession {
   }
 
   /**
-   * Exécute `fn` au nom d'une opération de service (P3-2, D3-3 : connecteur, import, extension, assistant) : chaque
-   * écriture des services du noyau faite dans `fn` passe par la décision d'accès, pour le compte de l'opération.
+   * Exécute `fn` au nom d'une opération de service (P3-2, D3-3 : connecteur, import, extension, assistant) : l'historique
+   * nomme l'opération, et la garde d'un projet prêté la tient pour un appelant automatique (F3B).
    */
   runServiceOperation<T>(operation: ServiceOperation, fn: () => T): T {
     return runAsServiceOperation(operation, fn);
-  }
-
-  /**
-   * Décision à blanc (P3-2) : ce que la décision d'accès répondrait pour cette écriture, sans rien écrire (analyse d'un
-   * connecteur ou d'un import : objets refusés présentés avant l'application). Sans décision installée : permis.
-   */
-  checkServiceWrite(input: ServiceWriteInput): ServiceWriteDecision {
-    return this.writeAuthorizer ? this.writeAuthorizer(input, this) : { allowed: true };
-  }
-
-  /**
-   * Contrôle d'une écriture des services du noyau (P3-2) : sans effet hors d'une opération de service (un appel direct
-   * est déjà contrôlé par le dispatcher) ; refus → `FORBIDDEN` (la transaction de l'écriture est annulée).
-   */
-  authorizeServiceWrite(action: ServiceWriteAction, method: string, target: ServiceWriteTarget): void {
-    const operation = currentCall()?.service;
-    if (!operation) return;
-    const decision = this.checkServiceWrite({ operation, action, method, target });
-    if (!decision.allowed) {
-      // LIRE (M8, M2 de la relecture LHB) : aucun refus ne transmet la cible (valeurs actuelles d'un élément que le compte
-      // peut ne pas lire) ; le message et les détails de la décision suffisent.
-      throw new PosError('FORBIDDEN', decision.message, { operation, action, method, target: null, details: decision.details ?? null });
-    }
   }
 
   /** Ajoute un événement d'historique (doit être appelé dans `tx`), au nom de `historyActor` (EC-56). */

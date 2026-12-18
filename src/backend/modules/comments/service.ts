@@ -99,15 +99,10 @@ export class CommentService {
     return c;
   }
 
-  private isTeam(): boolean {
-    return false;
-  }
-
-  /** Seul l'auteur modifie ou supprime : la phrase dit le nom de l'auteur en équipe, le profil du poste en espace individuel. */
+  /** Seul l'auteur modifie ou supprime (le profil de ce poste). */
   private assertAuthor(row: Row): void {
     if (canChangeComment(row.author_id, this.s.actor.id)) return;
-    const message = this.isTeam() ? `Ce commentaire a été écrit par ${row.created_by} : seul son auteur peut le modifier ou le supprimer.` : COMMENT_NOT_AUTHOR_MESSAGE;
-    throw new PosError('FORBIDDEN', message);
+    throw new PosError('FORBIDDEN', COMMENT_NOT_AUTHOR_MESSAGE);
   }
 
   private record(c: { item: Item; project: Project }, action: string, summary: string, commentId: string, before: string | null, after: string | null): void {

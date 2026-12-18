@@ -23,7 +23,7 @@ import { readBoundedFile } from '../../util/bounded-file';
 import { parseVCards, vcardTable } from '../../../core/imports/vcard';
 import { mppResourceTable, mppTaskTable, type MppResult } from '../../../core/imports/mpp';
 import { readMpp } from './mpp';
-import { type Analysis, CSV_MAX_RECORDS, type PreparedDatabase, RollbackSignal, UNREAD_PROJECT_NAME, fr, isLeftover, planForPartialAccount, referenceRowsOf, withLeftoverNotice } from './service-support';
+import { type Analysis, CSV_MAX_RECORDS, type PreparedDatabase, RollbackSignal, fr, isLeftover, referenceRowsOf, withLeftoverNotice } from './service-support';
 import { ImportServiceBase } from './service-base';
 
 /** Couche de la lecture et de l'analyse du service des imports (voir `service.ts`). */
@@ -339,13 +339,7 @@ export abstract class ImportSources extends ImportServiceBase {
     } : this.loadTable(p.sourcePath, content, settings);
     const table = loaded.table;
     const fileName = basename(p.sourcePath);
-    // Compte partiel (`partialAccount`) : rapprochement sur les seuls objets lus, aucune création
-    // (`planForPartialAccount`), empreinte des seuls objets lus. Mode individuel, lecteur de tout, nouveau projet : tous
-    // les objets, réponse inchangée.
-    const all = project ? this.s.items.list({ projectId: project.id }) : [];
-    const account = project ? this.partialAccount(project.id, def) : null;
-    const partial = !!account?.partial;
-    const existing = partial ? all.filter((i) => account!.reads.row(i)) : all;
+    const existing = project ? this.s.items.list({ projectId: project.id }) : [];
     const planInput: PlanInput = {
       table,
       def,
@@ -358,7 +352,7 @@ export abstract class ImportSources extends ImportServiceBase {
       // D-337 : jour local du poste, auquel l'avancement repris est contrôlé (comme `items.setProgress`).
       ...(settings.keepProgress === true ? { today: toIsoDate(new Date(this.s.now())) } : {}),
     };
-    const plan = partial ? planForPartialAccount(planInput) : buildPlan(planInput);
+    const plan = buildPlan(planInput);
 
     if (database) {
       const diagnostics = typedMappingDiagnostics(database.result, plan.columns, plan.targets, settings);
@@ -449,11 +443,7 @@ export abstract class ImportSources extends ImportServiceBase {
     const links = wantsLinks ? this.linksOf(plan.rows, table) : undefined;
     if (links && !linksSummary) linksSummary = { created: links.create.length, existing: 0, ignored: links.ignored, adjusted: links.create.filter((c) => c.adjusted).length, details: [...links.details, ...links.create.flatMap((c) => (c.adjusted ? [c.adjusted] : []))].slice(0, IMPORT_LINK_DETAILS_MAX) };
     const rows = plan.rows.map(toPreviewRow);
-    // Nom du projet (tranches SEC-2e, SEC-2f ; décision SEC-9) : rendu au compte qui voit le projet dans sa liste des
-    // projets (`listedProject` : même décision que `projects.list`, plus étroite en cas de doute ; une invitation de
-    // réunion n'y entre pas) ; sinon mention neutre, même mot que les refus du contrôle d'accès. Forme du contrat
-    // inchangée ; mode individuel, administrateur et lecteur de tout : nom réel, réponse inchangée.
-    const projectName = project ? (this.listedProject(project.id, all, account!.reads) ? project.name : UNREAD_PROJECT_NAME) : '';
+    const projectName = project ? project.name : '';
     const preview: Omit<ImportPreview, 'fingerprint'> = {
       project: project
         ? { id: project.id, name: projectName, methodKey: method.key, methodVersion: method.version, isNew: false }
@@ -478,9 +468,7 @@ export abstract class ImportSources extends ImportServiceBase {
       ...referenceRowsOf(plan.rows),
       ...(linksSummary ? { links: linksSummary } : {}),
     };
-    // Empreinte : l'aperçu tel qu'affiché + l'état des objets du projet (révisions) au moment de l'aperçu ; pour un
-    // compte partiel, des seuls objets qu'il lit (SEC-1 : un objet caché modifié ne provoque pas de `CONFLICT`).
-    // `decisionsTaken` et `counts` : des lignes de ce plan, donc des seuls objets lus.
+    // Empreinte : l'aperçu tel qu'affiché + l'état des objets du projet (révisions) au moment de l'aperçu.
     const fingerprint = checksumOf({ preview, target: p.target, revisions: existing.map((i) => [i.id, i.rev]), project: project ? [project.id, project.rev] : null });
     return { preview: { ...preview, fingerprint }, plan: plan.rows, context, content, settings, ...(links ? { links } : {}) };
   }

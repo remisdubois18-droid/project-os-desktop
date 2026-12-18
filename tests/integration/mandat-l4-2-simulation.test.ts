@@ -43,7 +43,7 @@ const fingerprint = (a: BackendApp) =>
     db(a).all('SELECT * FROM resources_capacities ORDER BY person_id, unit, period'),
   ]);
 /** Le service du portefeuille de la session (celui que sert `portfolio.workload`), compte choisi compris. */
-const portfolio = (a: BackendApp) => a.requireSession().service('portfolio', (s) => new PortfolioService(s, null));
+const portfolio = (a: BackendApp) => a.requireSession().service('portfolio', (s) => new PortfolioService(s));
 
 async function seeded() {
   env = testEnv();

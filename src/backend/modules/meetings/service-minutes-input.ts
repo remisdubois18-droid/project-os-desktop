@@ -8,11 +8,11 @@ import { findType, findWorkflow, roleField, stateCategory } from '../../../core/
 import { jsonEqual } from '../../../core/domain/canonical';
 import { fingerprintMinutesSource } from '../../../core/meetings/fingerprint';
 import { dayStateChanges, type AgendaLift, type MinutesInput } from '../../../core/meetings/minutes';
-import { effectiveMinutesMode, TEAM_NOTES_ONLY, type EffectiveMode, type SpokenSource } from '../../../core/meetings/spoken';
+import { effectiveMinutesMode, type EffectiveMode, type SpokenSource } from '../../../core/meetings/spoken';
 import { meetingDate } from '../../../core/meetings/preparation';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
-import { isTeamSpace, readCaptureTiming, readSpokenTranscripts, type SpokenTranscript } from './spoken';
+import { readCaptureTiming, readSpokenTranscripts, type SpokenTranscript } from './spoken';
 import { partialSpokenSentence } from '../../../core/contracts/api/recordings';
 import { entriesForCapture, SESSION_LOG_MAX_ENTRIES, sessionMarks, type SessionCaptureTiming, type SessionLogEntry, type SessionLogKind } from '../../../core/meetings/session-log';
 import { AGENDA_LINK_KIND, ASSISTANT_SOURCE_KIND, type DayGap, MEETING_SOURCE_KIND, type MeetingContext, dayGapSentence, partialSource } from './service-support';
@@ -372,7 +372,6 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
    * L'enregistrement retenu est celui du choix s'il porte une transcription, sinon le plus récent.
    */
   protected spokenState(meetingId: string, withSegments = false): {
-    team: boolean;
     chosen: MinutesMode | null;
     defaultMode: MinutesMode | null;
     effective: EffectiveMode;
@@ -382,11 +381,10 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
     source: SpokenSource | null;
     session: NonNullable<MinutesSourceInfo['session']> | null;
   } {
-    const team = isTeamSpace(this.s.db);
     const choice = this.choiceRow(meetingId);
-    const chosen = team ? null : (choice?.mode ?? null);
-    const defaultMode = team ? null : this.defaultMode();
-    const transcripts = team ? [] : readSpokenTranscripts(this.s.db, meetingId, withSegments);
+    const chosen = choice?.mode ?? null;
+    const defaultMode = this.defaultMode();
+    const transcripts = readSpokenTranscripts(this.s.db, meetingId, withSegments);
     const selected = transcripts.find((t) => t.recordingId === choice?.recording_id) ?? transcripts[transcripts.length - 1] ?? null;
     const manual = selected
       ? this.s.db
@@ -395,7 +393,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
       : [];
     // Mandat D-288, r2-seance (RD-2c) : repères posés par la séance, calculés à la lecture (jamais écrits), pour les points
     // sans repère manuel ni repère retiré ; seulement quand les passages sont lus (borne de la fin du texte).
-    const session = team || !withSegments ? null : this.sessionOf(meetingId, selected?.recordingId ?? null);
+    const session = !withSegments ? null : this.sessionOf(meetingId, selected?.recordingId ?? null);
     const order = new Map(this.agenda(meetingId).map((p, i) => [p.id, i]));
     const fromSession =
       selected && session?.capture
@@ -408,8 +406,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
           }).map((m) => ({ agendaId: m.agendaId, startMs: m.startMs, origin: 'session' as const }))
         : [];
     const marks = [...manual, ...fromSession].sort((a, b) => a.startMs - b.startMs || (order.get(a.agendaId) ?? 0) - (order.get(b.agendaId) ?? 0));
-    const wanted = effectiveMinutesMode({ team, chosen, defaultMode, hasTranscript: selected !== null });
-    const effective = team && (choice?.mode ?? this.defaultMode() ?? 'notes') !== 'notes' ? { mode: 'notes' as const, fallback: TEAM_NOTES_ONLY } : wanted;
+    const effective = effectiveMinutesMode({ chosen, defaultMode, hasTranscript: selected !== null });
     const source: SpokenSource | null = selected
       ? {
           recordingId: selected.recordingId,
@@ -423,7 +420,7 @@ export abstract class MeetingMinutesInput extends MeetingServiceBase {
           ...(session?.capture?.gaps?.length ? { gaps: session.capture.gaps } : {}),
         }
       : null;
-    return { team, chosen, defaultMode, effective, transcripts, selected, marks, source, session };
+    return { chosen, defaultMode, effective, transcripts, selected, marks, source, session };
   }
 
   /* ------------------------------------------------------------ Journal de séance (mandat D-288, r2-seance) */

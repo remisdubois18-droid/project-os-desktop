@@ -251,7 +251,6 @@ export class ProjectMigrationService {
       requireRev(project.rev, params.rev);
       if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
       this.refuseHandedBack(project.id);
-      this.s.authorizeServiceWrite('migrate', 'projects.migrate', { projectId: project.id });
       const mappings = params.stateMappings ?? {};
       const toKey = this.targetKey(project, params.toKey, params.toVersion);
       const plan = this.plan(project.id, params.toVersion, mappings, toKey, params.resolutions);
@@ -514,7 +513,6 @@ export class ProjectMigrationService {
       if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
       this.refuseHandedBack(project.id);
       this.s.projects.assertWritable(project);
-      this.s.authorizeServiceWrite('migrate', 'projects.resolveLeftBehind', { projectId: project.id });
       const rows = this.resolutionRows(project.id).filter((r) => r.element_key === params.key && r.reverted_at === null);
       const current = rows.at(-1);
       if (!current) throw new PosError('VALIDATION', 'Cet élément n’a pas été tranché lors d’un changement de version.');
@@ -536,7 +534,6 @@ export class ProjectMigrationService {
       requireRev(project.rev, params.rev);
       if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
       this.refuseHandedBack(project.id);
-      this.s.authorizeServiceWrite('migrate', 'projects.revertMigration', { projectId: project.id });
       const row = this.row(params.migrationId);
       if (row.project_id !== project.id) throw notFound('Migration', params.migrationId);
       if (row.reverted_at) throw new PosError('CONFLICT', 'Cette migration a déjà été annulée.');
