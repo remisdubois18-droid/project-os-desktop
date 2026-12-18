@@ -8,6 +8,13 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Page **Sauvegarde**, sous « Autres gestes » : quand des fichiers ont été mis de côté après un arrêt brutal, une ligne
+  dit combien et quelle place ils prennent, et **Vider…** les supprime pour de bon après confirmation. Une version
+  bloquée par un fichier resté d'un arrêt brutal s'enregistre maintenant sans attendre le lendemain.
+- Réimport d'un planning (Microsoft Project) dont les tâches sont déjà à jour : les liens entre tâches qui manquent sont
+  créés (bouton « Créer N liens ») au lieu d'un refus ; s'il n'y a vraiment rien à faire, l'aperçu le dit clairement.
+- Un espace ne peut plus être créé ou restauré dans un dossier du système, à la racine d'un disque ou dans le dossier
+  qui contient votre dossier personnel : un message le dit et vous invite à choisir un dossier à vous.
 - L’avertissement « chemin du dossier long » (Windows) ne pousse plus les écrans vers le bas : c’est une petite pastille en bas
   à gauche, qu’un clic déplie ; « Ne plus afficher » s’en souvient pour ce dossier.
 - « Mon travail » tient en une colonne : en tête, une seule liste « À faire aujourd’hui » (les retards d’abord, puis la

@@ -144,7 +144,8 @@ critique et recalcul comme pour des liens posés à la main.
   (« déjà présent ») : aucun doublon. Le réimport ajoute des liens, il n'en retire jamais : un lien retiré du fichier
   **reste** dans le projet (retirez-le à la main) ; un lien retiré à la main dans le projet mais toujours présent dans
   le fichier est **recréé** au réimport suivant (décochez la case pour l'éviter). Un réimport où aucune tâche ne
-  change est refusé (« Aucune ligne à importer ») : il ne recrée donc aucun lien.
+  change mais où des liens manquent crée **seulement ces liens** (bouton **Créer N liens**, D-461) ; s'il n'y a ni
+  tâche ni lien à écrire, l'aperçu le dit (« Rien à importer ») et le bouton reste grisé.
 - **Annuler le lot** retire aussi les liens créés par cet import.
 - MPX : les prédécesseurs sont lus de la colonne **Prédécesseurs** (« 2 », « 3FS+2d », « 4DD+1j ») et désignent les
   tâches par leur **N°** ; un fichier sans colonne N° ne peut donc relier aucune tâche (tous ses liens sont comptés
