@@ -244,6 +244,9 @@ describe('registre des accords (PathGrants)', () => {
     const win = new PathGrants({ platform: 'win32' });
     win.noteChoice('shell.chooseFile', {}, p);
     expect(await judge(win, 'documents.importFile', { sourcePath: p.toUpperCase() === p ? p : p.replace('Note', 'NOTE') })).toBeNull();
+    // Sur un poste Windows, le disque lui-même ignore la casse : le chemin réel relu rend « Note », la moitié POSIX ne s'y
+    // éprouve pas (recette Windows du 18/12/2026).
+    if (process.platform === 'win32') return;
     const posix = new PathGrants({ platform: 'linux' });
     posix.noteChoice('shell.chooseFile', {}, p);
     expect(reasonOf(await judge(posix, 'documents.importFile', { sourcePath: p.replace('Note', 'NOTE') }))).toBe('path_not_chosen');
@@ -373,6 +376,10 @@ describe('shell.confirmPath : fenêtre posée par le processus principal', () =>
     const f = fake(0);
     const win = createConfirmPath(f.dialogs, () => null, { home: join(root, 'r', 'home', 'camille'), platform: 'win32' });
     await expect(win({ path: '\\\\serveur\\partage\\x.docx', access: 'read' })).rejects.toMatchObject({ code: 'VALIDATION', message: CONFIRM_NETWORK_REFUSAL });
+    expect(f.boxes).toEqual([]);
+    // Chemins POSIX : jugés avec les chemins du système hôte (sous Windows, « /mnt » devient « C:\\mnt ») ; éprouvés hors
+    // Windows seulement (recette Windows du 18/12/2026).
+    if (process.platform === 'win32') return;
     const posix = createConfirmPath(f.dialogs, () => null, { home: join(root, 'r', 'home', 'camille'), platform: 'linux' });
     for (const dir of ['/mnt', '/media', '/etc', '/usr/share', '/var/lib']) {
       await expect(posix({ path: dir, access: 'writeDir' }), dir).rejects.toMatchObject({ code: 'VALIDATION', message: CONFIRM_SYSTEM_REFUSAL });

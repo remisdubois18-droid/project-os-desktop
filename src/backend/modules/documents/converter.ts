@@ -277,8 +277,24 @@ async function probeOffice(path: string): Promise<ConverterStatus> {
   return officeStatusFrom(path, r.code === 0 && !r.timedOut ? r.stdout : '');
 }
 
+/**
+ * Programme qui dit la version. Sous Windows, `soffice.exe` est un programme à fenêtres : `--version` n'y écrit rien et
+ * ne rend pas la main, la lecture s'arrêtait au délai de 30 s à chaque première détection (mesuré au run 50257576979 :
+ * 33 s avant le premier aperçu d'un .docx, puis 2 s par conversion ; recette Windows du 18/12/2026 : 30 à 90 s). La
+ * console `soffice.com`, installée à côté, l'écrit aussitôt ; sans elle, la version n'est pas lue (rien n'attend).
+ */
+export function versionProgram(exe: string, platform: NodeJS.Platform = converterProcess.platform): string | null {
+  if (platform !== 'win32' || !/\.exe$/i.test(exe)) return exe;
+  const consoleProgram = exe.replace(/\.exe$/i, '.com');
+  return existsSync(consoleProgram) ? consoleProgram : null;
+}
+
+/** Délai de lecture de la version (la console rend la main en moins d'une seconde). */
+const VERSION_TIMEOUT_MS = 10_000;
+
 async function probe(exe: string): Promise<ConverterStatus> {
-  const version = await run(exe, ['--version'], 30_000);
+  const program = versionProgram(exe);
+  const version = program ? await run(program, ['--version'], VERSION_TIMEOUT_MS) : { stdout: '' };
   const line = version.stdout.split(/\r?\n/).find((l) => l.trim()) ?? '';
   const m = /^(\S+(?: \S+)*?) (\d+(?:\.\d+)+)/.exec(line.trim());
   const name = m ? m[1]! : 'LibreOffice';
