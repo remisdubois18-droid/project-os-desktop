@@ -1,5 +1,5 @@
 /** Lancement de l'application Electron réelle avec un profil et des espaces isolés. */
-import { _electron as electron, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { _electron as electron, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { spawnSync } from 'node:child_process';
@@ -178,7 +178,26 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
   });
   await page.waitForLoadState('domcontentloaded');
   APPS.set(page, app);
+  if (process.env.POS_E2E_CAPTURE_FERMETURE === '1') captureALaFermeture(app, page);
   return { app, page };
+}
+
+/**
+ * Recette Windows (D-453) : capture de la fenêtre juste avant `app.close()`, dans le dossier du parcours. Un parcours en
+ * échec ferme l'application dans son `finally` aussitôt après l'attente manquée : l'image montre l'écran au moment de
+ * l'échec (espace pas ouvert 10 s après « Créer l'espace », par exemple). `scripts/windows/etat-echecs.mjs` ne garde que
+ * celles des parcours en échec. Jamais bloquante : une capture impossible laisse la fermeture se faire.
+ */
+function captureALaFermeture(app: ElectronApplication, page: Page): void {
+  const fermer = app.close.bind(app);
+  app.close = async () => {
+    try {
+      await page.screenshot({ path: test.info().outputPath('ecran-a-la-fermeture.png'), timeout: 5_000 });
+    } catch {
+      // Hors d'un parcours, fenêtre déjà fermée ou figée : rien à capturer.
+    }
+    return fermer();
+  };
 }
 
 /**
