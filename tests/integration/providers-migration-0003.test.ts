@@ -86,7 +86,8 @@ describe('migration providers.0003_runs_scope', () => {
       seed(db);
       const before = db.all<Record<string, unknown>>('SELECT * FROM provider_runs ORDER BY id');
       expect(before).toHaveLength(3);
-      const applied = migrate(db, modules(), '0.0.0-test', AT);
+      // Jusqu'à 0009 : 0010 retire ensuite `account_id` (D-460, `d460-colonnes-compte.test.ts`).
+      const applied = migrate(db, modules(9), '0.0.0-test', AT);
       expect(applied).toEqual(['providers.0003_runs_scope', 'providers.0004_answers', 'providers.0005_data_settings', 'providers.0006_fills', 'providers.0007_formula_runs', 'providers.0008_runs_classes', 'providers.0009_verifications']);
       // Texte de requête distinct : `SqliteDb` garde ses requêtes préparées, et celle d'avant la reconstruction rendrait
       // encore les seules colonnes de l'ancienne table.
@@ -106,7 +107,7 @@ describe('migration providers.0003_runs_scope', () => {
   it('schéma : colonnes nommées, projet facultatif, tâche et compte, index de projet reconstruit', () => {
     const db = legacyDb();
     try {
-      migrate(db, modules(), '0.0.0-test', AT);
+      migrate(db, modules(9), '0.0.0-test', AT);
       const cols = db.all<{ name: string; notnull: number }>(`SELECT name, "notnull" FROM pragma_table_info('provider_runs') ORDER BY cid`);
       expect(cols.map((c) => c.name)).toEqual([
         'id',
@@ -144,7 +145,7 @@ describe('migration providers.0003_runs_scope', () => {
     const db = legacyDb();
     try {
       seed(db);
-      migrate(db, modules(), '0.0.0-test', AT);
+      migrate(db, modules(9), '0.0.0-test', AT);
       insertAsk(db, 'q1', { project: null, task: 'admin.question' });
       insertAsk(db, 'q2', { project: 'pa', task: 'project.question', outcome: 'failed' });
       expect(db.get<{ outcome: string; project_id: string | null }>('SELECT outcome, project_id FROM provider_runs WHERE id = ?', 'q1')).toEqual({ outcome: 'answered', project_id: null });

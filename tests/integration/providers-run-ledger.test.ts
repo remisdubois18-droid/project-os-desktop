@@ -161,7 +161,6 @@ const askBase = (configId: string, over: Partial<FailedRunBase> = {}): FailedRun
   project_id: null,
   assistant: 'administration',
   task: 'admin.question',
-  account_id: app.requireSession().actor.id,
   by_name: app.requireSession().actor.name,
   destination: 'ce poste',
   model: 'modele-a',
@@ -183,7 +182,7 @@ describe('recordFailedRun : seul le texte gardé est écrit', () => {
     expect(rec.shown).toContain(WITNESS);
     expect(rec.shown).not.toContain(KEY);
     const row = app.requireSession().db.get<Record<string, unknown>>('SELECT * FROM provider_runs WHERE id = ?', b.id)!;
-    expect(row).toMatchObject({ outcome: 'failed', error: 'Requête refusée par le fournisseur (400).', error_kind: 'bad_request', task: 'admin.question', project_id: null, account_id: b.account_id, proposal_ids: '[]', warnings: '["Avertissement fixe."]' });
+    expect(row).toMatchObject({ outcome: 'failed', error: 'Requête refusée par le fournisseur (400).', error_kind: 'bad_request', task: 'admin.question', project_id: null, by_name: b.by_name, proposal_ids: '[]', warnings: '["Avertissement fixe."]' });
     expect(leaksInWorkspace([WITNESS, KEY])).toEqual([]);
     const history = await app.call('history.list', { limit: 1000 });
     const event = history.find((e) => e.entityKind === 'provider_run' && e.entityId === b.id)!;
@@ -212,7 +211,7 @@ describe('recordFailedRun : seul le texte gardé est écrit', () => {
     expect(event.data).toMatchObject({ summary: `Assistant « Administration — configuration » (Ma connexion) : échec, aucune réponse gardée — ${rec.kept}` });
   });
 
-  it('run() inchangé : un serveur qui recopie le texte envoyé (400) → trace sans le texte, compte auteur écrit, tâche nulle, résumé d’avant', async () => {
+  it('run() inchangé : un serveur qui recopie le texte envoyé (400) → trace sans le texte, nom de l’auteur écrit, tâche nulle, résumé d’avant', async () => {
     const c = await connection();
     chatReply = (user) => ({ status: 400, body: { error: { message: `Invalid request near: ${user}`, type: 'invalid_request_error' } } });
     const input = { configId: c.id, projectId, assistant: 'meeting-actions' as const, targetTypeKey: 'action', text: SENT };
@@ -221,9 +220,9 @@ describe('recordFailedRun : seul le texte gardé est écrit', () => {
     expect(r.run).toMatchObject({ outcome: 'failed', errorKind: 'bad_request', proposalIds: [], projectId });
     expect(r.run.error).toContain('témoin envoyé 4242');
     expect(leaksInWorkspace(['témoin envoyé 4242', 'Invalid request near'])).toEqual([]);
-    const row = app.requireSession().db.get<{ task: string | null; account_id: string | null; error: string }>('SELECT task, account_id, error FROM provider_runs WHERE id = ?', r.run.id)!;
+    const row = app.requireSession().db.get<{ task: string | null; by_name: string; error: string }>('SELECT task, by_name, error FROM provider_runs WHERE id = ?', r.run.id)!;
     expect(row.task).toBeNull();
-    expect(row.account_id).toBe(app.requireSession().actor.id);
+    expect(row.by_name).toBe(app.requireSession().actor.name);
     expect(row.error).toMatch(/^Requête refusée par le fournisseur \(400\)/);
     const history = await app.call('history.list', { projectId, limit: 200 });
     expect(history.find((e) => e.entityId === r.run.id)!.data).toMatchObject({ summary: expect.stringMatching(/^Assistant « Réunion — actions » \(.+\) : échec, aucune proposition créée — Requête refusée par le fournisseur \(400\)/) });

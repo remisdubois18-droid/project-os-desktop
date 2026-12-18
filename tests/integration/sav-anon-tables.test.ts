@@ -75,33 +75,35 @@ describe('tables déjà couvertes : elles le restent (R7)', () => {
     expectAbsent(text('people_distinct'), NAMES);
   });
 
-  it('provider_data_settings : auteur du réglage (l’exportateur) et son compte gardés', () => {
+  it('provider_data_settings : auteur du réglage (l’exportateur) gardé ; plus de colonne de compte (D-460)', () => {
     const before = clear.table('provider_data_settings').rows[0]!;
     expect(before).toMatchObject({ set_by: sp.creator.name });
     const row = anon.table('provider_data_settings').rows[0]!;
-    expect(row).toMatchObject({ set_by: author, set_by_account_id: before.set_by_account_id });
+    expect(row).toMatchObject({ set_by: author });
+    expect(Object.keys(row)).not.toContain('set_by_account_id');
     expect(JSON.parse(String(row.classes))).toEqual(JSON.parse(String(clear.table('provider_data_settings').rows[0]!.classes)));
   });
 
-  it('provider_data_consents : auteur de l’accord (l’exportateur) et son compte gardés', () => {
+  it('provider_data_consents : auteur de l’accord (l’exportateur) gardé ; plus de colonne de compte (D-460)', () => {
     const before = clear.table('provider_data_consents').rows[0]!;
     expect(before).toMatchObject({ by_name: sp.creator.name });
     const row = anon.table('provider_data_consents').rows[0]!;
-    expect(row).toMatchObject({ by_name: author, account_id: before.account_id });
+    expect(row).toMatchObject({ by_name: author });
+    expect(Object.keys(row)).not.toContain('account_id');
     expect(row.destination).toBe(clear.table('provider_data_consents').rows[0]!.destination);
   });
 
-  it('provider_fills : auteur du remplissage (l’exportateur) et son compte gardés ; aucune valeur de champ n’y est rangée', () => {
-    expect(clear.table('provider_fills').rows[0]).toMatchObject({ by_name: sp.creator.name, account_id: sp.creator.id, outcome: 'filled' });
+  it('provider_fills : auteur du remplissage (l’exportateur) gardé ; aucune valeur de champ n’y est rangée', () => {
+    expect(clear.table('provider_fills').rows[0]).toMatchObject({ by_name: sp.creator.name, outcome: 'filled' });
     const row = anon.table('provider_fills').rows[0]!;
-    expect(row).toMatchObject({ by_name: author, account_id: sp.creator.id, outcome: 'filled', field_label: clear.table('provider_fills').rows[0]!.field_label });
+    expect(row).toMatchObject({ by_name: author, outcome: 'filled', field_label: clear.table('provider_fills').rows[0]!.field_label });
     expectAbsent(text('provider_fills'), [...NAMES, 'Relancer le prestataire et confirmer']);
   });
 
-  it('provider_formula_runs : auteur de la demande (l’exportateur) et son compte gardés', () => {
-    expect(clear.table('provider_formula_runs').rows[0]).toMatchObject({ by_name: sp.creator.name, account_id: sp.creator.id, outcome: 'proposed' });
+  it('provider_formula_runs : auteur de la demande (l’exportateur) gardé', () => {
+    expect(clear.table('provider_formula_runs').rows[0]).toMatchObject({ by_name: sp.creator.name, outcome: 'proposed' });
     const row = anon.table('provider_formula_runs').rows[0]!;
-    expect(row).toMatchObject({ by_name: author, account_id: sp.creator.id, outcome: 'proposed' });
+    expect(row).toMatchObject({ by_name: author, outcome: 'proposed' });
     expectAbsent(text('provider_formula_runs'), NAMES);
   });
 });

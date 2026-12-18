@@ -62,8 +62,8 @@ export interface TestRow {
 /**
  * Ligne de trace d'un envoi (`provider_runs`, table propre au poste ; migration `providers.0003_runs_scope`). `task` nul :
  * envoi de `providers.run` (« Réunion — actions »), toujours rattaché à un projet ; `task` non nul : demande de
- * `providers.ask` (T1, T2), projet nul pour l'assistant Administration. `account_id` : compte auteur (compte choisi
- * actif en équipe, profil sinon) ; nul pour les envois d'avant 0003.
+ * `providers.ask` (T1, T2), projet nul pour l'assistant Administration. L'auteur est nommé par `by_name` (colonne du compte auteur
+ * retirée par `providers.0010_drop_author_account`, D-460).
  */
 export interface LedgerRunRow {
   id: string;
@@ -71,7 +71,6 @@ export interface LedgerRunRow {
   project_id: string | null;
   assistant: string;
   task: string | null;
-  account_id: string | null;
   at: string;
   by_name: string;
   destination: string;
