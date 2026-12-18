@@ -103,22 +103,9 @@ const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)
   // 3. Fenêtre durcie comme `createWindow()` de `main.ts`, dans l'application réelle.
   const { app } = await launch(s);
   try {
-    // D-396 (SEC-N01) : la session de l'application refuse tout fichier local hors du dossier de l'interface ; la page
-    // d'essai, construite dans le dossier temporaire, y est donc refusée (vérifié ici). Elle s'ouvre dans une session à
-    // part, en mémoire, avec les mêmes `webPreferences` et la même politique de contenu (D-453 : recette Windows du 17/12,
-    // ERR_BLOCKED_BY_CLIENT ; sous Linux le parcours s'ignorait faute de LibreOffice).
-    const refus = await app.evaluate(async ({ BrowserWindow }, html) => {
-      const w = new BrowserWindow({ width: 400, height: 300, show: false, webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true } });
-      try {
-        await w.loadFile(html);
-        return 'chargée';
-      } catch (e) {
-        return e instanceof Error ? e.message : String(e);
-      } finally {
-        w.destroy();
-      }
-    }, join(out, 'index.html'));
-    expect(refus, 'page hors du dossier de l’interface refusée par la session de l’application (D-396)').toContain('ERR_BLOCKED_BY_CLIENT');
+    // D-453 : la page d'essai, construite dans le dossier temporaire, est refusée par la session de l'application depuis
+    // D-396 (SEC-N01, vérifié en fin de parcours) ; elle s'ouvre dans une session à part, en mémoire, avec les mêmes
+    // `webPreferences` et la même politique de contenu (recette Windows du 17/12 : ERR_BLOCKED_BY_CLIENT).
     const opened = app.waitForEvent('window');
     await app.evaluate(async ({ BrowserWindow }, html) => {
       const w = new BrowserWindow({ width: 1400, height: 860, show: true, webPreferences: { partition: 'essai-pdfjs', contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true, navigateOnDragDrop: false, safeDialogs: true } });
@@ -167,6 +154,20 @@ const bytes = (b64: string) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)
     }
     expect(problems).toEqual([]);
     expect(naturalWidth).toBe(1280);
+    // Refus de la session de l'application, vérifié après coup : une seconde fenêtre ouverte plus tôt pouvait être prise
+    // pour la page d'essai (« Target page closed » sous Windows, run 50176895400).
+    const refus = await app.evaluate(async ({ BrowserWindow }, html) => {
+      const w = new BrowserWindow({ width: 400, height: 300, show: false, webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true } });
+      try {
+        await w.loadFile(html);
+        return 'chargée';
+      } catch (e) {
+        return e instanceof Error ? e.message : String(e);
+      } finally {
+        w.destroy();
+      }
+    }, join(out, 'index.html'));
+    expect(refus, 'page hors du dossier de l’interface refusée par la session de l’application (D-396)').toContain('ERR_BLOCKED_BY_CLIENT');
   } finally {
     await app.close();
   }
