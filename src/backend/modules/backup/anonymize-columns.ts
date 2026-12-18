@@ -199,8 +199,6 @@ export const numberOf = (pseudo: string): number => Number(pseudo.slice('Personn
 export const ID_NAME_BINDINGS: readonly [table: string, idColumn: string, nameColumn: string][] = [
   ['meeting_participants', 'account_id', 'name'],
   ['ui_team_templates', 'published_by', 'published_by_name'],
-  ['recordings', 'created_by_account_id', 'created_by'],
-  ['recording_transcripts', 'created_by_account_id', 'created_by'],
 ];
 
 /** Étiquettes qui ne sont pas des personnes (auteur des éléments fournis : le logiciel lui-même). */

@@ -101,41 +101,6 @@ describe('citation d’enregistrement propre au poste (ADK9-6, K14-5)', () => {
   }, 60_000);
 });
 
-describe('migration recordings.0003_author_account (ADK9-4, anciennes lignes)', () => {
-  const migration = recordingsMigrations.find((m) => m.id === 'recordings.0003_author_account')!;
-  /** Remet la base dans l'état d'avant 0003 (colonnes retirées), puis rejoue 0003. */
-  const replay = (x: BackendApp) => {
-    const db = x.requireSession().db;
-    db.exec('ALTER TABLE recordings DROP COLUMN created_by_account_id; ALTER TABLE recording_transcripts DROP COLUMN created_by_account_id;');
-    migration.up(db);
-    return (table: string, id: string) => db.get<{ a: string | null }>(`SELECT created_by_account_id AS a FROM ${table} WHERE id = ?`, id)!.a;
-  };
-  const importAudio = async (a: BackendApp, meetingId: string, name: string) => {
-    const audio = join(root, 'sources', name);
-    writeFileSync(audio, Buffer.concat([Buffer.from('RIFF....WAVEfmt '), Buffer.alloc(2048, name.length)]));
-    return a.call('recordings.importAudio', { meetingId, sourcePath: audio });
-  };
-  const meeting = async (a: BackendApp) => {
-    const projectId = (await a.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' })).id;
-    const meetingId = (await a.call('meetings.schedule', { projectId, title: 'Comité', date: '2026-10-01' })).meeting.id;
-    mkdirSync(join(root, 'sources'), { recursive: true });
-    await a.call('recordings.setNotice', { notice: { purpose: 'Compte rendu', controller: 'Direction', recipients: 'Comité', contact: 'projet@exemple.invalid', other: '' } });
-    await a.call('recordings.recordConsent', { meetingId, decision: 'granted', participantsInformed: true });
-    return meetingId;
-  };
-
-  it('poste jamais passé en équipe : anciennes lignes attribuées au profil du poste', async () => {
-    env = testEnv();
-    root = env.root;
-    const a = app('Responsable');
-    await a.call('workspace.create', { directory: join(root, 'espaces', 'A'), name: 'Solo' });
-    const meetingId = await meeting(a);
-    const r1 = await importAudio(a, meetingId, 'a.wav');
-    const author = replay(a);
-    expect(author('recordings', r1.id)).toBe(a.requireSession().actor.id);
-  });
-});
-
 describe('citation : droit de lire la transcription, conservation, rendu (MC30-M-1, M-2, M-4)', () => {
   async function solo() {
     env = testEnv();

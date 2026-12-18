@@ -89,11 +89,9 @@ interface VisaRow {
   reason: string | null;
   created_at: string;
   created_by: string;
-  /** Relance 9 (C1) : compte de l'auteur ; `null` : ligne posée avant `timesheets.0004_visa_author`. */
-  created_by_account_id: string | null;
 }
 const visaLine = (v: VisaRow) => ({ start: v.period_start, end: v.period_end, state: v.state, row: v });
-const VISA_COLUMNS = 'project_id, person_id, period_start, period_end, state, reason, created_at, created_by, created_by_account_id';
+const VISA_COLUMNS = 'project_id, person_id, period_start, period_end, state, reason, created_at, created_by';
 
 interface EntryRow {
   item_id: string;
@@ -835,12 +833,11 @@ export class TimesheetsService {
         if (posed.state === 'approved' && decision === 'refused') throw new PosError('VALIDATION', 'Cette période est visée : retirez d’abord le visa pour la refuser.');
         if (posed.state === 'approved' && decision === 'approved') return;
         this.s.db.run(
-          'UPDATE timesheets_visas SET state = ?, reason = ?, created_at = ?, created_by = ?, created_by_account_id = ? WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?',
+          'UPDATE timesheets_visas SET state = ?, reason = ?, created_at = ?, created_by = ? WHERE project_id = ? AND person_id = ? AND period_start = ? AND period_end = ?',
           decision,
           reason,
           this.s.now(),
           this.s.actor.name,
-          this.s.actor.id,
           ...key,
         );
         return;
@@ -854,7 +851,7 @@ export class TimesheetsService {
           `Cette période chevauche ${other.state === 'approved' ? 'un visa' : 'un refus'} posé du ${formatDateFr(other.period_start)} au ${formatDateFr(other.period_end)} : retirez-le d’abord, ou revenez à la période de ce réglage.`,
         );
       }
-      this.s.db.run(`INSERT INTO timesheets_visas (${VISA_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, ...key, decision, reason, this.s.now(), this.s.actor.name, this.s.actor.id);
+      this.s.db.run(`INSERT INTO timesheets_visas (${VISA_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, ...key, decision, reason, this.s.now(), this.s.actor.name);
     });
     return this.reviewSettings(projectId);
   }

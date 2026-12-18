@@ -289,4 +289,20 @@ export const providersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'providers.0010_drop_author_account',
+    description:
+      'Restes du mode équipe (D-460, suite de D-428) : la V1 est individuelle ; le compte de l’auteur des traces d’envoi, des réglages et des accords de données, jamais lu, est retiré',
+    up(db) {
+      // Colonnes écrites sans jamais être lues depuis D-313 : `by_name` / `set_by` gardent le nom de l'auteur. Aucun index, déclencheur
+      // ni contrainte ne les cite. `provider_answers.account_id` reste : la liste des réponses gardées le lit encore (D-460, limites).
+      db.exec(`
+        ALTER TABLE provider_runs DROP COLUMN account_id;
+        ALTER TABLE provider_fills DROP COLUMN account_id;
+        ALTER TABLE provider_formula_runs DROP COLUMN account_id;
+        ALTER TABLE provider_data_consents DROP COLUMN account_id;
+        ALTER TABLE provider_data_settings DROP COLUMN set_by_account_id;
+      `);
+    },
+  },
 ];

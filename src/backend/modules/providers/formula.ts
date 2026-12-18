@@ -114,9 +114,9 @@ export class FormulaService {
     const body = built.shown.body;
     const trace = (outcome: 'proposed' | 'unreadable' | 'failed', errorKind: string | null) =>
       this.session.db.run(
-        `INSERT INTO provider_formula_runs (id, config_id, config_label, destination, model, sent_chars, sent_sha256, outcome, error_kind, at, account_id, by_name)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        newId(), conn.configId, conn.label, conn.destination, conn.model, body.length, sha256(body), outcome, errorKind, this.session.now(), this.session.actor.id, this.session.actor.name,
+        `INSERT INTO provider_formula_runs (id, config_id, config_label, destination, model, sent_chars, sent_sha256, outcome, error_kind, at, by_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        newId(), conn.configId, conn.label, conn.destination, conn.model, body.length, sha256(body), outcome, errorKind, this.session.now(), this.session.actor.name,
       );
     let text: string;
     try {
