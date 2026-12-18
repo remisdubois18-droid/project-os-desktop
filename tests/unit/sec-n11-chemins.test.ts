@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { API_PARAM_SCHEMAS } from '../../src/core/contracts/api';
 import { LOCAL_PATH_PARAM } from '../../src/core/contracts/capture';
-import { GUARDED_PATH_PARAMS, PATH_GRANT_TTL_MS, pathNotChosenOf, UNGUARDED_PATH_PARAMS, type PathAccess } from '../../src/core/contracts/path-access';
+import { GUARDED_PATH_PARAMS, PATH_GRANT_MAX_MS, PATH_GRANT_TTL_MS, pathNotChosenOf, UNGUARDED_PATH_PARAMS, type PathAccess } from '../../src/core/contracts/path-access';
 import { DOTDOT_REFUSAL, PathGrants, type PathGateContext } from '../../src/backend/app/path-grants';
 import { LINK_REFUSAL } from '../../src/backend/util/bounded-file';
 import {
@@ -162,14 +162,57 @@ describe('registre des accords (PathGrants)', () => {
     expect(await judge(g, 'documents.setFolder', { folderPath: dir })).toBeNull();
   });
 
-  it('accord de courte durée : refusé après PATH_GRANT_TTL_MS', async () => {
+  it('accord de durée limitée : refusé PATH_GRANT_TTL_MS après le choix s’il n’a pas servi', async () => {
     let now = 1_000;
     const g = new PathGrants({ now: () => now });
     const p = file('f/a.zip');
     g.noteChoice('shell.chooseFile', {}, p);
+    now += PATH_GRANT_TTL_MS;
+    expect(reasonOf(await judge(g, 'packs.read', { path: p }))).toBe('path_not_chosen');
+  });
+
+  it('chaque usage prolonge l’accord de PATH_GRANT_TTL_MS (2 heures, D-461)', async () => {
+    expect(PATH_GRANT_TTL_MS).toBe(2 * 60 * 60 * 1000);
+    let now = 1_000;
+    const g = new PathGrants({ now: () => now });
+    const p = file('f/b.zip');
+    g.noteChoice('shell.chooseFile', {}, p);
     now += PATH_GRANT_TTL_MS - 1;
     expect(await judge(g, 'packs.read', { path: p })).toBeNull();
-    now += 2;
+    now += PATH_GRANT_TTL_MS - 1;
+    expect(await judge(g, 'packs.read', { path: p })).toBeNull();
+    now += PATH_GRANT_TTL_MS;
+    expect(reasonOf(await judge(g, 'packs.read', { path: p }))).toBe('path_not_chosen');
+  });
+
+  it('plafond : jamais plus de PATH_GRANT_MAX_MS (8 heures) après le choix, même utilisé sans cesse ; choisir à nouveau rend l’accès', async () => {
+    expect(PATH_GRANT_MAX_MS).toBe(8 * 60 * 60 * 1000);
+    let now = 1_000;
+    const g = new PathGrants({ now: () => now });
+    const p = file('f/c.zip');
+    g.noteChoice('shell.chooseFile', {}, p);
+    const chosenAt = now;
+    while (now + PATH_GRANT_TTL_MS / 2 < chosenAt + PATH_GRANT_MAX_MS) {
+      now += PATH_GRANT_TTL_MS / 2;
+      expect(await judge(g, 'packs.read', { path: p })).toBeNull();
+    }
+    now = chosenAt + PATH_GRANT_MAX_MS - 1;
+    expect(await judge(g, 'packs.read', { path: p })).toBeNull();
+    now = chosenAt + PATH_GRANT_MAX_MS;
+    expect(reasonOf(await judge(g, 'packs.read', { path: p }))).toBe('path_not_chosen');
+    g.noteChoice('shell.chooseFile', {}, p);
+    expect(await judge(g, 'packs.read', { path: p })).toBeNull();
+  });
+
+  it('un appel refusé pour un autre paramètre ne prolonge pas l’accord qui couvrait le premier', async () => {
+    let now = 1_000;
+    const g = new PathGrants({ now: () => now });
+    const p = file('f/d.posbackup');
+    g.noteChoice('shell.chooseFile', {}, p);
+    now += PATH_GRANT_TTL_MS - 10;
+    // `path` couvert, `destination` jamais choisi : appel refusé.
+    expect(reasonOf(await judge(g, 'backup.verifyProjectDossier', { path: p, destination: join(root, 'f', 'pas-choisi.zip') }))).toBe('path_not_chosen');
+    now += 10;
     expect(reasonOf(await judge(g, 'packs.read', { path: p }))).toBe('path_not_chosen');
   });
 

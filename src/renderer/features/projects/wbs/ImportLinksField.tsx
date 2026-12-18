@@ -22,6 +22,29 @@ export function linksSummaryText(l: ImportLinksSummary, done: boolean): string {
   return `${parts.join(', ')}.`;
 }
 
+/**
+ * D-461 (suite de D-424) : ce que fait la confirmation de l'aperçu quand aucune ligne n'est à écrire. Des liens manquent : l'import
+ * les crée seuls (`links`) ; rien du tout : phrase « rien à importer » (`nothing`) et bouton désactivé. `null` dès qu'une ligne est
+ * à écrire (texte habituel).
+ */
+export function linksOnlyConfirm(toWrite: number, links: ImportLinksSummary | undefined): { kind: 'links'; button: string; text: string } | { kind: 'nothing'; text: string } | null {
+  if (toWrite > 0) return null;
+  const created = links?.created ?? 0;
+  if (created > 0) {
+    return {
+      kind: 'links',
+      button: `Créer ${n(created, 'lien', 'liens')}`,
+      text: `Toutes les tâches sont déjà à jour : confirmer crée seulement ${created > 1 ? `les ${created} liens qui manquent` : 'le lien qui manque'} entre elles, en une seule opération tracée dans l’historique (annulable avec le lot).`,
+    };
+  }
+  return {
+    kind: 'nothing',
+    text: links
+      ? 'Rien à importer : toutes les lignes sont déjà à jour, ignorées ou en erreur, et aucun lien entre les tâches ne manque dans le projet.'
+      : 'Rien à importer : toutes les lignes sont déjà à jour, ignorées ou en erreur.',
+  };
+}
+
 /** Bilan des liens avec le détail repliable des liens écartés ou ajustés. */
 export function ImportLinksSummaryView({ links, done }: { links: ImportLinksSummary; done: boolean }) {
   const [open, setOpen] = useState(false);
