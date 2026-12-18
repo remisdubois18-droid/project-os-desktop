@@ -55,10 +55,11 @@ describe('D-461 : dossiers trop larges ou du système', () => {
     // Dossier personnel rangé sous un dossier du système (comme /var/home) : ce qui est dedans n'est pas un dossier du système.
     expect(broadFolderOf('C:\\ProgramData\\maison\\alice\\Documents', { platform: 'win32', home: 'C:\\ProgramData\\maison\\alice', env: WIN_ENV })).toBeNull();
     expect(broadFolderOf('C:\\ProgramData\\autre', { platform: 'win32', home: 'C:\\ProgramData\\maison\\alice', env: WIN_ENV })).toBe('system');
-    // Racine d'un disque ou d'un partage : acceptée seulement avec `allowRoot` (dossier des documents).
-    const w = { platform: 'win32' as const, home: 'C:\\Users\\camille', env: WIN_ENV, allowRoot: true };
+    // Racine d'un partage réseau : acceptée seulement avec `allowNetworkRoot` (dossier des documents) ; celle d'un disque du poste, jamais
+    // (un lecteur relié à un partage, `P:\\` résolu en chemin réseau, ne se simule pas hors de Windows).
+    const w = { platform: 'win32' as const, home: 'C:\\Users\\camille', env: WIN_ENV, allowNetworkRoot: true };
     expect(broadFolderOf('\\\\nas\\ProjectOS', w)).toBeNull();
-    expect(broadFolderOf('P:\\', w)).toBeNull();
+    expect(broadFolderOf('P:\\', w)).toBe('root');
     expect(broadFolderOf('C:\\', w)).toBe('home');
     expect(broadFolderOf('C:\\Windows', w)).toBe('system');
   });
@@ -66,9 +67,13 @@ describe('D-461 : dossiers trop larges ou du système', () => {
   it('seconde relecture : racine du disque système, dossier personnel à la racine, écritures de périphérique et partages administratifs', () => {
     // Profil sur D: : la racine de C: contient Windows, refusée même là où une racine est acceptée.
     const profilD = { platform: 'win32' as const, home: 'D:\\Users\\alice', env: WIN_ENV };
-    expect(broadFolderOf('C:\\', { ...profilD, allowRoot: true })).toBe('system');
     expect(broadFolderOf('C:\\', profilD)).toBe('root');
-    expect(broadFolderOf('E:\\', { ...profilD, allowRoot: true })).toBeNull();
+    expect(broadFolderOf('C:\\', { ...profilD, allowNetworkRoot: true })).toBe('root');
+    expect(broadFolderOf('\\\\localhost\\C$', { ...profilD, allowNetworkRoot: true })).toBe('root');
+    // Racine d'un disque du poste écrite en partage administratif : ramenée à D:\, refusée comme racine.
+    expect(broadFolderOf('\\\\localhost\\E$\\', { ...profilD, allowNetworkRoot: true })).toBe('root');
+    expect(broadFolderOf('\\\\127.0.0.2\\E$', { ...profilD, allowNetworkRoot: true })).toBe('root');
+    expect(broadFolderOf('\\\\nas\\ProjectOS', { ...profilD, allowNetworkRoot: true })).toBeNull();
     // Dossier personnel à la racine (HOME=/) : aucune exemption, /etc reste du système.
     expect(broadFolderOf('/etc/projectos', { platform: 'linux', home: '/' })).toBe('system');
     expect(broadFolderOf('/srv', { platform: 'linux', home: '/' })).toBe('system');
@@ -79,6 +84,7 @@ describe('D-461 : dossiers trop larges ou du système', () => {
     }
     expect(win('\\\\?\\D:\\')).toBe('root');
     expect(win('\\\\?\\UNC\\nas\\partage')).toBe('root');
+    for (const p of ['\\\\?\\Volume{0b1e2c3d-0000-0000-0000-000000000000}\\Windows', '\\\\?\\GLOBALROOT\\Device\\x', '\\\\.\\PhysicalDrive0']) expect(win(p), p).toBe('system');
     expect(win('\\\\?\\D:\\Projets\\Espace')).toBeNull();
   });
 
