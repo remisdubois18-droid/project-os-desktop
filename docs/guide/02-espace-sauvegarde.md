@@ -51,7 +51,8 @@ fonctionne sans réseau.
   pas être réglé, dans un dossier du système (Windows, Program Files, ProgramData ; `/etc`, `/usr`…) ou dans un dossier
   qui contient votre dossier personnel (`C:\`, `C:\Users`, votre dossier personnel lui-même) ; un espace ne peut pas
   non plus être à la racine d’un disque (`D:\`). Un message le dit et rien n’est créé. Choisissez un dossier à vous,
-  par exemple dans vos Documents ou `D:\Projets\Mon espace`.
+  par exemple dans vos Documents ou `D:\Projets\Mon espace`. Le dossier des documents, lui, peut être la racine d’un
+  disque à part (disque USB dédié `E:\`, disque de données `D:\`) ou d’un partage, jamais celle du disque de Windows.
 
 ![Espace ouvert sur un autre poste](images/ec24-reprise-verrou.webp)
 

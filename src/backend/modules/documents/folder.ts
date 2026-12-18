@@ -856,9 +856,9 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
   const target = input.folder === null ? null : resolve(input.folder);
   if (target !== null) {
     if (!isAbsolute(input.folder!)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier des documents (par exemple Z:\\Documents ProjectOS).');
-    // D-461 : jamais un dossier du système ni un dossier qui contient le dossier personnel ; racine d'un partage ou d'un lecteur
-    // réseau dédié acceptée, jamais celle d'un disque du poste (même règle que `checkNewStationFolder`).
-    refuseBroadFolder(target, 'le dossier des documents', 'Le réglage n’a pas été modifié.', { allowNetworkRoot: true });
+    // D-461 : jamais un dossier du système ni un dossier qui contient le dossier personnel ; la racine d'un disque qui n'est pas le
+    // disque système (disque USB dédié `E:\`) ou d'un partage reste acceptée, comme avant (même règle que `checkNewStationFolder`).
+    refuseBroadFolder(target, 'le dossier des documents', 'Le réglage n’a pas été modifié.', { allowRoot: true });
     if (isWithinDirectory(workspaceDir, target) || isWithinDirectory(target, workspaceDir)) {
       throw new PosError('VALIDATION', 'Le dossier des documents doit être situé en dehors du dossier de l’espace (et ne pas le contenir). Choisissez un autre dossier.', { path: target });
     }
