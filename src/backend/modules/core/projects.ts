@@ -11,7 +11,6 @@ import { progressTypeFilter } from '../../../core/domain/cockpit';
 import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { ServiceWriteAction } from '../types';
 import { notFound, requireRev } from './errors';
 import { isProjectTrashed, projectWriteRefusal } from '../../../core/domain/project-trash';
 import { settlePersonFields } from './person-names';
@@ -71,26 +70,6 @@ export class ProjectService {
     return toProject(row);
   }
 
-  /**
-   * Projet d'une écriture du noyau faite par projet (`items.create`, `links.create`, `proposals.create` ; EQUIPE-DROITS, étape 1a,
-   * fuite n° 11, CH-264 ; COORD D3, limite L2). Pendant une opération de service (connecteur, import, assistant), un identifiant
-   * de projet **introuvable** passe d'abord par la décision de service de l'écriture, sur la cible « projet » : pour un compte qui
-   * ne liste pas tous les projets, elle rend le refus d'un projet qu'il ne lit pas, mot pour mot et de même code (projet fantôme,
-   * `authorizeServiceWrite` du module `access`) — « Projet introuvable. » dirait que l'identifiant n'existe pas. Un compte qui
-   * liste tous les projets (« Lire un projet » décidée à blanc sur l'espace), le mode individuel et un appel hors opération de
-   * service gardent « Projet introuvable. ». Projet présent : rien ne change (la décision est demandée plus loin, sur la cible
-   * complète). Aucune trace, aucune écriture.
-   */
-  getForWrite(id: string, action: ServiceWriteAction, method: string): Project {
-    const row = this.s.db.get<ProjectRow>('SELECT * FROM projects WHERE id = ?', id);
-    if (row) return toProject(row);
-    const operation = this.s.callInfo().service;
-    if (operation && !this.s.checkServiceWrite({ operation, action, method: 'projects.get', target: { projectId: null } }).allowed) {
-      this.s.authorizeServiceWrite(action, method, { projectId: id });
-    }
-    throw notFound('Projet', id);
-  }
-
   detail(id: string): ProjectDetail {
     const project = this.get(id);
     const moduleData = Object.fromEntries([...this.s.projectDataProbes].map(([moduleId, probe]) => [moduleId, probe(this.s, project.id)]));
@@ -138,7 +117,6 @@ export class ProjectService {
       requireRev(current.rev, params.rev);
       if (isProjectTrashed(current)) return current;
       this.assertLentConfirmed(current);
-      this.s.authorizeServiceWrite('status', 'projects.delete', { projectId: current.id });
       const now = this.s.now();
       this.s.db.run('UPDATE projects SET deleted_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', now, now, this.s.actor.name, current.id);
       this.s.record({ projectId: current.id, entityKind: 'project', entityId: current.id, action: 'deleted', data: { summary: 'Projet supprimé' } });
@@ -153,7 +131,6 @@ export class ProjectService {
       requireRev(current.rev, params.rev);
       if (!isProjectTrashed(current)) return current;
       this.assertLentConfirmed(current);
-      this.s.authorizeServiceWrite('status', 'projects.restore', { projectId: current.id });
       this.s.db.run('UPDATE projects SET deleted_at = NULL, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, current.id);
       this.s.record({ projectId: current.id, entityKind: 'project', entityId: current.id, action: 'restored', data: { summary: 'Projet restauré' } });
       return this.get(current.id);
@@ -250,7 +227,6 @@ export class ProjectService {
       const code = params.code?.trim() || null;
       const taken = code ? this.codeTaken(code) : null;
       if (taken) throw new PosError('CONFLICT', taken);
-      this.s.authorizeServiceWrite('create', 'projects.create', { projectId: null, subject: { title: params.name.trim(), state: null, fields: values } });
       const id = this.s.newEntityId();
       const now = this.s.now();
       const who = this.s.actor.name;
@@ -325,7 +301,6 @@ export class ProjectService {
         ...diffRecords(current.fields, values, 'fields.'),
       ];
       if (changes.length === 0) return current;
-      this.s.authorizeServiceWrite('update', 'projects.update', { projectId: current.id, subject: { title: next.name, state: null, fields: values } });
       const now = this.s.now();
       this.s.db.run(
         `UPDATE projects SET name = ?, code = ?, description = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?`,

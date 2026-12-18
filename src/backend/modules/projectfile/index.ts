@@ -2,7 +2,7 @@
  * Module backend « projectfile » — responsable : chantier F1A (fichier du projet ; UC-42 partiel, UC-03 partiel, UC-37).
  * Une seule table, `project_relays` (F3), propre au poste : le module lit sinon les déclarations des autres modules et le schéma de l'espace. Méthodes
  * d'API : `projectfile.*` (contrat : src/core/contracts/api/projectfile.ts), jamais captées (elles agissent sur un fichier
- * de ce poste, et un espace d'équipe ne fabrique ni n'applique).
+ * de ce poste).
  */
 import type { ProjectFileApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers } from '../types';
@@ -10,7 +10,7 @@ import { listProjectFiles } from './list';
 import { readProjectFile } from './read';
 import { makeJudge } from './judge';
 import { refreshOwnFiles } from './refresh';
-import { buildProjectFile, isTeamSpace, refusal } from './service';
+import { buildProjectFile } from './service';
 import { depositProject } from './shared';
 import { inspectionForDisplay, verifyProjectFile } from './verify';
 import { applyProjectFile } from './apply';
@@ -18,7 +18,6 @@ import { projectfileMigrations } from './migrations';
 import { extendRelay, givePreview, giveProject, handBackProject, listRelays, reclaimRelay } from './relay';
 import { takeProject } from './take';
 import { resolve } from 'node:path';
-import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { displayText } from '../../../core/domain/project-file';
 import { confirmLentWrite, handedBackOf, lentWriteGate } from './lent-guard';
 import { dismissEndNotice, endNotices } from './end-notices';
@@ -36,20 +35,17 @@ export const projectfileModule: BackendModule = {
       buildProjectFile({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, filePath: p.filePath, plain: p.plain, secrets: ctx.secrets }),
     'projectfile.inspect': async (p) => {
       const session = ctx.requireSession();
-      if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       const path = resolve(p.filePath);
       const read = await readProjectFile(path, makeJudge(session, ctx.secrets));
       return inspectionForDisplay((await verifyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, forUpdate: true })).inspection);
     },
     'projectfile.list': async () => {
       const session = ctx.requireSession();
-      if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       return listProjectFiles(session, { profile: ctx.app.profile(), secrets: ctx.secrets });
     },
     'projectfile.deposit': (p) => depositProject({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId, plain: p.plain, secrets: ctx.secrets }),
     'projectfile.relays': () => {
       const session = ctx.requireSession();
-      if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       return listRelays(session);
     },
     'projectfile.givePreview': (p) => givePreview({ session: ctx.requireSession(), modules: ctx.app.modules, profile: ctx.app.profile(), projectId: p.projectId }),
@@ -62,7 +58,6 @@ export const projectfileModule: BackendModule = {
     'projectfile.extend': (p) => extendRelay({ session: ctx.requireSession(), projectId: p.projectId, until: p.until }),
     'projectfile.take': async (p) => {
       const session = ctx.requireSession();
-      if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       const path = resolve(p.filePath);
       const read = await readProjectFile(path, makeJudge(session, ctx.secrets));
       const taken = await takeProject({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, expected: p.expected, motive: p.motive });
@@ -74,7 +69,10 @@ export const projectfileModule: BackendModule = {
         authors: taken.authors.map((a) => ({ ...a, name: displayText(a.name) })),
       };
     },
-    'projectfile.signer': () => readSelf(ctx.requireSession(), ctx.secrets, ctx.app.profile()),
+    'projectfile.signer': () => {
+      ctx.requireSession();
+      return readSelf(ctx.secrets, ctx.app.profile());
+    },
     'projectfile.createSigner': () => createSelf(ctx.requireSession(), ctx.secrets, ctx.app.profile()),
     'projectfile.signers': () => listForApi(ctx.requireSession()),
     'projectfile.recognize': (p) => recognizeFromFile(ctx.requireSession(), ctx.secrets, resolve(p.filePath), p.name),
@@ -82,7 +80,6 @@ export const projectfileModule: BackendModule = {
     'projectfile.refreshOwn': () => refreshOwnFiles(ctx.requireSession(), ctx.secrets, ctx.app.profile()),
     'projectfile.apply': async (p) => {
       const session = ctx.requireSession();
-      if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
       const path = resolve(p.filePath);
       const read = await readProjectFile(path, makeJudge(session, ctx.secrets));
       const applied = await applyProjectFile({ session, modules: ctx.app.modules, profile: ctx.app.profile(), path, read, expectedSha256: p.expected.bodySha256, expectedSigner: p.expected.signerFingerprint });

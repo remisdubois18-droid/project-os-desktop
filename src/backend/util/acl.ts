@@ -57,13 +57,12 @@
  * refus du compte courant ou de SYSTEM vaut donc pour un refus posé **depuis** la pose (relecture d'un marqueur
  * `v: 1`, qui refait alors la pose) ou qui survivrait sur un autre poste.
  * Le compte courant peut être écrit par un alias universel : `SY` quand le
- * processus tourne sous SYSTEM (service du point), `LS`/`NS` sous Service local / réseau.
+ * processus tourne sous SYSTEM (service Windows), `LS`/`NS` sous Service local / réseau.
  * Les principaux retirés sont rendus dans le statut (`removed`) et cités par `aclStatusMessage` ; les appelants
  * les journalisent (`security.acl.hardened` ou `failed` — un échec déjà dit dans le processus est redit quand il
  * s'accompagne d'un nouveau retrait, `aclJournalAction`) ou, pour les réglages du poste, les affichent
  * `[securite]` sur la console (`stationAclNotices`, le poste n'ayant pas de journal). Limite : un retrait fait
- * lors d'une ouverture qui échoue ensuite, ou sur un dossier de point dont l'espace s'est fermé entre-temps,
- * n'est pas journalisé. Un reliquat qui résiste (alias relatif au poste ou au domaine, sans SID connu ici ;
+ * lors d'une ouverture qui échoue ensuite n'est pas journalisé. Un reliquat qui résiste (alias relatif au poste ou au domaine, sans SID connu ici ;
  * refus d'`icacls`) est un **échec dit** (`failed`), pas un durcissement annoncé ; une erreur d'`icacls` pendant
  * un retrait sur un dossier l'est aussi, même quand la racine relue est propre (la descendance n'est pas prouvée) ;
  * si la relecture elle-même est impossible, la pose est rendue `applied` avec `unverified` (aucun échec inventé,
@@ -94,7 +93,7 @@ import { dirname, isAbsolute, join, parse, resolve } from 'node:path';
 export const SYSTEM_SID = 'S-1-5-18';
 
 /**
- * Marqueur écrit à la racine d'un dossier durci (espace, dossier des réglages, dossier d'un point) :
+ * Marqueur écrit à la racine d'un dossier durci (espace, dossier des réglages) :
  * saute le rattrapage tant que le dossier est au même chemin sous le même compte. Non exporté.
  */
 export const ACL_MARKER_FILE = '.project-os-acl';
@@ -376,7 +375,7 @@ function writeAclMarker(directory: string, sid: string, v: AclMarker['v']): void
     renameSync(tmp, file);
   } catch {
     // Marqueur non posé : le prochain passage redurcira, rien n'est perdu. Le temporaire (SID et chemin du poste) ne
-    // reste pas : il serait emporté par les archives de point et compté comme contenu d'un dossier « vide »
+    // reste pas : il serait emporté par les sauvegardes et compté comme contenu d'un dossier « vide »
     // (relecture croisée du 2026-10-16).
     try {
       rmSync(tmp, { force: true });
@@ -531,7 +530,7 @@ const isSystemTrustee = (trustee: string) => trustee.toUpperCase() === 'SY' || t
  * Vrai si le principal de la SDDL désigne **exactement** ce SID : le SID en toutes lettres, l'alias universel qui
  * le désigne (`LS` = Service local `S-1-5-19`, `NS` = Service réseau `S-1-5-20`…), ou `SY` pour SYSTEM. La SDDL
  * écrit ces comptes par leur alias (`SY` relevé dans toutes les SDDL de la recette hébergée) : un processus lancé
- * sous SYSTEM (compte par défaut du service WinSW du point, `deploy/point/windows/project-os-point.xml`) voit donc
+ * sous SYSTEM (compte par défaut d'un service Windows) voit donc
  * le compte courant écrit `SY` (relecture croisée du 2026-10-16 ; déduit et rejoué sur le faux poste des essais,
  * aucun service sous SYSTEM dans la recette Windows).
  */
@@ -719,7 +718,7 @@ interface Pose {
 function runIcacls(path: string, sid: string, dir: boolean): Pose {
   const grant = dir ? `${sid}:(OI)(CI)F` : `${sid}:F`;
   const grantSystem = dir ? `${SYSTEM_SID}:(OI)(CI)F` : `${SYSTEM_SID}:F`;
-  // Processus lancé sous SYSTEM (service du point) : le compte courant EST SYSTEM, une seule attribution.
+  // Processus lancé sous SYSTEM (service Windows) : le compte courant EST SYSTEM, une seule attribution.
   const grants = sid.toUpperCase() === SYSTEM_SID ? [`*${grantSystem}`] : [`*${grant}`, `*${grantSystem}`];
   const applied = icacls([path, '/inheritance:r', '/grant:r', ...grants]);
   return applied.kind === 'applied' ? retireForeignTrustees(path, sid, dir) : { status: applied, conform: false };

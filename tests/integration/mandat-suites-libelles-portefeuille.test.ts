@@ -1,7 +1,7 @@
 /**
  * Mandat D-288, tranche suites-libelles, relance 1 (R5) — par l'API réelle : `portfolio.overview` dit dans `rules` quand les éditions
- * diffusées des points n'ont pas été lues (rien n'est alors retiré de l'avancement) : droit `report.list` refusé (espace d'équipe simulé,
- * D-291 Q25), vérification du droit en échec, module des points absent. Compte qui lit tout : aucune phrase. Aucun refus inscrit.
+ * diffusées des points n'ont pas été lues (rien n'est alors retiré de l'avancement) : module des points absent. Poste seul, tout est
+ * lu : aucune phrase. Les cas « droit refusé » et « vérification en échec » sont retirés avec la décision d'accès (D-428).
  * Les phrases commencent par le préfixe que l'écran reconnaît (`EDITIONS_NOTE_PREFIX` d'`IndicatorsPanel.tsx`, écrit ici en clair :
  * l'essai d'intégration n'importe pas l'écran).
  */
@@ -13,7 +13,6 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const PREFIX = 'Les éditions diffusées des points ';
-const SUITE = 'si un point y a été diffusé, son édition est comptée dans l’« Avancement global » et dans l’avancement de ce projet.';
 let env: TestEnv;
 let app: BackendApp;
 let projectId: string;
@@ -32,21 +31,6 @@ const notes = async () => (await app.call('portfolio.overview', { today: '2027-0
 describe('relance 1, R5 — portefeuille : éditions des points non lues dites par le service', () => {
   it('poste seul, tout est lu : aucune phrase', async () => {
     expect(await notes()).toEqual([]);
-  });
-
-  it('vérification du droit en échec : « n’ont pas pu être vérifiées pour Tablettes »', async () => {
-    // Panne simulée de la décision à blanc, pour `report.list` seulement (les autres lectures restent servies).
-    const proto = Object.getPrototypeOf(app.requireSession()) as { checkServiceWrite: (a: { method: string }) => unknown };
-    const original = proto.checkServiceWrite;
-    proto.checkServiceWrite = function (this: unknown, a: { method: string }) {
-      if (a.method === 'report.list') throw new Error('panne simulée');
-      return original.call(this, a);
-    };
-    try {
-      expect(await notes()).toEqual([`Les éditions diffusées des points n’ont pas pu être vérifiées pour Tablettes : ${SUITE}`]);
-    } finally {
-      proto.checkServiceWrite = original;
-    }
   });
 
   it('module des points absent (case du port vide) : la phrase du poste', async () => {

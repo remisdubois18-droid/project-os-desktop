@@ -82,21 +82,13 @@ export class DocumentService extends DocumentReuse {
     // Une modification hors application non encore enregistrée est conservée d'abord : rien n'est perdu. Décision
     // prise sur les octets relus (jamais une empreinte mémorisée) : la copie de travail va être remplacée ; copie
     // présente mais illisible : génération refusée.
-    // UC08-REGEN (tranche REGEN) : la lecture de chaque élément repris est décidée avant toute écriture, donc avant cette
-    // conservation (qui peut enregistrer une version) ; sources non résolues ici : décidée dans la transaction.
     // Restriction des listes (BAO-14 étape 4) : toujours un nouveau document ; une régénération reprend la restriction rangée.
     if (p.restrictLists && p.documentId) throw new PosError('VALIDATION', 'Une génération restreinte crée toujours un nouveau document.');
     if (p.merge && p.documentId) throw new PosError('VALIDATION', 'Une génération depuis une liste crée toujours un nouveau document.');
     // Reprise (B3) : décidée et vérifiée avant toute écriture ; le serveur refait le calcul, le client n'envoie que des clés.
     const carry = p.carryOver ? this.prepareCarryOver(p, p.carryOver) : null;
-    let readsChecked = false;
     let releve: ReleveStaging | null = null;
     if (p.documentId) {
-      const sources = this.regenerationSources(p as typeof p & { documentId: string });
-      if (sources) {
-        this.assertReadsEveryUsedItem(sources.bindings, sources.ctx);
-        readsChecked = true;
-      }
       releve = this.prepareReleve(p.documentId, 'refuse');
     }
     const written: string[] = [];
@@ -172,9 +164,6 @@ export class DocumentService extends DocumentReuse {
         }
         const linked = buildRenderModel(bindings, ctx);
         const built = merge ? applyMergedValues(linked, slots, merge, bindings) : linked;
-        // UC08-REGEN : création (document créé dans cette transaction, annulé avec elle) ou régénération dont les
-        // sources n'ont pas été résolues avant la conservation — avant le premier fichier écrit.
-        if (!readsChecked) this.assertReadsEveryUsedItem(bindings, ctx);
         const { relativePath, fileName } = this.versionPath(details, version);
         // Dossier des versions (ou du document) remplacé par un lien : refus avant le temporaire (D229-COPIES-SANS-LIEN (4)).
         this.assertFolderInPlace(item.id, dirname(relativePath));
@@ -689,7 +678,6 @@ export class DocumentService extends DocumentReuse {
       if (!row) continue;
       const refuse = () => new PosError('FORBIDDEN', 'Cette opération déclare une reprise depuis un document que son auteur ne peut pas lire ou qui n’est pas d’une méthode compatible : elle n’a pas été appliquée.');
       const item = this.s.items.get(row.id);
-      if (!this.callerReads(item)) throw refuse();
       if (item.projectId !== trace.source.projectId || item.projectId === project.id) throw refuse();
       if (this.s.projects.get(item.projectId).methodKey !== project.methodKey) throw refuse();
     }

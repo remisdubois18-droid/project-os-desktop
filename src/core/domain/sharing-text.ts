@@ -54,10 +54,6 @@ const REFUSALS: Record<ProjectFileReason, SharingText> = {
   code_taken: { finding: 'Le code de ce projet est déjà utilisé par un autre projet de cet espace.', advice: `Changez le code de l’autre projet, puis recommencez. ${NOTHING_CHANGED}` },
   method_conflict: { finding: 'La méthode de ce projet existe déjà ici avec un contenu différent.', advice: `Elle n’est pas remplacée : demandez conseil à la personne qui gère les méthodes. ${NOTHING_CHANGED}` },
   method_unavailable: { finding: 'La méthode de ce projet n’est pas disponible dans votre logiciel.', advice: `Mettez Project OS à jour, puis recommencez. ${NOTHING_CHANGED}` },
-  team_space: {
-    finding: 'Dans un espace d’équipe, les projets se partagent par les droits et le point de synchronisation.',
-    advice: 'Le partage par fichier est pour les espaces individuels.',
-  },
   documents_folder_required: {
     finding: 'Ce projet contient des documents.',
     advice: `Choisissez d’abord le dossier partagé de ce poste, puis recommencez. ${NOTHING_CHANGED}`,

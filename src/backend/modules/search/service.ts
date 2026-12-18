@@ -200,9 +200,8 @@ export class SearchService {
       return true;
     };
 
-    // Versions des documents (X-S) : jamais dans un espace d'équipe (choix de la session, à confirmer, Q4 / D-289) ; aucune ligne,
-    // donc rien à filtrer ni à deviner, pour aucun compte.
-    const documents = wants('document') && !this.teamSpace();
+    // Versions des documents (X-S).
+    const documents = wants('document');
     const candidates = await this.candidates(words, p.projectId);
     const ids = (projectId: string, kind: IndexKind): Ids => (candidates === null ? null : (candidates.get(projectId)?.get(kind) ?? []));
     const projects = p.projectId === undefined ? this.s.db.all<ProjectRow>(SQL.projects) : this.s.db.all<ProjectRow>(SQL.project, p.projectId);
@@ -621,11 +620,6 @@ export class SearchService {
       out.set(c.version_id, { documentId: c.document_id, state: c.state, verdicts: byCircuit.get(c.id) ?? [] });
     }
     return out;
-  }
-
-  /** Espace d'équipe : jamais en V1 individuelle (D-313). */
-  private teamSpace(): boolean {
-    return false;
   }
 
   /**
