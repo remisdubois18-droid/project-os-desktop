@@ -48,7 +48,9 @@ test('versions d’un PV importées comme un seul document : ordre, conflit de d
   }
   writeFileSync(join(dir, 'Planning.txt'), 'Planning de la recette');
 
-  const { app, page } = await launch(s);
+  // Dates des fichiers posées à 9 h à l'heure de ce processus : l'application est lancée dans le même fuseau, sinon les heures
+  // affichées diffèrent d'un fuseau (recette Windows du 18/12/2026 : « 08:00 » au lieu de « 09:00 » sur l'ouvrier GitHub).
+  const { app, page } = await launch(s, { env: { TZ: Intl.DateTimeFormat().resolvedOptions().timeZone } });
   await page.getByLabel('Nom de l’espace').fill('Espace de Claire');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Claire'));
   await page.locator('#ws-password').fill('essai-chiffrement');
