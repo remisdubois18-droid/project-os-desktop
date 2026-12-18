@@ -198,9 +198,25 @@ export async function choisirFichier(scope: Locator, path: string, mode: 'open' 
 }
 
 /** Jonction du LibreOffice de Project OS du poste dans le profil simulé du bac à sable (voir `libreOfficeDuPoste`). */
-function libreOfficeDuPosteVisible(s: Sandbox): void {
+function dossierLibreOfficeInstalle(): string | null {
   const reel = process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, 'Programs', 'Project OS LibreOffice') : null;
-  if (process.platform !== 'win32' || !reel || !existsSync(reel)) return;
+  return process.platform === 'win32' && reel && existsSync(reel) ? reel : null;
+}
+
+/**
+ * `soffice.com` du LibreOffice installé avec Project OS sur ce poste (Windows), ou null. Sert aux parcours qui se
+ * sautent sans LibreOffice : ce LibreOffice-là n'est pas dans le PATH, mais l'application le trouve (et `launch` le rend
+ * visible au profil d'essai avec `libreOfficeDuPoste`). `soffice.com` : `soffice.exe --version` ne rend pas la main.
+ */
+export function libreOfficeInstalleDuPoste(): string | null {
+  const dossier = dossierLibreOfficeInstalle();
+  const com = dossier ? join(dossier, 'program', 'soffice.com') : null;
+  return com && existsSync(com) ? com : null;
+}
+
+function libreOfficeDuPosteVisible(s: Sandbox): void {
+  const reel = dossierLibreOfficeInstalle();
+  if (!reel) return;
   const vu = join(s.profile, 'AppData', 'Local', 'Programs', 'Project OS LibreOffice');
   if (existsSync(vu)) return;
   mkdirSync(dirname(vu), { recursive: true });
