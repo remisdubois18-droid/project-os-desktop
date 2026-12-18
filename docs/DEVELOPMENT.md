@@ -85,7 +85,7 @@ ne voit que les étiquettes du clone : lancer `git fetch --tags` avant de constr
 - Recette Windows : `.github/workflows/recette-windows.yml`.
 - **Navigation dans les e2e** (D-260, D-261, mise à jour pour les cinq parties D-348) : un essai (e2e, aide de
   `tests/fixtures/` ou essai de `tests/qualite/` : la règle vaut aussi pour ces deux dossiers) n'ouvre, n'attend ni ne
-  liste une rubrique du menu du projet (nav « Menu du projet », familles Piloter / Gouverner / Produire) que par
+  liste une rubrique du menu du projet (nav « Menu du projet », huit espaces depuis D-443 : seul l'espace ouvert montre ses rubriques ; l'aide ouvre l'espace d'abord) que par
   `ongletProjet(page, nom, { exact })`, `rubriqueProjet(page, nom)` ou `ongletsProjet(page)`
   (`tests/e2e/helpers/onglets-projet.ts`) ; jamais par `getByRole('tab', …)`, `getByRole('tablist', …)`, `[role="tab"]`,
   `[data-tab…]` ou `.tab-group-label`. Les parties de l'application et leurs rubriques passent par `partie(page, nom)`,

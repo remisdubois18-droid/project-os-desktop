@@ -1,6 +1,6 @@
 /**
  * D-348 sur l'application assemblée : cinq parties choisies en haut de l'écran (Ma journée, Portefeuille, Projet, Studio,
- * Paramètres), un menu de gauche propre à chacune, le menu du projet ouvert rangé en Piloter / Gouverner / Produire, le
+ * Paramètres), un menu de gauche propre à chacune, le menu du projet ouvert rangé en huit espaces (S6, D-443), le
  * choix d'un projet, la reprise du dernier écran de chaque partie dans la session, « Aide » sans changer de partie,
  * arrivée sur « Mon travail » après relance. Lancé avec `depliages: false` (sans le script du harnais qui ouvre
  * « Autres façons de commencer ») : c'est aussi l'essai qui prouve le repliement réel de l'accueil. Captures :
@@ -104,7 +104,8 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
   await expect(page.getByRole('heading', { name: /Refonte du portail/ })).toBeVisible();
   await expect(partieOuverte(page)).toHaveText('Projet');
   await expect(page.locator('.project-menu-head')).toContainText('Refonte du portail');
-  await expect.poll(async () => (await ongletsProjet(page)).map((f) => f.famille)).toEqual(['Piloter', 'Gouverner', 'Produire']);
+  // S6 (D-443) : le menu du projet montre huit espaces (remplace Piloter / Gouverner / Produire).
+  await expect.poll(async () => (await ongletsProjet(page)).map((f) => f.famille)).toEqual(['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet']);
   await expect(rubriqueProjet(page, 'Tableau de bord')).toHaveAttribute('aria-current', 'page');
   // Plus de barre d'onglets ni de menu « Plus » dans la page du projet.
   await expect(page.getByRole('tablist', { name: 'Rubriques du projet' })).toHaveCount(0);

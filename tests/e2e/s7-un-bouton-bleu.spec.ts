@@ -10,7 +10,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox } from './app';
 import { ouvrirProjet, partie } from './helpers/espaces';
-import { deplierMenuProjet } from './helpers/onglets-projet';
+import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
 import { fenetre } from './helpers/sm29-releves';
 
@@ -90,13 +90,14 @@ test('C1 : au plus un bouton bleu sur chaque page', async () => {
   await partie(page, 'Ma journée');
   await ouvrirProjet(page, 'Refonte de l’intranet');
   await mesurer(page, 'Projet (arrivée)');
+  // S6 (D-443) : le menu montre les espaces ; chaque espace porte la liste de ses rubriques (`data-rubriques`).
   const menuProjet = page.getByRole('navigation', { name: 'Menu du projet' });
-  await deplierMenuProjet(page);
-  const cles = await menuProjet.locator('[data-tab]').evaluateAll((els) => els.map((e) => [e.getAttribute('data-tab') ?? '', ((e as unknown as { innerText: string }).innerText ?? '').trim()] as const));
+  const cles = (
+    await menuProjet.locator('[data-espace]').evaluateAll((els) => els.map((e) => JSON.parse(e.getAttribute('data-rubriques') ?? '[]') as { key: string; label: string }[]))
+  ).flat();
   expect(cles.length).toBeGreaterThan(5);
-  for (const [cle, nom] of cles) {
-    await deplierMenuProjet(page);
-    await menuProjet.locator(`[data-tab="${cle}"]`).first().click({ timeout: 5000 });
+  for (const { key: cle, label: nom } of cles) {
+    await ongletProjet(page, nom, { exact: true, cle });
     await mesurer(page, `Projet / ${nom || cle}`);
     const gantt = page.getByTestId('planning-switch').getByText('Gantt', { exact: true });
     if (await gantt.count()) {
