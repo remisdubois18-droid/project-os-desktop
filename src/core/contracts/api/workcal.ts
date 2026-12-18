@@ -137,16 +137,10 @@ export interface WorkcalWithdrawn {
   rhythm?: WorkcalRhythm | null;
 }
 
-/** Qui appelle : le compte (en équipe) ou la personne du poste (espace individuel) ; l'Administrateur écrit pour tout le monde. */
+/** Qui appelle : la personne du poste (V1 sans équipe ; elle écrit les jours de toute personne). */
 export interface WorkcalSelf {
-  /** Identifiant du compte courant (équipe), sinon `null`. */
-  accountId: string | null;
-  /** Nom affiché du compte, ou nom du profil du poste en espace individuel. */
+  /** Nom du profil du poste. */
   name: string;
-  /** Espace d'équipe (comptes) ou individuel. */
-  team: boolean;
-  /** Peut écrire les jours de toute personne (l'Administrateur ; en espace individuel, la seule personne). */
-  admin: boolean;
 }
 
 export interface WorkcalState {

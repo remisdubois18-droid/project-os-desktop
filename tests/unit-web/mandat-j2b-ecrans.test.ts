@@ -160,9 +160,9 @@ describe('Encart « Visas » — sections à rédiger, le visa reste possible', 
     reviewers: [{ id: 'r1', position: 0, accountId: null, name: 'Marie Martin', verdict: 'favorable_with_reserves', reason: 'Deux anomalies', inscribed: true, source: 'courriel', givenByName: 'Claire', givenAt: '2026-12-07T10:00:00.000Z', changeCause: null, canGive: false, canInscribe: false, canChange: true }],
     ...o,
   });
-  const list = (circuits: DocReviewCircuit[]): DocReviewList => ({ documentId: 'd1', team: false, circuits });
+  const list = (circuits: DocReviewCircuit[]): DocReviewList => ({ documentId: 'd1', circuits });
   const props = (o: Partial<VisaPanelViewProps>): VisaPanelViewProps => ({
-    list: list([circuit()]), versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }], currentVersion: 2, canWrite: true, people: null,
+    list: list([circuit()]), versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }], currentVersion: 2, canWrite: true,
     mode: { kind: 'idle' }, busy: false, error: null, fieldError: null, notice: null, onMode: () => undefined, onSubmit: () => undefined, ...o,
   });
   const html = (o: Partial<VisaPanelViewProps>) => renderToStaticMarkup(createElement(VisaPanelView, props(o)));
@@ -254,7 +254,7 @@ describe('« Documents à fournir » — chargeur réel des faits et des section
 
 describe('VisaPanel.load (relance 1) — l’encart se charge sans le nombre, le nombre à part', () => {
   const versions = [{ id: 'v1', version: 1, fileName: 'PV.docx', intact: true }, { id: 'v2', version: 2, fileName: 'PV.docx', intact: true }, { id: 'v3', version: 3, fileName: 'PV.pdf', intact: true }];
-  const list = { documentId: 'd1', team: false, circuits: [{ version: 1 }, { version: 3 }] };
+  const list = { documentId: 'd1', circuits: [{ version: 1 }, { version: 3 }] };
   const MARK = '[Valeur absente : À rédiger — contexte]';
   const doc = (n: number) => ({ editable: true, blocks: Array.from({ length: n }, () => ({ kind: 'text', text: MARK, links: [{ key: 'k', text: MARK, missing: true }], spans: [] })) });
 

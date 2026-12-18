@@ -29,7 +29,7 @@ const item = (id: string, typeKey: string, fields: Record<string, unknown>) => (
 });
 // Paul (le prêteur) a fermé le vendredi 7 août 2026 ; Marie, chez elle, travaille du lundi au vendredi sans fermeture.
 const carriedCopy = () => parseLentCopy(buildLentCopy({ team: team({ closed: [{ from: '2026-08-07', to: '2026-08-07', part: 'day' }] }), people: [] }, []));
-const state = (carried: WorkcalState['carried']): WorkcalState => ({ team: team({ source: 'default' }), people: [], self: { accountId: null, name: 'Marie', team: false, admin: true }, project: null, ...(carried ? { carried } : {}), withdrawn: [], holidaysConfirmed: true });
+const state = (carried: WorkcalState['carried']): WorkcalState => ({ team: team({ source: 'default' }), people: [], self: { name: 'Marie' }, project: null, ...(carried ? { carried } : {}), withdrawn: [], holidaysConfirmed: true });
 
 function world(workcal: WorkcalState, due = '2026-08-10'): Fn {
   return (method) => {

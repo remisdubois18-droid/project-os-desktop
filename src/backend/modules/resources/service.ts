@@ -2,7 +2,7 @@
  * Service des ressources (BAO-5 ; UC-18) : taux des personnes, affectations des éléments à plusieurs personnes, coût prévu.
  *
  * **Lecture** : poste seul (D-313), la personne du poste lit les taux, les coûts, les éléments et les affectations
- * (`rateAccess` toujours vrai : champ du contrat retiré avec l'écran, D-428).
+ * (champ `rateAccess` retiré du contrat, D-428).
  *
  * **Écritures** : une transaction ; un événement **propre au poste** (genres `resource_rate` et `resource_assignment`, déclarés
  * `stationEventKinds`) — celui d'un taux dit qui l'a changé et pour qui, **jamais le montant** ; celui d'une affectation dit les
@@ -243,10 +243,9 @@ export class ResourcesService {
     const resolve = this.resolver(dir);
     const names = new Map(dir.people.map((p) => [p.id, normalizeName(p.name)]));
     const people = dir.people.map((p) => ({ personId: p.id, name: normalizeName(p.name) })).sort(byFrenchName);
-    const rateAccess = true;
     const byPerson = this.ratesByPerson(resolve);
     const rates = [...byPerson].map(([id, rows]) => ResourcesService.toPersonRate(id, rows)).sort((a, b) => (names.get(a.personId) ?? '').localeCompare(names.get(b.personId) ?? '', 'fr'));
-    if (!ctx) return { configured: false, unit: '', currency: budgetCurrencyOf(state), items: [], people, loads: [], rateAccess, rates, cost: null };
+    if (!ctx) return { configured: false, unit: '', currency: budgetCurrencyOf(state), items: [], people, loads: [], rates, cost: null };
     const read = this.readItems(project, state);
     const parts = this.partsOf(projectId, resolve);
     const items = read.filter((i) => stateCategory(def, i.typeKey, i.state) !== 'cancelled').map((i) => ResourcesService.resourceItem(def, state, i, parts.get(i.id) ?? [], names));
@@ -260,7 +259,6 @@ export class ResourcesService {
       items,
       people,
       loads,
-      rateAccess,
       rates,
       cost: computed,
     };
@@ -305,7 +303,6 @@ export class ResourcesService {
     }
     return {
       person: { id: entry.id, name, aliases: entry.aliases.map(normalizeName), accountId: entry.accountId },
-      rateAccess: true,
       rate: ResourcesService.toPersonRate(personId, byPerson.get(personId) ?? []),
       capacities: this.capacities().filter((c) => c.personId === personId),
       projects: projects.sort(byFrenchName),

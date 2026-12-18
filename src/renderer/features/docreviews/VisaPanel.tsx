@@ -12,7 +12,6 @@ import type { DocumentVersion } from '../../../core/contracts/api/documents';
 import type { ProjectRoleView } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { usePeople } from '../../components/people-context';
 import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { readSectionsToWrite } from '../projects/ExpectedDocuments';
 import type { ItemFieldMarksContext } from '../types';
@@ -85,7 +84,6 @@ const DONE: Readonly<Record<string, string>> = {
 
 export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   const documentId = ctx.item.id;
-  const people = usePeople();
   const concerns = (notices: readonly { entityKind: string }[]) => notices.some((n) => n.entityKind === 'document_review' || n.entityKind === 'document' || (n.entityKind.startsWith('access_') && n.entityKind !== 'access_denial'));
   const query = useQuery(() => loadVisaPanel(ctx.projectId, documentId), [ctx.projectId, documentId], concerns);
   const sectionsKey = query.data?.files ? `${query.data.files.map((v) => `${v.id}${v.intact ? '' : '!'}`).join('.')}|${query.data.currentVersion}|${(query.data.list?.circuits ?? []).map((c) => c.version).join('.')}` : '';
@@ -121,7 +119,7 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
 
   const submit = () => {
     if (mode.kind === 'open') {
-      const issue = checkOpenDraft(mode.draft, data.list?.team ? people : null);
+      const issue = checkOpenDraft(mode.draft, null);
       setFieldError(issue);
       if (issue || !data.versions) return;
       void run('open', () => call('docReview.open', openParams(documentId, mode.draft, data.versions!)));
@@ -153,7 +151,6 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       sections={sections.data ?? null}
       roles={roles.data ?? null}
       canWrite={data.canWrite}
-      people={people}
       mode={mode}
       busy={busy}
       error={error}

@@ -221,7 +221,7 @@ describe('CAL-i : bandeau et dates portées (`RelayBanner`, `CarriedDates`), lec
     fileWritten: true,
     ...over,
   });
-  const marie = (carried: WorkcalState['carried']): WorkcalState => ({ team: team({ closed: [] }), people: [], self: { accountId: null, name: 'Marie', team: false, admin: true }, project: null, carried, withdrawn: [], holidaysConfirmed: true });
+  const marie = (carried: WorkcalState['carried']): WorkcalState => ({ team: team({ closed: [] }), people: [], self: { name: 'Marie' }, project: null, carried, withdrawn: [], holidaysConfirmed: true });
   const porte = () => copy([claire], team({ holidaysOff: [{ year: 2027, key: 'lundi-de-pentecote' }] }));
   /** Premier rendu (lecture en cours) : la fonction de lecture est gardée ; elle est exécutée, puis le bandeau est rendu avec son résultat. */
   const render = async (): Promise<{ html: string; read: boolean }> => {

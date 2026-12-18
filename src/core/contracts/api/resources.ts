@@ -11,9 +11,8 @@
  * - **affectation** : part (%) de la charge d'un élément donnée à une personne ; total au plus 100 % ; le reste reste sur la personne
  *   du champ « personne » de l'élément, sinon « sans ressource » ; la charge du projet (`finance.workload`) compte par part ;
  * - **données personnelles et droits** : le taux d'une personne et **tout coût** (par personne, par élément, total du projet — un
- *   coût divisé par une charge donne un taux) ne sortent du serveur que pour un compte qui a le droit d'écrire les taux sur
- *   l'espace (`resources.setRate`, décision à blanc du service). Pour tout autre compte : `rateAccess: false`, `rates: null`,
- *   `cost: null` — jamais un refus, jamais une trace. Les affectations et les éléments rendus sont les seuls que le compte lit ;
+ *   coût divisé par une charge donne un taux) sont lus par la personne du poste (V1 sans
+ *   comptes ni droits, D-428) ; les affectations et les éléments rendus sont ceux du projet ;
  * - **journal** : l'événement d'un taux dit qui l'a changé et pour qui, jamais le montant ; l'événement d'une affectation dit les
  *   parts, jamais un taux ni un coût ;
  * - **capacité** (D-328, audit US-012) : une seule par personne, par unité de charge et par période (« 4 j par semaine »), saisie ici
@@ -96,8 +95,6 @@ export interface ProjectResources {
    * par nom, puis noms hors liste, puis la charge sans ressource. Aucun coût.
    */
   loads: PersonLoad[];
-  /** Vrai si le compte lit et écrit les taux (droit `resources.setRate` sur l'espace). */
-  rateAccess: boolean;
   /** Taux des personnes de la liste qui en ont un ; `null` sans le droit. */
   rates: PersonRate[] | null;
   /** Coût prévu (par personne, par élément, total) ; `null` sans le droit. */
@@ -143,7 +140,6 @@ export interface PersonCapacity {
 /** Fiche ressource : ce que le module sait d'une personne de la liste. Ni classement, ni note, ni comparaison entre personnes. */
 export interface ResourceCard {
   person: { id: string; name: string; aliases: string[]; accountId: string | null };
-  rateAccess: boolean;
   /** Taux de la personne ; `null` sans le droit. */
   rate: PersonRate | null;
   /** Capacités de la personne (une par unité et par période), triées par unité puis période. */

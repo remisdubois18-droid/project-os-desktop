@@ -31,7 +31,6 @@ const base: ProjectResources = {
     { personId: null, name: 'Zoé Externe', load: 2 },
     { personId: null, name: null, load: 5 },
   ],
-  rateAccess: false,
   rates: null,
   cost: null,
 };
@@ -83,7 +82,7 @@ describe('BAO-5 — contrôle des parts saisies', () => {
 });
 
 describe('BAO-5 — lignes du tableau des personnes', () => {
-  it('sans le droit des taux : les lignes sont la charge par personne rendue par le serveur, recopiée telle quelle (aucun calcul d’écran) ; aucun taux, aucun coût', () => {
+  it('sans taux ni coût rendus : les lignes sont la charge par personne rendue par le serveur, recopiée telle quelle (aucun calcul d’écran) ; aucun taux, aucun coût', () => {
     const rows = personRows(base);
     expect(rows.map((r) => [r.key, r.label, r.personId, r.load])).toEqual([
       ['m', 'Marie Durand', 'm', 14.34],
@@ -97,12 +96,11 @@ describe('BAO-5 — lignes du tableau des personnes', () => {
     // Hors de la liste : un nom écrit sur un élément ; la charge sans ressource n'est pas dite « hors de la liste ».
     expect(rows.map((r) => r.outside)).toEqual([false, false, true, false]);
   });
-  it('avec le droit : les lignes du coût rendu par le serveur, puis les personnes qui ont un taux sans charge', () => {
+  it('avec taux et coût : les lignes du coût rendu par le serveur, puis les personnes qui ont un taux sans charge', () => {
     const entry = { sourcePersonId: 'p', amount: 300, currency: '€', unit: 'j', updatedAt: '2026-11-19T10:00:00.000Z', updatedBy: 'Marc' };
     const rows = personRows({
       ...base,
       loads: [{ personId: 'm', name: 'Marie Durand', load: 6 }],
-      rateAccess: true,
       rates: [{ personId: 'p', conflict: false, entries: [entry] }],
       cost: { configured: true, unit: 'j', currency: '€', items: [], notApplied: [], explanations: [], total: { load: 6, cost: 0, unratedLoad: 6 }, remaining: { load: 6, cost: 0, unratedLoad: 6 }, people: [{ personId: 'm', name: 'Marie Durand', load: 6, cost: 0, unratedLoad: 6, rate: null, notApplied: null, remaining: { load: 6, cost: 0, unratedLoad: 6 } }] },
     });

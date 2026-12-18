@@ -26,7 +26,7 @@ const carried = () => parseLentCopy(buildLentCopy({ team: team('2031-03-11'), pe
 const marieState = (calendar: ReturnType<typeof carried> | null): WorkcalState => ({
   team: team('2031-03-12'),
   people: [],
-  self: { accountId: null, name: 'Marie', team: false, admin: true },
+  self: { name: 'Marie' },
   project: null,
   carried: [{ projectId: 'p1', calendar }],
   withdrawn: [],

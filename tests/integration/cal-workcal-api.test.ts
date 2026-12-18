@@ -36,7 +36,7 @@ describe('CAL-b : workcal.get', () => {
     expect(s).toEqual({
       team: { source: 'default', rhythm: null, rhythms: [], closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null },
       people: [],
-      self: { accountId: null, name: expect.any(String), team: false, admin: true },
+      self: { name: expect.any(String) },
       project: null,
       withdrawn: [],
       holidaysConfirmed: true,

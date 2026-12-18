@@ -12,10 +12,8 @@ import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { PersonDaysEditor } from './PersonDaysEditor';
 import {
-  COPY_NOTE,
   MY_DAYS_LEAD,
   MY_DAYS_TITLE,
-  NO_ACCOUNT_NOTE,
   ACCOUNT_NAME_PROBLEM,
   ALREADY_THERE_PROBLEM,
   BEFORE_ACCOUNT_NOTE,
@@ -36,7 +34,8 @@ import {
   type PersonDraft,
 } from './people-workdays-messages';
 import { OTHER_VALUE, namedLikeAnAccount, personOf, targetKey, targetOptions, targetValue, withdrawnOf, type AccountChoice, type Target } from './people-targets';
-import { loadAccountChoices } from './people-targets-load';
+/** Aucun compte en V1 (sans équipe, D-428) : seules les lignes déjà rattachées à un compte en portent un. */
+const accounts: AccountChoice[] = [];
 
 export interface MyWorkDaysViewProps {
   view: WorkcalView;
@@ -60,8 +59,7 @@ export interface MyWorkDaysViewProps {
 export function MyWorkDaysView(p: MyWorkDaysViewProps) {
   const { view } = p;
   const self = view.state.self;
-  const options = targetOptions(self, view.state.people, p.accounts);
-  const choosing = options.length > 1 || self.admin;
+  const options = targetOptions(self, view.state.people);
   const other = p.picked === OTHER_VALUE;
   const target: Target | null = other ? (p.otherName.trim() ? { account: null, name: p.otherName.trim() } : null) : (options.find((o) => o.value === p.picked)?.target ?? null);
   const person = target ? personOf(view.state.people, target) : null;
@@ -75,33 +73,25 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
         <p className="workdays-note" data-testid="workdays-only-recorded">
           {ONLY_RECORDED_NOTE}
         </p>
-        {self.team && (
-          <p className="workdays-note" data-testid="workdays-copy-note">
-            {COPY_NOTE}
-          </p>
-        )}
       </MoreHelp>
-      {choosing && (
-        <div className="workdays-pick" data-testid="workdays-pick">
+      <div className="workdays-pick" data-testid="workdays-pick">
+        <label>
+          <span>{PICK_LABEL}</span>{' '}
+          <select aria-label={PICK_LABEL} value={p.picked} onChange={(e) => p.onPick(e.target.value)}>
+            {options.map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+            <option value={OTHER_VALUE}>{OTHER_PERSON}</option>
+          </select>
+        </label>
+        {other && (
           <label>
-            <span>{PICK_LABEL}</span>{' '}
-            <select aria-label={PICK_LABEL} value={p.picked} onChange={(e) => p.onPick(e.target.value)}>
-              {options.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-              {self.admin && <option value={OTHER_VALUE}>{OTHER_PERSON}</option>}
-            </select>
+            <span>{OTHER_NAME_LABEL}</span> <input type="text" aria-label={OTHER_NAME_LABEL} value={p.otherName} maxLength={500} onChange={(e) => p.onOtherName(e.target.value)} />
           </label>
-          {other && (
-            <label>
-              <span>{OTHER_NAME_LABEL}</span> <input type="text" aria-label={OTHER_NAME_LABEL} value={p.otherName} maxLength={500} onChange={(e) => p.onOtherName(e.target.value)} />
-            </label>
-          )}
-        </div>
-      )}
-      {target !== null && target.account === null && self.team && <p className="muted" data-testid="workdays-no-account">{NO_ACCOUNT_NOTE}</p>}
+        )}
+      </div>
       {target !== null && namedLikeAnAccount(target, view.state.people, p.accounts) && <p className="muted" data-testid="workdays-before-account">{BEFORE_ACCOUNT_NOTE}</p>}
       <PersonDaysEditor draft={p.draft} disabled={p.busy || !writable} onChange={p.onDraft} />
       <ErrorBanner error={p.error} />
@@ -150,7 +140,6 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
 
 export function MyWorkDaysPage() {
   const q = useWorkcal();
-  const [accounts, setAccounts] = useState<AccountChoice[]>([]);
   const [picked, setPicked] = useState<string | null>(null);
   const [otherName, setOtherName] = useState('');
   const [draft, setDraft] = useState<PersonDraft>(emptyDraft());
@@ -161,21 +150,7 @@ export function MyWorkDaysPage() {
   const loadedFor = useRef<string | null>(null);
   const view = q.data;
 
-  // Comptes proposés à l'Administrateur : lus seulement s'il l'est (droit lu par le crochet, sans appel pour voir).
-  const isAdminTeam = view?.state.self.admin === true && view.state.self.team;
-  useEffect(() => {
-    if (!isAdminTeam) return;
-    let active = true;
-    loadAccountChoices().then(
-      (list) => active && setAccounts(list),
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [isAdminTeam]);
-
-  const options = useMemo(() => (view ? targetOptions(view.state.self, view.state.people, accounts) : []), [view, accounts]);
+  const options = useMemo(() => (view ? targetOptions(view.state.self, view.state.people) : []), [view]);
   const current = picked ?? options[0]?.value ?? null;
   // Une personne qui vient d'être enregistrée (« une autre personne ») n'est dans la liste qu'après la relecture : sa clé suffit à la retrouver.
   const justSaved: Target | null = current?.startsWith('n:') ? { account: null, name: current.slice(2) } : null;

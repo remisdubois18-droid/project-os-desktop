@@ -104,7 +104,7 @@ describe('BAO-8 étape 3, relance 1 — méthode qui ne configure pas la charge 
   it('mode individuel : état `not_configured` par le vrai service, avec ou sans taux saisis ; le budget des lignes reste lu', async () => {
     const w = await world(NO_WORKLOAD_METHOD);
     const direct = await w.a.call('resources.project', { projectId: w.alpha.id });
-    expect([direct.configured, direct.rateAccess, direct.cost]).toEqual([false, true, null]);
+    expect([direct.configured, direct.cost]).toEqual([false, null]);
     expectNotConfigured(await budget(w));
     await rates(w);
     const s = await budget(w);

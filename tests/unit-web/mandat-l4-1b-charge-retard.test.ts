@@ -184,7 +184,7 @@ describe('mandat-l4-1b — onglet « Charge » du projet', () => {
 
 describe('mandat-l4-1b — fiche ressource', () => {
   const person = { id: 'pc', name: 'Claire', aliases: [], accountId: null };
-  const cardOf = (p: { id: string; name: string } = person) => ({ person: { aliases: [], accountId: null, ...p }, rateAccess: false, rate: null, capacities: [], projects: [] });
+  const cardOf = (p: { id: string; name: string } = person) => ({ person: { aliases: [], accountId: null, ...p }, rate: null, capacities: [], projects: [] });
   const open = () => render(createElement(ResourceCardDialog, { personId: 'pc', projectId: 'p1', projectName: 'Travaux', unit: 'j', currency: '€', onClose: () => undefined }));
   const dd = (html: string) => (html.includes('data-resources="reste-retard"') ? html.split('data-resources="reste-retard"')[1]!.split('</dd>')[0]! : '');
   it('dit le reste en retard de la personne dans le projet, et où l’arbitrer', () => {

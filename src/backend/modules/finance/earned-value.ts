@@ -18,7 +18,7 @@
  *      `byPerson`) ; puis la source
  *      interne S1 du réalisé valorisé de BAO-4 (`TIMESHEETS_VALUED_SERVICE`, `until` = date d'état, `reads` = éléments rendus par
  *      `items.list`) et les jours de travail (`readCalendars`, même règle que `FinanceService.workDays`).
- * `resources.project` qui rend `rateAccess: false` malgré l'aperçu → `no_right`. Toute lecture en échec, source S1 absente (`null`)
+ * Toute lecture en échec, source S1 absente (`null`)
  * comprise → `unavailable`, phrase fixe : l'erreur n'est **ni rendue ni journalisée** (son texte peut porter un nom ou un taux).
  *
  * Calcul : `computeEarnedValue` (noyau, étape 1), une seule règle. Le coût budgété d'un élément est réparti par période par
@@ -73,7 +73,6 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
     const items = await ctx.app.call('items.list', { projectId: p.projectId });
     const budget = await ctx.app.call('finance.budget', { projectId: p.projectId });
     const resources = await ctx.app.call('resources.project', { projectId: p.projectId });
-    if (!resources.rateAccess) return earnedValueHidden('no_right', asOf);
     const cost = resources.cost;
     if (!cost || !cost.configured) return earnedValueHidden('unavailable', asOf);
     const times = await ctx.app.call('timesheets.summary', { projectId: p.projectId });

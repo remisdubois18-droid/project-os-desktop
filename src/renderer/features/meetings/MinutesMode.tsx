@@ -24,7 +24,6 @@ export const NO_TRANSCRIPT_REASON = 'Aucune transcription de cette réunion sur 
 
 /** Raison pour laquelle un choix est grisé, `null` s'il est possible. */
 export function disabledReason(mode: Mode, s: MinutesSourceInfo, aiReady: boolean): string | null {
-  if (s.team) return mode === 'notes' ? null : 'Espace d’équipe : seul le brouillon tiré de vos notes est proposé (le texte parlé et le résumé restent sur le poste).';
   if (mode === 'transcription' && s.recordings.length === 0) return NO_TRANSCRIPT_REASON;
   if (mode === 'ia' && !aiReady) return NO_AI_REASON;
   return null;
@@ -47,7 +46,7 @@ export function MinutesMode({ detail, onChanged }: { detail: MeetingDetail; onCh
   const [open, setOpen] = useState<boolean | null>(null);
   const s = src.data;
   if (!s) return null;
-  const hasSpoken = s.recordings.length > 0 && !s.team;
+  const hasSpoken = s.recordings.length > 0;
   const expanded = open ?? (s.effectiveMode !== 'notes' || s.chosenMode !== null && s.chosenMode !== 'notes' || hasSpoken);
   const current = s.chosenMode ?? s.effectiveMode;
   const editable = detail.editable.content;
@@ -81,16 +80,14 @@ export function MinutesMode({ detail, onChanged }: { detail: MeetingDetail; onCh
               <div id={`${id}-d`} className="small muted">
                 {MODE_HINTS[mode]}
                 {why && <> <em>{why}</em></>}
-                {mode === 'ia' && !aiReady && !s.team && <> <em>{REACTIVATE_HINT}</em></>}
+                {mode === 'ia' && !aiReady && <> <em>{REACTIVATE_HINT}</em></>}
               </div>
             </div>
           );
         })}
-        {!s.team && (
-          <label className="small">
-            <input type="checkbox" checked={asDefault || s.isDefault} disabled={current === 'ia'} onChange={(e) => setAsDefault(e.target.checked)} /> Utiliser ce choix pour mes prochaines réunions
-          </label>
-        )}
+        <label className="small">
+          <input type="checkbox" checked={asDefault || s.isDefault} disabled={current === 'ia'} onChange={(e) => setAsDefault(e.target.checked)} /> Utiliser ce choix pour mes prochaines réunions
+        </label>
       </fieldset>
       {s.fallbackReason && (
         <p className="small" role="status">
@@ -100,7 +97,7 @@ export function MinutesMode({ detail, onChanged }: { detail: MeetingDetail; onCh
       {base && <p className="small" role="status">{base} Pour appliquer un nouveau choix, utilisez les boutons du brouillon ci-dessous.</p>}
       {!base && detail.minutesDraft === null && <p className="small muted">Le choix sera appliqué quand vous générerez le brouillon.</p>}
       {hasSpoken && <SpokenText detail={detail} source={s} onChanged={refresh} />}
-      {current === 'ia' && !s.team && <MinutesAiSummary detail={detail} source={s} connections={ai.connections} onChanged={refresh} />}
+      {current === 'ia' && <MinutesAiSummary detail={detail} source={s} connections={ai.connections} onChanged={refresh} />}
     </details>
   );
 }

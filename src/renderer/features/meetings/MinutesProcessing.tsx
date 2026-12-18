@@ -196,7 +196,7 @@ export async function runClosure(meetingId: string, recordingId: string, opts: {
       return closureState(meetingId);
     }
     let rev = before.minutesDraft?.rev;
-    if (!src.team && (src.chosenMode === null || src.chosenMode === 'notes')) {
+    if (src.chosenMode === null || src.chosenMode === 'notes') {
       await call('meetings.setMinutesMode', { meetingId, mode: 'transcription', ...(src.recordings.some((r) => r.recordingId === recordingId) ? { recordingId } : {}) });
       rev = (await call('meetings.get', { meetingId })).minutesDraft?.rev;
     }
@@ -420,7 +420,6 @@ export function processingInput(
   progress: number | null,
   transcriberPresent: boolean,
 ): { input: ProcessingInput; recording: RecordingSummary } | null {
-  if (state.src?.team) return null;
   const rec = targetRecording(state.recs.recordings, chain, state.src?.selectedRecordingId ?? null);
   if (!rec) return null;
   const live = rec.transcripts.filter((t) => !t.deletedAt);

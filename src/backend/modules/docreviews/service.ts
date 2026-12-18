@@ -191,7 +191,6 @@ export class DocReviewService {
     const circuits = this.s.db.all<CircuitRow>('SELECT * FROM doc_review_circuits WHERE document_id = ? ORDER BY id DESC', documentId);
     return {
       documentId,
-      team: false, // V1 sans équipe (D-313) : champ du contrat retiré avec l'écran (D-428, lot 2)
       circuits: circuits.map((c): DocReviewCircuit => {
         const facts = circuitFacts(c);
         const rows = this.s.db.all<ReviewerRow>('SELECT * FROM doc_review_reviewers WHERE circuit_id = ? ORDER BY position, id', c.id);
