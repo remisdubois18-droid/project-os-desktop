@@ -19,7 +19,6 @@ import { formatAmount } from '../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { linkedPiecesText } from '../../../core/finance/budget';
 import { budgetLineYearsText, plannedSplitSignal } from '../../../core/finance/budget-outlook';
-import { permissionFor } from '../../components/permissions';
 import { BudgetOverrunActions, BudgetOverrunState } from './BudgetOverrunDialog';
 import { BudgetOverrunSection } from './BudgetOverrunSection';
 import { BudgetPiecesAlign } from './BudgetPiecesAlign';
@@ -121,8 +120,6 @@ function GroupTable({ title, groups, summary, testId }: { title: string; groups:
 export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
   const q = useQuery(() => call('finance.budget', { projectId: ctx.project.id }), [ctx.project.id], concerns);
-  // Relance 1 de 4a (D-271) : gestes du dépassement montrés seulement si l'aperçu des droits (lu sans trace) accorde `items.update`.
-  const update = useQuery(() => permissionFor('items.update', ctx.project.id), [ctx.project.id]);
   const s = q.data;
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer le budget." />;
   if (!s) return <Spinner />;
@@ -131,7 +128,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const writable = projectWritable(ctx.project);
   const overrunDeps = { def, cfgs: resolveFinanceConfig(def).config?.budget?.types ?? [] };
-  const canWriteOverrun = writable && (update.data === 'yes' || update.data === 'partial');
+  const canWriteOverrun = writable;
   const explanation = (key: string) => s.explanations.find((e) => e.key === key);
   const kpis = [
     ...s.measures.filter((m) => m.available).map((m) => ({ key: m.key, label: `Total ${m.label.toLowerCase()}`, value: s.totals[m.key] })),

@@ -19,10 +19,9 @@ import type { DueDaysResult } from '../../../../core/domain/automation-steps';
 import { findType } from '../../../../core/domain/method-model';
 import { projectWritable } from '../../../../core/domain/project-writable';
 import { isDoneStatus, offerNextAction, statusRepeatApplies } from '../../../../core/domain/status-repeat';
-import { toApiError } from '../../../api/client';
+import { call, toApiError } from '../../../api/client';
 import { MoreHelp } from '../../../components/MoreHelp';
 import { useQuery } from '../../../api/hooks';
-import { callIfAllowed } from '../../../components/permissions';
 import { Button } from '../../../components/ui';
 import { isCopy } from '../copy-text';
 import { DueModeChangeDialog, dueToggleState } from '../DueRepeatSection';
@@ -255,7 +254,7 @@ export function StatusRepeatPanel(p: StatusRepeatPanelProps) {
 /** La section, branchée : droits et état (`useAutomations`), geste « statut terminé » de la fiche, « Créer l'action suivante », « Annuler ». */
 export function StatusRepeatSection({ item, def, projectId }: { item: Item; def: MethodDefinition; projectId: string }) {
   const applies = statusRepeatApplies(def, item.typeKey);
-  const project = useQuery(() => (applies.ok ? callIfAllowed('projects.get', { id: projectId }, projectId).then((d) => d?.project ?? null) : Promise.resolve(null)), [projectId, applies.ok]);
+  const project = useQuery(() => (applies.ok ? call('projects.get', { id: projectId }).then((d) => d?.project ?? null) : Promise.resolve(null)), [projectId, applies.ok]);
   const applicable = applies.ok && project.data != null;
   const writable = applicable && !item.deletedAt && projectWritable(project.data!) && !isCopy(project.data!);
   const ui = useAutomations({ projectId, viewKey: applies.ok ? applies.viewKey : '', def, skip: !applicable, writable });

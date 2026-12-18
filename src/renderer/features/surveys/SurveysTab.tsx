@@ -24,7 +24,6 @@ import {
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
@@ -36,7 +35,6 @@ import { sendWithDuplicateChoice } from './duplicate';
 import {
   COPY_BALLOT_NOTE,
   NAMED_ENTRY_NOTE,
-  NO_WRITE_NOTE,
   OTHER_STATION_NOTE,
   REMOVE_OPEN_ANONYMOUS,
   SEND_CANCELLED,
@@ -313,7 +311,7 @@ export function EntryForm({
 }
 
 function ResponsesList({ survey, canWrite }: { survey: Survey; canWrite: boolean }) {
-  const list = useQuery(() => (canWrite ? callIfAllowed('survey.responses', { surveyId: survey.id }, survey.projectId) : Promise.resolve(null)), [survey.id, canWrite], isSurveyNotice);
+  const list = useQuery(() => (canWrite ? call('survey.responses', { surveyId: survey.id }) : Promise.resolve(null)), [survey.id, canWrite], isSurveyNotice);
   const [error, setError] = useState<ApiError | null>(null);
   if (!canWrite || list.data === null) return null;
   if (!list.data) return <Spinner />;
@@ -407,11 +405,11 @@ function ExportBar({ survey, canWrite }: { survey: Survey; canWrite: boolean }) 
   );
 }
 
-function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: string; projectId: string; canWrite: boolean; onGone: () => void; onSelect: (id: string) => void }) {
+function SurveyDetail({ id, canWrite, onGone, onSelect }: { id: string; projectId: string; canWrite: boolean; onGone: () => void; onSelect: (id: string) => void }) {
   const toast = useToast();
   const nav = useContext(NavigationContext);
-  const detail = useQuery(() => callIfAllowed('survey.get', { id }, projectId), [id], isSurveyNotice);
-  const results = useQuery(() => callIfAllowed('survey.results', { id }, projectId), [id], isSurveyNotice);
+  const detail = useQuery(() => call('survey.get', { id }), [id], isSurveyNotice);
+  const results = useQuery(() => call('survey.results', { id }), [id], isSurveyNotice);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [askCode, setAskCode] = useState(false);
@@ -480,11 +478,7 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
   };
   const startUrn = async (code: string) => {
     setAskCode(false);
-    // Droit d'écrire et projet modifiable vérifiés AVANT l'urne : un refus arrive ici, jamais au milieu d'un passage.
-    if ((await permissionFor('survey.castBallot', projectId)) !== 'yes') {
-      setError(toApiError(new Error('Vous n’avez pas le droit de tenir une urne dans ce projet.')));
-      return;
-    }
+    // Projet modifiable vérifié AVANT l'urne : un refus arrive ici, jamais au milieu d'un passage.
     if (!(await run(() => call('survey.checkUrn', { id: survey.id })))) return;
     // L'urne vit dans sa propre racine, sur une copie figée : aucun rechargement de cet écran ne peut la démonter.
     openUrn({ survey, code, nav, onClosed: () => detail.reload() });
@@ -636,12 +630,12 @@ function SurveyDetail({ id, projectId, canWrite, onGone, onSelect }: { id: strin
 
 export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
-  const list = useQuery(() => callIfAllowed('survey.list', { projectId }, projectId), [projectId], isSurveyNotice);
-  const write = useQuery(async () => (await permissionFor('survey.create', projectId)) === 'yes', [projectId], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
+  const list = useQuery(() => call('survey.list', { projectId }), [projectId], isSurveyNotice);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [answering, setAnswering] = useState(false);
-  const canWrite = write.data === true;
+  // V1 sans comptes ni droits (D-428) : créer un sondage est toujours permis.
+  const canWrite = true;
 
   if (list.loading && list.data === undefined) return <Spinner />;
   const surveys: SurveyListEntry[] = list.data ?? [];
@@ -672,17 +666,9 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
             ))}
           </ul>
         )}
-        {canWrite ? (
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            Nouveau sondage
-          </Button>
-        ) : (
-          write.data === false && (
-            <p className="small muted" role="note">
-              {NO_WRITE_NOTE}
-            </p>
-          )
-        )}
+        <Button variant="primary" onClick={() => setCreating(true)}>
+          Nouveau sondage
+        </Button>
         <p className="survey-actions">
           <Button size="sm" onClick={() => setAnswering(true)}>
             Répondre à un questionnaire reçu

@@ -28,7 +28,7 @@ export type HandoverCall = GanttCall & {
   (method: 'projects.get', params: { id: string }): Promise<ProjectDetail>;
   (method: 'communications.copy', params: { projectId: string; text: string }): Promise<{ copied: true; withHtml: boolean }>;
 };
-/** Droit lu sans trace (`decisionFor`) : « yes », « partial » ou « no ». */
+/** Droit d'une écriture : « yes », « partial » ou « no » (voir `ScenarioDecide`). */
 export type HandoverDecide = ScenarioDecide;
 
 export const NOTHING_CHECKED = 'Cochez au moins une action à réaffecter.';

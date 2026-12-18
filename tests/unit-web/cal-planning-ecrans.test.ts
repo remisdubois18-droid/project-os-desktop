@@ -3,7 +3,7 @@
  *  - phrases exactes de `timeline-messages.ts` (aucun « (s) », aucun mot interdit par `t8-planning-textes`, jamais « absence ») ;
  *  - `use-plan-days.ts` avec des modules simulés : ordre des lectures, droit « non » ou « selon l'élément » = aucun appel, échec, projet passé (reprise H1, ORCH) ;
  *  - rendu de la vue avec la lecture simulée : en-tête, bandes de l'équipe, hachures des barres tirées de la seule réponse du serveur ;
- *  - Références : écarts en jours de travail de l'équipe ; `COPY_NOTE`.
+ *  - Références : écarts en jours de travail de l'équipe.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -18,22 +18,14 @@ import * as m from '../../src/renderer/features/projects/views/timeline-messages
 
 /* ------------------------------------------------------------------------------------------------ simulacres */
 const log: string[] = [];
-let decisions: Record<string, 'yes' | 'no' | 'partial'> = {};
 let calendarsError: Error | null = null;
 let callError: Error | null = null;
 let response: PlanningDays | null = null;
-const callForSpy = vi.fn();
+const callSpy = vi.fn();
 const loadCalendarsSpy = vi.fn();
 let planState: unknown = null;
 let display = { scale: 'day', groupBy: 'none' };
 
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({
-  ...(await orig<object>()),
-  decisionFor: async (method: string, projectId?: string) => {
-    log.push(`droit:${method}${projectId ? `:${projectId}` : ''}`);
-    return { permission: decisions[method] ?? 'yes', account: 'compte-décidé' };
-  },
-}));
 let baselineList: unknown = [];
 let baselineCompare: unknown = null;
 let teamCalendar: unknown = null;
@@ -59,9 +51,9 @@ vi.mock('../../src/renderer/api/workcal', () => ({
 }));
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
-  callFor: async (...args: unknown[]) => {
-    log.push(`appel:${String(args[1])}`);
-    callForSpy(...args);
+  call: async (...args: unknown[]) => {
+    log.push(`appel:${String(args[0])}`);
+    callSpy(...args);
     if (callError) throw callError;
     return response;
   },
@@ -84,10 +76,9 @@ const { TimelineView } = await import('../../src/renderer/features/projects/view
 
 beforeEach(() => {
   log.length = 0;
-  decisions = {};
   calendarsError = null;
   callError = null;
-  callForSpy.mockClear();
+  callSpy.mockClear();
   loadCalendarsSpy.mockClear();
   display = { scale: 'day', groupBy: 'none' };
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -137,34 +128,20 @@ const WIN = { projectId: 'p1', viewKey: 'planning', from: '2026-08-07', to: '202
 const RESPONSE: PlanningDays = { projectId: 'p1', from: WIN.from, to: WIN.to, calendars: [{ key: { kind: 'team' }, origin: 'team', off: [] }], rows: [] };
 
 describe('CAL-h — use-plan-days : la lecture', () => {
-  it('ordre : droit de workcal.get, calendriers, droit de planning.workdays (projet), appel sous le compte décidé', async () => {
+  it('ordre : calendriers, puis planning.workdays (V1 locale sans comptes ni droits, D-428)', async () => {
     response = RESPONSE;
     const r = await loadPlanDays(WIN);
-    expect(log).toEqual(['droit:workcal.get', 'calendriers', 'droit:planning.workdays:p1', 'appel:planning.workdays']);
-    expect(callForSpy).toHaveBeenCalledWith('compte-décidé', 'planning.workdays', { projectId: 'p1', viewKey: 'planning', from: '2026-08-07', to: '2026-09-10' });
+    expect(log).toEqual(['calendriers', 'appel:planning.workdays']);
+    expect(callSpy).toHaveBeenCalledWith('planning.workdays', { projectId: 'p1', viewKey: 'planning', from: '2026-08-07', to: '2026-09-10' });
     expect(r).toMatchObject({ persons: 'ready', response: RESPONSE });
     expect(r.team).not.toBeNull();
     expect(r.team!.origin).toBe('team');
   });
-  it('loadCalendarsFor est appelé avec le compte décidé et le projet (reprise H1 du projet emprunté, ORCH)', async () => {
+  it('loadCalendarsFor est appelé avec le projet (reprise H1 du projet emprunté, ORCH)', async () => {
     response = RESPONSE;
     await loadPlanDays(WIN);
     expect(loadCalendarsSpy).toHaveBeenCalledTimes(1);
-    expect(loadCalendarsSpy).toHaveBeenCalledWith('compte-décidé', 'p1');
-  });
-  it('droit « non » : aucun appel de planning.workdays, jours des responsables refusés ; les jours de l’équipe restent lus', async () => {
-    decisions['planning.workdays'] = 'no';
-    const r = await loadPlanDays(WIN);
-    expect(callForSpy).not.toHaveBeenCalled();
-    expect(r).toMatchObject({ persons: 'denied', response: null });
-    expect(r.team).not.toBeNull();
-  });
-  it('droit « selon l’élément » : aucun appel (zéro appel de callFor pour cette méthode), aucune hachure, même phrase des droits', async () => {
-    decisions['planning.workdays'] = 'partial';
-    const r = await loadPlanDays(WIN);
-    expect(callForSpy).not.toHaveBeenCalled();
-    expect(log.filter((l) => l.startsWith('appel:'))).toEqual([]);
-    expect(r).toMatchObject({ persons: 'denied', response: null });
+    expect(loadCalendarsSpy).toHaveBeenCalledWith('p1');
   });
   it('échec de planning.workdays : jours des responsables non lus, jamais d’exception', async () => {
     callError = new Error('boum');
@@ -172,15 +149,10 @@ describe('CAL-h — use-plan-days : la lecture', () => {
     expect(r).toMatchObject({ persons: 'failed', response: null });
     expect(r.team).not.toBeNull();
   });
-  it('jours de l’équipe non lisibles (droit refusé ou échec) : rien n’est lu de plus, rien de grisé', async () => {
-    decisions['workcal.get'] = 'no';
-    expect(await loadPlanDays(WIN)).toMatchObject({ team: null, persons: 'idle', response: null });
-    expect(loadCalendarsSpy).not.toHaveBeenCalled();
-    expect(callForSpy).not.toHaveBeenCalled();
-    decisions['workcal.get'] = 'yes';
+  it('jours de l’équipe non lisibles (échec) : rien n’est lu de plus, rien de grisé', async () => {
     calendarsError = new Error('coffre verrouillé');
     expect(await loadPlanDays(WIN)).toMatchObject({ team: null, persons: 'idle', response: null });
-    expect(callForSpy).not.toHaveBeenCalled();
+    expect(callSpy).not.toHaveBeenCalled();
   });
   it('aucune lecture pour une fenêtre de plus de 1 200 jours', async () => {
     const r = await loadPlanDays({ ...WIN, from: '2026-01-01', to: '2029-04-15' });
@@ -388,11 +360,3 @@ describe('CAL-h — Références : écarts en jours de travail de l’équipe (l
   });
 });
 
-describe('CAL-h — phrase des copies (COPY_NOTE)', () => {
-  it('phrase neuve exacte, sous-chaîne « copiées sur les ordinateurs de toute l’équipe » gardée', async () => {
-    const { COPY_NOTE } = await import('../../src/renderer/features/workdays/people-workdays-messages');
-    expect(COPY_NOTE).toContain('copiées sur les ordinateurs de toute l’équipe');
-    expect(COPY_NOTE).toContain('pour les comptes qui lisent le projet');
-    expect(COPY_NOTE).not.toContain('ne s’affichent que pour la personne, pour l’Administrateur et pour les comptes qui lisent tout l’espace');
-  });
-});

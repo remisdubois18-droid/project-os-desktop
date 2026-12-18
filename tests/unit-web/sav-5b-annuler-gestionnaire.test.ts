@@ -59,7 +59,7 @@ const text = (e: El) => [e.props.children].flat().filter((x) => typeof x === 'st
 /** Une passe de rendu de la carte (crochets rejoués dans le même ordre). */
 function render(): El[] {
   H.i = 0;
-  return elements(ScheduleCard({ busy: false, onRunning: () => undefined, account: { accountId: 'a' } as never }) as ReactNode);
+  return elements(ScheduleCard({ busy: false, onRunning: () => undefined }) as ReactNode);
 }
 const byId = (els: El[], id: string) => els.find((e) => e.props.id === id)!;
 const saveButton = (els: El[]) => els.find((e) => text(e) === 'Enregistrer la programmation')!;

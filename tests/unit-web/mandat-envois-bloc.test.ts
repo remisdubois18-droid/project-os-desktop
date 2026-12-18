@@ -89,10 +89,11 @@ describe('reprise des destinataires', () => {
 });
 
 describe('sources', () => {
-  it('lectures sans trace (`callIfAllowed`), aucune adresse gardée, une seule liste (le panneau Outlook n’a plus la sienne)', () => {
+  it('lectures seules (V1 locale sans droits, D-428), aucune adresse gardée, une seule liste (le panneau Outlook n’a plus la sienne)', () => {
     const block = src('components/send-by-mail/MeetingSends.tsx');
-    for (const m of ['connectors.mailAccounts', 'connectors.mailSends', 'connectors.m365Sends']) expect(block).toContain(`callIfAllowed('${m}'`);
-    expect(block).not.toMatch(/\bcall\(/);
+    const reads = ['connectors.mailAccounts', 'connectors.mailSends', 'connectors.m365Sends'];
+    for (const m of reads) expect(block).toContain(`call('${m}'`);
+    expect([...block.matchAll(/\bcall\('([a-zA-Z0-9.]+)'/g)].map((m) => m[1]).filter((m) => !reads.includes(m!))).toEqual([]);
     const reuse = src('components/send-by-mail/recipients-reuse.ts');
     for (const forbidden of [/localStorage/, /sessionStorage/, /indexedDB/, /preferences\./, /people\./]) {
       expect(block).not.toMatch(forbidden);

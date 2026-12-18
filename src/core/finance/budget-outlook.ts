@@ -676,13 +676,11 @@ export function ratesReadable(mine: { account: unknown; capabilities: readonly {
 }
 
 /**
- * Ce que le budget prend de la réponse de `resources.project` (relance 1, m1). Le droit des taux (`rateAccess`) est lu
- * **d'abord** : sans lui, `null` (« non montré (droit) »), que la méthode configure la charge ou non, qu'il y ait des taux,
- * de la charge, ou rien — le compte ne distingue aucun de ces cas. Avec lui : méthode qui ne configure pas la charge
- * (`resources.project` rend alors `cost: null`) → totaux « non configurés » ; sinon les deux totaux et l'unité du coût.
+ * Ce que le budget prend de la réponse de `resources.project` (relance 1, m1) : méthode qui ne configure pas la charge
+ * (`resources.project` rend alors `cost: null`) → totaux « non configurés » ; sinon les deux totaux et l'unité du coût
+ * (taux toujours lus en V1 : champ `rateAccess` retiré, D-428).
  */
-export function resourceCostForBudget(r: { rateAccess: boolean; configured: boolean; cost: ResourceCostTotals | null }): ResourceCostTotals | null {
-  if (!r.rateAccess) return null;
+export function resourceCostForBudget(r: { configured: boolean; cost: ResourceCostTotals | null }): ResourceCostTotals | null {
   const zero = (): BudgetResourceAmounts => ({ cost: 0, load: 0, unratedLoad: 0 });
   if (!r.configured) return { configured: false, unit: '', total: zero(), remaining: zero() };
   const c = r.cost;

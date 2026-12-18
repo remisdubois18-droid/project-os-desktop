@@ -2,8 +2,8 @@
  * BAO-7, étape 3, résultat 12 (UC-21) — colonne « Météo » de « Détails par projet » (`IndicatorsPanel.tsx`, passage CH-259 ;
  * cellule et lecture dans `src/renderer/features/portfolio/PortfolioWeather.tsx`). La météo d'un projet est celle de son dernier
  * point, **posée par une personne** : un projet sans point, ou que le compte ne lit pas, montre « — », jamais un niveau inventé.
- * Lecture : `callIfAllowed('report.latestByProject', { projectIds })` sur les projets affichés, coupés à `REPORT_PROJECTS_MAX`
- * (au-delà : « — » et une phrase) ; sans droit, aucun appel (aucun refus inscrit). Rendu statique par `react-dom/server`.
+ * Lecture : `call('report.latestByProject', { projectIds })` sur les projets affichés, coupés à `REPORT_PROJECTS_MAX`
+ * (au-delà : « — » et une phrase). Rendu statique par `react-dom/server`.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -13,13 +13,8 @@ import { REPORT_PROJECTS_MAX, type ProjectWeather } from '../../src/core/contrac
 
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
-const perm: { value: 'yes' | 'no' | 'partial' } = { value: 'yes' };
-const log: { method: string; params: unknown; via: 'callIfAllowed' | 'call' }[] = [];
+const log: { method: string; params: unknown; via: 'call' }[] = [];
 const served: { value: ProjectWeather[] } = { value: [] };
-vi.mock('../../src/renderer/components/permissions', () => ({
-  callIfAllowed: async (method: string, params: unknown) => (log.push({ method, params, via: 'callIfAllowed' }), perm.value === 'yes' ? served.value : null),
-  permissionFor: async () => perm.value,
-}));
 vi.mock('../../src/renderer/api/client', async (orig) => {
   const real = await orig<typeof import('../../src/renderer/api/client')>();
   return { ...real, call: async (method: string, params: unknown) => (log.push({ method, params, via: 'call' }), served.value) };
@@ -72,24 +67,17 @@ const weatherCell = (html: string, name: string) => {
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&#x27;/g, '’').replace(/\s+/g, ' ').trim();
 
 beforeEach(() => {
-  perm.value = 'yes';
   log.length = 0;
   served.value = [];
   state.data = undefined;
 });
 
 describe('BAO-7 — météo au portefeuille : lecture', () => {
-  it('avec droit : un seul appel, par `callIfAllowed`, sur les projets affichés', async () => {
+  it('un seul appel, sur les projets affichés (V1 sans comptes ni droits, D-428)', async () => {
     served.value = [{ projectId: 'p-A', reportId: 'r', reportDate: '2026-11-19', weather: 'watch' }];
     const got = await loadPortfolioWeather(['p-A', 'p-B']);
-    expect(log).toEqual([{ method: 'report.latestByProject', params: { projectIds: ['p-A', 'p-B'] }, via: 'callIfAllowed' }]);
+    expect(log).toEqual([{ method: 'report.latestByProject', params: { projectIds: ['p-A', 'p-B'] }, via: 'call' }]);
     expect(got).toEqual({ asked: ['p-A', 'p-B'], weather: served.value });
-  });
-  it('sans droit : aucun appel direct (aucun refus inscrit), météo non lue', async () => {
-    perm.value = 'no';
-    const got = await loadPortfolioWeather(['p-A']);
-    expect(log.filter((l) => l.via === 'call')).toEqual([]);
-    expect(got).toEqual({ asked: ['p-A'], weather: null });
   });
   it(`plus de ${REPORT_PROJECTS_MAX} projets affichés : liste coupée à ${REPORT_PROJECTS_MAX}`, async () => {
     const ids = Array.from({ length: REPORT_PROJECTS_MAX + 5 }, (_, i) => `p-${i}`);

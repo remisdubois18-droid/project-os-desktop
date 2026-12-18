@@ -95,12 +95,11 @@ describe('sources : rien n’est gardé, lectures sans trace, voies existantes s
   it('aucune adresse gardée : ni stockage du navigateur, ni préférence, ni reprise des traces d’envoi', () => {
     for (const forbidden of [/localStorage/, /sessionStorage/, /indexedDB/, /preferences\./, /connectors\.mailSends/, /connectors\.m365Sends/]) expect(all).not.toMatch(forbidden);
   });
-  it('comptes et droits lus par `decisionFor`, lecture des comptes seulement si permise et épinglée au compte de la décision ; jamais un appel « pour voir »', () => {
+  it('comptes lus directement (V1 locale sans comptes ni droits, D-428)', () => {
     const routes = box('routes.ts');
-    expect(routes).toContain("readIfAllowed(account, 'connectors.mailAccounts'");
-    expect(routes).toContain("readIfAllowed(account, 'connectors.m365Accounts'");
-    expect(routes).toMatch(/d\.permission !== 'yes' \|\| d\.account !== account/);
-    expect(all).not.toMatch(/call(For)?\([^)]*'connectors\.(mailAccounts|m365Accounts)'/);
+    expect(routes).toContain("call('connectors.mailAccounts'");
+    expect(routes).toContain("call('connectors.m365Accounts'");
+    expect(routes).not.toMatch(/decisionFor|readIfAllowed/);
   });
   it('seules les méthodes d’envoi existantes sont appelées', () => {
     const methods = [...all.matchAll(/'(connectors\.[A-Za-z0-9]+)'/g)].map((m) => m[1]);

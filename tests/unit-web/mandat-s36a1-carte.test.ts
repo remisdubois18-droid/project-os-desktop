@@ -63,11 +63,8 @@ function buttons(node: ReactNode): { text: string; onClick?: () => void; disable
 }
 
 describe('carte « Exporter le dossier d’un projet » : droit', () => {
-  it('absente sans le droit, ou tant que le droit n’est pas lu ; aucun appel « pour voir »', () => {
-    for (const r of [undefined, 'no', 'partial'] as const) {
-      right = r;
-      expect(card(), String(r)).toBe('');
-    }
+  it('V1 locale sans droits (D-428) : toujours montrée ; le rendu n’appelle rien', () => {
+    expect(card()).toContain('id="backup-dossier"');
     expect(calls).toEqual([]);
   });
 

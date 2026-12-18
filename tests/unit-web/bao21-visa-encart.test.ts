@@ -41,14 +41,13 @@ const circuit = (o: Partial<DocReviewCircuit> = {}): DocReviewCircuit => ({
   ],
   ...o,
 });
-const list = (circuits: DocReviewCircuit[] = [circuit()], team = true): DocReviewList => ({ documentId: 'd1', team, circuits });
+const list = (circuits: DocReviewCircuit[] = [circuit()]): DocReviewList => ({ documentId: 'd1', circuits });
 const noop = () => undefined;
 const props = (o: Partial<VisaPanelViewProps> = {}): VisaPanelViewProps => ({
   list: list(),
   versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }],
   currentVersion: 2,
   canWrite: true,
-  people: [{ name: 'Lucie', accountId: 'acc-lucie' }, { name: 'Marc', accountId: 'acc-marc' }, { name: 'Paul', accountId: 'acc-paul' }],
   mode: { kind: 'idle' },
   busy: false,
   error: null,
@@ -82,7 +81,7 @@ describe('encart « Visas » : état écrit', () => {
     expect(t).toContain('Motif : Chapitre 3 à préciser');
     expect(t).toMatch(/Changé le .* — cause : Précision reçue/);
     expect(t).toContain('Marc : visa attendu');
-    expect(t).toMatch(/Visa de Maître Durand : Favorable, inscrit par Paul le .*, source : courriel du 3 mars/);
+    expect(t).toMatch(/Visa de Maître Durand : Favorable, inscrit sur ce poste par Paul \(nom du profil\) le .*, source : courriel du 3 mars/);
     expect(t).not.toContain('posé par Maître Durand');
     expect(t).not.toContain('posé par Paul');
     expect(t).toContain('historique');
@@ -106,10 +105,9 @@ describe('encart « Visas » : état écrit', () => {
     const unread = text({ list: null });
     expect(unread).toContain(VISAS_UNREAD);
     expect(unread).not.toContain('Ouvrir un circuit');
-    const solo = text({ list: list([circuit({ reviewers: [reviewer({ accountId: null, name: 'Lucie', verdict: 'favorable', inscribed: true, source: 'papier signé', givenByName: 'Rémi', givenAt: '2027-03-03T10:00:00.000Z' })] })], false), people: [{ name: 'Rémi', accountId: null }] });
+    const solo = text({ list: list([circuit({ reviewers: [reviewer({ accountId: null, name: 'Lucie', verdict: 'favorable', inscribed: true, source: 'papier signé', givenByName: 'Rémi', givenAt: '2027-03-03T10:00:00.000Z' })] })]) });
     expect(solo).toContain(SOLO_LIMIT_MESSAGE);
     expect(solo).toMatch(/Visa de Lucie : Favorable, inscrit sur ce poste par Rémi \(nom du profil\) le .*, source : papier signé/);
-    expect(text()).not.toContain(SOLO_LIMIT_MESSAGE);
   });
 });
 
@@ -154,9 +152,8 @@ describe('encart « Visas » : gestes proposés', () => {
     const form = html({ list: list([]), mode: { kind: 'open', draft } });
     expect(form).toContain('data-testid="visa-open-form"');
     expect(form).toMatch(/<option value="v2" selected="">Version 2/);
-    // Les comptes de l'équipe sont proposés par leur nom ; aucun mot sur leurs droits.
-    expect(form).toContain('Lucie');
-    expect(form).toContain('Marc');
+    // Aucun compte proposé (poste seul) ; aucun mot sur des droits.
+    expect(form).not.toContain('data-testid="visa-open-accounts"');
     expect(form.replace(/<[^>]+>/g, ' ')).not.toMatch(/ne lit pas|droit de|permission|n’a pas accès/i);
   });
 

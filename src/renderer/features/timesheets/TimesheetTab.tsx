@@ -18,10 +18,9 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { formatAmount } from '../../../core/finance/format';
 import { NOTE_NEEDS_TIME, NOTE_ONE_LINE, NOTE_READERS, nonWorkedText, notReviewedText, type ReviewMode, type ReviewPeriod, otherUnitEstimatesText, otherUnitText, remainingSourceText, TIME_DAY_MAX, TIME_DAY_MIN } from '../../../core/timesheets';
-import { callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
-import { permissionFor } from '../../components/permissions';
 import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
@@ -60,19 +59,18 @@ import {
 } from './model';
 
 interface Loaded {
-  account: AccountPin;
   week: TimesheetWeek;
   summary: TimesheetSummary;
   /** Jours de travail lus (`workcal.get`, réduit par le service pour un compte limité) ; `null` : non lus, rien n'est signalé. */
   calendars: WorkcalCalendars | null;
-  /** Droit de saisir les temps de la personne affichée dans ce projet (aperçu des droits du compte, jamais un appel « pour voir »). */
+  /** Droit de saisir les temps de la personne affichée dans ce projet (toujours « yes » en V1, D-428). */
   entry: EntryPermission;
   /** R-c : réglage de la validation des temps (tout lecteur du projet) et, au viseur, les états par personne et période. */
   review: TimesheetReviewSettings;
 }
 
 function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSaved: () => void }) {
-  const { week, account } = data;
+  const { week } = data;
   const toast = useToast();
   const [draft, setDraft] = useState<Draft>(new Map());
   // R-b : notes tapées, et la case dont la note s'affiche sous la grille (la dernière case qui a pris le curseur).
@@ -143,7 +141,7 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
     setError(null);
     try {
       const params = { projectId: week.projectId, entries: changes.entries };
-      const r = own ? await callFor(account, 'timesheets.set', { ...params, expectedPersonId: person.id }) : await callFor(account, 'timesheets.setFor', { ...params, personId: person.id });
+      const r = own ? await call('timesheets.set', { ...params, expectedPersonId: person.id }) : await call('timesheets.setFor', { ...params, personId: person.id });
       setDraft(new Map());
       setNotes(new Map());
       toast.success(`Temps de la semaine enregistrés (${r.written + r.removed} case${r.written + r.removed > 1 ? 's' : ''} modifiée${r.written + r.removed > 1 ? 's' : ''})`);
@@ -446,7 +444,7 @@ function Reestimate({ row, unit, busy, onSet }: { row: TimesheetSummaryRow; unit
 }
 
 function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectContext; onChanged: () => void }) {
-  const { summary, week, account } = data;
+  const { summary, week } = data;
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -469,7 +467,7 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
     }
   };
   const setRemaining = (itemId: string, remaining: number | null) =>
-    run(() => callFor(account, 'timesheets.setRemaining', { projectId: summary.projectId, itemId, remaining }), remaining === null ? 'Reste à faire de nouveau calculé' : 'Reste à faire réestimé');
+    run(() => call('timesheets.setRemaining', { projectId: summary.projectId, itemId, remaining }), remaining === null ? 'Reste à faire de nouveau calculé' : 'Reste à faire réestimé');
   const amount = (n: number | null) => (n === null ? '—' : formatAmount(n));
   const showMine = week.self !== null;
   const anyReestimate = writable && summary.rows.some((r) => r.canReestimate);
@@ -607,7 +605,7 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
                 {writable &&
                   (erasing === p.personId ? (
                     <>
-                      <Button size="sm" variant="danger" disabled={busy} onClick={() => run(() => callFor(account, 'timesheets.erasePerson', { projectId: summary.projectId, personId: p.personId }), 'Temps de la personne retirée effacés').then(() => setErasing(null))}>
+                      <Button size="sm" variant="danger" disabled={busy} onClick={() => run(() => call('timesheets.erasePerson', { projectId: summary.projectId, personId: p.personId }), 'Temps de la personne retirée effacés').then(() => setErasing(null))}>
                         Confirmer l’effacement
                       </Button>{' '}
                       <Button size="sm" disabled={busy} onClick={() => setErasing(null)}>
@@ -637,18 +635,15 @@ export function TimesheetTab({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId || x.action.startsWith('workcal.') || x.entityKind.startsWith('workcal') || x.entityKind === 'workspace');
   const q = useQuery<Loaded>(
     async () => {
-      const account: AccountPin = undefined;
-      const week = await callFor(account, 'timesheets.week', { projectId, weekOf, ...(personId ? { personId } : {}) });
-      const summary = await callFor(account, 'timesheets.summary', { projectId });
+      const week = await call('timesheets.week', { projectId, weekOf, ...(personId ? { personId } : {}) });
+      const summary = await call('timesheets.summary', { projectId });
       // Jours de travail : lecture toujours permise, réduite par le service pour un compte limité ; illisibles : rien n'est signalé.
-      const calendars = await loadCalendarsFor(account, projectId).catch(() => null);
-      // Droit de saisir : lu dans l'aperçu des droits du compte (aucun appel d'écriture « pour voir », aucun refus inscrit). La grille d'une
-      // autre personne n'est rendue par le serveur qu'avec « Saisir les temps d'une autre personne » : c'est alors ce droit qui compte.
-      const own = week.person !== null && week.person.id === week.self?.id;
-      const entry = await permissionFor(own || !week.person ? 'timesheets.set' : 'timesheets.setFor', projectId);
+      const calendars = await loadCalendarsFor(projectId).catch(() => null);
+      // Droit de saisir : toujours accordé (V1 sans comptes ni droits, D-428) ; le projet modifiable reste vérifié par `entryAccess`.
+      const entry: EntryPermission = 'yes';
       // R-c : lecture toujours permise (le service rend le réglage à tout lecteur du projet, les états au seul viseur).
-      const review = await callFor(account, 'timesheets.reviewSettings', { projectId });
-      return { account, week, summary, calendars, entry, review };
+      const review = await call('timesheets.reviewSettings', { projectId });
+      return { week, summary, calendars, entry, review };
     },
     [projectId, weekOf, personId],
     concerns,
@@ -780,10 +775,10 @@ function ReviewSection({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCon
         unit={data.summary.unit ?? ''}
         writable={projectWritable(ctx.project)}
         busy={busy}
-        onSettings={(mode: ReviewMode, period: ReviewPeriod) => run(() => callFor(data.account, 'timesheets.setReviewSettings', { projectId, mode, period }), 'Réglage de la validation des temps enregistré')}
-        onApprove={(r) => run(() => callFor(data.account, 'timesheets.approve', target(r)), 'Période visée')}
-        onUnapprove={(r) => run(() => callFor(data.account, 'timesheets.unapprove', target(r)), r.state === 'approved' ? 'Visa retiré' : 'Refus retiré')}
-        onRefuse={(r, reason) => run(() => callFor(data.account, 'timesheets.refuse', { ...target(r), reason }), 'Période refusée')}
+        onSettings={(mode: ReviewMode, period: ReviewPeriod) => run(() => call('timesheets.setReviewSettings', { projectId, mode, period }), 'Réglage de la validation des temps enregistré')}
+        onApprove={(r) => run(() => call('timesheets.approve', target(r)), 'Période visée')}
+        onUnapprove={(r) => run(() => call('timesheets.unapprove', target(r)), r.state === 'approved' ? 'Visa retiré' : 'Refus retiré')}
+        onRefuse={(r, reason) => run(() => call('timesheets.refuse', { ...target(r), reason }), 'Période refusée')}
       />
     </>
   );

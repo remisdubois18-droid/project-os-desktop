@@ -5,21 +5,21 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const callIfAllowed = vi.fn(async (..._args: unknown[]) => []);
-vi.mock('../../src/renderer/components/permissions', () => ({ callIfAllowed: (...args: unknown[]) => callIfAllowed(...args) }));
+const call = vi.fn(async (..._args: unknown[]) => []);
+vi.mock('../../src/renderer/api/client', () => ({ call: (...args: unknown[]) => call(...args) }));
 
 import { assistantsReads } from '../../src/renderer/features/providers/reads';
 
 describe('lectures de l’onglet Assistants (ap-T4)', () => {
-  beforeEach(() => callIfAllowed.mockClear());
+  beforeEach(() => call.mockClear());
 
   it('la liste affichée reste celle des propositions d’assistant', async () => {
     await assistantsReads.proposals('prj');
-    expect(callIfAllowed).toHaveBeenCalledWith('proposals.list', { projectId: 'prj', sourceKind: 'ai' }, 'prj');
+    expect(call).toHaveBeenCalledWith('proposals.list', { projectId: 'prj', sourceKind: 'ai' });
   });
 
   it('la lecture des alertes ne filtre pas l’origine : réunion et assistant', async () => {
     await assistantsReads.alertProposals('prj');
-    expect(callIfAllowed).toHaveBeenCalledWith('proposals.list', { projectId: 'prj' }, 'prj');
+    expect(call).toHaveBeenCalledWith('proposals.list', { projectId: 'prj' });
   });
 });

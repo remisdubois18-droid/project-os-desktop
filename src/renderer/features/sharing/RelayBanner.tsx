@@ -9,7 +9,6 @@
  */
 import { loadCalendarsByProject } from '../../api/workcal';
 import { useQuery } from '../../api/hooks';
-import { decisionFor } from '../../components/permissions';
 import { lentCopySummary } from '../../../core/domain/workcal-lent';
 import { Button } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
@@ -17,14 +16,12 @@ import { DatesDetails } from './DatesDetails';
 import { CARRIED_DATES_TITLE, CARRIED_DATES_UNREAD, datesView, relayBannerHint, relayBannerText, relayWorkdaysLine } from './relay-messages';
 import { useRelays } from './use-relays';
 
-/** Dates portées (lecture seule), lues par le crochet unique sous le compte décidé ; un échec est dit, jamais levé. */
+/** Dates portées (lecture seule), lues par le crochet unique ; un échec est dit, jamais levé. */
 function CarriedDates({ projectId }: { projectId: string }) {
   const q = useQuery(
     async (): Promise<ReturnType<typeof datesView> | null> => {
       try {
-        const d = await decisionFor('workcal.get');
-        if (d.permission !== 'yes') return null;
-        const loaded = await loadCalendarsByProject(d.account);
+        const loaded = await loadCalendarsByProject();
         const entry = loaded.state.carried?.find((c) => c.projectId === projectId);
         return entry?.calendar ? datesView(lentCopySummary(entry.calendar), CARRIED_DATES_TITLE) : null;
       } catch {

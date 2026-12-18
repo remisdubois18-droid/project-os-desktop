@@ -11,7 +11,6 @@ import {
   cardReads,
   contentKey,
   GALLERY,
-  GALLERY_RIGHT_METHODS,
   galleryRights,
   type CardAction,
   type CardContent,
@@ -22,30 +21,16 @@ import {
   type PathId,
 } from '../../../core/studio/gallery';
 import { call } from '../../api/client';
-import { useQuery } from '../../api/hooks';
 import { Button } from '../../components/ui';
-import { isAllowed } from '../../components/permissions';
 import { MethodCard } from './MethodCard';
 import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
 
-const NO_RIGHTS: GalleryRights = galleryRights(() => false);
+const ALL_RIGHTS: GalleryRights = galleryRights(() => true);
 
-/**
- * Droits de la page « Méthodes », lus sans trace (aucun refus inscrit) et relus à chaque changement de compte ou de rôle. Tant
- * qu'ils ne sont pas lus, aucun bouton soumis à un droit n'est montré.
- */
+/** Droits de la page « Méthodes » : tous accordés sur le poste (V1 sans comptes ni droits, D-428). */
 export function useGalleryRights(): GalleryRights {
-  const read = useQuery(
-    async () => {
-      const methods = Object.values(GALLERY_RIGHT_METHODS);
-      const granted = await Promise.all(methods.map((m) => isAllowed(m)));
-      return galleryRights((m) => granted[methods.indexOf(m)] === true);
-    },
-    [],
-    (n) => n.some((x) => x.entityKind.startsWith('access')),
-  );
-  return read.data ?? NO_RIGHTS;
+  return ALL_RIGHTS;
 }
 
 /**

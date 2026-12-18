@@ -3,14 +3,13 @@
  * poste change application ouverte — même rythme que les rappels de bureau (`launch-reminder.ts`) : un pilote d'écran, pas un minuteur du processus
  * principal. **Rien ne tourne application fermée**, rien pour un projet non affiché, rien pour ce qu'un autre poste reçoit.
  *
- * Les droits sont lus **sans trace** (`readProjectRights`, jamais un appel refusé au compte courant) et tous les appels partent sous le compte pour lequel
- * ils ont été décidés (`callFor`, D-116/D-121). Le jour est celui du poste, **envoyé comme valeur absolue** (`today`, horloge injectable pour les essais).
- * Projet prêté depuis ce poste (hors équipe) : aucune écriture, aucune fenêtre de confirmation — le saut est dit (D-87).
+ * Droits : tous accordés (`readProjectRights`, V1 sans comptes ni droits, D-428) ; les appels partent directement. Le jour est celui du poste, **envoyé comme valeur absolue** (`today`, horloge injectable pour les essais).
+ * Projet prêté depuis ce poste : aucune écriture, aucune fenêtre de confirmation — le saut est dit (D-87).
  */
 import { useEffect, useRef } from 'react';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
-import { callFor } from '../../../api/client';
+import { call as apiCall } from '../../../api/client';
 import { loadCalendarsFor } from '../../../api/workcal';
 import { readProjectRights } from '../../../components/permissions';
 import { isLentFromHere } from './automation-open';
@@ -56,20 +55,19 @@ export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void>
   if (!gate.enter(o.projectId)) return; // un tour est déjà en cours pour ce projet
   try {
     const rights = await readProjectRights(DUE_METHODS);
-    if (rights.account === null) return; // équipe sans compte choisi
-    const who = String(rights.account ?? 'poste');
-    if (!gate.once(o.projectId, who, day)) return; // ce compte a déjà eu son tour ce jour-là
+    const who = 'poste';
+    if (!gate.once(o.projectId, who, day)) return; // le poste a déjà eu son tour ce jour-là
     const ok = await rights.forProject(o.projectId);
-    const call: RunCall = (m, p) => (callFor as (a: unknown, m: string, p: unknown) => Promise<unknown>)(rights.account, m, p);
+    const call: RunCall = (m, p) => (apiCall as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
     let blocked = false;
     const result = await runDueTour({
       onBlocked: () => {
         blocked = true;
       },
       call,
-      readCalendars: () => loadCalendarsFor(rights.account, o.projectId),
+      readCalendars: () => loadCalendarsFor(o.projectId),
       ok,
-      solo: rights.account === undefined,
+      solo: true,
       isLent: async () => isLentFromHere((await call('projectfile.relays', {})) as { projectId: string; role: string; state: string }[], o.projectId),
       projectId: o.projectId,
       viewKey: o.viewKey,

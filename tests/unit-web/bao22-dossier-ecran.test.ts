@@ -1,7 +1,7 @@
 /**
  * BAO-22, étape 3 — écran du dossier d'opportunité (rendus réels `react-dom/server`). L'éditeur n'appelle **aucune méthode
  * `finance.*`** et n'offre aucun bouton « reprendre du budget » ; la définition du délai et l'exemple sont affichés ; le
- * bouton « Exporter en PDF… » est absent sans le droit (aperçu `permissionFor`, aucun appel « pour voir ») ; lecture seule
+ * bouton « Exporter en PDF… » est toujours offert (V1 sans comptes ni droits, D-428) ; lecture seule
  * (projet clos, copie) sans champ. Fichier `.test.ts` : la configuration des essais n'inclut pas `.test.tsx`.
  */
 import { createElement } from 'react';
@@ -40,7 +40,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 
 const { AnalysisEditor } = await import('../../src/renderer/features/analyses/editors');
 const { AnalysesTab } = await import('../../src/renderer/features/analyses/AnalysesTab');
-const { canExportOpportunityPdf, loadAnalyses, loadCitableMatrices } = await import('../../src/renderer/features/analyses/data');
+const { loadAnalyses, loadCitableMatrices } = await import('../../src/renderer/features/analyses/data');
 const { creatableKinds, parseAmountInput, parseRateInput } = await import('../../src/renderer/features/analyses/analyses-text');
 const sources = [
   (await import('../../src/renderer/features/analyses/OpportunityContent.tsx?raw')).default,
@@ -88,7 +88,6 @@ beforeEach(() => {
   server.records = [];
   screen.view = null;
   screen.matrices = [{ id: 'm1', title: 'Comparaison', archived: false }];
-  screen.canExport = false;
 });
 
 describe('éditeur du dossier : aucune lecture du budget', () => {
@@ -96,7 +95,7 @@ describe('éditeur du dossier : aucune lecture du budget', () => {
     for (const src of sources) {
       // Mandat D-288, tranche x-d (EXT-D4) : seuls la lecture du droit sans trace et l'appel gardé de « Rapprocher du budget »
       // (bouton, jamais au rendu) sont permis ; toute autre méthode `finance.*` reste interdite (retouche de la coordination).
-      expect(src.replace(/(permissionFor|callIfAllowed)\('finance\.budget'/g, '')).not.toMatch(/['"`]finance\.[a-zA-Z]/);
+      expect(src.replace(/call\('finance\.budget'/g, '')).not.toMatch(/['"`]finance\.[a-zA-Z]/);
       expect(src).not.toMatch(/reprendre du budget|repris du budget le/i);
     }
   });
@@ -121,19 +120,9 @@ describe('éditeur du dossier : aucune lecture du budget', () => {
 });
 
 describe('bouton « Exporter en PDF… »', () => {
-  it('absent sans le droit', () => {
-    screen.canExport = false;
-    expect(render(true)).not.toContain('Exporter en PDF');
-  });
-
-  it('présent avec le droit, aussi en lecture seule (c’est une lecture)', () => {
-    screen.canExport = true;
+  it('toujours présent (V1 sans comptes ni droits, D-428), aussi en lecture seule (c’est une lecture) ; aucun appel au rendu', () => {
     expect(render(true)).toContain('Exporter en PDF…');
     expect(render(false)).toContain('Exporter en PDF…');
-  });
-
-  it('permis en espace individuel, sans appel `analysis.exportPdf` pour voir', async () => {
-    expect(await canExportOpportunityPdf('p1')).toBe(true);
     expect(server.calls).not.toContain('analysis.exportPdf');
   });
 });
@@ -146,10 +135,12 @@ describe('lecture seule : projet clos, copie, compte lecteur', () => {
     expect(await loadAnalyses({ id: 'p1', status: 'active', copy: true }, false)).toEqual({ records: [RECORD], canWrite: false });
   });
 
-  it('rendu en lecture : contenu lisible, aucun champ, aucune liste, aucun bouton (sans le droit d’exporter)', () => {
+  it('rendu en lecture : contenu lisible, aucun champ, aucune liste ; un seul bouton, « Exporter en PDF… » (une lecture)', () => {
     const html = render(false);
     for (const t of ['Portail attendu.', 'Comparaison', 'Investissement de départ', 'remboursé au 24ᵉ mois']) expect(html).toContain(t);
-    for (const tag of ['<textarea', '<input', '<select', '<button']) expect(html).not.toContain(tag);
+    for (const tag of ['<textarea', '<input', '<select']) expect(html).not.toContain(tag);
+    expect(html.match(/<button/g)).toHaveLength(1);
+    expect(html).toContain('Exporter en PDF…');
   });
 
   it('onglet : « Nouvelle analyse » offre le dossier quand l’écriture est permise', () => {

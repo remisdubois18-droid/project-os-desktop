@@ -18,7 +18,7 @@
  * - Tranche atelier-exigence : la synthèse propose aussi une **exigence** quand la méthode déclare le rôle « Exigences »
  *   (`core/meetings/proposable.ts`) ; les boutons nomment les natures offertes. Aucune nature offerte : aucun geste.
  *
- * Droits : toute lecture passe par `callIfAllowed` (jamais un appel « pour voir », qui inscrirait un refus au Journal).
+ * Droits : tous accordés (V1 sans comptes ni droits, D-428).
  */
 import { useContext, useState } from 'react';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
@@ -39,7 +39,6 @@ import {
 } from '../../../core/surveys';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { NavigationContext } from '../../shell/navigation';
@@ -229,7 +228,6 @@ export function MeetingSurveyCard({
 /** Carte d'un sondage de la réunion, avec ses lectures : les réponses une à une ne sont lues que pour un nominatif. */
 function LoadedCard({
   survey,
-  projectId,
   participants,
   canWrite,
   canReadResponses,
@@ -252,7 +250,7 @@ function LoadedCard({
 }) {
   const wanted = survey.mode === 'named' && canReadResponses && survey.state !== 'draft';
   const responses = useQuery<SurveyResponse[] | null>(
-    () => (survey.mode === 'named' && wanted ? callIfAllowed('survey.responses', { surveyId: survey.id }, projectId) : Promise.resolve(null)),
+    () => (survey.mode === 'named' && wanted ? call('survey.responses', { surveyId: survey.id }) : Promise.resolve(null)),
     [survey.id, survey.rev, wanted],
   );
   const presents = wanted && participants && responses.data ? presentRespondents(participants, responses.data) : null;
@@ -277,8 +275,8 @@ export function MeetingEntryBody({ survey, present, onRecorded }: { survey: Surv
   return <EntryForm survey={survey} start={present ? { name: present.name, accountId: present.accountId } : null} onRecorded={onRecorded} />;
 }
 
-function MeetingEntryDialog({ projectId, surveyId, present, onClose }: { projectId: string; surveyId: string; present: PresentRespondent | null; onClose: () => void }) {
-  const detail = useQuery(() => callIfAllowed('survey.get', { id: surveyId }, projectId), [surveyId]);
+function MeetingEntryDialog({ surveyId, present, onClose }: { projectId: string; surveyId: string; present: PresentRespondent | null; onClose: () => void }) {
+  const detail = useQuery(() => call('survey.get', { id: surveyId }), [surveyId]);
   const survey = detail.data ?? null;
   return (
     <Modal title="Saisir une réponse" onClose={onClose} wide footer={<Button onClick={onClose}>Ne rien enregistrer</Button>}>
@@ -295,18 +293,18 @@ function MeetingEntryDialog({ projectId, surveyId, present, onClose }: { project
 }
 
 /** Aperçu du texte exact, avertissement, puis écriture dans la section réservée du brouillon. */
-function AddToMinutesDialog({ projectId, meetingId, surveyId, onClose }: { projectId: string; meetingId: string; surveyId: string; onClose: () => void }) {
+function AddToMinutesDialog({ meetingId, surveyId, onClose }: { projectId: string; meetingId: string; surveyId: string; onClose: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   // Photo prise une fois, à l'ouverture de la fenêtre : le texte montré est le texte envoyé.
   const loaded = useQuery(
     async () => {
-      const survey = await callIfAllowed('survey.get', { id: surveyId }, projectId);
+      const survey = await call('survey.get', { id: surveyId });
       if (!survey || survey.state !== 'closed') return null;
-      const summary = await callIfAllowed('survey.results', { id: surveyId }, projectId);
+      const summary = await call('survey.results', { id: surveyId });
       if (!summary) return null;
-      const responses = survey.mode === 'named' ? await callIfAllowed('survey.responses', { surveyId }, projectId) : null;
+      const responses = survey.mode === 'named' ? await call('survey.responses', { surveyId }) : null;
       const text = minutesTextFor({ survey, summary, responses, asOf: toIsoDate(new Date()) });
       return text === null ? null : { mode: survey.mode, text };
     },
@@ -322,7 +320,7 @@ function AddToMinutesDialog({ projectId, meetingId, surveyId, onClose }: { proje
     try {
       await sendWithOneReload(async () => {
         // Brouillon relu à chaque essai : la révision envoyée est celle qui vient d'être lue.
-        const draft = (await callIfAllowed('meetings.get', { meetingId }, projectId))?.minutesDraft ?? null;
+        const draft = (await call('meetings.get', { meetingId }))?.minutesDraft ?? null;
         if (!draft) throw new Error(NO_DRAFT_NOTE);
         const existing = draft.sections.find((s) => s.key === SURVEYS_SECTION_KEY)?.body ?? '';
         return call('meetings.saveMinutesDraft', { meetingId, rev: draft.rev, sections: [{ key: SURVEYS_SECTION_KEY, body: joinSectionBody(existing, ready.text) }] });
@@ -376,7 +374,6 @@ function AddToMinutesDialog({ projectId, meetingId, surveyId, onClose }: { proje
  * Rien n'est écrit ici.
  */
 function ProposeFromSummaryDialog({
-  projectId,
   survey,
   words,
   onPick,
@@ -388,7 +385,7 @@ function ProposeFromSummaryDialog({
   onPick: (pick: SummaryPick) => void;
   onClose: () => void;
 }) {
-  const loaded = useQuery(() => callIfAllowed('survey.results', { id: survey.id }, projectId), [survey.id, survey.rev], () => false);
+  const loaded = useQuery(() => call('survey.results', { id: survey.id }), [survey.id, survey.rev], () => false);
   const summary = loaded.data ?? null;
   return (
     <Modal title={`Proposer ${words} depuis « ${survey.title} »`} onClose={onClose} wide footer={<Button onClick={onClose}>Ne rien proposer</Button>}>
@@ -420,25 +417,17 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const meetingId = ctx.meetingId;
   const nav = useContext(NavigationContext);
   const toast = useToast();
-  const list = useQuery(() => callIfAllowed('survey.list', { projectId, meetingId }, projectId), [projectId, meetingId]);
-  const rights = useQuery(
-    async () => ({
-      write: (await permissionFor('survey.create', projectId)) === 'yes',
-      responses: (await permissionFor('survey.responses', projectId)) === 'yes',
-      saveDraft: (await permissionFor('meetings.saveMinutesDraft', projectId)) === 'yes',
-      results: (await permissionFor('survey.results', projectId)) === 'yes',
-    }),
-    [projectId],
-  );
-  const meeting = useQuery(() => callIfAllowed('meetings.get', { meetingId }, projectId), [projectId, meetingId]);
+  const list = useQuery(() => call('survey.list', { projectId, meetingId }), [projectId, meetingId]);
+  const meeting = useQuery(() => call('meetings.get', { meetingId }), [projectId, meetingId]);
   const [dialog, setDialog] = useState<Dialog>(null);
 
   // Sondages non lisibles (ou pas encore lus) : le panneau ne montre rien.
   if (!list.data) return list.error ? <ErrorBanner error={list.error} /> : null;
   const surveys = list.data;
-  const canWrite = rights.data?.write === true;
-  const canReadResponses = rights.data?.responses === true;
-  const canSaveDraft = rights.data?.saveDraft === true;
+  // V1 sans comptes ni droits (D-428) : tout est permis.
+  const canWrite = true;
+  const canReadResponses = true;
+  const canSaveDraft = true;
   const detail = meeting.data ?? null;
   const hasDraft = !!detail?.minutesDraft;
   // Natures offertes par la méthode du projet (action ; exigence si le rôle « Exigences » est déclaré) : aucune, aucun geste.
@@ -465,7 +454,7 @@ export function MeetingSurveysPanel({ ctx }: { ctx: MeetingPanelContext }) {
               onEnter={(present) => setDialog({ kind: 'entry', surveyId: s.id, present })}
               onAdd={() => setDialog({ kind: 'add', surveyId: s.id })}
               proposeWords={proposeWords}
-              onPropose={proposeGate({ survey: s, offered: !!propose, canReadResults: rights.data?.results === true }) ? () => setDialog({ kind: 'propose', survey: s }) : undefined}
+              onPropose={proposeGate({ survey: s, offered: !!propose, canReadResults: true }) ? () => setDialog({ kind: 'propose', survey: s }) : undefined}
             />
           ))}
         </ul>

@@ -1,7 +1,6 @@
 /**
- * Encart « Visas » de la fiche d'un document (BAO-21, étape 3) : lectures et gestes. Lectures par l'aperçu des droits
- * (`callIfAllowed`) : un compte qui ne lit pas les visas voit « Visas non lus par votre compte », sans appel refusé ni refus
- * inscrit. Chaque geste est celui de la personne de l'écran (un clic, un formulaire) : rien n'est posé, clos ni validé d'office,
+ * Encart « Visas » de la fiche d'un document (BAO-21, étape 3) : lectures et gestes. Lectures directes (`call`, V1 locale sans
+ * comptes ni droits, D-428) ; une réponse vide donne « Visas non lus par votre compte ». Chaque geste est celui de la personne de l'écran (un clic, un formulaire) : rien n'est posé, clos ni validé d'office,
  * et rien n'est rechargé ni changé dans la fiche de l'élément (un visa ne touche pas le document). Tranche j2b (D-291, Q23) : le
  * nombre de sections « à rédiger » est lu pour la version courante et pour chaque version qui a un circuit ; il informe, le visa
  * reste possible ; une lecture refusée ou impossible n'en dit rien.
@@ -12,8 +11,6 @@ import type { DocumentVersion } from '../../../core/contracts/api/documents';
 import type { ProjectRoleView } from '../../../core/contracts/entities';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { usePeople } from '../../components/people-context';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { readSectionsToWrite } from '../projects/ExpectedDocuments';
 import type { ItemFieldMarksContext } from '../types';
 import { VisaPanelView } from './VisaPanelView';
@@ -31,17 +28,15 @@ export interface VisaPanelLoaded {
 }
 
 /** Lecture de l'encart : circuits, versions, droit d'écrire. Le nombre de sections n'y est pas lu (relance 1 de j2b). */
-export async function loadVisaPanel(projectId: string, documentId: string): Promise<VisaPanelLoaded> {
-  const list = await callIfAllowed('docReview.list', { documentId }, projectId);
+export async function loadVisaPanel(_projectId: string, documentId: string): Promise<VisaPanelLoaded> {
+  const list = await call('docReview.list', { documentId });
   if (list === null) return { list: null, versions: null, currentVersion: null, canWrite: false, files: null };
-  const detail = await callIfAllowed('documents.get', { documentId }, projectId);
-  // Écriture des documents : « oui » ou « sous condition » (rôle borné à un type) ; le noyau décide de chaque geste.
-  const write = await permissionFor('docReview.open', projectId);
+  const detail = await call('documents.get', { documentId });
   return {
     list,
     versions: detail ? detail.versions.map((v) => ({ id: v.id, version: v.version })) : null,
     currentVersion: detail?.currentVersion ?? null,
-    canWrite: write !== 'no',
+    canWrite: true,
     files: detail ? detail.versions.map((v) => ({ id: v.id, version: v.version, fileName: v.fileName, intact: v.intact })) : null,
   };
 }
@@ -68,7 +63,7 @@ export async function loadVisaSections(projectId: string, documentId: string, lo
  */
 export async function loadVisaRoles(projectId: string): Promise<ProjectRoleView[] | null> {
   try {
-    return (await callIfAllowed('phases.overview', { projectId }, projectId))?.roles ?? null;
+    return (await call('phases.overview', { projectId }))?.roles ?? null;
   } catch {
     return null;
   }
@@ -85,7 +80,6 @@ const DONE: Readonly<Record<string, string>> = {
 
 export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   const documentId = ctx.item.id;
-  const people = usePeople();
   const concerns = (notices: readonly { entityKind: string }[]) => notices.some((n) => n.entityKind === 'document_review' || n.entityKind === 'document' || (n.entityKind.startsWith('access_') && n.entityKind !== 'access_denial'));
   const query = useQuery(() => loadVisaPanel(ctx.projectId, documentId), [ctx.projectId, documentId], concerns);
   const sectionsKey = query.data?.files ? `${query.data.files.map((v) => `${v.id}${v.intact ? '' : '!'}`).join('.')}|${query.data.currentVersion}|${(query.data.list?.circuits ?? []).map((c) => c.version).join('.')}` : '';
@@ -121,7 +115,7 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
 
   const submit = () => {
     if (mode.kind === 'open') {
-      const issue = checkOpenDraft(mode.draft, data.list?.team ? people : null);
+      const issue = checkOpenDraft(mode.draft, null);
       setFieldError(issue);
       if (issue || !data.versions) return;
       void run('open', () => call('docReview.open', openParams(documentId, mode.draft, data.versions!)));
@@ -153,7 +147,6 @@ export function VisaPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       sections={sections.data ?? null}
       roles={roles.data ?? null}
       canWrite={data.canWrite}
-      people={people}
       mode={mode}
       busy={busy}
       error={error}

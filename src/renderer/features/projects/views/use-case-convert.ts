@@ -1,9 +1,7 @@
 /**
- * Droits de la conversion d'une case en carte (T7b), lus **sans trace** avant d'afficher le bouton (`permissionFor`) : un droit « selon
- * l'élément » (partiel) n'est jamais pris pour acquis. Le bouton n'est montré qu'à qui peut tout faire ; sinon la phrase dit ce qui manque.
+ * Droits de la conversion d'une case en carte (T7b) : tous accordés sur le poste (V1 sans comptes ni droits, D-428), aucun quand `skip`
+ * est vrai. Le bouton n'est montré qu'à qui peut tout faire ; sinon la phrase dit ce qui manque.
  */
-import { useQuery } from '../../../api/hooks';
-import { permissionFor } from '../../../components/permissions';
 import type { ConvertRights } from './case-convert-run';
 
 export interface ConvertRightsState {
@@ -12,18 +10,8 @@ export interface ConvertRightsState {
 }
 
 const NONE: ConvertRightsState = { ready: false, rights: { create: false, placeCard: false, reorder: false, markConverted: false } };
+const ALL: ConvertRightsState = { ready: true, rights: { create: true, placeCard: true, reorder: true, markConverted: true } };
 
-export function useConvertRights(projectId: string, skip: boolean): ConvertRightsState {
-  const q = useQuery(
-    async (): Promise<ConvertRightsState> => {
-      if (skip) return { ...NONE, ready: true };
-      const methods = ['items.create', 'board.placeCard', 'items.reorder', 'checklist.markConverted'] as const;
-      const [create, placeCard, reorder, markConverted] = await Promise.all(methods.map((m) => permissionFor(m, projectId)));
-      const yes = (p: string | undefined): boolean => p === 'yes';
-      return { ready: true, rights: { create: yes(create), placeCard: yes(placeCard), reorder: yes(reorder), markConverted: yes(markConverted) } };
-    },
-    [projectId, skip],
-    (notices) => notices.some((n) => n.entityKind.startsWith('access')),
-  );
-  return q.data ?? NONE;
+export function useConvertRights(_projectId: string, skip: boolean): ConvertRightsState {
+  return skip ? { ...NONE, ready: true } : ALL;
 }

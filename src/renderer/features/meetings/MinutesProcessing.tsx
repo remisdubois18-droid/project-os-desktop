@@ -20,7 +20,6 @@ import { partialUntilLabel, type MeetingRecordingState, type RecordingSummary } 
 import { localClock } from '../../../core/recordings/collection-gaps';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button } from '../../components/ui';
 import { meetingTranscriber } from '../registry';
@@ -196,7 +195,7 @@ export async function runClosure(meetingId: string, recordingId: string, opts: {
       return closureState(meetingId);
     }
     let rev = before.minutesDraft?.rev;
-    if (!src.team && (src.chosenMode === null || src.chosenMode === 'notes')) {
+    if (src.chosenMode === null || src.chosenMode === 'notes') {
       await call('meetings.setMinutesMode', { meetingId, mode: 'transcription', ...(src.recordings.some((r) => r.recordingId === recordingId) ? { recordingId } : {}) });
       rev = (await call('meetings.get', { meetingId })).minutesDraft?.rev;
     }
@@ -401,11 +400,10 @@ export function targetRecording(recordings: readonly RecordingSummary[], chain: 
 /** Données lues par le bloc : enregistrements et captures, source du compte rendu, moteur du poste, services en ligne. */
 export function useClosureData(detail: MeetingDetail) {
   const meetingId = detail.meeting.id;
-  const projectId = detail.meeting.projectId;
-  const recs = useQuery(() => callIfAllowed('recordings.meeting', { meetingId }, projectId), [meetingId]);
-  const src = useQuery(() => callIfAllowed('meetings.minutesSource', { meetingId }, projectId), [meetingId]);
-  const engine = useQuery(() => callIfAllowed('providers.localEngine', {}), []);
-  const configs = useQuery(() => callIfAllowed('providers.list', undefined), []);
+  const recs = useQuery(() => call('recordings.meeting', { meetingId }), [meetingId]);
+  const src = useQuery(() => call('meetings.minutesSource', { meetingId }), [meetingId]);
+  const engine = useQuery(() => call('providers.localEngine', {}), []);
+  const configs = useQuery(() => call('providers.list', undefined), []);
   const online = (configs.data ?? []).some((c) => c.enabled && c.capability === 'transcription' && !c.embedded);
   const local = (engine.data && engine.data.state !== 'not_installed') || (configs.data ?? []).some((c) => c.enabled && c.capability === 'transcription' && c.embedded);
   const kind: 'local' | 'online_only' | 'none' = local ? 'local' : online ? 'online_only' : 'none';
@@ -420,7 +418,6 @@ export function processingInput(
   progress: number | null,
   transcriberPresent: boolean,
 ): { input: ProcessingInput; recording: RecordingSummary } | null {
-  if (state.src?.team) return null;
   const rec = targetRecording(state.recs.recordings, chain, state.src?.selectedRecordingId ?? null);
   if (!rec) return null;
   const live = rec.transcripts.filter((t) => !t.deletedAt);

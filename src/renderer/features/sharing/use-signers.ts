@@ -4,7 +4,7 @@
  * inscrit au Journal pour un écran qui regarde ; sans droit, rien n'est affiché. Aucune clé n'est créée par ces lectures.
  */
 import type { ProjectSignerSelf, ProjectSignerView } from '../../../core/contracts/api/projectfile';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { useQuery, type QueryState } from '../../api/hooks';
 
 export interface SignersData {
@@ -17,7 +17,7 @@ export function useSigners(enabled: boolean): SignersData {
   const signers = useQuery(async () => {
     if (!enabled) return [];
     try {
-      return (await callIfAllowed('projectfile.signers', {})) ?? [];
+      return (await call('projectfile.signers', {})) ?? [];
     } catch {
       return [];
     }
@@ -25,7 +25,7 @@ export function useSigners(enabled: boolean): SignersData {
   const self = useQuery(async () => {
     if (!enabled) return null;
     try {
-      return await callIfAllowed('projectfile.signer', {});
+      return await call('projectfile.signer', {});
     } catch {
       return null;
     }

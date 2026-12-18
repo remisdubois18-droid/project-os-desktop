@@ -11,8 +11,7 @@
  *   nouveau » sans jamais recréer un élément déjà créé.
  * - « Annuler » (droits `items.delete` et `links.delete` à « oui ») : corbeille de chaque action et de chaque réserve avec sa
  *   révision de création, puis retrait des liens posés ; un élément modifié depuis (`CONFLICT`) est gardé avec son lien.
- * - Droits lus sans trace (`decisionFor`) à l'ouverture de la fenêtre seulement ; les appels passent sous le compte de cette
- *   lecture (`callFor`). Le noyau contrôle chaque appel (droits par type compris) : un refus arrête le déroulé, avec son motif.
+ * - V1 locale sans comptes ni droits (D-428) : aucun droit lu ; les appels partent directement (`call`). Le noyau contrôle chaque appel (droits par type compris) : un refus arrête le déroulé, avec son motif.
  * - Avis non modal d'une méthode non éligible (tranche CH-RD-M, D-294) : le motif, puis la version publiée de la même méthode qui
  *   porte un type réserve et le geste exact de changement de version, ou, à défaut, la version de la bibliothèque à faire ajouter
  *   (`followUpgradeHint`, noyau). Versions lues après la décision seulement, jamais au rendu ; aucune écriture.
@@ -41,8 +40,8 @@ import {
   reserveFollowDraft,
   type FollowedReserve,
 } from '../../core/quality/reserve-follow';
-import { atomicWhy, call, callFor, toApiError, withBatch, type AccountPin, type Atomic } from '../api/client';
-import { decisionFor, type Permission } from './permissions';
+import { atomicWhy, call, toApiError, withBatch, type Atomic } from '../api/client';
+import type { Permission } from './permissions';
 import { plural } from './text';
 import { Button, Modal } from './ui';
 import './reserve-follow.css';
@@ -359,17 +358,13 @@ export interface FollowRights {
   link: Permission;
   remove: Permission;
   unlink: Permission;
-  account: AccountPin;
   /** Lecture des droits en échec : son motif (aucun droit n'est alors supposé). */
   error?: string | undefined;
 }
 
-/** Droits du geste, lus sans trace à l'ouverture de la fenêtre (jamais au rendu d'un onglet). */
-export async function readFollowRights(projectId: string): Promise<FollowRights> {
-  const [create, link, remove, unlink] = await Promise.all(
-    ['items.create', 'links.create', 'items.delete', 'links.delete'].map((m) => decisionFor(m, projectId)),
-  );
-  return { create: create!.permission, link: link!.permission, remove: remove!.permission, unlink: unlink!.permission, account: create!.account };
+/** Droits du geste : tout est permis en V1 (sans comptes ni droits, D-428). */
+export function readFollowRights(): Promise<FollowRights> {
+  return Promise.resolve({ create: 'yes', link: 'yes', remove: 'yes', unlink: 'yes' });
 }
 
 /** Le geste est offert : créer et relier ne sont pas refusés d'avance (`partial` : le noyau décide selon le type). */
@@ -653,18 +648,17 @@ export function ReserveFollowDialog(p: ReserveFollowDialogProps) {
   useEffect(() => {
     let live = true;
     runRef.current?.listen((s) => live && setSnapshot(s));
-    readFollowRights(p.projectId)
+    readFollowRights()
       .then((r) => live && setRights(r))
-      .catch((e: unknown) => live && setRights({ create: 'no', link: 'no', remove: 'no', unlink: 'no', account: undefined, error: toApiError(e).message }));
+      .catch((e: unknown) => live && setRights({ create: 'no', link: 'no', remove: 'no', unlink: 'no', error: toApiError(e).message }));
     return () => {
       live = false;
     };
   }, [p.projectId]);
   const run = () => {
     if (!runRef.current) {
-      const pin = rights?.account;
-      const call: FollowCall = (m, params) => (callFor as (a: AccountPin, m: unknown, p: unknown) => Promise<never>)(pin, m, params);
-      runRef.current = new ReserveFollowRun(call, setSnapshot, withBatch as unknown as Atomic<FollowCall>);
+      const follow: FollowCall = (m, params) => (call as (m: unknown, p: unknown) => Promise<never>)(m, params);
+      runRef.current = new ReserveFollowRun(follow, setSnapshot, withBatch as unknown as Atomic<FollowCall>);
     }
     keepRun(p.projectId, p.decision.id, { run: runRef.current, lines, actionTypeKey });
     return runRef.current;

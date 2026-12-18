@@ -9,9 +9,9 @@ import { useEffect, useRef, useState } from 'react';
 import type { Item, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
-import { call, callFor, toApiError, type ApiError } from '../../api/client';
+import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed, readProjectRights, loadGenerations } from '../../components/permissions';
+import { readProjectRights, loadGenerations } from '../../components/permissions';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
@@ -216,10 +216,10 @@ async function loadTrash(scope: TrashScope, ctx: ProjectContext): Promise<Loaded
       return;
     }
     rights.ensureCurrent();
-    const resolved = def ?? (await callFor(rights.account, 'projects.get', { id: project.id })).method.definition;
+    const resolved = def ?? (await call('projects.get', { id: project.id })).method.definition;
     rights.ensureCurrent();
-    const items = await callFor(rights.account, 'items.list', { projectId: project.id, includeDeleted: true });
-    const others = can('trash.list') ? (await callFor(rights.account, 'trash.list', { projectId: project.id })).filter((e) => e.kind !== 'item') : [];
+    const items = await call('items.list', { projectId: project.id, includeDeleted: true });
+    const others = can('trash.list') ? (await call('trash.list', { projectId: project.id })).filter((e) => e.kind !== 'item') : [];
     defs[project.id] = resolved;
     restorable[project.id] = can('items.restore');
     purgeable[project.id] = can('trash.purge');
@@ -228,7 +228,7 @@ async function loadTrash(scope: TrashScope, ctx: ProjectContext): Promise<Loaded
   if (scope === 'project') {
     await readOne(ctx.project, ctx.method.definition);
   } else {
-    const projects = await callIfAllowed('projects.list', {});
+    const projects = await call('projects.list', {});
     rights.ensureCurrent();
     if (projects === null) unreadable++;
     for (const p of projects ?? []) if (!p.copy) await readOne(p, null);

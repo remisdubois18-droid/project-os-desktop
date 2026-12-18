@@ -88,8 +88,7 @@ describe('relance 1 — états de la ligne', () => {
     expect(s.alerts.filter((a) => a.kind).length).toBe(1);
   });
 
-  it('boutons cachés sans droit d’écriture ou sur un projet non modifiable ; ligne annulée : aucun bouton', () => {
-    expect(row(render(method(), [item('B-1', F)], 'no').html, 'B-1')).not.toContain('data-finance="ecrire-cause"');
+  it('boutons cachés sur un projet non modifiable ; ligne annulée : aucun bouton (V1 sans droits, D-428)', () => {
     expect(row(render(method(), [item('B-1', F)], 'yes', 'closed').html, 'B-1')).not.toContain('data-finance="ecrire-cause"');
     expect(row(render(method(), [item('B-1', F, 'Licences', 'annulee')]).html, 'B-1')).not.toContain('data-finance="ecrire-cause"');
   });

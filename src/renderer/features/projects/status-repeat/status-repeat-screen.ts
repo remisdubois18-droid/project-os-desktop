@@ -9,7 +9,7 @@ import type { AutomationState, RunRecord } from '../../../../core/contracts/api/
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
-import { callFor, toApiError, type AccountPin } from '../../../api/client';
+import { call, toApiError } from '../../../api/client';
 import { LENT_REASON, readButtonContext } from '../views/automation-run';
 import { dueLentRefused } from '../views/automation-due-messages';
 import { loadDueDays, STATION } from '../views/use-automations';
@@ -32,7 +32,7 @@ export interface StatusNote {
   undo: StatusUndoInfo | null;
 }
 
-const pinnedOf = (account: AccountPin): StatusCall => (m, p) => (callFor as unknown as (acc: AccountPin, m: string, p: unknown) => Promise<unknown>)(account, m, p);
+const screenCall: StatusCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
 
 /**
  * Crée l'action suivante de l'action `itemId` (qui vient d'être passée à un statut terminé) et rend le message, ou `null` quand il n'y a rien à dire (aucune
@@ -42,14 +42,14 @@ export async function advanceStatus(cur: { projectId: string; def: MethodDefinit
   try {
     const r = await readStatusRights(cur.projectId);
     if (!r.list) return null;
-    const state = (await callFor(r.account, 'automation.list', { projectId: cur.projectId })) as AutomationState;
+    const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
     if (!stillHere()) return null;
     const repeat = state.dueRepeats.find((x) => x.cardId === itemId && x.archivedAt === null);
     if (!repeat) return null;
     if (state.paused) return { text: STATUS_PROJECT_PAUSED_NOTE, undo: null };
     if (repeat.paused) return { text: STATUS_PAUSED_NOTE, undo: null };
     if (!r.board || !r.run.press || !r.run.create) return { text: STATUS_NO_RIGHT, undo: null };
-    const pinned = pinnedOf(r.account);
+    const pinned = screenCall;
     const scope = await readScreenScope();
     const item = (await pinned('items.get', { id: itemId })) as Item;
     const today = toIsoDate(new Date());
@@ -72,8 +72,8 @@ export async function undoStatus(projectId: string, info: StatusUndoInfo): Promi
   try {
     const r = await readStatusRights(projectId);
     if (!r.list || !r.board) return statusRefused('votre compte ne lit pas les répétitions ou les actions du tableau.');
-    const state = (await callFor(r.account, 'automation.list', { projectId })) as AutomationState;
-    const out = await undoStatusRepeat(pinnedOf(r.account), { projectId, run: info.run, nextId: info.nextId, nextRev: info.nextRev, state, rights: { trash: r.trash, press: r.run.press } });
+    const state = (await call('automation.list', { projectId })) as AutomationState;
+    const out = await undoStatusRepeat(screenCall, { projectId, run: info.run, nextId: info.nextId, nextRev: info.nextRev, state, rights: { trash: r.trash, press: r.run.press } });
     return out.ok ? STATUS_UNDONE : (out.why ?? STATUS_UNDONE);
   } catch (e) {
     return toApiError(e).message;

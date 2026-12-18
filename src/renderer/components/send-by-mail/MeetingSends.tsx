@@ -9,27 +9,27 @@
  * réunion sont montrées (`meetingSends`, noyau). Rien n'est rendu tant qu'aucun envoi n'est rattaché à la réunion.
  * Relu à chaque avis sur une messagerie, un compte ou un envoi Outlook, un compte ou un droit (`access.*`).
  */
+import { call } from '../../api/client';
 import { useState } from 'react';
 import type { MailSendTrace } from '../../../core/contracts/api/connectors';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { meetingSends, OUTCOME_UNKNOWN, sendOutcomeLabel, type MeetingSend } from '../../../core/connectors/send-choice';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../permissions';
 import { Badge, Button, ErrorBanner, formatDateTime } from '../ui';
 import { offerRecipients, useRecipientTargets } from './recipients-reuse';
 
 /** Envois de la réunion lus sans trace ; une lecture non permise est omise. */
 export async function loadMeetingSends(projectId: string, meetingId: string): Promise<MeetingSend[]> {
-  const accounts = (await callIfAllowed('connectors.mailAccounts', { projectId }, projectId)) ?? [];
+  const accounts = (await call('connectors.mailAccounts', { projectId })) ?? [];
   const mail: {
     account: { id: string; label: string };
     sends: MailSendTrace[];
   }[] = [];
   for (const a of accounts.filter((x) => x.projectId === projectId)) {
-    const sends = await callIfAllowed('connectors.mailSends', { id: a.id }, projectId);
+    const sends = await call('connectors.mailSends', { id: a.id });
     if (sends) mail.push({ account: { id: a.id, label: a.label }, sends });
   }
-  const outlook = (await callIfAllowed('connectors.m365Sends', { projectId }, projectId)) ?? [];
+  const outlook = (await call('connectors.m365Sends', { projectId })) ?? [];
   return meetingSends(meetingId, mail, outlook);
 }
 

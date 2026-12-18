@@ -11,7 +11,6 @@ import { useEffect, useState } from 'react';
 import { PRIVATE_NOTE_MAX, type MeetingPrivateNotes } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useRunner } from './common';
 import './before-session.css';
@@ -26,8 +25,8 @@ export const PRIVATE_NOTES_TEXTS = {
 } as const;
 
 /** Notes privées de la réunion (lecture sans refus inscrit ; `null` : le compte ne peut pas les lire). */
-export function usePrivateNotes(meetingId: string, projectId: string) {
-  return useQuery(() => callIfAllowed('meetings.privateNotes', { meetingId }, projectId), [meetingId]);
+export function usePrivateNotes(meetingId: string, _projectId: string) {
+  return useQuery(() => call('meetings.privateNotes', { meetingId }), [meetingId]);
 }
 
 /** Texte enregistré d'un point (`agendaId`) ou de la note générale (`null`). */

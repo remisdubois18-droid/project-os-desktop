@@ -36,7 +36,7 @@ import {
   type SlipResult,
 } from '../../../core/portfolio/dependency-slip';
 import { assigneeOf } from '../../../core/reminders/compute';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { rowDaysOf } from '../projects/gantt/gantt-row-days';
 import { loadDueDays } from '../projects/views/use-automations';
 import { readScreenScope } from '../projects/views/use-current-person';
@@ -67,15 +67,15 @@ export function screenSlipReads(today: string): SlipReads {
   const who = () => (me ??= readScreenScope().then((s) => s.me ?? ''));
   return {
     project: async (id) => {
-      const d = await callIfAllowed('projects.get', { id }, id);
+      const d = await call('projects.get', { id });
       return d ? { project: d.project, def: d.method.definition } : null;
     },
-    items: (id) => callIfAllowed('items.list', { projectId: id, includeDeleted: true }, id),
-    links: (id) => callIfAllowed('links.list', { projectId: id, kind: DEPENDENCY_KIND, includeIncoming: true }, id),
+    items: (id) => call('items.list', { projectId: id, includeDeleted: true }),
+    links: (id) => call('links.list', { projectId: id, kind: DEPENDENCY_KIND, includeIncoming: true }),
     team: (id) => loadTeamCalendar(id),
     people: async (id) => loadDueDays(await who(), today, id),
-    workload: () => callIfAllowed('portfolio.workload', { period: 'week' }),
-    workloadAfter: (scenario) => callIfAllowed('portfolio.workload', { period: 'week', scenario }),
+    workload: () => call('portfolio.workload', { period: 'week' }),
+    workloadAfter: (scenario) => call('portfolio.workload', { period: 'week', scenario }),
   };
 }
 

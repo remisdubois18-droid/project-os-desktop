@@ -3,37 +3,22 @@ import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from 'reac
 import type { BackupInspection, BackupProgress } from '../../../core/contracts/api/backup';
 import type { BackupSummary } from '../../../core/backup/format';
 import { formatBytesFr } from '../../../core/backup/errors';
-import { call, toApiError, type AccountPin } from '../../api/client';
-import { useQuery } from '../../api/hooks';
-import { decisionFor } from '../../components/permissions';
+import { call, toApiError } from '../../api/client';
 import { MoreHelp } from '../../components/MoreHelp';
 import { Button, formatDateTime } from '../../components/ui';
 import { plural } from '../../components/text';
 
 /**
- * Droit de lire la sauvegarde programmée (`backup.scheduleGet`) ou sa fraîcheur (`backup.freshness`) : méthodes
- * d'administration du groupe « backup » (fiche SAV § 4.D). Lu **méthode par méthode** dans l'aperçu des droits du compte
- * (`decisionFor` : `access.status` puis `access.myPermissions`, toujours permises et sans trace) **avant** tout appel :
- * un compte sans ce droit (Observateur, ou rôle qui gère les comptes sans le groupe « backup ») ne déclenche aucun refus,
- * donc aucun `access.denied` au Journal ; un rôle qui a le groupe « backup » sans gérer les comptes voit le réglage et le
- * bandeau (revue D-250 : le droit de gérer les comptes, `access.assign`, n'est pas celui de la sauvegarde). « Selon
- * l'élément » compte pour « non ». `account` : compte de la décision, auquel l'appel est épinglé (D-116). `known` : droit lu.
+ * Droit de lire la sauvegarde programmée (`backup.scheduleGet`) ou sa fraîcheur (`backup.freshness`) : toujours acquis en V1 (sans
+ * comptes ni droits, D-428). Gardé comme point unique des cartes de l'écran.
  */
-export function useScheduleAccess(method: 'backup.scheduleGet' | 'backup.freshness'): { known: boolean; allowed: boolean; account: AccountPin } {
+export function useScheduleAccess(method: 'backup.scheduleGet' | 'backup.freshness'): { known: boolean; allowed: boolean } {
   return useBackupAccess(method);
 }
 
-/**
- * Même lecture, sans trace, pour les cartes de l'écran (EQUIPE-DROITS étape 3a, SAV-8) : `backup.create` (« Sauvegarder »),
- * `backup.restore` (« Restaurer », partout où il est proposé), `backup.exportData` (« Exporter »). Une carte n'est montrée que si
- * la décision est « oui » ; « selon l'élément » compte pour « non » ; tant que le droit n'est pas lu (`known` faux), rien n'est
- * montré. Ce n'est pas une protection : le noyau contrôle chaque appel. « Vérifier » (`backup.inspect`, une lecture) n'en
- * dépend pas : elle reste montrée, et un refus éventuel est dit par le bandeau d'erreur de l'écran.
- */
-export function useBackupAccess(method: 'backup.scheduleGet' | 'backup.freshness' | 'backup.create' | 'backup.restore' | 'backup.exportData' | 'backup.diagnoseDocuments'): { known: boolean; allowed: boolean; account: AccountPin } {
-  const access = useQuery(() => decisionFor(method), [method], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
-  const d = access.data;
-  return { known: !!d, allowed: d?.permission === 'yes', account: d?.account };
+/** Même réponse pour les cartes de l'écran (`backup.create`, `backup.restore`, `backup.exportData`…) : toujours permises en V1. */
+export function useBackupAccess(_method: 'backup.scheduleGet' | 'backup.freshness' | 'backup.create' | 'backup.restore' | 'backup.exportData' | 'backup.diagnoseDocuments'): { known: boolean; allowed: boolean } {
+  return { known: true, allowed: true };
 }
 
 /** Phrase qui dit pourquoi des cartes manquent (sans nom de méthode) ; `null` si aucune ne manque ou si les droits ne sont pas lus. */

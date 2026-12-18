@@ -30,7 +30,7 @@ function view(p: Partial<Project> = {}, prepare: unknown = null, overview = qual
 }
 
 const panel = (permission: 'yes' | 'no' | 'partial', call: QualityCall) =>
-  renderToStaticMarkup(createElement(PreparePanel, { projectId: 'p1', config, campaigns: [items[1]!], tests: [items[0]!], executions: [], decision: { permission, account: undefined }, deleteDecision: { permission, account: undefined }, call }));
+  renderToStaticMarkup(createElement(PreparePanel, { projectId: 'p1', config, campaigns: [items[1]!], tests: [items[0]!], executions: [], decision: { permission }, deleteDecision: { permission }, call }));
 
 describe('disponibilité', () => {
   it('onglet seulement si le bloc est valide', () => {

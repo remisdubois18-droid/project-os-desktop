@@ -11,7 +11,6 @@ import type { CommentThread } from '../../../core/contracts/api/comments';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { MentionText, MentionTextarea } from '../../components/mentions';
 import {
   COMMENT_CANCEL,
@@ -92,7 +91,7 @@ export interface CommentsModel {
 
 /** Le projet accepte les écritures (actif) ; droit de le lire inconnu ou refusé : actif (le serveur reste l'autorité). */
 export function useProjectActive(projectId: string): boolean {
-  const project = useQuery(() => callIfAllowed('projects.get', { id: projectId }, projectId), [projectId], (n) => n.some((x) => x.entityKind === 'project' && x.entityId === projectId));
+  const project = useQuery(() => call('projects.get', { id: projectId }), [projectId], (n) => n.some((x) => x.entityKind === 'project' && x.entityId === projectId));
   return project.data === null || project.data === undefined ? true : project.data.project.status === 'active' && project.data.project.handedBack === undefined;
 }
 
@@ -101,11 +100,10 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   const topics = options.topics ?? NO_TOPICS;
   const { idScope } = options;
   const thread = useQuery(
-    () => callIfAllowed('comment.list', { itemId }, projectId),
+    () => call('comment.list', { itemId }),
     [itemId, projectId],
     (n) => n.some((x) => x.entityId === itemId || (x.entityKind === 'comment' && x.projectId === projectId) || x.entityKind.startsWith('access')),
   );
-  const right = useQuery(() => permissionFor('comment.add', projectId), [projectId], (n) => n.some((x) => x.entityKind.startsWith('access')));
   // Projet clos ou archivé : le serveur refuse l'écriture ; l'écran ne propose pas de commande qu'il sait refusée.
   const projectActive = useProjectActive(projectId);
   const [draft, setDraft] = useState('');
@@ -123,7 +121,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   // Où rendre le focus quand le geste est fait : le champ, ou le bouton « Modifier » du commentaire modifié.
   const [focusAfter, setFocusAfter] = useState<{ kind: 'field' } | { kind: 'edit-button'; id: string } | null>(null);
   const readOnlyNote = cardDeleted ? COMMENTS_CARD_DELETED : !projectActive ? COMMENTS_PROJECT_CLOSED : null;
-  const canWrite = readOnlyNote === null && right.data !== 'no';
+  const canWrite = readOnlyNote === null;
 
   useEffect(() => {
     if (!focusAfter) return;

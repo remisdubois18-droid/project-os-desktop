@@ -11,7 +11,6 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
 import { TranscriptExcerpts } from './TranscriptExcerpts';
 import { DEFAULT_NOTICE, placeholdersSentence } from './NoticeStep';
@@ -327,7 +326,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
               <Button
                 size="sm"
                 onClick={async () => {
-                  const r = await callIfAllowed('communications.copy', { projectId, text: t.text }, projectId).catch(() => null);
+                  const r = await call('communications.copy', { projectId, text: t.text }).catch(() => null);
                   setCopied(r ? 'Texte copié.' : 'La copie n’est pas disponible ici : sélectionnez le texte à la main.');
                 }}
               >

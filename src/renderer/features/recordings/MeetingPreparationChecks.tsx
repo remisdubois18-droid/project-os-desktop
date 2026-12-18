@@ -15,7 +15,7 @@
 import type { CaptureSummary } from '../../../core/contracts/api/recordings';
 import type { LocalEngineState } from '../../../core/contracts/api/providers';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { ReadyLine, ReadyList } from '../../components/ready-line';
 import type { MeetingPanelContext } from '../types';
 import { EngineStatusView, useOnModelInstalled } from './EngineStatus';
@@ -76,7 +76,7 @@ export function MeetingPreparationChecksView({ ctx, data }: { ctx: MeetingPanelC
 export function MeetingPreparationChecks({ ctx }: { ctx: MeetingPanelContext }) {
   const projectId = ctx.project.project.id;
   const recording = useQuery(() => meetingRecordingRead(ctx.meetingId, projectId), [ctx.meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
-  const engine = useQuery(() => callIfAllowed('providers.localEngine', {}), [], (n) => n.some((x) => x.entityKind.startsWith('provider')));
+  const engine = useQuery(() => call('providers.localEngine', {}), [], (n) => n.some((x) => x.entityKind.startsWith('provider')));
   const rights = useQuery(() => transcriptionRights(projectId), [projectId]);
   useOnModelInstalled(engine.reload);
   return (

@@ -63,7 +63,7 @@ const detail = (over: Record<string, unknown> = {}) =>
     accessLink: LINK,
     ...over,
   }) as never;
-const source = (chosenMode: string | null, effectiveMode = 'notes') => ({ chosenMode, effectiveMode, team: false }) as never;
+const source = (chosenMode: string | null, effectiveMode = 'notes') => ({ chosenMode, effectiveMode }) as never;
 const ready = { notice: { purpose: 'x' }, recordingConsent: { decision: 'granted' }, captures: [] } as never;
 const engineReady = { state: 'ready', detail: null } as never;
 /** Bloc composé comme à l'écran : la vue du bloc et l'encart du module « recordings » (point d'extension, relance 1, R0). */

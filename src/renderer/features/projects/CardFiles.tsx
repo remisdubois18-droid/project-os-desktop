@@ -11,7 +11,6 @@ import { canOpenDirectly, NOT_OPENABLE_SHOWN, PROGRAM_OPEN_REFUSAL } from '../..
 import { ApiError, call, hasBridge, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { useProjectActive } from './CardComments';
 import {
   CARD_FILES_ADD,
@@ -64,11 +63,10 @@ export interface CardFilesModel {
 /** Chargement, droits et gestes. `null` : le compte ne lit pas les pièces de cette carte (le bloc est absent). */
 export function useCardFiles(itemId: string, projectId: string, cardDeleted: boolean): CardFilesModel | null {
   const list = useQuery(
-    () => callIfAllowed('cardfile.list', { itemId }, projectId),
+    () => call('cardfile.list', { itemId }),
     [itemId, projectId],
     (n) => n.some((x) => x.entityId === itemId || (x.entityKind === 'card_file' && x.projectId === projectId) || x.entityKind.startsWith('access')),
   );
-  const right = useQuery(() => permissionFor('cardfile.add', projectId), [projectId], (n) => n.some((x) => x.entityKind.startsWith('access')));
   const projectActive = useProjectActive(projectId);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -76,7 +74,7 @@ export function useCardFiles(itemId: string, projectId: string, cardDeleted: boo
   const [status, setStatus] = useState('');
   const inFlight = useRef(false);
   const readOnlyNote = cardDeleted ? CARD_FILES_CARD_DELETED : !projectActive ? CARD_FILES_PROJECT_CLOSED : null;
-  const canWrite = readOnlyNote === null && right.data !== 'no';
+  const canWrite = readOnlyNote === null;
 
   const run = async (fn: () => Promise<unknown>, announce: string): Promise<boolean> => {
     // `fn` rend `false` quand il n'y a rien eu à faire (choix d'un fichier annulé) : rien n'est annoncé.

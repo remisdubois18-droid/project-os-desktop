@@ -317,13 +317,12 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   }
 
   // Visas : la lecture de l'écran (noms de qui a posé ou inscrit, espace d'équipe ou poste seul).
-  let team = false;
+  const team = false;
   const circuitsByDoc = new Map<string, DossierCircuit[]>();
   let visas = 0;
   for (const doc of docs) {
     if (!circuitRows.some((c) => String(c.document_id) === doc.id)) continue;
     const list: DocReviewList = await ctx.app.call('docReview.list', { documentId: doc.id });
-    team = list.team;
     const circuits = [...list.circuits]
       .sort((a, b) => a.openedAt.localeCompare(b.openedAt) || a.id.localeCompare(b.id))
       .map((c): DossierCircuit => ({

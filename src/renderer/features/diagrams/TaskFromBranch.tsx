@@ -2,12 +2,11 @@
  * « Créer une tâche depuis cette branche » (chantier SCHEMAS, **T2b : ajout de la coordination, retirable**). Bouton du panneau
  * du nœud, pour une branche libre : la personne choisit le type parmi ceux de la méthode ; la suite `runTaskFromBranch` crée la
  * tâche puis enregistre le schéma avec son lien, en un seul lot (DATA-01, D-351) : si l'enregistrement échoue, rien n'est écrit.
- * Le droit de créer est lu sans trace (`permissionFor`) : sans lui, l'action n'est pas proposée et aucun appel n'est fait.
+ * L'action est proposée sur un projet modifiable (V1 sans droits, D-428).
  */
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { DiagramModel } from '../../../core/diagrams';
 import { atomicWhy, call, notSavedSentence, runAtomically, withBatch, type Atomic } from '../../api/client';
-import { permissionFor } from '../../components/permissions';
 import { Button, FormField } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import type { OpResult } from './model-ops';
@@ -33,21 +32,10 @@ export function TaskFromBranch({ ctx, model, selectedId, readOnly, dirty, docume
   const projectId = ctx.project.id;
   const types = branchTaskTypes(ctx.method.definition);
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
-  const [mayCreate, setMayCreate] = useState(false);
   const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void permissionFor('items.create', projectId).then(
-      (p) => alive && setMayCreate(p !== 'no'),
-      () => alive && setMayCreate(false),
-    );
-    return () => {
-      alive = false;
-    };
-  }, [projectId]);
 
   const node = model.nodes.find((n) => n.id === selectedId);
-  if (readOnly || !mayCreate || types.length === 0 || !node || node.itemId !== undefined) return null;
+  if (readOnly || types.length === 0 || !node || node.itemId !== undefined) return null;
 
   const run = async () => {
     // Le libellé en cours de saisie entre d'abord dans le modèle : il devient le titre de la tâche.

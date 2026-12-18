@@ -7,7 +7,7 @@ import { matchesProjectSearch, searchFieldShown } from '../../../core/domain/pro
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, Spinner } from '../../components/ui';
-import { callIfAllowed, readProjectRights } from '../../components/permissions';
+import { readProjectRights } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { projectsFilterOf, useNavigation } from '../../shell/navigation';
 import { copyScopeCount, isCopy, neutralDateTime } from './copy-text';
@@ -80,14 +80,14 @@ export function ProjectsPage() {
   };
   // Retards par projet (R1) : calcul du noyau servi par `portfolio.overview`, appelé seulement si le droit est acquis
   // (lecture sans trace, MC69-U-2) ; sinon les cartes restent sans mention (aucun calcul refait à l'écran).
-  const overview = useQuery(() => callIfAllowed('portfolio.overview', { today: toIsoDate(new Date()), includeClosed: filter !== 'active' }), [filter]);
+  const overview = useQuery(() => call('portfolio.overview', { today: toIsoDate(new Date()), includeClosed: filter !== 'active' }), [filter]);
   const overdueByProject = useMemo(() => {
     const map = new Map<string, number>();
     for (const row of overview.data?.rows ?? []) if (row.overdue.applicable) map.set(row.projectId, row.overdue.value.length);
     return map;
   }, [overview.data]);
   // Projets supprimés (A5), après les lectures existantes : lus sans trace ; un compte qui ne peut pas les restaurer n'en reçoit aucun.
-  const trashed = useQuery(() => callIfAllowed('projects.list', { deleted: 'only' }), []);
+  const trashed = useQuery(() => call('projects.list', { deleted: 'only' }), []);
   const trashedList = useMemo(() => trashedProjects(Array.isArray(trashed.data) ? trashed.data : []), [trashed.data]);
   const [notice, setNotice] = useState('');
   const title = useRef<HTMLHeadingElement>(null);
@@ -123,7 +123,7 @@ export function ProjectsPage() {
   );
   // Lectures de T9a placées après les lectures existantes (l'ordre des lectures de la page ne change pas).
   const marks = useProjectMarks();
-  const everyone = useQuery(() => callIfAllowed('projects.list', {}).then((r) => r ?? ([] as ProjectSummary[])).catch(() => [] as ProjectSummary[]), []);
+  const everyone = useQuery(() => call('projects.list', {}).then((r) => r ?? ([] as ProjectSummary[])).catch(() => [] as ProjectSummary[]), []);
 
   const listed = filter === 'trashed' ? [] : (projects.data ?? []);
   const fieldShown = filter !== 'trashed' && searchFieldShown(listed.length);

@@ -1,47 +1,26 @@
 /**
- * Copier un tableau et créer un tableau depuis un modèle (T9b, UC-04, UC-05, UC-37) : droits lus **sans trace** (`decisionFor`, jamais un appel pour
- * voir : un refus serait inscrit au Journal d'un compte limité), puis la suite d'appels de `board-copy-run.ts` **épinglée au compte de la décision**
- * (`callFor`, D-121 : un changement de compte pendant la copie refuse l'appel suivant sans rien écrire). Un seul moteur pour les deux sources
+ * Copier un tableau et créer un tableau depuis un modèle (T9b, UC-04, UC-05, UC-37) : la suite d'appels de `board-copy-run.ts` (V1 sans
+ * comptes ni droits, D-428 : plus de décision lue ni d'appel épinglé à un compte). Un seul moteur pour les deux sources
  * (un tableau vivant, un modèle). Aucune étape du projet ni nombre d'un projet existant ne change (D-66).
  */
 import { useRef, useState } from 'react';
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import { boardContentFromSource, planBoardCopy } from '../../../../core/domain/board-copy';
 import type { BoardContent } from '../../../../core/domain/board-model';
-import { callFor, runAtomically, withBatch, type AccountPin, type Atomic } from '../../../api/client';
-import { useQuery } from '../../../api/hooks';
-import { decisionFor } from '../../../components/permissions';
+import { call, runAtomically, withBatch, type Atomic } from '../../../api/client';
 import { readBoardSource, runBoardCopy, type BoardCopyProgress, type BoardCopyResult } from './board-copy-run';
-import { BOARD_COPY_NO_CREATE } from './kanban-board-copy-messages';
-
-/** Méthodes que la suite appelle sur le projet neuf : leurs droits sont lus sur lui, juste après sa création. */
-const NEW_PROJECT_METHODS = ['board.createColumns', 'board.setLimit', 'label.create', 'board.saveTemplate', 'items.create', 'items.reorder', 'board.placeCard', 'label.attach', 'checklist.addList', 'checklist.add', 'board.setIntakeColumn'] as const;
 
 export interface BoardCopyRightsState {
   ready: boolean;
-  /** Créer un projet (`projects.create`) : sans lui, ni copie ni création depuis un modèle. */
+  /** Créer un projet : sans lui (copie partielle), ni copie ni création depuis un modèle. */
   create: boolean;
-  /** Garder un modèle : un compte choisi (équipe) et `boardmodel.save`. */
+  /** Garder un modèle. */
   model: boolean;
-  /** Équipe sans compte choisi : les modèles sont inactifs avec leur raison, jamais un refus au Journal. */
-  noAccount: boolean;
-  /** Compte de la lecture des droits (D-116) : un changement de compte ferme les fenêtres (leçon 6). */
-  account: AccountPin;
 }
 
-const NONE: BoardCopyRightsState = { ready: false, create: false, model: false, noAccount: false, account: undefined };
-
+/** V1 sans comptes ni droits (D-428) : tout est permis, sauf sur une copie partielle (`skip`). */
 export function useBoardCopyRights(skip: boolean): BoardCopyRightsState {
-  const q = useQuery(
-    async (): Promise<BoardCopyRightsState> => {
-      if (skip) return { ...NONE, ready: true };
-      const [create, model] = await Promise.all([decisionFor('projects.create'), decisionFor('boardmodel.save')]);
-      return { ready: true, create: create.permission === 'yes', model: model.permission === 'yes' && model.account !== null, noAccount: model.account === null, account: create.account };
-    },
-    [skip],
-    (notices) => notices.some((n) => n.entityKind.startsWith('access')),
-  );
-  return q.data ?? NONE;
+  return skip ? { ready: true, create: false, model: false } : { ready: true, create: true, model: true };
 }
 
 export type CopySource =
@@ -62,12 +41,10 @@ export interface CopyArgs {
 /** Ce que la suite rend : un résultat, ou le refus (rien n'est écrit) d'une étape de préparation. */
 export type CopyOutcome = { refusal: string; result: null } | { refusal: null; result: BoardCopyResult };
 
-/** Lecture des droits, lecture du tableau d'origine, plan, puis suite d'appels épinglée. Ne lève jamais. */
+/** Lecture du tableau d'origine, plan, puis suite d'appels. Ne lève jamais. */
 export async function performBoardCopy(args: CopyArgs): Promise<CopyOutcome> {
   try {
-    const create = await decisionFor('projects.create');
-    if (create.permission !== 'yes') return { refusal: BOARD_COPY_NO_CREATE, result: null };
-    const pinned = (method: string, params: unknown): Promise<unknown> => (callFor as (a: unknown, m: string, p: unknown) => Promise<unknown>)(create.account, method, params);
+    const pinned = (method: string, params: unknown): Promise<unknown> => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(method, params);
     let content: BoardContent;
     if (args.source.kind === 'board') {
       const s = args.source;
@@ -85,14 +62,6 @@ export async function performBoardCopy(args: CopyArgs): Promise<CopyOutcome> {
       {
         ...(args.shouldStop ? { shouldStop: args.shouldStop } : {}),
         ...(args.onProgress ? { onProgress: args.onProgress } : {}),
-        afterCreate: async (project) => {
-          const denied = new Set<string>();
-          for (const method of NEW_PROJECT_METHODS) {
-            const d = await decisionFor(method, project.id);
-            if (d.permission !== 'yes' || d.account !== create.account) denied.add(method);
-          }
-          return denied;
-        },
       },
     ), (r) => r.complete);
     // Lot (D-314) : une copie incomplète est annulée en entier, rien n'est écrit.

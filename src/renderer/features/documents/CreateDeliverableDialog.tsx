@@ -12,7 +12,6 @@ import { PROJECT_DELIVERABLES } from '../../../core/documents/library-deliverabl
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { permissionFor } from '../../components/permissions';
 import { Button, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { createDeliverable, deliverableRights } from './create-deliverable-steps';
@@ -24,8 +23,7 @@ export function CreateDeliverableDialog({ ctx, onClose, onReady }: { ctx: Projec
   const def = ctx.method.definition;
   const docTypes = typesWithTrait(def, 'document');
   const [docTypeKey, setDocTypeKey] = useState(docTypes[0]?.key ?? '');
-  // Droits lus sans trace (en équipe, un appel refusé s'inscrit au Journal).
-  const rights = useQuery(() => deliverableRights((m) => permissionFor(m)), []);
+  const rights = useQuery(() => deliverableRights(async () => 'yes'), []);
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
 

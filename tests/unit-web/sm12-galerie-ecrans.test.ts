@@ -305,9 +305,8 @@ describe('fenêtre de création', () => {
     expect(plain(html)).not.toContain('Nom court de la méthode');
     expect(html).toContain('value="1.1.0"');
   });
-  it('la création passe par le droit lu (D-121) : plus aucun appel direct', () => {
-    expect(createDialogsSource).toMatch(/callIfAllowed\('methods\.createDraft'/);
-    expect(createDialogsSource).not.toMatch(/[^A-Za-z]call\('methods\.createDraft'/);
+  it('la création est un appel direct (V1 locale sans droits, D-428)', () => {
+    expect(createDialogsSource).toMatch(/\bcall\('methods\.createDraft'/);
   });
 });
 
@@ -360,9 +359,8 @@ describe('sources', () => {
     expect(studioPageSource).toContain('<NewProjectWizard');
     expect(studioPageSource).toMatch(/initialMethod=\{/);
   });
-  it('extension-origins : le droit est lu, l’appel part par callIfAllowed, relu aux changements de compte ou de rôle', () => {
-    expect(extensionOriginsSource).not.toMatch(/[^A-Za-z]call\('extensions\.origins'/);
-    expect(extensionOriginsSource).toMatch(/callIfAllowed\('extensions\.origins', \{\}\)/);
+  it('extension-origins : lecture directe (V1 locale sans droits, D-428), relue aux changements d’extension', () => {
+    expect(extensionOriginsSource).toMatch(/[^A-Za-z]call\('extensions\.origins', \{\}\)/);
     expect(extensionOriginsSource).toMatch(/entityKind\.startsWith\('access'\)/);
     expect(extensionOriginsSource).toContain('export function extensionOriginText(');
   });

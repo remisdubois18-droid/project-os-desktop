@@ -1,7 +1,7 @@
 /**
  * BAO-12, relance 1 — écriture d'une case de la matrice RACI (`applyRaciChange`), client d'API simulé.
- * - la relecture part épinglée au compte de la décision de droit (`callFor`), jamais par `call` ; créations et retraits partent
- *   dans **un seul lot** (`withBatch`, DATA-01, D-351 : compte « lot » dans les relevés ci-dessous) ;
+ * - la relecture part par `call` (V1 sans comptes ni droits, D-428 : plus d'appel épinglé) ; créations et retraits partent
+ *   dans **un seul lot** (`withBatch`, DATA-01, D-351 : « lot » dans les relevés ci-dessous) ;
  * - l'activité ou la partie prenante disparue entre le choix et l'écriture : rien n'est écrit, et c'est **dit** ;
  * - un plan qui demande un retrait n'est pas lancé sans le droit de retirer ;
  * - un échec en chemin annule le lot : rien n'est écrit, et c'est dit.
@@ -13,17 +13,11 @@ import { element, methodeEssai, partie } from '../fixtures/bao12/methode';
 type Fn = (method: string, params?: Record<string, unknown>) => unknown;
 let impl: Fn = () => null;
 const pinned: { account: unknown; method: string; params?: Record<string, unknown> }[] = [];
-const unpinned: string[] = [];
 vi.mock('../../src/renderer/api/client', () => ({
-  call: vi.fn(async (method: string) => {
-    unpinned.push(method);
-    throw new Error(`appel non épinglé : ${method}`);
-  }),
-  callFor: vi.fn(async (account: unknown, method: string, params?: Record<string, unknown>) => {
-    pinned.push({ account, method, params });
+  call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
+    pinned.push({ account: 'direct', method, params });
     return impl(method, params);
   }),
-  accountOfStatus: () => undefined,
   onAppEvent: () => () => undefined,
   toApiError: (e: unknown) => e,
   withBatch: vi.fn(async (fn: (c: (m: string, p?: Record<string, unknown>) => Promise<unknown>) => Promise<unknown>) => {
@@ -39,7 +33,6 @@ const batches: number[] = [];
 beforeEach(() => {
   batches.length = 0;
   pinned.length = 0;
-  unpinned.length = 0;
 });
 
 const def = methodeEssai();
@@ -47,32 +40,21 @@ const config = resolveStakeholdersConfig(def).config!;
 const claire = partie('Claire');
 const action = element('action', 'Valider le budget', {}, { state: 'a_faire' });
 const lien = (id: string, kind: string) => ({ id, projectId: 'p', fromId: claire.id, toId: action.id, kind });
-const base = { projectId: 'p', def, config, items: [claire, action], cell: { stakeholderId: claire.id, activityId: action.id }, account: 'compte-1' as const };
+const base = { projectId: 'p', def, config, items: [claire, action], cell: { stakeholderId: claire.id, activityId: action.id } };
 const load = async () => (await import('../../src/renderer/features/stakeholders/raci-write')).applyRaciChange;
 
 describe('écriture d’une case de la matrice RACI', () => {
-  it('relecture épinglée au compte de la décision ; création puis retrait dans un seul lot', async () => {
+  it('relecture par `call` ; création puis retrait dans un seul lot', async () => {
     const applyRaciChange = await load();
     impl = (method) => (method === 'links.list' ? [lien('l-c', RACI_KINDS.C), lien('l-autre', 'depends_on')] : null);
     const r = await applyRaciChange({ ...base, target: 'A', mayRemove: true });
     expect(r).toEqual({ done: 2, total: 2, failure: null });
     expect(pinned).toEqual([
-      { account: 'compte-1', method: 'links.list', params: { projectId: 'p' } },
+      { account: 'direct', method: 'links.list', params: { projectId: 'p' } },
       { account: 'lot', method: 'links.create', params: { projectId: 'p', fromId: claire.id, toId: action.id, kind: RACI_KINDS.A } },
       { account: 'lot', method: 'links.delete', params: { id: 'l-c' } },
     ]);
     expect(batches).toHaveLength(1);
-    expect(unpinned).toEqual([]);
-  });
-
-  it('espace sans équipe (aucun compte à épingler) : mêmes appels, compte `undefined`', async () => {
-    const applyRaciChange = await load();
-    impl = (method) => (method === 'links.list' ? [] : null);
-    expect(await applyRaciChange({ ...base, account: undefined, target: 'R', mayRemove: false })).toEqual({ done: 1, total: 1, failure: null });
-    expect(pinned.map((c) => [c.account, c.method])).toEqual([
-      [undefined, 'links.list'],
-      ['lot', 'links.create'],
-    ]);
   });
 
   it('activité disparue entre le choix et l’écriture : rien n’est écrit, aucun appel, et c’est dit', async () => {

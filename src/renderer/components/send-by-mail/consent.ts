@@ -4,14 +4,11 @@
  * écran, pour être essayés seuls (`tests/unit-web/bao9-accord-compte.test.ts`).
  *
  * Règles :
- * - un aperçu et un accord ne valent que pour **une entrée exacte et un compte** (`inputKeyOf`) : compte pour lequel les
- *   voies ont été décidées, voie, destinataires, objet, texte, pièce. L'accord coché sous un compte ne sert jamais à un
- *   autre ;
+ * - un aperçu et un accord ne valent que pour **une entrée exacte** (`inputKeyOf`) : voie, destinataires, objet, texte,
+ *   pièce ;
  * - toute saisie changée vide l'aperçu et l'accord **pour de bon** (`afterInput`) : revenir à la saisie d'avant ne les
  *   rend pas ;
  * - tout avis sur les comptes ou les droits (`access.*`) les vide aussi (`afterNotices`) ;
- * - l'aperçu et l'envoi partent par `callFor` avec le compte de la décision (D-116) : si le compte du poste a changé
- *   depuis, le noyau refuse sans rien lire ni écrire ;
  * - après un envoi, réussi ou refusé, il ne reste ni aperçu ni accord : il faut revoir le message.
  *
  * Ce n'est pas une protection : le noyau contrôle chaque appel (droit, accord, empreinte, compte attendu).
@@ -19,7 +16,7 @@
 import type { M365MailPreview, MailSendPreview } from '../../../core/contracts/api/connectors';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { SendRouteKind } from '../../../core/connectors/send-choice';
-import { callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { call, toApiError, type ApiError } from '../../api/client';
 
 export interface SmtpInput {
   id: string;
@@ -52,13 +49,9 @@ export interface SendState {
 }
 export const NOTHING: SendState = { shown: null, consentFor: null };
 
-/**
- * Clé de l'entrée : le compte de la décision d'abord (hors équipe, aucun compte choisi et compte nommé sont distincts),
- * puis la voie et tout ce qui sera envoyé.
- */
-export function inputKeyOf(account: AccountPin, what: SendInput): string {
-  const who = account === undefined ? ['hors-equipe'] : account === null ? ['aucun-compte'] : ['compte', account];
-  return JSON.stringify([who, what.kind, what.input]);
+/** Clé de l'entrée : la voie et tout ce qui sera envoyé. */
+export function inputKeyOf(what: SendInput): string {
+  return JSON.stringify([what.kind, what.input]);
 }
 
 /** Aperçu valable pour cette entrée, sinon `null`. */
@@ -87,9 +80,9 @@ export function afterNotices(state: SendState, notices: readonly Pick<ChangeNoti
   return notices.some((n) => n.action.startsWith('access.') || n.entityKind.startsWith('access_')) ? NOTHING : state;
 }
 
-/** Aperçu exact demandé au serveur, épinglé au compte de la décision. */
-export async function askPreview(account: AccountPin, key: string, what: SendInput): Promise<SendState> {
-  const data = what.kind === 'smtp' ? await callFor(account, 'connectors.mailPreviewSend', what.input) : await callFor(account, 'connectors.m365MailPreview', what.input);
+/** Aperçu exact demandé au serveur. */
+export async function askPreview(key: string, what: SendInput): Promise<SendState> {
+  const data = what.kind === 'smtp' ? await call('connectors.mailPreviewSend', what.input) : await call('connectors.m365MailPreview', what.input);
   return { shown: { key, kind: what.kind, data }, consentFor: null };
 }
 
@@ -101,16 +94,16 @@ export interface SendAttempt {
 }
 
 /**
- * Envoi, épinglé au compte de la décision : sans aperçu valable pour cette entrée ni case cochée pour elle, aucun appel.
+ * Envoi : sans aperçu valable pour cette entrée ni case cochée pour elle, aucun appel.
  * Après un appel, réussi ou refusé, l'aperçu et l'accord sont vidés.
  */
-export async function attemptSend(state: SendState, account: AccountPin, key: string, what: SendInput): Promise<SendAttempt> {
+export async function attemptSend(state: SendState, key: string, what: SendInput): Promise<SendAttempt> {
   const preview = previewOf(state, key);
   if (!preview || !consentOf(state, key) || preview.kind !== what.kind) return { state, sent: null, error: null };
   const fingerprint = preview.data.fingerprint;
   try {
-    if (what.kind === 'smtp') await callFor(account, 'connectors.mailSend', { ...what.input, fingerprint, consent: true });
-    else await callFor(account, 'connectors.m365MailSend', { ...what.input, fingerprint, consent: true });
+    if (what.kind === 'smtp') await call('connectors.mailSend', { ...what.input, fingerprint, consent: true });
+    else await call('connectors.m365MailSend', { ...what.input, fingerprint, consent: true });
   } catch (e) {
     return { state: NOTHING, sent: null, error: toApiError(e) };
   }

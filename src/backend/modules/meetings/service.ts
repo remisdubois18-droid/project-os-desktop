@@ -107,7 +107,6 @@ export class MeetingService extends MeetingContent {
     }
     return {
       meetingId,
-      team: false, // V1 sans équipe (D-313) : champ du contrat retiré avec l'écran (D-428, lot 2)
       chosenMode: st.chosen,
       defaultMode: st.defaultMode,
       effectiveMode: st.effective.mode,

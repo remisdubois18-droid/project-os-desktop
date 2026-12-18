@@ -119,7 +119,6 @@ describe('fenêtre de publication (ARB-I-11)', () => {
     const h = render({ canPublish: false });
     expect(spoken(h)).not.toContain('Publier définitivement');
     expect(draftEditorSource).toMatch(/canPublish[\s\S]{0,200}Publier…/);
-    expect(draftEditorSource).toContain("decisionFor('methods.publish')");
   });
   it('« Retour aux méthodes » dans l’éditeur', () => {
     expect(draftEditorSource).toContain('Retour aux méthodes');

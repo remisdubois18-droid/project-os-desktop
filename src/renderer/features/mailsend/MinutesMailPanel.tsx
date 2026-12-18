@@ -23,9 +23,8 @@ import { M365_MINUTES_FORMATS } from '../../../core/contracts/api/connectors';
 import { minutesReadState, type MinutesReadState } from '../../../core/connectors/microsoft/minutes-read';
 import { MINUTES_FORMAT_LABELS, minutesMailBody, publicationDay, recipientsOf, sendBlock, type MinutesFormat, type MinutesPhraseSettings, type SendRoute } from '../../../core/connectors/send-choice';
 import { toIsoDate } from '../../../core/domain/dates';
-import { onAppEvent, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { AddParticipants } from '../../components/send-by-mail/AddParticipants';
 import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
@@ -66,15 +65,14 @@ export function MinutesMailPanel({ ctx }: { ctx: MeetingPanelContext }) {
       meetingTitle={meeting?.title ?? ''}
       editable={ctx.editable}
       routes={smtp}
-      account={routes.data?.account}
     />
   );
 }
 
-function MinutesMailCard(props: { projectId: string; projectName: string; projectCode: string | null; meetingId: string; meetingTitle: string; editable: boolean; routes: SendRoute[]; account: AccountPin }) {
+function MinutesMailCard(props: { projectId: string; projectName: string; projectCode: string | null; meetingId: string; meetingTitle: string; editable: boolean; routes: SendRoute[] }) {
   // Versions publiées de cette réunion : seules elles se joignent. Lecture seulement si elle est permise à ce compte.
   const detail = useQuery(
-    () => callIfAllowed('meetings.get', { meetingId: props.meetingId }, props.projectId),
+    () => call('meetings.get', { meetingId: props.meetingId }),
     [props.meetingId, props.projectId],
     // Relue quand la réunion change (compte rendu publié) ou quand un compte ou un droit change.
     (n) => n.some((x) => x.entityId === props.meetingId || x.action.startsWith('access.') || x.entityKind.startsWith('access_')),
@@ -97,7 +95,6 @@ export function MinutesMailForm(props: {
   projectCode: string | null;
   editable: boolean;
   routes: SendRoute[];
-  account: AccountPin;
   versions: PublishedVersion[];
   minutes: MinutesReadState;
   /** Phrases réglées (R-2) ; absentes : la phrase du produit ; `reading` : le champ attend leur lecture (m5). */
@@ -130,7 +127,7 @@ export function MinutesMailForm(props: {
   const to = recipientsOf(toText);
   const block = version === null ? null : sendBlock({ subject, body, pending: [] }, to);
   const what: SendInput = { kind: 'smtp', input: { id: route.accountId, to, subject: subject.trim(), body, meetingId: props.meetingId, ...(version !== null ? { minutes: { version, format } } : {}) } };
-  const inputKey = inputKeyOf(props.account, what);
+  const inputKey = inputKeyOf(what);
   currentKey.current = inputKey;
   const preview = previewOf(state, inputKey);
   const consent = consentOf(state, inputKey);
@@ -160,14 +157,14 @@ export function MinutesMailForm(props: {
       if (block || version === null) return;
       setNotice(null);
       setState(NOTHING);
-      const next = await askPreview(props.account, inputKey, what);
+      const next = await askPreview(inputKey, what);
       // La saisie a pu changer pendant l'attente : l'aperçu d'une autre entrée n'est pas gardé.
       setState(afterInput(next, currentKey.current));
     });
   const send = () =>
     run(async () => {
       if (version === null) return;
-      const attempt = await attemptSend(state, props.account, inputKey, what);
+      const attempt = await attemptSend(state, inputKey, what);
       setState(attempt.state);
       if (attempt.error) throw attempt.error;
       if (!attempt.sent) return;

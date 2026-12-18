@@ -80,12 +80,8 @@ describe('revues dans l’onglet RAID', () => {
     expect(h).toContain('Votre compte ne peut pas lire le registre des risques');
   });
 
-  it('droit d’écrire : « oui » seulement (« selon l’élément » = non)', async () => {
-    for (const [p, ok] of [['yes', true], ['partial', false], ['no', false]] as const) {
-      state.permission = p;
-      expect(await canWrite('items.update', 'p1')).toBe(ok);
-    }
-    state.permission = 'yes';
+  it('droit d’écrire : toujours acquis en V1 locale sans droits (D-428)', async () => {
+    expect(await canWrite('items.update', 'p1')).toBe(true);
   });
 
   it('« La dernière revue sera datée d’aujourd’hui » seulement si le bloc règle la dernière revue', () => {

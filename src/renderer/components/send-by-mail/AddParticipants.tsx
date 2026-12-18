@@ -3,15 +3,15 @@
  * participants de la réunion (lecture sans trace, omise si non permise), ajoute leurs adresses connues aux destinataires et
  * dit combien de participants n'ont pas d'adresse. Rien n'est gardé par l'écran ; rien ne part sans l'aperçu et l'accord.
  */
+import { call } from '../../api/client';
 import { useState } from 'react';
 import { addParticipantAddresses, participantsAddedMessage } from '../../../core/meetings/participants-mail';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../permissions';
 import { Button } from '../ui';
 
 export function AddParticipants(props: { projectId: string; meetingId: string; value: string; onChange: (text: string) => void; disabled?: boolean | undefined }) {
   const detail = useQuery(
-    () => callIfAllowed('meetings.get', { meetingId: props.meetingId }, props.projectId),
+    () => call('meetings.get', { meetingId: props.meetingId }),
     [props.meetingId, props.projectId],
     (n) => n.some((x) => x.entityId === props.meetingId || x.action.startsWith('access.') || x.entityKind.startsWith('access_')),
   );

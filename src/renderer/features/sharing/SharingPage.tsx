@@ -18,7 +18,6 @@ import { SharedFolderBlock } from './SharedFolderBlock';
 import { SignersPanel } from './SignersPanel';
 import { showSigners } from './signature-messages';
 import { useSigners } from './use-signers';
-import { callIfAllowed } from '../../components/permissions';
 import { FOCUS_IDS, SHARING_TITLE, TEAM_GESTURES, refusalMessage } from './sharing-messages';
 import { GIVE_TITLE } from './relay-messages';
 import { useRelays } from './use-relays';
@@ -37,7 +36,7 @@ export function SharingPage() {
   useEffect(() => {
     if (data.team.data !== false) return;
     let active = true;
-    callIfAllowed('projectfile.refreshOwn', {}).then(
+    call('projectfile.refreshOwn', {}).then(
       (r) => {
         if (active && r && r.refreshed > 0) {
           reloadList();

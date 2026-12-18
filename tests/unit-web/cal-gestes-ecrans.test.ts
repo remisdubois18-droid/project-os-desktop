@@ -17,11 +17,8 @@ import { dueDaysFrom } from '../../src/renderer/features/projects/views/automati
 import { TEAM_PHRASE } from '../../src/renderer/features/workdays/workdays-messages';
 import { ONLY_RECORDED_NOTE } from '../../src/renderer/features/workdays/people-workdays-messages';
 
-// Lecture des jours (relance 1, point b) : le droit et les calendriers sont simulés, le reste est le vrai module.
+// Lecture des jours (relance 1, point b) : les calendriers sont simulés, le reste est le vrai module (V1 sans droits, D-428).
 const decisions = vi.hoisted(() => ({ get: 'yes' as string, people: 'yes' as string, readFails: false, calendars: null as unknown }));
-vi.mock('../../src/renderer/components/permissions', () => ({
-  decisionFor: async (method: string) => ({ permission: method === 'workcal.get' ? decisions.get : decisions.people, account: null }),
-}));
 vi.mock('../../src/renderer/api/workcal', () => ({
   loadCalendarsFor: async () => {
     if (decisions.readFails) throw new Error('lecture en échec');
@@ -179,18 +176,12 @@ describe('CAL-f relance 1 — point (b) : lecture des jours de travail (`loadDue
     decisions.calendars = calendars(over.people === 'no' ? [] : [person('Paul', null, { off: off('2026-08-06') })]);
     return loadDueDays('Camille', TODAY);
   };
-  it('décision « workcal.people » = non : les jours de Paul ne se lisent pas depuis ce compte, ceux de l’équipe oui', async () => {
-    const days = await read({ people: 'no' });
-    expect(days('Paul')).toEqual({ ok: false, why: 'les jours de travail de Paul ne se lisent pas depuis ce compte' });
-    const team = days(null);
-    expect(team.ok && team.origin).toBe('lundi à vendredi hors fériés, jours de départ');
-  });
-  it('décision « workcal.people » = oui : les jours de Paul', async () => {
-    const paul = (await read({ people: 'yes' }))('Paul');
+  it('V1 locale sans droits (D-428) : les jours de Paul se lisent toujours', async () => {
+    const paul = (await read())('Paul');
     expect(paul.ok && paul.origin).toBe('jours de Paul');
   });
-  it('lecture en échec ou droit de lire refusé : jours non lus, aucune exception', async () => {
+  it('lecture en échec : jours non lus, aucune exception', async () => {
     expect((await read({ readFails: true }))('Paul')).toEqual({ ok: false, why: DUE_DAYS_UNREAD });
-    expect((await read({ get: 'no' }))(null)).toEqual({ ok: false, why: DUE_DAYS_UNREAD });
+    expect((await read({ readFails: true }))(null)).toEqual({ ok: false, why: DUE_DAYS_UNREAD });
   });
 });

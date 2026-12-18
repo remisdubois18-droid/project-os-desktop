@@ -25,7 +25,6 @@ import { useQuery } from '../../api/hooks';
 import { RichEditor } from '../../components/rich-editor/RichEditor';
 import { spansToMarks } from '../../components/rich-editor/marks-text';
 import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
-import { permissionFor } from '../../components/permissions';
 import { concernsDocuments, useRunner } from './common';
 import { NativeMergePanel } from './NativeMergePanel';
 // D-288 (natif-vues, CH-389) : lecture, bloc verrouillé et comparaison partagés avec la page du document (une seule vue).
@@ -183,8 +182,7 @@ export function NativeEditor({ documentId, versionId, projectId, title, writable
   // Retouche de la coordination (CH-328) : en espace d'équipe, un compte qui lit le document sans pouvoir l'enregistrer le lit
   // seulement (au lieu d'un refus « FORBIDDEN » à l'enregistrement) ; un droit limité à certains documents (« partial ») garde
   // l'édition, le service tranche pour ce document. Tant que la réponse n'est pas connue : lecture seule.
-  const permission = useQuery(() => permissionFor('documents.saveNativeVersion', projectId), [projectId], (n) => n.some((x) => x.entityKind.startsWith('access'))).data;
-  const allowed = permission === 'yes' || permission === 'partial';
+  const allowed = true;
   // La version lue est épinglée : une version arrivée d'un autre poste ou d'un autre auteur ne remplace jamais le brouillon à l'écran.
   useEffect(() => {
     if (!shown && d) setShown(d.versionId);

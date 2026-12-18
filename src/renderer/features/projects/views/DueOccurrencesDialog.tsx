@@ -12,7 +12,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import { formatDateFr } from '../../../../core/domain/dates';
 import type { RepeatUnit } from '../../../../core/domain/automation-dates';
 import { useQuery } from '../../../api/hooks';
-import { callIfAllowed } from '../../../components/permissions';
+import { call } from '../../../api/client';
 import { Button, Modal } from '../../../components/ui';
 import { DUE_PREVIOUS_CLOSE, DUE_PREVIOUS_NONE, DUE_PREVIOUS_OPEN, DUE_PREVIOUS_READ_ONLY, DUE_PREVIOUS_RESTORED, previousLink } from './automation-due-messages';
 import './automation.css';
@@ -23,10 +23,10 @@ interface Detail {
   checklist: Checklist | null;
 }
 
-async function readOccurrence(projectId: string, cardId: string): Promise<Detail> {
-  const item = await callIfAllowed('items.get', { id: cardId }, projectId).catch(() => null);
-  const comments = item ? await callIfAllowed('comment.list', { itemId: cardId }, projectId).catch(() => null) : null;
-  const checklist = item ? await callIfAllowed('checklist.list', { itemId: cardId }, projectId).catch(() => null) : null;
+async function readOccurrence(_projectId: string, cardId: string): Promise<Detail> {
+  const item = await call('items.get', { id: cardId }).catch(() => null);
+  const comments = item ? await call('comment.list', { itemId: cardId }).catch(() => null) : null;
+  const checklist = item ? await call('checklist.list', { itemId: cardId }).catch(() => null) : null;
   return { item, comments, checklist };
 }
 

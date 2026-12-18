@@ -2,7 +2,7 @@
  * Échéance qui se répète, côté écran (T11b, UC-16, UC-37) : quand la personne coche « Terminé » sur une carte d'une série (`card.done`, origine
  * `person`, publié par `use-done-state.ts`), cet écran — et lui seul, sur ce poste — range l'occurrence telle quelle et laisse une carte propre
  * (`automation-due.ts`). **Rien ne tourne seul** : pas de minuterie, rien application fermée, rien pour ce qu'un autre poste reçoit ; l'abonnement ne vit
- * que tant que le tableau est affiché. Droits et pause se lisent **avant** d'écrire, sans trace (`decisionFor`, puis `callFor` sur le même compte, D-121) ;
+ * que tant que le tableau est affiché. Pause et lecture seule se lisent **avant** d'écrire (droits tous accordés en V1, D-428) ;
  * aucune fenêtre n'est ouverte sans qu'une écriture de la personne (la case) l'ait déjà demandée. Un état propre à chaque projet (L6).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -10,7 +10,7 @@ import type { AutomationState, RunRecord } from '../../../../core/contracts/api/
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
 import type { Item } from '../../../../core/contracts/entities';
-import { callFor, toApiError, type AccountPin } from '../../../api/client';
+import { call, toApiError } from '../../../api/client';
 import { subscribeCardEvents } from './automation-events';
 import { runDueRepeat, undoDueRun, type DueCall, type DueRights } from './automation-due';
 import { readButtonContext, LENT_REASON, type RunRights } from './automation-run';
@@ -25,7 +25,6 @@ export interface DueNote {
 }
 
 interface Rights {
-  account: AccountPin;
   list: boolean;
   due: DueRights;
   run: RunRights;
@@ -36,13 +35,11 @@ interface Rights {
 export async function readDueRights(projectId: string): Promise<Rights> {
   // V1 individuelle (D-313) : tout est permis sur ce poste.
   void projectId;
-  const account: AccountPin = undefined;
   const ok = (_m: string): boolean => true;
   const press = ok('automation.beginRun') && ok('automation.finishRun') && ok('automation.markUndone');
   const archive = ok('board.archiveCards');
   const create = ok('items.create') && ok('board.placeCard');
   return {
-    account,
     list: ok('automation.list'),
     due: { readLabels: ok('label.get'), readChecklist: ok('checklist.list'), attachLabels: ok('label.attach'), addEntries: ok('checklist.add'), addLists: ok('checklist.addList'), placeCard: ok('board.placeCard'), reorder: ok('items.reorder'), create, archive, press },
     run: { place: ok('board.placeCard'), setDone: ok('board.setDone'), labels: ok('label.attach') && ok('label.detach'), edit: ok('items.update'), archive, comment: ok('comment.add'), create, press, restore: ok('board.restoreCards'), readLabels: ok('label.get'), readDone: ok('board.getDone') },
@@ -67,13 +64,13 @@ export async function advanceDue(cur: { projectId: string; def: MethodDefinition
   try {
     const r = await readDueRights(cur.projectId);
     if (!r.list) return null; // le compte ne lit pas les répétitions : rien à faire, rien à dire (aucun appel refusé)
-    const state = await callFor(r.account, 'automation.list', { projectId: cur.projectId });
+    const state = await call('automation.list', { projectId: cur.projectId });
     if (!stillHere()) return null;
     const repeat = state.dueRepeats.find((x) => x.cardId === itemId && x.archivedAt === null);
     if (!repeat) return null;
     if (state.paused) return { text: DUE_PROJECT_PAUSED_NOTE, run: null };
     if (repeat.paused) return { text: DUE_PAUSED_NOTE, run: null };
-    const pinned: DueCall = (m, p) => (callFor as unknown as (acc: AccountPin, m: string, p: unknown) => Promise<unknown>)(r.account, m, p);
+    const pinned: DueCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
     const scope = await readScreenScope();
     const item = (await pinned('items.get', { id: itemId })) as Item;
     const today = toIsoDate(new Date());
@@ -131,9 +128,9 @@ export function useDueRepeat(a: { projectId: string; viewKey: string; def: Metho
     setBusy(true);
     try {
       const r = await readDueRights(cur.projectId);
-      const pinned: DueCall = (m, p) => (callFor as unknown as (acc: AccountPin, m: string, p: unknown) => Promise<unknown>)(r.account, m, p);
+      const pinned: DueCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
       const scope = await readScreenScope();
-      const state = (await callFor(r.account, 'automation.list', { projectId: cur.projectId })) as AutomationState;
+      const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
       const fresh = state.runs.find((x) => x.id === run.id) ?? run;
       const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '', read: r.read });
       const out = await undoDueRun(pinned, { ctx, run: fresh, state, rights: r.run, read: r.read });

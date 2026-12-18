@@ -2,12 +2,10 @@
  * Mode « Choisir des cartes » du tableau Kanban (T5a, UC-16, UC-37) : mode, choix, annonces, annulation, remise à zéro. Le choix suit
  * l'affichage : une carte qui n'est plus affichée (filtre, archive, suppression par un autre poste) sort du choix et une phrase le dit
  * (`pruneSelection`, règle du noyau) ; une action ne s'applique jamais à une carte que l'on ne voit pas. Tout est rangé avec le
- * tableau où il est né (leçon 6) : un tableau voisin ne reçoit rien de l'ancien. Les droits sont lus **sans trace** (`permissionFor`).
+ * tableau où il est né (leçon 6) : un tableau voisin ne reçoit rien de l'ancien. Droits tous accordés (D-428).
  * D-66 : choisir ne change rien du projet.
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { useQuery } from '../../../api/hooks';
-import { permissionFor } from '../../../components/permissions';
 import { NOTHING_TO_CHOOSE, SELECT_OFF, SELECT_ON, columnChosen, noLongerShown } from './kanban-select-messages';
 
 export interface UndoAction {
@@ -29,19 +27,9 @@ export interface SelectionRights {
 
 const NO_RIGHTS: SelectionRights = { move: false, label: false, ready: false };
 
-/** Droits des actions groupées, lus sans trace ; rien n'est lu quand `skip` est vrai (lecture seule, repli, copie). */
-export function useSelectionRights(projectId: string, skip: boolean): SelectionRights {
-  const q = useQuery(
-    async (): Promise<SelectionRights> => {
-      if (skip) return { ...NO_RIGHTS, ready: true };
-      const methods = ['board.moveCards', 'board.placeCard', 'label.setOnCards', 'label.attach', 'label.detach'] as const;
-      const [moveCards, placeCard, setOnCards, attach, detach] = await Promise.all(methods.map((m) => permissionFor(m, projectId)));
-      return { ready: true, move: moveCards === 'yes' && placeCard === 'yes', label: setOnCards === 'yes' && attach === 'yes' && detach === 'yes' };
-    },
-    [projectId, skip],
-    (notices) => notices.some((n) => n.entityKind.startsWith('access')),
-  );
-  return q.data ?? NO_RIGHTS;
+/** Droits des actions groupées : tous accordés (V1 sans comptes ni droits, D-428), aucun quand `skip` est vrai (lecture seule, repli, copie). */
+export function useSelectionRights(_projectId: string, skip: boolean): SelectionRights {
+  return skip ? { ...NO_RIGHTS, ready: true } : { move: true, label: true, ready: true };
 }
 
 interface State {

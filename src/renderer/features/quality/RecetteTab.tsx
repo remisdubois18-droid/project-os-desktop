@@ -5,13 +5,13 @@
  *
  * Lectures : `ctx.items` (déjà lus par la page du projet, copie invitée comprise) ; `links.list` (origine « réunion », liens de la
  * matrice de traçabilité, étape 3) et
- * `phases.overview` (réserves texte des décisions de jalon, citées en lecture) par `callIfAllowed` ; droit d'écrire lu sans trace
- * par `decisionFor` (`items.create` pour préparer, `items.delete` pour annuler). Jamais un appel « pour voir ». AUCUNE transition n'est lancée ici : une réserve se lève dans sa fiche, par
+ * `phases.overview` (réserves texte des décisions de jalon, citées en lecture) ; écrire dépend du seul projet modifiable (V1 sans
+ * comptes ni droits, D-428). AUCUNE transition n'est lancée ici : une réserve se lève dans sa fiche, par
  * la personne, selon le workflow de la méthode ; le logiciel n'écrit ni verdict, ni levée, ni signature.
  *
  * Étape 4, relance 1 (UC-25, D-274) : bouton « Procès-verbal » par campagne, montré seulement si la page fournit
- * `ctx.generateDocument`, si `decisionFor('documents.generate')` rend « oui » et si le projet s'écrit. Au clic, les modèles sont lus
- * par `callIfAllowed` (`documents.listTemplates`, puis `documents.getTemplate` du modèle proposé) et la fenêtre de génération
+ * `ctx.generateDocument` et si le projet s'écrit. Au clic, les modèles sont lus
+ * (`documents.listTemplates`, puis `documents.getTemplate` du modèle proposé) et la fenêtre de génération
  * s'ouvre avec `pvDialogProps` : listes limitées à la campagne, calculées sur `ctx.items` (ce que le compte lit). Aucune valeur de
  * formulaire n'est préremplie ; aucun droit ni rôle changé.
  *
@@ -32,11 +32,11 @@ import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/
 import { failedExecutions, linkedReserveCounts, pvBlockingReserves } from '../../../core/quality/chains';
 import { PV_LIBRARY_KEY, pvDialogProps, pvTemplateChoice } from '../../../core/quality/proces-verbal';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
-import { atomicWhy, callFor, notSavedSentence, runAtomically, undoNotSavedSentence, withBatch, type Atomic } from '../../api/client';
+import { call, atomicWhy, notSavedSentence, runAtomically, undoNotSavedSentence, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import type { LinkedCall } from '../../components/linked-create';
 import { useReserveFollow } from '../../components/reserve-follow';
-import { callIfAllowed, decisionFor, type Decision } from '../../components/permissions';
+import type { Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
 import { isCopy } from '../projects/copy-text';
@@ -57,8 +57,11 @@ export const ANOMALIES_SCOPE_HINT =
 export const PV_BUTTON = 'Procès-verbal';
 export const PV_READ_ERROR = 'Les modèles de documents n’ont pas pu être lus : la fenêtre de génération ne s’ouvre pas.';
 
-/** Lecteur des modèles (à l'écran : `callIfAllowed`, qui rend `null` sans rien demander si le droit n'est pas acquis). */
+/** Lecteur des modèles (à l'écran : appel direct, `screenPvRead` ; `null` : non lus, chez les essais). */
 export type PvRead = <M extends 'documents.listTemplates' | 'documents.getTemplate'>(method: M, params: ApiParams<M>, projectId: string) => Promise<ApiResult<M> | null>;
+const screenPvRead: PvRead = (method, params) => call(method, params);
+/** Appels de la préparation d'une campagne (V1 sans comptes ni droits, D-428 : plus d'appel épinglé à un compte). */
+const qualityCall: QualityCall = (m, p) => (call as unknown as (m: unknown, p: unknown) => Promise<never>)(m, p);
 
 /**
  * Ouvre la fenêtre de génération du procès-verbal d'une campagne : modèles lus par `read`, modèle proposé (celui issu du
@@ -397,7 +400,7 @@ export function PrepareOutcome({ done, undone, busy, canUndo, onUndo }: { done: 
 }
 
 /** « Préparer une campagne » : une exécution par cas de test choisi ; « Annuler » met les exécutions créées à la corbeille. */
-export function PreparePanel(p: { projectId: string; config: QualityConfig; campaigns: Item[]; tests: Item[]; executions: Item[]; decision: Decision; deleteDecision: Decision; call: QualityCall }) {
+export function PreparePanel(p: { projectId: string; config: QualityConfig; campaigns: Item[]; tests: Item[]; executions: Item[]; decision: { permission: Permission }; deleteDecision: { permission: Permission }; call: QualityCall }) {
   const { projectId, config, campaigns, tests, executions, decision, deleteDecision, call } = p;
   const [campaignId, setCampaignId] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
@@ -596,16 +599,13 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const writable = projectWritable(ctx.project);
   const concerns = (n: { projectId?: string | null }[]) => n.some((x) => x.projectId === projectId);
-  const links = useQuery(() => callIfAllowed('links.list', { projectId }, projectId), [projectId], concerns);
+  const links = useQuery(() => call('links.list', { projectId }), [projectId], concerns);
   const hasPhases = (def.phases?.length ?? 0) > 0;
-  const phases = useQuery(() => (hasPhases && !isCopy(ctx.project) ? callIfAllowed('phases.overview', { projectId }, projectId) : Promise.resolve(null)), [projectId, hasPhases], concerns);
+  const phases = useQuery(() => (hasPhases && !isCopy(ctx.project) ? call('phases.overview', { projectId }) : Promise.resolve(null)), [projectId, hasPhases], concerns);
   // Dépendances complètes : le type des exécutions (une méthode republiée peut l'ajouter ou le retirer) relance la lecture du droit.
   const execType = config?.executions?.typeKey ?? null;
-  const decision = useQuery<Decision>(() => (writable && execType ? decisionFor('items.create', projectId) : Promise.resolve({ permission: 'no', account: undefined })), [projectId, writable, execType]);
-  const deleteDecision = useQuery<Decision>(() => (writable && execType ? decisionFor('items.delete', projectId) : Promise.resolve({ permission: 'no', account: undefined })), [projectId, writable, execType]);
-  // Procès-verbal (UC-25) : droit lu sans trace, seulement si la page fournit la fenêtre et si le projet s'écrit.
-  const canOffer = !!ctx.generateDocument && writable;
-  const pvRight = useQuery<Decision>(() => (canOffer ? decisionFor('documents.generate', projectId) : Promise.resolve({ permission: 'no', account: undefined })), [projectId, canOffer]);
+  // V1 sans comptes ni droits (D-428) : préparer et annuler ne dépendent que du projet modifiable et du type des exécutions.
+  const prepareRight: { permission: Permission } = { permission: writable && execType ? 'yes' : 'no' };
   const [pvBusy, setPvBusy] = useState(false);
   const [pvError, setPvError] = useState<string | null>(null);
   const overview = useMemo(() => (config ? qualityOverview(def, config, ctx.items, links.data ?? []) : null), [def, config, ctx.items, links.data]);
@@ -618,13 +618,11 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   // Mandat D-288, CH-RD : réserves des décisions de jalon suivies une à une ; droits lus à l'ouverture de la fenêtre seulement.
   const follow = useReserveFollow({ def, project: ctx.project, items: ctx.items, openItem: ctx.openItem });
   if (!config || !overview) return <EmptyState title="Recette non configurée">La méthode du projet ne déclare pas de bloc « Recette et qualité » valide.</EmptyState>;
-  const d = decision.data;
-  const call: QualityCall = (m, p) => (callFor as (a: unknown, m: unknown, p: unknown) => Promise<never>)(d?.account, m, p);
+  const d = prepareRight;
   const ofType = (key: string | undefined) => (key ? ctx.items.filter((i) => i.typeKey === key) : []);
-  const del: Decision = deleteDecision.data ?? { permission: 'no', account: undefined };
-  const prepare = d ? (
-    <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} decision={d} deleteDecision={del} call={call} />
-  ) : null;
+  const prepare = (
+    <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} decision={d} deleteDecision={d} call={qualityCall} />
+  );
   const generate = ctx.generateDocument;
   // FUN-N18 : modèle « Procès-verbal de recette » fourni préparé à la demande, par le geste de « Créer un livrable… » (droits lus sans trace).
   const prepareTemplate = ctx.prepareDocumentTemplate;
@@ -633,21 +631,21 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const linksPending = links.data === undefined && !links.error;
   const linksUnread = links.data === null || (links.data === undefined && !!links.error);
   const pv: PvAction | null =
-    generate && writable && pvRight.data?.permission === 'yes'
+    generate && writable
       ? {
           busy: pvBusy || linksPending,
           open: (campaign) => {
             setPvBusy(true);
             setPvError(null);
             setRefusedId(null);
-            requestProcesVerbal({ ctx, config, campaign, links: links.data ?? [], read: callIfAllowed, generate, refuse: (c) => setRefusedId(c.id), prepare: preparePv })
+            requestProcesVerbal({ ctx, config, campaign, links: links.data ?? [], read: screenPvRead, generate, refuse: (c) => setRefusedId(c.id), prepare: preparePv })
               .catch((e: unknown) => setPvError(e instanceof PvPrepareError ? e.message : PV_READ_ERROR))
               .finally(() => setPvBusy(false));
           },
           openRefusal: (campaign, blocking) => {
             setPvBusy(true);
             setPvError(null);
-            openProcesVerbal({ ctx, config, campaign, read: callIfAllowed, generate, blocking, prepare: preparePv })
+            openProcesVerbal({ ctx, config, campaign, read: screenPvRead, generate, blocking, prepare: preparePv })
               .catch((e: unknown) => setPvError(e instanceof PvPrepareError ? e.message : PV_READ_ERROR))
               .finally(() => setPvBusy(false));
           },
@@ -677,8 +675,8 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
       failed={failed}
       linksRead={links.data === undefined ? null : links.data !== null}
       canCreate={canCreate}
-      canUndo={canCreate && del.permission === 'yes' && chainRights?.unlink === 'yes'}
-      call={call as unknown as LinkedCall}
+      canUndo={canCreate && d.permission === 'yes' && chainRights?.unlink === 'yes'}
+      call={qualityCall as unknown as LinkedCall}
       partial={isCopy(ctx.project) ? PARTIAL_TEXT : null}
     />
   );
