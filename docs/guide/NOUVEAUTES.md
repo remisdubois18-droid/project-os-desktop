@@ -8,6 +8,11 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- L’avertissement « chemin du dossier long » (Windows) ne pousse plus les écrans vers le bas : c’est une petite pastille en bas
+  à gauche, qu’un clic déplie ; « Ne plus afficher » s’en souvient pour ce dossier.
+- « Mon travail » tient en une colonne : en tête, une seule liste « À faire aujourd’hui » (les retards d’abord, puis la
+  semaine, par date) remplace les encarts « En retard » et « À faire cette semaine » ; réunions, décisions, jalons et
+  propositions n’apparaissent que s’il y en a.
 - Menu d'un projet en huit espaces bien séparés : Tableau de bord, Tâches, Planning, Risques et décisions, Réunions et
   communication, Budget et achats, Documents, Fiche projet. Seul l'espace ouvert montre ses rubriques : dans Planning, on ne
   voit que le planning. Revenir dans un espace rouvre la dernière page qu'on y avait ouverte.

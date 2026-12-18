@@ -133,13 +133,13 @@ export interface SimulatedM365 {
 }
 
 /** Requête GET brute sur la boucle locale, avec un en-tête `Host` choisi (le `fetch` de Node ne le permet pas). */
-export function rawGet(url: string, host?: string, rawPath?: string): Promise<{ status: number; text: string }> {
+export function rawGet(url: string, host?: string, rawPath?: string): Promise<{ status: number; text: string; location: string }> {
   const u = new URL(url);
   return new Promise((resolve, reject) => {
     const req = request({ host: '127.0.0.1', port: Number(u.port), path: rawPath ?? `${u.pathname}${u.search}`, method: 'GET', headers: { host: host ?? u.host, connection: 'close' } }, (res) => {
       const chunks: Buffer[] = [];
       res.on('data', (c: Buffer) => chunks.push(c));
-      res.on('end', () => resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') }));
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8'), location: String(res.headers.location ?? '') }));
     });
     req.on('error', reject);
     req.end();
@@ -446,9 +446,11 @@ export async function startSimulatedM365(): Promise<SimulatedM365> {
   sim.approve = async (authorizationUrl, opts = {}) => {
     const url = new URL(authorizationUrl);
     if (opts.deny) url.searchParams.set('x_deny', '1');
-    const first = await fetch(url, { redirect: 'manual' });
-    if (first.status !== 302) return { status: first.status, text: await first.text(), location: '' };
-    const back = new URL(first.headers.get('location')!);
+    // Connexion fermée après chaque requête (D-453) : un `fetch` réutilisait une connexion gardée ouverte que le simulateur
+    // venait de fermer (ECONNRESET sous Windows, recette du 17/12, run 50176895400).
+    const first = await rawGet(url.toString());
+    if (first.status !== 302) return { status: first.status, text: first.text, location: '' };
+    const back = new URL(first.location);
     if (opts.tamperState) back.searchParams.set('state', 'autre-etat');
     // `localhost` peut se résoudre en ::1 : l'écoute locale est sur 127.0.0.1, l'en-tête Host garde `localhost`.
     const second = await rawGet(back.toString(), back.host);

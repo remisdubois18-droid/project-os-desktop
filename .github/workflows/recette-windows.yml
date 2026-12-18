@@ -33,6 +33,12 @@ on:
           - e2e-sources
           - installateur
           - tout
+      vitest_shards:
+        description: Parts de la suite Vitest Windows (une tâche par part ; une seule part dépasse 110 min depuis le 17/12)
+        required: false
+        default: '6'
+        type: choice
+        options: ['1', '2', '3', '4', '5', '6', '7', '8']
 
 permissions:
   contents: read
@@ -80,12 +86,19 @@ jobs:
           IN_AUTH: ${{ inputs.cost_authorized }}
           IN_SCOPE: ${{ inputs.scope }}
           IN_SHA: ${{ inputs.source_sha }}
+          IN_PARTS: ${{ inputs.vitest_shards }}
           REF_SHA: ${{ github.sha }}
         run: |
           nb_parts=1
           if [ "$EVENT" = "workflow_dispatch" ]; then
             autorise="$IN_AUTH"; etendue="$IN_SCOPE"
             [ "$IN_SHA" = "$REF_SHA" ] || autorise=false
+            # D-451 : le lancement manuel répartit aussi la suite Vitest (6 parts par défaut ; run 50144517075 du 17/12 : une
+            # seule part a dépassé le plafond de 110 min). Valeur hors de 1 à 8 : demande refusée, jamais de repli silencieux.
+            case "${IN_PARTS:-6}" in
+              [1-8]) nb_parts="${IN_PARTS:-6}" ;;
+              *) echo "demande refusée : vitest_shards doit être un nombre entier de 1 à 8"; autorise=false ;;
+            esac
           else
             autorise=$(jq -r '.cost_authorized // false' .github/recette-windows.demande.json)
             etendue=$(jq -r '.scope // "tests"' .github/recette-windows.demande.json)
@@ -532,10 +545,19 @@ jobs:
         shell: pwsh
         run: |
           $log = Join-Path $env:RUNNER_TEMP 'e2e-sources.log'
+          # D-453 : capture de la fenêtre à la fermeture de chaque parcours (gardée pour les seuls échecs, étape suivante).
+          $env:POS_E2E_CAPTURE_FERMETURE = '1'
           cmd /c "node scripts/run-e2e.mjs --global-timeout=8400000 2>&1" | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
           Write-Host "[recette] e2e exit=$code"
           exit $code
+      - name: Screen state of failed journeys (sources)
+        # D-453 : arbre de l'écran au moment de chaque échec (error-context.md de Playwright), imprimé borné, et captures
+        # copiées pour l'artefact, AVANT la passe LibreOffice qui vide test-results/artifacts.
+        if: ${{ always() }}
+        continue-on-error: true
+        shell: pwsh
+        run: node scripts/windows/etat-echecs.mjs sources (Join-Path $env:RUNNER_TEMP 'captures-echecs')
       - name: Optional LibreOffice converter (official MSI, pinned version, Authenticode signature of The Document Foundation)
         id: libreoffice
         # D-227 (point 3) : le produit se sert de LibreOffice quand le poste l'a ; installé sur cette machine jetable, jamais
@@ -595,6 +617,7 @@ jobs:
           path: |
             ${{ runner.temp }}/e2e-sources.log
             ${{ runner.temp }}/e2e-sources-libreoffice.log
+            ${{ runner.temp }}/captures-echecs/sources
           if-no-files-found: warn
           retention-days: 3
           include-hidden-files: false
@@ -818,10 +841,19 @@ jobs:
         shell: pwsh
         run: |
           $log = Join-Path $env:RUNNER_TEMP 'e2e-installee.log'
+          # D-453 : capture de la fenêtre à la fermeture de chaque parcours (gardée pour les seuls échecs, étape suivante).
+          $env:POS_E2E_CAPTURE_FERMETURE = '1'
           cmd /c "node scripts/run-e2e.mjs --global-timeout=8400000 2>&1" | Tee-Object -FilePath $log
           $code = $LASTEXITCODE
           Write-Host "[recette] e2e installed exit=$code"
           exit $code
+      - name: Screen state of failed journeys (installee)
+        # D-453 : arbre de l'écran au moment de chaque échec (error-context.md de Playwright), imprimé borné, et captures
+        # copiées pour l'artefact, AVANT la passe LibreOffice qui vide test-results/artifacts.
+        if: ${{ always() }}
+        continue-on-error: true
+        shell: pwsh
+        run: node scripts/windows/etat-echecs.mjs installee (Join-Path $env:RUNNER_TEMP 'captures-echecs')
       - name: Optional LibreOffice converter (official MSI, pinned version, Authenticode signature of The Document Foundation)
         id: libreoffice
         # D-227 (point 3) : le produit se sert de LibreOffice quand le poste l'a ; installé sur cette machine jetable, jamais
@@ -891,6 +923,7 @@ jobs:
             ${{ runner.temp }}/dist-win.log
             ${{ runner.temp }}/e2e-installee.log
             ${{ runner.temp }}/e2e-installee-libreoffice.log
+            ${{ runner.temp }}/captures-echecs/installee
           if-no-files-found: warn
           retention-days: 3
           include-hidden-files: false
