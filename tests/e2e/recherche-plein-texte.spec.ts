@@ -44,11 +44,11 @@ function pdfWith(lines: string[]): Buffer {
   return Buffer.from(out, 'latin1');
 }
 
-const TITLE = 'Chercher dans les projets, les éléments et les réunions';
+const TITLE = 'Rechercher ou demander';
 const dialog = (page: Page) => page.getByRole('dialog', { name: TITLE });
 const field = (page: Page) => dialog(page).getByRole('combobox', { name: TITLE });
 const status = (page: Page) => dialog(page).getByRole('status');
-const searchButton = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Rechercher', exact: true });
+const searchButton = (page: Page) => page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: 'Rechercher ou demander', exact: true });
 
 /** Tape `query` jusqu'à ce que le groupe `group` montre une option contenant `text` (lecture des pièces en arrière-plan). */
 async function findIn(page: Page, query: string, group: string, text: string) {
