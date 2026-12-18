@@ -1,11 +1,11 @@
 /**
  * Service du module Analyses (BAO-22) : analyses d'un projet (créer, modifier avec contrôle de révision, archiver,
- * restaurer ; jamais supprimer, D-64). Chaque écriture est atomique, passe par `assertWritable` à l'origine (projet clos,
- * copie rendue ou prêtée sans accord : refus ; jamais au rejeu) et est tracée dans l'historique du projet. Révision et état
- * « archivée » contrôlés à l'origine et au point, jamais pour une opération reçue du point (déjà acceptée, relance 2). Le contenu est contrôlé par le schéma strict de
- * sa sorte (noyau, `src/core/analyses/model.ts`) ; une sorte connue mais pas encore livrée est refusée avec une phrase.
+ * restaurer ; jamais supprimer, D-64). Chaque écriture est atomique, passe par `assertWritable` (projet clos, copie rendue ou
+ * prêtée sans accord : refus) et est tracée dans l'historique du projet. Révision et état « archivée » contrôlés. Le contenu est
+ * contrôlé par le schéma strict de sa sorte (noyau, `src/core/analyses/model.ts`) ; une sorte connue mais pas encore livrée est
+ * refusée avec une phrase.
  *
- * Identifiants créés par `session.newEntityId()` (imposés au rejeu) ; heure et auteur de l'opération.
+ * Identifiants créés par `session.newEntityId()` ; heure et auteur de l'opération.
  * Résumés du Journal : la sorte seulement ; le titre est dans `data.title`, les textes saisis dans `changes`.
  */
 import type { AnalysisRecord } from '../../../core/contracts/api/analyses';
@@ -90,19 +90,9 @@ export class AnalysesService {
     return row;
   }
 
-  /** Rejeu d'une opération faite sur un autre poste (`callInfo().replayed`). */
-  private get replayed(): boolean {
-    return this.s.callInfo().replayed;
-  }
-
-  /**
-   * Projet modifiable : contrôlé **à l'origine seulement** (comme `boards/service.ts`). Au rejeu, l'opération a déjà été
-   * permise sur le poste qui l'a faite (par exemple avant une clôture faite ailleurs) : la refuser ici ferait diverger les
-   * postes. Le projet doit toujours exister.
-   */
+  /** Projet modifiable (clôturé, archivé, prêté ou rendu : refus) ; le projet doit exister. */
   private writableProject(projectId: string): void {
-    const project = this.s.projects.get(projectId);
-    if (!this.replayed) this.s.projects.assertWritable(project);
+    this.s.projects.assertWritable(this.s.projects.get(projectId));
   }
 
   private checkedTitle(raw: string): string {
@@ -120,45 +110,28 @@ export class AnalysesService {
 
   /**
    * Étape 3 : la matrice citée par un dossier d'opportunité est une matrice de décision **de ce projet** (archivée admise :
-   * le PDF le dit). Contrôlé à l'origine seulement : au rejeu, la matrice a pu ne pas encore arriver sur ce poste.
+   * le PDF le dit).
    */
   private checkCitedMatrix(projectId: string, data: OpportunityData): void {
-    if (data.matrixId === null || this.replayed) return;
+    if (data.matrixId === null) return;
     const cited = this.s.db.get<{ kind: string }>('SELECT kind FROM analyses WHERE id = ? AND project_id = ?', data.matrixId, projectId);
     if (cited?.kind !== 'decision_matrix') throw new PosError('VALIDATION', OPPORTUNITY_MATRIX_PROBLEM, [{ path: 'data.matrixId', message: OPPORTUNITY_MATRIX_PROBLEM }]);
   }
 
   /**
-   * Opération **reçue du point** (`replaySource === 'received'`) : le point l'a déjà acceptée dans son ordre, qui fait foi.
-   * Ni la révision ni l'état « archivée » de ce poste ne la refusent : ils ont pu être décalés par une écriture locale que
-   * le point n'a pas retenue (relance 2 ; pour les éléments, `sync/service.ts` réaligne la révision de la même façon). Au
-   * point (`'point'`) ou sans source dite, les contrôles restent entiers : c'est là qu'une écriture périmée est refusée.
-   */
-  private get acceptedByPoint(): boolean {
-    return this.s.callInfo().replaySource === 'received';
-  }
-
-  /**
-   * Écriture à **un seul instant** (`atInstant`, comme `boards/templates.ts`) : l'opération journalisée porte l'heure
-   * écrite dans `updated_at`, que le point et les autres postes reprennent au rejeu (sinon une milliseconde d'écart).
+   * Écriture à **un seul instant** (`atInstant`, comme `boards/templates.ts`) : toutes les heures écrites par l'opération
+   * sont les mêmes.
    */
   private write<T>(fn: () => T): T {
     return this.s.atInstant(this.s.now(), () => this.s.tx(fn));
   }
 
-  /**
-   * Révision après une écriture acceptée qui porte `rev` : **toujours `rev + 1`**, sur l'origine, au point et sur les
-   * autres postes (relance 3). Pour une opération reçue du point, la révision locale peut être décalée (écriture de ce
-   * poste refusée au point, non défaite) : elle est remise sur celle du point, jamais `rev locale + 1`, sinon chaque
-   * écriture suivante de ce poste partirait d'une révision que le point n'a pas et y serait refusée. Sans `rev` (appel
-   * qui ne le donne pas), la révision locale avance d'un cran.
-   */
+  /** Révision après une écriture acceptée : `rev + 1` (contrôlée égale à la révision gardée) ; sans `rev`, avance d'un cran. */
   private nextRev(row: Row, rev: number | undefined): number {
     return rev !== undefined ? rev + 1 : Number(row.rev) + 1;
   }
 
   private checkRev(row: Row, rev: number | undefined): void {
-    if (this.acceptedByPoint) return;
     if (rev !== undefined && rev !== Number(row.rev)) {
       throw new PosError('CONFLICT', 'Cette analyse a été modifiée entre-temps : rechargez-la avant de l’enregistrer.', { currentRev: Number(row.rev) });
     }
@@ -171,8 +144,7 @@ export class AnalysesService {
       const title = this.checkedTitle(rawTitle);
       const data = this.checkedData(projectId, kind, rawData === undefined ? emptyAnalysisData(kind) : rawData);
       const n = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM analyses WHERE project_id = ?', projectId)?.n ?? 0);
-      // Borne contrôlée à l'origine seulement : au rejeu, deux postes ont pu créer chacun la dernière place.
-      if (n >= ANALYSES_PER_PROJECT_MAX && !this.replayed) throw new PosError('VALIDATION', `Un projet porte au plus ${ANALYSES_PER_PROJECT_MAX} analyses, archivées comprises.`);
+      if (n >= ANALYSES_PER_PROJECT_MAX) throw new PosError('VALIDATION', `Un projet porte au plus ${ANALYSES_PER_PROJECT_MAX} analyses, archivées comprises.`);
       const id = this.s.newEntityId();
       const now = this.s.now();
       const who = this.s.actor.name;
@@ -197,7 +169,7 @@ export class AnalysesService {
       this.writableProject(projectId);
       const before = this.row(projectId, id);
       this.checkRev(before, rev);
-      if (before.archived_at !== null && !this.acceptedByPoint) throw new PosError('IMMUTABLE', 'Cette analyse est archivée : restaurez-la avant de la modifier.');
+      if (before.archived_at !== null) throw new PosError('IMMUTABLE', 'Cette analyse est archivée : restaurez-la avant de la modifier.');
       if (!isAnalysisKind(before.kind) || !isDeliveredKind(before.kind)) {
         throw new PosError('VALIDATION', isAnalysisKind(before.kind) ? undeliveredKindMessage(before.kind) : 'Sorte d’analyse inconnue.');
       }
@@ -210,8 +182,7 @@ export class AnalysesService {
       // irait jusqu'à deux fois ANALYSIS_DATA_MAX_BYTES, répliqué. L'après reste : le dossier de récupération verse `after`
       // (règle `update`, `recovery-fields.ts`), jamais `before`. L'historique du projet montre le résumé du module.
       if (dataText !== before.data) changes.push({ field: 'data', before: null, after: data });
-      // Écriture acceptée sans changement ici : la révision avance quand même (`nextRev`) — ce poste peut avoir un
-      // contenu que le point n'a pas, et le point, lui, a changé ; les révisions restent égales partout. Aucun événement.
+      // Écriture acceptée sans changement : la révision avance quand même (`nextRev`) ; aucun événement.
       this.s.db.run(
         'UPDATE analyses SET title = ?, data = ?, updated_at = ?, updated_by = ?, rev = ? WHERE id = ? AND project_id = ?',
         title, dataText, this.s.now(), this.s.actor.name, this.nextRev(before, rev), id, projectId,
@@ -244,21 +215,10 @@ export class AnalysesService {
       const now = this.s.now();
       const who = this.s.actor.name;
       if ((before.archived_at !== null) === archived) {
-        // Déjà dans l'état voulu. Sans `rev` : rien. Avec `rev` : contrôlée puis avancée comme une écriture (relance 3) —
-        // l'archivage de ce poste a pu être refusé au point (analyse archivée ici seulement) : la restauration faite ici
-        // change cette ligne, ne change rien au point, et les révisions doivent rester égales des deux côtés.
+        // Déjà dans l'état voulu. Sans `rev` : rien. Avec `rev` : contrôlée puis avancée comme une écriture (relance 3).
         if (rev === undefined) return toRecord(before);
         this.checkRev(before, rev);
-        if (archived && this.acceptedByPoint) {
-          // Archivage reçu du point alors que ce poste l'a déjà archivée (son propre archivage, refusé au point) : la date et
-          // l'auteur de l'archivage deviennent ceux du point, comme la révision (intégration D-260, relecture de la relance 3).
-          this.s.db.run(
-            'UPDATE analyses SET archived_at = ?, archived_by = ?, updated_at = ?, updated_by = ?, rev = ? WHERE id = ? AND project_id = ?',
-            now, who, now, who, this.nextRev(before, rev), id, projectId,
-          );
-        } else {
-          this.s.db.run('UPDATE analyses SET updated_at = ?, updated_by = ?, rev = ? WHERE id = ? AND project_id = ?', now, who, this.nextRev(before, rev), id, projectId);
-        }
+        this.s.db.run('UPDATE analyses SET updated_at = ?, updated_by = ?, rev = ? WHERE id = ? AND project_id = ?', now, who, this.nextRev(before, rev), id, projectId);
         return toRecord(this.row(projectId, id));
       }
       this.checkRev(before, rev);

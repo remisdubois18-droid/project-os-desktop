@@ -3,15 +3,11 @@
  * coordination.
  *
  * Le dispatcher ouvre un contexte pour chaque appel ; un appel imbriqué (`ctx.app.call`) hérite de l'**opération** de
- * l'appel de premier niveau (même identifiant, mêmes identifiants créés, même rejeu). Le contexte suit les attentes
- * asynchrones (`AsyncLocalStorage`) : deux appels concurrents ne se mélangent jamais. La session le lit pour l'auteur des
- * écritures (rejeu), les identifiants des entités créées (imposés au rejeu), le crochet de capture et le contrôle des
- * écritures faites au nom d'une opération de service.
+ * l'appel de premier niveau. Le contexte suit les attentes asynchrones (`AsyncLocalStorage`) : deux appels concurrents ne
+ * se mélangent jamais. La session le lit pour l'auteur d'une opération de service, la garde d'un projet prêté et les
+ * écritures faites hors d'un appel.
  */
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { UncapturedReason } from '../../core/contracts/capture';
-import { PosError } from '../../core/contracts/errors';
-import type { Actor } from '../../core/contracts/entities';
 
 /** Nature d'une opération de service (D3-3, EC-44) : écritures faites au nom d'un compte par un module. */
 export type ServiceOperationKind = 'connector' | 'import' | 'extension' | 'assistant';
@@ -33,58 +29,20 @@ export interface ServiceOperation {
   label?: string;
 }
 
-/** Rejeu d'une opération captée (réservé au module `sync`) : auteur, heure et identifiants imposés, dans l'ordre. */
-export interface ReplayState {
-  /** Compte auteur : celui dont les droits décident du rejeu (`session.actor`) et des colonnes d'auteur du contenu. */
-  readonly actor: Actor;
-  /**
-   * Auteur inscrit à l'historique (`events`), s'il est distinct du compte auteur (EC-56, `ReplayRequest.actorId`) ;
-   * absent : `actor`.
-   */
-  readonly historyActor?: Actor;
-  readonly imposedIds: readonly string[];
-  /** Heure de l'opération d'origine, rendue par `session.now()` pendant le rejeu (revue P31-7) ; sinon l'heure du poste. */
-  readonly at: string | null;
-  /** Source du rejeu (`ReplayRequest.source`, K14L-4) : `'point'`, `'received'` ou `null` si elle n'est pas dite. */
-  readonly source?: 'point' | 'received' | null;
-  /** Rang du prochain identifiant imposé. */
-  next: number;
-  /** Vrai dès qu'un identifiant a manqué (même si l'erreur a été rattrapée) : le rejeu finit en `CONFLICT` (P31-10). */
-  diverged: boolean;
-}
-
-/** Opération : l'appel de premier niveau, partagée par ses appels imbriqués. */
+/**
+ * Opération : l'appel de premier niveau, partagée par ses appels imbriqués. Sert de clé à l'accord d'un projet prêté
+ * (`lent-guard`) et dit à la session si une écriture appartient à un appel en cours. La capture et le rejeu entre postes
+ * sont retirés (V1 locale, D-313, D-428).
+ */
 export interface OperationState {
-  /** Identifiant de l'opération (UUID v7) ; au rejeu, celui de l'opération rejouée. */
+  /** Identifiant de l'opération (UUID v7). */
   readonly id: string;
-  /**
-   * Méthode journalisée : celle de l'appel de premier niveau, ou celle que son gestionnaire a déclarée par
-   * `journalUnder` (« journaliser sous », REP-IMP) avant sa première écriture.
-   */
-  method: string;
-  /** Paramètres validés de l'appel de premier niveau (ou ceux de la méthode déclarée par `journalUnder`). */
-  params: unknown;
-  /**
-   * `null` si l'appel peut être capté ; sinon la raison. Peut devenir non nul en cours d'appel (appel imbriqué non
-   * capturable, revue P31-2) : l'état final est celui de la fin d'appel.
-   */
-  uncaptured: UncapturedReason | null;
-  /** Identifiants des entités créées, dans l'ordre (appels imbriqués compris). */
-  readonly createdIds: string[];
-  /** Nombre de transactions validées de l'opération qui ont écrit dans l'historique. */
-  transactions: number;
-  readonly replay: ReplayState | null;
+  /** Méthode de l'appel de premier niveau. */
+  readonly method: string;
+  /** Paramètres validés de l'appel de premier niveau. */
+  readonly params: unknown;
   /** Vrai après la fin de l'appel de premier niveau : une écriture tardive (minuterie, promesse) est hors appel (P31-4). */
   ended: boolean;
-  /** Session de la première transaction signalée (fin d'appel signalée pour la bonne session, P31-12). */
-  session: unknown;
-  /** Méthode déclarée par `journalUnder`, `null` sinon. */
-  journaledAs?: string | null;
-  /**
-   * Contrôles et substitution de `journalUnder`, fournis par le dispatcher (qui connaît les schémas, les modules et les
-   * règles de capture) ; refus par `PosError`.
-   */
-  readonly declareJournal?: (method: string, params: unknown) => void;
 }
 
 export interface CallFrame {
@@ -97,8 +55,8 @@ export interface CallFrame {
   /** Opération de service en cours (D3-3), sinon `null`. */
   readonly service: ServiceOperation | null;
   /**
-   * Phase de l'appel : `handler` (gestionnaire) ou `control` (contrôles d'accès et filtres des résultats). Une
-   * écriture faite pendant `control` (trace d'un refus) n'appartient pas à l'opération (revue P31-3).
+   * Phase de l'appel : `handler` (gestionnaire) ou `control` (contrôles d'accès). Une écriture faite pendant `control`
+   * (trace d'un refus) n'appartient pas à l'opération (revue P31-3).
    */
   readonly phase: 'handler' | 'control';
 }
@@ -118,8 +76,8 @@ export function currentOperation(frame: CallFrame | undefined = currentCall()): 
 
 /**
  * Exécute `fn` **hors de l'opération en cours** (boucles, minuteries, traces qui n'appartiennent pas à l'opération) :
- * ses écritures sont signalées `outside-call`, sous le compte actif du poste (revue P31-3, P31-4). Une **opération de
- * service** en cours est gardée : ses écritures restent soumises à la décision d'accès (revue de levée LP31-2).
+ * ses écritures n'appartiennent à aucun appel, sous le compte actif du poste (revue P31-3, P31-4). Une **opération de
+ * service** en cours est gardée : ses écritures restent attribuées à son compte et soumises aux gardes du projet.
  */
 export function runOutsideCall<T>(fn: () => T): T {
   const service = storage.getStore()?.service ?? null;
@@ -135,21 +93,4 @@ export function runInCall<T>(frame: CallFrame, fn: () => T): T {
 export function runAsServiceOperation<T>(service: ServiceOperation, fn: () => T): T {
   const frame = currentCall();
   return storage.run(frame ? { ...frame, service } : { method: '', depth: 0, operation: null, service, phase: 'handler' }, fn);
-}
-
-/**
- * « Journaliser sous » (REP-IMP, décision d'ORCH du 2026-10-26) : le gestionnaire d'une méthode **locale** (paramètre
- * propre au poste, par exemple un chemin) déclare, **avant sa première écriture**, l'opération réplicable qui la remplace
- * dans le journal : même module, capturable, paramètres valides pour **son** schéma. L'auteur, son compte et les identifiants
- * créés restent ceux de l'appel ; au rejeu sur un autre poste, la méthode déclarée est rejouée comme toute opération
- * (droits de l'auteur revalidés). Au plus une fois par opération, jamais depuis un appel imbriqué ni pendant un rejeu.
- * Les contrôles sont ceux du dispatcher (`ApiDispatcher.declareJournal`) : refus par `PosError`.
- */
-export function journalUnder(method: string, params: unknown): void {
-  const frame = currentCall();
-  const op = currentOperation(frame);
-  if (!frame || !op || frame.depth !== 0 || !op.declareJournal) {
-    throw new PosError('FORBIDDEN', 'La journalisation sous un autre nom n’est possible que depuis le gestionnaire de l’appel de premier niveau.');
-  }
-  op.declareJournal(method, params);
 }

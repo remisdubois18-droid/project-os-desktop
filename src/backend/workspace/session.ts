@@ -3,17 +3,14 @@
  * et notifications de changement. Tous les services d'écriture passent par `tx()` et `record()`
  * afin que chaque modification et son événement d'historique soient atomiques.
  *
- * Pré-câblages P3-1 et P3-2 (D3-2, D3-3) : l'auteur des écritures est le compte auteur pendant un rejeu (l'historique
- * peut nommer un auteur distinct que le rejeu porte, EC-56 : les droits restent ceux du compte auteur) ; les services
- * qui créent une entité répliquée prennent son identifiant par `newEntityId()` (imposé au rejeu) ; chaque transaction
- * d'un appel qui écrit dans l'historique est signalée au crochet de capture, dans la transaction.
+ * Pré-câblage P3-2 (D3-3) : l'auteur des écritures d'une opération de service est le compte qui l'a lancée. La capture et
+ * le rejeu des opérations entre postes sont retirés (V1 locale, D-313, D-428).
  */
 import { extendEventChain } from './event-chain';
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, Change, ChangeNotice, EntityKind, Id, WorkspaceInfo } from '../../core/contracts/entities';
-import { newId, UUID_PATTERN } from '../../core/domain/ids';
-import { PARAMS_WITHHELD } from '../../core/contracts/capture';
-import { currentCall, currentOperation, journalUnder, runAsServiceOperation, runOutsideCall, type ServiceOperation } from './call-context';
+import { newId } from '../../core/domain/ids';
+import { currentCall, currentOperation, runAsServiceOperation, runOutsideCall, type ServiceOperation } from './call-context';
 import type { Db } from '../db/sqlite';
 import { HistoryService } from '../modules/core/history';
 import { ItemService } from '../modules/core/items';
@@ -25,7 +22,6 @@ import { ProjectMigrationService } from '../modules/core/project-migration';
 import { ProjectService } from '../modules/core/projects';
 import { ProposalService } from '../modules/core/proposals';
 import type {
-  CaptureHook,
   MethodBlockValidators,
   ItemTransitionHooks,
   ProjectCreateHooks,
@@ -44,7 +40,6 @@ export interface LentCallInfo {
   method: string;
   params: unknown;
   depth: number;
-  replayed: boolean;
   service: boolean;
 }
 
@@ -63,7 +58,7 @@ export interface RecordInput {
   recordedAs?: { at: string; actorId: string | null; actorName: string };
   /**
    * Avis de changement sans projet (COORD-FUITES-D268, relance 1, m2 ; CH-175) : l'événement garde son projet dans l'historique,
-   * mais l'avis envoyé aux écouteurs (`data.changed` à l'écran) n'en porte aucun. Posé par `access` pour un refus dont la réponse
+   * mais l'avis envoyé aux écouteurs (`data.changed` à l'écran) n'en porte aucun. Posé autrefois par le contrôle d'accès (retiré, D-428) pour un refus dont la réponse
    * a été rendue neutre : l'avis d'un refus sur un projet que le compte ne liste pas serait sinon distinct de celui d'un refus
    * sur un identifiant inexistant, qui n'a pas de projet. Absent : comportement inchangé.
    */
@@ -72,26 +67,17 @@ export interface RecordInput {
 
 export type Clock = () => Date;
 
-/** Vue publique de l'appel en cours, pour les modules (contrôle d'accès au rejeu, journal de `sync`). */
+/** Vue publique de l'appel en cours, pour les modules. */
 export interface SessionCallInfo {
   operationId: string | null;
   method: string | null;
   depth: number;
-  replayed: boolean;
-  /**
-   * Source du rejeu en cours (`ReplayRequest.source`, K14L-4) : `'point'` (le point rejoue : son horloge fait foi),
-   * `'received'` (un poste rejoue une opération reçue du point, déjà acceptée) ; `null` hors rejeu ou si la source n'est
-   * pas dite (le module applique alors la règle la plus stricte, celle du point).
-   */
-  replaySource: 'point' | 'received' | null;
   service: ServiceOperation | null;
 }
 
 export class WorkspaceSession {
   readonly db: Db;
   private baseActor: Actor;
-  /** Crochet de capture (module `sync`, pré-câblage P3-1) ; `null` : aucune capture. */
-  captureHook: CaptureHook | null = null;
   readonly appVersion: string;
   info: WorkspaceInfo;
   private readonly clock: Clock;
@@ -149,22 +135,17 @@ export class WorkspaceSession {
     this.projectCreateHooks = opts.projectCreateHooks ?? new Map();
   }
 
-  /**
-   * Heure des écritures : celle de l'opération d'origine pendant le gestionnaire d'un rejeu (revue P31-7) ; sinon, et
-   * pendant les contrôles d'accès (trace locale d'un refus), l'heure du poste (revue de levée LP31-4).
-   */
+  /** Heure des écritures : l'instant imposé par `atInstant`, sinon l'heure du poste. */
   now(): string {
-    return this.pinnedAt ?? (currentOperation()?.replay?.at || this.clock().toISOString());
+    return this.pinnedAt ?? this.clock().toISOString();
   }
 
   /** Instant imposé par `atInstant` (REP-IMP-3, K), `null` hors de celui-ci. */
   private pinnedAt: string | null = null;
 
   /**
-   * Exécute `fn` (synchrone) avec **un seul instant** pour toutes les écritures : `now()` rend `at`. L'opération journalisée
-   * porte alors cet instant (`CaptureTransaction.at`), que les autres postes et le point reprennent au rejeu : les objets
-   * écrits par un lot (import, annulation de lot) ont les mêmes heures partout (sinon chaque écriture locale a sa
-   * milliseconde, le rejeu l'heure de l'opération, et la concordance voit une fausse divergence).
+   * Exécute `fn` (synchrone) avec **un seul instant** pour toutes les écritures : `now()` rend `at`. Les objets écrits par
+   * un lot (import, annulation de lot) portent ainsi la même heure.
    */
   atInstant<T>(at: string, fn: () => T): T {
     const before = this.pinnedAt;
@@ -176,18 +157,14 @@ export class WorkspaceSession {
     }
   }
 
-  /**
-   * Heure de l'horloge de ce processus (poste ou point), **jamais** l'heure d'origine d'un rejeu (lot K-14, K14L-4) :
-   * pour une échéance comparée à l'heure locale (`recordingShares.retire` : à l'origine et au point). Les écritures
-   * gardent `now()`.
-   */
+  /** Heure de l'horloge du poste, jamais l'instant imposé par `atInstant` : pour une échéance comparée à l'heure locale. */
   clockNow(): string {
     return this.clock().toISOString();
   }
 
   /**
    * Compte d'une opération de service en cours (CH-80, constat B-18 ; D3-3) : celui qui a configuré ou lancé
-   * l'opération — les écritures faites en son nom lui sont attribuées (historique, journal de synchronisation),
+   * l'opération — les écritures faites en son nom lui sont attribuées (historique),
    * jamais au compte actif du poste au moment de l'écriture. Compte inconnu (`null`, titulaire du jeton non
    * résolu) : le compte du poste reste l'acteur.
    */
@@ -197,28 +174,16 @@ export class WorkspaceSession {
   }
 
   /**
-   * Compte des écritures : le compte auteur pendant un rejeu (réservé au module `sync`) ; celui de l'opération de
-   * service en cours (B-18) ; sinon le compte actif du poste (ou le profil du poste en mode individuel). Il décide
-   * des droits et nomme les colonnes d'auteur du contenu ; l'historique peut nommer un auteur distinct pendant un
-   * rejeu (`historyActor`, EC-56). Propre à chaque appel : un rejeu ne change pas le compte d'un appel concurrent.
+   * Compte des écritures : celui de l'opération de service en cours (B-18) ; sinon le compte actif du poste (le profil
+   * du poste). Il nomme les colonnes d'auteur du contenu et l'historique.
    */
   get actor(): Actor {
-    const op = currentCall()?.operation;
-    return op && !op.ended && op.replay ? op.replay.actor : (this.serviceActor ?? this.baseActor);
+    return this.serviceActor ?? this.baseActor;
   }
 
-  /** Change le compte actif du poste (jamais l'auteur d'un rejeu en cours). */
+  /** Change le compte actif du poste. */
   set actor(actor: Actor) {
     this.baseActor = actor;
-  }
-
-  /**
-   * Auteur inscrit à l'historique (`record()`) : pendant un rejeu, l'auteur distinct qu'il porte (EC-56,
-   * `ReplayRequest.actorId`) ou, à défaut, le compte auteur ; sinon `actor`. Les droits restent décidés pour `actor`.
-   */
-  private get historyActor(): Actor {
-    const op = currentCall()?.operation;
-    return op && !op.ended && op.replay ? (op.replay.historyActor ?? op.replay.actor) : (this.serviceActor ?? this.baseActor);
   }
 
   /**
@@ -239,7 +204,6 @@ export class WorkspaceSession {
       method: op?.method ?? '',
       params: op?.params,
       depth: op && frame ? frame.depth : 0,
-      replayed: !!op?.replay,
       service: !!frame?.service,
     };
   }
@@ -252,24 +216,13 @@ export class WorkspaceSession {
       operationId: op?.id ?? null,
       method: op?.method ?? null,
       depth: op ? frame!.depth : 0,
-      replayed: !!op?.replay,
-      replaySource: op?.replay?.source ?? null,
       service: frame?.service ?? null,
     };
   }
 
   /**
-   * « Journaliser sous » (REP-IMP) : déclare, avant la première écriture de l'appel de premier niveau, l'opération
-   * réplicable du **même module** qui remplace cet appel local dans le journal de synchronisation (voir `journalUnder` de
-   * `call-context.ts` ; contrôles du dispatcher). Passage par la session : un module n'atteint jamais le contexte d'appel.
-   */
-  journalUnder(method: string, params: unknown): void {
-    journalUnder(method, params);
-  }
-
-  /**
-   * Exécute `fn` hors de l'opération en cours (trace d'un refus, boucle, minuterie) : ses écritures sont signalées
-   * `outside-call` et ne comptent pas dans l'opération (revue P31-3). L'auteur est le compte actif du poste ; une
+   * Exécute `fn` hors de l'opération en cours (trace d'un refus, boucle, minuterie) : ses écritures n'appartiennent à
+   * aucun appel (revue P31-3). L'auteur est le compte actif du poste ; une
    * opération de service en cours reste appliquée. Jamais dans une transaction ouverte (erreur).
    */
   outsideOperation<T>(fn: () => T): T {
@@ -278,34 +231,9 @@ export class WorkspaceSession {
     return runOutsideCall(fn);
   }
 
-  /**
-   * Identifiant d'une **entité répliquée** créée (P3-1) : nouveau hors rejeu, noté dans l'opération en cours ; pendant un
-   * rejeu, l'identifiant imposé suivant (jamais accepté d'un appel de l'interface). Divergence (plus d'identifiants
-   * demandés qu'imposés) : `CONFLICT`, la transaction est annulée.
-   */
+  /** Identifiant d'une entité créée (nom gardé du pré-câblage P3-1 : il n'est plus jamais imposé, D-428). */
   newEntityId(): string {
-    const op = currentOperation();
-    if (op?.replay) {
-      const r = op.replay;
-      const id = r.imposedIds[r.next];
-      if (id === undefined) {
-        r.diverged = true;
-        throw new PosError('CONFLICT', 'Rejeu divergent : l’opération crée plus d’entités que l’original. Rien n’a été appliqué.', {
-          operationId: op.id,
-          imposed: r.imposedIds.length,
-        });
-      }
-      // Un identifiant imposé n'a que la forme de ceux de l'application : il peut bâtir un chemin (SEC-REPLAY-NOYAU).
-      if (!UUID_PATTERN.test(id)) {
-        throw new PosError('VALIDATION', 'Identifiant reçu invalide : rien n’a été appliqué.', { operationId: op.id });
-      }
-      r.next += 1;
-      op.createdIds.push(id);
-      return id;
-    }
-    const id = newId();
-    op?.createdIds.push(id);
-    return id;
+    return newId();
   }
 
   get isClosed(): boolean {
@@ -315,9 +243,6 @@ export class WorkspaceSession {
   /**
    * Transaction atomique ; les notifications ne partent qu'après validation. Appelée dans une transaction déjà ouverte :
    * ouvre un SAVEPOINT (CH-80, constat D-10) dont l'échec annule les seules écritures et notifications de `fn`.
-   * Transaction de premier niveau qui a écrit dans l'historique : signalée au crochet de capture **avant la
-   * validation** (P3-1) ; annulée, elle ne laisse aucune trace dans l'opération (identifiants créés et rang de rejeu
-   * rétablis).
    */
   tx<T>(fn: () => T): T {
     if (this.db.inTransaction) {
@@ -332,53 +257,11 @@ export class WorkspaceSession {
         throw e;
       }
     }
-    const op = currentOperation();
-    const idsBefore = op?.createdIds.length ?? 0;
-    const replayBefore = op?.replay?.next ?? 0;
-    let counted = false;
     let result: T;
     try {
-      result = this.db.transaction(() => {
-        const changesBefore = this.totalChanges();
-        const out = fn();
-        const events = this.pending.length;
-        const changes = this.totalChanges() - changesBefore;
-        // Signalée si elle a écrit l'historique **ou** modifié des lignes sans historique (revue P31-11).
-        if (events > 0 || changes > 0) {
-          const hook = this.captureHook;
-          if (hook) {
-            const uncaptured = op ? op.uncaptured : 'outside-call';
-            hook.onTransaction({
-              operationId: op?.id ?? null,
-              method: op?.method ?? null,
-              params: op && !(uncaptured && PARAMS_WITHHELD.includes(uncaptured)) ? op.params : null,
-              uncaptured,
-              replayed: !!op?.replay,
-              txIndex: op?.transactions ?? 0,
-              createdIds: op ? op.createdIds.slice(idsBefore) : [],
-              actor: this.actor,
-              events,
-              changes,
-              notices: this.pending.map((n) => ({ entityKind: n.entityKind, entityId: n.entityId, action: n.action })),
-              at: this.now(),
-              session: this,
-            });
-          }
-          if (op) {
-            op.transactions += 1;
-            op.session ??= this;
-            counted = true;
-          }
-        }
-        return out;
-      });
+      result = this.db.transaction(fn);
     } catch (e) {
       this.pending = [];
-      if (op) {
-        op.createdIds.length = idsBefore;
-        if (op.replay) op.replay.next = replayBefore;
-        if (counted) op.transactions -= 1;
-      }
       throw e;
     }
     // Le COMMIT est acquis. Un écran disparu ou un écouteur fautif ne doit jamais faire
@@ -466,11 +349,6 @@ export class WorkspaceSession {
     if (this.batchOpen) this.batchCleanups.push(fn);
   }
 
-  /** Nombre cumulé de lignes modifiées par la connexion (SQLite `total_changes()`). */
-  private totalChanges(): number {
-    return Number(this.db.get<{ n: number }>('SELECT total_changes() AS n')?.n ?? 0);
-  }
-
   /**
    * Exécute `fn` au nom d'une opération de service (P3-2, D3-3 : connecteur, import, extension, assistant) : l'historique
    * nomme l'opération, et la garde d'un projet prêté la tient pour un appelant automatique (F3B).
@@ -479,11 +357,11 @@ export class WorkspaceSession {
     return runAsServiceOperation(operation, fn);
   }
 
-  /** Ajoute un événement d'historique (doit être appelé dans `tx`), au nom de `historyActor` (EC-56). */
+  /** Ajoute un événement d'historique (doit être appelé dans `tx`), au nom de `actor`. */
   record(input: RecordInput): { id: string; seq: number } {
     if (!this.db.inTransaction) throw new Error('record() doit être appelé dans une transaction.');
     const id = newId();
-    const author = this.historyActor;
+    const author = this.actor;
     const r = this.db.run(
       `INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, changes, data, correlation_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

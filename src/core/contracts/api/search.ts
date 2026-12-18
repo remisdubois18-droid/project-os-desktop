@@ -10,8 +10,7 @@
  *   module relit chacune et applique la même règle de mots. Sans index (mots de deux lettres seulement, index indisponible), il lit
  *   les tables d'un projet à la fois et plie en mémoire, comme avant. Résultat identique dans les deux cas ;
  * - `search.run` rend, côté module, un résultat **brut non coupé** (`SearchRawResult`) qui **ne sort jamais tel quel** : le
- *   filtre de droits (`filterResult`, module `access`) le transforme en `SearchResult` — il retire les lignes et les champs que
- *   le compte ne lit pas, recalcule score, extrait et ordre sur les seuls champs lisibles, **puis** coupe. `search.run` n'est
+ *   gestionnaire le transforme en `SearchResult` (`shapeSearch`) — score, extrait et ordre, **puis** coupe. `search.run` n'est
  *   appelé que par le dispatcher de l'API (jamais depuis un autre module) ;
  * - rien de ce qui est tapé n'est gardé.
  */

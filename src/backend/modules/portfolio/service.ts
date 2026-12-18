@@ -464,12 +464,11 @@ export class PortfolioService {
 
   /**
    * Projets donnés avec leurs objets vivants. V1 sans équipe (D-313) : la seule personne du poste lit tout ; la règle « projet vu »
-   * d'un compte partiel (chantier SEC, tranche SEC-2a) est retirée avec la décision d'accès (D-428). `card` reste pour la feuille de
-   * route et les priorités (retrait au lot 3 de D-428).
+   * d'un compte partiel (chantier SEC, tranche SEC-2a) et la marque `card` sont retirées (D-428, lots 1 et 3).
    */
-  private seenProjects(cache: ReadCache, projects: readonly ProjectSummary[]): { project: ProjectSummary; card: true; items: Item[] }[] {
+  private seenProjects(cache: ReadCache, projects: readonly ProjectSummary[]): { project: ProjectSummary; items: Item[] }[] {
     cache.preloadItems(projects.map((p) => p.id));
-    return projects.map((project) => ({ project, card: true, items: cache.liveItems(project.id) }));
+    return projects.map((project) => ({ project, items: cache.liveItems(project.id) }));
   }
 
   /**
@@ -889,14 +888,13 @@ export class PortfolioService {
 
   /**
    * Chantier BAO-17 (D-259, passage borné) : ce que lisent la feuille de route et les priorités (`roadmap.ts`,
-   * `priorities.ts`), avec les mêmes projets que la synthèse (`selected`, `seenProjects`) : projets avec leur marque `card`
-   * (toujours vraie en V1, retrait au lot 3 de D-428), éléments vivants, définition de la méthode et vue des étapes
+   * `priorities.ts`), avec les mêmes projets que la synthèse (`selected`, `seenProjects`) : projets, éléments vivants, définition de la méthode et vue des étapes
    * (`phaseViews`). Rien n'est écrit ni recompté (conflits de dépendance : lus dans `overview`).
    */
-  seenForPlanning(includeClosed: boolean): { project: ProjectSummary; card: boolean; def: MethodDefinition; items: Item[]; phases: PortfolioPhasesView | null }[] {
+  seenForPlanning(includeClosed: boolean): { project: ProjectSummary; def: MethodDefinition; items: Item[]; phases: PortfolioPhasesView | null }[] {
     const cache = this.readCache();
     const seen = this.seenProjects(cache, this.selected(cache, includeClosed));
     const phases = this.phaseViews(seen.map((x) => x.project), cache);
-    return seen.map(({ project, card, items }) => ({ project, card, def: cache.def(project), items, phases: phases.get(project.id) ?? null }));
+    return seen.map(({ project, items }) => ({ project, def: cache.def(project), items, phases: phases.get(project.id) ?? null }));
   }
 }

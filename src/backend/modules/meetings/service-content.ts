@@ -84,7 +84,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
   }): MeetingDetail {
     // Lien et heures jugés avant toute écriture (règle unique) : refusés, aucune réunion n'est créée.
     const accessLink = judgedAccessLink(params.accessLink ?? null);
-    const hours = judgedHours(params.hours ?? null, this.s.callInfo().replayed);
+    const hours = judgedHours(params.hours ?? null);
     const id = this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
@@ -188,7 +188,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
   setAccess(p: { meetingId: string; modality?: MeetingModality | null | undefined; accessLink?: string | null | undefined; hours?: MeetingHours | null | undefined }): MeetingAccess {
     // Mandat D-288, heures : chaque valeur absente reste inchangée ; `null` la retire ; sinon elle est jugée avant toute écriture.
     const wantedLink = p.accessLink === undefined ? undefined : judgedAccessLink(p.accessLink);
-    const wantedHours = p.hours === undefined ? undefined : judgedHours(p.hours, this.s.callInfo().replayed);
+    const wantedHours = p.hours === undefined ? undefined : judgedHours(p.hours);
     this.s.tx(() => {
       const c = this.context(p.meetingId);
       this.assertContentWritable(c);
@@ -405,7 +405,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
 
   /**
    * Participant ajouté : nom libre (`name`, Q-8) ou compte de l'équipe invité (`accountId`, R-48 L4.2). Un
-   * compte relié donne à ce compte la lecture dérivée de la réunion (port `meetingGuests`) ; l'événement porte
+   * compte relié donnait à ce compte la lecture dérivée de la réunion (port `meetingGuests`, retiré, D-428) ; l'événement porte
    * `accountId` pour la remise de la copie (L4.4+).
    */
   addParticipant(params: {
@@ -574,9 +574,8 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     if (p.projectId !== c.project.id) {
       throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de la réunion : pièce refusée.');
     }
-    const replayed = this.s.callInfo().replayed;
     const fileName = safeFileName(ref.fileName);
-    // Identifiant de la ligne créé dans l'opération (imposé au rejeu) ; le chemin déclaré en découle, déterministe.
+    // Identifiant de la ligne créé dans l'opération ; le chemin déclaré en découle, déterministe.
     const id = this.s.newEntityId();
     assertPathId(id, MEETING_PATH_ID_MESSAGE);
     const relativePath = `files/meetings/${c.meeting.id}/${id}-${fileName}`;
@@ -588,14 +587,10 @@ export abstract class MeetingContent extends MeetingMinutesInput {
           await files.materialize(ref, relativePath);
           placed = true;
         } catch (e) {
-          // À l'origine (et tout appel direct) : rien n'est posé, rien n'est enregistré — la garantie « copie »
-          // d'avant C5. Au rejeu seulement, la ligne est écrite quand même : la passe de réception de `sync` posera
-          // le fichier — un dossier bloqué sur un poste ne doit pas faire échouer l'opération acceptée au point.
-          if (!replayed) {
-            throw new PosError('INTERNAL', `La copie du fichier dans l’espace a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la réunion.`, { cause: ioCode(e) });
-          }
+          // Rien n'est posé, rien n'est enregistré — la garantie « copie » d'avant C5.
+          throw new PosError('INTERNAL', `La copie du fichier dans l’espace a échoué (${copyFailureReason(e)}) ; rien n’a été joint à la réunion.`, { cause: ioCode(e) });
         }
-      } else if (!replayed) {
+      } else {
         throw new PosError('NOT_FOUND', ATTACHMENT_CONTENT_ABSENT_MESSAGE);
       }
     }
