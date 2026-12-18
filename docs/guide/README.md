@@ -9,7 +9,7 @@ jamais vu l’application.
 > rôles et travail en équipe » est rangé dans [`archive/`](archive/README.md) ; le nouveau chapitre 13 ne garde que les
 > jours de travail des personnes et de l’équipe. Les chapitres suivent les
 > **cinq parties** de l’application (**Ma journée**, **Portefeuille**, **Projet**, **Studio**, **Paramètres**) et le menu du
-> projet rangé en **Piloter**, **Gouverner** et **Produire** (D-370). Le chapitre 7 décrit désormais **Demandes**,
+> projet en **huit espaces** distincts (D-443). Le chapitre 7 décrit désormais **Demandes**,
 > **Programmes** et **Arbitrages**. Les 108 captures d’écran ont été refaites le 17/12/2026 par les parcours automatiques
 > (44 parcours), avec la nouvelle apparence « clair et aéré » (D-374, D-375, D-376) ; elles viennent d’un poste d’essai
 > Linux, où le nom du compte affiché est parfois « root ».

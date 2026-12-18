@@ -73,6 +73,11 @@ async function choisirRadio(page: Page, groupe: Locator, cible: Locator): Promis
 /** Ouvre une rubrique du menu du projet au clavier (D-348 : des boutons dans l'ordre de tabulation). */
 async function onglet(page: Page, nom: string): Promise<void> {
   const entree = rubriqueProjet(page, nom, { exact: true });
+  // D-443 : rubrique d'un espace fermé — ouvrir d'abord l'espace au clavier.
+  if ((await entree.count()) === 0) {
+    const espace = page.getByRole('navigation', { name: 'Menu du projet' }).locator(`[data-espace][data-rubriques*='"label":${JSON.stringify(nom)}']`).first();
+    await clavier(page, espace);
+  }
   await clavier(page, entree);
   await expect(entree).toHaveAttribute('aria-current', 'page');
 }

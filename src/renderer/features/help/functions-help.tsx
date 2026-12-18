@@ -41,13 +41,13 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'documents-projet',
     title: 'Voir un document ou une présentation',
     entry: 'shell:projects',
-    text: 'Ouvrez le projet depuis « {rubrique} » : ses documents sont dans la rubrique « Documents » de son menu, famille « Produire », présente quand la méthode du projet prévoit des documents. Une présentation jointe à une réunion s’affiche dans la console de la réunion.',
+    text: 'Ouvrez le projet depuis « {rubrique} » : ses documents sont dans la rubrique « Documents » de l’espace « Documents » de son menu, présente quand la méthode du projet prévoit des documents. Une présentation jointe à une réunion s’affiche dans la console de la réunion.',
   },
   {
     id: 'compte-rendu',
     title: 'Le compte rendu d’une réunion',
     entry: 'shell:meetings',
-    text: 'Quand une réunion est tenue, son brouillon de compte rendu est préparé dans l’onglet « Compte rendu » de la réunion. Relisez-le, corrigez-le, puis publiez-le pour le figer. Les réunions de tous les projets se retrouvent dans « {rubrique} » (partie « Portefeuille »), et celles d’un projet dans la famille « Gouverner » de son menu.',
+    text: 'Quand une réunion est tenue, son brouillon de compte rendu est préparé dans l’onglet « Compte rendu » de la réunion. Relisez-le, corrigez-le, puis publiez-le pour le figer. Les réunions de tous les projets se retrouvent dans « {rubrique} » (partie « Portefeuille »), et celles d’un projet dans l’espace « Réunions et communication » de son menu.',
   },
   {
     id: 'transcription',

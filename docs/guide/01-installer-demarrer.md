@@ -9,7 +9,7 @@ Cas d’usage : UC-01, UC-04, UC-05. [Retour au sommaire](README.md)
 | Choisir une méthode fournie ou vierge — UC-04 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
 | Créer un projet, avec paramètres avancés facultatifs — UC-05 | Vérifié sous Linux (e2e `tranche1.spec.ts`) ; aide contextuelle minimale |
 | Gains rapides du lot U1 (ergonomie) | Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts` et essais unitaires) ; **Windows non vérifié** |
-| Cinq parties de l’application (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu de gauche propre à chaque partie, menu du projet rangé en Piloter, Gouverner et Produire, rubrique **Apparence** (D-348, remplace les menus personnalisables) | Vérifié sous Linux (e2e `d348-cinq-parties.spec.ts`, essais unitaires `spaces`) ; aucun test avec de vraies personnes ; **Windows non vérifié** |
+| Cinq parties de l’application (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu de gauche propre à chaque partie, menu du projet en huit espaces (D-443), rubrique **Apparence** (D-348, remplace les menus personnalisables) | Vérifié sous Linux (e2e `d348-cinq-parties.spec.ts`, essais unitaires `spaces`) ; aucun test avec de vraies personnes ; **Windows non vérifié** |
 | Charte appliquée : barre latérale sombre, bleu sobre, une icône par entrée du menu | Intégrée au moment C MC86 : une icône par entrée principale du menu, dans les états vides, les bandeaux et les notifications ; la présentation a été reprise par le nouveau design clair et aéré (D-374, voir la rubrique **Apparence**) ; **Windows non vérifié** |
 
 Project OS Desktop s’utilise **sur votre PC, sans serveur, sans abonnement et sans IA**.
@@ -121,7 +121,7 @@ L’application est rangée en **cinq parties**, choisies dans la barre du haut 
 |---|---|---|
 | **Ma journée** | Ce que vous faites aujourd’hui. C’est la partie ouverte à l’arrivée. | **Mon travail**, **Assistant IA**, puis **Projets en cours** (vos projets actifs, ouverts d’un clic) |
 | **Portefeuille** | Ce qui relie tous les projets. | groupe **Projets** : **Projets**, **Demandes**, **Portefeuille**, **Registre des décisions**, **Liste des personnes** ; groupe **Réunions** : **Réunions**, **Enregistrements** |
-| **Projet** | Le projet ouvert, avec son propre menu. | **Projet ouvert** (son nom, **Changer de projet**), puis ses rubriques rangées en **Piloter**, **Gouverner** et **Produire** ([chapitre 4](04-projets-vues.md#le-menu-du-projet)) |
+| **Projet** | Le projet ouvert, avec son propre menu. | **Projet ouvert** (son nom, **Changer de projet**), puis ses huit espaces (**Tableau de bord**, **Tâches**, **Planning**, **Risques et décisions**, **Réunions et communication**, **Budget et achats**, **Documents**, **Fiche projet**) ; seul l’espace ouvert montre ses rubriques ([chapitre 4](04-projets-vues.md#le-menu-du-projet)) |
 | **Studio** | La façon de gérer les projets. | **Méthodes**, **Modèles de documents** |
 | **Paramètres** | L’application et ce qu’on y branche ; s’ouvre sur **Sauvegarde et restauration**. | groupe **Application** : **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Coffre à mots de passe**, **Mises à jour** ; groupe **Services branchés** : **Services d’IA**, **Connecteurs**, **Import** ; groupe **Avancé** (réglages rares) : **Extensions**, **Partage de projets**, **Dossier des documents**, **Dossiers à autoriser**, **Types de fichiers lus**, **Journal** |
 
@@ -139,7 +139,7 @@ portefeuille. Ouvrir un projet, d’où que ce soit (**Projets en cours** de « 
 recherche, ligne de « Mon travail »…), bascule dans la partie **Projet**. Le haut du menu rappelle le projet ouvert ;
 **Changer de projet** revient au choix d’un projet. Le menu du projet est décrit au [chapitre 4](04-projets-vues.md#le-menu-du-projet).
 
-![Un projet ouvert et son menu Piloter, Gouverner, Produire](images/d348-03-projet-menu.webp)
+![Un projet ouvert et son menu (capture d’avant les huit espaces, à refaire)](images/d348-03-projet-menu.webp)
 
 **Retour au dernier écran.** Chaque partie garde, pendant la session, le dernier écran que vous y avez ouvert : passer de la
 rubrique **RAID** d’un projet au **Studio**, puis revenir dans **Projet**, vous ramène sur **RAID**. Après une fermeture

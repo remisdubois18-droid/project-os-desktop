@@ -8,6 +8,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Menu d'un projet en huit espaces bien séparés : Tableau de bord, Tâches, Planning, Risques et décisions, Réunions et
+  communication, Budget et achats, Documents, Fiche projet. Seul l'espace ouvert montre ses rubriques : dans Planning, on ne
+  voit que le planning. Revenir dans un espace rouvre la dernière page qu'on y avait ouverte.
 - Ouverture plus simple : au premier lancement, une seule carte pour créer son espace (l'emplacement et votre nom se
   changent dans « Changer l'emplacement ou votre nom ») ; ensuite, seulement la liste de vos espaces ou le mot de passe
   demandé. Un espace vide propose un seul bouton, « Créer mon premier projet ». « Mon travail » n'affiche plus les

@@ -12,7 +12,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
-import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
+import { espaceProjet, ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
 
 const CONFIRM = (page: Page) => page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
@@ -117,7 +117,8 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await expect(page.locator('[data-project-panel]')).toHaveAttribute('data-project-panel', (await secondTab.getAttribute('data-tab'))!);
 
   // ---------------------------------------------------------------- Fiche d'un objet : création
-  // Saisie puis « Annuler » : dialogue ; « Continuer la saisie » garde le titre.
+  // Saisie puis « Annuler » : dialogue ; « Continuer la saisie » garde le titre. « + Action » est sur le tableau de bord (D-434).
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
   await page.getByRole('button', { name: '+ Action' }).click();
   const createDialog = page.getByRole('dialog', { name: 'Action — création' });
   await createDialog.getByLabel('Titre').fill('Première tâche');
@@ -182,12 +183,12 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await sheetName.fill('Projet gardé');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   // Autre onglet refusé : on reste, saisie gardée ; accepté : on part, rien n'est enregistré.
-  await rubriqueProjet(page, 'Actions').click();
+  await espaceProjet(page, 'Tâches').click();
   await fenetre('Continuer la saisie');
   expect(seen).toHaveLength(1);
   await expect(rubriqueProjet(page, 'Fiche projet')).toHaveAttribute('aria-current', 'page');
   await expect(sheetName).toHaveValue('Projet gardé');
-  await rubriqueProjet(page, 'Actions').click();
+  await espaceProjet(page, 'Tâches').click();
   await fenetre('Quitter sans enregistrer');
   expect(seen).toHaveLength(2);
   await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
