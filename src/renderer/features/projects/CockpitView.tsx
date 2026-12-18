@@ -29,7 +29,6 @@ import { resolveFinanceConfig } from '../../../core/finance/config';
 import { formatAmount } from '../../../core/finance/format';
 import { DEFAULT_VIEW_CARD_LIMIT, projectDefaultDashboard } from '../../../core/domain/dashboard';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, DashboardCard, formatDateTime } from '../../components/ui';
 import { cockpitCards, projectTabs } from '../registry';

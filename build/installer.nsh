@@ -378,6 +378,60 @@ FunctionEnd
 !macroend
 !endif
 
+; -----------------------------------------------------------------------------
+; Effacer aussi les réglages du poste à la désinstallation (OPS-N05, D-427).
+; Une page du désinstallateur (après l'accueil) propose une case, DÉCOCHÉE par défaut. Cochée, la désinstallation efface
+; seulement le dossier des réglages de l'application — userData d'Electron, %APPDATA%\Project OS : son nom vient du
+; `productName` de package.json (« Project OS »), qui donne aussi ${PRODUCT_NAME} ici. Il contient les réglages, la clé
+; du poste, le coffre des mots de passe (dont celui de la sauvegarde programmée), le réglage des sauvegardes programmées,
+; les journaux, les dictionnaires. Jamais un espace (ils sont rangés où la personne les a créés, par défaut
+; Documents\Project OS), jamais une sauvegarde, jamais le dossier Documents.
+; Rien n'est effacé en mode silencieux (/S) ni pendant une mise à jour : la case n'existe que dans l'assistant.
+; Installation « pour tous les utilisateurs » ($installMode == "all", proposée par l'assistant puisque oneClick et
+; perMachine sont à false) : le désinstallateur s'élève, il peut tourner sous le compte d'un administrateur et son
+; %APPDATA% « courant » ne serait pas celui de la personne. La page n'est alors pas proposée et rien n'est effacé.
+; Les fonctions sont dans la macro (développée après MUI2, dans le désinstallateur seulement), comme pour LibreOffice.
+; -----------------------------------------------------------------------------
+!define POS_SETTINGS_DIR "$APPDATA\${PRODUCT_NAME}"
+
+!macro customUnWelcomePage
+!insertmacro MUI_UNPAGE_WELCOME
+Var posEraseSettings
+Var posEraseCheckbox
+
+Function un.posSettingsPage
+  StrCpy $posEraseSettings "0"
+  ${If} ${Silent}
+  ${OrIf} ${isUpdated}
+  ${OrIf} $installMode == "all"
+    Abort
+  ${EndIf}
+  !insertmacro MUI_HEADER_TEXT "Réglages de ce poste" "Vos espaces et vos sauvegardes ne sont pas touchés"
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+  ${NSD_CreateLabel} 0 0 100% 62u "Project OS garde sur ce poste ses réglages, les accès et mots de passe enregistrés et les clés des espaces dont vous avez choisi de vous souvenir. Par défaut, la désinstallation les conserve : une réinstallation retrouve tout.$\r$\n$\r$\nVos espaces et vos sauvegardes ne sont jamais effacés par la désinstallation. Si vous cochez la case, il faudra retaper le mot de passe de chaque espace ; un espace créé sans mot de passe ne pourrait plus s'ouvrir."
+  Pop $0
+  ${NSD_CreateCheckbox} 0 72u 100% 24u "Effacer aussi les réglages et les clés gardées sur ce poste (vos espaces et vos sauvegardes ne sont pas touchés)"
+  Pop $posEraseCheckbox
+  ${NSD_Uncheck} $posEraseCheckbox
+  nsDialogs::Show
+FunctionEnd
+
+Function un.posSettingsLeave
+  ${NSD_GetState} $posEraseCheckbox $0
+  ${If} $0 == ${BST_CHECKED}
+    StrCpy $posEraseSettings "1"
+  ${Else}
+    StrCpy $posEraseSettings "0"
+  ${EndIf}
+FunctionEnd
+
+UninstPage custom un.posSettingsPage un.posSettingsLeave
+!macroend
+
 !macro customUnInstall
   ; Inséré avant la suppression amont des raccourcis : même garde `isKeepShortcuts`
   ; que le code amont (mise à jour demandant de conserver les raccourcis).
@@ -399,5 +453,28 @@ FunctionEnd
   ${IfNot} ${isUpdated}
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Project OS"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "Project OS"
+  ${EndIf}
+  ; Case « Effacer aussi les réglages » : cochée par la personne dans l'assistant seulement (jamais en mode silencieux,
+  ; jamais pendant une mise à jour, jamais pour une installation « pour tous les utilisateurs », où la page n'est pas
+  ; proposée : voir plus haut). Un seul dossier, jamais « Documents » ni un espace ni une sauvegarde. Installation par
+  ; compte : Electron range userData dans le profil de ce compte, contexte « courant ».
+  ${IfNot} ${Silent}
+  ${AndIfNot} ${isUpdated}
+    !ifdef BUILD_UNINSTALLER
+      ${If} $posEraseSettings == "1"
+      ${AndIf} $installMode != "all"
+        SetShellVarContext current
+        ${If} "$APPDATA" != ""
+          ClearErrors
+          RMDir /r "${POS_SETTINGS_DIR}"
+          ${If} ${Errors}
+            DetailPrint "Certains réglages n'ont pas pu être effacés : ${POS_SETTINGS_DIR}"
+            MessageBox MB_OK|MB_ICONEXCLAMATION "Certains réglages n'ont pas pu être effacés (un fichier était peut-être encore ouvert).$\r$\n$\r$\nVous pouvez supprimer vous-même ce dossier :$\r$\n${POS_SETTINGS_DIR}" /SD IDOK
+          ${Else}
+            DetailPrint "Réglages du poste effacés : ${POS_SETTINGS_DIR}"
+          ${EndIf}
+        ${EndIf}
+      ${EndIf}
+    !endif
   ${EndIf}
 !macroend

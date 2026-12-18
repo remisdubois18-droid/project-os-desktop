@@ -22,7 +22,6 @@ const PERSON = 'Mia Durand-PERS';
 const AMOUNT = 918273;
 const CHARGE = 424242;
 const REPLY = JSON.stringify({ answer: 'Réponse de test : voir A-1.', sources: ['A-1'] });
-const WS = { kind: 'workspace' } as const;
 
 let env: TestEnv;
 let app: BackendApp;

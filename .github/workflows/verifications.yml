@@ -51,13 +51,18 @@ jobs:
       - name: Dépendances exactes (sans scripts d'installation)
         run: npm ci --ignore-scripts --no-audit --no-fund
       # Toutes les dépendances sont en devDependencies (l'application est regroupée par esbuild) : l'audit porte sur tout.
-      - name: Vulnérabilités connues (aucune haute ni critique)
-        run: npm audit --audit-level=high
-      - name: Types
+      # SEC-N13 (D-426) : aucune haute ni critique ; une modérée seulement si elle est dans la liste datée
+      # docs/exploitation/VULNERABILITES_EXCEPTIONS.md ; une exception devenue inutile fait échouer l'étape.
+      - name: Vulnérabilités connues (aucune haute ni critique, exceptions datées)
+        run: node scripts/check-audit.mjs
+      - name: Types (déclarations inutilisées comprises)
         run: npm run typecheck
+      # ARCH-N01 (D-426) : hooks React, code inatteignable, « finally » dangereux, désactivations inutiles ; moins d'une seconde.
+      - name: Analyse du code
+        run: npm run lint
       - name: Frontières d'architecture
         run: npm run lint:boundaries
-      - name: Taille des fichiers de code
+      - name: Taille des fichiers (code et essais)
         run: npm run lint:taille
       - name: Licences
         run: npm run licenses

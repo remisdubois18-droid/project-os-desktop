@@ -4,7 +4,6 @@ import type { AppEventMap, AppEventName, ProjectOsBridge } from '../../core/cont
 import type { ErrorCode, Issue } from '../../core/contracts/errors';
 import { pathNotChosenOf } from '../../core/contracts/path-access';
 import { translateValidationMessage } from './issue-text';
-import type { Atomic } from './atomic';
 
 declare global {
   interface Window {

@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { readDraft } from '../../src/core/domain/method-reader';
-import { addCategory, addDeliverable, renameCategory, updateDeliverable } from '../../src/core/studio/deliverable-editing';
-import { addMeeting, updateMeeting } from '../../src/core/studio/meeting-editing';
+import { addCategory, renameCategory, updateDeliverable } from '../../src/core/studio/deliverable-editing';
+import { updateMeeting } from '../../src/core/studio/meeting-editing';
 import { addRule, duplicateRule } from '../../src/core/studio/rule-editing';
 import { buildWizardDefinition, emptyWizardAnswers, validateWizard } from '../../src/core/studio/wizard-model';
 import type { MethodDefinition } from '../../src/core/contracts/method';

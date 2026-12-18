@@ -62,7 +62,6 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 
 const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
 const frDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
-const plusDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T12:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
 /** Parties d'un message reçu par le relais simulé, décodées (base64) : `piece` est la pièce jointe, `tout` le corps et la pièce. */
 function parties(data: string): { piece: string; tout: string } {

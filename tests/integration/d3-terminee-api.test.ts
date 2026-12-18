@@ -4,7 +4,7 @@
  * d'essai publiées par l'API : un type sans étapes dans une vue Kanban, un type sans étapes sans vue Kanban ; la Méthode
  * simple (type à étapes) ; le « Tableau libre » fourni. Les opérations forgées au rejeu sont dans `d3-terminee-deux-postes`.
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -15,7 +15,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 
-const WS = { kind: 'workspace' } as const;
 const PW = 'mot-de-passe-de-test';
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
 
@@ -58,7 +57,6 @@ async function setup() {
     f1: await card(fixe.id, 'Étape 1'), s1: await card(sansvue.id, 'Sans tableau'), t1: await card(fourni.id, 'Carte fournie', 'carte'),
   };
 }
-type World = Awaited<ReturnType<typeof setup>>;
 
 const setDone = (app: BackendApp, itemId: string, done: boolean) => app.call('board.setDone', { itemId, done });
 const getDone = (app: BackendApp, projectId: string) => app.call('board.getDone', { projectId });
@@ -245,7 +243,6 @@ describe('Journal (e)', () => {
 });
 
 describe('export, sauvegarde (f)', () => {
-  const tableOf = (doc: { tables: { name: string; rows: Record<string, unknown>[] }[] }, name: string) => doc.tables.find((t) => t.name === name)!;
   it('sauvegarde restaurée et espace rouvert : mêmes marques', async () => {
     const { app, libre, l1, l2 } = await setup();
     await setDone(app, l1.id, true);

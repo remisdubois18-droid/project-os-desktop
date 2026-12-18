@@ -9,7 +9,7 @@
  * calculé d'après l'état du poste qui rejoue : rang, colonne, nom et masquage sont des valeurs absolues reçues.
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { BoardColumnRecord, BoardDisplayRecord, BoardDoneState, BoardLimitRecord, BoardPlacementRecord, BoardState } from '../../../core/contracts/api/boards';
+import type { BoardColumnRecord, BoardDoneState, BoardLimitRecord, BoardPlacementRecord, BoardState } from '../../../core/contracts/api/boards';
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import {

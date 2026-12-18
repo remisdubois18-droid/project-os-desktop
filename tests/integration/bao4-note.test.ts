@@ -16,7 +16,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 
 const MON = '2026-11-16';
 const TUE = '2026-11-17';
-const WS = { kind: 'workspace' } as const;
 
 let env: TestEnv | undefined;
 afterEach(() => {

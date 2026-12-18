@@ -14,12 +14,11 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import type { DeliverableEvidence } from '../../src/core/contracts/method-v2';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { INCOMPLETE_CHECK } from '../../src/core/domain/phases';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
+type Souple = any;
 type Refus = { code: string; message: string; details?: unknown };
 
 let env: TestEnv;

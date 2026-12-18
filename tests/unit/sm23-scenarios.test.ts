@@ -22,7 +22,7 @@ import {
 } from '../../src/core/studio/trial';
 import { atelier } from '../helpers/sm22-atelier';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 // Les deux scénarios de la maquette (E10).
 const S1 = { criticite: 'standard', donnees_perso: 'oui', fournisseur: 'non' };

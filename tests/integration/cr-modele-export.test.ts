@@ -9,7 +9,7 @@
  * - R5 : libellé de `cr.meetingType` quand le type a changé après la publication ;
  * - les anciens exports (HTML, Word simple) restent inchangés.
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -26,7 +26,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 let env: TestEnv;
 let app: BackendApp;
 const savedConverter = process.env[CONVERTER_ENV];
-const WS = { kind: 'workspace' } as const;
 
 beforeEach(async () => {
   env = testEnv();

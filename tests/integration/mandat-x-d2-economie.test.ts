@@ -163,7 +163,6 @@ const savingLinksOf = async (app: BackendApp, projectId: string) => {
   return out;
 };
 const events = (app: BackendApp) => app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n;
-const denials = (app: BackendApp) => app.requireSession().db.get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE action = 'access.denied'")!.n;
 
 /** Décisions approuvées et effet posé, par la même aide que l'écran (traces lues par `loadReportedLinks` et `loadSavingLinks`). */
 async function decisionsOf(app: BackendApp, def: MethodDefinition, projectId: string): Promise<BudgetDecision[]> {

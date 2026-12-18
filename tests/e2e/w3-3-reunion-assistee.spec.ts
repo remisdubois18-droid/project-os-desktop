@@ -7,7 +7,7 @@
  * L’interface de programmation ne sert que pour lire l’état (jamais pour agir), sauf mention « décor ».
  * Pas de vrai micro, pas de vrai moteur, pas de Windows, aucune personne : ce garde prouve le chemin de l’écran.
  */
-import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
