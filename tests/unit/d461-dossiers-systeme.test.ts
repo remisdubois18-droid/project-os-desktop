@@ -1,0 +1,53 @@
+/**
+ * D-461 (suite de D-425) — dossiers du système, racine d'un disque, dossier qui contient le dossier personnel : règle unique
+ * (`util/system-folders.ts`) de la confirmation d'un chemin tapé, reprise par la création et la restauration d'un espace et par le
+ * dossier des documents. Windows simulé (casse ignorée, variables d'environnement du système) et POSIX.
+ */
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, describe, expect, it } from 'vitest';
+import { broadFolderOf, refuseBroadFolder } from '../../src/backend/util/system-folders';
+
+const WIN_ENV = { SystemRoot: 'C:\\Windows', ProgramFiles: 'C:\\Program Files', 'ProgramFiles(x86)': 'C:\\Program Files (x86)', ProgramData: 'C:\\ProgramData' };
+const win = (path: string) => broadFolderOf(path, { platform: 'win32', home: 'C:\\Users\\camille', env: WIN_ENV });
+const posix = (path: string) => broadFolderOf(path, { platform: 'linux', home: '/home/camille' });
+
+describe('D-461 : dossiers trop larges ou du système', () => {
+  it('Windows : racine de disque, dossiers du système (casse ignorée), dossier personnel et ses parents ; dossiers à soi acceptés', () => {
+    for (const p of ['D:\\', 'E:/', '\\\\serveur\\partage']) expect(win(p), p).toBe('root');
+    for (const p of ['C:\\Windows', 'c:\\windows\\System32', 'C:\\Program Files\\App', 'C:\\PROGRAM FILES (X86)', 'C:\\ProgramData\\Espace']) expect(win(p), p).toBe('system');
+    for (const p of ['C:\\', 'C:\\Users', 'C:\\Users\\camille', 'c:\\users\\CAMILLE']) expect(win(p), p).toBe('home');
+    for (const p of ['C:\\Users\\camille\\Documents\\Espace', 'D:\\Projets\\Espace', 'E:\\Sauvegardes', 'C:\\Windows-projets', '\\\\serveur\\partage\\Espace']) expect(win(p), p).toBeNull();
+  });
+
+  it('POSIX : racine, dossiers du système et ce qu’ils contiennent, points de montage généraux (eux seuls)', () => {
+    expect(posix('/')).toBe('home');
+    for (const p of ['/etc', '/usr/share/x', '/var/lib/espace', '/System/Library', '/Applications/X']) expect(posix(p), p).toBe('system');
+    for (const p of ['/mnt', '/media', '/Volumes', '/opt', '/srv']) expect(posix(p), p).toBe('system');
+    for (const p of ['/home', '/home/camille']) expect(posix(p), p).toBe('home');
+    for (const p of ['/home/camille/Documents/Espace', '/mnt/cle-usb/Espace', '/media/camille/disque', '/opt/projets', '/etcetera']) expect(posix(p), p).toBeNull();
+  });
+
+  const root = mkdtempSync(join(tmpdir(), 'd461-'));
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it('sur la plateforme du poste : un lien vers un dossier du système est vu comme ce dossier', () => {
+    if (process.platform === 'win32') return;
+    const link = join(root, 'vers-etc');
+    symlinkSync('/etc', link, 'dir');
+    expect(broadFolderOf(join(link, 'espace'), { home: join(root, 'maison') })).toBe('system');
+    mkdirSync(join(root, 'mien'));
+    expect(broadFolderOf(join(root, 'mien', 'espace'), { home: join(root, 'maison') })).toBeNull();
+  });
+
+  it('refus : phrase claire selon la raison, rien pour un dossier à soi', () => {
+    expect(() => refuseBroadFolder('C:\\Windows\\Espace', 'un espace de travail', 'Rien n’a été créé.', { platform: 'win32', home: 'C:\\Users\\camille', env: WIN_ENV })).toThrow(
+      'Ce dossier est la racine d’un disque ou un dossier du système : un espace de travail ne peut pas s’y trouver. Choisissez ou créez un dossier à vous, par exemple dans vos Documents. Rien n’a été créé.',
+    );
+    expect(() => refuseBroadFolder('/home/camille', 'le dossier des documents', 'Le réglage n’a pas été modifié.', { platform: 'linux', home: '/home/camille' })).toThrow(
+      /^Ce dossier contient votre dossier personnel : le dossier des documents ne peut pas s’y trouver\./,
+    );
+    expect(() => refuseBroadFolder('D:\\Projets', 'un espace de travail', '', { platform: 'win32', home: 'C:\\Users\\camille', env: WIN_ENV })).not.toThrow();
+  });
+});

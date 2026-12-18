@@ -20,6 +20,7 @@ import { keepWorkspaceKey, plainDatabase, readKeyFile, resolveWorkspaceKey, stat
 import { checkNewStationFolder, rangesDocumentsInSharedFolder, storeStationFolder } from '../../workspace/station-folder';
 import { prepareExportTarget } from '../../util/export-target';
 import { refuseInsideDirectory } from '../../util/paths';
+import { refuseBroadFolder } from '../../util/system-folders';
 import { LONG_WORKSPACE_PATH, systemFailure } from '../../workspace/fs-failure';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, BeforeMigrateInput, Handlers, ModuleContext } from '../types';
@@ -37,6 +38,8 @@ import { declareFileLost, explainBackupRefusal, filesToCheck, replaceDamagedFile
 import { fileCheckProgress, verifyAllFiles } from '../../workspace/file-checks';
 import { documentsFolderOf } from '../../workspace/integrity';
 import { detectSyncedFolder, suggestLocalAlternative } from './synced-folder';
+import { emptySetAside, emptySetAsideSummary, setAsideContent } from '../../workspace/set-aside-folder';
+import { formatBytesFr } from '../../../core/backup/errors';
 
 function refuseInsideWorkspace(ctx: ModuleContext, target: string, what: string): void {
   // Règle commune (chemin réel : un lien vers l'espace ou un dossier nommé « ..x » dans l'espace, écart EC-32).
@@ -376,6 +379,8 @@ export const backupModule: BackendModule = {
       'backup.restore': (p) =>
         ops.run('restore', 'Restauration', async (ctl) => {
           const directory = resolve(p.directory);
+          // D-461 : jamais dans un dossier du système, la racine d'un disque ou un dossier qui contient le dossier personnel.
+          refuseBroadFolder(directory, 'l’espace restauré', 'Rien n’a été restauré.');
           refuseInsideWorkspace(ctx, directory, 'Le dossier de restauration');
           // Comme copie (R-14, écart EC-35) : nouvel identifiant et nom distinct ; auteur = profil local du poste.
           const copy = p.copy ? { name: p.copy.name, actor: ctx.app.profile(), at: ctx.app.opts.clock?.() ?? new Date() } : undefined;
@@ -585,6 +590,29 @@ export const backupModule: BackendModule = {
         return replaceDamagedFile(s, { path: p.path, from: p.from, source: resolve(p.source), ...(p.password !== undefined ? { password: p.password } : {}), resolveKey: resolveAutoKey(ctx) });
       },
       'backup.declareFileLost': (p) => declareFileLost(ctx.requireSession(), p.path),
+      // D-461 : dossier des fichiers mis de côté (D-420), vidé seulement à la demande de la personne.
+      'backup.setAsideFiles': () => setAsideContent(ctx.requireSession().info.directory),
+      'backup.emptySetAside': () => {
+        const s = ctx.requireSession();
+        // Jamais pendant une opération de sauvegarde (même règle d'exclusion que les autres opérations du module) ni dans un lot.
+        if (ops.progress()) {
+          throw new PosError('CONFLICT', 'Une sauvegarde, une vérification, une restauration ou un export est en cours : attendez sa fin pour vider les fichiers mis de côté. Rien n’a été supprimé.');
+        }
+        if (s.db.inTransaction) throw new PosError('CONFLICT', 'Les fichiers mis de côté ne se vident pas au milieu d’un autre geste : rien n’a été supprimé.');
+        const r = emptySetAside(s.info.directory);
+        if (r.removed > 0) {
+          s.tx(() =>
+            s.record({
+              projectId: null,
+              entityKind: 'workspace',
+              entityId: s.info.id,
+              action: 'set_aside_emptied',
+              data: { count: r.removed, bytes: r.bytes, left: r.left, summary: emptySetAsideSummary(r, formatBytesFr(r.bytes)) },
+            }),
+          );
+        }
+        return r;
+      },
       'backup.reminderAnswer': (p) => schedule.answerReminder(p.answer),
 
       'backup.auditQuery': (p) => audit(ctx, ctx.requireSession()).query(p),

@@ -26,7 +26,7 @@ import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
 import { ImportHierarchyField } from '../projects/wbs/ImportHierarchyField';
 import { ImportProgressField, referenceRowsText, rowProgressText } from '../projects/wbs/ImportProgressField';
-import { ImportLinksField, ImportLinksSummaryView } from '../projects/wbs/ImportLinksField';
+import { ImportLinksField, ImportLinksSummaryView, linksOnlyConfirm } from '../projects/wbs/ImportLinksField';
 import { SavedMappingBar, ToolProfileBar } from './SavedMappingBar';
 
 export const STATUS_LABELS: Record<ImportRowStatus, string> = {
@@ -636,6 +636,8 @@ function PreviewStep({
   useEffect(() => setLimit(200), [filter]);
   const rows = preview.rows.filter((r) => filter === 'all' || r.status === filter);
   const toWrite = preview.counts.create + preview.counts.update;
+  // D-461 : aucune ligne à écrire, des liens manquent : l'import crée ces liens seuls ; rien du tout : phrase claire.
+  const linksOnly = linksOnlyConfirm(toWrite, preview.links);
   const setDecision = (index: number, decision: ImportDecision) => onChange({ ...settings, decisions: { ...(settings.decisions ?? {}), [String(index)]: decision } });
   const columns = preview.columns.filter((c) => c.target && c.target !== 'title');
   return (
@@ -757,11 +759,15 @@ function PreviewStep({
         </Button>
       )}
       <div className="imports-confirm">
-        <p>
-          Confirmer enregistre {plural(toWrite, 'ligne', 'lignes')} dans le projet « {preview.project.name} »
-          {preview.project.isNew ? ' (créé à cette occasion)' : ''}, en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas
-          importées. Le fichier est conservé dans l’espace comme provenance.
-        </p>
+        {linksOnly ? (
+          <p data-testid="imports-links-only">{linksOnly.text}</p>
+        ) : (
+          <p>
+            Confirmer enregistre {plural(toWrite, 'ligne', 'lignes')} dans le projet « {preview.project.name} »
+            {preview.project.isNew ? ' (créé à cette occasion)' : ''}, en une seule opération tracée dans l’historique. Les lignes en erreur ou ignorées ne sont pas
+            importées. Le fichier est conservé dans l’espace comme provenance.
+          </p>
+        )}
         {preview.referenceRows !== undefined && (
           <p className="small" data-testid="imports-reference-rows">
             {referenceRowsText(preview.referenceRows)}
@@ -783,9 +789,9 @@ function PreviewStep({
           <Button
             variant="primary"
             onClick={() => onConfirm(decisionsConfirmed)}
-            disabled={busy || preview.problems.length > 0 || toWrite === 0 || (preview.decisionsTaken > 0 && !decisionsConfirmed)}
+            disabled={busy || preview.problems.length > 0 || linksOnly?.kind === 'nothing' || (preview.decisionsTaken > 0 && !decisionsConfirmed)}
           >
-            {`Importer ${plural(toWrite, 'ligne', 'lignes')}`}
+            {linksOnly?.kind === 'links' ? linksOnly.button : `Importer ${plural(toWrite, 'ligne', 'lignes')}`}
           </Button>
           {busy && <Spinner label="Traitement…" />}
         </div>
