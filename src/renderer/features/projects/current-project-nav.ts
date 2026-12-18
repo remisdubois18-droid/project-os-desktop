@@ -14,9 +14,27 @@ export interface CurrentProjectNav {
 }
 
 let current: CurrentProjectNav | null = null;
+let signature = '';
+let latestOpen: ((tab: string) => void) | null = null;
+const listeners = new Set<() => void>();
 
+/**
+ * Publie le projet affiché (la page publie à chaque rendu). La valeur lue reste la même tant que le projet et son menu ne changent
+ * pas (instantané stable pour `useSyncExternalStore`) ; son `openTab` appelle toujours la fonction la plus récente.
+ */
 export function publishProjectNav(value: CurrentProjectNav | null): void {
-  current = value;
+  latestOpen = value ? value.openTab : null;
+  const next = value ? JSON.stringify([value.projectId, value.projectName, value.groups]) : '';
+  if (next === signature) return;
+  signature = next;
+  current = value ? { ...value, openTab: (tab) => latestOpen?.(tab) } : null;
+  for (const l of listeners) l();
+}
+
+/** Pour `useSyncExternalStore` : la fenêtre ouverte avant que le projet soit chargé reçoit ses gestes dès qu'il l'est. */
+export function subscribeProjectNav(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
 }
 
 /** Projet affiché et ses espaces ; `null` hors d'un projet. */

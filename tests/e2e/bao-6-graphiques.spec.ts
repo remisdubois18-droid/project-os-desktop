@@ -143,6 +143,8 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   await ongletProjet(page, 'Fiche projet');
   await page.getByLabel('Enveloppe budgétaire').fill('20000');
   await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
+  // Enregistrement terminé avant de partir : sinon la garde « Quitter sans enregistrer ? » retient le changement de rubrique.
+  await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   await ongletProjet(page, 'Budget', { exact: true });
 
   // --- Onglet « Budget ».
