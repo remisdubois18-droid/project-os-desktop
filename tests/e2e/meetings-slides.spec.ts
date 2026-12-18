@@ -94,7 +94,7 @@ test('diapositives : console + écran public, navigation indépendante des point
   test.skip(!hasSoffice(), 'LibreOffice (soffice) absent : pas de convertisseur facultatif réel.');
   test.setTimeout(180_000);
   const s = sandbox();
-  const { app, page } = await launch(s);
+  const { app, page } = await launch(s, { libreOfficeDuPoste: true });
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && problems.push(`console: ${m.text()}`));
