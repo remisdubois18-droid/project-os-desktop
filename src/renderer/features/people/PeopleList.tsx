@@ -7,6 +7,7 @@
  * champs « personne » et la charge (`notifyPeopleChanged`), le module n'écrivant aucun événement.
  */
 import { MoreHelp } from '../../components/MoreHelp';
+import { OtherActions } from '../../components/OtherActions';
 import { useMemo, useState, type FormEvent } from 'react';
 import type { PeopleState, PersonRecord } from '../../../core/contracts/api/people';
 import type { PersonCapacity } from '../../../core/contracts/api/resources';
@@ -260,6 +261,18 @@ export function PeopleList() {
         <>
           <section aria-labelledby="people-list-title" data-people="liste">
             <h3 id="people-list-title">Personnes ({people.length})</h3>
+            {/* Audit de simplicité (S4, D-450) : inscrire une personne, le geste de la page, avant la liste. */}
+            {canEdit && (
+              <form className="people-form" onSubmit={add} data-people="ajout">
+                <div>
+                  <label htmlFor="people-new-name">Personne à inscrire</label>
+                  <input id="people-new-name" value={name} maxLength={PERSON_NAME_MAX} onChange={(e) => setName(e.target.value)} disabled={busy} />
+                </div>
+                <Button type="submit" disabled={busy || !name.trim()}>
+                  Inscrire dans la liste
+                </Button>
+              </form>
+            )}
             {people.length === 0 ? (
               <p className="muted">Aucune personne inscrite. Une personne choisie dans un champ « personne » y est inscrite.</p>
             ) : (
@@ -289,23 +302,17 @@ export function PeopleList() {
                 </table>
               </div>
             )}
-            {canEdit && (
-              <form className="people-form" onSubmit={add} data-people="ajout">
-                <div>
-                  <label htmlFor="people-new-name">Personne à inscrire</label>
-                  <input id="people-new-name" value={name} maxLength={PERSON_NAME_MAX} onChange={(e) => setName(e.target.value)} disabled={busy} />
-                </div>
-                <Button type="submit" disabled={busy || !name.trim()}>
-                  Inscrire dans la liste
-                </Button>
-              </form>
-            )}
           </section>
-          <section aria-labelledby="people-merge-title" data-people="fusions">
-            <h3 id="people-merge-title">Fusionner deux écritures d’une même personne</h3>
-            <MoreHelp>
-              <p>{PEOPLE_MERGE_RULE}</p>
-            </MoreHelp>
+          <section aria-label="Fusionner deux écritures d’une même personne" data-people="fusions">
+            {/* S4 (D-450) : le titre et la règle seulement quand une fusion est proposée ; sinon, le geste replié seul. */}
+            {proposals.length > 0 && (
+              <>
+                <h3 id="people-merge-title">Fusionner deux écritures d’une même personne</h3>
+                <MoreHelp>
+                  <p>{PEOPLE_MERGE_RULE}</p>
+                </MoreHelp>
+              </>
+            )}
             {proposals.length > 0 && (
               <ul className="people-aliases" data-people="propositions-liste">
                 {proposals.map((p) => (
@@ -321,6 +328,7 @@ export function PeopleList() {
               </ul>
             )}
             {canEdit && (
+              <OtherActions label="Fusionner deux autres écritures…" openWhen={keep !== '' || absorb !== ''}>
               <form className="people-form" onSubmit={askMerge} data-people="fusion-libre">
                 <div>
                   <label htmlFor="people-merge-a">Première écriture</label>
@@ -334,6 +342,7 @@ export function PeopleList() {
                   Fusionner…
                 </Button>
               </form>
+              </OtherActions>
             )}
           </section>
           {distinct.length > 0 && (

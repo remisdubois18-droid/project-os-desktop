@@ -30,7 +30,7 @@ import {
 import { absenceLineText, holderAbsenceText } from '../../src/core/domain/role-absence';
 import { phasesMethod } from '../../src/core/methods/builtin';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 /** Instant du jour local donné à 10 h (le jour local qui compte ne dépend pas du fuseau de l'essai). */
 const at = (day: string, hour = 10): string => {

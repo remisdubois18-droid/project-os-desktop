@@ -11,7 +11,7 @@ import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 async function publishTestMethod(page: Page): Promise<void> {
   const draft = await page.evaluate(async () => {
@@ -48,7 +48,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishTestMethod(page);
 
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode de test risques/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet à risques');
@@ -147,12 +147,12 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
 
   // La méthode simple fournie (depuis la 1.7.0) a le registre des risques, échelles d'exemple (FUN-01, D-312) ; depuis la 1.12.0
   // (D-393, FUN-N17), un budget générique : rubrique « Budget » et encart du tableau de bord.
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet fourni');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple · v1.12.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.13.0')).toBeVisible();
   // Audit US-020 : les risques sont dans l'onglet « RAID » (l'onglet « Risques » y est fusionné).
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('RAID');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Risques');
@@ -166,7 +166,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
     if (!r.ok) throw new Error(r.error.message);
   }, pilotageSimpleMethod());
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /exemple de pilotage/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet simple');

@@ -21,7 +21,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 /** Montant tel qu'affiché (séparateur de milliers : espace insécable). */
 const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + '\\s€');
@@ -101,7 +101,7 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
 
   // Projet et lignes.
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode budget complet/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet prévision');

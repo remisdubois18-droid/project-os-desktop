@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
 /** Remplace les dialogues natifs du processus principal (enregistrement, ouverture de fichier ou dossier). */
@@ -40,7 +40,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   await page.getByRole('button', { name: 'Créer l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
 
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
@@ -104,7 +104,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
 
   // ---------------------------------------------------------------- Poste 2 : nouvelle installation
   ({ app, page } = await launch(poste2));
-  await expect(page.getByRole('heading', { name: 'Créer un espace de travail' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Créer mon espace' })).toBeVisible();
   // Restauration directement depuis l'accueil, sans créer d'espace au préalable.
   await page.getByRole('button', { name: 'Restaurer une sauvegarde…' }).click();
   const restore = page.getByRole('dialog', { name: 'Restaurer une sauvegarde' });

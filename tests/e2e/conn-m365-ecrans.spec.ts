@@ -19,6 +19,7 @@ import { startSimulatedM365, type SimulatedM365 } from '../fixtures/conn-m365/si
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { nouvelleConnexion } from './helpers/connecteurs';
 import { browserSeen, stubBrowser } from './helpers/navigateur-m365';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -63,7 +64,7 @@ async function projectWithPublishedMinutes(page: Page, name: string) {
 /** Compte créé à l'écran, connecté : le produit ouvre le navigateur ; l'essai joue la page de Microsoft avec l'adresse remise. */
 async function addAndConnect(app: ElectronApplication, page: Page, sim: SimulatedM365, label: string) {
   const panel = page.locator('[data-m365-panel]');
-  await panel.getByRole('button', { name: 'Ajouter un compte Microsoft 365' }).click();
+  await nouvelleConnexion(page, 'microsoft');
   await panel.getByLabel('Nom du compte').fill(label);
   await panel.getByLabel('Identifiant d’application (client)').fill(sim.clientId);
   await panel.getByLabel('Annuaire (locataire)').fill(sim.tenant);
@@ -140,11 +141,10 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     await createSpace(page, join(s.workspaces, 'M365'), 'Espace M365');
     const { project } = await projectWithPublishedMinutes(page, 'Intranet');
 
-    // 1. Page « Connecteurs » : le panneau est visible, vide.
+    // 1. Page « Connecteurs » : sans compte, aucune région Microsoft 365 (S4, D-450) ; elle vient avec « Nouvelle connexion ».
     await rubrique(page, 'Connecteurs');
     const panel = page.locator('[data-m365-panel]');
-    await expect(panel.getByRole('heading', { name: 'Outlook et Microsoft 365' })).toBeVisible();
-    await expect(panel).toContainText('Aucun compte Microsoft 365 sur ce poste');
+    await expect(panel).toHaveCount(0);
     expect(sim.idpLog).toHaveLength(0);
 
     // 2. Création, connexion, test.
@@ -252,7 +252,7 @@ test('Microsoft 365 à l’écran : connexion, agenda, invitation, courriel et c
     await again.getByRole('button', { name: 'Déconnecter' }).click();
     await expect(again).toContainText('Non connecté');
     await again.getByRole('button', { name: 'Retirer le compte' }).click();
-    await expect(page.locator('[data-m365-panel]')).toContainText('Aucun compte Microsoft 365 sur ce poste');
+    await expect(page.locator('[data-m365-panel]')).toHaveCount(0);
     // Compte retiré : le panneau « Outlook » de la réunion ne rend plus rien.
     await ouvrirProjet(page, 'Intranet');
     await ongletProjet(page, 'Réunions', { exact: true });

@@ -7,9 +7,10 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox, shot } from './app';
-import { api, col, colId, header, setupFree } from './helpers/t6-colonnes';
+import { api, col, colId, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { autresGestes } from './helpers/autres-gestes';
 
 const menu = (page: Page) => page.getByTestId('kanban-board-menu');
 async function openCopy(page: Page) {
@@ -138,6 +139,7 @@ test('changer de tableau remet la fenêtre à zéro ; un projet clos propose enc
   // Quitter la page des projets ferme la fenêtre (le composant est démonté) ; au retour, le nom proposé est celui du projet.
   await page.keyboard.press('Escape');
   await rubrique(page, 'Projets');
+  await autresGestes(page, 'Autres façons de créer');
   await page.getByRole('button', { name: 'Nouveau tableau' }).click();
   await page.getByLabel('Nom du tableau').fill('Second');
   await page.keyboard.press('Enter');

@@ -14,12 +14,15 @@
 | `npm run build` | Construit `dist/` (processus principal, preload, interface) ; inscrit la version, le commit court et la date de construction (« Aide > À propos », `app.info`) |
 | `npm start` | Lance l'application construite (`npm run dev` = build + lancement) |
 | `npm run typecheck` | Contrôle des types (Node et interface) |
-| `npm run lint:boundaries` | Frontières d'architecture et isolement des modules |
+| `npm run lint` | Analyse courte du code (oxlint, `.oxlintrc.json`, D-426) : hooks React dans l'interface, code inatteignable, `finally` dangereux, `eslint-disable` inutiles ; zéro erreur, avertissements plafonnés (`scripts/lint.mjs`) ; moins d'une seconde |
+| `npm run lint:boundaries` | Frontières d'architecture et isolement des modules ; une exception morte (fichier absent, passage ou nom plus emprunté) fait échouer |
+| `npm run lint:taille` | Taille des fichiers : 1 500 lignes dans `src/`, 2 000 dans `tests/` ; plafonds des fichiers tolérés à abaisser quand ils raccourcissent |
+| `npm run mesures` | À la demande seulement (jamais programmé) : build + banc du Studio et parcours de qualité de `tests/qualite/` ; chiffres de référence dans `docs/STATUS.md` |
 | `npm test` | Tests unitaires et d'intégration (Vitest, backend réel sur SQLite temporaire) |
 | `npm run test:rapide` | Suite rapide (US-024) : `tests/unit` et `tests/unit-web` sauf les fichiers les plus longs, plus les essais d'API des parcours principaux ; ~4 min 20 s sur 4 cœurs, contre ~26 min pour `npm test`. Liste : `INCLUDE_RAPIDE` et `EXCLURE_RAPIDE` de `tests/helpers/config-essais.mts`. Pour corriger vite ; la suite complète reste la preuve avant fusion |
 | `npx vitest run --shard=1/4` | Une part sur quatre de la suite complète (de même `2/4` à `4/4`), pour la répartir sur plusieurs machines |
 | `npm run test:e2e` | Build + parcours de bout en bout dans l'application Electron réelle (Playwright) |
-| `npm run check` | typecheck + frontières + tests |
+| `npm run check` | typecheck (déclarations inutilisées refusées) + analyse du code + frontières + taille + tests |
 | `npm run verify` | `check` + e2e — **à passer avant toute demande d'intégration** |
 | `npm run licenses` | Inventaire des licences ; échoue si un composant distribué n'est pas permissif |
 | `npm run dist:linux` | Application empaquetée Linux (`release/linux-unpacked`) |
@@ -27,12 +30,14 @@
 | `node scripts/split-installer.mjs` | Découpe l'installateur en morceaux < 30 Mo + script Windows de réassemblage vérifié |
 
 Vérifications automatiques (D-325) : `.github/workflows/verifications.yml` passe sous Linux, à chaque PR vers `main` et à chaque
-push sur `main`, types, frontières, chevauchements, `npm audit` (aucune vulnérabilité haute ni critique, aucune dans les
-dépendances livrées), licences puis `tests/unit` et `tests/unit-web` (préparation : `scripts/ci/preparer-linux.sh`). La suite
+push sur `main`, types, analyse du code, frontières, chevauchements, `npm audit` (aucune vulnérabilité haute ni critique, les
+modérées seulement si elles sont dans `docs/exploitation/VULNERABILITES_EXCEPTIONS.md`), licences puis `tests/unit` et `tests/unit-web` (préparation : `scripts/ci/preparer-linux.sh`). La suite
 Vitest complète (4 parts) se lance à la main depuis l'onglet Actions (« Run workflow », case « complete »). Le dépôt est public
 depuis le 2026-12-15 : les minutes des machines standard de GitHub ne sont plus facturées. Les parcours e2e restent à lancer en
 session (`npm run verify`). Dependabot (`.github/dependabot.yml`) ouvre chaque lundi une demande groupée de mises à jour
 correctives et mineures des composants npm, et une pour les actions GitHub ; les sauts de version majeure se planifient à la main.
+`.github/workflows/securite.yml` (D-426) ajoute, sur les mêmes événements et jamais programmé, l'analyse CodeQL et la recherche
+de secrets par gitleaks dans les commits apportés (une ligne d'essai voulue se marque `gitleaks:allow`).
 
 Variables utiles :
 - `PROJECT_OS_USER_DATA` : dossier des réglages du poste (isolement des tests, profil portable) ;
@@ -85,7 +90,7 @@ ne voit que les étiquettes du clone : lancer `git fetch --tags` avant de constr
 - Recette Windows : `.github/workflows/recette-windows.yml`.
 - **Navigation dans les e2e** (D-260, D-261, mise à jour pour les cinq parties D-348) : un essai (e2e, aide de
   `tests/fixtures/` ou essai de `tests/qualite/` : la règle vaut aussi pour ces deux dossiers) n'ouvre, n'attend ni ne
-  liste une rubrique du menu du projet (nav « Menu du projet », familles Piloter / Gouverner / Produire) que par
+  liste une rubrique du menu du projet (nav « Menu du projet », huit espaces depuis D-443 : seul l'espace ouvert montre ses rubriques ; l'aide ouvre l'espace d'abord) que par
   `ongletProjet(page, nom, { exact })`, `rubriqueProjet(page, nom)` ou `ongletsProjet(page)`
   (`tests/e2e/helpers/onglets-projet.ts`) ; jamais par `getByRole('tab', …)`, `getByRole('tablist', …)`, `[role="tab"]`,
   `[data-tab…]` ou `.tab-group-label`. Les parties de l'application et leurs rubriques passent par `partie(page, nom)`,

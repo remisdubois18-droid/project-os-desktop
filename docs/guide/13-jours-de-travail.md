@@ -14,7 +14,9 @@ le calendrier de l’équipe, qui servent au calcul des échéances, de la charg
 
 La rubrique **Mes jours de travail** (partie **Paramètres**, groupe **Application**) sert à noter, pour chaque personne : son
 **rythme de semaine** (une ou deux semaines, la seconde ancrée sur un lundi ; matin ou après-midi seulement), les **jours où elle ne
-travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absence n’est demandé ni gardé.
+travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absence n’est demandé ni gardé. Les jours non
+travaillés sont en tête ; le rythme et les jours travaillés quand même sont repliés sous **Rythme de la semaine et jours
+travaillés quand même**, qui s’ouvre de lui-même dès que la personne en a.
 
 - **Qui écrit.** L’application est réservée au chef de projet : vous écrivez les jours de toutes les personnes de l’espace,
   qu’elles aient une fiche ou non.
@@ -22,7 +24,8 @@ travaille pas**, et les **jours travaillés quand même**. Aucun motif d’absen
   responsable**, pendant la période de cet élément (barre hachurée).
 - **Rythme daté.** Un rythme vaut **à partir de sa date** : le passé garde l’ancien. Un rythme « comme l’équipe » remet les jours de
   l’équipe à partir de cette date.
-- **Jour retiré.** Retirer un jour ne le supprime jamais : il est gardé, marqué « retiré », et se rétablit d’un geste.
+- **Jour retiré.** Retirer un jour ne le supprime jamais : il est gardé, marqué « retiré », et se rétablit d’un geste (la
+  liste des jours retirés n’apparaît que s’il y en a).
 - **Journal.** Il dit qui a changé les jours de qui, sans aucune date. L’export anonymisé retire les noms ; le dossier de
   récupération n’en garde rien.
 

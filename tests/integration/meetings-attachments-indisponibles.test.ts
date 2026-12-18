@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import { MeetingService } from '../../src/backend/modules/meetings/service';
-import type { CaptureCallEnd, CaptureTransaction, ModuleContext } from '../../src/backend/modules/types';
+import type { ModuleContext } from '../../src/backend/modules/types';
 import type { Attachment } from '../../src/core/contracts/api/meetings';
 import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';

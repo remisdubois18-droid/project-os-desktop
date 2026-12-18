@@ -12,7 +12,7 @@ import { poste, recognizes, setForgeSigner, testEnv, type TestEnv } from './f1a-
 import { call, signKit, takeFile, type SignKit } from './f1b-montage';
 
 type Json = Record<string, any>;
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 const DOSSIER = join(__dirname, '..', 'fixtures', 'espace-reference');
 
 function methode(key: string): MethodDefinition {

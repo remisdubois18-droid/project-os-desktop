@@ -2,6 +2,7 @@
  * Formulaire des jours d'une personne (CAL-c, D-136 Q6) : rythme daté (une ou deux semaines, matin ou après-midi seulement), jours non
  * travaillés, jours travaillés exceptionnels. Aucun motif. Composant d'affichage : le brouillon vient d'en haut, rien n'est écrit ici.
  */
+import { useState } from 'react';
 import { MoreHelp } from '../../components/MoreHelp';
 import { Button } from '../../components/ui';
 import {
@@ -110,25 +111,33 @@ function RhythmRow({ index, r, onChange, onRemove, disabled }: { index: number; 
 }
 
 export function PersonDaysEditor({ draft, onChange, disabled }: { draft: PersonDraft; onChange: (next: PersonDraft) => void; disabled: boolean }) {
+  // Audit de simplicité (S4, D-450) : le geste courant (noter un jour non travaillé) en tête ; le rythme et les jours travaillés
+  // quand même sont repliés, et s'ouvrent d'eux-mêmes dès que la personne en a (l'ouverture reste acquise ensuite).
+  const has = draft.rhythms.length > 0 || draft.worked.length > 0;
+  const [open, setOpen] = useState(has);
+  if (has && !open) setOpen(true);
   return (
     <div className="workdays-editor">
-      <section className="workdays-block" aria-labelledby="workdays-rhythm-h" data-testid="workdays-rhythms">
-        <h3 id="workdays-rhythm-h">Rythme de la semaine</h3>
-        <MoreHelp lead="Sans rythme propre, ce sont les jours de l’équipe.">
-          <p>Un nouveau rythme vaut à partir de sa date : le passé garde l’ancien.</p>
-        </MoreHelp>
-        {draft.rhythms.length === 0 && <p className="muted">Aucun rythme propre.</p>}
-        <ul className="workdays-rows">
-          {draft.rhythms.map((r, i) => (
-            <RhythmRow key={i} index={i} r={r} disabled={disabled} onChange={(next) => onChange({ ...draft, rhythms: replace(draft.rhythms, i, next) })} onRemove={() => onChange({ ...draft, rhythms: without(draft.rhythms, i) })} />
-          ))}
-        </ul>
-        <Button size="sm" disabled={disabled} onClick={() => onChange({ ...draft, rhythms: [...draft.rhythms, emptyRhythm()] })}>
-          Ajouter un rythme
-        </Button>
-      </section>
       <SpanRows id="workdays-off" title="Jours non travaillés" hint="Une période, ou une demi-journée : le matin ou l’après-midi seulement." list={draft.off} disabled={disabled} onChange={(off) => onChange({ ...draft, off })} />
-      <SpanRows id="workdays-worked" title="Jours travaillés quand même" hint="Un jour que le rythme ou l’équipe ferme, et que vous travaillez." list={draft.worked} disabled={disabled} onChange={(worked) => onChange({ ...draft, worked })} />
+      <details className="workdays-more" data-testid="workdays-more" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+        <summary>Rythme de la semaine et jours travaillés quand même</summary>
+        <section className="workdays-block" aria-labelledby="workdays-rhythm-h" data-testid="workdays-rhythms">
+          <h3 id="workdays-rhythm-h">Rythme de la semaine</h3>
+          <MoreHelp lead="Sans rythme propre, ce sont les jours de l’équipe.">
+            <p>Un nouveau rythme vaut à partir de sa date : le passé garde l’ancien.</p>
+          </MoreHelp>
+          {draft.rhythms.length === 0 && <p className="muted">Aucun rythme propre.</p>}
+          <ul className="workdays-rows">
+            {draft.rhythms.map((r, i) => (
+              <RhythmRow key={i} index={i} r={r} disabled={disabled} onChange={(next) => onChange({ ...draft, rhythms: replace(draft.rhythms, i, next) })} onRemove={() => onChange({ ...draft, rhythms: without(draft.rhythms, i) })} />
+            ))}
+          </ul>
+          <Button size="sm" disabled={disabled} onClick={() => onChange({ ...draft, rhythms: [...draft.rhythms, emptyRhythm()] })}>
+            Ajouter un rythme
+          </Button>
+        </section>
+        <SpanRows id="workdays-worked" title="Jours travaillés quand même" hint="Un jour que le rythme ou l’équipe ferme, et que vous travaillez." list={draft.worked} disabled={disabled} onChange={(worked) => onChange({ ...draft, worked })} />
+      </details>
     </div>
   );
 }

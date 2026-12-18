@@ -8,7 +8,7 @@ import type { PhaseOverview, ProjectSummary } from '../../../core/contracts/enti
 import { toIsoDate } from '../../../core/domain/dates';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { calendarOfPersons, computeReminders, MODULE_DEADLINES, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
-import { call, callFor } from '../../api/client';
+import { callFor } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { callIfAllowed, loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
 import type { Skipped } from './reminders-model';

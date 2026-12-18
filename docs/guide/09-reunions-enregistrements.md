@@ -25,7 +25,8 @@ Tout ce chapitre fonctionne **sans IA et sans réseau**, sauf deux usages facult
 transcription par un moteur externe et, pour le compte rendu, le résumé rédigé par une IA.
 
 La rubrique **Réunions** de la partie **Portefeuille** liste aussi, hors d’un projet, les réunions de tous les projets
-actifs, et ouvre la réunion choisie dans son projet (voir le [chapitre 1](01-installer-demarrer.md)).
+actifs, et ouvre la réunion choisie dans son projet (voir le [chapitre 1](01-installer-demarrer.md)). La période et la
+recherche n’apparaissent qu’une fois une réunion inscrite.
 
 ![Réunions de tous les projets](images/s-01-reunions-globales.webp)
 
@@ -756,7 +757,7 @@ au plus, aucun envoi, aucune synchronisation). Activer ou effacer la mesure lais
 
 ## Sondages et questionnaires
 
-La rubrique **Sondages** d’un projet (famille « Gouverner » du menu du projet) sert à recueillir des avis : satisfaction après une réunion, retour
+La rubrique **Sondages** d’un projet (espace « Réunions et communication » du menu du projet) sert à recueillir des avis : satisfaction après une réunion, retour
 d’expérience, choix d’une date, vote. Tout se fait sur le poste, sans serveur ni service en ligne.
 
 Un résultat de sondage est une **information** : il n’écrit jamais une décision. Une décision reste à saisir par une personne,

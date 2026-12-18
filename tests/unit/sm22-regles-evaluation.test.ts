@@ -16,7 +16,7 @@ import {
 } from '../../src/core/domain/obligations';
 import { atelier } from '../helpers/sm22-atelier';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 const DEF = atelier();
 const MODEL = interpretMethod(DEF);

@@ -15,7 +15,6 @@ import {
   COPY_NOTE,
   MY_DAYS_LEAD,
   MY_DAYS_TITLE,
-  NOTHING_WITHDRAWN,
   NO_ACCOUNT_NOTE,
   ACCOUNT_NAME_PROBLEM,
   ALREADY_THERE_PROBLEM,
@@ -38,7 +37,6 @@ import {
 } from './people-workdays-messages';
 import { OTHER_VALUE, namedLikeAnAccount, personOf, targetKey, targetOptions, targetValue, withdrawnOf, type AccountChoice, type Target } from './people-targets';
 import { loadAccountChoices } from './people-targets-load';
-import { sameName } from '../../../core/domain/workcal-resolve';
 
 export interface MyWorkDaysViewProps {
   view: WorkcalView;
@@ -122,27 +120,29 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
           </span>
         )}
       </div>
-      <section className="workdays-block" aria-labelledby="workdays-withdrawn-h" data-testid="workdays-withdrawn">
-        <h2 id="workdays-withdrawn-h">{WITHDRAWN_TITLE}</h2>
-        <MoreHelp>
-          <p>{WITHDRAWN_NOTE}</p>
-        </MoreHelp>
-        {withdrawn.length === 0 && <p className="muted">{NOTHING_WITHDRAWN}</p>}
-        <ul className="workdays-rows">
-          {withdrawn.map((w, i) => (
-            <li key={`${w.kind}-${w.from}-${w.to}-${w.part}-${i}`} className="workdays-row">
-              <span>
-                {withdrawnText(w)} — retiré
-              </span>
-              {w.kind !== 'rhythm' && (
-                <Button size="sm" disabled={p.busy} aria-label={`Rétablir : ${spanText(w)}`} onClick={() => p.onRestore(w)}>
-                  Rétablir
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
+      {/* Rien de vide affiché (S4, D-450) : la liste des jours retirés n'apparaît que s'il y en a. */}
+      {withdrawn.length > 0 && (
+        <section className="workdays-block" aria-labelledby="workdays-withdrawn-h" data-testid="workdays-withdrawn">
+          <h2 id="workdays-withdrawn-h">{WITHDRAWN_TITLE}</h2>
+          <MoreHelp>
+            <p>{WITHDRAWN_NOTE}</p>
+          </MoreHelp>
+          <ul className="workdays-rows">
+            {withdrawn.map((w, i) => (
+              <li key={`${w.kind}-${w.from}-${w.to}-${w.part}-${i}`} className="workdays-row">
+                <span>
+                  {withdrawnText(w)} — retiré
+                </span>
+                {w.kind !== 'rhythm' && (
+                  <Button size="sm" disabled={p.busy} aria-label={`Rétablir : ${spanText(w)}`} onClick={() => p.onRestore(w)}>
+                    Rétablir
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {person === null && target !== null && <span hidden data-testid="workdays-new-person" />}
     </div>
   );

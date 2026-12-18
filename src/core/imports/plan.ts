@@ -173,7 +173,6 @@ export function buildPlan(input: PlanInput): Plan {
       .filter((v) => v !== '')
       .slice(0, 3),
   }));
-  const col = (key: string) => mapping.indexOf(key);
 
   /* ---------------------------------------------- Correspondances de valeurs (états, phases, options) */
   const valueChoices: ImportValueChoice[] = [];

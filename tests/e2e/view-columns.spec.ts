@@ -10,7 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 async function publishTestMethod(page: Page): Promise<string> {
   const draft = await page.evaluate(async () => {
@@ -56,7 +56,7 @@ test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const version = await publishTestMethod(page);
 
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode de test colonnes/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet suivi');

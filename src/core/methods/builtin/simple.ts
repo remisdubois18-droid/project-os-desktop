@@ -17,6 +17,7 @@
  *          chantier F3 : FUN-N21, FUN-N27).
  * 1.12.0 : budget générique (lignes, prévu, commandé, payé, aucun seuil) : rubrique Budget, encart, colonne du portefeuille (audit du
  *          2026-12-16, chantier C7 : FUN-N17, choix du propriétaire du 2026-12-17).
+ * 1.13.0 : mots du menu du projet en huit espaces (Tableau de bord, Tâches, Planning…), sans autre changement (audit de simplicité, S6, D-443).
  *
  * Versions 1.4.0 et 1.5.0 : proposées (risques, budget et charge avec échelles et seuils d'exemple ; type
  * « Document » d'exemple) puis RETIRÉES AVANT TOUTE DIFFUSION, en attente d'une décision humaine (registre de
@@ -24,9 +25,9 @@
  * celle-ci sera au moins 1.7.0. Les configurations proposées restent applicables explicitement :
  * `src/core/risks/recommended.ts`, `src/core/finance/recommended.ts`, `src/core/documents/recommended.ts`.
  *
- * Version courante : 1.12.0 (définition autonome dans `simple-1.12.0.ts`) ; la 1.3.0, la 1.6.0, la 1.7.0, la 1.8.0, la 1.9.0, la
- * 1.10.0 et la 1.11.0 restent figées dans leurs fichiers.
+ * Version courante : 1.13.0 (définition autonome dans `simple-1.13.0.ts`) ; la 1.3.0, la 1.6.0, la 1.7.0, la 1.8.0, la 1.9.0, la
+ * 1.10.0, la 1.11.0 et la 1.12.0 restent figées dans leurs fichiers.
  */
-import { simpleMethod_1_12_0 } from './simple-1.12.0';
+import { simpleMethod_1_13_0 } from './simple-1.13.0';
 
-export const simpleMethod = simpleMethod_1_12_0;
+export const simpleMethod = simpleMethod_1_13_0;

@@ -7,15 +7,15 @@
  * L’interface de programmation ne sert que pour lire l’état (jamais pour agir), sauf mention « décor ».
  * Pas de vrai micro, pas de vrai moteur, pas de Windows, aucune personne : ce garde prouve le chemin de l’écran.
  */
-import { _electron as electron, expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
-import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
+import { cheminsChoisisEnv, isoToday, launch, sandbox, shot, type Sandbox, optionsCreation } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 // Le saut « application empaquetée » ne porte que sur le premier essai (faux moteur, POS_STT_*) : l'essai de la présence remise à « Présent » (D2) se joue aussi sur le produit empaqueté.
 
@@ -56,7 +56,7 @@ function fakeWav(path: string, seconds: number): void {
 async function lancer(s: Sandbox, wav: string): Promise<{ app: ElectronApplication; page: Page }> {
   const app = await electron.launch({
     args: ['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${wav}`, resolve('dist/main/main.js')],
-    env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces },
+    env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces, ...cheminsChoisisEnv() },
   });
   const page = await app.firstWindow();
   page.on('pageerror', (e) => console.error('[erreur de l’interface]', e));
@@ -133,6 +133,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
   try {
     // 1. Espace et projet, par l’écran.
     await page.getByLabel('Nom de l’espace').fill('Espace réunion');
+    await optionsCreation(page);
     await page.getByLabel('Dossier de l’espace').fill(wsDir);
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
@@ -140,7 +141,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace réunion');
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     await page.getByRole('radio', { name: /Méthode simple/ }).check();
     await page.getByRole('button', { name: 'Continuer' }).click();
     await page.getByLabel('Nom du projet').fill('Refonte intranet');
@@ -518,6 +519,7 @@ test('tenue : le formulaire d’ajout d’un participant revient à « Présent 
   const { app, page } = await launch(s);
   try {
     await page.getByLabel('Nom de l’espace').fill('Espace présences');
+    await optionsCreation(page);
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace présences'));
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
@@ -525,7 +527,7 @@ test('tenue : le formulaire d’ajout d’un participant revient à « Présent 
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     await page.getByRole('radio', { name: /Méthode simple/ }).check();
     await page.getByRole('button', { name: 'Continuer' }).click();
     await page.getByLabel('Nom du projet').fill('Refonte intranet');

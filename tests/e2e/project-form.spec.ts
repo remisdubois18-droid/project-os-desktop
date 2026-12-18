@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 test('fiche projet en sections : Studio, publication, projet, relance', async () => {
   const s = sandbox();
@@ -46,7 +46,7 @@ test('fiche projet en sections : Studio, publication, projet, relance', async ()
 
   // Projet sur la copie : la fiche projet présente les sections ; la section repliée reste lisible.
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet en sections');

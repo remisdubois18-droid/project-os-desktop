@@ -13,7 +13,7 @@ import { applyHostedDisplay, dragCardToColumn, dragCardToPosition, START_COLUMN 
 import { columnMenuButton, openLimitDialog } from './helpers/tl2-menus';
 import { existsSync, readFileSync } from 'node:fs';
 import { ongletProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -41,7 +41,7 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   if (prepare) await prepare(page);
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: method }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(projectName);
@@ -610,7 +610,7 @@ test('filtre : une pose qui fait sortir la carte du filtre, ajout rapide masqué
 const col = (page: Page, state: string) => page.locator(`.kanban-col[aria-label="Colonne ${START_COLUMN[state] ?? state}"]`);
 const countOf = (page: Page, state: string) => col(page, state).locator('.kanban-col-header .count');
 const limitDialog = (page: Page, name: string) => page.getByRole('dialog', { name: `Limite de cartes de la colonne « ${name} »` });
-const setLimitUi = async (page: Page, state: string, name: string, value: string) => {
+const setLimitUi = async (page: Page, _state: string, name: string, value: string) => {
   await openLimitDialog(page, name); // TL2 : la porte est l'entrée « Limite de cartes… » du menu de la colonne
   const dlg = limitDialog(page, name);
   await expect(dlg).toBeVisible();
