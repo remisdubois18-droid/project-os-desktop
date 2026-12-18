@@ -15,7 +15,7 @@ const MAX = 5;
 
 export function RaidRisksCard({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
-  // `callIfAllowed` : un compte sans droit sur les risques n'appelle pas `risks.register`, donc aucun refus inscrit (D9, D-267).
+  // Registre des risques lu par `call` ; réponse vide (`null`) : la carte le dit (D9, D-267).
   const reg = useQuery(() => call('risks.register', { projectId: ctx.project.id, scope: 'open' }), [ctx.project.id], concerns);
   const r = reg.data;
   if (r === null) {

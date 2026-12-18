@@ -3,7 +3,7 @@
  * `ui` (`ui.getPreferences`, `ui.setPreferences` ou `ui.setStationPreferences` selon la cible que l'espace indique).
  * Aucune méthode neuve, aucune table : le document ne porte que des identifiants de projet.
  *
- * - **Lecture sans trace** : `callIfAllowed` (jamais un appel qui peut être refusé).
+ * - **Lecture** : `call` (`ui.getPreferences`).
  * - **Écriture** : `ui.setPreferences` remplace tout le document sans contrôle de révision ; les favoris (écrits par la
  *   page des projets) et les récents (écrits par la page d'un projet) partagent ce document. Chaque écriture **relit le
  *   document juste avant** et passe par **une file unique** : deux gestes rapprochés ne se perdent pas.

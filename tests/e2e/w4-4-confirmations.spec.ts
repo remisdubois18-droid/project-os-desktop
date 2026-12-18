@@ -55,12 +55,12 @@ test('revenir sur une migration : fenêtre de l’application ; Échap et « Gar
   await page.getByRole('button', { name: 'Paramètres avancés' }).click();
   await page.getByLabel('Version de la méthode').selectOption('1.0.0');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple · v1.0.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.0.0.')).toBeVisible();
   await ongletProjet(page, 'Fiche projet');
   await page.getByRole('button', { name: 'Examiner la migration vers 1.2.0' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Migrer vers la version 1.2.0' }).click();
-  await expect(page.getByText('Méthode simple · v1.2.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.2.0.')).toBeVisible();
 
   await ongletProjet(page, 'Fiche projet');
   const declencheur = page.getByRole('button', { name: 'Annuler la migration' });
@@ -71,7 +71,7 @@ test('revenir sur une migration : fenêtre de l’application ; Échap et « Gar
   // Échap : rien n'est fait, le focus revient au déclencheur.
   await page.keyboard.press('Escape');
   await expect(confirmation).toBeHidden();
-  await expect(page.getByText('Méthode simple · v1.2.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.2.0.')).toBeVisible();
   await expect(declencheur).toBeFocused();
   // « Garder » : rien n'est fait.
   await declencheur.click();
@@ -81,7 +81,7 @@ test('revenir sur une migration : fenêtre de l’application ; Échap et « Gar
   // Le bouton du geste le fait.
   await declencheur.click();
   await confirmation.getByRole('button', { name: 'Annuler la migration' }).click();
-  await expect(page.getByText('Méthode simple · v1.0.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.0.0.')).toBeVisible();
   expect(natives).toEqual([]);
   await app.close();
 });

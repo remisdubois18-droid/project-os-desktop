@@ -68,12 +68,12 @@ describe('SONDAGES — module inscrit', () => {
     expect(tables).toEqual(['survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses']);
   });
 
-  it('`survey.recordClosing` n’est jamais appelable directement', async () => {
+  it('`survey.recordClosing` (ancienne méthode de rejeu, retirée, D-460) : méthode inconnue, le sondage reste ouvert', async () => {
     const { app, project } = await setup();
     const s = await opened(app, project.id, 'anonymous');
     const forged = { status: 'ok' as const, responses: 99, message: null, questions: [] };
-    const e = await rejected(app.call('survey.recordClosing', { id: s.id, rev: s.rev, results: forged }), 'FORBIDDEN');
-    expect(e.message).toContain('jamais appelée directement');
+    const e = await rejected(app.call('survey.recordClosing' as never, { id: s.id, rev: s.rev, results: forged } as never), 'UNSUPPORTED');
+    expect(e.message).toContain('Opération inconnue');
     expect((await app.call('survey.get', { id: s.id })).state).toBe('open');
   });
 });

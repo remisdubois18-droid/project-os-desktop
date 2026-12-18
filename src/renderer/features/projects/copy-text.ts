@@ -36,6 +36,22 @@ export function methodBadgeLabel(method: MethodVersionRecord, project: Project):
 }
 
 /**
+ * En-tête du projet (D-462) : le nom de la méthode seul, sans numéro de version (il n'aide pas à travailler). Le numéro
+ * reste dans la bulle d'aide du repère, dans la fiche du projet et dans la page Méthodes.
+ */
+export function methodHeaderLabel(method: MethodVersionRecord): string {
+  return method.name.trim() || 'Méthode inconnue sur ce poste';
+}
+
+/** Bulle d'aide du repère de méthode : le numéro de version qu'affiche la fiche du projet. */
+export function methodHeaderTitle(method: MethodVersionRecord, project: Project): string {
+  const name = method.name.trim();
+  const version = project.methodVersion || method.version;
+  if (!name) return 'La méthode de ce projet n’est pas disponible sur ce poste';
+  return `Méthode du projet : ${name}, version ${version}. Elle ne change que si vous passez ce projet à une autre version.`;
+}
+
+/**
  * Date-heure affichable ou `null` : chaîne vide ou invalide (« Invalid Date », 1970 de secours) jamais rendue —
  * l'appelant affiche alors « — » ou rien (champs neutres d'une copie).
  */

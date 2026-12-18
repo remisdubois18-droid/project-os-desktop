@@ -17,7 +17,7 @@ let deps: unknown = [];
 let rights: unknown = { report: true, unlink: true };
 let team: unknown = null;
 let dueRefresh: ((n: readonly { action: string; entityKind: string; projectId: string | null }[]) => boolean) | null = null;
-vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async () => ({}), callFor: async () => ({}) }));
+vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async () => ({}) }));
 vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   ...(await orig<object>()),
   useQuery: (fn: () => Promise<unknown>, _deps: unknown, refresh?: typeof dueRefresh) => {

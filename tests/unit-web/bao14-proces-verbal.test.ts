@@ -10,7 +10,7 @@ import type { MethodVersionRecord, Project } from '../../src/core/contracts/enti
 import dialogSource from '../../src/renderer/features/documents/GenerateDialog.tsx?raw';
 import { methodePV } from '../fixtures/bao14/methode';
 
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: () => new Promise(() => undefined),
 }));
 

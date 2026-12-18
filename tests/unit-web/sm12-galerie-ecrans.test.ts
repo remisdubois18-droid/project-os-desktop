@@ -18,7 +18,7 @@ import libraryDialogSource from '../../src/renderer/features/studio/LibraryDialo
 import studioPageSource from '../../src/renderer/features/studio/StudioPage.tsx?raw';
 
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({
+  ({
     call: vi.fn(() => new Promise(() => undefined)),
     onAppEvent: () => () => undefined,
     toApiError: (e: unknown) => e,

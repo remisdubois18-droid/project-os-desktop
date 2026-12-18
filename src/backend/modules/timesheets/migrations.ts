@@ -111,4 +111,13 @@ export const timesheetsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'timesheets.0005_drop_visa_author_account',
+    description: 'Restes du mode équipe (D-460, suite de D-428) : la V1 est individuelle ; le compte de l’auteur d’un visa, jamais lu, est retiré',
+    up(db) {
+      // Colonne écrite sans jamais être lue depuis D-313 : `created_by` garde le nom de l'auteur. Aucun index, déclencheur ni contrainte ne
+      // la cite (les déclencheurs de chevauchement ne lisent que le projet, la personne et les bornes).
+      db.exec(`ALTER TABLE timesheets_visas DROP COLUMN created_by_account_id;`);
+    },
+  },
 ];

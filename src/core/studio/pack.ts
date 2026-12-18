@@ -193,7 +193,7 @@ export function parsePack(text: string, checksumOf: ChecksumFn): ParsedPack {
   assertGuardedJson(raw);
   const head = raw as { format?: unknown; formatVersion?: unknown; requires?: { methodFormat?: unknown } } | null;
   if (typeof head !== 'object' || head === null || head.format !== METHOD_PACK_FORMAT) {
-    throw new PosError('VALIDATION', 'Ce fichier n’est pas un pack de méthode Project OS.');
+    throw new PosError('VALIDATION', 'Ce fichier n’est pas un fichier de méthode Project OS.');
   }
   // Version : une enveloppe, ou un format de méthode exigé, plus récents que ce poste : la phrase unique d'ARB-I-24 (SM-18, critère (3)).
   const requiredFormat = head.requires?.methodFormat;
@@ -208,7 +208,7 @@ export function parsePack(text: string, checksumOf: ChecksumFn): ParsedPack {
   if (!parsed.success) {
     throw new PosError(
       'VALIDATION',
-      'Le pack de méthode est mal formé.',
+      'Le fichier de méthode est mal formé.',
       parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
     );
   }
@@ -224,7 +224,7 @@ export function parsePack(text: string, checksumOf: ChecksumFn): ParsedPack {
     if (pack.dependencies.length > 0) {
       throw new PosError(
         'VALIDATION',
-        'Ce pack déclare des dépendances (modèles documentaires) que cette version du logiciel ne sait pas encore importer.',
+        'Ce fichier de méthode déclare des dépendances (modèles documentaires) que cette version du logiciel ne sait pas encore importer.',
       );
     }
   }
@@ -232,10 +232,10 @@ export function parsePack(text: string, checksumOf: ChecksumFn): ParsedPack {
   // Format de définition inconnu de ce poste (marqueur du lecteur, jamais une comparaison de texte) : la phrase unique, seule.
   if (!v.ok && v.unknownFormat) throw new PosError('VALIDATION', UNKNOWN_FORMAT_SENTENCE);
   if (!v.definition) {
-    throw new PosError('VALIDATION', 'La méthode contenue dans le pack est mal formée.', v.issues);
+    throw new PosError('VALIDATION', 'La méthode contenue dans le fichier de méthode est mal formée.', v.issues);
   }
   // Enveloppe et définition s'accordent : 1 avec une méthode au format 1, 2 avec une méthode au format 2.
-  if (envelopeOf(v.definition) !== pack.formatVersion) throw new PosError('VALIDATION', 'Le pack de méthode est mal formé.');
+  if (envelopeOf(v.definition) !== pack.formatVersion) throw new PosError('VALIDATION', 'Le fichier de méthode est mal formé.');
   return { pack: { ...pack, method: v.definition }, raw: raw as Record<string, unknown>, issues: v.issues };
 }
 

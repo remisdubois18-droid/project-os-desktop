@@ -1,14 +1,12 @@
 /**
  * Chantier BAO-12 — « Reprendre des parties prenantes d'un autre projet ». La liste des projets et de leurs parties prenantes
- * ne montre que ce que le compte lit : lectures **sans trace** par `callIfAllowed` (`projects.list`, `projects.get`,
- * `items.list`), jamais un appel « pour voir ». Les éléments choisis sont créés par `items.create` dans le projet courant, un
+ * est lue par `call` (`projects.list`, `projects.get`, `items.list`). Les éléments choisis sont créés par `items.create` dans le projet courant, un
  * par un. Plan de copie par la règle pure `planStakeholderReuse` : par défaut le titre et la personne seulement ; les
  * appréciations (influence, intérêt, attentes) sont décochées et reprises sur choix explicite ; ce qui ne peut pas être repris
  * est dit avant de valider. La fenêtre ne montre aucune appréciation du projet d'origine.
  *
  * Tous les types de partie prenante du projet d'origine sont proposés (un choix quand il y en a plusieurs) ; les éléments créés
- * le sont dans le type affiché au registre du projet courant, et la fenêtre le dit. Les créations partent épinglées au compte
- * pour lequel le droit de créer a été lu (`callFor`).
+ * le sont dans le type affiché au registre du projet courant, et la fenêtre le dit. Les créations partent par `call`.
  */
 import { useMemo, useState } from 'react';
 import { buildReuseCreations, planStakeholderReuse, reuseSourceTypes, type ReuseDropped, type StakeholderTypeConfig } from '../../../core/stakeholders';

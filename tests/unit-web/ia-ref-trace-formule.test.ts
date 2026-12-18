@@ -1,7 +1,7 @@
 /**
  * IA-REF (UC-41) — tableau « Envois » de l'aide « Formule proposée par l'assistant » du Studio : mêmes colonnes que
  * celui de l'onglet Assistants, dit « envois faits depuis ce poste », sans contenu ; la lecture passe par
- * `callIfAllowed` (espace individuel, D-313 : la lecture part toujours).
+ * `call` (espace individuel, D-313 : la lecture part toujours).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -18,7 +18,7 @@ const RUNS: FormulaRun[] = [
 
 vi.mock('../../src/renderer/api/client', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
-  ...(await import('../helpers/client-pin-mock')).withPinned({
+  ...({
     call: vi.fn(async (method: string, params?: unknown) => {
       calls.push([method, params]);
       if (method === 'assistantFill.formulaRuns') {

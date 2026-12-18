@@ -409,6 +409,12 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0012_mail_invitation': '5fa22f1b4d1cfe9c175496f513dd463cafca7003502d56285e3b5c7a6737d432',
   // D-358 (US-039) : lien de la réunion Teams gardé dans la trace d'une invitation Microsoft 365.
   'connectors.0013_m365_teams': '993d4ff45c91ac798824a7e193f8ecabed190155e2b3ffcb89c0b745f27fde0a',
+  // D-460 (suite de D-428) : colonnes du compte de l'auteur, écrites sans jamais être lues, retirées (`DROP COLUMN`, DDL seul, aucune lecture).
+  'timesheets.0005_drop_visa_author_account': 'd3869c10e0e76a4c707e46bb9e0ee388d7f304b34b3e13c93e438c592aa42a15',
+  'recordings.0014_drop_author_account': '901d0de719c36d0f63a6001e3ca47017d9e43be56541e803b0426c4a6d3c0cbd',
+  'providers.0010_drop_author_account': '217481c69eaf892df8e47a44efe22a36c267835da50b3a513ab52ef896ae3845',
+  // D-460, choix du propriétaire (18/12/2026) : réponses gardées de l'ancien mode équipe effacées, colonne du compte retirée.
+  'providers.0011_drop_answer_account': '1cdcfe0aa88e37dc0806b4f052da8ffac51adf3dbcfeeb3f365486ca01bff6ce',
 };
 
 /**

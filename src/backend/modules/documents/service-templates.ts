@@ -21,7 +21,7 @@ import { adapterFor, adapterOf } from './adapters';
 import { writeLibraryPackage } from './docx';
 import { MAX_DOCUMENT_BYTES } from './package';
 import { stripOutboundCopy } from './pptx-outbound';
-import { documentsParams } from '../../../core/contracts/api/documents';
+import { templateRecordSchema, templateVersionRecordSchema } from '../../../core/contracts/api/documents';
 import type { FileRef } from '../../../core/contracts/capture';
 import { keptBindings } from '../../../core/documents/auto-bindings';
 import { minutesSourceCatalog, reservedMinutesIssues, validateMinutesBindings } from '../../../core/documents/minutes-sources';
@@ -513,9 +513,9 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     // Reprise des correspondances des emplacements conservés (même nom, même nature) : explicites, visibles.
     const previous = last ? parseJson<Binding[]>(last.bindings, []) : [];
     const kept = keptBindings(previous, stored.inspection.slots);
-    const params = documentsParams['documents.recordTemplateVersion'].parse({ templateId: t.id, ...this.recordedTemplateVersion(versionId, next, stored, kept, p.note ?? null) });
+    const params = templateVersionRecordSchema.parse({ templateId: t.id, ...this.recordedTemplateVersion(versionId, next, stored, kept, p.note ?? null) });
     try {
-      this.inOneInstant(() => this.applyTemplateVersionRecord(params, { verifyIds: false }));
+      this.inOneInstant(() => this.applyTemplateVersionRecord(params));
     } catch (e) {
       this.removeTemplateFile(stored.relativePath);
       throw e;
@@ -847,15 +847,14 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
   }
 
   /**
-   * Nouveau modèle (import, bibliothèque, copie) : le geste local décide, **valide les paramètres du contrat**, se journalise
-   * sous `documents.recordTemplate` (avant toute transaction), puis écrit par le **même chemin** que le rejeu
-   * (`applyTemplateRecord`) à partir des paramètres validés : mêmes lignes, octet pour octet, chez tous les postes. Fichier
-   * écrit avant ; retiré si l'écriture échoue.
+   * Nouveau modèle (import, bibliothèque, copie) : le geste local décide, **valide les paramètres** (`templateRecordSchema`),
+   * puis écrit par le seul chemin d'écriture (`applyTemplateRecord`) à partir des paramètres validés. Fichier écrit avant ;
+   * retiré si l'écriture échoue.
    */
   protected writeNewTemplate(draft: Omit<RecordTemplateParams, 'fileRefs'> & { fileRefs: FileRef[] }, stored: Awaited<ReturnType<DocumentTemplates['storeTemplateFile']>>): void {
     try {
-      const params = documentsParams['documents.recordTemplate'].parse({ ...draft, originRef: draft.originRef == null ? null : draft.originRef.slice(0, 200) });
-      this.inOneInstant(() => this.applyTemplateRecord(params, { verifyIds: false }));
+      const params = templateRecordSchema.parse({ ...draft, originRef: draft.originRef == null ? null : draft.originRef.slice(0, 200) });
+      this.inOneInstant(() => this.applyTemplateRecord(params));
     } catch (e) {
       this.removeTemplateFile(stored.relativePath);
       throw e;
@@ -881,16 +880,10 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
   }
 
   /**
-   * Écrit un modèle et sa première version (brouillon) : **seul chemin d'écriture**, appelé par le geste local (`verifyIds`
-   * faux : identifiants déjà pris, dans l'ordre, avant l'écriture du fichier) et par le rejeu (`verifyIds` vrai : les
-   * identifiants imposés doivent être ceux de l'original). Rejeu d'un modèle déjà présent avec le même contenu : sans effet.
+   * Écrit un modèle et sa première version (brouillon) : **seul chemin d'écriture**, appelé par le geste local (identifiants
+   * déjà pris, dans l'ordre, avant l'écriture du fichier). Un modèle déjà présent avec le même contenu : sans effet.
    */
-  protected applyTemplateRecord(p: RecordTemplateParams, opts: { verifyIds: boolean }): { templateId: string; versionId: string } {
-    if (opts.verifyIds) {
-      const templateId = this.s.newEntityId();
-      const versionId = this.s.newEntityId();
-      if (templateId !== p.templateId || versionId !== p.version.versionId) throw new PosError('CONFLICT', 'Rejeu divergent : le modèle créé n’a pas l’identifiant de l’original. Rien n’a été appliqué.', { templateId: p.templateId });
-    }
+  protected applyTemplateRecord(p: RecordTemplateParams): { templateId: string; versionId: string } {
     // Le chemin du fichier est dérivé de ces identifiants : seule la forme d'un identifiant créé ici est admise (jamais un segment
     // `..` ni un séparateur reçu d'un autre poste — le contrat ne borne que la longueur).
     if (!UUID_PATTERN.test(p.templateId) || !UUID_PATTERN.test(p.version.versionId)) throw new PosError('VALIDATION', 'Identifiant de modèle ou de version invalide : rien n’a été appliqué.');
@@ -952,11 +945,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
    * Nouvelle version (brouillon) d'un modèle existant. La règle de l'import est refaite : modèle présent et non archivé,
    * aucun brouillon en cours, numéro = suivant.
    */
-  protected applyTemplateVersionRecord(p: RecordTemplateVersionParams, opts: { verifyIds: boolean }): { templateId: string; versionId: string } {
-    if (opts.verifyIds) {
-      const versionId = this.s.newEntityId();
-      if (versionId !== p.version.versionId) throw new PosError('CONFLICT', 'Rejeu divergent : la version créée n’a pas l’identifiant de l’original. Rien n’a été appliqué.', { versionId: p.version.versionId });
-    }
+  protected applyTemplateVersionRecord(p: RecordTemplateVersionParams): { templateId: string; versionId: string } {
     if (!UUID_PATTERN.test(p.templateId) || !UUID_PATTERN.test(p.version.versionId)) throw new PosError('VALIDATION', 'Identifiant de modèle ou de version invalide : rien n’a été appliqué.');
     const t = this.templateRow(p.templateId);
     const file = this.recordedTemplateFile(p.templateId, p.version, p.fileRefs);
@@ -979,15 +968,5 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
     this.touchTemplate(t.id);
     this.record(null, TEMPLATE_ENTITY, t.id, 'template_version_imported', `Modèle « ${t.name} » : version ${p.version.number} importée (brouillon)`, { version: p.version.number, fileName: p.version.fileName });
     return { templateId: t.id, versionId: p.version.versionId };
-  }
-
-  /** Rejeu de `documents.recordTemplate` : écrit le modèle et sa première version ; le fichier arrive par le magasin des contenus d'espace (passe de réception de `sync`). */
-  recordTemplate(p: RecordTemplateParams): { templateId: string; versionId: string } {
-    return this.inOneInstant(() => this.applyTemplateRecord(p, { verifyIds: true }));
-  }
-
-  /** Rejeu de `documents.recordTemplateVersion` : écrit la nouvelle version (brouillon) ; au point, les règles de l'import sont refaites. */
-  recordTemplateVersion(p: RecordTemplateVersionParams): { templateId: string; versionId: string } {
-    return this.inOneInstant(() => this.applyTemplateVersionRecord(p, { verifyIds: true }));
   }
 }

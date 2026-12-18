@@ -28,7 +28,7 @@ import { entryTabOf, projectNavGroups, rememberedNavTab, rememberNavTab, navScop
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './copy';
-import { copyScopeCount, isCopy, methodBadgeLabel } from './copy-text';
+import { copyScopeCount, isCopy, methodHeaderLabel, methodHeaderTitle } from './copy-text';
 import { readItemCountLabel, useReadsEachItem } from './reads-each-item';
 import { PhaseStepper, PhasesTab } from './PhasesTab';
 import { ItemEditor, type EditorTarget } from './ItemEditor';
@@ -381,7 +381,7 @@ export function ProjectPage({
             {project.code && <span className="muted"> · {project.code}</span>}
           </h1>
           <div className="project-meta">
-            <Badge title="Méthode et version épinglées pour ce projet">{methodBadgeLabel(ctx.method, project)}</Badge>
+            <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
             {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
             <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : readsEach === null ? '' : readItemCountLabel(ctx.items.length, readsEach)}</span>
             {phases.data && <PhaseStepper overview={phases.data} />}

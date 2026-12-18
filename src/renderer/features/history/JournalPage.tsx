@@ -80,7 +80,7 @@ export const KIND_LABELS: Record<string, string> = {
   recording_share_authorization: 'Autorisation de partage',
   recording_share_gap: 'Écart avec le point',
   // Packs d'éléments (mission 2 du chantier G, demande 4).
-  element_pack: 'Pack d’éléments',
+  element_pack: 'Ensemble d’éléments réutilisables',
   // Modèles de disposition partagés avec l'équipe (chantier U, lot U3 ; MC73-UA-10).
   ui_template: 'Modèle d’équipe',
   // Listes à cocher des fiches et comptes de messagerie (V2-6, D-7 d'AUD-8).

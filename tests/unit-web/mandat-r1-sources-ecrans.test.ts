@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CaptureSummary, RecordingSummary, TranscriptDetail } from '../../src/core/contracts/api/recordings';
 
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({ ApiError: class extends Error {}, toApiError: (e: unknown) => e, call: vi.fn(async () => undefined), onAppEvent: () => () => undefined }));
+vi.mock('../../src/renderer/api/client', async () => ({ ApiError: class extends Error {}, toApiError: (e: unknown) => e, call: vi.fn(async () => undefined), onAppEvent: () => () => undefined }));
 const queue: { results: unknown[]; index: number } = { results: [], index: 0 };
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: () => ({ data: queue.results[queue.index++], error: null, loading: false, reload: () => undefined }),

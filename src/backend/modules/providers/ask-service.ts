@@ -255,7 +255,6 @@ export class AskService {
       project_id: projectIdOf(p),
       assistant: p.assistant,
       task: p.task,
-      account_id: this.session.actor.id,
       by_name: this.session.actor.name,
       destination: conn.destination,
       model: conn.model,
@@ -354,7 +353,6 @@ export class AskService {
         keptId = this.answers.keep({
           runId,
           scopeProjectId: projectIdOf(p),
-          accountId: actor.accountId,
           byName: this.session.actor.name,
           assistant: p.assistant,
           task: p.task,

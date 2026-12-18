@@ -1,6 +1,5 @@
 /**
- * État de la fenêtre « Dupliquer un projet… » (BAO-18, étape B) : la source choisie, lue **sans trace** (`callIfAllowed` : jamais un appel « pour voir »,
- * un refus serait inscrit au Journal d'un compte limité), puis la suite de `project-copy-run.ts` dans un lot de l'écran (DATA-01, D-314) : la copie
+ * État de la fenêtre « Dupliquer un projet… » (BAO-18, étape B) : la source choisie, lue par `call`, puis la suite de `project-copy-run.ts` dans un lot de l'écran (DATA-01, D-314) : la copie
  * s'enregistre en entier ou pas du tout. Démonté avec la fenêtre (tout repart à zéro).
  */
 import { useRef, useState } from 'react';

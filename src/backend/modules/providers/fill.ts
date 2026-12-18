@@ -282,9 +282,9 @@ export class FillService {
     const id = newId();
     const insert = (outcome: 'filled' | 'failed', errorKind: string | null, eventId: string | null) =>
       this.session.db.run(
-        `INSERT INTO provider_fills (id, project_id, item_id, field_key, field_label, config_id, config_label, destination, model, sent_chars, sent_sha256, outcome, error_kind, event_id, at, account_id, by_name, undone_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
-        id, item.projectId, item.id, preview.field.key, preview.field.label, conn.configId, conn.label, conn.destination, conn.model, body.length, sha256(body), outcome, errorKind, eventId, this.session.now(), this.session.actor.id, this.session.actor.name,
+        `INSERT INTO provider_fills (id, project_id, item_id, field_key, field_label, config_id, config_label, destination, model, sent_chars, sent_sha256, outcome, error_kind, event_id, at, by_name, undone_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+        id, item.projectId, item.id, preview.field.key, preview.field.label, conn.configId, conn.label, conn.destination, conn.model, body.length, sha256(body), outcome, errorKind, eventId, this.session.now(), this.session.actor.name,
       );
     // Échec : trace sans contenu (genre de l'erreur seulement), texte fixe rendu ; rien n'est écrit dans l'élément.
     const fail = (kind: string, shown: string): FillResult => {

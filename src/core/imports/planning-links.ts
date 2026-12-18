@@ -241,7 +241,7 @@ export function planImportLinks(rows: readonly { index: number; line: number; st
           if (whole !== p.lagDays) adjusted = `${at} : décalage de ${fmt(p.lagDays)} j arrondi à ${fmt(lagDays)} j (jours entiers seulement).`;
         }
       }
-      // Phrase bornée à 500 caractères, comme le contrat (`imports.apply.links`, `adjusted`) et le détail du bilan.
+      // Phrase bornée à 500 caractères, comme le contrat (`ImportApplyParams['links']`, `adjusted`) et le détail du bilan.
       candidates.push({ from: row.index, to: target.index, type: p.type, lagDays, line: row.line, ...(adjusted ? { adjusted: adjusted.slice(0, DETAIL_MAX) } : {}) });
     }
   });

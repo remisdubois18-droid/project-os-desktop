@@ -47,7 +47,7 @@ describe('m5 : le champ « Texte » attend la lecture des réglages (deux pannea
   it('lecture des réglages en cours : en lecture, distinct de « sans droit »', () => {
     // Première lecture pas encore revenue.
     expect(minutesPhrasesRead({ data: undefined, loading: true })).toEqual({ project: null, workspace: null, reading: true });
-    // Sans droit de lecture (`callIfAllowed` rend `null`) : pas en lecture, phrase du produit.
+    // Lecture rendue vide (`null`) : pas en lecture, phrase du produit.
     expect(minutesPhrasesRead({ data: null, loading: false })).toEqual({ project: null, workspace: null, reading: false });
     // Lecture en échec : pas en lecture non plus (phrase du produit, comme avant).
     expect(minutesPhrasesRead({ data: undefined, loading: false })).toEqual({ project: null, workspace: null, reading: false });
