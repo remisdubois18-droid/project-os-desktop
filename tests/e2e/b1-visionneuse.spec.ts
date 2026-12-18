@@ -56,9 +56,7 @@ function hasSoffice(): boolean {
       present = false;
     }
   }
-  return annoterLibreOffice(
-    exigerLibreOffice(present, 'soffice --version en échec ou introuvable dans le PATH et dans le LibreOffice installé'),
-  );
+  return annoterLibreOffice(exigerLibreOffice(present, 'soffice --version en échec (PATH et LibreOffice installé)'));
 }
 
 /**
