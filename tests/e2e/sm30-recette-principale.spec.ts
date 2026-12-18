@@ -309,8 +309,9 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await essai.locator('button.btn', { hasText: /^Fermer$/ }).click();
     await expect(essai).toBeHidden();
     // Rien n'est sorti de la fenêtre : aucun appel qui écrit, aucun projet, aucun événement au Journal.
-    // Intégration g41 : une lecture de fond de l'application (`workcal.get`, `projects.list`) peut tomber pendant l'essai ; seule une écriture compte.
-    const lecture = (m: string) => /\.(get|list|status|myPermissions|validate|overview)$/.test(m);
+    // Intégration g41 : une lecture de fond de l'application (`workcal.get`, `projects.list`, et `backup.progress` que la barre du haut
+    // lit pour repérer une sauvegarde programmée) peut tomber pendant l'essai ; seule une écriture compte.
+    const lecture = (m: string) => /\.(get|list|status|myPermissions|validate|overview|progress)$/.test(m);
     expect((await appels(etat.app!)).filter((m) => !lecture(m))).toEqual([]);
     expect(await api(page, 'projects.list')).toEqual(projetsAvant);
     expect((await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0).toBe(evenementsAvant);

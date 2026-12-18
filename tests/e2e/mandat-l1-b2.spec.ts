@@ -26,6 +26,7 @@ import { DEFAULT_MEETING_TYPE } from '../../src/core/meetings/config';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet as ouvrirNouveauProjet } from './helpers/espaces';
+import { tousLesProjets } from './helpers/projets-filtre';
 
 const definition: MethodDefinition = {
   ...structuredClone(phasesMethod_1_0_0),
@@ -242,7 +243,7 @@ test('projet existant d’une méthode de la bibliothèque : la réunion de dép
   expect(avant).toEqual([['Point d’équipe existant', 'lancement', 'point_equipe', avant[0]![3]]]);
 
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Tous', exact: true }).click();
+  await tousLesProjets(page);
   await page.locator('.project-card', { hasText: 'Projet existant fictif' }).click();
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.locator('.meetings-row')).toHaveCount(1);
