@@ -97,7 +97,7 @@ test('budget par fichier : correspondance enregistrée, second export, mises à 
   await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="total-planned"]')).toContainText(eur('14 234,56'));
   await expect(page.locator('[data-finance="total-committed"]')).toContainText(eur('13 100'));
-  await expect(page.locator('[data-finance="total-committed"]')).toContainText('1 ligne sans valeur comptée pour 0');
+  await expect(page.locator('[data-finance="total-committed"]')).toContainText('1 ligne sans montant, comptée pour 0');
   await expect(page.locator('[data-finance="total-actual"]')).toContainText(eur('5 100'));
   await expect(page.locator('[data-finance="alertes"]')).toContainText('Seuil d’alerte atteint');
   await shot(page, 'p4a-02-budget-premier-export');

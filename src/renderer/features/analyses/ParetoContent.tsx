@@ -154,7 +154,7 @@ function ParetoCounter({ ctx, data, onChange }: { ctx: ProjectContext; data: Par
         `${full ? '' : `${PARETO_PARTIAL_NOTE} `}${r.counted} ${r.counted > 1 ? 'éléments comptés' : 'élément compté'}${r.withoutValue > 0 ? `, dont ${r.withoutValue} sans valeur` : ''}${r.ignored > 0 ? ` ; ${r.ignored} écarté${r.ignored > 1 ? 's' : ''} (archivé ou à la corbeille)` : ''}. Enregistrez pour garder ce comptage.`,
       );
     } catch {
-      setMessage('Le comptage n’a pas pu lire les cartes archivées : réessayez.');
+      setMessage('Le comptage n’a pas pu lire les éléments archivés : réessayez.');
     } finally {
       setBusy(false);
     }
