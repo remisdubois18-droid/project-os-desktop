@@ -22,10 +22,10 @@ function usePacks() {
 function PackPicker({ id, value, onChange, filter }: { id: string; value: string; onChange: (v: string) => void; filter: (p: { counts: PackDetail['counts'] }) => boolean }) {
   const packs = usePacks();
   const list = (packs.data ?? []).filter(filter);
-  if (packs.data && list.length === 0) return <p className="muted small">Aucun pack d’éléments adapté dans la bibliothèque de l’espace (bouton « Packs d’éléments » de la page « Méthodes »).</p>;
+  if (packs.data && list.length === 0) return <p className="muted small">Aucun ensemble d’éléments réutilisables adapté dans la bibliothèque de l’espace (bouton « Éléments réutilisables » de la page « Méthodes »).</p>;
   return (
     <div className="studio-label">
-      <label htmlFor={id}>Pack d’éléments</label>
+      <label htmlFor={id}>Ensemble d’éléments réutilisables</label>
       <select id={id} value={value} onChange={(e) => onChange(e.target.value)}>
         <option value="">— choisir —</option>
         {list.map((p) => (
@@ -86,7 +86,7 @@ export function FormInsert({ draft, apply }: StudioDraftContext) {
   const result = useMemo(() => (element && target ? insertForm(draft, element, target) : null), [draft, element, target]);
   return (
     <details className="packs-insert" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary>Insérer un formulaire depuis un pack d’éléments</summary>
+      <summary>Insérer un formulaire depuis un ensemble d’éléments réutilisables</summary>
       {open && (
         <div className="studio-panel">
           <ErrorBanner error={error} />
@@ -94,7 +94,7 @@ export function FormInsert({ draft, apply }: StudioDraftContext) {
             <PackPicker id="packs-insert-form-pack" value={value} onChange={(v) => { setValue(v); setFormKey(''); }} filter={(p) => p.counts.forms > 0} />
             {detail && (
               <div className="studio-label">
-                <label htmlFor="packs-insert-form">Formulaire du pack</label>
+                <label htmlFor="packs-insert-form">Formulaire de l’ensemble</label>
                 <select id="packs-insert-form" value={element?.key ?? ''} onChange={(e) => setFormKey(e.target.value)}>
                   {detail.content.forms.map((f) => (
                     <option key={f.key} value={f.key}>
@@ -120,7 +120,7 @@ export function FormInsert({ draft, apply }: StudioDraftContext) {
           {detail && draft.objectTypes.length === 0 && <p className="muted">Ajoutez d’abord un type d’élément.</p>}
           {detail && detail.content.templates.length > 0 && (
             <>
-              <div className="studio-subtitle">Modèles documentaires référencés par le pack</div>
+              <div className="studio-subtitle">Modèles documentaires référencés par l’ensemble</div>
               <TemplateRefs resolutions={refs} />
             </>
           )}
@@ -160,7 +160,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
   };
   return (
     <details className="packs-insert" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
-      <summary>Insérer des statuts depuis un pack d’éléments</summary>
+      <summary>Insérer des statuts depuis un ensemble d’éléments réutilisables</summary>
       {open && (
         <div className="studio-panel">
           <ErrorBanner error={error} />
@@ -168,7 +168,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
             <PackPicker id="packs-insert-wf-pack" value={value} onChange={(v) => { setValue(v); setWfKey(''); reset(); }} filter={(p) => p.counts.workflows > 0} />
             {detail && (
               <div className="studio-label">
-                <label htmlFor="packs-insert-wf">Statuts du pack</label>
+                <label htmlFor="packs-insert-wf">Statuts de l’ensemble</label>
                 <select id="packs-insert-wf" value={element?.workflow.key ?? ''} onChange={(e) => { setWfKey(e.target.value); reset(); }}>
                   {detail.content.workflows.map((w) => (
                     <option key={w.workflow.key} value={w.workflow.key}>
@@ -239,7 +239,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
                       ))}
                       {cmp.differingStates.map((d) => (
                         <p key={d.key} className="small muted">
-                          Statut « {d.target.label} » : dans le pack « {d.pack.label} » ({CATEGORY_LABELS[d.pack.category]}) — conservé tel quel dans le brouillon.
+                          Statut « {d.target.label} » : dans l’ensemble « {d.pack.label} » ({CATEGORY_LABELS[d.pack.category]}) — conservé tel quel dans le brouillon.
                         </p>
                       ))}
                       {cmp.targetIsFree && <p className="small muted">Ces statuts sont libres : des transitions déclarées les restreindraient, elles ne sont pas proposées.</p>}
@@ -251,7 +251,7 @@ export function WorkflowInsert({ draft, apply }: StudioDraftContext) {
           )}
           {detail && detail.content.templates.length > 0 && (
             <>
-              <div className="studio-subtitle">Modèles documentaires référencés par le pack</div>
+              <div className="studio-subtitle">Modèles documentaires référencés par l’ensemble</div>
               <TemplateRefs resolutions={refs} />
             </>
           )}

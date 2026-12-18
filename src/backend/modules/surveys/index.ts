@@ -9,8 +9,7 @@
  *   et n'en sortent jamais : ni réplication, ni fichier du projet, ni dossier de récupération. Raison (réponse du propriétaire du
  *   2026-11-19, « Non, anonymat total ») : une écriture répliquée porte son compte, son heure et ses paramètres dans le journal de
  *   la synchronisation et dans l'historique ; un bulletin qui voyagerait dirait donc quand, et dans quel ordre, chacun a répondu.
- *   Seule la synthèse figée à la clôture quitte le poste, sur le sondage (`survey.recordClosing`), et les bulletins sont alors
- *   supprimés. `survey.castBallot` est déclarée non captée et écrit hors de l'opération (voir `service.ts`).
+ *   Seule la synthèse figée à la clôture est gardée, sur le sondage, et les bulletins sont alors supprimés. `survey.castBallot` est déclarée non captée et écrit hors de l'opération (voir `service.ts`).
  */
 import type { SurveysApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
@@ -49,7 +48,6 @@ function createSurveyHandlers(ctx: ModuleContext): Handlers<keyof SurveysApi & s
     'survey.writeResponseFile': (p) => writeResponseFile(ctx.app.currentSession?.info.directory ?? null, p),
     'survey.importResponse': (p) => svc().importResponse(p, readSurveyFile(p.filePath)),
     'survey.checkUrn': async (p) => svc().checkUrn(p.id, await station()),
-    'survey.recordClosing': async (p) => svc().recordClosing(p, await station()),
   };
 }
 

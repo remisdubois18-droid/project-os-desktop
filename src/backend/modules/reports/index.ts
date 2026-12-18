@@ -24,7 +24,6 @@ function createReportHandlers(ctx: ModuleContext): Handlers<keyof ReportsApi & s
     // Tranche b3-editeur : choix du diaporama gardés avec le point (`deck`).
     'report.update': (p) => r().update(p.id, p.weather, p.weatherNote, p.rev, { edition: p.edition, addedPieces: p.addedPieces, deck: p.deck }),
     'report.remove': (p) => r().remove(p.id),
-    'report.record': (p) => r().record(p),
   };
 }
 
@@ -51,8 +50,8 @@ export const reportsModule: BackendModule = {
     provideReportEditions(session, { editionIdsOf: (projectId) => editionDocumentIdsOf(session, projectId) });
   },
   /**
-   * Réplication : `progress_reports` est répliquée, de portée projet (colonne `project_id`). `report.create` se journalise sous
-   * `report.record` (cliché compris) ; `update` et `remove` sont captées et rejouées telles quelles. Aucun fichier géré.
+   * Déclaration de réplication gardée pour ses lecteurs locaux (fichier du projet, corbeille : D-428) : `progress_reports`, de
+   * portée projet (colonne `project_id`). Capture et rejeu entre postes retirés (D-428). Aucun fichier géré.
    */
   replication: { replicatedTables: ['progress_reports'] },
   tableScopes: { progress_reports: { kind: 'project', project: { column: 'project_id' } } },

@@ -1,9 +1,9 @@
 /**
  * Doc-B3 (mandat D-288 ; constat hors tranche de doc-b2, UC-42) — relevé automatique des fichiers modifiés (`retour` : ouverture
- * de l'onglet Documents, retour dans la fenêtre), espace individuel (D-313 : `permissionFor` permet tout). La demande explicite
+ * de l'onglet Documents, retour dans la fenêtre), espace individuel (D-313) : il part sans lecture de droit. La demande explicite
  * (« Vérifier les fichiers modifiés ») part aussi, le noyau décide.
  *
- * `call` simulé (environnement `node`, sans pont) : `documents.syncExternal` ; la vraie `permissionFor` est exercée.
+ * `call` simulé (environnement `node`, sans pont) : `documents.syncExternal` est le seul appel attendu.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { syncExternalChanges } from '../../src/renderer/features/documents/DocumentsTab';

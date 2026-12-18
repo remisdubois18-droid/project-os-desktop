@@ -610,7 +610,7 @@ export interface AskResult {
 }
 
 /**
- * Réponse gardée d'une demande à l'assistant Projet ou Administration, lisible de son seul auteur. `masked` : une
+ * Réponse gardée d'une demande à l'assistant Projet ou Administration, gardée sur ce poste. `masked` : une
  * lecture notée n'est plus permise ou le projet n'est plus sur ce poste ; `question`, `answer` et `warnings` sont alors
  * vides (effaçable quand même).
  */

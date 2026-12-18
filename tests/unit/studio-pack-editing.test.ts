@@ -53,7 +53,7 @@ describe('pack de méthode', () => {
 
   it('refuse les fichiers inexploitables avec un message explicite', () => {
     expect(() => parsePack('pas du json', checksumOf)).toThrow(/Le fichier est abîmé ou a été modifié/);
-    expect(() => parsePack(JSON.stringify({ format: 'autre' }), checksumOf)).toThrow(/n’est pas un pack de méthode/);
+    expect(() => parsePack(JSON.stringify({ format: 'autre' }), checksumOf)).toThrow(/n’est pas un fichier de méthode/);
     const pack = buildPack(def, meta, checksumOf);
     // SM-13 : l'enveloppe 2 est lue (elle porte une méthode au format 2) ; « version plus récente » commence à l'enveloppe 3.
     expect(() => parsePack(JSON.stringify({ ...pack, formatVersion: 3 }), checksumOf)).toThrow(/version plus récente/);

@@ -7,11 +7,7 @@
  * - L3.8-h : un point d'ancienne forme (cliché seul, ou sans valeurs figées) est « historique incomplet » ; ses exports ne reprennent
  *   rien de la date du jour.
  * - S07-b : l'écart d'un jalon glissé se lit en jours de travail de l'équipe, comme dans l'onglet « Références ».
- * - Rejeu (deux postes simulés) : `report.record` reçu avec ses valeurs figées les garde telles quelles ; reçu d'un poste qui ne les
- *   gardait pas : point « historique incomplet », jamais complété.
- * - Accès limité : un compte qui ne lit que les actions n'obtient ni les décisions, ni les risques, ni leurs titres.
- * - Relecture du 2026-12-07 : R1 (auteur qui ne lisait qu'une partie du projet : les parties qu'il ne pouvait pas voir restent
- *   « à compléter » pour tout lecteur, et la mention le dit), R4 (retards comptés en jours de travail de l'équipe, jour fermé
+ * - Relecture du 2026-12-07 : R4 (retards comptés en jours de travail de l'équipe, jour fermé
  *   compris, dans le Word d'un point ; le diaporama ne compte pas les jours), R5 (diaporama d'un point sans colonne « Responsable » vide ; point à
  *   l'historique incomplet : « Retards » à compléter, jamais « Aucun élément en retard. »).
  */

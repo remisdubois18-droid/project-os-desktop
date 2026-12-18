@@ -11,7 +11,7 @@ import { lineDueLabel, skippedMessages, WORKDAYS_UNREAD } from '../../src/render
 type Fn = (method: string, params?: Record<string, unknown>) => unknown;
 let impl: Fn = () => null;
 const calls: string[] = [];
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
     calls.push(method);
     return impl(method, params);

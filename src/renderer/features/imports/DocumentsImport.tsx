@@ -4,40 +4,28 @@
  * (`documents.importFile`) → lot tracé (`imports.recordDocuments`) et compte rendu.
  *
  * Tranche SEC-2b (REV-DO-3 c « un dossier = ligne Import », e « boutons absents ») : l'import d'un dossier n'est proposé
- * (`folderImportAllowed`) et ne commence (`importFolder`) que si le compte peut enregistrer le lot **et** créer des
- * documents — lecture des droits sans trace (`access.status`, `access.myPermissions`) ; sinon refus clair, rien n'est
- * créé. Au clic, le dossier est aussi relu (`imports.scanDocuments`, lecture sans trace) : un fichier coché qui porte
- * désormais un motif (compte devenu partiel, SEC-4 ; lot non enregistrable) fait refuser l'import sans rien créer.
- * Reprise après relecture (R1 à R4) : avant chaque fichier suivant, le compte, les deux droits et le motif du fichier
- * sont relus ; l'import s'arrête dès que le compte a changé, qu'un droit manque, que le fichier porte un motif, ou que
- * l'écran a été quitté (génération `loadGenerations`, comme les chargements d'écran). Un lot n'est jamais enregistré au
- * nom d'un autre compte que celui du clic. « Annuler » est désactivé pendant l'import. Le compte rendu nomme les
- * documents déjà créés (ils restent), sans jamais dire que rien n'a été fait. Après un import, le bouton reste
- * désactivé : un second import passe par une nouvelle lecture du dossier (nouveau lot ; les documents créés y sont
- * reconnus par leur titre, non cochés).
- * Au clic et avant chaque fichier suivant (mode équipe), un fichier coché qui a gagné depuis la lecture un document de
- * même titre (créé entre-temps, hors de cet import) n'est pas importé : ligne « ignoré » du lot (R4 résiduel).
+ * (`folderImportAllowed`) et ne commence (`importFolder`) que si la situation du moment (`situation`) permet d'enregistrer le
+ * lot **et** de créer des documents ; en V1 locale sans comptes ni droits (D-313, D-428), elle répond toujours « yes », sans
+ * compte (`accountId` indéfini). Au clic, le dossier est aussi relu (`imports.scanDocuments`) : un fichier coché qui porte
+ * désormais un motif (lot non enregistrable) fait refuser l'import sans rien créer.
+ * Reprise après relecture (R1 à R4) : avant chaque fichier suivant, la situation et le motif du fichier sont relus ; l'import
+ * s'arrête dès qu'un droit manque, que le fichier porte un motif, ou que l'écran a été quitté (génération `loadGenerations`,
+ * comme les chargements d'écran). « Annuler » est désactivé pendant l'import. Le compte rendu nomme les documents déjà créés
+ * (ils restent), sans jamais dire que rien n'a été fait. Après un import, le bouton reste désactivé : un second import passe
+ * par une nouvelle lecture du dossier (nouveau lot ; les documents créés y sont reconnus par leur titre, non cochés).
+ * Au clic et avant chaque fichier suivant, un fichier coché qui a gagné depuis la lecture un document de même titre (créé
+ * entre-temps, hors de cet import) n'est pas importé : ligne « ignoré » du lot (R4 résiduel).
  * Le lot ne cite jamais le document rapproché (relecture 3) : une ligne « ignoré » porte un message neutre, sans
  * référence ni titre (« Déjà présent dans le projet. », ou « le dossier ou le projet a changé depuis la lecture » pour
- * une correspondance gagnée), car `imports.get` rend le texte d'une ligne sans objet à tout lecteur du lot, y compris un
- * compte qui ne lit pas ce document. La référence et le titre ne sont montrés qu'à l'écran, au compte qui fait l'import
- * (`report.matches`, jamais transmis au noyau). Reste (noyau, hors zone) : le nom du fichier, enregistré dans la ligne,
- * laisse deviner le titre d'un document « déjà présent ».
- * Une lecture des droits qui échoue vaut refus, avec son propre message (jamais « le compte a changé ») ; le lot n'est
- * enregistré que si une relecture finale réussit et confirme le compte du clic et son droit.
- * Limite (non atomique, comme `permissionFor`) : au plus un document est créé après le changement (celui dont l'appel
- * est en vol). Si le changement retire le droit du lot ou change le compte, le lot n'est pas enregistré (un lot d'import
- * s'enregistre une seule fois, à la fin, et jamais au nom d'un autre compte) : **tous** les documents déjà créés par cet
- * import restent sans lot. Écran encore ouvert : le compte rendu les nomme. Écran quitté (un changement de compte passe
- * toujours par « Membres ») : l'import est retenu en mémoire de la fenêtre et rappelé à la réouverture de l'écran
- * d'import du même projet, au seul compte du clic ; ce rappel est perdu à la fermeture de l'application, et rien ne le
- * montre à un autre compte ni dans l'historique des imports. Ce n'est pas une protection : le noyau contrôle chaque
- * appel (`documents.importFile` relève de SD, demande D-SEC-1).
- * Réserves du rappel : il reste **muet** tant que l'écran d'import est inaccessible à ce compte — droit du lot retiré,
- * projet clôturé — et un import commencé en mode individuel n'est plus jamais rappelé après le passage au mode équipe
- * (il est retenu sans compte). C'est un instantané du clic, non refiltré par les droits actuels : il peut nommer un
- * document que ce compte ne lit plus. Il n'est réservé au compte du clic que parce qu'un changement de compte démonte
- * l'écran (il n'est pas relu sur les notifications `access_*`). « J'ai pris note » n'oublie que les rappels affichés.
+ * une correspondance gagnée). La référence et le titre ne sont montrés qu'à l'écran (`report.matches`, jamais transmis au
+ * noyau). Reste (noyau, hors zone) : le nom du fichier, enregistré dans la ligne, laisse deviner le titre d'un document
+ * « déjà présent ».
+ * Le lot n'est enregistré que si une relecture finale réussit. Limite (non atomique) : si le lot n'est pas enregistré,
+ * **tous** les documents déjà créés par cet import restent sans lot. Écran encore ouvert : le compte rendu les nomme. Écran
+ * quitté : l'import est retenu en mémoire de la fenêtre et rappelé à la réouverture de l'écran d'import du même projet ; ce
+ * rappel est perdu à la fermeture de l'application et n'apparaît pas dans l'historique des imports. Ce n'est pas une
+ * protection : le noyau contrôle chaque appel. C'est un instantané du clic. « J'ai pris note » n'oublie que les rappels
+ * affichés.
  */
 import { useEffect, useRef, useState } from 'react';
 import type { DocumentCandidate, DocumentScan, ImportBatchDetail } from '../../../core/contracts/api/imports';
@@ -203,8 +191,8 @@ export function selectionCounts(selected: ReadonlySet<string>, groups: readonly 
 }
 
 /**
- * Compte et droits du moment, lus sans trace. `accountId` : `undefined` en mode individuel. `null` : la lecture a
- * échoué (tout est refusé, avec son propre message : rien ne dit que le compte a changé).
+ * Situation du moment : `accountId` indéfini et droits « yes » en V1 (poste seul, D-313). `null` : la lecture a échoué (tout
+ * est refusé, avec son propre message).
  */
 interface Situation {
   accountId: string | null | undefined;

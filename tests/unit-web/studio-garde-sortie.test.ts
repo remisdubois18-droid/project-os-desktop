@@ -18,7 +18,7 @@ vi.mock('react', async (importOriginal) => {
 });
 
 // Lecture du brouillon jamais rendue : l'éditeur reste sur son indicateur de chargement, sans saisie.
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: vi.fn(() => new Promise(() => undefined)),
   onAppEvent: () => () => undefined,
   toApiError: (e: unknown) => e,

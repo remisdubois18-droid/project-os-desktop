@@ -5,7 +5,7 @@
  * fictives) : Claire, 4 j de capacité partagée, 3 j sur « École Jaurès » et 3 j sur « École Ferry » cette semaine, et 2 j en retard sur Jaurès.
  *
  * L'application (`renderer/features/portfolio/scenario-writes.ts`) reçoit l'appel du serveur de l'espace (`app.call`, le même que celui de l'écran,
- * contrôle d'accès compris) et un `decide` qui lit les droits comme `decisionFor` (sans trace). La concurrence entre deux postes est hors V1
+ * contrôle d'accès compris) et un `decide` qui répond « yes » (V1 sans comptes ni droits, D-313). La concurrence entre deux postes est hors V1
  * (D-289 Q4, D-282) : elle est simulée par une écriture faite entre la nouvelle simulation et l'écriture (`rev` dépassé).
  */
 import { join } from 'node:path';
@@ -43,7 +43,7 @@ const db = (a: BackendApp) => a.requireSession().db;
 /** Valeurs des éléments et parts d'affectation (sans les révisions : une annulation remet les valeurs, pas le numéro de révision). */
 const values = (a: BackendApp) => JSON.stringify([db(a).all('SELECT id, fields FROM items ORDER BY id'), db(a).all('SELECT item_id, person_id, percent FROM resources_assignments ORDER BY item_id, person_id')]);
 const callOf = (a: BackendApp): ScenarioCall => ((method: string, params: unknown) => a.call(method as never, params as never)) as unknown as ScenarioCall;
-/** Droit lu sans trace, comme `decisionFor` de l'écran : en mode individuel (seul mode, D-313), « yes ». */
+/** Décision passée à l'application : « yes », seule réponse en V1 (poste seul, D-313). */
 const decideOf =
   (_a: BackendApp): ScenarioDecide =>
   async () => ({ permission: 'yes' });

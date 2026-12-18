@@ -19,7 +19,7 @@
  * Mandat D-288, tranche r2-seance (RD-2c) : la console **écrit** désormais le journal de séance de ce poste
  * (`meetings.logSession`) : passage à un point (et point courant à l'ouverture de la Tenue), diapositive affichée, fermeture
  * des diapositives. Rien d'autre (ni note, ni titre, ni image) ; nom et empreinte de la pièce sont relus par le service.
- * L'écriture part sans attendre, par `callIfAllowed` (droit absent : aucun appel) ; un échec n'interrompt ni la séance ni la
+ * L'écriture part sans attendre, par `call` ; un échec n'interrompt ni la séance ni la
  * projection. La console ne distingue pas une répétition : la répétition se fait dans l'étape « Préparation ».
  *
  * Mandat D-288, tranche r3-avant (RD-1a) : l'en-tête dit la modalité de la réunion (« Non précisé » sans modalité) avec
@@ -143,9 +143,8 @@ function when(at: string): string {
 /* ------------------------------------------------------------------ État de la collecte (D-296) */
 
 /**
- * État de la collecte de la réunion : `recordings.captures` par `callIfAllowed` (droit non acquis : aucun appel, donc aucun
- * refus inscrit au Journal) ; droit absent, aucune capture ou lecture en échec : `null` (rien n'est montré, jamais un état
- * deviné).
+ * État de la collecte de la réunion : `recordings.captures` par `call` ; aucune capture ou lecture en échec : `null` (rien
+ * n'est montré, jamais un état deviné).
  */
 export async function readCollection(meetingId: string, _projectId: string | null | undefined): Promise<CollectionState | null> {
   try {

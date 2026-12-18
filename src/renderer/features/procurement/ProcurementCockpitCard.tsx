@@ -1,8 +1,7 @@
 /**
  * Encart « Marchés et achats » du tableau de bord (UC-15, UC-18, BAO-10) : nombre de marchés ouverts, consommé et alertes,
  * issus du même calcul que l'onglet (`procurement.summary`) ; chiffres par `procurementCockpitFigures` du noyau (même règle que
- * l'export du tableau de bord, demande BAO-16-R3). Lecture facultative : `callIfAllowed`, jamais un appel « pour
- * voir » qui inscrirait un refus au Journal ; sans le droit, l'encart le dit sans rien appeler.
+ * l'export du tableau de bord, demande BAO-16-R3). Lecture par `call` ; réponse vide (`null`) : l'encart le dit.
  */
 import { procurementCockpitFigures } from '../../../core/procurement';
 import { formatAmount } from '../../../core/finance/format';

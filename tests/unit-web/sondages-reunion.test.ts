@@ -13,7 +13,7 @@ import tabSource from '../../src/renderer/features/surveys/SurveysTab.tsx?raw';
 import { withoutTags } from '../helpers/texte-html';
 
 const calls: string[] = [];
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: (method: string) => {
     calls.push(method);
     return Promise.reject(new Error(`appel inattendu : ${method}`));

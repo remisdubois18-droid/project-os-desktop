@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { FieldDef } from '../../src/core/contracts/method';
 
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   ApiError: class extends Error {},
   toApiError: (e: unknown) => e,
   call: () => Promise.reject(new Error('appel inattendu')),

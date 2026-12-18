@@ -10,7 +10,7 @@ import type { DecisionMatrixData } from '../../src/core/analyses/model';
 
 const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({
+  ({
     call: (method: string) => {
       calls.push(method);
       return Promise.reject(new Error(`appel inattendu : ${method}`));

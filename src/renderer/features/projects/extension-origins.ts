@@ -3,9 +3,7 @@
  * `extensions.origins` et affichée à côté de l'origine technique dans le Studio, l'assistant de projet et la
  * bibliothèque des modèles. Une lecture en échec n'empêche rien : l'écran s'affiche sans cette information.
  *
- * SM-12 : le droit est lu sans trace avant l'appel (`callIfAllowed`), et relu à chaque changement de compte ou de rôle. Un
- * compte qui n'a pas ce droit (compte sans attribution, par exemple) ne déclenche plus aucun refus inscrit au Journal en
- * ouvrant ces écrans ; il ne voit pas l'origine, comme avant (l'appel lui était refusé).
+ * SM-12 : lecture par `call` (poste seul, sans droits en V1 : D-313).
  */
 import type { ContributionOrigin, ExtensionState } from '../../../core/contracts/api/extensions';
 import { useQuery } from '../../api/hooks';

@@ -1,7 +1,7 @@
 /**
  * Messages de fin de prêt (F3B partie B) : lus **une fois par ouverture de l'espace**, en arrière-plan, après l'affichage (le
- * lancement n'attend jamais le dossier partagé). Le droit est lu sans trace avant l'appel (`callIfAllowed`) ; une erreur, un
- * dossier qui ne répond pas, un espace d'équipe : aucun message, rien n'est affiché. « Fermer » retire le message à l'écran tout
+ * lancement n'attend jamais le dossier partagé). Lecture par `call` ; une erreur ou un dossier qui ne répond pas : aucun message,
+ * rien n'est affiché. « Fermer » retire le message à l'écran tout
  * de suite et l'écrit aux réglages du poste ; si l'écriture échoue, le message reviendra au prochain lancement (sans autre effet).
  */
 import { useCallback, useEffect, useState } from 'react';

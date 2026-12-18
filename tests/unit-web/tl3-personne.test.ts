@@ -9,7 +9,7 @@ const SOURCES = import.meta.glob('../../src/renderer/features/projects/views/use
 type Fn = (method: string) => unknown;
 let impl: Fn = () => null;
 const calls: string[] = [];
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: vi.fn(async (method: string) => {
     calls.push(method);
     const r = impl(method);

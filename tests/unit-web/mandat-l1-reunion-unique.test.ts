@@ -18,7 +18,7 @@ const S = vi.hoisted(() => ({ calls: [] as { method: string; params: Record<stri
 
 vi.mock('../../src/renderer/api/client', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/renderer/api/client')>();
-  return (await import('../helpers/client-pin-mock')).withPinned({
+  return ({
     ...real,
     call: async (method: string, params: Record<string, unknown>) => {
       S.calls.push({ method, params });

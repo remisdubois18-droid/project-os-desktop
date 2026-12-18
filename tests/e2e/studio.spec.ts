@@ -128,7 +128,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet personnalisé');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple (copie) · v1.0.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple (copie), version 1.0.0.')).toBeVisible();
   await kanbanSansStatut(page, { name: 'Projet personnalisé' }); // le parcours vérifie le rangement libre du tableau (K-LIBRE)
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Chiffrer la solution');
@@ -183,7 +183,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await expect(page.getByRole('region', { name: 'Étapes' })).toContainText('Recette');
 
   await rubrique(page, 'Projet personnalisé');
-  await expect(page.getByText('Méthode simple (copie) · v1.0.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple (copie), version 1.0.0.')).toBeVisible();
   await openMethods(page);
   await expect(page.locator('tr[data-method="user.methode_simple_copie@1.1.0"]')).toContainText('Publiée');
   await expect(page.locator('tr[data-method="user.methode_simple_copie@1.1.0"] td').nth(4)).toHaveText('0');
@@ -222,7 +222,7 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
   await choisirFichier(dialog, packFile, 'save');
   await dialog.getByRole('button', { name: 'Exporter' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText(`Pack exporté : ${packFile}`)).toBeVisible();
+  await expect(page.getByText(`Fichier de méthode exporté : ${packFile}`)).toBeVisible();
 
   // Autre espace : aperçu, import, réimport identique sans effet.
   await page.getByRole('button', { name: 'Changer d’espace' }).click();
@@ -230,8 +230,8 @@ test('packs : export, import dans un autre espace sans remplacement, persistance
   await openMethods(page);
   await page.getByRole('button', { name: 'Importer un fichier' }).click();
   await choisirFichier(dialog, packFile, 'open');
-  await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Méthode partagée');
-  await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Types d’éléments : Tâche');
+  await expect(dialog.getByLabel('Aperçu du fichier de méthode')).toContainText('Méthode partagée');
+  await expect(dialog.getByLabel('Aperçu du fichier de méthode')).toContainText('Types d’éléments : Tâche');
   await expect(dialog).toContainText('Nouvelle version');
   await shot(page, 'studio-08-apercu-import');
   await dialog.getByRole('button', { name: 'Importer', exact: true }).click();

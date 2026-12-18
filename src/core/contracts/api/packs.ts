@@ -17,6 +17,26 @@ const packKey = z.string().regex(KEY_PATTERN, 'Clé de pack invalide : minuscule
 const version = z.string().regex(SEMVER_PATTERN, 'Version attendue au format MAJEUR.MINEUR.CORRECTIF.');
 const ref = z.strictObject({ key: packKey, version });
 
+/**
+ * Version de pack telle que `packs.create` et `packs.import` la valident avant de l'écrire (clé, version, contenu, somme de
+ * contrôle, origine, provenance) ; ancienne méthode interne `packs.record`, retirée de l'API (D-460).
+ */
+export const packRecordSchema = z.strictObject({
+  key: packKey,
+  version,
+  name: z.string().trim().min(1).max(120),
+  description: z.string().max(2000),
+  author: z.string().max(200),
+  createdAt: z.string().min(1).max(40),
+  software: z.strictObject({ name: z.string().min(1).max(120), version: z.string().min(1).max(64) }),
+  checksum: z.string().regex(/^[0-9a-f]{64}$/),
+  content: ElementPackContentSchema,
+  origin: z.enum(['created', 'imported']),
+  source: z.strictObject({ kind: z.literal('extension'), extensionId: z.string().min(1).max(120), extensionVersion: z.string().min(1).max(64) }).nullable(),
+  /** Libellé de l'historique de la version. */
+  summary: z.string().min(1).max(500),
+});
+
 export const packsParams = {
   /** Versions de packs de la bibliothèque de l'espace (plus récentes d'abord pour une même clé). */
   'packs.list': z.strictObject({}).optional(),
@@ -65,27 +85,6 @@ export const packsParams = {
       via: z.strictObject({ extensionId: z.string().min(1).max(120), extensionVersion: z.string().min(1).max(64) }).optional(),
     })
     .refine((p) => !(p.targetKey && p.via), { message: 'Une extension n’importe pas de copie sous une autre clé (targetKey et via ne se combinent pas).' }),
-  /**
-   * **Méthode interne de rejeu** (DOC-3) : écrit une version de pack complète
-   * reçue d'un autre poste (clé, version, contenu, somme de contrôle, origine, provenance), avec l'heure et l'auteur de
-   * l'opération. `packs.create` et `packs.import` se journaliseront sous ce nom ; `packs.import` ne portera plus de `path`
-   * (le pack lu est déjà dans les paramètres). Un appel direct est refusé (règle 5 de `docs/CONTRACTS.md`).
-   */
-  'packs.record': z.strictObject({
-    key: packKey,
-    version,
-    name: z.string().trim().min(1).max(120),
-    description: z.string().max(2000),
-    author: z.string().max(200),
-    createdAt: z.string().min(1).max(40),
-    software: z.strictObject({ name: z.string().min(1).max(120), version: z.string().min(1).max(64) }),
-    checksum: z.string().regex(/^[0-9a-f]{64}$/),
-    content: ElementPackContentSchema,
-    origin: z.enum(['created', 'imported']),
-    source: z.strictObject({ kind: z.literal('extension'), extensionId: z.string().min(1).max(120), extensionVersion: z.string().min(1).max(64) }).nullable(),
-    /** Libellé de l'historique de la version (même texte sur tous les postes : le rejeu n'a pas la lecture d'origine). */
-    summary: z.string().min(1).max(500),
-  }),
   /** Situation des modèles référencés par une version de pack dans l'espace (lecture seule de `documents.*`). */
   'packs.resolveTemplates': ref,
 } as const;
@@ -160,15 +159,10 @@ export interface PacksResults {
   'packs.export': { path: string; checksum: string; bytes: number; replaced: boolean };
   'packs.read': PackFilePreview;
   'packs.import': { detail: PackDetail; created: boolean };
-  'packs.record': { key: string; version: string };
   'packs.resolveTemplates': TemplateRefResolution[];
 }
 
-/** Paramètres de `packs.record` (rejeu seul). */
-export type PackRecordParams = z.infer<(typeof packsParams)['packs.record']>;
+/** Version de pack validée avant l'écriture. */
+export type PackRecordParams = z.infer<typeof packRecordSchema>;
 
-/** Méthodes « enregistrer » dont le contrat est posé (DOC-0) mais sans gestionnaire : « à venir » (voir `DOCUMENT_RECORD_METHODS_PENDING`). Vide depuis DOC-3 : `packs.record` a son gestionnaire. */
-export const PACK_RECORD_METHODS_PENDING = [] as const;
-export type PackRecordMethodPending = (typeof PACK_RECORD_METHODS_PENDING)[number];
-
-export type PacksApi = Omit<ModuleApi<typeof packsParams, PacksResults>, PackRecordMethodPending>;
+export type PacksApi = ModuleApi<typeof packsParams, PacksResults>;

@@ -992,7 +992,6 @@ export class ProviderService {
       project_id: p.projectId,
       assistant: p.assistant,
       task: null,
-      account_id: this.s.actor.id,
       by_name: this.s.actor.name,
       destination: preview.config.destination,
       model: preview.config.model,
@@ -1317,14 +1316,13 @@ export class ProviderService {
 
   private insertRun(r: LedgerRunRow): void {
     this.s.db.run(
-      `INSERT INTO provider_runs (id, config_id, project_id, assistant, task, account_id, at, by_name, destination, model, sent_chars, sent_sha256, outcome, error, error_kind, proposal_ids, warnings, usage)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO provider_runs (id, config_id, project_id, assistant, task, at, by_name, destination, model, sent_chars, sent_sha256, outcome, error, error_kind, proposal_ids, warnings, usage)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       r.id,
       r.config_id,
       r.project_id,
       r.assistant,
       r.task,
-      r.account_id,
       r.at,
       r.by_name,
       r.destination,

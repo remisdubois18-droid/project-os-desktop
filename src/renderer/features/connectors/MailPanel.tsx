@@ -6,9 +6,7 @@
  * Aperçu et accord (CF-COURRIEL-SUITES, BAO-9-D4) : ceux de la boîte commune (`components/send-by-mail/ExactPreview.tsx`
  * et `consent.ts`), comme le panneau de réunion `features/mailsend/`. Un aperçu et un accord ne valent que pour une
  * saisie exacte et un compte ; toute saisie changée, tout avis sur les comptes ou les droits, tout envoi (réussi ou
- * refusé) les vide. L'aperçu et l'envoi partent par `callFor`, épinglés au compte du poste lu (`access.status`, lecture
- * sans trace) à l'instant où l'aperçu est demandé : si le compte du poste change avant l'envoi, le noyau refuse sans
- * rien lire ni écrire. Les champs, le bouton « Voir le message exact » et le découpage des adresses (l'espace sépare
+ * refusé) les vide. L'aperçu et l'envoi partent par `call`. Les champs, le bouton « Voir le message exact » et le découpage des adresses (l'espace sépare
  * aussi) sont ceux de ce panneau.
  *
  * Tranche CF-E0 (fiche `connecteurs-familles` v11) : bandeau d'équipe en tête du panneau — comptes de messagerie et

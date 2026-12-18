@@ -19,7 +19,7 @@ vi.mock('react', async (importOriginal) => {
 const calls: string[] = [];
 let releaseProjects: () => void = () => undefined;
 
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: vi.fn(async (method: string) => {
     calls.push(method);
     if (method === 'access.status') return { team: false, currentAccount: null };

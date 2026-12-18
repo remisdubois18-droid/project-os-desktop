@@ -122,7 +122,7 @@ describe('SCHEMAS — sources', () => {
 
   it('l’écran des schémas n’appelle qu’une liste fermée de méthodes : aucune lecture de tâche', () => {
     const called = new Set<string>();
-    for (const { text } of [...FEATURE, ...CANVAS]) for (const m of code(text).matchAll(/(?:call|callIfAllowed|permissionFor|isAllowed|callFor)\(\s*(?:[a-zA-Z.]+,\s*)?'([a-zA-Z]+\.[a-zA-Z]+)'/g)) called.add(m[1]!);
+    for (const { text } of [...FEATURE, ...CANVAS]) for (const m of code(text).matchAll(/call\(\s*'([a-zA-Z]+\.[a-zA-Z]+)'/g)) called.add(m[1]!);
     expect([...called].sort()).toEqual(EXPECTED_CALLS);
     for (const { f, text } of [...FEATURE, ...CANVAS]) expect(/['"]items\.(get|list|search)['"]/.test(code(text)), f).toBe(false);
   });

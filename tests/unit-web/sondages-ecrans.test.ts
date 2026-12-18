@@ -17,7 +17,7 @@ import fileSource from '../../src/renderer/features/surveys/FileResponses.tsx?ra
 import registrySource from '../../src/renderer/features/registry.ts?raw';
 import { withoutTags } from '../helpers/texte-html';
 
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: (method: string) => Promise.reject(new Error(`appel inattendu : ${method}`)),
 }));
 

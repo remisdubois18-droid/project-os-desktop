@@ -119,7 +119,7 @@ function ParetoTable({ result }: { result: ReturnType<typeof computePareto> }) {
   );
 }
 
-/** Choix du type et du champ, puis « Compter » : lit `ctx.items` (ce que l'écran a déjà) et les cartes archivées par `callIfAllowed`. */
+/** Choix du type et du champ, puis « Compter » : lit `ctx.items` (ce que l'écran a déjà) et les cartes archivées par `call`. */
 function ParetoCounter({ ctx, data, onChange }: { ctx: ProjectContext; data: ParetoData; onChange: (d: ParetoData) => void }) {
   const fields = useMemo(() => countableFields(ctx.method.definition), [ctx.method.definition]);
   const keyOf = (f: { typeKey: string; fieldKey: string }) => `${f.typeKey}/${f.fieldKey}`;
@@ -154,7 +154,7 @@ function ParetoCounter({ ctx, data, onChange }: { ctx: ProjectContext; data: Par
         `${full ? '' : `${PARETO_PARTIAL_NOTE} `}${r.counted} ${r.counted > 1 ? 'éléments comptés' : 'élément compté'}${r.withoutValue > 0 ? `, dont ${r.withoutValue} sans valeur` : ''}${r.ignored > 0 ? ` ; ${r.ignored} écarté${r.ignored > 1 ? 's' : ''} (archivé ou à la corbeille)` : ''}. Enregistrez pour garder ce comptage.`,
       );
     } catch {
-      setMessage('Le comptage n’a pas pu lire les cartes archivées : réessayez.');
+      setMessage('Le comptage n’a pas pu lire les éléments archivés : réessayez.');
     } finally {
       setBusy(false);
     }

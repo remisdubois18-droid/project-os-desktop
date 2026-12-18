@@ -1,7 +1,6 @@
 /**
  * Onglet « Marchés et achats » d'un projet (UC-18, BAO-10) : par marché, montants, avenants, commandé, facturé, reste
- * sous le plafond, préavis, pièces liées et explications ; alertes. Lecture par `callIfAllowed` : un compte sans le droit
- * ne fait aucun appel (aucun refus inscrit au Journal). Création d'un avenant ou d'une pièce depuis un marché par la fiche
+ * sous le plafond, préavis, pièces liées et explications ; alertes. Lecture par `call`. Création d'un avenant ou d'une pièce depuis un marché par la fiche
  * d'élément existante, référence préremplie (`ctx.createItem`). Projet clos, archivé ou copie reçue : aucun bouton de
  * création (`projectWritable`).
  */

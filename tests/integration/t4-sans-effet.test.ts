@@ -178,7 +178,7 @@ const READERS = [
   // BAO-18 (étape A) : ne lit que le **droit** `board.getArchive` (décision sans trace) avant de tenter l'action suivante ; aucun appel
   // de lecture ni d'écriture de l'archive dans ce fichier (le geste passe par `automation-run.ts`, déjà déclaré).
   'src/renderer/features/projects/status-repeat/status-rights.ts',
-  // BAO-22 (analyses, Pareto) : lecture seule `board.getArchive` par `callIfAllowed` (`loadArchivedIds`), pour écarter les cartes
+  // BAO-22 (analyses, Pareto) : lecture seule `board.getArchive` par `call` (`loadArchivedIds`), pour écarter les cartes
   // archivées du comptage montré dans l'analyse ; aucune écriture de l'archive, aucun calcul du projet (cockpit, rappels, portefeuille).
   'src/renderer/features/analyses/data.ts',
 ];

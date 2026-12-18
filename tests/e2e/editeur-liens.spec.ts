@@ -53,7 +53,7 @@ async function setup(s: Sandbox) {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet liens');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText(/Méthode simple · v/)).toBeVisible();
+  await expect(page.getByTitle(/Méthode du projet : Méthode simple,/)).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const item = await api<Item>(page, 'items.create', { projectId: projects[0]!.id, typeKey: 'action', title: 'Carte liens', fields: { description: TEXT } });

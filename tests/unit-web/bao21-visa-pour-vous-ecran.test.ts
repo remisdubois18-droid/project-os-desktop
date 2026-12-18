@@ -1,6 +1,6 @@
 /**
- * BAO-21, étape 3 : « Pour vous » lit aussi les événements du circuit de visa. Le **vrai** chargeur (`loadActivity`), `call` et
- * `callFor` simulés : `history.list` demande les genres `item`, `comment` et `document_review`, et rien d'autre ne change dans la
+ * BAO-21, étape 3 : « Pour vous » lit aussi les événements du circuit de visa. Le **vrai** chargeur (`loadActivity`), `call`
+ * simulé : `history.list` demande les genres `item`, `comment` et `document_review`, et rien d'autre ne change dans la
  * lecture ; la demande de visa fait une ligne ; textes des lignes ; un avis `document_review` relance « Pour vous ».
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,12 +29,8 @@ const opened: HistoryEvent = {
 function serve(method: string, params: Record<string, unknown> | undefined) {
   calls.push({ method, params });
   switch (method) {
-    case 'access.status':
-      return { team: true, currentAccount: LUCIE, selectableAccounts: [LUCIE, { id: 'acc-paul', name: 'Paul' }] };
     case 'profile.get':
       return { id: 'prof-1', name: 'Poste' };
-    case 'access.myPermissions':
-      return { account: { id: LUCIE.id }, capabilities: ['projects.list', 'projects.get', 'history.list'].map((m) => ({ method: m, decision: 'always' })) };
     case 'activity.seen':
       return { available: true, seq: null };
     case 'projects.list':
@@ -51,9 +47,6 @@ function serve(method: string, params: Record<string, unknown> | undefined) {
 
 vi.mock('../../src/renderer/api/client', () => ({
   call: vi.fn(async (method: string, params?: Record<string, unknown>) => serve(method, params)),
-  callFor: vi.fn(async (_account: unknown, method: string, params?: Record<string, unknown>) => serve(method, params)),
-  accountOfStatus: (status: { team?: unknown; currentAccount?: { id?: unknown } | null }) =>
-    status.team === true ? (typeof status.currentAccount?.id === 'string' ? status.currentAccount.id : null) : undefined,
   onAppEvent: () => () => undefined,
   toApiError: (e: unknown) => e,
 }));

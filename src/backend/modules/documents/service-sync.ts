@@ -99,8 +99,8 @@ export abstract class DocumentSync extends DocumentVersions {
    * complète n'a pas bougé depuis une lecture faite plus de `DIGEST_REUSE.recentChangeMs` après ses deux dates n'est pas
    * relue (`reusableStamp`). Une modification manquée ainsi (dates remises à dessein) n'est que différée. Copie présente
    * mais illisible (droits, verrou d'un éditeur) : passée par le relevé, refus en mode `refuse`. Aucune borne de taille
-   * (D-SD-5) : la copie est copiée en flux (`copyToNewFile`), jamais chargée en mémoire. Une opération « enregistrer une
-   * version » (`documents.recordVersion`), une seule transaction.
+   * (D-SD-5) : la copie est copiée en flux (`copyToNewFile`), jamais chargée en mémoire. Une version conservée par copie, une
+   * seule transaction.
    */
   protected syncOne(documentId: string, mode: SyncMode): ExternalChange | null {
     const prep = this.prepareReleve(documentId, mode);

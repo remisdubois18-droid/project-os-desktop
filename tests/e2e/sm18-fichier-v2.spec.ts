@@ -71,7 +71,7 @@ test('fichier de méthode v2 : texte d’export, aperçu « Ce qui change », im
 
   // (ii) première version : aperçu avec la note, rien à comparer ; l'import ajoute la version.
   await lire(f1);
-  await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Atelier importé');
+  await expect(dialog.getByLabel('Aperçu du fichier de méthode')).toContainText('Atelier importé');
   await expect(dialog.getByRole('region', { name: 'Ce qui change' })).toContainText('Première version de cette méthode : il n’y a rien à comparer.');
   await expect(dialog).toContainText('Première version');
   await dialog.getByRole('button', { name: 'Importer', exact: true }).click();

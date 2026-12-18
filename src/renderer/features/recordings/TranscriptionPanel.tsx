@@ -72,7 +72,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const { meetingId } = ctx;
   const projectId = ctx.project.project.id;
   const state = useQuery(() => meetingRecordingRead(meetingId, projectId), [meetingId], (n) => n.some((x) => x.entityKind.startsWith('recording')));
-  // Lecture seule, sans refus inscrit : `callIfAllowed` s'abstient quand le droit n'est pas acquis (`null` : état illisible pour ce compte).
+  // Lecture seule, par `call` (`null` : état illisible).
   const engineQ = useQuery(() => call('providers.localEngine', {}), [], (n) => n.some((x) => x.entityKind.startsWith('provider')));
   const rightsQ = useQuery(() => transcriptionRights(projectId), [projectId]);
   useOnModelInstalled(engineQ.reload);

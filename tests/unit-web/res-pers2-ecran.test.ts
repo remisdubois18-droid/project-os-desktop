@@ -14,7 +14,7 @@ import dialogSource from '../../src/renderer/features/people/merge-dialog.tsx?ra
 import pageSource from '../../src/renderer/features/people/PeopleList.tsx?raw';
 import providerSource from '../../src/renderer/features/people/PeopleListProvider.tsx?raw';
 
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: (method: string) => Promise.reject(new Error(`appel inattendu : ${method}`)),
 }));
 

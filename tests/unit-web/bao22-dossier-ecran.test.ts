@@ -14,7 +14,7 @@ type Decision = 'granted' | 'denied' | 'partial';
 const server: { caps: Record<string, Decision>; calls: string[]; records: AnalysisRecord[] } = { caps: {}, calls: [], records: [] };
 
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({
+  ({
     call: (method: string) => {
       server.calls.push(method);
       if (method === 'access.status') return Promise.resolve({ team: true, currentAccount: { id: 'acc-1' } });
@@ -150,7 +150,7 @@ describe('lecture seule : projet clos, copie, compte lecteur', () => {
 });
 
 describe('matrices citables et saisies', () => {
-  it('lues par `callIfAllowed` : les matrices seulement', async () => {
+  it('lues par `call` : les matrices seulement', async () => {
     server.records = [RECORD, { ...RECORD, id: 'm1', kind: 'decision_matrix', title: 'Comparaison', archived: true }];
     expect(await loadCitableMatrices('p1')).toEqual([{ id: 'm1', title: 'Comparaison', archived: true }]);
   });

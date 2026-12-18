@@ -2,8 +2,7 @@
  * Fiche ressource (BAO-5, UC-18) : fenêtre ouverte depuis l'onglet « Ressources » d'un projet. Elle réunit ce qui existe déjà — nom,
  * autres écritures, compte lié, capacité de la personne (D-328 : la seule, commune à tous les projets, modifiable ici), jours de travail — et
  * ce que le chantier ajoute : taux, affectations, charge et coût prévus. Ni classement, ni note, ni comparaison entre personnes.
- * Le taux et les coûts ne s'affichent qu'avec le droit des taux (le serveur ne les rend pas sinon) ; toute lecture facultative passe
- * par `callIfAllowed` : jamais un appel « pour voir », qui inscrirait un refus au Journal.
+ * Le taux et les coûts ne s'affichent que si le serveur les rend ; les lectures passent par `call`.
  */
 import { useId, useState, type FormEvent } from 'react';
 import type { PersonRate, ResourceCard } from '../../../core/contracts/api/resources';

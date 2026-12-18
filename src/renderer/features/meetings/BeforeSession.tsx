@@ -14,7 +14,7 @@
  * - **Jouer un son d'essai** : un son court produit par le poste (aucun fichier, rien d'écrit), borné dans le temps.
  * - **Mode du compte rendu** : choisi ou non (lecture) ; **Répéter** et l'écran de projection : existants, dans le « Dossier de séance ».
  *
- * Le bloc **se lit sans écrire** : ses lectures passent par `callIfAllowed` (aucun refus inscrit) ; seuls les gestes de la personne
+ * Le bloc **se lit sans écrire** : ses lectures passent par `call` ; seuls les gestes de la personne
  * écrivent (« Enregistrer » de la modalité et du lien) ou ouvrent le micro (test).
  */
 import { Fragment, useState, type FormEvent, type ReactNode } from 'react';

@@ -2,8 +2,9 @@
  * Garde des chemins hors de l'espace reçus de l'écran (constat SEC-N11, D-425 ; règle dans `core/contracts/path-access.ts`).
  *
  * La partie locale note chaque chemin que le processus principal rend après une fenêtre du système (« Ouvrir »,
- * « Enregistrer sous », choix d'un dossier, confirmation d'un chemin tapé) : c'est un **accord** de courte durée
- * (`PATH_GRANT_TTL_MS`). Avant un appel de l'écran à une méthode gardée, chaque chemin est jugé :
+ * « Enregistrer sous », choix d'un dossier, confirmation d'un chemin tapé) : c'est un **accord** de durée limitée
+ * (`PATH_GRANT_TTL_MS`, 2 heures après le choix ou le dernier appel accepté qui l'a utilisé, jamais plus de `PATH_GRANT_MAX_MS`,
+ * 8 heures, après le choix). Avant un appel de l'écran à une méthode gardée, chaque chemin est jugé :
  * 1. dans l'espace ouvert ou dans son dossier des documents : accepté (les services y ont leurs propres contrôles) ;
  * 2. fichier qui est un lien symbolique : refusé (`VALIDATION`), même choisi ;
  * 3. chemin connu et légitime (destination de la sauvegarde programmée déjà réglée) ou racine d'essai : accepté ;
@@ -19,7 +20,7 @@
  */
 import { isAbsolute, relative, sep, win32 } from 'node:path';
 import type { ApiResponse } from '../../core/contracts/api';
-import { guardedPathParams, PATH_GRANT_TTL_MS, PATH_NOT_CHOSEN, type PathAccess, type PathNotChosenDetails } from '../../core/contracts/path-access';
+import { guardedPathParams, PATH_GRANT_MAX_MS, PATH_GRANT_TTL_MS, PATH_NOT_CHOSEN, type PathAccess, type PathNotChosenDetails } from '../../core/contracts/path-access';
 import { isSymbolicLinkPath, LINK_REFUSAL } from '../util/bounded-file';
 import { isNetworkPath, realPathOf } from '../util/paths';
 
@@ -27,7 +28,10 @@ interface Grant {
   scope: 'file' | 'dir';
   read: boolean;
   write: boolean;
+  /** Fin de l'accord s'il ne sert plus : 2 heures après le choix ou le dernier appel accepté qui l'a utilisé. */
   expiresAt: number;
+  /** Fin de l'accord quels que soient ses usages : 8 heures après le choix (D-461). */
+  hardExpiresAt: number;
 }
 
 /** Ce que la garde doit savoir de l'état de la partie locale au moment de l'appel. */
@@ -42,6 +46,8 @@ export interface PathGrantsOptions {
   now?: () => number;
   platform?: NodeJS.Platform;
   ttlMs?: number;
+  /** Plafond d'un accord après le choix (essais). */
+  maxMs?: number;
   /** Racines d'essai (e2e sur les sources seulement, jamais en empaqueté) : tenues pour choisies. */
   freeRoots?: readonly string[] | null;
   /** Nombre d'accords gardés au plus (les plus anciens partent d'abord). */
@@ -64,6 +70,7 @@ export class PathGrants {
   private readonly now: () => number;
   private readonly platform: NodeJS.Platform;
   private readonly ttl: number;
+  private readonly maxMs: number;
   private readonly max: number;
   private readonly freeRoots: string[];
   /** Accords d'écriture d'un fichier réservés par un appel en cours (clé : l'objet des paramètres de l'appel). */
@@ -73,6 +80,7 @@ export class PathGrants {
     this.now = opts.now ?? Date.now;
     this.platform = opts.platform ?? process.platform;
     this.ttl = opts.ttlMs ?? PATH_GRANT_TTL_MS;
+    this.maxMs = opts.maxMs ?? PATH_GRANT_MAX_MS;
     this.max = opts.max ?? 500;
     this.freeRoots = (opts.freeRoots ?? []).filter((r) => isAbsolute(r)).map((r) => this.canon(r));
   }
@@ -97,13 +105,14 @@ export class PathGrants {
     return rel === '' || (!isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${sep}`));
   }
 
-  private add(path: string, grant: Omit<Grant, 'expiresAt'>): void {
+  private add(path: string, grant: Omit<Grant, 'expiresAt' | 'hardExpiresAt'>): void {
     if (typeof path !== 'string' || path === '' || !this.absolute(path)) return;
     const key = this.canon(path);
     const now = this.now();
-    for (const [k, g] of this.grants) if (g.expiresAt <= now) this.grants.delete(k);
+    for (const [k, g] of this.grants) if (!this.alive(g, now)) this.grants.delete(k);
     this.grants.delete(key);
-    this.grants.set(key, { ...grant, expiresAt: now + this.ttl });
+    const hardExpiresAt = now + this.maxMs;
+    this.grants.set(key, { ...grant, expiresAt: Math.min(now + this.ttl, hardExpiresAt), hardExpiresAt });
     while (this.grants.size > this.max) this.grants.delete(this.grants.keys().next().value!);
   }
 
@@ -147,12 +156,19 @@ export class PathGrants {
     this.grants.clear();
   }
 
-  /** Accord valide qui couvre `target` (forme comparable) pour cet accès, ou `null`. */
+  private alive(grant: Grant, now: number): boolean {
+    return grant.expiresAt > now && grant.hardExpiresAt > now;
+  }
+
+  /**
+   * Accord valide qui couvre `target` (forme comparable) pour cet accès, ou `null`. Ne le prolonge pas : la prolongation n'a
+   * lieu que si tout l'appel est accepté (`check`).
+   */
   private covering(target: string, access: PathAccess): { key: string; grant: Grant } | null {
     const now = this.now();
     const write = wantsWrite(access);
     for (const [key, grant] of this.grants) {
-      if (grant.expiresAt <= now) continue;
+      if (!this.alive(grant, now)) continue;
       if (write ? !grant.write : !grant.read) continue;
       if (grant.scope === 'file' ? isFileAccess(access) && key === target : this.within(key, target)) return { key, grant };
     }
@@ -168,19 +184,24 @@ export class PathGrants {
     if (params === null || typeof params !== 'object' || Array.isArray(params)) return null;
     const pending: { key: string; path: string; access: PathAccess; target: string }[] = [];
     const taken: Grant[] = [];
+    const used: Grant[] = [];
     const refuse = (response: ApiResponse): ApiResponse => {
       for (const g of taken) g.write = true;
       return response;
     };
     const accept = (): null => {
       if (taken.length > 0) this.reserved.set(params, taken);
+      // Appel accepté : chaque accord qui l'a permis est prolongé (un fichier qu'on remplit ne se redemande pas, D-461), jamais
+      // au-delà du plafond compté depuis le choix. Un appel refusé, même pour un autre paramètre, ne prolonge rien.
+      const now = this.now();
+      for (const g of used) g.expiresAt = Math.min(now + this.ttl, g.hardExpiresAt);
       return null;
     };
     for (const [key, access] of Object.entries(guardedPathParams(method))) {
       const path = (params as Record<string, unknown>)[key];
       if (typeof path !== 'string' || path === '') continue;
       try {
-        const verdict = this.judge(key, path, access, ctx, taken);
+        const verdict = this.judge(key, path, access, ctx, taken, used);
         if (verdict === 'ok') continue;
         if (typeof verdict === 'string') pending.push({ key, path, access, target: verdict });
         else return refuse(verdict);
@@ -206,7 +227,7 @@ export class PathGrants {
   }
 
   /** `'ok'` : permis ; une réponse : refus ; sinon la forme comparable du chemin, à chercher parmi les chemins connus. */
-  private judge(key: string, path: string, access: PathAccess, ctx: PathGateContext, taken: Grant[]): 'ok' | ApiResponse | string {
+  private judge(key: string, path: string, access: PathAccess, ctx: PathGateContext, taken: Grant[], used: Grant[]): 'ok' | ApiResponse | string {
     if (!this.absolute(path)) return this.notChosen(key, path, access);
     if (hasDotDot(path)) return { ok: false, error: { code: 'VALIDATION', message: DOTDOT_REFUSAL, details: { path, dotdot: true } } };
     const target = this.canon(path);
@@ -218,6 +239,7 @@ export class PathGrants {
     if (this.freeRoots.some((root) => this.within(root, target))) return 'ok';
     const cover = this.covering(target, access);
     if (cover) {
+      used.push(cover.grant);
       // Écriture d'un fichier : l'accord est réservé tout de suite (usage unique, même pour des appels simultanés).
       if (access === 'write' && cover.grant.scope === 'file') {
         cover.grant.write = false;

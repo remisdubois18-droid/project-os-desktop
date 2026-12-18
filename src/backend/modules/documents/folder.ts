@@ -25,6 +25,7 @@ import { TEMP_SUFFIX, copyFileAtomic, removeQuietly } from '../../util/files';
 import { sha256Fd } from '../../util/hash';
 import { isPlacePart, placeReads, walkPlaceSync, type PlaceLevel, type PlaceReads } from '../../util/place';
 import { isWithinDirectory } from '../../util/paths';
+import { refuseBroadFolder } from '../../util/system-folders';
 import { PROJECT_FILES_DIR } from '../../../core/contracts/project-file';
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import type { ChosenSourceOptions, ChosenSourceRefusal, ChosenSourceUse } from './copy-io';
@@ -855,6 +856,9 @@ export async function changeFolder(input: ChangeFolderInput): Promise<DocumentsF
   const target = input.folder === null ? null : resolve(input.folder);
   if (target !== null) {
     if (!isAbsolute(input.folder!)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier des documents (par exemple Z:\\Documents ProjectOS).');
+    // D-461 : jamais un dossier du système ni un dossier qui contient le dossier personnel ; la racine d'un disque qui n'est pas le
+    // disque système (disque USB dédié `E:\`) ou d'un partage reste acceptée, comme avant (même règle que `checkNewStationFolder`).
+    refuseBroadFolder(target, 'le dossier des documents', 'Le réglage n’a pas été modifié.', { allowRoot: true });
     if (isWithinDirectory(workspaceDir, target) || isWithinDirectory(target, workspaceDir)) {
       throw new PosError('VALIDATION', 'Le dossier des documents doit être situé en dehors du dossier de l’espace (et ne pas le contenir). Choisissez un autre dossier.', { path: target });
     }

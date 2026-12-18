@@ -116,7 +116,7 @@ vi.mock('../../src/renderer/components/toast', async (orig) => {
 });
 vi.mock('../../src/renderer/api/client', async (orig) => {
   const real = await orig<typeof import('../../src/renderer/api/client')>();
-  return { ...real, call: (method: string, params?: unknown) => fake.call(method, params), callFor: (_account: unknown, method: string, params?: unknown) => fake.call(method, params), onAppEvent: () => () => undefined };
+  return { ...real, call: (method: string, params?: unknown) => fake.call(method, params), onAppEvent: () => () => undefined };
 });
 
 const { DraftEditor } = await import('../../src/renderer/features/studio/DraftEditor');

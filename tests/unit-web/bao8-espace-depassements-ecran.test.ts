@@ -18,9 +18,8 @@ import type { ChangeNotice, FieldValues, HistoryEvent, Item } from '../../src/co
 import type { MethodDefinition } from '../../src/core/contracts/method';
 
 let current: unknown = null;
-let permission: 'yes' | 'no' | 'partial' = 'yes';
 vi.mock('../../src/renderer/api/hooks', () => ({
-  useQuery: (fn: () => unknown) => ({ data: String(fn).includes('permissionFor') ? permission : current, error: null, loading: false, reload: () => undefined }),
+  useQuery: () => ({ data: current, error: null, loading: false, reload: () => undefined }),
 }));
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
@@ -198,7 +197,6 @@ describe('4d — section « Dépassements »', () => {
 describe('4d — dans l’onglet Budget', () => {
   it('la section est sous les alertes, repliée à l’ouverture de l’onglet ; aucune lecture de droit (D-428)', () => {
     current = summary();
-    permission = 'yes';
     const ctx = { project: { id: 'p', status: 'active', methodKey: def.key }, method: { definition: def }, openItem: () => undefined, createItem: () => undefined } as never;
     const html = renderToStaticMarkup(createElement(BudgetTab, { ctx }));
     const at = (marker: string) => html.indexOf(`data-finance="${marker}"`);
