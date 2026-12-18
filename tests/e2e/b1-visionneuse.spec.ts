@@ -467,9 +467,12 @@ test('LibreOffice installé pendant que l’application tourne : « Vérifier de
   const saved = process.env['PROJECT_OS_CONVERTER'];
   // Départ : la variable de développement désigne un chemin qui n’existe pas (LibreOffice « pas encore installé »).
   // Sous Windows, un lien vers soffice.exe seul ne se lance pas (nom sans .exe, bibliothèques cherchées à côté du lien) : le
-  // dossier « program » entier apparaît par une jonction (recette Windows du 2026-12-16).
+  // dossier d'installation entier apparaît par une jonction (recette Windows du 2026-12-16). Le dossier « program » seul
+  // ne suffit pas : LibreOffice y cherche aussi « ..\share » et « ..\presets » (conversion témoin en échec, version
+  // illisible, vérification Windows du 18/12).
   const windows = process.platform === 'win32';
-  const fakeProgram = join(sandbox().root, 'pas-installe', 'program');
+  const fakeInstall = join(sandbox().root, 'pas-installe');
+  const fakeProgram = join(fakeInstall, 'program');
   const fakeSoffice = windows ? join(fakeProgram, basename(real)) : join(dirname(fakeProgram), 'soffice');
   process.env['PROJECT_OS_CONVERTER'] = fakeSoffice;
   const s = sandbox();
@@ -487,9 +490,11 @@ test('LibreOffice installé pendant que l’application tourne : « Vérifier de
     await expect(help.locator('[data-libreoffice-still]')).toHaveText('LibreOffice n’est toujours pas trouvé sur ce poste. S’il vient d’être installé, vérifiez qu’il l’est dans le dossier habituel (Program Files).');
     // « Installation faite » : le vrai soffice apparaît au chemin attendu, sans redémarrage de l’application. Lien posé sur
     // le disque, et non variable changée dans le processus principal : la partie locale vit dans son propre processus (US-017).
-    mkdirSync(dirname(fakeProgram), { recursive: true });
-    if (windows) symlinkSync(dirname(real), fakeProgram, 'junction');
-    else symlinkSync(real, fakeSoffice);
+    if (windows) symlinkSync(dirname(dirname(real)), fakeInstall, 'junction');
+    else {
+      mkdirSync(dirname(fakeProgram), { recursive: true });
+      symlinkSync(real, fakeSoffice);
+    }
     await help.getByRole('button', { name: 'Vérifier de nouveau' }).click();
     await expect(viewer(page).locator('[data-viewer-number]'))
       .toHaveText(/^Page 1 sur \d+$/, { timeout: 90_000 })

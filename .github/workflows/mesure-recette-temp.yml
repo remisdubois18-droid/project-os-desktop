@@ -2,7 +2,7 @@ name: Vérification temporaire des corrections du 18/12 (à retirer avant fusion
 on:
   push:
     branches: [claude/project-thread-2hlxd0]
-    paths: ['.github/workflows/mesure-recette-temp.yml']
+    paths: ['.github/workflows/mesure-recette-temp.yml', 'tests/e2e/b1-visionneuse.spec.ts']
 permissions:
   contents: read
 jobs:
