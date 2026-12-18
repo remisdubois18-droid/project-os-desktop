@@ -49,7 +49,8 @@ export function GenerateDialog({
   const docTypes = typesWithTrait(ctx.method.definition, 'document').map((t) => t.key);
   const usable = (templates.data ?? []).filter((t) => t.publishedVersion !== null && !!t.typeKey && docTypes.includes(t.typeKey));
   const [chosen, setChosen] = useState(templateId ?? '');
-  const [title, setTitle] = useState('');
+  /** Titre saisi ; `null` tant que la personne n'y a pas touché : le titre proposé par le modèle est alors montré. */
+  const [typedTitle, setTitle] = useState<string | null>(null);
   /** Version publiée choisie (projet historique) ; vide = la dernière publiée. */
   const [version, setVersion] = useState('');
   const { run, error, busy } = useRunner();
@@ -65,6 +66,9 @@ export function GenerateDialog({
   const applied = useRef<ReusePlan | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const template = usable.find((t) => t.id === chosen) ?? (chosen ? undefined : usable[0]);
+  // Titre proposé calculé au rendu même où le modèle arrive (et non par un effet après coup) : une saisie commencée pendant
+  // le chargement ne peut plus recevoir le nom du modèle devant elle (recette Windows du 18/12).
+  const title = typedTitle ?? (template && !documentId ? (initialTitle ?? template.name) : '');
 
   const detail = useQuery(() => (template ? call('documents.getTemplate', { templateId: template.id }) : Promise.resolve(null)), [template?.id]);
   const published = (detail.data?.versions ?? []).filter((v) => v.status === 'published').reverse();
@@ -135,7 +139,7 @@ export function GenerateDialog({
   const hiddenCount = (activePlan?.fields ?? []).filter((l) => checked.has(lineKey(l)) && othersKeys.has(l.key)).length;
 
   useEffect(() => {
-    if (!title && template && !documentId) setTitle(initialTitle ?? template.name);
+    if (!typedTitle) setTitle(null);
     setVersion('');
   }, [template?.id]);
 
@@ -264,7 +268,7 @@ export function GenerateDialog({
         )}
         {!documentId && (
           <FormField label="Titre du document" htmlFor="documents-generate-title" required>
-            <input id="documents-generate-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} />
+            <input id="documents-generate-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} disabled={!template} />
           </FormField>
         )}
         {template && (
