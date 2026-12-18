@@ -20,12 +20,12 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
   ) as Promise<T>;
 }
 
-const TITLE = 'Chercher dans les projets, les éléments et les réunions';
+const TITLE = 'Rechercher ou demander';
 const dialog = (page: Page) => page.getByRole('dialog', { name: TITLE });
 const field = (page: Page) => dialog(page).getByRole('combobox', { name: TITLE });
 const options = (page: Page) => dialog(page).getByRole('listbox').getByRole('option');
 const status = (page: Page) => dialog(page).getByRole('status');
-const searchButton = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Rechercher', exact: true });
+const searchButton = (page: Page) => page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: 'Rechercher ou demander', exact: true });
 
 test('cases à cocher : trouvées par « Rechercher », un clic ouvre la fiche', async () => {
   const s = sandbox();

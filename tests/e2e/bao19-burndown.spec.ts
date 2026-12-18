@@ -8,10 +8,12 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { addDays, formatDateFr } from '../../src/core/domain/dates';
+import { holidayDates } from '../../src/core/domain/public-holidays';
 import { iterationsCourtes_2_0_0 } from '../../src/core/methods/library/iterations-courtes-2.0.0';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { tousLesProjets } from './helpers/projets-filtre';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -26,7 +28,8 @@ async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
 }
 type ItemLite = { id: string; ref: string; title: string; rev: number };
 const nav = (page: Page) => page.getByRole('navigation', { name: 'Navigation de l’espace' });
-const isWeekday = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay());
+// Jour de travail de l'équipe par défaut : lundi à vendredi, hors jours fériés (un sprint autour du 25 décembre en compte un).
+const isWeekday = (iso: string) => ![0, 6].includes(new Date(`${iso}T12:00:00Z`).getUTCDay()) && !holidayDates(Number(iso.slice(0, 4))).includes(iso);
 
 async function walk(page: Page, item: ItemLite, states: string[]): Promise<void> {
   for (const to of states) {
@@ -70,7 +73,7 @@ test('Burndown : historique sous les droits, jours de travail, courbe et ligne i
   await walk(page, a, ['prete', 'en_cours', 'terminee']);
 
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Tous', exact: true }).click();
+  await tousLesProjets(page);
   await page.locator('.project-card', { hasText: 'Portail' }).click();
   await ongletProjet(page, 'Suivi des sprints', { exact: true });
   const section = page.locator('section[data-agile="burndown"]');

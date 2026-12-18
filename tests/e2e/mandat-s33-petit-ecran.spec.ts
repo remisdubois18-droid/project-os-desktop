@@ -99,10 +99,10 @@ async function parcours(page: Page, taille: string): Promise<void> {
   await expect(rappels).toBeHidden();
 
   // Recherche globale.
-  await rubrique(page, 'Rechercher');
-  const recherche = page.getByRole('dialog', { name: 'Chercher dans les projets, les éléments et les réunions' });
+  await page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: 'Rechercher ou demander', exact: true }).click();
+  const recherche = page.getByRole('dialog', { name: 'Rechercher ou demander' });
   await expect(recherche).toBeVisible();
-  await recherche.getByRole('combobox', { name: 'Chercher dans les projets, les éléments et les réunions' }).fill('câblage');
+  await recherche.getByRole('combobox', { name: 'Rechercher ou demander' }).fill('câblage');
   await expect(recherche.getByRole('listbox').getByRole('option').first()).toBeVisible();
   await sansDebordement(page, `${taille} : recherche globale`);
   await page.keyboard.press('Escape');
