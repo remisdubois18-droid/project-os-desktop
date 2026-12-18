@@ -212,7 +212,8 @@ describe('sauvegardes qui gardent un élément effacé (lecture seule)', () => {
     const file = (directory: string, createdAt: string, write = true) => {
       const name = `copie-${createdAt.replace(/[:.]/g, '-')}.posbackup`;
       if (write) writeFileSync(join(directory, name), 'x');
-      return { directory: realpathSync(directory), name, size: 1, createdAt, salt: `sel-${createdAt}`, noncePrefix: 'n' };
+      // Chemin réel comme le produit l’écrit (`realPathOf` : forme longue sous Windows, jamais `RUNNER~1`).
+      return { directory: realpathSync.native(directory), name, size: 1, createdAt, salt: `sel-${createdAt}`, noncePrefix: 'n' };
     };
     const base = {
       destination: dest,
