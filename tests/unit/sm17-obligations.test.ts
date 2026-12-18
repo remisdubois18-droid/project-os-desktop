@@ -23,7 +23,7 @@ import {
 import { MethodDefinitionV2Schema } from '../../src/core/contracts/method-v2';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 /** Méthode v2 : trois étapes ; « cadrage » a un point (et sa sortie), « realisation » n'a que sa sortie, « cloture » ni sortie ni point. */
 function methode(): MethodDefinition {

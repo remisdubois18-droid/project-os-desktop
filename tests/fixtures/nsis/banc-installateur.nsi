@@ -33,6 +33,9 @@ RequestExecutionLevel user
 !insertmacro customPageAfterChangeDir
 !insertmacro MUI_PAGE_INSTFILES
 !else
+; Ordre d'electron-builder (assistedInstaller.nsh) : accueil du désinstallateur (customUnWelcomePage) avant
+; MUI_UNPAGE_INSTFILES ; la page d'installation n'est là que pour la section qui écrit le désinstallateur.
+!insertmacro customUnWelcomePage
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_UNPAGE_INSTFILES
 !endif

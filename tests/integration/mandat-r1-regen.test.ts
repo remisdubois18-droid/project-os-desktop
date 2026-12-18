@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import type { BackendModule, CaptureCallEnd, CaptureTransaction, ModuleContext } from '../../src/backend/modules/types';
+import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import type { MinutesDraft } from '../../src/core/contracts/api/meetings';
 import { SURVEYS_SECTION_KEY } from '../../src/core/meetings/minutes';
 import { MeetingService } from '../../src/backend/modules/meetings/service';
@@ -35,11 +35,6 @@ function withContexts(): BackendModule[] {
         }
       : m,
   );
-}
-
-function recorder(): { ends: CaptureCallEnd[]; hook: { onTransaction(t: CaptureTransaction): void; onCallEnd(e: CaptureCallEnd): void } } {
-  const ends: CaptureCallEnd[] = [];
-  return { ends, hook: { onTransaction: () => undefined, onCallEnd: (e) => ends.push(e) } };
 }
 
 function fixedApp(name: string): BackendApp {

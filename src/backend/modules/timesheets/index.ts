@@ -6,7 +6,6 @@
  * répliquées ni dans le fichier d'un projet, aucune méthode n'est captée ni rejouée, et les deux genres d'historique du module
  * (`timesheet`, `timesheet_remaining`) restent sur le poste. Un temps saisi sur un poste ne se voit pas sur un autre.
  */
-import { PosError } from '../../../core/contracts/errors';
 import type { TimesheetsApi } from '../../../core/contracts/api';
 import {
   TIMESHEET_EVENT_KIND,

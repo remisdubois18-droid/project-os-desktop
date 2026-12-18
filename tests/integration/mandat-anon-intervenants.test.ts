@@ -31,7 +31,6 @@ let wsDir: string;
 let meetingId: string;
 let vtt: string;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const call = (m: string, p?: unknown) => (app.call as unknown as (m: string, p?: unknown) => Promise<any>)(m, p);
 
 beforeEach(async () => {

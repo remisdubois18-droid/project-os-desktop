@@ -10,7 +10,7 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 type Json = Record<string, any>;
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 type Refus = { code: string; message: string };
 let env: TestEnv;
 let app: BackendApp;

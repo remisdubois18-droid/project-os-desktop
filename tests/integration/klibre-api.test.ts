@@ -20,7 +20,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 
-const WS = { kind: 'workspace' } as const;
 const VIEW = 'kanban';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SIMPLE_STATES = ['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée'];

@@ -268,7 +268,11 @@ export function ChatGptAccountSetup({ config, onChanged }: { config: ProviderCon
   }, [pending, onChanged]);
   // Compte tout juste connecté : les modèles de l'abonnement sont lus une fois (test sans modèle choisi).
   const listedOnce = useRef<string | null>(null);
+  // Réglage et lanceur lus au moment de l'effet, qui ne repart qu'au changement de compte ou de connexion.
+  const latest = useRef({ config, run });
+  latest.current = { config, run };
   useEffect(() => {
+    const { config, run } = latest.current;
     if (!config || !connected || (config.options.models ?? []).length || listedOnce.current === config.id) return;
     listedOnce.current = config.id;
     void run(async () => setTest(await call('providers.test', { id: config.id })));

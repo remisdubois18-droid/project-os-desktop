@@ -19,7 +19,7 @@ import {
   updateDeliverable,
 } from '../../src/core/studio/deliverable-editing';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 /** Méthode « Atelier » (format 2) : trois étapes, un point obligatoire en « cadrage », un point d'information, une règle qui cite un document. */
 function atelier(): MethodDefinition {

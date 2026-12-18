@@ -19,7 +19,7 @@ import { focusVisible } from './helpers/w3-1-ecran';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
 
 /** Lecture seule (preuve) : jamais une écriture. */
 async function lire<T = Json>(page: Page, method: string, params?: unknown): Promise<T> {

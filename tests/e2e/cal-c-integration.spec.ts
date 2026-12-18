@@ -3,7 +3,7 @@
  * ajoutée puis enregistrée), quitter la rubrique ne demande plus « Des modifications ne sont pas enregistrées » (garde de sortie
  * UI-02 sans fausse alerte). Espace individuel, écran de 1280×813.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { isoToday, launch, sandbox } from './app';
 import { rubrique } from './helpers/espaces';

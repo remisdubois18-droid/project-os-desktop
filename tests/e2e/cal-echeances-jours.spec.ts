@@ -28,6 +28,9 @@ const setCard = async (page: Page, projectId: string, title: string, fields: Rec
   await api(page, 'items.update', { id: it.id, rev: it.rev, fields });
 };
 
+/** Tours d'échéance finis dans la fenêtre (`data-tours-echeance`, QA-N06) : attendre la fin d'un tour plutôt qu'une durée fixe. */
+const toursFinis = (page: Page): Promise<number> => page.evaluate('Number(document.documentElement.dataset.toursEcheance || 0)') as Promise<number>;
+
 async function reopen(s: Sandbox, name: string, old: { close: () => Promise<void> }, cards: number) {
   await old.close();
   const next = await launch(s);
@@ -68,7 +71,7 @@ test('« dans 2 jours de travail ou moins » : fermetures de l’équipe et abse
   const page = run.page;
   await expect.poll(() => comments(page, c1.id), { timeout: 30_000 }).toEqual(['Alerte']);
   await expect.poll(() => comments(page, c3.id), { timeout: 30_000 }).toEqual(['Alerte']);
-  await page.waitForTimeout(2500);
+  await expect.poll(() => toursFinis(page), { timeout: 30_000 }).toBeGreaterThan(0); // le tour de l'ouverture est fini
   expect(await comments(page, c2.id)).toEqual([]); // 3 jours de travail : pas encore « dans 2 jours ou moins »
   const fired = (await api<{ fired: { itemId: string; fireKey: string }[] }>(page, 'rule.listFired', { projectId })).fired;
   expect(fired.map((f) => [f.itemId, f.fireKey]).sort()).toEqual([[c1.id, `${j3}:in2`], [c3.id, `${j4}:in2`]].sort());

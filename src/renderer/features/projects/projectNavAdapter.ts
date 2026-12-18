@@ -1,16 +1,16 @@
 /**
- * CH-70, tranche B.1 (UI-06, UI-10) ; D-348 — adaptateur de présentation des rubriques d'un projet et mémoire de
- * navigation de la session.
+ * CH-70, tranche B.1 (UI-06, UI-10) ; D-348 ; S6 de l'audit de simplicité (D-443) — adaptateur de présentation des rubriques d'un
+ * projet et mémoire de navigation de la session.
  *
- * D-348 « Projet en trois familles » (remplace les six familles d'UI-06) : les rubriques du projet sont rangées dans le menu
- * de gauche en Piloter (suivre et décider de la marche du projet : tableau de bord, planning, jalons, budget, charge…),
- * Gouverner (cadre et instances : fiche projet, RAID, décisions, parties prenantes, réunions, communication, recette,
- * historique) et Produire (le travail et ses livrables : vues de travail de la méthode, documents, schémas, assistant,
- * imports). Le contrat partagé `ProjectTab.group` n'est pas modifié : la correspondance est faite ici. Les familles vides
- * sont masquées. Un onglet de module inconnu de ce rangement suit son groupe déclaré (`pilotage` → Piloter, `vues` et
- * `projet` → Produire) ; tout autre groupe garde un repli visible (« groupe:<groupe> », nommé d'après le groupe). Les clés
- * restent celles consommées par `showTab`, `showView`, `initialTab` et les liens réunions/portefeuille (`tab:<clé>` pour les
- * modules, `view:<clé>` pour les vues, clé nue pour les rubriques propres à l'écran).
+ * S6 (D-443, choix de rémis du 17/12/2026 : « 8 pages, mais surtout des espaces bien distincts ») : les rubriques du projet sont
+ * rangées en **huit espaces au plus**, chacun réservé à un seul sujet — Tableau de bord, Tâches, Planning, Risques et décisions,
+ * Réunions et communication, Budget et achats, Documents, Fiche projet. Le menu du projet ne montre que les espaces ; les rubriques
+ * de l'espace ouvert apparaissent sous lui, celles des autres espaces restent cachées (dans « Planning », seulement ce qui touche au
+ * planning). Remplace les familles Piloter / Gouverner / Produire (D-348) et le repli « Plus » (D-370). Les espaces vides sont
+ * masqués ; un module inconnu du rangement (extension) rejoint l'espace de son groupe déclaré : jamais de neuvième espace.
+ *
+ * Les clés de rubrique ne changent pas : `tab:<clé>` pour les modules, `view:<clé>` pour les vues, clé nue pour les rubriques
+ * propres à l'écran — consommées par `showTab`, `showView`, `initialTab` et les liens réunions/portefeuille.
  *
  * UI-10 « Repères entre vues et fiche » : le dernier sous-onglet ouvert et les options des vues Liste
  * (recherche, masquage des éléments terminés, tri) sont gardés en mémoire **pour la session seulement** —
@@ -29,88 +29,105 @@ import { DEFAULT_VIEW_TABLE_OPTIONS, type ViewTableOptions } from '../../../core
 import type { ProjectTab } from '../types';
 import { EMPTY_FILTER, normalizeFilter, type KanbanFilter } from './views/kanban-filter';
 
-/* ------------------------------------------------------------------ D-348 : trois familles */
+/* ------------------------------------------------------------------ S6 (D-443) : huit espaces */
 
-/** Familles du menu du projet, dans l'ordre affiché. */
-export type ProjectNavFamily = 'piloter' | 'gouverner' | 'produire';
+/** Espaces du projet, dans l'ordre du menu. */
+export type ProjectSpace = 'tableau' | 'taches' | 'planning' | 'risques' | 'reunions' | 'budget' | 'documents' | 'fiche';
 
-const FAMILY_ORDER: readonly ProjectNavFamily[] = ['piloter', 'gouverner', 'produire'];
+export const SPACE_ORDER: readonly ProjectSpace[] = ['tableau', 'taches', 'planning', 'risques', 'reunions', 'budget', 'documents', 'fiche'];
 
-export const FAMILY_LABELS: Record<ProjectNavFamily, string> = {
-  piloter: 'Piloter',
-  gouverner: 'Gouverner',
-  produire: 'Produire',
+export const SPACE_LABELS: Record<ProjectSpace, string> = {
+  tableau: 'Tableau de bord',
+  taches: 'Tâches',
+  planning: 'Planning',
+  risques: 'Risques et décisions',
+  reunions: 'Réunions et communication',
+  budget: 'Budget et achats',
+  documents: 'Documents',
+  fiche: 'Fiche projet',
+};
+
+/** Ce que chaque espace permet de faire, en une phrase (titre d'aide du menu). */
+export const SPACE_PURPOSES: Record<ProjectSpace, string> = {
+  tableau: 'Voir ce qui demande votre attention',
+  taches: 'Suivre le travail à faire',
+  planning: 'Voir et ajuster les dates',
+  risques: 'Suivre les risques, décisions et changements',
+  reunions: 'Préparer les réunions et informer',
+  budget: 'Suivre l’argent prévu, commandé et payé',
+  documents: 'Ranger et produire les documents, recetter, mettre en production',
+  fiche: 'Décrire le projet et retrouver son historique',
 };
 
 export interface NavTab {
   key: string;
   label: string;
-  /**
-   * B2 (UX-N01, D-370) : rubrique d'usage plus rare, rangée derrière « Plus » de sa famille dans le menu du projet (repli gardé
-   * sur le poste). Toujours présente dans la liste : seul le menu affiché la replie.
-   */
-  secondary?: true;
 }
 
-/** Un groupe de rubriques du menu du projet : famille connue ou repli `groupe:<groupe>`. */
+/** Un espace du menu du projet et ses rubriques, dans l'ordre. */
 export interface NavGroup {
-  key: string;
+  key: ProjectSpace;
   label: string;
   tabs: NavTab[];
 }
 
-/** Nature d'une vue de la méthode, d'après les traits de **tous** ses types déclarés et sa forme. */
-type ViewNature = 'planning' | 'reunions' | 'documents' | 'decisions' | 'travail';
-
-function viewNature(def: MethodDefinition, view: ViewDef): ViewNature {
+/**
+ * Espace d'une vue de la méthode, d'après les traits de **tous** ses types déclarés et sa forme : réunions → Réunions ; documents →
+ * Documents ; décisions, risques ou changements → Risques et décisions ; lignes de coût ou marchés → Budget ; jalons livrés (mises en
+ * production) → Documents ; frise → Planning ; tout le reste (actions, livrables, kanban, calendrier) → Tâches.
+ */
+export function viewSpace(def: MethodDefinition, view: ViewDef): ProjectSpace {
   const types = view.typeKeys.flatMap((k) => {
     const t = findType(def, k);
     return t ? [t] : [];
   });
   const all = (trait: (typeof types)[number]['traits'][number]) => types.length > 0 && types.every((t) => t.traits.includes(trait));
+  if (view.kind === 'timeline') return 'planning';
+  if (view.kind === 'kanban' || view.kind === 'calendar') return 'taches';
   if (all('meeting')) return 'reunions';
   if (all('document')) return 'documents';
-  if (all('decision')) return 'decisions';
-  if (view.kind === 'timeline') return 'planning';
-  return 'travail';
+  if (all('decision') || all('risk') || all('change')) return 'risques';
+  if (all('cost') || registerHolderOf(def, view) === 'procurement') return 'budget';
+  if (all('milestone') && !types.some((t) => t.traits.includes('action') || t.traits.includes('deliverable'))) return 'documents';
+  return 'taches';
 }
 
-/** Famille d'une vue de la méthode : planning → Piloter ; réunions et décisions → Gouverner ; le reste → Produire. */
-export function viewNavFamily(def: MethodDefinition, view: ViewDef): ProjectNavFamily {
-  const nature = viewNature(def, view);
-  if (nature === 'planning') return 'piloter';
-  if (nature === 'reunions' || nature === 'decisions') return 'gouverner';
-  return 'produire';
-}
+/** Espace de chaque onglet de module connu ; l'ordre de la liste est l'ordre dans l'espace. */
+const MODULE_SPACES: readonly (readonly [string, ProjectSpace])[] = [
+  ['reports', 'tableau'],
+  ['analyses', 'tableau'],
+  ['agile', 'taches'],
+  ['timesheets', 'taches'],
+  ['dependencies', 'planning'],
+  ['workload', 'planning'],
+  ['resources', 'planning'],
+  ['leveling', 'planning'],
+  ['raid', 'risques'],
+  ['decisions', 'risques'],
+  ['changes', 'risques'],
+  ['meetings', 'reunions'],
+  ['stakeholders', 'reunions'],
+  ['communications', 'reunions'],
+  ['surveys', 'reunions'],
+  ['finance', 'budget'],
+  ['procurement', 'budget'],
+  ['documents', 'documents'],
+  ['diagrams', 'documents'],
+  ['quality', 'documents'],
+  ['imports', 'documents'],
+  ['assistants', 'fiche'],
+  ['connectors', 'fiche'],
+  ['trash', 'fiche'],
+];
+const MODULE_SPACE: ReadonlyMap<string, ProjectSpace> = new Map(MODULE_SPACES);
 
-/** Onglets de modules connus, par famille et dans l'ordre du menu. */
-const PILOTER_MODULES = ['reports', 'changes', 'finance', 'workload', 'resources', 'leveling', 'timesheets', 'procurement', 'agile', 'analyses', 'dependencies'];
-const GOUVERNER_MODULES_HEAD = ['raid', 'decisions'];
-const GOUVERNER_MODULES_TAIL = ['stakeholders', 'meetings'];
-const GOUVERNER_MODULES_END = ['communications', 'surveys', 'quality'];
-const PRODUIRE_MODULES = ['documents', 'diagrams', 'assistants', 'imports', 'connectors', 'trash'];
-/**
- * B2 (UX-N01, D-370) : onglets de modules montrés d'emblée dans le menu du projet — le travail de tous les jours (RAID, décisions,
- * réunions, documents, sprints). Les autres modules connus du rangement, « Références » et « Historique » sont rangés derrière
- * « Plus » de leur famille ; les vues de la méthode, le tableau de bord, les étapes, la fiche projet, les propositions et les
- * modules inconnus du rangement (extensions) restent toujours visibles.
- */
-const EVERYDAY_MODULES: ReadonlySet<string> = new Set(['raid', 'decisions', 'meetings', 'documents', 'agile']);
-const KNOWN_MODULES: ReadonlySet<string> = new Set([...PILOTER_MODULES, ...GOUVERNER_MODULES_HEAD, ...GOUVERNER_MODULES_TAIL, ...GOUVERNER_MODULES_END, ...PRODUIRE_MODULES]);
-
-/** Famille d'un onglet de module inconnu du rangement : d'après son groupe déclaré, sinon repli `groupe:<groupe>`. */
-function declaredGroupFamily(tab: ProjectTab): string {
+/** Espace d'un onglet de module inconnu du rangement (extension) : d'après son groupe déclaré. */
+function declaredGroupSpace(tab: ProjectTab): ProjectSpace {
   const group = tab.group ?? 'suivi';
-  if (group === 'pilotage') return 'piloter';
-  if (group === 'vues' || group === 'projet') return 'produire';
-  return `groupe:${group}`;
-}
-
-/** Libellé d'une famille de repli : groupe historique traduit, autre groupe nommé d'après sa clé déclarée. */
-function fallbackGroupLabel(groupKey: string): string {
-  const name = groupKey.slice('groupe:'.length);
-  if (name === 'suivi') return 'Suivi';
-  return name.charAt(0).toUpperCase() + name.slice(1);
+  if (group === 'pilotage') return 'tableau';
+  if (group === 'vues') return 'taches';
+  if (group === 'projet') return 'documents';
+  return 'fiche';
 }
 
 /**
@@ -137,85 +154,76 @@ export interface ProjectNavInput {
 }
 
 /**
- * Familles du menu du projet, ordonnées et sans famille vide. La même fonction sert l'écran et les essais : règle unique
- * de rangement, aucun autre calcul de familles ailleurs.
+ * Espaces du menu du projet, dans l'ordre et sans espace vide. La même fonction sert l'écran et les essais : règle unique de
+ * rangement, aucun autre calcul ailleurs.
  */
 export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   const { def, copy } = input;
-  const buckets = new Map<string, NavTab[]>();
-  const push = (family: string, tab: NavTab) => {
-    const bucket = buckets.get(family) ?? [];
+  const buckets = new Map<ProjectSpace, NavTab[]>();
+  const push = (space: ProjectSpace, tab: NavTab) => {
+    const bucket = buckets.get(space) ?? [];
     bucket.push(tab);
-    buckets.set(family, bucket);
+    buckets.set(space, bucket);
   };
 
-  // Copie partielle : les vues kanban sont toujours vides (les éléments d'une copie ne portent pas d'état) —
-  // retirées ; les autres vues restent rangées selon leurs types. Jamais d'onglet de module en copie (leurs données
-  // ne sont pas rendues en copie : garde doublée, l'appelant n'en fournit pas).
-  // Registre unique des décisions (D-317) : quand son onglet est là, la vue de liste « Décisions » de la méthode (éléments de trait
-  // `decision` seuls) fait double emploi et n'est plus proposée ; le registre crée et ouvre aussi ces éléments.
+  // Copie partielle : les vues kanban sont toujours vides (les éléments d'une copie ne portent pas d'état) — retirées ; jamais
+  // d'onglet de module en copie (leurs données ne sont pas rendues en copie : garde doublée, l'appelant n'en fournit pas).
+  // Registre unique des décisions (D-317) : quand son onglet est là, la vue de liste « Décisions » de la méthode fait double emploi.
+  // D-363 : une vue liste des seules réunions (ou des seuls marchés) devient un onglet interne de l'écran du module quand il est là.
   const modules = copy ? [] : input.moduleTabs;
   const register = modules.some((t) => t.key === 'decisions');
-  // D-363 : une vue liste des seules réunions (ou des seuls marchés) devient un onglet interne de l'écran « Réunions » (ou « Marchés et
-  // achats ») quand cet écran est là ; sans lui, elle reste une rubrique.
   const moduleKeys = new Set(modules.map((t) => t.key));
   const absorbed = (v: ViewDef) => {
     const holder = registerHolderOf(def, v);
     return holder !== null && moduleKeys.has(holder);
   };
   const views = (copy ? def.views.filter((v) => v.kind !== 'kanban') : def.views).filter((v) => !(register && isDecisionListView(def, v)) && !absorbed(v));
-  const viewTabs = (nature: ViewNature) => views.filter((v) => viewNature(def, v) === nature).map((v) => ({ key: `view:${v.key}`, label: v.label }));
-  const moduleTab = (key: string) => modules.find((t) => t.key === key);
-  const pushModules = (family: ProjectNavFamily, keys: readonly string[]) => {
-    for (const k of keys) {
-      const t = moduleTab(k);
-      if (t) push(family, { key: `tab:${t.key}`, label: t.label, ...(EVERYDAY_MODULES.has(t.key) ? {} : { secondary: true as const }) });
+  const pushViews = (space: ProjectSpace) => {
+    for (const v of views) if (viewSpace(def, v) === space) push(space, { key: `view:${v.key}`, label: v.label });
+  };
+  const pushModules = (space: ProjectSpace) => {
+    for (const [k, s] of MODULE_SPACES) {
+      if (s !== space) continue;
+      const t = modules.find((m) => m.key === k);
+      if (t) push(space, { key: `tab:${t.key}`, label: t.label });
     }
   };
 
-  // Piloter : tableau de bord, étapes et jalons, planning, références, puis les modules de pilotage.
-  if (!copy) push('piloter', { key: 'cockpit', label: 'Tableau de bord' });
-  if (!copy && def.phases.length > 0) push('piloter', { key: 'phases', label: 'Étapes et jalons' });
-  for (const t of viewTabs('planning')) push('piloter', t);
-  if (!copy && input.baselines) push('piloter', { key: 'baselines', label: 'Références', secondary: true });
-  pushModules('piloter', PILOTER_MODULES);
+  // Tableau de bord : ce qui demande l'attention (tableau de bord, points d'avancement, analyses, propositions en attente).
+  if (!copy) push('tableau', { key: 'cockpit', label: 'Tableau de bord' });
+  pushModules('tableau');
+  if (!copy && input.proposals) push('tableau', { key: 'proposals', label: 'Propositions' });
 
-  // Gouverner : fiche projet (aussi pour une copie : lecture seule, côté écran), RAID, décisions, propositions, parties
-  // prenantes, réunions, communication, sondages, recette ; l'historique ferme la famille.
-  push('gouverner', { key: 'sheet', label: 'Fiche projet' });
-  pushModules('gouverner', GOUVERNER_MODULES_HEAD);
-  for (const t of viewTabs('decisions')) push('gouverner', t);
-  if (!copy && input.proposals) push('gouverner', { key: 'proposals', label: 'Propositions' });
-  pushModules('gouverner', GOUVERNER_MODULES_TAIL);
-  for (const t of viewTabs('reunions')) push('gouverner', t);
-  pushModules('gouverner', GOUVERNER_MODULES_END);
+  // Tâches : le travail (liste complète d'une copie, vues de travail de la méthode, sprints, temps).
+  if (copy && copyNeedsElementsTab(def, input.items)) push('taches', { key: 'elements', label: 'Éléments' });
+  pushViews('taches');
+  pushModules('taches');
 
-  // Produire : liste complète d'une copie, vues de travail de la méthode, documents (module puis vues), schémas, outils.
-  if (copy && copyNeedsElementsTab(def, input.items)) push('produire', { key: 'elements', label: 'Éléments' });
-  for (const t of viewTabs('travail')) push('produire', t);
-  const documentsModule = moduleTab('documents');
-  if (documentsModule) push('produire', { key: 'tab:documents', label: documentsModule.label });
-  for (const t of viewTabs('documents')) push('produire', t);
-  pushModules('produire', PRODUIRE_MODULES.filter((k) => k !== 'documents'));
+  // Planning : frise et Gantt, étapes et jalons, références, dépendances, charge et ressources.
+  pushViews('planning');
+  if (!copy && def.phases.length > 0) push('planning', { key: 'phases', label: 'Étapes et jalons' });
+  if (!copy && input.baselines) push('planning', { key: 'baselines', label: 'Références' });
+  pushModules('planning');
 
-  // Modules inconnus du rangement, dans l'ordre déclaré (registre déjà trié), selon leur groupe déclaré.
-  for (const t of modules) if (!KNOWN_MODULES.has(t.key)) push(declaredGroupFamily(t), { key: `tab:${t.key}`, label: t.label });
+  // Risques et décisions, Réunions et communication, Budget et achats, Documents : modules d'abord, vues de la méthode ensuite.
+  for (const space of ['risques', 'reunions', 'budget', 'documents'] as const) {
+    pushModules(space);
+    pushViews(space);
+  }
 
-  push('gouverner', { key: 'history', label: 'Historique', secondary: true });
+  // Fiche projet : la fiche (aussi pour une copie : lecture seule, côté écran), l'historique, puis les outils du projet.
+  push('fiche', { key: 'sheet', label: 'Fiche projet' });
+  push('fiche', { key: 'history', label: 'Historique' });
+  pushModules('fiche');
 
-  // Trois familles dans l'ordre prévu, replis ensuite dans leur ordre d'apparition ; familles vides masquées.
-  const fallbacks = [...buckets.keys()].filter((k) => !(FAMILY_ORDER as readonly string[]).includes(k));
-  return [...FAMILY_ORDER, ...fallbacks]
-    .filter((k) => buckets.has(k))
-    .map((k) => ({
-      key: k,
-      label: (FAMILY_ORDER as readonly string[]).includes(k) ? FAMILY_LABELS[k as ProjectNavFamily] : fallbackGroupLabel(k),
-      tabs: buckets.get(k)!,
-    }));
+  // Modules inconnus du rangement, dans l'ordre déclaré (registre déjà trié), dans l'espace de leur groupe déclaré.
+  for (const t of modules) if (!MODULE_SPACE.has(t.key)) push(declaredGroupSpace(t), { key: `tab:${t.key}`, label: t.label });
+
+  return SPACE_ORDER.filter((k) => buckets.has(k)).map((k) => ({ key: k, label: SPACE_LABELS[k], tabs: buckets.get(k)! }));
 }
 
-/** Famille qui contient un onglet, pour les essais et la mémoire de session ; `undefined` si absent. */
-export function familyOfTab(groups: readonly NavGroup[], tabKey: string): string | undefined {
+/** Espace qui contient une rubrique, pour l'écran, les essais et la mémoire de session ; `undefined` si absente. */
+export function spaceOfTab(groups: readonly NavGroup[], tabKey: string): ProjectSpace | undefined {
   return groups.find((g) => g.tabs.some((t) => t.key === tabKey))?.key;
 }
 
@@ -230,6 +238,8 @@ interface ViewSession {
 interface ProjectNavSession {
   /** Sous-onglet ouvert la dernière fois que le projet était affiché (`null` : premier onglet). */
   tab: string | null;
+  /** S6 (D-443) : dernière rubrique ouverte dans chaque espace, reprise quand on revient dans cet espace. */
+  spaceTabs: Map<ProjectSpace, string>;
   /** Options d'affichage mémorisées par vue Liste. */
   viewOptions: Map<string, ViewSession>;
   /** Filtre commun des quatre vues (TL3, D-84) et la clé du compte sous laquelle il a été posé ; `null` : aucun filtre. */
@@ -248,7 +258,7 @@ function sessionFor(projectId: string): ProjectNavSession {
   for (const key of sessions.keys()) if (key !== projectId) sessions.delete(key);
   let s = sessions.get(projectId);
   if (!s) {
-    s = { tab: null, viewOptions: new Map(), filter: null };
+    s = { tab: null, spaceTabs: new Map(), viewOptions: new Map(), filter: null };
     sessions.set(projectId, s);
   }
   return s;
@@ -276,8 +286,19 @@ export function rememberedNavTab(projectId: string): string | null {
   return sessionFor(projectId).tab;
 }
 
-export function rememberNavTab(projectId: string, tab: string): void {
-  sessionFor(projectId).tab = tab;
+export function rememberNavTab(projectId: string, tab: string, space?: ProjectSpace): void {
+  const session = sessionFor(projectId);
+  session.tab = tab;
+  if (space) session.spaceTabs.set(space, tab);
+}
+
+/**
+ * S6 (D-443) : rubrique ouverte en entrant dans un espace — la dernière ouverte dans cet espace pendant la session si elle y est
+ * encore, sinon la première de l'espace.
+ */
+export function entryTabOf(projectId: string, group: NavGroup): string | undefined {
+  const remembered = sessionFor(projectId).spaceTabs.get(group.key);
+  return remembered && group.tabs.some((t) => t.key === remembered) ? remembered : group.tabs[0]?.key;
 }
 
 /**
