@@ -12,7 +12,7 @@
  * `always`) ; le titre d'un document ou le nom d'un modèle n'est rendu qu'au compte que la règle des fichiers sources du module des
  * droits laisse lire ce dossier ; les messages de refus ne disent plus « qui peut autoriser ».
  */
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import * as fsp from 'node:fs/promises';
 import { dirname, join, sep } from 'node:path';
@@ -82,14 +82,6 @@ async function rejection(p: Promise<unknown>): Promise<PosError> {
     return e as PosError;
   }
   throw new Error('L’appel devait être refusé.');
-}
-function thrown(fn: () => unknown): unknown {
-  try {
-    fn();
-  } catch (e) {
-    return e;
-  }
-  return null;
 }
 const under = (target: string) => (p: string) => p === target || p.startsWith(`${target}${sep}`);
 /** Joue un disque monté sans lettre à chaque `targets` (et dessous) pour les dossiers des documents : autre volume, chemin réel illisible. */
@@ -469,22 +461,7 @@ describe('documents : le dossier d’un document', () => {
     const m = await mountsOf();
     expect(m.refused.map((r) => r.path)).toContain(`files/documents/${doc.item.id}`);
   });
-
-  it('réception d’une version cédée : jamais refusée, rien n’est lu ni retiré à travers le dossier refusé', async () => {
-    const doc = await importDocx('Compte rendu reçu');
-    const versions = join(dirname(doc.workingPath!), 'versions');
-    documentsMountAt(versions);
-    const svc = service() as unknown as {
-      docContext(id: string): { project: unknown; item: unknown; details: unknown };
-      displaceLocalVersions(project: unknown, item: unknown, details: unknown, fromNumber: number, keepIds: ReadonlySet<string>, cleanup: string[]): void;
-    };
-    const c = svc.docContext(doc.item.id);
-    const session = app.requireSession() as unknown as { tx<T>(fn: () => T): T };
-    const cleanup: string[] = [];
-    expect(thrown(() => session.tx(() => svc.displaceLocalVersions(c.project, c.item, c.details, 1, new Set(), cleanup)))).toBeNull();
-    expect(cleanup).toEqual([]); // le fichier de la version n'est pas retiré à travers le dossier refusé
-    expect(existsSync(doc.versions[0]!.absolutePath)).toBe(true);
-  });
+  // « Réception d'une version cédée » (`displaceLocalVersions`) : retirée avec le rejeu (D-428, lot 3), plus rien à essayer.
 });
 
 describe('le reste du logiciel pendant le refus', () => {
