@@ -1,7 +1,7 @@
 /**
  * Mandat D-288, tranche s24a — encart « Visas » : le rôle du projet que tient chaque relecteur est dit à côté de son visa, dans un
  * élément à part (`visa-reviewer-role`). Rôles non lus (`null`) : l'encart est celui d'avant, au caractère près. Lecture des rôles
- * par l'aperçu des droits (`callIfAllowed`) : sans droit, aucun appel de `phases.overview`, rôles `null` ; une panne ne dit rien.
+ * par `phases.overview` : réponse vide, rôles `null` ; une panne ne dit rien.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';

@@ -27,13 +27,6 @@ let workload: unknown = null;
 /** Lectures de la charge partagée demandées par l'écran, par quelque voie que ce soit. */
 let sharedAsked = 0;
 
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({
-  ...(await orig<object>()),
-  callIfAllowed: async (method: string) => {
-    if (method === 'portfolio.workload') sharedAsked++;
-    return null;
-  },
-}));
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => Promise<unknown>) => {
     const src = fn.toString();
@@ -48,7 +41,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     return q(undefined);
   },
 }));
-vi.mock('../../src/renderer/api/client', async (orig) => (await import('../helpers/client-pin-mock')).withPinned({ ...(await orig<object>()), call: async (method: string) => {
+vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async (method: string) => {
   if (method === 'portfolio.workload') sharedAsked++;
   return undefined;
 } }));

@@ -1,7 +1,7 @@
 /**
  * SM-09 — Frise des étapes et panneau d'étape (§16, §17), rendu réel par `react-dom/server` : la vue simple n'affiche ni
  * clé ni JSON (critère 4) ; annonce « Étape déplacée en position 3 sur 4 » ; lecture seule : aucun bouton d'édition ;
- * l'écriture du brouillon appelle par `callFor`, sans lire aucun droit (D-121 ; espace individuel, D-313). Le parcours au clavier dans
+ * l'écriture du brouillon passe par `call`, sans lire aucun droit (espace individuel, D-313). Le parcours au clavier dans
  * l'application assemblée : `tests/e2e/sm09-frise-etapes.spec.ts`.
  */
 import { createElement } from 'react';

@@ -17,14 +17,6 @@ let sharedAsked = 0;
 let card: unknown = null;
 let cardWorkload: unknown = null;
 
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({
-  ...(await orig<object>()),
-  callIfAllowed: async (method: string) => {
-    if (method === 'portfolio.workload') sharedAsked++;
-    return null;
-  },
-}));
-
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => Promise<unknown>) => {
     const src = fn.toString();
@@ -42,7 +34,10 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     return q(undefined);
   },
 }));
-vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async () => undefined }));
+vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async (method: string) => {
+  if (method === 'portfolio.workload') sharedAsked++;
+  return undefined;
+} }));
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
