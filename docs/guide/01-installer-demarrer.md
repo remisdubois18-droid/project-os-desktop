@@ -88,27 +88,31 @@ disparaissent seuls, trois au plus à la fois. Dès deux notifications, **Tout f
 
 À l’ouverture d’un espace — y compris au démarrage, quand l’application rouvre le dernier espace utilisé — vous
 arrivez dans la partie **Ma journée**, sur **Mon travail** (toujours le même écran d’arrivée). Cet
-écran réunit ce qui demande votre attention dans vos projets actifs, en quatre
-encarts : **En retard**, **Réunions de la semaine**, **Décisions à prendre** et **Propositions à valider** (les
-propositions viennent des réunions, des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md)).
+écran réunit, en une colonne, ce qui demande votre attention dans vos projets actifs. En tête, une liste unique
+**À faire aujourd’hui** : les éléments en retard d’abord (marqués « En retard »), puis ceux à faire cette semaine,
+chacun par date. En dessous ne paraissent que les familles qui ont au moins un élément : **Réunions de la semaine**,
+**Décisions à prendre**, **Jalons à surveiller** et **Propositions à valider** (les propositions viennent des réunions,
+des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md)). Quand rien ne demande votre attention,
+une seule phrase le dit.
 Chaque ligne citée ouvre l’élément dans son projet. Un projet qui n’a pas pu
 être lu en entier est signalé en bas de page.
-Les encarts s’ouvrent sur **Ce qui me concerne** : les actions dont le champ « personne » porte votre nom, les réunions
+« Mon travail » s’ouvre sur **Ce qui me concerne** : les actions dont le champ « personne » porte votre nom, les réunions
 dont vous êtes participant, et les propositions de ces réunions. Le bouton **Tous mes projets** montre tout ce que
 vos projets contiennent. Si rien ne vous concerne, l’écran s’ouvre sur **Tous mes projets** et une note le dit.
-Sous les encarts, le bloc **Mes temps de la semaine, tous projets** montre et saisit vos temps de la semaine sur tous vos
+Plus bas, le bloc **Mes temps de la semaine, tous projets** montre et saisit vos temps de la semaine sur tous vos
 projets : voir « Temps passés », [chapitre 6](06-risques-budget.md).
 
 ![Mon travail](images/u3-02-mon-travail.webp)
 
 Tant qu’aucun projet n’existe, l’écran affiche « Aucun projet pour l’instant » avec le bouton **Créer mon premier
-projet** ; ensuite le bouton **Nouveau projet** reste en haut de l’écran.
+projet** ; ensuite, un nouveau projet se crée depuis Portefeuille › **Projets**.
 
-Le bouton **Personnaliser** de « Mon travail » ouvre une section où chaque encart peut être retiré (case à cocher) ou
-réordonné (**↑** / **↓**) ; **Enregistrer la disposition** applique, **Revenir au modèle** restaure la disposition
-fournie.
+Le bouton **Personnaliser** de « Mon travail » ouvre une section où chaque famille peut être retirée (case à cocher) ou
+réordonnée (**↑** / **↓**) ; **Enregistrer la disposition** applique, **Revenir au modèle** restaure la disposition
+fournie. « À faire aujourd’hui : en retard » et « À faire aujourd’hui : cette semaine » règlent les deux parties de la
+liste unique, qui prend la place de la première des deux.
 
-Quand un encart dépasse douze lignes, il n’en affiche que douze et propose **Voir les N éléments** : un dialogue
+Quand une liste dépasse douze lignes, elle n’en affiche que douze et propose **Voir les N éléments** : un dialogue
 liste alors **tous** les éléments de la catégorie, avec le périmètre rappelé en haut. Vous pouvez **rechercher**
 (par référence, titre ou nom de projet), **filtrer par projet**, puis **Réinitialiser les filtres**. Le total est
 toujours lisible : « 25 éléments » sans filtre, « 12 éléments affichés sur 25 » avec un filtre. Une recherche sans

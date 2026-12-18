@@ -99,7 +99,7 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   await expect(page.getByRole('button', { name: 'Ce qui me concerne' })).toHaveAttribute('aria-pressed', 'true');
   const decisions = page.locator('[data-cockpit="my-work-decisions"]');
   const jalons = page.locator('[data-cockpit="my-work-milestones"]');
-  const retard = page.locator('[data-cockpit="my-work-overdue"]');
+  const retard = page.locator('[data-cockpit="my-work-today"]');
   // Noms accessibles : chaque encart est une région nommée par son titre ; chaque ligne est un bouton qui dit la référence et le titre.
   await expect(page.getByRole('region', { name: /Décisions à prendre/ })).toBeVisible();
   await expect(page.getByRole('region', { name: /Jalons à surveiller/ })).toBeVisible();

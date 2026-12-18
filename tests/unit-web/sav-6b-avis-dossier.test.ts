@@ -64,6 +64,14 @@ describe('avis du dossier synchronisé', () => {
       expect(banner()).toContain('data-deep-folder="true"');
       expect(banner()).toContain('plus de 260 signes');
       expect(renderToStaticMarkup(createElement(DeepFolderNotice, { directory: 'C:\\ProjectOS' }))).toBe('');
+      // D-455 : pastille flottante repliée (hors du flux de la page), plus de bandeau en tête d'écran.
+      expect(banner()).toContain('class="deep-folder-chip"');
+      expect(banner()).toContain('<summary>');
+      expect(banner()).not.toContain('banner-warning');
+      // « Ne plus afficher » retenu pour ce dossier sur ce poste.
+      const stored = new Map<string, string>([[`pos.deep-folder-hidden:${deep}`, '1']]);
+      g.window = { projectOs: { platform: 'win32' }, localStorage: { getItem: (k: string) => stored.get(k) ?? null, setItem: () => undefined } };
+      expect(banner()).toBe('');
       g.window = { projectOs: { platform: 'linux' } };
       expect(banner()).toBe('');
     } finally {
