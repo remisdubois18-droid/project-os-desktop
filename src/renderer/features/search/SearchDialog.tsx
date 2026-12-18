@@ -6,13 +6,13 @@
  * Monté une seule fois par `WorkspaceLayout`, **démonté à la fermeture** : rien de ce qui a été cherché n'est conservé, la
  * fenêtre se rouvre vide.
  */
-import { useEffect, useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useMemo, useState, useSyncExternalStore, type KeyboardEvent } from 'react';
 import { Modal } from '../../components/ui';
 import { call } from '../../api/client';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { routeOf } from '../../shell/menu/model';
 import { requestAssistantQuestion } from '../../shell/menu/assistant-request';
-import { currentProjectNav } from '../projects/current-project-nav';
+import { currentProjectNav, subscribeProjectNav } from '../projects/current-project-nav';
 import { findGestures, type Gesture } from './gestures';
 import { SearchResults } from './SearchResults';
 import {
@@ -61,7 +61,8 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   const [refusal, setRefusal] = useState('');
   const hits = groupedHits(state.hits);
   // S8 (D-444) : gestes et pages trouvés sans IA, en tête de la liste ; les éléments viennent ensuite (indices décalés).
-  const gestures = useMemo(() => findGestures(state.query, { entries, project: currentProjectNav(), routeOf }), [state.query, entries]);
+  const shownProject = useSyncExternalStore(subscribeProjectNav, currentProjectNav);
+  const gestures = useMemo(() => findGestures(state.query, { entries, project: shownProject, routeOf }), [state.query, entries, shownProject]);
   const total = gestures.length + hits.length;
   const activeIndex = Math.min(active, total - 1);
   const question = state.query.trim();

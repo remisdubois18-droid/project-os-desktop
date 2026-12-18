@@ -94,3 +94,25 @@ describe('S8 — question recopiée dans l’assistant', () => {
     expect(takeAssistantQuestion()).toBe('Après');
   });
 });
+
+describe('S8 : projet affiché publié pour la fenêtre ouverte', () => {
+  it('prévient seulement quand le projet ou son menu change ; instantané stable ; ouverture toujours la plus récente', async () => {
+    const { currentProjectNav, publishProjectNav, subscribeProjectNav } = await import('../../src/renderer/features/projects/current-project-nav');
+    let calls = 0;
+    const off = subscribeProjectNav(() => calls++);
+    const opened: string[] = [];
+    publishProjectNav({ ...project, openTab: (t) => opened.push(`a:${t}`) });
+    const first = currentProjectNav();
+    publishProjectNav({ ...project, openTab: (t) => opened.push(`b:${t}`) });
+    expect(calls).toBe(1);
+    expect(currentProjectNav()).toBe(first);
+    first!.openTab('tab:raid');
+    expect(opened).toEqual(['b:tab:raid']);
+    publishProjectNav({ ...project, projectName: 'Autre nom', openTab: () => undefined });
+    expect(calls).toBe(2);
+    publishProjectNav(null);
+    expect(currentProjectNav()).toBeNull();
+    expect(calls).toBe(3);
+    off();
+  });
+});
