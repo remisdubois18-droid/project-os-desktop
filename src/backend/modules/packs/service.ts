@@ -92,7 +92,7 @@ export class PacksService {
 
   get(key: string, version: string): PackDetail {
     const r = this.row(key, version);
-    if (!r) throw new PosError('NOT_FOUND', `Pack d’éléments introuvable : ${key} ${version}.`);
+    if (!r) throw new PosError('NOT_FOUND', `Ensemble d’éléments réutilisables introuvable : ${key} ${version}.`);
     return toDetail(r);
   }
 
@@ -130,7 +130,7 @@ export class PacksService {
       const existing = this.row(p.key, p.version);
       if (existing) {
         if (existing.checksum === p.checksum) return;
-        throw new PosError('CONFLICT', `La version ${p.version} du pack « ${p.key} » existe déjà dans l’espace : elle n’est jamais remplacée. Choisissez une autre version ou un autre nom court.`);
+        throw new PosError('CONFLICT', `La version ${p.version} de l’ensemble « ${p.key} » existe déjà dans l’espace : elle n’est jamais remplacée. Choisissez une autre version ou un autre nom court.`);
       }
       this.s.db.run(
         `INSERT INTO packs_versions (pack_key, version, name, description, author, created_at, software, checksum, content, origin, added_at, added_by, source)
@@ -175,7 +175,7 @@ export class PacksService {
       throw new PosError('VALIDATION', 'Choisissez au moins un jeu de statuts, un formulaire ou une référence de modèle.');
     }
     if (this.row(p.key, p.version)) {
-      throw new PosError('CONFLICT', `La version ${p.version} du pack « ${p.key} » existe déjà : choisissez une version supérieure.`);
+      throw new PosError('CONFLICT', `La version ${p.version} de l’ensemble « ${p.key} » existe déjà : choisissez une version supérieure.`);
     }
     const def = this.s.methods.get(p.methodKey, p.methodVersion).definition;
     const refs: TemplateRef[] = [];
@@ -189,7 +189,7 @@ export class PacksService {
     }
     const content = contentFromMethod(def, { workflows: p.workflows, forms: p.forms }, refs);
     const issues = contentIssues(content);
-    if (issues.length) throw new PosError('VALIDATION', 'Les éléments choisis ne forment pas un pack cohérent.', issues);
+    if (issues.length) throw new PosError('VALIDATION', 'Les éléments choisis ne forment pas un ensemble cohérent.', issues);
     const pack = buildElementPack(
       {
         key: p.key,
@@ -203,7 +203,7 @@ export class PacksService {
       content,
       checksumOf,
     );
-    return this.commit(pack, 'created', `Pack d’éléments « ${pack.name} » v${pack.version} créé depuis ${def.name} ${def.version}`, null);
+    return this.commit(pack, 'created', `Ensemble d’éléments réutilisables « ${pack.name} » v${pack.version} créé depuis ${def.name} ${def.version}`, null);
   }
 
   export(p: { key: string; version: string; path: string; overwrite?: boolean | undefined }): { path: string; checksum: string; bytes: number; replaced: boolean } {
@@ -213,7 +213,7 @@ export class PacksService {
     const target = prepareExportTarget(p.path, {
       workspaceDir: this.s.info.directory,
       overwrite: p.overwrite,
-      what: 'Le pack d’éléments exporté',
+      what: 'L’ensemble d’éléments réutilisables exporté',
       example: PATH_EXAMPLE,
     });
     const pack: ElementPack = buildElementPack(
@@ -222,7 +222,7 @@ export class PacksService {
       checksumOf,
     );
     const text = serializeElementPack(pack);
-    const written = writeExportFile(target, text, `Impossible d’écrire le fichier du pack : ${target.path}`);
+    const written = writeExportFile(target, text, `Impossible d’écrire le fichier de l’ensemble : ${target.path}`);
     this.s.tx(() =>
       this.s.record({
         projectId: null,
@@ -234,7 +234,7 @@ export class PacksService {
         data: {
           file: basename(written.path),
           checksum: pack.checksum,
-          summary: `Pack d’éléments « ${d.name} » v${d.version} exporté (fichier « ${basename(written.path)} »${written.replaced ? ', fichier existant remplacé' : ''})`,
+          summary: `Ensemble d’éléments réutilisables « ${d.name} » v${d.version} exporté (fichier « ${basename(written.path)} »${written.replaced ? ', fichier existant remplacé' : ''})`,
           ...(written.replaced ? { replaced: true } : {}),
         },
       }),
@@ -245,7 +245,7 @@ export class PacksService {
   private readFile(path: string): { abs: string; pack: ElementPack } {
     const abs = requireAbsolute(path, PATH_EXAMPLE);
     if (!existsSync(abs) || !statSync(abs).isFile()) throw new PosError('NOT_FOUND', `Fichier introuvable : ${abs}`);
-    if (statSync(abs).size > ELEMENT_PACK_MAX_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale d’un pack d’éléments (${ELEMENT_PACK_MAX_BYTES / 1024} Kio).`);
+    if (statSync(abs).size > ELEMENT_PACK_MAX_BYTES) throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale d’un ensemble d’éléments réutilisables (${ELEMENT_PACK_MAX_BYTES / 1024} Kio).`);
     let text: string;
     try {
       text = readFileSync(abs, 'utf8');
@@ -257,11 +257,11 @@ export class PacksService {
 
   private stateOf(pack: ElementPack): { state: PackFileState; message: string } {
     const existing = this.row(pack.key, pack.version);
-    if (!existing) return { state: 'absent', message: `La version ${pack.version} du pack « ${pack.key} » sera ajoutée à la bibliothèque, à côté des autres versions.` };
+    if (!existing) return { state: 'absent', message: `La version ${pack.version} de l’ensemble « ${pack.key} » sera ajoutée à la bibliothèque, à côté des autres versions.` };
     if (existing.checksum === pack.checksum) return { state: 'identical', message: 'Cette version est déjà dans la bibliothèque à l’identique : l’import ne changera rien.' };
     return {
       state: 'conflict',
-      message: `La version ${pack.version} du pack « ${pack.key} » existe déjà avec un autre contenu : elle ne sera jamais remplacée. Importez une copie sous un autre nom court.`,
+      message: `La version ${pack.version} de l’ensemble « ${pack.key} » existe déjà avec un autre contenu : elle ne sera jamais remplacée. Importez une copie sous un autre nom court.`,
     };
   }
 
@@ -313,14 +313,14 @@ export class PacksService {
       throw new PosError(
         'CONFLICT',
         p.via
-          ? `La version ${pack.version} du pack « ${pack.key} » existe déjà avec un autre contenu : l’extension « ${p.via.extensionId} » ne la remplace pas.`
-          : `La version ${pack.version} du pack « ${pack.key} » existe déjà avec un autre contenu : elle n’est pas remplacée. Importez une copie sous un autre nom court.`,
+          ? `La version ${pack.version} de l’ensemble « ${pack.key} » existe déjà avec un autre contenu : l’extension « ${p.via.extensionId} » ne la remplace pas.`
+          : `La version ${pack.version} de l’ensemble « ${pack.key} » existe déjà avec un autre contenu : elle n’est pas remplacée. Importez une copie sous un autre nom court.`,
       );
     }
     const copyNote = pack.key !== read.key ? ` (copie de « ${read.key} »)` : '';
     const source: PackSource | null = p.via ? { kind: 'extension', extensionId: p.via.extensionId, extensionVersion: p.via.extensionVersion } : null;
     const from = source ? `par l’extension « ${source.extensionId} » version ${source.extensionVersion}` : `depuis le fichier « ${basename(abs)} »`;
-    return { detail: this.commit(pack, 'imported', `Pack d’éléments « ${pack.name} » v${pack.version} importé${copyNote} ${from}`, source), created: true };
+    return { detail: this.commit(pack, 'imported', `Ensemble d’éléments réutilisables « ${pack.name} » v${pack.version} importé${copyNote} ${from}`, source), created: true };
   }
 
   /** Situation des modèles référencés : correspondance exacte par empreinte, sinon modèles de même nom (au choix). */

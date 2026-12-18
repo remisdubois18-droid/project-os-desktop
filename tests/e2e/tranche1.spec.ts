@@ -46,7 +46,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await page.getByLabel('Objectif').fill('Moderniser l’intranet municipal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
-  await expect(page.getByText('Méthode simple · v1.13.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.13.0.')).toBeVisible();
   await kanbanSansStatut(page, { name: 'Refonte intranet' }); // le parcours vérifie le rangement libre (K-LIBRE) ; le mode « Oui », par défaut depuis D-321, a ses propres essais
   await expect(rubriqueProjet(page, 'Tableau de bord').and(page.locator('[aria-current="page"]'))).toBeVisible();
   await ongletProjet(page, 'Actions');
@@ -134,7 +134,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await applyHostedDisplay(app);
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await ouvrirProjet(page, 'Refonte intranet');
-  await expect(page.getByText('Méthode simple · v1.13.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.13.0.')).toBeVisible();
   await ongletProjet(page, 'Actions');
   const rowAfter = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(rowAfter).toContainText('Recenser les besoins des services');
@@ -201,7 +201,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet minimal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode vierge · v1.1.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode vierge, version 1.1.0.')).toBeVisible();
   await kanbanSansStatut(page, { name: 'Projet minimal' }); // le parcours vérifie le rangement libre (K-LIBRE) ; le mode « Oui », par défaut depuis D-321, a ses propres essais
   // Outils offerts à tout projet depuis D-259 (intégration D-260) : Points d'avancement, RAID, Sondages, Schémas ; « Analyses »
   // selon la méthode depuis D-264 (absent d'une méthode fournie sans le bloc, passage borné BAO-22 R-1).
@@ -262,7 +262,7 @@ test('Kanban : changer l’étape d’une carte au clavier seul par la fiche, sa
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet clavier');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode vierge · v1.1.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode vierge, version 1.1.0.')).toBeVisible();
   await kanbanSansStatut(page, { name: 'Projet clavier' }); // le parcours vérifie le rangement libre (K-LIBRE) ; le mode « Oui », par défaut depuis D-321, a ses propres essais
   await page.getByRole('button', { name: '+ Action' }).click();
   const dialog = page.getByRole('dialog');

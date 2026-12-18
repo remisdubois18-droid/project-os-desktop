@@ -159,7 +159,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet Studio 2');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple — exemple documentaire (copie) · v1.1.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple — exemple documentaire (copie), version 1.1.0.')).toBeVisible();
   await page.getByRole('button', { name: '+ Action' }).click();
   await expect(dialog.locator('fieldset.form-section[data-section="informations_generales"] > legend')).toHaveText('Essentiel');
   await expect(dialog.locator('fieldset.form-section[data-section="planification"]')).toContainText('Échéance');
@@ -189,7 +189,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   // 10. Relance : version, sections et valeur calculée conservées.
   ({ app, page } = await launch(s));
   await ouvrirProjet(page, 'Projet Studio 2');
-  await expect(page.getByText('Méthode simple — exemple documentaire (copie) · v1.1.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple — exemple documentaire (copie), version 1.1.0.')).toBeVisible();
   await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Chiffrer la solution' }).first().click();
   await expect(page.getByRole('dialog').locator('fieldset.form-section[data-section="planification"] > legend')).toHaveText('Planification');

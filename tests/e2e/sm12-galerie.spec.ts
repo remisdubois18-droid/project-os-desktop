@@ -217,7 +217,7 @@ test('(ii) quatre chemins : adapter, assistant, méthode vide, importer un fichi
   const fichier = fichierDeMethode(s, 'user.mairie', 'Méthode Mairie');
   await bouton(band, 'Importer un fichier').click();
   await choisirFichier(dialog, fichier, 'open');
-  await expect(dialog.getByLabel('Aperçu du pack')).toContainText('Méthode Mairie');
+  await expect(dialog.getByLabel('Aperçu du fichier de méthode')).toContainText('Méthode Mairie');
   await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { name: /Méthode Mairie v1\.0\.0/ })).toBeVisible();
@@ -462,7 +462,7 @@ test('(vii) clavier seul : chaque sorte d’action de la vue simple, focus rendu
   for (const [titre, fenetre, touche] of [
     ['Adapter une méthode existante (recommandé)', 'Adapter une méthode existante', 'Enter'],
     ['Créer avec un assistant', 'Créer ma méthode', 'Space'],
-    ['Importer un fichier', 'Importer un pack de méthode', 'Enter'],
+    ['Importer un fichier', 'Importer un fichier de méthode', 'Enter'],
     ['Créer une méthode vide', 'Créer une méthode vide', 'Space'],
   ] as const) {
     await activer(page, bouton(band, titre), touche);

@@ -361,7 +361,7 @@ test('méthode fournie « Tableau libre » : un projet neuf montre un tableau li
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet tableau libre');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText(/Tableau libre · v1\.2\.0/)).toBeVisible();
+  await expect(page.getByTitle(/Tableau libre, version 1\.2\.0/)).toBeVisible();
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === 'Projet tableau libre')!.id;
 

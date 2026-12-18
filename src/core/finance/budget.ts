@@ -279,10 +279,10 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
     const configures = (l: BudgetLine) => !!cfgOf.get(l.typeKey)?.[FIELD_OF[m.key]];
     const empty = counted.filter((l) => configures(l) && l[m.key] === null).length;
     const notConfigured = counted.filter((l) => !configures(l)).length;
-    const parts = [`Somme du champ « ${m.label} » de ${plural(counted.length, 'ligne non annulée', 'lignes non annulées')} (${typeNames})`];
-    if (empty) parts.push(`${plural(empty, 'ligne sans valeur comptée', 'lignes sans valeur comptées')} pour 0`);
-    if (notConfigured) parts.push(`${plural(notConfigured, 'ligne dont le type ne configure pas ce montant, comptée', 'lignes dont le type ne configure pas ce montant, comptées')} pour 0`);
-    if (excluded) parts.push(`${plural(excluded, 'ligne annulée exclue', 'lignes annulées exclues')}`);
+    const parts = [`Total « ${m.label} » sur ${plural(counted.length, 'ligne', 'lignes')} (${typeNames})`];
+    if (empty) parts.push(`${plural(empty, 'ligne sans montant, comptée', 'lignes sans montant, comptées')} pour 0`);
+    if (notConfigured) parts.push(`${plural(notConfigured, 'ligne dont le type n’a pas ce montant, comptée', 'lignes dont le type n’a pas ce montant, comptées')} pour 0`);
+    if (excluded) parts.push(`${plural(excluded, 'ligne annulée, non comptée', 'lignes annulées, non comptées')}`);
     explanations.push({ key: m.key, label: `Total ${MEASURE_NAME[m.key]}`, value: totals[m.key], text: `${parts.join(' ; ')} = ${money(totals[m.key])}.` });
   }
   const variances = { committed: roundAmount(totals.planned - totals.committed), actual: roundAmount(totals.planned - totals.actual) };

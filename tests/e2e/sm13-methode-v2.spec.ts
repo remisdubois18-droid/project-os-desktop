@@ -124,7 +124,7 @@ test('méthode v2 : ouverte et enregistrée par l’éditeur sans rien perdre, p
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet sur le format 2');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode à points · v1.0.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode à points, version 1.0.0.')).toBeVisible();
   const projet = ((await api<Json[]>(page, 'projects.list')) as Json[]).find((p) => p.name === 'Projet sur le format 2')!;
   expect(projet.methodKey).toBe(key);
   expect(projet.currentPhase).toBe('cadrage');

@@ -660,7 +660,7 @@ describe('relance 5 du moment C', () => {
     const target = file('grosse.posext');
     await expect(
       app.call('extensions.create', { targetPath: target, id: 'partage.grosse', name: 'Grosse', version: '1.0.0', methods: [{ key: 'partage.grosse', version: '1.0.0' }], templates: [] }),
-    ).rejects.toThrow(/« Grosse méthode » 1\.0\.0 dépasse la taille maximale d’un pack de méthode \(5 Mo\)/);
+    ).rejects.toThrow(/« Grosse méthode » 1\.0\.0 dépasse la taille maximale d’un fichier de méthode \(5 Mo\)/);
     expect(await events()).toBe(before);
     expect(existsSync(target)).toBe(false);
   });
@@ -745,7 +745,7 @@ describe('relance 5 du moment C', () => {
     const before = await events();
     await expect(
       app.call('extensions.create', { targetPath: file('hors.posext'), id: 'partage.hors', name: 'Hors', version: '1.0.0', methods: [{ key: 'partage.bord_c', version: '1.0.0' }], templates: [] }),
-    ).rejects.toThrow(/« Méthode au bord » 1\.0\.0 dépasse la taille maximale d’un pack de méthode \(5 Mo\)/);
+    ).rejects.toThrow(/« Méthode au bord » 1\.0\.0 dépasse la taille maximale d’un fichier de méthode \(5 Mo\)/);
     expect(await events()).toBe(before);
     expect(existsSync(file('hors.posext'))).toBe(false);
     // 5 Mo pile : la limite du pack ne la refuse pas ; c'est la borne d'export de la définition (1,75 Mio, SM-04) qui l'arrête,
@@ -755,7 +755,7 @@ describe('relance 5 du moment C', () => {
       .catch((e: unknown) => e)) as PosError;
     expect(err.code).toBe('VALIDATION');
     expect(err.message).toMatch(/« Méthode au bord » 1\.0\.0 pèse [\d,]+ Mio : elle est trop volumineuse pour être exportée \(1,75 Mio au plus\)/);
-    expect(err.message).not.toMatch(/taille maximale d’un pack de méthode/);
+    expect(err.message).not.toMatch(/taille maximale d’un fichier de méthode/);
     expect(await events()).toBe(before);
     expect(existsSync(file('bord.posext'))).toBe(false);
   }, 120000);
