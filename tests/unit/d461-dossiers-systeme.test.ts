@@ -41,6 +41,28 @@ describe('D-461 : dossiers trop larges ou du système', () => {
     expect(broadFolderOf(join(root, 'mien', 'espace'), { home: join(root, 'maison') })).toBeNull();
   });
 
+  it('relecture : dossier personnel rangé sous un lien, dossier du système par son chemin réel, racine acceptée pour les documents', () => {
+    if (process.platform === 'win32') return;
+    // Dossier personnel dont le chemin réel est ailleurs (Fedora Silverblue : /home -> /var/home) : ses sous-dossiers restent à soi.
+    const varHome = join(root, 'var', 'home', 'alice');
+    mkdirSync(join(varHome, 'Documents'), { recursive: true });
+    const homeLink = join(root, 'home-alice');
+    symlinkSync(varHome, homeLink, 'dir');
+    expect(broadFolderOf(join(homeLink, 'Documents', 'Espace'), { home: homeLink })).toBeNull();
+    // Un lien rangé dans le dossier personnel qui mène vers /etc reste un dossier du système.
+    symlinkSync('/etc', join(varHome, 'vers-etc'), 'dir');
+    expect(broadFolderOf(join(homeLink, 'vers-etc', 'x'), { home: homeLink })).toBe('system');
+    // Dossier personnel rangé sous un dossier du système (comme /var/home) : ce qui est dedans n'est pas un dossier du système.
+    expect(broadFolderOf('C:\\ProgramData\\maison\\alice\\Documents', { platform: 'win32', home: 'C:\\ProgramData\\maison\\alice', env: WIN_ENV })).toBeNull();
+    expect(broadFolderOf('C:\\ProgramData\\autre', { platform: 'win32', home: 'C:\\ProgramData\\maison\\alice', env: WIN_ENV })).toBe('system');
+    // Racine d'un disque ou d'un partage : acceptée seulement avec `allowRoot` (dossier des documents).
+    const w = { platform: 'win32' as const, home: 'C:\\Users\\camille', env: WIN_ENV, allowRoot: true };
+    expect(broadFolderOf('\\\\nas\\ProjectOS', w)).toBeNull();
+    expect(broadFolderOf('P:\\', w)).toBeNull();
+    expect(broadFolderOf('C:\\', w)).toBe('home');
+    expect(broadFolderOf('C:\\Windows', w)).toBe('system');
+  });
+
   it('refus : phrase claire selon la raison, rien pour un dossier à soi', () => {
     expect(() => refuseBroadFolder('C:\\Windows\\Espace', 'un espace de travail', 'Rien n’a été créé.', { platform: 'win32', home: 'C:\\Users\\camille', env: WIN_ENV })).toThrow(
       'Ce dossier est la racine d’un disque ou un dossier du système : un espace de travail ne peut pas s’y trouver. Choisissez ou créez un dossier à vous, par exemple dans vos Documents. Rien n’a été créé.',

@@ -48,10 +48,10 @@ fonctionne sans réseau.
   du disque (par exemple `C:\ProjectOS`) l’évite. Les nouveaux documents reçoivent un nom de fichier de 60 signes au plus
   (les documents existants gardent le leur). D-420.
 - **Dossier du système refusé** (D-461). Un espace ne peut être créé ni restauré, et le dossier des documents ne peut
-  pas être réglé, dans un dossier du système (Windows, Program Files, ProgramData ; `/etc`, `/usr`…), à la racine d’un
-  disque (`D:\`) ou dans un dossier qui contient votre dossier personnel (`C:\`, `C:\Users`, votre dossier personnel
-  lui-même) : un message le dit et rien n’est créé. Choisissez un dossier à vous, par exemple dans vos Documents ou
-  `D:\Projets\Mon espace`.
+  pas être réglé, dans un dossier du système (Windows, Program Files, ProgramData ; `/etc`, `/usr`…) ou dans un dossier
+  qui contient votre dossier personnel (`C:\`, `C:\Users`, votre dossier personnel lui-même) ; un espace ne peut pas
+  non plus être à la racine d’un disque (`D:\`). Un message le dit et rien n’est créé. Choisissez un dossier à vous,
+  par exemple dans vos Documents ou `D:\Projets\Mon espace`.
 
 ![Espace ouvert sur un autre poste](images/ec24-reprise-verrou.webp)
 

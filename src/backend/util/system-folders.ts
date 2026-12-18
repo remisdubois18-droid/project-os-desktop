@@ -32,40 +32,50 @@ export interface BroadFolderOptions {
   home?: string;
   /** Variables d'environnement qui situent les dossiers du système de Windows (essais). */
   env?: NodeJS.ProcessEnv;
+  /**
+   * Racine d'un disque ou d'un partage acceptée (dossier des documents : un partage ou un lecteur réseau dédié, `\\nas\ProjectOS`
+   * ou `P:\`, peut déjà ranger les documents d'une équipe). Un dossier du système ou qui contient le dossier personnel reste refusé.
+   */
+  allowRoot?: boolean;
 }
 
 /**
  * Raison pour laquelle `path` (chemin complet d'un dossier) est trop large ou du système, `null` sinon : `home` s'il contient le
  * dossier personnel (vérifié en premier), `root` pour la racine d'un disque (ou d'un partage réseau), `system` pour un dossier du
- * système ou un point de montage général.
+ * système ou un point de montage général. Un chemin réellement situé dans le dossier personnel n'est jamais un dossier du système
+ * (dossier personnel rangé sous `/var/home`, comme sur Fedora Silverblue). Sur la plateforme du poste, chemins réels comparés aussi,
+ * des deux côtés (`/etc` est `/private/etc` sous macOS).
  */
 export function broadFolderOf(path: string, opts: BroadFolderOptions = {}): BroadFolder | null {
   const platform = opts.platform ?? process.platform;
+  const host = platform === process.platform;
   const mod = platform === 'win32' ? win32 : posix;
   const fold = (p: string) => (platform === 'win32' ? p.toLowerCase() : p);
   const within = (dir: string, target: string): boolean => {
-    const rel = mod.relative(fold(mod.resolve(dir)), fold(target));
+    const rel = mod.relative(fold(dir), fold(target));
     return rel === '' || (!mod.isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${mod.sep}`));
   };
-  const same = (a: string, b: string) => fold(mod.resolve(a)) === fold(b);
-  const given = mod.resolve(path);
-  const candidates = [given];
-  // Sur la plateforme du poste, le chemin réel compte aussi (un lien vers un dossier du système) ; jamais pour un chemin réseau.
-  if (platform === process.platform && !isNetworkPath(given, platform)) {
+  // Formes d'un chemin : son texte et, sur la plateforme du poste, son chemin réel (jamais pour un chemin réseau, jamais touché ici).
+  const forms = (p: string): string[] => {
+    const given = mod.resolve(p);
+    if (!host || isNetworkPath(given, platform)) return [given];
     const real = realPathOf(given);
-    if (real !== given) candidates.push(real);
-  }
-  const homeGiven = opts.home ?? (platform === process.platform ? homedir() : null);
-  const home = homeGiven !== null && platform === process.platform ? realPathOf(homeGiven) : homeGiven;
+    return real === given ? [given] : [given, real];
+  };
+  const candidates = forms(path);
+  const homeGiven = opts.home ?? (host ? homedir() : null);
+  const homes = homeGiven === null ? [] : forms(homeGiven);
+  for (const c of candidates) if (homes.some((h) => within(c, h))) return 'home';
+  if (!opts.allowRoot) for (const c of candidates) if (mod.parse(c).root === c || mod.parse(c).root === `${c}${mod.sep}`) return 'root';
   const sys = systemDirs(platform, opts.env ?? process.env);
-  for (const c of candidates) if (home !== null && within(c, home)) return 'home';
+  const exact = sys.exact.flatMap(forms);
+  const inside = sys.within.flatMap(forms);
   for (const c of candidates) {
-    if (mod.parse(c).root === c || mod.parse(c).root === `${c}${mod.sep}`) return 'root';
-    if (sys.exact.some((d) => same(d, c)) || sys.within.some((d) => within(d, c))) return 'system';
+    if (homes.some((h) => within(h, c))) continue;
+    if (exact.some((d) => fold(d) === fold(c)) || inside.some((d) => within(d, c))) return 'system';
   }
   return null;
 }
-
 
 /**
  * Refus d'un dossier trop large ou du système pour y créer ou y ranger un espace (D-461) : `what` dit ce qui serait rangé
