@@ -10,8 +10,9 @@ import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { formatBytes } from './common';
+import { plural } from '../../components/text';
 
-const filesText = (n: number) => `${n} fichier${n > 1 ? 's' : ''}`;
+const filesText = (n: number) => plural(n, 'fichier', 'fichiers');
 
 export function SetAsideLine({ busy }: { busy: boolean }) {
   const toast = useToast();
@@ -28,8 +29,8 @@ export function SetAsideLine({ busy }: { busy: boolean }) {
     try {
       const r = await call('backup.emptySetAside');
       setConfirm(false);
-      if (r.left > 0) toast.info(`${filesText(r.removed)} supprimé${r.removed > 1 ? 's' : ''} ; ${r.left} élément${r.left > 1 ? 's' : ''} laissé${r.left > 1 ? 's' : ''} en place (lien ou fichier retenu)`);
-      else toast.success(`${filesText(r.removed)} mis de côté supprimé${r.removed > 1 ? 's' : ''}`);
+      if (r.left > 0) toast.info(`${plural(r.removed, 'fichier supprimé', 'fichiers supprimés')} ; ${plural(r.left, 'élément laissé', 'éléments laissés')} en place (lien ou fichier retenu)`);
+      else toast.success(plural(r.removed, 'fichier mis de côté supprimé', 'fichiers mis de côté supprimés'));
     } catch (e) {
       setConfirm(false);
       setError(toApiError(e));
