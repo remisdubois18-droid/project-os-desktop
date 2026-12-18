@@ -17,7 +17,7 @@ import { makePng, QUADRANTS } from '../fixtures/visionneuse/image-builder';
 import { makePdf, makeTruncatedPdf } from '../fixtures/visionneuse/pdf-builder';
 import { CONVERTER_ENV, locateConverter } from '../../src/backend/modules/documents/converter';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
-import { launch, sandbox, shot, type Sandbox } from './app';
+import { launch, libreOfficeInstalleDuPoste, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { absenceDeConvertisseurImpossible, OFFICE_DU_POSTE, officeDuPoste } from './helpers/office-poste';
@@ -34,7 +34,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 }
 
 /**
- * LibreOffice du poste (`soffice` du PATH : soffice.com puis soffice.exe sous Windows). Exigé par la seconde passe de la
+ * LibreOffice du poste (`soffice` du PATH : soffice.com puis soffice.exe sous Windows ; sinon celui installé avec Project OS). Exigé par la seconde passe de la
  * recette Windows (PROJECT_OS_REQUIRE_LIBREOFFICE=1, `scripts/windows/parcours-libreoffice.mjs`) : absent, le parcours
  * échoue au lieu de s'ignorer (`tests/helpers/exigence-composants.mts`).
  */
@@ -46,7 +46,19 @@ function hasSoffice(): boolean {
   } catch {
     present = false;
   }
-  return annoterLibreOffice(exigerLibreOffice(present, 'soffice --version en échec ou introuvable dans le PATH'));
+  // Sinon, le LibreOffice installé avec Project OS (hors PATH, trouvé par l'application et par `launch`).
+  const installe = present ? null : libreOfficeInstalleDuPoste();
+  if (installe) {
+    try {
+      execFileSync(installe, ['--version'], { stdio: 'ignore', timeout: 120_000 });
+      present = true;
+    } catch {
+      present = false;
+    }
+  }
+  return annoterLibreOffice(
+    exigerLibreOffice(present, 'soffice --version en échec ou introuvable dans le PATH et dans le LibreOffice installé'),
+  );
 }
 
 /**
