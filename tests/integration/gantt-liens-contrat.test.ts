@@ -258,6 +258,6 @@ describe('links.update : relance 1 (point 5)', () => {
     const dependenciesTabSource = readFileSync(join(__dirname, '../../src/renderer/features/portfolio/DependenciesTab.tsx'), 'utf8');
     // `useQuery` sans troisième argument relit à chaque avis `data.changed` (`api/hooks.ts`, défaut `() => true`).
     expect(dependenciesTabSource).toContain("useQuery<DependencyOverview>(() => call('portfolio.dependencies', { today, projectId: ctx.project.id }), [ctx.project.id, today]);");
-    expect(dependenciesTabSource).toContain("useQuery(() => callIfAllowed('links.list', { projectId: ctx.project.id, kind: 'depends_on' }, ctx.project.id), [ctx.project.id]);");
+    expect(dependenciesTabSource).toContain("useQuery(() => call('links.list', { projectId: ctx.project.id, kind: 'depends_on' }), [ctx.project.id]);");
   });
 });

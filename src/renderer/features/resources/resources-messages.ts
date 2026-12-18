@@ -26,7 +26,6 @@ export const LIMITED_READ =
 export function readNote(state: 'read' | 'limited' | 'none'): string {
   return state === 'limited' ? LIMITED_READ : NO_READ_RIGHT;
 }
-export const NO_ASSIGN_RIGHT = 'Vous pouvez consulter les affectations ; vous n’avez pas le droit de les modifier.';
 export const NOT_WRITABLE = 'Ce projet ne se modifie plus (clos, archivé, supprimé ou prêté) : les affectations se consultent seulement.';
 
 export const REST_RULE =

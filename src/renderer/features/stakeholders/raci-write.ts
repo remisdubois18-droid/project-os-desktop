@@ -1,6 +1,6 @@
 /**
- * Chantier BAO-12 — écriture d'une case de la matrice RACI. La relecture des liens part épinglée au compte de la décision de droit
- * (`callFor`, D-116 ; sans comptes en V1, D-312) ; créations et retraits partent dans un seul lot (`withBatch`, DATA-01, D-351).
+ * Chantier BAO-12 — écriture d'une case de la matrice RACI. La relecture des liens part par `call` (V1 sans comptes ni droits,
+ * D-428) ; créations et retraits partent dans un seul lot (`withBatch`, DATA-01, D-351).
  *
  * Le plan part de l'état réel : les liens sont relus, et la case est cherchée dans les éléments que l'écran tient au moment
  * d'écrire. Si l'activité ou la partie prenante n'y est plus (supprimée, type sorti de la matrice, plus lue), **rien n'est
@@ -10,7 +10,7 @@
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { computeRaciMatrix, isRaciKind, planRaciChange, type RaciLetter, type StakeholdersConfig } from '../../../core/stakeholders';
-import { callFor, withBatch, type AccountPin } from '../../api/client';
+import { call, withBatch } from '../../api/client';
 
 export interface RaciWriteInput {
   projectId: string;
@@ -23,8 +23,6 @@ export interface RaciWriteInput {
   target: RaciLetter | null;
   /** Droit de retirer un lien, tel que l'écran l'a établi. */
   mayRemove: boolean;
-  /** Compte pour lequel les droits ont été décidés. */
-  account: AccountPin;
 }
 
 export interface RaciWriteResult {
@@ -39,7 +37,7 @@ export interface RaciWriteResult {
 const NOT_DONE = 'Le changement n’a pas été fait : ';
 
 export async function applyRaciChange(input: RaciWriteInput): Promise<RaciWriteResult> {
-  const { projectId, def, config, items, cell, target, account } = input;
+  const { projectId, def, config, items, cell, target } = input;
   let done = 0;
   let total = 0;
   try {
@@ -51,7 +49,7 @@ export async function applyRaciChange(input: RaciWriteInput): Promise<RaciWriteR
     if (!frame.rows.some((r) => r.activity.id === cell.activityId)) {
       return { done, total, failure: `${NOT_DONE}l’activité de cette case n’est plus dans le projet (supprimée, d’un type sorti de la matrice, ou plus lue avec vos droits).` };
     }
-    const fresh = (await callFor(account, 'links.list', { projectId })).filter((l) => isRaciKind(l.kind));
+    const fresh = (await call('links.list', { projectId })).filter((l) => isRaciKind(l.kind));
     const now = computeRaciMatrix(def, config, items, fresh, { scope: 'all' })
       .rows.find((r) => r.activity.id === cell.activityId)!
       .cells.find((c) => c.stakeholderId === cell.stakeholderId)!;

@@ -14,8 +14,7 @@
  *   plat `.fodg`) est lu sur la copie sous l'extension de la copie de travail, double retiré ;
  * - `readDigest` sans suivre de lien : un fichier de version remplacé par un lien, même vers des octets identiques, est
  *   « illisible » (ouverture refusée, marque « intact » retirée), jamais ouvert à travers le lien ;
- * - (F) version cédée gardée sous `recovered/` (réception) : un lien sans cible à cet endroit n'est jamais suivi ; relance
- *   2, décision (7) d'ORCH : destination relevée par `lstat` avant la copie, refus rédigé, rien n'est écrit ;
+ * - (F) (version cédée gardée sous `recovered/` à la réception d'une opération) : retiré avec le rejeu (D-428, lot 3) ;
  * - (G) retrait du dossier d'un lot d'import après un échec (`removeQuietly` des imports) : un lien est retiré lui-même,
  *   jamais `chmod` à travers lui ; relance 2, décision (2) : le dossier visé par une jonction et ses fichiers restent
  *   intacts (contenu et mode).
@@ -304,34 +303,6 @@ describe.each(PLATFORMS)('revue — %s', (_label, flag) => {
     expect(await app.call('documents.syncExternal', { documentId: doc.item.id })).toEqual([{ documentId: doc.item.id, ref: doc.item.ref, version: 2 }]);
     hook.inoShift = false;
     expect(versionText(doc.item.id, 2)).toContain('Modifiée sur une clé exFAT');
-  });
-
-  it.skipIf(linkRefusal !== null)(`(F) version cédée gardée sous « recovered » : un lien sans cible à cet emplacement n’est jamais suivi, rien n’est créé hors de l’espace ; la version cède sa place sans être gardée (le point fait foi)${IGNORE}`, async () => {
-    const doc = await importDocx('Compte rendu');
-    const svc = service() as unknown as {
-      docContext(id: string): { project: unknown; item: unknown; details: unknown };
-      displaceLocalVersions(project: unknown, item: unknown, details: unknown, fromNumber: number, keepIds: ReadonlySet<string>, cleanup: string[]): void;
-    };
-    const c = svc.docContext(doc.item.id);
-    const recovered = join(dirname(doc.workingPath!), 'recovered');
-    mkdirSync(recovered);
-    const created = join(env.root, 'ailleurs', 'cree-par-le-lien.docx');
-    symlinkSync(created, join(recovered, doc.versions[0]!.fileName));
-    const cleanup: string[] = [];
-    let error: unknown = null;
-    // Comme dans le produit (réception d'une opération) : dans une transaction. Revue des corrections d'ORCH (B1-a) : la
-    // réception ne refuse plus (une opération reçue refusée n'est jamais rejouée) ; rien n'est écrit à travers le lien.
-    const session = app.requireSession() as unknown as { tx<T>(fn: () => T): T };
-    try {
-      session.tx(() => svc.displaceLocalVersions(c.project, c.item, c.details, 1, new Set(), cleanup));
-    } catch (e) {
-      error = e;
-    }
-    expect(error).toBeNull();
-    expect(existsSync(created)).toBe(false);
-    expect(lstatSync(join(recovered, doc.versions[0]!.fileName)).isSymbolicLink()).toBe(true);
-    expect(cleanup).toEqual([doc.versions[0]!.absolutePath]);
-    expect(versionsOf(doc.item.id).map((v) => v.version)).toEqual([]);
   });
 });
 

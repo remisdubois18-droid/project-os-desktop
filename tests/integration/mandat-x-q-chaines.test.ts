@@ -33,7 +33,6 @@ const RUNTIME = {
   linked: '../../src/renderer/components/linked-create',
   recette: '../../src/renderer/features/quality/RecetteTab',
   failed: '../../src/renderer/features/quality/FailedExecutions',
-  permissions: '../../src/renderer/components/permissions',
 };
 type Snapshot = { phase: string; item: Item | null; link: Link | null; error: string | null; removedLinks: number };
 type Creation = { create(i: unknown): Promise<Snapshot>; relink(): Promise<Snapshot>; undo(): Promise<Snapshot>; snapshot: Snapshot };
@@ -41,7 +40,6 @@ let call: (m: string, p?: unknown) => Promise<never>;
 let newCreation: () => Creation;
 let loadTreatments: (projectId: string, writable: boolean) => Promise<{ links: Link[] | null; create: boolean; undo: boolean }>;
 let requestProcesVerbal: (p: unknown) => Promise<'opened' | 'refused'>;
-let callIfAllowed: unknown;
 
 let current: BackendApp | null = null;
 const sent: string[] = [];
@@ -82,7 +80,6 @@ describe('chaînes X-Q sur une application réelle', () => {
     ({ loadTreatments } = (await import(RUNTIME.raid)) as never);
     await import(RUNTIME.failed);
     ({ requestProcesVerbal } = (await import(RUNTIME.recette)) as never);
-    ({ callIfAllowed } = (await import(RUNTIME.permissions)) as never);
     env = testEnv();
     app = env.makeApp();
     current = app;
@@ -209,7 +206,7 @@ describe('chaînes X-Q sur une application réelle', () => {
     const ctx = { project: { id: qProject, status: 'active' }, method: { definition: qdef }, items: all };
     const generated: unknown[] = [];
     const refused: unknown[] = [];
-    const out1 = await requestProcesVerbal({ ctx, config: qconfig, campaign: all.find((i) => i.id === c1.id), links, read: callIfAllowed, generate: (r: unknown) => generated.push(r), refuse: (_c: unknown, b: Item[]) => refused.push(b.map((x) => x.id)) });
+    const out1 = await requestProcesVerbal({ ctx, config: qconfig, campaign: all.find((i) => i.id === c1.id), links, read: call, generate: (r: unknown) => generated.push(r), refuse: (_c: unknown, b: Item[]) => refused.push(b.map((x) => x.id)) });
     expect(out1).toBe('refused');
     expect(refused).toEqual([[reserve.id]]);
     expect(generated).toEqual([]);
@@ -220,7 +217,7 @@ describe('chaînes X-Q sur une application réelle', () => {
     await app.call('items.transition', { id: reserve.id, rev: blocked.rev, to: 'levee' });
     all = await items(qProject);
     links = await relates(qProject);
-    const out2 = await requestProcesVerbal({ ctx: { ...ctx, items: all }, config: qconfig, campaign: all.find((i) => i.id === c1.id), links, read: callIfAllowed, generate: (r: unknown) => generated.push(r), refuse: () => refused.push('encore') });
+    const out2 = await requestProcesVerbal({ ctx: { ...ctx, items: all }, config: qconfig, campaign: all.find((i) => i.id === c1.id), links, read: call, generate: (r: unknown) => generated.push(r), refuse: () => refused.push('encore') });
     expect(out2).toBe('opened');
     expect(generated).toHaveLength(1);
     expect(refused).toHaveLength(1);

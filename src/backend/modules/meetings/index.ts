@@ -7,8 +7,6 @@ import type { MeetingsApi } from '../../../core/contracts/api';
 import { validateMeetingsConfig } from '../../../core/meetings/config';
 import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../types';
-import { resolveMeetingsAccessTarget } from './access';
-import { meetingGuestPorts } from './guests';
 import { meetingsMigrations } from './migrations';
 import { exportMinutes } from './minutes-export';
 import { MeetingService } from './service';
@@ -171,7 +169,6 @@ export const meetingsModule: BackendModule = {
     const p = call.params as { id: string; to: string; derogation?: { reason: string } };
     session.service('meetings', (s) => new MeetingService(s)).assertClosureAllowed(p.id, p.to, p.derogation?.reason);
   },
-  resolveAccessTarget: resolveMeetingsAccessTarget,
   /**
    * Portées (R-48, lot L0) : toutes de portée projet, par la réunion (objet du noyau).
    * Réplication déclarée au lot L4.4 : les sept tables `meeting_*` sont répliquées ; les identifiants des lignes
@@ -211,5 +208,4 @@ export const meetingsModule: BackendModule = {
    */
   objectFileDirs: [{ table: 'meeting_details', idColumn: 'meeting_id', dir: 'meetings' }],
   /** Port des invités (R-48, lot L4.3) : lu par le contrôle d'accès (`projectReach` « invité », permission dérivée). */
-  meetingGuests: meetingGuestPorts,
 };

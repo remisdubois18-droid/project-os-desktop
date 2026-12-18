@@ -33,7 +33,7 @@ describe('fiche d’un projet existant', () => {
   it('la fiche rend ces choix dans le menu du champ', () => {
     const method = { name: 'M', definition: { projectFields: [ref(false)], projectForm: undefined } } as never;
     const project = { id: 'p', rev: 1, name: 'P', code: null, description: '', fields: {}, status: 'active', methodVersion: '1.0.0', createdBy: 'x', createdAt: '2026-01-01T00:00:00Z' } as never;
-    const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(ProjectSheet, { project, method, ctx: { items } as never })));
+    const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(ProjectSheet, { project, method, ctx: { items, project: { project } } as never })));
     expect(html).toContain('R-1 — Retard fournisseur');
     expect(html).not.toContain('R-1 — Retard fournisseur</option><option value="i2"');
     expect(html).not.toContain('Autre type');

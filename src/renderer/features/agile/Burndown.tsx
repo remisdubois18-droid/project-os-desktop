@@ -10,11 +10,10 @@ import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { isWorkday } from '../../../core/domain/workdays';
-import { callFor } from '../../api/client';
+import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Chart } from '../../components/chart/Chart';
 import type { ChartModel } from '../../components/chart/model';
-import { decisionFor } from '../../components/permissions';
 import { ErrorBanner, Spinner } from '../../components/ui';
 import { loadTeamCalendar } from '../projects/views/use-plan-days';
 import { BURNDOWN_DENIED, BURNDOWN_TOO_LONG, burndownSentence } from './agile-texts';
@@ -22,8 +21,7 @@ import { burndownRefresh, loadBurndownData, type BurndownData, type BurndownDeps
 
 /** Dépendances réelles du chargement (essai : `tests/unit-web/bao19-burndown-cablage.test.ts`). */
 export const BURNDOWN_DEPS: BurndownDeps = {
-  decisionFor,
-  listHistory: (account, params) => callFor(account, 'history.list', params),
+  listHistory: (params) => call('history.list', params),
   loadTeamCalendar: async (projectId) => {
     const team = await loadTeamCalendar(projectId);
     return team ? (iso: string) => isWorkday(team.calendar, iso) : null;

@@ -25,7 +25,6 @@ import { requestOpenDiagram } from '../../components/diagram/open-request';
 import { draftEdit, initialDraft, NativeEditor, type DraftBlock } from './NativeEditor';
 // D-288 (doc-h2, ajout) : comparer deux versions quelconques, fusionner deux versions enregistrées (règle du noyau, même écran de fusion).
 import { mergeSavedVersions, type NativeMergeMine } from '../../../core/documents/native-merge';
-import { permissionFor } from '../../components/permissions';
 import { NativeBlockView, NativeMergePanel, NativeVersionsCompare } from './NativeMergePanel';
 // D-288 (Doc-I, relance 1, R5) : commentaires et révisions de la version montrée, lus à l'ouverture de la section (.docx seulement).
 import { NativeReviewSection } from './NativeReviewNotes';
@@ -219,15 +218,14 @@ const isNativeWord = (v: DocumentVersion) => v.intact && /\.docx$/i.test(v.fileN
  * `mergeSavedVersions` du noyau ; écran de fusion : `NativeMergePanel` (mêmes choix que la fusion d'un brouillon) ; enregistrement
  * par `documents.saveNativeVersion` avec la provenance (`merge`).
  */
-function VersionsCompareMerge({ d, projectId, writable, onSaved }: { d: DocumentDetail; projectId: string; writable: boolean; onSaved: (versionId: string | undefined) => void }) {
+function VersionsCompareMerge({ d, writable, onSaved }: { d: DocumentDetail; writable: boolean; onSaved: (versionId: string | undefined) => void }) {
   const candidates = d.versions.filter(isNativeWord);
   const [firstId, setFirstId] = useState<string>(candidates.at(-2)?.id ?? '');
   const [secondId, setSecondId] = useState<string>(candidates.at(-1)?.id ?? '');
   const [commonChoice, setCommonChoice] = useState<number | null>(null);
   const [shown, setShown] = useState<{ kind: 'compare'; before: NativeDocument; after: NativeDocument } | { kind: 'merge'; common: NativeDocument; first: NativeDocument; second: NativeDocument; latest: number } | null>(null);
   const { run, error, busy } = useRunner();
-  const permission = useQuery(() => permissionFor('documents.saveNativeVersion', projectId), [projectId], (n) => n.some((x) => x.entityKind.startsWith('access'))).data;
-  const canSave = writable && (permission === 'yes' || permission === 'partial');
+  const canSave = writable;
   const first = candidates.find((v) => v.id === firstId);
   const second = candidates.find((v) => v.id === secondId);
   const older = first && second ? Math.min(first.version, second.version) : 0;
@@ -642,7 +640,6 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
         <VersionsCompareMerge
           key={d.item.id}
           d={d}
-          projectId={ctx.project.id}
           writable={writable}
           onSaved={(versionId) => {
             detail.reload();

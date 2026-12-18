@@ -1,13 +1,12 @@
 /**
  * Service des règles automatiques du Kanban (T12a, UC-37, UC-42). Toute écriture : transaction, une ligne au Journal par geste, identifiants
- * créés par `session.newEntityId()` (imposés au rejeu).
+ * créés par `session.newEntityId()`.
  *
- * **Aucune méthode ne déclenche de geste** : une règle agit à l'écran, à l'occasion d'un geste de la personne ; le poste B reçoit les
- * écritures ordinaires et les lignes d'exécution, et n'exécute rien. La pause est celle de T11 (`automation_settings`, lue ici sans l'écrire).
+ * **Aucune méthode ne déclenche de geste** : une règle agit à l'écran, à l'occasion d'un geste de la personne. La pause est celle de T11
+ * (`automation_settings`, lue ici sans l'écrire).
  *
- * Règles de rejeu. **Toujours** (origine, point, rejeu) : le projet existe et n'est pas une copie partielle ; la colonne, l'étiquette, la règle,
- * l'exécution et la carte désignées sont **de ce projet** (une opération forgée, acceptée au point, ne touche jamais un autre projet, et la
- * réponse est la même qu'un identifiant inexistant) ; la forme de la règle. **À l'origine seulement** : projet modifiable (clos, archivé, prêté
+ * Contrôles : le projet existe et n'est pas une copie partielle ; la colonne, l'étiquette, la règle, l'exécution et la carte désignées sont
+ * **de ce projet** (la réponse est la même qu'un identifiant inexistant) ; la forme de la règle ; projet modifiable (clos, archivé, prêté
  * sans accord → refus), pause, plafond, bornes de nombre, règle active. Résumés du Journal : liste fermée (`RULE_SUMMARY`, `skippedSummary`),
  * jamais de titre, de nom ni de nombre ; le nom de la règle va dans la clé lisible `Règle` de `data`.
  */
@@ -73,15 +72,11 @@ const UNKNOWN_REF = 'Une colonne ou une étiquette choisie n’existe pas dans c
 export class RuleService {
   constructor(private readonly s: WorkspaceSession) {}
 
-  private get replayed(): boolean {
-    return this.s.callInfo().replayed;
-  }
-
   /** Projet de l'appel ; copie partielle refusée toujours ; modifiable seulement à l'origine (clos, archivé, prêté sans accord). */
   private project(projectId: string, write: boolean): Project {
     const project = this.s.projects.get(projectId);
     if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : ses règles ne se règlent pas.');
-    if (write && !this.replayed) this.s.projects.assertWritable(project);
+    if (write) this.s.projects.assertWritable(project);
     return project;
   }
 
@@ -190,15 +185,13 @@ export class RuleService {
     // CAL-d, D-160 ; même mécanisme que les modèles de tableaux et les documents).
     return this.s.atInstant(this.s.now(), () => this.s.tx(() => {
       const project = this.project(p.projectId, true);
-      const name = cleanRuleName(p.name, { replayed: this.replayed });
+      const name = cleanRuleName(p.name);
       if (!name.ok) throw new PosError('VALIDATION', name.message, [{ path: 'name', message: name.message }]);
       const spec = validateRuleSpec(p.spec);
       if (!spec.ok) throw new PosError('VALIDATION', spec.message, [{ path: 'spec', message: spec.message }]);
       this.checkReferences(project, p.viewKey, spec.value);
-      if (!this.replayed) {
-        const active = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM automation_rules WHERE project_id = ? AND view_key = ? AND archived_at IS NULL', project.id, p.viewKey)?.n ?? 0);
-        if (active >= RULES_PER_BOARD_MAX) throw new PosError('VALIDATION', `Un tableau porte ${RULES_PER_BOARD_MAX} règles au plus : mettez-en une de côté avant d’en ajouter une autre.`);
-      }
+      const active = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM automation_rules WHERE project_id = ? AND view_key = ? AND archived_at IS NULL', project.id, p.viewKey)?.n ?? 0);
+      if (active >= RULES_PER_BOARD_MAX) throw new PosError('VALIDATION', `Un tableau porte ${RULES_PER_BOARD_MAX} règles au plus : mettez-en une de côté avant d’en ajouter une autre.`);
       const now = this.s.now();
       const who = this.s.actor.name;
       const position = Number(this.s.db.get<{ m: number | null }>('SELECT MAX(position) AS m FROM automation_rules WHERE project_id = ?', project.id)?.m ?? 0) + 1;
@@ -222,7 +215,7 @@ export class RuleService {
       let name = row.name;
       let text = row.spec;
       if (p.name !== undefined) {
-        const n = cleanRuleName(p.name, { replayed: this.replayed, kept: row.name });
+        const n = cleanRuleName(p.name, { kept: row.name });
         if (!n.ok) throw new PosError('VALIDATION', n.message, [{ path: 'name', message: n.message }]);
         name = n.value;
       }
@@ -284,13 +277,11 @@ export class RuleService {
       const row = this.rule(project.id, p.ruleId);
       const card = this.card(project.id, p.cardId);
       const now = this.s.now();
-      if (!this.replayed) {
-        if (this.paused(project.id)) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : aucune règle n’agit.', { why: 'paused' });
-        if (row.archived_at !== null || row.enabled !== 1 || this.problemOf(row) !== null) throw new PosError('IMMUTABLE', 'Cette règle est désactivée, mise de côté ou à corriger : elle n’agit pas.', { why: 'rule' });
-        if (card.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : aucune règle n’agit.', { why: 'card' });
-        const used = this.hourRows(project.id, now).filter((r) => r.status !== 'skipped').length;
-        if (used >= this.cap(project.id)) throw new PosError('CONFLICT', 'Le plafond de règles de l’heure est atteint.', { why: 'cap' });
-      }
+      if (this.paused(project.id)) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : aucune règle n’agit.', { why: 'paused' });
+      if (row.archived_at !== null || row.enabled !== 1 || this.problemOf(row) !== null) throw new PosError('IMMUTABLE', 'Cette règle est désactivée, mise de côté ou à corriger : elle n’agit pas.', { why: 'rule' });
+      if (card.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : aucune règle n’agit.', { why: 'card' });
+      const used = this.hourRows(project.id, now).filter((r) => r.status !== 'skipped').length;
+      if (used >= this.cap(project.id)) throw new PosError('CONFLICT', 'Le plafond de règles de l’heure est atteint.', { why: 'cap' });
       const id = this.s.newEntityId();
       this.s.db.run(
         `INSERT INTO rule_runs (id, project_id, rule, card, status, reason, started_at, started_by, started_station, finished_at) VALUES (?, ?, ?, ?, 'started', '', ?, ?, ?, NULL)`,
@@ -372,29 +363,24 @@ export class RuleService {
       const row = this.rule(project.id, p.ruleId);
       const card = this.card(project.id, p.itemId);
       const now = this.s.now();
-      if (!this.replayed) {
-        if (!isNearDay(day.value, now.slice(0, 10), RULE_TODAY_SKEW_DAYS)) throw new PosError('VALIDATION', 'Le jour du poste est trop éloigné de l’horloge : vérifiez la date de l’ordinateur.', [{ path: 'today', message: 'trop éloigné' }]);
-        if (this.paused(project.id)) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : aucune règle n’agit.', { why: 'paused' });
-        const spec = readRuleSpec(row.spec);
-        if (row.archived_at !== null || row.enabled !== 1 || !spec || !isDueTrigger(spec.when) || this.problemOf(row) !== null) throw new PosError('IMMUTABLE', 'Cette règle n’est pas une règle d’échéance active : elle n’agit pas.', { why: 'rule' });
-        if (card.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : aucune règle n’agit.', { why: 'card' });
-        const type = findType(this.s.projects.methodOf(project), card.typeKey);
-        const dueKey = dueKeyOf(type);
-        const due = dueKey ? card.fields[dueKey] : null;
-        // CAL-d (D-132 (1), D-136 Q1) : « dans N jours » compte en jours de travail, selon le calendrier de la personne nommée responsable de la carte, sinon
-        // celui de l'équipe. **Le serveur le résout lui-même** (`workcal/read.ts`) : l'écran n'envoie aucun calendrier. La règle devait exister avant
-        // l'échéance pour agir après elle (PD-2, `created_at`).
-        const assigneeKey = type?.roles?.assignee;
-        const who = assigneeKey ? card.fields[assigneeKey] : null;
-        const cal = spec.when.kind === 'dueIn' ? readCalendarOf(this.s.db, typeof who === 'string' ? who : null, { asOf: day.value, projectId: project.id }).calendar : null;
-        // La marque dit la vérité : l'échéance de la carte, le seuil de la règle et le jour envoyé s'accordent, sinon rien n'est marqué.
-        if (type?.workflow || typeof due !== 'string' || !dueMatches(spec.when, due, day.value, { cal, ruleFrom: ruleDayOf(row.created_at) }) || dueFireKey(spec.when, due) !== key.value) throw new PosError('IMMUTABLE', 'Cette carte n’est pas concernée par cette règle ce jour-là.', { why: 'card' });
-      }
+      if (!isNearDay(day.value, now.slice(0, 10), RULE_TODAY_SKEW_DAYS)) throw new PosError('VALIDATION', 'Le jour du poste est trop éloigné de l’horloge : vérifiez la date de l’ordinateur.', [{ path: 'today', message: 'trop éloigné' }]);
+      if (this.paused(project.id)) throw new PosError('IMMUTABLE', 'Les automatisations du projet sont en pause : aucune règle n’agit.', { why: 'paused' });
+      const spec = readRuleSpec(row.spec);
+      if (row.archived_at !== null || row.enabled !== 1 || !spec || !isDueTrigger(spec.when) || this.problemOf(row) !== null) throw new PosError('IMMUTABLE', 'Cette règle n’est pas une règle d’échéance active : elle n’agit pas.', { why: 'rule' });
+      if (card.deletedAt) throw new PosError('IMMUTABLE', 'Cette carte est supprimée : aucune règle n’agit.', { why: 'card' });
+      const type = findType(this.s.projects.methodOf(project), card.typeKey);
+      const dueKey = dueKeyOf(type);
+      const due = dueKey ? card.fields[dueKey] : null;
+      // CAL-d (D-132 (1), D-136 Q1) : « dans N jours » compte en jours de travail, selon le calendrier de la personne nommée responsable de la carte, sinon
+      // celui de l'équipe. **Le serveur le résout lui-même** (`workcal/read.ts`) : l'écran n'envoie aucun calendrier. La règle devait exister avant
+      // l'échéance pour agir après elle (PD-2, `created_at`).
+      const assigneeKey = type?.roles?.assignee;
+      const who = assigneeKey ? card.fields[assigneeKey] : null;
+      const cal = spec.when.kind === 'dueIn' ? readCalendarOf(this.s.db, typeof who === 'string' ? who : null, { asOf: day.value, projectId: project.id }).calendar : null;
+      // La marque dit la vérité : l'échéance de la carte, le seuil de la règle et le jour envoyé s'accordent, sinon rien n'est marqué.
+      if (type?.workflow || typeof due !== 'string' || !dueMatches(spec.when, due, day.value, { cal, ruleFrom: ruleDayOf(row.created_at) }) || dueFireKey(spec.when, due) !== key.value) throw new PosError('IMMUTABLE', 'Cette carte n’est pas concernée par cette règle ce jour-là.', { why: 'card' });
       const exists = this.s.db.get('SELECT 1 AS x FROM rule_fired WHERE rule = ? AND card = ? AND fire_key = ?', row.id, card.id, key.value);
-      if (exists) {
-        if (this.replayed) return { ruleId: row.id, itemId: card.id, fireKey: key.value }; // rejeu : la marque est déjà là, même état
-        throw new PosError('CONFLICT', 'Cette règle a déjà agi sur cette carte pour cette échéance.', { why: 'fired' });
-      }
+      if (exists) throw new PosError('CONFLICT', 'Cette règle a déjà agi sur cette carte pour cette échéance.', { why: 'fired' });
       this.s.db.run('INSERT INTO rule_fired (project_id, rule, card, fire_key) VALUES (?, ?, ?, ?)', project.id, row.id, card.id, key.value);
       return { ruleId: row.id, itemId: card.id, fireKey: key.value };
     });

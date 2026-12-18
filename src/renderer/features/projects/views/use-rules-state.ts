@@ -1,6 +1,6 @@
 /**
- * État de la fenêtre « Règles automatiques » (T12a/T12b, UC-37) : lecture des règles, des colonnes et des étiquettes du tableau, droits lus **sans trace**
- * (`readProjectRights` : jamais un appel refusé au compte courant, piège 1), écritures sous le compte pour lequel les droits ont été lus (`callFor`, D-121).
+ * État de la fenêtre « Règles automatiques » (T12a/T12b, UC-37) : lecture des règles, des colonnes et des étiquettes du tableau, droits tous accordés
+ * (`readProjectRights`, V1 sans comptes ni droits, D-428), écritures directes.
  * Un compte qui ne lit pas les règles ne voit ni entrée, ni fenêtre (une fois, sans refus inscrit). Copie partielle : aucun appel. L'état est propre à chaque
  * tableau et à chaque compte : tout est relu quand `projectId`, `viewKey` ou le compte change ; aucune valeur de l'ancien n'est gardée (leçon 6). La pause est
  * celle de T11 (`automation.setPaused`).
@@ -9,7 +9,7 @@ import { useCallback, useMemo, useState } from 'react';
 import type { RulesState } from '../../../../core/contracts/api/rules';
 import type { RuleSpec } from '../../../../core/domain/automation-rules';
 import type { NameLookup } from '../../../../core/domain/automation-rule-text';
-import { callFor, toApiError } from '../../../api/client';
+import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { readProjectRights } from '../../../components/permissions';
 import { wakeAfterPause } from './rules-due';
@@ -25,10 +25,8 @@ interface Loaded {
   columns: { id: string; label: string }[];
   allColumns: { id: string; label: string }[];
   labels: { id: string; name: string }[];
-  /** Compte pour lequel les droits ont été lus (`undefined` hors équipe ; `null` : équipe sans compte choisi). */
-  account: Awaited<ReturnType<typeof readProjectRights>>['account'];
 }
-const EMPTY: Loaded = { hidden: true, state: null, write: false, pause: false, cap: false, columns: [], allColumns: [], labels: [], account: null };
+const EMPTY: Loaded = { hidden: true, state: null, write: false, pause: false, cap: false, columns: [], allColumns: [], labels: [] };
 
 export interface RulesUi {
   ready: boolean;
@@ -62,13 +60,12 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
       const rights = await readProjectRights(METHODS);
       const ok = await rights.forProject(projectId);
       if (!ok('rule.list') || !ok('board.get')) return EMPTY;
-      const call = (m: string, p: unknown) => (callFor as (acc: unknown, m: string, p: unknown) => Promise<unknown>)(rights.account, m, p);
       const state = (await call('rule.list', { projectId })) as RulesState;
       const board = (await call('board.get', { projectId, viewKey })) as { columns: { id: string; label: string }[] };
       const archived = ok('board.getArchive') ? ((await call('board.getArchive', { projectId, viewKey })) as { columns: { columnId: string }[] }).columns.map((c) => c.columnId) : [];
       const labels = ok('label.get') ? ((await call('label.get', { projectId })) as { labels: { id: string; name: string }[] }).labels : [];
       const all = board.columns.map((c) => ({ id: c.id, label: c.label }));
-      return { hidden: false, state, write: ok('rule.create'), pause: ok('automation.setPaused'), cap: ok('rule.setCap'), columns: all.filter((c) => !archived.includes(c.id)), allColumns: all, labels: labels.map((l) => ({ id: l.id, name: l.name })), account: rights.account };
+      return { hidden: false, state, write: ok('rule.create'), pause: ok('automation.setPaused'), cap: ok('rule.setCap'), columns: all.filter((c) => !archived.includes(c.id)), allColumns: all, labels: labels.map((l) => ({ id: l.id, name: l.name })) };
     },
     [projectId, viewKey, skip],
     (notices) => notices.some((n) => (n.projectId === projectId && (n.entityKind === 'board' || n.entityKind === 'label')) || n.entityKind.startsWith('access') || (n.entityKind === 'project' && n.entityId === projectId)),
@@ -81,10 +78,10 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
   );
   const run = useCallback(
     async (method: string, params: unknown): Promise<string | null> => {
-      if (data.hidden || data.account === null) return 'Choisissez un compte.';
+      if (data.hidden) return 'Les règles sont encore en chargement : réessayez dans un instant.';
       setBusy(true);
       try {
-        await (callFor as (acc: unknown, m: string, p: unknown) => Promise<unknown>)(data.account, method, params);
+        await (call as unknown as (m: string, p: unknown) => Promise<unknown>)(method, params);
         q.reload();
         if (method === 'automation.setPaused') wakeAfterPause({ projectId, paused: (params as { paused: boolean }).paused });
         return null;
@@ -94,7 +91,7 @@ export function useRulesState(a: { projectId: string; viewKey: string; skip: boo
         setBusy(false);
       }
     },
-    [data.account, q.reload, projectId],
+    [data.hidden, q.reload, projectId],
   );
   return {
     ready: skip || q.data !== undefined || q.error !== null,

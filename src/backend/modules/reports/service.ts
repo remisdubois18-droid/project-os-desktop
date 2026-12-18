@@ -77,7 +77,6 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { calendarsForProject } from '../../../core/domain/workcal-lent';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../core/domain/workdays';
-import { newId } from '../../../core/domain/ids';
 import {
   AUTHOR_PARTIAL_SCOPE,
   budgetGapLine,
@@ -112,15 +111,12 @@ import type { BackendApp } from '../../app/backend-app';
 import type { PrintPort } from '../../app/print-gate';
 import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../util/export-target';
 import { ZipWriter } from '../../util/zip';
-import type { ServiceOperationKind } from '../../workspace/call-context';
 import type { WorkspaceSession } from '../../workspace/session';
 import { scrubPurgedJson, type TrashEntry } from '../../../core/trash';
 import type { PurgeOwned } from '../types';
 
 type RecordParams = ReportsApi['report.record']['parsed'];
 
-/** Nature des décisions à blanc de ce module (lecture seule ; message jamais rendu). */
-const REPORT_DECISION = 'report' as string as ServiceOperationKind;
 const ENTITY = 'report';
 const REF = 'Point d’avancement';
 
@@ -301,81 +297,15 @@ export class ReportService {
     private readonly print: PrintPort,
   ) {}
 
-  /* ------------------------------------------------------------------ décisions à blanc */
-
-  /** Le compte de l'appel a-t-il cette lecture sur le projet (ou sur ce type) ? Décision à blanc, sans trace ; échec : non. */
-  private may(method: string, projectId: string, typeKey?: string): boolean {
-    try {
-      const actor = this.s.actor;
-      const operation = { kind: REPORT_DECISION, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
-      return this.s.checkServiceWrite({ operation, action: 'update', method, target: typeKey ? { projectId, typeKey } : { projectId } }).allowed;
-    } catch {
-      return false;
-    }
-  }
+  /* ------------------------------------------------------------------ lectures des éléments */
 
   /**
-   * Totaux du budget gardés avec un point (cliché pris par son créateur, jamais recalculé) et ligne d'écart du budget : rendus
-   * seulement à un compte qui lit **tout le projet** — « Lire le budget » et la liste des éléments accordés sur le projet sans
-   * restriction (décisions à blanc), **et** chaque élément du projet, supprimés compris (`readsEachItem`). COORD-FUITES-D268,
-   * relance 3, D9 (CH-189) : un lecteur partiel du budget y lisait les totaux du projet entier, lignes non lues comprises ;
-   * relance 5, Bq2 (CH-206) : la capacité `items.list` ne prouve pas que le compte lit chaque élément (la liste peut lui rendre des éléments qu'il ne lit
-   * pas un par un, constat D23) —
-   * un lecteur de la seule ligne « Licences » qui avait cette capacité recevait encore ces totaux ; supprimés compris, comme le
-   * coût prévu d'une référence (une ligne jamais lue puis supprimée reste dans le cliché). Limite : un compte qui lit chaque
-   * ligne par des portées étroites (type, élément) sans la liste des éléments du projet ne les reçoit pas non plus (côté
-   * prudent ; `finance.budget` lui rend le budget recalculé du jour).
-   */
-  private readsStoredBudget(projectId: string): boolean {
-    return this.may('finance.budget', projectId) && this.may('items.list', projectId) && this.readsEachItem(projectId, true);
-  }
-
-  /**
-   * Le compte de l'appel lit-il chaque élément du projet (supprimés compris si `withDeleted`) ? Une décision à blanc d'`items.get`,
-   * sans trace : la réponse de l'aide unique du contrôle d'accès (`everyItem` ; EQUIPE-DROITS étape 2, annonce P-6, passage CH-294) —
-   * tout le projet sans condition, sinon élément par élément avec ses valeurs, comme un appel direct d'`items.get`. Ligne illisible
-   * ou décision qui échoue : non (côté prudent). Mode individuel : oui.
-   */
-  private readsEachItem(projectId: string, withDeleted: boolean): boolean {
-    try {
-      const actor = this.s.actor;
-      const operation = { kind: REPORT_DECISION, operationId: this.s.callInfo().operationId ?? newId(), accountId: actor.id, accountName: actor.name };
-      return this.s.checkServiceWrite({ operation, action: 'update', method: 'items.get', target: { projectId, everyItem: withDeleted ? 'withDeleted' : 'live' } }).allowed;
-    } catch {
-      return false;
-    }
-  }
-
-  /**
-   * Éléments que le compte de l'appel lit **maintenant** dans le projet : `items.list` sous ses droits (résultat filtré par le
-   * contrôle d'accès). Lecture de tout le projet décidée à blanc ; sinon, les seuls types qu'il lit (`typeKeys`, décision à blanc
-   * par type de la méthode du projet) ; sinon rien. Limite écrite : une lecture accordée seulement sous une règle (« @moi »)
-   * ne permet pas `items.list` : aucun élément du cliché n'est alors rendu (côté prudent).
-   * EQUIPE-DROITS, étape 1b (décision 2 de la coordination, D-274 ; annonce P-6, passage CH-277) : la capacité `items.list` sur le
-   * projet ne prouve pas que le compte lit chaque élément, et la liste ne lui rend plus que ceux qu'il lit. La portée n'est donc
-   * « tout le projet » (`null`) que s'il lit chaque élément vivant (`readsEachItem`) ; sinon ce sont les types des éléments
-   * rendus (comme à la création d'un point) — jamais un résultat partiel présenté comme celui du projet entier.
+   * Éléments du projet (`items.list`). V1 sans équipe (D-313, D-428) : la personne du poste lit tout le projet, la portée est
+   * toujours « tout le projet » (`null`). Les décisions d'accès à blanc (`may`, `readsEachItem`) et les branches « lecteur
+   * partiel » sont retirées (D-428, lot 3) ; les aides du noyau qui réduisent au lecteur restent appelées avec tous les éléments.
    */
   private async readableItems(project: Project): Promise<{ items: Item[]; scope: ReportScope }> {
-    if (this.may('items.list', project.id)) {
-      const items = await this.app.call('items.list', { projectId: project.id });
-      return { items, scope: this.readsEachItem(project.id, false) ? null : [...new Set(items.map((i) => i.typeKey))].sort() };
-    }
-    const typeKeys = this.s.projects
-      .methodOf(project)
-      .objectTypes.map((t) => t.key)
-      .filter((k) => this.may('items.list', project.id, k));
-    return { items: typeKeys.length > 0 ? await this.app.call('items.list', { projectId: project.id, typeKeys }) : [], scope: typeKeys };
-  }
-
-  private async readableIds(projectId: string): Promise<Set<string>> {
-    const { items } = await this.readableItems(this.s.projects.get(projectId));
-    return new Set(items.map((i) => i.id));
-  }
-
-  /** Écritures retenues par le journal de synchronisation : espace d'équipe dont un point est configuré (comme les références). */
-  private isJournaled(): boolean {
-    return false; // V1 individuelle (D-313) : aucun journal de synchronisation
+    return { items: await this.app.call('items.list', { projectId: project.id }), scope: null };
   }
 
   /* ------------------------------------------------------------------ lignes */
@@ -395,13 +325,12 @@ export class ReportService {
     const project = this.s.projects.get(r.project_id);
     const reader = await this.readableItems(project);
     const readable = new Set(reader.items.map((i) => i.id));
-    // Référence : rendue seulement au lecteur qui lit les références (décision à blanc) ; totaux du budget : `readsStoredBudget`.
     return {
       ...toSummary(r),
       snapshot: readableSnapshot(storedSnapshot(r).items, readable),
-      baselineId: this.may('baselines.list', r.project_id) ? r.baseline_id : null,
-      budget: this.readsStoredBudget(r.project_id) ? storedBudget(r) : null,
-      ...(await this.pointValues(project, r, { ids: readable, scope: reader.scope })),
+      baselineId: r.baseline_id,
+      budget: storedBudget(r),
+      ...(await this.pointValues(r, { ids: readable, scope: reader.scope })),
       ...this.annexOf(r, readable),
       // Tranche b3-editeur : choix du diaporama gardés, et figés par une diffusion en diaporama.
       ...this.deckOf(r),
@@ -410,68 +339,53 @@ export class ReportService {
   }
 
   /**
-   * Annexe du point réduite au lecteur (tranche l3-4b) : documents qu'il lit (`readable`), nombre de supprimés au seul lecteur de tout le
-   * projet, supprimés compris. Absente (aucune clé) pour un point sans annexe : sa réponse reste celle d'avant.
+   * Annexe du point (tranche l3-4b) : documents du projet (`readable`), nombre de supprimés compris. Absente (aucune clé) pour un point sans annexe : sa réponse reste celle d'avant.
    */
   private annexOf(r: Row, readable: ReadonlySet<string>): { annex?: ReportAnnex } {
     const stored = storedAnnex(r);
-    return stored ? { annex: readableAnnex(stored, readable, this.readsEachItem(r.project_id, true)) } : {};
+    return stored ? { annex: readableAnnex(stored, readable, true) } : {};
   }
 
   /**
-   * Choix du diaporama gardés (tranche b3-editeur), rendus seulement au lecteur qui lit tout le projet et ses totaux de budget (les
-   * images peuvent porter le graphique du budget, les notes du chef de projet citer n'importe quel élément) ; autrement : rien.
+   * Choix du diaporama gardés (tranche b3-editeur).
    */
-  private deckOf(r: Row): { deck?: ReportDeckOptions; deckHidden?: true } {
-    if (!this.readsWholeDeck(r.project_id)) return { deckHidden: true };
+  private deckOf(r: Row): { deck?: ReportDeckOptions } {
     const deck = storedDeck(r);
     return deck ? { deck } : {};
   }
 
-  private readsWholeDeck(projectId: string): boolean {
-    return this.readsEachItem(projectId, true) && this.readsStoredBudget(projectId);
-  }
-
-  /** Sections du rapport que le compte de l'appel lit (décisions à blanc, sans trace) : celles que l'écran enverrait. */
-  private readSections(projectId: string): ReportSection[] {
-    return [
-      ...(this.may('risks.register', projectId) ? (['risks'] as const) : []),
-      ...(this.may('finance.budget', projectId) ? (['budget'] as const) : []),
-      ...(this.may('baselines.compare', projectId) ? (['baseline'] as const) : []),
-    ];
+  /** Sections du rapport (risques, budget, référence) : toutes, la personne du poste les lit (D-428). */
+  private readSections(): ReportSection[] {
+    return ['risks', 'budget', 'baseline'];
   }
 
   /**
-   * Tranche l3-1 (L3.8-a) : valeurs figées du point réduites au lecteur, et ses valeurs de rapport, sections lues seulement —
+   * Tranche l3-1 (L3.8-a) : valeurs figées du point et ses valeurs de rapport —
    * ce que l'onglet « Communications » reprend pour préparer le rapport de **ce** point.
    */
   private async pointValues(
-    project: Project,
     r: Row,
     reader: { ids: ReadonlySet<string>; scope: ReportScope },
   ): Promise<{ frozen: ReportFrozen | null; context: ReportContextValues; indicators: CommitteeIndicators | null }> {
-    const sections = this.readSections(project.id);
-    const whole = this.readsEachItem(project.id, true);
-    const frozen = this.frozenFor(project.id, r, reader.ids, sections, whole);
-    // Tranche l3-4 (L3.7-b, S31) : indicateurs de comité du point, photographie au jour du point, réduite au lecteur.
-    const indicators = pointIndicators(frozen, readableSnapshot(storedSnapshot(r).items, reader.ids), !whole);
-    return { frozen, context: await this.contextOf(project, r, sections, reader), indicators };
+    const sections = this.readSections();
+    const frozen = this.frozenFor(r, reader.ids, sections);
+    // Tranche l3-4 (L3.7-b, S31) : indicateurs de comité du point, photographie au jour du point.
+    const indicators = pointIndicators(frozen, readableSnapshot(storedSnapshot(r).items, reader.ids), false);
+    return { frozen, context: await this.contextOf(r, sections, reader), indicators };
   }
 
   /**
-   * Valeurs figées du point réduites aux éléments et aux sections que le lecteur lit ; `null` : historique incomplet.
-   * Tranche l3-4 : `whole`, le lecteur lit chaque élément du projet, **supprimés compris** (`readsEachItem(…, true)`, même garde que
-   * les totaux du budget) : à lui seul les sommes de charge et de temps, les comptes sur le cliché entier (relecture R2) et le nombre
-   * de pièces supprimées depuis le point (R3). Un lecteur qui ne lit pas les supprimés lit une partie du point (sources « que votre
-   * compte lit »).
+   * Valeurs figées du point pour les sections demandées ; `null` : historique incomplet. Tranche l3-4 : la personne du poste lit
+   * chaque élément du projet, supprimés compris (`whole`) : sommes de charge et de temps, comptes sur le cliché entier (relecture
+   * R2) et nombre de pièces supprimées depuis le point (R3).
    */
-  private frozenFor(projectId: string, r: Row, readable: ReadonlySet<string>, sections: readonly ReportSection[], whole: boolean): ReportFrozen | null {
+  private frozenFor(r: Row, readable: ReadonlySet<string>, sections: readonly ReportSection[]): ReportFrozen | null {
     const stored = storedSnapshot(r);
     if (!stored.frozen || !stored.scopeKnown) return null;
     return readableFrozen(stored.frozen, readable, {
-      risks: sections.includes('risks') && this.may('risks.register', projectId),
-      baseline: sections.includes('baseline') && this.may('baselines.compare', projectId),
-      whole: whole ? { snapshot: stored.items } : undefined,
+      risks: sections.includes('risks'),
+      baseline: sections.includes('baseline'),
+      whole: { snapshot: stored.items },
     });
   }
 
@@ -479,21 +393,16 @@ export class ReportService {
 
   /**
    * Points du projet. Tranche l3-5 (D-291 Q26) : chaque point rend aussi `editionDocumentIds`, documents de ses éditions diffusées que
-   * le lecteur lit (règle de l'annexe, `readableAnnex`), pour les retirer de l'avancement du jour (`editionsOutOfProgress`). Les
-   * éléments du lecteur ne sont lus que si un point a une édition : sinon la réponse et les lectures restent celles d'avant.
+   * le projet porte (règle de l'annexe, `readableAnnex`), pour les retirer de l'avancement du jour (`editionsOutOfProgress`).
    */
   async list(projectId: string): Promise<ProgressReportSummary[]> {
     this.s.projects.get(projectId);
     const rows = this.rows(projectId);
     const annexes = rows.map(storedAnnex);
     if (!annexes.some((a) => a && a.editions.length > 0)) return rows.map(toSummary);
-    // Relecture (constat 3) : un lecteur de chaque élément du projet, **supprimés compris** (décision à blanc, sans trace ; relance 1 :
-    // règle de `readableAnnex`, jamais les seuls vivants) reçoit les documents des éditions sans relire toute la liste des éléments.
-    // Sinon : documents qu'il lit (`items.list` sous ses droits) ; une édition dont le document a été supprimé ne lui est pas rendue.
-    const readable = this.readsEachItem(projectId, true) ? null : await this.readableIds(projectId);
     return rows.map((r, i) => {
       const a = annexes[i];
-      const ids = a ? [...new Set((readable ? readableAnnex(a, readable, false) : a).editions.map((e) => e.documentId))] : [];
+      const ids = a ? [...new Set(a.editions.map((e) => e.documentId))] : [];
       return ids.length > 0 ? { ...toSummary(r), editionDocumentIds: ids } : toSummary(r);
     });
   }
@@ -504,24 +413,22 @@ export class ReportService {
     return this.full(r);
   }
 
-  /** Dernier point et ses valeurs de rapport, pour les seules sections demandées et permises (décision à blanc). */
+  /** Dernier point et ses valeurs de rapport, pour les seules sections demandées. */
   async latest(projectId: string, sections: readonly ReportSection[] = []): Promise<LatestReport | null> {
     const project = this.s.projects.get(projectId);
     const r = this.s.db.get<Row>(`SELECT * FROM progress_reports WHERE project_id = ? AND deleted_at IS NULL ${ORDER} LIMIT 1`, projectId);
     if (!r) return null;
     const reader = await this.readableItems(project);
-    return { report: toSummary(r), context: await this.contextOf(project, r, sections, { ids: new Set(reader.items.map((i) => i.id)), scope: reader.scope }) };
+    return { report: toSummary(r), context: await this.contextOf(r, sections, { ids: new Set(reader.items.map((i) => i.id)), scope: reader.scope }) };
   }
 
   /**
-   * Dernière météo des projets demandés que le compte lit (portefeuille) : projet inconnu, illisible (décision à blanc de
-   * `report.latest`, sans trace) ou sans point : absent, sans le dire. Ordre de la demande, sans doublon.
+   * Dernière météo des projets demandés (portefeuille) : projet inconnu ou sans point : absent, sans le dire. Ordre de la demande, sans doublon.
    */
   latestByProject(projectIds: readonly string[]): ProjectWeather[] {
     const out: ProjectWeather[] = [];
     for (const id of new Set(projectIds)) {
       if (!this.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', id)) continue;
-      if (!this.may('report.latest', id)) continue;
       const r = this.s.db.get<Row>(`SELECT * FROM progress_reports WHERE project_id = ? AND deleted_at IS NULL ${ORDER} LIMIT 1`, id);
       if (r) out.push({ projectId: id, reportId: r.id, reportDate: r.report_date, weather: r.weather });
     }
@@ -543,25 +450,25 @@ export class ReportService {
 
   /**
    * Valeurs du rapport d'un point : météo, « fait depuis » (deux clichés réduits aux éléments que le lecteur lit), écarts des
-   * seules sections demandées **et** permises au lecteur (décision à blanc, sans trace) : dates à la référence **figées au jour du
+   * seules sections demandées : dates à la référence **figées au jour du
    * point** (tranche l3-1, L3.8-b ; éléments lus seulement, jours de travail de l'équipe, S07-b) et totaux du budget lus au jour du
    * point. Point sans valeurs figées (L3.8-h) : aucun écart recalculé à la date du jour ; la mention « historique incomplet » est
    * ajoutée après les écarts gardés.
    */
-  private async contextOf(project: Project, r: Row, sections: readonly ReportSection[], reader: { ids: ReadonlySet<string>; scope: ReportScope }): Promise<ReportContextValues> {
+  private async contextOf(r: Row, sections: readonly ReportSection[], reader: { ids: ReadonlySet<string>; scope: ReportScope }): Promise<ReportContextValues> {
     const readable = reader.ids;
     const prev = this.previousRow(r);
     const cur = storedSnapshot(r);
     const complete = cur.scopeKnown && cur.frozen !== null;
     let gaps: string[] | null = null;
-    if (sections.includes('baseline') && complete && cur.frozen!.baselineGaps && this.may('baselines.compare', project.id)) {
+    if (sections.includes('baseline') && complete && cur.frozen!.baselineGaps) {
       gaps = gapLinesOf(cur.frozen!.baselineGaps, readable);
     }
     const budget = storedBudget(r);
     // COORD-FUITES-D268, relance 4 (m6) : point créé par un compte qui ne lisait pas tout le projet (portée gardée avec le cliché,
     // non nulle) — ses totaux sont ceux des lignes qu'il lisait ; la ligne le dit à l'écran et aux exports (un seul chemin).
     // Relance 5 (m5) : seulement si la portée est connue ; un point d'ancienne forme (portée inconnue) ne porte pas la mention.
-    if (sections.includes('budget') && budget && this.readsStoredBudget(project.id)) gaps = [...(gaps ?? []), budgetGapLine(budget, r.report_date, cur.scopeKnown && cur.scope !== null)];
+    if (sections.includes('budget') && budget) gaps = [...(gaps ?? []), budgetGapLine(budget, r.report_date, cur.scopeKnown && cur.scope !== null)];
     if (!complete) gaps = [...(gaps ?? []), HISTORY_INCOMPLETE];
     // Relecture R1 : l'auteur ne pouvait pas voir entières certaines parties ; elles restent « à compléter » et la mention le dit.
     else if (cur.frozen!.incompleteParts.length > 0) gaps = [...(gaps ?? []), AUTHOR_PARTIAL_SCOPE];
@@ -582,7 +489,6 @@ export class ReportService {
    * illisible, échec) : `null`, les écarts restent en jours du calendrier et c'est dit.
    */
   private async teamCalendar(projectId: string): Promise<WorkCalendar | null> {
-    if (!this.may('workcal.get', projectId)) return null;
     try {
       return calendarFor(null, calendarsForProject(await this.app.call('workcal.get'), projectId)).calendar;
     } catch {
@@ -592,13 +498,11 @@ export class ReportService {
 
   /** Copie du projet du texte « Rapport d'avancement ou de comité » (la plus récente, non archivée) si le compte la lit ; sinon le texte fourni. */
   private async reportTemplate(projectId: string): Promise<CommunicationTemplate> {
-    if (this.may('communications.list', projectId)) {
-      try {
-        const own = reportStandardCopy(await this.app.call('communications.list', { projectId }));
-        if (own) return { title: own.title, subject: own.subject, body: own.body };
-      } catch {
-        /* texte fourni */
-      }
+    try {
+      const own = reportStandardCopy(await this.app.call('communications.list', { projectId }));
+      if (own) return { title: own.title, subject: own.subject, body: own.body };
+    } catch {
+      /* texte fourni */
     }
     const std = standardCommunication(REPORT_STANDARD_KEY);
     if (!std) throw new PosError('NOT_FOUND', 'Le texte « Rapport d’avancement ou de comité » est introuvable.');
@@ -610,7 +514,6 @@ export class ReportService {
    * lit le registre ; sinon, ou registre non configuré : `null`. Tranche l3-1 (L3.8-b) : gardés dans les valeurs figées.
    */
   private async openRisksAtCreation(projectId: string): Promise<ReportFrozenRisk[] | null> {
-    if (!this.may('risks.register', projectId)) return null;
     try {
       const reg = await this.app.call('risks.register', { projectId, scope: 'open' });
       if (!reg.configured) return null;
@@ -625,7 +528,7 @@ export class ReportService {
    * seuls éléments qu'il lit, en jours de travail de l'équipe (S07-b) ; sinon `null`. Tranche l3-1 (L3.8-b).
    */
   private async baselineGapsAtCreation(projectId: string, baselineId: string | null, readable: ReadonlySet<string>): Promise<ReportFrozenGaps | null> {
-    if (!baselineId || !this.may('baselines.compare', projectId)) return null;
+    if (!baselineId) return null;
     try {
       const c = await this.app.call('baselines.compare', { projectId, baselineId });
       return frozenBaselineGaps(c, await this.teamCalendar(projectId), readable);
@@ -645,8 +548,7 @@ export class ReportService {
     const project = this.s.projects.get(r.project_id);
     const { items, scope } = await this.readableItems(project);
     const readable = new Set(items.map((i) => i.id));
-    const whole = this.readsEachItem(project.id, true);
-    const frozen = this.frozenFor(project.id, r, readable, sections, whole);
+    const frozen = this.frozenFor(r, readable, sections);
     const snapshot = readableSnapshot(storedSnapshot(r).items, readable);
     const team = await this.teamCalendar(project.id);
     const context = pointCommunicationContext({
@@ -654,12 +556,12 @@ export class ReportService {
       reportDate: r.report_date,
       frozen,
       snapshot,
-      report: await this.contextOf(project, r, sections, { ids: readable, scope }),
+      report: await this.contextOf(r, sections, { ids: readable, scope }),
     });
-    const indicators = pointIndicators(frozen, snapshot, !whole);
-    // Tranche l3-4b : pièces ajoutées après le point (annexe réduite au lecteur), partie distincte des pièces du point.
+    const indicators = pointIndicators(frozen, snapshot, false);
+    // Tranche l3-4b : pièces ajoutées après le point, partie distincte des pièces du point.
     const stored = storedAnnex(r);
-    const annex = stored ? readableAnnex(stored, readable, whole) : null;
+    const annex = stored ? readableAnnex(stored, readable, true) : null;
     return { r, project, frozen, snapshot, indicators, context, annex };
   }
 
@@ -712,7 +614,7 @@ export class ReportService {
     // décisions figées du point reliées à leurs objets (L2bis-B9) ; indicateurs de comité et pièces du point.
     // Tranche b3-notes : notes de l'orateur, frise des jalons du cliché (réduit au lecteur) et images ; tout refus avant l'écriture.
     // Tranche b3-editeur : sans choix envoyés, ceux gardés avec le point (aucun : le diaporama d'avant).
-    const choices = p.deck ?? (this.readsWholeDeck(project.id) ? storedDeck(r) : null) ?? undefined;
+    const choices = p.deck ?? storedDeck(r) ?? undefined;
     const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, ...pointDeckInput(frozen, snapshot, indicators, annex), ...deckChoices(choices, () => pointMilestones(this.s.projects.methodOf(project), snapshot)) });
     return this.written(target, packageBytes(buildDeckParts(slides)), 'Le diaporama n’a pas pu être écrit à cet emplacement.');
   }
@@ -742,9 +644,8 @@ export class ReportService {
   /* ------------------------------------------------------------------ écritures */
 
   /**
-   * Nouveau point. Ordre : contrôles (projet modifiable, saisie), lectures sous les droits du compte (éléments, dernière
-   * référence et totaux du budget s'il les lit), cliché, journalisation sous `report.record`, puis écriture par le même chemin
-   * que le rejeu.
+   * Nouveau point. Ordre : contrôles (projet modifiable, saisie), lectures (éléments, dernière référence et totaux du budget),
+   * cliché, puis écriture (`apply`).
    */
   async create(p: { projectId: string; reportDate: string; weather: WeatherLevel; weatherNote: string; pieces?: readonly string[] | undefined }): Promise<ProgressReport> {
     const project = this.s.projects.get(p.projectId);
@@ -753,12 +654,9 @@ export class ReportService {
     if (!input.ok) throw new PosError('VALIDATION', input.message, [{ path: input.field, message: input.message }]);
     const read = await this.readableItems(project);
     const items = read.items;
-    // COORD-FUITES-D268, relance 5 (m1 de la relecture r4) : la portée gardée suit ce que l'auteur lit vraiment. La liste des
-    // éléments accordée sur le projet ne prouve pas qu'il lit chaque élément vivant (la liste peut lui rendre des éléments qu'il ne lit
-    // pas un par un, constat D23) : s'il ne les lit pas tous, la portée gardée est celle des types des éléments listés, jamais « tout le projet » — ses totaux du budget sont
-    // alors dits « lignes que lisait l'auteur du point », et la comparaison avec un autre point est dite limitée.
-    const everyItem = read.scope !== null || this.readsEachItem(project.id, false);
-    const scope: ReportScope = everyItem ? read.scope : [...new Set(items.map((i) => i.typeKey))].sort();
+    // La personne du poste lit tout le projet : portée gardée « tout le projet » (D-428).
+    const everyItem = true;
+    const scope: ReportScope = read.scope;
     const snap = buildReportSnapshot(this.s.projects.methodOf(project), items);
     if (!snap.ok) throw new PosError('VALIDATION', snap.message, [{ path: 'snapshot', message: snap.message }]);
     const baselineId = await this.latestBaselineId(project);
@@ -783,29 +681,21 @@ export class ReportService {
       progressExcluded,
     });
     const params = reportParams['report.record'].parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, snapshotScope: scope, baselineId, budget, frozen });
-    // Appel imbriqué : l'opération de premier niveau reste celle de l'appelant ; seul un geste direct se journalise ici.
-    if (this.s.callInfo().depth === 0) {
-      if (this.isJournaled()) {
-        const bytes = reportRecordBytes(params);
-        if (bytes > REPORT_MAX_REPLICATED_BYTES) throw new PosError('VALIDATION', reportTooLargeMessage(bytes), { bytes });
-      }
-      this.s.journalUnder('report.record', params);
-    }
     const id = this.apply(params);
     const row = this.row(id);
     const reader = { ids: new Set(items.map((i) => i.id)), scope: read.scope };
-    return { ...toSummary(row), snapshot: params.snapshot, baselineId: params.baselineId, budget: params.budget, ...(await this.pointValues(project, row, reader)) };
+    return { ...toSummary(row), snapshot: params.snapshot, baselineId: params.baselineId, budget: params.budget, ...(await this.pointValues(row, reader)) };
   }
 
   /**
    * Mesures de l'encart « Avancement » au jour du point (tranche l3-4, L3.7-b) : la règle unique `computeProgressMeasures` sur les
-   * éléments lus par l'auteur, avec le tableau « Temps » (`timesheets.summary`, décision à blanc, lu seulement si la méthode suit la
+   * éléments lus par l'auteur, avec le tableau « Temps » (`timesheets.summary`, lu seulement si la méthode suit la
    * charge). Tableau non lu (refus, échec) : réalisé et reste « non lus », dits, jamais 0.
    */
   private async measuresAtCreation(project: Project, items: readonly Item[], excluded: ReadonlySet<string>): Promise<ProgressMeasures> {
     const def = this.s.projects.methodOf(project);
     let times = null;
-    if (resolveFinanceConfig(def).config?.workload && this.may('timesheets.summary', project.id)) {
+    if (resolveFinanceConfig(def).config?.workload) {
       try {
         times = await this.app.call('timesheets.summary', { projectId: project.id });
       } catch {
@@ -816,15 +706,9 @@ export class ReportService {
   }
 
   /**
-   * Documents du projet que le compte lit (tranches l3-4 et l3-4b) : `documents.list` (archivés compris, lecture décidée à blanc), qui
-   * ne rend que les documents non supprimés dont il lit l'élément. Sans cette lecture : refus clair (`path` : le paramètre contrôlé),
-   * rien n'est enregistré, aucun refus inscrit.
+   * Documents du projet (tranches l3-4 et l3-4b) : `documents.list` (archivés compris), documents non supprimés.
    */
-  private async readableDocuments(project: Project, path: string, what: string) {
-    if (!this.may('documents.list', project.id)) {
-      const message = `Votre compte ne lit pas les documents de ce projet : ${what}. Rien n’a été enregistré.`;
-      throw new PosError('VALIDATION', message, [{ path, message }]);
-    }
+  private async readableDocuments(project: Project) {
     return new Map((await this.app.call('documents.list', { projectId: project.id, includeArchived: true })).map((d) => [d.item.id, d]));
   }
 
@@ -836,7 +720,7 @@ export class ReportService {
   private async readablePieces(project: Project, ids: readonly string[], path = 'pieces'): Promise<ReportFrozenPiece[]> {
     if (ids.length === 0) return [];
     const refuse = (message: string) => new PosError('VALIDATION', message, [{ path, message }]);
-    const docs = await this.readableDocuments(project, path, 'aucune pièce ne peut être liée au point');
+    const docs = await this.readableDocuments(project);
     return ids.map((id) => {
       const d = docs.get(id);
       if (!d) throw refuse('Une pièce choisie n’est plus un document lisible de ce projet (supprimée, ou non lue par votre compte). Rien n’a été enregistré.');
@@ -846,7 +730,6 @@ export class ReportService {
 
   /** Dernière référence du projet, si le compte lit les références ; sinon `null`. */
   private async latestBaselineId(project: Project): Promise<string | null> {
-    if (!this.may('baselines.list', project.id)) return null;
     try {
       const list = await this.app.call('baselines.list', { projectId: project.id });
       const last = [...list].sort((a, b) => b.number - a.number)[0];
@@ -858,7 +741,6 @@ export class ReportService {
 
   /** Totaux prévu, engagé, réalisé du budget (`finance.budget`, aucun calcul nouveau), si configuré et lu ; sinon `null`. */
   private async budgetTotals(project: Project): Promise<ReportBudgetTotals | null> {
-    if (!this.may('finance.budget', project.id)) return null;
     try {
       const b = await this.app.call('finance.budget', { projectId: project.id });
       if (!b.configured) return null;
@@ -869,8 +751,8 @@ export class ReportService {
   }
 
   /**
-   * Rejeu d'un point reçu d'un autre poste (`report.record`, jamais appelée directement : garde du dispatcher). Le cliché est
-   * une entrée non fiable : schéma et borne revalidés (le dispatcher l'a déjà fait ; une seconde fois ici, sans frais).
+   * `report.record` : opération interne, jamais appelée directement (le distributeur la refuse, `REPLAY_ONLY_METHODS`). Le
+   * cliché est une entrée non fiable : schéma et borne revalidés.
    */
   record(p: RecordParams): { id: string } {
     const params = reportParams['report.record'].parse(p);
@@ -879,7 +761,7 @@ export class ReportService {
     return { id: this.apply(params) };
   }
 
-  /** Chemin unique d'écriture d'un point (geste local et rejeu). Heure et auteur sont ceux de l'opération. */
+  /** Chemin unique d'écriture d'un point. Heure et auteur sont ceux de l'opération. */
   private apply(p: RecordParams): string {
     return this.s.tx(() => {
       const project = this.s.projects.get(p.projectId);
@@ -921,7 +803,7 @@ export class ReportService {
    */
   private async editionOf(project: Project, e: { documentId: string; versionId: string }): Promise<ReportEdition> {
     const refuse = (message: string) => new PosError('VALIDATION', message, [{ path: 'edition', message }]);
-    const docs = await this.readableDocuments(project, 'edition', 'l’édition ne peut pas être rattachée au point');
+    const docs = await this.readableDocuments(project);
     if (!docs.has(e.documentId)) throw refuse('Le document de l’édition n’est plus un document lisible de ce projet (supprimé, ou non lu par votre compte). Rien n’a été enregistré.');
     const detail = await this.app.call('documents.get', { documentId: e.documentId });
     const v = detail.versions.find((x) => x.id === e.versionId);
@@ -973,11 +855,6 @@ export class ReportService {
       // Tranche b3-editeur : choix du diaporama (absent : inchangés). L'événement dit seulement qu'ils ont changé (ni notes ni images).
       const deck = extra.deck === undefined ? before.deck : deckJson(extra.deck);
       if (deck !== before.deck) {
-        // Relance 1 (C2) : un compte qui ne lit pas tout le projet et son budget ne voit pas les choix gardés ; il ne les remplace pas.
-        if (!this.readsWholeDeck(before.project_id)) {
-          const message = 'Votre compte ne lit pas tout le projet et son budget : il ne voit pas les notes et images gardées avec ce point et ne peut pas les remplacer. Rien n’a été enregistré.';
-          throw new PosError('VALIDATION', message, [{ path: 'deck', message }]);
-        }
         if (deckDiffused(before)) {
           const message = 'Ce point a été diffusé en diaporama : ses notes et images sont celles de cette diffusion et ne changent plus. Corrigez le diaporama diffusé dans « Documents », « Modifier dans Project OS ». Rien n’a été enregistré.';
           throw new PosError('VALIDATION', message, [{ path: 'deck', message }]);

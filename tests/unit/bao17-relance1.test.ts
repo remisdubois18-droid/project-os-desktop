@@ -28,7 +28,6 @@ const input = (current: string | null): RoadmapProjectInput => ({
   def,
   items: [],
   phases: view(current),
-  card: true,
   dependencyConflicts: 0,
 });
 

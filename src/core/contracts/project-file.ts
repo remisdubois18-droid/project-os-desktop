@@ -51,7 +51,6 @@ export const PROJECT_FILE_REASONS = [
   'code_taken',
   'method_conflict',
   'method_unavailable',
-  'team_space',
   'documents_folder_required',
   /** Familles propres au dépôt dans le dossier partagé (F2). */
   'folder_not_set',
@@ -97,8 +96,6 @@ export const PROJECT_FILE_PHRASES: Record<ProjectFileReason, string> = {
   code_taken: 'Le code de ce projet est déjà utilisé par un autre projet de cet espace. Rien n’a été modifié.',
   method_conflict: 'La méthode de ce projet existe déjà ici avec un contenu différent. Rien n’a été modifié.',
   method_unavailable: 'La méthode de ce projet n’est pas disponible dans votre logiciel : mettez-le à jour, puis réessayez. Rien n’a été modifié.',
-  team_space:
-    'Le fichier du projet est pour les espaces individuels : un espace d’équipe partage ses projets par les droits et le point de synchronisation.',
   documents_folder_required: 'Ce projet contient des documents : réglez d’abord le Dossier des documents de ce poste, puis réessayez. Rien n’a été modifié.',
   folder_not_set: 'Choisissez d’abord le dossier partagé.',
   folder_unreachable: 'Le dossier partagé est injoignable : vérifiez qu’il est accessible et que vous pouvez y écrire, puis réessayez. Rien n’a été écrit.',

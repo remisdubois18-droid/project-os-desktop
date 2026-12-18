@@ -15,6 +15,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { withoutTags } from '../helpers/texte-html';
 
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
@@ -49,18 +50,9 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   call: (m: string) => {
     Q.called.push(m);
+    if (Q.answers[m]) return Q.answers[m]!();
     return Promise.resolve(m === 'profile.get' ? { name: 'Claire' } : null);
   },
-}));
-vi.mock('../../src/renderer/components/permissions', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  permissionFor: async () => 'no',
-  decisionFor: async () => ({ permission: 'no', account: null }),
-  callIfAllowed: (m: string) => {
-    Q.called.push(m);
-    return (Q.answers[m] ?? (() => Promise.resolve(null)))();
-  },
-  isAllowed: async () => false,
 }));
 vi.mock('../../src/renderer/features/registry', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/renderer/features/registry')>();
@@ -95,7 +87,7 @@ const ctx: { items: Item[] } = {
   createItem: () => undefined,
 } as never;
 /** Indicateurs du jour sous l'encart : « Éléments terminés (en nombre) » (`[data-measure="termines"]`). */
-const termines = (page: string) => /data-measure="termines"[^>]*>([\s\S]*?)<\/dd>/.exec(page)?.[1]?.replace(/<[^>]+>/g, '') ?? '';
+const termines = (page: string) => withoutTags(/data-measure="termines"[^>]*>([\s\S]*?)<\/dd>/.exec(page)?.[1] ?? '');
 
 function Probe() {
   const { context } = useCommunicationContext(ctx as never, { risks: false, minutes: false }, { assignee: null, meetingId: null });

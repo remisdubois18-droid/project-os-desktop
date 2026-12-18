@@ -1,7 +1,7 @@
 /** Écran « Sauvegarde et restauration » (UC-03) : sauvegarder, vérifier, restaurer, exporter. */
 import { useContext, useEffect, useState } from 'react';
 import type { BackupInfo, BackupInspection, ScheduleRhythmView, ScheduleView } from '../../../core/contracts/api/backup';
-import { call, callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -99,10 +99,10 @@ export function KeepLoweringConfirm({ lowering, busy, onCancel, onConfirm }: { l
 }
 
 /** Carte de la sauvegarde programmée ; exportée pour que les essais actionnent ses vrais gestionnaires (SAV-5b, T-C r1). */
-export function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRunning: (label: string | null) => void; account: AccountPin }) {
+export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (label: string | null) => void }) {
   const toast = useToast();
   // Lecture épinglée au compte dont le droit a été lu (D-116) : après un changement de compte, refusée sans trace.
-  const view = useQuery(() => callFor(account, 'backup.scheduleGet'), [account], (n) => n.some((x) => x.entityKind === 'workspace'));
+  const view = useQuery(() => call('backup.scheduleGet'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   const [error, setError] = useState<ApiError | null>(null);
   const [destination, setDestination] = useState('');
   const [rhythm, setRhythm] = useState<ScheduleRhythmView>(DEFAULT_RHYTHM);
@@ -157,7 +157,7 @@ export function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRu
   // Gestes épinglés au compte dont le droit a été lu (D-116) : après un changement de compte, refusés sans trace.
   const send = () =>
     act('Enregistrement de la programmation…', async () => {
-      await callFor(account, 'backup.scheduleSet', { destination: destination.trim(), rhythm, keep: keepAll ? null : keepN, ...(pw ? { password: pw } : {}) });
+      await call('backup.scheduleSet', { destination: destination.trim(), rhythm, keep: keepAll ? null : keepN, ...(pw ? { password: pw } : {}) });
       setPw('');
       setPw2('');
       toast.success('Sauvegarde programmée enregistrée');
@@ -170,13 +170,13 @@ export function ScheduleCard({ busy, onRunning, account }: { busy: boolean; onRu
   };
   const runNow = () =>
     act('Sauvegarde programmée en cours…', async () => {
-      const v = await callFor(account, 'backup.scheduleRunNow');
+      const v = await call('backup.scheduleRunNow');
       if (v.lastError) toast.error('La sauvegarde a échoué : voir le détail dans la carte');
       else toast.success('Sauvegarde programmée créée et vérifiée');
     });
   const clear = () =>
     act('Retrait de la programmation…', async () => {
-      await callFor(account, 'backup.scheduleClear');
+      await call('backup.scheduleClear');
       setConfirmClear(false);
       toast.success('Programmation retirée ; les sauvegardes déjà écrites sont conservées');
     });
@@ -712,7 +712,7 @@ export function BackupPage() {
       {/* F1 (UX-R01) : la sauvegarde programmée vient après les gestes de la page (« Créer une sauvegarde… » d'abord). */}
       {/* Réglage réservé à l'administrateur (§ 4.D) : sans le droit, aucun appel (aucun refus au Journal), une phrase. */}
       {schedule.allowed ? (
-        <ScheduleCard busy={running} onRunning={setBusy} account={schedule.account} />
+        <ScheduleCard busy={running} onRunning={setBusy} />
       ) : schedule.known ? (
         <p className="muted small" data-testid="backup-schedule-reserved">
           La sauvegarde programmée est réservée à l’administrateur de l’espace.

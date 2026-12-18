@@ -10,8 +10,7 @@
  * Noms connus, par les seules lectures permises :
  * - la liste des personnes de l'espace, par l'API (`people.list`) : un alias reçoit l'étiquette de sa personne
  *   (`personResolver`, seule règle de regroupement) ;
- * - le nom du profil de ce poste, le compte courant et les comptes de l'équipe, par l'API (`access.status`,
- *   `access.accounts`) : un refus de droit vaut « aucun compte de plus », jamais une erreur ;
+ * - le nom du profil de ce poste (V1 sans comptes, D-313, D-428) ;
  * - les valeurs des champs « personne » du projet et de ses éléments, et les noms de leurs auteurs : la fiche du projet
  *   par le dispatcher (`projects.get`), les éléments par le service, **tous**, lus ou non par le compte appelant
  *   (EQUIPE-DROITS, relance 1 de 1b, décision (g) ; D-256 : au plus prudent pour un envoi à un service tiers). Limite

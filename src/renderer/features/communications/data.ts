@@ -22,7 +22,7 @@ import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
-import { callIfAllowed, decisionFor, permissionFor, readProjectRights } from '../../components/permissions';
+import { readProjectRights } from '../../components/permissions';
 import type { ProjectContext } from '../types';
 
 const isMeetingNotice = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'meeting' || x.entityKind.startsWith('meeting_') || x.entityKind === 'item');
@@ -51,7 +51,7 @@ const EMPTY_POINT: ChosenPoint = { reportDate: null, context: null, frozen: null
  */
 export async function loadChosenPoint(projectId: string, reportId: string): Promise<{ reportId: string; found: boolean; point: ChosenPoint }> {
   try {
-    const r = await callIfAllowed('report.get', { id: reportId }, projectId);
+    const r = await call('report.get', { id: reportId });
     if (r && r.projectId === projectId && r.id === reportId) {
       return { reportId, found: true, point: { reportDate: r.reportDate, context: r.context ?? null, frozen: r.frozen ?? null, snapshot: r.snapshot } };
     }
@@ -127,13 +127,11 @@ export function useCommunicationContext(
   const today = toIsoDate(new Date());
   const profile = useQuery(() => call('profile.get'), []);
   const projectId = ctx.project.id;
-  // Jours de travail (CAL-e) : « N jours de travail de retard » compte avec les jours de la personne responsable, sinon de l'équipe. Droit lu, puis lecture
-  // sous le compte décidé (D-121). Non lus : `null`, le retard reste en jours du calendrier.
+  // Jours de travail (CAL-e) : « N jours de travail de retard » compte avec les jours de la personne responsable, sinon de l'équipe. Non lus : `null`, le retard reste en jours du calendrier.
   const workdays = useQuery(
     async (): Promise<{ calendars: WorkcalCalendars | null }> => {
       try {
-        const d = await decisionFor('workcal.get');
-        return { calendars: d.permission === 'yes' ? await loadCalendarsFor(d.account, projectId) : null };
+        return { calendars: await loadCalendarsFor(projectId) };
       } catch {
         return { calendars: null };
       }
@@ -196,11 +194,8 @@ export function useCommunicationContext(
     async (): Promise<{ latest: ReportContextValues | null }> => {
       if (choosing) return { latest: null };
       try {
-        const sections = [
-          ...((await permissionFor('baselines.compare', projectId)) === 'yes' ? (['baseline'] as const) : []),
-          ...((await permissionFor('finance.budget', projectId)) === 'yes' ? (['budget'] as const) : []),
-        ];
-        return { latest: (await callIfAllowed('report.latest', { projectId, sections }, projectId))?.context ?? null };
+        const sections: ('baseline' | 'budget')[] = ['baseline', 'budget'];
+        return { latest: (await call('report.latest', { projectId, sections }))?.context ?? null };
       } catch {
         return { latest: null };
       }
@@ -215,7 +210,7 @@ export function useCommunicationContext(
     async (): Promise<string[]> => {
       if (choosing) return [];
       try {
-        return [...editionIdsOf((await callIfAllowed('report.list', { projectId }, projectId)) ?? [])].sort();
+        return [...editionIdsOf((await call('report.list', { projectId })) ?? [])].sort();
       } catch {
         return [];
       }

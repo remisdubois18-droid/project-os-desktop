@@ -18,7 +18,6 @@ import { consentAssistants } from '../../../core/providers/consent';
 import { localFirst } from '../../../core/providers/local-first';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import type { ItemFieldMarksContext } from '../types';
 import { FILL_FIELD_MARK, FILL_INTRO, FILL_MARKS_TITLE, FILL_NO_LONGER, FILL_TITLE, FILL_UNSAVED_BLOCK, fillableFields, fillMarkText, LOCAL_TITLE, MASKED_TITLE, sentTextOf } from './anonymize-texts';
@@ -165,15 +164,15 @@ export function FillMarksList({ marks, busy, onUndo, refOf }: { marks: readonly 
  */
 async function readMarks(projectId: string, itemId?: string): Promise<FillMark[]> {
   try {
-    return (await callIfAllowed('assistantFill.marks', itemId ? { projectId, itemId } : { projectId }, projectId)) ?? [];
+    return (await call('assistantFill.marks', itemId ? { projectId, itemId } : { projectId })) ?? [];
   } catch {
     return [];
   }
 }
 
-async function readConfigs(projectId: string): Promise<ProviderConfig[]> {
+async function readConfigs(_projectId: string): Promise<ProviderConfig[]> {
   try {
-    return (await callIfAllowed('providers.list', {}, projectId)) ?? [];
+    return (await call('providers.list', {})) ?? [];
   } catch {
     return [];
   }

@@ -16,7 +16,6 @@ import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { openWorkspaceDb } from '../helpers/backend';
 import { MeetingService } from '../../src/backend/modules/meetings/service';
 import { fileContains } from '../fixtures/sondages/fichiers';
-import { dispatcherOf } from '../helpers/backend-internals';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 
 const GENERAL = 'PRIVE-GENERAL-7781 Marie Martin hésite sur le budget';
@@ -91,11 +90,7 @@ describe('notes privées (RD-2g, D-299)', () => {
     absent(await call('meetings.preparation', { meetingId }));
     expect(db().all('SELECT seq FROM events').length).toBe(eventsBefore);
     absent(db().all('SELECT * FROM events'));
-    // Règle de capture du répartiteur (un espace seul n'a pas de journal d'opérations : la règle elle-même est vérifiée) :
-    // la note privée n'est jamais captée ni transportée ; la modalité et le lien, si (table répliquée).
-    const dispatcher = dispatcherOf(app);
-    expect(dispatcher.uncapturedReason('meetings.savePrivateNotes', { meetingId, agendaId: null, text: GENERAL })).toBe('declared');
-    expect(dispatcher.uncapturedReason('meetings.setAccess', { meetingId, modality: 'remote', accessLink: null })).toBeNull();
+    // Déclarations de tables (capture retirée, D-428 lot 3) : la note privée reste propre au poste, hors du fichier de projet.
     const meetings = BACKEND_MODULES.find((m) => m.id === 'meetings')!;
     expect(meetings.replication?.stationTables).toContain('meeting_private_notes');
     expect(meetings.replication?.replicatedTables).not.toContain('meeting_private_notes');

@@ -6,7 +6,6 @@
 import type { ReportsApi } from '../../../core/contracts/api';
 import { provideReportEditions } from '../../../core/reports/edition-port';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
-import { resolveReportAccessTarget } from './access';
 import { reportsMigrations } from './migrations';
 import { editionDocumentIdsOf, purgeReportItemData, purgeReports, reportsInTrash, ReportService, restoreReport } from './service';
 
@@ -33,7 +32,6 @@ export const reportsModule: BackendModule = {
   id: 'reports',
   migrations: reportsMigrations,
   createHandlers: createReportHandlers,
-  resolveAccessTarget: resolveReportAccessTarget,
   // Corbeille commune (DATA-03, D-326) : points supprimés, restaurés ou supprimés définitivement par le module `trash`.
   trashSources: [
     {

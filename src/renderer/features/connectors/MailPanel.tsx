@@ -21,7 +21,7 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { MailAccount, MailListing, ConnectorRemoteTest } from '../../../core/contracts/api/connectors';
 import { mailNeedsSecret } from '../../../core/connectors/send-choice';
-import { call, onAppEvent, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
@@ -180,16 +180,15 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState('');
   const [body, setBody] = useState('');
-  // Aperçu et accord de la boîte commune (`consent.ts`) ; `pin` : compte du poste lu quand l'aperçu a été demandé.
+  // Aperçu et accord de la boîte commune (`consent.ts`).
   const [state, setState] = useState<SendState>(NOTHING);
-  const [pin, setPin] = useState<AccountPin>(undefined);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, error, run] = useRun();
   // Découpage des adresses de ce panneau : la virgule, le point-virgule et l'espace séparent.
   const what: SendInput = { kind: 'smtp', input: { id: a.id, to: to.split(/[,;\s]+/).filter(Boolean), subject, body } };
   const currentWhat = useRef(what);
   currentWhat.current = what;
-  const inputKey = inputKeyOf(pin, what);
+  const inputKey = inputKeyOf(what);
   const preview = previewOf(state, inputKey);
   const consent = consentOf(state, inputKey);
   // Toute saisie changée (destinataires, objet, texte) vide l'aperçu et l'accord, pour de bon.
@@ -199,16 +198,14 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
   const requestPreview = () =>
     run(async () => {
       setState(NOTHING);
-      const account: AccountPin = undefined;
       const asked = currentWhat.current;
-      const next = await askPreview(account, inputKeyOf(account, asked), asked);
-      setPin(account);
+      const next = await askPreview(inputKeyOf(asked), asked);
       // La saisie a pu changer pendant l'attente : l'aperçu d'une autre saisie n'est pas gardé.
-      setState(afterInput(next, inputKeyOf(account, currentWhat.current)));
+      setState(afterInput(next, inputKeyOf(currentWhat.current)));
     });
   const send = () =>
     run(async () => {
-      const attempt = await attemptSend(state, pin, inputKey, what);
+      const attempt = await attemptSend(state, inputKey, what);
       setState(attempt.state);
       if (attempt.error) throw attempt.error;
       if (!attempt.sent) return;

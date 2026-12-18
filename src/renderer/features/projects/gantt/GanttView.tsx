@@ -33,7 +33,6 @@ import { workParts, type WorkCalendar } from '../../../../core/domain/workdays';
 import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { useThemeName } from '../../../shell/use-theme-name';
-import { callIfAllowed, decisionFor } from '../../../components/permissions';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
 import { KanbanFilterBar } from '../views/KanbanFilterBar';
@@ -52,7 +51,7 @@ import { GanttFold } from './GanttFold';
 import { PlanningSideSlot } from './planning-side-slot';
 import { createPortal } from 'react-dom';
 import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
-import { ganttRights, isReadonly, NO_RIGHTS, readOnlySentence as readOnlyOf, type GanttRights } from './gantt-rights';
+import { ALWAYS_YES, ganttRights, isReadonly, NO_RIGHTS, readOnlySentence as readOnlyOf, type GanttRights } from './gantt-rights';
 import { createLink, deleteLink, undoChange, updateLink, writeProgress, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
 import { proposeReschedule, sameProposal, type RescheduleMode, type RescheduleProposal } from './gantt-reschedule';
 import { accessChanged, accountUnreadSentence, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, type ShiftContext } from './gantt-shift';
@@ -79,10 +78,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 
   // Lectures facultatives, sans trace : appelées seulement si le droit est acquis.
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId) || accessChanged(n);
-  const links = useQuery(() => callIfAllowed('links.list', { projectId, kind: 'depends_on', includeIncoming: true }, projectId), [projectId], concerns);
+  const links = useQuery(() => call('links.list', { projectId, kind: 'depends_on', includeIncoming: true }), [projectId], concerns);
   const hasPhases = def.phases.length > 0;
   const phases = useQuery(
-    () => (hasPhases && !copy ? callIfAllowed('phases.overview', { projectId }, projectId) : Promise.resolve(null)),
+    () => (hasPhases && !copy ? call('phases.overview', { projectId }) : Promise.resolve(null)),
     [projectId, hasPhases, copy],
     concerns,
   );
@@ -100,7 +99,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     dueDaysRefresh(projectId),
   );
   const accountUnread = accountUnreadSentence(dueDays.data);
-  const rights = useQuery<GanttRights>(() => ganttRights({ projectId, copy, writable: writableProject, decide: decisionFor }), [projectId, copy, writableProject], accessChanged);
+  const rights = useQuery<GanttRights>(() => ganttRights({ projectId, copy, writable: writableProject, decide: ALWAYS_YES }), [projectId, copy, writableProject], accessChanged);
   const can = rights.data ?? NO_RIGHTS;
   const readOnlySentence = readOnlyOf(copy, writableProject);
 

@@ -74,11 +74,6 @@ export class BaselineService {
     );
   }
 
-  /** Ce que le journal de synchronisation retient : espace d'équipe dont un point est configuré (comme les imports). */
-  private isJournaled(): boolean {
-    return false; // V1 individuelle (D-313) : aucun journal de synchronisation
-  }
-
   /**
    * Écrit une référence : numéro, ligne et événement d'historique. Chemin commun de la capture (instantané calculé là, une
    * fois) et de son rejeu (`apply`, instantané reçu tel quel). Identifiant imposé, heure et auteur sont ceux de
@@ -111,7 +106,6 @@ export class BaselineService {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
-      this.s.authorizeServiceWrite('capture', 'baselines.capture', { projectId: project.id, ...(params.changeId ? { objectId: params.changeId } : {}) });
       const def = this.s.projects.methodOf(project);
       if (params.changeId) {
         const change = this.s.items.get(params.changeId);
@@ -133,9 +127,6 @@ export class BaselineService {
       const budget = this.currentBudget(project, def);
       const label = params.label.trim();
       const snapshot: BaselineSnapshotParams = { methodVersion: project.methodVersion, items, milestones, budget };
-      // S3 de `COLLAB_CONFLITS` : l'instantané est calculé une seule fois, ici, sur l'état que voit l'auteur ; les autres
-      // postes l'écrivent tel quel (`apply`) au lieu de le recalculer sur le leur.
-      this.declareReplication({ projectId: project.id, label, ...(params.changeId ? { changeId: params.changeId } : {}), snapshot });
       return this.insert(project, this.s.newEntityId(), label, params.changeId, snapshot);
     });
   }
@@ -150,7 +141,6 @@ export class BaselineService {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
-      this.s.authorizeServiceWrite('capture', 'baselines.capture', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
       const items = snapshotItems(def, this.s.items.list({ projectId: project.id })).map((b) => {
         const span = params.spans.get(b.id);
@@ -171,32 +161,12 @@ export class BaselineService {
       const milestones = def.phases.length > 0 ? snapshotMilestones(this.s.phases.overview(project.id).phases) : [];
       const label = params.label.trim();
       const snapshot: BaselineSnapshotParams = { methodVersion: project.methodVersion, items, milestones, budget: this.currentBudget(project, def) };
-      // Pas de journal propre : le lot d'import qui l'appelle porte la référence (`imports.apply`, champ `reference`) et la refait au rejeu.
       return this.insert(project, this.s.newEntityId(), label, undefined, snapshot);
     });
   }
 
   /**
-   * Déclare que la capture se journalise sous `baselines.apply` (instantané compris), avant la première écriture validée
-   * de l'opération. Hors de l'équipe ou sans point, rien n'est journalisé : ni borne ni droit de rejeu à vérifier ; la
-   * déclaration reste faite (la couche de capture voit la même opération) et son refus éventuel ne bloque pas.
-   */
-  private declareReplication(params: ApiParsedParams<'baselines.apply'>): void {
-    if (!this.isJournaled()) {
-      try {
-        this.s.journalUnder('baselines.apply', params);
-      } catch {
-        /* sans effet hors de l'équipe */
-      }
-      return;
-    }
-    const bytes = BaselineService.journalBytes(params);
-    if (bytes > BaselineService.MAX_REPLICATED_BYTES) throw BaselineService.tooLarge(bytes);
-    this.s.journalUnder('baselines.apply', params);
-  }
-
-  /**
-   * Rejeu d'une référence reçue d'un autre poste (`baselines.apply`, jamais appelée directement : garde du dispatcher).
+   * Méthode interne `baselines.apply` (écrite pour le rejeu entre postes, retiré par D-428 ; jamais appelée : garde du dispatcher).
    * L'instantané est celui de l'auteur : **aucun calcul** ici. Les droits de l'auteur sont revalidés comme pour une
    * capture ; l'état « approuvée » de la demande de changement a été vérifié par l'auteur et n'est pas rejugé. Rejouée
    * deux fois (même identifiant imposé) : une seule ligne.
@@ -205,7 +175,6 @@ export class BaselineService {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
-      this.s.authorizeServiceWrite('capture', 'baselines.capture', { projectId: project.id, ...(params.changeId ? { objectId: params.changeId } : {}) });
       const bytes = BaselineService.journalBytes(params);
       if (bytes > BaselineService.MAX_REPLICATED_BYTES) throw BaselineService.tooLarge(bytes);
       const id = this.s.newEntityId();

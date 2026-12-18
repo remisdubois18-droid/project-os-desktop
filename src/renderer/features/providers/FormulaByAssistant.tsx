@@ -21,7 +21,6 @@ import { applyFormulaToDraft, formulaSamples, formulaTargets, type FormulaSample
 import { localFirst } from '../../../core/providers/local-first';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
 import type { StudioDraftContext } from '../types';
 import { FORMULA_APPLIED_NOTE, FORMULA_INTRO, FORMULA_NO_SAMPLE, FORMULA_RUNS_INTRO, FORMULA_RUNS_TITLE, FORMULA_RUNS_UNREADABLE, FORMULA_TITLE, formulaRunOutcome, LOCAL_TITLE, MASKED_TITLE, sentTextOf } from './anonymize-texts';
@@ -100,7 +99,7 @@ export type FormulaRunsRead = readonly FormulaRun[] | null | 'unreadable';
  */
 export async function readFormulaRuns(): Promise<FormulaRun[] | null | 'unreadable'> {
   try {
-    return await callIfAllowed('assistantFill.formulaRuns', {});
+    return await call('assistantFill.formulaRuns', {});
   } catch {
     return 'unreadable';
   }
@@ -158,7 +157,7 @@ function FormulaRuns({ sends }: { sends: number }) {
 export function FormulaByAssistant({ draft, apply }: StudioDraftContext) {
   const uid = useId();
   // Connexions lues seulement avec le droit (lecture du droit sans trace) : aucun refus inscrit au Journal pour un compte sans le groupe de l'IA.
-  const configs = useQuery(() => callIfAllowed('providers.list', {}).then((c) => c ?? [], () => [] as ProviderConfig[]), [], () => false);
+  const configs = useQuery(() => call('providers.list', {}).then((c) => c ?? [], () => [] as ProviderConfig[]), [], () => false);
   const connections = formulaConnections(configs.data ?? []);
   const [typeKey, setTypeKey] = useState('');
   const [fieldKey, setFieldKey] = useState('');

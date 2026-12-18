@@ -28,7 +28,7 @@ import './item-read-only.css';
 import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
 import { ATTENDANCE_LABELS } from '../../components/attendance';
-import { callIfAllowed, permissionFor, type Permission } from '../../components/permissions';
+import type { Permission } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { FIELDS_HELP_TITLE, FieldsHelpModal, fieldsHelpApplies } from './fields-help';
 import { ChecklistPanel } from './ChecklistPanel';
@@ -95,10 +95,10 @@ function TakenFrom({ item, projectId }: { item: Item; projectId: string }) {
   const origin = item.origin;
   const connectionId = origin.kind === 'connector' ? origin.connectionId : null;
   // Historique de la connexion seulement (aucune lecture du coffre, contrairement au résumé de la connexion).
-  const syncs = useQuery(() => (connectionId ? callIfAllowed('connectors.syncs', { connectionId }, projectId).catch(() => null) : Promise.resolve(null)), [connectionId, projectId], (n) => n.some((x) => x.entityKind === 'connector_sync'));
+  const syncs = useQuery(() => (connectionId ? call('connectors.syncs', { connectionId }).catch(() => null) : Promise.resolve(null)), [connectionId, projectId], (n) => n.some((x) => x.entityKind === 'connector_sync'));
   // Outil connecté remplacé (x-c-titre, D-310 Q9) : source active qui suit l'élément aujourd'hui, si ce n'est pas celle d'origine.
   const following = useQuery(
-    () => (origin.kind === 'import' || origin.kind === 'connector' ? callIfAllowed('connectors.list', { projectId, followingItemId: item.id }, projectId).catch(() => null) : Promise.resolve(null)),
+    () => (origin.kind === 'import' || origin.kind === 'connector' ? call('connectors.list', { projectId, followingItemId: item.id }).catch(() => null) : Promise.resolve(null)),
     [item.id, origin.kind, projectId],
     (n) => n.some((x) => x.entityKind === 'connector' || x.entityKind === 'connector_sync'),
   );
@@ -198,13 +198,13 @@ export function RelatedItemsView(p: { entries: RelatedEntry[]; decisions: Relate
 /** Section branchée : liens lus sans trace (droit acquis d'abord), décisions lues seulement si une réserve suivie est en jeu. */
 export function RelatedItemsSection({ item, def, projectId, items, onOpenItem, onShowDecisions }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; onOpenItem?: ((id: string) => void) | undefined; onShowDecisions?: ((closure: boolean) => void) | undefined }) {
   // Lien simple et lien livrable → document (D-366) : tous les liens de l'élément, triés par `relatedOf`.
-  const links = useQuery(() => callIfAllowed('links.list', { projectId, itemId: item.id }, projectId), [projectId, item.id]);
+  const links = useQuery(() => call('links.list', { projectId, itemId: item.id }), [projectId, item.id]);
   const reserveKey = resolveQualityConfig(def).config?.reserves?.typeKey;
   const involved = !!reserveKey && (item.typeKey === reserveKey || (links.data ?? []).some((l) => l.kind === CHAIN_LINK_KIND && items.some((i) => i.typeKey === reserveKey && (i.id === l.fromId || i.id === l.toId) && i.id !== item.id)));
-  const overview = useQuery(() => (involved && def.phases.length > 0 ? callIfAllowed('phases.overview', { projectId }, projectId) : Promise.resolve(null)), [projectId, involved]);
+  const overview = useQuery(() => (involved && def.phases.length > 0 ? call('phases.overview', { projectId }) : Promise.resolve(null)), [projectId, involved]);
   // Relance 1 (R3) : `phases.overview` ne rend pas les décisions de clôture ; elles se lisent dans `projects.closureOverview` (même droit lu
   // sans trace d'abord), avec ou sans étapes.
-  const closure = useQuery(() => (involved ? callIfAllowed('projects.closureOverview', { id: projectId }, projectId) : Promise.resolve(null)), [projectId, involved]);
+  const closure = useQuery(() => (involved ? call('projects.closureOverview', { id: projectId }) : Promise.resolve(null)), [projectId, involved]);
   const decisions = [...(overview.data?.decisions ?? []), ...(closure.data?.decisions ?? [])].filter((d, i, all) => all.findIndex((x) => x.id === d.id) === i);
   const related = relatedOf(item, links.data ?? [], items, def, decisions);
   return <RelatedItemsView entries={related.entries} decisions={related.decisions} failed={!!links.error} onOpen={onOpenItem} onShowDecisions={onShowDecisions} />;
@@ -294,23 +294,12 @@ export function ItemEditor({
     () => (item && !item.deletedAt && workflow ? call('items.availableTransitions', { id: item.id }) : Promise.resolve([] as TransitionOption[])),
     [item?.id, item?.rev],
   );
-  // Droit d'enregistrer, lu sans trace (MC69-U-4) : un compte qui peut changer le statut sans pouvoir modifier
-  // (préréglage « Valideur ») change le statut de la version enregistrée, sans tentative d'enregistrement refusée.
-  // Droit inconnu (chargement, erreur) ou « selon l'élément » : comportement ordinaire, enregistrer d'abord (MC71-UB-3, UB-4).
-  const updateRight = useQuery(
-    () => (target.mode === 'edit' ? permissionFor('items.update', projectId) : Promise.resolve<Permission>('yes')),
-    [projectId, target.mode],
-    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
-  ).data;
-  // Restaurer l'élément (A5, Demande 7), sur la fiche d'un élément supprimé seulement : droit et projet lus sans trace.
-  const restoreRight = useQuery(
-    () => (item?.deletedAt ? permissionFor('items.restore', projectId) : Promise.resolve<Permission | undefined>(undefined)),
-    [projectId, item?.id, item?.deletedAt],
-    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
-  ).data;
+  // V1 sans comptes ni droits (D-428) : enregistrer est toujours permis ; restaurer, sur la fiche d'un élément supprimé seulement (A5).
+  const updateRight = 'yes' as Permission;
+  const restoreRight: Permission | undefined = item?.deletedAt ? 'yes' : undefined;
   const deletedProject =
     useQuery(
-      () => (item?.deletedAt ? callIfAllowed('projects.get', { id: projectId }, projectId).then((d) => d?.project ?? null) : Promise.resolve(null)),
+      () => (item?.deletedAt ? call('projects.get', { id: projectId }).then((d) => d?.project ?? null) : Promise.resolve(null)),
       [projectId, item?.id, item?.deletedAt],
     ).data ?? null;
   const restoring = useRestoreItem(() => void window.setTimeout(() => document.getElementById('item-title')?.focus(), 150));
@@ -319,7 +308,7 @@ export function ItemEditor({
     if (item) await restoring.restore(item, deletedProject);
   };
   // Historique de l'élément : lu seulement si le droit est acquis (lecture sans trace, MC69-U-2).
-  const history = useQuery(() => (item ? callIfAllowed('history.list', { entityId: item.id, limit: 50 }, projectId) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
+  const history = useQuery(() => (item ? call('history.list', { entityId: item.id, limit: 50 }) : Promise.resolve([] as HistoryEvent[])), [item?.id, item?.rev]);
 
   // Garde de sortie (UI-02) : diff effectif avec les valeurs initiales — création comme modification ; revenir aux
   // valeurs initiales n'est plus une modification, et un champ calculé seul n'en est jamais une.
@@ -809,7 +798,7 @@ export function ItemEditor({
 function HeldParticipants({ meetingId, projectId }: { meetingId: string; projectId: string }) {
   // Appel seulement si le droit est acquis (lecture sans trace, MC69-U-2).
   const detail = useQuery(
-    () => callIfAllowed('meetings.get', { meetingId }, projectId),
+    () => call('meetings.get', { meetingId }),
     [meetingId, projectId],
     (n) => n.some((x) => x.entityId === meetingId || x.entityKind.startsWith('meeting')),
   );

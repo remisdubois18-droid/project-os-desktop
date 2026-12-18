@@ -7,8 +7,8 @@
  *   (montage de volume imité par les appareils, comme `files-remove-tree-montage.test.ts`) ;
  * - (3) dossier du document (ou son dossier « versions ») remplacé par un lien : l'ouverture est refusée, le lien n'est
  *   pas retiré (toutes les versions sont derrière lui) ;
- * - (4) dossiers où le relevé, la publication d'une version ou la réception écrivent (`versions/`, `recovered/`, dossier du
- *   document) relevés avant d'y écrire : un lien y est refusé, rien n'est écrit hors de l'espace ; relevé automatique :
+ * - (4) dossiers où le relevé ou la publication d'une version écrivent (`versions/`, dossier du document ; la réception
+ *   d'une opération et `recovered/` sont retirées avec le rejeu, D-428) relevés avant d'y écrire : un lien y est refusé, rien n'est écrit hors de l'espace ; relevé automatique :
  *   passé, y compris par un appel direct du service (8) ;
  * - (5) jonction que Node ne voit pas comme un lien (Windows, chemin de volume `\\?\Volume{…}\…`) : chemin réel comparé
  *   au chemin attendu ; essais par injection (`COPY_PLACE`, paramètre du service, jamais une variable d'environnement)
@@ -381,49 +381,6 @@ describe.each(PLATFORMS)('(3) (4) (5) dossiers du document remplacés par un lie
     expect(readdirSync(outside)).toEqual([]);
     expect(lstatSync(docDir).isSymbolicLink()).toBe(true);
     expect(versionsOf(item.id)).toEqual([]);
-  });
-
-  // Revue des corrections d'ORCH (B1-a) : la réception ne refuse plus (le point fait foi : une opération reçue refusée n'est
-  // jamais rejouée) ; avec un dossier remplacé par une jonction, la version cède sa place sans être gardée, et rien n'est
-  // écrit ni retiré hors de l'espace.
-  function displaceIn(doc: DocumentDetail, cleanup: string[]): unknown {
-    const svc = service() as unknown as {
-      docContext(id: string): { project: unknown; item: unknown; details: unknown };
-      displaceLocalVersions(project: unknown, item: unknown, details: unknown, fromNumber: number, keepIds: ReadonlySet<string>, cleanup: string[]): void;
-    };
-    const c = svc.docContext(doc.item.id);
-    const session = app.requireSession() as unknown as { tx<T>(fn: () => T): T };
-    try {
-      session.tx(() => svc.displaceLocalVersions(c.project, c.item, c.details, 1, new Set(), cleanup));
-      return null;
-    } catch (e) {
-      return e;
-    }
-  }
-  it('(4) réception : « recovered » remplacé par une jonction : rien n’y est écrit ; la version cède sa place sans être gardée', async () => {
-    const doc = await importDocx('Compte rendu');
-    const recovered = join(dirname(doc.workingPath!), 'recovered');
-    const outside = join(env.root, 'recovered-ailleurs');
-    mkdirSync(outside);
-    symlinkSync(outside, recovered, 'junction');
-    const cleanup: string[] = [];
-    expect(displaceIn(doc, cleanup)).toBeNull();
-    expect(readdirSync(outside)).toEqual([]);
-    expect(cleanup).toEqual([doc.versions[0]!.absolutePath]);
-    expect(versionsOf(doc.item.id)).toEqual([]);
-  });
-  it('(4) réception : « versions » remplacé par une jonction : rien n’y est lu ni retiré ; la version cède sa place sans être gardée', async () => {
-    const doc = await importDocx('Compte rendu');
-    const recovered = join(dirname(doc.workingPath!), 'recovered');
-    const versionsOutside = join(env.root, 'versions-ailleurs');
-    linkDirectory(join(dirname(doc.workingPath!), 'versions'), versionsOutside);
-    const snapshot = listing(versionsOutside);
-    const cleanup: string[] = [];
-    expect(displaceIn(doc, cleanup)).toBeNull();
-    expect(cleanup).toEqual([]);
-    expect(existsSync(recovered)).toBe(false);
-    expect(listing(versionsOutside)).toEqual(snapshot);
-    expect(versionsOf(doc.item.id)).toEqual([]);
   });
 
   it('(5) dossier du document dont le chemin réel est ailleurs (jonction vers un chemin de volume, injectée) : refus (A) au relevé demandé, passé au relevé automatique, ouverture refusée sans rien retirer', async () => {

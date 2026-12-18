@@ -3,14 +3,12 @@
  * prenantes ; une lettre = un lien du noyau (`links.create` / `links.delete`, tels quels). Calcul par la règle pure
  * `computeRaciMatrix` sur `ctx.items` (éléments que le compte lit) : un lien vers un élément supprimé n'est pas montré.
  *
- * Lecture sans trace : les liens ne sont lus que si le droit est acquis (aucun appel « pour voir »). Avec un droit « selon
- * l'élément » (`partial`), rien n'est lu ni écrit sans un geste explicite, et l'écran le dit : la matrice n'est jamais vide et
- * muette. Cela vaut pour la lecture, pour la création **et pour le retrait** (`raciWriteRights`).
+ * Les liens sont toujours lus (V1 sans comptes ni droits, D-428) ; un projet en lecture seule n'offre aucune écriture
+ * (`raciWriteRights`).
  * Écriture (`applyRaciChange`) : un changement à la fois, chacun relisant d'abord les liens ; la nouvelle lettre est créée
  * **puis** l'ancienne retirée ; après un échec, l'écran relit et montre l'état réel (deux lettres peuvent rester : « à
  * corriger »). Retirer ou changer demande le droit de supprimer un lien, distinct du droit d'en créer : sans lui, seules les
- * cellules vides se remplissent, et l'écran le dit. Tous les appels partent épinglés au compte pour lequel le droit a été lu
- * (`callFor`) : après un changement de compte, le noyau refuse sans rien faire.
+ * cellules vides se remplissent, et l'écran le dit.
  * Une même lettre portée par deux liens (le même lien créé sur deux postes) est dite « en double », avec le geste qui retire
  * le lien en trop.
  */
@@ -18,21 +16,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeNotice, Link } from '../../../core/contracts/entities';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { RACI_LABELS, RACI_LETTERS, computeRaciMatrix, isRaciKind, raciWriteRights, type RaciCell, type RaciLetter, type RaciScope, type StakeholdersConfig } from '../../../core/stakeholders';
-import { callFor, type AccountPin } from '../../api/client';
+import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { decisionFor, type Decision } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { applyRaciChange } from './raci-write';
 
 interface Loaded {
-  /** `null` : liens non lus (droit absent, ou « selon l'élément » sans geste explicite). */
-  links: Link[] | null;
-  /** Droits, chacun avec le compte pour lequel il a été décidé : les appels qui en découlent sont épinglés à ce compte. */
-  read: Decision;
-  create: Decision;
-  remove: Decision;
+  links: Link[];
 }
 
 function lettersText(cell: RaciCell): string {
@@ -112,8 +104,6 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
   const def = ctx.method.definition;
   const items = ctx.items;
   const [scope, setScope] = useState<RaciScope>('open');
-  /** Geste explicite : lire les liens malgré un droit « selon l'élément ». */
-  const [readAnyway, setReadAnyway] = useState(false);
   /** Geste explicite : essayer d'écrire malgré un droit « selon l'élément ». */
   const [writeAnyway, setWriteAnyway] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -124,22 +114,15 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
   /** Dernier choix de chaque case, pas encore écrit : au clavier, chaque flèche change la liste ; seule la dernière valeur compte. */
   const targets = useRef(new Map<string, { cell: RaciCell; target: RaciLetter | null }>());
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
-  /** Droit de retirer un lien et compte de la décision, tels que la dernière lecture les a établis (lus par la file d'écritures). */
+  /** Droit de retirer un lien, tel que la dernière lecture l'a établi (lu par la file d'écritures). */
   const mayRemove = useRef(false);
-  const account = useRef<AccountPin>(undefined);
   /** Éléments du projet au moment d'écrire (pas ceux du moment du choix) : une activité supprimée entre-temps est vue. */
   const latestItems = useRef(items);
   latestItems.current = items;
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId);
   const q = useQuery<Loaded>(
-    async () => {
-      const [read, create, remove] = [await decisionFor('links.list', projectId), await decisionFor('links.create', projectId), await decisionFor('links.delete', projectId)];
-      // `readAnyway` n'est vrai qu'après une lecture explicite RÉUSSIE (voir `readOnce`) : les relectures ne répètent pas un refus.
-      const mayRead = read.permission === 'yes' || (read.permission === 'partial' && readAnyway);
-      const links = mayRead ? await callFor(read.account, 'links.list', { projectId }) : null;
-      return { links, read, create, remove };
-    },
-    [projectId, readAnyway],
+    async () => ({ links: await call('links.list', { projectId }) }),
+    [projectId],
     concerns,
   );
   const reload = q.reload;
@@ -147,19 +130,9 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
     if (waiting.current === 0 && targets.current.size === 0) setPending({});
   }, [q.data]);
 
-  /** Geste explicite « Lire la matrice » (droit « selon l'élément ») : UN appel, épinglé au compte de la décision ; un refus est dit et n'est pas répété. */
-  const readOnce = async (pin: AccountPin) => {
-    try {
-      await callFor(pin, 'links.list', { projectId });
-      setReadAnyway(true);
-    } catch (e) {
-      setFailure(`La matrice n’a pas pu être lue : ${(e as { message?: string }).message ?? 'erreur inconnue'}`);
-    }
-  };
-
   /**
    * Écrit le dernier choix d'une case. Les écritures passent **une par une** (file) ; chacune est faite par `applyRaciChange`
-   * (liens relus, case cherchée dans les éléments du moment, appels épinglés au compte de la décision). Ce qui n'a pas été fait
+   * (liens relus, case cherchée dans les éléments du moment). Ce qui n'a pas été fait
    * est dit, et l'écran relit.
    */
   const flush = useCallback(
@@ -174,7 +147,7 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
       waiting.current++;
       queue.current = queue.current.then(async () => {
         try {
-          const result = await applyRaciChange({ projectId, def, config, items: latestItems.current, cell, target, mayRemove: mayRemove.current, account: account.current });
+          const result = await applyRaciChange({ projectId, def, config, items: latestItems.current, cell, target, mayRemove: mayRemove.current });
           if (result.failure) setFailure(result.failure);
         } finally {
           waiting.current--;
@@ -205,38 +178,13 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
 
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de lire la matrice RACI." />;
   if (!q.data) return <Spinner />;
-  const { links, read, create, remove } = q.data;
+  const { links } = q.data;
   const activityLabels = (config.raci?.activityTypes ?? []).map((k) => def.objectTypes.find((t) => t.key === k)?.pluralLabel ?? k).join(', ');
-
-  if (links === null) {
-    return (
-      <section className="stk-block" aria-labelledby="stk-raci-title" data-stk="raci">
-        <h2 id="stk-raci-title">Matrice RACI</h2>
-        {read.permission === 'partial' ? (
-          <div className="banner banner-warning" role="status" data-stk="raci-lecture-partielle">
-            <p>Vos droits de lecture dépendent de l’élément : les lettres de la matrice ne sont pas lues sans votre accord, pour ne pas inscrire un refus au Journal.</p>
-            <Button onClick={() => void readOnce(read.account)}>Lire la matrice</Button>
-            {failure && (
-              <p role="alert" data-stk="raci-echec">
-                {failure}
-              </p>
-            )}
-          </div>
-        ) : (
-          <p className="banner banner-warning" role="status" data-stk="raci-sans-lecture">
-            Vous n’avez pas le droit de lire les liens de ce projet : la matrice RACI ne peut pas être affichée.
-          </p>
-        )}
-      </section>
-    );
-  }
 
   const matrix = computeRaciMatrix(def, config, ctx.items, links.filter((l) => isRaciKind(l.kind)), { scope });
   const writable = projectWritable(ctx.project);
-  // Un droit « selon l'élément » n'est jamais tenu pour acquis, ni pour créer ni pour retirer : geste explicite d'abord.
-  const { canCreate, canRemove, notice } = raciWriteRights({ writable, create: create.permission, remove: remove.permission, tryAnyway: writeAnyway });
+  const { canCreate, canRemove, notice } = raciWriteRights({ writable, create: 'yes', remove: 'yes', tryAnyway: writeAnyway });
   mayRemove.current = canRemove;
-  account.current = create.account;
 
   return (
     <section className="stk-block" aria-labelledby="stk-raci-title" data-stk="raci">

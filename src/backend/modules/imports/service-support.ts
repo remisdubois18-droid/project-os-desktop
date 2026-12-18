@@ -9,7 +9,7 @@ import type { FieldValues, Item, MethodVersionRecord, Project } from '../../../c
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { portableFileName } from '../../../core/domain/archive-paths';
-import { buildPlan, type CsvTable, type Plan, type PlanInput, type PlannedRow } from '../../../core/imports';
+import type { PlannedRow } from '../../../core/imports';
 import { removeTreeSync } from '../../util/files';
 import { samePlace } from '../../util/place';
 import type { AccessResult } from '../../../core/imports/access';
@@ -21,18 +21,6 @@ import type { ImportApplyParams } from '../../../core/contracts/api/imports';
 
 
 export const IMPORT_ENTITY = 'import';
-
-/** Motifs d'une ligne non appliquée au rejeu d'un lot (REP-IMP-3) ; le premier est repris par les essais et le guide. */
-export const NOT_APPLIED = {
-  stale: 'élément modifié depuis l’aperçu (ou supprimé, ou introuvable)',
-  duplicate: 'clé externe déjà présente dans le projet',
-  partial: 'création refusée à un compte qui ne voit pas tout le projet',
-} as const;
-
-export const normalizeExternalKey = (key: string): string => key.trim().toUpperCase();
-
-/** Nom rendu pour un projet que le compte ne liste pas (SEC-2e, SEC-9) : même mot que les refus du contrôle d'accès. */
-export const UNREAD_PROJECT_NAME = '(projet non visible)';
 
 export interface BatchRow {
   id: string;
@@ -116,103 +104,6 @@ export class RollbackSignal extends Error {}
 
 export const OUTCOME_OF_STATUS = { create: 'created', update: 'updated', unchanged: 'unchanged', skip: 'skipped', error: 'error' } as const;
 
-/**
- * Refus d'une ligne par un compte partiel (décisions SEC-1 et SEC-3) : un seul message, en langage simple, quelle que
- * soit la raison (référence inexistante, référence cachée, titre caché, titre nouveau) ; il ne conseille jamais de
- * retirer la colonne de référence (la ligne créerait alors un doublon d'un élément caché).
- */
-export const PARTIAL_IMPORT_REFUSAL =
-  'Ce compte ne peut, par import, que mettre à jour des éléments qu’il voit : cette ligne ne correspond à aucun d’eux, elle n’est pas importée (rien n’est créé ni modifié). Créez l’élément à l’écran, ou faites faire l’import complet par un compte qui voit tout le projet.';
-
-/**
- * Fichier d'un dossier de documents refusé à un compte partiel (décision SEC-4, « même règle » que SEC-3) : il créerait
- * un document. Un seul message, quelle que soit la raison (titre d'un document caché, titre nouveau, document créé hors
- * de l'assistant puis présenté au lot).
- */
-export const PARTIAL_DOCUMENT_REFUSAL =
-  'Ce compte ne peut, par import, que rattacher des fichiers aux documents qu’il voit : ce fichier ne correspond à aucun d’eux, il n’est pas importé. Créez le document à l’écran, ou faites faire l’import complet par un compte qui voit tout le projet.';
-
-/**
- * Fichier d'un dossier refusé à un compte qui peut créer des documents sans pouvoir enregistrer le lot (tranche SEC-2b ;
- * REV-DO-3 c, « un dossier = ligne Import ») : l'écran créerait les documents puis verrait le lot refusé (documents sans
- * trace d'import). Un seul message par fichier ; il ne parle que des droits du compte, jamais des données du projet.
- */
-export const NO_BATCH_DOCUMENT_REFUSAL =
-  'Ce compte n’a pas la permission « Enregistrer des documents importés » sur ce projet : l’import d’un dossier lui est fermé, ce fichier n’est pas importé et aucun document n’est créé. Faites faire l’import par un compte qui a ce droit (ligne Import).';
-
-/** Fichier rattaché, pour un compte partiel, au document lu de même titre (SEC-4) : non importé à nouveau. */
-export const attachedDocument = (m: { ref: string; title: string }): string =>
-  `Rattaché au document ${m.ref} « ${m.title} », déjà présent : non importé à nouveau (ce compte ne crée pas de document par import).`;
-
-/**
- * Plan d'un compte partiel (décisions SEC-1 et SEC-3, chantier `sec-fuites-modules`) : l'import ne fait que mettre à
- * jour des objets **lus** ; il ne crée rien. `input.existing` : les seuls objets lus (rapprochement, champs
- * « référence », candidats d'un titre ambigu) — un objet caché est absent, la réponse ne dépend donc que des objets lus,
- * jamais de l'existence d'un objet caché.
- * - Ligne refusée, toutes avec le même message et la même forme : référence (dernière colonne « Référence », règle du
- *   plan) qui ne désigne aucun objet lu, cachée ou inexistante ; ou ligne titrée qui n'est rapprochée d'aucun objet lu
- *   (titre caché, nouveau, ou ambigu entre objets lus) : elle créerait un objet.
- * - Une ligne refusée ne rapproche ni ne « réserve » rien : le plan est recalculé avec ses cellules de titre et de
- *   référence vidées (sinon un objet lu de même titre, rapproché puis refusé, faisait proposer « ignorer » à la ligne
- *   légitime suivante : `already_matched`, `duplicate_title`). Le rapprochement d'une ligne ne dépend pas des autres
- *   lignes : l'ensemble des lignes refusées est le même aux deux passes. Colonnes (échantillons), cibles, valeurs et
- *   problèmes : ceux du fichier tel quel (première passe).
- * - « Créer » n'est jamais une décision permise ni retenue (choix « créer » demandés retirés avant le plan).
- */
-export function planForPartialAccount(input: PlanInput): Plan {
-  const settings: ImportSettings = input.settings.decisions
-    ? { ...input.settings, decisions: Object.fromEntries(Object.entries(input.settings.decisions).filter(([, d]) => d !== 'create')) }
-    : input.settings;
-  const first = buildPlan({ ...input, settings });
-  const readRefs = new Set(input.existing.filter((i) => !i.deletedAt).map((i) => i.ref.toUpperCase()));
-  const refused = new Set<number>();
-  for (const row of first.rows) {
-    const ref = row.cells.filter((c) => c.target === 'ref').at(-1)?.display ?? '';
-    const title = row.cells.find((c) => c.target === 'title')?.raw.trim() ?? '';
-    if ((ref && !readRefs.has(ref.toUpperCase())) || (!row.match && title)) refused.add(row.index);
-  }
-  let rows = first.rows;
-  if (refused.size) {
-    const blank = new Set(first.columns.filter((c) => c.target === 'title' || c.target === 'ref' || c.target === 'externalKey').map((c) => c.index));
-    const table: CsvTable = { ...input.table, rows: input.table.rows.map((r, i) => (refused.has(i) ? { ...r, cells: r.cells.map((c, ci) => (blank.has(ci) ? '' : c)) } : r)) };
-    const second = buildPlan({ ...input, table, settings });
-    rows = first.rows.map((r, i) => (refused.has(i) ? r : second.rows[i]!));
-  }
-  for (const row of rows) {
-    if (refused.has(row.index) || row.decision === 'create') refuseRow(row);
-    else row.allowed = row.allowed.filter((d) => d !== 'create');
-  }
-  return { ...first, rows };
-}
-
-/** Ligne refusée à un compte partiel : forme unique, sans rien qui dépende d'un objet (ni rapprochement, ni candidat). */
-export function refuseRow(row: PlannedRow): void {
-  Object.assign(row, {
-    title: row.cells.find((c) => c.target === 'title')?.display ?? '',
-    status: 'error',
-    proposed: null,
-    decision: null,
-    allowed: [],
-    match: null,
-    ambiguous: [],
-    duplicateOf: null,
-    state: null,
-    statePath: [],
-    changes: [],
-    errors: [{ column: null, message: PARTIAL_IMPORT_REFUSAL }],
-    warnings: [],
-    warningDetails: [],
-    decisionTaken: false,
-    titleValue: null,
-    externalKey: null,
-    externalSource: null,
-    patch: {},
-    phaseValue: undefined,
-  } satisfies Partial<PlannedRow>);
-  // D-337 : même forme pour toute ligne refusée (ni avancement ni référence).
-  delete row.progress;
-  delete row.reference;
-}
 
 /** Nom de la copie du fichier importé : règle unique des noms portables (`portableFileName`, revue NOUVEAU-C-1). */
 export function safeFileName(name: string): string {

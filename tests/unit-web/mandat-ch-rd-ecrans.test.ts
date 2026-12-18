@@ -173,7 +173,7 @@ describe('fenêtre « Suivre ces réserves ? »', () => {
           dropped: 0,
           actionTypes: types.actionTypes,
           actionTypeKey: 'action',
-          rights: { create: 'yes', link: 'yes', remove: 'yes', unlink: 'yes', account: undefined },
+          rights: { create: 'yes', link: 'yes', remove: 'yes', unlink: 'yes' },
           snapshot: { phase: 'idle', rows: [], failed: null, undo: null },
           busy: false,
           onLine: () => undefined,
@@ -191,11 +191,11 @@ describe('fenêtre « Suivre ces réserves ? »', () => {
     lines[1]!.checked = false;
     lines[2]!.checked = false;
     expect(view({ lines })).toContain('>Suivre la réserve<');
-    const none = view({ rights: { create: 'no', link: 'yes', remove: 'no', unlink: 'no', account: undefined } });
+    const none = view({ rights: { create: 'no', link: 'yes', remove: 'no', unlink: 'no' } });
     expect(none).toContain(rf.NO_FOLLOW_RIGHT);
     expect(none).not.toContain('Suivre les 3 réserves');
-    expect(view({ rights: { create: 'partial', link: 'yes', remove: 'no', unlink: 'no', account: undefined } })).toContain('Suivre les 3 réserves');
-    expect(view({ rights: { create: 'no', link: 'no', remove: 'no', unlink: 'no', account: undefined, error: 'Base fermée.' } })).toContain(
+    expect(view({ rights: { create: 'partial', link: 'yes', remove: 'no', unlink: 'no' } })).toContain('Suivre les 3 réserves');
+    expect(view({ rights: { create: 'no', link: 'no', remove: 'no', unlink: 'no', error: 'Base fermée.' } })).toContain(
       'Vos droits n’ont pas pu être lus (Base fermée.) : les réserves restent en texte.',
     );
     const many = rf.draftLines(Array.from({ length: 22 }, (_, i) => `R${i}`).join('\n'), []);
