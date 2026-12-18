@@ -2,7 +2,7 @@
 import { clipboard, ClipboardItem, dialog, shell, type BrowserWindow, type MessageBoxOptions, type MessageBoxReturnValue, type SaveDialogOptions, type SaveDialogReturnValue } from 'electron';
 import { existsSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { basename, isAbsolute, parse, relative, resolve, sep } from 'node:path';
+import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { ShellApi } from '../core/contracts/api';
 import type { SaveTarget } from '../core/contracts/api/shell';
 import type { PathAccess } from '../core/contracts/path-access';
@@ -10,6 +10,7 @@ import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
 import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
 import { isNetworkPath, isWithinDirectory, realPathOf } from '../backend/util/paths';
+import { broadFolderOf } from '../backend/util/system-folders';
 import type { BoardDesktopReminders } from './board-reminders';
 import type { DesktopReminders } from './desktop-reminders';
 import type { KeyShortcuts } from './key-shortcuts';
@@ -151,15 +152,6 @@ export const CONFIRM_SYSTEM_REFUSAL =
 export const CONFIRM_NETWORK_REFUSAL = 'Chemin réseau : choisissez-le avec « Parcourir… » plutôt que de le taper.';
 export const CONFIRM_DECLINES_MAX = 3;
 
-/** Dossiers trop larges ou du système pour un accord d'un clic (en plus de ceux qui contiennent le dossier personnel). */
-function systemDirs(platform: NodeJS.Platform): { within: string[]; exact: string[] } {
-  if (platform === 'win32') {
-    const env = process.env;
-    const within = [env.SystemRoot ?? env.windir, env.ProgramFiles, env['ProgramFiles(x86)'], env.ProgramData].filter((d): d is string => !!d);
-    return { within, exact: [] };
-  }
-  return { within: ['/etc', '/usr', '/bin', '/sbin', '/lib', '/boot', '/proc', '/sys', '/dev', '/var', '/System', '/Library', '/Applications'], exact: ['/mnt', '/media', '/Volumes', '/opt', '/srv'] };
-}
 export const CONFIRM_DECLINES_WINDOW_MS = 60_000;
 
 export function createConfirmPath(
@@ -175,15 +167,12 @@ export function createConfirmPath(
     if (!isAbsolute(p.path)) throw new PosError('VALIDATION', 'Indiquez le chemin complet (par exemple C:\\Dossier\\fichier.docx).');
     if (p.path.split(/[\\/]/).includes('..')) throw new PosError('VALIDATION', CONFIRM_DOTDOT_REFUSAL);
     const path = resolve(p.path);
-    if ((p.access === 'readDir' || p.access === 'writeDir') && isWithinDirectory(path, opts.home ?? homedir())) {
-      throw new PosError('VALIDATION', CONFIRM_TOO_WIDE_REFUSAL, { path, tooWide: true });
-    }
     if (p.access === 'readDir' || p.access === 'writeDir') {
-      const sys = systemDirs(opts.platform ?? process.platform);
-      const same = (a: string, b: string) => ((opts.platform ?? process.platform) === 'win32' ? a.toLowerCase() === b.toLowerCase() : a === b);
-      if (parse(path).root === path || sys.exact.some((d) => same(d, path)) || sys.within.some((d) => isWithinDirectory(d, path))) {
-        throw new PosError('VALIDATION', CONFIRM_SYSTEM_REFUSAL, { path, tooWide: true });
-      }
+      // Règle commune des dossiers trop larges (`util/system-folders.ts`, D-461), reprise par la création et la restauration d'un
+      // espace et par le dossier des documents.
+      const broad = broadFolderOf(path, { home: opts.home ?? homedir(), ...(opts.platform ? { platform: opts.platform } : {}) });
+      if (broad === 'home') throw new PosError('VALIDATION', CONFIRM_TOO_WIDE_REFUSAL, { path, tooWide: true });
+      if (broad !== null) throw new PosError('VALIDATION', CONFIRM_SYSTEM_REFUSAL, { path, tooWide: true });
     }
     declines = declines.filter((t) => now() - t < CONFIRM_DECLINES_WINDOW_MS);
     if (confirming || declines.length >= CONFIRM_DECLINES_MAX) return { confirmed: false, path };

@@ -334,6 +334,30 @@ export function setAsideStamp(now: Date): string {
   return `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
 }
 
+/** Crée un dossier daté neuf sous `fichiers-mis-de-cote/` (`AAAAMMJJ-HHMMSS`, suffixe `-2`… s'il est pris) ; rend son nom, `null` si impossible. */
+function newSetAsideFolder(directory: string, now: Date): string | null {
+  const stamp = setAsideStamp(now);
+  const base = join(directory, SET_ASIDE_DIR);
+  try {
+    mkdirSync(base, { recursive: true, mode: 0o700 });
+    // Jamais à travers un lien ou une jonction posé à la place du dossier de mise de côté.
+    const st = lstatSync(base);
+    if (!st.isDirectory() || st.isSymbolicLink()) return null;
+    let folder = stamp;
+    for (let n = 2; ; n++) {
+      try {
+        mkdirSync(join(base, folder), { mode: 0o700 });
+        return folder;
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'EEXIST' || n > 50) throw e;
+        folder = `${stamp}-${n}`;
+      }
+    }
+  } catch {
+    return null;
+  }
+}
+
 /** Vrai si `from` est encore un fichier ordinaire, assez ancien, et si `to` est libre : il peut être mis de côté. */
 function movable(from: string, to: string, limit: number): boolean {
   try {
@@ -358,24 +382,9 @@ export function setAsideOrphans(db: Db, directory: string, now: Date, minAgeMs =
   const limit = now.getTime() - minAgeMs;
   const eligible = found.filter((o) => o.youngestMs <= limit);
   if (eligible.length === 0) return { moved: 0, left: 0, folder: null };
-  const stamp = setAsideStamp(now);
   const base = join(directory, SET_ASIDE_DIR);
-  let folder: string;
-  try {
-    mkdirSync(base, { recursive: true, mode: 0o700 });
-    folder = stamp;
-    for (let n = 2; ; n++) {
-      try {
-        mkdirSync(join(base, folder), { mode: 0o700 });
-        break;
-      } catch (e) {
-        if ((e as NodeJS.ErrnoException).code !== 'EEXIST' || n > 50) throw e;
-        folder = `${stamp}-${n}`;
-      }
-    }
-  } catch {
-    return { moved: 0, left: eligible.length, folder: null };
-  }
+  const folder = newSetAsideFolder(directory, now);
+  if (folder === null) return { moved: 0, left: eligible.length, folder: null };
   const groups = new Map<string, OrphanFile[]>();
   for (const o of eligible) {
     const list = groups.get(o.group);
@@ -426,6 +435,54 @@ export function setAsideOrphans(db: Db, directory: string, now: Date, minAgeMs =
     }
   }
   return { moved, left, folder: moved > 0 ? `${SET_ASIDE_DIR}/${folder}` : null };
+}
+
+/**
+ * D-461 (suite de D-420) : fichier de version `files/documents/<document>/versions/v<N>-<nom>` resté sans sa ligne après un arrêt
+ * brutal pendant l'enregistrement d'une version, et qui occupe le nom de la version suivante. Il est mis de côté **tout de suite**
+ * (même renommage que `setAsideOrphans`, sans attendre 24 h) seulement s'il est prouvé qu'aucune ligne ne le cite, par les règles
+ * du relevé : documents rangés dans l'espace (jamais avec un « Dossier des documents » ailleurs), tables présentes, nom de version
+ * fabriqué par le logiciel, chaque dossier du chemin et le fichier lui-même ordinaires (aucun lien suivi), aucune ligne de
+ * `document_versions` qui le cite par son nom (forme Unicode et casse près) ni par le même fichier sur le disque (numéro nul :
+ * rien n'est prouvé). Lu dans la transaction de l'appelant : une ligne écrite plus tôt dans la même transaction compte.
+ * Rend le chemin du fichier mis de côté (relatif à l'espace), `null` si rien n'a bougé (l'appelant garde alors son refus).
+ * `rename` : renommage (essais seulement).
+ */
+export function setAsideUncitedVersion(db: Db, directory: string, rel: string, now: Date, rename: (from: string, to: string) => void = renameSync): string | null {
+  const parts = rel.split('/');
+  if (parts.length !== 5 || parts[0] !== FILES_DIR || parts[1] !== 'documents' || !UUID_PATTERN.test(parts[2]!) || parts[3] !== 'versions' || !VERSION_FILE.test(parts[4]!)) return null;
+  let elsewhere: boolean;
+  try {
+    elsewhere = documentsFolderOf(db) !== null || documentsRangedOutside(db);
+  } catch {
+    return null;
+  }
+  if (elsewhere || !hasColumns(db, 'document_versions', ['relative_path'])) return null;
+  // Chaque dossier du chemin est un vrai dossier (pas un lien) ; le fichier, un fichier ordinaire.
+  for (let i = 1; i < parts.length - 1; i++) if (listDir(join(directory, ...parts.slice(0, i + 1))) === null) return null;
+  const from = join(directory, ...parts);
+  let st: BigIntStats;
+  try {
+    st = lstatSync(from, { bigint: true });
+  } catch {
+    return null;
+  }
+  if (!st.isFile() || st.isSymbolicLink()) return null;
+  const cited = new Citations(directory);
+  for (const r of db.all<{ relative_path: string }>('SELECT relative_path FROM document_versions')) cited.add(r.relative_path);
+  if (cited.cites(rel, st)) return null;
+  const folder = newSetAsideFolder(directory, now);
+  if (folder === null) return null;
+  const to = join(directory, SET_ASIDE_DIR, folder, ...parts);
+  try {
+    mkdirSync(join(to, '..'), { recursive: true, mode: 0o700 });
+    if (lstatSync(to, { throwIfNoEntry: false }) !== undefined) throw new Error('place prise');
+    rename(from, to);
+  } catch {
+    removeEmptyTree(join(directory, SET_ASIDE_DIR, folder));
+    return null;
+  }
+  return `${SET_ASIDE_DIR}/${folder}/${rel}`;
 }
 
 function removeEmptyTree(abs: string): void {
