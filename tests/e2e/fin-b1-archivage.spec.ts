@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -39,7 +39,7 @@ test('archivage du projet : archiver, retrouver, lire, relancer, sortir des arch
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Archives');
 
   // Projet simple (sans étapes), une action terminée, clôture par l'écran.
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Migration messagerie');
   await page.getByRole('button', { name: 'Créer le projet' }).click();

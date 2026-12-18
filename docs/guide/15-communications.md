@@ -145,7 +145,7 @@ serveur réel.
 Chantier BAO-12. **État** : livré sur la branche du chantier, étape par étape ; rien n’est annoncé ici comme terminé tant que
 l’intégration n’est pas vérifiée sur le produit assemblé. Preuves : essais unitaires, d’intégration et parcours e2e `bao12-*`.
 
-La rubrique **Parties prenantes** d’un projet (famille « Gouverner » du menu du projet) n’apparaît que si la **méthode du projet est configurée**
+La rubrique **Parties prenantes** d’un projet (espace « Réunions et communication » du menu du projet) n’apparaît que si la **méthode du projet est configurée**
 pour cela. Aucune méthode installée d’office ne l’est : c’est voulu. Pour la configurer : **Méthodes** → ouvrir un brouillon →
 **Réglages détaillés** → **Types d’éléments** → bloc **Parties prenantes** → **Partir de l’exemple recommandé**. L’exemple
 ajoute seulement ce qui manque (le type « Partie prenante », ses statuts, le champ « Personne », la configuration) et ne

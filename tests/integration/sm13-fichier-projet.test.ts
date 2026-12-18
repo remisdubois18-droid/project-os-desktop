@@ -12,13 +12,11 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { configureTechLog, readTechLog } from '../../src/backend/app/tech-log';
 import { checksumOf } from '../../src/backend/util/hash';
-import type { MethodDefinition } from '../../src/core/contracts/method';
 import { demenagementMethod, forge, setForgeSigner } from './f1a-montage';
 import { call, failure, headerOf, signKit, takeFile, type SignKit, type SignStation } from './f1b-montage';
 
 type Json = Record<string, any>;
 /** Définition d'essai : forme libre (membres neufs posés et lus sans contrainte de type) ; le contrat la juge à l'exécution. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Souple = any;
 const PLUS_RECENTE = 'Ce fichier a été fabriqué avec une version plus récente de Project OS que la vôtre : mettez le logiciel à jour ici, puis recommencez. Rien n’a été modifié.';
 

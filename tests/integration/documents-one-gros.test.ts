@@ -29,7 +29,7 @@
  * de la mémoire est celle de T2b (`documents-sans-borne.test.ts`, en-tête) : pic de `arrayBuffers + heapUsed` relevé
  * toutes les 10 ms et à chaque bloc écrit, mémoire résidente relevée par un fil de travail ; mêmes seuils.
  */
-import { chmodSync, closeSync, existsSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, symlinkSync, truncateSync, writeFileSync, writeSync } from 'node:fs';
+import { chmodSync, closeSync, mkdtempSync, openSync, readdirSync, readSync, rmSync, symlinkSync, truncateSync, writeFileSync, writeSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -38,7 +38,6 @@ import vm from 'node:vm';
 import { Worker } from 'node:worker_threads';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { MemorySecretStore } from '../../src/backend/app/secrets';
 import type { DocumentDetail } from '../../src/core/contracts/api/documents';
 import type { PosError } from '../../src/core/contracts/errors';
 import * as one from '../../src/backend/modules/documents/one';
@@ -469,13 +468,14 @@ describe('(7) appels directs du service', () => {
 });
 
 describe('taille relevée sans suivre les liens', () => {
-  it.skipIf(linkRefusal !== null)(`import d’un lien vers un .one de 17 Mio : refusé comme un fichier qui n’est pas ordinaire, aucun document${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
+  // SEC-N11 (D-425) : un lien hors de l'espace est refusé dès l'entrée, avec le message des liens, avant toute lecture.
+  it.skipIf(linkRefusal !== null)(`import d’un lien vers un .one de 17 Mio : refusé comme un lien, aucun document${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
     const cible = join(env.root, 'Cible.one');
     const sha = writeLarge(cible, GROS, 22);
     const lien = join(env.root, 'Lien.one');
     symlinkSync(cible, lien);
     const e = await rejection(importFile(lien, 'Lien'));
-    expect(e).toMatchObject({ code: 'VALIDATION', message: 'Le fichier OneNote est absent, illisible ou n’est pas un fichier ordinaire. Aucun document n’a été créé.' });
+    expect(e).toMatchObject({ code: 'VALIDATION', message: bounded.LINK_REFUSAL(lien) });
     expect(reader).not.toHaveBeenCalled();
     expect(await app.call('documents.list', { projectId })).toEqual([]);
     expect(versionCount()).toBe(0);

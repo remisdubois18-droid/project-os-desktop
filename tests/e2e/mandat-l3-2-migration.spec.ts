@@ -19,9 +19,9 @@ import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contrac
 import { INTERVENTION_RESEAU_KEY } from '../fixtures/methods/intervention-reseau';
 import { launch, sandbox, choisirFichier } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
 
 async function api<T = Json>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -85,7 +85,7 @@ async function projetNomme(page: Page, nom: string): Promise<Json> {
 /** « Nouveau projet » sur l'exemple, version et criticité choisies à l'écran. */
 async function creerProjet(page: Page, nom: string, criticite: string) {
   await ouvrirProjets(page);
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: new RegExp(NOM) }).check();
   await dialog.getByRole('button', { name: 'Continuer' }).click();

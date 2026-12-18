@@ -11,7 +11,7 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 type Refus = { code: string; message: string };
 
 let env: TestEnv;

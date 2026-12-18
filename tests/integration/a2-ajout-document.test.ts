@@ -5,7 +5,7 @@
  * convertis (convertisseur SIMULÉ ; LibreOffice réel seulement si `soffice` est présent), et le constat du risque 9.
  */
 import { spawnSync } from 'node:child_process';
-import { closeSync, copyFileSync, existsSync, ftruncateSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, copyFileSync, existsSync, ftruncateSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -14,6 +14,7 @@ import { CONVERTER_ENV, resetConverterCache } from '../../src/backend/modules/do
 import { LEGACY_FORMATS } from '../../src/backend/modules/documents/conversions';
 import { LEGACY_EXTENSIONS } from '../../src/renderer/features/documents/add-document';
 import { sha256 } from '../../src/backend/util/hash';
+import { LINK_REFUSAL } from '../../src/backend/util/bounded-file';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { writePptx } from '../fixtures/formats/pptx-builder';
@@ -126,13 +127,12 @@ describe('A2 — ajouter un fichier seul : formats non convertis', () => {
     }
   });
 
-  it.skipIf(linkRefusal !== null)(`fichier hostile : lien symbolique suivi (contenu copié, aucun lien conservé) ; chemin avec « .. » résolu${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
+  it.skipIf(linkRefusal !== null)(`fichier hostile : lien symbolique refusé avec un message clair, aucun document créé (SEC-N11, D-425) ; chemin avec « .. » résolu${linkRefusal ? ` — ignoré : ${LIEN_IMPOSSIBLE}` : ''}`, async () => {
     const real = make('vrai.pdf');
     const link = join(src, 'lien.pdf');
     symlinkSync(real, link);
-    const d = await add(link, 'Lien');
-    expect(lstatSync(d.versions[0]!.absolutePath).isSymbolicLink()).toBe(false);
-    expect(d.versions[0]!.sha256).toBe(sha256(readFileSync(real)));
+    await expect(add(link, 'Lien')).rejects.toMatchObject({ code: 'VALIDATION', message: LINK_REFUSAL(link) });
+    await noDocument();
     const d2 = await add(join(src, 'autre', '..', 'vrai.pdf'), 'Avec point point');
     expect(d2.versions[0]!.sha256).toBe(sha256(readFileSync(real)));
   });

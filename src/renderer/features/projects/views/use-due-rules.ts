@@ -40,6 +40,17 @@ export interface DueRulesOptions {
   every?: (fn: () => void, ms: number) => () => void;
 }
 
+/**
+ * Tours d'échéance finis dans cette fenêtre, posés sur la racine du document (`data-tours-echeance`) : un parcours d'écran
+ * attend la fin d'un tour (état visible) au lieu d'une durée fixe pour vérifier que rien de plus n'est écrit (QA-N06, D-426).
+ */
+let toursDone = 0;
+function markTourDone(): void {
+  toursDone += 1;
+  const root = (globalThis as { document?: { documentElement?: { dataset: Record<string, string | undefined> } } }).document?.documentElement;
+  if (root) root.dataset.toursEcheance = String(toursDone);
+}
+
 /** Un tour pour le jour donné, si ce projet n'a pas déjà eu le sien ce jour-là. Exporté pour les essais d'écran. */
 export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void> {
   if (!gate.enter(o.projectId)) return; // un tour est déjà en cours pour ce projet
@@ -77,6 +88,7 @@ export async function dueTourFor(o: DueRulesOptions, day: string): Promise<void>
     /* un échec des règles d'échéance n'empêche jamais d'ouvrir le projet */
   } finally {
     gate.leave(o.projectId);
+    markTourDone();
   }
 }
 

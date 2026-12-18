@@ -43,7 +43,7 @@ test('UC-31 moteur local factice : accord retiré → aucun texte ; accord redon
     const { meeting } = await ok<{ meeting: { id: string } }>(page, 'meetings.schedule', { projectId: project.id, title: 'Comité', date: '2026-10-01' });
     await ok(page, 'recordings.setNotice', { notice: { purpose: 'CR du comité.', controller: 'Direction', recipients: 'Membres', contact: 'c@x.invalid', other: '' } });
     await ok(page, 'recordings.recordConsent', { meetingId: meeting.id, decision: 'granted', participantsInformed: true });
-    const rec = await ok<{ id: string }>(page, 'recordings.importAudio', { meetingId: meeting.id, sourcePath: audio });
+    await ok<{ id: string }>(page, 'recordings.importAudio', { meetingId: meeting.id, sourcePath: audio });
     // Moteur du poste : contrôlé, activé après accord « sur ce poste ».
     const cfg0 = await ok<{ id: string; sendsOutside: boolean; destination: string }>(page, 'providers.create', { providerId: 'transcription-local' });
     expect(cfg0.sendsOutside).toBe(false);

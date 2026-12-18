@@ -16,7 +16,7 @@ export const SPOKEN_MAX_SEGMENTS = 20_000;
 type Db = WorkspaceSession['db'];
 
 /** Espace d'équipe (réglage d'accès « team ») : aucune table d'enregistrement n'y est lue. */
-export function isTeamSpace(db: Db): boolean {
+export function isTeamSpace(_db: Db): boolean {
   try {
     return false;
   } catch {

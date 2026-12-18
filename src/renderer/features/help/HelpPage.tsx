@@ -80,7 +80,10 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
                 L’application a cinq parties, en haut de l’écran : « Ma journée » (votre travail du jour), « Portefeuille » (tous les projets), « Projet » (le projet
                 ouvert), « Studio » (méthodes et modèles de documents) et « Paramètres » (services d’IA, connexions, sauvegarde, apparence…).
               </li>
-              <li>Le menu de gauche montre les rubriques de la partie ouverte ; dans un projet, ses rubriques sont rangées en « Piloter », « Gouverner » et « Produire ».</li>
+              <li>
+                Le menu de gauche montre les rubriques de la partie ouverte ; dans un projet, il montre huit espaces (Tableau de bord, Tâches, Planning, Risques et
+                décisions, Réunions et communication, Budget et achats, Documents, Fiche projet) et seul l’espace ouvert montre ses rubriques.
+              </li>
               <li>L’onglet « Les fonctions principales » explique en quelques phrases où trouver les fonctions les plus utiles.</li>
             </ul>
           </section>

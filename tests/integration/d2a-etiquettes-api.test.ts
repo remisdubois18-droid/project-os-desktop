@@ -12,7 +12,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 
-const WS = { kind: 'workspace' } as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {
@@ -291,7 +290,6 @@ describe('Journal (g)', () => {
 
 describe('export, sauvegarde (h)', () => {
   const PW = 'mot-de-passe-de-test';
-  const tableOf = (doc: { tables: { name: string; rows: Record<string, unknown>[] }[] }, name: string) => doc.tables.find((t) => t.name === name)!;
 
   it('sauvegarde restaurée et espace rouvert : mêmes étiquettes et mêmes poses', async () => {
     const { app, alpha, a1, a2 } = await setup();

@@ -26,10 +26,9 @@ import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
 import { readCalendarOf } from '../../src/backend/modules/workcal/read';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { newId } from '../../src/core/domain/ids';
 import { workdayGap } from '../../src/core/domain/workday-spans';
 import { countWorkdays } from '../../src/core/domain/workdays';
-import { AUTHOR_PARTIAL_SCOPE, HISTORY_INCOMPLETE } from '../../src/core/reports';
+import { HISTORY_INCOMPLETE } from '../../src/core/reports';
 import { withRecommendedRisks } from '../../src/core/risks';
 import { testEnv, type TestEnv } from '../helpers/backend';
 

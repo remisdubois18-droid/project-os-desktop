@@ -8,6 +8,7 @@ import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { ensureTestVault, launch, sandbox } from './app';
 import { rubrique } from './helpers/espaces';
+import { autresGestes } from './helpers/autres-gestes';
 
 test('clic d’un bouton « Insérer une valeur » : le jeton exact est inséré au curseur du champ « Phrase », pas le libellé', async () => {
   const s = sandbox();
@@ -24,6 +25,7 @@ test('clic d’un bouton « Insérer une valeur » : le jeton exact est inséré
     await ensureTestVault(page);
     await rubrique(page, 'Connecteurs');
 
+    await autresGestes(page, 'Texte d’envoi des comptes rendus');
     const ws = page.locator('[data-mailsend-phrase="workspace"]');
     const field = ws.getByLabel('Phrase', { exact: true });
     const group = ws.locator('[data-mailsend-phrase-variables]');

@@ -6,7 +6,6 @@
 import type { Condition, MethodDefinition } from '../../contracts/method';
 
 const closed: Condition = { op: 'in', field: 'category', values: ['done', 'cancelled'] };
-const done: Condition = { op: 'eq', field: 'category', value: 'done' };
 const EX = 'Valeurs d’exemple, modifiables dans Méthodes ; aucune n’est une règle de votre organisation.';
 
 export const etapes_2_0_0: MethodDefinition = {

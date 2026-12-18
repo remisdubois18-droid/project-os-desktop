@@ -9,7 +9,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { SearchHit, SearchResult } from '../../../core/contracts/api/search';
 import type { SearchSort } from '../../../core/domain/search-rank';
 import { parseQuery } from '../../../core/domain/search-text';
-import { call } from '../../api/client';
 import { dirtyGuards } from '../../components/leave-guard';
 import { callIfAllowed } from '../../components/permissions';
 import { requestDocument } from '../../shell/menu/document-request';

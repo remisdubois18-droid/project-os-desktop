@@ -10,7 +10,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { buildProjectFile } from '../../src/backend/modules/projectfile/service';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
 import { PROJECT_FILE_LIMITS } from '../../src/core/contracts/project-file';
-import { HOSTILE_CANARY, judgeOf, forge, hostileKit, joinFile, poste, seedBigProject, splitFile, table, testEnv, type Kit, type TestEnv } from './f1a-montage';
+import { HOSTILE_CANARY, judgeOf, forge, hostileKit, joinFile, poste, seedBigProject, splitFile, table, type Kit, type TestEnv } from './f1a-montage';
 
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
 let kit: Kit;

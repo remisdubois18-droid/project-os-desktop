@@ -6,7 +6,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, sandbox } from './app';
+import { launch, sandbox, optionsCreation } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
@@ -16,6 +16,7 @@ async function ouvrirBrouillon(copie: string | RegExp, nom: string, options: { d
   const s = sandbox();
   const { app, page } = await launch(s, options);
   await page.getByLabel('Nom de l’espace').fill('Frise');
+  await optionsCreation(page);
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Frise'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');

@@ -277,7 +277,7 @@ export async function caldavRestore(remote: RemoteConfig, send: DavSend, previou
 }
 
 /** Test explicite : accès à la collection, collection d'agenda, aucune écriture. */
-export async function caldavProbe(remote: RemoteConfig, send: DavSend, problem: DavProblem): Promise<{ label: string; ok: boolean; detail: string }[]> {
+export async function caldavProbe(_remote: RemoteConfig, send: DavSend, problem: DavProblem): Promise<{ label: string; ok: boolean; detail: string }[]> {
   const body = '<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:resourcetype/><d:getetag/></d:prop></d:propfind>';
   const res = await send('PROPFIND', { depth: '0', 'content-type': 'application/xml; charset=utf-8' }, body);
   if (res.status === 404) return [{ label: 'Agenda', ok: false, detail: 'Collection d’agenda absente (404) : créez-la sur le serveur ; Project OS ne crée pas d’agenda.' }];

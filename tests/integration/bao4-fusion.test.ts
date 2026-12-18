@@ -14,7 +14,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 const MON = '2026-11-16';
 const TUE = '2026-11-17';
 const WEEK = { start: '2026-11-16', end: '2026-11-22' } as const;
-const WS = { kind: 'workspace' } as const;
 let env: TestEnv | undefined;
 afterEach(() => {
   env?.cleanup();

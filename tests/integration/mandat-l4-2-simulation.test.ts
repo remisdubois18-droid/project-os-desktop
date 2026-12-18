@@ -21,7 +21,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 import { setCapacity } from '../helpers/capacite';
 
 const T0 = new Date(2026, 11, 9, 10, 0, 0);
-const TODAY = '2026-12-09';
 const W1 = '2026-12-07';
 const W2 = '2026-12-14';
 let env: TestEnv | undefined;

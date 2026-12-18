@@ -15,8 +15,6 @@ import type { BackendModule } from '../types';
 import { fileError, type ReadFile } from './read';
 import { isTeamSpace, refusal } from './service';
 import { verifyProjectFile } from './verify';
-import { classifyTables, outgoingRefs } from './select';
-import { readSchema } from './schema-info';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 
 export interface ApplyInput {
@@ -60,8 +58,6 @@ export async function applyProjectFile(input: ApplyInput, internals: ApplyIntern
     throw new PosError('CONFLICT', first.message, { reason: first.reason, blockers: inspection.blockers });
   }
   const P = header.project.id;
-  const schema = readSchema(session.db);
-  const clearable = outgoingRefs(schema, classifyTables(modules, schema).classes).clearable;
   let cleared = 0;
   let methodAdded = false;
   const received = { id: '' };

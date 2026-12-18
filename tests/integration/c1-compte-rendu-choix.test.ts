@@ -12,7 +12,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { MeetingService } from '../../src/backend/modules/meetings/service';
-import { DEFAULT_TRANSCRIPT, startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
+import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 
 const KEY = 'sk-transcription-SIMULEE-QXZW-0001';
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
@@ -75,7 +75,7 @@ async function transcribed() {
 
 type Sections = { sections: { key: string; kind: string; body: string }[] };
 const section = (draft: Sections, key: string) => draft.sections.find((s) => s.key === key)!.body;
-const call = (m: string, p?: unknown) => (app.call as unknown as (m: string, p?: unknown) => Promise<any>)(m, p); // eslint-disable-line @typescript-eslint/no-explicit-any
+const call = (m: string, p?: unknown) => (app.call as unknown as (m: string, p?: unknown) => Promise<any>)(m, p);
 const gen = (id = meetingId) => app.call('meetings.generateMinutes', { meetingId: id });
 const info = (id = meetingId) => app.call('meetings.minutesSource', { meetingId: id });
 

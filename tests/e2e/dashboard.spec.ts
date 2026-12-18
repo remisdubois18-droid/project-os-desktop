@@ -7,8 +7,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
-import { rubriqueProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -79,7 +79,7 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
 
   // Projet sur la copie : trois actions, une seule « en cours ».
   await rubrique(nav, 'Projets');
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple \(copie\)/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet piloté');
@@ -102,7 +102,7 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await shot(page, 'ec13-02-projet');
   await first.getByRole('button', { name: 'Ouvrir la vue « Actions »' }).click();
   await expect(rubriqueProjet(page, 'Actions', { exact: true })).toHaveAttribute('aria-current', 'page');
-  await rubriqueProjet(page, 'Tableau de bord', { exact: true }).click();
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
   await page.getByRole('button', { name: 'Ouvrir la vue « Registre des réunions »' }).click();
   await expect(rubriqueProjet(page, 'Réunions', { exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('[data-register-tabs="meetings"]').getByRole('tab', { name: 'Registre des réunions' })).toHaveAttribute('aria-selected', 'true');

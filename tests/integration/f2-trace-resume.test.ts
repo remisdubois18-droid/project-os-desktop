@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import { splitFile } from './f1a-montage';
 import { call, depositKit, type DepositKit } from './f2-montage';
 

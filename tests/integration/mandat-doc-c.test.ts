@@ -23,7 +23,6 @@ let env: TestEnv;
 let app: BackendApp;
 let projectId: string;
 let out: string;
-const WS = { kind: 'workspace' } as const;
 /** Début ou fin de repère invisible (caractères d'étiquette Unicode). */
 const MARK = /[\u{E007B}\u{E007D}]/u;
 

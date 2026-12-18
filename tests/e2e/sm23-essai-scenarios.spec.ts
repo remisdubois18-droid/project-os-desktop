@@ -46,11 +46,11 @@ async function changerEtMesurer(page: Page, region: string, question: string, va
   return page.evaluate(
     async ({ region, question, valeur, attendu }) => {
       // Le projet type les essais sans DOM : la page est lue par une valeur globale non typée.
-      const g = globalThis as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const g = globalThis as any;
       const document = g.document;
       const requestAnimationFrame = g.requestAnimationFrame.bind(g);
       const section = document.querySelector(`section[aria-label="${region}"]`)!;
-      const select = [...section.querySelectorAll('select')].find((x: any) => x.labels?.[0]?.textContent?.trim() === question)!; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const select = [...section.querySelectorAll('select')].find((x: any) => x.labels?.[0]?.textContent?.trim() === question)!;
       const t0 = g.performance.now();
       const setter = Object.getOwnPropertyDescriptor(g.HTMLSelectElement.prototype, 'value')!.set!;
       setter.call(select, valeur);

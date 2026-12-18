@@ -16,7 +16,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
 
 const POINT = 'pt_arbitrage';
 const clock = { at: new Date(2026, 11, 15, 10, 0, 0).getTime() };

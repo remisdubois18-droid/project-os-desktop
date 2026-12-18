@@ -53,13 +53,13 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
     ['items.create', { projectId: beta!.id, typeKey: 'decision', title: 'Garder l’ancien serveur six mois' }],
   ]);
 
-  // Rubrique du projet : la vue « Décisions » de la méthode n'est plus au menu du projet, le registre est dans « Gouverner » (D-348).
+  // Rubrique du projet : la vue « Décisions » de la méthode n'est plus au menu du projet, le registre est dans « Risques et décisions » (S6, D-443).
   await ouvrirProjet(page, 'Refonte intranet');
   // La barre des onglets paraît une fois l'écran du projet lu (chargé à la demande, US-018) : attendre avant de la lire.
   await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(0);
   const familles = await ongletsProjet(page);
   expect(familles.flatMap((f) => f.onglets)).not.toContain('Décisions');
-  expect(familles.find((f) => f.famille === 'Gouverner')!.onglets).toContain('Registre des décisions');
+  expect(familles.find((f) => f.famille === 'Risques et décisions')!.onglets).toContain('Registre des décisions');
   await ongletProjet(page, 'Registre des décisions', { exact: true });
   const table = page.locator('.decision-register-table');
   await expect(table.locator('tbody tr')).toHaveCount(2);
@@ -81,6 +81,8 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
   await shot(page, 'registre-decisions-01-projet');
 
   // Filtres : origine, issue, texte ; « Retirer les filtres ».
+  // Audit de simplicité (S4, D-450) : les filtres sont repliés sous « Filtrer ».
+  await page.locator('.decision-register-more > summary').first().click();
   await page.getByLabel('Origine').selectOption({ label: 'Visa de document' });
   await expect(table.locator('tbody tr')).toHaveCount(1);
   await page.getByLabel('Origine').selectOption({ label: 'Toutes' });
@@ -115,6 +117,8 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
   const all = page.locator('.decision-register-table');
   await expect(all.locator('tbody tr')).toHaveCount(4);
   await expect(all).toContainText('Garder l’ancien serveur six mois');
+  // Filtres repliés sous « Filtrer » (S4, D-450).
+  await page.locator('.decision-register-more > summary').first().click();
   await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Migration messagerie' });
   await expect(all.locator('tbody tr')).toHaveCount(1);
   await shot(page, 'registre-decisions-02-espace');

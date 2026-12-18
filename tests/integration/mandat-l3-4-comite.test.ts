@@ -28,7 +28,7 @@ import type { BackendModule, ModuleContext } from '../../src/backend/modules/typ
 import { computeProgressMeasures } from '../../src/core/domain/cockpit';
 import { newId } from '../../src/core/domain/ids';
 import { withRecommendedDocuments } from '../../src/core/documents/recommended';
-import { INDICATOR_AUTHOR_PARTIAL, INDICATOR_MEASURES_NOT_KEPT, INDICATOR_MEASURES_WITHHELD } from '../../src/core/reports';
+import { INDICATOR_MEASURES_NOT_KEPT } from '../../src/core/reports';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';

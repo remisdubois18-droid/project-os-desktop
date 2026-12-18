@@ -5,6 +5,7 @@
  * pour les connexions d'un projet.
  */
 import { MoreHelp } from '../../components/MoreHelp';
+import { OtherActions } from '../../components/OtherActions';
 import { useId, useState } from 'react';
 import type { ConnectorSummary } from '../../../core/contracts/api/connectors';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -24,7 +25,34 @@ import { SyncHistory } from './SyncHistory';
 import { SyncPanel } from './SyncPanel';
 import { plural } from '../../components/text';
 
-type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
+type Mode = { kind: 'none' } | { kind: 'new' } | { kind: 'new-mail' } | { kind: 'new-m365' } | { kind: 'edit'; id: string } | { kind: 'sync'; id: string } | { kind: 'detail'; id: string };
+
+/**
+ * Audit de simplicité (S4, D-450) : un seul bouton « Nouvelle connexion », qui demande d'abord ce que l'on relie. Le
+ * fichier ou l'outil (tableur, agenda, GitHub, Jira…) reste le choix proposé ; messagerie et Microsoft 365 ouvrent le
+ * formulaire de leur région.
+ */
+export const NEW_CONNECTION_GENRES = [
+  { mode: 'new', label: 'Un fichier ou un outil (tableur, agenda, GitHub, Jira…)' },
+  { mode: 'new-mail', label: 'Un compte de messagerie' },
+  { mode: 'new-m365', label: 'Un compte Microsoft 365' },
+] as const;
+
+function NewConnectionGenre({ mode, onChange }: { mode: Mode['kind']; onChange: (mode: 'new' | 'new-mail' | 'new-m365') => void }) {
+  const uid = useId();
+  return (
+    <fieldset className="connectors-fieldset connectors-new-genre" data-connection-genre>
+      <legend>Que voulez-vous relier ?</legend>
+      <div className="connectors-radios">
+        {NEW_CONNECTION_GENRES.map((g) => (
+          <label key={g.mode}>
+            <input type="radio" name={`${uid}-genre`} checked={mode === g.mode} onChange={() => onChange(g.mode)} /> {g.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 export function StateCell({ c }: { c: ConnectorSummary }) {
   if (!c.lastSync) return <Badge tone="neutral">Jamais synchronisée</Badge>;
@@ -81,11 +109,12 @@ export function ConnectorsPage() {
         </Button>
       </header>
 
+      {(mode.kind === 'new' || mode.kind === 'new-mail' || mode.kind === 'new-m365') && <NewConnectionGenre mode={mode.kind} onChange={(kind) => setMode({ kind })} />}
       {mode.kind === 'new' && <ConnectionForm onDone={(c) => setModeState({ kind: 'detail', id: c.id })} onCancel={() => setModeState({ kind: 'none' })} />}
 
       {list.loading && !list.data && <Spinner />}
       <ErrorBanner error={list.error} />
-      {list.data && list.data.length === 0 && mode.kind !== 'new' && (
+      {list.data && list.data.length === 0 && mode.kind === 'none' && (
         // Audit de simplicité : « Nouvelle connexion », en tête, est le seul bouton de création (plus de doublon ici).
         <EmptyState title="Aucune connexion">
           Une connexion relie un projet à un fichier : tableur d’échange (CSV ou classeur Excel .xlsx) ou agenda (ICS).
@@ -122,7 +151,7 @@ export function ConnectorsPage() {
                   </td>
                   <td>
                     <div className="connectors-actions">
-                      <Button size="sm" variant="primary" aria-label={`Synchroniser « ${c.label} »`} onClick={() => setMode({ kind: 'sync', id: c.id })}>
+                      <Button size="sm" aria-label={`Synchroniser « ${c.label} »`} onClick={() => setMode({ kind: 'sync', id: c.id })}>
                         Synchroniser
                       </Button>
                       <Button size="sm" aria-label={`Détail de « ${c.label} »`} onClick={() => setMode({ kind: 'detail', id: c.id })}>
@@ -221,9 +250,12 @@ export function ConnectorsPage() {
         </section>
       )}
 
-      <MailPanel />
-      <MicrosoftPanel />
-      <MinutesPhraseSettings level="workspace" />
+      <MailPanel creating={mode.kind === 'new-mail'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-mail' } : { kind: 'none' })} />
+      <MicrosoftPanel creating={mode.kind === 'new-m365'} onCreatingChange={(creating) => setModeState(creating ? { kind: 'new-m365' } : { kind: 'none' })} />
+      {/* Réglage rare (S4) : la phrase d'envoi du compte rendu, repliée. */}
+      <OtherActions label="Texte d’envoi des comptes rendus">
+        <MinutesPhraseSettings level="workspace" />
+      </OtherActions>
       {/* Emplacement de la publication vers un wiki (tranche CF0, vide ; rempli par CF4). */}
       <PagesPanel />
 

@@ -9,7 +9,7 @@
  */
 import { sameNameProjects } from '../../../core/domain/project-homonyms';
 import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { FieldValue, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';
+import type { FieldValue, MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { methodToUse } from '../../../core/studio/gallery';
 import { libraryChoices } from '../../../core/studio/library';

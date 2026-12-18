@@ -17,6 +17,9 @@ const dayOf = (page: Page, n = 0): Promise<string> =>
   }, n);
 const comments = async (page: Page, itemId: string) => (await api<{ comments: { text: string }[] }>(page, 'comment.list', { itemId })).comments.map((c) => c.text);
 
+/** Tours d'échéance finis dans la fenêtre (`data-tours-echeance`, QA-N06) : attendre la fin d'un tour plutôt qu'une durée fixe. */
+const toursFinis = (page: Page): Promise<number> => page.evaluate('Number(document.documentElement.dataset.toursEcheance || 0)') as Promise<number>;
+
 async function reopen(s: Sandbox, name: string, old: { close: () => Promise<void> }, cards: number) {
   await old.close();
   const next = await launch(s);
@@ -52,10 +55,11 @@ test('pause posée : rien n’agit ; pause levée dans la fenêtre : l’effet e
   await page.getByTestId('kanban-board-menu').click();
   await page.getByRole('menuitem', { name: /^Règles automatiques/ }).click();
   await expect(page.getByTestId('rules-dialog')).toBeVisible();
+  const toursAvant = await toursFinis(page); // le tour de l'ouverture (bloqué par la pause) est fini : sa phrase est affichée
   await page.getByTestId('rules-pause').click();
   await expect(page.getByTestId('rules-pause')).toHaveText('Mettre en pause les automatisations');
   await expect.poll(() => comments(page, c1.id), { timeout: 30_000 }).toEqual(['Reprise faite']);
-  await page.waitForTimeout(2500);
+  await expect.poll(() => toursFinis(page), { timeout: 30_000 }).toBeGreaterThan(toursAvant); // le tour de la reprise est fini
   expect(await comments(page, c1.id)).toEqual(['Reprise faite']); // une seule fois
   await page.keyboard.press('Escape');
   const after = (await col.boundingBox())!;
@@ -63,7 +67,7 @@ test('pause posée : rien n’agit ; pause levée dans la fenêtre : l’effet e
 
   // Rouvrir l'application : rien de plus.
   const again = await reopen(s, 'Reprise', run.app, 2);
-  await again.page.waitForTimeout(2500);
+  await expect.poll(() => toursFinis(again.page), { timeout: 30_000 }).toBeGreaterThan(0); // le tour de l'ouverture est fini
   expect(await comments(again.page, c1.id)).toEqual(['Reprise faite']);
   expect((await api<{ fired: unknown[] }>(again.page, 'rule.listFired', { projectId })).fired).toHaveLength(1);
   await again.app.close();

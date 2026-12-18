@@ -12,7 +12,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
 
 const TODAY = '2031-02-01';
-const WS = { kind: 'workspace' } as const;
 let env: TestEnv;
 let app: BackendApp;
 let printer: FakePrinter;
@@ -52,6 +51,6 @@ describe('F3 point 3 : « Météo » à l’export du portefeuille', () => {
     const rows = xlsxRows(x.path);
     const head = rows.findIndex((r) => r[0] === 'Projet' && r[1] === 'Météo');
     expect(head).toBeGreaterThan(-1);
-    expect(rows.slice(head + 1, head + 3).map((r) => r.slice(0, 3))).toEqual([['ALP — Alpha', '⛅ À surveiller', 'Méthode simple v1.12.0'], ['BET — Beta', '—', 'Méthode simple v1.12.0']]);
+    expect(rows.slice(head + 1, head + 3).map((r) => r.slice(0, 3))).toEqual([['ALP — Alpha', '⛅ À surveiller', 'Méthode simple v1.13.0'], ['BET — Beta', '—', 'Méthode simple v1.13.0']]);
   });
 });

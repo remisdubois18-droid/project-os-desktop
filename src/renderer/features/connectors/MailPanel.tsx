@@ -26,7 +26,7 @@ import { useQuery } from '../../api/hooks';
 import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from '../../components/send-by-mail/consent';
 import { ExactPreview, sentNotice } from '../../components/send-by-mail/ExactPreview';
 import '../../components/send-by-mail/send-by-mail.css';
-import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
+import { Badge, Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 
 type Security = 'tls' | 'starttls' | 'none';
 
@@ -360,15 +360,19 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
   );
 }
 
-export function MailPanel() {
+/**
+ * Audit de simplicité (S4, D-450) : le compte se crée depuis « Nouvelle connexion », en tête de la page (genre
+ * « Compte de messagerie ») ; la région ne s'affiche que s'il existe un compte ou pendant la création.
+ */
+export function MailPanel({ creating, onCreatingChange }: { creating: boolean; onCreatingChange: (creating: boolean) => void }) {
   const uid = useId();
-  const [creating, setCreating] = useState(false);
   const accounts = useQuery(() => call('connectors.mailAccounts'), [], (n) => n.some((x) => x.entityKind === 'mail_account'));
+  if (!creating && !accounts.error && (accounts.data ?? []).length === 0) return null;
+  const setCreating = onCreatingChange;
   return (
     <section className="connectors-mail" aria-labelledby={`${uid}-title`}>
       <header className="connectors-mail-header">
         <h2 id={`${uid}-title`}>Messagerie</h2>
-        <Button onClick={() => setCreating(true)}>Nouveau compte de messagerie</Button>
       </header>
       <MoreHelp lead="Un message reçu devient une proposition à valider ; chaque envoi est montré puis confirmé.">
         <p>
@@ -386,7 +390,6 @@ export function MailPanel() {
         />
       )}
       <ErrorBanner error={accounts.error} />
-      {accounts.data && accounts.data.length === 0 && !creating && <EmptyState title="Aucun compte de messagerie">Ajoutez un compte pour lire une boîte et proposer des actions.</EmptyState>}
       <ul className="connectors-mail-accounts">
         {(accounts.data ?? []).map((a) => (
           <AccountCard key={`${a.id}-${a.rev}-${a.hasSecret}`} a={a} onChanged={() => accounts.reload()} />

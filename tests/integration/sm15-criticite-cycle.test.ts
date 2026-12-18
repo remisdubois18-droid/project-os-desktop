@@ -14,7 +14,7 @@ import { criticalityOf, setCriticality } from '../../src/core/studio/criticality
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { definitionV2Essai } from '../helpers/journal-technique';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 let env: TestEnv | undefined;
 afterEach(() => {
   env?.cleanup();

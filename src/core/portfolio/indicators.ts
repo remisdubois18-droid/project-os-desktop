@@ -246,7 +246,7 @@ function milestoneIndicator(
   return na('Sans objet : la méthode n’a pas de jalons.');
 }
 
-function progressIndicator(prepared: Prepared, buckets: Map<string, { total: number; done: number; cancelled: number }>, def: MethodDefinition): Indicator<PortfolioProgress> {
+function progressIndicator(prepared: Prepared, buckets: Map<string, { total: number; done: number; cancelled: number }>, _def: MethodDefinition): Indicator<PortfolioProgress> {
   const workTypes = prepared.workTypes;
   if (workTypes.length === 0) return na('Sans objet : la méthode n’a pas d’éléments qui comptent dans l’avancement.');
   const byType = workTypes

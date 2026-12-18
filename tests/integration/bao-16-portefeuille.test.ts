@@ -16,7 +16,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
 
 const TODAY = '2031-02-01';
-const WS = { kind: 'workspace' } as const;
 let env: TestEnv;
 let app: BackendApp;
 let printer: FakePrinter;
