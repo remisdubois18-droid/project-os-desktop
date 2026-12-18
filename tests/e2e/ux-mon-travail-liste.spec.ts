@@ -55,8 +55,8 @@ test('UI-09 — « Voir les N éléments » : dialogue complet, recherche, filtr
     await api(page, 'items.create', { projectId: sud.id, typeKey: 'action', title: `Point d’étape ${i}`, fields: { echeance: addDays(today, -i) } });
   for (let i = 1; i <= 14; i++) await api(page, 'items.create', { projectId: nord.id, typeKey: 'decision', title: `Arbitrage ${i}` });
 
-  // Encart « En retard » : douze lignes affichées, le surplus s'ouvre par « Voir les 25 éléments ».
-  const card = page.locator('[data-cockpit="my-work-overdue"]');
+  // Liste « À faire aujourd’hui » (D-454), retards en tête : douze lignes affichées, le surplus s'ouvre par « Voir les 25 éléments ».
+  const card = page.locator('[data-cockpit="my-work-today"]');
   await expect(card.locator('li[data-item-ref]')).toHaveCount(12);
   await card.getByRole('button', { name: 'Voir les 25 éléments' }).click();
 
@@ -125,7 +125,7 @@ test('UI-09 — encart vide masqué (S1) ; « Décisions à prendre » : même d
   const decisions = page.locator('[data-cockpit="my-work-decisions"]');
   await expect(decisions.locator('li[data-item-ref]')).toHaveCount(12);
   // S1 (D-431) : l'encart sans élément ne s'affiche plus du tout.
-  await expect(page.locator('[data-cockpit="my-work-overdue"]')).toHaveCount(0);
+  await expect(page.locator('[data-cockpit="my-work-today"]')).toHaveCount(0);
   await decisions.getByRole('button', { name: 'Voir les 14 éléments' }).click();
   const dialog = page.getByRole('dialog', { name: 'Décisions à prendre' });
   await expect(dialog).toBeVisible();
@@ -199,7 +199,7 @@ test('UI-16 — captures du guide : panneau compact, six familles, liste complè
     await api(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: `Relance fournisseur ${i}`, fields: { echeance: addDays(today, -i) } });
   for (let i = 1; i <= 3; i++) await api(page, 'items.create', { projectId: projet.id, typeKey: 'decision', title: `Arbitrage ${i}` });
   await rubrique(page, 'Mon travail');
-  const card = page.locator('[data-cockpit="my-work-overdue"]');
+  const card = page.locator('[data-cockpit="my-work-today"]');
   await card.getByRole('button', { name: 'Voir les 13 éléments' }).click();
   const full = page.getByRole('dialog', { name: 'En retard' });
   await expect(full.getByTestId('my-work-overdue-full-list').locator('li[data-item-id]')).toHaveCount(13);

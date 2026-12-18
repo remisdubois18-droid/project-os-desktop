@@ -15,6 +15,9 @@
  * Tranche X-F2 : encart « Jalons à surveiller » (« quel jalon risque de glisser ») — jalons dépassés ou proches, sortie d'étape dépassée ou
  * proche, jalons menacés par un prédécesseur en retard, chacun avec son projet et son responsable ; le prédécesseur (l'objet bloquant) s'ouvre
  * depuis la ligne. Placé après « Décisions à prendre » quand la disposition enregistrée ne le connaît pas encore.
+ *
+ * D-454 (audit de simplicité du 17/12/2026, « Ma journée ») : une seule colonne ; en tête, la liste unique « À faire aujourd’hui » (retards
+ * puis semaine, par date) remplace les encarts « En retard » et « À faire cette semaine » ; les autres familles ne paraissent qu’avec un élément.
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import type { HomeLayout } from '../../../core/ui/layout';
@@ -62,13 +65,14 @@ import {
 import { MyWorkFullList } from './MyWorkFullList';
 import { LIST_TITLES, UpcomingSection } from './MyWorkUpcoming';
 import { lazyScreen } from '../../components/lazy-screen';
+import './my-work-today.css';
 
 const ENCART_LABELS: Record<string, string> = {
-  overdue: 'En retard',
+  overdue: 'À faire aujourd’hui : en retard',
   'meetings-week': 'Réunions de la semaine',
   decisions: 'Décisions à prendre',
   proposals: 'Propositions à valider',
-  [MY_WORK_WEEK]: 'À faire cette semaine',
+  [MY_WORK_WEEK]: 'À faire aujourd’hui : cette semaine',
   [MY_WORK_MILESTONES]: 'Jalons à surveiller',
 };
 
@@ -136,6 +140,25 @@ export function encartHasContent(key: string, w: MyWork, loaded: MyWork | undefi
     default:
       return true;
   }
+}
+
+/** D-454 : clé d’affichage de la liste unique « À faire aujourd’hui » (retards et semaine) ; les deux clés de la disposition restent. */
+export const TODAY = 'today';
+
+/** Ordre d’affichage : « À faire aujourd’hui » à la place du premier des encarts « En retard » et « À faire cette semaine », l’autre retiré. */
+export function todayLayout(encarts: readonly string[]): string[] {
+  const out: string[] = [];
+  for (const k of encarts) {
+    if (k === 'overdue' || k === MY_WORK_WEEK) {
+      if (!out.includes(TODAY)) out.push(TODAY);
+    } else out.push(k);
+  }
+  return out;
+}
+
+/** La liste « À faire aujourd’hui » a-t-elle quelque chose à montrer (une des deux familles visibles, non vide) ? */
+export function todayHasContent(encarts: readonly string[], w: MyWork, loaded: MyWork | undefined, scope: MyWorkScope): boolean {
+  return (['overdue', MY_WORK_WEEK] as const).some((k) => encarts.includes(k) && encartHasContent(k, w, loaded, scope));
 }
 
 function Customizer({ home, onSave, onReset, onClose, canSave, reason }: { home: HomeLayout; onSave: (h: HomeLayout) => void; onReset: () => void; onClose: () => void; canSave: boolean; reason: string | null }) {
@@ -222,63 +245,59 @@ export function MyWorkPage() {
   const mineTail = scope === 'mine' ? ' qui vous concerne' : '';
 
   const render: Record<string, () => ReactNode> = {
-    overdue: () => {
-      const rows = workRows(w, 'overdue');
+    // D-454 (audit de simplicité, « Ma journée ») : une liste unique « À faire aujourd’hui » remplace les encarts « En retard » et
+    // « À faire cette semaine » : les retards d’abord, puis la semaine, chacun par date ; douze lignes au plus, le surplus de chaque famille
+    // s’ouvre en entier (UI-09). Elle prend la place du premier des deux encarts dans la disposition ; masquer l’un retire ses lignes.
+    [TODAY]: () => {
+      const overdue = encarts.includes('overdue') ? workRows(w, 'overdue') : [];
+      const week = encarts.includes(MY_WORK_WEEK) ? workRows(w, 'week') : [];
+      const lines = [...overdue.map((r) => ({ kind: 'overdue' as const, r })), ...week.map((r) => ({ kind: 'week' as const, r }))];
+      const shownLines = lines.slice(0, 12);
+      const shownOverdue = shownLines.filter((l) => l.kind === 'overdue').length;
+      const shownWeek = shownLines.length - shownOverdue;
       return (
-        <DashboardCard title="En retard" count={rows.length} testId="my-work-overdue">
-          {rows.length === 0 ? (
-            <p className="muted small">Aucun élément en retard{mineTail}.</p>
+        <section className="my-work-today" aria-labelledby="my-work-today-title" data-cockpit="my-work-today">
+          <h2 id="my-work-today-title">
+            À faire aujourd’hui
+            <span className="cockpit-count">{lines.length}</span>
+          </h2>
+          {lines.length === 0 ? (
+            <p className="muted small">Aucun élément en retard ni à faire cette semaine{mineTail}.</p>
           ) : (
-            <ul className="cockpit-list">
-              {rows.slice(0, 12).map(({ p, e }) => (
-                <li key={e.id} className="cockpit-entry" data-item-ref={e.ref}>
+            <ul className="cockpit-list my-work-today-list">
+              {shownLines.map(({ kind, r: { p, e } }) => (
+                <li key={e.id} className="cockpit-entry" data-item-ref={e.ref} data-today={kind}>
                   <button type="button" className="link-button" onClick={() => openItem(p.project.id, e.id)}>
                     <span className="ref">{e.ref}</span> {e.title}
                   </button>
-                  <span className="small muted">{rowMeta('overdue', { p, e })}</span>
+                  <span className="small muted">
+                    {kind === 'overdue' && <strong className="my-work-late">En retard · </strong>}
+                    {rowMeta(kind, { p, e })}
+                  </span>
                 </li>
               ))}
-              {rows.length > 12 && (
+              {overdue.length > shownOverdue && (
                 <li className="cockpit-entry">
                   <Button variant="ghost" size="sm" onClick={() => setFullList('overdue')}>
-                    Voir les {rows.length} éléments
+                    Voir les {overdue.length} éléments
                     <span className="sr-only"> en retard</span>
                   </Button>
                 </li>
               )}
-            </ul>
-          )}
-        </DashboardCard>
-      );
-    },
-    [MY_WORK_WEEK]: () => {
-      const rows = workRows(w, 'week');
-      return (
-        <DashboardCard title="À faire cette semaine" count={rows.length} testId="my-work-week">
-          {rows.length === 0 ? (
-            <p className="muted small">Aucun élément à faire cette semaine{mineTail}.</p>
-          ) : (
-            <ul className="cockpit-list">
-              {rows.slice(0, 12).map(({ p, e }) => (
-                <li key={e.id} className="cockpit-entry" data-item-ref={e.ref}>
-                  <button type="button" className="link-button" onClick={() => openItem(p.project.id, e.id)}>
-                    <span className="ref">{e.ref}</span> {e.title}
-                  </button>
-                  <span className="small muted">{rowMeta('week', { p, e })}</span>
-                </li>
-              ))}
-              {rows.length > 12 && (
+              {week.length > shownWeek && (
                 <li className="cockpit-entry">
                   <Button variant="ghost" size="sm" onClick={() => setFullList('week')}>
-                    Voir les {rows.length} éléments
+                    Voir les {week.length} éléments
                     <span className="sr-only"> à faire cette semaine</span>
                   </Button>
                 </li>
               )}
             </ul>
           )}
-          <UpcomingSection w={w} mine={scope === 'mine'} onOpen={openItem} onAll={() => setFullList('open')} onFull={() => setFullList('upcoming')} />
-        </DashboardCard>
+          {encarts.includes(MY_WORK_WEEK) && (
+            <UpcomingSection w={w} mine={scope === 'mine'} onOpen={openItem} onAll={() => setFullList('open')} onFull={() => setFullList('upcoming')} />
+          )}
+        </section>
       );
     },
     'meetings-week': () => {
@@ -457,7 +476,7 @@ export function MyWorkPage() {
   };
 
   // S1 (D-431, règle C5 « rien de vide affiché ») : un encart sans élément ni note ne s'affiche pas ; tous vides, une phrase les remplace.
-  const shown = w ? encarts.filter((k) => encartHasContent(k, w, loaded, scope)) : [];
+  const shown = w ? todayLayout(encarts).filter((k) => (k === TODAY ? todayHasContent(encarts, w, loaded, scope) : encartHasContent(k, w, loaded, scope))) : [];
 
   const skipped = w ? w.projects.filter((p) => p.skipped.length > 0).length : 0;
   const failed = w ? w.projects.filter((p) => p.failed.length > 0).length : 0;
@@ -557,7 +576,7 @@ export function MyWorkPage() {
         </p>
       )}
       {w && w.activeCount > 0 && shown.length > 0 && (
-        <div className="cockpit-grid cockpit-grid-2 my-work-grid">
+        <div className="my-work-grid">
           {shown.map((k) => (
             <div key={k}>{render[k]?.()}</div>
           ))}
