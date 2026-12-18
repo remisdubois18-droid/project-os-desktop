@@ -1,5 +1,5 @@
 /**
- * Réponses gardées pour leur seul auteur (UC-41, tranche ap-T6 ; fiche `assistants-projet-admin` v14.2, §2.5, décisions
+ * Réponses gardées sur ce poste (UC-41, tranche ap-T6 ; fiche `assistants-projet-admin` v14.2, §2.5, décisions
  * D4 et D-AP-1 = C, règle R-REC). Table `provider_answers`, **propre au poste** (migration `providers.0004_answers`) :
  * aucune clé étrangère, aucune colonne `project_id` — la portée est dans `scope_project_id` (nulle pour l'Administration).
  * Le réalignement ne retire donc jamais la ligne d'un projet perdu : elle est reportée entière, quel que soit le compte.
@@ -97,7 +97,7 @@ export class AnswerStore {
     return id;
   }
 
-  /** Réponses du compte choisi, non effacées, de la plus récente à la plus ancienne ; droits relus à chaque appel. */
+  /** Réponses gardées sur ce poste, non effacées, de la plus récente à la plus ancienne ; droits relus à chaque appel. */
   async list(filter: { projectId?: string | undefined }): Promise<ProviderAnswer[]> {
     await Promise.resolve();
     const where = ['deleted_at IS NULL'];
@@ -163,7 +163,7 @@ export class AnswerStore {
     return out;
   }
 
-  /** Efface le contenu d'une réponse de l'auteur ; la ligne reste comme trace. */
+  /** Efface le contenu d'une réponse gardée sur ce poste ; la ligne reste comme trace. */
   async erase(id: string): Promise<{ id: string }> {
     await Promise.resolve();
     const row = this.session.db.get<{ id: string }>('SELECT id FROM provider_answers WHERE id = ? AND deleted_at IS NULL', id);
