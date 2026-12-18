@@ -16,7 +16,7 @@ import { toIsoDate } from '../../../../core/domain/dates';
 import { overdueIds } from '../../../components/overdue';
 import type { ProjectContext } from '../../types';
 import { isCopy } from '../copy-text';
-import { call } from '../../../api/client';
+import { readFilterShortcutSetting, writeFilterShortcutSetting } from './filter-shortcut-setting';
 import { rememberFilter, rememberedFilter } from '../projectNavAdapter';
 import { EMPTY_FILTER, applyToItems, isFilterActive, makeFilterEnv, peopleIn, pruneLabelIds, shortcutAction, type FilterEnv, type KanbanFilter } from './kanban-filter';
 import { KEYS_NOTHING, keysCleared, type FilterNoun } from './kanban-filter-messages';
@@ -129,7 +129,7 @@ export function useFilterKeys(active: boolean, what: FilterNoun): { frameProps: 
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => {
     let live = true;
-    call('shell.getShortcutSettings', undefined)
+    readFilterShortcutSetting()
       .then((r) => {
         if (live && r) setSetting({ enabled: r.enabled, readable: true });
       })
@@ -146,7 +146,7 @@ export function useFilterKeys(active: boolean, what: FilterNoun): { frameProps: 
   };
   const onToggle = (enabled: boolean) => {
     // La case suit l'écriture faite au poste, pas le clic.
-    call('shell.setShortcutSettings', { enabled })
+    writeFilterShortcutSetting(enabled)
       .then((r) => {
         if (r) setSetting({ enabled: r.enabled, readable: true });
       })
