@@ -12,6 +12,13 @@ import { readSchema } from '../../src/backend/modules/projectfile/schema-info';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
+/**
+ * Le nombre `n` écrit comme une valeur, jamais une suite de chiffres d'un identifiant ou d'une heure : « 300 » se lit aussi
+ * dans un identifiant tiré au hasard (« 01a28848-1300-… », recette Windows du 18/12/2026, essai rouge une fois sur quelques
+ * dizaines).
+ */
+const nombre = (n: number): RegExp => new RegExp(`(?<![\\w.-])${n}(?![\\w.-])`);
+
 let env: TestEnv | undefined;
 afterEach(() => {
   env?.cleanup();
@@ -161,7 +168,7 @@ describe('BAO-5 — affectations d’un élément à plusieurs personnes', () =>
       [alpha.id, item.id, [{ field: 'assignments', before: [], after: ['Marie Durand 60 %', 'Paul Petit 40 %'] }], { ref: item.ref, title: 'Serveurs', summary: `Affectations de ${item.ref} : Marie Durand 60 %, Paul Petit 40 %` }],
     ]);
     const all = db(a).all<{ changes: string; data: string | null }>("SELECT changes, data FROM events WHERE entity_kind <> 'method'").map((e) => `${e.changes}${e.data ?? ''}`).join('\n');
-    for (const secret of ['450', '300', '2700', '1200', '3900']) expect(all, secret).not.toContain(secret);
+    for (const secret of [450, 300, 2700, 1200, 3900]) expect(all, String(secret)).not.toMatch(nombre(secret));
   });
 
   it('le reste (100 % − total) reste sur la personne du champ « personne » ; sans affectation, rien ne change ; liste vide : affectations retirées', async () => {
@@ -311,7 +318,7 @@ describe('BAO-5 — fusion et retrait d’une personne de la liste', () => {
     const r = await a.call('resources.project', { projectId: alpha.id });
     expect(r.items[0]!.parts).toEqual([{ personId: jean, name: 'Jean Martin', percent: 40 }, { personId: null, name: null, percent: 30 }]);
     expect(r.rates!.map((x) => x.personId)).toEqual([jean]);
-    expect(JSON.stringify(r)).not.toContain('300');
+    expect(JSON.stringify(r)).not.toMatch(nombre(300));
     expect(r.cost!.people.map((p) => [p.name, p.load, p.cost, p.unratedLoad])).toEqual([['Jean Martin', 4, 1800, 0], ['Paul Roux', 3, 0, 3], [null, 3, 0, 3]]);
     expect(loads(await a.call('finance.workload', { projectId: alpha.id }))).toEqual([['Jean Martin', 4], ['Paul Roux', 3], [null, 3]]);
     // Réinscrire quelqu'un sous le même nom n'en fait pas la même personne.
@@ -321,7 +328,7 @@ describe('BAO-5 — fusion et retrait d’une personne de la liste', () => {
     // L'affectation et le taux sont gardés tels quels : une écriture du module n'efface rien en silence (relance 1, question 5).
     await rate(a, jean, 460);
     expect(table(a, 'resources_rates').map((x) => x.person_id).sort()).toEqual([jean, j].sort());
-    expect(JSON.stringify(await a.call('resources.project', { projectId: alpha.id }))).not.toContain('300');
+    expect(JSON.stringify(await a.call('resources.project', { projectId: alpha.id }))).not.toMatch(nombre(300));
     expect(table(a, 'resources_assignments').map((x) => x.person_id).sort()).toEqual([jean, j].sort());
   });
 
