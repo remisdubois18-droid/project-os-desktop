@@ -363,7 +363,9 @@ describe('shell.confirmPath : fenêtre posée par le processus principal', () =>
     const confirm = createConfirmPath(f.dialogs, () => null, { home });
     await expect(confirm({ path: join(home, 'a') + '/../b.txt', access: 'read' })).rejects.toMatchObject({ code: 'VALIDATION', message: CONFIRM_DOTDOT_REFUSAL });
     for (const dir of [home, join(root, 'r', 'home'), join(root, 'r'), '/']) {
-      await expect(confirm({ path: dir, access: 'writeDir' }), dir).rejects.toMatchObject({ code: 'VALIDATION', message: CONFIRM_TOO_WIDE_REFUSAL });
+      // Sous Windows, « / » est la racine du disque courant : refusée par sa propre phrase (« racine d'un disque »).
+      const message = dir === '/' && process.platform === 'win32' ? expect.any(String) : CONFIRM_TOO_WIDE_REFUSAL;
+      await expect(confirm({ path: dir, access: 'writeDir' }), dir).rejects.toMatchObject({ code: 'VALIDATION', message });
       await expect(confirm({ path: dir, access: 'readDir' }), dir).rejects.toMatchObject({ code: 'VALIDATION' });
     }
     expect(f.boxes).toEqual([]);
