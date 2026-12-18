@@ -16,6 +16,7 @@ import { launch, sandbox, shot } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { tousLesProjets } from './helpers/projets-filtre';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -34,7 +35,7 @@ const rev = async (page: Page, id: string) => (await api<{ project: { rev: numbe
 
 async function openProject(page: Page, name: string) {
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Tous', exact: true }).click();
+  await tousLesProjets(page);
   await page.locator('.project-card', { hasText: name }).click();
 }
 

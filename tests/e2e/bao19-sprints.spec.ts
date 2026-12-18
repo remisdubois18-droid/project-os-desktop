@@ -13,6 +13,7 @@ import { launch, sandbox, shot } from './app';
 import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { tousLesProjets } from './helpers/projets-filtre';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -107,12 +108,12 @@ test('Suivi agile : bloc écrit dans le Studio, onglet « Suivi des sprints », 
 
   // 3. Onglet « Suivi des sprints » : absent sans bloc, présent avec.
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Tous', exact: true }).click();
+  await tousLesProjets(page);
   await page.locator('.project-card', { hasText: 'Sans suivi agile' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sans suivi agile' })).toBeVisible();
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Suivi des sprints');
   await rubrique(page, 'Projets');
-  await page.getByRole('button', { name: 'Tous', exact: true }).click();
+  await tousLesProjets(page);
   await page.locator('.project-card', { hasText: 'Portail citoyen' }).click();
   await ongletProjet(page, 'Suivi des sprints', { exact: true });
   const tab = page.locator('[data-agile="onglet"]');
