@@ -295,7 +295,7 @@ test('présentation, Word et Excel par LibreOffice réel : diapositives, vignett
   test.setTimeout(300_000);
   const s = sandbox();
   const f = fixtures(s);
-  const { app, page } = await launch(s);
+  const { app, page } = await launch(s, { libreOfficeDuPoste: true });
   const { projectId } = await createWorkspace(page, s);
   await importFiles(page, projectId, [['comite', f.deck], ['courrier', f.docx], ['budget', f.xlsx]]);
   await openDocumentsTab(page);
