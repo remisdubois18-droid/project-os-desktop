@@ -111,8 +111,8 @@ describe('traces des demandes de formule', () => {
     const db = app.requireSession().db;
     for (let n = 0; n < 205; n += 1) {
       db.run(
-        `INSERT INTO provider_formula_runs (id, config_id, config_label, destination, model, sent_chars, sent_sha256, outcome, error_kind, at, account_id, by_name)
-         VALUES (?, ?, 'C', 'd', 'm', ?, 'e', 'proposed', NULL, ?, 'acc', 'Camille')`,
+        `INSERT INTO provider_formula_runs (id, config_id, config_label, destination, model, sent_chars, sent_sha256, outcome, error_kind, at, by_name)
+         VALUES (?, ?, 'C', 'd', 'm', ?, 'e', 'proposed', NULL, ?, 'Camille')`,
         `run-${String(n).padStart(3, '0')}`, c.id, n, `2026-11-19T10:00:00.${String(n).padStart(3, '0')}Z`,
       );
     }

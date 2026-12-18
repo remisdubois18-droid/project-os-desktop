@@ -12,7 +12,7 @@ import { INSUFFICIENT_MESSAGE, type SurveySummary } from '../../src/core/surveys
 import panelSource from '../../src/renderer/features/surveys/MeetingSurveysPanel.tsx?raw';
 import { methodeRecette } from '../fixtures/bao14/methode';
 
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: (method: string) => Promise.reject(new Error(`appel inattendu : ${method}`)),
 }));
 

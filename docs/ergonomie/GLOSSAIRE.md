@@ -14,8 +14,8 @@
 | Sorte d'élément définie par la méthode | **type d'élément** | type d'objet, trait | « trait » n'apparaît jamais à l'écran |
 | Façon de travailler d'un projet | **méthode** | méthodologie, template | « Méthode simple », « Méthode par phases » : noms fixés par les méthodes fournies |
 | Écran de conception des méthodes | **Méthodes** (rubrique) | Studio | « Studio » reste un nom interne ; l'écran dit « dans Méthodes » |
-| Ensemble réutilisable d'éléments de méthode | **pack d'éléments** | bibliothèque | « bibliothèque » ne désigne jamais un pack ; il reste admis pour la **collection** des packs de l'espace (« la bibliothèque des packs », rubrique « Packs d'éléments ») (MC74-G-1, proposition de U) |
-| Modèles de documents neutres, hors des méthodes : les modèles fournis par l'application et la collection de l'espace | **bibliothèque générique** (écrans des modèles de documents : panneau « Modèles fournis », origine « Bibliothèque générique », destination « Bibliothèque générique de l'espace ») | — | désigne les deux : l'origine d'un modèle venu des modèles fournis, et la collection de l'espace ; distincte de la bibliothèque des packs ; toujours « bibliothèque générique » ou « bibliothèque des packs », jamais « bibliothèque » seul quand les deux peuvent se confondre (MC75-UA-4, MC76-UB-1, proposition de U) |
+| Ensemble réutilisable d'éléments de méthode | **éléments réutilisables** (au singulier : « un ensemble d'éléments réutilisables ») | pack, pack d'éléments, bibliothèque | mot validé par le propriétaire le 18/12/2026 (D-462) ; « bibliothèque » ne désigne jamais un ensemble ; la **collection** de l'espace s'appelle « Éléments réutilisables » (bouton de la page Méthodes) ; un fichier de méthode exporté se dit « fichier de méthode », jamais « pack » (MC74-G-1) |
+| Modèles de documents neutres, hors des méthodes : les modèles fournis par l'application et la collection de l'espace | **bibliothèque générique** (écrans des modèles de documents : panneau « Modèles fournis », origine « Bibliothèque générique », destination « Bibliothèque générique de l'espace ») | — | désigne les deux : l'origine d'un modèle venu des modèles fournis, et la collection de l'espace ; distincte des éléments réutilisables ; toujours « bibliothèque générique » ou « éléments réutilisables », jamais « bibliothèque » seul quand les deux peuvent se confondre (MC75-UA-4, MC76-UB-1, proposition de U) |
 | Disposition de départ du menu et de « Mon travail » | **modèle** (« Essentiel », « Complet », modèle d'équipe) | template, mode | « mode » seulement dans la phrase « deux modes, Essentiel et Complet » de l'Aide |
 | Modèle de document (Word, tableur) | **modèle de document** | gabarit | toujours avec « de document » pour le distinguer du modèle d'interface |
 | Entrée du menu de gauche | **rubrique** | section, onglet | |
@@ -45,7 +45,7 @@
 Mots du jargon interne qui ne doivent plus figurer dans le **menu, l'accueil, l'aide intégrée et les titres de rubriques**
 des fichiers d'A1. Statut **provisoire** : ces choix sont ceux d'ORCH du 2026-10-28 ; le propriétaire n'a pas encore relu la
 liste et peut en renverser un à tout moment. Seuls les mots au statut « validé » sont appliqués et contrôlés
-(`tests/unit-web/a1-glossaire.test.ts` lit ce tableau). Restent **proposés, non appliqués** : « pack », « jeton »,
+(`tests/unit-web/a1-glossaire.test.ts` lit ce tableau). « pack » est tranché (D-462 : « éléments réutilisables »). Restent **proposés, non appliqués** : « jeton »,
 « coffre », « fournisseur » (leurs remplaçants attendent le propriétaire). Les libellés internes d'un autre écran se traitent
 par le chantier de cet écran ; « poste » reste le mot de l'ordinateur (tableau ci-dessus).
 

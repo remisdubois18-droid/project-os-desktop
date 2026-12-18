@@ -8,8 +8,8 @@
  * accord —, et, en espace d'équipe, que le réglage n'est pas encore partagé entre les postes (un poste où il n'a pas été
  * fait n'envoie aucune de ces données).
  *
- * Lectures faites seulement avec le droit (`callIfAllowed`) ; un compte sans le droit de régler voit l'état, cases
- * inactives. Rien n'est enregistré sans le bouton.
+ * Lectures par `call` ; quand le réglage n'est pas permis, l'état est montré, cases inactives. Rien n'est enregistré sans le
+ * bouton.
  */
 import { useId, useState } from 'react';
 import type { DataClassAccordState, DataClassesState } from '../../../core/contracts/api/assistantSettings';

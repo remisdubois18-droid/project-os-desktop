@@ -79,7 +79,17 @@ export class ImportService extends ImportSources {
     const at = this.s.now();
     const decisionConfirmation = decisionsTaken > 0 ? { count: decisionsTaken, confirmedBy: this.s.actor.name, confirmedAt: at } : null;
     const toWrite = a.plan.filter((r) => r.status === 'create' || r.status === 'update');
-    if (toWrite.length === 0) throw new PosError('VALIDATION', 'Aucune ligne à importer : toutes les lignes sont ignorées, inchangées ou en erreur.');
+    // D-461 (suite de D-424) : un réimport dont toutes les tâches sont déjà à jour crée quand même les liens qui manquent ; refusé
+    // seulement s'il n'y a ni ligne ni lien à écrire (bilan de l'aperçu, rejoué par le noyau, identique à celui de l'exécution).
+    const linksToCreate = a.links ? (a.preview.links?.created ?? 0) : 0;
+    if (toWrite.length === 0 && linksToCreate === 0) {
+      throw new PosError(
+        'VALIDATION',
+        a.links
+          ? 'Rien à importer : toutes les lignes sont ignorées, inchangées ou en erreur, et aucun lien entre les tâches ne manque dans le projet.'
+          : 'Aucune ligne à importer : toutes les lignes sont ignorées, inchangées ou en erreur.',
+      );
+    }
 
     const batchId = newId();
     const { source } = a.preview;
@@ -100,7 +110,7 @@ export class ImportService extends ImportSources {
 
 
 
-  /** Plan confirmé converti en paramètres de `imports.apply` : ni chemin, ni octet du fichier source. */
+  /** Plan confirmé converti en lot à appliquer (`ImportApplyParams`) : ni chemin, ni octet du fichier source. */
   private applyParamsOf(a: Analysis, target: ImportTarget, batchId: string, decisionConfirmation: { count: number; confirmedBy: string; confirmedAt: string } | null): ImportApplyParams {
     const { source } = a.preview;
     const rows: ImportApplyParams['rows'] = a.plan.map((row) => {
@@ -295,14 +305,6 @@ export class ImportService extends ImportSources {
     for (const why of refused.values()) byReason.set(why, (byReason.get(why) ?? 0) + 1);
     const detail = [...byReason].map(([why, n]) => (byReason.size > 1 ? `${why} (${n})` : why)).join(', ');
     return `${plural(refused.size, 'ligne non appliquée', 'lignes non appliquées')} : ${detail}`;
-  }
-
-  /**
-   * `imports.apply` : opération interne, jamais appelée directement (le distributeur la refuse, `REPLAY_ONLY_METHODS`).
-   */
-  apply(p: ImportApplyParams): ImportBatchDetail {
-    this.asImport(p.batchId, () => this.s.tx(() => this.applyBatch(p, null)));
-    return this.get(p.batchId);
   }
 
   /** Paramètres effectivement confirmés (correspondances complètes et décisions retenues). */

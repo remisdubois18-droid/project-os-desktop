@@ -10,7 +10,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { atelier } from '../fixtures/studio-diff/atelier';
 
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({
+  ({
     call: vi.fn(() => new Promise(() => undefined)),
     onAppEvent: () => () => undefined,
     toApiError: (e: unknown) => e,

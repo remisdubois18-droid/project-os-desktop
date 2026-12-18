@@ -174,7 +174,7 @@ describe('BAO-8 — prévision du projet (A + B + C + D, E annulée)', () => {
     expect(o.explanations.map((e) => e.key)).toEqual(['forecast', 'to_commit', 'to_pay', 'forecast_variance', 'by_year', 'by_nature']);
     expect(ex('forecast').value).toBe(1650);
     expect(ex('forecast').text).toContain('1 ligne sans aucun montant comptée pour 0');
-    expect(ex('forecast').text).toContain('1 ligne annulée exclue');
+    expect(ex('forecast').text).toContain('1 ligne annulée, non comptée');
     expect(ex('forecast').text).toContain(`= ${money(1650)}.`);
     expect(ex('to_commit').text).toContain('2 lignes commandées au-delà du prévu, ramenées à 0');
     expect(ex('to_pay').value).toBe(700);

@@ -415,7 +415,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await dialog.getByLabel('Le projet contient des données personnelles', { exact: true }).selectOption({ label: 'Oui' });
     await ecran(page, 'nouveau projet, nom et questions');
     await dialog.getByRole('button', { name: 'Créer le projet' }).click();
-    await expect(page.getByText('Méthode Atelier · v1.0.0')).toBeVisible();
+    await expect(page.getByTitle('Méthode du projet : Méthode Atelier, version 1.0.0.')).toBeVisible();
     await ongletProjet(page, 'Étapes et jalons');
     await expect(documents).toContainText('Fiche de demande');
     await documents.getByRole('button', { name: 'Créer ce document' }).click();
@@ -484,7 +484,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await migrer.focus();
     await page.keyboard.press('Enter');
     await expect(dialog).toBeHidden();
-    await expect(page.getByText('Méthode Atelier · v1.1.0')).toBeVisible();
+    await expect(page.getByTitle('Méthode du projet : Méthode Atelier, version 1.1.0.')).toBeVisible();
     await ecran(page, 'fiche du projet migré');
   });
 
@@ -498,7 +498,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await rubrique(page, 'Projets');
     await page.getByText('Projet A', { exact: true }).first().click();
     await ongletProjet(page, 'Fiche projet');
-    await expect(page.getByText('Méthode Atelier · v1.1.0')).toBeVisible();
+    await expect(page.getByTitle('Méthode du projet : Méthode Atelier, version 1.1.0.')).toBeVisible();
     const tranches = page.locator('[data-migration="tranches"]');
     await expect(tranches).toContainText('Non applicable : projet géré sous la version 1.0.0 — validé par');
     await expect(tranches).toContainText('À compléter');
@@ -510,7 +510,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     const confirmation = page.getByRole('dialog', { name: 'Annuler la migration ?' });
     await expect(confirmation.getByRole('paragraph')).toHaveText('Revenir à la version 1.0.0 de la méthode ? Les éléments reprendront leurs valeurs d’avant la migration.');
     await confirmation.getByRole('button', { name: 'Annuler la migration' }).click();
-    await expect(page.getByText('Méthode Atelier · v1.0.0')).toBeVisible();
+    await expect(page.getByTitle('Méthode du projet : Méthode Atelier, version 1.0.0.')).toBeVisible();
     await expect(page.locator('ul.migration-history').filter({ hasText: /→/ })).toContainText('annulée le');
     await ecran(page, 'fiche du projet après annulation');
   });
@@ -570,7 +570,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     for (const [contenu, phrase] of [
       [null, 'Fichier introuvable'],
       ['ceci n’est pas un fichier de méthode', 'Le fichier est abîmé ou a été modifié : il n’est pas importé. Rien n’a été modifié.'],
-      ['{"a":1}', 'Ce fichier n’est pas un pack de méthode Project OS.'],
+      ['{"a":1}', 'Ce fichier n’est pas un fichier de méthode Project OS.'],
     ] as [string | null, string][]) {
       const chemin = join(s.root, `essai-${phrase.length}.json`);
       if (contenu !== null) writeFileSync(chemin, contenu);

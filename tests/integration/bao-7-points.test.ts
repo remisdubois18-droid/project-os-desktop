@@ -1,7 +1,7 @@
 /**
  * BAO-7, étape 1, résultat 2 (UC-15) : module `reports` sur une application réelle — création d'un point (cliché pris par
  * le serveur, sans champ ni nom), mise à jour de la météo et du commentaire sans toucher au cliché, révision lue exigée,
- * suppression, refus sur projet clos, appel direct de `report.record` refusé, historique sans le commentaire.
+ * suppression, refus sur projet clos, ancienne méthode `report.record` inconnue (D-460), historique sans le commentaire.
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -92,11 +92,11 @@ describe('BAO-7 — points d’avancement', () => {
     expect((await app.call('report.get', { id: r.id })).id).toBe(r.id);
   });
 
-  it('`report.record` appelé directement : refusé (méthode de rejeu seulement), rien n’est écrit', async () => {
+  it('`report.record` (ancienne méthode de rejeu, retirée, D-460) : méthode inconnue, rien n’est écrit', async () => {
     const { app, project } = await setup();
     await expect(
-      app.call('report.record', { projectId: project.id, reportDate: '2026-11-19', weather: 'good', weatherNote: '', snapshot: [], snapshotScope: null, baselineId: null, budget: null }),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      app.call('report.record' as never, { projectId: project.id, reportDate: '2026-11-19', weather: 'good', weatherNote: '', snapshot: [], snapshotScope: null, baselineId: null, budget: null } as never),
+    ).rejects.toMatchObject({ code: 'UNSUPPORTED' });
     expect(await app.call('report.list', { projectId: project.id })).toEqual([]);
   });
 

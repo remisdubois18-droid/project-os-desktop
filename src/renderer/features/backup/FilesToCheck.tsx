@@ -20,7 +20,7 @@ const KIND_LABEL: Record<FileToCheck['kind'], string> = {
   recording: 'Enregistrement',
   import: 'Fichier importé',
   extension: 'Extension',
-  card: 'Pièce jointe d’une carte',
+  card: 'Pièce jointe d’un élément',
   meeting: 'Pièce jointe d’une réunion',
   other: 'Fichier',
 };

@@ -3,7 +3,7 @@
  * matrice dessinée (ANALYSES-DESSIN, étape AD-1 ; D-264 question 1, D-274). Le choix est **une préférence de la personne**
  * (portée `analyses` du module `ui`), jamais une donnée de l'analyse : rien n'entre dans son contenu.
  *
- * - **Lecture et écriture par `callIfAllowed`** : aucun appel qui serait refusé, donc aucun refus inscrit au Journal.
+ * - **Lecture et écriture par `call`**.
  * - L'écriture suit `writesTo` (comme les favoris, `use-project-marks.ts`) : `ui.setPreferences` pour l'espace,
  *   `ui.setStationPreferences` pour le poste. Chaque écriture relit le document juste avant et passe par une file unique.
  * - Sans compte choisi, aucune écriture n'est tentée : la bascule vaut pour la session, et l'écran le dit.

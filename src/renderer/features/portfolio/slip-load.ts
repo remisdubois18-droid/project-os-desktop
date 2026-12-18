@@ -5,8 +5,7 @@
  * De proche en proche, par les liens entrants : le projet de l'élément de départ est lu (fiche et méthode, éléments, dépendances **avec les liens
  * entrants** d'autres projets, jours de l'équipe et des personnes) ; chaque projet qui tient un lien vers un élément atteint depuis le départ est lu
  * à son tour. Bornes : `SLIP_MAX_PROJECTS` projets lus, et plus de lecture de projet nouveau quand plus de `SHIFT_MAX` éléments sont atteints ;
- * la borne atteinte est dite. Un projet que le compte ne lit pas n'est pas appelé (droit lu sans trace, `callIfAllowed`) et n'est **jamais nommé** ;
- * un projet dont la lecture échoue est compté, jamais nommé.
+ * la borne atteinte est dite. Un projet non lu (`null`) n'est **jamais nommé** ; un projet dont la lecture échoue est compté, jamais nommé.
  *
  * Jours de chaque élément : ceux d'une ligne du Gantt (`rowDaysOf` : personne responsable si le compte lit ses jours, sinon l'équipe du projet avec la
  * mention ; jours de l'équipe non lus : aucun jour, jamais de repli). Le calcul est celui du noyau (`simulateDependencySlip`), la charge portée est
@@ -42,7 +41,7 @@ import { loadDueDays } from '../projects/views/use-automations';
 import { readScreenScope } from '../projects/views/use-current-person';
 import { loadTeamCalendar } from '../projects/views/use-plan-days';
 
-/** Lectures d'une simulation. `null` : non lue (droit absent, rien d'appelé) ; une exception : lecture en échec. */
+/** Lectures d'une simulation. `null` : non lue ; une exception : lecture en échec. */
 export interface SlipReads {
   project(projectId: string): Promise<{ project: Project; def: MethodDefinition } | null>;
   items(projectId: string): Promise<Item[] | null>;
@@ -61,7 +60,7 @@ export interface SlipReads {
   workloadAfter(request: WorkloadScenarioRequest): Promise<SharedWorkload | null>;
 }
 
-/** Lectures de l'écran : droits lus sans trace (`callIfAllowed`), jours lus comme le Gantt (`loadTeamCalendar`, `loadDueDays`). */
+/** Lectures de l'écran : par `call`, jours lus comme le Gantt (`loadTeamCalendar`, `loadDueDays`). */
 export function screenSlipReads(today: string): SlipReads {
   let me: Promise<string> | null = null;
   const who = () => (me ??= readScreenScope().then((s) => s.me ?? ''));

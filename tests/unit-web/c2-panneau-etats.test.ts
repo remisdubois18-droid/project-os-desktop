@@ -10,7 +10,7 @@ import type { LocalEngineState } from '../../src/core/contracts/api/providers';
 import type { TranscriptionProgress } from '../../src/core/contracts/api/recordings';
 import { DEFAULT_NOTICE } from '../../src/core/recordings/notice-default';
 
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({ ApiError: class extends Error {}, toApiError: (e: unknown) => e, call: vi.fn(async () => undefined), onAppEvent: () => () => undefined }));
+vi.mock('../../src/renderer/api/client', async () => ({ ApiError: class extends Error {}, toApiError: (e: unknown) => e, call: vi.fn(async () => undefined), onAppEvent: () => () => undefined }));
 const queue: { results: unknown[]; index: number } = { results: [], index: 0 };
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: () => ({ data: queue.results[queue.index++], error: null, loading: false, reload: () => undefined }),

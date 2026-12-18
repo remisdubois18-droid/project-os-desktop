@@ -1,7 +1,7 @@
 /**
  * BAO-22 (D-259), étape 2 — écrans Pareto et Ishikawa : modèle du graphique (enveloppe commune BAO-6, pour cent ; part cumulée
  * en courbe depuis BAO-22-D6, FINITIONS-D280 F1), tableau du résultat, lecture seule sans bouton ni champ, cartes archivées lues par
- * `callIfAllowed` seulement (aucun appel « pour voir »), comptage depuis `ctx.items`. Rendus réels (`react-dom/server`).
+ * `call` (`board.getArchive`), comptage depuis `ctx.items`. Rendus réels (`react-dom/server`).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -11,7 +11,7 @@ import { computePareto } from '../../src/core/analyses/pareto';
 type Decision = 'granted' | 'denied' | 'partial';
 const server: { caps: Record<string, Decision>; calls: string[] } = { caps: {}, calls: [] };
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({
+  ({
     call: (method: string) => {
       server.calls.push(method);
       if (method === 'access.status') return Promise.resolve({ team: true, currentAccount: { id: 'acc-1' } });

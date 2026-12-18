@@ -1,7 +1,7 @@
 /**
  * Partie « Jours de travail de l'équipe » de la rubrique des jours de travail (CAL-d ; D-136 Q1, Q3, Q7, Q8, D-158) : jours de la semaine, fermetures,
- * fériés gardés ou retirés. Tout le monde les voit ; l'Administrateur seul les change (droit lu par le crochet unique `api/workcal.ts`, puis l'écriture
- * par `callFor` : D-121). Les règles d'échéance du tableau, les rappels, les messages, les boutons d'échéance, les répétitions « tous les N jours de travail », la charge,
+ * fériés gardés ou retirés. Lus et changés par le crochet unique `api/workcal.ts` (`canEditTeam`, toujours vrai en V1 sans droits, D-313) ;
+ * l'écriture part par `call`. Les règles d'échéance du tableau, les rappels, les messages, les boutons d'échéance, les répétitions « tous les N jours de travail », la charge,
  * le planning, les écarts des références et l'échéance des prêts comptent ces jours de travail ; restent en jours du calendrier les répétitions « tous les N jours, semaines ou
  * mois » (dont celles réglées avant la mise à jour, tant qu'on ne change pas leur façon de compter), phrase affichée : `TEAM_PHRASE` (CAL-l ; la transition est close).
  */

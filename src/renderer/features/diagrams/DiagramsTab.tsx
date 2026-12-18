@@ -1,7 +1,6 @@
 /**
  * Onglet « Schémas » d'un projet (chantier SCHEMAS, UC-16 et UC-21) : liste des schémas du projet (ce sont des documents),
- * création, ouverture dans l'éditeur. La liste passe par `callIfAllowed` : sans le droit de lister les documents, aucun appel
- * n'est fait (aucun refus inscrit au Journal).
+ * création, ouverture dans l'éditeur. La liste passe par `call`.
  */
 import { useEffect, useRef, useState } from 'react';
 import { takeOpenRequest } from '../../components/diagram/open-request';

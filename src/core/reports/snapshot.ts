@@ -161,20 +161,3 @@ export function frozenMeasures(m: ProgressMeasures): ReportFrozenMeasures {
 export function readableSnapshot(snapshot: readonly ReportSnapshotItem[], readable: ReadonlySet<string>): ReportSnapshotItem[] {
   return snapshot.filter((s) => readable.has(s.id));
 }
-
-/**
- * Borne d'une opération répliquée (même valeur que les références, `BaselineService.MAX_REPLICATED_BYTES`) : le poste n'envoie
- * jamais une opération plus grosse (`too-large`, gardée locale sans message). Un point dont l'opération `report.record`
- * dépasserait cette taille est **refusé avant écriture** en équipe journalisée, jamais créé sur un seul poste en silence.
- */
-export const REPORT_MAX_REPLICATED_BYTES = 4 * 1024 * 1024;
-const OPERATION_ENVELOPE_BYTES = 2048;
-
-/** Octets de l'opération journalisée (paramètres en JSON, plus l'enveloppe). */
-export function reportRecordBytes(params: unknown): number {
-  return new TextEncoder().encode(JSON.stringify(params)).length + OPERATION_ENVELOPE_BYTES;
-}
-
-export function reportTooLargeMessage(bytes: number): string {
-  return `Ce point d’avancement est trop volumineux pour être partagé avec l’équipe (${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo, limite 4 Mo) : le projet compte trop d’éléments aux titres longs. Rien n’a été enregistré.`;
-}

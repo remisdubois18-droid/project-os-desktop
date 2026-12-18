@@ -26,7 +26,7 @@ let app: BackendApp;
 const fetchers: Array<() => Promise<unknown>> = [];
 let resolved: unknown[] | null = null;
 let cursor = 0;
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: (method: string, params?: unknown) => (app.call as (m: string, p?: unknown) => Promise<unknown>)(method, params),
 }));
 vi.mock('../../src/renderer/api/hooks', async (importOriginal) => ({

@@ -2,8 +2,7 @@
  * Onglet « RAID » d'un projet (BAO-11 ; UC-17, UC-15 ; audit US-035) : risques, hypothèses, problèmes, dépendances, décisions et
  * actions en un seul endroit,
  * calculés par la fonction pure `computeRaidOverview` sur les éléments déjà chargés du projet. Les niveaux des risques
- * viennent de `risks.register` (aucune seconde règle), lu par `callIfAllowed` : sans le droit, aucun appel, donc aucun
- * refus inscrit au Journal, et la section le dit.
+ * viennent de `risks.register` (aucune seconde règle), lu par `call` ; registre non lu : la section le dit.
  *
  * Audit US-020 (FUN-10) : un seul lieu pour les risques. L'ancien onglet « Risques » est fusionné ici : la section « Risques » porte la
  * matrice probabilité × impact (`RaidRiskMatrix`, mêmes risques que la liste), les colonnes de cotation et de traitement du registre,

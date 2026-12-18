@@ -8,7 +8,6 @@
  * entre postes sont retirés (V1 locale, D-313, D-428).
  */
 import { API_PARAM_SCHEMAS, type ApiResponse } from '../../core/contracts/api';
-import { REPLAY_ONLY_METHODS, matchesMethodPattern } from '../../core/contracts/capture';
 import { PosError, type PosErrorData } from '../../core/contracts/errors';
 import { newId } from '../../core/domain/ids';
 import type { ApiGuard, HandlerFn, HandlerTable } from '../modules/types';
@@ -114,17 +113,6 @@ export class ApiDispatcher {
           code: 'VALIDATION',
           message: 'Paramètres invalides.',
           details: parsed.error.issues.map((i) => ({ path: i.path.map(String).join('.'), message: i.message })),
-        },
-      };
-    }
-    // Méthodes internes (`REPLAY_ONLY_METHODS`) : écrites pour le rejeu entre postes, retiré (D-428) ; aucun appel ne les
-    // atteint, ni de l'écran ni d'un gestionnaire (l'acceptation humaine d'un aperçu ne se contourne pas).
-    if (matchesMethodPattern(method, REPLAY_ONLY_METHODS)) {
-      return {
-        ok: false,
-        error: {
-          code: 'FORBIDDEN',
-          message: 'Cette méthode interne n’est jamais appelée directement : utilisez le geste de l’écran concerné (aperçu, création ou import).',
         },
       };
     }

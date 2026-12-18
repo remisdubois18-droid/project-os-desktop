@@ -402,4 +402,16 @@ export const recordingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'recordings.0014_drop_author_account',
+    description: 'Restes du mode équipe (D-460, suite de D-428) : la V1 est individuelle ; le compte de l’auteur d’un enregistrement et d’une transcription, jamais lu, est retiré',
+    up(db) {
+      // Colonnes posées par 0003 (mode équipe) et écrites sans jamais être lues depuis D-313 : `created_by` garde le nom de l'auteur.
+      // Aucun index, déclencheur ni contrainte ne les cite. 0003 n'est pas modifiée (migration livrée).
+      db.exec(`
+        ALTER TABLE recordings DROP COLUMN created_by_account_id;
+        ALTER TABLE recording_transcripts DROP COLUMN created_by_account_id;
+      `);
+    },
+  },
 ];

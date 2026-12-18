@@ -1,19 +1,19 @@
 /**
- * Réponses gardées pour leur seul auteur (UC-41, tranche ap-T6 ; fiche `assistants-projet-admin` v14.2, §2.5, décisions
+ * Réponses gardées sur ce poste (UC-41, tranche ap-T6 ; fiche `assistants-projet-admin` v14.2, §2.5, décisions
  * D4 et D-AP-1 = C, règle R-REC). Table `provider_answers`, **propre au poste** (migration `providers.0004_answers`) :
  * aucune clé étrangère, aucune colonne `project_id` — la portée est dans `scope_project_id` (nulle pour l'Administration).
  * Le réalignement ne retire donc jamais la ligne d'un projet perdu : elle est reportée entière, quel que soit le compte.
  *
  * - **Écriture** (`keep`) : après l'envoi réussi, par `ask-service.ts` ; si elle échoue, l'appelant rend la réponse avec
  *   l'avertissement « non gardée » et la trace d'envoi reste (jamais de réponse perdue en silence, plan AP A8).
- * - **Lecture** (`list`) : seulement les réponses de l'acteur du poste (jamais un paramètre : m12), non effacées. Les droits sont **relus à chaque appel**, sans mémoire d'un appel à l'autre : le
+ * - **Lecture** (`list`) : les réponses gardées sur ce poste, non effacées. Les droits sont **relus à chaque appel**, sans mémoire d'un appel à l'autre : le
  *   projet doit être sur ce poste et lu en entier (`projects.get`), et chaque lecture notée à l'assemblage du contexte est
  *   relue par le contrôle d'accès (`ctx.app.checkAccess`). Sinon la réponse est rendue **masquée** (sans contenu) ; le
  *   refus est inscrit au Journal une fois par minute au plus.
- * - **Effacement** (`erase`) : auteur seul (autre compte, compte désactivé ou réponse inconnue : `NOT_FOUND`) ; le contenu
- *   est vidé, la ligne reste comme trace. Possible même masquée.
- * - Réponse d'un compte désactivé, ou d'un profil d'avant le passage en équipe (`account_id` nul) : visible de personne,
- *   ni effaçable (limite de l'option A de D4). Les sauvegardes contiennent les réponses de tous les comptes du poste.
+ * - **Effacement** (`erase`) : réponse inconnue ou déjà effacée : `NOT_FOUND` ; le contenu est vidé, la ligne reste comme
+ *   trace. Possible même masquée.
+ * - Les réponses de l'ancien mode équipe, cachées depuis D-313, ont été effacées et la colonne du compte retirée
+ *   (migration `providers.0011_drop_answer_account`, D-460).
  */
 import type { AskAnswer, ProviderAnswer } from '../../../core/contracts/api/providers';
 import { PosError } from '../../../core/contracts/errors';
@@ -37,8 +37,6 @@ export interface KeepAnswer {
   runId: string;
   /** Projet de la demande ; `null` pour l'assistant Administration. */
   scopeProjectId: string | null;
-  /** Compte auteur ; `null` hors équipe. */
-  accountId: string | null;
   byName: string;
   assistant: AskAssistantKind;
   task: AskTaskKey;
@@ -76,23 +74,16 @@ export class AnswerStore {
     readonly check: AnswerCheck,
   ) {}
 
-  /** Compte de l'appel : aucun en V1 individuelle (D-313). */
-  async #actor(): Promise<string | null> {
-    await Promise.resolve();
-    return null;
-  }
-
   /** Garde une réponse ; lève si l'écriture échoue (l'appelant rend alors la réponse avec l'avertissement « non gardée »). */
   keep(input: KeepAnswer): string {
     const id = newId();
     const stored: StoredSources = { sources: input.answer.sources, notices: input.answer.notices };
     this.session.db.run(
-      `INSERT INTO provider_answers (id, run_id, scope_project_id, account_id, by_name, assistant, task, question, answer, sources, warnings, context_reads, at, deleted_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
+      `INSERT INTO provider_answers (id, run_id, scope_project_id, by_name, assistant, task, question, answer, sources, warnings, context_reads, at, deleted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL)`,
       id,
       input.runId,
       input.scopeProjectId,
-      input.accountId,
       input.byName,
       input.assistant,
       input.task,
@@ -106,11 +97,11 @@ export class AnswerStore {
     return id;
   }
 
-  /** Réponses du compte choisi, non effacées, de la plus récente à la plus ancienne ; droits relus à chaque appel. */
+  /** Réponses gardées sur ce poste, non effacées, de la plus récente à la plus ancienne ; droits relus à chaque appel. */
   async list(filter: { projectId?: string | undefined }): Promise<ProviderAnswer[]> {
-    const accountId = await this.#actor();
-    const where = ['deleted_at IS NULL', 'account_id IS ?'];
-    const args: unknown[] = [accountId];
+    await Promise.resolve();
+    const where = ['deleted_at IS NULL'];
+    const args: unknown[] = [];
     if (filter.projectId) {
       where.push('scope_project_id = ?');
       args.push(filter.projectId);
@@ -172,16 +163,15 @@ export class AnswerStore {
     return out;
   }
 
-  /** Efface le contenu d'une réponse de l'auteur ; la ligne reste comme trace. */
+  /** Efface le contenu d'une réponse gardée sur ce poste ; la ligne reste comme trace. */
   async erase(id: string): Promise<{ id: string }> {
-    const accountId = await this.#actor();
-    const row = this.session.db.get<{ id: string }>('SELECT id FROM provider_answers WHERE id = ? AND account_id IS ? AND deleted_at IS NULL', id, accountId);
+    await Promise.resolve();
+    const row = this.session.db.get<{ id: string }>('SELECT id FROM provider_answers WHERE id = ? AND deleted_at IS NULL', id);
     if (!row) throw new PosError('NOT_FOUND', ANSWER_MISSING);
     this.session.db.run(
-      `UPDATE provider_answers SET question = '', answer = '', sources = '[]', warnings = '[]', context_reads = '[]', deleted_at = ? WHERE id = ? AND account_id IS ? AND deleted_at IS NULL`,
+      `UPDATE provider_answers SET question = '', answer = '', sources = '[]', warnings = '[]', context_reads = '[]', deleted_at = ? WHERE id = ? AND deleted_at IS NULL`,
       this.session.now(),
       id,
-      accountId,
     );
     return { id };
   }

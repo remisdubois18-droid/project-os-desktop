@@ -154,7 +154,7 @@ export function cancelledVarianceText(rows: readonly Pick<TimesheetSummaryRow, '
 /** Les trois mots du pied du tableau (D-264, question 11) : prévu total, réalisé, reste. */
 export const FOOTER_WORDS = { planned: 'charge totale', actual: 'charge réalisée', remaining: 'charge restante' } as const;
 
-/** Droit du compte courant lu dans l'aperçu de ses droits (`permissionFor`), sans appel « pour voir ». */
+/** Droit de saisir ses temps passé à `entryAccess` (toujours « yes » en V1 sans comptes ni droits, D-313). */
 export type EntryPermission = 'yes' | 'partial' | 'no';
 
 export const READ_ONLY_PROJECT = 'Ce projet ne se modifie plus : les temps se consultent, ils ne se saisissent pas.';
