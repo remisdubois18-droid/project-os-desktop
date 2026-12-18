@@ -1,7 +1,7 @@
 /** Lancement de l'application Electron réelle avec un profil et des espaces isolés. */
 import { _electron as electron, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import type { VaultStatusInfo } from '../../src/core/contracts/api/vault';
-import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -114,6 +114,61 @@ export function cheminsChoisisEnv(): Record<string, string> {
   return { PROJECT_OS_E2E_CHEMINS_CHOISIS: [tmpdir(), resolve('.')].join(delimiter) };
 }
 
+/**
+ * Sources : moteur de transcription local tenu pour absent (dossier inexistant), sauf si l'essai désigne le sien par
+ * `POS_STT_ENGINE_DIR`. Sans cela, un poste où l'installateur a déjà été construit (`build/engine` rempli par
+ * `fetch-local-stt`) voyait le moteur « à préparer » au lieu de « non installé » (recette Windows du 18/12/2026 :
+ * recordings, recordings-micro, mandat-b3-notes, ia-anon-voix). Un essai du vrai moteur passe `build/engine` lui-même.
+ */
+export function moteurLocalAbsentEnv(s: Sandbox): Record<string, string> {
+  return process.env.POS_STT_ENGINE_DIR ? {} : { POS_STT_ENGINE_DIR: join(s.root, 'moteur-local-absent') };
+}
+
+/**
+ * SEC-N11 (D-425), application **installée** (recette du 18/12/2026 : 94 parcours refusés « Ce chemin n'a pas été choisi
+ * dans une fenêtre du système ») : l'aiguillage `PROJECT_OS_E2E_CHEMINS_CHOISIS` y est ignoré, la règle du produit reste
+ * entière. Le harnais fait alors ce que ferait la personne : quand un appel de l'écran est refusé pour un chemin du dossier
+ * temporaire ou du dépôt, il « choisit » ce dossier dans la fenêtre du système (`shell.chooseDirectory`, réponse fixe de la
+ * fenêtre, comme `choisirFichier`), puis rejoue l'appel. L'accord est celui du produit : noté par la partie locale, oublié
+ * au changement d'espace et après 30 min, d'où le choix refait à chaque refus. Rien n'est lu ni écrit avant un refus de la
+ * garde : rejouer l'appel ne fait rien deux fois. Seul le harnais est touché (gestionnaire du canal de l'écran remplacé dans
+ * le processus principal par le débogueur du paquet de recette) ; `cheminsLibres: false` garde la règle sans aide.
+ */
+export async function choisirRacinesEssaiEmpaquete(app: ElectronApplication): Promise<void> {
+  const racines = cheminsChoisisEnv().PROJECT_OS_E2E_CHEMINS_CHOISIS!.split(delimiter);
+  await app.evaluate(
+    ({ ipcMain, dialog }, [roots, canal, windows]) => {
+      type Handler = (event: unknown, payload: { method?: unknown; params?: unknown }) => Promise<unknown>;
+      const handlers = (ipcMain as unknown as { _invokeHandlers?: Map<string, Handler> })._invokeHandlers;
+      const original = handlers?.get(canal);
+      if (!handlers || !original) throw new Error(`Harnais : gestionnaire du canal ${canal} introuvable (version d'Electron changée ?).`);
+      const forme = (p: string) => {
+        const t = p.replace(/[\\/]+$/, '');
+        return windows ? t.replace(/\//g, '\\').toLowerCase() : t;
+      };
+      const separateur = windows ? '\\' : '/';
+      const racineDe = (path: string) => roots.find((r) => forme(path) === forme(r) || forme(path).startsWith(forme(r) + separateur));
+      const d = dialog as unknown as Record<string, unknown>;
+      handlers.set(canal, async (event, payload) => {
+        const res = await original(event, payload);
+        const details = (res as { ok?: boolean; error?: { details?: { reason?: unknown; path?: unknown } } } | null)?.error?.details;
+        if ((res as { ok?: boolean } | null)?.ok !== false || details?.reason !== 'path_not_chosen' || typeof details.path !== 'string') return res;
+        const racine = racineDe(details.path);
+        if (!racine) return res;
+        const avant = d.showOpenDialog;
+        d.showOpenDialog = async () => ({ canceled: false, filePaths: [racine] });
+        try {
+          await original(event, { method: 'shell.chooseDirectory', params: { title: 'Dossier des essais' } });
+        } finally {
+          d.showOpenDialog = avant;
+        }
+        return original(event, payload);
+      });
+    },
+    [racines, IPC_INVOKE_CHANNEL, process.platform === 'win32'] as const,
+  );
+}
+
 /** Application de chaque fenêtre lancée par `launch` : `choisirFichier` en a besoin pour remplacer le dialogue du système. */
 const APPS = new WeakMap<Page, ElectronApplication>();
 
@@ -152,6 +207,7 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
       ...(opts.noKeyring ? { PROJECT_OS_NO_KEYRING: '1' } : {}),
       ...(opts.simulateAclFailure ? { PROJECT_OS_SIMULATE_ACL_FAILURE: '1' } : {}),
       ...(opts.cheminsLibres === false ? {} : cheminsChoisisEnv()),
+      ...(executablePath ? {} : moteurLocalAbsentEnv(s)),
       ...(opts.env ?? {}),
       // CH-88 : en empaqueté, l'application utilise `app.getPath('userData')` (APPDATA) et les dossiers connus
       // du poste (`documents`, `desktop`…), résolus via les valeurs `%USERPROFILE%\…` expansées par processus ;
@@ -178,6 +234,7 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
   });
   await page.waitForLoadState('domcontentloaded');
   APPS.set(page, app);
+  if (executablePath && opts.cheminsLibres !== false) await choisirRacinesEssaiEmpaquete(app);
   if (process.env.POS_E2E_CAPTURE_FERMETURE === '1') captureALaFermeture(app, page);
   return { app, page };
 }

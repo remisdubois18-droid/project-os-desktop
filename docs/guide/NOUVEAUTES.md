@@ -23,6 +23,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   fichiers de méthode ne parlent plus de « pack », l'en-tête d'un projet n'affiche plus le numéro de version de la méthode
   (il reste dans la bulle d'aide du repère et dans la fiche du projet), et les calculs sous les montants disent
   « Total « Montant prévu » sur 3 lignes ». Le lexique de l'application est validé (docs/guide/LEXIQUE.md).
+- « Voir » un document Word, Excel ou PowerPoint s'affiche en quelques secondes : sous Windows, le premier aperçu attendait
+  inutilement une demi-minute avant même de commencer.
 - L’avertissement « chemin du dossier long » (Windows) ne pousse plus les écrans vers le bas : c’est une petite pastille en bas
   à gauche, qu’un clic déplie ; « Ne plus afficher » s’en souvient pour ce dossier.
 - « Mon travail » tient en une colonne : en tête, une seule liste « À faire aujourd’hui » (les retards d’abord, puis la
