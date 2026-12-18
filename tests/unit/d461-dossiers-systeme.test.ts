@@ -63,6 +63,25 @@ describe('D-461 : dossiers trop larges ou du système', () => {
     expect(broadFolderOf('C:\\Windows', w)).toBe('system');
   });
 
+  it('seconde relecture : racine du disque système, dossier personnel à la racine, écritures de périphérique et partages administratifs', () => {
+    // Profil sur D: : la racine de C: contient Windows, refusée même là où une racine est acceptée.
+    const profilD = { platform: 'win32' as const, home: 'D:\\Users\\alice', env: WIN_ENV };
+    expect(broadFolderOf('C:\\', { ...profilD, allowRoot: true })).toBe('system');
+    expect(broadFolderOf('C:\\', profilD)).toBe('root');
+    expect(broadFolderOf('E:\\', { ...profilD, allowRoot: true })).toBeNull();
+    // Dossier personnel à la racine (HOME=/) : aucune exemption, /etc reste du système.
+    expect(broadFolderOf('/etc/projectos', { platform: 'linux', home: '/' })).toBe('system');
+    expect(broadFolderOf('/srv', { platform: 'linux', home: '/' })).toBe('system');
+    expect(broadFolderOf('/etc/projectos', { platform: 'linux', home: '/root' })).toBe('system');
+    // Écritures de périphérique et partages administratifs de ce poste ramenées au chemin du disque.
+    for (const p of ['\\\\?\\C:\\Windows\\Temp\\espace', '\\\\.\\C:\\Program Files\\x', '\\\\localhost\\C$\\Windows\\x', '\\\\127.0.0.1\\c$\\ProgramData\\x', '//localhost/C$/Windows']) {
+      expect(win(p), p).toBe('system');
+    }
+    expect(win('\\\\?\\D:\\')).toBe('root');
+    expect(win('\\\\?\\UNC\\nas\\partage')).toBe('root');
+    expect(win('\\\\?\\D:\\Projets\\Espace')).toBeNull();
+  });
+
   it('refus : phrase claire selon la raison, rien pour un dossier à soi', () => {
     expect(() => refuseBroadFolder('C:\\Windows\\Espace', 'un espace de travail', 'Rien n’a été créé.', { platform: 'win32', home: 'C:\\Users\\camille', env: WIN_ENV })).toThrow(
       'Ce dossier est la racine d’un disque ou un dossier du système : un espace de travail ne peut pas s’y trouver. Choisissez ou créez un dossier à vous, par exemple dans vos Documents. Rien n’a été créé.',

@@ -9,7 +9,7 @@
  * chemin (casse ignorée sous Windows) et, sur la plateforme du poste, aussi sur son chemin réel (un lien vers `/etc` est vu
  * comme `/etc`). Un chemin réseau Windows n'est jamais touché ici (jamais de chemin réel : le toucher contacterait le serveur).
  */
-import { homedir } from 'node:os';
+import { homedir, hostname } from 'node:os';
 import { posix, win32 } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { isNetworkPath, realPathOf } from './paths';
@@ -40,11 +40,27 @@ export interface BroadFolderOptions {
 }
 
 /**
+ * Forme Windows ordinaire d'un chemin écrit autrement (relecture) : préfixes de périphérique `\\?\C:\…`, `\\.\C:\…`,
+ * `\\?\UNC\serveur\partage` et partage administratif de ce poste (`\\localhost\C$\…`, `\\127.0.0.1\C$`, `\\<nom du poste>\C$`)
+ * ramenés à `C:\…` ou `\\serveur\partage` : sinon `\\?\C:\Windows` échapperait à la comparaison avec `C:\Windows`.
+ */
+function plainWindowsPath(p: string): string {
+  let t = p.replace(/\//g, '\\');
+  if (/^\\\\[?.]\\UNC\\/i.test(t)) t = `\\\\${t.slice(8)}`;
+  else if (/^\\\\[?.]\\[a-z]:/i.test(t)) t = t.slice(4);
+  const loopback = new Set(['localhost', '127.0.0.1', '[::1]', '::1', hostname().toLowerCase()]);
+  const admin = /^\\\\([^\\]+)\\([a-z])\$(?:\\(.*))?$/i.exec(t);
+  if (admin && loopback.has(admin[1]!.toLowerCase())) t = `${admin[2]}:\\${admin[3] ?? ''}`;
+  return t;
+}
+
+/**
  * Raison pour laquelle `path` (chemin complet d'un dossier) est trop large ou du système, `null` sinon : `home` s'il contient le
  * dossier personnel (vérifié en premier), `root` pour la racine d'un disque (ou d'un partage réseau), `system` pour un dossier du
- * système ou un point de montage général. Un chemin réellement situé dans le dossier personnel n'est jamais un dossier du système
- * (dossier personnel rangé sous `/var/home`, comme sur Fedora Silverblue). Sur la plateforme du poste, chemins réels comparés aussi,
- * des deux côtés (`/etc` est `/private/etc` sous macOS).
+ * système, ce qu'il contient, un dossier qui en contient un (racine du disque système, même avec `allowRoot`), ou un point de
+ * montage général. Un chemin situé dans un dossier personnel lui-même rangé dans un dossier du système n'est pas refusé pour ce
+ * dossier-là (dossier personnel sous `/var/home`, comme sur Fedora Silverblue). Sur la plateforme du poste, chemins réels comparés
+ * aussi, des deux côtés (`/etc` est `/private/etc` sous macOS).
  */
 export function broadFolderOf(path: string, opts: BroadFolderOptions = {}): BroadFolder | null {
   const platform = opts.platform ?? process.platform;
@@ -55,9 +71,10 @@ export function broadFolderOf(path: string, opts: BroadFolderOptions = {}): Broa
     const rel = mod.relative(fold(dir), fold(target));
     return rel === '' || (!mod.isAbsolute(rel) && rel !== '..' && !rel.startsWith(`..${mod.sep}`));
   };
+  const isRoot = (c: string) => mod.parse(c).root === c || mod.parse(c).root === `${c}${mod.sep}`;
   // Formes d'un chemin : son texte et, sur la plateforme du poste, son chemin réel (jamais pour un chemin réseau, jamais touché ici).
   const forms = (p: string): string[] => {
-    const given = mod.resolve(p);
+    const given = mod.resolve(platform === 'win32' ? plainWindowsPath(p) : p);
     if (!host || isNetworkPath(given, platform)) return [given];
     const real = realPathOf(given);
     return real === given ? [given] : [given, real];
@@ -66,13 +83,17 @@ export function broadFolderOf(path: string, opts: BroadFolderOptions = {}): Broa
   const homeGiven = opts.home ?? (host ? homedir() : null);
   const homes = homeGiven === null ? [] : forms(homeGiven);
   for (const c of candidates) if (homes.some((h) => within(c, h))) return 'home';
-  if (!opts.allowRoot) for (const c of candidates) if (mod.parse(c).root === c || mod.parse(c).root === `${c}${mod.sep}`) return 'root';
+  if (!opts.allowRoot) for (const c of candidates) if (isRoot(c)) return 'root';
   const sys = systemDirs(platform, opts.env ?? process.env);
-  const exact = sys.exact.flatMap(forms);
-  const inside = sys.within.flatMap(forms);
+  // Exemption du dossier personnel : seulement pour le dossier du système qui le contient lui-même, jamais quand il est une racine.
+  const exempt = (d: string, c: string) => homes.some((h) => !isRoot(h) && within(d, h) && within(h, c));
   for (const c of candidates) {
-    if (homes.some((h) => within(h, c))) continue;
-    if (exact.some((d) => fold(d) === fold(c)) || inside.some((d) => within(d, c))) return 'system';
+    for (const d of sys.exact.flatMap(forms)) if (fold(d) === fold(c) && !exempt(d, c)) return 'system';
+    for (const d of sys.within.flatMap(forms)) {
+      if (within(d, c) && !exempt(d, c)) return 'system';
+      // Dossier qui contient un dossier du système (racine du disque système acceptée comme racine) : trop large aussi.
+      if (within(c, d)) return 'system';
+    }
   }
   return null;
 }

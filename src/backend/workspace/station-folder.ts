@@ -14,6 +14,7 @@ import { isWithinDirectory } from '../util/paths';
 import { refuseBroadFolder } from '../util/system-folders';
 import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META } from './integrity';
 import { workspacePaths } from './layout';
+import { isNetworkDirectory } from './network';
 
 /**
  * Contrôle d'un dossier proposé pour un espace **pas encore ouvert** (restauration, jonction d'équipe) : mêmes règles que
@@ -26,8 +27,8 @@ export async function checkNewStationFolder(folderPath: string, workspaceDir: st
   // D-461 : jamais un dossier du système ni un dossier qui contient le dossier personnel ; la racine d'un partage ou d'un lecteur
   // réseau dédié reste acceptée (il peut déjà ranger les documents de l'équipe).
   // D-461 : jamais un dossier du système ni un dossier qui contient le dossier personnel ; la racine d'un partage ou d'un lecteur
-  // réseau dédié reste acceptée (il peut déjà ranger les documents de l'équipe).
-  refuseBroadFolder(folder, 'le dossier des documents', 'Rien n’a été créé.', { allowRoot: true });
+  // réseau dédié reste acceptée (il peut déjà ranger les documents de l'équipe), jamais celle d'un disque du poste.
+  refuseBroadFolder(folder, 'le dossier des documents', 'Rien n’a été créé.', { allowRoot: isNetworkDirectory(folder) });
   if (isWithinDirectory(workspaceDir, folder) || isWithinDirectory(folder, workspaceDir)) {
     throw new PosError('VALIDATION', 'Le dossier des documents doit être situé en dehors du dossier de l’espace (et ne pas le contenir). Choisissez un autre dossier. Rien n’a été créé.', { path: folder });
   }
