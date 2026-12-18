@@ -17,7 +17,6 @@ import { withRecommendedFinance } from '../../src/core/finance';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
 
-const WS = { kind: 'workspace' } as const;
 const envs: TestEnv[] = [];
 afterEach(() => {
   for (const e of envs.splice(0)) e.cleanup();

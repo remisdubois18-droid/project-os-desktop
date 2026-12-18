@@ -6,7 +6,6 @@
  */
 import { useCallback, useId, useMemo, useState } from 'react';
 import { directoryOf, mergeProposals, type MergeProposal } from '../../../core/people';
-import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeopleChanged, type MergeProposalsProps } from '../../components/people-context';
 import { callIfAllowed } from '../../components/permissions';

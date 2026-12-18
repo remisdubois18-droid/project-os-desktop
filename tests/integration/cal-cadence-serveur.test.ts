@@ -29,7 +29,6 @@ import { runDueRepeat, type DueRights } from '../../src/renderer/features/projec
 import { dueAdvanced, dueOffNote } from '../../src/renderer/features/projects/views/automation-due-messages';
 import { countedDateSaid, missedCreated } from '../../src/renderer/features/projects/views/automation-repeat-messages';
 import { createMissed, planOpenings, runOpening, type OpenRights } from '../../src/renderer/features/projects/views/automation-open';
-import { previewDueModeChange, previewRepeatModeChange } from '../../src/renderer/features/projects/views/automation-mode-change';
 import { dueDaysFrom, readButtonContext } from '../../src/renderer/features/projects/views/automation-run';
 import { demenagementMethod, introduce, seedDemenagement, testEnv as f1aTestEnv, type TestEnv as F1aEnv } from './f1a-montage';
 import { call as rawCall, clockAt, relayKit, spaceFingerprint, type RelayKit, type Station } from './f3-montage';

@@ -11,7 +11,7 @@ import { interpretMethod, type PointModel } from '../../src/core/domain/method-r
 import { BUILTIN_METHODS, phasesMethod } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 const CHECK = { kind: 'min_items', typeKeys: ['livrable'], scope: 'phase', min: 1, message: 'Au moins un livrable.' };
 

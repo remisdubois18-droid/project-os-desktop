@@ -143,7 +143,6 @@ vi.mock('../../src/renderer/features/projects/views/use-automations', async (ori
 
 // Module neuf : importé à l'exécution, pour qu'un module absent mette en rouge les essais qui en dépendent sans emporter les témoins.
 const MC_PATH = '../../src/renderer/features/projects/views/automation-mode-change';
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const MC: Record<string, any> = await import(/* @vite-ignore */ MC_PATH).catch(() => ({}));
 
 const P = '0190a1b2-c3d4-7e5f-8a6b-7c8d9e0f1a2b';

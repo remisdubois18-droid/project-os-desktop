@@ -4,7 +4,6 @@
  * silencieuse des projets existants »).
  */
 import { lstatSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { withAnalysesTabOnCopy } from '../../../core/analyses/config';
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import type { ArchivedDraft, MethodVersionRecord, MethodVersionSummary } from '../../../core/contracts/entities';

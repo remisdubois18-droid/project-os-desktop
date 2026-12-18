@@ -19,7 +19,7 @@ import {
 } from '../../src/core/domain/obligations';
 import { atelier } from '../helpers/sm22-atelier';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 const CREATION = '2026-11-01T08:00:00.000Z';
 const ETUDE_VALIDEE = '2026-11-10T09:00:00.000Z';

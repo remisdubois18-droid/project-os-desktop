@@ -22,8 +22,8 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { agile_1_0_0 } from '../../src/core/methods/library/agile-1.0.0';
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { isRedactionMissing } from '../../src/core/documents/sources';
-import { createDeliverable, deliverableRights, remainingMessage } from '../../src/renderer/features/documents/create-deliverable-steps';
-import type { StepCall, StepPermission } from '../../src/renderer/features/documents/example-model-steps';
+import { createDeliverable, remainingMessage } from '../../src/renderer/features/documents/create-deliverable-steps';
+import type { StepCall } from '../../src/renderer/features/documents/example-model-steps';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
 

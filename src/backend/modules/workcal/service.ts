@@ -10,7 +10,7 @@ import { createHash } from 'node:crypto';
 import { PosError } from '../../../core/contracts/errors';
 import type { WorkcalPart, WorkcalRhythm, WorkcalRhythmPeriod, WorkcalSelf, WorkcalSpan, WorkcalState } from '../../../core/contracts/api/workcal';
 import { frenchHolidays } from '../../../core/domain/public-holidays';
-import { canonicalSpans, normalizeName, normalizeRhythm, sameName } from '../../../core/domain/workcal-resolve';
+import { canonicalSpans, normalizeName, normalizeRhythm } from '../../../core/domain/workcal-resolve';
 import { createWorkCalendar } from '../../../core/domain/workdays';
 import { newId } from '../../../core/domain/ids';
 import type { ServiceOperationKind } from '../../workspace/call-context';

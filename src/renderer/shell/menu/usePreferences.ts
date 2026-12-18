@@ -61,7 +61,7 @@ export const defaultMenuFor = (team: boolean): MenuLayout => ({ ...providedMenu(
 export const defaultHomeFor = (team: boolean): HomeLayout => providedHome(defaultTemplateFor(team));
 
 /** Documents d'un modèle fourni ou d'équipe, tels que `ui.adoptTemplate` les écrit (service du module `ui`). */
-async function templateDocuments(from: string, team: boolean): Promise<[string, UiDocument][]> {
+async function templateDocuments(from: string, _team: boolean): Promise<[string, UiDocument][]> {
   if (from === 'personne-seule' || from === 'essentiel' || from === 'complet') return [['menu', providedMenu(from)], ['home', providedHome(from)]];
   const t = (await call('ui.listTemplates')).templates.find((x) => x.ref === from);
   if (!t || t.kind !== 'team') throw new Error('Ce modèle n’est plus proposé.');

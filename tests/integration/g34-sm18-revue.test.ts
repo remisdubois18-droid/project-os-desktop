@@ -2,23 +2,16 @@
  * Revue adverse de g34 (D-196) sur SM-18 : l'aperçu dit ce que l'import fera. Constats 1, 3 et 4 ; essais écrits rouges avant le
  * correctif d'ORCH. Postes simulés (deux applications, deux espaces), jamais deux PC.
  */
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { configureTechLog, readTechLog } from '../../src/backend/app/tech-log';
+import { configureTechLog } from '../../src/backend/app/tech-log';
 import { checksumOf } from '../../src/backend/util/hash';
-import type { MethodDefinition } from '../../src/core/contracts/method';
-import { phasesMethod } from '../../src/core/methods/builtin';
-import { buildPack, serializePack } from '../../src/core/studio/pack';
 import { testEnv, type TestEnv } from '../helpers/backend';
-import { INJECTION, definitionV2Essai, expectNoSensitive, type DefinitionSouple } from '../helpers/journal-technique';
+import { definitionV2Essai, type DefinitionSouple } from '../helpers/journal-technique';
 
-const ABIME = 'Le fichier est abîmé ou a été modifié : il n’est pas importé. Rien n’a été modifié.';
-const FUTUR = 'Cette méthode a été créée par une version plus récente de Project OS : mettez Project OS à jour pour l’importer. Rien n’a été modifié.';
 const KEY = 'user.sm18_atelier';
-const META = { author: 'Essai', exportedAt: '2026-11-10T08:00:00.000Z', software: { name: 'Project OS', version: '0.0.0' } };
 let env: TestEnv | null = null;
 afterEach(() => {
   env?.cleanup();
@@ -34,12 +27,6 @@ const refus = (p: Promise<unknown>): Promise<Refus> =>
     },
     (e: Refus) => e,
   );
-const journal = (): Record<string, unknown>[] =>
-  readTechLog()
-    .trim()
-    .split('\n')
-    .filter(Boolean)
-    .map((l) => JSON.parse(l) as Record<string, unknown>);
 
 async function poste(nom: string): Promise<BackendApp> {
   const app = env!.makeApp({ settingsDir: join(env!.root, `reglages-${nom}`), defaultWorkspacesDir: join(env!.root, 'espaces'), defaultUserName: nom });
@@ -51,13 +38,6 @@ const counts = (app: BackendApp) => ({
   versions: rows<{ n: number }>(app, 'SELECT count(*) n FROM method_versions')[0]!.n,
   events: rows<{ n: number }>(app, 'SELECT count(*) n FROM events')[0]!.n,
 });
-const rowOf = (app: BackendApp, key: string, version: string) =>
-  rows<{ checksum: string; method_uid: string | null; release_note: string | null; applies_to: string | null; derived_from_key: string | null; origin: string; status: string }>(
-    app,
-    'SELECT checksum, method_uid, release_note, applies_to, derived_from_key, origin, status FROM method_versions WHERE method_key = ? AND version = ?',
-    key,
-    version,
-  )[0];
 
 /** Publie une version v2 dans l'espace d'un poste (identité attribuée à la création de la clé). */
 async function publier(app: BackendApp, key: string, version: string, def: DefinitionSouple, note?: string, appliesTo?: string, depuis?: string): Promise<void> {
@@ -76,7 +56,6 @@ const exporter = async (app: BackendApp, key: string, version: string, nom: stri
   await app.call('studio.exportPack', { key, version, path: fichier(nom), ...(anonymous ? { anonymous: true } : {}) });
   return fichier(nom);
 };
-const lire = (p: string): Record<string, any> => JSON.parse(readFileSync(p, 'utf8')) as Record<string, any>;
 const defA = (): DefinitionSouple => ({ ...definitionV2Essai(KEY), name: 'Atelier' });
 
 /** Un modèle de document publié, écrit directement (l'API de dépôt d'un fichier n'est pas l'objet de cet essai). */

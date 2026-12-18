@@ -108,7 +108,6 @@ beforeEach(() => {
   statusReads = 0;
 });
 const load = async () => (await import('../../src/renderer/features/reminders/activity-data')).loadActivity();
-const historyCalls = () => calls.filter((c) => c.method === 'history.list').map((c) => c.params?.projectId);
 
 describe('vrai chargeur de « Pour vous »', () => {
   it('échec de la lecture de la marque « vu » : dit (pas une marque « jamais posée » muette)', async () => {

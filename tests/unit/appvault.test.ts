@@ -4,7 +4,7 @@
  * États : absent, verrouillé, déverrouillé. Le mot de passe ne vit qu'en mémoire ; un mot de passe faux,
  * une falsification ou une troncature rendent la même erreur normalisée, sans oracle.
  */
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';

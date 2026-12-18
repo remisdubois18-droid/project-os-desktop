@@ -38,8 +38,8 @@ const ECRANS = { visas: '../../src/renderer/features/docreviews/VisaPanel', atte
 const { loadVisaPanel, loadVisaSections } = (await import(/* @vite-ignore */ ECRANS.visas)) as Souple;
 const { readCarrierSections, readSectionsToWrite } = (await import(/* @vite-ignore */ ECRANS.attendus)) as Souple;
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
+type Souple = any;
 type Refus = { code: string; message: string; details?: unknown };
 
 let env: TestEnv;

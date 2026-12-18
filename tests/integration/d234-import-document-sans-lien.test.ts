@@ -172,7 +172,6 @@ const OTHER_NAME = 'Le fichier choisi a un autre nom ailleurs sur le disque (lie
 const CHANGED = 'Le fichier a changé pendant la lecture : rien n’a été importé. Réessayez.';
 const NOT_A_FILE = 'Le chemin indiqué n’est pas un fichier.';
 const NOT_READ = 'Fichier introuvable ou illisible.';
-const ONE_UNREADABLE = 'Le fichier OneNote est absent, illisible ou n’est pas un fichier ordinaire. Aucun document n’a été créé.';
 
 const MIO = 1024 * 1024;
 
