@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const calls: string[] = [];
-const RESULT = { configured: true, unit: 'j', currency: '€', items: [], people: [], loads: [], rateAccess: false, rates: null, cost: null };
+const RESULT = { configured: true, unit: 'j', currency: '€', items: [], people: [], loads: [], rates: null, cost: null };
 
 vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
   call: vi.fn(async (method: string, params?: { projectId?: string }) => {

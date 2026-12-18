@@ -22,7 +22,7 @@ import { ApiError, call, toApiError, withBatch, type CallFn } from '../../api/cl
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
 import { Button, ConfirmClose, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
-import { callIfAllowed, isAllowed, permissionFor, type Permission } from '../../components/permissions';
+import type { Permission } from '../../components/permissions';
 import { NavigationContext } from '../../shell/navigation';
 import { requestDocument } from '../../shell/menu/document-request';
 import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
@@ -96,7 +96,7 @@ function MethodSummary({ definition }: { definition: MethodDefinition | undefine
 
 const LESSON_READS: LessonReads = {
   projects: () => call('projects.list', { status: ['closed', 'archived'] }),
-  documents: (projectId) => callIfAllowed('documents.list', { projectId }, projectId),
+  documents: (projectId) => call('documents.list', { projectId }),
 };
 
 export const LESSONS_TITLE = 'Enseignements des projets clos de cette méthode';
@@ -160,7 +160,7 @@ function ClosedLessons({ methodKey }: { methodKey: string }) {
     // Dernière version, lue seulement avec le droit (aucun refus inscrit) ; sans elle, l'onglet « Documents » s'ouvre sans document choisi.
     let versionId: string | null = null;
     try {
-      const d = await callIfAllowed('documents.get', { documentId: l.documentId }, l.projectId);
+      const d = await call('documents.get', { documentId: l.documentId });
       versionId = (d?.versions.find((x) => x.version === d.currentVersion) ?? d?.versions.at(-1))?.id ?? null;
     } catch {
       versionId = null;
@@ -250,23 +250,13 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
   const [asked, setAsked] = useState<Record<string, Record<string, FieldValue>>>({});
   const [outcomes, setOutcomes] = useState<Record<string, StarterOutcome>>({});
   const [missing, setMissing] = useState<Set<string>>(new Set());
-  const [rights, setRights] = useState<{ items: Permission; meetings: Permission } | null>(null);
   const [busy, setBusy] = useState(false);
   /** Envoi en cours, lu sans attendre le rendu suivant : un second clic dans le même instant ne relance rien (L1-B). */
   const running = useRef(false);
   const listRef = useRef<HTMLUListElement>(null);
   const isMeeting = (i: StarterItemDef) => isStarterMeeting(def, i);
-  useEffect(() => {
-    let live = true;
-    Promise.all([permissionFor('items.create', projectId), permissionFor('meetings.schedule', projectId)]).then(
-      ([itemsRight, meetingsRight]) => live && setRights({ items: itemsRight, meetings: meetingsRight }),
-      () => live && setRights({ items: 'partial', meetings: 'partial' }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [projectId]);
-  const right = (i: StarterItemDef): Permission | null => (rights ? (isMeeting(i) ? rights.meetings : rights.items) : null);
+  // V1 sans comptes ni droits (D-428) : éléments et réunions de départ se créent toujours.
+  const right = (_i: StarterItemDef): Permission => 'yes';
   const pending = items.filter((i) => checked[i.key] && outcomes[i.key]?.ok !== true && right(i) !== 'no');
   const failures = items.filter((i) => outcomes[i.key]?.ok === false);
   const touched =
@@ -323,7 +313,7 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
           <Button disabled={busy} onClick={() => close(true)}>
             {Object.values(outcomes).some((o) => o.ok) ? 'Terminer' : 'Passer cette étape'}
           </Button>
-          <Button variant="primary" disabled={busy || rights === null || pending.length === 0} onClick={() => void createChecked()}>
+          <Button variant="primary" disabled={busy || pending.length === 0} onClick={() => void createChecked()}>
             {busy ? 'Création en cours…' : failures.length > 0 ? 'Réessayer les éléments en échec' : 'Créer les éléments cochés'}
           </Button>
         </>
@@ -473,19 +463,9 @@ export function NewProjectWizard({
   /**
    * D-356 : méthodes prêtes à l'emploi pas encore dans l'espace, proposées dans un groupe replié ; choisie, l'une d'elles est
    * ajoutée à l'espace (`methods.importDefinition`, même ajout que « Méthodes prêtes à l’emploi… » du Studio) au moment de
-   * « Continuer ». Seulement si le compte a le droit d'ajouter une méthode.
+   * « Continuer ».
    */
-  const [canAddLibrary, setCanAddLibrary] = useState(false);
-  useEffect(() => {
-    let live = true;
-    isAllowed('methods.importDefinition').then(
-      (ok) => live && setCanAddLibrary(ok),
-      () => live && setCanAddLibrary(false),
-    );
-    return () => {
-      live = false;
-    };
-  }, []);
+  const canAddLibrary = true;
   /** Catalogue avec brouillons : une méthode de la bibliothèque présente seulement en brouillon n'est pas reproposée. */
   const allMethods = useQuery(() => (canAddLibrary ? call('methods.list', { includeDrafts: true }) : Promise.resolve([])), [canAddLibrary, methods.data]);
   const library = useMemo(() => (canAddLibrary && allMethods.data ? libraryChoices(allMethods.data) : []), [canAddLibrary, allMethods.data]);

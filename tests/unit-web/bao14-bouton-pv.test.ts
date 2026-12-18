@@ -6,7 +6,7 @@
  * - fournisseur : le module des documents rend `GenerateDialog` avec `templateId`, `restrictLists` et `restrictNotes` de la demande ;
  * - page : un fournisseur → `generateDocument` présent ; aucun (ou copie partielle) → absent ; état de la demande hors du `useMemo` ;
  * - bouton : absent sans `generateDocument`, sans le droit `documents.generate` (« non », « partiel », pas encore lu), projet clos ;
- *   présent une fois par campagne sinon ; au clic, modèles lus par le lecteur donné (`callIfAllowed` à l'écran), demande = celle
+ *   présent une fois par campagne sinon ; au clic, modèles lus par le lecteur donné (`screenPvRead` à l'écran), demande = celle
  *   de `pvDialogProps`, listes limitées à la campagne. Rendu statique, `useQuery` simulé (décisions données).
  */
 import { createElement, isValidElement, type ReactElement } from 'react';
@@ -25,8 +25,6 @@ import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
 type Perm = 'yes' | 'no' | 'partial';
 let pvDecision: { permission: Perm; account: undefined } | undefined;
 const fetchers: (() => unknown)[] = [];
-const decisionSpy = vi.fn(async () => ({ permission: 'yes', account: undefined }));
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({ ...(await orig<object>()), decisionFor: (...a: unknown[]) => decisionSpy(...(a as [])) }));
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fetcher: () => unknown) => {
     const f = String(fetcher);
@@ -130,27 +128,9 @@ describe('bouton « Procès-verbal » par campagne', () => {
     expect(html).toContain('aria-label="Procès-verbal de la campagne CP-1 — Recette 1"');
   });
 
-  it('sans `generateDocument` (aucun fournisseur) : aucun bouton, et le droit n’est pas lu ; avec : lu pour le projet', async () => {
-    pvDecision = { permission: 'yes', account: undefined };
-    const readOf = async (ctx: ProjectContext) => {
-      fetchers.length = 0;
-      decisionSpy.mockClear();
-      const html = tab(ctx);
-      await fetchers.find((f) => String(f).includes('documents.generate'))!();
-      return { html, calls: decisionSpy.mock.calls as unknown[][] };
-    };
-    const without = await readOf(ctxOf());
-    expect(buttons(without.html)).toBe(0);
-    expect(without.calls.filter((c) => c[0] === 'documents.generate')).toEqual([]);
-    const withGen = await readOf(ctxOf({ generateDocument: () => undefined }));
-    expect(withGen.calls.filter((c) => c[0] === 'documents.generate')).toEqual([['documents.generate', 'p1']]);
-  });
-
-  it('sans le droit `documents.generate` (« non », « partiel », pas encore lu) : aucun bouton', () => {
-    for (const d of [{ permission: 'no' as const, account: undefined }, { permission: 'partial' as const, account: undefined }, undefined]) {
-      pvDecision = d;
-      expect(buttons(tab(ctxOf({ generateDocument: () => undefined })))).toBe(0);
-    }
+  it('sans `generateDocument` (aucun fournisseur) : aucun bouton ; avec : un bouton par campagne (V1 sans comptes ni droits, D-428)', () => {
+    expect(buttons(tab(ctxOf()))).toBe(0);
+    expect(buttons(tab(ctxOf({ generateDocument: () => undefined })))).toBe(2);
   });
 
   it('projet clos ou archivé : aucun bouton, même avec le droit', () => {
@@ -194,8 +174,8 @@ describe('bouton « Procès-verbal » par campagne', () => {
     expect(Object.fromEntries(request.restrictLists.map((r) => [r.typeKey, r.itemIds]))).toEqual({ execution: ['x2'], cas_test: ['t2'], anomalie: ['a2'], reserve: ['r2'] });
   });
 
-  it('source : l’onglet passe `callIfAllowed` comme lecteur des modèles et n’importe rien du module des documents', () => {
-    expect(tabSource).toMatch(/read: callIfAllowed/);
+  it('source : l’onglet passe son lecteur direct (`screenPvRead`) et n’importe rien du module des documents', () => {
+    expect(tabSource).toMatch(/read: screenPvRead/);
     expect(tabSource).not.toMatch(/features\/documents|from ['"]\.\.\/documents/);
   });
 });

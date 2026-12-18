@@ -83,8 +83,6 @@ export interface DocReviewCircuit {
 
 export interface DocReviewList {
   documentId: string;
-  /** Faux : poste seul (aucun compte : tout visa est un visa reçu, inscrit sous le profil du poste). */
-  team: boolean;
   /** Tous les circuits du document, du plus récent au plus ancien. */
   circuits: DocReviewCircuit[];
 }

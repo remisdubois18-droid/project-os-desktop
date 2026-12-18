@@ -1,5 +1,5 @@
 /**
- * Copier une ou plusieurs cartes (T5a, UC-16, UC-37) : droits lus **sans trace** (`permissionFor`, jamais un appel pour voir), lecture
+ * Copier une ou plusieurs cartes (T5a, UC-16, UC-37) : droits (tous accordés, D-428), lecture
  * du tableau pour ranger la copie sous son original, et enchaînement des copies une par une (`runCardCopy`, sans React). Aucune
  * étape ne change et aucun nombre du projet ne bouge autrement que +1 carte par copie (D-66). « Archivée » se lit par
  * `useArchiveState` et la marque « Terminé » par `useDoneState` : ce fichier ne lit ni l'une ni l'autre directement.
@@ -7,9 +7,8 @@
 import { useMemo } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../../core/contracts/method';
-import { call, callFor, runAtomically, withBatch, type Atomic } from '../../../api/client';
+import { call, runAtomically, withBatch, type Atomic } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { decisionFor, permissionFor } from '../../../components/permissions';
 import { runCardCopy, type CopyCall, type CopyResult, type CopyRights, type PlacementInput, type PlacementPlan } from './card-copy-run';
 import { useArchiveState } from './use-archive-state';
 import { useDoneState } from './use-done-state';
@@ -21,26 +20,12 @@ export interface CopyRightsState {
   ready: boolean;
 }
 
+const ALL: CopyRightsState = { create: true, ready: true, rights: { readLabels: true, readChecklist: true, attachLabels: true, addEntries: true, addLists: true, placeCard: true, reorder: true } };
 const NONE: CopyRightsState = { create: false, ready: false, rights: { readLabels: false, readChecklist: false, attachLabels: false, addEntries: false, placeCard: false, reorder: false } };
 
-/** Droits de la suite de copie, lus sans trace ; un droit « selon l'élément » (partiel) n'est jamais pris pour acquis. */
-export function useCopyRights(projectId: string, skip: boolean): CopyRightsState {
-  const q = useQuery(
-    async (): Promise<CopyRightsState> => {
-      if (skip) return { ...NONE, ready: true };
-      const methods = ['items.create', 'label.get', 'label.attach', 'checklist.list', 'checklist.add', 'board.placeCard', 'items.reorder', 'checklist.addList'] as const;
-      const [create, readLabels, attachLabels, readChecklist, addEntries, placeCard, reorder, addLists] = await Promise.all(methods.map((m) => permissionFor(m, projectId)));
-      const yes = (p: string | undefined): boolean => p === 'yes';
-      return {
-        ready: true,
-        create: yes(create),
-        rights: { readLabels: yes(readLabels), attachLabels: yes(attachLabels), readChecklist: yes(readChecklist), addEntries: yes(addEntries), addLists: yes(addLists), placeCard: yes(placeCard), reorder: yes(reorder) },
-      };
-    },
-    [projectId, skip],
-    (notices) => notices.some((n) => n.entityKind.startsWith('access')),
-  );
-  return q.data ?? NONE;
+/** Droits de la suite de copie : tous accordés (V1 sans comptes ni droits, D-428), aucun quand `skip` est vrai. */
+export function useCopyRights(_projectId: string, skip: boolean): CopyRightsState {
+  return skip ? { ...NONE, ready: true } : ALL;
 }
 
 export interface CopyBoardInput {
@@ -62,10 +47,7 @@ export function useCopyBoard(projectId: string, def: MethodDefinition, typeKey: 
   const board = useQuery(
     async () => {
       if (!enabled || viewKey === null) return null;
-      // Compte épinglé (D-116, CORR-COURSE-COMPTE) : une lecture préparée sous un compte n'aboutit jamais sous un autre.
-      const decided = await decisionFor('board.get', projectId);
-      if (decided.permission !== 'yes') return null;
-      return callFor(decided.account, 'board.get', { projectId, viewKey });
+      return call('board.get', { projectId, viewKey });
     },
     [projectId, viewKey, enabled],
     (notices) => notices.some((n) => n.projectId === projectId),

@@ -1,6 +1,5 @@
 /**
- * Boutons du Kanban pour l'écran (T11a, UC-16, UC-37) : lecture des boutons et des exécutions, droits (lus **sans trace** avant toute lecture ou
- * écriture : `permissionFor`, jamais un appel refusé), aperçu, appui, annulation, gestion des boutons. Aucune règle ici : les suites pures sont
+ * Boutons du Kanban pour l'écran (T11a, UC-16, UC-37) : lecture des boutons et des exécutions, droits (tous accordés sur le poste, D-428), aperçu, appui, annulation, gestion des boutons. Aucune règle ici : les suites pures sont
  * `automation-run.ts` et `automation-undo.ts`. Rien ne se déclenche seul : chaque appui est un geste de la personne, sur ce poste.
  * État propre à chaque projet (L6) : tout est relu quand `projectId` ou `viewKey` change ; aucune valeur de l'ancien projet n'est gardée.
  */
@@ -11,9 +10,8 @@ import type { RepeatUnit } from '../../../../core/domain/automation-dates';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
 import { blockedSentence, needsPreview, STEP_RIGHT, type ButtonScope, type ButtonSpec, type DueDaysOf, type Plan } from '../../../../core/domain/automation-steps';
-import { call, callFor, type AccountPin } from '../../../api/client';
+import { call } from '../../../api/client';
 import { loadCalendarsFor } from '../../../api/workcal';
-import { decisionFor } from '../../../components/permissions';
 import { useQuery } from '../../../api/hooks';
 import { readScreenScope } from './use-current-person';
 import { COLUMN_BUTTON_PARTIAL, dueDaysFrom, previewOf, readButtonContext, runButton, type ButtonContext, type ButtonRunResult, type RunCall, type RunRights } from './automation-run';
@@ -41,14 +39,13 @@ interface Loaded {
 }
 
 /** Droits lus sans trace. Droit partiel = non : un bouton n'est jamais appliqué à moitié (le bouton est grisé avec sa phrase). */
-export async function readRights(projectId: string): Promise<{ account: AccountPin; list: boolean; manage: boolean; dueSet: boolean; rights: RunRights; readTemplates: boolean; /** EQUIPE-DROITS, relance 1 de 1b, décision (f) : le compte ne lit pas chaque élément du projet (un bouton de colonne ne s'applique pas). */ partial: boolean }> {
+export async function readRights(projectId: string): Promise<{ list: boolean; manage: boolean; dueSet: boolean; rights: RunRights; readTemplates: boolean; /** EQUIPE-DROITS, relance 1 de 1b, décision (f) : le compte ne lit pas chaque élément du projet (un bouton de colonne ne s'applique pas). */ partial: boolean }> {
   const methods = ['automation.list', 'automation.saveButton', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'items.update', 'board.archiveCards', 'comment.add', 'items.create', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'board.restoreCards', 'label.get', 'board.getDone', 'board.getTemplates', 'automation.setDueRepeat'];
   // V1 individuelle (D-313) : tout est permis sur ce poste.
   void projectId;
   void methods;
   const ok = (_m: string): boolean => true;
   return {
-    account: undefined,
     list: ok('automation.list'),
     manage: ok('automation.saveButton'),
     dueSet: ok('automation.setDueRepeat'),
@@ -73,16 +70,13 @@ export async function readRights(projectId: string): Promise<{ account: AccountP
 /* ------------------------------------------------------------------------------------------------ Jours de travail (CAL-f) */
 
 /**
- * Lit les jours de travail pour compter une échéance : le droit d'abord, sans trace (`decisionFor`, D-121), puis la lecture par le crochet unique sous le compte décidé. Un refus ou un
+ * Lit les jours de travail pour compter une échéance, par le crochet unique. Un refus ou un
  * échec ne lève jamais : les jours sont « non lus » et l'échéance n'est pas posée, avec sa phrase.
  */
 export async function loadDueDays(me: string, today: string, projectId?: string): Promise<DueDaysOf> {
   try {
-    const get = await decisionFor('workcal.get');
-    if (get.permission !== 'yes') return dueDaysFrom(null, today);
-    const people = await decisionFor('workcal.people');
-    const calendars = await loadCalendarsFor(get.account, projectId);
-    return dueDaysFrom({ calendars, readsPeople: people.permission === 'yes', me }, today);
+    const calendars = await loadCalendarsFor(projectId);
+    return dueDaysFrom({ calendars, readsPeople: true, me }, today);
   } catch {
     return dueDaysFrom(null, today);
   }
@@ -162,7 +156,7 @@ export function useAutomations(a: { projectId: string; viewKey: string; def: Met
       if (skip) return empty;
       const r = await readRights(projectId);
       if (!r.list) return { ...empty, ...r, state: null };
-      const [state, scope] = await Promise.all([callFor(r.account, 'automation.list', { projectId }), readScreenScope()]);
+      const [state, scope] = await Promise.all([call('automation.list', { projectId }), readScreenScope()]);
       return { ...r, me: scope.me ?? '', state };
     },
     [projectId, viewKey, skip],

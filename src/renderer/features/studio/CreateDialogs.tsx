@@ -11,12 +11,11 @@ import type { MethodVersionRecord, MethodVersionSummary } from '../../../core/co
 import { METHOD_KEY_PATTERN, SEMVER_PATTERN } from '../../../core/contracts/method';
 import { bumpMinor, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
-import { toApiError, type ApiError } from '../../api/client';
+import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { copyName, isLibraryKey } from '../../../core/studio/library';
 import { GALLERY } from '../../../core/studio/gallery';
 import { compareSemver } from '../../../core/domain/semver';
-import { callIfAllowed } from '../../components/permissions';
 
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { MOTS } from './mots-methodes';
@@ -93,8 +92,8 @@ export function CreateDialog({
       const ref = from ? { key: from.key, version: from.version } : undefined;
       const record =
         request.kind === 'version'
-          ? await callIfAllowed('methods.createDraft', { from: ref!, version, name: name.trim() || request.from.name })
-          : await callIfAllowed('methods.createDraft', { ...(ref ? { from: ref } : {}), key: effectiveKey, version, name: name.trim() });
+          ? await call('methods.createDraft', { from: ref!, version, name: name.trim() || request.from.name })
+          : await call('methods.createDraft', { ...(ref ? { from: ref } : {}), key: effectiveKey, version, name: name.trim() });
       if (!record) throw Object.assign(new Error('Vous n’avez pas le droit de faire cela : demandez à un administrateur.'), { code: 'FORBIDDEN' });
       savedSnapshot.current = snapshot;
       onCreated(record);

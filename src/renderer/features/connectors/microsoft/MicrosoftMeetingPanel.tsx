@@ -16,7 +16,6 @@ import { toIsoDate } from '../../../../core/domain/dates';
 import { findType } from '../../../../core/domain/method-model';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { callIfAllowed } from '../../../components/permissions';
 import { PhraseRestore, usePhraseBody } from '../../../components/send-by-mail/phrase';
 import { useRecipientsTarget } from '../../../components/send-by-mail/recipients-reuse';
 import { useMinutesPhrases } from '../../../components/send-by-mail/PhraseSettings';
@@ -287,7 +286,7 @@ function Mail({ ctx, account }: { ctx: MeetingPanelContext; account: M365Account
 
 export function MicrosoftMeetingPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const uid = useId();
-  const accounts = useQuery(() => callIfAllowed('connectors.m365Accounts', undefined), []);
+  const accounts = useQuery(() => call('connectors.m365Accounts', undefined), []);
   const [accountId, setAccountId] = useState('');
   const connected = (accounts.data ?? []).filter((a) => a.mine && a.state === 'connected' && (a.uses.invitation || a.uses.mail));
   // Aucun compte connecté relié par le compte actif (ou lecture sans le droit `import:view` : `callIfAllowed` s'abstient, aucun refus inscrit ;

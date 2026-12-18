@@ -35,7 +35,6 @@ const base: FormProps = {
   projectCode: 'P-12',
   editable: true,
   routes: [{ kind: 'smtp', accountId: 'm1', label: 'Messagerie du projet — Boîte du projet (projet@exemple.test)' }],
-  account: undefined,
   versions: [{ version: 2, publishedAt: '2026-11-18T10:00:00.000Z' }],
   minutes: 'published',
   onReload: () => undefined,
@@ -129,7 +128,7 @@ describe('réglage : après un enregistrement réussi, pas de retour à l’anci
 
   it('l’écran garde la réponse de l’écriture et l’applique au formulaire', () => {
     const settings = src('PhraseSettings.tsx');
-    expect(settings).toMatch(/const done =\s*props\.level === 'project'\s*\?\s*await callFor\(data\.account, 'mailsend\.setProjectPhrase'[^;]*:\s*await callFor\(data\.account, 'mailsend\.setWorkspacePhrase'/);
+    expect(settings).toMatch(/const done =\s*props\.level === 'project'\s*\?\s*await call\('mailsend\.setProjectPhrase'[^;]*:\s*await call\('mailsend\.setWorkspacePhrase'/);
     expect(settings).toMatch(/setWritten\(\{ level: props\.level, projectId, \.\.\.done \}\)/);
     expect(settings).toMatch(/phrases=\{phrasesShown\(data\.phrases, props\.level, ownWrite\)\}/);
   });

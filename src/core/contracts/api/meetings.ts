@@ -493,12 +493,11 @@ export interface MinutesSourceRecording {
 }
 
 /**
- * Ce qui sert à préparer le compte rendu d'une réunion (lecture). Espace d'équipe : `team` vrai, aucun enregistrement lu.
+ * Ce qui sert à préparer le compte rendu d'une réunion (lecture).
  * `effect` : caractères repris par point (ordre du jour) et non classés, pour l'enregistrement retenu et le mode « texte parlé ».
  */
 export interface MinutesSourceInfo {
   meetingId: string;
-  team: boolean;
   chosenMode: MinutesMode | null;
   defaultMode: MinutesMode | null;
   effectiveMode: MinutesMode;

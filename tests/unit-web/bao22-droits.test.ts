@@ -76,10 +76,10 @@ describe('lecture des analyses et droit d’écrire, sans appel pour voir', () =
     expect(await loadAnalyses(ACTIVE, false)).toEqual({ records: [SWOT], canWrite: true });
   });
 
-  it('garde de source : la liste passe par `callIfAllowed`, le droit par `permissionFor` ; aucun `call(` direct', () => {
-    expect(dataSource).toMatch(/callIfAllowed\('analysis\.list'/);
-    expect(dataSource).toMatch(/permissionFor\('analysis\.create'/);
-    expect(dataSource).not.toMatch(/\bcall\(/);
+  it('garde de source : la liste passe par `call` ; le droit d’écrire suit le seul projet modifiable (V1 sans comptes ni droits, D-428)', () => {
+    expect(dataSource).toMatch(/call\('analysis\.list'/);
+    expect(dataSource).not.toMatch(/permissionFor|callIfAllowed/);
+    expect(dataSource).toMatch(/const canWrite = projectWritable\(project\);/);
   });
 });
 

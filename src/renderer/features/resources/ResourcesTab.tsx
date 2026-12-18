@@ -12,7 +12,6 @@ import { ASSIGNMENT_PARTS_MAX } from '../../../core/resources';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeopleChanged } from '../../components/people-context';
-import { permissionFor } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
@@ -21,8 +20,6 @@ import { ResourceCardDialog } from './ResourceCardDialog';
 import {
   checkDraft,
   costText,
-  NO_ASSIGN_RIGHT,
-  NO_RATE_ACCESS,
   NOT_WRITABLE,
   partsText,
   personRows,
@@ -136,8 +133,6 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
     (n) => n.some((x) => x.projectId === projectId || x.entityKind.startsWith('resource_') || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   );
   usePeopleChanged(q.reload);
-  // Droit d'affecter, lu sans trace ; tant qu'il n'est pas lu, aucun bouton d'écriture.
-  const right = useQuery(() => permissionFor('resources.assign', projectId), [projectId], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   const [assigning, setAssigning] = useState<ResourceItem | null>(null);
   const [card, setCard] = useState<string | null>(null);
   const read = q.data;
@@ -153,7 +148,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
     );
   }
   const writable = projectWritable(ctx.project);
-  const canAssign = writable && right.data === 'yes';
+  const canAssign = writable;
   const rows = personRows(r);
   return (
     <div className="finance" data-resources="onglet">
@@ -162,7 +157,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
       </p>
       <section className="finance-block" aria-labelledby="resources-assign-title" data-resources="affectations">
         <h2 id="resources-assign-title">Affectations des éléments</h2>
-        {!writable ? <NoRightNote>{NOT_WRITABLE}</NoRightNote> : right.data !== undefined && right.data !== 'yes' && <NoRightNote>{NO_ASSIGN_RIGHT}</NoRightNote>}
+        {!writable && <NoRightNote>{NOT_WRITABLE}</NoRightNote>}
         {r.items.length === 0 ? (
           <p className="muted small">Aucun élément d’un type qui porte une charge.</p>
         ) : (
@@ -209,7 +204,6 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
 
       <section className="finance-block" aria-labelledby="resources-people-title" data-resources="personnes">
         <h2 id="resources-people-title">Personnes du projet</h2>
-        {!r.rateAccess && <NoRightNote>{NO_RATE_ACCESS}</NoRightNote>}
         {rows.length === 0 && r.people.length === 0 ? (
           <p className="muted small">Aucune personne ne porte de charge dans ce projet.</p>
         ) : (
@@ -221,12 +215,10 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                   <th scope="col" className="finance-num">
                     Charge prévue ({r.unit})
                   </th>
-                  {r.rateAccess && <th scope="col">Taux</th>}
-                  {r.rateAccess && (
-                    <th scope="col" className="finance-num">
-                      Coût prévu ({r.currency})
-                    </th>
-                  )}
+                  <th scope="col">Taux</th>
+                  <th scope="col" className="finance-num">
+                    Coût prévu ({r.currency})
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -244,12 +236,10 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                       )}
                     </th>
                     <td className="finance-num">{p.load === null ? <span className="muted">—</span> : formatAmount(p.load)}</td>
-                    {r.rateAccess && <td data-resources="taux">{rateCellText(p.rate)}</td>}
-                    {r.rateAccess && (
-                      <td className="finance-num" data-resources="cout">
-                        {p.cost ? costText(p.cost, r.currency, r.unit) : <span className="muted">—</span>}
-                      </td>
-                    )}
+                    <td data-resources="taux">{rateCellText(p.rate)}</td>
+                    <td className="finance-num" data-resources="cout">
+                      {p.cost ? costText(p.cost, r.currency, r.unit) : <span className="muted">—</span>}
+                    </td>
                   </tr>
                 ))}
                 {r.people.filter((x) => !rows.some((row) => row.personId === x.personId)).map((x) => (
@@ -262,12 +252,10 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                     <td className="finance-num">
                       <span className="muted">—</span>
                     </td>
-                    {r.rateAccess && <td data-resources="taux">—</td>}
-                    {r.rateAccess && (
-                      <td className="finance-num">
-                        <span className="muted">—</span>
-                      </td>
-                    )}
+                    <td data-resources="taux">—</td>
+                    <td className="finance-num">
+                      <span className="muted">—</span>
+                    </td>
                   </tr>
                 ))}
               </tbody>

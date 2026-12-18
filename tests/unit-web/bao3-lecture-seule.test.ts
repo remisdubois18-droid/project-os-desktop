@@ -53,7 +53,7 @@ describe('lecture seule du Gantt', () => {
   });
 
   it('la vue emploie ces règles : SVAR en lecture seule, raccourcis et formulaire de lien seulement avec le droit', () => {
-    expect(viewSource).toContain('ganttRights({ projectId, copy, writable: writableProject, decide: decisionFor })');
+    expect(viewSource).toContain('ganttRights({ projectId, copy, writable: writableProject, decide: ALWAYS_YES })');
     expect(viewSource).toContain('readonly={readonly}');
     expect(viewSource).toContain('const readonly = isReadonly(can);');
     expect(viewSource).toContain('aria-keyshortcuts={can.items ? M.KEYSHORTCUTS : undefined}');

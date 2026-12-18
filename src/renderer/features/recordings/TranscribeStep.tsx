@@ -13,7 +13,6 @@ import { VOICE_NOT_MASKED } from '../../../core/providers/anonymize-voice';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField } from '../../components/ui';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { decodeAudioToWav } from './decodeAudio';
 import { EngineStatusView, useOnModelInstalled } from './EngineStatus';
 import { durationNote, engineView, failureOf, transcribeOnPoste, type CallFn, type DurationNote, type EngineView, type FailureView } from './transcription-model';
@@ -285,11 +284,10 @@ export function TranscribeStep({
   showEngine: boolean;
   onChanged: () => void;
 }) {
-  const engineQ = useQuery(() => callIfAllowed('providers.localEngine', {}), []);
+  const engineQ = useQuery(() => call('providers.localEngine', {}), []);
   useOnModelInstalled(engineQ.reload);
-  const rightsQ = useQuery(async () => (await permissionFor('providers.create')) === 'yes' && (await permissionFor('providers.enable')) === 'yes', []);
-  const configsQ = useQuery(() => callIfAllowed('providers.list', undefined), []);
-  const measuresQ = useQuery(() => callIfAllowed('recordings.measures', {}), []);
+  const configsQ = useQuery(() => call('providers.list', undefined), []);
+  const measuresQ = useQuery(() => call('recordings.measures', {}), []);
   const online = (configsQ.data ?? []).filter((c) => c.enabled && c.capability === 'transcription' && !c.embedded);
   // État illisible pour ce compte (droit de lecture absent) : une connexion du moteur du poste déjà activée, visible dans la
   // liste des fournisseurs, suffit pour proposer la transcription sur ce poste ; sinon rien n'est supposé.
@@ -318,7 +316,7 @@ export function TranscribeStep({
   const mounted = useRef(true);
   const choice = choices.find((c) => c.id === choiceId) ?? choices[0];
   const local = !choice || choice.embedded;
-  const canPrepare = !!rightsQ.data;
+  const canPrepare = true;
   const view = engineView(engineState ?? (engineQ.loading ? { state: 'to_prepare', detail: '', configId: null } : null), canPrepare);
 
   useEffect(() => {

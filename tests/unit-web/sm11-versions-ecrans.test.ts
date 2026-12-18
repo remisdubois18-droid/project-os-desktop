@@ -271,7 +271,7 @@ describe('brouillons archivés', () => {
     expect(plain(inProvider(createElement(archive.ArchivedDraftsSection, { drafts: [], methods: [], canRestore: true })))).not.toContain('Brouillons archivés');
   });
   it('sans droit de lecture, l’écran n’appelle pas methods.archivedDrafts et ne montre pas la section (lecture du source)', () => {
-    expect(studioPageSource).toMatch(/canViewArchived \? \(\(await callIfAllowed\('methods\.archivedDrafts'/);
+    expect(studioPageSource).toMatch(/canViewArchived \? \(\(await call\('methods\.archivedDrafts'/);
     expect(studioPageSource).toMatch(/canViewArchived && <ArchivedDraftsSection/);
     expect(studioPageSource).toContain("useCan('methods.archivedDrafts')");
   });
@@ -298,14 +298,14 @@ describe('fenêtres d’archivage', () => {
 });
 
 describe('page d’une version et fenêtre de publication', () => {
-  it('l’archivage et la restauration lisent leur droit, puis appellent sous le compte qui l’a décidé (D-121)', () => {
-    expect(archiveSource).toMatch(/callIfAllowed\('methods\.deprecate'/);
-    expect(studioPageSource).toMatch(/callIfAllowed\('methods\.reinstate'/);
+  it('l’archivage et la restauration appellent directement (V1 locale sans comptes ni droits, D-428)', () => {
+    expect(archiveSource).toMatch(/\bcall\('methods\.deprecate'/);
+    expect(studioPageSource).toMatch(/\bcall\('methods\.reinstate'/);
     expect(studioPageSource).toContain("useCan('methods.deprecate')");
     expect(studioPageSource).toContain("useCan('methods.reinstate')");
     expect(studioPageSource).toMatch(/summary\.status === 'published' && canArchive/);
     expect(studioPageSource).toMatch(/summary\.status === 'deprecated' && canRestore/);
-    expect(draftEditorSource).toMatch(/decisionFor\('methods\.archiveDraft'\)/);
+    expect(draftEditorSource).toMatch(/\bcall\('methods\.archiveDraft'/);
     expect(studioPageSource).toContain('Archiver la version ${version} de « ${summary.name} »');
     expect(studioPageSource).toContain('La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.');
   });
@@ -508,6 +508,6 @@ describe('clés réservées par les brouillons archivés', () => {
   it('l’assistant ajoute les clés archivées à celles de methods.list (lecture du source)', async () => {
     // SM-25 : le client commun des deux assistants vit dans WizardPages.tsx (GUIDED_API).
     const wizard = (await import('../../src/renderer/features/studio/WizardPages.tsx?raw')).default;
-    expect(wizard).toContain("callIfAllowed('methods.archivedDrafts'");
+    expect(wizard).toContain("call('methods.archivedDrafts'");
   });
 });

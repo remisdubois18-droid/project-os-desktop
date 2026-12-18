@@ -42,7 +42,6 @@ import { viewKindOf } from '../../../core/documents/view-formats';
 import type { ApiResult } from '../../../core/contracts/api';
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { Button } from '../../components/ui';
 import { consoleKeyCommand, DeckSession, pageAfter, slideKeyCommand, type SlideCommand } from '../../components/viewer/deck-session';
 import { LibreOfficeHelp } from '../../components/viewer/LibreOfficeHelp';
@@ -201,15 +200,15 @@ function helpOf(e: unknown, fallback: ConverterFamily): HelpNeeded | undefined {
   return { state: c, family: f === 'text' || f === 'spreadsheet' || f === 'presentation' || f === 'drawing' ? f : fallback };
 }
 
-/** Lecture des droits puis appel (aide unique `callIfAllowed`) ; remplaçable par les essais. */
-export type AskIfAllowed = typeof callIfAllowed;
+/** Appel de lecture ; remplaçable par les essais. */
+export type AskIfAllowed = typeof call;
 
 /**
- * Documents du projet proposés à la projection : ceux que `documents.list` rend au compte (sans le droit : aucun), non
- * archivés, avec une version courante, hors schémas natifs (pas encore projetables). Sans la liste des schémas (droit
- * absent ou partiel, ou refus) : **aucun** document, plutôt que des schémas proposés qui échoueraient à l'ouverture.
+ * Documents du projet proposés à la projection : ceux que `documents.list` rend, non
+ * archivés, avec une version courante, hors schémas natifs (pas encore projetables). Sans la liste des schémas (refus
+ * ou panne) : **aucun** document, plutôt que des schémas proposés qui échoueraient à l'ouverture.
  */
-export async function projectDocuments(projectId: string, ask: AskIfAllowed = callIfAllowed): Promise<DocumentSummary[]> {
+export async function projectDocuments(projectId: string, ask: AskIfAllowed = call): Promise<DocumentSummary[]> {
   return (await projectSlideDocuments(projectId, ask)).documents;
 }
 
@@ -218,8 +217,8 @@ export async function projectDocuments(projectId: string, ask: AskIfAllowed = ca
  * `projectDocuments` ; les schémas sont ceux de `documents.listDiagrams`, non archivés, avec une version. Sans la liste des schémas :
  * ni documents ni schémas (règle B-1 inchangée).
  */
-export async function projectSlideDocuments(projectId: string, ask: AskIfAllowed = callIfAllowed): Promise<{ documents: DocumentSummary[]; diagrams: DocumentSummary[] }> {
-  const [all, diagrams] = await Promise.all([ask('documents.list', { projectId }, projectId), ask('documents.listDiagrams', { projectId }, projectId).catch(() => null)]);
+export async function projectSlideDocuments(projectId: string, ask: AskIfAllowed = call): Promise<{ documents: DocumentSummary[]; diagrams: DocumentSummary[] }> {
+  const [all, diagrams] = await Promise.all([ask('documents.list', { projectId }), ask('documents.listDiagrams', { projectId }).catch(() => null)]);
   if (!all || !diagrams) return { documents: [], diagrams: [] };
   const skip = new Set(diagrams.map((d) => d.item.id));
   const usable = (d: DocumentSummary) => d.currentVersion !== null && !d.archived;

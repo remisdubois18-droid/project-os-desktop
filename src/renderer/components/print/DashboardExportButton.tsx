@@ -2,9 +2,8 @@
  * « Exporter… » du tableau de bord (BAO-16, UC-15) : PDF ou Excel par `documents.exportDashboard`, selon **la disposition
  * choisie** (relance D-264). La boîte dit les encarts que le fichier reprend, calculés par la règle unique
  * `dashboardExportPlan` (disposition lue par `usePrefs`, la même que l'écran) ; le serveur la relit lui-même
- * (`ui.getPreferences`) : l'écran n'envoie aucune disposition. L'écran décide des lectures facultatives **par le droit du
- * compte** (`permissionFor`, aucun appel refusé, piège D-257) : seulement celles des encarts **affichés** (un encart masqué
- * n'est jamais demandé), chacune seulement si le compte la lit.
+ * (`ui.getPreferences`) : l'écran n'envoie aucune disposition. Les lectures facultatives demandées sont celles des encarts
+ * **affichés** (un encart masqué n'est jamais demandé ; V1 sans droits, D-428).
  */
 import { useEffect, useState } from 'react';
 import type { DashboardExportSection, ScreenExportFormat } from '../../../core/contracts/api/documents-exports';
@@ -13,9 +12,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
 import { dashboardExportPlan, type DashboardExportPlan } from '../../../core/documents/dashboard-print';
 import { call } from '../../api/client';
-import { useQuery } from '../../api/hooks';
 import { usePrefs } from '../../shell/menu/usePreferences';
-import { permissionFor } from '../permissions';
 import { ScreenExportButton } from './ScreenExportDialog';
 
 /** Méthode lue par chaque lecture facultative (droit vérifié avant de la demander). */
@@ -31,11 +28,9 @@ export const DASHBOARD_SECTION_METHODS: Record<DashboardExportSection, string> =
   budgetChart: 'finance.budget',
 };
 
-/** Lectures facultatives à demander : celles des encarts affichés (`plan.sections`) que le compte lit. */
-export async function dashboardExportSections(plan: Pick<DashboardExportPlan, 'sections'>, projectId: string): Promise<DashboardExportSection[]> {
-  const out: DashboardExportSection[] = [];
-  for (const s of plan.sections) if ((await permissionFor(DASHBOARD_SECTION_METHODS[s], projectId)) === 'yes') out.push(s);
-  return out;
+/** Lectures facultatives à demander : celles des encarts affichés (`plan.sections`). */
+export function dashboardExportSections(plan: Pick<DashboardExportPlan, 'sections'>): DashboardExportSection[] {
+  return [...plan.sections];
 }
 
 /** Note du graphique du budget (étape E5), seul graphique du tableau de bord. */
@@ -70,7 +65,7 @@ export async function sendDashboardExport(
   args: { format: ScreenExportFormat; targetPath: string; overwrite: boolean },
   onSections: (sections: readonly DashboardExportSection[]) => void = () => undefined,
 ) {
-  const sections = await dashboardExportSections(plan, project.id);
+  const sections = dashboardExportSections(plan);
   onSections(sections);
   return call('documents.exportDashboard', { projectId: project.id, today: toIsoDate(new Date()), sections, ...args });
 }
@@ -84,16 +79,11 @@ export function DashboardExportButton({ project, definition, moduleData }: { pro
   const prefs = usePrefs();
   const plan = dashboardExportPlan({ def: definition, moduleData, overlay: prefs?.dashboard(project.methodKey) ?? null, methodVersion: project.methodVersion });
   const sectionsKey = plan.sections.join(',');
-  // Lecture anticipée, pour la phrase de la boîte seulement : relue quand l'encart, le projet, le compte ou les droits
-  // changent (même filtre que le compte actif des panneaux : `access_*` et espace). L'envoi relit tout au clic.
-  const ahead = useQuery(
-    () => dashboardExportSections(plan, project.id),
-    [sectionsKey, project.id],
-    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
-  );
+  // Lectures prévues, pour la phrase de la boîte : celles des encarts affichés. L'envoi les recalcule au clic.
+  const ahead = dashboardExportSections(plan);
   const [sent, setSent] = useState<readonly DashboardExportSection[] | null>(null);
-  useEffect(() => setSent(null), [ahead.data]);
-  const text = dashboardExportText(plan, shownSections(sent, ahead.data));
+  useEffect(() => setSent(null), [sectionsKey]);
+  const text = dashboardExportText(plan, shownSections(sent, ahead));
   return (
     <ScreenExportButton
       method="documents.exportDashboard"
