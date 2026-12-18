@@ -224,7 +224,10 @@ function affiche(source: string, jsx = false): string[] {
 }
 
 /** Exceptions bornées : fichier → lignes tolérées (expression). Une exception inutile fait échouer l’essai. */
-const EXCEPTIONS_SM27: Record<string, RegExp[]> = {};
+const EXCEPTIONS_SM27: Record<string, RegExp[]> = {
+  // S8 (D-444) : mot cherché, jamais affiché — une personne qui tape « phase » doit trouver le geste des étapes.
+  'src/renderer/features/search/gestures.ts': [/^jalon etape phase valider passage go$/],
+};
 
 /** Mots de la grande étape : jamais « Phase » à l’écran. */
 const PHASE = /\bphases?\b/i;
