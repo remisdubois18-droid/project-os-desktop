@@ -40,6 +40,10 @@ function fauxClaude(): string {
   return p;
 }
 
+// POS_CLAUDE_CODE_PROGRAM, POS_CHATGPT_AUTH_BASE et POS_CHATGPT_API_BASE sont ignorés par l'application installée
+// (claude-code-runner.ts, chatgpt-account.ts) : le faux Claude Code et les services simulés n'y sont pas joignables.
+test.skip(!!process.env.PROJECT_OS_E2E_EXECUTABLE, 'application installée : faux Claude Code et services ChatGPT simulés ignorés (aiguillages réservés aux sources) ; parcours joué sur les sources');
+
 test('brancher l’assistant sur le compte Claude (Claude Code du poste) puis sur le compte ChatGPT', async () => {
   const siwc = await startSimulatedSiwc();
   const server = await startSimulatedAssistantServer({ key: null });

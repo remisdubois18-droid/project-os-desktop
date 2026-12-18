@@ -45,7 +45,15 @@ test('W3-6 tableur CSV : correspondances, première synchronisation, conflit, UT
   await page.getByRole('button', { name: 'Fichier existant…' }).click();
   await expect(page.getByLabel('Fichier d’échange (CSV ou Excel .xlsx)')).toHaveValue(csv);
   await expect(page.getByLabel('Colonne de « Titre »')).toHaveValue('Titre');
-  for (const label of ['Description', 'Début', 'Priorité', 'Responsable']) await page.getByLabel(`Synchroniser « ${label} »`).uncheck();
+  // Cases relues : le formulaire se redessine encore à la lecture des colonnes sur un poste lent (recette du PC du 18/12,
+  // « Clicking the checkbox did not change its state ») ; la case est décochée de nouveau tant qu'elle ne l'est pas.
+  for (const label of ['Description', 'Début', 'Priorité', 'Responsable']) {
+    const box = page.getByLabel(`Synchroniser « ${label} »`);
+    await expect(async () => {
+      if (await box.isChecked()) await box.click();
+      await expect(box).not.toBeChecked({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+  }
   await page.getByLabel('Maître de « Échéance »').selectOption('file');
   await page.getByLabel('Maître de « Statut »').selectOption('file');
   await aucuneEntorse(page, 'formulaire de connexion');
@@ -107,6 +115,8 @@ test('W3-6 classeur XLSX : feuille choisie, décision « prise » à confirmer a
   await page.getByLabel('Nom de la connexion').fill('Décisions du comité');
   await stubOpenDialog(app, book);
   await page.getByRole('button', { name: 'Fichier existant…' }).click();
+  // Liste des feuilles lue après le choix du fichier : champ libre d'ici là (lu trop tôt sur le PC de la recette du 18/12).
+  await expect(page.getByLabel('Feuille synchronisée').locator('option', { hasText: 'Décisions' })).toHaveCount(1, { timeout: 15_000 });
   await page.getByLabel('Feuille synchronisée').selectOption('Décisions');
   await page.getByLabel('Type d’objet synchronisé').selectOption({ label: 'Décision' });
   await aucuneEntorse(page, 'formulaire de classeur');
