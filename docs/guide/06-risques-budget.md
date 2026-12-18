@@ -10,7 +10,7 @@ Cas d’usage : UC-17, UC-18. [Retour au sommaire](README.md)
 
 > **Les risques sont actifs dans les deux méthodes fournies** (Méthode simple et Méthode par phases : rubrique **RAID**,
 > D-352), **le budget aussi** depuis la Méthode simple 1.12.0 et la Méthode par phases 1.10.0 (D-393) : rubrique
-> **Budget** dans Piloter, lignes budgétaires (catégorie, montants prévu, commandé et payé), encart **Budget** au tableau de
+> **Budget** dans l’espace « Budget et achats », lignes budgétaires (catégorie, montants prévu, commandé et payé), encart **Budget** au tableau de
 > bord et colonne Budget du portefeuille ; l’enveloppe est le **Budget envisagé** de la fiche. Dans la Méthode par phases,
 > une commande ou une facture reliée à une ligne y est comptée. Aucun seuil d’alerte n’est imposé. Pour aller plus loin
 > (seuil d’alerte, nature, devis, dépense sur plusieurs années, charge), réglez le module dans le Studio (onglet **Modules**,
@@ -38,7 +38,7 @@ le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou s
 
 ## RAID : risques, actions, problèmes, décisions
 
-La rubrique **RAID** d’un projet (famille « Gouverner » du menu du projet) montre en un seul endroit les **risques**, les **problèmes**, les
+La rubrique **RAID** d’un projet (espace « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **problèmes**, les
 **décisions** et les **actions**. Il apparaît si la méthode a un type de risque, d’action ou de décision, ou un réglage
 RAID.
 
@@ -936,7 +936,7 @@ vérification complète du 2026-11-27 ; Windows non vérifié) : voir « Par ann
 
 ## Analyses du projet
 
-La rubrique **Analyses** (famille « Piloter » du menu du projet) range des analyses du projet, **selon la méthode** du projet. Une analyse est un
+La rubrique **Analyses** (espace « Tableau de bord » du menu du projet) range des analyses du projet, **selon la méthode** du projet. Une analyse est un
 **instantané** saisi par une personne : rien n’y est recalculé seul, rien n’y est décidé, rien n’est écrit dans le registre des décisions.
 
 **Où l’onglet apparaît.** Il est présent :

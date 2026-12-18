@@ -282,8 +282,8 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   let { app, page } = await launch(s);
   await firstProject(page, s);
   await twoActions(page);
-  // La rubrique « Documents » est dans la famille « Produire » (D-348).
-  await expect.poll(async () => (await ongletsProjet(page)).find((f) => f.famille === 'Produire')?.onglets ?? []).toContain('Documents');
+  // La rubrique « Documents » est dans l'espace « Documents » (S6, D-443).
+  await expect.poll(async () => (await ongletsProjet(page)).find((f) => f.famille === 'Documents')?.onglets ?? []).toContain('Documents');
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('« Voir » affiche tout de suite un PDF ou une image').first()).toBeVisible();
   await page.getByRole('button', { name: 'Ajouter un document…' }).click();
