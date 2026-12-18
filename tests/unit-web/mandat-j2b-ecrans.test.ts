@@ -21,7 +21,7 @@ import { VisaPanelView, type VisaPanelViewProps } from '../../src/renderer/featu
 
 type Souple = any;
 
-const mocks = vi.hoisted(() => ({ queries: [] as unknown[], n: 0, fetchers: [] as (() => Promise<unknown>)[], call: vi.fn(), callIfAllowed: vi.fn() }));
+const mocks = vi.hoisted(() => ({ queries: [] as unknown[], n: 0, fetchers: [] as (() => Promise<unknown>)[], call: vi.fn(), readCall: vi.fn() }));
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fetcher: () => Promise<unknown>) => {
@@ -30,11 +30,11 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     return { data, loading: false, error: null, reload: () => undefined };
   },
 }));
-// V1 locale sans droits (D-428) : un seul `call`. Les lectures autrefois gardées (`mocks.callIfAllowed`, nom gardé) : la lecture en blocs
-// toujours ; les autres quand l'essai n'a pas réglé `mocks.call`.
+// Un seul `call` simulé, aiguillé vers deux simulations : `mocks.readCall` reçoit la lecture en blocs (`documents.readNative`)
+// toujours, et les autres appels quand l'essai n'a pas réglé `mocks.call`.
 vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
-  call: (m: string, p: unknown) => (m !== 'documents.readNative' && mocks.call.getMockImplementation() ? mocks.call(m, p) : mocks.callIfAllowed(m, p)),
+  call: (m: string, p: unknown) => (m !== 'documents.readNative' && mocks.call.getMockImplementation() ? mocks.call(m, p) : mocks.readCall(m, p)),
 }));
 vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, info: () => undefined, error: () => undefined }) }));
 vi.mock('../../src/renderer/features/studio/ArchiveDialogs', () => ({ useCan: () => false }));
@@ -61,7 +61,7 @@ beforeEach(() => {
   mocks.n = 0;
   mocks.fetchers = [];
   mocks.call.mockReset();
-  mocks.callIfAllowed.mockReset();
+  mocks.readCall.mockReset();
 });
 
 describe('Studio — la case des réserves', () => {
@@ -133,26 +133,26 @@ describe('readSectionsToWrite — DOCX seulement, jamais 0 sur échec', () => {
   const doc = { editable: true, blocks: [{ kind: 'text', text: MARK, links: [{ key: 'contexte', text: MARK, missing: true }], spans: [] }] };
 
   it('lit la version désignée par documents.readNative', async () => {
-    mocks.callIfAllowed.mockResolvedValue(doc);
+    mocks.readCall.mockResolvedValue(doc);
     expect(await readSectionsToWrite('p1', 'd1', v())).toBe(1);
-    expect(mocks.callIfAllowed).toHaveBeenCalledWith('documents.readNative', { documentId: 'd1', versionId: 'v2' });
+    expect(mocks.readCall).toHaveBeenCalledWith('documents.readNative', { documentId: 'd1', versionId: 'v2' });
     expect(mocks.call).not.toHaveBeenCalled();
   });
 
   it('réponse vide — aucun nombre', async () => {
-    mocks.callIfAllowed.mockResolvedValue(null);
+    mocks.readCall.mockResolvedValue(null);
     expect(await readSectionsToWrite('p1', 'd1', v())).toBeNull();
   });
 
   it('M5 — échec de lecture, fichier altéré, pas un DOCX, version absente : null, jamais 0 ; aucun appel sans DOCX intact', async () => {
-    mocks.callIfAllowed.mockRejectedValue(new Error('Fichier altéré'));
+    mocks.readCall.mockRejectedValue(new Error('Fichier altéré'));
     expect(await readSectionsToWrite('p1', 'd1', v())).toBeNull();
-    mocks.callIfAllowed.mockReset();
+    mocks.readCall.mockReset();
     expect(await readSectionsToWrite('p1', 'd1', v('PV.pdf'))).toBeNull();
     expect(await readSectionsToWrite('p1', 'd1', v('PV.docx', false))).toBeNull();
     expect(await readSectionsToWrite('p1', 'd1', undefined)).toBeNull();
-    expect(mocks.callIfAllowed).not.toHaveBeenCalled();
-    mocks.callIfAllowed.mockResolvedValue({ editable: false, refusal: 'Seul un document Word', blocks: [] });
+    expect(mocks.readCall).not.toHaveBeenCalled();
+    mocks.readCall.mockResolvedValue({ editable: false, refusal: 'Seul un document Word', blocks: [] });
     expect(await readSectionsToWrite('p1', 'd1', v())).toBeNull();
   });
 });
@@ -213,11 +213,11 @@ describe('« Documents à fournir » — chargeur réel des faits et des section
   async function charge(evidence: DeliverableEvidence): Promise<Souple> {
     const { ctx } = deux(evidence);
     mocks.call.mockImplementation(async (m: string) => (m === 'documents.get' ? detail : { circuits: [] }));
-    mocks.callIfAllowed.mockResolvedValue({ editable: true, blocks: [] });
+    mocks.readCall.mockResolvedValue({ editable: true, blocks: [] });
     renderToStaticMarkup(createElement(ExpectedDocuments, { ctx, phaseKey: ctx.method.definition.phases[0].key }));
     // Requête des faits de la preuve : aucune lecture en blocs (relance 1 : le nombre se lit à part).
     const faits = (await mocks.fetchers[1]!()) as Souple;
-    expect(mocks.callIfAllowed).not.toHaveBeenCalled();
+    expect(mocks.readCall).not.toHaveBeenCalled();
     // Requête du nombre, sur les faits lus (nouveau rendu, comme après le chargement).
     mocks.queries = [undefined, faits, undefined];
     mocks.n = 0;
@@ -225,7 +225,7 @@ describe('« Documents à fournir » — chargeur réel des faits et des section
     renderToStaticMarkup(createElement(ExpectedDocuments, { ctx, phaseKey: ctx.method.definition.phases[0].key }));
     return { faits, sections: await mocks.fetchers[2]!() };
   }
-  const lus = () => mocks.callIfAllowed.mock.calls.map((c) => [c[1].documentId, c[1].versionId]);
+  const lus = () => mocks.readCall.mock.calls.map((c) => [c[1].documentId, c[1].versionId]);
 
   it('déclaration simple : aucune lecture (ni fiche, ni blocs) ; visas sur la version courante : la seule version courante lue', async () => {
     const r = await charge(VISA);
@@ -238,7 +238,7 @@ describe('« Documents à fournir » — chargeur réel des faits et des section
   it('version identifiée (ou visas de la version validée) : la version validée est lue aussi', async () => {
     await charge({ level: 'version' });
     expect(lus()).toEqual([['pv1', 'v2'], ['pv1', 'v1']]);
-    mocks.callIfAllowed.mockReset();
+    mocks.readCall.mockReset();
     mocks.fetchers = [];
     mocks.queries = [];
     await charge({ ...VISA, visaOf: 'validated' });
@@ -246,7 +246,7 @@ describe('« Documents à fournir » — chargeur réel des faits et des section
   });
 
   it('readCarrierSections : panne de lecture d’une version — rien pour elle ; porteur sans fiche lue — rien', async () => {
-    mocks.callIfAllowed.mockImplementation(async (_m: string, p: { versionId: string }) => {
+    mocks.readCall.mockImplementation(async (_m: string, p: { versionId: string }) => {
       if (p.versionId === 'v1') throw new Error('Le fichier de la version 1 a été altéré sur le disque.');
       return { editable: true, blocks: [] };
     });
@@ -262,34 +262,34 @@ describe('VisaPanel.load (relance 1) — l’encart se charge sans le nombre, le
   const doc = (n: number) => ({ editable: true, blocks: Array.from({ length: n }, () => ({ kind: 'text', text: MARK, links: [{ key: 'k', text: MARK, missing: true }], spans: [] })) });
 
   it('loadVisaPanel : circuits, versions et droit ; aucune lecture en blocs', async () => {
-    mocks.callIfAllowed.mockImplementation(async (m: string) => (m === 'docReview.list' ? list : m === 'documents.get' ? { versions, currentVersion: 2 } : null));
+    mocks.readCall.mockImplementation(async (m: string) => (m === 'docReview.list' ? list : m === 'documents.get' ? { versions, currentVersion: 2 } : null));
     const loaded = await loadVisaPanel('p1', 'd1');
-    expect(mocks.callIfAllowed.mock.calls.map((c) => c[0])).toEqual(['docReview.list', 'documents.get']);
+    expect(mocks.readCall.mock.calls.map((c) => c[0])).toEqual(['docReview.list', 'documents.get']);
     expect(loaded).toMatchObject({ list, currentVersion: 2, canWrite: true, versions: [{ id: 'v1', version: 1 }, { id: 'v2', version: 2 }, { id: 'v3', version: 3 }] });
   });
 
   it('loadVisaSections : version courante et versions à circuit (DOCX seulement) ; une version en panne n’est pas dite', async () => {
-    mocks.callIfAllowed.mockImplementation(async (m: string, p: { versionId?: string }) => {
+    mocks.readCall.mockImplementation(async (m: string, p: { versionId?: string }) => {
       if (m === 'docReview.list') return list;
       if (m === 'documents.get') return { versions, currentVersion: 2 };
       if (p.versionId === 'v1') throw new Error('Le fichier de la version 1 a été altéré sur le disque.');
       return doc(p.versionId === 'v2' ? 11 : 13);
     });
     const loaded = await loadVisaPanel('p1', 'd1');
-    mocks.callIfAllowed.mockClear();
+    mocks.readCall.mockClear();
     const sections = await loadVisaSections('p1', 'd1', loaded);
     // v3 n'est pas un DOCX : aucun appel ; v1 en panne : absente (jamais 0).
-    expect(mocks.callIfAllowed.mock.calls.map((c) => c[1].versionId).sort()).toEqual(['v1', 'v2']);
+    expect(mocks.readCall.mock.calls.map((c) => c[1].versionId).sort()).toEqual(['v1', 'v2']);
     expect(sections).toEqual(new Map([[2, 11]]));
   });
 
   it('visas non lus (list null) ou versions non lues — aucune lecture du nombre', async () => {
-    mocks.callIfAllowed.mockResolvedValue(null);
+    mocks.readCall.mockResolvedValue(null);
     const loaded = await loadVisaPanel('p1', 'd1');
     expect(loaded).toEqual({ list: null, versions: null, currentVersion: null, canWrite: false, files: null });
-    mocks.callIfAllowed.mockClear();
+    mocks.readCall.mockClear();
     expect(await loadVisaSections('p1', 'd1', loaded)).toEqual(new Map());
     expect(await loadVisaSections('p1', 'd1', { ...loaded, list: list as Souple, files: null })).toEqual(new Map());
-    expect(mocks.callIfAllowed).not.toHaveBeenCalled();
+    expect(mocks.readCall).not.toHaveBeenCalled();
   });
 });

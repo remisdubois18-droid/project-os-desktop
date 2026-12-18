@@ -21,7 +21,7 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => {
     if (!h) throw new real.ApiError('INTERNAL', `Appel inattendu : ${method}`);
     return h((params ?? {}) as Record<string, unknown>);
   };
-  return { ...real, call: (method: string, params?: unknown) => invoke(method, params), callFor: (_account: unknown, method: string, params?: unknown) => invoke(method, params) };
+  return { ...real, call: (method: string, params?: unknown) => invoke(method, params) };
 });
 
 const { ApiError } = await import('../../src/renderer/api/client');

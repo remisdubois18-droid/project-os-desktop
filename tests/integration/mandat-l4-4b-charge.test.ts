@@ -2,7 +2,7 @@
  * Mandat D-288, tranche l4-4b (situation 10 ; S10-b, reste de l4-4) contre le vrai serveur — charge de chaque personne après un glissement, en
  * lecture seule.
  *
- * Le vrai code de l'écran (`slip-load.ts`, lectures `screenSlipReads` : droits lus sans trace par `callIfAllowed`) est branché sur l'application par
+ * Le vrai code de l'écran (`slip-load.ts`, lectures `screenSlipReads` par `call`) est branché sur l'application par
  * un pont d'essai (`window.projectOs`), comme `mandat-l4-4-glissement.test.ts`. La charge après glissement est lue par `portfolio.workload` avec un
  * scénario `slip` (une demande par unité), calculée par le service du portefeuille sur les seuls éléments lus. Jour du serveur fixé au mercredi
  * 8 octobre 2031 (horloge simulée, `Date` seulement).
