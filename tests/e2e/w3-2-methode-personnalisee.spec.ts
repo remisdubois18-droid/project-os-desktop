@@ -570,7 +570,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     for (const [contenu, phrase] of [
       [null, 'Fichier introuvable'],
       ['ceci n’est pas un fichier de méthode', 'Le fichier est abîmé ou a été modifié : il n’est pas importé. Rien n’a été modifié.'],
-      ['{"a":1}', 'Ce fichier n’est pas un pack de méthode Project OS.'],
+      ['{"a":1}', 'Ce fichier n’est pas un fichier de méthode Project OS.'],
     ] as [string | null, string][]) {
       const chemin = join(s.root, `essai-${phrase.length}.json`);
       if (contenu !== null) writeFileSync(chemin, contenu);
