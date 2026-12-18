@@ -10,6 +10,7 @@ import { INSUFFICIENT_MESSAGE, anonymousSummary, answersByQuestion, fromTemplate
 import panelSource from '../../src/renderer/features/surveys/MeetingSurveysPanel.tsx?raw';
 import indexSource from '../../src/renderer/features/surveys/index.tsx?raw';
 import tabSource from '../../src/renderer/features/surveys/SurveysTab.tsx?raw';
+import { withoutTags } from '../helpers/texte-html';
 
 const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
@@ -95,7 +96,7 @@ describe('SONDAGES-REUNIONS — présents proposés (sondage nominatif seulement
       const html = card({ survey: entry({ mode: 'anonymous', state }) });
       for (const needle of ['Ana Présente', 'Bo Présent', 'a répondu', 'pas encore', 'data-survey-present', 'Saisir sa réponse', 'présents ont répondu']) expect(html, `${state} ${needle}`).not.toContain(needle);
       // Aucun nombre dans la carte d'un sondage anonyme (ni bulletins, ni présents).
-      expect(html.replace(/<[^>]+>/g, '').replace('Satisfaction du comité', ''), state).not.toMatch(/\d/);
+      expect(withoutTags(html).replace('Satisfaction du comité', ''), state).not.toMatch(/\d/);
       expect(html).toContain(panel.ANONYMOUS_NOTE);
     }
   });

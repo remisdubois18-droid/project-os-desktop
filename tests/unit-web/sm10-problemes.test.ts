@@ -13,6 +13,7 @@ import mainSource from '../../src/main/main.ts?raw';
 import { MethodDefinitionSchema } from '../../src/core/contracts/method';
 import preloadSource from '../../src/preload/preload.ts?raw';
 import draftEditorSource from '../../src/renderer/features/studio/DraftEditor.tsx?raw';
+import { withoutTags } from '../helpers/texte-html';
 
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
@@ -64,7 +65,7 @@ describe('liste des problèmes (ProblemSummary)', () => {
   it('l’icône est un élément masqué aux lecteurs d’écran, vide dans le DOM (affichée par le style)', () => {
     expect((html.match(/<span[^>]*aria-hidden="true"[^>]*data-icon="⛔"[^>]*><\/span>/g) ?? []).length).toBe(1);
     expect((html.match(/<span[^>]*aria-hidden="true"[^>]*data-icon="⚠"[^>]*><\/span>/g) ?? []).length).toBe(5);
-    expect(html.replace(/<[^>]+>/g, '')).not.toMatch(/⛔|⚠/);
+    expect(withoutTags(html)).not.toMatch(/⛔|⚠/);
   });
   it('chaque problème a un bouton qui mène à l’élément, au nom accessible unique', () => {
     const calls: Problem[] = [];

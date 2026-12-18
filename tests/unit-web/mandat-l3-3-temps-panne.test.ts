@@ -13,6 +13,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { withoutTags } from '../helpers/texte-html';
 
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
@@ -119,7 +120,7 @@ async function settledHtml(items: Item[]): Promise<string> {
 
 const measure = (page: string, key: string): string => {
   const m = new RegExp(`data-measure="${key}"[^>]*>([\\s\\S]*?)</(dd|ul|p)>`).exec(page);
-  return m ? m[1]!.replace(/<[^>]+>/g, '') : '';
+  return m ? withoutTags(m[1]!) : '';
 };
 
 beforeEach(() => {
