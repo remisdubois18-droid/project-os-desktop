@@ -25,7 +25,6 @@ export const MEETING_SUMMARY_SYSTEM =
   'N’invente aucune décision, aucun responsable, aucune échéance. ' +
   'Réponds en texte simple (pas de JSON), avec exactement trois intertitres : « Ce qui a été dit », « Propositions faites », « À vérifier ».';
 
-export const SUMMARY_TEAM_REFUSAL = 'Espace d’équipe : le résumé par une IA n’est proposé qu’en espace individuel (le texte parlé reste sur le poste) : rien n’a été lu ni envoyé.';
 export const SUMMARY_NO_TRANSCRIPT = 'Aucune transcription de cette réunion sur ce poste : rien à résumer, rien n’a été envoyé.';
 export const SUMMARY_NO_CONSENT = 'Aucun accord d’enregistrement en vigueur pour cette réunion : rien n’a été envoyé.';
 export const SUMMARY_TOO_LONG = (n: number) =>
@@ -49,7 +48,6 @@ export const meetingContext: ContextBuilder = {
       return result;
     };
     const source = await read<MinutesSourceInfo>('meetings.minutesSource', { meetingId: input.meetingId });
-    if (source.team) throw new PosError('VALIDATION', SUMMARY_TEAM_REFUSAL);
     const chosen = source.recordings.find((r) => r.recordingId === source.selectedRecordingId);
     if (!chosen) throw new PosError('VALIDATION', SUMMARY_NO_TRANSCRIPT);
     const state = await read<MeetingRecordingState>('recordings.meeting', { meetingId: input.meetingId });

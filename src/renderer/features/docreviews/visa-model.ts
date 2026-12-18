@@ -127,9 +127,9 @@ export function circuitStateText(c: DocReviewCircuit): string {
 }
 
 /** Ce que l'encart dit d'un relecteur. Un visa inscrit par un autre n'est jamais dit « posé par » le relecteur. */
-export function reviewerText(r: DocReviewReviewer, team: boolean, formatDate: (iso: string) => string): string {
+export function reviewerText(r: DocReviewReviewer, formatDate: (iso: string) => string): string {
   if (r.verdict === null) return `${r.name} : visa attendu`;
-  return visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName ?? 'une personne', date: r.givenAt ? formatDate(r.givenAt) : 'date inconnue', team });
+  return visaLine({ name: r.name, verdict: r.verdict, inscribed: r.inscribed, source: r.source, byName: r.givenByName ?? 'une personne', date: r.givenAt ? formatDate(r.givenAt) : 'date inconnue', team: false });
 }
 
 /**

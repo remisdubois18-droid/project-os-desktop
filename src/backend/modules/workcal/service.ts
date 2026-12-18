@@ -57,10 +57,9 @@ export class WorkcalService {
 
   /**
    * Qui appelle, et ce qu'il lit des jours des personnes (D-136 Q2). V1 sans équipe (D-313) : la seule personne du poste lit et écrit tout.
-   * Les champs `accountId`, `team` et `admin` de `WorkcalSelf` restent au contrat tant que l'écran les lit (retrait au lot 2 de D-428).
    */
   private view(): PeopleView {
-    const self: WorkcalSelf = { accountId: null, name: this.s.actor.name, team: false, admin: true };
+    const self: WorkcalSelf = { name: this.s.actor.name };
     return { seeAll: true, self };
   }
 
