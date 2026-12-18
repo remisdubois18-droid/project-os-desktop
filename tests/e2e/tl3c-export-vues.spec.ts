@@ -397,7 +397,7 @@ test('Kanban en étapes fixes (méthode simple) : les deux nombres sont ceux de 
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Etapes fixes');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText(/Méthode simple · v/)).toBeVisible();
+  await expect(page.getByTitle(/Méthode du projet : Méthode simple,/)).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const projectId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Etapes fixes')!.id;
   for (const title of ['Rapport un', 'Rapport deux', 'Autre chose', 'Encore autre']) await api(page, 'items.create', { projectId, typeKey: 'action', title });

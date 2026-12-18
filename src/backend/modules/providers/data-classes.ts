@@ -81,7 +81,7 @@ export class DataClassStore {
   }
 
   /** Remplace le réglage ; identique : rien n'est écrit. Une classe retirée quitte tous les accords par connexion. */
-  set(input: readonly string[], accountId: string | null): void {
+  set(input: readonly string[]): void {
     const classes = normalizeClasses(input);
     this.s.tx(() => {
       const current = this.setting();
@@ -94,13 +94,12 @@ export class DataClassStore {
       if (readable && sameClasses(current.classes, classes) && (row || classes.length === 0)) return;
       const now = this.s.now();
       this.s.db.run(
-        `INSERT INTO provider_data_settings (id, classes, set_at, set_by, set_by_account_id) VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(id) DO UPDATE SET classes = excluded.classes, set_at = excluded.set_at, set_by = excluded.set_by, set_by_account_id = excluded.set_by_account_id`,
+        `INSERT INTO provider_data_settings (id, classes, set_at, set_by) VALUES (?, ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET classes = excluded.classes, set_at = excluded.set_at, set_by = excluded.set_by`,
         SETTING_ID,
         JSON.stringify(classes),
         now,
         this.s.actor.name,
-        accountId,
       );
       for (const a of this.s.db.all<AccordRow>('SELECT config_id, classes, destination, config_consent_at, by_name, at FROM provider_data_consents')) {
         const kept = readClasses(a.classes).filter((k) => classes.includes(k));
@@ -142,7 +141,7 @@ export class DataClassStore {
    * Accord de la connexion pour exactement ces classes (liste vide : retiré). Refusé hors d'une connexion activée, sous
    * accord général en vigueur, qui nomme l'assistant Projet ; refusé pour une classe que le réglage ne coche pas.
    */
-  accept(config: ProviderConfig, input: readonly string[], accountId: string | null): void {
+  accept(config: ProviderConfig, input: readonly string[]): void {
     const classes = normalizeClasses(input);
     this.s.tx(() => {
       if (classes.length === 0) {
@@ -157,15 +156,14 @@ export class DataClassStore {
       if (outside.length) throw new PosError('VALIDATION', `L’accord ne peut porter que sur des données cochées dans le réglage : ${classNouns(outside)} ne le sont pas.`);
       const now = this.s.now();
       this.s.db.run(
-        `INSERT INTO provider_data_consents (config_id, classes, destination, config_consent_at, by_name, account_id, at) VALUES (?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO provider_data_consents (config_id, classes, destination, config_consent_at, by_name, at) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT(config_id) DO UPDATE SET classes = excluded.classes, destination = excluded.destination, config_consent_at = excluded.config_consent_at,
-           by_name = excluded.by_name, account_id = excluded.account_id, at = excluded.at`,
+           by_name = excluded.by_name, at = excluded.at`,
         config.id,
         JSON.stringify(classes),
         config.destination,
         config.consent.at,
         this.s.actor.name,
-        accountId,
         now,
       );
       this.#record(config, `Accord donné pour envoyer ${classNouns(classes)} à ${config.destination}`, classes);

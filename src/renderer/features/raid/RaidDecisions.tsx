@@ -1,7 +1,7 @@
 /**
  * Colonnes « Pourquoi » et « Réunion » de la section « Décisions » de l'onglet RAID (BAO-11, étape 3). Les liens sont lus
- * par `callIfAllowed` ; « Lier » et « Délier » n'existent que si `links.create` / `links.delete` sont permis (droit lu
- * sans trace). L'écran ne propose que des éléments de trait `meeting` du projet : le serveur, lui, accepte tout élément du
+ * par `call` ; « Lier » et « Délier » n'existent que si `links.create` / `links.delete` sont permis (`canWrite`, toujours
+ * acquis en V1 sur un projet modifiable). L'écran ne propose que des éléments de trait `meeting` du projet : le serveur, lui, accepte tout élément du
  * projet pour ce genre de lien (limite écrite au journal de BAO-11).
  */
 import { useState, type ReactNode } from 'react';

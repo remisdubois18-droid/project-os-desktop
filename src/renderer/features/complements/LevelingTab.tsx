@@ -3,15 +3,13 @@
  * des cases, et « Appliquer les propositions cochées » en une seule action annulable. Rien n'est appliqué seul ; rien n'avance jamais.
  *
  * Lectures (aucune méthode nouvelle, CH-12) : la charge telle que l'onglet « Charge » la lit (`finance.workload`) ; les liens de dépendance
- * (`links.list`, sans trace : `callIfAllowed`) ; les jours de travail lus par le compte (`workcal.get` sous `decisionFor`, comme
- * `loadTeamCalendar`), d'où le calendrier de l'équipe et le résolveur de la charge (`workloadDaysResolver`). Le calcul est l'aide pure
+ * (`links.list`, par `call`) ; les jours de travail (`loadCalendarsFor`, comme `loadTeamCalendar`), d'où le calendrier de l'équipe et le résolveur de la charge (`workloadDaysResolver`). Le calcul est l'aide pure
  * `core/leveling/leveling.ts` ; les écritures sont celles du Gantt (`planMove`, `writeShift`, `undoChange` : `items.update` avec `rev`, l'annulation
  * relit chaque élément et ne remet que ce qui porte encore la valeur écrite).
  *
- * Droits (relance 1, D-274, m3 et m4) : copie ou projet non modifiable : aucune lecture de droit ; sinon `items.update` lu sans trace (`decisionFor`),
- * permission entière gardée (`yes`, `partial`, `no`). Sans droit entier, **aucune proposition n'est calculée ni montrée** (ni cases, ni bouton) :
- * seule la phrase qui dit pourquoi (`levelingAccess`). Mention des jours de l'équipe (m5) : droit `workcal.people` lu par `decisionFor`, règle
- * `levelMentionOf`.
+ * Droit de modifier (relance 1, D-274, m3 et m4) : « no » pour une copie ou un projet non modifiable, « yes » sinon (V1 sans comptes
+ * ni droits, D-313). Sans droit entier, **aucune proposition n'est calculée ni montrée** (ni cases, ni bouton) : seule la phrase qui dit
+ * pourquoi (`levelingAccess`). Mention des jours de l'équipe (m5) : règle `levelMentionOf`.
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ChangeNotice, Item } from '../../../core/contracts/entities';

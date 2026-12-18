@@ -105,11 +105,11 @@ describe('computeProcurement — un marché', () => {
   it('chaque nombre a son explication, sans titre ni n° d’objet', () => {
     const t = Object.fromEntries(c.explanations.map((e) => [e.key, e.text.replace(/\u00a0/g, ' ')]));
     expect(t.initial).toBe('Valeur du champ « Montant initial » : 100 000 €.');
-    expect(t.amendments).toBe('Somme du champ « Montant » de 3 avenants non annulés liés ; 1 avenant sans valeur compté pour 0 ; 1 avenant annulé exclu = 7 500 €.');
+    expect(t.amendments).toBe('Total « Montant » sur 3 avenants ; 1 avenant sans montant, compté pour 0 ; 1 avenant annulé, non compté = 7 500 €.');
     expect(t.current).toBe('Montant initial + avenants = 100 000 € + 7 500 € = 107 500 €.');
     expect(t.amendment_share).toBe('Avenants ÷ montant initial = 7 500 € ÷ 100 000 € = 7,5 %.');
-    expect(t.ordered).toBe('Somme du champ « Montant » de 2 commandes non annulées liées ; 1 commande annulée exclue = 60 000,1 €.');
-    expect(t.invoiced).toBe('Somme du champ « Montant » de 2 factures non annulées liées = 35 000,2 €.');
+    expect(t.ordered).toBe('Total « Montant » sur 2 commandes ; 1 commande annulée, non comptée = 60 000,1 €.');
+    expect(t.invoiced).toBe('Total « Montant » sur 2 factures = 35 000,2 €.');
     expect(t.remaining).toBe('Champ « Plafond » − consommé = 120 000 € − 60 000,1 € = 59 999,9 €.');
     expect(t.quotes_pending).toBe('2 devis non annulés liés, dont 1 sans commande qui le suit.');
     expect(t.notice).toBe('Fin (2026-12-31) − 30 jours de préavis (champ « Préavis (jours) », jours du calendrier) = 2026-12-01.');

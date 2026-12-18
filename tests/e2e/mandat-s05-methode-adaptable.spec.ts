@@ -94,7 +94,7 @@ async function creerProjet(page: Page, nom: string, montant: string) {
   await dialog.getByLabel('Nom du projet').fill(nom);
   await dialog.getByLabel('Montant estimé', { exact: true }).fill(montant);
   await dialog.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText(`${NOM} · v1.0.0`)).toBeVisible();
+  await expect(page.getByTitle(`Méthode du projet : ${NOM}, version 1.0.0.`)).toBeVisible();
 }
 /** Ce que l'on garde d'un projet : version, réponses, éléments, décisions, Journal, attendus (lecture seule). */
 async function instantane(page: Page, id: string): Promise<Json> {
@@ -448,7 +448,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     expect(await instantane(page, a.id)).toEqual(avantA); // examiner n'écrit rien
     await dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByText(`${NOM} · v1.1.0`)).toBeVisible();
+    await expect(page.getByTitle(`Méthode du projet : ${NOM}, version 1.1.0.`)).toBeVisible();
 
     const apresA = await instantane(page, a.id);
     expect(apresA.version).toBe('1.1.0');
@@ -519,7 +519,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
 
     await ouvrirProjet(page, 'Rue des Écoles');
     await ongletProjet(page, 'Tableau de bord');
-    await expect(page.getByText(`${NOM} · v1.0.0`)).toBeVisible();
+    await expect(page.getByTitle(`Méthode du projet : ${NOM}, version 1.0.0.`)).toBeVisible();
     const onglets = (await ongletsProjet(page)).flatMap((f) => f.onglets);
     expect(onglets).not.toContain('Contributions');
     expect(onglets).toContain('Tableau de bord');
@@ -638,7 +638,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     expect(await instantane(page, b.id)).toEqual(etat.avantB);
 
     await ouvrirProjet(page, 'Square des Tilleuls');
-    await expect(page.getByText(`${NOM} · v1.1.0`)).toBeVisible();
+    await expect(page.getByTitle(`Méthode du projet : ${NOM}, version 1.1.0.`)).toBeVisible();
     await ongletProjet(page, 'Étapes et jalons');
     await expect(page.locator('li[data-point]', { hasText: 'Arbitrage budgétaire' }).locator('.point-state')).toHaveText('Validé');
     const ligne = page.locator('[data-expected-documents] [data-expected-document]', { hasText: 'Délibération budgétaire' });
@@ -653,7 +653,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
 
     await ouvrirProjet(page, 'Rue des Écoles');
     await ongletProjet(page, 'Fiche projet');
-    await expect(page.getByText(`${NOM} · v1.0.0`)).toBeVisible();
+    await expect(page.getByTitle(`Méthode du projet : ${NOM}, version 1.0.0.`)).toBeVisible();
     await sansDefilementHorizontal(page);
   });
 });

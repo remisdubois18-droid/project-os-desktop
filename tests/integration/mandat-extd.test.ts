@@ -10,7 +10,7 @@
  * - accès limité : compte qui lit le projet et ses références mais pas le budget : aucun montant initial ni révisé, aucun refus inscrit ;
  *   le PDF du dossier ne porte les montants du rapprochement figé qu'en mode individuel (suites-v2 ; équipe : `mandat-suites-v2.test.ts`) ;
  * - EXT-D4 : rapprochement du dossier d'opportunité, lu sur demande et figé ; montants tapés jamais remplacés ; accès limité sur l'API :
- *   la règle de l'écran (`reconciliationAccess`, lue avec le vrai `readScreenScope` et le vrai `permissionFor`) n'ouvre le rapprochement
+ *   la règle de l'écran (`reconciliationAccess`, lue avec le vrai `readScreenScope`) n'ouvre le rapprochement
  *   qu'en mode individuel ; en équipe, rien n'est figé, et un compte sans « Lire le budget » ne reçoit aucun montant du budget par
  *   `analysis.get`, `analysis.list` ni `history.list`.
  */

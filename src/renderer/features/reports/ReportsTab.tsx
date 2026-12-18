@@ -251,7 +251,7 @@ function PointPhotograph({ reportId, projectId, rights }: { reportId: string; pr
 
 /**
  * Visionneuse d'une édition diffusée (tranche l3-4b) : la visionneuse commune, octets de **cette** version (`documents.viewVersion`),
- * appelée seulement si le compte peut l'appeler (`callIfAllowed` : aucun refus inscrit) ; sinon, dit.
+ * lue par `call` ; une lecture impossible est dite.
  */
 function EditionViewer({ projectId, edition, onClose }: { projectId: string; edition: ReportEdition; onClose(): void }) {
   const view = useQuery(() => call('documents.viewVersion', { documentId: edition.documentId, versionId: edition.versionId }), [edition.documentId, edition.versionId, projectId]);

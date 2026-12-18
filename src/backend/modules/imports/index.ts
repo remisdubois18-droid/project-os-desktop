@@ -34,7 +34,6 @@ export const importsModule: BackendModule = {
       'imports.odbStatus': (p) => odbStatus(p?.refresh ?? false),
       'imports.preview': (p) => svc().preview(p),
       'imports.execute': (p) => svc().execute(p),
-      'imports.apply': (p) => svc().apply(p),
       'imports.list': (p) => svc().listShown(p.projectId),
       'imports.get': (p) => svc().get(p.id),
       'imports.revert': (p) => svc().revert(p.id, p.reason),
@@ -47,10 +46,9 @@ export const importsModule: BackendModule = {
     };
   },
   /**
-   * Réplication (REP-IMP, UC-06, UC-42) : seule la capture est déclarée, aucune table (la concordance des lots ne peut pas
-   * porter sur `stored_path`, propre au poste importateur). `imports.execute` (chemin du poste) se journalise sous
-   * `imports.apply` (plan converti) ; `imports.revert` est rejouée partout. Restent locales, comme avant : les
-   * correspondances enregistrées et l'enregistrement d'un import de documents (dossier du poste).
+   * Déclaration de réplication (REP-IMP, UC-06, UC-42) gardée pour ses lecteurs locaux (fichier du projet, magasin, corbeille :
+   * D-428) ; la capture et le rejeu entre postes sont retirés (D-428), `uncapturedMethods` n'a plus d'effet. `stationFileDirs` :
+   * dossiers propres au poste.
    */
   replication: {
     uncapturedMethods: ['imports.mappings.*', 'imports.recordDocuments'],

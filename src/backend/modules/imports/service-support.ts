@@ -89,7 +89,7 @@ export interface Analysis {
   context: { project: Project | null; method: MethodVersionRecord; def: MethodDefinition; type: ObjectTypeDef };
   content: Uint8Array;
   settings: ImportSettings;
-  /** D-424 (`keepLinks`) : liens entre tâches à créer après les lignes (paramètres de `imports.apply`). */
+  /** D-424 (`keepLinks`) : liens entre tâches à créer après les lignes (forme `ImportApplyParams['links']` du contrat). */
   links?: NonNullable<ImportApplyParams['links']>;
 }
 

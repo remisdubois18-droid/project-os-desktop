@@ -1,7 +1,7 @@
 /**
  * Éditeur d'un tableau blanc (chantier TABLEAU-BLANC, étape TB-5 ; UC-27 par le rangement des schémas, UC-16 par la note
  * reliée à une tâche). Ouvert par l'éditeur des schémas (`DiagramEditor.tsx`), qui lui passe **la lecture déjà faite**
- * (`openLatestValid`) et le droit d'écrire déjà lu (`permissionFor`) : aucune seconde lecture ici. Chargé à la demande ; le
+ * (`openLatestValid`) et le droit d'écrire déjà décidé : aucune seconde lecture ici. Chargé à la demande ; le
  * canevas (`components/diagram/whiteboard-canvas.tsx`) l'est aussi.
  *
  * - Le modèle édité est celui du produit ; chaque geste passe par une opération pure (`whiteboard-ops.ts`) qui le revalide

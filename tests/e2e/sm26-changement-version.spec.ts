@@ -112,7 +112,7 @@ test('changer de version avec des éléments restés derrière : liste, choix un
   await expect(migrer).toBeEnabled();
   await migrer.click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText(`Méthode Atelier · v${draft.version}`)).toBeVisible();
+  await expect(page.getByTitle(`Méthode du projet : Méthode Atelier, version ${draft.version}.`)).toBeVisible();
 
   // Nom, date et version à l’historique ; « Repasser en À compléter » par la même personne ; les deux décisions restent.
   const tranches = page.locator('[data-migration="tranches"]');

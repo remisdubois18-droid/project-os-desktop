@@ -13,7 +13,7 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 
 let links: unknown = [];
 let rights: unknown = { link: true, unlink: true };
-vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async () => ({}), callFor: async () => ({}) }));
+vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: async () => ({}) }));
 vi.mock('../../src/renderer/api/hooks', async (orig) => ({
   ...(await orig<object>()),
   useQuery: (fn: () => Promise<unknown>) => {

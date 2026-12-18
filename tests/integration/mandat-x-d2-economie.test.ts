@@ -27,7 +27,7 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let current: BackendApp | null = null;
-/** Méthodes reçues par le pont depuis le code de l'écran (tous les appels : `call`, `callFor`, droits lus). */
+/** Méthodes reçues par le pont depuis le code de l'écran (tous les appels `call`). */
 const seen: string[] = [];
 const bridge = {
   platform: process.platform,

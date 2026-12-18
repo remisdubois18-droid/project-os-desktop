@@ -15,7 +15,7 @@ const MAX_ALERTS = 4;
 
 export function BudgetCockpitCard({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
-  // `callIfAllowed` : un compte sans droit sur le budget n'appelle pas `finance.budget`, donc aucun refus inscrit (D-262).
+  // Lecture du budget par `call` ; réponse vide (`null`) : la carte le dit.
   const q = useQuery(() => call('finance.budget', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const s = q.data;
   if (s === null) {

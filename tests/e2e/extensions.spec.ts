@@ -106,7 +106,7 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   await w.getByLabel('Nom du projet').fill('Projet étendu');
   await w.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Projet étendu/ })).toBeVisible();
-  await expect(page.getByText('Suivi léger · v1.0.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Suivi léger, version 1.0.0.')).toBeVisible();
 
   // Désactivation : la méthode n'est plus proposée, le projet continue de fonctionner.
   await nav(page, 'Extensions');
@@ -153,7 +153,7 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   await expect(row).toContainText('1 méthode, 1 modèle');
   await nav(page, 'Projets');
   await page.getByRole('button', { name: /Projet étendu/ }).first().click();
-  await expect(page.getByText('Suivi léger · v1.0.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Suivi léger, version 1.0.0.')).toBeVisible();
   await nav(page, 'Journal');
   // Événements tracés avec des libellés lisibles (réponse I-2 : nature et action « Extension ») ; le résumé de
   // l'opération est dans le détail de l'événement (le plus récent d'abord : la désinstallation).

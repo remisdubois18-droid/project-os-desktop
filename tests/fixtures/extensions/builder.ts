@@ -79,7 +79,7 @@ export function buildExtension(path: string, spec: ExtensionSpec = {}): string {
     const data = Buffer.from(p.text, 'utf8');
     const name = `packs/pack-${i + 1}.json`;
     files.push({ name, data });
-    contributions.push({ id: `pack-${i + 1}`, kind: 'pack', file: name, sha256: sha256(data), name: p.name, description: 'Pack d’éléments de test.' });
+    contributions.push({ id: `pack-${i + 1}`, kind: 'pack', file: name, sha256: sha256(data), name: p.name, description: 'Ensemble d’éléments réutilisables de test.' });
   });
   if (spec.code !== undefined) {
     const data = Buffer.from(spec.code, 'utf8');

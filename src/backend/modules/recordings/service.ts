@@ -209,8 +209,8 @@ export class RecordingService extends RecordingCapture {
     this.s.tx(() => {
       const version = (this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(version), 0) AS n FROM recording_transcripts WHERE recording_id = ?', r.id)?.n ?? 0) + 1;
       this.s.db.run(
-        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         r.id,
         r.meeting_id,
@@ -227,7 +227,6 @@ export class RecordingService extends RecordingCapture {
         out.result.text.length,
         this.s.now(),
         this.s.actor.name,
-        this.s.actor.id,
       );
       this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'created', `Transcription v${version} de « ${r.file_name} » (réunion « ${title} ») par ${out.configLabel} : ${out.result.text.length} caractères`, { recordingId: r.id });
     });
@@ -332,8 +331,8 @@ export class RecordingService extends RecordingCapture {
     const untilMs = Math.round(segments.reduce((m, x) => Math.max(m, x.endMs), 0));
     const version = (this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(version), 0) AS n FROM recording_transcripts WHERE recording_id = ?', r.id)?.n ?? 0) + 1;
     this.s.db.run(
-      `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id, partial_until_ms)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, partial_until_ms)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       r.id,
       r.meeting_id,
@@ -350,7 +349,6 @@ export class RecordingService extends RecordingCapture {
       text.length,
       this.s.now(),
       this.s.actor.name,
-      this.s.actor.id,
       untilMs,
     );
     this.record(r.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'partial', `Transcription partielle v${version} de « ${r.file_name} » (réunion « ${title} ») gardée, ${partialUntilLabel(untilMs)} : ${plural(segments.length, 'passage reçu', 'passages reçus')}, ${text.length} caractères`, { recordingId: r.id });
@@ -505,8 +503,8 @@ export class RecordingService extends RecordingCapture {
     this.s.tx(() => {
       const version = (this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(version), 0) AS n FROM recording_transcripts WHERE recording_id = ?', t.recording_id)?.n ?? 0) + 1;
       this.s.db.run(
-        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, created_by_account_id, corrected_from, partial_until_ms)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO recording_transcripts (id, recording_id, meeting_id, project_id, version, text, segments, language, provider_label, model, destination, send_consent_id, text_sha256, characters, created_at, created_by, corrected_from, partial_until_ms)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         id,
         t.recording_id,
         t.meeting_id,
@@ -523,7 +521,6 @@ export class RecordingService extends RecordingCapture {
         text.length,
         this.s.now(),
         this.s.actor.name,
-        this.s.actor.id,
         t.version,
         // Mandat D-288, rd-4g : la correction d'une partielle reste partielle (mêmes passages, même fin).
         t.partial_until_ms ?? null,

@@ -570,7 +570,11 @@ describe('D-311 — état du jour de la réunion reconstitué depuis l’histori
   const withoutHistory = (modelId: string, ref: string, title: string, deleted = false): string => {
     const db = app.requireSession().db;
     const cols = db.all<{ name: string }>('PRAGMA table_info(items)').map((c) => c.name);
-    const id = `${modelId.slice(0, -2)}${ref.replace(/\D/g, '').padStart(2, '0').slice(-2)}`;
+    // Identifiant voisin du modèle, à deux chiffres de fin ; un voisin déjà pris (éléments créés à la même milliseconde) est
+    // sauté, sinon l'insertion échoue au hasard (UNIQUE items.id, vu sur GitHub le 18/12/2026).
+    let n = Number(ref.replace(/\D/g, '')) % 100;
+    let id = `${modelId.slice(0, -2)}${String(n).padStart(2, '0')}`;
+    while (db.get('SELECT 1 AS x FROM items WHERE id = ?', id)) id = `${modelId.slice(0, -2)}${String((n = (n + 1) % 100)).padStart(2, '0')}`;
     const seq = ref.replace(/\D/g, '');
     const pick = (c: string) => (c === 'id' ? '?' : c === 'ref' ? `'${ref}'` : c === 'seq' ? seq : c === 'title' ? `'${title}'` : c === 'deleted_at' ? (deleted ? "'2026-12-01T00:00:00.000Z'" : 'NULL') : c);
     db.run(`INSERT INTO items (${cols.join(', ')}) SELECT ${cols.map(pick).join(', ')} FROM items WHERE id = ?`, id, modelId);

@@ -289,8 +289,7 @@ export function MicrosoftMeetingPanel({ ctx }: { ctx: MeetingPanelContext }) {
   const accounts = useQuery(() => call('connectors.m365Accounts', undefined), []);
   const [accountId, setAccountId] = useState('');
   const connected = (accounts.data ?? []).filter((a) => a.mine && a.state === 'connected' && (a.uses.invitation || a.uses.mail));
-  // Aucun compte connecté relié par le compte actif (ou lecture sans le droit `import:view` : `callIfAllowed` s'abstient, aucun refus inscrit ;
-  // une décision « partielle » vaut abstention, RESTES-D281) : le panneau ne rend rien.
+  // Aucun compte connecté relié par ce poste (`mine`), ou lecture vide : le panneau ne rend rien.
   if (connected.length === 0) return null;
   const account = connected.find((a) => a.id === accountId) ?? connected[0]!;
   return (

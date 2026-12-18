@@ -24,7 +24,6 @@ const state = vi.hoisted(() => ({
   closure: null as unknown,
   links: undefined as unknown,
   calls: [] as string[],
-  decisions: [] as string[],
   captured: [] as { footer: ReactNode; onClose: () => void }[],
 }));
 vi.mock('../../src/renderer/api/hooks', () => ({
@@ -42,17 +41,6 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
     state.calls.push(m);
     return null;
   }),
-  callFor: vi.fn(async (_a: unknown, m: string) => {
-    state.calls.push(m);
-    return null;
-  }),
-}));
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({
-  ...(await orig<object>()),
-  decisionFor: async (m: string) => {
-    state.decisions.push(m);
-    return { permission: 'yes', account: undefined };
-  },
 }));
 vi.mock('../../src/renderer/components/pilot-rights', async (orig) => ({ ...(await orig<object>()), usePilotRights: () => (m: string) => m !== 'nothing' }));
 vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ success: () => undefined, error: () => undefined }) }));
@@ -114,7 +102,6 @@ const text = (n: ReactNode): string =>
 
 beforeEach(() => {
   state.calls = [];
-  state.decisions = [];
   state.captured = [];
 });
 
@@ -141,7 +128,6 @@ describe('fenêtre « Suivre ces réserves ? »', () => {
     expect(html).toContain('Ne rien suivre');
     expect(html).toContain('Lecture de vos droits…');
     expect(state.calls).toEqual([]);
-    expect(state.decisions).toEqual([]);
   });
 
   it('ligne déjà suivie : décochée, non modifiable, dite', () => {
@@ -160,7 +146,6 @@ describe('fenêtre « Suivre ces réserves ? »', () => {
     state.captured.at(-1)!.onClose();
     expect(onClose).toHaveBeenCalledTimes(2);
     expect(state.calls).toEqual([]);
-    expect(state.decisions).toEqual([]);
   });
 
   it('vue : bouton « Suivre les N réserves » selon les lignes cochées ; sans droit, la phrase et aucun bouton', () => {
@@ -519,7 +504,6 @@ describe('PhasesTab, clôture : ouverture d’office, résumé, lecture seule', 
     expect(html).toMatch(/RS-1<\/button> \(ouverte\)/);
     expect(html).toContain('Suivre ces réserves…');
     expect(html).toContain('point « Go MEP » de l’étape « Exigences »');
-    expect(state.decisions).toEqual([]);
     expect(state.calls).toEqual([]);
   });
 
@@ -542,7 +526,6 @@ describe('PhasesTab, clôture : ouverture d’office, résumé, lecture seule', 
     expect(html).toContain('« Suivre ces réserves… » fait de chaque ligne une réserve suivie');
     expect(html).toMatch(/RS-1<\/button> \(ouverte\) — 1 action : <span><button[^>]*>A-7<\/button>/);
     expect(html).toContain('Suivre ces réserves…');
-    expect(state.decisions).toEqual([]);
     const other = renderToStaticMarkup(createElement(RecetteTab, { ctx: ctx({}, [], methodeSuivi('k', { description: false })) }));
     expect(other).toContain('Le type « Réserve » n’a pas de champ de description');
     expect(other).not.toContain('Suivre ces réserves…');

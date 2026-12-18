@@ -8,7 +8,7 @@
  *   l'ancienne valeur que si la date porte encore ce qui a été écrit).
  * - Successeurs : jamais d'eux-mêmes (question 2). Si des liens ne sont plus respectés, la phrase le dit et « Repousser les suivantes » les repousse par
  *   le plan de GANTT-LIENS (`successorWrites`, `planSuccessorShift`) ; le geste et les suivantes s'annulent alors en **un seul** « Annuler ».
- * - Droits : copie, projet non modifiable : aucune lecture de droit ; sinon `items.update` lu sans trace (`decisionFor`) ; jamais d'appel « pour voir ».
+ * - Droit de déplacer : copie ou projet non modifiable : aucun ; sinon toujours acquis (V1 sans comptes ni droits, D-313).
  *   Sans droit : pas de glisser, pas de raccourci (Alt + flèche dit la phrase), une phrase sous la grille.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type KeyboardEvent, type ReactElement } from 'react';

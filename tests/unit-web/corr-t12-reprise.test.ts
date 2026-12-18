@@ -8,9 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 
 const S = vi.hoisted(() => ({
-  calls: [] as { m: string; p: Record<string, unknown>; account: unknown }[],
-  team: false,
-  accountId: 'camille',
+  calls: [] as { m: string; p: Record<string, unknown> }[],
   paused: false,
   lent: false,
   used: 0,
@@ -23,8 +21,6 @@ const R1 = '00000000-0000-4000-8000-0000000000b1';
 vi.mock('../../src/renderer/api/client', () => {
   const answer = (m: string, p: Record<string, unknown>): unknown => {
     switch (m) {
-      case 'access.status': return S.team ? { team: true, currentAccount: { id: S.accountId } } : { team: false };
-      case 'access.myPermissions': return { account: { id: S.accountId, name: 'Compte', active: true }, capabilities: ['rule.list', 'rule.listFired', 'rule.claimFired', 'rule.begin', 'rule.finish', 'rule.skip', 'board.get', 'board.getArchive', 'items.list', 'board.placeCard', 'board.setDone', 'label.attach', 'label.detach', 'board.archiveCards', 'comment.add', 'label.get', 'board.getDone'].map((method) => ({ method, decision: 'always' })) };
       case 'projectfile.relays': return S.lent ? [{ projectId: 'p', role: 'gave', state: 'open' }] : [];
       case 'rule.list': return { projectId: 'p', paused: S.paused, capPerHour: 100, usedInHour: S.used, skippedInHour: 0, asOf: '', runs: [], rules: [{ id: R1, viewKey: 'kanban', name: 'R', spec: { when: { kind: 'overdue' }, only: [], then: [{ kind: 'comment', text: 'x' }] }, enabled: true, position: 1, archivedAt: null, problem: null }] };
       case 'rule.listFired': return { projectId: 'p', fired: S.fired };
@@ -39,9 +35,7 @@ vi.mock('../../src/renderer/api/client', () => {
     }
   };
   return {
-    accountOfStatus: (st: { team?: unknown; currentAccount?: { id?: unknown } | null }) => (st.team === true ? (typeof st.currentAccount?.id === 'string' ? st.currentAccount.id : null) : undefined),
-    call: async (m: string, p: Record<string, unknown> = {}) => (S.calls.push({ m, p, account: 'courant' }), answer(m, p)),
-    callFor: async (account: unknown, m: string, p: Record<string, unknown> = {}) => (S.calls.push({ m, p, account }), answer(m, p)),
+    call: async (m: string, p: Record<string, unknown> = {}) => (S.calls.push({ m, p }), answer(m, p)),
     toApiError: (e: unknown) => e,
   };
 });
@@ -62,8 +56,6 @@ function open(said: string[], day = DAY) {
 
 beforeEach(() => {
   S.calls.length = 0;
-  S.team = false;
-  S.accountId = 'camille';
   S.paused = false;
   S.lent = false;
   S.used = 0;

@@ -12,7 +12,7 @@ import { addDays, toIsoDate } from '../../src/core/domain/dates';
 type Fn = (method: string, params?: Record<string, unknown>) => unknown;
 let impl: Fn = () => null;
 const calls: { method: string; params?: Record<string, unknown> }[] = [];
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: vi.fn(async (method: string, params?: Record<string, unknown>) => {
     calls.push({ method, params });
     return impl(method, params);

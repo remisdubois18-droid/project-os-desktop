@@ -17,28 +17,25 @@
  * archivage, rejeu des versions déclarées). Aides sans état : `service-support.ts` et `copy-io.ts`.
  */
 import { noteImportedOrigin } from './origin-mark';
-import { INTERNET_ZONE, readZoneId } from '../../util/zone-mark';
+import { readZoneId } from '../../util/zone-mark';
 import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, extname, join } from 'node:path';
 import type { Binding, DocumentDetail, DocumentVersion, GenerationReport, TemplateSlot } from '../../../core/contracts/api/documents';
-import type { FieldValues, Item, Project } from '../../../core/contracts/entities';
+import type { FieldValues, Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { DIAGRAM_FILE_EXTENSION, diagramOutline, encodeDiagram } from '../../../core/diagrams';
 import { buildRenderModel, isRedactionMissing, parseDerivedSource, validateBindings } from '../../../core/documents/sources';
-import { UUID_PATTERN } from '../../../core/domain/ids';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { adapterOf } from './adapters';
-import type { FileRef } from '../../../core/contracts/capture';
 import { keptBindings } from '../../../core/documents/auto-bindings';
-import { applyCarriedValues, carryOverEventSuffix, carryOverSentence, parseCarryOver, isOtherProjectTrace } from '../../../core/documents/reuse';
+import { applyCarriedValues, carryOverEventSuffix, carryOverSentence } from '../../../core/documents/reuse';
 import type { ListRestriction } from '../../../core/contracts/api/documents';
-import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { plural } from '../../../core/domain/text';
 import { provideDocumentEvidence } from '../core/phases';
-import { type CarryOverParam, type ConvertedPieceText, DOCUMENT_ENTITY, type DetailsRow, type PreparedPieceContent, RESTRICTION_REPORT_KEY, type RecordCreationParams, type RecordVersionParams, type RecordedVersion, type ReferenceValues, type ReleveStaging, type VersionPlan, type VersionRow, restrictionMap, storedRestriction, workingFileName, writtenIds } from './service-support';
+import { type CarryOverParam, type ConvertedPieceText, DOCUMENT_ENTITY, type DetailsRow, type PreparedPieceContent, RESTRICTION_REPORT_KEY, type ReleveStaging, type VersionPlan, restrictionMap, storedRestriction, workingFileName, writtenIds } from './service-support';
 import { refuseProgramFile, removeQuietly, removeTemp } from './copy-io';
 import { applyMergedValues, MERGE_REPORT_KEY, mergeNotice, storedMerge, type StoredMerge } from '../../../core/documents/merge-list';
 import { DocumentReuse } from './service-reuse';
@@ -429,181 +426,6 @@ export class DocumentService extends DocumentReuse {
   }
 
   /* ============================================================ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
-
-  /**
-   * Le chemin des fichiers d'un document est dérivé de son identifiant (`files/documents/<document>/…`) : un identifiant reçu
-   * d'un autre poste n'a d'autre forme que celle d'un identifiant créé par l'application (SEC-REPLAY-IDENTIFIANTS). Le contrat
-   * le borne déjà (`replayIdSchema`) ; ce contrôle tient aussi pour un appel qui n'a pas passé par lui. Refus avant toute écriture.
-   */
-  private assertRecordedIds(documentId: string, versions: readonly { versionId: string }[]): void {
-    if (!UUID_PATTERN.test(documentId) || versions.some((v) => !UUID_PATTERN.test(v.versionId))) {
-      throw new PosError('VALIDATION', 'Identifiant de document ou de version invalide : rien n’a été appliqué.');
-    }
-  }
-
-  /**
-   * Rejeu de `documents.recordCreation` : écrit l'objet du noyau (identifiant imposé), ses compléments puis ses versions,
-   * sans rien régénérer. Chemins dérivés ici de champs validés, jamais reçus ; le fichier de chaque version arrive par
-   * le magasin des contenus (passe de réception de `sync`). `texts` : textes de recherche recalculés par le gestionnaire
-   * pour les versions dont le texte n'a pas voyagé (> 1 Mio).
-   */
-  recordCreation(p: RecordCreationParams, texts: ReadonlyMap<string, string> = new Map()): { documentId: string } {
-    this.assertRecordedIds(p.documentId, p.versions);
-    return this.s.tx(() => {
-      const project = this.s.projects.get(p.projectId);
-      if (project.status !== 'active') throw new PosError('CONFLICT', `Le projet « ${project.name} » a été clôturé avant votre document ; votre fichier est conservé.`);
-      this.s.projects.assertWritable(project);
-      this.assertDeclaredSource(project, p.versions);
-      const type = this.documentType(this.s.projects.methodOf(project), p.typeKey);
-      const templateId = p.templateId && this.s.db.get('SELECT 1 AS x FROM document_templates WHERE id = ?', p.templateId) ? p.templateId : null;
-      const item = this.createDocumentItem(project, type, p.title, p.fields, templateId, '', p.origin, p.workingName);
-      if (item.id !== p.documentId) throw new PosError('CONFLICT', 'Rejeu divergent : le document créé n’a pas l’identifiant de l’original. Rien n’a été appliqué.', { documentId: p.documentId });
-      const details = this.details(item.id)!;
-      this.writeRecordedVersions(project, item, details, p.versions, p.fileRefs, texts, true);
-      return { documentId: item.id };
-    });
-  }
-
-  /**
-   * Rejeu de `documents.recordVersion` : versions (relevé éventuel puis nouvelle version) d'un document existant, puis son
-   * archivage si demandé. La version concurrente est **refusée** (jamais écrasée) : `baseVersionId` doit être la dernière version connue, le
-   * document ne doit être ni supprimé, ni archivé, ni d'un projet clôturé. Le refus nomme l'auteur de la version arrivée
-   * avant et son numéro ; le fichier de l'auteur est conservé dans son dossier de récupération.
-   */
-  recordVersion(p: RecordVersionParams, texts: ReadonlyMap<string, string> = new Map()): { documentId: string; versionIds: string[] } {
-    this.assertRecordedIds(p.documentId, p.versions);
-    return this.s.tx(() => {
-      const c = this.docContext(p.documentId);
-      if (c.item.projectId !== p.projectId) throw new PosError('VALIDATION', 'Ce document n’appartient pas au projet indiqué.');
-      const rows = this.versionRows(p.documentId);
-      const latest = rows[rows.length - 1];
-      if (p.versions.length > 0) {
-        this.assertRecordable(c, rows, p);
-        this.assertDeclaredSource(c.project, p.versions);
-        // Poste dont la copie de travail est antérieure à la base (document d'avant la mise à jour) : la copie vient de la
-        // dernière version connue, jamais d'une version qui arrive.
-        if (latest && !this.s.db.get('SELECT 1 AS x FROM document_working_copies WHERE document_id = ?', p.documentId)) this.setBase(p.documentId, latest);
-      }
-      let details = c.details;
-      if (!details && p.versions.length > 0) {
-        // Document créé hors du module, géré à la première génération (compléments absents ici).
-        const first = p.versions[0]!;
-        const working = /^v\d+-(.+)$/.exec(first.fileName)?.[1];
-        if (!working) throw new PosError('VALIDATION', 'Nom de fichier de version invalide.');
-        const template = first.templateVersionId ? this.s.db.get<{ template_id: string }>('SELECT template_id FROM document_template_versions WHERE id = ?', first.templateVersionId) : undefined;
-        this.s.db.run(
-          `INSERT INTO document_details (document_id, project_id, template_id, working_path, archived_at, archived_by, created_at, created_by) VALUES (?, ?, ?, ?, NULL, NULL, ?, ?)`,
-          c.item.id, c.project.id, template?.template_id ?? null, `files/documents/${c.item.id}/${working}`, this.s.now(), this.s.actor.name,
-        );
-        details = this.details(c.item.id);
-      }
-      if (!details) throw new PosError('VALIDATION', 'Ce document n’a pas encore de fichier géré.');
-      this.writeRecordedVersions(c.project, c.item, details, p.versions, p.fileRefs, texts, false);
-      if (p.archived !== undefined && (details.archived_at !== null) !== p.archived) {
-        this.s.db.run('UPDATE document_details SET archived_at = ?, archived_by = ? WHERE document_id = ?', p.archived ? this.s.now() : null, p.archived ? this.s.actor.name : null, c.item.id);
-        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, p.archived ? 'archived' : 'unarchived', p.archived ? 'Document archivé (versions conservées)' : 'Document désarchivé', { ref: c.item.ref });
-      }
-      return { documentId: c.item.id, versionIds: p.versions.map((v) => v.versionId) };
-    });
-  }
-
-  /**
-   * Source déclarée par une opération rejouée (B4, choix 7). **Seulement là où le serveur fait foi** (origine, point, rejeu
-   * local : les appelants ne l'invoquent pas pour une opération reçue du point, que les postes appliquent telle quelle).
-   * Une opération dont le compte rendu se déclare repris d'un document d'un autre projet est refusée **en entière** si ce
-   * document est présent sur ce nœud et que son auteur ne le lit pas, si le projet déclaré n'est pas le sien, ou si sa
-   * méthode n'est pas celle du projet où l'on écrit. Un document absent de ce nœud n'est pas un motif de refus. Menace
-   * visée : la cohérence de la trace, pas la confidentialité. Le refus ne nomme rien.
-   */
-  private assertDeclaredSource(project: Project, versions: readonly RecordedVersion[]): void {
-    for (const v of versions) {
-      const trace = parseCarryOver(v.report);
-      if (!trace || !isOtherProjectTrace(trace)) continue;
-      const row = this.s.db.get<{ id: string }>('SELECT id FROM items WHERE id = ?', trace.source.documentId);
-      if (!row) continue;
-      const refuse = () => new PosError('FORBIDDEN', 'Cette opération déclare une reprise depuis un document que son auteur ne peut pas lire ou qui n’est pas d’une méthode compatible : elle n’a pas été appliquée.');
-      const item = this.s.items.get(row.id);
-      if (item.projectId !== trace.source.projectId || item.projectId === project.id) throw refuse();
-      if (this.s.projects.get(item.projectId).methodKey !== project.methodKey) throw refuse();
-    }
-  }
-
-  /** Contrôles du point avant d'accepter des versions (voir `recordVersion`) : refus `CONFLICT`, message en français clair. */
-  private assertRecordable(c: { item: Item; project: Project; details: DetailsRow | undefined }, rows: VersionRow[], p: RecordVersionParams): void {
-    const kept = 'votre fichier est conservé.';
-    if (c.item.deletedAt) throw new PosError('CONFLICT', `Ce document a été supprimé avant votre version ; ${kept}`, { documentId: p.documentId });
-    if (c.details?.archived_at) {
-      const by = c.details.archived_by ? ` par ${c.details.archived_by}` : '';
-      throw new PosError('CONFLICT', `Ce document a été archivé${by} avant votre version ; ${kept}`, { documentId: p.documentId });
-    }
-    if (projectWriteRefusal(c.project) !== null) throw new PosError('CONFLICT', `Le projet « ${c.project.name} » a été clôturé avant votre version ; ${kept}`, { documentId: p.documentId });
-    const latest = rows[rows.length - 1];
-    if ((latest?.id ?? null) !== p.baseVersionId) {
-      const base = rows.find((r) => r.id === p.baseVersionId);
-      const ahead = rows.find((r) => Number(r.version) > Number(base?.version ?? 0)) ?? latest;
-      const who = ahead?.created_by ? ahead.created_by : 'Un autre membre';
-      throw new PosError('CONFLICT', `${who} a ajouté la version ${ahead ? Number(ahead.version) : 1} avant vous ; ${kept}`, { documentId: p.documentId, baseVersionId: p.baseVersionId, latestVersionId: latest?.id ?? null });
-    }
-    const first = Number(latest?.version ?? 0) + 1;
-    p.versions.forEach((v, i) => {
-      if (v.number !== first + i) throw new PosError('CONFLICT', `Numéro de version inattendu (${v.number} au lieu de ${first + i}) ; ${kept}`, { documentId: p.documentId });
-    });
-  }
-
-  /**
-   * Lignes des versions reçues (création : `creating`). Identifiants pris par `newEntityId()` dans l'ordre de l'original
-   * (imposés au rejeu, C2) ; chemin dérivé de `documentId`, du numéro et du nom de la copie de travail, jamais reçu ; la
-   * ligne est écrite avant l'arrivée du fichier, que la synchronisation pose ensuite (« jamais un rejeu sans le contenu »
-   * est tenu avant le rejeu par le magasin des contenus). Un modèle ou une version de modèle inconnu de ce poste (les
-   * modèles ne sont pas encore répliqués, DOC-2) laisse le lien vide.
-   */
-  private writeRecordedVersions(project: Project, item: Item, details: DetailsRow, versions: readonly RecordedVersion[], fileRefs: readonly FileRef[], texts: ReadonlyMap<string, string>, creating: boolean): void {
-    const working = basename(details.working_path);
-    const def = this.s.projects.methodOf(project);
-    for (const v of versions) {
-      if (v.fileName !== `v${v.number}-${working}`) throw new PosError('VALIDATION', 'Nom de fichier de version invalide : il ne correspond pas à la copie de travail du document.', { versionId: v.versionId });
-      const id = this.s.newEntityId();
-      if (id !== v.versionId) throw new PosError('CONFLICT', 'Rejeu divergent : la version créée n’a pas l’identifiant de l’original. Rien n’a été appliqué.', { versionId: v.versionId });
-      const ref = fileRefs[v.contentIndex];
-      if (!ref) throw new PosError('VALIDATION', 'Version sans contenu.', { versionId: v.versionId });
-      if (ref.fileName !== v.fileName) throw new PosError('VALIDATION', 'Le contenu désigné ne correspond pas au fichier de la version.', { versionId: v.versionId });
-      const stored = { size: ref.size, sha256: ref.sha256 };
-      const tv = v.templateVersionId ? this.s.db.get<{ template_id: string }>('SELECT template_id FROM document_template_versions WHERE id = ?', v.templateVersionId) : undefined;
-      const rowsBefore = this.versionRows(item.id);
-      this.insertVersion({
-        id,
-        documentId: item.id,
-        version: v.number,
-        source: v.source,
-        fileName: v.fileName,
-        relativePath: `files/documents/${item.id}/versions/${v.fileName}`,
-        stored,
-        templateVersionId: tv ? v.templateVersionId ?? null : null,
-        bindings: (v.bindings as Binding[] | null | undefined) ?? null,
-        referenceValues: (v.referenceValues as ReferenceValues | null | undefined) ?? null,
-        report: (v.report as GenerationReport | null | undefined) ?? null,
-        text: v.text ?? texts.get(id) ?? '',
-        state: v.stateAtCreation ?? null,
-        note: v.note ?? null,
-        projectId: details.project_id,
-      });
-      // SEC-N17 (D-377) : une version importée ou modifiée sur un autre poste vient de l'extérieur pour ce poste.
-      if (v.source !== 'generated') noteImportedOrigin(this.s.db, item.id, INTERNET_ZONE, this.s.now());
-      if (v.source === 'generated') {
-        if (tv && details.template_id !== tv.template_id) this.s.db.run('UPDATE document_details SET template_id = ? WHERE document_id = ?', tv.template_id, item.id);
-        this.record(project.id, DOCUMENT_ENTITY, item.id, 'generated', `Version ${v.number} générée depuis un modèle${(() => { const t = parseCarryOver(v.report); return t ? carryOverEventSuffix(t) : ''; })()}`, { ref: item.ref, version: v.number });
-        if (!creating && this.lastValidatedVersion(item, def, rowsBefore) !== null && stateCategory(def, item.typeKey, item.state) === 'done') {
-          this.record(project.id, DOCUMENT_ENTITY, item.id, 'new_version_after_validation', `Nouvelle version ${v.number} créée alors que le document est dans un état terminé : la version validée reste consultable`, { version: v.number });
-        }
-      } else if (v.source === 'external') {
-        this.record(project.id, DOCUMENT_ENTITY, item.id, 'external_change', `Modification hors application enregistrée comme version ${v.number}`, { ref: item.ref, version: v.number });
-      } else if (creating) {
-        this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', 'Document importé (version 1)', { ref: item.ref });
-      } else {
-        this.record(project.id, DOCUMENT_ENTITY, item.id, 'version_imported', `Version ${v.number} importée`, { ref: item.ref, version: v.number });
-      }
-    }
-  }
 
   /**
    * Archivage (gel du document) : une modification de la copie de travail non encore relevée est d'abord enregistrée

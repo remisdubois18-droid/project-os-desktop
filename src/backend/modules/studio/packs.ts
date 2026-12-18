@@ -93,7 +93,7 @@ export function exportPack(
   const pack = params.sign ? signPack(s, secrets, unsigned) : unsigned;
   const text = serializePack(pack);
   if (Buffer.byteLength(text, 'utf8') > METHOD_PACK_MAX_BYTES) {
-    throw new PosError('VALIDATION', `Le fichier exporté dépasserait la taille maximale d’un pack (${METHOD_PACK_MAX_BYTES / 1024 / 1024} Mio) : cette version ne peut pas être exportée.`);
+    throw new PosError('VALIDATION', `Le fichier exporté dépasserait la taille maximale d’un fichier de méthode (${METHOD_PACK_MAX_BYTES / 1024 / 1024} Mio) : cette version ne peut pas être exportée.`);
   }
   // Écriture atomique : fichier temporaire dans le même dossier, puis renommage.
   const tmp = `${path}.${newId()}.tmp`;
@@ -137,7 +137,7 @@ function readPackFile(path: string): ParsedPack {
   const abs = requireAbsolute(path, PACK_PATH_EXAMPLE);
   if (!existsSync(abs) || !statSync(abs).isFile()) throw new PosError('NOT_FOUND', `Fichier introuvable : ${abs}`);
   if (statSync(abs).size > METHOD_PACK_MAX_BYTES) {
-    throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale d’un pack (${METHOD_PACK_MAX_BYTES / 1024 / 1024} Mo).`);
+    throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale d’un fichier de méthode (${METHOD_PACK_MAX_BYTES / 1024 / 1024} Mo).`);
   }
   let text: string;
   try {
@@ -417,7 +417,7 @@ function importPackInner(
     def = { ...def, key: params.targetKey };
   }
   const v = validateMethodDefinition(def);
-  if (!v.ok) throw new PosError('VALIDATION', 'La méthode contenue dans le pack contient des erreurs : elle ne peut pas être importée.', v.issues);
+  if (!v.ok) throw new PosError('VALIDATION', 'La méthode contenue dans le fichier de méthode contient des erreurs : elle ne peut pas être importée.', v.issues);
   const origin = originOf(pack);
   // Collisions (SM-18) : sous la clé choisie, d'après l'identité du fichier. Aucune version n'est jamais remplacée.
   const state = installState(s, def, checksumOf(def), origin.uid);

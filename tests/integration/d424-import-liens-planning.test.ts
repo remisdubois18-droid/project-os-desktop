@@ -215,7 +215,7 @@ describe('relecture D-424', () => {
   });
 
   it('boucle fermée par un lien déjà dans le projet : écartée par le contrôle en mémoire ; lien retiré à la main : recréé au réimport', async () => {
-    // Une date change à chaque réimport : un import sans aucune ligne à écrire est refusé (les liens seuls ne font pas un lot).
+    // Une date change à chaque réimport (écrit avant D-461 : un réimport sans ligne à écrire était alors refusé ; voir d461-reimport-liens-seuls).
     const rows = (lastPred: string, end: string) => [`70,1,Cadrer,04/01/27,${end}/01/27,${lastPred}`, '70,2,Concevoir,06/01/27,15/01/27,1', '70,3,Réaliser,18/01/27,29/01/27,2'];
     const path = join(env.root, 'boucle.mpx');
     writeFileSync(path, mpxOf('90,1,50,51,70', rows('', '08')), 'latin1');

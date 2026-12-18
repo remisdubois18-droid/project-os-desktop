@@ -32,7 +32,7 @@ const circuits = new Map<string, unknown[]>();
 
 vi.mock('../../src/renderer/api/client', async () => {
   const real = await vi.importActual<typeof import('../../src/renderer/api/client')>('../../src/renderer/api/client');
-  return (await import('../helpers/client-pin-mock')).withPinned({
+  return ({
     ...real,
     call: async (method: string, params: Record<string, unknown>) => {
       calls.push(method);

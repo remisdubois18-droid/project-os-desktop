@@ -67,9 +67,8 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSumma
  * message le dit et rappelle qu'une copie verrouillée par l'éditeur n'est pas relue (elle est passée sans erreur :
  * relecture du correctif du 2026-10-16, « aucune modification » aurait été faux). Un refus du service (document que le relevé n'a pas pu enregistrer) est affiché tel quel.
  *
- * Doc-B3 (accord PA-4 : garde du commit SD `cb6a028d9` reprise à la ligne près) : le relevé `retour`, que personne n'a
- * demandé, ne part que si le compte a le droit « oui » de relever le projet (lu sans trace, `permissionFor`) ; sinon aucun
- * appel, donc aucun refus inscrit au Journal pour un compte qui ne fait que lire.
+ * Doc-B3 : le relevé `retour`, que personne n'a demandé, part directement (`automatic: true`) ; le service décide de ce qu'il
+ * relit (poste seul, sans comptes ni droits en V1 : D-313, D-428).
  */
 export async function syncExternalChanges(projectId: string, trigger: 'retour' | 'demande', toast: Pick<ReturnType<typeof useToast>, 'success' | 'info' | 'error'>): Promise<void> {
   try {

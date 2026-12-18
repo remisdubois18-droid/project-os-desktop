@@ -302,6 +302,8 @@ describe('BAO-5 — fusion et retrait d’une personne de la liste', () => {
     expect(table(a, 'resources_assignments').map((x) => [x.person_id, x.percent])).toEqual([[jean, 50]]);
   });
 
+  /** Le nombre 300 rendu dans du JSON (valeur seule), pas « 300 » au milieu d'un identifiant ou d'une heure. */
+  const RATE_300 = /[:\[,]300(?:\.0+)?[,}\]]/;
   it('personne retirée de la liste : sa part est dite « personne retirée », comptée sans ressource et sans coût ; son taux n’est plus rendu ni appliqué, et n’est pas effacé', async () => {
     const { a, alpha, jean, j, assign } = await two();
     await rate(a, jean, 450);
@@ -311,7 +313,7 @@ describe('BAO-5 — fusion et retrait d’une personne de la liste', () => {
     const r = await a.call('resources.project', { projectId: alpha.id });
     expect(r.items[0]!.parts).toEqual([{ personId: jean, name: 'Jean Martin', percent: 40 }, { personId: null, name: null, percent: 30 }]);
     expect(r.rates!.map((x) => x.personId)).toEqual([jean]);
-    expect(JSON.stringify(r)).not.toContain('300');
+    expect(JSON.stringify(r)).not.toMatch(RATE_300); // le taux comme nombre (un identifiant ou une heure peut contenir « 300 »)
     expect(r.cost!.people.map((p) => [p.name, p.load, p.cost, p.unratedLoad])).toEqual([['Jean Martin', 4, 1800, 0], ['Paul Roux', 3, 0, 3], [null, 3, 0, 3]]);
     expect(loads(await a.call('finance.workload', { projectId: alpha.id }))).toEqual([['Jean Martin', 4], ['Paul Roux', 3], [null, 3]]);
     // Réinscrire quelqu'un sous le même nom n'en fait pas la même personne.
@@ -321,7 +323,7 @@ describe('BAO-5 — fusion et retrait d’une personne de la liste', () => {
     // L'affectation et le taux sont gardés tels quels : une écriture du module n'efface rien en silence (relance 1, question 5).
     await rate(a, jean, 460);
     expect(table(a, 'resources_rates').map((x) => x.person_id).sort()).toEqual([jean, j].sort());
-    expect(JSON.stringify(await a.call('resources.project', { projectId: alpha.id }))).not.toContain('300');
+    expect(JSON.stringify(await a.call('resources.project', { projectId: alpha.id }))).not.toMatch(RATE_300);
     expect(table(a, 'resources_assignments').map((x) => x.person_id).sort()).toEqual([jean, j].sort());
   });
 

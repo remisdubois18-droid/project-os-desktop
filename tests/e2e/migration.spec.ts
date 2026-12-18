@@ -34,7 +34,7 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
   await page.getByRole('button', { name: 'Paramètres avancés' }).click();
   await page.getByLabel('Version de la méthode').selectOption('1.0.0');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple · v1.0.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.0.0.')).toBeVisible();
 
   const dialog = page.getByRole('dialog');
   await page.getByRole('button', { name: '+ Action' }).click();
@@ -53,7 +53,7 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
   await shot(page, '11-migration-impact');
   await dialog.getByRole('button', { name: 'Migrer vers la version 1.2.0' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText('Méthode simple · v1.2.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.2.0.')).toBeVisible();
 
   await ongletProjet(page, 'Actions');
   await page.getByRole('button', { name: 'Préparer le marché' }).click();
@@ -65,7 +65,7 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
   await page.getByRole('button', { name: 'Annuler la migration' }).click();
   // W4-4 : la confirmation est la fenêtre de l'application (jamais la boîte du système).
   await page.getByRole('dialog', { name: 'Annuler la migration ?' }).getByRole('button', { name: 'Annuler la migration' }).click();
-  await expect(page.getByText('Méthode simple · v1.0.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.0.0.')).toBeVisible();
   await expect(page.locator('.migration-history')).toContainText('annulée le');
   await ongletProjet(page, 'Historique');
   await expect(page.locator('.project-history')).toContainText('migration');
@@ -153,7 +153,7 @@ test('usage retiré d’un type utilisé : signalé sans blocage, éléments con
   // Rien n'est bloquant ni à confirmer : la migration est proposée directement.
   await dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText('Méthode à usages · v1.1.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode à usages, version 1.1.0.')).toBeVisible();
 
   // Le module ne présente plus la réunion ; la vue de la méthode la garde, avec ses données.
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Réunions');

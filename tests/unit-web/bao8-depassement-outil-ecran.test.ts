@@ -2,10 +2,10 @@
  * BAO-8, relance 1 de 4a (D-271 ; UC-18, UC-37) — rendu (`react-dom/server`) à partir du vrai calcul (`computeBudget`) :
  * - états de la ligne (« Dépassement à expliquer (500 €) », « Dépassement de 500 € », « Dépassement expliqué »,
  *   « Dépassement vu », « revenue : traitée pour 500 € »), ancienne cause montrée avec « à confirmer dans l'outil » ;
- * - boutons « Écrire la cause… » et « Marquer vu » selon la sorte et le droit ; boîte de dialogue préremplie (réponse 8) ;
+ * - boutons « Écrire la cause… » et « Marquer vu » selon la sorte et le projet modifiable ; boîte de dialogue préremplie (réponse 8) ;
  * - libellés de l'historique (CH-218) : jamais la clé technique ;
  * - Studio (CH-216) : case « Cause du dépassement obligatoire », lignes « lu en repli » et « (ignoré) », listes retirées.
- * Seuls `useQuery` (résumé calculé ici, droit `items.update` choisi par l'essai) et l'appel au serveur sont remplacés.
+ * Seuls `useQuery` (résumé calculé ici) et l'appel au serveur sont remplacés ; aucun droit lu (V1, D-313).
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -16,9 +16,8 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import type { AuditEvent } from '../../src/core/contracts/api/backup';
 
 let current: unknown = null;
-let permission: 'yes' | 'no' | 'partial' = 'yes';
 vi.mock('../../src/renderer/api/hooks', () => ({
-  useQuery: (fn: () => unknown) => ({ data: String(fn).includes('permissionFor') ? permission : current, error: null, loading: false, reload: () => undefined }),
+  useQuery: () => ({ data: current, error: null, loading: false, reload: () => undefined }),
 }));
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
@@ -45,10 +44,9 @@ function item(ref: string, fields: FieldValues, title = 'Licences', state = 'dem
 }
 
 const F = { montant_prevu: 10000, montant_engage: 6000, montant_realise: 6500 };
-function render(d: MethodDefinition, items: Item[], perm: typeof permission = 'yes', status = 'active') {
+function render(d: MethodDefinition, items: Item[], status = 'active') {
   const s = computeBudget(d, resolveFinanceConfig(d), items, {});
   current = s;
-  permission = perm;
   const ctx = { project: { id: 'p', status, methodKey: d.key }, method: { definition: d }, openItem: () => undefined, createItem: () => undefined } as never;
   return { html: renderToStaticMarkup(createElement(BudgetTab, { ctx })), s };
 }
@@ -89,7 +87,7 @@ describe('relance 1 — états de la ligne', () => {
   });
 
   it('boutons cachés sur un projet non modifiable ; ligne annulée : aucun bouton (V1 sans droits, D-428)', () => {
-    expect(row(render(method(), [item('B-1', F)], 'yes', 'closed').html, 'B-1')).not.toContain('data-finance="ecrire-cause"');
+    expect(row(render(method(), [item('B-1', F)], 'closed').html, 'B-1')).not.toContain('data-finance="ecrire-cause"');
     expect(row(render(method(), [item('B-1', F, 'Licences', 'annulee')]).html, 'B-1')).not.toContain('data-finance="ecrire-cause"');
   });
 

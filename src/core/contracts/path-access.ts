@@ -33,8 +33,11 @@ export interface PathNotChosenDetails {
   access: PathAccess;
 }
 
-/** Durée d'un accord donné par une fenêtre du système : 30 minutes après le choix. */
-export const PATH_GRANT_TTL_MS = 30 * 60 * 1000;
+/** Durée d'un accord donné par une fenêtre du système : 2 heures après le choix ou le dernier usage (choix du propriétaire, D-461). */
+export const PATH_GRANT_TTL_MS = 2 * 60 * 60 * 1000;
+
+/** Plafond d'un accord, quels que soient ses usages : 8 heures après le choix (D-461). Choisir à nouveau donne un nouvel accord. */
+export const PATH_GRANT_MAX_MS = 8 * 60 * 60 * 1000;
 
 /** Méthodes du processus principal qui rendent un chemin choisi par la personne (fenêtres du système). */
 export const PATH_CHOICE_METHODS = ['shell.chooseFile', 'shell.chooseSaveFile', 'shell.chooseSaveTarget', 'shell.chooseDirectory', 'shell.confirmPath'] as const;

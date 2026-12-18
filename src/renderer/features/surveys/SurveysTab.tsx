@@ -2,8 +2,7 @@
  * Onglet « Sondages » d'un projet (chantier SONDAGES, D-258) : liste, « Nouveau sondage » (quatre modèles neutres), éditeur du
  * brouillon, ouverture, saisie (nominative, ou bulletin anonyme recopié), urne plein écran, clôture, synthèse et export.
  *
- * Droits : toute lecture facultative passe par `callIfAllowed` (jamais un appel « pour voir », qui inscrirait un refus au
- * Journal en équipe) ; les gestes d'écriture ne sont proposés qu'à qui peut modifier le projet (`survey.create`).
+ * Lectures par `call` ; les gestes d'écriture ne sont proposés que sur un projet modifiable.
  * Un bulletin anonyme n'écrit aucun événement : l'écran recharge lui-même le nombre de bulletins après un dépôt.
  */
 import { useContext, useId, useRef, useState, type FormEvent } from 'react';

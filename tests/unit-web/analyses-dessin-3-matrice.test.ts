@@ -14,7 +14,7 @@ import { weightedScores } from '../../src/core/domain/weighted-score';
 import { cheminDe } from './chemin-fichier';
 
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({ call: (m: string) => Promise.reject(new Error(`appel inattendu : ${m}`)), toApiError: (e: unknown) => e }),
+  ({ call: (m: string) => Promise.reject(new Error(`appel inattendu : ${m}`)), toApiError: (e: unknown) => e }),
 );
 vi.mock('../../src/renderer/components/chart/Chart', () => ({
   Chart: ({ name, model }: { name: string; model: unknown }) => createElement('figure', { 'data-chart': name, 'data-model': JSON.stringify(model) }),

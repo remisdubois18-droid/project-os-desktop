@@ -282,9 +282,9 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         text: initial === null ? `Champ « ${initialLabel} » non renseigné : compté pour 0.` : `Valeur du champ « ${initialLabel} » : ${money(initial)}.`,
       });
       const amLabels = [...new Set(amsCounted.map((a) => fieldIn(findType(def, a.typeKey), amendmentCfgOf.get(a.typeKey)!.amountField)?.label ?? 'Montant'))];
-      const amParts = [`Somme du champ « ${amLabels.join(' / ') || 'Montant'} » de ${plural(amsCounted.length, 'avenant non annulé lié', 'avenants non annulés liés')}`];
-      if (amsEmpty) amParts.push(`${plural(amsEmpty, 'avenant sans valeur compté', 'avenants sans valeur comptés')} pour 0`);
-      if (ams.length > amsCounted.length) amParts.push(plural(ams.length - amsCounted.length, 'avenant annulé exclu', 'avenants annulés exclus'));
+      const amParts = [`Total « ${amLabels.join(' / ') || 'Montant'} » sur ${plural(amsCounted.length, 'avenant', 'avenants')}`];
+      if (amsEmpty) amParts.push(`${plural(amsEmpty, 'avenant sans montant, compté', 'avenants sans montant, comptés')} pour 0`);
+      if (ams.length > amsCounted.length) amParts.push(plural(ams.length - amsCounted.length, 'avenant annulé, non compté', 'avenants annulés, non comptés'));
       ex.push({ key: 'amendments', label: 'Avenants', value: amendmentsTotal, text: `${amParts.join(' ; ')} = ${money(amendmentsTotal)}.` });
       ex.push({
         key: 'current',
@@ -303,9 +303,9 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         const empty = list.filter((p) => p.amount === null).length;
         const fields = [...new Set(list.map((p) => fieldIn(findType(def, p.typeKey), pieceCfgOf.get(p.typeKey)!.amountField)?.label ?? 'Montant'))];
         const k = KIND_LABEL[key === 'ordered' ? 'order' : 'invoice'];
-        const parts = [`Somme du champ « ${fields.join(' / ') || 'Montant'} » de ${plural(list.length, `${k.one} non annulée liée`, `${k.many} non annulées liées`)}`];
-        if (empty) parts.push(`${plural(empty, `${k.one} sans valeur comptée`, `${k.many} sans valeur comptées`)} pour 0`);
-        if (all.length > list.length) parts.push(plural(all.length - list.length, `${k.one} annulée exclue`, `${k.many} annulées exclues`));
+        const parts = [`Total « ${fields.join(' / ') || 'Montant'} » sur ${plural(list.length, k.one, k.many)}`];
+        if (empty) parts.push(`${plural(empty, `${k.one} sans montant, comptée`, `${k.many} sans montant, comptées`)} pour 0`);
+        if (all.length > list.length) parts.push(plural(all.length - list.length, `${k.one} annulée, non comptée`, `${k.many} annulées, non comptées`));
         const value = key === 'ordered' ? ordered : invoiced;
         ex.push({ key, label, value, text: `${parts.join(' ; ')} = ${money(value)}.` });
       }

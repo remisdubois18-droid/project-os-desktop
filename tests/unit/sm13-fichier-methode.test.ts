@@ -37,14 +37,14 @@ function lectureAvantStudio(text: string): { formatVersion: number; method: unkn
   try {
     raw = JSON.parse(text.replace(/^﻿/, ''));
   } catch {
-    throw new Error('Le fichier n’est pas un pack de méthode lisible (JSON invalide).');
+    throw new Error('Le fichier n’est pas un fichier de méthode lisible (JSON invalide).');
   }
   const head = raw as { format?: unknown; formatVersion?: unknown } | null;
-  if (typeof head !== 'object' || head === null || head.format !== 'project-os/method-pack') throw new Error('Ce fichier n’est pas un pack de méthode Project OS.');
+  if (typeof head !== 'object' || head === null || head.format !== 'project-os/method-pack') throw new Error('Ce fichier n’est pas un fichier de méthode Project OS.');
   if (typeof head.formatVersion === 'number' && head.formatVersion > 1) {
     throw new Error(`Ce pack a été créé par une version plus récente du logiciel (format ${head.formatVersion}) : mettez à jour Project OS pour l’importer.`);
   }
-  if (head.formatVersion !== 1) throw new Error('Le pack de méthode est mal formé.');
+  if (head.formatVersion !== 1) throw new Error('Le fichier de méthode est mal formé.');
   return raw as { formatVersion: number; method: unknown };
 }
 const refus = (text: string): { message: string; details?: unknown } => {
@@ -86,8 +86,8 @@ describe('SM-13 (11) : fichier de méthode, enveloppe 1 ou 2', () => {
   });
 
   it('enveloppe et définition doivent s’accorder : enveloppe 1 porteuse d’une v2, enveloppe 2 porteuse d’une v1 → « mal formé »', () => {
-    expect(refus(enveloppe(1, v2())).message).toBe('Le pack de méthode est mal formé.');
-    expect(refus(enveloppe(2, v1())).message).toBe('Le pack de méthode est mal formé.');
+    expect(refus(enveloppe(1, v2())).message).toBe('Le fichier de méthode est mal formé.');
+    expect(refus(enveloppe(2, v1())).message).toBe('Le fichier de méthode est mal formé.');
     // Une v1 dont seul `formatVersion` vaut 2 est une v2 : elle voyage en enveloppe 2.
     const declaree2 = { ...v1(), formatVersion: 2 as const };
     expect(buildPack(declaree2, meta, checksumOf).formatVersion).toBe(2);
@@ -113,11 +113,11 @@ describe('SM-13 (11) : fichier de méthode, enveloppe 1 ou 2', () => {
   it('définition sans `formatVersion` (ou seulement mal formée) dans une enveloppe 1 : « mal formée », comme aujourd’hui', () => {
     const sans: Json = { ...v1() };
     delete sans.formatVersion;
-    expect(refus(enveloppe(1, sans)).message).toBe('La méthode contenue dans le pack est mal formée.');
-    expect(refus(enveloppe(1, { ...v1(), formatVersion: '2' })).message).toBe('La méthode contenue dans le pack est mal formée.');
-    expect(refus(enveloppe(1, { ...v1(), cleFuture: 1 })).message).toBe('La méthode contenue dans le pack est mal formée.');
-    expect(refus(enveloppe(1, { ...v1(), formatVersion: 1, durationUnit: 'work' })).message).toBe('La méthode contenue dans le pack est mal formée.');
-    expect(refus(enveloppe(2, { ...v2(), name: '' })).message).toBe('La méthode contenue dans le pack est mal formée.');
+    expect(refus(enveloppe(1, sans)).message).toBe('La méthode contenue dans le fichier de méthode est mal formée.');
+    expect(refus(enveloppe(1, { ...v1(), formatVersion: '2' })).message).toBe('La méthode contenue dans le fichier de méthode est mal formée.');
+    expect(refus(enveloppe(1, { ...v1(), cleFuture: 1 })).message).toBe('La méthode contenue dans le fichier de méthode est mal formée.');
+    expect(refus(enveloppe(1, { ...v1(), formatVersion: 1, durationUnit: 'work' })).message).toBe('La méthode contenue dans le fichier de méthode est mal formée.');
+    expect(refus(enveloppe(2, { ...v2(), name: '' })).message).toBe('La méthode contenue dans le fichier de méthode est mal formée.');
   });
 
   it('TÉMOIN : une v1 exportée est identique à l’octet à la fabrication d’avant Studio, donc lisible par un poste « avant Studio »', () => {

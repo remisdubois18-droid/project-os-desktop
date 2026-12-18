@@ -527,7 +527,7 @@ export function computeBudgetOutlook(p: BudgetOutlookInput): BudgetOutlook {
 
   /* Explications. */
   const base = plural(counted.length, 'ligne non annulée', 'lignes non annulées');
-  const excl = excluded ? [plural(excluded, 'ligne annulée exclue', 'lignes annulées exclues')] : [];
+  const excl = excluded ? [plural(excluded, 'ligne annulée, non comptée', 'lignes annulées, non comptées')] : [];
   const explanations: BudgetExplanation[] = [];
   const empty = counted.filter((l) => l.forecast === null).length;
   const raised = counted.filter((l) => l.forecastRaised).length;

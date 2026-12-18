@@ -38,11 +38,6 @@ vi.mock('../../src/renderer/features/reports/data', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useReportRights: () => Q.rights,
 }));
-vi.mock('../../src/renderer/components/permissions', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  permissionFor: async () => 'yes',
-  callIfAllowed: () => Promise.resolve(null),
-}));
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { ReportsTab } = await import('../../src/renderer/features/reports/ReportsTab');

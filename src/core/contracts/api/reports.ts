@@ -11,8 +11,7 @@
  *   **aucun champ libre, aucun nom** ; 5 000 éléments au plus ;
  * - le cliché ne change jamais ; `report.update` ne change que la météo et le commentaire ;
  * - toute lecture ne rend du cliché que les éléments que le **lecteur** lit maintenant ;
- * - `report.create` se journalise sous la méthode interne de rejeu `report.record` (cliché compris) : un autre poste
- *   écrit le cliché reçu, revalidé, sans le recalculer. Un appel direct de `report.record` est refusé.
+ * - `report.create` valide le point entier (`reportRecordSchema`, cliché compris) avant de l'écrire.
  * - MANDAT-AUTONOMIE, tranche l3-1 (L3.8-b, L3.8-g, L3.8-h, S07-b ; D-288) : le cliché garde aussi, par ajout, les **valeurs du
  *   rapport au jour du point** (`ReportFrozen` : phase, retards, blocages, décisions attendues, prochaine action et réunion,
  *   risques ouverts, écarts à la référence en jours de travail de l'équipe), prises par le serveur à la création sous les droits
@@ -362,7 +361,7 @@ export interface ProgressReport extends ProgressReportSummary {
   deckHidden?: true;
 }
 
-/** Sections facultatives d'un rapport : l'écran n'envoie que celles qu'il a le droit de lire (`permissionFor`). */
+/** Sections facultatives d'un rapport : l'écran n'envoie que celles qu'il demande. */
 export const REPORT_SECTIONS = ['risks', 'budget', 'baseline'] as const;
 export type ReportSection = (typeof REPORT_SECTIONS)[number];
 
@@ -411,7 +410,7 @@ const isoDay = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format 
 const weather = z.enum(WEATHER_LEVELS);
 const note = z.string().max(REPORT_NOTE_MAX, `Commentaire trop long (${REPORT_NOTE_MAX} signes au plus).`);
 
-/** Schéma d'un élément du cliché : revalidé au rejeu (entrée non fiable). */
+/** Schéma d’un élément du cliché : validé à l’écriture et revalidé à la lecture (entrée non fiable). */
 export const reportSnapshotItemSchema = z.strictObject({
   id: idSchema,
   ref: z.string().max(REPORT_REF_MAX),
@@ -478,7 +477,7 @@ export const reportDeckOptionsSchema = z
   .optional();
 export type ReportDeckOptions = NonNullable<z.infer<typeof reportDeckOptionsSchema>>;
 
-/** Bornes des valeurs figées (tranche l3-1) : celles du cliché, une entrée non fiable au rejeu est revalidée. */
+/** Bornes des valeurs figées (tranche l3-1) : celles du cliché, une entrée non fiable est revalidée. */
 const LABEL_MAX = 500;
 const frozenEntrySchema = z.strictObject({
   id: idSchema,
@@ -537,7 +536,7 @@ export const reportFrozenSchema = z.strictObject({
 
 /**
  * Annexe gardée d'un point (tranche l3-4b) : colonne `annex`, à part du cliché. Revalidée à chaque lecture (ligne illisible : aucune
- * annexe, jamais une exception) et au rejeu de `report.update` (le serveur la refait depuis les documents relus).
+ * annexe, jamais une exception) et à `report.update` (le serveur la refait depuis les documents relus).
  */
 export const reportAnnexSchema = z.strictObject({
   editions: z
@@ -555,6 +554,31 @@ export const reportAnnexSchema = z.strictObject({
     .max(REPORT_EDITIONS_MAX),
   addedPieces: z.array(pieceSchema).max(REPORT_PIECES_MAX),
 });
+
+/**
+ * Point d'avancement tel que `report.create` le valide avant de l'écrire (cliché, portée, référence, totaux du budget, valeurs
+ * figées). Ancienne méthode interne `report.record`, retirée de l'API (D-460).
+ */
+export const reportRecordSchema = z.strictObject({
+  projectId: idSchema,
+  reportDate: isoDay,
+  weather,
+  weatherNote: note,
+  snapshot: reportSnapshotSchema,
+  /**
+   * Portée du cliché (relance 1) : types d'éléments que le créateur lisait (`null` : tout le projet). « Fait depuis » ne
+   * compare deux points que sur l'intersection de leurs portées.
+   */
+  snapshotScope: reportScopeSchema,
+  baselineId: idSchema.nullable(),
+  budget: reportBudgetSchema.nullable(),
+  /**
+   * Tranche l3-1 (L3.8-b) : valeurs du rapport figées à la création (jamais recalculées). Facultatif : un point qui ne les a pas
+   * est « historique incomplet ».
+   */
+  frozen: reportFrozenSchema.optional(),
+});
+export type ReportRecordParams = z.infer<typeof reportRecordSchema>;
 
 export const reportParams = {
   /** Points du projet, du plus récent au plus ancien (jour, puis création). */
@@ -609,29 +633,6 @@ export const reportParams = {
   }),
   'report.remove': z.strictObject({ id: idSchema }),
   /**
-   * Méthode interne de rejeu (`REPLAY_ONLY_METHODS`) : `report.create` se journalise sous elle, cliché compris. Jamais
-   * appelée directement (refus du dispatcher).
-   */
-  'report.record': z.strictObject({
-    projectId: idSchema,
-    reportDate: isoDay,
-    weather,
-    weatherNote: note,
-    snapshot: reportSnapshotSchema,
-    /**
-     * Portée du cliché (relance 1) : types d'éléments que le créateur lisait (`null` : tout le projet). « Fait depuis » ne
-     * compare deux points que sur l'intersection de leurs portées.
-     */
-    snapshotScope: reportScopeSchema,
-    baselineId: idSchema.nullable(),
-    budget: reportBudgetSchema.nullable(),
-    /**
-     * Tranche l3-1 (L3.8-b) : valeurs du rapport figées par l'auteur à la création (jamais recalculées au rejeu). Facultatif : une
-     * opération d'un poste qui ne les gardait pas reste acceptée, et le point est alors « historique incomplet ».
-     */
-    frozen: reportFrozenSchema.optional(),
-  }),
-  /**
    * Dernière météo des projets donnés que le compte lit (portefeuille) : un projet illisible, inconnu ou sans point
    * n'apparaît pas, sans le dire ; jamais un niveau inventé.
    */
@@ -682,7 +683,6 @@ export interface ReportResults {
   'report.create': ProgressReport;
   'report.update': ProgressReportSummary;
   'report.remove': { removed: true };
-  'report.record': { id: string };
   'report.exportWord': ReportExport;
   'report.latestByProject': ProjectWeather[];
   'report.exportDeck': ReportExport;

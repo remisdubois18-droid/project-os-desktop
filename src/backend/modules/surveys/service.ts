@@ -23,7 +23,7 @@ import { randomInt } from 'node:crypto';
 import type { FieldValue, FieldValues, Project } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { ApiParsedParams } from '../../../core/contracts/api';
-import { SURVEY_MAX_RESPONSES, surveyParams, type Survey, type SurveyDefinition, type SurveyListEntry, type SurveyResponse, type SurveyUrn } from '../../../core/contracts/api/surveys';
+import { SURVEY_MAX_RESPONSES, surveyClosingSchema, surveyParams, type Survey, type SurveyClosingParams, type SurveyDefinition, type SurveyListEntry, type SurveyResponse, type SurveyUrn } from '../../../core/contracts/api/surveys';
 import type { FormLayoutDef } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
 import { sameName } from '../../../core/domain/workcal-resolve';
@@ -541,7 +541,7 @@ export class SurveyService {
       (answers[b.question] ??= []).push(JSON.parse(b.value) as FieldValue);
     }
     const results = anonymousSummary({ questions, answers, ballots: this.ballotCount(row.id) ?? 0, threshold: Number(row.threshold), closed: true, shuffle: systemShuffle });
-    const params = surveyParams['survey.recordClosing'].parse({ id: row.id, rev: p.rev, results, station });
+    const params = surveyClosingSchema.parse({ id: row.id, rev: p.rev, results, station });
     return this.applyClosing(params, station);
   }
 
@@ -568,16 +568,11 @@ export class SurveyService {
     });
   }
 
-  /** `survey.recordClosing` : opération interne, jamais appelée directement (le distributeur la refuse, `REPLAY_ONLY_METHODS`). */
-  recordClosing(params: ApiParsedParams<'survey.recordClosing'>, station: string | null): Survey {
-    return this.applyClosing(params, station);
-  }
-
   /**
    * Écrit le résultat figé sur le sondage et supprime les bulletins et le compteur de ce poste, dans une seule transaction :
    * **rien n'est recalculé**. Un sondage déjà clos garde son résultat (jamais une synthèse remplacée par une autre).
    */
-  private applyClosing(params: ApiParsedParams<'survey.recordClosing'>, station: string | null): Survey {
+  private applyClosing(params: SurveyClosingParams, station: string | null): Survey {
     return this.write(() => {
       const row = this.row(params.id);
       if (row.mode !== 'anonymous') throw new PosError('VALIDATION', NAMED_NO_BALLOT);

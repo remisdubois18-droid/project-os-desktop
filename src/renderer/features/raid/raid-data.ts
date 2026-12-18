@@ -14,7 +14,7 @@ import { loadCalendarsFor } from '../../api/workcal';
 
 /**
  * Registre des risques (règle unique `risks.register`, tous les états) : cotation, niveau, matrice et colonnes de traitement de la
- * section « Risques » du RAID, qui remplace l'ancien onglet « Risques » (audit US-020). `denied` : droit absent, rien n'a été appelé.
+ * section « Risques » du RAID, qui remplace l'ancien onglet « Risques » (audit US-020). `denied` : réponse vide (`null`) du registre (inatteignable en V1, gardé, voir D-460).
  * `typeKey` : type de risque choisi quand la méthode en a plusieurs (sinon le premier).
  */
 export type RiskLevels =
@@ -99,7 +99,7 @@ export async function markReviewed(item: { id: string; rev: number }, fields: Re
 
 /* ------------------------------------------------------------------ Étape 3 : décisions et réunions */
 
-/** Liens « décision prise en réunion » du projet, lus sans trace (`callIfAllowed`) ; `null` : droit absent, rien appelé. */
+/** Liens « décision prise en réunion » du projet, lus par `call`. */
 export async function loadDecisionLinks(projectId: string): Promise<Link[] | null> {
   return call('links.list', { projectId, kind: DECIDED_IN });
 }
@@ -116,7 +116,7 @@ export async function unlinkMeeting(linkId: string): Promise<void> {
 
 /* ------------------------------------------------------------------ Mandat D-288, X-Q : chaînes du risque */
 
-/** Liens `relates` du projet et droits des gestes de chaîne ; `links: null` : droit de lire les liens absent, rien appelé. */
+/** Liens `relates` du projet et droits des gestes de chaîne ; `links: null` : liens non lus. */
 export interface TreatmentData {
   links: Link[] | null;
   /** « Créer une action de traitement » et « Le risque s’est réalisé » : `items.create` et `links.create` à « oui ». */
@@ -126,8 +126,8 @@ export interface TreatmentData {
 }
 
 /**
- * Chargeur de la colonne « Traitement » : liens lus par `callIfAllowed` (sans droit : aucun appel, aucun refus inscrit) ; droits
- * d'écrire lus sans trace par `canWrite`, et seulement si les liens sont lus et si le projet se modifie (`writable`). Aucun geste
+ * Chargeur de la colonne « Traitement » : liens lus par `call` ; droits d'écrire par `canWrite` (toujours acquis en V1, D-428),
+ * et seulement si les liens sont lus et si le projet se modifie (`writable`). Aucun geste
  * sans liens lus : l'écran ne montrerait pas ce qu'il vient de relier.
  */
 export async function loadTreatments(projectId: string, writable: boolean): Promise<TreatmentData> {
@@ -141,8 +141,7 @@ export async function loadTreatments(projectId: string, writable: boolean): Prom
 /* ------------------------------------------------------------------ Audit US-035 : dépendances dans le RAID */
 
 /**
- * Dépendances du projet, par la règle unique `portfolio.dependencies` (conflits compris), lue sans trace (`callIfAllowed`) ;
- * `null` : droit absent, rien appelé.
+ * Dépendances du projet, par la règle unique `portfolio.dependencies` (conflits compris), lue par `call`.
  */
 export async function loadDependencies(projectId: string, today: string): Promise<DependencyOverview | null> {
   return call('portfolio.dependencies', { today, projectId });

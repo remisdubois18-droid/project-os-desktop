@@ -2,9 +2,9 @@
  * Mandat D-288, tranche l4-5 (S12-a à S12-d) contre le vrai serveur — relève d'une personne indisponible : Paul, responsable d'actions dans deux
  * écoles (« École Ferry », « École Jaurès ») et dans un projet clos (« Ancien site »), est remplacé par Marie Martin.
  *
- * Le vrai code de l'écran est branché sur l'application : lectures (`handover-load.ts`, droits lus sans trace par `callIfAllowed`) par un pont
+ * Le vrai code de l'écran est branché sur l'application : lectures (`handover-load.ts`, par `call`) par un pont
  * d'essai (`window.projectOs`), comme `mandat-l4-4-glissement.test.ts` ; écritures (`handover-writes.ts`) avec l'appel du serveur (`app.call`,
- * contrôle d'accès compris) et un `decide` qui lit les droits comme `decisionFor`. S12-d en espace d'équipe simulé : sous le compte de Marie Martin,
+ * contrôle d'accès compris) et un `decide` qui répond « yes » (V1, D-313). S12-d : avec Marie Martin pour personne courante,
  * « Mon travail » (`loadMyWork` avec `currentPerson`) montre les actions reprises dans « Ce qui me concerne ». Données fictives.
  */
 import { join } from 'node:path';

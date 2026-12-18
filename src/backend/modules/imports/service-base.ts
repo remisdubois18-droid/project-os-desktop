@@ -62,7 +62,7 @@ export abstract class ImportServiceBase {
     return this.s.projects.create({ name: target.newProject.name, methodKey: context.method.key, methodVersion: context.method.version }).id;
   }
 
-  /** Ce que l'écriture d'une ligne planifiée doit contenir (forme transportée par `imports.apply`). */
+  /** Ce que l'écriture d'une ligne planifiée doit contenir (forme `ImportApplyParams` du contrat). */
   protected writeOf(row: PlannedRow, rev: number | null): NonNullable<ImportApplyParams['rows'][number]['write']> {
     return {
       decision: row.decision === 'update' ? 'update' : 'create',

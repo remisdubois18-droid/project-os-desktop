@@ -1,24 +1,20 @@
 /**
- * BAO-22 (D-259), étape 1a — écran « Analyses » et droits : la liste passe par `callIfAllowed` (aucun appel « pour voir »),
- * le droit d'écrire par `permissionFor` ; un compte sans droit d'écrire, un projet clos, une copie ou une copie rendue voient
- * l'onglet en lecture, **sans bouton ni champ**, et aucun appel d'écriture ni de lecture refusée n'est fait (rien d'inscrit au
- * Journal). Rendus réels (`react-dom/server`). Fichier `.test.ts` : la configuration des essais n'inclut pas `.test.tsx`.
+ * BAO-22 (D-259), étape 1a — écran « Analyses » et droit d'écrire : la liste passe par `call('analysis.list')` ; en V1 locale
+ * sans comptes ni droits (D-313, D-428), l'écriture suit le seul projet modifiable : un projet clos, une copie ou une copie
+ * rendue voient l'onglet en lecture, **sans bouton ni champ**, et aucun appel d'écriture n'est fait. Rendus réels
+ * (`react-dom/server`). Fichier `.test.ts` : la configuration des essais n'inclut pas `.test.tsx`.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnalysisRecord } from '../../src/core/contracts/api/analyses';
 
-type Decision = 'granted' | 'denied' | 'partial';
-const server: { team: boolean; caps: Record<string, Decision>; calls: string[]; records: AnalysisRecord[] } = { team: true, caps: {}, calls: [], records: [] };
+const server: { calls: string[]; records: AnalysisRecord[] } = { calls: [], records: [] };
 
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({
+  ({
     call: (method: string) => {
       server.calls.push(method);
-      if (method === 'access.status') return Promise.resolve(server.team ? { team: true, currentAccount: { id: 'acc-1' } } : { team: false });
-      if (method === 'access.myPermissions')
-        return Promise.resolve({ account: { id: 'acc-1' }, capabilities: Object.entries(server.caps).map(([m, decision]) => ({ method: m, decision })) });
       if (method === 'analysis.list') return Promise.resolve(server.records);
       return Promise.reject(new Error(`appel inattendu : ${method}`));
     },
@@ -56,24 +52,21 @@ const SWOT: AnalysisRecord = {
 const ACTIVE = { id: 'p1', status: 'active' as const };
 
 beforeEach(() => {
-  server.team = true;
-  server.caps = {};
   server.calls = [];
   server.records = [SWOT];
 });
 
-describe('lecture des analyses et droit d’écrire, sans appel pour voir', () => {
-  it('rédacteur : écriture offerte sur un projet actif ; jamais sur un projet clos, une copie ou une copie rendue', async () => {
-    server.caps = { 'analysis.list': 'granted', 'analysis.create': 'granted' };
+describe('lecture des analyses et droit d’écrire', () => {
+  it('écriture offerte sur un projet actif ; jamais sur un projet clos, une copie ou une copie rendue', async () => {
     expect((await loadAnalyses(ACTIVE, true)).canWrite).toBe(true);
     expect((await loadAnalyses({ id: 'p1', status: 'closed' }, false)).canWrite).toBe(false);
     expect((await loadAnalyses({ ...ACTIVE, copy: true }, false)).canWrite).toBe(false);
     expect((await loadAnalyses({ ...ACTIVE, handedBack: { to: 'Paul', at: '2026-11-04T08:00:00.000Z' } }, false)).canWrite).toBe(false);
   });
 
-  it('hors équipe : tout est permis par l’aperçu (le noyau juge chaque appel)', async () => {
-    server.team = false;
+  it('une seule lecture, `analysis.list` ; le noyau juge chaque écriture', async () => {
     expect(await loadAnalyses(ACTIVE, false)).toEqual({ records: [SWOT], canWrite: true });
+    expect(server.calls).toEqual(['analysis.list']);
   });
 
   it('garde de source : la liste passe par `call` ; le droit d’écrire suit le seul projet modifiable (V1 sans comptes ni droits, D-428)', () => {

@@ -95,10 +95,10 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
 
   const planned = page.locator('[data-finance="total-planned"]');
   await expect(planned).toContainText(eur('13 000'));
-  await expect(planned).toContainText('Somme du champ « Montant prévu » de 2 lignes non annulées');
+  await expect(planned).toContainText('Total « Montant prévu » sur 2 lignes');
   const committed = page.locator('[data-finance="total-committed"]');
   await expect(committed).toContainText(eur('12 500'));
-  await expect(committed).toContainText('1 ligne sans valeur comptée pour 0');
+  await expect(committed).toContainText('1 ligne sans montant, comptée pour 0');
   await expect(page.locator('[data-finance="total-variance_committed"]')).toContainText('Total prévu − total commandé');
   const alerts = page.locator('[data-finance="alertes"]');
   await expect(alerts).toContainText('B-1 « Serveurs » : commandé');
@@ -115,7 +115,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await expect(dialog.locator('[data-state="annulee"]')).toBeVisible();
   await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(planned).toContainText(eur('10 000'));
-  await expect(planned).toContainText('1 ligne annulée exclue');
+  await expect(planned).toContainText('1 ligne annulée, non comptée');
   await expect(alerts).toContainText('Dépassement : le total commandé');
   await expect(page.locator('[data-finance="lignes"] tr[data-item-ref="B-2"]')).toContainText('exclue des totaux');
   await expect(page.locator('[data-finance="par-etat"]')).toContainText('Annulée (exclu des totaux)');

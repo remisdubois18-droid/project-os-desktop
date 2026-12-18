@@ -11,7 +11,7 @@ import type { IshikawaData } from '../../src/core/analyses/model';
 import { ishikawaDrawing } from '../../src/core/analyses/ishikawa-drawing';
 
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({ call: (m: string) => Promise.reject(new Error(`appel inattendu : ${m}`)), toApiError: (e: unknown) => e }),
+  ({ call: (m: string) => Promise.reject(new Error(`appel inattendu : ${m}`)), toApiError: (e: unknown) => e }),
 );
 
 const { IshikawaContent } = await import('../../src/renderer/features/analyses/IshikawaContent');

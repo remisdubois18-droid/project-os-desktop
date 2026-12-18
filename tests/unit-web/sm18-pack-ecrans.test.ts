@@ -12,7 +12,7 @@ import packDialogsSource from '../../src/renderer/features/studio/PackDialogs.ts
 import { atelier } from '../fixtures/studio-diff/atelier';
 
 vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({
+  ({
     call: vi.fn(() => new Promise(() => undefined)),
     onAppEvent: () => () => undefined,
     toApiError: (e: unknown) => e,

@@ -116,7 +116,7 @@ describe('parcours budget : import, second export, correspondance réappliquée,
     // Totaux, écart, alerte préventive (seuil 90 %) ; la cellule vide compte pour 0 et l'explication le dit.
     let budget = await app.call('finance.budget', { projectId });
     expect(budget.totals).toEqual({ planned: 14234.56, committed: 13100, actual: 5100 });
-    expect(budget.explanations.find((e) => e.key === 'committed')!.text).toContain('1 ligne sans valeur comptée pour 0');
+    expect(budget.explanations.find((e) => e.key === 'committed')!.text).toContain('1 ligne sans montant, comptée pour 0');
     expect(budget.alerts.map((a) => spaces(a.message))).toEqual(['Seuil d’alerte atteint : le total commandé (13 100 €) atteint 92 % du prévu (seuil : 90 %).']);
     const items = await app.call('items.list', { projectId });
     expect(items.map((i) => i.title).sort()).toEqual(['Formation', 'Licences', 'Serveurs']);

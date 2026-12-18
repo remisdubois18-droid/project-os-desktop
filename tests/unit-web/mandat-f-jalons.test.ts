@@ -21,7 +21,7 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 type Handler = (params: unknown) => unknown;
 let handlers: Record<string, Handler> = {};
 const calls: string[] = [];
-vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
+vi.mock('../../src/renderer/api/client', async () => ({
   call: async (method: string, params: unknown) => {
     calls.push(method);
     const h = handlers[method];

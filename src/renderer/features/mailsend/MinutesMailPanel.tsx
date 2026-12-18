@@ -9,8 +9,7 @@
  * boîte commune (`components/send-by-mail/consent.ts`) : il ne vaut que pour une entrée exacte et un compte ; toute
  * saisie changée, tout avis sur les comptes ou les droits, tout envoi (réussi ou refusé) le vide.
  *
- * Lectures sans trace : les voies viennent de `loadSendRoutes` (droit lu avant tout appel) ; la réunion n'est lue que
- * si une voie existe, par `callIfAllowed`. Le panneau ne rend rien sans messagerie du projet utilisable par ce compte.
+ * Lectures : les voies viennent de `loadSendRoutes` ; la réunion n'est lue que si une voie existe, par `call`. Le panneau ne rend rien sans messagerie du projet utilisable par ce compte.
  * Les adresses saisies ne sont gardées nulle part par l'écran.
  *
  * Relance D-264/D-265, étape R-1 : le champ « Texte » est prérempli d'une phrase type (`minutesMailBody`, aide
