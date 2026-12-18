@@ -1,8 +1,6 @@
 /**
  * Mandat D-288, tranche x-d (EXT-D4) — écran du rapprochement du dossier d'opportunité (rendus réels `react-dom/server`), selon le mode
- * de l'espace et le droit « Lire le budget » (aperçu `permissionFor`, servi ici par la lecture simulée) :
- * - un compte qui ne lit pas le budget ne voit jamais les montants d'un rapprochement figé (date et auteur seulement), et ne peut ni
- *   rapprocher, ni figer, ni retirer ;
+ * de l'espace (V1 locale sans droits, D-428 : les cas « compte qui ne lit pas le budget » sont retirés) :
  * - en équipe, rien n'est offert (choix de la session, à confirmer : le serveur ne réserve pas encore le rapprochement aux lecteurs du
  *   budget, et ne dit pas qu'un compte lit tout le budget) ; aucun montant figé n'est montré, même à un lecteur du budget ;
  * - poste en mode individuel avec le droit : « Rapprocher du budget » offert, rapprochement figé montré avec ses montants.
@@ -75,29 +73,6 @@ beforeEach(() => {
   calls.length = 0;
   screen.budget = 'no';
   screen.scope = INDIVIDUAL;
-});
-
-describe('compte qui ne lit pas le budget', () => {
-  it('rapprochement figé : date et auteur seulement, aucun montant du budget ; ni rapprocher, ni figer, ni retirer', () => {
-    for (const scope of [INDIVIDUAL, TEAM]) {
-      for (const budget of ['no', 'partial'] as const) {
-        screen.scope = scope;
-        screen.budget = budget;
-        const html = render(FROZEN);
-        const s = section(html);
-        expect(s).toContain('Rapprochement figé le 07/12/2026 par Marc : ses montants ne sont pas montrés ici');
-        for (const n of budgetAmounts) expect(html).not.toContain(n);
-        expect(s).not.toContain('data-dossier="rapprochement-table"');
-        for (const b of ['Rapprocher du budget', 'Figer ce rapprochement', 'Retirer le rapprochement figé']) expect(html).not.toContain(b);
-      }
-    }
-    expect(calls).toEqual([]);
-  });
-
-  it('sans rapprochement figé : aucune section', () => {
-    screen.budget = 'no';
-    expect(render(null)).not.toContain('data-dossier="rapprochement"');
-  });
 });
 
 describe('espace en équipe, compte qui lit le budget', () => {

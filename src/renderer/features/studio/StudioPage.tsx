@@ -23,7 +23,6 @@ import { LibraryDialog } from './LibraryDialog';
 import { ElementPacksPage } from './ElementPacksPage';
 import { isLibraryKey, libraryEntry } from '../../../core/studio/library';
 import { buildGallery, GALLERY, versionRows, type CardAction, type GalleryCard, type GalleryRights, type PathId, type VersionRow } from '../../../core/studio/gallery';
-import { callIfAllowed } from '../../components/permissions';
 import { cardToken, MethodGallery, useCardContents, useGalleryRights } from './MethodGallery';
 import { ChangesAgainstPrevious } from './ChangesView';
 import { MethodVersions } from './MethodVersions';
@@ -68,7 +67,7 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, canViewArchi
   const restore = async (target = version) => {
     setError(null);
     try {
-      const done = await callIfAllowed('methods.reinstate', { key: methodKey, version: target });
+      const done = await call('methods.reinstate', { key: methodKey, version: target });
       if (!done) throw new Error(NOT_ALLOWED);
       toast.success(`Version ${target} restaurée`);
     } catch (e) {
@@ -158,7 +157,7 @@ export function StudioPage() {
   // Brouillons archivés : lus seulement avec le droit de lecture (jamais ouvert à un compte sans attribution) ; restaurés avec le droit d'écriture.
   const canViewArchived = useCan('methods.archivedDrafts');
   const canRestoreDraft = useCan('methods.restoreDraft');
-  const archivedDrafts = useQuery(async () => (canViewArchived ? ((await callIfAllowed('methods.archivedDrafts', {})) ?? []) : []), [canViewArchived], (n) => n.some((x) => x.entityKind === 'method')).data ?? [];
+  const archivedDrafts = useQuery(async () => (canViewArchived ? ((await call('methods.archivedDrafts', {})) ?? []) : []), [canViewArchived], (n) => n.some((x) => x.entityKind === 'method')).data ?? [];
   // Ajouter une méthode prête à l'emploi = importer une méthode (administration).
   const canAddLibrary = rights.importDefinition;
   const navigation = useContext(NavigationContext);
@@ -231,7 +230,7 @@ export function StudioPage() {
     if (!(await askConfirm({ title: 'Archiver ce brouillon ?', message: abandonConfirm(m.name, m.version), confirmLabel: 'Archiver le brouillon', cancelLabel: 'Garder le brouillon' }))) return;
     try {
       const fresh = await call('methods.get', { key: m.key, version: m.version });
-      const done = await callIfAllowed('methods.archiveDraft', { key: m.key, version: m.version, checksum: fresh.checksum, ...(fresh.methodUid ? { methodUid: fresh.methodUid } : {}) });
+      const done = await call('methods.archiveDraft', { key: m.key, version: m.version, checksum: fresh.checksum, ...(fresh.methodUid ? { methodUid: fresh.methodUid } : {}) });
       if (!done) throw new Error('Vous n’avez pas le droit de faire cela : demandez à un administrateur.');
       toast.success('Brouillon archivé');
     } catch (e) {
@@ -291,7 +290,7 @@ export function StudioPage() {
         break;
       case 'restore':
         void writeFromCard(card, 'Restauration impossible', 'open', async () => {
-          const done = await callIfAllowed('methods.reinstate', { key: card.key, version: card.version });
+          const done = await call('methods.reinstate', { key: card.key, version: card.version });
           return done ? `Version ${card.version} restaurée` : null;
         });
         break;
@@ -300,7 +299,7 @@ export function StudioPage() {
         const entry = libraryEntry(card.key, card.version);
         if (!entry) break;
         void writeFromCard(card, 'Ajout impossible', 'open', async () => {
-          const r = await callIfAllowed('methods.importDefinition', { definition: entry.definition });
+          const r = await call('methods.importDefinition', { definition: entry.definition });
           return r ? (r.created ? `Méthode ajoutée : ${r.record.name}` : 'Méthode déjà présente : rien n’a été modifié.') : null;
         });
         break;

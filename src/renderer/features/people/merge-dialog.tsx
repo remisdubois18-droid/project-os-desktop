@@ -8,9 +8,7 @@
  */
 import { useId, useState } from 'react';
 import { call, toApiError, type ApiError } from '../../api/client';
-import { useQuery } from '../../api/hooks';
 import { notifyPeopleChanged } from '../../components/people-context';
-import { permissionFor } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { DISTINCT_BUTTON, distinctHint, distinctToast, mergeConfirmText, mergedToast, preferredKeep } from './people-messages';
@@ -108,21 +106,15 @@ export function MergeDialog({
 }
 
 /**
- * Droit du compte courant sur une écriture de la liste (lu au serveur, `permissionFor` : aucun rôle n'est codé à l'écran) ; `undefined` tant
- * qu'il n'est pas lu. Lecture en échec : refus non certain, le serveur décide à l'appel.
+ * Écriture de la liste des personnes : toujours permise sur le poste (V1 sans comptes ni droits, D-428) ; le serveur reste
+ * seul juge à l'appel.
  */
 export type PeopleWrite = 'people.add' | 'people.rename' | 'people.remove' | 'people.merge' | 'people.unmerge' | 'people.markDistinct' | 'people.unmarkDistinct';
-export function usePeopleRight(method: PeopleWrite): boolean | undefined {
-  const q = useQuery(
-    () => permissionFor(method),
-    [method],
-    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
-  );
-  if (q.data === undefined) return q.error ? true : undefined;
-  return q.data === 'yes';
+export function usePeopleRight(_method: PeopleWrite): boolean {
+  return true;
 }
 
 /** Droit de fusionner du compte courant (voir `usePeopleRight`). */
-export function useCanMerge(): boolean | undefined {
+export function useCanMerge(): boolean {
   return usePeopleRight('people.merge');
 }

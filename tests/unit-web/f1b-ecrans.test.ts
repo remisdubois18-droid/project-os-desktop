@@ -221,10 +221,10 @@ describe('F1B — balayages statiques du module', () => {
     const text = SOURCES['signature-messages.ts']!.split('\n').filter((l) => !l.trim().startsWith('*') && !l.trim().startsWith('//') && !l.trim().startsWith('/*')).join('\n');
     expect(text).not.toMatch(/Ed25519|jeton|certificat|signature numérique/i);
   });
-  it('les lectures facultatives passent par `callIfAllowed` (droit lu sans trace)', () => {
-    expect(SOURCES['use-signers.ts']).toMatch(/callIfAllowed\('projectfile\.signers'/);
-    expect(SOURCES['use-signers.ts']).toMatch(/callIfAllowed\('projectfile\.signer'/);
-    expect(SOURCES['SharingPage.tsx']).toMatch(/callIfAllowed\('projectfile\.refreshOwn'/);
+  it('les lectures facultatives sont de simples appels (V1 locale sans droits, D-428)', () => {
+    expect(SOURCES['use-signers.ts']).toMatch(/\bcall\('projectfile\.signers'/);
+    expect(SOURCES['use-signers.ts']).toMatch(/\bcall\('projectfile\.signer'/);
+    expect(SOURCES['SharingPage.tsx']).toMatch(/\bcall\('projectfile\.refreshOwn'/);
   });
   it('le bloc des personnes reconnues n’est affiché que si `showSigners` le dit, et aucun menu n’est ajouté', () => {
     expect(SOURCES['SharingPage.tsx']).toMatch(/showSigners\(/);

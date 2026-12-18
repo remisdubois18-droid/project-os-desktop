@@ -55,7 +55,6 @@ import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { ADDED_PIECES_TITLE, HISTORY_INCOMPLETE, photographTitle, pieceLines, removedEditionsText, REPORT_DECK_SLIDE_LABELS, WEATHER_DISPLAY } from '../../../core/reports';
 import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
@@ -98,7 +97,7 @@ function PiecesChoice({
   /** Pièces encore possibles (tranche l3-4b : `REPORT_PIECES_MAX` moins celles déjà liées). */
   max?: number;
 }) {
-  const docs = useQuery(() => callIfAllowed('documents.list', { projectId }, projectId), [projectId]);
+  const docs = useQuery(() => call('documents.list', { projectId }), [projectId]);
   const list = docs.data?.filter((d) => !exclude?.has(d.item.id)) ?? docs.data;
   // Libellés déjà vus : ceux d'une pièce cochée qui disparaît de la liste (jamais lus ailleurs).
   const [seen, setSeen] = useState<ReadonlyMap<string, string>>(new Map());
@@ -255,7 +254,7 @@ function PointPhotograph({ reportId, projectId, rights }: { reportId: string; pr
  * appelée seulement si le compte peut l'appeler (`callIfAllowed` : aucun refus inscrit) ; sinon, dit.
  */
 function EditionViewer({ projectId, edition, onClose }: { projectId: string; edition: ReportEdition; onClose(): void }) {
-  const view = useQuery(() => callIfAllowed('documents.viewVersion', { documentId: edition.documentId, versionId: edition.versionId }, projectId), [edition.documentId, edition.versionId, projectId]);
+  const view = useQuery(() => call('documents.viewVersion', { documentId: edition.documentId, versionId: edition.versionId }), [edition.documentId, edition.versionId, projectId]);
   const [failed, setFailed] = useState<string | null>(null);
   return (
     <ViewerFrame title={`Édition diffusée — ${edition.fileName} (version ${edition.version})`} onClose={onClose}>
@@ -611,8 +610,8 @@ function DeckChoices({ projectId, notKept = false, draft, update, onClose }: { p
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [diagramId, setDiagramId] = useState('');
-  const budget = useQuery(() => callIfAllowed('finance.budget', { projectId }, projectId), [projectId]);
-  const diagrams = useQuery(() => callIfAllowed('documents.listDiagrams', { projectId }, projectId), [projectId]);
+  const budget = useQuery(() => call('finance.budget', { projectId }), [projectId]);
+  const diagrams = useQuery(() => call('documents.listDiagrams', { projectId }), [projectId]);
   const full = draft.images.length >= REPORT_DECK_IMAGES_MAX;
   const add = (img: Omit<DeckImageDraft, 'id'>) => update((prev) => ({ ...prev, images: [...prev.images, { ...img, id: nextImageId++ }] }));
   const patchImage = (n: number, patch: Partial<DeckImageDraft>) => update((prev) => ({ ...prev, images: prev.images.map((i) => (i.id === n ? { ...i, ...patch } : i)) }));
@@ -821,7 +820,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const toast = useToast();
   const rights = useReportRights(ctx.project);
-  const list = useQuery(async () => (await callIfAllowed('report.list', { projectId }, projectId)) ?? null, [projectId], concernsReports(projectId));
+  const list = useQuery(async () => (await call('report.list', { projectId })) ?? null, [projectId], concernsReports(projectId));
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [shown, setShown] = useState<string | null>(null);

@@ -16,10 +16,9 @@ vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/c
 const messages = await import('../../src/renderer/features/people/people-messages');
 
 describe('I1 : la liste n’est lue qu’avec le droit', () => {
-  it('garde de source : aucun `call(\'people.list\')` direct dans les trois écrans ; chacun passe par `callIfAllowed` (abstention, aucun refus inscrit)', () => {
+  it('garde de source : une seule lecture de `people.list` dans chacun des trois écrans (V1 locale sans droits, D-428)', () => {
     for (const [name, src] of [['PeopleListProvider', providerSource], ['merge', blockSource], ['PeopleList', pageSource]] as const) {
-      expect(src.split("call('people.list')").length - 1, name).toBe(0);
-      expect(src.split("callIfAllowed('people.list', undefined)").length - 1, name).toBe(1);
+      expect(src.split("call('people.list', undefined)").length - 1, name).toBe(1);
     }
   });
   it('sans le droit de lire la liste, l’écran le dit', () => {

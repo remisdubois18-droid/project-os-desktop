@@ -17,7 +17,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { COMMUNICATION_VARIABLES } from '../../../core/communications';
 import { M365_MINUTES_FORMATS } from '../../../core/contracts/api/connectors';
 import { citedMinutes, MINUTES_FORMAT_LABELS, NO_ROUTE_MESSAGE, recipientsOf, sendBlock, type CitedMinutes, type MinutesFormat, type SendRoute } from '../../../core/connectors/send-choice';
-import { onAppEvent, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Spinner } from '../ui';
 import { afterInput, afterNotices, askPreview, attemptSend, consentOf, inputKeyOf, NOTHING, previewOf, withConsent, type SendInput, type SendState } from './consent';
@@ -60,15 +60,13 @@ export function SendByMail(props: SendByMailProps) {
 
 function SendByMailBox(props: SendByMailProps & { onClose: () => void }) {
   const routes = useQuery(() => loadSendRoutes(props.projectId), [props.projectId], routesNotice);
-  return <SendByMailPanel {...props} routes={routes.data?.routes ?? (routes.loading ? null : [])} account={routes.data?.account} routesError={routes.error} />;
+  return <SendByMailPanel {...props} routes={routes.data?.routes ?? (routes.loading ? null : [])} routesError={routes.error} />;
 }
 
 /**
  * Contenu de la boîte, une fois les voies lues (`null` : lecture en cours). Exporté pour les essais de rendu.
- * `account` : compte pour lequel les voies ont été décidées (`routes.ts`) ; l'aperçu, l'accord et l'envoi ne valent que
- * pour lui (`consent.ts`).
  */
-export function SendByMailPanel(props: SendByMailProps & { routes: SendRoute[] | null; account?: AccountPin; routesError?: ApiError | null; onClose: () => void }) {
+export function SendByMailPanel(props: SendByMailProps & { routes: SendRoute[] | null; routesError?: ApiError | null; onClose: () => void }) {
   const uid = useId();
   const { routes } = props;
   const [chosen, setChosen] = useState('');
@@ -94,7 +92,7 @@ export function SendByMailPanel(props: SendByMailProps & { routes: SendRoute[] |
     route?.kind === 'outlook'
       ? { kind: 'outlook', input: { ...base, projectId: props.projectId, ...(cited ? { meetingId: cited.meetingId } : {}), ...(minutes ? { minutes } : {}) } }
       : { kind: 'smtp', input: { ...base, ...(cited && minutes ? { meetingId: cited.meetingId, minutes } : {}) } };
-  const inputKey = inputKeyOf(props.account, what);
+  const inputKey = inputKeyOf(what);
   currentKey.current = inputKey;
   const preview = previewOf(state, inputKey);
   const consent = consentOf(state, inputKey);
@@ -120,13 +118,13 @@ export function SendByMailPanel(props: SendByMailProps & { routes: SendRoute[] |
       if (block) return;
       setNotice(null);
       setState(NOTHING);
-      const next = await askPreview(props.account, inputKey, what);
+      const next = await askPreview(inputKey, what);
       // La saisie a pu changer pendant l'attente : l'aperçu d'une autre entrée n'est pas gardé.
       setState(afterInput(next, currentKey.current));
     });
   const send = () =>
     run(async () => {
-      const attempt = await attemptSend(state, props.account, inputKey, what);
+      const attempt = await attemptSend(state, inputKey, what);
       setState(attempt.state);
       if (attempt.error) throw attempt.error;
       if (!attempt.sent) return;

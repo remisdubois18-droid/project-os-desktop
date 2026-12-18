@@ -35,7 +35,8 @@ vi.mock('../../src/renderer/api/hooks', () => ({
       return q(null);
     }
     if (src.includes('resources.person')) return q(card);
-    if (src.includes('finance.workload') && src.includes('callIfAllowed')) return q(cardWorkload);
+    // Lecture de la fiche (`{ projectId }`) ; celle de l'onglet passe par `ctx.project.id`.
+    if (src.includes('finance.workload') && !src.includes('ctx.project')) return q(cardWorkload);
     if (src.includes('finance.workload')) return q(workload);
     if (src.includes('resources.capacities')) return q([]);
     return q(undefined);

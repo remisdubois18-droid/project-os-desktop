@@ -15,7 +15,6 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeopleChanged } from '../../components/people-context';
 import { PersonCapacityEditor } from '../../components/PersonCapacityEditor';
-import { callIfAllowed } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
@@ -115,7 +114,7 @@ function RateForm({ card, rate, unit, currency, onSaved }: { card: ResourceCard;
 function Capacities({ card, projectId, projectName }: { card: ResourceCard; projectId: string; projectName: string }) {
   const names = [card.person.name, ...card.person.aliases];
   const mine = (resource: string | null) => resource !== null && names.some((n) => sameName(n, resource));
-  const workload = useQuery(() => callIfAllowed('finance.workload', { projectId }, projectId), [projectId, card.person.id], (n) => n.some((x) => x.projectId === projectId || x.entityKind.startsWith('workcal')));
+  const workload = useQuery(() => call('finance.workload', { projectId }), [projectId, card.person.id], (n) => n.some((x) => x.projectId === projectId || x.entityKind.startsWith('workcal')));
   const w = workload.data;
   const row = w?.configured ? w.resources.find((r) => mine(r.resource)) : undefined;
   return (
@@ -143,7 +142,7 @@ function Capacities({ card, projectId, projectName }: { card: ResourceCard; proj
 
 export function ResourceCardDialog({ personId, projectId, projectName, unit, currency, onClose }: { personId: string; projectId: string; projectName: string; unit: string; currency: string; onClose: () => void }) {
   const q = useQuery(
-    () => callIfAllowed('resources.person', { personId }),
+    () => call('resources.person', { personId }),
     [personId],
     (n) => n.some((x) => x.entityKind.startsWith('resource_') || x.entityKind === 'item' || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   );

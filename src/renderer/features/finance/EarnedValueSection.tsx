@@ -3,13 +3,12 @@
  * à la date du jour (celle que le serveur lit ; aucun champ de choix), tels que le serveur les rend. Rien n'est écrit.
  *
  * Règle des fuites (D-267 ; l'écran montre des coûts de personnes) :
- * - l'aperçu du droit est lu sans trace (`permissionFor`) ; la section n'existe que s'il rend `'yes'` — `'partial'` vaut un
- *   refus — puis la lecture passe par `callIfAllowed` (abstention au lieu d'un refus inscrit au Journal) ;
+ * - V1 locale sans comptes ni droits (D-428) : la section est toujours lue, par `call` ;
  * - les chiffres ne sont rendus que si `status === 'shown'` et que `peopleReason` vaut `counted`, `no_rate` ou `no_load` ;
  *   `partial_read`, `not_configured`, `unavailable` et `shown` avec `peopleReason: 'no_right'` : la phrase de `message`, seule
  *   (ni chiffre, ni « — », ni devise, ni tableau, ni graphique, ni note, ni date) ; tout autre contenu : rien ;
- * - `useQuery` garde les données précédentes quand une relecture échoue : aucun chiffre n'est rendu si `error` est posé, si le
- *   droit relu n'est plus `'yes'`, si la lecture s'est abstenue, ou si les données sont celles d'un autre projet ; la section
+ * - `useQuery` garde les données précédentes quand une relecture échoue : aucun chiffre n'est rendu si `error` est posé, si la
+ *   réponse est vide, ou si les données sont celles d'un autre projet ; la section
  *   relit à tout avis (avis de droits et d'espace compris). Le texte d'une erreur n'est jamais montré.
  *
  * Règle CH-12 : aucun calcul ici. Montants par `OutlookAmount` (BAO-8), indices par `formatIndex` (noyau), date par
@@ -24,7 +23,7 @@ import { formatIndex } from '../../../core/finance/earned-value';
 import { useQuery, type QueryState } from '../../api/hooks';
 import { Chart } from '../../components/chart/Chart';
 import type { ChartModel } from '../../components/chart/model';
-import { callIfAllowed, permissionFor, type Permission } from '../../components/permissions';
+import { call } from '../../api/client';
 import { OutlookAmount } from './BudgetOutlookSection';
 
 const METHOD = 'finance.earnedValue';
@@ -35,22 +34,18 @@ export const EARNED_VALUE_FAILED = 'Valeur acquise non lue : sa lecture a échou
 /** Ce que la section a lu : pour quel projet, sous quel droit, et la réponse (absente sans le droit ou si la lecture s'est abstenue). */
 export interface EarnedValueLoad {
   projectId: string;
-  right: Permission;
   summary: EarnedValueSummary | null;
 }
 
 export interface EarnedValueDeps {
-  permissionFor: (method: string, projectId: string) => Promise<Permission>;
-  callIfAllowed: (method: typeof METHOD, params: { projectId: string }, projectId: string) => Promise<EarnedValueSummary | null>;
+  read: (method: typeof METHOD, params: { projectId: string }) => Promise<EarnedValueSummary | null>;
 }
 
-const DEPS: EarnedValueDeps = { permissionFor, callIfAllowed };
+const DEPS: EarnedValueDeps = { read: (method, params) => call(method, params) };
 
-/** Lecture de la section : l'aperçu du droit d'abord (sans trace) ; l'appel seulement à `'yes'`, sans date d'état (celle du jour). */
+/** Lecture de la section, sans date d'état (celle du jour). */
 export async function loadEarnedValue(projectId: string, deps: EarnedValueDeps = DEPS): Promise<EarnedValueLoad> {
-  const right = await deps.permissionFor(METHOD, projectId);
-  if (right !== 'yes') return { projectId, right, summary: null };
-  return { projectId, right, summary: await deps.callIfAllowed(METHOD, { projectId }, projectId) };
+  return { projectId, summary: await deps.read(METHOD, { projectId }) };
 }
 
 type Shown = { kind: 'none' } | { kind: 'failed' } | { kind: 'message'; state: string; message: string } | { kind: 'figures'; summary: EarnedValueSummary };
@@ -62,7 +57,7 @@ const MESSAGE_ONLY: readonly unknown[] = ['partial_read', 'not_configured', 'una
 /** Décision d'affichage, en un seul endroit : rien, la phrase d'échec, la phrase d'un état, ou les chiffres. */
 function decide(state: Pick<QueryState<EarnedValueLoad>, 'data' | 'error'>, projectId: string): Shown {
   const d = state.data as Partial<EarnedValueLoad> | null | undefined;
-  if (!d || d.projectId !== projectId || d.right !== 'yes') return NONE;
+  if (!d || d.projectId !== projectId) return NONE;
   if (state.error) return { kind: 'failed' };
   const s = d.summary;
   if (!s) return NONE;

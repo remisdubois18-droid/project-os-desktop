@@ -5,7 +5,7 @@
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatAmount } from '../../../core/finance/format';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { plural } from '../../components/text';
@@ -16,7 +16,7 @@ const MAX_ALERTS = 4;
 export function BudgetCockpitCard({ ctx }: { ctx: ProjectContext }) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
   // `callIfAllowed` : un compte sans droit sur le budget n'appelle pas `finance.budget`, donc aucun refus inscrit (D-262).
-  const q = useQuery(() => callIfAllowed('finance.budget', { projectId: ctx.project.id }, ctx.project.id), [ctx.project.id], concerns);
+  const q = useQuery(() => call('finance.budget', { projectId: ctx.project.id }), [ctx.project.id], concerns);
   const s = q.data;
   if (s === null) {
     return (

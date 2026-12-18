@@ -40,7 +40,6 @@ vi.mock('../../src/renderer/components/toast', () => ({ useToast: () => ({ succe
 const { BackupPage, BackupResult } = await import('../../src/renderer/features/backup/BackupPage');
 
 const page = () => renderToStaticMarkup(createElement(BackupPage));
-const all = (p: Permission) => ({ 'backup.create': p, 'backup.restore': p, 'backup.exportData': p, 'backup.inspect': p, 'backup.scheduleGet': 'no' as Permission });
 
 const SAVE = 'id="backup-save"';
 const RESTORE = 'id="backup-restore"';
@@ -55,66 +54,12 @@ beforeEach(() => {
 });
 
 describe('cartes des sauvegardes selon le droit (SAV-8)', () => {
-  it('tous les droits : les quatre cartes et les deux gestes d’une sauvegarde automatique, aucune phrase', () => {
-    rights = all('yes');
+  it('V1 : les quatre cartes et les deux gestes d’une sauvegarde automatique, aucune phrase', () => {
     const html = page();
     for (const needle of [SAVE, RESTORE, EXPORT, CHECK, AUTO_RESTORE, AUTO_CHECK]) expect(html, needle).toContain(needle);
     expect(html).not.toContain(REASON);
   });
-
-  it('aucun droit : ni « Sauvegarder » ni « Restaurer » ni « Exporter » ; « Vérifier » reste (b2) ; la phrase dit pourquoi', () => {
-    rights = all('no');
-    const html = page();
-    for (const needle of [SAVE, RESTORE, EXPORT, AUTO_RESTORE]) expect(html, needle).not.toContain(needle);
-    expect(html).not.toContain('Créer une sauvegarde…');
-    expect(html).not.toContain('Exporter les données (chiffré)…');
-    expect(html).toContain(CHECK);
-    // Carte rendue telle quelle (ni cachée ni retirée) : même balise qu'avec tous les droits.
-    expect(html).toContain('<section class="card backup-card" aria-labelledby="backup-check">');
-    expect(html).toContain('Vérifier une sauvegarde…');
-    expect(html).toContain(AUTO_CHECK);
-    const reason = html.slice(html.indexOf(REASON));
-    expect(reason).toContain('Votre compte n’a pas le droit de sauvegarder cet espace, de restaurer une sauvegarde ni d’exporter les données');
-    // Les mots des droits ne changent pas ici (étape 3b) ; la phrase ne nomme aucune méthode.
-    expect(reason.slice(0, reason.indexOf('</p>'))).not.toMatch(/backup\.|\(|accord/);
-  });
-
-  it('chaque droit commande sa seule carte (b1)', () => {
-    rights = { ...all('yes'), 'backup.create': 'no' };
-    let html = page();
-    expect(html).not.toContain(SAVE);
-    expect(html).toContain(RESTORE);
-    expect(html).toContain(EXPORT);
-    expect(html).toContain('Votre compte n’a pas le droit de sauvegarder cet espace.');
-
-    rights = { ...all('yes'), 'backup.restore': 'no' };
-    html = page();
-    expect(html).toContain(SAVE);
-    expect(html).not.toContain(RESTORE);
-    expect(html).not.toContain(AUTO_RESTORE);
-    expect(html).toContain(AUTO_CHECK);
-    expect(html).toContain(EXPORT);
-    expect(html).toContain('Votre compte n’a pas le droit de restaurer une sauvegarde.');
-
-    rights = { ...all('yes'), 'backup.exportData': 'no' };
-    html = page();
-    expect(html).toContain(SAVE);
-    expect(html).toContain(RESTORE);
-    expect(html).not.toContain(EXPORT);
-    expect(html).toContain('Votre compte n’a pas le droit d’exporter les données.');
-  });
-
-  it('« selon l’élément » compte pour « non » (comme la sauvegarde programmée) ; droit pas encore lu : aucune carte, aucune phrase', () => {
-    rights = all('partial');
-    let html = page();
-    for (const needle of [SAVE, RESTORE, EXPORT, AUTO_RESTORE]) expect(html, needle).not.toContain(needle);
-    expect(html).toContain(REASON);
-
-    rights = { 'backup.scheduleGet': 'no' };
-    html = page();
-    for (const needle of [SAVE, RESTORE, EXPORT, AUTO_RESTORE, REASON]) expect(html, needle).not.toContain(needle);
-    expect(html).toContain(CHECK);
-  });
+  // V1 locale sans comptes ni droits (D-428) : les cas « aucun droit », « un droit manque » et « selon l’élément » sont retirés.
 });
 
 describe('« Restaurer cette sauvegarde… » après une vérification (l. 427)', () => {

@@ -177,17 +177,6 @@ export async function withBatch<T>(fn: (call: CallFn) => Promise<T>, invoke: (me
 const defaultBatchInvoke = (method: string, params?: unknown, batch?: string): Promise<unknown> =>
   callOnce(method as ApiMethod, [params] as never, true, batch);
 
-/**
- * Compte sous lequel un droit a été décidé : toujours `undefined` en V1 (sans comptes ni droits, audit du 2026-12-11,
- * D-312). Gardé pour les écrans qui passent encore par `callFor`.
- */
-export type AccountPin = string | null | undefined;
-
-/** Appel sous le compte d'une décision de droit : un appel ordinaire en V1 (D-312). */
-export async function callFor<M extends ApiMethod>(_account: AccountPin, method: M, ...args: Args<M>): Promise<ApiResult<M>> {
-  return callOnce(method, args, true);
-}
-
 /** Rien n'a été lu ni écrit : la personne n'a pas autorisé le chemin (`shell.confirmPath` répondu « Annuler »). */
 export const PATH_DECLINED_MESSAGE = 'Rien n’a été lu ni écrit : cet emplacement n’a pas été autorisé.';
 

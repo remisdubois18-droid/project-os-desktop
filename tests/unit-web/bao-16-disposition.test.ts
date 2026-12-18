@@ -18,12 +18,6 @@ vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => ({ data: undefi
 vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({
   usePrefs: () => ({ canSave: true, cannotSaveReason: null, dashboard: () => state.overlay, save: async () => undefined, reset: async () => undefined }),
 }));
-vi.mock('../../src/renderer/components/permissions', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  permissionFor: async (m: string) => (state.allowed.has(m) ? 'yes' : 'no'),
-  callIfAllowed: async () => null,
-  isAllowed: async () => false,
-}));
 vi.mock('../../src/renderer/features/registry', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/renderer/features/registry')>();
   // Encarts de modules rendus vides, mais repérables (`data-cockpit`, comme `DashboardCard`) pour le rendu par défaut (m4).
@@ -138,46 +132,37 @@ describe('écran et export : mêmes encarts, même ordre', () => {
 });
 
 describe('lectures demandées par l’écran', () => {
-  it('un encart masqué n’est pas mis dans `sections` ; une lecture sans droit non plus', async () => {
+  it('un encart masqué n’est pas mis dans `sections` (V1 sans comptes ni droits, D-428 : seul l’affichage décide)', () => {
     const def = hybride_1_0_0;
-    state.allowed = new Set(['finance.budget', 'risks.register', 'proposals.list', 'history.list', 'phases.overview']);
     const shown = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
-    // Étape E5 : l'encart « Budget » affiché demande aussi son graphique (`budgetChart`, même droit `finance.budget`).
-    expect((await dashboardExportSections(shown, 'p')).sort()).toEqual(['budget', 'budgetChart', 'milestone', 'risks'].sort());
+    // Étape E5 : l'encart « Budget » affiché demande aussi son graphique (`budgetChart`).
+    expect(dashboardExportSections(shown)).toEqual(expect.arrayContaining(['budget', 'budgetChart', 'milestone', 'risks']));
     const hidden = dashboardExportPlan({ def, moduleData: {}, overlay: emptyOverlay(def, { hidden: ['module:finance'] }), methodVersion: def.version });
-    expect(await dashboardExportSections(hidden, 'p')).not.toContain('budget');
-    expect(await dashboardExportSections(hidden, 'p')).not.toContain('budgetChart');
-    state.allowed.delete('risks.register');
-    expect(await dashboardExportSections(shown, 'p')).not.toContain('risks');
+    expect(dashboardExportSections(hidden)).not.toContain('budget');
+    expect(dashboardExportSections(hidden)).not.toContain('budgetChart');
   });
 });
 
 describe('étape E2 : « Documents à examiner » demandé par l’écran', () => {
-  it('demandé seulement si l’encart est affiché et que `permissionFor(\'documents.list\')` rend « oui »', async () => {
+  it('demandé seulement si l’encart est affiché', () => {
     const def = BUILTIN_METHODS[0]!; // type Document : encart affiché
     const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
-    state.allowed = new Set(['finance.budget', 'risks.register', 'proposals.list', 'history.list']);
-    expect(await dashboardExportSections(plan, 'p')).not.toContain('documents');
-    state.allowed.add('documents.list');
-    expect(await dashboardExportSections(plan, 'p')).toContain('documents');
+    expect(dashboardExportSections(plan)).toContain('documents');
     const hidden = dashboardExportPlan({ def, moduleData: {}, overlay: emptyOverlay(def, { hidden: ['module:documents'] }), methodVersion: def.version });
-    expect(await dashboardExportSections(hidden, 'p')).not.toContain('documents');
+    expect(dashboardExportSections(hidden)).not.toContain('documents');
   });
 });
 
 describe('étapes E3 et E4 : « Météo du projet » et « Marchés et achats » demandés par l’écran', () => {
-  it('chacun demandé seulement s’il est affiché et que le compte lit `report.latest` / `procurement.summary`', async () => {
+  it('chacun demandé seulement s’il est affiché (`report.latest` / `procurement.summary`)', () => {
     expect(DASHBOARD_SECTION_METHODS.weather).toBe('report.latest');
     expect(DASHBOARD_SECTION_METHODS.procurement).toBe('procurement.summary');
     const def = withProcurement(BUILTIN_METHODS[0]!);
     const plan = dashboardExportPlan({ def, moduleData: {}, overlay: null, methodVersion: def.version });
-    state.allowed = new Set(['history.list']);
-    expect(await dashboardExportSections(plan, 'p')).not.toContain('weather');
-    expect(await dashboardExportSections(plan, 'p')).not.toContain('procurement');
-    state.allowed = new Set(['report.latest', 'procurement.summary']);
-    expect((await dashboardExportSections(plan, 'p')).sort()).toEqual(['procurement', 'weather']);
+    expect(dashboardExportSections(plan)).toEqual(expect.arrayContaining(['procurement', 'weather']));
     const hidden = dashboardExportPlan({ def, moduleData: {}, overlay: emptyOverlay(def, { hidden: ['module:reports', 'module:procurement'] }), methodVersion: def.version });
-    expect(await dashboardExportSections(hidden, 'p')).toEqual([]);
+    expect(dashboardExportSections(hidden)).not.toContain('weather');
+    expect(dashboardExportSections(hidden)).not.toContain('procurement');
   });
 });
 

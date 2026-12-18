@@ -8,7 +8,7 @@
  */
 import { useContext, useEffect, useId, useState } from 'react';
 import type { BackupFreshness, UnscheduledReminder } from '../../../core/contracts/api/backup';
-import { call, callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -26,8 +26,8 @@ export const BACKUP_ANCHORS = { save: 'backup-save', schedule: 'backup-schedule'
 const REREAD_MS = 60 * 60 * 1000;
 
 export function BackupReminder() {
-  const { allowed, account } = useScheduleAccess('backup.freshness');
-  const fresh = useQuery(() => (allowed ? callFor(account, 'backup.freshness') : Promise.resolve(null)), [allowed, account], (n) => n.some((x) => x.entityKind === 'workspace'));
+  const { allowed } = useScheduleAccess('backup.freshness');
+  const fresh = useQuery(() => (allowed ? call('backup.freshness') : Promise.resolve(null)), [allowed], (n) => n.some((x) => x.entityKind === 'workspace'));
   const reload = fresh.reload;
   useEffect(() => {
     const t = setInterval(reload, REREAD_MS);
@@ -37,7 +37,7 @@ export function BackupReminder() {
   // S1 (D-431) : un espace tout neuf n'a qu'une chose à faire, créer son premier projet ; la proposition de copie attend qu'il
   // existe, et paraît sur « Mon travail » (jamais sur le projet qui vient d'être créé). Le rappel des 7 jours reste compté
   // depuis la création.
-  const projects = useQuery(() => (allowed ? callFor(account, 'projects.list') : Promise.resolve(null)), [allowed, account], (n) => n.some((x) => x.entityKind === 'project'));
+  const projects = useQuery(() => (allowed ? call('projects.list') : Promise.resolve(null)), [allowed], (n) => n.some((x) => x.entityKind === 'project'));
   const hasProject = (projects.data?.length ?? 0) > 0;
   const nav = useContext(NavigationContext);
   const routeKey = nav ? JSON.stringify(nav.route) : '';
@@ -51,8 +51,8 @@ export function BackupReminder() {
   useEffect(() => {
     if (!offerNow) return;
     setShownOn(routeKey);
-    void callFor(account, 'backup.reminderAnswer', { answer: 'later' }).catch(() => undefined);
-  }, [offerNow, routeKey, account]);
+    void call('backup.reminderAnswer', { answer: 'later' }).catch(() => undefined);
+  }, [offerNow, routeKey]);
   const offerVisible = !closed && shownOn !== null && shownOn === routeKey;
   // Proposition retirée (réponse, sauvegarde faite, programmation réglée ailleurs, autre écran, 7 jours passés) : le mot de
   // passe tenu depuis la création ne reste pas en mémoire.
@@ -65,14 +65,13 @@ export function BackupReminder() {
   if (offerNow || offerVisible)
     return (
       <CopyOffer
-        account={account}
         onAnswered={() => {
           setClosed(true);
           reload();
         }}
       />
     );
-  if (f.unscheduled) return <UnscheduledBanner reminder={f.unscheduled} account={account} onAnswered={reload} />;
+  if (f.unscheduled) return <UnscheduledBanner reminder={f.unscheduled} onAnswered={reload} />;
   return null;
 }
 
@@ -90,7 +89,7 @@ function StaleBanner({ f }: { f: BackupFreshness }) {
 }
 
 /** Bandeau discret sans programmation : jamais sauvegardé, ou dernière sauvegarde faite à la main ancienne. */
-function UnscheduledBanner({ reminder, account, onAnswered }: { reminder: UnscheduledReminder; account: AccountPin; onAnswered: () => void }) {
+function UnscheduledBanner({ reminder, onAnswered }: { reminder: UnscheduledReminder; onAnswered: () => void }) {
   const nav = useContext(NavigationContext);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -98,7 +97,7 @@ function UnscheduledBanner({ reminder, account, onAnswered }: { reminder: Unsche
     setBusy(true);
     setError(null);
     try {
-      await callFor(account, 'backup.reminderAnswer', { answer: 'snooze' });
+      await call('backup.reminderAnswer', { answer: 'snooze' });
       onAnswered();
     } catch (e) {
       setError(toApiError(e));
@@ -146,7 +145,7 @@ function UnscheduledBanner({ reminder, account, onAnswered }: { reminder: Unsche
  * réseau) suffit ; la copie chiffrée y est écrite chaque semaine, protégée par le mot de passe de l'espace quand il vient
  * d'être saisi (sinon un mot de passe est demandé ici). Pas une fenêtre : rien n'est bloqué, « Plus tard » la retire.
  */
-function CopyOffer({ account, onAnswered }: { account: AccountPin; onAnswered: () => void }) {
+function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
   const toast = useToast();
   const info = useQuery(() => call('app.info'), []);
   const ws = useQuery(() => call('workspace.current'), []);
@@ -174,7 +173,7 @@ function CopyOffer({ account, onAnswered }: { account: AccountPin; onAnswered: (
   const schedule = (destination: string) =>
     act(async () => {
       if (!password) return;
-      const view = await callFor(account, 'backup.scheduleSet', { destination, rhythm: OFFER_RHYTHM, keep: null, password });
+      const view = await call('backup.scheduleSet', { destination, rhythm: OFFER_RHYTHM, keep: null, password });
       dropCreationPassword();
       toast.success(`Copie programmée chaque vendredi à 12 h 00 dans « ${view.settings?.destination ?? destination} » (réglage dans « Sauvegarde et restauration »)`);
       if (view.synced) toast.info(`Ce dossier est synchronisé par ${view.synced.service} : une copie sur un disque externe protège mieux d’une panne du PC.`);
@@ -188,7 +187,7 @@ function CopyOffer({ account, onAnswered }: { account: AccountPin; onAnswered: (
   const later = () =>
     act(async () => {
       dropCreationPassword();
-      await callFor(account, 'backup.reminderAnswer', { answer: 'later' });
+      await call('backup.reminderAnswer', { answer: 'later' });
       onAnswered();
     });
 

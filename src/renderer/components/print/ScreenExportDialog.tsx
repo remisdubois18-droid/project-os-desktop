@@ -4,15 +4,12 @@
  * serveur relit tout sous les droits du compte : la boîte n'envoie que des choix. Modèle : `TimelinePrintDialog.tsx`.
  *
  * `ScreenExportButton` : bouton « Exporter… » qui ouvre la boîte ; il porte `data-export` (attribut propre à chaque
- * écran, mode strict de Playwright) et n'est montré que si le compte a le droit d'exporter (`permissionFor`, aucun refus
- * inscrit au Journal).
+ * écran, mode strict de Playwright) ; toujours montré (V1 locale sans comptes ni droits, D-428).
  */
 import { useState } from 'react';
 import type { ScreenExportFormat, ScreenExportResult } from '../../../core/contracts/api/documents-exports';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call, toApiError } from '../../api/client';
-import { useQuery } from '../../api/hooks';
-import { permissionFor } from '../permissions';
 import { Button, Modal, Spinner } from '../ui';
 import './print.css';
 
@@ -124,8 +121,6 @@ export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, te
 /** Bouton « Exporter… » : montré seulement si le compte a le droit d'appeler `method` (aucun appel refusé). */
 export function ScreenExportButton({ method, projectId, ...props }: ScreenExportProps & { method: string; projectId?: string | null }) {
   const [open, setOpen] = useState(false);
-  const allowed = useQuery(() => permissionFor(method, projectId ?? null).then((p) => p === 'yes'), [method, projectId ?? null]);
-  if (allowed.data !== true) return null;
   return (
     <>
       <Button size="sm" onClick={() => setOpen(true)} data-export={props.testId}>

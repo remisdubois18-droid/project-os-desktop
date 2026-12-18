@@ -1,6 +1,6 @@
 /**
  * ANALYSES-DESSIN, étape AD-1 — bascule « Tableau / Dessin » et « Barres / Grille » à l'écran. Rendus réels
- * (`react-dom/server`) ; écriture simulée au niveau de `callIfAllowed` (aucun appel refusé possible). Boutons natifs à bascule
+ * (`react-dom/server`) ; écriture simulée au niveau du client (`call`). Boutons natifs à bascule
  * (`aria-pressed`, donc utilisables au clavier) ; le tableau reste atteignable ; la cible d'écriture suit `writesTo` ; sans
  * compte, rien n'est écrit et l'écran le dit ; un échec est dit ; un autre compte ne voit pas le choix de la session.
  */
@@ -13,18 +13,17 @@ type Prefs = { accountKey: string | null; writesTo: 'workspace' | 'station' | nu
 let prefs: Prefs | null = null;
 let failWrite = false;
 const calls: { method: string; params: unknown }[] = [];
-vi.mock('../../src/renderer/components/permissions', () => ({
-  callIfAllowed: async (method: string, params: unknown) => {
+vi.mock('../../src/renderer/api/client', () => ({
+  call: async (method: string, params: unknown) => {
     calls.push({ method, params });
     if (method === 'ui.getPreferences') return prefs;
     if (prefs === null) return null;
     if (failWrite) throw new Error('disque plein');
     return { scope: 'analyses', updatedAt: 'x', rev: 1 };
   },
+  toApiError: (e: unknown) => e,
+  onAppEvent: () => () => undefined,
 }));
-vi.mock('../../src/renderer/api/client', async () =>
-  (await import('../helpers/client-pin-mock')).withPinned({ call: () => Promise.reject(new Error('appel direct inattendu')), toApiError: (e: unknown) => e, onAppEvent: () => () => undefined }),
-);
 
 const mod = await import('../../src/renderer/features/analyses/AnalysisViewToggle');
 const { AnalysisViewToggle, saveAnalysesView, rememberChoice, viewFor, resetAnalysisViewSession, VIEW_SESSION_ONLY, VIEW_SAVE_FAILED } = mod;

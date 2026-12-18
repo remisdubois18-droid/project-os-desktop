@@ -125,11 +125,8 @@ describe('raccourci « Exporter le dossier du projet… » de la fiche du projet
   const project = { id: 'p1', name: 'Intranet' };
   const shortcut = (p: Record<string, unknown> = project) => renderToStaticMarkup(createElement(exp.ProjectDossierShortcut, { project: p as never }));
 
-  it('absent sans le droit, ou tant que le droit n’est pas lu ; aucun appel « pour voir »', () => {
-    for (const r of [undefined, 'no', 'partial'] as const) {
-      right = r;
-      expect(shortcut(), String(r)).toBe('');
-    }
+  it('V1 locale sans droits (D-428) : présent sans lecture de droit ; le rendu n’appelle rien', () => {
+    expect(shortcut()).toContain('Exporter le dossier du projet…');
     expect(calls).toEqual([]);
   });
 
@@ -149,7 +146,7 @@ describe('raccourci « Exporter le dossier du projet… » de la fiche du projet
   });
 
   it('même fenêtre que la carte, projet déjà choisi (aucune liste de projets)', () => {
-    const html = renderToStaticMarkup(createElement(exp.ProjectDossierDialog, { project, account: 'acc' as never, onClose: () => undefined }));
+    const html = renderToStaticMarkup(createElement(exp.ProjectDossierDialog, { project, onClose: () => undefined }));
     expect(html).toContain('Exporter le dossier du projet');
     expect(html).toContain('Projet : <strong>Intranet</strong>');
     expect(html).not.toContain('Choisir un projet…');

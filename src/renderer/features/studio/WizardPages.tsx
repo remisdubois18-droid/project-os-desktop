@@ -15,7 +15,6 @@ import {
   type WizardTemplateKey,
 } from '../../../core/studio/wizard-model';
 import { call, toApiError, type ApiError } from '../../api/client';
-import { callIfAllowed } from '../../components/permissions';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
@@ -39,7 +38,7 @@ export const GUIDED_API: GuidedApi = {
   // Les clés que ne portent plus que des brouillons archivés restent réservées : elles sont sautées (droit lu sans trace, sinon la liste seule).
   listKeys: async () => [
     ...(await call('methods.list', { includeDrafts: true })).map((m) => m.key),
-    ...((await callIfAllowed('methods.archivedDrafts', {})) ?? []).map((d) => d.key),
+    ...((await call('methods.archivedDrafts', {})) ?? []).map((d) => d.key),
   ],
   createDraft: (p) => call('methods.createDraft', p),
 };
