@@ -55,7 +55,7 @@ test('personnalisation : Mon travail, réunions, tableau de bord, relance', asyn
   await expect(dialog).toBeHidden();
 
   await rubrique(page, 'Mon travail');
-  await expect(page.locator('[data-cockpit="my-work-overdue"]')).toContainText('Relancer le fournisseur');
+  await expect(page.locator('[data-cockpit="my-work-today"]')).toContainText('Relancer le fournisseur');
   await expect(page.locator('[data-cockpit="my-work-decisions"]')).toContainText('Choisir le prestataire');
   await expect(page.locator('[data-cockpit="my-work-meetings"]')).toContainText('Comité de suivi');
   await shot(page, 'u3-02-mon-travail', { hideNotifications: true });
@@ -72,7 +72,7 @@ test('personnalisation : Mon travail, réunions, tableau de bord, relance', asyn
   await page.getByTestId('my-work-customize').getByRole('checkbox', { name: 'Propositions à valider' }).uncheck();
   await page.getByRole('button', { name: 'Enregistrer la disposition' }).click();
   await expect(page.locator('[data-cockpit="my-work-proposals"]')).toHaveCount(0);
-  await expect(page.locator('[data-cockpit="my-work-overdue"]')).toBeVisible();
+  await expect(page.locator('[data-cockpit="my-work-today"]')).toBeVisible();
 
   // Tableau de bord personnalisé : « Dernières modifications » masqué.
   await rubrique(page, 'Projet de démonstration');
@@ -99,7 +99,7 @@ test('personnalisation : Mon travail, réunions, tableau de bord, relance', asyn
   await app.close();
   ({ app, page } = await launch(s));
   await expect(page.getByRole('heading', { name: 'Mon travail', exact: true })).toBeVisible();
-  await expect(page.locator('[data-cockpit="my-work-overdue"]')).toContainText('Relancer le fournisseur');
+  await expect(page.locator('[data-cockpit="my-work-today"]')).toContainText('Relancer le fournisseur');
   await expect(page.locator('[data-cockpit="my-work-proposals"]')).toHaveCount(0);
   await rubrique(page, 'Projet de démonstration');
   await expect(page.locator('[data-cockpit="activite"]')).toHaveCount(0);

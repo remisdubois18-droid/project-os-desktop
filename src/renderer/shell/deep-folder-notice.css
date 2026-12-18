@@ -1,0 +1,37 @@
+/* D-455 : avertissement « dossier profond » en pastille flottante, hors du flux de la page (il ne décale plus aucun écran). */
+.deep-folder-chip {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 30;
+  max-width: min(420px, calc(100vw - 32px));
+  font-size: 0.85rem;
+}
+.deep-folder-chip > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--warning-border);
+  border-radius: 999px;
+  background: var(--warning-soft);
+  color: var(--warning-text);
+  cursor: pointer;
+  list-style: none;
+  box-shadow: var(--shadow);
+}
+.deep-folder-chip > summary::-webkit-details-marker { display: none; }
+.deep-folder-chip > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.deep-folder-chip[open] > .deep-folder-chip-body {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 6px);
+  width: min(420px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-pop);
+}
+.deep-folder-chip-body p { margin: 0 0 8px; }
