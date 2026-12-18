@@ -434,21 +434,32 @@ export abstract class DocumentVersions extends DocumentRendering {
     if (lstatSync(target, { throwIfNoEntry: false }) === undefined) return;
     const moved = setAsideUncitedVersion(this.s.db, this.s.info.directory, relativePath, new Date(this.s.now()));
     if (moved === null) return;
-    const name = basename(relativePath);
-    this.s.tx(() =>
-      this.s.record({
-        projectId: null,
-        entityKind: 'workspace',
-        entityId: this.s.info.id,
-        action: 'orphan_files_set_aside',
-        data: {
-          count: 1,
-          left: 0,
-          folder: moved.slice(0, moved.indexOf('/files/')),
-          summary: `Le fichier « ${name} », resté sans sa version après un arrêt brutal, occupait la place de la nouvelle version : il a été mis de côté dans « ${moved.slice(0, moved.indexOf('/files/'))} » du dossier de l’espace. Rien n’a été effacé.`,
-        },
-      }),
-    );
+    const folder = moved.slice(0, moved.indexOf('/files/'));
+    const line = {
+      projectId: null,
+      entityKind: 'workspace',
+      entityId: this.s.info.id,
+      action: 'orphan_files_set_aside',
+      data: {
+        count: 1,
+        left: 0,
+        folder,
+        summary: `Le fichier « ${basename(relativePath)} », resté sans sa version après un arrêt brutal, occupait la place de la nouvelle version : il a été mis de côté dans « ${folder} » du dossier de l’espace. Rien n’a été effacé.`,
+      },
+    } as const;
+    const { id } = this.s.tx(() => this.s.record(line));
+    // Le fichier a bougé sur le disque, la ligne est dans la transaction de la version : si cette transaction est annulée ensuite
+    // (copie de travail retenue, autre plan en échec), la ligne disparaît alors que le fichier reste mis de côté. Relue dès la fin
+    // de l'enregistrement (transaction synchrone, finie avant toute micro-tâche) et réécrite seule si elle manque.
+    const session = this.s;
+    queueMicrotask(() => {
+      try {
+        if (session.isClosed || session.db.get('SELECT 1 AS x FROM events WHERE id = ?', id) !== undefined) return;
+        session.tx(() => session.record(line));
+      } catch {
+        /* espace fermé entre-temps : le fichier reste mis de côté, sans ligne */
+      }
+    });
   }
 
   /**

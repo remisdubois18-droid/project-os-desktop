@@ -23,7 +23,11 @@ import { workspacePaths } from './layout';
 export async function checkNewStationFolder(folderPath: string, workspaceDir: string): Promise<string> {
   if (!isAbsolute(folderPath)) throw new PosError('VALIDATION', 'Indiquez le chemin complet du dossier des documents (par exemple Z:\\Documents ProjectOS). Rien n’a été créé.');
   const folder = resolve(folderPath);
-  refuseBroadFolder(folder, 'le dossier des documents', 'Rien n’a été créé.');
+  // D-461 : jamais un dossier du système ni un dossier qui contient le dossier personnel ; la racine d'un partage ou d'un lecteur
+  // réseau dédié reste acceptée (il peut déjà ranger les documents de l'équipe).
+  // D-461 : jamais un dossier du système ni un dossier qui contient le dossier personnel ; la racine d'un partage ou d'un lecteur
+  // réseau dédié reste acceptée (il peut déjà ranger les documents de l'équipe).
+  refuseBroadFolder(folder, 'le dossier des documents', 'Rien n’a été créé.', { allowRoot: true });
   if (isWithinDirectory(workspaceDir, folder) || isWithinDirectory(folder, workspaceDir)) {
     throw new PosError('VALIDATION', 'Le dossier des documents doit être situé en dehors du dossier de l’espace (et ne pas le contenir). Choisissez un autre dossier. Rien n’a été créé.', { path: folder });
   }
