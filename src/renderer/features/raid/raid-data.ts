@@ -14,7 +14,7 @@ import { loadCalendarsFor } from '../../api/workcal';
 
 /**
  * Registre des risques (règle unique `risks.register`, tous les états) : cotation, niveau, matrice et colonnes de traitement de la
- * section « Risques » du RAID, qui remplace l'ancien onglet « Risques » (audit US-020). `denied` : réponse vide (`null`) du registre.
+ * section « Risques » du RAID, qui remplace l'ancien onglet « Risques » (audit US-020). `denied` : réponse vide (`null`) du registre (inatteignable en V1, gardé, voir D-460).
  * `typeKey` : type de risque choisi quand la méthode en a plusieurs (sinon le premier).
  */
 export type RiskLevels =
