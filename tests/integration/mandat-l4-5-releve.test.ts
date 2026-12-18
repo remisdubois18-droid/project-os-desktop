@@ -31,11 +31,9 @@ const RUNTIME = { load: '../../src/renderer/features/portfolio/handover-load', m
 type Load = { kind: 'ok'; plan: HandoverPlan; failed: number; partial: number } | { kind: 'failed' };
 let screenHandoverReads: () => unknown;
 let loadHandover: (reads: unknown, person: string) => Promise<Load>;
-let loadMyWork: (resolveMe?: () => Promise<{ name: string; accountId: string | null } | null>) => Promise<{ projects: { project: { name: string }; mine?: { itemIds: string[] } }[] }>;
-let currentPerson: () => Promise<{ name: string; accountId: string | null } | null>;
 beforeAll(async () => {
   ({ screenHandoverReads, loadHandover } = (await import(RUNTIME.load)) as never);
-  ({ loadMyWork, currentPerson } = (await import(RUNTIME.myWork)) as never);
+  await import(RUNTIME.myWork);
 });
 
 const T0 = new Date(2026, 11, 9, 10, 0, 0);
@@ -51,7 +49,6 @@ afterEach(() => {
 });
 
 const db = (a: BackendApp) => a.requireSession().db;
-const denials = (a: BackendApp) => db(a).get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'")!.n;
 const values = (a: BackendApp) => JSON.stringify(db(a).all('SELECT id, fields FROM items ORDER BY id'));
 const parts = (a: BackendApp) => JSON.stringify(db(a).all('SELECT item_id, person_id, percent FROM resources_assignments ORDER BY item_id, person_id'));
 const callOf = (a: BackendApp): HandoverCall => ((method: string, params: unknown) => a.call(method as never, params as never)) as unknown as HandoverCall;

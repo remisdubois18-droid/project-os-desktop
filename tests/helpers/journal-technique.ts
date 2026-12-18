@@ -25,7 +25,6 @@ export function expectNoSensitive(text: string): void {
 }
 
 /** Définition d'essai : forme libre (membres neufs posés et lus sans contrainte de type) ; le contrat la juge à l'exécution. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DefinitionSouple = any;
 
 /** v2 d'essai : la méthode fournie « phases », sous une clé de l'espace, avec chaque membre neuf du format 2. */

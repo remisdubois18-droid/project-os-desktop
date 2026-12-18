@@ -19,7 +19,6 @@ let root: string;
 let app: BackendApp;
 let projectId: string;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const call = (m: string, p?: unknown) => (app.call as unknown as (m: string, p?: unknown) => Promise<any>)(m, p);
 const eventsText = () => JSON.stringify(app.requireSession().db.all('SELECT * FROM events'));
 

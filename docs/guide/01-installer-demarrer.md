@@ -45,6 +45,11 @@ personne qui vous l’a remis. Une seule lettre différente : n’installez pas.
 > `VERIFICATION_WINDOWS.md` (archivé) : au démarrage, la nouvelle version rouvre seule le dernier
 > espace utilisé et le met à jour, et un espace mis à jour ne s’ouvre plus avec l’ancienne version.
 
+**Fiches d'exploitation** : [installer](../exploitation/INSTALLER.md), [mettre à jour](../exploitation/METTRE_A_JOUR.md),
+[déplacer un espace ou changer de poste](../exploitation/DEPLACER.md), [désinstaller](../exploitation/DESINSTALLER.md)
+(la désinstallation propose une case, décochée, pour effacer aussi les réglages du poste, sauf pour une installation
+« pour tous les utilisateurs » ; vos espaces et vos sauvegardes ne sont jamais touchés).
+
 ## Premier lancement : créer un espace
 
 Au premier lancement, l’écran **Créer un espace de travail** s’affiche. Aucune connexion n’est demandée.

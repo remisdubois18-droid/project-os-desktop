@@ -39,7 +39,6 @@ let beforeTranscribe: (() => Promise<void>) | null;
 /** Crochet appelé après la réponse du moteur, avant que le module ne la conserve (refus tardif). */
 let afterTranscribe: (() => Promise<void>) | null;
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const call = (m: string, p?: unknown) => (app.call as unknown as (m: string, p?: unknown) => Promise<any>)(m, p);
 const db = () => app.requireSession().db;
 const audios = () => server.requests.filter((x) => x.path.endsWith('/audio/transcriptions')).length;

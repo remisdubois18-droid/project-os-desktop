@@ -37,7 +37,6 @@ import {
 } from './people-workdays-messages';
 import { OTHER_VALUE, namedLikeAnAccount, personOf, targetKey, targetOptions, targetValue, withdrawnOf, type AccountChoice, type Target } from './people-targets';
 import { loadAccountChoices } from './people-targets-load';
-import { sameName } from '../../../core/domain/workcal-resolve';
 
 export interface MyWorkDaysViewProps {
   view: WorkcalView;

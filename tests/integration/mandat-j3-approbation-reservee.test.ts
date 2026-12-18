@@ -42,10 +42,6 @@ function methode(opts: { reserved?: boolean } = {}): MethodDefinition {
     phases: d.phases.map((p, i) => (i === 0 ? { ...p, exit: { ...p.exit!, ...r }, points: [{ id: 'pt_go', label: 'Go MEP', level: 'info', checks: [], ...r }] } : p)),
   } as MethodDefinition;
 }
-/** Sans étape : seule la clôture, réservée. */
-function methodeCloture(): MethodDefinition {
-  return { ...methode(), key: 'user.cloture_reservee', phases: [], closure: { checks: [], ...RESERVED } };
-}
 
 async function projet(def: MethodDefinition) {
   await app.call('methods.importDefinition', { definition: def });
@@ -54,30 +50,7 @@ async function projet(def: MethodDefinition) {
 
 const rev = async (id: string) => (await app.call('projects.get', { id })).project.rev;
 const phaseKey = phasesMethod.phases[0]!.key;
-const decisionRows = (projectId: string) => app.requireSession().db.all<Json>('SELECT * FROM milestone_decisions WHERE project_id = ?', projectId);
-const eventCount = (projectId: string) => app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events WHERE project_id = ?', projectId)!.n;
 const lastData = async (projectId: string, action: string) => (await app.call('history.list', { projectId })).find((e) => e.action === action)!.data as Json & { summary: string };
-async function refus(p: Promise<unknown>): Promise<{ code: string; message: string }> {
-  try {
-    await p;
-  } catch (e) {
-    return e as { code: string; message: string };
-  }
-  throw new Error('appel accepté');
-}
-/**
- * Un refus n'écrit rien : aucune décision, aucun événement, révision inchangée. `rights` : refus des droits de l'espace (service
- * d'accès, avant le noyau), qui inscrit déjà son propre événement d'audit « refusé » (règle d'EQUIPE-DROITS, inchangée) : on compte
- * alors les seules lignes de décision du jalon.
- */
-async function sansEcriture(projectId: string, attempt: () => Promise<unknown>, code = 'FORBIDDEN', rights = false): Promise<string> {
-  const events = () => (rights ? app.requireSession().db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM events WHERE project_id = ? AND action IN ('milestone_decided', 'closed', 'milestone_proof')`, projectId)!.n : eventCount(projectId));
-  const before = { rows: decisionRows(projectId).length, events: events(), rev: await rev(projectId) };
-  const err = await refus(attempt());
-  expect(err.code).toBe(code);
-  expect({ rows: decisionRows(projectId).length, events: events(), rev: await rev(projectId) }).toEqual(before);
-  return err.message;
-}
 
 describe('EXT-A-8 : personne nommée au rôle, ou attribution sans compte', () => {
   it('poste seul : la personne du poste décide, avec la trace « station » (et « aucun décideur attribué » si personne n’est nommé)', async () => {

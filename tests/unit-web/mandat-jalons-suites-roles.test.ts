@@ -6,7 +6,7 @@
 import { createElement, type ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { MilestoneApprovalView, PhaseOverview, ProjectRoleAbsenceView, ProjectRoleView } from '../../src/core/contracts/entities';
+import type { PhaseOverview, ProjectRoleAbsenceView, ProjectRoleView } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { phasesMethod } from '../../src/core/methods/builtin/phases';
 
@@ -27,7 +27,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
 const tab = await import('../../src/renderer/features/projects/PhasesTab');
-const { PhasesTab, ApprovalNote } = tab;
+const { PhasesTab } = tab;
 
 const nav = { route: { kind: 'section', key: 'portfolio' }, navigate: () => undefined } as never;
 const render = (el: ReactElement) => renderToStaticMarkup(createElement(ToastProvider, null, createElement(NavigationContext.Provider, { value: nav }, el)));
@@ -46,15 +46,6 @@ const ctx = (status = 'active') =>
     openItem: () => undefined,
   }) as never;
 
-const abs = (id: string, from: string, to: string, state: ProjectRoleAbsenceView['state'], extra: Partial<ProjectRoleAbsenceView> = {}): ProjectRoleAbsenceView => ({
-  id,
-  from,
-  to,
-  holder: { person: 'Marie Martin', accountId: null },
-  delegates: [{ roleKey: 'suppleant', label: 'Suppléant', person: 'Luc Petit', accountId: null }],
-  state,
-  ...extra,
-});
 const roles = (absences?: ProjectRoleAbsenceView[]): ProjectRoleView[] => [
   { key: 'resp_budget', label: 'Responsable du budget', description: null, person: 'Marie Martin', accountId: null, inMethod: true, phases: [], ...(absences ? { absences } : {}) },
   { key: 'suppleant', label: 'Suppléant', description: null, person: null, accountId: null, inMethod: true, phases: [] },

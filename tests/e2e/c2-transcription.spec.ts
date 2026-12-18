@@ -218,8 +218,8 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     clicks = 0;
     await check(panel2.getByLabel('Les participants ont reçu l’information ci-dessus'));
     await click(panel2.getByRole('button', { name: 'Démarrer l’enregistrement' }));
-    await expect(panel2.locator('[data-capture="en-cours"]')).toBeVisible();
-    await page.waitForTimeout(2500);
+    // Au moins deux secondes captées et des octets écrits (état affiché), plutôt qu'une durée fixe (QA-N06).
+    await expect(panel2.locator('[data-capture="en-cours"]')).toContainText(/00:(0[2-9]|[1-5]\d) — [1-9]\d* Ko écrits/, { timeout: 30_000 });
     await panel2.locator('[data-step="source"]').scrollIntoViewIfNeeded();
     await shot(page, 'c2-10-micro');
     await click(panel2.getByRole('button', { name: 'Arrêter et conserver' }));

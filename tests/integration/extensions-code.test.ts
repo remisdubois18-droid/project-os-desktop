@@ -33,7 +33,6 @@ let host: FakeHost;
 let p1: string;
 let p2: string;
 let action1: string;
-let decision1: string;
 let decisionP2: string;
 /** Contrôle d'accès de test (chantier K simulé) : méthodes refusées au compte courant. */
 const forbidden = new Set<string>();
@@ -64,7 +63,7 @@ beforeEach(async () => {
   p1 = (await app.call('projects.create', { name: 'Projet accordé', methodKey: 'builtin.simple' })).id;
   p2 = (await app.call('projects.create', { name: 'Projet voisin', methodKey: 'builtin.simple' })).id;
   action1 = (await app.call('items.create', { projectId: p1, typeKey: 'action', title: 'Action lisible' })).id;
-  decision1 = (await app.call('items.create', { projectId: p1, typeKey: 'decision', title: 'Décision hors portée' })).id;
+  await app.call('items.create', { projectId: p1, typeKey: 'decision', title: 'Décision hors portée' });
   await app.call('items.create', { projectId: p2, typeKey: 'action', title: 'Action du projet voisin' });
   decisionP2 = (await app.call('items.create', { projectId: p2, typeKey: 'decision', title: 'Décision voisine' })).id;
   host = new FakeHost();

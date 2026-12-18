@@ -13,7 +13,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { registerExtensionHost } from '../../src/backend/modules/extensions/host-port';
 import { attachExtensionScheduler, runScheduledTick } from '../../src/backend/modules/extensions/scheduler';
 import type { ExtensionScope } from '../../src/core/contracts/api/extensions';
-import { buildCodeExtension, publisherKey } from '../fixtures/extensions/builder';
+import { buildCodeExtension } from '../fixtures/extensions/builder';
 import { FakeHost } from '../fixtures/extensions/fake-host';
 import { testEnv, type TestEnv } from '../helpers/backend';
 

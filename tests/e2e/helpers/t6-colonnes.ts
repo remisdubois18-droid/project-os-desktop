@@ -5,7 +5,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../../src/core/contracts/bridge';
-import type { MethodDefinition } from '../../../src/core/contracts/method';
 import { launch, type Sandbox } from '../app';
 import { applyHostedDisplay } from './kanban';
 import { ongletProjet } from './onglets-projet';

@@ -121,14 +121,6 @@ export class ImportService extends ImportSources {
     return Buffer.byteLength(JSON.stringify(params), 'utf8') + created * ImportService.CREATED_ID_BYTES + ImportService.OPERATION_ENVELOPE_BYTES;
   }
 
-  private isTeam(): boolean {
-    try {
-      return false;
-    } catch {
-      return false;
-    }
-  }
-
   /**
    * Ce que le journal de synchronisation retient : un espace d'équipe dont un point est configuré (`journalTransaction`
    * de `sync` : poste inscrit, ou point configuré sans inscription). Même condition ; sinon rien n'est journalisé, donc

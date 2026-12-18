@@ -28,7 +28,6 @@ let env: TestEnv;
 let app: BackendApp;
 let projectId: string;
 const KEY = 'test.recette';
-const WS = { kind: 'workspace' } as const;
 
 const sha = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
 

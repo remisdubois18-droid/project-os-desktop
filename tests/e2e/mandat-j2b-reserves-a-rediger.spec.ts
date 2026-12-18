@@ -20,7 +20,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { overwriteFile } from '../helpers/remplacer-fichier';
 import { rubrique } from './helpers/espaces';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
 
 async function api<T = Json>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(

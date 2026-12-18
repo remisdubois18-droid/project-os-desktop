@@ -889,7 +889,6 @@ function latestStates(decisions: readonly RuleDecisionLike[], index: PointIndex)
 }
 
 const fieldKey = (name: string): string => (name.startsWith('fields.') ? name.slice(7) : name);
-const day = (at: string): string => at.slice(0, 10);
 
 /** L'historique du projet, du plus ancien au plus récent : la création, puis chaque réponse changée et chaque décision. `null` : dates inconnues. */
 function buildTimeline(ctx: RuleContext, index: PointIndex): Snapshot[] | null {

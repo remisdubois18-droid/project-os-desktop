@@ -9,7 +9,6 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const MON = '2026-11-16';
-const WS = { kind: 'workspace' } as const;
 let env: TestEnv | undefined;
 afterEach(() => {
   env?.cleanup();

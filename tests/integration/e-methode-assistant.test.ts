@@ -7,7 +7,6 @@
  */
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { BackendApp } from '../../src/backend/app/backend-app';
 import { canonicalJson } from '../../src/core/domain/canonical';
 import { slugify } from '../../src/core/domain/text';
 import { buildGuidedDraft, emptyAnswers, validateAnswers, type GuidedAnswers, type StagePlan } from '../../src/core/studio/guided';

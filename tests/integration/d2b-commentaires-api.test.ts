@@ -4,7 +4,7 @@
  * la table à la suppression, carte intacte (rev, dates), carte supprimée ou projet clos, trace au Journal (ancienne et nouvelle
  * valeur), droits en équipe, compteurs, export anonymisé, sauvegarde, auteur en espace individuel.
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -16,7 +16,6 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 
-const WS = { kind: 'workspace' } as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {
@@ -234,7 +233,6 @@ describe('compteurs (h)', () => {
 
 describe('export, sauvegarde (i)', () => {
   const PW = 'mot-de-passe-de-test';
-  const tableOf = (doc: { tables: { name: string; rows: Record<string, unknown>[] }[] }, name: string) => doc.tables.find((t) => t.name === name)!;
 
   it('sauvegarde restaurée et espace rouvert : même fil, même compteur', async () => {
     const { app, alpha, a1 } = await setup();

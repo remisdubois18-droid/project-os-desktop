@@ -11,7 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { ConnectorAnalysis } from '../../src/core/contracts/api/connectors';
 import { sourceCreateRequest } from '../../src/renderer/features/connectors/sources/source-choice';
 import { OPENPROJECT_API_KEY, OPENPROJECT_USER, OP_DONE, OP_OPEN, openProjectWorkPackages, startSimulatedOpenProject, type SimulatedOpenProject } from '../helpers/simulated/rest-profiles/openproject';
-import { REDMINE_API_KEY, REDMINE_OPEN, redmineIssues, startSimulatedRedmine, type SimulatedRedmine } from '../helpers/simulated/rest-profiles/redmine';
+import { REDMINE_API_KEY, redmineIssues, startSimulatedRedmine, type SimulatedRedmine } from '../helpers/simulated/rest-profiles/redmine';
 import { useGuardEnvironment } from './connectors-usage-guard-commun';
 
 const g = useGuardEnvironment();

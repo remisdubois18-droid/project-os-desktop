@@ -146,7 +146,6 @@ test('commentaires : publier, compteur sans recharger, modifier, supprimer sur p
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).or(page.getByRole('dialog').getByRole('button', { name: 'Fermer' })).first().click();
 
   // Journal : l'ancien et le nouveau texte se lisent à la page Journal.
-  const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await rubrique(page, 'Journal');
   await page.getByLabel('Texte').fill('Commentaire modifié');
   const row = page.locator('tbody tr').filter({ hasText: 'Commentaire modifié' }).first();

@@ -31,7 +31,6 @@ const webm = (n: number, fill = 1) => {
   b.set([0x1a, 0x45, 0xdf, 0xa3], 0);
   return b;
 };
-const chunk = (n: number, fill = 2) => new Uint8Array(n).fill(fill);
 
 beforeEach(async () => {
   root = mkdtempSync(join(tmpdir(), 'pos-d229-arret-'));
@@ -114,29 +113,6 @@ function withdrawDirectly(meetingId: string): void {
     );
 }
 
-/**
- * Après la fermeture : un seul fichier, le partiel, octet pour octet ; à la réouverture, capture « interrompue », compteur
- * juste, « à reprendre » ; la reprise donne un enregistrement identique à tout ce qui avait été accusé.
- */
-async function expectRecoveredWithoutLoss(meetingId: string, captureId: string, expected: Buffer): Promise<void> {
-  const files = filesOf(meetingId, captureId);
-  // `soft` : sur le produit fautif, la suite de l'essai montre aussi le refus de la reprise.
-  expect.soft(files).toHaveLength(1);
-  expect.soft(files[0] ?? '').toMatch(/\.project-os-partial$/);
-  if (files[0]) expect.soft(Buffer.compare(readFileSync(join(wsDir, 'files', 'recordings', meetingId, files[0])), expected)).toBe(0);
-  await app.call('workspace.open', { directory: wsDir });
-  expect(app.microphone.allows('media', ['audio'])).toBe(false);
-  const st = await app.call('recordings.meeting', { meetingId });
-  expect(st.recordings).toEqual([]);
-  expect(st.captures).toEqual([expect.objectContaining({ id: captureId, status: 'interrupted', bytes: expected.length, keepable: true })]);
-  expect(await app.call('recordings.recoverCapture', { captureId, keep: true })).toMatchObject({ status: 'recovered' });
-  const recordings = (await app.call('recordings.meeting', { meetingId })).recordings;
-  expect(recordings).toEqual([expect.objectContaining({ size: expected.length, fileName: expect.stringMatching(/partielle\.webm$/) })]);
-  const row = app.requireSession().db.get<{ file_path: string }>('SELECT file_path FROM recordings WHERE id = ?', recordings[0]!.id)!;
-  expect(Buffer.compare(readFileSync(join(wsDir, row.file_path)), expected)).toBe(0);
-  // Plus aucun partiel : un seul fichier, celui de l'enregistrement.
-  expect(filesOf(meetingId, captureId)).toEqual([row.file_path.split('/').pop()]);
-}
 
 
 const dirOf = (meetingId: string) => join(wsDir, 'files', 'recordings', meetingId);

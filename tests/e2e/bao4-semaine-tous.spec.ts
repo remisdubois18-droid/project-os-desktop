@@ -67,7 +67,7 @@ test('« Mon travail » : saisir la semaine dans deux projets (h et j), totaux p
   const alpha = await api<{ id: string }>(page, 'projects.create', { name: 'Alpha', methodKey: 'exemple.simple_heures', fields: {} });
   const beta = await api<{ id: string; rev: number }>(page, 'projects.create', { name: 'Beta', methodKey: 'exemple.simple_pilotage', fields: {} });
   const action = (projectId: string, title: string, fields: Record<string, string | number>) => api<{ id: string }>(page, 'items.create', { projectId, typeKey: 'action', title, fields });
-  const migration = await action(alpha.id, 'Migration', { responsable: 'Claire', charge: 40 });
+  await action(alpha.id, 'Migration', { responsable: 'Claire', charge: 40 });
   await action(alpha.id, 'Recette', { charge: 8 });
   const cadrage = await action(beta.id, 'Cadrage', { responsable: 'Claire', charge: 5 });
   const claire = (await api<{ people: { id: string; name: string }[] }>(page, 'people.add', { name: 'Claire' })).people.find((p) => p.name === 'Claire')!.id;
