@@ -17,6 +17,7 @@ import { INSUFFICIENT_MESSAGE, anonymousSummary, answersByQuestion, fromTemplate
 import panelSource from '../../src/renderer/features/surveys/MeetingSurveysPanel.tsx?raw';
 import summarySource from '../../src/renderer/features/surveys/SummaryView.tsx?raw';
 import dialogSource from '../../src/renderer/features/meetings/ProposalDialog.tsx?raw';
+import { withoutTags } from '../helpers/texte-html';
 
 const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async () => (await import('../helpers/client-pin-mock')).withPinned({
@@ -74,7 +75,7 @@ describe('atelier — synthèse : un bouton par réponse ou conclusion, seulemen
 
   it('synthèse absente (sous le seuil) : la phrase seule, aucun bouton', () => {
     const none = renderToStaticMarkup(createElement(view.SummaryView, { summary: { status: 'insufficient', responses: null, message: INSUFFICIENT_MESSAGE, questions: [] }, onPropose: noop }));
-    expect(none.replace(/<[^>]+>/g, '')).toBe(INSUFFICIENT_MESSAGE);
+    expect(withoutTags(none)).toBe(INSUFFICIENT_MESSAGE);
   });
 
   it('l’écran ne recalcule rien et n’écrit rien : aucun appel au serveur dans la synthèse', () => {

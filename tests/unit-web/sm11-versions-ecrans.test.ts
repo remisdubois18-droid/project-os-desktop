@@ -18,6 +18,7 @@ import methodViewerSource from '../../src/renderer/features/studio/MethodViewer.
 import motsSource from '../../src/renderer/features/studio/mots-methodes.ts?raw';
 import publishDialogSource from '../../src/renderer/features/studio/PublishDialog.tsx?raw';
 import studioPageSource from '../../src/renderer/features/studio/StudioPage.tsx?raw';
+import { withoutTags } from '../helpers/texte-html';
 
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
@@ -209,7 +210,7 @@ beforeEach(() => {
 afterEach(() => fake.unmount());
 
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
-const flat = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&');
+const flat = (html: string) => withoutTags(html).replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&');
 const inProvider = (el: ReturnType<typeof createElement>) => renderToStaticMarkup(createElement(ToastProvider, null, el));
 
 const summary = (over: Partial<MethodVersionSummary> = {}): MethodVersionSummary => ({

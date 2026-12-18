@@ -68,7 +68,7 @@ describe('AD-1 : bascule à l’écran', () => {
   });
 
   it('avis dit à l’écran (session seulement, échec)', () => {
-    expect(render('ishikawa', state({}, VIEW_SESSION_ONLY))).toContain(`role="status" data-analyses-vue-avis="">${VIEW_SESSION_ONLY.replace(/’/g, '’')}`);
+    expect(render('ishikawa', state({}, VIEW_SESSION_ONLY))).toContain(`role="status" data-analyses-vue-avis="">${VIEW_SESSION_ONLY}`);
     expect(render('ishikawa', state({}, VIEW_SAVE_FAILED))).toContain(VIEW_SAVE_FAILED);
     expect(render('ishikawa', state({}))).not.toContain('data-analyses-vue-avis');
   });

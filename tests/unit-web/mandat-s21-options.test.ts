@@ -16,6 +16,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { withRecommendedStakeholders } from '../../src/core/stakeholders';
 import sectionSource from '../../src/renderer/features/changes/ReportSection.tsx?raw';
+import { withoutTags } from '../helpers/texte-html';
 
 let deps: unknown = [];
 let team: unknown = null;
@@ -87,7 +88,7 @@ const render = (pick?: [string, string], r = rows, affects: Link[] | null = AFFE
   renderToStaticMarkup(createElement(S.OptionsCompareSection, { ctx: ctx(), rows: r, affects, ...(pick ? { initial: pick } : {}) }));
 const cell = (html: string, row: string, ref: string) => new RegExp(`data-option-row="${row}"[^]*?data-option-cell="${ref}">([^]*?)</td>`).exec(html)?.[1] ?? '';
 const eur = (n: number) => `${formatAmount(n)} €`;
-const text = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&#x27;/g, '’').replace(/&quot;/g, '"');
+const text = (s: string) => withoutTags(s).replace(/&#x27;/g, '’').replace(/&quot;/g, '"');
 
 function ready() {
   deps = DEPS;
