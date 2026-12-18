@@ -6,7 +6,7 @@
  * Régénération (qui intègre) : `npm run formats:matrice` ;
  * corpus : `UPDATE_FORMATS_CORPUS=1 npx vitest run tests/unit/formats-matrix.test.ts`.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve, sep } from 'node:path';
@@ -46,8 +46,12 @@ function runProofTests(files: string[], root = ROOT, extra: string[] = []): Map<
   if (!existsSync(out)) throw new Error(`Exécution des preuves impossible : ${r.stderr ?? r.error}`);
   const tests = JSON.parse(readFileSync(out, 'utf8')) as ProofTest[];
   const byFile = new Map<string, ProofTest[]>();
+  // Chemins comparés sous leur forme réelle : sous Windows, le dossier temporaire se nomme en forme courte (« RUNNER~1 »)
+  // et Vitest rend la forme longue ; `relative` sortait alors du dossier et aucun essai n'était retrouvé (recette du 18/12).
+  const real = (p: string) => (existsSync(p) ? realpathSync.native(p) : p);
+  const base = real(root);
   for (const t of tests) {
-    const rel = relative(root, t.file).split(sep).join('/');
+    const rel = relative(base, real(t.file)).split(sep).join('/');
     if (!byFile.has(rel)) byFile.set(rel, []);
     byFile.get(rel)!.push(t);
   }

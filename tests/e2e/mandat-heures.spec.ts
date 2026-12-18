@@ -41,6 +41,7 @@ async function createSpace(page: Page, name: string, dir: string): Promise<void>
 
 test('heures de réunion : fin avant le début refusée ; heure dans la liste et Avant la séance ; agenda ICS relu, même UID, SEQUENCE 0, 1, 2', async () => {
   const zoneBefore = process.env.TZ;
+  const zonePoste = Intl.DateTimeFormat().resolvedOptions().timeZone;
   process.env.TZ = 'Europe/Paris';
   const s = sandbox();
   const wsDir = join(s.workspaces, 'Espace de Claire');
@@ -117,7 +118,8 @@ test('heures de réunion : fin avant le début refusée ; heure dans la liste et
     expect(read.lines).toContain('DTSTART;VALUE=DATE:20261215');
   } finally {
     await app.close();
-    if (zoneBefore === undefined) delete process.env.TZ;
-    else process.env.TZ = zoneBefore;
+    // Fuseau du processus remis par son nom plutôt que par `delete` (relu à coup sûr par Node) : un parcours suivant qui
+    // pose des dates à l'heure locale ne doit pas hériter de Paris (soupçon, mandat-s06-versions, recette Windows du 18/12).
+    process.env.TZ = zoneBefore ?? zonePoste;
   }
 });
