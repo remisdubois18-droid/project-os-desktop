@@ -6,15 +6,11 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { decryptPayload } from '../../src/backend/modules/backup/crypto';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { journalActionText } from '../../src/core/journal/action-labels';
 import { compareItemsByRank, rankBetween } from '../../src/core/domain/rank';
-import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
-import { BACKEND_MODULES } from '../../src/backend/modules/registry';
-import { newId } from '../../src/core/domain/ids';
 import { describeItemEvent } from '../../src/renderer/features/projects/history-text';
 import { testEnv, type TestEnv } from '../helpers/backend';
 

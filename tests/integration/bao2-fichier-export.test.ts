@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { forge, setForgeSigner } from './f1a-montage';
 import { call, signKit, takeFile, type SignKit } from './f1b-montage';
 
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
 const PARENT = 'core.0019_item_parent';
 
 describe('BAO-2 — fichier du projet et export', () => {

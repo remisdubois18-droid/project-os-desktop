@@ -139,7 +139,9 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
   (Electron, outils, interface, autres) ; celle d'Electron est rouge par construction et sert d'alerte : il se monte
   à la main avec ses sources (D-387) ; les 11
-  vulnérabilités modérées de la chaîne de construction (electron-builder) attendent une version qui les lève.
+  vulnérabilités modérées de la chaîne de construction (electron-builder 26.18.1, deux avis : glob et semver) attendent une
+  version qui les lève : exceptions datées dans `docs/exploitation/VULNERABILITES_EXCEPTIONS.md`, contrôlées par
+  `scripts/check-audit.mjs` (D-426).
 - Rien n'est encore vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par
   des serveurs simulés dans les essais (aucun compte réel dans les sessions de développement). Pour les IA, la
   vérification complète (D-346, bouton « Vérifier les réponses ») se lance dans l'application avec sa propre clé : elle
@@ -179,3 +181,20 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   demande un test avec de vraies personnes, non mené ; guides et textes d'aide mis à jour (D-359 : chapitres 1 et 4
   réécrits, « rubrique » du menu du projet partout, y compris dans les méthodes fournies depuis D-362 ; captures refaites, sauf celles du chapitre 13, sans parcours) ;
   les réglages de menu de la partie locale (module `ui`) ne servent plus à l'écran.
+
+## Mesures à la demande
+
+`npm run mesures` (PERF-N01, D-426) : build, puis banc du Studio et parcours de qualité de `tests/qualite/` (17 essais,
+environ 2 min). Lancé à la demande, avant une remise par exemple ; aucun passage programmé ni récurrent (choix du
+propriétaire). Aucun budget n'échoue : les chiffres se comparent d'une fois à l'autre. Référence du 2026-12-17, session
+Linux à 4 cœurs partagés (médianes) :
+
+| Mesure | Jeu ×1 | Jeu ×3 plafonné |
+|---|---|---|
+| Page « Méthodes » ouverte (catalogue fourni seul / avec les deux jeux) | 221 ms / 271 ms | — |
+| Validation d'une méthode par l'API (aller-retour) | 125 ms | 326 ms |
+| Import d'une méthode (validation, empreinte, écriture) | 370 ms | 765 ms |
+| Grosse méthode chargée dans le Studio (copie, brouillon validé et simulé) | 542 ms | 939 ms |
+| Projet de 200 éléments ouvert depuis la liste | 203 ms | 142 ms |
+
+Non mesurés par ce banc : temps de démarrage et mémoire au repos (aucun budget écrit à ce jour).

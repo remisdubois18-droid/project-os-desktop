@@ -7,7 +7,7 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 import { atelier } from '../helpers/sm22-atelier';
 
 type Json = Record<string, any>;
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 let env: TestEnv;
 let app: BackendApp;
 beforeEach(async () => {
@@ -17,7 +17,6 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-const DOCS = 'Documents obligatoires fournis';
 async function projet(def: Souple, fields: Json = {}, name = 'Projet'): Promise<string> {
   try { await app.call('methods.importDefinition', { definition: def }); } catch (e: any) { console.log('IMPORT', def.key, JSON.stringify(e.details ?? e.message).slice(0, 800)); throw e; }
   return (await app.call('projects.create', { name, methodKey: def.key, fields })).id;

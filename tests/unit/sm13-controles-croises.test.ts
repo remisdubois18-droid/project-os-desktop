@@ -13,7 +13,6 @@ import { methodeVolumineuse } from '../fixtures/studio-volumineuse';
 
 type Json = Record<string, any>;
 /** Définition d'essai : forme libre (membres neufs posés et lus sans contrainte de type) ; le contrat la juge à l'exécution. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Souple = any;
 
 /** v2 juste : deux étapes, un point par étape, documents, réunion, catégorie, règle, criticité. */

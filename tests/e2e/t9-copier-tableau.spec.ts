@@ -7,7 +7,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox, shot } from './app';
-import { api, col, colId, header, setupFree } from './helpers/t6-colonnes';
+import { api, col, colId, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 import { autresGestes } from './helpers/autres-gestes';

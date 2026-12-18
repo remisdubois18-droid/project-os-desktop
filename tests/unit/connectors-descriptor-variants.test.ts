@@ -157,7 +157,6 @@ const VARIANTS = {
     },
   },
 } as const;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- copies modifiées à la main pour les refus
 const clone = (v: unknown): any => JSON.parse(JSON.stringify(v));
 
 describe('noms d’authentification génériques (correction 10)', () => {

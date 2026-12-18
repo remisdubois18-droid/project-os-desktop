@@ -250,7 +250,6 @@ export function BudgetOverrunView({ summary, def, right, open, past, loading, er
   const section = budgetOverrunSection(def, summary, history);
   const refused = right === 'no' || (canRead && open && past === null);
   const money = (n: number) => `${formatAmount(n)} ${summary.currency}`;
-  const lineOf = new Map(summary.lines.map((l) => [l.id, l]));
   const byLine = new Map<string, BudgetOverrunEpisode[]>();
   for (const ep of section.episodes) byLine.set(ep.lineId, [...(byLine.get(ep.lineId) ?? []), ep]);
   const lineRefused = new Set(section.refused.map((r) => r.lineId));

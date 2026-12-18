@@ -23,12 +23,12 @@ import type { DeliverableEvidence } from '../../src/core/contracts/method-v2';
 import { computeCockpit } from '../../src/core/domain/cockpit';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { editionIdsOf, editionsOutOfProgress } from '../../src/core/reports/edition-progress';
-import { CARRIER_RIGHTS, carrierDocuments, carriersFor, carrierTitlesOf, diffuseReport, editionTarget, readCarriers, retryAttach, type Caller, type DiffuseOutcome } from '../../src/renderer/features/reports/diffuse-steps';
+import { carriersFor, carrierTitlesOf, diffuseReport, editionTarget, readCarriers, retryAttach, type Caller, type DiffuseOutcome } from '../../src/renderer/features/reports/diffuse-steps';
 import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
-type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
+type Json = Record<string, any>;
 
 let env: TestEnv;
 afterEach(() => env?.cleanup());
@@ -93,8 +93,6 @@ async function world(evidence?: DeliverableEvidence) {
   return { app, def, proj, carrier, out, point, call, calls, setSpy: (f: typeof spy) => (spy = f) };
 }
 type W = Awaited<ReturnType<typeof world>>;
-
-const db = (w: W) => w.app.requireSession().db;
 
 /** Porteurs que la fenêtre propose pour le Word (lecture avant tout export). */
 async function proposed(w: W, canVersion = true) {

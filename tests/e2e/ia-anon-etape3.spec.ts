@@ -31,9 +31,6 @@ const lanAddress = (): string | null =>
     .find((i) => i && !i.internal && i.family === 'IPv4')?.address ?? null;
 
 const PERSON = 'Mia Durand-Vasseur';
-const EMAIL = 'mia.durand@mairie.example';
-const PHONE = '04 70 02 55 00';
-const SECRETS = [PERSON, 'Durand', EMAIL, PHONE, '12 500'];
 
 /** Serveur compatible OpenAI de l'essai : liste de modèles et clavardage ; garde les corps reçus. */
 async function startOnlineServer(reply: () => string) {
