@@ -10,8 +10,8 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 | États et transitions, modèles de workflow, transitions limitées à certains types — UC-10 | Vérifié sous Linux (e2e `studio.spec.ts`, `workflow-models.spec.ts`, `transition-scope.spec.ts`) |
 | Formules, contrôles, dérogations — UC-11 | Vérifié sous Linux (e2e `studio.spec.ts`, `rules.spec.ts`) |
 | Simulation — UC-12 | Vérifié sous Linux (e2e `studio.spec.ts`) |
-| Publication, versions (archiver, restaurer), packs de méthode — UC-13 | Vérifié sous Linux (e2e `studio.spec.ts`, `sm11-versions.spec.ts`, `method-deprecation.spec.ts`) |
-| Packs d’éléments (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`, UC-13 dans `STATUS.md`) ; **limite** : aucun parcours automatique n’installe une vraie extension qui apporte un pack |
+| Publication, versions (archiver, restaurer), fichiers de méthode — UC-13 | Vérifié sous Linux (e2e `studio.spec.ts`, `sm11-versions.spec.ts`, `method-deprecation.spec.ts`) |
+| Éléments réutilisables (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`, UC-13 dans `STATUS.md`) ; **limite** : aucun parcours automatique n’installe une vraie extension qui apporte des éléments réutilisables |
 | Blocs de modules Risques, Budget, Réunions | Vérifié sous Linux (e2e `studio-2.spec.ts`) ; conditions « objets liés » et sections « liste d’objets » : décrites d’après le code de l’écran, parcours non rejoué à l’écran pour ce texte |
 | Migration d’un projet vers une nouvelle version — UC-14 | Vérifié sous Linux (e2e `migration.spec.ts`) |
 | Passage d’un projet à une copie de sa méthode — UC-14 (stu-T4) | Intégré le 2026-10-25, non fini (REP-20261025-POINT-0534 : modèles de documents de l’ancienne méthode, STU-5 b ) ; e2e `stu-migration-copie.spec.ts` sous Linux ; reprise du tableau de bord personnel (stu-T4-c) : branche STU, non intégrée |
@@ -21,7 +21,7 @@ Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
 > **Mots.** Les écrans de « Méthodes » (l’assistant, l’essai, la publication **et l’éditeur habituel**) disent « étape » (pour une grande étape de la méthode), « statut » (pour l’état d’une carte),
 > « éléments », « nom court », « usage », « exception justifiée », « code de contrôle » et « valeur 1 », « valeur 2 » (au lieu
 > de « workflow », « objet », « clé technique », « trait », « dérogation », « empreinte » et « opérande »). Les raisons de
-> refus d’un passage rendues par le moteur partagé, les écrans des packs d’éléments, la fiche d’un élément, l’historique et les
+> refus d’un passage rendues par le moteur partagé, les écrans des éléments réutilisables, la fiche d’un élément, l’historique et les
 > décisions de jalon les disent aussi. **Ce ne sont pas encore tous les mots** : l’aide, les méthodes fournies, les écrans de
 > documents et les écrans d’administration (connecteurs, extensions, portefeuille, import de fichiers)
 > gardent les leurs (« objet », « workflow »…). Ces mots sont des choix de
@@ -536,7 +536,7 @@ nouveaux projets, ou ceux que vous migrez.
 
 - **Méthode entière** : **Exporter la version…** (sous « Plus ▾ » d’une carte) ou **Exporter…** (page d’une version) produit un
   fichier (`.json`) ; **Importer un fichier** (bandeau « Créer une méthode ») dans un autre espace ouvre la fenêtre « Importer
-  un pack de méthode », qui montre un aperçu. Une méthode déjà présente n’est jamais remplacée en silence.
+  un fichier de méthode », qui montre un aperçu. Une méthode déjà présente n’est jamais remplacée en silence.
 - **Le fichier porte le nom de la personne qui exporte**, avec la date et le nom du logiciel ; **Exporter sans mon nom** le laisse
   vide. Un nom écrit dans la méthode elle-même (description, textes) y reste.
 - **Avant d’importer, l’aperçu dit « Ce qui change »** par rapport à la version précédente de la même méthode, et rien n’est écrit
@@ -549,13 +549,13 @@ nouveaux projets, ou ceux que vous migrez.
   OS à jour pour l’importer. Rien n’a été modifié. » Une ligne est ajoutée au journal technique du poste (jamais le nom ni le chemin
   du fichier).
 
-![Aperçu de l’import d’un pack](images/studio-08-apercu-import.webp)
+![Aperçu de l’import d’un fichier de méthode](images/studio-08-apercu-import.webp)
 
-- **Packs d’éléments** (bouton **Packs d’éléments** sous **Autres gestes**, en bas de la page **Méthodes**) : partagez seulement des statuts ou des formulaires. **Créer un
-  pack…** depuis une méthode, **Exporter…**, puis **Importer un pack…** ailleurs ; au Studio, « Insérer un formulaire
-  (ou des statuts) depuis un pack d’éléments » montre ce que fera l’insertion avant de l’appliquer.
+- **Éléments réutilisables** (bouton **Éléments réutilisables** sous **Autres gestes**, en bas de la page **Méthodes**) : partagez seulement des statuts ou des formulaires. **Créer un
+  ensemble…** depuis une méthode, **Exporter…**, puis **Importer un ensemble…** ailleurs ; au Studio, « Insérer un formulaire
+  (ou des statuts) depuis un ensemble d’éléments réutilisables » montre ce que fera l’insertion avant de l’appliquer.
 
-![Insertion d’un formulaire depuis un pack](images/packs-03-insertion-formulaire.webp)
+![Insertion d’un formulaire depuis des éléments réutilisables](images/packs-03-insertion-formulaire.webp)
 
 ## Migrer un projet vers une nouvelle version
 

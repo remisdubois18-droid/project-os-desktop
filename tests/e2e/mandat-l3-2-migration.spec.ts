@@ -92,7 +92,7 @@ async function creerProjet(page: Page, nom: string, criticite: string) {
   await dialog.getByLabel('Nom du projet').fill(nom);
   await dialog.getByRole('combobox', { name: 'Criticité' }).selectOption({ label: criticite });
   await dialog.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText(`${NOM} · v1.0.0`)).toBeVisible();
+  await expect(page.getByTitle(`Méthode du projet : ${NOM}, version 1.0.0.`)).toBeVisible();
 }
 /** Ce que l'on garde d'un projet : version, réponses, éléments, décisions, Journal, attendus. */
 async function instantane(page: Page, id: string): Promise<Json> {
@@ -138,7 +138,7 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
   const importer = async (fichier: string) => {
     await ouvrirMethodes(page);
     await page.locator('[data-gallery-paths]').getByRole('button', { name: /Importer un fichier/ }).click();
-    const dialog = page.getByRole('dialog', { name: 'Importer un pack de méthode' });
+    const dialog = page.getByRole('dialog', { name: 'Importer un fichier de méthode' });
     await choisirFichier(dialog, join(etat.dir!, fichier), 'open');
     return dialog;
   };
@@ -264,7 +264,7 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     expect(await instantane(page, a.id)).toEqual(avantA); // examiner n'écrit rien
     await dialog.getByRole('button', { name: 'Migrer vers la version 1.1.0' }).click();
     await expect(dialog).toBeHidden();
-    await expect(page.getByText(`${NOM} · v1.1.0`)).toBeVisible();
+    await expect(page.getByTitle(`Méthode du projet : ${NOM}, version 1.1.0.`)).toBeVisible();
 
     const apresA = await instantane(page, a.id);
     expect(apresA.version).toBe('1.1.0');
@@ -309,7 +309,7 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     await expect(dialog).toBeHidden();
     await expect(page.getByText(`révision ${apresModif.rev}`)).toBeVisible();
     await expect(page.getByLabel('Description')).toHaveValue('Créneau d’intervention déplacé.');
-    await expect(page.getByText(`${NOM} · v1.0.0`)).toBeVisible();
+    await expect(page.getByTitle(`Méthode du projet : ${NOM}, version 1.0.0.`)).toBeVisible();
     expect(await instantane(page, lu.id)).toEqual(apresModif);
     // Le refus du noyau sur la révision lue avant la modification (ce que ferait un clic parti juste avant la notification) :
     // aucun geste d'écran ne le produit de façon reproductible, il est donc joué par l'API.

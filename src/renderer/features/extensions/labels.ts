@@ -14,7 +14,7 @@ import { plural } from '../../components/text';
 
 export const STATE_LABELS: Record<ExtensionState, string> = { active: 'Active', disabled: 'Désactivée', uninstalled: 'Désinstallée' };
 export const STATE_TONES: Record<ExtensionState, string> = { active: 'success', disabled: 'warning', uninstalled: 'neutral' };
-export const KIND_LABELS: Record<ExtensionContributionKind, string> = { method: 'Méthode', template: 'Modèle de document', pack: 'Pack d’éléments' };
+export const KIND_LABELS: Record<ExtensionContributionKind, string> = { method: 'Méthode', template: 'Modèle de document', pack: 'Ensemble d’éléments réutilisables' };
 export const ACTION_LABELS: Record<ContributionAction, string> = { add: 'Ajoutée', unchanged: 'Déjà présente', refused: 'Refusée' };
 export const ACTION_TONES: Record<ContributionAction, string> = { add: 'success', unchanged: 'info', refused: 'warning' };
 export const MODE_LABELS: Record<ExtensionInstallMode, string> = {
@@ -31,7 +31,7 @@ export const METHOD_STATUS_LABELS: Record<string, string> = { ...COMMON_METHOD_S
 export const FILE_FILTERS = [{ name: 'Extension Project OS', extensions: ['posext', 'zip'] }];
 
 export function capabilitiesText(c: Record<ExtensionContributionKind, number>): string {
-  const parts = [c.method ? plural(c.method, 'méthode', 'méthodes') : '', c.template ? plural(c.template, 'modèle', 'modèles') : '', c.pack ? plural(c.pack, 'pack d’éléments', 'packs d’éléments') : ''].filter(Boolean);
+  const parts = [c.method ? plural(c.method, 'méthode', 'méthodes') : '', c.template ? plural(c.template, 'modèle', 'modèles') : '', c.pack ? plural(c.pack, 'ensemble d’éléments réutilisables', 'ensembles d’éléments réutilisables') : ''].filter(Boolean);
   return parts.join(', ') || 'aucune contribution';
 }
 

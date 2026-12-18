@@ -144,7 +144,7 @@ describe('format project-os/element-pack', () => {
     altered.content.workflows[0]!.workflow.label = 'Changé';
     expect(() => parseElementPack(JSON.stringify(altered), checksumOf)).toThrow(/code de contrôle invalide/);
     expect(() => parseElementPack('{', checksumOf)).toThrow(/JSON invalide/);
-    expect(() => parseElementPack(JSON.stringify({ format: 'project-os/method-pack' }), checksumOf)).toThrow(/pack de méthode/);
+    expect(() => parseElementPack(JSON.stringify({ format: 'project-os/method-pack' }), checksumOf)).toThrow(/méthode exportée/);
     expect(() => parseElementPack(JSON.stringify({ ...pack, formatVersion: 9 }), checksumOf)).toThrow(/plus récente/);
     expect(() => parseElementPack(JSON.stringify({ ...pack, extra: 1 }), checksumOf)).toThrow(/mal formé/);
     expect(() => parseElementPack(' '.repeat(1024 * 1024 + 1), checksumOf)).toThrow(/taille maximale/);
@@ -670,7 +670,7 @@ describe('relance 3 : mêmes libellés et vrai champ `category` (R2-G-2, R2-G-3)
     ];
     const el = { key: 'f', label: 'F', fields, form: { sections: [{ key: 's', label: 'S', fields: ['a', 'a_2'] }] } };
     const def: MethodDefinition = { ...structuredClone(blankMethod), key: 'user.lib', views: [], phases: [], workflows: [], objectTypes: [typeWith([])] };
-    expect(insertForm(def, el, 'cible').notes.join(' ')).toMatch(/plusieurs champs du pack s’appellent « A »/);
+    expect(insertForm(def, el, 'cible').notes.join(' ')).toMatch(/plusieurs champs de l’ensemble s’appellent « A »/);
   });
 
   it('un vrai champ `category` du pack est copié en `category_2` dans un type qui n’en a pas', () => {
@@ -919,7 +919,7 @@ describe('relance 5 : messages exacts', () => {
     };
     const r = insertForm(cible([]), el, 'cible');
     expect(r.definition!.objectTypes[0]!.fields.map((f) => f.key)).toEqual(['a']);
-    expect(r.notes).toContain('Champ « Libre » du pack non placé dans une section : ignoré.');
+    expect(r.notes).toContain('Champ « Libre » de l’ensemble non placé dans une section : ignoré.');
   });
 
   it('LG5-1 (MG25, MG26) — entrée non placée d’une formule placée : ajoutée sans « ignoré » ; champ écarté non placé : note de l’écart seule', () => {
@@ -952,7 +952,7 @@ describe('relance 5 : messages exacts', () => {
     const r = insertWorkflow(cible([]), el, { label: 'W', typeKey: 'cible' });
     expect(r.issues).toEqual([]);
     expect(r.definition!.objectTypes[0]!.fields.map((f) => f.key)).toEqual(['note']);
-    expect(r.notes).toContain('Champ « Libre » du pack cité par aucune transition gardée : ignoré.');
+    expect(r.notes).toContain('Champ « Libre » de l’ensemble cité par aucune transition gardée : ignoré.');
     expect(r.notes.filter((n) => n.includes('Livrable lié') && n.includes('ignoré'))).toEqual([]);
   });
 
@@ -987,7 +987,7 @@ describe('relance 5 : messages exacts', () => {
     // MG29 : l'entrée « Entrée » de la formule citée est ajoutée, donc jamais dite ignorée.
     expect(ignored.some((n) => n.includes('Entrée'))).toBe(false);
     // MG30 : « Commentaire », cité seulement par la transition retirée, est dit ignoré (l'omission n'est pas silencieuse).
-    expect(ignored).toEqual(['Champ « Commentaire » du pack cité par aucune transition gardée : ignoré.']);
+    expect(ignored).toEqual(['Champ « Commentaire » de l’ensemble cité par aucune transition gardée : ignoré.']);
   });
 });
 

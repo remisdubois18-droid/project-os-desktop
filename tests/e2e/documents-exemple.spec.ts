@@ -43,7 +43,7 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByText('Méthode simple — exemple documentaire · v1.0.0')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple — exemple documentaire, version 1.0.0.')).toBeVisible();
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Documents');
 
   // Modèle rattaché à la méthode fournie et à son type « Document ».

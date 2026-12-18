@@ -2,7 +2,7 @@
  * Pack d'éléments apporté par une extension (mission 4 du chantier N, côté manifeste et installation) : lecture par
  * `packs.read` et import par `packs.import` (fonctions de G, jamais réécrites ici) ; aucun remplacement ni copie sous
  * une autre clé ; pack illisible ou en conflit refusé avant toute écriture ; le pack reste dans la bibliothèque après la
- * désactivation ou la désinstallation (la bibliothèque des packs n'a pas de retrait).
+ * désactivation ou la désinstallation (la bibliothèque des éléments réutilisables n'a pas de retrait).
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -34,16 +34,16 @@ afterEach(() => env.cleanup());
 const file = (n: string) => join(env.root, n);
 const withPack = (name: string, text = packText, version = '1.0.0') => buildExtension(file(name), { version, elementPacks: [{ name: 'Suivi des actions', text }] });
 
-describe('pack d’éléments apporté par une extension (mission 4)', () => {
+describe('ensemble d’éléments réutilisables apporté par une extension (mission 4)', () => {
   it('inspection puis installation : pack ajouté par l’import de G ; réinstallation sans doublon ; désactivation et désinstallation : le pack reste', async () => {
     const path = withPack('p.posext');
     const i = await app.call('extensions.inspect', { path });
     expect(i.findings.filter((f) => f.severity === 'blocking')).toEqual([]);
     const c = i.contributions.find((x) => x.kind === 'pack')!;
     expect(c).toMatchObject({ action: 'add', pack: { key: 'suivi_actions', version: '1.0.0', name: 'Suivi des actions', counts: { workflows: 1, forms: 0, templates: 0 } } });
-    // Glossaire (MC77-N-1) : texte affiché par la fenêtre d'installation ; « bibliothèque des packs », jamais seul.
-    expect(c.message).toContain('ajouté à la bibliothèque des packs');
-    expect(c.message).toContain('il reste dans la bibliothèque des packs si l’extension est désactivée');
+    // Glossaire (MC77-N-1) : texte affiché par la fenêtre d'installation ; « bibliothèque des éléments réutilisables », jamais seul.
+    expect(c.message).toContain('ajouté à la bibliothèque des éléments réutilisables');
+    expect(c.message).toContain('il reste dans la bibliothèque des éléments réutilisables si l’extension est désactivée');
     expect(await app.call('packs.list')).toEqual([]);
     const r = await app.call('extensions.install', { path, checksum: i.checksum });
     expect(r.extension.capabilities).toMatchObject({ pack: 1 });
@@ -68,13 +68,13 @@ describe('pack d’éléments apporté par une extension (mission 4)', () => {
     const path = withPack('conflit.posext');
     const i = await app.call('extensions.inspect', { path });
     expect(i.findings.find((f) => f.code === 'element_pack_conflict')).toMatchObject({ severity: 'blocking', message: expect.stringContaining('ne la remplace pas et ne l’importe pas sous une autre clé') });
-    // Glossaire (MC76-UB-2) : « bibliothèque des packs », jamais « bibliothèque » seul.
-    expect(i.findings.find((f) => f.code === 'element_pack_conflict')!.message).toContain('existe déjà dans la bibliothèque des packs avec un autre contenu');
+    // Glossaire (MC76-UB-2) : « bibliothèque des éléments réutilisables », jamais « bibliothèque » seul.
+    expect(i.findings.find((f) => f.code === 'element_pack_conflict')!.message).toContain('existe déjà dans la bibliothèque des éléments réutilisables avec un autre contenu');
     await expect(app.call('extensions.install', { path, checksum: i.checksum })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect((await app.call('packs.list')).map((p) => [p.key, p.name])).toEqual([['suivi_actions', 'Autre contenu']]);
     const broken = buildExtension(file('illisible.posext'), { elementPacks: [{ name: 'Illisible', text: '{"format":"project-os/element-pack","formatVersion":1}' }] });
     const b = await app.call('extensions.inspect', { path: broken });
-    expect(b.findings.find((f) => f.code === 'element_pack')).toMatchObject({ severity: 'blocking', message: expect.stringContaining('Pack d’éléments illisible') });
+    expect(b.findings.find((f) => f.code === 'element_pack')).toMatchObject({ severity: 'blocking', message: expect.stringContaining('Ensemble d’éléments réutilisables illisible') });
   });
 });
 

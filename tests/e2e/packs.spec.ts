@@ -28,8 +28,8 @@ async function openElementPacks(page: Page): Promise<void> {
   await rubrique(page, 'Méthodes');
   // Audit de simplicité (S4, D-448) : geste rare, rangé sous « Autres gestes » en bas de la page « Méthodes ».
   await autresGestes(page);
-  await page.getByRole('button', { name: 'Packs d’éléments', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Packs d’éléments', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Éléments réutilisables', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Éléments réutilisables', exact: true })).toBeVisible();
 }
 
 async function createWorkspace(page: Page, dir: string, name: string) {
@@ -92,7 +92,7 @@ const SOURCE: MethodDefinition = {
   ],
 };
 
-test('packs d’éléments : créer, exporter, importer dans un autre espace, insérer, modifier, publier, relancer', async () => {
+test('ensembles d’éléments réutilisables : créer, exporter, importer dans un autre espace, insérer, modifier, publier, relancer', async () => {
   const s = sandbox();
   const file = join(s.root, 'suivi-taches.json');
   const fileExt = join(s.root, 'suivi-taches-1.1.0.json');
@@ -104,17 +104,17 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
 
   // 1. Créer un pack depuis la méthode : un workflow et un formulaire.
   await openElementPacks(page);
-  await expect(page.getByRole('heading', { name: 'Packs d’éléments', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Créer un pack…' }).click();
+  await expect(page.getByRole('heading', { name: 'Éléments réutilisables', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Créer un ensemble…' }).click();
   await dialog.getByLabel('Méthode d’origine').selectOption({ label: 'Méthode source (1.0.0)' });
   await dialog.getByLabel('Statuts Suivi').check();
   await dialog.getByLabel('Formulaire Tâche').check();
-  await dialog.getByLabel('Nom du pack').fill('Suivi des tâches');
+  await dialog.getByLabel('Nom de l’ensemble').fill('Suivi des tâches');
   await expect(dialog.getByLabel('Nom court')).toHaveValue('suivi_des_taches');
   await dialog.getByLabel('Auteur (facultatif)').fill('');
-  await dialog.getByRole('button', { name: 'Créer le pack' }).click();
+  await dialog.getByRole('button', { name: 'Créer l’ensemble' }).click();
   await expect(dialog).toBeHidden();
-  const detail = page.getByRole('region', { name: 'Pack Suivi des tâches v1.0.0' });
+  const detail = page.getByRole('region', { name: 'Ensemble Suivi des tâches v1.0.0' });
   await expect(detail).toContainText('auteur : (non indiqué)');
   await expect(detail).toContainText('Pilotage (Responsable) ; Coûts (Charge, Taux, Coût)');
   await expect(detail).toContainText('champs supposés : Responsable');
@@ -125,7 +125,7 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await choisirFichier(dialog, file, 'save');
   await dialog.getByRole('button', { name: 'Exporter', exact: true }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText(`Pack exporté : ${file}`)).toBeVisible();
+  await expect(page.getByText(`Ensemble exporté : ${file}`)).toBeVisible();
   // Seconde version, qui sera importée par une extension (mission 3, MC10-G-2).
   await api(page, 'packs.create', {
     methodKey: 'user.source',
@@ -143,9 +143,9 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await page.getByRole('button', { name: 'Changer d’espace' }).click();
   await createWorkspace(page, join(s.workspaces, 'Cible'), 'Cible');
   await openElementPacks(page);
-  await page.getByRole('button', { name: 'Importer un pack…' }).click();
+  await page.getByRole('button', { name: 'Importer un ensemble…' }).click();
   await choisirFichier(dialog, file, 'open');
-  const preview = dialog.getByRole('region', { name: 'Aperçu du pack d’éléments' });
+  const preview = dialog.getByRole('region', { name: 'Aperçu de l’ensemble d’éléments réutilisables' });
   await expect(preview).toContainText('Suivi des tâches');
   await expect(preview).toContainText('sera ajoutée à la bibliothèque');
   await expect(preview).toContainText('Formulaires : Tâche');
@@ -161,13 +161,13 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await expect(extRow).toContainText('Extension « ext.suivi »');
   await expect(page.locator('tr[data-pack="suivi_des_taches@1.0.0"]')).toContainText('Importé');
   await extRow.getByRole('button', { name: 'Suivi des tâches' }).click();
-  await expect(page.getByRole('region', { name: 'Pack Suivi des tâches v1.1.0' })).toContainText('importé par l’extension « ext.suivi » version 2.1.0');
+  await expect(page.getByRole('region', { name: 'Ensemble Suivi des tâches v1.1.0' })).toContainText('importé par l’extension « ext.suivi » version 2.1.0');
   // MC74-G-1 : textes de la bibliothèque au terme du glossaire (« Méthodes », jamais « le Studio »).
-  await expect(page.getByRole('region', { name: 'Pack Suivi des tâches v1.1.0' })).toContainText('rien n’est appliqué aux méthodes sans votre choix dans Méthodes.');
+  await expect(page.getByRole('region', { name: 'Ensemble Suivi des tâches v1.1.0' })).toContainText('rien n’est appliqué aux méthodes sans votre choix dans Méthodes.');
   await expect(page.getByText('insérés par copie dans le brouillon d’une méthode.')).toBeVisible();
   await expect(page.locator('.packs-page')).not.toContainText('Studio');
   await page.locator('tr[data-pack="suivi_des_taches@1.0.0"]').getByRole('button', { name: 'Suivi des tâches' }).click();
-  await expect(page.getByRole('region', { name: 'Pack Suivi des tâches v1.0.0' })).not.toContainText('extension');
+  await expect(page.getByRole('region', { name: 'Ensemble Suivi des tâches v1.0.0' })).not.toContainText('extension');
 
   // 4. Studio : nouvelle méthode avec un type « Action », insertion du formulaire puis du workflow.
   await rubrique(page, 'Méthodes');
@@ -180,8 +180,8 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await page.getByRole('button', { name: 'Ajouter le type' }).click();
   await page.getByLabel('Action suivie').check();
 
-  await page.getByText('Insérer un formulaire depuis un pack d’éléments').click();
-  await page.getByLabel('Pack d’éléments').selectOption({ label: 'Suivi des tâches v1.0.0' });
+  await page.getByText('Insérer un formulaire depuis un ensemble d’éléments réutilisables').click();
+  await page.getByLabel('Ensemble d’éléments réutilisables').selectOption({ label: 'Suivi des tâches v1.0.0' });
   await expect(page.getByLabel('Type d’élément qui le reçoit')).toHaveValue('action');
   const plan = page.getByRole('list', { name: 'Ce que fera l’insertion' });
   await expect(plan).toContainText('Champs ajoutés à « Action » : Responsable (responsable), Charge (charge), Taux (taux), Coût (cout).');
@@ -194,8 +194,8 @@ test('packs d’éléments : créer, exporter, importer dans un autre espace, in
   await expect(page.getByRole('group', { name: 'Section Pilotage interne' })).toBeVisible();
 
   await page.getByRole('tab', { name: 'Statuts' }).click();
-  await page.getByText('Insérer des statuts depuis un pack d’éléments').click();
-  await page.getByLabel('Pack d’éléments').selectOption({ label: 'Suivi des tâches v1.0.0' });
+  await page.getByText('Insérer des statuts depuis un ensemble d’éléments réutilisables').click();
+  await page.getByLabel('Ensemble d’éléments réutilisables').selectOption({ label: 'Suivi des tâches v1.0.0' });
   await page.getByLabel('Libellé des nouveaux statuts').fill('Suivi importé');
   await page.getByLabel('Attribuer au type (sans statuts)').selectOption({ label: 'Action' });
   await expect(page.getByRole('list', { name: 'Ce que fera l’insertion' })).toContainText('Champs réutilisés dans « Action » : Responsable.');
