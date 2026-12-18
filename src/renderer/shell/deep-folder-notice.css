@@ -18,7 +18,7 @@
   color: var(--warning-text);
   cursor: pointer;
   list-style: none;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+  box-shadow: var(--shadow);
 }
 .deep-folder-chip > summary::-webkit-details-marker { display: none; }
 .deep-folder-chip > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
@@ -32,6 +32,6 @@
   border-radius: 8px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 4px 12px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-pop);
 }
 .deep-folder-chip-body p { margin: 0 0 8px; }
