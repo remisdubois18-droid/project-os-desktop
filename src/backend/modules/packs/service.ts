@@ -7,7 +7,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, resolve } from 'node:path';
 import type { TemplateDetail } from '../../../core/contracts/api/documents';
-import { packsParams, type PackDetail, type PackFilePreview, type PackFileState, type PackOrigin, type PackRecordParams, type PackSource, type PackSummary, type TemplateCandidate, type TemplateRefResolution } from '../../../core/contracts/api/packs';
+import { packRecordSchema, type PackDetail, type PackFilePreview, type PackFileState, type PackOrigin, type PackRecordParams, type PackSource, type PackSummary, type TemplateCandidate, type TemplateRefResolution } from '../../../core/contracts/api/packs';
 import { PosError } from '../../../core/contracts/errors';
 import { compareSemver } from '../../../core/domain/semver';
 import {
@@ -102,7 +102,7 @@ export class PacksService {
    */
   private commit(pack: ElementPack, origin: PackOrigin, summaryText: string, source: PackSource | null): PackDetail {
     // Paramètres validés une fois ici : c'est leur forme qui est écrite.
-    const params = packsParams['packs.record'].parse({
+    const params = packRecordSchema.parse({
       key: pack.key,
       version: pack.version,
       name: pack.name,
@@ -119,14 +119,6 @@ export class PacksService {
     const at = this.s.now();
     this.s.atInstant(at, () => this.applyRecord(params));
     return this.get(pack.key, pack.version);
-  }
-
-  /**
-   * `packs.record` : opération interne, jamais appelée directement (le distributeur la refuse, `REPLAY_ONLY_METHODS`).
-   */
-  record(p: PackRecordParams): { key: string; version: string } {
-    this.applyRecord(p);
-    return { key: p.key, version: p.version };
   }
 
   /**

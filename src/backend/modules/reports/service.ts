@@ -2,10 +2,9 @@
  * Service des points d'avancement (BAO-7, UC-15). Un point = un jour, une météo **choisie par une personne**, un commentaire
  * et un cliché du projet pris **par le serveur** à la création (`items.list` lu sous les droits du compte, `ctx.app.call`).
  *
- * Réplication : `report.create` se journalise sous la méthode interne `report.record` (cliché, référence et totaux du budget
- * compris) **avant** toute transaction ; les autres postes écrivent le cliché reçu, revalidé, sans le recalculer. Identifiant
- * créé par `session.newEntityId()` (imposé au rejeu). `report.update` ne change que la météo et le commentaire, sous la règle de
- * révision commune (`rev` lue, sinon `CONFLICT`) ; le cliché ne change jamais.
+ * Écriture : `report.create` valide le point entier (`reportRecordSchema` : cliché, référence et totaux du budget compris) puis
+ * l'écrit en une transaction ; identifiant créé par `session.newEntityId()`. `report.update` ne change que la météo et le
+ * commentaire, sous la règle de révision commune (`rev` lue, sinon `CONFLICT`) ; le cliché ne change jamais.
  *
  * Lectures : le cliché n'est rendu que pour les éléments que le **lecteur** lit maintenant (`items.list` sous ses droits). Toute
  * lecture facultative est d'abord décidée **à blanc** (sans trace au Journal) : jamais un appel « pour voir ».
@@ -14,8 +13,7 @@
  *
  * MANDAT-AUTONOMIE, tranche l3-1 (D-288 ; L3.8-a, L3.8-b, L3.8-g, L3.8-h, S07-b) : à la création, le serveur fige aussi les
  * valeurs du rapport au jour du point (`buildReportFrozen` : tableau de bord, risques ouverts, écarts à la référence en jours de
- * travail de l'équipe), gardées dans la colonne `snapshot` (`{ scope, items, frozen }`, aucune migration) et voyageant dans
- * `report.record`. Le rapport d'un point (exports, `report.get`, `report.latest`) ne lit plus rien du jour : il lit ces valeurs,
+ * travail de l'équipe), gardées dans la colonne `snapshot` (`{ scope, items, frozen }`, aucune migration). Le rapport d'un point (exports, `report.get`, `report.latest`) ne lit plus rien du jour : il lit ces valeurs,
  * réduites au lecteur ; un point qui ne les a pas est « historique incomplet » (mention, parties « à compléter »).
  * Relecture R1 : un auteur qui ne lisait pas tout le projet laisse « à compléter » les parties qu'il ne pouvait pas voir entières
  * (`incompleteParts`), pour tout lecteur, et la mention `AUTHOR_PARTIAL_SCOPE` le dit.
@@ -40,10 +38,10 @@
  * colonne « Responsable », et « Préparer le rapport » propose la relance.
  */
 import { basename } from 'node:path';
-import type { ReportsApi } from '../../../core/contracts/api';
 import {
   reportFrozenSchema,
-  reportParams,
+  reportRecordSchema,
+  type ReportRecordParams,
   reportScopeSchema,
   reportSnapshotSchema,
   type LatestReport,
@@ -97,9 +95,6 @@ import {
   type ReportScope,
   reportDeckSlides,
   reportPrintDocument,
-  reportRecordBytes,
-  reportTooLargeMessage,
-  REPORT_MAX_REPLICATED_BYTES,
   toLibraryBlocks,
   validateReportInput,
   WEATHER_DISPLAY,
@@ -115,7 +110,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { scrubPurgedJson, type TrashEntry } from '../../../core/trash';
 import type { PurgeOwned } from '../types';
 
-type RecordParams = ReportsApi['report.record']['parsed'];
+type RecordParams = ReportRecordParams;
 
 const ENTITY = 'report';
 const REF = 'Point d’avancement';
@@ -202,7 +197,7 @@ function storedSnapshot(r: Row): { items: ReportSnapshotItem[]; scope: ReportSco
 function storedBudget(r: Row): ReportBudgetTotals | null {
   if (r.budget === null) return null;
   try {
-    const parsed = reportParams['report.record'].shape.budget.safeParse(JSON.parse(r.budget));
+    const parsed = reportRecordSchema.shape.budget.safeParse(JSON.parse(r.budget));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;
@@ -680,7 +675,7 @@ export class ReportService {
       ...(pieces.length > 0 ? { pieces } : {}),
       progressExcluded,
     });
-    const params = reportParams['report.record'].parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, snapshotScope: scope, baselineId, budget, frozen });
+    const params = reportRecordSchema.parse({ ...input.value, projectId: project.id, snapshot: snap.snapshot, snapshotScope: scope, baselineId, budget, frozen });
     const id = this.apply(params);
     const row = this.row(id);
     const reader = { ids: new Set(items.map((i) => i.id)), scope: read.scope };
@@ -750,18 +745,7 @@ export class ReportService {
     }
   }
 
-  /**
-   * `report.record` : opération interne, jamais appelée directement (le distributeur la refuse, `REPLAY_ONLY_METHODS`). Le
-   * cliché est une entrée non fiable : schéma et borne revalidés.
-   */
-  record(p: RecordParams): { id: string } {
-    const params = reportParams['report.record'].parse(p);
-    const bytes = reportRecordBytes(params);
-    if (bytes > REPORT_MAX_REPLICATED_BYTES) throw new PosError('VALIDATION', reportTooLargeMessage(bytes), { bytes });
-    return { id: this.apply(params) };
-  }
-
-  /** Chemin unique d'écriture d'un point. Heure et auteur sont ceux de l'opération. */
+  /** Chemin unique d'écriture d'un point. */
   private apply(p: RecordParams): string {
     return this.s.tx(() => {
       const project = this.s.projects.get(p.projectId);

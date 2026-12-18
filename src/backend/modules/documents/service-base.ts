@@ -772,15 +772,6 @@ export abstract class DocumentServiceBase {
     if (link) throw folderLinkRefusal(link, this.abs(`files/documents/${documentId}`), opening, this.placeRefusalOf(link));
   }
 
-  /** Texte d'un fichier reçu d'un autre poste (rejeu, texte trop long pour voyager) ; vide si illisible. */
-  textOfReceived(path: string): string {
-    try {
-      return this.textOf(path);
-    } catch {
-      return '';
-    }
-  }
-
   /**
    * Texte d'un fichier pour la recherche (formats connus) ; vide sinon, y compris au-delà de la capacité de l'outil de
    * lecture (`READ_TOOL_MAX_BYTES`) : le document est accepté sans texte (D-SD-5), la note de version le dit
