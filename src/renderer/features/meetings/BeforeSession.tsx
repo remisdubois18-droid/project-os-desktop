@@ -34,7 +34,6 @@ import {
 import { RICH_LINK_MAX } from '../../../core/domain/rich-text-links';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { meetingPreparationPanels } from '../registry';
@@ -79,7 +78,7 @@ export function AccessLine({ modality, accessLink }: { modality: MeetingModality
   const open = () =>
     void run(async () => {
       setSaid(null);
-      await callIfAllowed('shell.openExternal', { url: link!.href });
+      await call('shell.openExternal', { url: link!.href });
     });
   const copy = () =>
     void run(async () => {
@@ -516,8 +515,7 @@ export function BeforeSessionView({ detail, source, panels }: { detail: MeetingD
 /** Bloc « Avant la séance » de l'étape Préparation : lecture seule du mode du compte rendu, encarts des modules, puis la vue. */
 export function BeforeSession({ detail, ctx }: { detail: MeetingDetail; ctx: ProjectContext }) {
   const meetingId = detail.meeting.id;
-  const projectId = ctx.project.id;
-  const source = useQuery(() => callIfAllowed('meetings.minutesSource', { meetingId }, projectId), [meetingId]);
+  const source = useQuery(() => call('meetings.minutesSource', { meetingId }), [meetingId]);
   const panelCtx = { project: ctx, meetingId, category: detail.category, editable: detail.editable.content };
   const panels = meetingPreparationPanels().map((p) => <Fragment key={p.key}>{p.render(panelCtx)}</Fragment>);
   return <BeforeSessionView detail={detail} source={source.data} panels={panels} />;

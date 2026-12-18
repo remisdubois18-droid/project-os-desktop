@@ -39,15 +39,13 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({
   usePrefs: () => ({ canSave: true, cannotSaveReason: null, dashboard: () => null, save: async () => undefined, reset: async () => undefined }),
 }));
-vi.mock('../../src/renderer/components/permissions', async (importOriginal) => ({
+vi.mock('../../src/renderer/api/client', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  permissionFor: async () => 'no',
-  callIfAllowed: (m: string) => {
+  call: (m: string) => {
     if (m !== 'timesheets.summary') return Promise.resolve(null);
     Q.calledTimes = true;
     return Q.timesheets();
   },
-  isAllowed: async () => false,
 }));
 vi.mock('../../src/renderer/features/registry', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/renderer/features/registry')>();

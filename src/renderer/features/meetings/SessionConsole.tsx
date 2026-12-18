@@ -31,7 +31,7 @@ import type { AgendaPoint } from '../../../core/contracts/api/meetings';
 import { Button } from '../../components/ui';
 import type { AppEventName } from '../../../core/contracts/bridge';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { COLLECTION_LABELS, collectionState, type CollectionState } from './collection-state';
 import { consoleKeyCommand, slideKeyCommand } from '../../components/viewer/deck-session';
 import { PUBLIC_KEY_EVENT, SlidesPane, type SlidePosition, type SlideResume } from './SlidesPane';
@@ -147,9 +147,9 @@ function when(at: string): string {
  * refus inscrit au Journal) ; droit absent, aucune capture ou lecture en échec : `null` (rien n'est montré, jamais un état
  * deviné).
  */
-export async function readCollection(meetingId: string, projectId: string | null | undefined): Promise<CollectionState | null> {
+export async function readCollection(meetingId: string, _projectId: string | null | undefined): Promise<CollectionState | null> {
   try {
-    return collectionState(await callIfAllowed('recordings.captures', { meetingId }, projectId));
+    return collectionState(await call('recordings.captures', { meetingId }));
   } catch {
     return null;
   }
@@ -198,9 +198,9 @@ export function nextSlideLog(state: SlideLogState, position: SlidePosition | nul
 export const sessionLogEnabled = (meetingId: string | undefined, editable: boolean): meetingId is string => !!meetingId && editable;
 
 /** Écrit une entrée du journal sans attendre : droit absent, refus ou panne, la séance continue (rien n'est montré). */
-export function writeSessionLog(meetingId: string, projectId: string | null | undefined, entry: SessionLogParams): void {
+export function writeSessionLog(meetingId: string, _projectId: string | null | undefined, entry: SessionLogParams): void {
   try {
-    void callIfAllowed('meetings.logSession', { meetingId, ...entry }, projectId).catch(() => undefined);
+    void call('meetings.logSession', { meetingId, ...entry }).catch(() => undefined);
   } catch {
     /* sans effet sur la séance */
   }

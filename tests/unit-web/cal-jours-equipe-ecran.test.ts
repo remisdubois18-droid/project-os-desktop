@@ -27,8 +27,7 @@ const guide13 = guide13File.replace(/\r\n/g, '\n');
 const baseTeam: WorkcalTeam = { source: 'default', rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null };
 const stateOf = (team: WorkcalTeam, admin: boolean): WorkcalState => ({ team, people: [], project: null, withdrawn: [], holidaysConfirmed: true, self: { name: admin ? 'Camille' : 'Lou' } });
 function view(team: WorkcalTeam, admin: boolean): WorkcalView {
-  const d = { permission: admin ? ('yes' as const) : ('no' as const), account: null };
-  return { state: stateOf(team, admin), canEditTeam: admin, decision: d, personDecision: d, calendarOf: () => { throw new Error('non lu'); } };
+  return { state: stateOf(team, admin), canEditTeam: admin, calendarOf: () => { throw new Error('non lu'); } };
 }
 const props = (v: WorkcalView, over: Partial<WorkDaysViewProps> = {}): WorkDaysViewProps => ({
   view: v, draft: draftOfTeam(v.state.team), year: 2031, busy: false, error: null, problem: null, saved: false, onDraft: () => undefined, onYear: () => undefined, onSave: () => undefined, ...over,

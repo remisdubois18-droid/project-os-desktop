@@ -14,9 +14,8 @@
  * `history.list` local, note permanente sur le périmètre.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { call, callFor, toApiError, type ApiError } from '../../api/client';
+import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { decisionFor } from '../../components/permissions';
 import { Button, EmptyState, ErrorBanner } from '../../components/ui';
 import type { HistoryEvent } from '../../../core/contracts/entities';
 import { HISTORY_PAGE, endState, historyMode, mergeOlder, oldestSeq } from '../../../core/domain/history-page';
@@ -32,7 +31,6 @@ import {
   HISTORY_MORE,
   HISTORY_NO_COMMENT,
   HISTORY_NO_COMMENT_LOCAL,
-  HISTORY_UNREADABLE,
   eventsAdded,
   eventsShown,
 } from './views/kanban-menu-messages';
@@ -45,23 +43,11 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
   const [onlyDerogations, setOnlyDerogations] = useState(false);
   const [commentsOnly, setCommentsOnly] = useState(false);
-  // Droit lu sans trace (jamais un appel pour voir) : seul un compte qui lit tout le projet filtre côté service et lit plus loin ;
-  // un compte à qui la lecture est refusée n'appelle rien (aucun refus inscrit au Journal).
-  const readReach = async () => {
-    if (copy) return null;
-    const [history, items] = await Promise.all([decisionFor('history.list', projectId), decisionFor('items.get', projectId)]);
-    const reach = history.permission === 'yes' && items.permission === 'yes' ? ('yes' as const) : history.permission === 'no' ? ('no' as const) : ('partial' as const);
-    return { reach, account: history.account };
-  };
-  const reach = useQuery(async () => (await readReach())?.reach ?? null, [projectId, copy], (notices) => notices.some((n) => n.entityKind.startsWith('access')));
-  const mode = historyMode({ copy, permission: reach.data ?? null });
+  // V1 sans comptes ni droits (D-428) : tout le projet se lit ; une copie garde sa propre règle (`historyMode`).
+  const mode = historyMode({ copy, permission: copy ? null : 'yes' });
   const serverFilter = commentsOnly && mode === 'server';
   const history = useQuery(
-    async () => {
-      const decided = await readReach();
-      if (decided?.reach === 'no') return [];
-      return callFor(decided?.account, 'history.list', { projectId, limit: HISTORY_PAGE, includeIncomingLinks: true, ...(serverFilter ? { kinds: ['comment'] } : {}) });
-    },
+    () => call('history.list', { projectId, limit: HISTORY_PAGE, includeIncomingLinks: true, ...(serverFilter ? { kinds: ['comment'] } : {}) }),
     [projectId, serverFilter],
   );
   // Pages plus anciennes : ajoutées à la première, remises à zéro quand la première est relue ou que le filtre change.
@@ -171,12 +157,7 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
           {HISTORY_LOCAL_NOTE}
         </p>
       )}
-      {reach.data === 'no' && (
-        <p className="small muted" data-testid="history-unreadable">
-          {HISTORY_UNREADABLE}
-        </p>
-      )}
-      {history.data && history.data.length === 0 && !commentsOnly && reach.data !== 'no' && <EmptyState title={copy ? 'Aucun événement visible dans votre périmètre.' : 'Aucun événement'} />}
+      {history.data && history.data.length === 0 && !commentsOnly && <EmptyState title={copy ? 'Aucun événement visible dans votre périmètre.' : 'Aucun événement'} />}
       {commentsOnly && history.data && events.length === 0 && emptyText && <EmptyState title={emptyText} />}
       <HistoryEventsTable events={events} method={ctx.method} byId={byId} projectName={projectName} projectId={ctx.project.id} openItem={ctx.openItem} />
       {canMore && (

@@ -10,17 +10,14 @@ import type { CaptureSummary } from '../../src/core/contracts/api/recordings';
 
 (globalThis as unknown as { window: object }).window = { localStorage: { getItem: () => null, setItem: () => undefined, removeItem: () => undefined } };
 
-/** Appel direct au noyau : jamais pour cette lecture (un appel sans droit inscrirait un refus au Journal). */
-const direct = vi.fn(async (..._args: unknown[]): Promise<unknown> => { throw new Error('appel direct interdit'); });
-vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: (...a: unknown[]) => direct(...a), callFor: (...a: unknown[]) => direct(...a) }));
-/** `callIfAllowed` simulé : droit acquis → réponse ; sinon `null` sans appel. */
-let answer: 'refus' | 'panne' | CaptureSummary[] = [];
+/** Lecture des captures (V1 locale sans droits, D-428 : simple `call`). */
+let answer: 'vide' | 'panne' | CaptureSummary[] = [];
 const asked: unknown[][] = [];
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({
+vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
-  callIfAllowed: async (...a: unknown[]) => {
+  call: async (...a: unknown[]) => {
     asked.push(a);
-    if (answer === 'refus') return null;
+    if (answer === 'vide') return null;
     if (answer === 'panne') throw new Error('base indisponible');
     return answer;
   },
@@ -34,7 +31,6 @@ const capture = (status: CaptureSummary['status'], startedAt = '2026-12-09T09:00
 });
 
 beforeEach(() => {
-  direct.mockClear();
   asked.length = 0;
   answer = [];
 });
@@ -53,16 +49,14 @@ describe('état relayé à la fenêtre publique', () => {
 });
 
 describe('lecture des captures de la réunion', () => {
-  it('passe par `callIfAllowed` (projet de la réunion), jamais par un appel direct', async () => {
+  it('lit `recordings.captures` de la réunion', async () => {
     answer = [capture('active')];
     expect(await readCollection('m1', 'p1')).toBe('active');
-    expect(asked).toEqual([['recordings.captures', { meetingId: 'm1' }, 'p1']]);
-    expect(direct).not.toHaveBeenCalled();
+    expect(asked).toEqual([['recordings.captures', { meetingId: 'm1' }]]);
   });
-  it('droit non acquis : rien, et aucun appel au noyau (aucun refus inscrit)', async () => {
-    answer = 'refus';
+  it('réponse vide : rien', async () => {
+    answer = 'vide';
     expect(await readCollection('m1', 'p1')).toBeNull();
-    expect(direct).not.toHaveBeenCalled();
   });
   it('aucune capture, capture terminée : rien', async () => {
     answer = [];
@@ -83,7 +77,6 @@ describe('lecture des captures de la réunion', () => {
     expect(await readCollection('m1', 'p1')).toBe('interrompue');
     answer = [{ ...capture('active'), gaps: [{ kind: 'panne', from: '2026-12-09T09:05:00Z', to: '2026-12-09T09:06:00Z', atMs: 300_000 }] }];
     expect(await readCollection('m1', 'p1')).toBe('active');
-    expect(direct).not.toHaveBeenCalled();
   });
 });
 

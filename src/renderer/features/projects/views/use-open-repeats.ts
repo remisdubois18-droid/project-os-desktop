@@ -2,15 +2,15 @@
  * Cartes qui se répètent, côté écran (T11c, UC-16, UC-37, UC-42) : à l'**affichage** d'un tableau (la première fois dans cette session pour ce projet),
  * cet écran — sur ce poste seulement — crée la carte des répétitions dont une date est venue (`automation-open.ts`). **Rien ne tourne seul** : pas de
  * minuterie, rien application fermée, rien pour un projet non affiché, rien pour ce qu'un autre poste reçoit. Avant d'écrire, tout se lit **sans trace**
- * (`access.status` et `access.myPermissions` d'abord, puis `callFor` sur le compte décidé, D-121) : pause du projet, projet clos ou archivé, projet
- * prêté depuis ce poste (`projectfile.relays`, jamais appelée en espace d'équipe), droits de créer la carte. Dans tous ces cas **aucune écriture, aucune
+ * (V1 sans comptes ni droits, D-428) : pause du projet, projet clos ou archivé, projet
+ * prêté depuis ce poste (`projectfile.relays`). Dans tous ces cas **aucune écriture, aucune
  * fenêtre de confirmation de prêt**, et le bandeau dit ce qui n'a pas été fait et pourquoi. État propre à chaque projet (L6).
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AutomationState } from '../../../../core/contracts/api/automations';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
-import { callFor, toApiError, type AccountPin } from '../../../api/client';
+import { call, toApiError } from '../../../api/client';
 import { createMissed, isLentFromHere, LENT_PHRASE, needsDaysBeforePlan, needsDaysForMissed, openBlocker, planOpenings, runOpening, type OpenCall, type OpenCreated, type OpenMissed, type OpenResult, type OpenRights } from './automation-open';
 import { readButtonContext, type RunRights } from './automation-run';
 import { undoRun } from './automation-undo';
@@ -31,8 +31,6 @@ export interface OpenNote {
 }
 
 interface Rights {
-  account: AccountPin;
-  team: boolean;
   list: boolean;
   open: OpenRights;
   run: RunRights;
@@ -43,13 +41,10 @@ interface Rights {
 export async function readOpenRights(projectId: string): Promise<Rights> {
   // V1 individuelle (D-313) : tout est permis sur ce poste.
   void projectId;
-  const account: AccountPin = undefined;
   const ok = (_m: string): boolean => true;
   const press = ok('automation.beginRun') && ok('automation.finishRun') && ok('automation.markUndone');
   const placeCard = ok('board.placeCard');
   return {
-    account,
-    team: false,
     list: ok('automation.list') && ok('board.getTemplates'),
     open: { create: ok('items.create') && placeCard, placeCard, readLabels: ok('label.get'), attachLabels: ok('label.attach'), addEntries: ok('checklist.add'), edit: ok('items.update'), press },
     run: { place: placeCard, setDone: ok('board.setDone'), labels: ok('label.attach') && ok('label.detach'), edit: ok('items.update'), archive: ok('board.archiveCards'), comment: ok('comment.add'), create: ok('items.create') && placeCard, press, restore: ok('board.restoreCards'), readLabels: ok('label.get'), readDone: ok('board.getDone') },
@@ -115,8 +110,8 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
     try {
       const r = await readOpenRights(cur.projectId);
       if (!r.list) return; // le compte ne lit pas les répétitions : rien à faire, rien à dire (aucun appel refusé)
-      const pinned: OpenCall = (m, p) => (callFor as unknown as (acc: AccountPin, m: string, p: unknown) => Promise<unknown>)(r.account, m, p);
-      const state = (await callFor(r.account, 'automation.list', { projectId: cur.projectId })) as AutomationState;
+      const pinned: OpenCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
+      const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
       if (live.current.projectId !== cur.projectId) return;
       const today = toIsoDate(new Date());
       const scope = await readScreenScope();
@@ -133,12 +128,9 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
       const blocked = async (): Promise<string | null> => {
         const first = openBlocker({ projectPaused: state.paused, writable: cur.writable, canCreate: r.open.create, canPress: r.open.press });
         if (first !== null) return first;
-        // Projet donné ou prêté depuis ce poste : l'écriture demanderait une confirmation que personne n'a demandée. Jamais appelée en espace d'équipe.
-        if (!r.team) {
-          const relays = (await callFor(r.account, 'projectfile.relays', {})) as { projectId: string; role: string; state: string }[];
-          if (isLentFromHere(relays, cur.projectId)) return LENT_PHRASE;
-        }
-        return null;
+        // Projet donné ou prêté depuis ce poste : l'écriture demanderait une confirmation que personne n'a demandée.
+        const relays = (await call('projectfile.relays', {})) as { projectId: string; role: string; state: string }[];
+        return isLentFromHere(relays, cur.projectId) ? LENT_PHRASE : null;
       };
       const why = due > 0 ? await blocked() : null;
       if (why !== null) {
@@ -167,7 +159,7 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
     setBusy(true);
     try {
       const r = await readOpenRights(cur.projectId);
-      const pinned: OpenCall = (m, p) => (callFor as unknown as (acc: AccountPin, m: string, p: unknown) => Promise<unknown>)(r.account, m, p);
+      const pinned: OpenCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
       const scope = await readScreenScope();
       const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '', read: r.read });
       let restored = 0;
@@ -194,8 +186,8 @@ export function useOpenRepeats(a: { projectId: string; viewKey: string; def: Met
     setBusy(true);
     try {
       const r = await readOpenRights(cur.projectId);
-      const pinned: OpenCall = (m, p) => (callFor as unknown as (acc: AccountPin, m: string, p: unknown) => Promise<unknown>)(r.account, m, p);
-      const state = (await callFor(r.account, 'automation.list', { projectId: cur.projectId })) as AutomationState;
+      const pinned: OpenCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
+      const state = (await call('automation.list', { projectId: cur.projectId })) as AutomationState;
       const scope = await readScreenScope();
       const ctx = await readButtonContext(pinned, { projectId: cur.projectId, viewKey: cur.viewKey, def: cur.def, me: scope.me ?? '', read: r.read });
       const today = toIsoDate(new Date());

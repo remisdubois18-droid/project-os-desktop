@@ -15,7 +15,6 @@ import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, newerDiagramFormat, outli
 import { call, toApiError, type ApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useDirtyGuard } from '../../components/leave-guard';
-import { permissionFor } from '../../components/permissions';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -108,17 +107,17 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     setWhiteboard(null);
     void (async () => {
       try {
-        const [{ read, skipped, newerFormat }, permission] = await Promise.all([openLatestValid(call as unknown as OpenCall, documentId), permissionFor('documents.saveDiagramVersion', projectId)]);
+        const { read, skipped, newerFormat } = await openLatestValid(call as unknown as OpenCall, documentId);
         if (!current) return;
         // Renvoi posé avant `setModel` : un tableau blanc va à son éditeur, avec la lecture déjà faite (aucune seconde lecture).
         if (read.content.kind === 'whiteboard') {
-          setWhiteboard({ read: read as WhiteboardOpened['read'], skipped, newerFormat, mayWrite: permission !== 'no' });
+          setWhiteboard({ read: read as WhiteboardOpened['read'], skipped, newerFormat, mayWrite: true });
           return;
         }
         setLoaded({ title: read.title, baseVersion: read.latestVersion });
         setModel(read.content);
         setSelectedId(read.content.nodes[0]?.id ?? null);
-        setMayWrite(permission !== 'no');
+        setMayWrite(true);
         setUndo([]);
         // Version plus ancienne ouverte : ce que montre l'écran n'est pas la dernière version rangée. Rien n'est « modifié » :
         // l'écran est en lecture seule, les exports sont retirés (ils partent de la dernière version rangée, refusée), fermer ne

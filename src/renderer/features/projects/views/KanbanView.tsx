@@ -403,13 +403,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   useEffect(() => {
     if ((boardDialog === 'copy' && !canCopyBoard) || (boardDialog === 'model' && !canSaveModel) || (boardDialog === 'export' && !canExportProject)) setBoardDialog(null);
   }, [boardDialog, canCopyBoard, canSaveModel, canExportProject]);
-  // Un changement de compte ferme la fenêtre : le nom saisi et la copie en cours n'appartiennent pas au nouveau compte (leçon 6).
-  const dialogAccount = useRef(boardCopyRights.account);
-  useEffect(() => {
-    if (!boardCopyRights.ready) return;
-    if (dialogAccount.current !== boardCopyRights.account) setBoardDialog(null);
-    dialogAccount.current = boardCopyRights.account;
-  }, [boardCopyRights.ready, boardCopyRights.account]);
   if (info.mode === 'mixed') return <p className="muted">{MODE_MIXED}</p>;
   if (!board.ready) return null;
   // Une carte archivée n'est plus sur le tableau (ni « 2 sur 5 », ni limite, ni glisser, ni ajout) : la règle est celle du noyau.

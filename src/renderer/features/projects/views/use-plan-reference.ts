@@ -7,19 +7,18 @@ import type { Baseline, Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { referenceSpans, type ReferenceSpan } from '../../../../core/domain/reference-spans';
 import { call } from '../../../api/client';
-import { callIfAllowed } from '../../../components/permissions';
 
 export type PlanReference = Pick<Baseline, 'id' | 'number' | 'label' | 'capturedAt'>;
 
 /** Références du projet, la plus récente d'abord ; `null` : non lues. */
 export async function loadPlanReferences(projectId: string): Promise<PlanReference[] | null> {
-  const list = await callIfAllowed('baselines.list', { projectId }, projectId);
+  const list = await call('baselines.list', { projectId });
   return list ? [...list].sort((a, b) => b.number - a.number).map(({ id, number, label, capturedAt }) => ({ id, number, label, capturedAt })) : null;
 }
 
 /** Période de chaque élément à la référence `referenceId` (voir `reference-spans.ts`) ; `null` : non lue. */
 export async function loadReferenceSpans(def: MethodDefinition, projectId: string, referenceId: string, items: readonly Item[]): Promise<Map<string, ReferenceSpan> | null> {
-  const cmp = await callIfAllowed('baselines.compare', { projectId, baselineId: referenceId }, projectId);
+  const cmp = await call('baselines.compare', { projectId, baselineId: referenceId });
   return cmp ? referenceSpans(def, cmp, items) : null;
 }
 

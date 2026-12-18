@@ -33,8 +33,7 @@ const dated: WorkcalTeam = { ...baseTeam, rhythms: [{ from: '2031-09-08', rhythm
 const TODAY = '2031-09-15';
 const stateOf = (team: WorkcalTeam, withdrawn: WorkcalWithdrawn[] = []): WorkcalState => ({ team, people: [], project: null, withdrawn, holidaysConfirmed: true, self: { name: 'Camille' } });
 function view(team: WorkcalTeam, admin = true, withdrawn: WorkcalWithdrawn[] = []): WorkcalView {
-  const d = { permission: admin ? ('yes' as const) : ('no' as const), account: null };
-  return { state: stateOf(team, withdrawn), canEditTeam: admin, decision: d, personDecision: d, calendarOf: () => { throw new Error('non lu'); } };
+  return { state: stateOf(team, withdrawn), canEditTeam: admin, calendarOf: () => { throw new Error('non lu'); } };
 }
 const props = (v: WorkcalView, over: Partial<WorkDaysViewProps> = {}): WorkDaysViewProps => ({
   view: v, draft: draftOfTeam(v.state.team, TODAY), today: TODAY, year: 2031, busy: false, error: null, problem: null, saved: false, onDraft: () => undefined, onYear: () => undefined, onSave: () => undefined, ...over,

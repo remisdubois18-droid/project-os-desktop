@@ -48,7 +48,6 @@ export const NAMED_ENTRY_NOTE = 'Saisissez la réponse d’une personne, sous so
 export const DUPLICATE_TITLE = 'Une réponse existe déjà sous ce nom';
 export const DUPLICATE_MESSAGE = 'Une réponse est déjà enregistrée sous ce nom. Voulez-vous la remplacer par celle-ci, ou garder les deux (deux personnes portent ce nom) ? Fermer cette fenêtre annule l’envoi : rien n’est enregistré.';
 export const THRESHOLD_HINT = 'Nombre de réponses à partir duquel la synthèse est montrée, pour le sondage et pour chaque question. Jamais moins de 5.';
-export const NO_WRITE_NOTE = 'Vous pouvez lire les sondages et leur synthèse ; créer, ouvrir, saisir et clore demandent le droit de modifier le projet.';
 export const SEND_CANCELLED = 'Envoi annulé : rien n’a été enregistré.';
 const ballots = (n: number) => `${n} bulletin${n > 1 ? 's' : ''}`;
 /** Bulletins tenus sur ce poste et non comptés (`Survey.uncounted`) : dit tant qu'ils existent, et après leur suppression. */

@@ -12,7 +12,6 @@ import { ASSIGNMENT_PARTS_MAX } from '../../../core/resources';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { usePeopleChanged } from '../../components/people-context';
-import { permissionFor } from '../../components/permissions';
 import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
@@ -21,7 +20,6 @@ import { ResourceCardDialog } from './ResourceCardDialog';
 import {
   checkDraft,
   costText,
-  NO_ASSIGN_RIGHT,
   NOT_WRITABLE,
   partsText,
   personRows,
@@ -135,8 +133,6 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
     (n) => n.some((x) => x.projectId === projectId || x.entityKind.startsWith('resource_') || x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
   );
   usePeopleChanged(q.reload);
-  // Droit d'affecter, lu sans trace ; tant qu'il n'est pas lu, aucun bouton d'écriture.
-  const right = useQuery(() => permissionFor('resources.assign', projectId), [projectId], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   const [assigning, setAssigning] = useState<ResourceItem | null>(null);
   const [card, setCard] = useState<string | null>(null);
   const read = q.data;
@@ -152,7 +148,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
     );
   }
   const writable = projectWritable(ctx.project);
-  const canAssign = writable && right.data === 'yes';
+  const canAssign = writable;
   const rows = personRows(r);
   return (
     <div className="finance" data-resources="onglet">
@@ -161,7 +157,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
       </p>
       <section className="finance-block" aria-labelledby="resources-assign-title" data-resources="affectations">
         <h2 id="resources-assign-title">Affectations des éléments</h2>
-        {!writable ? <NoRightNote>{NOT_WRITABLE}</NoRightNote> : right.data !== undefined && right.data !== 'yes' && <NoRightNote>{NO_ASSIGN_RIGHT}</NoRightNote>}
+        {!writable && <NoRightNote>{NOT_WRITABLE}</NoRightNote>}
         {r.items.length === 0 ? (
           <p className="muted small">Aucun élément d’un type qui porte une charge.</p>
         ) : (

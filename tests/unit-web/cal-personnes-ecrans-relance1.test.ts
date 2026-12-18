@@ -22,8 +22,7 @@ const marc: WorkcalPerson = { name: 'Marc', account: 'acc-marc', rhythm: null, r
 const wd = (person: string, account: string | null, from: string): WorkcalWithdrawn => ({ scope: 'person', person, account, kind: 'off', from, to: from, part: 'day', key: '', removedAt: 'x', removedBy: 'x' });
 const state = (over: Partial<WorkcalState> & { self: WorkcalState['self'] }): WorkcalState => ({ team: { source: 'default', rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null }, people: [], project: null, withdrawn: [], holidaysConfirmed: true, ...over });
 const view = (s: WorkcalState): WorkcalView => {
-  const d = { permission: 'yes' as const, account: undefined };
-  return { state: s, canEditTeam: true, decision: d, personDecision: d, calendarOf: () => { throw new Error('non lu'); } };
+  return { state: s, canEditTeam: true, calendarOf: () => { throw new Error('non lu'); } };
 };
 const props = (v: WorkcalView, over: Partial<MyWorkDaysViewProps> = {}): MyWorkDaysViewProps => ({ view: v, accounts: [], picked: targetOptions(v.state.self, v.state.people)[0]?.value ?? '', otherName: '', draft: emptyDraft(), busy: false, error: null, problem: null, saved: false, onPick: () => undefined, onOtherName: () => undefined, onDraft: () => undefined, onSave: () => undefined, onRestore: () => undefined, ...over });
 

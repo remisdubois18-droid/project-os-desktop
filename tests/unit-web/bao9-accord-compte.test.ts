@@ -52,21 +52,19 @@ beforeEach(() => {
 /** La personne ouvre la boîte, voit le message exact et coche l'accord. */
 async function consent() {
   const routes = await loadSendRoutes('p1');
-  expect(routes.account).toBeUndefined();
   expect(routes.routes.map((r) => r.kind)).toEqual(['smtp']);
-  const key = inputKeyOf(routes.account, what);
-  const state = withConsent(await askPreview(routes.account, key, what), key, true);
+  const key = inputKeyOf(what);
+  const state = withConsent(await askPreview(key, what), key, true);
   expect(consentOf(state, key)).toBe(true);
   return { key, state };
 }
 
 describe('espace individuel', () => {
-  it('aucun compte à épingler, l’envoi suit le parcours habituel', async () => {
-    const routes = await loadSendRoutes('p1');
-    expect(routes.account).toBeUndefined();
-    const key = inputKeyOf(routes.account, what);
-    const state = withConsent(await askPreview(routes.account, key, what), key, true);
-    expect((await attemptSend(state, routes.account, key, what)).sent).not.toBeNull();
+  it('aucun compte (V1 locale, D-428), l’envoi suit le parcours habituel', async () => {
+    expect((await loadSendRoutes('p1')).routes.map((r) => r.kind)).toEqual(['smtp']);
+    const key = inputKeyOf(what);
+    const state = withConsent(await askPreview(key, what), key, true);
+    expect((await attemptSend(state, key, what)).sent).not.toBeNull();
     expect(world.calls.at(-1)).toMatchObject({ method: 'connectors.mailSend', expected: undefined });
     expect(world.delivered).toEqual([{ to: ['alice@exemple.test'] }]);
   });
@@ -75,7 +73,7 @@ describe('espace individuel', () => {
 describe('accord vidé à chaque changement de saisie et après un refus', () => {
   it('saisie changée puis remise à l’identique : ni aperçu ni accord ne reviennent', async () => {
     const { key, state } = await consent();
-    const other = inputKeyOf(undefined, { kind: 'smtp', input: { ...what.input, to: ['alice@exemple.test', 'bruno@exemple.test'] } });
+    const other = inputKeyOf({ kind: 'smtp', input: { ...what.input, to: ['alice@exemple.test', 'bruno@exemple.test'] } });
     const after = afterInput(state, other);
     expect(after).toEqual(NOTHING);
     expect(consentOf(afterInput(after, key), key)).toBe(false);
@@ -85,11 +83,11 @@ describe('accord vidé à chaque changement de saisie et après un refus', () =>
   });
 
   it('sans case cochée : aucun appel d’envoi', async () => {
-    const routes = await loadSendRoutes('p1');
-    const key = inputKeyOf(routes.account, what);
-    const state = await askPreview(routes.account, key, what);
+    await loadSendRoutes('p1');
+    const key = inputKeyOf(what);
+    const state = await askPreview(key, what);
     world.calls.length = 0;
-    expect((await attemptSend(state, routes.account, key, what)).sent).toBeNull();
+    expect((await attemptSend(state, key, what)).sent).toBeNull();
     expect(methodsCalled()).toEqual([]);
     // La case ne se coche que devant l'aperçu de cette entrée.
     expect(withConsent(NOTHING, key, true)).toEqual(NOTHING);
@@ -98,7 +96,7 @@ describe('accord vidé à chaque changement de saisie et après un refus', () =>
   it('envoi refusé par le serveur : aperçu et accord vidés, il faut revoir le message', async () => {
     const { key, state } = await consent();
     world.refuseSend = { code: 'CONFLICT', message: 'L’aperçu ne correspond plus au message.' };
-    const attempt = await attemptSend(state, undefined, key, what);
+    const attempt = await attemptSend(state, key, what);
     expect(attempt.error).toMatchObject({ code: 'CONFLICT', message: 'L’aperçu ne correspond plus au message.' });
     expect(attempt.sent).toBeNull();
     expect(attempt.state).toEqual(NOTHING);
@@ -107,18 +105,18 @@ describe('accord vidé à chaque changement de saisie et après un refus', () =>
 });
 
 describe('sources : le composant ne fait qu’appeler ces gestes', () => {
-  it('aperçu et envoi seulement par `callFor` au compte de la décision ; aucun `call` nu dans la boîte', () => {
+  it('aperçu et envoi seulement dans `consent.ts` (V1 locale sans comptes, D-428) ; aucun appel d’envoi dans la boîte', () => {
     const consent = source('consent.ts');
-    const methods = [...consent.matchAll(/callFor\(account, '([^']+)'/g)].map((m) => m[1]).sort();
+    const methods = [...consent.matchAll(/[^A-Za-z]call\('([^']+)'/g)].map((m) => m[1]).sort();
     expect(methods).toEqual(['connectors.m365MailPreview', 'connectors.m365MailSend', 'connectors.mailPreviewSend', 'connectors.mailSend']);
-    for (const f of ['consent.ts', 'SendByMail.tsx', 'routes.ts']) expect(source(f)).not.toMatch(/[^A-Za-z]call\(/);
+    expect(source('SendByMail.tsx')).not.toMatch(/[^A-Za-z]call\(/);
+    expect(source('routes.ts')).not.toMatch(/connectors\.(mailPreviewSend|mailSend|m365MailPreview|m365MailSend)/);
   });
-  it('le composant passe le compte des voies à la clé, à l’aperçu et à l’envoi, et écoute les avis', () => {
+  it('le composant passe la saisie à la clé, à l’aperçu et à l’envoi, et écoute les avis', () => {
     const box = source('SendByMail.tsx');
-    expect(box).toContain('account={routes.data?.account}');
-    expect(box).toContain('inputKeyOf(props.account, what)');
-    expect(box).toContain('askPreview(props.account, inputKey, what)');
-    expect(box).toContain('attemptSend(state, props.account, inputKey, what)');
+    expect(box).toContain('inputKeyOf(what)');
+    expect(box).toContain('askPreview(inputKey, what)');
+    expect(box).toContain('attemptSend(state, inputKey, what)');
     expect(box).toContain("onAppEvent('data.changed', (notices) => setState((s) => afterNotices(s, notices)))");
     expect(box).toContain('useEffect(() => setState((s) => afterInput(s, inputKey)), [inputKey])');
   });

@@ -4,7 +4,7 @@
  * Aucune méthode d'API nouvelle : `links.list` existe.
  */
 import type { BaselineComparison, Link } from '../../../core/contracts/entities';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
+import { call } from '../../api/client';
 
 /** Genre du lien « la demande concerne cet élément » (de la demande vers l'élément). */
 export const AFFECTS_LINK = 'changes.affects';
@@ -13,18 +13,17 @@ export const REPORTED_LINK = 'changes.reported';
 
 /** Liens « concerne » du projet ; `null` sans le droit de les lire. */
 export function loadAffectsLinks(projectId: string): Promise<Link[] | null> {
-  return callIfAllowed('links.list', { projectId, kind: AFFECTS_LINK }, projectId);
+  return call('links.list', { projectId, kind: AFFECTS_LINK });
 }
 
-/** Droits des gestes de l'onglet, lus sans trace. */
-export async function loadChangeRights(projectId: string): Promise<{ link: boolean; unlink: boolean }> {
-  const [link, unlink] = await Promise.all([permissionFor('links.create', projectId), permissionFor('links.delete', projectId)]);
-  return { link: link === 'yes', unlink: unlink === 'yes' };
+/** Droits des gestes de l'onglet : tout permis en V1 (D-428). */
+export async function loadChangeRights(_projectId: string): Promise<{ link: boolean; unlink: boolean }> {
+  return { link: true, unlink: true };
 }
 
 /** Liens « reporté » du projet (trace du report au planning) ; `null` sans le droit de les lire. */
 export function loadReportedLinks(projectId: string): Promise<Link[] | null> {
-  return callIfAllowed('links.list', { projectId, kind: REPORTED_LINK }, projectId);
+  return call('links.list', { projectId, kind: REPORTED_LINK });
 }
 
 /**
@@ -41,23 +40,22 @@ export const SAVING_LINK_KINDS = [RELEASED_LINK, RELEASED_PLANNED_LINK, REALLOCA
 
 /** Traces des effets d'économie du projet (les quatre genres) ; `null` sans le droit de les lire (rien n'est appelé, aucun refus inscrit). */
 export async function loadSavingLinks(projectId: string): Promise<Link[] | null> {
-  const lists = await Promise.all(SAVING_LINK_KINDS.map((kind) => callIfAllowed('links.list', { projectId, kind }, projectId)));
+  const lists = await Promise.all(SAVING_LINK_KINDS.map((kind) => call('links.list', { projectId, kind })));
   if (lists.some((l) => l === null)) return null;
   return lists.flatMap((l) => l ?? []);
 }
 
 /** Dépendances du projet (comme le Gantt) ; `null` sans le droit de les lire. */
 export function loadDependencyLinks(projectId: string): Promise<Link[] | null> {
-  return callIfAllowed('links.list', { projectId, kind: 'depends_on', includeIncoming: true }, projectId);
+  return call('links.list', { projectId, kind: 'depends_on', includeIncoming: true });
 }
 
 /**
  * Droits du report au planning, lus sans trace : le bouton n'existe que si `items.update` **et** `links.create` sont permis ; `unlink` (`links.delete`)
  * sert à « Annuler » (retirer la trace).
  */
-export async function loadReportRights(projectId: string): Promise<{ report: boolean; unlink: boolean }> {
-  const [update, link, unlink] = await Promise.all([permissionFor('items.update', projectId), permissionFor('links.create', projectId), permissionFor('links.delete', projectId)]);
-  return { report: update === 'yes' && link === 'yes', unlink: unlink === 'yes' };
+export async function loadReportRights(_projectId: string): Promise<{ report: boolean; unlink: boolean }> {
+  return { report: true, unlink: true };
 }
 
 /**
@@ -66,10 +64,10 @@ export async function loadReportRights(projectId: string): Promise<{ report: boo
  * comparaison est déjà retiré par le serveur pour un compte qui ne lit pas tout le budget (`budget: null`).
  */
 export async function loadInitialComparison(projectId: string): Promise<{ status: 'no_right' } | { status: 'none' } | { status: 'ok'; comparison: BaselineComparison }> {
-  const list = await callIfAllowed('baselines.list', { projectId }, projectId);
+  const list = await call('baselines.list', { projectId });
   if (list === null) return { status: 'no_right' };
   if (list.length === 0) return { status: 'none' };
   const first = list.reduce((a, b) => (b.number < a.number ? b : a));
-  const comparison = await callIfAllowed('baselines.compare', { projectId, baselineId: first.id }, projectId);
+  const comparison = await call('baselines.compare', { projectId, baselineId: first.id });
   return comparison === null ? { status: 'no_right' } : { status: 'ok', comparison };
 }

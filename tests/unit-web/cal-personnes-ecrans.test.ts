@@ -33,8 +33,7 @@ function state(over: Partial<WorkcalState> & { self: WorkcalState['self'] }): Wo
   return { team: { source: 'default', rhythm: null, closed: [], worked: [], alsaceMoselle: false, holidaysOff: [], updatedAt: null, updatedBy: null }, people: [], project: null, withdrawn: [], holidaysConfirmed: true, ...over };
 }
 function view(s: WorkcalState): WorkcalView {
-  const d = { permission: 'yes' as const, account: undefined };
-  return { state: s, canEditTeam: true, decision: d, personDecision: d, calendarOf: () => { throw new Error('non lu'); } };
+  return { state: s, canEditTeam: true, calendarOf: () => { throw new Error('non lu'); } };
 }
 const props = (v: WorkcalView, over: Partial<MyWorkDaysViewProps> = {}): MyWorkDaysViewProps => ({
   view: v, accounts: [], picked: targetOptions(v.state.self, v.state.people)[0]?.value ?? '', otherName: '', draft: emptyDraft(), busy: false, error: null, problem: null, saved: false,

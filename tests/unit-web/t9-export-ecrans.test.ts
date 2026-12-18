@@ -41,8 +41,8 @@ describe('balayage statique du panneau', () => {
     expect(PANEL).toContain('posprojet');
     expect(PANEL).not.toMatch(/'projectfile\.deposit'|'documents\.export/);
   });
-  it('le droit et le prêt sont lus sans trace : `decisionFor`, jamais un appel pour voir', () => {
-    expect(PANEL).toContain("decisionFor('projectfile.build'");
+  it('le prêt est lu avant d’offrir l’export (V1 locale sans droits, D-428)', () => {
+    expect(PANEL).not.toContain('decisionFor');
     expect(PANEL).toMatch(/r\.role === 'gave' && r\.state === 'open'/);
   });
 });

@@ -12,7 +12,7 @@
  * - un résultat dépassé (lecture plus récente, écran quitté) est ignoré (`loadGenerations`).
  */
 import type { Item, Project } from '../../../core/contracts/entities';
-import { callFor } from '../../api/client';
+import { call } from '../../api/client';
 import { loadGenerations, readProjectRights } from '../../components/permissions';
 import { isCopy } from './copy-text';
 
@@ -47,7 +47,7 @@ export function createDeletedItemsLoader(): DeletedItemsLoader {
         const can = await rights.forProject(project.id);
         rights.ensureCurrent();
         if (!can('items.list')) return [];
-        const items = await callFor(rights.account, 'items.list', { projectId: project.id, includeDeleted: true, ...(ids ? { ids } : {}) });
+        const items = await call('items.list', { projectId: project.id, includeDeleted: true, ...(ids ? { ids } : {}) });
         return isLatest() ? deletedOnly(items).filter((i) => i.projectId === project.id) : [];
       } catch {
         return [];
