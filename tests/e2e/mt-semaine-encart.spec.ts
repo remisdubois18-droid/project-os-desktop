@@ -1,5 +1,5 @@
 /**
- * MT-SEMAINE (UC-15) sur le produit assemblé : l'encart « À faire cette semaine » de « Mon travail » compte les éléments non
+ * MT-SEMAINE (UC-15) sur le produit assemblé : la liste « À faire aujourd’hui » de « Mon travail » (D-454) montre, après les retards, les éléments non
  * terminés dont l'échéance tombe entre aujourd'hui et les six jours suivants, sans reprendre un élément déjà « En retard »,
  * et ouvre la fiche au clic. « Tous mes projets » montre aussi les éléments des autres ; « Ce qui me concerne » ne garde que les miens.
  */
@@ -49,17 +49,20 @@ test('« À faire cette semaine » : compté, borné à la semaine, sans doublon
   await rubrique(page, 'Aide');
   await rubrique(page, 'Mon travail');
 
-  const week = page.locator('[data-cockpit="my-work-week"]');
-  // Liste de la semaine seule : l'encart porte aussi, repliée en dessous, la partie « À venir (30 jours) » (D-422).
-  const weekList = week.locator('.cockpit-list').first();
+  // D-454 : la semaine est dans la liste unique « À faire aujourd’hui », après les retards ; la partie « À venir (30 jours) »
+  // (D-422) reste repliée en dessous.
+  const week = page.locator('[data-cockpit="my-work-today"]');
+  const weekList = week.locator('.my-work-today-list');
   await page.getByRole('button', { name: 'Tous mes projets' }).click();
   await expect(week).toContainText('Échéance aujourd’hui');
   await expect(week).toContainText('Échéance dans six jours');
   await expect(week).toContainText('Pour Carla cette semaine');
   await expect(weekList).not.toContainText('Échéance dans sept jours');
   await expect(week.getByTestId('my-work-upcoming')).toContainText('Échéance dans sept jours');
-  await expect(week).not.toContainText('Déjà en retard');
-  await expect(page.locator('[data-cockpit="my-work-overdue"]')).toContainText('Déjà en retard');
+  // L'élément en retard n'est pas repris dans la semaine : il vient en tête, marqué « En retard ».
+  await expect(week.locator('li[data-today="week"]', { hasText: 'Déjà en retard' })).toHaveCount(0);
+  await expect(week.locator('li[data-today="overdue"]', { hasText: 'Déjà en retard' })).toContainText('En retard ·');
+  await expect(weekList.locator('li[data-item-ref]').first()).toContainText('Déjà en retard');
 
   // « Ce qui me concerne » : seulement les éléments désignés au nom du profil.
   await page.getByRole('button', { name: 'Ce qui me concerne' }).click();
