@@ -4,8 +4,8 @@
  *   `recording_excerpts` (propre au poste) ; la proposition ne porte que la mention « issue d'un enregistrement non
  *   partagé ». Recherche du texte brut de la citation : absent de `proposals` ; présent seulement dans la transcription
  *   et `recording_excerpts` (tables locales).
- * - ADK9-4, point (f) : migration `recordings.0003_author_account` (anciennes lignes, règle prudente) et compte auteur
- *   rempli à chaque création.
+ * (La colonne du compte auteur posée par `recordings.0003_author_account` est retirée par `recordings.0014_drop_author_account`,
+ * D-460 ; son essai est dans `d460-colonnes-compte.test.ts`.)
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
