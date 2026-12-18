@@ -12,9 +12,8 @@
  */
 import { useMemo, useState } from 'react';
 import { buildReuseCreations, planStakeholderReuse, reuseSourceTypes, type ReuseDropped, type StakeholderTypeConfig } from '../../../core/stakeholders';
-import { withBatch } from '../../api/client';
+import { call, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed, type Decision } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -26,7 +25,7 @@ interface Outcome {
   failure: string | null;
 }
 
-export function ReuseDialog({ ctx, config, create, onClose }: { ctx: ProjectContext; config: StakeholderTypeConfig; create: Decision; onClose: () => void }) {
+export function ReuseDialog({ ctx, config, onClose }: { ctx: ProjectContext; config: StakeholderTypeConfig; onClose: () => void }) {
   const projectId = ctx.project.id;
   const [sourceId, setSourceId] = useState('');
   /** Type de partie prenante choisi dans le projet d'origine ; vide : le premier. */
@@ -37,12 +36,12 @@ export function ReuseDialog({ ctx, config, create, onClose }: { ctx: ProjectCont
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome | null>(null);
 
-  const projects = useQuery(async () => ((await callIfAllowed('projects.list', undefined)) ?? []).filter((p) => p.id !== projectId && !p.copy && !p.deletedAt).sort((a, b) => a.name.localeCompare(b.name, 'fr')), [projectId]);
+  const projects = useQuery(async () => ((await call('projects.list', undefined)) ?? []).filter((p) => p.id !== projectId && !p.copy && !p.deletedAt).sort((a, b) => a.name.localeCompare(b.name, 'fr')), [projectId]);
   const source = useQuery(
     async () => {
       if (!sourceId) return null;
-      const detail = await callIfAllowed('projects.get', { id: sourceId }, sourceId);
-      const items = detail ? await callIfAllowed('items.list', { projectId: sourceId }, sourceId) : null;
+      const detail = await call('projects.get', { id: sourceId });
+      const items = detail ? await call('items.list', { projectId: sourceId }) : null;
       if (!detail || !items) return { sourceId, readable: false as const };
       return { sourceId, readable: true as const, definition: detail.method.definition, items };
     },
@@ -181,11 +180,6 @@ export function ReuseDialog({ ctx, config, create, onClose }: { ctx: ProjectCont
               ))}
             </select>
           </FormField>
-        )}
-        {create.permission === 'partial' && (
-          <p className="banner banner-warning" role="status" data-stk="reprise-selon-type">
-            Vos droits de création dépendent du type d’élément : la reprise peut être refusée, et un refus est inscrit au Journal.
-          </p>
         )}
         {plan && plan.candidates.length === 0 && <p className="muted">Ce projet n’a aucune partie prenante{sourceTypes.length > 1 ? ' de ce type' : ''}.</p>}
         {plan && plan.candidates.length > 0 && (

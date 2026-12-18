@@ -42,20 +42,17 @@ const bridge = {
 type AnyFn = (...a: never[]) => unknown;
 let B: Record<string, AnyFn>;
 let L: Record<string, AnyFn>;
-let P: Record<string, AnyFn>;
 let readScreenScope: () => Promise<{ me: string | null; accountKey: string | null }>;
 let call: AnyFn;
 const RUNTIME = {
   budget: '../../src/renderer/features/changes/report-budget',
   load: '../../src/renderer/features/changes/load',
-  permissions: '../../src/renderer/components/permissions',
   client: '../../src/renderer/api/client',
   person: '../../src/renderer/features/projects/views/use-current-person',
 };
 beforeAll(async () => {
   B = (await import(RUNTIME.budget)) as typeof B;
   L = (await import(RUNTIME.load)) as typeof L;
-  P = (await import(RUNTIME.permissions)) as typeof P;
   ({ readScreenScope } = (await import(RUNTIME.person)) as { readScreenScope: typeof readScreenScope });
   ({ call } = (await import(RUNTIME.client)) as { call: AnyFn });
 });
@@ -203,8 +200,8 @@ describe('EXT-D4 : rapprochement du dossier d’opportunité', () => {
     const hausse = await approve('Mobilier en plus', 1000);
     await report(app, def, projectId, hausse.id);
     const dossier = await app.call('analysis.create', { projectId, kind: 'opportunity', title: 'Dossier de la médiathèque', data: DOSSIER });
-    // Lecture sur demande, sous le droit (comme l'écran) ; le dossier n'en reçoit qu'une copie.
-    const summary = await (P.callIfAllowed as AnyFn)('finance.budget' as never, { projectId } as never, projectId as never);
+    // Lecture sur demande, par le client de l'écran (V1 sans comptes ni droits, D-428) ; le dossier n'en reçoit qu'une copie.
+    const summary = await (call as AnyFn)('finance.budget' as never, { projectId } as never);
     const budget = reconciliationBudgetOf(summary as never)!;
     expect(budget).toEqual({ currency: '€', planned: 3000, committed: 0, actual: 0, envelope: 11000, forecast: 3000 });
     const frozen = reconciliationOf(DOSSIER, budget, '2026-12-07T10:15:00.000Z', 'Marc');
@@ -242,11 +239,10 @@ describe('EXT-D4 : rapprochement du dossier d’opportunité', () => {
     expect(html).toContain(`${formatAmount(2500)} €`);
   });
 
-  /** État de la section pour le compte courant, comme l'écran : personne de l'écran, puis aperçu du droit, puis la règle du noyau. */
-  const screenAccess = async (projectId: string) => {
+  /** État de la section, comme l'écran : personne de l'écran, droit toujours « yes » (V1 sans comptes ni droits, D-428), puis la règle du noyau. */
+  const screenAccess = async (_projectId: string) => {
     const { accountKey } = await readScreenScope();
-    const right = await (P.permissionFor as (m: string, p: string) => Promise<'yes' | 'no' | 'partial'>)('finance.budget', projectId);
-    return reconciliationAccess(accountKey === null ? null : accountKey === 'local', right);
+    return reconciliationAccess(accountKey === null ? null : accountKey === 'local', 'yes');
   };
 
   it('accès sur l’API : ouvert en mode individuel', async () => {

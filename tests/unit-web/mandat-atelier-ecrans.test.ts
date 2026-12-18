@@ -181,7 +181,7 @@ describe('atelier — carte d’un sondage de la réunion', () => {
   it('le panneau n’écrit toujours rien lui-même : la proposition passe par l’écran de la réunion (`propose`)', () => {
     const code = stripComments(panelSource);
     for (const forbidden of ['createProposal', 'checkProposal', "from '../meetings"]) expect(code, forbidden).not.toContain(forbidden);
-    expect(code).toContain('callIfAllowed(\'survey.results\'');
+    expect(code).toContain('call(\'survey.results\'');
     expect(code).toMatch(/\.propose\b/);
     expect(code).toContain('<SummaryView summary=');
     expect(code).toContain('onPropose=');

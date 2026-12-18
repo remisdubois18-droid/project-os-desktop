@@ -1,6 +1,5 @@
 /**
- * Lectures de l'onglet « RAID » (BAO-11), sans JSX : droits lus sans trace (`callIfAllowed`, `permissionFor`), jamais un
- * appel « pour voir » qui inscrirait un refus au Journal.
+ * Lectures de l'onglet « RAID » (BAO-11), sans JSX ; droits tous accordés (V1 sans comptes ni droits, D-428).
  */
 import type { RiskLevelRef, RiskRegister, RiskRow } from '../../../core/contracts/api/risks';
 import type { Link } from '../../../core/contracts/entities';
@@ -12,7 +11,6 @@ import { calendarFor, type ResolvedCalendar } from '../../../core/domain/workcal
 import type { CalendarOfPerson } from '../../../core/reminders/compute';
 import { call } from '../../api/client';
 import { loadCalendarsFor } from '../../api/workcal';
-import { callIfAllowed, decisionFor, permissionFor } from '../../components/permissions';
 
 /**
  * Registre des risques (règle unique `risks.register`, tous les états) : cotation, niveau, matrice et colonnes de traitement de la
@@ -32,13 +30,13 @@ export type RiskLevels =
     };
 
 export async function loadRiskLevels(projectId: string, typeKey?: string): Promise<RiskLevels> {
-  const reg = await callIfAllowed('risks.register', { projectId, scope: 'all', ...(typeKey ? { typeKey } : {}) }, projectId);
+  const reg = await call('risks.register', { projectId, scope: 'all', ...(typeKey ? { typeKey } : {}) });
   if (reg === null) return { status: 'denied' };
   if (!reg.configured) return { status: 'unconfigured', explanation: reg.explanations[0] ?? '', issues: reg.issues.map((i) => i.message) };
   // La liste de la section montre tous les types de risque : chaque ligne garde la cotation de son propre type (un registre par type) ;
   // la matrice, elle, ne montre que le type choisi (`register`).
   const others = await Promise.all(
-    reg.types.filter((t) => t.typeKey !== reg.typeKey).map((t) => callIfAllowed('risks.register', { projectId, scope: 'all', typeKey: t.typeKey }, projectId)),
+    reg.types.filter((t) => t.typeKey !== reg.typeKey).map((t) => call('risks.register', { projectId, scope: 'all', typeKey: t.typeKey })),
   );
   const allRows = [...reg.rows, ...others.flatMap((o) => (o?.configured ? o.rows : []))];
   return {
@@ -70,14 +68,12 @@ export interface ReviewCalendar {
 
 /**
  * Calendrier des revues, le même que les rappels : celui de la personne en charge si le compte le lit, sinon celui de
- * l'équipe (`calendarFor`, origine gardée pour la mention). Droit lu sans trace (`decisionFor('workcal.get')`), puis
- * lecture sous le compte décidé, pour ce projet. `null` : aucun calendrier lu (refus, échec, copie illisible).
+ * l'équipe (`calendarFor`, origine gardée pour la mention). Lecture pour ce projet.
+ * `null` : aucun calendrier lu (refus, échec, copie illisible).
  */
 export async function loadReviewCalendar(projectId: string, today: string): Promise<ReviewCalendar | null> {
   try {
-    const get = await decisionFor('workcal.get');
-    if (get.permission !== 'yes') return null;
-    const cals = await loadCalendarsFor(get.account, projectId);
+    const cals = await loadCalendarsFor(projectId);
     const memo = new Map<string, ResolvedCalendar>();
     const resolved = (who: string | null) => {
       const key = who ?? '';
@@ -91,9 +87,9 @@ export async function loadReviewCalendar(projectId: string, today: string): Prom
   }
 }
 
-/** Droit de créer, modifier ou lier dans le projet : « oui » seulement (« selon l'élément » vaut « non » : aucun bouton, aucun appel pour voir). */
-export async function canWrite(method: 'items.create' | 'items.update' | 'items.delete' | 'links.create' | 'links.delete', projectId: string): Promise<boolean> {
-  return (await permissionFor(method, projectId)) === 'yes';
+/** Droit de créer, modifier ou lier dans le projet : toujours accordé (V1 sans comptes ni droits, D-428 ; le projet modifiable reste vérifié à part). */
+export async function canWrite(_method: 'items.create' | 'items.update' | 'items.delete' | 'links.create' | 'links.delete', _projectId: string): Promise<boolean> {
+  return true;
 }
 
 /** « Marquer revu » : une seule écriture ordinaire de l'élément (`items.update`, avec sa révision). */
@@ -105,7 +101,7 @@ export async function markReviewed(item: { id: string; rev: number }, fields: Re
 
 /** Liens « décision prise en réunion » du projet, lus sans trace (`callIfAllowed`) ; `null` : droit absent, rien appelé. */
 export async function loadDecisionLinks(projectId: string): Promise<Link[] | null> {
-  return callIfAllowed('links.list', { projectId, kind: DECIDED_IN }, projectId);
+  return call('links.list', { projectId, kind: DECIDED_IN });
 }
 
 /** Lier une décision à une réunion du projet : `links.create`, genre `decided_in` (règle existante des liens). */
@@ -135,7 +131,7 @@ export interface TreatmentData {
  * sans liens lus : l'écran ne montrerait pas ce qu'il vient de relier.
  */
 export async function loadTreatments(projectId: string, writable: boolean): Promise<TreatmentData> {
-  const links = await callIfAllowed('links.list', { projectId, kind: CHAIN_LINK_KIND }, projectId);
+  const links = await call('links.list', { projectId, kind: CHAIN_LINK_KIND });
   if (links === null || !writable) return { links, create: false, undo: false };
   const create = (await canWrite('items.create', projectId)) && (await canWrite('links.create', projectId));
   const undo = create && (await canWrite('items.delete', projectId)) && (await canWrite('links.delete', projectId));
@@ -149,5 +145,5 @@ export async function loadTreatments(projectId: string, writable: boolean): Prom
  * `null` : droit absent, rien appelé.
  */
 export async function loadDependencies(projectId: string, today: string): Promise<DependencyOverview | null> {
-  return callIfAllowed('portfolio.dependencies', { today, projectId }, projectId);
+  return call('portfolio.dependencies', { today, projectId });
 }

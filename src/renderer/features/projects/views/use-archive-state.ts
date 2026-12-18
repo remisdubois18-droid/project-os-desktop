@@ -1,8 +1,7 @@
 /**
  * État de l'archive des cartes (T4a, UC-16, UC-37) : lecture des cartes archivées du projet (`board.getArchive`) et des droits,
- * écriture. Même repli que la case « Terminé » : `board.getArchive` vise le projet entier, donc un compte à lecture limitée y est
- * refusé (voulu) ; l'écran lit le droit **sans trace** (`permissionFor`) avant tout appel et ne montre alors ni panneau, ni nombre,
- * ni mention. Copie partielle : aucun appel. L'archive est un repère du tableau (D-66) : rien d'ici n'est lu par un calcul du projet.
+ * écriture. Droits : tout est permis sur le poste (V1 sans comptes ni droits, D-428), sauf en lecture seule. Copie partielle :
+ * aucun appel. L'archive est un repère du tableau (D-66) : rien d'ici n'est lu par un calcul du projet.
  *
  * Sans `viewKey` : toutes les cartes archivées du projet (Liste, Calendrier, Planning). Avec : celles dont le type est dans ce
  * tableau (panneau), jointes à leur colonne d'origine.
@@ -10,9 +9,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { BoardArchiveState, BoardArchivedCardRecord, BoardArchivedColumnRecord } from '../../../../core/contracts/api/boards';
 import { hiddenIds } from '../../../../core/domain/board-archive';
-import { call, callFor } from '../../../api/client';
+import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { decisionFor, permissionFor, type Permission } from '../../../components/permissions';
+import type { Permission } from '../../../components/permissions';
 
 export interface ArchiveAccess {
   /** Lecture refusée ou partielle : ni panneau, ni nombre, ni mention, ni masquage. */
@@ -81,6 +80,7 @@ export interface ArchiveUiState extends ArchiveAccess {
 const NO_CARDS: BoardArchivedCardRecord[] = [];
 const NO_COLUMNS: BoardArchivedColumnRecord[] = [];
 const NO_HIDDEN: ReadonlySet<string> = new Set();
+const ALL_RIGHTS = { archive: 'yes' as Permission, restore: 'yes' as Permission, archiveColumn: 'yes' as Permission, restoreColumn: 'yes' as Permission, bulk: 'yes' as Permission, move: 'yes' as Permission, intake: 'yes' as Permission };
 const NO_RIGHTS = { archive: 'no' as Permission, restore: 'no' as Permission, archiveColumn: 'no' as Permission, restoreColumn: 'no' as Permission, bulk: 'no' as Permission, move: 'no' as Permission, intake: 'no' as Permission };
 
 export function useArchiveState(a: { projectId: string; viewKey?: string | undefined; readOnly: boolean; copy: boolean; skip?: boolean }): ArchiveUiState {
@@ -89,19 +89,10 @@ export function useArchiveState(a: { projectId: string; viewKey?: string | undef
   const q = useQuery(
     async () => {
       if (skip) return { read: 'yes' as Permission, ...NO_RIGHTS, state: null as BoardArchiveState | null };
-      const decided = await decisionFor('board.getArchive', projectId);
-      const read = decided.permission;
-      if (read !== 'yes') return { read, ...NO_RIGHTS, state: null as BoardArchiveState | null };
-      // Droits lus sans trace (jamais un appel pour voir) : cartes, colonnes, « tout archiver » et « tout déplacer ».
-      const rights = a.readOnly
-        ? NO_RIGHTS
-        : await (async () => {
-            const [archive, restore, archiveColumn, restoreColumn, bulk, move, intake] = await Promise.all(
-              ['board.archiveCards', 'board.restoreCards', 'board.archiveColumn', 'board.restoreColumn', 'board.archiveColumnCards', 'board.moveAllCards', 'board.setIntakeColumn'].map((m) => permissionFor(m, projectId)),
-            );
-            return { archive: archive!, restore: restore!, archiveColumn: archiveColumn!, restoreColumn: restoreColumn!, bulk: bulk!, move: move!, intake: intake! };
-          })();
-      return { read, ...rights, state: await callFor(decided.account, 'board.getArchive', { projectId, ...(viewKey ? { viewKey } : {}) }) };
+      const read: Permission = 'yes';
+      // V1 sans comptes ni droits (D-428) : seule la lecture seule (projet clos, prêté, en pause…) retire les gestes.
+      const rights = a.readOnly ? NO_RIGHTS : ALL_RIGHTS;
+      return { read, ...rights, state: await call('board.getArchive', { projectId, ...(viewKey ? { viewKey } : {}) }) };
     },
     [projectId, viewKey, skip, a.readOnly],
     (notices) => notices.some((n) => n.projectId === projectId || n.entityKind.startsWith('access') || (n.entityKind === 'project' && n.entityId === projectId)),

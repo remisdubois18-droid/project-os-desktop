@@ -2,7 +2,7 @@
  * Carte « Exporter le dossier d'un projet » de l'écran « Sauvegarde et restauration » (mandat D-288, tranche s36a1, ligne
  * S36-a ; UC-03, UC-22, UC-27, UC-37 ; décisions D-302 et D-303).
  *
- * - Montrée seulement avec le droit (`backup.exportProjectDossier`, lu sans trace par `decisionFor`, comme les autres cartes).
+ * - Toujours montrée (V1 locale sans comptes ni droits, D-428).
  * - Un projet à la fois, choisi dans la liste des projets (projets à la corbeille exclus).
  * - « Dossier chiffré par un mot de passe (recommandé) » coché au départ ; mot de passe confirmé, jamais gardé.
  * - « Dossier en clair, lisible sans Project OS » : avertissement « Exporter le dossier en clair ? », « Exporter en clair » ou
@@ -14,9 +14,8 @@ import { useState } from 'react';
 import type { ProjectDossierResult } from '../../../core/contracts/api/backup';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { DOSSIER_EXTENSION, DOSSIER_PLAIN_EXTENSION, DOSSIER_PLAIN_WARNING, dossierFileName } from '../../../core/backup/dossier';
-import { call, callFor, toApiError, type AccountPin, type ApiError } from '../../api/client';
+import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { decisionFor } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
@@ -68,19 +67,16 @@ export function dossierExportParams(projectId: string, destination: string, over
   return plain ? { projectId, destination, plain: true as const, overwrite } : { projectId, destination, password: pw, overwrite };
 }
 
-/** Carte montrée seulement avec le droit ; `busy` : une opération de l'écran est en cours. */
+/** Carte de l'export ; `busy` : une opération de l'écran est en cours. */
 export function ProjectDossierExport({ busy }: { busy: boolean }) {
-  const access = useQuery(() => decisionFor(DOSSIER_METHOD), [DOSSIER_METHOD], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
-  const d = access.data as { permission?: string; account?: AccountPin } | undefined;
-  if (d?.permission !== 'yes') return null;
-  return <ProjectDossierCard busy={busy} account={d.account} />;
+  return <ProjectDossierCard busy={busy} />;
 }
 
 /**
  * Formulaire de l'export. `fixed` (raccourci de la fiche du projet, s36a2) : projet déjà choisi, la liste n'est pas montrée, et
  * la progression s'affiche dans la fenêtre (l'écran « Sauvegarde et restauration » a la sienne).
  */
-export function ProjectDossierCard({ busy, account, fixed, onRunning }: { busy: boolean; account: AccountPin; fixed?: { id: string; name: string }; onRunning?: (running: boolean) => void }) {
+export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; fixed?: { id: string; name: string }; onRunning?: (running: boolean) => void }) {
   const toast = useToast();
   const projects = useQuery(() => (fixed ? Promise.resolve([]) : call('projects.list')), [fixed?.id ?? ''], (n) => n.some((x) => x.entityKind === 'project'));
   const choices = fixed ? [fixed] : dossierProjectChoices(projects.data as ProjectSummary[] | undefined);
@@ -105,7 +101,7 @@ export function ProjectDossierCard({ busy, account, fixed, onRunning }: { busy: 
     try {
       const target = await call('shell.chooseSaveTarget', dossierSaveRequest(chosen.name, asPlain, new Date()));
       if (!target) return;
-      const r = await callFor(account, DOSSIER_METHOD, dossierExportParams(chosen.id, target.path, target.replaceConfirmed, asPlain, pw));
+      const r = await call(DOSSIER_METHOD, dossierExportParams(chosen.id, target.path, target.replaceConfirmed, asPlain, pw));
       setPw('');
       setPw2('');
       setResult(r);
@@ -235,26 +231,24 @@ export const dossierShortcutShown = (project: { copy?: unknown; deletedAt?: stri
 
 /**
  * Raccourci de la fiche du projet (s36a2) : **Exporter le dossier du projet…**, près de « Clôturer ». Montré seulement avec le
- * droit (`backup.exportProjectDossier`, lu sans trace par `decisionFor`) ; ouvre la même fenêtre que la carte de « Sauvegarde et
+ * droit (V1 : toujours) ; ouvre la même fenêtre que la carte de « Sauvegarde et
  * restauration », projet déjà choisi.
  */
 export function ProjectDossierShortcut({ project }: { project: { id: string; name: string; copy?: unknown; deletedAt?: string | null } }) {
-  const access = useQuery(() => decisionFor(DOSSIER_METHOD), [DOSSIER_METHOD], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
-  const d = access.data as { permission?: string; account?: AccountPin } | undefined;
   const [open, setOpen] = useState(false);
-  if (d?.permission !== 'yes' || !dossierShortcutShown(project)) return null;
+  if (!dossierShortcutShown(project)) return null;
   return (
     <section className="card" aria-labelledby="project-dossier-shortcut" data-testid="project-dossier-shortcut">
       <h3 id="project-dossier-shortcut">Dossier du projet</h3>
       <p className="muted small">Archive à remettre à un auditeur : documents et toutes leurs versions, pièces jointes, visas, journal, index lisible sans Project OS.</p>
       <Button onClick={() => setOpen(true)}>Exporter le dossier du projet…</Button>
-      {open && <ProjectDossierDialog project={{ id: project.id, name: project.name }} account={d.account} onClose={() => setOpen(false)} />}
+      {open && <ProjectDossierDialog project={{ id: project.id, name: project.name }} onClose={() => setOpen(false)} />}
     </section>
   );
 }
 
 /** Fenêtre de l'export, projet déjà choisi (raccourci de la fiche). */
-export function ProjectDossierDialog({ project, account, onClose }: { project: { id: string; name: string }; account: AccountPin; onClose: () => void }) {
+export function ProjectDossierDialog({ project, onClose }: { project: { id: string; name: string }; onClose: () => void }) {
   // Pendant l'export, la fenêtre reste ouverte (progression, annulation, résultat) : « Fermer » et Échap n'agissent pas.
   const [running, setRunning] = useState(false);
   const close = () => {
@@ -270,7 +264,7 @@ export function ProjectDossierDialog({ project, account, onClose }: { project: {
         </Button>
       }
     >
-      <ProjectDossierCard busy={false} account={account} fixed={project} onRunning={setRunning} />
+      <ProjectDossierCard busy={false} fixed={project} onRunning={setRunning} />
     </Modal>
   );
 }

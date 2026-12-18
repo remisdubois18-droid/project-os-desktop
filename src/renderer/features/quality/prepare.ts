@@ -13,7 +13,7 @@
 import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { Item } from '../../../core/contracts/entities';
 import type { QualityConfig } from '../../../core/quality/config';
-import type { Decision } from '../../components/permissions';
+import type { Permission } from '../../components/permissions';
 
 export type QualityCall = <M extends ApiMethod>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
 
@@ -66,7 +66,7 @@ export function preparedTestIds(config: QualityConfig, executions: readonly Item
  */
 export async function prepareCampaign(
   call: QualityCall,
-  decision: Pick<Decision, 'permission'>,
+  decision: { permission: Permission },
   a: { projectId: string; config: QualityConfig; campaignId: string; tests: readonly Item[]; executions: readonly Item[] },
 ): Promise<PrepareResult> {
   const exec = a.config.executions;
@@ -93,7 +93,7 @@ export async function prepareCampaign(
 }
 
 /** Retire (corbeille) les exécutions créées, sauf celles modifiées depuis ; sans droit `items.delete` acquis, aucun appel. */
-export async function undoPreparation(call: QualityCall, decision: Pick<Decision, 'permission'>, created: readonly Item[]): Promise<UndoResult> {
+export async function undoPreparation(call: QualityCall, decision: { permission: Permission }, created: readonly Item[]): Promise<UndoResult> {
   const out: UndoResult = { removed: [], kept: [], error: null };
   if (decision.permission !== 'yes') return { ...out, error: NO_DELETE_RIGHT };
   for (const item of created) {

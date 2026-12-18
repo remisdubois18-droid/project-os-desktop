@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { GuestMeetingSummary, MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { ProjectSummary } from '../../../core/contracts/entities';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
-import { call, callFor } from '../../api/client';
+import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { loadGenerations, readProjectRights, SupersededLoadError } from '../../components/permissions';
@@ -46,7 +46,7 @@ export async function loadAllMeetings(): Promise<{ rows: Row[]; refused: number;
   const isLatest = generations.start();
   // Droits lus une fois pour l'espace, puis par projet seulement si besoin (MC73-UB-7) ; compte contrôlé avant chaque appel.
   const rights = await readProjectRights(['meetings.list'], isLatest);
-  const projects = await callFor(rights.account, 'projects.list', { status: ['active'] });
+  const projects = await call('projects.list', { status: ['active'] });
   // Projets lus en parallèle (chargement court, LIV-20261006-0735-U) ; aucun appel d'un chargement dépassé.
   const results = await Promise.all(
     projects.map(async (project) => {
@@ -55,7 +55,7 @@ export async function loadAllMeetings(): Promise<{ rows: Row[]; refused: number;
       try {
         if (!(await rights.forProject(project.id, project.copy))('meetings.list')) return { project, meetings: [] as MeetingSummary[], refused: true, failed: false };
         rights.ensureCurrent();
-        return { project, meetings: await callFor(rights.account, 'meetings.list', { projectId: project.id }), refused: false, failed: false };
+        return { project, meetings: await call('meetings.list', { projectId: project.id }), refused: false, failed: false };
       } catch (e) {
         if (e instanceof SupersededLoadError) throw e;
         return { project, meetings: [] as MeetingSummary[], refused: false, failed: true };

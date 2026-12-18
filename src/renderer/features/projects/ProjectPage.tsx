@@ -11,7 +11,6 @@
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { ApiMethod, ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { ViewDef } from '../../../core/contracts/method';
 import { call } from '../../api/client';
@@ -43,8 +42,6 @@ import { PlanningSwitch } from './gantt/PlanningSwitch';
 import { ViewActions } from './views/view-actions';
 import { ViewToolbarExtra } from './views/view-toolbar-extra';
 import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
-import { callIfAllowed, callOrIfAllowed, decisionFor } from '../../components/permissions';
-import { PartialReadNotice } from './partial-read-notice';
 import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
@@ -105,24 +102,8 @@ export function ProjectPage({
     n.some((x) => x.projectId === projectId || x.entityKind === 'workspace');
   // V1 individuelle (D-313) : une seule clé de repères, celle du poste.
   const accountKey = 'local';
-  // Lectures de base : une copie invitée est servie par le noyau sous la règle de copie alors que l'aperçu des
-  // droits peut la dire « refusée » (rôle limité à un type/objet — `effectiveCapability` ne modélise pas la
-  // copie). `projects.list` — accordée dès qu'un droit existe (`anyScope`) — donne l'ensemble des copies une fois
-  // par montage ; hors copie, `callIfAllowed` : au changement de compte le projet encore affiché peut être
-  // illisible pour le nouveau compte et l'abstention évite un refus inscrit au Journal (R08).
-  const copies = useRef<Set<string> | null>(null);
-  const baseRead = async <M extends ApiMethod>(method: M, params: ApiParams<M>): Promise<ApiResult<M> | null> => {
-    if (copies.current === null) {
-      try {
-        copies.current = new Set((await call('projects.list', {})).filter((p) => p.copy).map((p) => p.id));
-      } catch {
-        copies.current = new Set();
-      }
-    }
-    return callOrIfAllowed(copies.current.has(projectId), method, params, projectId);
-  };
-  const detail = useQuery(() => baseRead('projects.get', { id: projectId }), [projectId], concerns);
-  const items = useQuery(() => baseRead('items.list', { projectId }), [projectId], concerns);
+  const detail = useQuery(() => call('projects.get', { id: projectId }), [projectId], concerns);
+  const items = useQuery(() => call('items.list', { projectId }), [projectId], concerns);
   // EQUIPE-DROITS, relance 1 de 1b, décision (f) : la liste ne rend que les éléments lus ; l'en-tête ne dit « N éléments » qu'à un compte qui
   // lit chaque élément (aide commune, sans trace), sinon « N éléments que vous lisez » ; rien tant que ce n'est pas lu.
   const readsEach = useReadsEachItem({ id: projectId, copy: detail.data?.project.copy });
@@ -131,7 +112,7 @@ export function ProjectPage({
   const phases = useQuery(
     () =>
       detail.data && !isCopy(detail.data.project) && detail.data.method.definition.phases.length > 0
-        ? callIfAllowed('phases.overview', { projectId }, projectId)
+        ? call('phases.overview', { projectId })
         : Promise.resolve(null),
     [projectId, detail.data?.method.key, detail.data?.method.version, detail.data?.project.copy],
     concerns,
@@ -139,7 +120,7 @@ export function ProjectPage({
   // Propositions du projet (P3-6) : l'onglet « Propositions » n'apparaît que s'il y en a.
   // Lectures facultatives : appelées seulement si le droit est acquis (lecture sans trace, MC69-U-2).
   const proposals = useQuery(
-    () => (detail.data && !isCopy(detail.data.project) ? callIfAllowed('proposals.list', { projectId }, projectId) : Promise.resolve(null)),
+    () => (detail.data && !isCopy(detail.data.project) ? call('proposals.list', { projectId }) : Promise.resolve(null)),
     [projectId, detail.data],
     concerns,
   );
@@ -334,9 +315,6 @@ export function ProjectPage({
 
   if (detail.error) return <div className="page"><ErrorBanner error={detail.error} /></div>;
   if (items.error) return <div className="page"><ErrorBanner error={items.error} /></div>;
-  // Lecture de base abstenue (`null` : droit partiel ou absent, aucun appel fait) : message expliqué au lieu d'un
-  // chargement sans fin (fiche `uc08-visibilite`, T0). Aucun appel contrôlé ajouté : le message est choisi par l'aperçu.
-  if (!ctx && (detail.data === null || items.data === null)) return <div className="page"><PartialReadNotice projectId={projectId} /></div>;
   if (!ctx) return <div className="page"><Spinner /></div>;
 
   // Projet supprimé (A5) : un avis à la place du projet, aucun onglet rendu ; jamais l'avis d'un autre projet (état d'avant).
@@ -470,13 +448,10 @@ export function ProjectPage({
 }
 
 /**
- * Bouton et menu de création d'un élément (EQUIPE-DROITS étape 3a, inventaire n° 27, première moitié) : montrés seulement si le
- * compte peut créer (`decisionFor('items.create', …)`, lu sans trace). « Non » : ni bouton ni menu, une note le dit. « Selon
- * l'élément » (droit limité à un type ou à une règle) : le bouton reste, et la note dit que l'enregistrement peut être refusé,
- * sans nom de méthode. Droit pas encore lu : rien. Ce n'est pas une protection : le noyau contrôle chaque création.
+ * Bouton et menu de création d'un élément (EQUIPE-DROITS étape 3a, inventaire n° 27, première moitié) : toujours montrés
+ * (V1 sans comptes ni droits, D-428). Le noyau contrôle chaque création.
  */
 export function CreateItemGroup({
-  projectId,
   primaryType,
   creatable,
   onCreate,
@@ -486,21 +461,8 @@ export function CreateItemGroup({
   creatable: readonly { key: string; label: string; traits?: readonly string[] }[];
   onCreate: (typeKey: string) => void;
 }) {
-  const right = useQuery(
-    () => decisionFor('items.create', projectId),
-    [projectId],
-    (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'),
-  ).data;
-  if (!right) return null;
-  if (right.permission === 'no') {
-    return (
-      <p className="muted small" role="status" data-create-right="no">
-        Votre compte ne peut pas créer d’élément dans ce projet.
-      </p>
-    );
-  }
   return (
-    <div className="create-group" data-create-right={right.permission}>
+    <div className="create-group" data-create-right="yes">
       <Button variant="primary" onClick={() => onCreate(primaryType.key)}>
         + {primaryType.label}
       </Button>
@@ -512,11 +474,6 @@ export function CreateItemGroup({
           // UX-N07 (C5) : types rangés par famille, séparées d'un trait.
           entries={groupedCreateTypes(creatable).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) }))}
         />
-      )}
-      {right.permission === 'partial' && (
-        <p className="muted small" role="status" data-create-right-note="partial">
-          Vos droits de création dépendent du type d’élément : l’enregistrement peut être refusé.
-        </p>
       )}
     </div>
   );

@@ -49,18 +49,9 @@ vi.mock('../../src/renderer/api/client', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   call: (m: string) => {
     Q.called.push(m);
+    if (Q.answers[m]) return Q.answers[m]!();
     return Promise.resolve(m === 'profile.get' ? { name: 'Claire' } : null);
   },
-}));
-vi.mock('../../src/renderer/components/permissions', async (importOriginal) => ({
-  ...(await importOriginal<object>()),
-  permissionFor: async () => 'no',
-  decisionFor: async () => ({ permission: 'no', account: null }),
-  callIfAllowed: (m: string) => {
-    Q.called.push(m);
-    return (Q.answers[m] ?? (() => Promise.resolve(null)))();
-  },
-  isAllowed: async () => false,
 }));
 vi.mock('../../src/renderer/features/registry', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/renderer/features/registry')>();

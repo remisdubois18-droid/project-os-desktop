@@ -7,13 +7,13 @@
  */
 import type { AutomationState, RunRecord } from '../../../../core/contracts/api/automations';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import { callFor, toApiError, type AccountPin } from '../../../api/client';
+import { call, toApiError } from '../../../api/client';
 import type { UndoResult } from '../views/automation-undo';
 import { createdNextOf, CREATED_REV, isStatusRun, undoStatusRepeat, type StatusCall } from './status-repeat-run';
 import { STATUS_UNDO_NOTHING, STATUS_UNDONE, statusRefused } from './status-repeat-messages';
 import { readStatusRights } from './status-rights';
 
-const pinnedOf = (account: AccountPin): StatusCall => (m, p) => (callFor as unknown as (acc: AccountPin, m: string, p: unknown) => Promise<unknown>)(account, m, p);
+const screenCall: StatusCall = (m, p) => (call as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
 
 /** Rendu pour la phrase de la fenêtre (`undoSentence`) : aucune carte « remise comme avant », la phrase de BAO-18 dit ce qui s'est passé. */
 const said = (ok: boolean, text: string): UndoResult => ({ restored: 0, kept: [], commentsLeft: 0, status: ok ? 'undone' : 'partly_undone', run: null, failure: text });
@@ -26,7 +26,7 @@ export async function undoStatusInDialog(a: { projectId: string; def: MethodDefi
     if (!nextId) return said(false, STATUS_UNDO_NOTHING);
     const r = await readStatusRights(a.projectId);
     if (!r.list || !r.board) return said(false, statusRefused('votre compte ne lit pas les répétitions ou les actions du tableau.'));
-    const pinned = pinnedOf(r.account);
+    const pinned = screenCall;
     const state = (await pinned('automation.list', { projectId: a.projectId })) as AutomationState;
     const out = await undoStatusRepeat(pinned, { projectId: a.projectId, run: a.run, nextId, nextRev: CREATED_REV, state, rights: { trash: r.trash, press: r.run.press } });
     return out.ok ? said(true, STATUS_UNDONE) : said(false, out.why ?? STATUS_UNDO_NOTHING);

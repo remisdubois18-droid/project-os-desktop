@@ -1,8 +1,8 @@
 /**
  * Section « Découpage » de la fiche d'un élément (BAO-2, D-259) : parent (choix parmi les éléments du projet, ou « aucun »),
  * sous-éléments, « Ajouter un sous-élément » (titre seul, `items.create` avec `parentId`, puis ouverture de la fiche).
- * Lecture : toujours (les éléments sont déjà lus). Gestes : seulement si le projet est modifiable et que le compte a le droit
- * (`permissionFor`, sans appel « pour voir »). Le choix d'un parent passe par la règle unique (`judgeParentMove`) avant l'appel.
+ * Lecture : toujours (les éléments sont déjà lus). Gestes : seulement si le projet est modifiable (V1 sans comptes
+ * ni droits, D-428). Le choix d'un parent passe par la règle unique (`judgeParentMove`) avant l'appel.
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
@@ -12,7 +12,6 @@ import { projectWritable } from '../../../../core/domain/project-writable';
 import { judgeParentMove } from '../../../../core/domain/wbs-tree';
 import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { callIfAllowed, permissionFor } from '../../../components/permissions';
 import { Button } from '../../../components/ui';
 import { isCopy } from '../copy-text';
 import { createDeletedItemsLoader } from '../deleted-items';
@@ -144,13 +143,13 @@ export function WbsSectionView(p: WbsSectionViewProps) {
 }
 
 export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; onOpenItem?: ((id: string) => void) | undefined }) {
-  const project = useQuery(() => callIfAllowed('projects.get', { id: projectId }, projectId).then((d) => d?.project ?? null), [projectId]);
+  const project = useQuery(() => call('projects.get', { id: projectId }).then((d) => d?.project ?? null), [projectId]);
   const writable = !item.deletedAt && !item.copy && project.data != null && !isCopy(project.data) && projectWritable(project.data);
   const rights = useQuery(
-    async () => (writable ? { move: (await permissionFor('items.setParent', projectId)) === 'yes', create: (await permissionFor('items.create', projectId)) === 'yes' } : { move: false, create: false }),
+    async () => ({ move: writable, create: writable }),
     [projectId, writable],
   );
-  // Supprimés du projet, lus sans trace (droit vérifié avant l'appel) seulement si le geste est permis : niveaux comptés comme le service.
+  // Supprimés du projet, lus seulement si le geste est permis : niveaux comptés comme le service.
   const loader = useMemo(createDeletedItemsLoader, []);
   useEffect(() => () => loader.cancel(), [loader]);
   // Relus seulement quand la liste des vivants change (suppression, restauration, création), pas à chaque modification ni à

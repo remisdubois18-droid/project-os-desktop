@@ -12,7 +12,6 @@ import type { DashboardOverlay, HomeLayout, MenuLayout, ProvidedTemplate, UiDocu
 import { providedHome, providedMenu } from '../../../core/ui/templates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed, isAllowed } from '../../components/permissions';
 
 /**
  * Modèle par défaut tant que la personne n'a pas choisi (ADR-U1 §6.1 ; A1, D-59) : **calculé, jamais écrit**. Espace
@@ -77,7 +76,7 @@ interface Loaded {
 }
 
 async function load(): Promise<Loaded> {
-  const prefs = await callIfAllowed('ui.getPreferences', undefined);
+  const prefs = await call('ui.getPreferences', undefined);
   return { team: false, prefs };
 }
 
@@ -142,11 +141,6 @@ export function usePreferences(): Preferences {
     adopt,
     reload,
   };
-}
-
-/** Peut-on publier un modèle d'équipe ? (lecture sans trace) */
-export function canPublishTeamTemplate(): Promise<boolean> {
-  return isAllowed('ui.publishTeamTemplate');
 }
 
 /** Préférences partagées par le cadre de l'espace et ses écrans (une seule lecture). */

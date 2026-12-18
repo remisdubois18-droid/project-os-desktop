@@ -36,7 +36,6 @@ import {
 import { projectWritable } from '../../../core/domain/project-writable';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
@@ -81,14 +80,14 @@ export function evidenceWords(s: DeliverableStatus, roleLabel: (key: string) => 
 }
 
 /**
- * Sections « à rédiger » d'une version (tranche j2b, D-291 Q23) : lue par `documents.readNative` sous l'aperçu des droits
- * (`callIfAllowed` : aucun appel refusé ni refus inscrit), pour une version `.docx` intacte seulement. Refus, panne, fichier altéré
+ * Sections « à rédiger » d'une version (tranche j2b, D-291 Q23) : lue par `documents.readNative`
+ * (appel direct), pour une version `.docx` intacte seulement. Refus, panne, fichier altéré
  * ou qui n'est pas un DOCX : `null`, rien n'est dit (jamais 0). Lue aussi par l'encart « Visas ».
  */
-export async function readSectionsToWrite(projectId: string, documentId: string, version: Pick<DocumentVersion, 'id' | 'fileName' | 'intact'> | undefined): Promise<number | null> {
+export async function readSectionsToWrite(_projectId: string, documentId: string, version: Pick<DocumentVersion, 'id' | 'fileName' | 'intact'> | undefined): Promise<number | null> {
   if (!version || !version.intact || !version.fileName.toLowerCase().endsWith('.docx')) return null;
   try {
-    return sectionsToWriteOf(await callIfAllowed('documents.readNative', { documentId, versionId: version.id }, projectId));
+    return sectionsToWriteOf(await call('documents.readNative', { documentId, versionId: version.id }));
   } catch {
     return null;
   }

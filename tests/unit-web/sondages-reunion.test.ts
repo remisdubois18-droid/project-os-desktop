@@ -195,21 +195,19 @@ describe('SONDAGES-REUNIONS — texte ajouté au compte rendu (aides de l’écr
 });
 
 describe('SONDAGES-REUNIONS — gardes de source du panneau', () => {
-  it('toute lecture passe par `callIfAllowed` : aucun appel « pour voir »', () => {
-    for (const method of ['survey.list', 'survey.get', 'survey.results', 'survey.responses', 'meetings.get']) {
-      expect(code, method).toContain(`callIfAllowed('${method}'`);
-      expect(code, method).not.toMatch(new RegExp(`(?<!callIfAllowed)\\bcall\\('${method.replace('.', '\\.')}'`));
-    }
+  it('lectures simples (V1 locale sans droits, D-428) : aucun appel « pour voir »', () => {
+    const reads = ['survey.list', 'survey.get', 'survey.results', 'survey.responses', 'meetings.get'];
+    for (const method of reads) expect(code, method).toContain(`call('${method}'`);
     // La seule écriture du panneau lui-même : enregistrer le brouillon. Créer un sondage et poser une réponse passent par les
     // formes de l'onglet « Sondages » (relance 1, B2).
-    const direct = [...code.matchAll(/(?<![A-Za-z])call\('([a-zA-Z.]+)'/g)].map((m) => m[1]).sort();
+    const direct = [...code.matchAll(/(?<![A-Za-z])call\('([a-zA-Z.]+)'/g)].map((m) => m[1]).filter((m) => !reads.includes(m!)).sort();
     expect([...new Set(direct)]).toEqual(['meetings.saveMinutesDraft']);
     // Le rendu statique n'a déclenché aucun appel.
     expect(calls).toEqual([]);
   });
 
   it('les réponses nominatives ne sont lues que pour un sondage nominatif ; rien ne touche un bulletin ni une proposition', () => {
-    for (const m of code.matchAll(/callIfAllowed\('survey\.responses'/g)) {
+    for (const m of code.matchAll(/\bcall\('survey\.responses'/g)) {
       const before = code.slice(Math.max(0, m.index! - 160), m.index!);
       expect(before).toMatch(/mode === 'named'/);
     }

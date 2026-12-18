@@ -7,12 +7,12 @@
 import { useMemo, type ReactNode } from 'react';
 import { useQuery } from '../../api/hooks';
 import { PeopleContext, usePeople, usePeopleChanged, withPeopleList } from '../../components/people-context';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 
 export function PeopleListProvider({ children }: { children: ReactNode }) {
   const base = usePeople();
   // I1 (relance 1) : lue seulement avec le droit — un compte sans droit n'inscrit aucun refus à chaque ouverture d'écran (`null` : liste d'avant).
-  const list = useQuery(() => callIfAllowed('people.list', undefined), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
+  const list = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind.startsWith('access_') || x.entityKind === 'workspace'));
   usePeopleChanged(list.reload);
   const people = useMemo(() => withPeopleList(base, list.error ? null : list.data), [base, list.data, list.error]);
   return <PeopleContext.Provider value={people}>{children}</PeopleContext.Provider>;

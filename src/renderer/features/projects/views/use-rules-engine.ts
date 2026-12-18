@@ -1,8 +1,7 @@
 /**
  * Abonne la suite d'exécution des règles (`rules-run.ts`) au concentrateur d'événements de T11 (T12a, UC-37). Une règle n'agit que **sur ce poste**,
  * **à l'occasion d'un geste de la personne** (le concentrateur ne remet que les événements d'origine `person`) : rien ne tourne application fermée.
- * Les droits sont lus **sans trace** une fois, puis tous les appels partent sous le compte pour lequel ils ont été décidés (`callFor`, D-116/D-121) :
- * un changement de compte entre la lecture et l'appel est refusé par le noyau sans rien écrire. Les événements d'un même projet sont traités **un à un**
+ * Droits tous accordés (V1 sans comptes ni droits, D-428) ; les appels partent directement. Les événements d'un même projet sont traités **un à un**
  * (file) : deux gestes rapprochés ne se mélangent pas. Ne lève jamais : un échec n'annule jamais le geste de la personne, déjà écrit.
  */
 import { useEffect, useRef } from 'react';
@@ -11,7 +10,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { CAP_SENTENCE } from '../../../../core/domain/automation-rule-text';
 import { RULE_HOUR_MS } from '../../../../core/domain/automation-rules';
 import type { CardEventKind } from '../../../../core/domain/automation-events';
-import { callFor } from '../../../api/client';
+import { call as apiCall } from '../../../api/client';
 import { readProjectRights } from '../../../components/permissions';
 import { subscribeCardEvents } from './automation-events';
 import { readButtonContext } from './automation-run';
@@ -37,7 +36,7 @@ export async function handleRuleEvent(o: RulesEngineOptions & { event: { kind: C
     const rights = await readProjectRights(RULE_METHODS);
     const ok = await rights.forProject(o.projectId);
     if (!ok('rule.list') || !ok('board.get') || !ok('items.list')) return;
-    const call: RunCall = (m, p) => (callFor as (a: unknown, m: string, p: unknown) => Promise<unknown>)(rights.account, m, p);
+    const call: RunCall = (m, p) => (apiCall as unknown as (m: string, p: unknown) => Promise<unknown>)(m, p);
     const state = (await call('rule.list', { projectId: o.projectId })) as RulesState;
     if (state.paused || !state.rules.some((r) => r.viewKey === o.viewKey && r.archivedAt === null && r.enabled && r.problem === null)) return;
     const ctx = await readButtonContext(call, { projectId: o.projectId, viewKey: o.viewKey, def: o.def, me: '', read: { labels: ok('label.get'), done: ok('board.getDone'), templates: false } });

@@ -202,7 +202,6 @@ describe('poste seul (D-289, Q4 : V1 sans serveur) — visa reçu inscrit pour u
     await etat(pv.id, 'valide');
     const v1 = (await app.call('documents.get', { documentId: pv.id })).versions[0]!;
     const list = await app.call('docReview.open', { documentId: pv.id, versionId: v1.id, version: 1, reviewers: [{ accountId: null, name: 'Dominique  Durand ' }] });
-    expect(list.team).toBe(false);
     expect((await docCheck(id)).ok).toBe(false);
     await app.call('docReview.inscribeVisa', { reviewerId: list.circuits[0]!.reviewers[0]!.id, verdict: 'favorable', source: 'courriel du 7 décembre' });
     expect(await docCheck(id)).toMatchObject({ ok: true });

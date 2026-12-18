@@ -16,7 +16,6 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { permissionFor } from '../../components/permissions';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, FormField, Spinner, TabGroups } from '../../components/ui';
 import { MeetingSends } from '../../components/send-by-mail/MeetingSends';
@@ -174,8 +173,7 @@ export function MeetingContent({
   // Mandat D-288, atelier (S16) : geste « Proposer » offert aux panneaux (synthèse d'un sondage) ; rien sans le droit de proposer,
   // sur une réunion non modifiable ou sans type proposable (chaque panneau cache son geste si aucune de ses natures n'est offerte).
   const [proposing, setProposing] = useState<MeetingProposalSource | null>(null);
-  const permission = useQuery(() => permissionFor('meetings.createProposal', ctx.project.id), [ctx.project.id]).data;
-  const propose = meetingProposeOffered({ permission, editable: d.editable.content, def: ctx.method.definition }) ? setProposing : undefined;
+  const propose = meetingProposeOffered({ permission: 'yes', editable: d.editable.content, def: ctx.method.definition }) ? setProposing : undefined;
   const suggestHeld = d.minutesVersions.length > 0 && (d.category === 'todo' || d.category === 'active' || d.category === null) && d.editable.content;
   // Mandat D-288, r2-source (RD-3c) : « Lire le passage » d'une proposition ouvre le texte parlé au passage, onglet « Compte rendu ».
   const readPassage = (recordingId: string, range: PassageRange) => {

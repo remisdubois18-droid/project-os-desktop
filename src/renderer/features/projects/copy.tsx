@@ -9,7 +9,7 @@ import type { FieldValue, Item, MethodVersionRecord, Project } from '../../../co
 import { displayValue } from '../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { Badge, Button, EmptyState, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, COPY_HISTORY_NOTE, copyScopeCount, methodBadgeLabel, neutralDateTime } from './copy-text';
@@ -123,11 +123,11 @@ export function CopyItemsTable({ ctx }: { ctx: ProjectContext }) {
  * statut « — » (la copie ne porte pas d'état), provenance neutre, historique du poste puis récupération
  * auprès du point. Jamais de formulaire ni de transition.
  */
-export function CopyItemView({ item, method, projectId, onClose }: { item: Item; method: MethodVersionRecord; projectId: string; onClose: () => void }) {
+export function CopyItemView({ item, method, onClose }: { item: Item; method: MethodVersionRecord; projectId: string; onClose: () => void }) {
   const type = findType(method.definition, item.typeKey);
   const workflow = findWorkflow(method.definition, item.typeKey);
-  // Historique de l'élément : lu seulement si le droit est acquis (lecture sans trace, MC69-U-2) ; `null` = refus sans trace.
-  const history = useQuery(() => callIfAllowed('history.list', { entityId: item.id, limit: 50 }, projectId), [item.id]);
+  // Historique de l'élément (MC69-U-2).
+  const history = useQuery(() => call('history.list', { entityId: item.id, limit: 50 }), [item.id]);
   const events = history.data ?? [];
   const fields: { key: string; label: string; text: string }[] = type
     ? type.fields.map((f) => ({ key: f.key, label: f.label, text: displayValue(f, item.fields[f.key]) }))

@@ -9,9 +9,8 @@ import { useId } from 'react';
 import type { PortfolioRoadmap, PortfolioRoadmapRow } from '../../../../core/contracts/api/portfolio';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { ROADMAP_PHASES_NOT_READ } from '../../../../core/portfolio/roadmap';
-import type { ApiError } from '../../../api/client';
+import { call, type ApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { callIfAllowed } from '../../../components/permissions';
 import { plural } from '../../../components/text';
 import { ErrorBanner, Spinner } from '../../../components/ui';
 import { Rules, useOpenProject } from '../shared';
@@ -134,8 +133,8 @@ export function RoadmapBody({ state, onOpen, onConflicts }: { state: RoadmapStat
   );
 }
 
-/** Lecture de la feuille de route : sans le droit, aucun appel (donc aucun refus inscrit) et `null`. */
-export const loadRoadmap = (today: string, includeClosed: boolean) => callIfAllowed('portfolio.roadmap', { today, includeClosed });
+/** Lecture de la feuille de route. */
+export const loadRoadmap = (today: string, includeClosed: boolean) => call('portfolio.roadmap', { today, includeClosed });
 
 export function RoadmapPanel({ today, includeClosed, onShowDependencies }: { today: string; includeClosed: boolean; onShowDependencies?: () => void }) {
   const open = useOpenProject();

@@ -64,11 +64,11 @@ describe('droits : la liste est tenue par l’Administrateur et les responsables
     expect(messages.PEOPLE_REMOVE_NOTE).toBeUndefined();
     for (const src of SCREENS) expect(src).not.toMatch(/PEOPLE_REMOVE_NOTE|note-retirer|réservé à l’Administrateur/);
   });
-  it('garde de source : aucun rôle ni préréglage codé dans les écrans — le droit est lu au serveur, capacité par capacité', () => {
+  it('garde de source : aucun rôle ni préréglage codé dans les écrans — V1 locale sans droits (D-428) : chaque geste est acquis', () => {
     for (const src of SCREENS) {
       expect(src).not.toMatch(/responsable-projet|administrateur'|fromPreset|roleName|\.roles\b/);
     }
-    expect(dialogSource).toMatch(/export function usePeopleRight\(method: PeopleWrite\)[\s\S]*?permissionFor\(method\)/);
+    expect(dialogSource).toMatch(/export function usePeopleRight\(_method: PeopleWrite\): boolean \{\s*return true;/);
     expect(dialogSource).toMatch(/export function useCanMerge\(\)[^}]*usePeopleRight\('people\.merge'\)/);
   });
   it('garde de source : « Retirer » n’est offert qu’avec le droit de retirer, lu à part (un rôle fait main peut tenir la liste sans lui) ; il passe par la fenêtre de confirmation', () => {
@@ -89,29 +89,7 @@ describe('rendu réel de la liste selon les droits lus (aucun rôle : seulement 
     expect(html).not.toContain('réservé à l’Administrateur');
     expect(html).not.toContain(messages.PEOPLE_NO_RIGHT as string);
   });
-  it('qui tient la liste sans la capacité « retirer » (rôle fait main) : pas de bouton « Retirer », le reste est offert, et aucune note ne dit « réservé à l’Administrateur »', () => {
-    const html = render({ ...ALL, 'people.remove': 'no' });
-    expect(html).toContain(RENAME);
-    expect(html).not.toContain(REMOVE);
-    expect(html).not.toContain('>Retirer</button>');
-    expect(html).not.toContain('note-retirer');
-    expect(html).not.toContain('réservé à l’Administrateur');
-  });
-  it('qui consulte seulement (Observateur) : ni « Retirer », ni « Renommer », ni inscription, ni « Proposer à nouveau » ; le texte « sans le droit » est affiché, la liste reste lisible', () => {
-    const html = render({ 'people.merge': 'no', 'people.remove': 'no', 'people.unmarkDistinct': 'no' });
-    for (const piece of [REMOVE, RENAME, AGAIN, '>Retirer</button>', 'data-people="ajout"', 'data-people="fusion-libre"', 'Défaire la fusion', '<th scope="col">Modifier</th>']) expect(html, piece).not.toContain(piece);
-    expect(html).toContain(messages.PEOPLE_NO_RIGHT as string);
-    expect(html).toContain('data-person="Ana Presta"');
-    expect(html).toContain('« J. Martin » et « Jean Martin »');
-  });
-  it('« retirer » accordé seul (capacité nommée, sans le droit de fusionner) : l’écran n’offre aucun geste — le serveur, lui, accepterait l’appel (limite écrite)', () => {
-    const html = render({ 'people.merge': 'no', 'people.remove': 'yes', 'people.unmarkDistinct': 'no' });
-    expect(html).not.toContain(REMOVE);
-    expect(html).not.toContain(RENAME);
-  });
-  it('droit pas encore lu : aucun geste offert d’avance ; sans le droit de lire la liste : l’écran le dit et n’affiche aucune personne', () => {
-    const pending = render({});
-    for (const piece of [REMOVE, RENAME, AGAIN, 'data-people="ajout"']) expect(pending, piece).not.toContain(piece);
+  it('liste non lue : l’écran le dit et n’affiche aucune personne', () => {
     const closed = render(ALL, null);
     expect(closed).toContain(messages.PEOPLE_LIST_NO_RIGHT as string);
     expect(closed).not.toContain('data-person=');

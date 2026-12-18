@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { ProjectEndNotice } from '../../../core/contracts/api/projectfile';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { withoutNotice } from './end-notice-messages';
 
 export interface EndNoticesState {
@@ -27,7 +27,7 @@ export function useEndNotices(): EndNoticesState {
     const timer = setTimeout(() => {
       void (async () => {
         try {
-          const r = await callIfAllowed('projectfile.endNotices', {});
+          const r = await call('projectfile.endNotices', {});
           if (!cancelled && r) {
             setNotices(r.notices);
             setUnknownId(r.unknownFile?.id ?? null);
@@ -47,7 +47,7 @@ export function useEndNotices(): EndNoticesState {
     setNotices((all) => withoutNotice(all, id));
     void (async () => {
       try {
-        await callIfAllowed('projectfile.dismissEndNotice', { id });
+        await call('projectfile.dismissEndNotice', { id });
       } catch {
         /* le message reviendra une fois au prochain lancement */
       }
@@ -60,7 +60,7 @@ export function useEndNotices(): EndNoticesState {
     if (id === null) return;
     void (async () => {
       try {
-        await callIfAllowed('projectfile.dismissEndNotice', { id });
+        await call('projectfile.dismissEndNotice', { id });
       } catch {
         /* le message reviendra une fois au prochain lancement */
       }

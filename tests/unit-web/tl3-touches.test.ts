@@ -59,15 +59,14 @@ describe('shortcutAction : ce qui l’empêche', () => {
   });
 });
 
-/** Essai statique de balayage (déclaré) : la lecture du réglage passe par `callIfAllowed`, rien n'écoute `window`, les quatre vues portent le cadre. */
+/** Essai statique de balayage (déclaré) : la lecture du réglage est un simple appel, rien n'écoute `window`, les quatre vues portent le cadre. */
 describe('branchement (lecture des sources)', () => {
   const SRC = import.meta.glob('../../src/renderer/features/projects/views/{use-shared-filter.ts,KanbanFilterBar.tsx,KanbanView.tsx,ListView.tsx,CalendarView.tsx,TimelineView.tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
   const src = (name: string) => Object.entries(SRC).find(([k]) => k.endsWith(`/${name}`))![1];
-  it('le réglage est lu après vérification du droit, jamais par un appel direct', () => {
+  it('le réglage est lu et écrit par un simple appel (V1 locale sans droits, D-428)', () => {
     const hook = src('use-shared-filter.ts');
-    expect(hook).toMatch(/callIfAllowed\('shell\.getShortcutSettings'/);
-    expect(hook).toMatch(/callIfAllowed\('shell\.setShortcutSettings'/);
-    expect(hook).not.toMatch(/\bcall\('shell\.(get|set)ShortcutSettings'/);
+    expect(hook).toMatch(/\bcall\('shell\.getShortcutSettings'/);
+    expect(hook).toMatch(/\bcall\('shell\.setShortcutSettings'/);
   });
   it('aucun écouteur sur window ni document pour les touches', () => {
     for (const n of ['use-shared-filter.ts', 'KanbanFilterBar.tsx']) expect(src(n), n).not.toMatch(/(window|document)\.addEventListener/);
