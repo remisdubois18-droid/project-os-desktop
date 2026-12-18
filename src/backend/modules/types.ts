@@ -4,7 +4,7 @@
  */
 import type { ApiMethod, ApiParsedParams, ApiResponse, ApiResult } from '../../core/contracts/api';
 import type { FileRef, UncapturedReason } from '../../core/contracts/capture';
-import type { Actor, FieldValues, Item, ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
+import type { Actor, Item, ModuleCell, Project, WorkspaceOpening } from '../../core/contracts/entities';
 import type { Issue, PosErrorData } from '../../core/contracts/errors';
 import type { GuestMeetingDocument } from '../../core/contracts/api/meetings';
 import type { MethodDefinition } from '../../core/contracts/method';
@@ -14,7 +14,6 @@ import type { BackendApp } from '../app/backend-app';
 import type { SecretStore } from '../app/secrets';
 import type { MediaGate } from '../app/media-gate';
 import type { PrintPort } from '../app/print-gate';
-import type { ServiceOperation } from '../workspace/call-context';
 import type { WorkspaceSession } from '../workspace/session';
 import type { DecisionEntry } from '../../core/decisions';
 import type { TrashEntry, TrashKind } from '../../core/trash';
@@ -79,13 +78,6 @@ export type ApiGuard = (call: { method: string; params: unknown }) => void | Pro
  */
 export type ApiResultFilter = (call: { method: string; params: unknown }, result: unknown) => unknown | Promise<unknown>;
 
-/**
- * Cible d'un appel (demande K-3) : projet concerné (`null` : hors projet, l'espace) et, s'il est connu, objet du noyau.
- */
-export interface AccessTarget {
-  projectId: string | null;
-  objectId?: string;
-}
 // Les appels imbriqués d'un module vers l'API (`ctx.app.call`) passent aussi par ces contrôles, sans marque
 // « interne » : un module qui agit pour le compte courant n'obtient pas plus de droits que lui (revue NOUVEAU-KLMN-11).
 
@@ -110,12 +102,6 @@ export interface ModuleContext {
    * capture et rejouer une opération ; tout autre module reçoit `FORBIDDEN`.
    */
   capture: CapturePort;
-  /**
-   * Décision d'accès des écritures faites au nom d'une opération de service (pré-câblage P3-2, D3-3, EC-44) : **seul le
-   * module `access`** peut installer la décision ; tout autre module reçoit `FORBIDDEN`. Sans décision installée, tout
-   * est permis (mode individuel, comportement actuel).
-   */
-  writes: WriteAuthorizerPort;
   /**
    * Magasin des contenus de l'espace (C5 ; lot de contrat K-14 du 2026-10-02, implémentation de K, branchement K-21) :
    * port délégué fourni à chaque module par `src/backend/app/backend-app.ts` ; chaque appel agit sur le magasin de
@@ -624,69 +610,6 @@ export interface FilesPort {
   pathOf(ref: FileRef): string;
 }
 
-/* ------------------------------------------------------------------ Écritures des services (P3-2, D3-3) */
-
-/** Action d'écriture d'un service du noyau, pour la décision d'accès (méthode équivalente entre parenthèses). */
-export type ServiceWriteAction =
-  | 'create' // items.create, projects.create
-  | 'update' // items.update, projects.update
-  | 'transition' // items.transition
-  | 'delete' // items.delete, links.delete
-  | 'restore' // items.restore
-  | 'link' // links.create
-  | 'propose' // proposals.create
-  // Écritures de pilotage du noyau couvertes à la revue P31-13 (la méthode distingue les cas) :
-  | 'plan' // phases.plan
-  | 'decide' // phases.decide, projects.close, proposals.accept, proposals.reject
-  | 'status' // projects.reopen, projects.archive, projects.unarchive
-  | 'capture' // baselines.capture
-  | 'migrate'; // projects.migrate, projects.revertMigration
-
-/** Cible résolue par le noyau (objet existant, ou objet à créer avec son type et ses valeurs). */
-export interface ServiceWriteTarget {
-  /** Projet concerné ; `null` pour la création d'un projet. */
-  projectId: string | null;
-  typeKey?: string;
-  /**
-   * Objet existant : objet modifié, transité ou supprimé ; lien : objet de départ ; proposition de création : objet source
-   * (s'il y en a un) ; proposition de modification ou de transition, acceptation et rejet d'une proposition : objet visé
-   * (s'il y en a un). Absent pour une écriture qui porte sur le projet (phases, clôture, références, migration).
-   */
-  objectId?: string;
-  /**
-   * Objet après l'écriture, quand il est connu (titre, état, valeurs). Proposition : objet tel qu'il serait si elle
-   * était acceptée (création : valeurs proposées ; modification : état actuel et toutes les valeurs après modification ;
-   * transition : état visé et valeurs actuelles ; revue P3-6, P36-4).
-   */
-  subject?: { title: string; state: string | null; fields: FieldValues };
-  /** Nature de la proposition (`proposals.*`) : distingue l'objet source d'une création de l'objet visé (P36-4). */
-  proposalKind?: 'create' | 'update' | 'transition';
-  /** Décision à blanc `items.get` sur un projet : le compte lit-il **chaque élément** du projet (vivants, ou supprimés compris) ? Sans trace. */
-  everyItem?: 'live' | 'withDeleted';
-}
-
-export interface ServiceWriteInput {
-  operation: ServiceOperation;
-  action: ServiceWriteAction;
-  /** Méthode d'API équivalente (même décision que pour un appel direct : `items.create`…). */
-  method: string;
-  target: ServiceWriteTarget;
-}
-
-export type ServiceWriteDecision = { allowed: true } | { allowed: false; message: string; details?: unknown };
-
-/**
- * Décision d'accès d'une écriture de service (écrite par K dans `src/core/access/**`). Lecture seule, rapide, sans
- * écriture ; appelée dans la transaction de l'écriture, et à blanc pendant l'analyse (`session.checkServiceWrite`).
- */
-export type WriteAuthorizer = (input: ServiceWriteInput, session: WorkspaceSession) => ServiceWriteDecision;
-
-/** Accès du module `access` à la décision des écritures de service. */
-export interface WriteAuthorizerPort {
-  /** Installe (ou retire, `null`) la décision ; une seule. */
-  setAuthorizer(authorizer: WriteAuthorizer | null): void;
-}
-
 export interface BackendModule {
   /** Identifiant du module : préfixe des migrations et des méthodes d'API. */
   id: string;
@@ -784,13 +707,6 @@ export interface BackendModule {
    * appel ; rend le résultat à renvoyer. Sans module qui en fournit, les résultats sont inchangés.
    */
   filterApiResult?(ctx: ModuleContext): ApiResultFilter;
-  /**
-   * Cible d'un appel dont un paramètre est un identifiant propre à ce module (point d'ordre du jour, participant,
-   * pièce jointe, version ou modèle de document…), pour le contrôle d'accès (demande K-3) : rend le projet et, s'il est
-   * connu, l'objet concernés ; `undefined` si l'appel ne concerne pas ce module ou si l'identifiant est inconnu. Lecture
-   * seule et rapide. Sans ce crochet, la cible d'un tel appel reste l'espace (refus prudent du contrôle d'accès).
-   */
-  resolveAccessTarget?(call: { method: string; params: unknown }, session: WorkspaceSession): AccessTarget | undefined;
   /** Déclarations de réplication (pré-câblage P3-1, D3-2) ; sans elles, aucune table du module n'est déclarée. */
   replication?: ReplicationDeclaration;
   /** Portées des tables du module (R-48, lot L0) ; n'active jamais la capture (voir `TableScopes`). */

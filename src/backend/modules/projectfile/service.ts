@@ -57,11 +57,6 @@ export interface BuildInternals {
 const FLUX = /:/;
 const PROBE_TIMEOUT_MS = 3000;
 
-/** Espace d'équipe (`access_settings.team`) : la table peut manquer dans un très ancien espace. */
-export function isTeamSpace(_session: WorkspaceSession): boolean {
-  return false; // V1 individuelle (D-313)
-}
-
 export const refusal = (code: 'VALIDATION' | 'UNSUPPORTED' | 'CONFLICT' | 'NOT_FOUND', reason: keyof typeof PROJECT_FILE_PHRASES | null, message: string): PosError =>
   new PosError(code, message, reason ? { reason } : undefined);
 
@@ -242,7 +237,6 @@ export async function fabricateProjectFile(input: FabricateInput, internals: Bui
   const { session, modules } = input;
   if (input.plain !== true)
     throw refusal('VALIDATION', null, 'Le fichier du projet est en clair : toute personne qui peut le lire lit tout le projet. Confirmez que vous voulez un fichier en clair pour continuer.');
-  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
   const project = session.db.get<{ id: string; name: string; code: string | null; status: string; method_key: string; method_version: string; deleted_at: string | null }>(
     'SELECT id, name, code, status, method_key, method_version, deleted_at FROM projects WHERE id = ?',
     input.projectId,

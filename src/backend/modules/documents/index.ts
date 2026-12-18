@@ -8,7 +8,6 @@ import { PosError } from '../../../core/contracts/errors';
 import type { ModuleCell } from '../../../core/contracts/entities';
 import { DOCUMENT_REVIEW_COLUMN, documentReviewCell } from '../../../core/documents/columns';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
-import { resolveDocumentsAccessTarget } from './access';
 import { documentsMigrations } from './migrations';
 import { changeFolder, checkFolderAtOpen, folderState, resolveDocumentPath } from './folder';
 import { exportView } from './export-view';
@@ -521,7 +520,6 @@ export const documentsModule: BackendModule = {
     return out;
   },
   // Contrôle d'accès (réponse K-3) : projet et objet d'un appel à partir des identifiants du module.
-  resolveAccessTarget: resolveDocumentsAccessTarget,
   migrations: documentsMigrations,
   /**
    * Réplication des documents (DOC-1a, UC-42, UC-27, UC-25 ; conception `COLLAB_DOCUMENTS_2026-10-27.md`) : on réplique le

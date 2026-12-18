@@ -649,7 +649,6 @@ export class PhaseService {
     this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
-      this.s.authorizeServiceWrite('update', 'phases.assignRole', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
       const role = (def.projectRoles ?? []).find((r) => r.key === params.roleKey);
       const assigned = this.storedRoles(project.id);
@@ -678,18 +677,6 @@ export class PhaseService {
       const accountBefore = before?.accountId ?? null;
       const accountAfter = person ? (params.accountId ?? null) : null;
       if ((before?.person ?? null) === person && accountBefore === accountAfter) return;
-      // Approbation réservée (mandat D-288, relecture B1 ; choix de la session, à confirmer) : en espace d'équipe, un compte ne se nomme
-      // pas lui-même à un rôle qui décide, ou peut décider par délégation, un jalon réservé de la méthode du projet ; un autre compte
-      // autorisé à attribuer les rôles le nomme. Se retirer, ou garder une attribution déjà faite, reste permis.
-      if (accountAfter !== null && accountAfter === this.s.actor.id && accountBefore !== accountAfter && this.actsByAccount()) {
-        const uses = this.reservedRoleUses(project).get(params.roleKey);
-        if (uses) {
-          throw new PosError(
-            'FORBIDDEN',
-            `Vous ne pouvez pas vous attribuer le rôle « ${label} » : la méthode lui réserve l’approbation, comme décideur ou délégataire, de : ${uses.join(', ')}. Un autre compte autorisé à attribuer les rôles du projet doit vous nommer.`,
-          );
-        }
-      }
       // Écriture canonique (revue RV1) : rôles triés, forme interne fixe — le texte ne dépend pas de l'ordre des rejeux.
       this.writeAssignments(project.id, assigned);
       this.s.record({
@@ -836,17 +823,6 @@ export class PhaseService {
         if (person !== current.person || !sameHolder || (accountId !== undefined && (accountId ?? null) !== (current.accountId ?? null))) {
           throw new PosError('VALIDATION', `L’absence se déclare pour la personne qui tient le rôle « ${methodLabel} » (${current.person}) ; changez d’abord l’attribution.`);
         }
-        // En équipe, le titulaire ne voit pas déclarer son absence par celui qui décide à sa place (C7 ; choix prudent, à confirmer).
-        if (this.actsByAccount()) {
-          const own = plannedDelegateRoles(def, roleKey).find((k) => held[k]?.accountId && held[k]!.accountId === this.s.actor.id);
-          if (own) {
-            const ownLabel = (def.projectRoles ?? []).find((r) => r.key === own)?.label ?? own;
-            throw new PosError(
-              'FORBIDDEN',
-              `Vous ne pouvez pas déclarer l’absence de ${current.person} : vous tenez le rôle « ${ownLabel} », délégataire prévu de ce rôle. Un autre compte autorisé à attribuer les rôles du projet doit la déclarer.`,
-            );
-          }
-        }
         // Délégataires vus par l'appelant (forme d'avant) ou relevé envoyé : comparés au relevé calculé ici, jamais retenus à sa place.
         // Chaque relevé envoyé est comparé (`absenceRecord` et la forme d'avant, s'ils sont tous deux présents).
         const staleHolder = sentRecord !== undefined && (sentRecord.holder.person !== holder.person || (sentRecord.holder.accountId ?? null) !== holder.accountId);
@@ -949,7 +925,6 @@ export class PhaseService {
     this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
-      this.s.authorizeServiceWrite('plan', 'phases.plan', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
       const phase = def.phases.find((p) => p.key === params.phaseKey);
       if (!phase) throw new PosError('VALIDATION', `Étape inconnue pour la méthode du projet : ${params.phaseKey}.`);
@@ -1022,43 +997,22 @@ export class PhaseService {
       // jalon indicatif : données seulement, texte d'avant (essai SM-14 qui fige ce texte).
       return { data: { unassignedDecider: { roleKey, label } }, summary: reserved ? ` — aucun décideur attribué (rôle « ${label} »)` : '' };
     }
+    // Poste seul (D-313) : la personne de l'appel est comparée au décideur attendu par son nom.
     const actor = this.s.actor;
-    const team = this.isTeamSpace();
-    const actorIsAccount = this.actsByAccount();
     const accountId = expected.accountId ?? null;
-    const comparedBy: 'account' | 'name' = actorIsAccount && accountId ? 'account' : 'name';
-    const differs = comparedBy === 'account' ? actor.id !== accountId : expected.person !== actor.name;
-    if (!differs) return { data: {}, summary: '' };
-    const withoutAccount = team && !accountId;
-    const by = comparedBy === 'account' && actor.name === expected.person ? `${actor.name} (autre compte)` : actor.name;
+    if (expected.person === actor.name) return { data: {}, summary: '' };
     return {
-      data: { expectedDecider: { roleKey, label: expected.label, person: expected.person, accountId, comparedBy } },
-      summary: ` — décision prise par ${by}, décideur attendu : ${expected.person}${withoutAccount ? ', personne sans compte' : ''} (rôle « ${expected.label} »)`,
+      data: { expectedDecider: { roleKey, label: expected.label, person: expected.person, accountId, comparedBy: 'name' } },
+      summary: ` — décision prise par ${actor.name}, décideur attendu : ${expected.person} (rôle « ${expected.label} »)`,
     };
-  }
-
-  /** Espace d'équipe (`access_settings.team`) : après un retour au mode individuel, les comptes restent en base mais n'agissent plus. */
-  private isTeamSpace(): boolean {
-    return false;
-  }
-
-  /** L'auteur agit par un compte : espace d'équipe **et** compte existant (critère unique de la trace et de la garde du décideur). */
-  private actsByAccount(): boolean {
-    return this.isTeamSpace() && !!this.s.db.get('SELECT 1 AS x FROM access_accounts WHERE id = ?', this.s.actor.id);
   }
 
   /**
    * Approbation réservée d'un jalon (sortie, point ou clôture) vue par le compte de l'appel (mandat D-288, EXT-A-4 à EXT-A-8 ; D-289
    * Q3 et Q4). **Règle unique** : la vue des écrans (`approval`) et la garde (`assertReservedDecider`) la lisent ; `null` pour un jalon
-   * indicatif (méthode sans `approval`, ou sans décideur). Comparaison par compte, jamais par le nom (règle de BAO-21 et d'EXT-A-3) :
-   * - poste seul (l'auteur n'agit pas par un compte, même critère que `deciderTrace`) : la personne du poste décide ;
-   * - espace d'équipe, rôle décideur non attribué, ou attribué à une personne sans compte : personne ne valide (« Nommez le décideur »,
-   *   « Associez un compte »), aucun repli sur l'Administrateur (D-289 Q3 « Refus et nommer » ; la lecture de la coordination, D-289 (2), prévoit un repli
-   *   tracé : écarté, choix de la session à confirmer) ;
-   * - compte attribué au rôle décideur : titulaire ; sinon compte attribué à un rôle délégataire prévu par le jalon : délégataire ;
-   * - tout autre compte, homonyme compris : non. Les droits (`phases.decide`, `projects.close`) restent contrôlés à part : la garde
-   *   s'y ajoute, elle n'en donne aucun.
-   * La phrase de refus ne cite que des rôles de la méthode et leurs personnes attribuées (déjà rendus dans `PhaseOverview.roles`).
+   * indicatif (méthode sans `approval`, ou sans décideur). Poste seul (D-313) : la personne du poste décide (`as: 'station'`) ; un
+   * décideur attendu différent est tracé par `deciderTrace`. Les cas par compte (titulaire, délégataire, refus) ont été retirés avec
+   * le travail en équipe (D-428).
    */
   private reservedApproval(project: Project, def: MethodDefinition, m: ApprovalSource): MilestoneApprovalView | null {
     if (m?.approval !== 'reserved' || !m.deciderRole) return null;
@@ -1081,40 +1035,7 @@ export class PhaseService {
           },
         }
       : {};
-    const base = { mode: 'reserved' as const, role, delegates, ...holderAbsence };
-    const refuse = (reason: string): MilestoneApprovalView => ({ ...base, canDecide: false, as: null, reason });
-    if (!this.actsByAccount()) return { ...base, canDecide: true, as: 'station', reason: null };
-    if (!holder) return refuse(`Nommez le décideur (rôle « ${role.label} ») dans Étapes et jalons : l’approbation de ce jalon est réservée à la personne qui tient ce rôle.`);
-    if (!holder.accountId) {
-      return refuse(`Associez un compte à ${holder.person}, décideur (rôle « ${role.label} »), dans Étapes et jalons : l’approbation de ce jalon est réservée au compte de la personne qui tient ce rôle.`);
-    }
-    const actor = this.s.actor.id;
-    if (holder.accountId === actor) return { ...base, canDecide: true, as: 'holder', reason: null };
-    const delegate = delegateKeys.find((key) => assigned[key]?.accountId === actor);
-    if (delegate) return { ...base, canDecide: true, as: 'delegate', delegateRole: { key: delegate, label: labelOf(delegate) }, reason: null };
-    const named = delegates.filter((d) => d.person !== null).map((d) => `${d.person} (rôle « ${d.label} »)`);
-    return refuse(
-      `L’approbation de ce jalon est réservée à ${holder.person} (rôle « ${role.label} »)${named.length > 0 ? ` ou à un délégataire prévu par la méthode : ${named.join(', ')}` : ''}.`,
-    );
-  }
-
-  /**
-   * Rôles qui décident ou délèguent un jalon à approbation réservée de la version de méthode du projet (sortie, point, clôture), avec
-   * le libellé des jalons concernés (relecture B1). Lu sur le modèle interprété, comme les points (`stepPoints`).
-   */
-  private reservedRoleUses(project: Project): Map<string, string[]> {
-    const model = this.s.methods.model(project.methodKey, project.methodVersion);
-    const uses = new Map<string, string[]>();
-    const add = (m: PointModel | null, label: string) => {
-      if (m?.approval !== 'reserved' || !m.deciderRole) return;
-      for (const key of [m.deciderRole, ...(m.delegateRoles ?? [])]) uses.set(key, [...(uses.get(key) ?? []), label]);
-    };
-    for (const phase of model.phases) {
-      add(phase.exit, `jalon « ${phase.exit?.label ?? phase.phase.label} »`);
-      for (const point of phase.points) add(point, `point « ${point.label ?? ''} »`);
-    }
-    add(model.closure, 'clôture du projet');
-    return uses;
+    return { mode: 'reserved' as const, role, delegates, ...holderAbsence, canDecide: true, as: 'station', reason: null };
   }
 
   /**
@@ -1213,7 +1134,6 @@ export class PhaseService {
       const project = this.s.projects.get(params.projectId);
       requireRev(project.rev, params.rev);
       this.s.projects.assertWritable(project);
-      this.s.authorizeServiceWrite('decide', 'phases.decide', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
       this.sync(project, def);
       const current = this.s.projects.get(project.id).currentPhase;
@@ -1384,7 +1304,6 @@ export class PhaseService {
       if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
       if (project.status !== 'active') throw new PosError('CONFLICT', 'Seul un projet actif peut être clôturé.');
       this.s.projects.assertLentConfirmed(project);
-      this.s.authorizeServiceWrite('decide', 'projects.close', { projectId: project.id });
       const def = this.s.projects.methodOf(project);
       const comment = params.comment.trim() || null;
       const reserves = params.reserves?.trim() || null;
@@ -1428,7 +1347,6 @@ export class PhaseService {
       if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
       if (project.status !== from) throw new PosError('CONFLICT', `Opération impossible : le projet est « ${project.status} ».`);
       this.s.projects.assertLentConfirmed(project);
-      this.s.authorizeServiceWrite('status', STATUS_METHODS[action], { projectId: id });
       this.s.db.run('UPDATE projects SET status = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', to, this.s.now(), this.s.actor.name, id);
       this.s.record({
         projectId: id,

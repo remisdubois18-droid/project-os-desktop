@@ -293,7 +293,6 @@ export function parsePresentedEvent(data: string | null): { proposalId: string; 
 }
 
 /** Notes privées en espace d'équipe (hors V1, D-289 Q4). */
-export const PRIVATE_NOTES_TEAM = 'Les notes privées ne sont disponibles que dans un espace individuel : en espace d’équipe, d’autres comptes pourraient les lire sur ce poste.';
 
 /**
  * Heures demandées → heures gardées (mandat D-288, heures) : fin après le début (le contrat la refuse déjà : seconde garde) ; fuseau

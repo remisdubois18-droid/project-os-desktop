@@ -4,7 +4,6 @@
  */
 import type { ChecklistApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
-import { resolveChecklistAccessTarget } from './access';
 import { checklistsMigrations } from './migrations';
 import { ChecklistAssigneeNames, ChecklistService } from './service';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
@@ -41,7 +40,6 @@ export const checklistsModule: BackendModule = {
   },
   migrations: checklistsMigrations,
   createHandlers: createChecklistHandlers,
-  resolveAccessTarget: resolveChecklistAccessTarget,
   /** D-328 : le responsable d'une case suit sa fiche (renommage, fusion, retrait). */
   onSessionOpen(session) {
     session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('checklists.assignee', new ChecklistAssigneeNames(session));

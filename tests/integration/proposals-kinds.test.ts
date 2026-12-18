@@ -1,12 +1,11 @@
 /**
  * Pré-câblage P3-6 (D2-8 ; besoins de N, ADR-N9) : propositions de modification et de transition d'un objet existant,
  * sur l'API réelle (SQLite temporaire). Valeurs attendues lues par le noyau, révision de base, acceptation par les
- * services ordinaires (règles, workflow), proposition périmée refusée sans écrasement, décision des écritures de service.
+ * services ordinaires (règles, workflow), proposition périmée refusée sans écrasement.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Item } from '../../src/core/contracts/entities';
-import type { ServiceWriteInput } from '../../src/backend/modules/types';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { join } from 'node:path';
@@ -110,24 +109,6 @@ describe('propositions de transition', () => {
   });
 });
 
-describe('décision des écritures de service (P3-2) pour une proposition', () => {
-  it('la cible transmise est l’objet visé', async () => {
-    const s = app.requireSession();
-    const seen: unknown[] = [];
-    s.writeAuthorizer = (input) => {
-      seen.push(input);
-      return { allowed: false, message: 'Proposition refusée pour ce compte.' };
-    };
-    const operation = { kind: 'extension' as const, operationId: 'exec-1', accountId: 'c', accountName: 'Camille' };
-    expect(() =>
-      s.runServiceOperation(operation, () => s.proposals.create({ projectId, sourceKind: 'extension', kind: 'update', itemId: item.id, baseRev: item.rev, payload: { title: 'Y' } })),
-    ).toThrow(/Proposition refusée/);
-    expect(seen).toEqual([expect.objectContaining({ action: 'propose', method: 'proposals.create', target: expect.objectContaining({ projectId, objectId: item.id, typeKey: 'action' }) })]);
-    s.writeAuthorizer = null;
-    expect(await app.call('proposals.list', { projectId })).toHaveLength(0);
-  });
-});
-
 describe('revue du pré-câblage P3-6', () => {
   const operation = { kind: 'extension' as const, operationId: 'exec-7', accountId: 'compte-camille', accountName: 'Camille', label: 'Extension « essai » 1.0.0' };
 
@@ -144,40 +125,14 @@ describe('revue du pré-câblage P3-6', () => {
     expect((transitioned.data as { comment: string }).comment).toBe('Hébergement mutualisé retenu ailleurs');
   });
 
-  it('P36-4 : sujet transmis à la décision = objet tel qu’il serait après acceptation ; nature de la proposition', async () => {
-    const withFields = await app.call('items.update', { id: item.id, rev: item.rev, fields: { priorite: 'normale', responsable: 'Camille' } });
-    const s = app.requireSession();
-    const seen: ServiceWriteInput[] = [];
-    s.writeAuthorizer = (input) => {
-      seen.push(input);
-      return { allowed: true };
-    };
-    s.runServiceOperation(operation, () =>
-      s.proposals.create({ projectId, sourceKind: 'extension', kind: 'update', itemId: item.id, baseRev: withFields.rev, payload: { fields: { priorite: 'haute' } } }),
-    );
-    const to = (await app.call('items.availableTransitions', { id: item.id })).find((t) => t.allowed)!.to;
-    s.runServiceOperation(operation, () => s.proposals.create({ projectId, sourceKind: 'extension', kind: 'transition', itemId: item.id, baseRev: withFields.rev, to }));
-    s.writeAuthorizer = null;
-    expect(seen[0]!.target).toMatchObject({ proposalKind: 'update', objectId: item.id, subject: { state: item.state, fields: expect.objectContaining({ priorite: 'haute', responsable: 'Camille' }) } });
-    expect(seen[1]!.target).toMatchObject({ proposalKind: 'transition', objectId: item.id, subject: { state: to, fields: expect.objectContaining({ priorite: 'normale', responsable: 'Camille' }) } });
-  });
-
   it('P36-5 : application par politique tracée comme telle ; réservée aux opérations de service ; jamais pour l’IA ni vers un état terminé', async () => {
     const s = app.requireSession();
     const p = await app.call('proposals.create', { projectId, ...src, kind: 'update', itemId: item.id, baseRev: item.rev, payload: { title: 'Titre appliqué par politique' } });
     // Hors opération de service : refus (aucune méthode d'API ne l'expose).
     expect(() => s.proposals.applyByPolicy({ id: p.id, policyRef: 'Politique A' })).toThrow(/opération de service/);
-    const seen: ServiceWriteInput[] = [];
-    s.writeAuthorizer = (input) => {
-      seen.push(input);
-      return { allowed: true };
-    };
     const r = s.runServiceOperation(operation, () => s.proposals.applyByPolicy({ id: p.id, policyRef: 'Politique A (accord data.write)' }));
-    s.writeAuthorizer = null;
     expect(r.item.title).toBe('Titre appliqué par politique');
     expect(r.proposal).toMatchObject({ status: 'accepted', decisionMode: 'policy', decisionRef: 'Politique A (accord data.write)', decisionOperationId: 'exec-7', decidedBy: 'Camille' });
-    expect(seen.map((i) => i.method)).toEqual(['proposals.accept', 'items.update']);
-    expect(seen.every((i) => i.operation.accountId === 'compte-camille')).toBe(true);
     const applied = (await app.call('history.list', { entityId: p.id })).find((e) => e.action === 'policy_applied')!;
     expect(applied.data).toMatchObject({ mode: 'policy', policy: 'Politique A (accord data.write)', operationId: 'exec-7', account: { id: 'compte-camille', name: 'Camille' } });
     expect((await app.call('history.list', { entityId: item.id })).some((e) => e.action === 'updated' && e.correlationId === p.id)).toBe(true);
@@ -268,18 +223,5 @@ describe('vérification de levée de P3-6 (LP36-1 à LP36-8)', () => {
       s.proposals.create({ projectId, sourceKind: 'extension', targetTypeKey: 'action', payload: { title: 'Libellé long' } }),
     );
     expect(long.sourceLabel).toHaveLength(500);
-  });
-
-  it('LP36-8 : la décision d’une proposition transmet sa nature', async () => {
-    const s = app.requireSession();
-    const p = await app.call('proposals.create', { projectId, ...src, kind: 'update', itemId: item.id, baseRev: item.rev, payload: { title: 'Y' } });
-    const seen: ServiceWriteInput[] = [];
-    s.writeAuthorizer = (input) => {
-      seen.push(input);
-      return { allowed: true };
-    };
-    s.runServiceOperation(operation, () => s.proposals.applyByPolicy({ id: p.id, policyRef: 'Politique A' }));
-    s.writeAuthorizer = null;
-    expect(seen.find((i) => i.method === 'proposals.accept')!.target).toMatchObject({ proposalKind: 'update', objectId: item.id });
   });
 });

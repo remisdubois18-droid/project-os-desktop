@@ -50,7 +50,7 @@ describe('aucune validation à la place d’une personne', () => {
   it('balayage du module : aucun appel d’écriture d’élément, de transition ni d’un autre service ; un seul point écrit un visa', () => {
     const dir = join(__dirname, '../../src/backend/modules/docreviews');
     const files = readdirSync(dir).filter((f) => f.endsWith('.ts'));
-    expect(files.sort()).toEqual(['access.ts', 'index.ts', 'migrations.ts', 'service.ts']);
+    expect(files.sort()).toEqual(['index.ts', 'migrations.ts', 'service.ts']);
     const code = files.map((f) => readFileSync(join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '')).join('\n');
     // Aucune transition, aucune écriture d'élément, aucun appel d'API d'écriture d'un autre module.
     for (const forbidden of ['transition', 'items.update', 'items.create', '.items.update', 'setState', 'UPDATE items', 'INSERT INTO items', 'document_details', 'document_versions']) expect(code).not.toContain(forbidden);

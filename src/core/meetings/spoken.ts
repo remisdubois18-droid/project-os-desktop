@@ -183,16 +183,14 @@ export interface EffectiveMode {
   fallback: string | null;
 }
 
-export const TEAM_NOTES_ONLY = 'Espace d’équipe : seul le brouillon tiré de vos notes est proposé (le texte parlé et le résumé restent sur le poste).';
 export const NO_TRANSCRIPT_FALLBACK = 'Aucune transcription : brouillon tiré de vos notes';
 
 /**
- * Mode effectif : équipe → notes ; pas de transcription → notes et raison ; sinon le choix de la réunion, sinon le
+ * Mode effectif : pas de transcription → notes et raison ; sinon le choix de la réunion, sinon le
  * défaut de la personne, sinon notes. `ia` ne demande pas de transcription pour être choisi (la section reste vide).
  */
-export function effectiveMinutesMode(a: { team: boolean; chosen: MinutesMode | null; defaultMode: MinutesMode | null; hasTranscript: boolean }): EffectiveMode {
+export function effectiveMinutesMode(a: { chosen: MinutesMode | null; defaultMode: MinutesMode | null; hasTranscript: boolean }): EffectiveMode {
   const wanted = a.chosen ?? a.defaultMode ?? 'notes';
-  if (a.team) return { mode: 'notes', fallback: wanted === 'notes' ? null : TEAM_NOTES_ONLY };
   if (wanted === 'transcription' && !a.hasTranscript) return { mode: 'notes', fallback: NO_TRANSCRIPT_FALLBACK };
   return { mode: wanted, fallback: null };
 }

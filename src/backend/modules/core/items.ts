@@ -139,9 +139,8 @@ export class ItemService {
     return item;
   }
 
-  /** `creating` : contexte d'une création (fuite n° 11, CH-264) — projet introuvable décidé comme un projet non lu pendant une opération de service. */
-  private context(projectId: string, typeKey: string, creating = false): { project: Project; def: MethodDefinition; type: ObjectTypeDef } {
-    const project = creating ? this.s.projects.getForWrite(projectId, 'create', 'items.create') : this.s.projects.get(projectId);
+  private context(projectId: string, typeKey: string): { project: Project; def: MethodDefinition; type: ObjectTypeDef } {
+    const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
     const type = findType(def, typeKey);
     if (!type) throw new PosError('VALIDATION', `Le type « ${typeKey} » n’existe pas dans la méthode du projet.`);
@@ -206,7 +205,7 @@ export class ItemService {
     correlationId?: string;
   }): Item {
     return this.s.tx(() => {
-      const { project, def, type } = this.context(params.projectId, params.typeKey, true);
+      const { project, def, type } = this.context(params.projectId, params.typeKey);
       this.s.projects.assertWritable(project);
       // Document attendu (SM-17) ou réunion attendue (SM-20) : la méthode du projet doit le demander, avec une sorte d'élément qui convient ; l'étape par défaut est la sienne.
       let requestedPhase = params.phase;
@@ -238,7 +237,6 @@ export class ItemService {
       // BAO-2 : parent contrôlé avant le droit, comme le document attendu. Un élément à créer n'a pas d'enfant (hauteur 1).
       if (params.parentId !== undefined) this.checkParent(project.id, { id: '', ref: 'le nouvel élément' }, params.parentId, 1);
 
-      this.s.authorizeServiceWrite('create', 'items.create', { projectId: project.id, typeKey: type.key, subject: { title, state, fields: values } });
       const { ref, seq } = this.nextRef(project.id, type.refPrefix);
       const id = this.s.newEntityId();
       const now = this.s.now();
@@ -317,12 +315,6 @@ export class ItemService {
         ...diffRecords(current.fields, values, 'fields.'),
       ];
       if (changes.length === 0) return current;
-      this.s.authorizeServiceWrite('update', 'items.update', {
-        projectId: project.id,
-        typeKey: type.key,
-        objectId: current.id,
-        subject: { title, state: current.state, fields: values },
-      });
       this.s.db.run(
         'UPDATE items SET title = ?, phase = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         title,
@@ -384,12 +376,6 @@ export class ItemService {
       });
       if (!decision.allowed) throw new PosError('TRANSITION_BLOCKED', decision.message, { reasons: decision.reasons, derogable: decision.derogable });
       const { comment, derogation } = decision;
-      this.s.authorizeServiceWrite('transition', 'items.transition', {
-        projectId: project.id,
-        typeKey: type.key,
-        objectId: current.id,
-        subject: { title: current.title, state: params.to, fields: current.fields },
-      });
       this.s.db.run(
         'UPDATE items SET state = ?, updated_at = ?, updated_by = ?, rev = rev + 1, rank = COALESCE(?, rank) WHERE id = ?',
         params.to,
@@ -525,7 +511,6 @@ export class ItemService {
       const before = current.parentId ?? null;
       if (before === params.parentId) return current;
       const afterRef = params.parentId === null ? null : this.checkParent(project.id, current, params.parentId, this.subtreeHeight(project.id, current.id));
-      this.s.authorizeServiceWrite('update', 'items.setParent', { projectId: project.id, typeKey: current.typeKey, objectId: current.id });
       const beforeRef = before === null ? null : (this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE id = ?', before)?.ref ?? null);
       this.s.db.run('UPDATE items SET parent_id = ? WHERE id = ?', params.parentId, current.id);
       this.s.record({
@@ -559,7 +544,6 @@ export class ItemService {
       if (!verdict.ok) throw new PosError('VALIDATION', verdict.message, [{ path: verdict.field, message: verdict.message }]);
       const before = progressOf(current);
       if (before.percentComplete === wanted.percentComplete && before.actualStart === wanted.actualStart && before.actualEnd === wanted.actualEnd) return current;
-      this.s.authorizeServiceWrite('update', 'items.setProgress', { projectId: project.id, typeKey: current.typeKey, objectId: current.id });
       // Tâche parente : refusée, sauf pour tout vider (un avancement saisi avant qu'elle ait des sous-éléments s'efface ; relecture D-333).
       const clearing = wanted.percentComplete === 0 && wanted.actualStart === null && wanted.actualEnd === null;
       const child = clearing ? undefined : this.s.db.get<{ ref: string }>('SELECT ref FROM items WHERE project_id = ? AND parent_id = ? AND deleted_at IS NULL LIMIT 1', project.id, current.id);
@@ -597,7 +581,6 @@ export class ItemService {
       requireRev(current.rev, params.rev);
       if (current.deletedAt) return current;
       this.s.projects.assertWritable(this.s.projects.get(current.projectId));
-      this.s.authorizeServiceWrite('delete', 'items.delete', { projectId: current.projectId, typeKey: current.typeKey, objectId: current.id });
       this.s.db.run('UPDATE items SET deleted_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.now(), this.s.actor.name, current.id);
       this.s.record({
         projectId: current.projectId,
@@ -617,7 +600,6 @@ export class ItemService {
       requireRev(current.rev, params.rev);
       if (!current.deletedAt) return current;
       this.s.projects.assertWritable(this.s.projects.get(current.projectId));
-      this.s.authorizeServiceWrite('restore', 'items.restore', { projectId: current.projectId, typeKey: current.typeKey, objectId: current.id });
       this.s.db.run('UPDATE items SET deleted_at = NULL, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, current.id);
       this.s.record({ projectId: current.projectId, entityKind: 'item', entityId: current.id, action: 'restored', data: { ref: current.ref } });
       return this.get(current.id);

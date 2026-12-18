@@ -45,15 +45,12 @@ import {
   guardEnd,
   guardGive,
   guardInscribe,
-  homonymMessage,
-  isActiveAccountName,
   normalizeReviewText,
   receivedOnError,
   reviewEventSummary,
   sameStanding,
   type CircuitFacts,
   type CircuitState,
-  type ReviewAccount,
   type ReviewCheck,
   type ReviewerFacts,
   type ReviewerIdentity,
@@ -155,20 +152,9 @@ export class DocReviewService {
     throw new PosError(check.code, check.message, check.path ? [{ path: check.path, message: check.message }] : undefined);
   }
 
-  private isTeam(): boolean {
-    return false;
-  }
-
-  /** Comptes de l'équipe (aucun hors équipe : tout relecteur y est « sans compte »). */
-  private accounts(): ReviewAccount[] {
-    if (!this.isTeam()) return [];
-    return this.s.db.all<{ id: string; name: string; active: number }>('SELECT id, name, active FROM access_accounts').map((a) => ({ id: a.id, name: a.name, active: a.active === 1 }));
-  }
-
-  /** Nom d'un acteur pour l'affichage : compte de l'équipe, sinon la personne de l'appel, sinon le nom gardé par l'historique des visas. */
-  private actorName(id: string | null, names: Map<string, string>): string | null {
+  /** Nom d'un acteur pour l'affichage : la personne de l'appel, sinon le nom gardé par l'historique des visas. */
+  private actorName(id: string | null): string | null {
     if (id === null || id === '') return null;
-    if (names.has(id)) return names.get(id)!;
     if (this.s.actor.id === id) return this.s.actor.name;
     return this.s.db.get<{ actor_name: string | null }>(`SELECT actor_name FROM events WHERE entity_kind = 'document_review' AND actor_id = ? ORDER BY seq DESC LIMIT 1`, id)?.actor_name ?? null;
   }
@@ -202,12 +188,10 @@ export class DocReviewService {
 
   private thread(documentId: string): DocReviewList {
     const me = this.s.actor.id;
-    const team = this.isTeam();
-    const names = new Map(this.accounts().map((a) => [a.id, a.name]));
     const circuits = this.s.db.all<CircuitRow>('SELECT * FROM doc_review_circuits WHERE document_id = ? ORDER BY id DESC', documentId);
     return {
       documentId,
-      team,
+      team: false, // V1 sans équipe (D-313) : champ du contrat retiré avec l'écran (D-428, lot 2)
       circuits: circuits.map((c): DocReviewCircuit => {
         const facts = circuitFacts(c);
         const rows = this.s.db.all<ReviewerRow>('SELECT * FROM doc_review_reviewers WHERE circuit_id = ? ORDER BY position, id', c.id);
@@ -218,9 +202,9 @@ export class DocReviewService {
           versionId: c.version_id,
           dueOn: c.due_on,
           state: c.state,
-          openedByName: this.actorName(c.created_by_actor_id, names),
+          openedByName: this.actorName(c.created_by_actor_id),
           openedAt: c.created_at,
-          endedByName: this.actorName(c.ended_by_actor_id, names),
+          endedByName: this.actorName(c.ended_by_actor_id),
           endedAt: c.ended_at,
           rev: Number(c.rev),
           reviewers: rows.map((r): DocReviewReviewer => {
@@ -235,7 +219,7 @@ export class DocReviewService {
               inscribed: f.inscribed,
               source: r.source,
               // Un visa posé par le relecteur lui-même porte son nom ; un visa reçu, celui de la personne qui l'a inscrit.
-              givenByName: r.verdict === null ? null : f.inscribed ? this.actorName(r.given_by_actor_id, names) : r.reviewer_name,
+              givenByName: r.verdict === null ? null : f.inscribed ? this.actorName(r.given_by_actor_id) : r.reviewer_name,
               givenAt: r.given_at,
               changeCause: r.change_cause,
               // j4b : membres présents seulement s'ils ont une valeur (la réponse d'un visa d'avant ne change pas).
@@ -349,7 +333,7 @@ export class DocReviewService {
         if (this.s.db.get('SELECT 1 AS x FROM doc_review_circuits WHERE document_id = ? AND state = ? LIMIT 1', d.item.id, 'open')) {
           throw new PosError('VALIDATION', 'Un circuit de visa est déjà ouvert sur ce document : utilisez « Clore le circuit » ou « Retirer le circuit » avant d’en ouvrir un autre.');
         }
-        reviewers = this.pass(checkReviewers(input.reviewers, this.accounts()));
+        reviewers = this.pass(checkReviewers(input.reviewers, [])); // aucun compte en V1 (D-313) : paramètre retiré au lot 3 de D-428
       }
       const id = this.s.newEntityId();
       const now = this.s.now();
@@ -477,8 +461,6 @@ export class DocReviewService {
       this.pass(guardInscribe(circuitFacts(circuit), reviewerFacts(reviewer), this.s.actor.id));
       let source = normalizeReviewText(input.source);
       if (this.checkedHere) {
-        // Un compte du même nom a pu être créé depuis l'ouverture : son visa ne s'inscrit pas par un autre (choix prudent).
-        if (isActiveAccountName(reviewer.reviewer_name, this.accounts())) throw new PosError('VALIDATION', `${homonymMessage(reviewer.reviewer_name)} Retirez ce circuit et ouvrez-en un autre.`);
         source = this.pass(checkSource(input.source));
       }
       const reason = this.reasonOf(input.verdict, input.reason);

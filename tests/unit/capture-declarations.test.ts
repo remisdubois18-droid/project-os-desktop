@@ -189,7 +189,7 @@ const FORBIDDEN_IN_MODULES: readonly RegExp[] = [
   /\.microphone\b/,
   /\[\s*['"`]microphone['"`]\s*\]/,
   /\{[^}]*\bmicrophone\b[^}]*\}\s*=/,
-  /\b(captureHook|writeAuthorizer)\b/,
+  /\bcaptureHook\b/,
   /\b(runInCall|runOutsideCall|currentCall|currentOperation|runAsServiceOperation)\b/,
   /\b(setCapturePolicy|setOperationEnd|registerHandlers)\b/,
   // Import de valeurs depuis le contexte d'appel (seuls les types sont permis, dans `types.ts`).
@@ -197,7 +197,7 @@ const FORBIDDEN_IN_MODULES: readonly RegExp[] = [
 ];
 
 describe('ports réservés : aucun accès direct depuis un module', () => {
-  it('aucun module n’utilise app.dispatcher, app.microphone, le contexte d’appel, ni n’installe crochet ou décision sur la session', () => {
+  it('aucun module n’utilise app.dispatcher, app.microphone, le contexte d’appel, ni n’installe de crochet sur la session', () => {
     const offenders: string[] = [];
     for (const file of walk(join(__dirname, '../../src/backend/modules'))) {
       const code = readFileSync(file, 'utf8');
@@ -212,8 +212,6 @@ describe('ports réservés : aucun accès direct depuis un module', () => {
       'const { dispatcher } = ctx.app;',
       'const { microphone, dispatcher: d } = ctx.app;',
       'import { runInCall } from "../../workspace/call-context";',
-      's["writeAuthorizer"] = f',
-      'Object.assign(session, { writeAuthorizer: f })',
       'Object.assign(session, { captureHook: h })',
       "ctx.app.registerHandlers({ 'items.create': h }, { override: true })",
     ];

@@ -13,7 +13,7 @@ import { plural } from '../../../core/domain/text';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule } from '../types';
 import { fileError, type ReadFile } from './read';
-import { isTeamSpace, refusal } from './service';
+import { refusal } from './service';
 import { verifyProjectFile } from './verify';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 
@@ -48,7 +48,6 @@ const RECEIVED_SUMMARY = 'Fichier du projet repris dans cet espace.';
 
 export async function applyProjectFile(input: ApplyInput, internals: ApplyInternals = {}): Promise<ProjectFileApplied> {
   const { session, modules, read } = input;
-  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
   // Le fichier remplacé entre l'aperçu et l'application est refusé (garde contre la substitution, pas contre un faux fichier).
   if (input.expectedSha256 !== read.bodySha256) throw fileError('altered');
   if (input.expectedSigner !== read.signer.fingerprint) throw fileError('offer_changed');
