@@ -11,14 +11,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Un fichier ou un dossier choisi dans une fenêtre « Ouvrir » ou « Enregistrer » reste accessible à l’application 2 heures
   (au lieu de 30 minutes), et chaque usage relance ces 2 heures, jusqu’à 8 heures au plus après le choix : plus besoin de
   le choisir de nouveau en cours de travail.
-- Page **Sauvegarde**, sous « Autres gestes » : quand des fichiers ont été mis de côté après un arrêt brutal, une ligne
-  dit combien et quelle place ils prennent, et **Vider…** les supprime pour de bon après confirmation. Une version
+- Page Sauvegarde, sous « Autres gestes » : quand des fichiers ont été mis de côté après un arrêt brutal, une ligne
+  dit combien et quelle place ils prennent, et « Vider… » les supprime pour de bon après confirmation. Une version
   bloquée par un fichier resté d'un arrêt brutal s'enregistre maintenant sans attendre le lendemain.
 - Réimport d'un planning (Microsoft Project) dont les tâches sont déjà à jour : les liens entre tâches qui manquent sont
   créés (bouton « Créer N liens ») au lieu d'un refus ; s'il n'y a vraiment rien à faire, l'aperçu le dit clairement.
 - Un espace ne peut plus être créé ou restauré dans un dossier du système, à la racine d'un disque ou dans le dossier
   qui contient votre dossier personnel : un message le dit et vous invite à choisir un dossier à vous. Le dossier des
-  documents peut toujours être la racine d'un disque à part (disque USB dédié `E:\`), jamais celle du disque de Windows.
+  documents peut toujours être la racine d'un disque à part (disque USB dédié E:\), jamais celle du disque de Windows.
 - Mots plus simples : « Packs d'éléments » devient « Éléments réutilisables » (page Méthodes, Studio, Journal, messages), les
   fichiers de méthode ne parlent plus de « pack », l'en-tête d'un projet n'affiche plus le numéro de version de la méthode
   (il reste dans la bulle d'aide du repère et dans la fiche du projet), et les calculs sous les montants disent
