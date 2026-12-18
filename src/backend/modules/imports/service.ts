@@ -79,7 +79,17 @@ export class ImportService extends ImportSources {
     const at = this.s.now();
     const decisionConfirmation = decisionsTaken > 0 ? { count: decisionsTaken, confirmedBy: this.s.actor.name, confirmedAt: at } : null;
     const toWrite = a.plan.filter((r) => r.status === 'create' || r.status === 'update');
-    if (toWrite.length === 0) throw new PosError('VALIDATION', 'Aucune ligne à importer : toutes les lignes sont ignorées, inchangées ou en erreur.');
+    // D-461 (suite de D-424) : un réimport dont toutes les tâches sont déjà à jour crée quand même les liens qui manquent ; refusé
+    // seulement s'il n'y a ni ligne ni lien à écrire (bilan de l'aperçu, rejoué par le noyau, identique à celui de l'exécution).
+    const linksToCreate = a.links ? (a.preview.links?.created ?? 0) : 0;
+    if (toWrite.length === 0 && linksToCreate === 0) {
+      throw new PosError(
+        'VALIDATION',
+        a.links
+          ? 'Rien à importer : toutes les lignes sont ignorées, inchangées ou en erreur, et aucun lien entre les tâches ne manque dans le projet.'
+          : 'Aucune ligne à importer : toutes les lignes sont ignorées, inchangées ou en erreur.',
+      );
+    }
 
     const batchId = newId();
     const { source } = a.preview;
