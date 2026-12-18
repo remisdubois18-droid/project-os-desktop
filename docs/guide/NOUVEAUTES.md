@@ -8,6 +8,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
+  prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
   modèle met du temps à se charger ; le champ du titre attend le modèle.
 - Un fichier ou un dossier choisi dans une fenêtre « Ouvrir » ou « Enregistrer » reste accessible à l’application 2 heures

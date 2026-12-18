@@ -92,23 +92,28 @@ export function locateConverter(): { path: string | null; disabled: boolean; con
     if (isOfficeConverter(env)) return { path: executable(officeShell(env)) ? env : null, disabled: false, configured: true };
     return { path: executable(env) ? env : null, disabled: false, configured: true };
   }
+  const libreOffice = locateLibreOffice();
+  if (libreOffice) return { path: libreOffice, disabled: false, configured: false };
+  // D-341 : sans LibreOffice, Word, Excel et PowerPoint du poste (Windows), pilotés par automation (office-converter.ts).
+  return { path: locateOffice(converterProcess.platform, converterProcess.env), disabled: false, configured: false };
+}
+
+/** LibreOffice seul, jamais Office : celui de Project OS, puis un LibreOffice installé à part (ou du PATH en développement). */
+export function locateLibreOffice(): string | null {
   // LibreOffice installé avec Project OS (D-341) : version connue, retenue avant tout autre.
   const bundled = converterProcess.platform === 'win32' ? bundledLibreOffice(converterProcess.env) : null;
-  if (bundled && executable(bundled)) return { path: bundled, disabled: false, configured: false };
+  if (bundled && executable(bundled)) return bundled;
   // SEC-N12 : application installée, LibreOffice n'est pris qu'aux emplacements d'installation connus, jamais dans un
   // dossier du PATH (qu'un programme du compte pourrait garnir d'un faux « soffice ») ; en développement, le PATH passe
   // d'abord, mais seuls ses dossiers absolus comptent (jamais le dossier courant ni un chemin relatif).
-  if (appIsPackaged()) {
-    for (const p of usualPaths()) if (executable(p)) return { path: p, disabled: false, configured: false };
-    return { path: locateOffice(converterProcess.platform, converterProcess.env), disabled: false, configured: false };
+  if (!appIsPackaged()) {
+    const names = process.platform === 'win32' ? ['soffice.exe', 'soffice.com'] : ['soffice', 'libreoffice'];
+    for (const dir of (process.env['PATH'] ?? '').split(delimiter).filter((d) => d && isAbsolute(d))) {
+      for (const n of names) if (executable(join(dir, n))) return join(dir, n);
+    }
   }
-  const names = process.platform === 'win32' ? ['soffice.exe', 'soffice.com'] : ['soffice', 'libreoffice'];
-  for (const dir of (process.env['PATH'] ?? '').split(delimiter).filter((d) => d && isAbsolute(d))) {
-    for (const n of names) if (executable(join(dir, n))) return { path: join(dir, n), disabled: false, configured: false };
-  }
-  for (const p of usualPaths()) if (executable(p)) return { path: p, disabled: false, configured: false };
-  // D-341 : sans LibreOffice, Word, Excel et PowerPoint du poste (Windows), pilotés par automation (office-converter.ts).
-  return { path: locateOffice(converterProcess.platform, converterProcess.env), disabled: false, configured: false };
+  for (const p of usualPaths()) if (executable(p)) return p;
+  return null;
 }
 
 /** Port injectable conservé pour les essais historiques du convertisseur. */
@@ -396,7 +401,21 @@ export async function convertFile(exe: string, source: string, target: string, w
 async function convertWithOffice(path: string, source: string, target: string, what: string): Promise<Buffer> {
   const run = officeQueue.then(() => convertWithOfficeNow(path, source, target, what));
   officeQueue = run.catch(() => undefined);
-  return run;
+  try {
+    return await run;
+  } catch (e) {
+    // Repli (souhait du propriétaire, recette du 18/12/2026 : PowerPoint refusait une présentation, « HRESULT E_FAIL ») :
+    // Office n'a pas su convertir, ou le produit ne lui a pas confié le fichier (contenu actif) ; si LibreOffice est sur le
+    // poste, il fait la conversion. Jamais pour une présentation protégée (LibreOffice demanderait le mot de passe), une
+    // taille dépassée (même résultat attendu) ni quand la variable de développement impose Office.
+    const details = (e instanceof PosError ? e.details : undefined) as { protected?: boolean; toolCapacity?: boolean } | undefined;
+    if (details?.protected || details?.toolCapacity) throw e;
+    if (!appIsPackaged() && process.env[CONVERTER_ENV]?.trim()) throw e;
+    const libreOffice = locateLibreOffice();
+    if (!libreOffice) throw e;
+    console.warn(`[documents:conversion] ${what} : Microsoft Office n’a pas converti ce fichier (${e instanceof Error ? e.message : String(e)}) ; conversion confiée à LibreOffice (${libreOffice}).`);
+    return convertFile(libreOffice, source, target, what);
+  }
 }
 
 /** Conversions Office une à la fois : PowerPoint n'a qu'une instance, deux conversions s'y gêneraient. */
