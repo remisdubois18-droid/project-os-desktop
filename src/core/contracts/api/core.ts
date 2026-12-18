@@ -152,10 +152,9 @@ export const HISTORY_KINDS = [
 ] as const;
 
 /**
- * Instantané d'une référence de base **tel que l'auteur l'a vu** (`baselines.apply`, S3 de `COLLAB_CONFLITS`) : formes de
- * `BaselineItem`, `BaselineMilestone` et `BaselineBudgetSnapshot` (`entities.ts`), sans clé supplémentaire. Chaque clé
- * est exigée : une capture écrit toujours les quatre parties (une référence plus ancienne, sans jalons ni budget, n'est
- * plus jamais rejouée — elle est déjà dans les espaces).
+ * Instantané d'une référence de base, tel que la capture l'écrit (`project_baselines.snapshot`) : formes de `BaselineItem`,
+ * `BaselineMilestone` et `BaselineBudgetSnapshot` (`entities.ts`), sans clé supplémentaire. Chaque clé est exigée : une
+ * capture écrit toujours les quatre parties.
  */
 const baselineItemSnapshot = z.strictObject({
   id: idSchema,
@@ -496,11 +495,6 @@ export const coreParams = {
   'baselines.list': z.strictObject({ projectId: idSchema }),
   'baselines.capture': z.strictObject({ projectId: idSchema, label: shortText(200).min(1), changeId: idSchema.optional() }),
   'baselines.compare': z.strictObject({ projectId: idSchema, baselineId: idSchema }),
-  /**
-   * Rejeu seul (`REPLAY_ONLY_METHODS`) : `baselines.capture` se journalise sous cette méthode, qui porte l'instantané tel
-   * que l'auteur l'a vu ; le rejeu l'écrit sans le recalculer. Jamais appelée directement.
-   */
-  'baselines.apply': z.strictObject({ projectId: idSchema, label: shortText(200).min(1), changeId: idSchema.optional(), snapshot: baselineSnapshotSchema }),
 
   /** Phases et jalons (UC-09, UC-20). */
   'phases.overview': z.strictObject({ projectId: idSchema }),
@@ -780,7 +774,6 @@ export interface CoreResults {
   'projects.restore': Project;
   'baselines.list': Baseline[];
   'baselines.capture': Baseline;
-  'baselines.apply': Baseline;
   'baselines.compare': BaselineComparison;
   'phases.overview': PhaseOverview;
   'phases.decide': PhaseOverview;

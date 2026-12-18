@@ -55,29 +55,6 @@ export interface CapturedCall {
 export const STATION_METHOD_PATTERNS: readonly string[] = ['app.*', 'profile.*', 'workspace.*', 'shell.*', 'backup.*', 'sync.*', 'vault.*'];
 
 /**
- * Méthodes **internes** (anciennes méthodes de rejeu du module `sync`, retiré ; capture et rejeu retirés, D-313, D-428) :
- * aucun chemin ne les appelle plus. Un appel direct — d'un écran ou d'un gestionnaire — est refusé par le dispatcher
- * (`FORBIDDEN`) : l'acceptation humaine d'un aperçu (règle 5 de `docs/CONTRACTS.md`) ne se contourne pas par une méthode
- * appelable. Liste de noms exacts ou de motifs (`matchesMethodPattern`) ; REP-IMP. Retrait des gestionnaires et des schémas :
- * reste ouvert (D-428, lot 3).
- */
-export const REPLAY_ONLY_METHODS: readonly string[] = [
-  'imports.apply',
-  // Référence de base portée (S3 de `COLLAB_CONFLITS`) : `baselines.capture` se journalise sous cette méthode.
-  'baselines.apply',
-  // Documents entre postes (DOC-0, `docs/conception/COLLAB_DOCUMENTS_2026-10-27.md` §3.2) : contrats posés, aucun gestionnaire encore.
-  'documents.recordCreation',
-  'documents.recordVersion',
-  'documents.recordTemplate',
-  'documents.recordTemplateVersion',
-  'packs.record',
-  // Clôture d'un sondage anonyme (SONDAGES, D-258) : `survey.close` se journalise sous cette méthode, synthèse figée comprise.
-  'survey.recordClosing',
-  // Point d'avancement (BAO-7, D-259) : `report.create` se journalise sous cette méthode, cliché compris.
-  'report.record',
-];
-
-/**
  * Noms de paramètres qui désignent un **chemin local** du poste (fichier ou dossier) : une méthode dont les paramètres
  * validés de premier niveau en contiennent un n'est **jamais captée** (le chemin n'existe pas sur les autres postes ; le
  * fichier suivra la synchronisation des fichiers, C5). Règle de nommage pour tout contrat : un chemin local s'appelle

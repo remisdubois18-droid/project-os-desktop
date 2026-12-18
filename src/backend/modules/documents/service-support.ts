@@ -14,7 +14,7 @@ import { placeReads, type PlaceReads, type PlaceStat } from '../../util/place';
 import type { MountPlace } from '../../workspace/mount-port';
 import { parseJson } from '../../util/json';
 import type { z } from 'zod';
-import { documentsParams } from '../../../core/contracts/api/documents';
+import { documentsParams, type templateRecordSchema, type templateVersionRecordSchema } from '../../../core/contracts/api/documents';
 import type { ListRestriction } from '../../../core/contracts/api/documents';
 import type { StagedFile } from './copy-io';
 import { MERGE_REPORT_KEY } from '../../../core/documents/merge-list';
@@ -157,12 +157,9 @@ export interface VersionRow {
   project_id: string | null;
 }
 
-/** Paramètres des méthodes « enregistrer » (rejeu seul, DOC-0) : une seule forme pour le geste local et le rejeu. */
-export type RecordCreationParams = z.infer<(typeof documentsParams)['documents.recordCreation']>;
-export type RecordVersionParams = z.infer<(typeof documentsParams)['documents.recordVersion']>;
-export type RecordedVersion = RecordVersionParams['versions'][number];
-export type RecordTemplateParams = z.infer<(typeof documentsParams)['documents.recordTemplate']>;
-export type RecordTemplateVersionParams = z.infer<(typeof documentsParams)['documents.recordTemplateVersion']>;
+/** Modèle et version de modèle validés avant l'écriture (DOC-2) : forme commune aux gestes d'import, de bibliothèque et de copie. */
+export type RecordTemplateParams = z.infer<typeof templateRecordSchema>;
+export type RecordTemplateVersionParams = z.infer<typeof templateVersionRecordSchema>;
 export type RecordedTemplateVersion = RecordTemplateParams['version'];
 /**
  * Bornes de la liste des sources de reprise (B4) : 50 projets (un écran de choix reste lisible), 200 documents par projet,

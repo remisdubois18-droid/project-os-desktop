@@ -100,7 +100,7 @@ export class ImportService extends ImportSources {
 
 
 
-  /** Plan confirmé converti en paramètres de `imports.apply` : ni chemin, ni octet du fichier source. */
+  /** Plan confirmé converti en lot à appliquer (`ImportApplyParams`) : ni chemin, ni octet du fichier source. */
   private applyParamsOf(a: Analysis, target: ImportTarget, batchId: string, decisionConfirmation: { count: number; confirmedBy: string; confirmedAt: string } | null): ImportApplyParams {
     const { source } = a.preview;
     const rows: ImportApplyParams['rows'] = a.plan.map((row) => {
@@ -295,14 +295,6 @@ export class ImportService extends ImportSources {
     for (const why of refused.values()) byReason.set(why, (byReason.get(why) ?? 0) + 1);
     const detail = [...byReason].map(([why, n]) => (byReason.size > 1 ? `${why} (${n})` : why)).join(', ');
     return `${plural(refused.size, 'ligne non appliquée', 'lignes non appliquées')} : ${detail}`;
-  }
-
-  /**
-   * `imports.apply` : opération interne, jamais appelée directement (le distributeur la refuse, `REPLAY_ONLY_METHODS`).
-   */
-  apply(p: ImportApplyParams): ImportBatchDetail {
-    this.asImport(p.batchId, () => this.s.tx(() => this.applyBatch(p, null)));
-    return this.get(p.batchId);
   }
 
   /** Paramètres effectivement confirmés (correspondances complètes et décisions retenues). */

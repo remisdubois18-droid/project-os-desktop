@@ -16,7 +16,7 @@
  * - **sondage anonyme** (réponse du propriétaire du 2026-11-19 : « Non, anonymat total ») : un bulletin (`survey.castBallot`)
  *   n'écrit que des tables propres au poste de l'urne, sans nom, sans heure, sans ordre, sans identifiant de bulletin ; il n'est
  *   ni capté, ni journalisé, ni rejoué, et n'écrit aucun événement. La synthèse est calculée une seule fois, à la clôture, sur le
- *   poste de l'urne, puis écrite sur le sondage par l'opération de rejeu `survey.recordClosing` ; les bulletins sont supprimés
+ *   poste de l'urne, puis écrite sur le sondage (`surveyClosingSchema`) ; les bulletins sont supprimés
  *   dans la même transaction. Sous le seuil (`max(5, seuil)`, par sondage et par question) : aucune synthèse, aucun chiffre ;
  * - `survey.responses` (réponses nominatives une à une) est classée « écriture » au catalogue des droits pour n'être lue que
  *   par qui peut modifier le projet ; elle n'écrit rien. Elle est refusée pour un sondage anonyme ;
@@ -143,6 +143,14 @@ export function surveyDefinition(s: Pick<Survey, 'title' | 'intro' | 'info' | 'q
   return { questionnaire: { title: s.title, intro: s.intro, info: s.info, questions: s.questions, ...(s.layout ? { layout: s.layout } : {}) }, mode: s.mode, threshold: s.threshold };
 }
 
+/**
+ * Clôture d'un sondage anonyme telle que `survey.close` la valide avant de l'écrire : résultat figé, calculé une fois sur le poste
+ * de l'urne (`station` : poste qui clôt ; une clôture calculée sur un poste que le sondage ne désigne pas est refusée). Ancienne
+ * méthode interne `survey.recordClosing`, retirée de l'API (D-460).
+ */
+export const surveyClosingSchema = z.strictObject({ id: idSchema, rev: revSchema, results: SurveySummarySchema, station: z.string().min(1).max(200).nullable().optional() });
+export type SurveyClosingParams = z.infer<typeof surveyClosingSchema>;
+
 export const surveyParams = {
   'survey.list': z.strictObject({ projectId: idSchema, meetingId: idSchema.optional() }),
   'survey.get': z.strictObject({ id: idSchema }),
@@ -189,11 +197,6 @@ export const surveyParams = {
   'survey.importResponse': z.strictObject({ surveyId: idSchema, filePath: pathParam, onDuplicate: z.enum(['replace', 'keep']).optional() }),
   // Vérification avant d'ouvrir l'urne (droit d'écrire, projet modifiable, bulletins tenus ici) : n'écrit rien.
   'survey.checkUrn': z.strictObject({ id: idSchema }),
-  // Rejeu seul : résultat figé d'un sondage anonyme, calculé une fois sur le poste de l'urne.
-  // `station` : poste qui a clos ; une clôture venue d'un poste que le sondage ne désigne pas est refusée au rejeu.
-  // Facultatif et `null` permis : hors d'une équipe inscrite au point un poste n'a pas d'identifiant (le sondage n'en désigne alors
-  // aucun), et un poste inscrit peut ne pas pouvoir lire le sien au moment de clore. Sans `station`, le contrôle ne s'applique pas.
-  'survey.recordClosing': z.strictObject({ id: idSchema, rev: revSchema, results: SurveySummarySchema, station: z.string().min(1).max(200).nullable().optional() }),
 };
 
 export interface SurveyResults {
@@ -218,7 +221,6 @@ export interface SurveyResults {
   'survey.writeResponseFile': { path: string; replaced: boolean };
   'survey.importResponse': SurveyResponse;
   'survey.checkUrn': { ok: true };
-  'survey.recordClosing': Survey;
 }
 
 export type SurveysApi = ModuleApi<typeof surveyParams, SurveyResults>;

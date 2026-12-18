@@ -65,10 +65,10 @@ const MODULE_DIR: Record<string, string> = {
   comment: 'src/backend/modules/comments', cardfile: 'src/backend/modules/cardfiles', automation: 'src/backend/modules/automations', rule: 'src/backend/modules/rules',
 };
 const BY_SERVICE: Record<string, string[]> = {
-  core: ['projects.archive', 'projects.unarchive', 'baselines.capture', 'baselines.apply', 'phases.decide', 'phases.plan', 'phases.assignRole', 'items.transition', 'items.reorder', 'links.delete', 'proposals.accept', 'proposals.reject'],
+  core: ['projects.archive', 'projects.unarchive', 'baselines.capture', 'phases.decide', 'phases.plan', 'phases.assignRole', 'items.transition', 'items.reorder', 'links.delete', 'proposals.accept', 'proposals.reject'],
   meetings: ['meetings.schedule', 'meetings.setAccess', 'meetings.setMeetingType', 'meetings.updateNotes', 'meetings.updateAgendaPoint', 'meetings.moveAgendaPoint', 'meetings.removeAgendaPoint', 'meetings.addParticipant', 'meetings.updateParticipant', 'meetings.removeParticipant', 'meetings.addAttachment', 'meetings.removeAttachment', 'meetings.createProposal', 'meetings.acceptProposal', 'meetings.rejectProposal', 'meetings.generateMinutes', 'meetings.saveMinutesDraft', 'meetings.publishMinutes'],
-  documents: ['documents.generate', 'documents.generateMerged', 'documents.importFile', 'documents.importVersion', 'documents.setArchived', 'documents.applyDivergence', 'documents.addFromLibrary', 'documents.copyTemplate', 'documents.associateTemplate', 'documents.dissociateTemplate', 'documents.setDeliverableTemplate', 'documents.recordCreation', 'documents.recordVersion'],
-  imports: ['imports.execute', 'imports.apply', 'imports.revert', 'imports.recordDocuments', 'imports.mappings.save', 'imports.mappings.delete'],
+  documents: ['documents.generate', 'documents.generateMerged', 'documents.importFile', 'documents.importVersion', 'documents.setArchived', 'documents.applyDivergence', 'documents.addFromLibrary', 'documents.copyTemplate', 'documents.associateTemplate', 'documents.dissociateTemplate', 'documents.setDeliverableTemplate'],
+  imports: ['imports.execute', 'imports.revert', 'imports.recordDocuments', 'imports.mappings.save', 'imports.mappings.delete'],
   connectors: ['connectors.apply', 'connectors.run', 'connectors.mailPropose', 'connectors.mailSend'],
   providers: ['providers.run'],
   recordings: ['recordings.extractActions'],
@@ -93,16 +93,16 @@ BY_SERVICE.connectors!.push('connectors.m365DepositSend', 'connectors.m365Planne
 // SONDAGES (ajout seul) : sondages d'un projet — chaque écriture du service (`surveys/service.ts`) passe par `assertWritable`
 // (`writableProject`), bulletin anonyme compris (classé « propre au poste », donc sauté ici ; essai propre du projet prêté).
 MODULE_DIR.survey = 'src/backend/modules/surveys';
-BY_SERVICE.survey = ['survey.create', 'survey.update', 'survey.copy', 'survey.open', 'survey.close', 'survey.remove', 'survey.answer', 'survey.removeResponse', 'survey.recordClosing', 'survey.importResponse'];
+BY_SERVICE.survey = ['survey.create', 'survey.update', 'survey.copy', 'survey.open', 'survey.close', 'survey.remove', 'survey.answer', 'survey.removeResponse', 'survey.importResponse'];
 
 // SCHEMAS (ajout seul) : créer un schéma et en enregistrer une version — le service (`documents/service.ts`, `createDiagram` et
 // `saveDiagramVersion`) passe par `assertWritable` / `assertDocWritable` avant toute écriture, comme `importFile` et `importVersion`.
 BY_SERVICE.documents!.push('documents.createDiagram', 'documents.saveDiagramVersion', 'documents.saveNativeVersion');
 
 // BAO-7 (2026-11-19, D-259, ajout seul) : points d'avancement — le service (`reports/service.ts`) passe par `assertWritable` avant
-// toute écriture (création, rejeu `report.record`, mise à jour de la météo, suppression).
+// toute écriture (création, mise à jour de la météo, suppression).
 MODULE_DIR.report = 'src/backend/modules/reports';
-BY_SERVICE.report = ['report.create', 'report.record', 'report.update', 'report.remove'];
+BY_SERVICE.report = ['report.create', 'report.update', 'report.remove'];
 
 // BAO-22 (ajout seul, D-259) : analyses d'un projet — chaque écriture du service (`analyses/service.ts`) passe par `assertWritable`.
 MODULE_DIR.analysis = 'src/backend/modules/analyses';
@@ -132,7 +132,6 @@ const EXCEPTIONS: Record<string, string> = {
   'studio.importPack': 'importe un paquet de méthode dans la bibliothèque : aucun projet n’est écrit',
   'packs.create': 'paquet de méthode : aucun projet n’est écrit',
   'packs.import': 'paquet de méthode : aucun projet n’est écrit',
-  'packs.record': 'paquet de méthode : aucun projet n’est écrit',
   'resources.setCapacity': 'capacité d’une personne (fiche de la liste, propre au poste), pas d’une ligne de projet',
   'workcal.setTeam': 'jours de travail de l’équipe (espace), pas d’une ligne de projet',
   'workcal.setPerson': 'jours de travail d’une personne (espace), pas d’une ligne de projet',
@@ -143,8 +142,6 @@ const EXCEPTIONS: Record<string, string> = {
   'documents.importTemplateVersion': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.publishTemplateVersion': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.discardTemplateDraft': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
-  'documents.recordTemplate': 'trace de modèle de l’espace, pas d’un projet',
-  'documents.recordTemplateVersion': 'trace de modèle de l’espace, pas d’un projet',
   'documents.syncExternal': 'écriture de fond de version de document (`syncOne`) : fichier non attribué, Demande 3 de la fiche F3B ; limite écrite',
   'documents.setFolder': 'réglage du poste (Dossier des documents), pas une ligne de projet',
   'projects.migrate': 'écriture de fond de version de méthode (`project-migration.ts`, fichier non attribué) : Demande 3 de la fiche F3B ; limite écrite',

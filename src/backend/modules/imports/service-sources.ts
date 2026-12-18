@@ -391,7 +391,7 @@ export abstract class ImportSources extends ImportServiceBase {
       }
     }
 
-    // Bornes de `imports.apply` (REP-IMP-3, E) : une ligne que le partage avec l'équipe refuserait l'est dès l'aperçu.
+    // Bornes du lot (`IMPORT_APPLY_LIMITS`, REP-IMP-3, E) : une ligne qui les dépasse est refusée dès l'aperçu.
     if (!loaded.refused) this.refuseOverApplyLimits(plan.rows);
 
     // Fichier refusé au chargement (QA-05, MC12-R-3) : seul le refus est montré, sans les problèmes du plan d'une table vide.
@@ -540,7 +540,7 @@ export abstract class ImportSources extends ImportServiceBase {
     return { projectError, rows: results, ...(linksSummary ? { links: linksSummary } : {}) };
   }
 
-  /** Ligne dont la clé externe ou le libellé de provenance dépasserait le schéma de `imports.apply` : refusée avec un message, jamais tronquée. */
+  /** Ligne dont la clé externe ou le libellé de provenance dépasserait les bornes du lot (`IMPORT_APPLY_LIMITS`) : refusée avec un message, jamais tronquée. */
   protected refuseOverApplyLimits(rows: PlannedRow[]): void {
     for (const row of rows) {
       if (row.status !== 'create' && row.status !== 'update') continue;

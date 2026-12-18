@@ -117,15 +117,6 @@ describe('BAO-7 — bornes (relecture indépendante)', () => {
     expect(texts.at(-1)?.[0]).toBe('Prochaines échéances');
     expect(texts.some((t) => t[0] === 'Décisions attendues')).toBe(true);
   });
-
-  it('taille de l’opération répliquée : un cliché de 5 000 éléments aux titres longs dépasse 4 Mo et est dit', async () => {
-    const { reportRecordBytes, REPORT_MAX_REPLICATED_BYTES, reportTooLargeMessage } = await import('../../src/core/reports');
-    const snapshot = Array.from({ length: 5000 }, (_, i) => ({ id: `id-${i}`, ref: `A-${i}`, title: 'é'.repeat(1000), typeKey: 'action', category: 'todo', due: null }));
-    const bytes = reportRecordBytes({ projectId: 'p', reportDate: '2026-11-19', weather: 'good', weatherNote: '', snapshot, baselineId: null, budget: null });
-    expect(bytes).toBeGreaterThan(REPORT_MAX_REPLICATED_BYTES);
-    expect(reportRecordBytes({ snapshot: [] })).toBeLessThan(REPORT_MAX_REPLICATED_BYTES);
-    expect(reportTooLargeMessage(bytes)).toMatch(/limite 4 Mo\) .*Rien n’a été enregistré\./);
-  });
 });
 
 /**

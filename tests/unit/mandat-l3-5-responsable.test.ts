@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { renderCommunication, standardCommunication } from '../../src/core/communications';
-import { reportFrozenSchema, reportParams, type ReportSnapshotItem } from '../../src/core/contracts/api/reports';
+import { reportFrozenSchema, reportRecordSchema, type ReportSnapshotItem } from '../../src/core/contracts/api/reports';
 import type { Item } from '../../src/core/contracts/entities';
 import { etapes_2_2_0 as def } from '../../src/core/methods/library/etapes-2.2.0';
 import { buildReportFrozen, pointCommunicationContext, pointDeckInput, readableFrozen, reportDeckSlides } from '../../src/core/reports';
@@ -47,7 +47,7 @@ describe('mandat-l3-5 — gel du nom du responsable d’un retard (Q13)', () => 
     expect(reportFrozenSchema.safeParse(long).success).toBe(false);
     const ancien = { ...frozen, progressExcluded: undefined, overdue: frozen.overdue.map(({ assignee: _a, ...e }) => e) };
     expect(reportFrozenSchema.safeParse(ancien).success).toBe(true);
-    expect(reportParams['report.record'].shape.frozen.safeParse(frozen).success).toBe(true);
+    expect(reportRecordSchema.shape.frozen.safeParse(frozen).success).toBe(true);
   });
 
   it('rapport du point : « responsable : Marie Martin » ; « retards du responsable » sur le nom figé', () => {
