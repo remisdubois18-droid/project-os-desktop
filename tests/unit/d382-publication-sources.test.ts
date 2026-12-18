@@ -53,7 +53,9 @@ describe('adresse de publication des sources', () => {
   });
 });
 
-describe('fichiers publiés', () => {
+// Les archives sont faites par le tar GNU de l'ouvrier Ubuntu du workflow (`--sort=name`, `--format=gnu`) ; le tar de
+// Windows (bsdtar) ne connaît pas ces options (code 128, recette Windows du 18/12/2026) : éprouvé hors Windows seulement.
+describe.skipIf(process.platform === 'win32')('fichiers publiés', () => {
   const sources = [
     { path: 'java/src.tar.gz', sha256: sha('java') },
     { path: 'libreoffice/lo.tar.xz', sha256: sha('lo') },

@@ -264,6 +264,9 @@ describe('programmes du poste : ni PATH ni JAVA_HOME dans l’application instal
   it('LibreOffice : un « soffice » du PATH est retenu en développement, jamais dans l’application installée', () => {
     const { bin, exe } = folderWith(soffice);
     setEnv(CONVERTER_ENV, undefined);
+    // LibreOffice installé avec Project OS (retenu avant le PATH) : absent de ce profil d'essai, même sur un poste qui l'a
+    // (recette Windows du 18/12/2026).
+    setEnv('LOCALAPPDATA', dir());
     setEnv('PATH', bin);
     delete proc.versions.electron;
     expect(locateConverter().path).toBe(exe);

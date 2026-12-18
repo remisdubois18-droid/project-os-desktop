@@ -1,4 +1,5 @@
 // Mesure temporaire (à retirer avant fusion) : temps réel de l'aperçu d'un .docx par le chemin du produit sous Windows.
+// Après correction : la détection doit passer de ~33 s à quelques secondes.
 import { appendFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { it } from 'vitest';

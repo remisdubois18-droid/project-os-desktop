@@ -104,7 +104,13 @@ describe('détection et choix du format (fonctions pures)', () => {
     const run = (extra: Record<string, string>) => spawnSync('pwsh', officeArgs(), { encoding: 'utf8', env: { ...process.env, ...extra } });
     const detect = run({ POS_OFFICE_MODE: 'detect' });
     expect(detect.status, detect.stderr).toBe(0);
-    expect(officeStatusFrom('office:x', detect.stdout).state).toBe('absent');
+    // Poste qui a Office (recette Windows du 18/12/2026 sur le PC du propriétaire) : la détection le trouve, et la conversion
+    // sans Office n'y est pas éprouvée (aucune application de la personne n'est lancée par un essai).
+    const detected = officeStatusFrom('office:x', detect.stdout);
+    if (detected.state !== 'absent') {
+      expect(detected).toMatchObject({ name: 'Microsoft Office' });
+      return;
+    }
     const convert = run({ POS_OFFICE_MODE: 'convert', POS_OFFICE_FAMILY: 'text', POS_OFFICE_IN: join(scratch, 'x.docx'), POS_OFFICE_OUT: join(scratch, 'x.pdf'), POS_OFFICE_FORMAT: '17', POS_OFFICE_PDF: '1' });
     expect(convert.status).toBe(1);
     expect(JSON.parse(convert.stdout.trim())).toMatchObject({ ok: false });

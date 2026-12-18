@@ -62,7 +62,7 @@ test('vrai moteur : silence, puis courte phrase en français si une voix de synt
   const tool = synthesizer();
   const speech = join(s.root, 'phrase.wav');
   if (tool) execFileSync(tool, ['-v', 'fr', '-w', speech, 'Bonjour à tous, la séance est ouverte.']);
-  const { app, page } = await launch(s);
+  const { app, page } = await launch(s, { env: { POS_STT_ENGINE_DIR: ENGINE } });
   await page.getByLabel('Nom de l’espace').fill('Espace moteur réel');
   await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace moteur réel'));
   await page.getByLabel('Votre nom').fill('Camille Test');
