@@ -7,7 +7,4 @@
 .timeline-off-band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--muted) 12%, transparent); }
 /* Jours d'une personne : hachurés SUR la barre de son élément (un fond serait caché sous la barre), sans clic ni focus ; le titre de la barre reste lisible. */
 .timeline-bar-off { position: absolute; top: 0; bottom: 0; pointer-events: none; background: repeating-linear-gradient(135deg, var(--hatch) 0 3px, transparent 3px 6px); border-left: 1px solid var(--swatch-border); border-right: 1px solid var(--swatch-border); }
-/* Titre de la barre au-dessus des hachures (positionné, peint après elles) mais sans niveau propre : avec `z-index: 1`, il
-   passait aussi au-dessus de la colonne des noms, collante au même niveau, quand la frise défile sous elle (contraste
-   mesuré contre cette colonne, recette Windows du 18/12, reproduit sous Linux en 1024 px de large). Coupé dans la barre. */
-.timeline-bar-text { position: relative; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.timeline-bar-text { position: relative; z-index: 1; }
