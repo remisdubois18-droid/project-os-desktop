@@ -78,6 +78,9 @@ async function rubriquesDuProjet(app: ElectronApplication, page: Page, largeur: 
 
   await ongletProjet(page, 'Actions', { exact: true });
   await stable(page);
+  // D-452 : l'avertissement « dossier profond » (Windows, dossier d'espace de plus de 90 signes) décale tout le contenu
+  // d'environ 85 px ; il ne doit pas paraître ici (dossier des parcours court : scripts/run-e2e.mjs).
+  expect(await page.locator('[data-deep-folder]').count(), 'avertissement « dossier profond » affiché : dossier des parcours trop long').toBe(0);
   const actions = await haut(page, '[data-project-panel] .table-wrap');
   mesures[`actions-${taille}`] = actions;
   expect.soft(actions, `Actions ${taille} : haut du tableau`).toBeLessThanOrEqual(LIMITE);

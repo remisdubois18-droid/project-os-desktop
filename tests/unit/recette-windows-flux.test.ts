@@ -83,7 +83,7 @@ const outils = process.platform !== 'win32' && spawnSync('bash', ['--version']).
 
 describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », exécuté (bash et jq${outils ? '' : ' absents ou poste Windows : non exécuté'})`, () => {
   const lecture = script(etape('demande', 'Read the request'));
-  function lireDemande(demande: unknown, evenement = 'push'): { code: number | null; sorties: Record<string, string>; lignes: string[]; journal: string } {
+  function lireDemande(demande: unknown, evenement = 'push', parts?: string): { code: number | null; sorties: Record<string, string>; lignes: string[]; journal: string } {
     const dossier = dossierTemporaire('recette-demande-');
     mkdirSync(join(dossier, '.github'));
     writeFileSync(join(dossier, '.github/recette-windows.demande.json'), typeof demande === 'string' ? demande : JSON.stringify(demande));
@@ -92,7 +92,7 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
     writeFileSync(sortie, '');
     const r = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', join(dossier, 'lire.sh')], {
       cwd: dossier, encoding: 'utf8',
-      env: { PATH: process.env.PATH ?? '', EVENT: evenement, IN_AUTH: 'true', IN_SCOPE: 'tests', IN_SHA: 'a'.repeat(40), REF_SHA: 'a'.repeat(40), GITHUB_OUTPUT: sortie },
+      env: { PATH: process.env.PATH ?? '', EVENT: evenement, IN_AUTH: 'true', IN_SCOPE: 'tests', IN_SHA: 'a'.repeat(40), REF_SHA: 'a'.repeat(40), GITHUB_OUTPUT: sortie, ...(parts !== undefined ? { IN_PARTS: parts } : {}) },
     });
     const lignes = readFileSync(sortie, 'utf8').split('\n').filter(Boolean);
     const sorties = Object.fromEntries(lignes.map((l) => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
@@ -221,8 +221,15 @@ describe.skipIf(!outils)(`demande : filtre réel de la tâche « demande », ex�
       expect(r.sorties.autorise).toBeUndefined();
     }
   });
-  it('lancement manuel : une part, révision vérifiée comme avant', () => {
-    expect(lireDemande({}, 'workflow_dispatch').sorties).toMatchObject({ autorise: 'true', etendue: 'tests', nb_parts: '1', parts: '[1]' });
+  it('lancement manuel (D-451) : 6 parts par défaut, nombre choisi de 1 à 8, toute autre valeur refusée', () => {
+    expect(lireDemande({}, 'workflow_dispatch').sorties).toMatchObject({ autorise: 'true', etendue: 'tests', nb_parts: '6', parts: '[1,2,3,4,5,6]' });
+    expect(lireDemande({}, 'workflow_dispatch', '1').sorties).toMatchObject({ autorise: 'true', nb_parts: '1', parts: '[1]' });
+    expect(lireDemande({}, 'workflow_dispatch', '8').sorties).toMatchObject({ autorise: 'true', nb_parts: '8' });
+    for (const mauvais of ['0', '9', '4.0', '1;x']) {
+      const r = lireDemande({}, 'workflow_dispatch', mauvais);
+      expect(r.sorties.autorise).toBe('false');
+      expect(r.journal).toContain('demande refusée : vitest_shards');
+    }
   });
 });
 
