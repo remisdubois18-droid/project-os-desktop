@@ -212,12 +212,9 @@ test('modèle d’exemple : carte, ajout en un geste, génération, « Voir », 
 
   // « Voir » : page lisible avec LibreOffice réel ; sans lui, l'aide de B1 (constatée par l'essai « sans LibreOffice »).
   await page.getByRole('button', { name: 'Voir la version 1 dans l’application' }).click();
-  if (hasSoffice()) {
-    await expect(viewer(page).locator('[data-viewer-number]')).toHaveText(/^Page 1 sur \d+$/, { timeout: 90_000 });
+  if (await voirWordGenere(page)) {
     await expect(viewer(page).locator('[data-viewer-page-image]')).toHaveAttribute('data-page', '1', { timeout: 30_000 });
     await shot(page, 'a2-06-visionneuse-word-genere');
-  } else {
-    await expect(viewer(page)).toContainText('LibreOffice');
   }
   await viewer(page).getByRole('button', { name: 'Fermer la visionneuse' }).click();
 
@@ -267,9 +264,17 @@ test('méthode vierge : onglet et ajout de fichier, mais pas de carte « modèle
  * « Voir » d'un document Word généré : page lisible avec LibreOffice réel ; sans lui (poste Windows de la recette hébergée,
  * D-226), l'aide de B1 — même convention que l'étape « Voir » plus haut ; l'essai « sans LibreOffice » en vérifie le détail.
  */
-async function voirWordGenere(page: Page): Promise<void> {
-  if (hasSoffice()) await expect(viewer(page).locator('[data-viewer-number]')).toHaveText(/^Page 1 sur \d+$/, { timeout: 90_000 });
-  else await expect(viewer(page)).toContainText('LibreOffice', { timeout: 30_000 });
+async function voirWordGenere(page: Page): Promise<boolean> {
+  const numero = viewer(page).locator('[data-viewer-number]');
+  if (hasSoffice()) {
+    await expect(numero).toHaveText(/^Page 1 sur \d+$/, { timeout: 90_000 });
+    return true;
+  }
+  // Sans LibreOffice dans le PATH, l'application peut quand même trouver un convertisseur (LibreOffice livré avec
+  // l'installateur complet, Word du poste) : la page s'affiche alors au lieu de l'aide (recette du PC du 18/12).
+  const aide = viewer(page).getByText('installez LibreOffice', { exact: false });
+  await expect(numero.filter({ hasText: /^Page 1 sur \d+$/ }).or(aide)).toBeVisible({ timeout: 90_000 });
+  return numero.filter({ hasText: /^Page 1 sur \d+$/ }).isVisible();
 }
 
 const closeViewer = async (page: Page) => viewer(page).getByRole('button', { name: 'Fermer la visionneuse' }).click();

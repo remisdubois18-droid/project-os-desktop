@@ -151,8 +151,14 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   await shot(page, 'a5b-fiche-supprimee-03-onglet', { hideNotifications: true });
   await panel.getByRole('button', { name: 'Ouvrir A-1' }).click();
   await expect(dialog.getByTestId('deleted-item-banner')).toBeVisible();
+  // Notification relevée dès son apparition : elle s'efface seule en ~4 s, et un poste chargé pouvait la laisser passer
+  // entre deux lectures de l'essai (recette du PC du 18/12 : restauration faite, message jamais vu).
+  await page.evaluate(`(() => {
+    const seen = (window.__notesA5b = []);
+    new MutationObserver(() => { for (const t of document.querySelectorAll('.toast')) if (!seen.includes(t.textContent)) seen.push(t.textContent); }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  })()`);
   await dialog.getByRole('button', { name: 'Restaurer A-1' }).click();
-  await expect(page.getByText('A-1 « Première action » est revenu dans le projet « Alpha ».').first()).toBeVisible();
+  await expect.poll(() => page.evaluate<string[]>('window.__notesA5b')).toEqual(expect.arrayContaining([expect.stringContaining('A-1 « Première action » est revenu dans le projet « Alpha ».')]));
   await expect(dialog.getByLabel('Titre')).toBeFocused();
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(dialog).toBeHidden();
