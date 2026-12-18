@@ -16,11 +16,7 @@ import {
   applyScenario,
   CHANGED_SINCE_SHOWN,
   D274_REQUIRED,
-  NOT_RENDERED,
-  projectRefused,
   undoScenario,
-  WHY_ASSIGN,
-  WHY_ITEMS,
   type ScenarioCall,
   type ScenarioDecide,
 } from '../../src/renderer/features/portfolio/scenario-writes';
@@ -44,7 +40,6 @@ afterEach(() => {
 });
 
 const db = (a: BackendApp) => a.requireSession().db;
-const denials = (a: BackendApp) => db(a).get<{ n: number }>("SELECT COUNT(*) AS n FROM events WHERE entity_kind = 'access_denial'")!.n;
 /** Valeurs des éléments et parts d'affectation (sans les révisions : une annulation remet les valeurs, pas le numéro de révision). */
 const values = (a: BackendApp) => JSON.stringify([db(a).all('SELECT id, fields FROM items ORDER BY id'), db(a).all('SELECT item_id, person_id, percent FROM resources_assignments ORDER BY item_id, person_id')]);
 const callOf = (a: BackendApp): ScenarioCall => ((method: string, params: unknown) => a.call(method as never, params as never)) as unknown as ScenarioCall;

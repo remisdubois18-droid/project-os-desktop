@@ -9,6 +9,8 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, type Sandbox } from '../e2e/app';
 
 export { launch, sandbox, type Sandbox };
+// D-348 : les rubriques sont rangées dans cinq parties ; l'aide commune des parcours d'écran les ouvre (PERF-N01, D-426).
+export { ouvrirProjet, rubrique } from '../e2e/helpers/espaces';
 
 /** Appel du pont de l'interface ; lève l'erreur du service. */
 export async function api<T>(page: Page, method: string, params: unknown): Promise<T> {

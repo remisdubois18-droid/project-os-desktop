@@ -31,7 +31,6 @@ import { buildGanttModel } from '../projects/gantt/gantt-model';
 import { rowDaysOf, type RowDays } from '../projects/gantt/gantt-row-days';
 import { shiftWritesOf } from '../projects/gantt/gantt-shift';
 import { undoChange, writeShift, type GanttCall, type ShiftUndo, type ShiftWrite } from '../projects/gantt/gantt-write';
-import * as G from '../projects/gantt/gantt-messages';
 import { REPORTED_LINK } from './load';
 import { budgetReportSetup, envelopeValueOf } from './report-budget';
 

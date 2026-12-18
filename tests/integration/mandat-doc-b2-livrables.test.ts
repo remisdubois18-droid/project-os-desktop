@@ -20,7 +20,7 @@ import type { NativeBlock, NativeEditBlock } from '../../src/core/contracts/api/
 import { services_2_2_0 } from '../../src/core/methods/library/services-2.2.0';
 import { methodeDeuxDocuments, methodeLivrables } from '../fixtures/mandat-doc-b2/methode-livrables';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { createDeliverable, deliverableRights, remainingMessage } from '../../src/renderer/features/documents/create-deliverable-steps';
+import { createDeliverable, remainingMessage } from '../../src/renderer/features/documents/create-deliverable-steps';
 import type { StepCall } from '../../src/renderer/features/documents/example-model-steps';
 import { testEnv, type TestEnv } from '../helpers/backend';
 

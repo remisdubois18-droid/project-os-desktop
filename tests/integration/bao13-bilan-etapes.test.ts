@@ -23,7 +23,6 @@ let env: TestEnv;
 afterEach(() => env?.cleanup());
 
 const KEY = hybride_1_0_0.key;
-const WS = { kind: 'workspace' } as const;
 interface World {
   app: BackendApp;
   projectId: string;

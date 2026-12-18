@@ -441,7 +441,6 @@ function givenNamesOf(name: string): string[] {
 const SPACE = String.raw`[   ]`;
 /** Abréviations : point facultatif, puis une espace (ou rien après un point : « M.Dupont ») ; en capitales aussi. */
 const CIVILITY_ABBR = String.raw`MM|Mr|Mrs|Ms|Mme|Mmes|Mlle|Mlles|Dr|Pr|Me|MR|MRS|MS|MME|MMES|MLLE|MLLES|DR|PR|ME`;
-const CIVILITY_WORDS = String.raw`monsieur|madame|mademoiselle|messieurs|mesdames|docteur|docteure|ma[iî]tre|professeur|professeure`;
 const CIVILITY = new RegExp(
   String.raw`(?<![\p{L}\p{N}])(?:(M|MM)\.${SPACE}*|(${CIVILITY_ABBR})(?:\.${SPACE}*|${SPACE}+)|((?:[Mm]onsieur|[Mm]adame|[Mm]ademoiselle|[Mm]essieurs|[Mm]esdames|[Dd]octeure?|[Mm]a[iî]tre|[Pp]rofesseure?)|(?:MONSIEUR|MADAME|MADEMOISELLE|MESSIEURS|MESDAMES|DOCTEURE?|MA[IÎ]TRE|PROFESSEURE?))${SPACE}+)`,
   'gu',

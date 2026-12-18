@@ -119,7 +119,7 @@ describe('US-021 — invitation par la messagerie du projet (SMTP)', () => {
     // Aperçu lisible : texte et invitation en clair, sans les composants de fuseau.
     expect(readableMessage(shown.message).body).toBe('Ordre du jour : budget, planning.');
     const clear = readableCalendar(shown.message)!.split('\n');
-    expect(clear).toEqual(ics.filter((l, i) => i < ics.indexOf('BEGIN:VTIMEZONE') || i > ics.indexOf('END:VTIMEZONE')));
+    expect(clear).toEqual(ics.filter((_l, i) => i < ics.indexOf('BEGIN:VTIMEZONE') || i > ics.indexOf('END:VTIMEZONE')));
 
     const traces = await app.call('connectors.mailSends', { id: boxId });
     expect(traces).toHaveLength(1);

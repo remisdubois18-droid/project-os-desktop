@@ -8,7 +8,7 @@ import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { encodeWindows1252 } from '../../src/core/imports';
-import { api, createWorkspace, launch, nav, sandbox, stubOpenDialog } from './aides';
+import { api, createWorkspace, launch, sandbox, stubOpenDialog, rubrique } from './aides';
 
 const MPX = [
   'MPX;Microsoft Project for Windows;4.0;ANSI',
@@ -28,7 +28,7 @@ test('planification MPX : « ; », mois/jour/année, séparateur « . », date a
   writeFileSync(file, encodeWindows1252(MPX));
   const { app, page } = await launch(s);
   await createWorkspace(page, s, 'Espace MPX Q');
-  await nav(page).getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(page, 'Import');
   await page.getByRole('radio', { name: /Nouveau projet/ }).check();
   await page.getByLabel('Nom du nouveau projet').fill('Planning US');
   await page.getByLabel('Méthode').selectOption('builtin.simple');

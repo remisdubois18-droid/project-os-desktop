@@ -370,7 +370,7 @@ describe('déroulé ReserveFollowRun', () => {
 
   it('pendant les écritures : un compte rendu « en cours » (jamais une alerte) ; la fenêtre ne se ferme pas', async () => {
     let release: () => void = () => undefined;
-    const call = ((m: string, p: Record<string, unknown>) =>
+    const call = ((_m: string, p: Record<string, unknown>) =>
       new Promise((resolve) => {
         release = () => resolve({ id: 'x1', ref: 'RS-9', rev: 1, typeKey: p.typeKey, title: p.title, fields: p.fields });
       })) as unknown as FollowCall;

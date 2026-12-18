@@ -46,7 +46,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await page.getByLabel('Objectif').fill('Moderniser l’intranet municipal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
-  await expect(page.getByText('Méthode simple · v1.12.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.13.0')).toBeVisible();
   await kanbanSansStatut(page, { name: 'Refonte intranet' }); // le parcours vérifie le rangement libre (K-LIBRE) ; le mode « Oui », par défaut depuis D-321, a ses propres essais
   await expect(rubriqueProjet(page, 'Tableau de bord').and(page.locator('[aria-current="page"]'))).toBeVisible();
   await ongletProjet(page, 'Actions');
@@ -134,7 +134,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await applyHostedDisplay(app);
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await ouvrirProjet(page, 'Refonte intranet');
-  await expect(page.getByText('Méthode simple · v1.12.0')).toBeVisible();
+  await expect(page.getByText('Méthode simple · v1.13.0')).toBeVisible();
   await ongletProjet(page, 'Actions');
   const rowAfter = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(rowAfter).toContainText('Recenser les besoins des services');
@@ -206,10 +206,14 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   // Outils offerts à tout projet depuis D-259 (intégration D-260) : Points d'avancement, RAID, Sondages, Schémas ; « Analyses »
   // selon la méthode depuis D-264 (absent d'une méthode fournie sans le bloc, passage borné BAO-22 R-1).
   await expect.poll(async () => ongletsProjet(page)).toEqual([
-    // D-348 : trois familles ; D-317 : registre des décisions (visas de documents).
-    { famille: 'Piloter', onglets: ['Tableau de bord', 'Points d’avancement', 'Dépendances'] },
-    { famille: 'Gouverner', onglets: ['Fiche projet', 'RAID', 'Registre des décisions', 'Communications', 'Sondages', 'Historique'] },
-    { famille: 'Produire', onglets: ['Liste', 'Kanban', 'Calendrier', 'Documents', 'Schémas', 'Imports', 'Éléments supprimés'] },
+    // S6 (D-443) : espaces ; D-317 : registre des décisions (visas de documents).
+    { famille: 'Tableau de bord', onglets: ['Tableau de bord', 'Points d’avancement'] },
+    { famille: 'Tâches', onglets: ['Liste', 'Kanban', 'Calendrier'] },
+    { famille: 'Planning', onglets: ['Dépendances'] },
+    { famille: 'Risques et décisions', onglets: ['RAID', 'Registre des décisions'] },
+    { famille: 'Réunions et communication', onglets: ['Communications', 'Sondages'] },
+    { famille: 'Documents', onglets: ['Documents', 'Schémas', 'Imports'] },
+    { famille: 'Fiche projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés'] },
   ]);
   await page.getByRole('button', { name: '+ Action' }).click();
   await page.getByRole('dialog').getByLabel('Titre').fill('Première action');

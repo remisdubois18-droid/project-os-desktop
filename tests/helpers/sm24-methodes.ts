@@ -9,7 +9,6 @@
  */
 import type { MethodDefinition } from '../../src/core/contracts/method';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type Souple = any;
 
 const ouiNon = [

@@ -8,6 +8,12 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Menu d'un projet en huit espaces bien séparés : Tableau de bord, Tâches, Planning, Risques et décisions, Réunions et
+  communication, Budget et achats, Documents, Fiche projet. Seul l'espace ouvert montre ses rubriques : dans Planning, on ne
+  voit que le planning. Revenir dans un espace rouvre la dernière page qu'on y avait ouverte.
+- « Rechercher ou demander », en haut de l'écran (ou Ctrl + K) : écrivez ce que vous voulez faire (« ajouter un risque »,
+  « exporter vers MS Project ») et allez-y directement ; si l'assistant IA est branché, la question peut lui être passée
+  (vous la relisez avant l'envoi).
 - Ouverture plus simple : au premier lancement, une seule carte pour créer son espace (l'emplacement et votre nom se
   changent dans « Changer l'emplacement ou votre nom ») ; ensuite, seulement la liste de vos espaces ou le mot de passe
   demandé. Un espace vide propose un seul bouton, « Créer mon premier projet ». « Mon travail » n'affiche plus les
@@ -63,6 +69,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Sécurité des fichiers : un fichier ou un dossier hors de votre espace n’est lu ou écrit que si vous l’avez choisi
   avec « Parcourir… ». Un chemin tapé ou collé fait apparaître une fenêtre « Autoriser Project OS à … ? » (Annuler par
   défaut). Un lien vers un autre fichier n’est plus ajouté aux documents : choisissez le fichier lui-même.
+- Désinstallation : une case, décochée au départ, permet d'effacer aussi les réglages et les clés gardées sur le poste ; vos espaces et vos sauvegardes ne sont jamais touchés. Quatre fiches d'exploitation expliquent comment installer, mettre à jour, déplacer un espace et désinstaller.
+- Désinstallation : une case, décochée au départ, permet d'effacer aussi les réglages et les clés gardées sur le poste (pas proposée pour une installation « pour tous les utilisateurs ») ; vos espaces et vos sauvegardes ne sont jamais touchés. Quatre fiches d'exploitation expliquent comment installer, mettre à jour, déplacer un espace et désinstaller.
 - Disque plein ou en lecture seule : au lieu d'« Erreur interne inattendue », Project OS dit que rien n'a été enregistré,
   pourquoi, et quoi faire avant de réessayer.
 - Feuille de route du portefeuille : les mois ne sont plus coupés (« juin 202 ») ; sur une longue période ils s'abrègent

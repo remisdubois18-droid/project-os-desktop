@@ -217,7 +217,7 @@ export class AskService {
   }
 
   async askPreview(p: AskInput): Promise<AskPreview> {
-    const actor = await this.#actor();
+    await this.#actor();
     const prepared = await this.#prepare(p, 'preview');
     this.#previews.remember(prepared.preview.fingerprint, prepared.token, this.session.actor.id);
     return prepared.preview;

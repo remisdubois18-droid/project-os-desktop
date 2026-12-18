@@ -3,11 +3,14 @@
  * document (X-S) montre le titre du document, puis « Version n · état des visas » et le projet, puis l'extrait de son texte.
  */
 import type { SearchHit } from '../../../core/contracts/api/search';
-import { KIND_LABEL, KIND_ORDER, STATE_LABEL } from './search-messages';
+import type { Gesture } from './gestures';
+import { GESTURES_HEAD, KIND_LABEL, KIND_ORDER, STATE_LABEL } from './search-messages';
 
 export const optionId = (listId: string, index: number) => `${listId}-opt-${index}`;
 
 export function SearchResults({
+  gestures = [],
+  onGesture,
   hits,
   listId,
   activeIndex,
@@ -16,6 +19,9 @@ export function SearchResults({
   onOpen,
   onKeyDown,
 }: {
+  /** S8 (D-444) : gestes et pages trouvés sans IA, montrés d'abord (indices 0 à n-1 ; les éléments suivent). */
+  gestures?: readonly Gesture[];
+  onGesture?(gesture: Gesture): void;
   /** Déjà rangés par famille (`groupedHits`). */
   hits: readonly SearchHit[];
   listId: string;
@@ -35,8 +41,32 @@ export function SearchResults({
       aria-activedescendant={activeIndex >= 0 ? optionId(listId, activeIndex) : undefined}
       onKeyDown={onKeyDown}
     >
+      {gestures.length > 0 && (
+        <div role="group" aria-labelledby={`${listId}-g-gestes`} className="search-group" data-search-gestures>
+          <div id={`${listId}-g-gestes`} className="search-group-head">
+            {GESTURES_HEAD}
+          </div>
+          {gestures.map((g, i) => (
+            <div
+              key={g.id}
+              id={optionId(listId, i)}
+              role="option"
+              aria-selected={i === activeIndex}
+              className={i === activeIndex ? 'search-option active' : 'search-option'}
+              data-gesture={g.id}
+              onMouseMove={() => i !== activeIndex && onActive(i)}
+              onClick={() => onGesture?.(g)}
+            >
+              <span className="search-option-main">
+                <strong>{g.label}</strong>
+              </span>
+              <span className="small muted search-option-meta">{g.where}</span>
+            </div>
+          ))}
+        </div>
+      )}
       {KIND_ORDER.map((kind) => {
-        const group = hits.map((h, i) => ({ h, i })).filter((x) => x.h.kind === kind);
+        const group = hits.map((h, n) => ({ h, i: n + gestures.length })).filter((x) => x.h.kind === kind);
         if (group.length === 0) return null;
         const headId = `${listId}-g-${kind}`;
         return (

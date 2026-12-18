@@ -2,7 +2,6 @@
  * Revue g36 (SM-19, constats 1 à 3) : un lien modèle ↔ document attendu ne survit ni à l'abandon du modèle, ni à un changement de
  * rattachement ; l'export ne cite que les documents attendus de la version exportée, de la même sorte.
  */
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
