@@ -170,6 +170,23 @@ describe('D-461 : fichier de version resté sans sa ligne', () => {
     expect(await app.call('backup.setAsideFiles')).toEqual({ files: 1, bytes: Buffer.byteLength('version jamais validée') });
   });
 
+  it('version annulée après la mise de côté : le fichier reste mis de côté et la ligne du Journal est gardée', async () => {
+    const { doc, v1, v2 } = await documentWithLeftover();
+    // Copie de travail modifiée hors de l'application : l'import enregistre d'abord ce relevé en version 2, puis la version 3.
+    const working = (await app.call('documents.get', { documentId: doc.item.id })).workingPath!;
+    writeFileSync(working, readFileSync(writeDocx(join(env.root, 'modifiee.docx'), undefined, 'Modifiée dans Word')));
+    writeFileSync(join(directory, v2), 'version jamais validée');
+    // La place de la version 3 est prise par un dossier : l'écriture de la version 3 échoue, toute la transaction est annulée.
+    mkdirSync(join(directory, v1.replace(/\/v1-([^/]+)$/, '/v3-$1')));
+    await expect(app.call('documents.importVersion', { documentId: doc.item.id, sourcePath: writeDocx(join(env.root, 'v3.docx')) })).rejects.toThrow();
+    expect((await app.call('documents.get', { documentId: doc.item.id })).versions.map((v) => v.version)).toEqual([1]);
+    expect(tree(aside())).toHaveLength(1);
+    await new Promise((r) => setTimeout(r, 0));
+    const lines = await journal('orphan_files_set_aside');
+    expect(lines).toHaveLength(1);
+    expect(String((lines[0]!.data as { summary: string }).summary)).toContain('occupait la place de la nouvelle version');
+  });
+
   it('jamais si le fichier est cité (même fichier que la version 1) ni si c’est un lien : l’import garde son refus', async () => {
     const { doc, v1, v2 } = await documentWithLeftover();
     linkSync(join(directory, v1), join(directory, v2));
