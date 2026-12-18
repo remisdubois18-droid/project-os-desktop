@@ -313,6 +313,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               </li>
             ))}
           </ul>
+          {/* S8 (D-444) : une seule entrée, toujours au même endroit, pour chercher, aller à un geste ou demander à l'assistant. */}
+          <SearchButton onOpen={() => setSearchOpen(true)} />
         </nav>
         <nav
           className="sidebar"
@@ -323,7 +325,6 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           <div className="sidebar-ws">
             <div className="sidebar-ws-head">
               <span className="sidebar-ws-label">Espace</span>
-              <SearchButton onOpen={() => setSearchOpen(true)} />
             </div>
             <strong className="sidebar-ws-name" title={workspace.directory}>
               {workspace.name}
@@ -447,7 +448,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           <DeepFolderNotice directory={workspace.directory} />
           <ReminderCenter />
           <RelayEndNotices />
-          {searchOpen && <SearchDialog onClose={() => setSearchOpen(false)} />}
+          {searchOpen && <SearchDialog entries={available} onClose={() => setSearchOpen(false)} />}
           <LentConfirmGate />
           {/* Liste des personnes : écrans des projets, de « Mon travail » et des réunions seulement ; les rubriques (Studio
               compris) ne la reçoivent pas (D-PIL-13). */}

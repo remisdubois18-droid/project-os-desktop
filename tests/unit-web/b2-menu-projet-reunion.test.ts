@@ -9,9 +9,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { MeetingDetail } from '../../src/core/contracts/api/meetings';
 import type { Item } from '../../src/core/contracts/entities';
-import { phasesMethod } from '../../src/core/methods/builtin/phases';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
-import type { ProjectContext, ProjectTab } from '../../src/renderer/features/types';
+import type { ProjectContext } from '../../src/renderer/features/types';
 
 vi.mock('../../src/renderer/features/registry', () => ({
   meetingPanels: () => [{ key: 'essai', order: 10, render: () => createElement('section', { 'data-panneau-essai': '' }, 'PANNEAU-ESSAI') }],
