@@ -17,7 +17,7 @@ import { REPORT_PROJECTS_MAX, type ProjectWeather } from '../../../core/contract
 import { formatDateFr } from '../../../core/domain/dates';
 import { weatherText } from '../../../core/reports';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import { WeatherTag } from '../../components/weather-tag';
 import { useNavigation } from '../../shell/navigation';
 
@@ -36,7 +36,7 @@ export interface PortfolioWeatherData {
 export async function loadPortfolioWeather(projectIds: readonly string[]): Promise<PortfolioWeatherData> {
   const asked = projectIds.slice(0, REPORT_PROJECTS_MAX);
   if (asked.length === 0) return { asked, weather: [] };
-  return { asked, weather: await callIfAllowed('report.latestByProject', { projectIds: asked }) };
+  return { asked, weather: await call('report.latestByProject', { projectIds: asked }) };
 }
 
 /**

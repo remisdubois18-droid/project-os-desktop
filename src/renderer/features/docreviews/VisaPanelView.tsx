@@ -10,7 +10,6 @@ import type { ProjectRoleView } from '../../../core/contracts/entities';
 import { sectionsToWriteText } from '../../../core/documents/sources';
 import { SOLO_LIMIT_MESSAGE, VISA_CAUSE_MAX, VISA_REASON_MAX, VISA_SOURCE_MAX, VISA_VERDICTS, versionNotice, visaReasonRequired } from '../../../core/doc-reviews';
 import type { ApiError } from '../../api/client';
-import type { PersonChoice } from '../../components/people-context';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import {
   VISAS_CLOSE,
@@ -26,7 +25,6 @@ import {
   VISAS_UNREAD,
   VISAS_WITHDRAW,
   VISA_LABELS,
-  accountChoices,
   addNamedReviewer,
   changedText,
   circuitStateText,
@@ -39,7 +37,6 @@ import {
   reviewerRoleText,
   receivedOnHint,
   reviewerText,
-  toggleAccountReviewer,
   visaFormTitle,
   type FieldIssue,
   type OpenDraft,
@@ -62,7 +59,6 @@ export interface VisaPanelViewProps {
   canWrite: boolean;
   /** Jour d'aujourd'hui (j4b, « Date du visa reçu » proposée) ; absent : lu à l'horloge de l'écran. */
   today?: string;
-  people: readonly PersonChoice[] | null;
   mode: VisaMode;
   busy: boolean;
   error: ApiError | null;
@@ -73,12 +69,12 @@ export interface VisaPanelViewProps {
   onSubmit: () => void;
 }
 
-function ReviewerLine({ r, team, roles, actions }: { r: DocReviewReviewer; team: boolean; roles?: readonly ProjectRoleView[] | null | undefined; actions: React.ReactNode }) {
+function ReviewerLine({ r, roles, actions }: { r: DocReviewReviewer; roles?: readonly ProjectRoleView[] | null | undefined; actions: React.ReactNode }) {
   const changed = changedText(r, formatDateTime);
   const role = reviewerRoleText(r, roles);
   return (
     <li className="doc-visas-reviewer" data-testid={`visa-reviewer-${r.id}`} data-visa-verdict={r.verdict ?? 'none'}>
-      <span className={r.verdict === null ? 'muted' : undefined}>{reviewerText(r, team, formatDateTime)}</span>
+      <span className={r.verdict === null ? 'muted' : undefined}>{reviewerText(r, formatDateTime)}</span>
       {role && (
         <span className="small doc-visas-detail" data-testid="visa-reviewer-role">
           {role}
@@ -102,7 +98,7 @@ function SectionsNote({ sections, version }: { sections: ReadonlyMap<number, num
   );
 }
 
-function CircuitBlock({ c, team, currentVersion, sections, roles, renderActions }: { c: DocReviewCircuit; team: boolean; currentVersion: number | null; sections?: ReadonlyMap<number, number> | null | undefined; roles?: readonly ProjectRoleView[] | null | undefined; renderActions?: (r: DocReviewReviewer) => React.ReactNode }) {
+function CircuitBlock({ c, currentVersion, sections, roles, renderActions }: { c: DocReviewCircuit; currentVersion: number | null; sections?: ReadonlyMap<number, number> | null | undefined; roles?: readonly ProjectRoleView[] | null | undefined; renderActions?: (r: DocReviewReviewer) => React.ReactNode }) {
   const notice = versionNotice(c.version, currentVersion);
   return (
     <div className="doc-visas-circuit" data-testid={`visa-circuit-${c.id}`} data-circuit-state={c.state}>
@@ -124,7 +120,7 @@ function CircuitBlock({ c, team, currentVersion, sections, roles, renderActions 
       <SectionsNote sections={sections} version={c.version} />
       <ul className="doc-visas-list">
         {c.reviewers.map((r) => (
-          <ReviewerLine key={r.id} r={r} team={team} roles={roles} actions={renderActions ? renderActions(r) : null} />
+          <ReviewerLine key={r.id} r={r} roles={roles} actions={renderActions ? renderActions(r) : null} />
         ))}
       </ul>
     </div>
@@ -201,11 +197,10 @@ function VisaForm({ name, mode, inscribed, receivedHint, busy, fieldError, onMod
   );
 }
 
-function OpenForm({ mode, versions, sections, people, team, busy, fieldError, onMode, onSubmit }: { mode: Extract<VisaMode, { kind: 'open' }>; versions: readonly VersionChoice[]; sections?: ReadonlyMap<number, number> | null | undefined; people: readonly PersonChoice[] | null; team: boolean; busy: boolean; fieldError: FieldIssue | null; onMode: VisaPanelViewProps['onMode']; onSubmit: () => void }) {
+function OpenForm({ mode, versions, sections, busy, fieldError, onMode, onSubmit }: { mode: Extract<VisaMode, { kind: 'open' }>; versions: readonly VersionChoice[]; sections?: ReadonlyMap<number, number> | null | undefined; busy: boolean; fieldError: FieldIssue | null; onMode: VisaPanelViewProps['onMode']; onSubmit: () => void }) {
   const d = mode.draft;
   const set = (draft: OpenDraft, issue: FieldIssue | null = null) => onMode({ kind: 'open', draft }, issue);
   const err = (path: string) => (fieldError?.path === path ? fieldError.message : undefined);
-  const accounts = team ? accountChoices(people) : [];
   const named = d.reviewers.filter((r) => r.accountId === null);
   const sorted = [...versions].sort((a, b) => b.version - a.version);
   return (
@@ -229,20 +224,10 @@ function OpenForm({ mode, versions, sections, people, team, busy, fieldError, on
         </select>
       </FormField>
       <SectionsNote sections={sections} version={versions.find((v) => v.id === d.versionId)?.version ?? null} />
-      {accounts.length > 0 && (
-        <fieldset className="doc-visas-verdicts" data-testid="visa-open-accounts">
-          <legend>Relecteurs de l’équipe (chacun posera son visa lui-même)</legend>
-          {accounts.map((a) => (
-            <label key={a.accountId}>
-              <input type="checkbox" checked={d.reviewers.some((r) => r.accountId === a.accountId)} onChange={() => set(toggleAccountReviewer(d, a))} data-testid={`visa-open-account-${a.name}`} /> {a.name}
-            </label>
-          ))}
-        </fieldset>
-      )}
       <FormField
-        label={team ? 'Relecteur sans compte (prestataire, personne extérieure)' : 'Relecteur'}
+        label="Relecteur"
         htmlFor="visa-open-extra"
-        hint={team ? 'Son visa, reçu par courriel ou sur papier, sera inscrit par vous avec sa source.' : 'Sur ce poste, chaque visa reçu est inscrit par vous avec sa source.'}
+        hint="Sur ce poste, chaque visa reçu est inscrit par vous avec sa source."
         error={err('extra')}
       >
         <input id="visa-open-extra" type="text" value={d.extra} onChange={(e) => set({ ...d, extra: e.target.value })} />
@@ -251,7 +236,7 @@ function OpenForm({ mode, versions, sections, people, team, busy, fieldError, on
         disabled={busy}
         data-testid="visa-open-add"
         onClick={() => {
-          const added = addNamedReviewer(d, team ? people : null);
+          const added = addNamedReviewer(d, null);
           set(added.draft, added.issue);
         }}
       >
@@ -318,7 +303,6 @@ export function VisaPanelView(p: VisaPanelViewProps) {
       {current && (
         <CircuitBlock
           c={current}
-          team={list.team}
           currentVersion={p.currentVersion}
           sections={p.sections}
           roles={p.roles}
@@ -334,7 +318,7 @@ export function VisaPanelView(p: VisaPanelViewProps) {
         />
       )}
       {mode.kind === 'visa' && editing && <VisaForm name={editing.name} mode={mode} inscribed={editing.inscribed} receivedHint={receivedOnHint(editing)} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
-      {mode.kind === 'open' && p.versions && <OpenForm mode={mode} versions={p.versions} sections={p.sections} people={p.people} team={list.team} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
+      {mode.kind === 'open' && p.versions && <OpenForm mode={mode} versions={p.versions} sections={p.sections} busy={p.busy} fieldError={p.fieldError} onMode={p.onMode} onSubmit={p.onSubmit} />}
       {mode.kind === 'end' && (
         <div className="doc-visas-form" role="group" aria-label={mode.end === 'close' ? VISAS_CLOSE : VISAS_WITHDRAW} data-testid="visa-end-confirm">
           <p>{VISAS_END_TEXT[mode.end]}</p>
@@ -370,13 +354,13 @@ export function VisaPanelView(p: VisaPanelViewProps) {
         <details className="doc-visas-past" data-testid="visa-past">
           <summary>Circuits précédents ({past.length})</summary>
           {past.map((c) => (
-            <CircuitBlock key={c.id} c={c} team={list.team} currentVersion={null} sections={p.sections} roles={p.roles} />
+            <CircuitBlock key={c.id} c={c} currentVersion={null} sections={p.sections} roles={p.roles} />
           ))}
         </details>
       )}
       <p className="muted small">{VISAS_NOT_DECIDING}</p>
       {list.circuits.length > 0 && <p className="muted small">{VISAS_HISTORY_NOTE}</p>}
-      {!list.team && <p className="muted small">{SOLO_LIMIT_MESSAGE}</p>}
+      <p className="muted small">{SOLO_LIMIT_MESSAGE}</p>
     </section>
   );
 }

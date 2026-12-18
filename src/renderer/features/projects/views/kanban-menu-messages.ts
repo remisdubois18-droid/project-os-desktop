@@ -100,5 +100,3 @@ export const HISTORY_NO_COMMENT = 'Aucun commentaire dans ce projet.';
 export const HISTORY_NO_COMMENT_LOCAL = 'Aucun commentaire parmi les événements affichés.';
 export const eventsAdded = (n: number): string => `${plural(n, 'événement ajouté', 'événements ajoutés')}.`;
 export const eventsShown = (n: number): string => `${plural(n, 'événement affiché', 'événements affichés')}.`;
-/** Compte qui ne lit pas l'historique du projet : rien n'est demandé, rien n'est inscrit au Journal. */
-export const HISTORY_UNREADABLE = 'Votre compte ne lit pas l’historique de ce projet.';

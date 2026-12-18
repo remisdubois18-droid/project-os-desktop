@@ -240,7 +240,7 @@ describe('BAO-4 étape 3 : chargement de la semaine tous projets', () => {
 });
 
 describe('BAO-4 étape 3 : rien à dire', () => {
-  const base = (projects: ProjectWeek[], more: Partial<WeekAll> = {}): WeekAll => ({ account: undefined, days: DAYS, team: true, self: ME, projects, notTracked: 0, failed: 0, ...more });
+  const base = (projects: ProjectWeek[], more: Partial<WeekAll> = {}): WeekAll => ({ days: DAYS, team: true, self: ME, projects, notTracked: 0, failed: 0, ...more });
   const readOnly = { access: { editable: false, reason: READ_ONLY_ACCOUNT } };
   it('aucun droit de saisir nulle part et aucun temps de la semaine : rien ; un temps de la semaine, ou un droit : le panneau est rendu', () => {
     expect(somethingToSay(base([shown('a', 'j', [row('x')], readOnly)]))).toBe(false);
@@ -256,7 +256,6 @@ describe('BAO-4 étape 3 : rien à dire', () => {
 
 describe('BAO-4 étape 3 : enregistrer la semaine, projet par projet', () => {
   const data = (): WeekAll => ({
-    account: 'compte-anna',
     days: DAYS,
     team: true,
     self: ME,

@@ -4,7 +4,6 @@
  */
 import type { CommentApi } from '../../../core/contracts/api';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
-import { resolveCommentAccessTarget } from './access';
 import { commentsMigrations } from './migrations';
 import { CommentService } from './service';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
@@ -26,7 +25,6 @@ export const commentsModule: BackendModule = {
   purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'card_comments', 'item_id', itemIds)),
   migrations: commentsMigrations,
   createHandlers: createCommentHandlers,
-  resolveAccessTarget: resolveCommentAccessTarget,
   /**
    * Réplication : `card_comments` est répliquée, de portée projet (colonne `project_id` de la ligne, comme `checklist_items`).
    * Les écritures sont captées et rejouées ; l'identifiant d'un commentaire est créé par `session.newEntityId()` (imposé au

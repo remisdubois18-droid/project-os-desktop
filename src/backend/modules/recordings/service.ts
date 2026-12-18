@@ -26,7 +26,6 @@ import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcri
 import { LOCAL_STT_MAX_WAV_BYTES, localWavProblem } from '../../../core/providers/localStt';
 import { checksumOf, sha256, sha256File } from '../../util/hash';
 import { parseJson } from '../../util/json';
-import type { WorkspaceSession } from '../../workspace/session';
 import { audioPurgePending } from './purge';
 import type { TranscriptionSegment } from '../../../core/providers/catalog';
 import { activeTranscriptionRun, cancelTranscriptionRun, readTranscriptionRun } from '../../util/transcription-run';
@@ -592,38 +591,4 @@ export class RecordingService extends RecordingCapture {
     }
     return result;
   }
-}
-
-/** Cible d'accès d'un appel `recordings.*` sur les tables du module (D2-2) : enregistrement, transcription, réunion. */
-export function resolveRecordingsAccessTarget(call: { method: string; params: unknown }, session: WorkspaceSession): { projectId: string | null; objectId?: string } | undefined {
-  if (!call.method.startsWith('recordings.') || typeof call.params !== 'object' || call.params === null) return undefined;
-  const p = call.params as Record<string, unknown>;
-  const str = (k: string) => (typeof p[k] === 'string' && p[k] !== '' ? (p[k] as string) : undefined);
-  const recordingId = str('recordingId');
-  if (recordingId) {
-    const r = session.db.get<{ project_id: string; meeting_id: string }>('SELECT project_id, meeting_id FROM recordings WHERE id = ?', recordingId);
-    return r ? { projectId: r.project_id, objectId: r.meeting_id } : undefined;
-  }
-  const captureId = str('captureId');
-  if (captureId) {
-    const c = session.db.get<{ project_id: string; meeting_id: string }>('SELECT project_id, meeting_id FROM recording_captures WHERE id = ?', captureId);
-    return c ? { projectId: c.project_id, objectId: c.meeting_id } : undefined;
-  }
-  const transcriptId = str('transcriptId') ?? (call.method === 'recordings.transcript' ? str('id') : undefined);
-  if (transcriptId) {
-    const t = session.db.get<{ project_id: string; meeting_id: string }>('SELECT project_id, meeting_id FROM recording_transcripts WHERE id = ?', transcriptId);
-    return t ? { projectId: t.project_id, objectId: t.meeting_id } : undefined;
-  }
-  const meetingId = str('meetingId');
-  if (meetingId) {
-    const r = session.db.get<{ project_id: string }>('SELECT project_id FROM recordings WHERE meeting_id = ? UNION SELECT project_id FROM recording_consents WHERE meeting_id = ? LIMIT 1', meetingId, meetingId);
-    if (r) return { projectId: r.project_id, objectId: meetingId };
-    try {
-      return { projectId: session.items.get(meetingId).projectId, objectId: meetingId };
-    } catch {
-      return undefined;
-    }
-  }
-  const projectId = str('projectId');
-  return projectId ? { projectId } : undefined;
 }

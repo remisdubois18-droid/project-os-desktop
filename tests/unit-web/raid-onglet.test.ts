@@ -1,6 +1,6 @@
 /**
  * BAO-11, étape 1 — onglet « RAID » rendu (react-dom/server) : quatre sections, nombres, section « Risques » selon le droit
- * de lire le registre. Sans droit : ni criticité ni niveau, la phrase seule ; la lecture passe par `callIfAllowed`.
+ * de lire le registre. Sans droit : ni criticité ni niveau, la phrase seule ; la lecture est un simple appel (D-428).
  * (Fichier `.test.ts` : la configuration des essais ne prend que ce suffixe dans `tests/unit-web`.)
  */
 import { createElement } from 'react';
@@ -28,10 +28,9 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     return { data: undefined, error: null, loading: true };
   },
 }));
-vi.mock('../../src/renderer/components/permissions', () => ({
-  decisionFor: async () => ({ permission: 'yes', account: null }),
-  permissionFor: async (method: string) => state.perms[method] ?? 'yes',
-  callIfAllowed: async (method: string) => {
+vi.mock('../../src/renderer/api/client', async (orig) => ({
+  ...(await orig<object>()),
+  call: async (method: string) => {
     state.calls.push(method);
     return state.allowed;
   },
@@ -127,7 +126,7 @@ describe('onglet RAID', () => {
     expect(h).toContain('La matrice et la liste portent sur les mêmes risques');
   });
 
-  it('loadRiskLevels : passe par callIfAllowed ; refus = « denied », sans autre appel', async () => {
+  it('loadRiskLevels : réponse vide = « denied », sans autre appel', async () => {
     state.allowed = null;
     expect(await loadRiskLevels('p1')).toEqual({ status: 'denied' });
     expect(state.calls).toEqual(['risks.register']);
@@ -145,14 +144,9 @@ describe('onglet RAID', () => {
     expect(html()).not.toContain('Nouvel élément');
   });
 
-  it('droit lu par permissionFor(items.create) ; « selon l’élément » ou « non » = pas de bouton', async () => {
+  it('droit de créer toujours acquis (V1 locale sans droits, D-428)', async () => {
     const { canWrite } = await import('../../src/renderer/features/raid/raid-data');
-    state.perms['items.create'] = 'yes';
     expect(await canWrite('items.create', 'p1')).toBe(true);
-    state.perms['items.create'] = 'partial';
-    expect(await canWrite('items.create', 'p1')).toBe(false);
-    state.perms['items.create'] = 'no';
-    expect(await canWrite('items.create', 'p1')).toBe(false);
   });
 
   it('décisions sans « Pourquoi » : nombre des lignes affichées, avec sa portée écrite', () => {

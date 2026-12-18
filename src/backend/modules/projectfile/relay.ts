@@ -1,7 +1,7 @@
 /**
  * Relais d'un projet (F3, UC-42 partiel) : accès à la table `project_relays` (propre au poste) et lecture de l'état des
  * relais de ce poste. Aucune écriture dans ce fichier à ce stade ; les transitions (donner, rendre, reprendre la main,
- * prolonger) viennent aux étapes suivantes. Lecture seule, refusée en espace d'équipe.
+ * prolonger) viennent aux étapes suivantes. Lecture seule.
  */
 import type { ProjectFileGivePreview, ProjectFileGiven, ProjectFileHandedBack, ProjectRelayChanged, ProjectFileOfferView, ProjectFileRelayInspection, ProjectRelayView } from '../../../core/contracts/api/projectfile';
 import type { Actor } from '../../../core/contracts/entities';
@@ -17,7 +17,7 @@ import { dueText } from '../../../core/domain/relay-text';
 import { documentsFolderOf } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule } from '../types';
-import { fabricateProjectFile, isTeamSpace, refusal, type BuildInternals } from './service';
+import { fabricateProjectFile, refusal, type BuildInternals } from './service';
 import { PLACEHOLDER_SIGNING } from './signature';
 import { carriedStateOf, readCalendarOf } from '../workcal/read';
 import { prepareLentCopy, previewLentCopy } from '../workcal/lent';
@@ -147,7 +147,6 @@ export interface GiveInput {
 
 /** Contrôles communs à l'aperçu et au don, du moins cher au plus cher ; rien n'est écrit. Rend le relais ouvert éventuel. */
 function checkGiftable(session: WorkspaceSession, projectId: string): { open: RelayRow | null; closesHolding: boolean } {
-  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
   const project = session.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', projectId);
   if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet espace.');
   // La phrase de l'écran est celle de la table, jamais celle de la fabrication.
@@ -344,7 +343,6 @@ export interface HandBackInput {
 export async function handBackProject(input: HandBackInput, internals: DepositInternals = {}): Promise<ProjectFileHandedBack> {
   const { session } = input;
   if (input.plain !== true) throw refusal('VALIDATION', null, NOT_PLAIN);
-  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
   const project = session.db.get<{ deleted_at: string | null }>('SELECT deleted_at FROM projects WHERE id = ?', input.projectId);
   if (!project) throw refusal('NOT_FOUND', null, 'Ce projet n’existe pas dans cet espace.');
   if (project.deleted_at) throw refusal('VALIDATION', 'in_trash', PROJECT_FILE_PHRASES.in_trash);
@@ -429,7 +427,6 @@ export interface ReclaimInput {
 /** Reprendre la main : acte local sur la table (permis pour un projet supprimé, clos ou archivé et pour une ligne « fichier non écrit »). Le fichier donné reste. */
 export function reclaimRelay(input: ReclaimInput): ProjectRelayChanged & { warnings: string[] } {
   const { session } = input;
-  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
   const open = openRelayOf(session, input.projectId);
   const verdict = canReclaim(open === null ? null : { role: open.role, kind: open.kind, state: open.state });
   if (!verdict.ok || open === null) throw refusal('VALIDATION', 'not_given', PROJECT_FILE_PHRASES.not_given);
@@ -452,7 +449,6 @@ export interface ExtendInput {
 /** Prolonger : la date **de ce poste** seulement ; l'autre poste garde celle de l'offre qu'il a lue. */
 export function extendRelay(input: ExtendInput): ProjectRelayChanged & { warnings: string[] } {
   const { session } = input;
-  if (isTeamSpace(session)) throw refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
   const open = openRelayOf(session, input.projectId);
   const verdict = canExtend(open === null ? null : { role: open.role, kind: open.kind, state: open.state }, open?.until_date != null);
   if (!verdict.ok || open === null) throw refusal('VALIDATION', verdict.ok ? 'not_lent' : verdict.reason, PROJECT_FILE_PHRASES[verdict.ok ? 'not_lent' : verdict.reason]);

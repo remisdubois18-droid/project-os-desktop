@@ -75,7 +75,6 @@ export function purgeProject(s: WorkspaceSession, modules: readonly BackendModul
   s.projects.assertLentConfirmed(project);
   if (confirmName.trim() !== project.name.trim()) throw new PosError('VALIDATION', PROJECT_NAME_MISMATCH_MESSAGE);
   if (s.inBatch) throw new PosError('CONFLICT', TRASH_IN_BATCH_MESSAGE);
-  s.authorizeServiceWrite('status', 'projects.delete', { projectId });
 
   const queries = projectRowQueries(s.db, modules, projectId);
   const purgeId = newId();

@@ -7,8 +7,7 @@
  */
 import { useState } from 'react';
 import type { ApiResult } from '../../../../core/contracts/api';
-import { toApiError } from '../../../api/client';
-import { callIfAllowed } from '../../../components/permissions';
+import { call, toApiError } from '../../../api/client';
 import { useToast } from '../../../components/toast';
 import type { ProjectContext } from '../../types';
 
@@ -34,7 +33,7 @@ export function useClosureEntry(ctx: ProjectContext): ClosureEntry {
         setShown({ kind: 'reopen' });
         return;
       }
-      void callIfAllowed('projects.closureOverview', { id: ctx.project.id }, ctx.project.id).then(
+      void call('projects.closureOverview', { id: ctx.project.id }).then(
         (overview) => setShown({ kind: 'close', overview }),
         (e) => toast.error(toApiError(e).message),
       );

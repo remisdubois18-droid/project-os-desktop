@@ -13,7 +13,6 @@ import './views/kanban-select.css';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed } from '../../components/permissions';
 import { Button, FormField, Modal } from '../../components/ui';
 import { MoreHelp } from '../../components/MoreHelp';
 import { call, toApiError } from '../../api/client';
@@ -34,7 +33,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 
 export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { item: Item; def: MethodDefinition; projectId: string; items: Item[]; dirty: boolean; onOpenItem?: ((id: string) => void) | undefined }) {
   const type = def.objectTypes.find((t) => t.key === item.typeKey);
-  const project = useQuery(() => callIfAllowed('projects.get', { id: projectId }, projectId).then((d) => d?.project ?? null), [projectId]);
+  const project = useQuery(() => call('projects.get', { id: projectId }).then((d) => d?.project ?? null), [projectId]);
   const writable = !item.deletedAt && project.data != null && !isCopy(project.data) && projectWritable(project.data);
   const rights = useCopyRights(projectId, !writable);
   const board = useCopyBoard(projectId, def, item.typeKey, items, writable && rights.create);

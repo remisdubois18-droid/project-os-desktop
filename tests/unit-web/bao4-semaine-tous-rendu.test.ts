@@ -117,7 +117,7 @@ const shown = (projectId: string, name: string, unit: string, rows: TimesheetWee
   calendars: null,
   ...more,
 });
-const all = (projects: ProjectWeek[], more: Partial<WeekAll> = {}): WeekAll => ({ account: 'compte-anna', days: DAYS, team: true, self: ME, projects, notTracked: 0, failed: 0, ...more });
+const all = (projects: ProjectWeek[], more: Partial<WeekAll> = {}): WeekAll => ({ days: DAYS, team: true, self: ME, projects, notTracked: 0, failed: 0, ...more });
 const noop = () => undefined;
 const view = (data: WeekAll, more: Record<string, unknown> = {}) =>
   renderToStaticMarkup(

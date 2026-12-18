@@ -16,6 +16,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { withRecommendedStakeholders } from '../../src/core/stakeholders';
 import sectionSource from '../../src/renderer/features/changes/ReportSection.tsx?raw';
+import { withoutTags } from '../helpers/texte-html';
 
 let deps: unknown = [];
 let team: unknown = null;
@@ -87,7 +88,7 @@ const render = (pick?: [string, string], r = rows, affects: Link[] | null = AFFE
   renderToStaticMarkup(createElement(S.OptionsCompareSection, { ctx: ctx(), rows: r, affects, ...(pick ? { initial: pick } : {}) }));
 const cell = (html: string, row: string, ref: string) => new RegExp(`data-option-row="${row}"[^]*?data-option-cell="${ref}">([^]*?)</td>`).exec(html)?.[1] ?? '';
 const eur = (n: number) => `${formatAmount(n)} €`;
-const text = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&#x27;/g, '’').replace(/&quot;/g, '"');
+const text = (s: string) => withoutTags(s).replace(/&#x27;/g, '’').replace(/&quot;/g, '"');
 
 function ready() {
   deps = DEPS;
@@ -290,7 +291,7 @@ describe('lecture seule tant qu’aucune option n’est choisie', () => {
     expect(start).toBeGreaterThan(0);
     const section = sectionSource.slice(start);
     expect(section).not.toMatch(/\bcall\(|rcall|applyReport|undoReport|items\.(update|create|transition|delete)|links\.(create|delete)|projects\.update/);
-    // Les lectures de la comparaison passent par le droit lu sans trace (`callIfAllowed`), jamais un appel direct.
-    expect(String(R.loadApproverLinks)).toContain('callIfAllowed');
+    // V1 locale sans droits (D-428) : la lecture des liens d'approbation est une simple lecture.
+    expect(String(R.loadApproverLinks)).toContain('links.list');
   });
 });

@@ -25,7 +25,6 @@ import { SCENARIO_NOTHING_WRITTEN, scenarioFiguresText } from '../../../core/por
 import { atomicWhy, call, toApiError, undoNotSavedSentence, withBatch, type ApiError, type Atomic } from '../../api/client';
 import { PersonInput } from '../../components/PersonInput';
 import { closeChoice, type PersonChoice } from '../../components/people-context';
-import { decisionFor } from '../../components/permissions';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { ItemEditor, type EditorTarget } from '../projects/ItemEditor';
 import {
@@ -36,6 +35,7 @@ import {
   afterUndo,
   applyLabel,
   applyScenario,
+  ALWAYS_YES,
   decisionDraft,
   needsD274,
   notApplicable,
@@ -130,7 +130,7 @@ export function WorkloadScenarioDialog({
     setWriting(true);
     setMessage(null);
     try {
-      const r = await applyScenario(scall, decisionFor, { period, includeClosed, scenario: asked, index, shown, confirmed: confirmed[index] === true }, withBatch as unknown as Atomic<ScenarioCall>);
+      const r = await applyScenario(scall, ALWAYS_YES, { period, includeClosed, scenario: asked, index, shown, confirmed: confirmed[index] === true }, withBatch as unknown as Atomic<ScenarioCall>);
       setMessage(r.text);
       if (r.ok) {
         const draft = decisionDraft({ result, index, written: r.written, period, today: toIsoDate(new Date()) });
@@ -616,7 +616,7 @@ export function DecisionPanel({ draft, projects, onConsigned }: { draft: Decisio
     setNote(null);
     try {
       // Aucune écriture ici : la fiche s'ouvre, la décision n'est créée que si la personne l'enregistre.
-      const p = await prepareDecision(call as unknown as ScenarioCall, decisionFor, projectId, draft);
+      const p = await prepareDecision(call as unknown as ScenarioCall, ALWAYS_YES, projectId, draft);
       if (!p.ok) return setNote(p.why);
       setEditor({ target: { mode: 'create', typeKey: p.typeKey, preset: p.preset }, method: p.method, items: p.items, projectId, name });
     } finally {

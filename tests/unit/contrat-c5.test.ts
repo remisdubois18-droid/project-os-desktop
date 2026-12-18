@@ -22,7 +22,6 @@ import {
   matchesMethodPattern,
   type FileRef,
 } from '../../src/core/contracts/capture';
-import { ApiDispatcher } from '../../src/backend/api/dispatcher';
 import { SqliteDb } from '../../src/backend/db/sqlite';
 import { BACKEND_MODULES } from '../../src/backend/modules/registry';
 import type { BackendModule, ModuleContext } from '../../src/backend/modules/types';
@@ -132,18 +131,11 @@ describe('C5 : référence de fichier capturable', () => {
     for (const p of [undefined, null, 'x', 3, [REF], [{ fileRef: REF }]]) expect(fileRefsOf(p), String(p)).toEqual([]);
   });
 
-  it('dispatcher réel : une méthode qui porte un FileRef de premier niveau reste capturable ; un chemin local ne l’est pas', () => {
-    const d = new ApiDispatcher();
-    d.setCapturePolicy({ declaredModules: ['core'], uncaptured: [], external: [] });
-    d.register({ 'items.create': () => null }, { module: 'core' });
-    const base = { projectId: 'p', typeKey: 'action', title: 'T' };
+  it('un FileRef de premier niveau n’est ni un octet ni un chemin local ; un chemin local reste reconnu (capture retirée, D-428 lot 3)', () => {
     expect(containsBinary(REF)).toBe(false);
     expect(localPathKeys({ fileRef: REF, attachmentFileRefs: [REF] })).toEqual([]);
-    expect(d.uncapturedReason('items.create', { ...base, fileRef: REF })).toBeNull();
-    expect(d.uncapturedReason('items.create', { ...base, attachmentFileRefs: [REF, REF] })).toBeNull();
-    // Témoins : la règle des chemins locaux et celle des octets s'appliquent toujours.
-    expect(d.uncapturedReason('items.create', { ...base, sourcePath: '/tmp/x.docx' })).toBe('local-path');
-    expect(d.uncapturedReason('items.create', { ...base, fileRef: REF, bytes: new Uint8Array([1]) })).toBe('binary');
+    expect(localPathKeys({ sourcePath: '/tmp/x.docx' })).toEqual(['sourcePath']);
+    expect(containsBinary({ bytes: new Uint8Array([1]) })).toBe(true);
   });
 });
 

@@ -6,27 +6,24 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Binding, BindingIssue, GenerationReport, TemplatePreview, TemplateSlot } from '../../../core/contracts/api/documents';
-import type { FieldValue, FieldValues, Item, Project } from '../../../core/contracts/entities';
+import type { Item, Project } from '../../../core/contracts/entities';
 import { type Issue, PosError } from '../../../core/contracts/errors';
-import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
-import { buildRenderModel, parseColumn, parseDerivedSource, parseSource, PHASES_LIST, sampleRenderModel, validateBindings, type BudgetTotals, type DataContext } from '../../../core/documents/sources';
+import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import { buildRenderModel, sampleRenderModel, validateBindings, type BudgetTotals, type DataContext } from '../../../core/documents/sources';
 import { computeCockpit } from '../../../core/domain/cockpit';
 import { reportEditionsOf } from '../../../core/reports/edition-port';
 import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
-import { resolveFinanceConfig } from '../../../core/finance/config';
 import { projectBudget } from '../../../core/finance/project-budget';
 import type { RenderReport } from '../../../core/documents/wordml';
 import { toIsoDate } from '../../../core/domain/dates';
 import { phaseMilestoneLabel } from '../../../core/domain/phases';
-import { findType } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
-import type { WorkspaceSession } from '../../workspace/session';
 import { adapterOf } from './adapters';
 import { keptBindings } from '../../../core/documents/auto-bindings';
 import { buildMinutesRenderModel, minutesDataOf, minutesTemplateOutputs, type MinutesOutputFormat } from '../../../core/documents/minutes-sources';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
-import { type TemplateRow, type TemplateVersionRow, UNRESOLVED_REFERENCE } from './service-support';
+import { type TemplateRow, type TemplateVersionRow } from './service-support';
 import { macroNotices, reproducibleZip } from './copy-io';
 import { DocumentTemplates } from './service-templates';
 
@@ -177,42 +174,17 @@ export abstract class DocumentRendering extends DocumentTemplates {
   /* ============================================================ Données de référence */
 
   /**
-   * Données d'un remplissage. BAO-13 étape 2 (D-274, réponse 6 ; règle des fuites D-267) : les données dérivées sont lues
-   * **à la demande** (une seule fois) et **sous les droits du compte de l'appel**, décisions à blanc (`checkServiceWrite`,
-   * aucune écriture ni trace), quel que soit l'usage (génération, aperçu avec un projet, écarts, reprise) :
+   * Données d'un remplissage. BAO-13 étape 2 (D-274, réponse 6) : les données dérivées sont lues **à la demande** (une seule
+   * fois), quel que soit l'usage (génération, aperçu avec un projet, écarts, reprise) :
    * - étapes (`phases.overview` sur le projet, lecture synchrone `this.s.phases`) : rangées, étape en cours et son jalon de
    *   sortie, comme les rend `phases.overview` ; méthode sans étape : aucune ;
-   * - nombres d'éléments (`computeCockpit` à la date de génération, aucun second calcul) : seulement si le compte lit
-   *   **chaque** élément vivant du projet (décisions `items.get`, raccourci par type) ;
-   * - totaux du budget (`projectBudget`, la recette unique du module Finance, CH-12) : seulement si le compte a « Lire le
-   *   budget » **et** lit sans condition **chaque type de ligne configuré du budget** (décision sur le type entier, jamais
-   *   élément par élément) ; sinon `null` : rien n'est repris, sans refus ni trace. Décision par les droits seuls (relance 1,
-   *   B1) : aucune ligne existante n'est lue pour décider — un lecteur par objet n'a jamais les totaux, qu'une ligne qu'il
-   *   ne lit pas existe ou non. Les pièces d'achat liées n'entrent dans aucun total (`computeBudget`, `extra`).
-   * Le refus d'une génération qui reprend des étapes ou des nombres illisibles reste celui d'`assertReadsEveryUsedItem`.
+   * - nombres d'éléments (`computeCockpit` à la date de génération, aucun second calcul) ;
+   * - totaux du budget (`projectBudget`, la recette unique du module Finance, CH-12). Les pièces d'achat liées n'entrent dans
+   *   aucun total (`computeBudget`, `extra`).
    */
   protected dataContext(project: Project, def: MethodDefinition, docType: ObjectTypeDef, doc: Item | null, version: number | null, restrict?: ReadonlyMap<string, ReadonlySet<string>>): DataContext {
     const items = this.s.items.list({ projectId: project.id });
     const date = toIsoDate(new Date(this.s.now()));
-    // Décision à blanc (aide commune avec `assertReadsEveryUsedItem`), prise à la demande ; toute erreur : non lu.
-    type DryRead = (method: string, target: Parameters<WorkspaceSession['checkServiceWrite']>[0]['target']) => boolean;
-    let decide: DryRead | undefined;
-    const reads: DryRead = (method, target) => {
-      try {
-        return (decide ??= this.dryRead(project, doc, `Lecture des données du document ${doc?.ref ?? ''}`.trim()))(method, target);
-      } catch {
-        return false;
-      }
-    };
-    const typeRead = new Map<string, boolean>();
-    // Lecture sans condition de tout le type dans le projet (cible sans objet).
-    const readsType = (typeKey: string) => {
-      let r = typeRead.get(typeKey);
-      if (r === undefined) typeRead.set(typeKey, (r = reads('items.get', { projectId: project.id, typeKey })));
-      return r;
-    };
-    const readsEach = (list: readonly Item[]): boolean =>
-      list.every((it) => readsType(it.typeKey) || reads('items.get', { projectId: it.projectId, typeKey: it.typeKey, objectId: it.id, subject: { title: it.title, state: it.state, fields: it.fields } }));
     const once = <T,>(f: () => T): (() => T) => {
       let done = false;
       let value: T;
@@ -237,7 +209,6 @@ export abstract class DocumentRendering extends DocumentTemplates {
       ...(def.phases.length > 0
         ? {
             phases: once(() => {
-              if (!reads('phases.overview', { projectId: project.id })) return null;
               const ov = this.s.phases.overview(project.id);
               const rows = ov.phases.map((p) => {
                 const m = def.phases.find((x) => x.key === p.key);
@@ -248,28 +219,21 @@ export abstract class DocumentRendering extends DocumentTemplates {
           }
         : {}),
       counts: once(() => {
-        if (!readsEach(live)) return null;
-        // MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : comptes du tableau de bord, éditions diffusées hors de la méthode retirées — si le
-        // compte lit les points du projet (`report.list`, à blanc), comme le tableau de bord ; sinon rien n'est retiré.
+        // MANDAT-AUTONOMIE, tranche l3-5c (D-291 Q26) : comptes du tableau de bord, éditions diffusées hors de la méthode retirées,
+        // comme le tableau de bord.
         const editions = reportEditionsOf(this.s);
-        const ids = editions && reads('report.list', { projectId: project.id }) ? editions.editionIdsOf(project.id) : [];
+        const ids = editions ? editions.editionIdsOf(project.id) : [];
         const c = computeCockpit(def, items, date, editionsOutOfProgress(def, items, ids));
         return { overdue: c.overdue.length, done: c.progress.reduce((n, p) => n + p.done, 0), open: c.progress.reduce((n, p) => n + p.open, 0) };
       }),
       budget: once((): BudgetTotals | null => {
-        if (!reads('finance.budget', { projectId: project.id })) return null;
-        // B1 (D-267) : types de ligne pris dans la configuration de la méthode, jamais sur les lignes présentes ; type entier
-        // (`readsType`), jamais un repli élément par élément.
-        const lineTypes = resolveFinanceConfig(def).config?.budget?.types ?? [];
-        if (!lineTypes.every((t) => readsType(t.typeKey))) return null;
         const b = projectBudget(def, items, project.fields);
         if (!b.configured) return { configured: false };
         const words: Record<string, string> = { planned: 'prévu', committed: 'commandé', actual: 'payé' };
         const amounts = b.measures.filter((m) => m.available).map((m) => ({ label: words[m.key] ?? m.label, value: b.totals[m.key] }));
         return { configured: true, currency: b.currency, amounts };
       }),
-      // x-e (P-1) : éléments reliés par un lien simple (`relates`, deux sens), lus à la demande sous les droits du compte de l'appel
-      // (même décision à blanc que les nombres : type entier, sinon élément par élément) ; ceux qu'il ne lit pas sont comptés, jamais repris.
+      // x-e (P-1) : éléments reliés par un lien simple (`relates`, deux sens), lus à la demande.
       related: (() => {
         const ends = once(() => {
           const byItem = new Map<string, string[]>();
@@ -282,218 +246,10 @@ export abstract class DocumentRendering extends DocumentTemplates {
         });
         return (itemId: string, typeKey: string) => {
           const linked = [...new Set(ends().get(itemId) ?? [])].map((id) => live.find((it) => it.id === id)).filter((it): it is Item => !!it && it.typeKey === typeKey);
-          const readable = linked.filter((it) => readsEach([it]));
-          return { items: readable, unread: linked.length - readable.length };
+          return { items: linked, unread: 0 };
         };
       })(),
     };
-  }
-
-  /**
-   * Décision de lecture « à blanc » pour le compte de l'appel (`checkServiceWrite`, aucune écriture ni trace) : aide privée
-   * commune à `dataContext` et à `assertReadsEveryUsedItem` (une seule construction de l'opération). Nature « document » :
-   * absente de `ServiceOperationKind` (même construction qu'`applyDivergence`).
-   */
-  protected dryRead(project: Project, doc: Item | null, label: string): (method: string, target: Parameters<WorkspaceSession['checkServiceWrite']>[0]['target']) => boolean {
-    type WriteCheck = Parameters<WorkspaceSession['checkServiceWrite']>[0];
-    const info = this.s.callInfo();
-    const actor = this.s.actor;
-    const operation = {
-      kind: 'document' as string as WriteCheck['operation']['kind'],
-      operationId: info.operationId ?? doc?.id ?? project.id,
-      accountId: actor.id,
-      accountName: actor.name,
-      label,
-    };
-    return (method, target) => this.s.checkServiceWrite({ operation, action: 'update', method, target }).allowed;
-  }
-
-  /**
-   * Sources d'une régénération (`documents.generate` avec `documentId`), résolues **sans rien écrire** comme le fait la
-   * transaction de `generate` (dernière version publiée du modèle ou version demandée, projet, document), pour décider
-   * la lecture de chaque élément repris avant la conservation de la copie de travail (`syncOne`). Toute validation qui
-   * échoue rend `null` : la transaction rend alors son propre refus, ou décide elle-même la lecture si elle continue.
-   */
-  protected regenerationSources(p: { projectId: string; templateId: string; documentId: string; templateVersion?: number | undefined }): { bindings: Binding[]; ctx: DataContext } | null {
-    try {
-      const t = this.templateRow(p.templateId);
-      if (t.archived_at) return null;
-      this.requireAssociation(t, 'générer un document');
-      const published = this.templateVersions(t.id).filter((v) => v.status === 'published');
-      const tv = p.templateVersion ? published.find((v) => Number(v.version) === p.templateVersion) : published[published.length - 1];
-      if (!tv) return null;
-      const project = this.s.projects.get(p.projectId);
-      this.s.projects.assertWritable(project);
-      if (!this.serving(t, project)) return null;
-      const def = this.s.projects.methodOf(project);
-      const type = this.documentType(def, t.type_key);
-      const c = this.docContext(p.documentId);
-      if (c.item.projectId !== project.id || c.item.typeKey !== t.type_key) return null;
-      this.assertDocWritable(c);
-      return { bindings: keptBindings(parseJson<Binding[]>(tv.bindings, []), parseJson<TemplateSlot[]>(tv.slots, [])), ctx: this.dataContext(project, def, type, c.item, null) };
-    } catch (e) {
-      if (PosError.is(e)) return null;
-      throw e;
-    }
-  }
-
-  /**
-   * UC08-REGEN (REV-DR-8, REV-DO-3 (a)) : « celui qui génère le CDC complet doit tout voir ». Une génération qui remplit
-   * un modèle avec les objets du projet n'est permise qu'au compte de l'appel qui **lit chaque élément que le
-   * remplissage reprend** — jamais « portée `entire` » (détenir « Lire un projet ») ni « lit tout l'espace ». Éléments
-   * repris, déduits des correspondances comme le fait `buildRenderModel` :
-   * - la fiche du projet si une correspondance lit `project.*` (`projects.get`) ;
-   * - le document si une correspondance lit `doc.*` (`items.get` ; création : l'élément créé dans la transaction) ;
-   * - pour chaque liste, **tous** les éléments vivants du type listé, quel que soit le filtre ouverts/terminés (un élément
-   *   écarté par le filtre dirait son état par son absence) ;
-   * - tout identifiant d'un champ « référence » repris (fiche, document, colonne d'un élément du type listé), que
-   *   l'élément soit vivant, supprimé, d'un autre projet ou inconnu (aucun oracle d'existence) : un élément vivant du
-   *   projet est rendu « réf. — titre » (`fieldText`) ;
-   * - correspondance d'une sorte inconnue (calcul impossible) : la fiche et tous les éléments vivants du projet ;
-   * - BAO-13 étape 2 : étapes (`phases.*`, liste `@etapes`) → « Lire les étapes et jalons » (`phases.overview`) ; nombres
-   *   d'éléments (`stats.*`) → tous les éléments vivants du projet ; totaux du budget : jamais un refus (voir `dataContext`).
-   * Chaque lecture est décidée **à blanc** (`checkServiceWrite`, aucune écriture ni trace) pour le compte de l'appel :
-   * même décision qu'un appel direct de cette lecture, permissions dérivées comprises (`authorizeServiceWrite`).
-   * Charge : par type listé, une décision sur le type dans le projet (cible sans objet), accordée seulement à une lecture
-   * sans condition de tout le type ; sinon une décision par élément. Refus : `FORBIDDEN`, un seul message qui ne nomme ni
-   * l'élément illisible, ni son type, ni leur nombre (aucun oracle). Rejeu reçu : sauté (voir le saut ci-dessous). Mode
-   * individuel : toute lecture accordée, comportement inchangé.
-   */
-  protected assertReadsEveryUsedItem(bindings: Binding[], ctx: DataContext): void {
-    const info = this.s.callInfo();
-    // Rejeu reçu : saut par principe, comme les autres modules (`attachmentCheckedHere`) — aujourd'hui sans effet,
-    // `documents.*` n'étant ni capté ni rejoué. Il est plus large que la règle d'`access` (`receivedReplayCovers` : seule
-    // une portée transmise qui couvre la cible dispense de la décision) ; à revoir si `documents.*` devient répliqué.
-    if (info.replayed && info.replaySource === 'received') return;
-    const actor = this.s.actor;
-    type WriteCheck = Parameters<WorkspaceSession['checkServiceWrite']>[0];
-    const reads = this.dryRead(ctx.project, ctx.doc, `Génération du document ${ctx.doc?.ref ?? ''}`.trim());
-    const itemTarget = (it: Item): WriteCheck['target'] => ({ projectId: it.projectId, typeKey: it.typeKey, objectId: it.id, subject: { title: it.title, state: it.state, fields: it.fields } });
-    const live = ctx.items.filter((it) => !it.deletedAt);
-    const byId = new Map(live.map((it) => [it.id, it]));
-    let sheet = false;
-    let everything = false;
-    const types = new Set<string>();
-    const designated = new Set<string>();
-    const designate = (f: FieldDef | undefined, raw: FieldValue | undefined) => {
-      if (f?.type === 'reference' && typeof raw === 'string' && raw !== '') designated.add(raw);
-    };
-    let usesDoc = false;
-    // BAO-13 étape 2 (règle des fuites D-267) : étapes (`phases.*`, liste `@etapes`) → « Lire les étapes et jalons »
-    // (`phases.overview`, à blanc) ; nombres (`stats.*`) → chaque élément vivant du projet, comme le cas « tout ». Totaux du
-    // budget (`budget.totals`) : jamais refusés — repris seulement pour un compte qui lit tout le budget (`dataContext`),
-    // sinon rien, sans refus ni trace (D-274, réponse 6).
-    let usesPhases = false;
-    let usesCounts = false;
-    for (const b of bindings as readonly { kind: string }[]) {
-      if (b.kind === 'scalar') {
-        const source = (b as Extract<Binding, { kind: 'scalar' }>).source;
-        const derived = parseDerivedSource(source);
-        if (derived) {
-          if (derived.scope === 'phases') usesPhases = true;
-          else if (derived.scope === 'stats') usesCounts = true;
-          continue;
-        }
-        const p = parseSource(source);
-        if (!p) continue;
-        if (p.scope === 'project') {
-          sheet = true;
-          if ('field' in p) designate(ctx.def.projectFields.find((f) => f.key === p.field), ctx.project.fields[p.field]);
-        } else if (p.scope === 'doc' && ctx.doc) {
-          usesDoc = true;
-          if ('field' in p) designate(ctx.docType.fields.find((f) => f.key === p.field), ctx.doc.fields[p.field]);
-        }
-      } else if (b.kind === 'list') {
-        const lb = b as Extract<Binding, { kind: 'list' }>;
-        // Liste réservée des étapes : aucun type de la méthode ne porte cette clé ; jamais sautée sans contrôle.
-        if (lb.typeKey === PHASES_LIST) {
-          usesPhases = true;
-          continue;
-        }
-        const type = findType(ctx.def, lb.typeKey);
-        if (!type) continue;
-        types.add(lb.typeKey);
-        const refColumns = lb.columns
-          .map((c) => parseColumn(c.source))
-          .flatMap((pc) => (pc && 'field' in pc ? [type.fields.find((f) => f.key === pc.field)] : []))
-          .filter((f): f is FieldDef => f?.type === 'reference');
-        if (refColumns.length === 0) continue;
-        for (const it of live) if (it.typeKey === lb.typeKey) for (const f of refColumns) designate(f, it.fields[f.key]);
-      } else {
-        everything = true;
-      }
-    }
-    if (everything) {
-      sheet = true;
-      for (const it of live) types.add(it.typeKey);
-    }
-    if (usesCounts) for (const it of live) types.add(it.typeKey);
-    const typeRead = new Map<string, boolean>();
-    const readsType = (typeKey: string) => {
-      let r = typeRead.get(typeKey);
-      if (r === undefined) typeRead.set(typeKey, (r = reads('items.get', { projectId: ctx.project.id, typeKey })));
-      return r;
-    };
-    const decided = new Set<string>();
-    const readsItem = (it: Item) => {
-      if (decided.has(it.id) || readsType(it.typeKey)) return true;
-      if (!reads('items.get', itemTarget(it))) return false;
-      decided.add(it.id);
-      return true;
-    };
-    // Identifiant brut d'un champ « référence » repris : décidé comme `items.get` sur lui, qu'il désigne un élément vivant
-    // du projet (texte rendu « réf. — titre »), supprimé, d'un autre projet ou inconnu (rendu tel quel) — la décision ne
-    // dépend que de l'identifiant, jamais du texte rendu (même règle que `filterDivergences`) : accepter la génération
-    // pour un élément supprimé et la refuser pour un élément vivant dirait au compte, qui ne le lit pas, s'il existe.
-    // Hors des éléments vivants du projet : ligne lue par SQL (comme `checkReferences`, sans la validation complète de
-    // `items.get`), décidée comme `items.get` sur elle. Ligne absente ou champs illisibles : cible non résolue, comme
-    // `items.get`. Toute erreur pendant la décision : refus, même message unique.
-    // Raccourci : un lecteur sans condition de tout l'espace lit tout élément, même introuvable ; il est reconnu par une
-    // seule décision sur une cible non résolue (aucune règle, invitation ni copie partielle ne la couvre :
-    // `authorizeServiceWrite`, `copyReadGranted`).
-    const unresolved = (id: string): WriteCheck['target'] => ({ projectId: null, objectId: id });
-    let everyObject: boolean | undefined;
-    const readsDesignated = (id: string) => {
-      const it = byId.get(id);
-      if (it) return readsItem(it);
-      if (everyObject === undefined) everyObject = reads('items.get', unresolved(UNRESOLVED_REFERENCE));
-      if (everyObject) return true;
-      const row = this.s.db.get<{ project_id: string; type_key: string; title: string; state: string | null; fields: string }>(
-        'SELECT project_id, type_key, title, state, fields FROM items WHERE id = ?',
-        id,
-      );
-      let target = unresolved(id);
-      if (row) {
-        try {
-          const fields = JSON.parse(row.fields) as unknown;
-          if (fields && typeof fields === 'object' && !Array.isArray(fields)) {
-            target = { projectId: row.project_id, typeKey: row.type_key, objectId: id, subject: { title: row.title, state: row.state, fields: fields as FieldValues } };
-          }
-        } catch {
-          // Champs illisibles : cible non résolue.
-        }
-      }
-      try {
-        return reads('items.get', target);
-      } catch {
-        // Décision impossible sur un élément altéré (type disparu de la méthode, champs illisibles…) : refus prudent,
-        // avec le même message — jamais une autre erreur qui dirait l'état de cet élément.
-        return false;
-      }
-    };
-    const unread =
-      (usesPhases && !reads('phases.overview', { projectId: ctx.project.id })) ||
-      (sheet && !reads('projects.get', { projectId: ctx.project.id })) ||
-      (usesDoc && ctx.doc !== null && !readsItem(ctx.doc)) ||
-      [...types].some((t) => !readsType(t) && live.some((it) => it.typeKey === t && !readsItem(it))) ||
-      [...designated].some((id) => !readsDesignated(id));
-    if (unread) {
-      throw new PosError(
-        'FORBIDDEN',
-        `Génération refusée : le modèle reprend des éléments que le compte « ${actor.name} » ne peut pas lire ; celui qui génère un document complet doit pouvoir lire tout ce qu’il reprend. Demandez cette lecture à une personne qui gère les droits de l’espace.`,
-        { capability: 'documents.generate', reason: 'generation_unread' },
-      );
-    }
   }
 
   /* ============================================================ Documents */

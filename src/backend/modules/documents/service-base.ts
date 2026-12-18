@@ -766,12 +766,6 @@ export abstract class DocumentServiceBase {
     return 'removed';
   }
 
-  /** Opération de modèle rejouée sur un poste qui la reçoit du point : jamais refusée, le point fait foi (règle de D229, revue B1-a). */
-  protected receivedHere(): boolean {
-    const info = this.s.callInfo();
-    return info.replayed && info.replaySource === 'received';
-  }
-
   /** Dossier `relativeDir` du document (ou l'un de ceux au-dessus) remplacé par un lien : refus (`folderLinkRefusal`). */
   protected assertFolderInPlace(documentId: string, relativeDir: string, opening = false): void {
     const link = this.copyLink(relativeDir);
@@ -828,17 +822,6 @@ export abstract class DocumentServiceBase {
    */
   protected inOneInstant<T>(fn: () => T): T {
     return this.s.atInstant(this.s.now(), () => this.s.tx(fn));
-  }
-
-  /**
-   * « Journaliser sous » (REP-IMP) : le geste local se journalise sous l'opération « enregistrer » du module, rejouée sur
-   * les autres postes. Seul un appel de premier niveau peut le faire ; un service appelé directement (essais, autre
-   * module) n'est pas journalisé.
-   */
-  protected declareRecord(method: 'documents.recordCreation' | 'documents.recordVersion' | 'documents.recordTemplate' | 'documents.recordTemplateVersion', params: unknown): void {
-    const info = this.s.callInfo();
-    if (info.operationId === null || info.depth !== 0 || info.replayed) return;
-    this.s.journalUnder(method, params);
   }
 
   /**

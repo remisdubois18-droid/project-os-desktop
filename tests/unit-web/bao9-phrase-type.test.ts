@@ -27,7 +27,7 @@ const versions = [
   { version: 1, publishedAt: '2026-11-10T10:00:00.000Z' },
 ];
 type FormProps = Parameters<typeof MinutesMailForm>[0];
-const base: FormProps = { meetingId: 'r1', meetingTitle: 'Comité 3', projectName: 'Refonte', projectCode: 'P-12', editable: true, routes: [smtp], account: undefined, versions, minutes: 'published', onReload: () => undefined };
+const base: FormProps = { meetingId: 'r1', meetingTitle: 'Comité 3', projectName: 'Refonte', projectCode: 'P-12', editable: true, routes: [smtp], versions, minutes: 'published', onReload: () => undefined };
 const form = (over: Partial<FormProps> = {}) => renderToStaticMarkup(createElement(MinutesMailForm, { ...base, ...over }));
 const textarea = (html: string) => /<textarea id="[^"]+-body"[^>]*>([\s\S]*?)<\/textarea>/.exec(html)?.[1] ?? null;
 const unescape = (s: string) => s.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');

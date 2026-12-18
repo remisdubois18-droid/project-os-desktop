@@ -13,6 +13,7 @@ import draftEditorSource from '../../src/renderer/features/studio/DraftEditor.ts
 import publishDialogSource from '../../src/renderer/features/studio/PublishDialog.tsx?raw';
 import studioPageSource from '../../src/renderer/features/studio/StudioPage.tsx?raw';
 import trialPanelSource from '../../src/renderer/features/studio/TrialPanel.tsx?raw';
+import { withoutTags } from '../helpers/texte-html';
 
 vi.mock('pdfjs-dist', () => ({ GlobalWorkerOptions: {}, PDFWorker: class {}, getDocument: () => ({ promise: new Promise(() => undefined), destroy: async () => undefined }) }));
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
@@ -21,7 +22,7 @@ const words = await import('../../src/renderer/features/studio/mots-methodes');
 const { PublishDialog } = await import('../../src/renderer/features/studio/DraftEditor');
 
 const GLOSSARY = /workflow|\btraits?\b|clé technique|opérande|dérogation|empreinte|portée|\bpack\b|\bStudio\b/i;
-const flat = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&');
+const flat = (html: string) => withoutTags(html).replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&');
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/&amp;/g, '&').replace(/\s+/g, ' ');
 
 describe('texte de publication dit en clair', () => {
@@ -93,7 +94,7 @@ describe('confirmation d’abandon : une seule constante, reprise partout', () =
     // appelé depuis la fenêtre d'archivage ou la confirmation de l'essai) archive avec l'empreinte lue ; l'essai n'appelle jamais l'API.
     expect(studioPageSource).not.toContain('methods.deleteDraft');
     expect(draftEditorSource).not.toContain('methods.deleteDraft');
-    expect(studioPageSource.match(/callIfAllowed\('methods\.archiveDraft'/g)?.length).toBe(1);
+    expect(studioPageSource.match(/\bcall\('methods\.archiveDraft'/g)?.length).toBe(1);
     expect(draftEditorSource).toMatch(/const abandon = async \(reason = '', afterSave = false\) => \{[\s\S]*?methods\.archiveDraft/);
     expect(trialPanelSource).not.toMatch(/deleteDraft/);
   });

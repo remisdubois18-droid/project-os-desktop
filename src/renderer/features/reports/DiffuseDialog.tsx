@@ -15,7 +15,6 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
-import { permissionFor } from '../../components/permissions';
 import { permittedSections } from './data';
 import {
   DIFFUSE_KINDS,
@@ -35,7 +34,6 @@ import {
   carrierPlaceText,
   carriersFor,
   carrierWarningText,
-  CARRIER_RIGHTS,
   retryAttach,
   type Caller,
   type CarrierOption,
@@ -43,17 +41,9 @@ import {
   type ExportKind,
 } from './diffuse-steps';
 
-/**
- * Tranche l3-5b : droits de lire un porteur et d'y ranger une version (`CARRIER_RIGHTS`), lus sans trace (aucun appel « pour voir »,
- * donc aucun refus inscrit au Journal). Lecture en échec : non (prudence ; le chemin par défaut reste ouvert).
- */
-export async function carrierAllowed(projectId: string): Promise<boolean> {
-  try {
-    for (const m of CARRIER_RIGHTS) if ((await permissionFor(m, projectId)) !== 'yes') return false;
-    return true;
-  } catch {
-    return false;
-  }
+/** Tranche l3-5b : droits de lire un porteur et d'y ranger une version (`CARRIER_RIGHTS`) : accordés (V1 sans comptes ni droits, D-428). */
+export async function carrierAllowed(_projectId: string): Promise<boolean> {
+  return true;
 }
 
 type Step = { kind: 'choose' } | { kind: 'running'; what: string } | Exclude<DiffuseOutcome, { kind: 'cancelled' }>;

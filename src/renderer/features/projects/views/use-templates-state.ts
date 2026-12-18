@@ -1,13 +1,10 @@
 /**
- * État des modèles de carte (T5b, UC-16, UC-37) : droits lus **sans trace** (`permissionFor`, jamais un appel pour voir : un refus serait
- * inscrit au Journal d'un compte limité), lecture des modèles (`board.getTemplates`, lecture entière du projet exigée) et écritures
- * (archiver, restaurer). Un compte à lecture partielle ne lit ni le nom ni le nombre des modèles : aucun appel, aucune mention. Copie
- * reçue : aucun appel. Un modèle est un repère du projet (D-66) : rien d'ici n'est lu par un calcul du projet.
+ * État des modèles de carte (T5b, UC-16, UC-37) : droits (tous accordés en V1, D-428), lecture des modèles
+ * (`board.getTemplates`) et écritures (archiver, restaurer). Copie reçue : aucun appel. Un modèle est un repère du projet (D-66) : rien d'ici n'est lu par un calcul du projet.
  */
 import type { BoardTemplateRecord } from '../../../../core/contracts/api/boards';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { permissionFor } from '../../../components/permissions';
 
 export interface TemplateRights {
   ready: boolean;
@@ -27,22 +24,12 @@ export interface TemplateRights {
   addEntries: boolean;
 }
 
+const ALL: TemplateRights = { ready: true, read: true, save: true, manage: true, create: true, place: true, readLabels: true, attachLabels: true, addEntries: true };
 const NONE: TemplateRights = { ready: false, read: false, save: false, manage: false, create: false, place: false, readLabels: false, attachLabels: false, addEntries: false };
 
-/** Droits des modèles, lus sans trace ; relus quand les comptes ou les droits changent. Rien n'est lu quand `skip` est vrai (copie reçue). */
-export function useTemplateRights(projectId: string, skip: boolean): TemplateRights {
-  const q = useQuery(
-    async (): Promise<TemplateRights> => {
-      if (skip) return { ...NONE, ready: true };
-      const methods = ['board.getTemplates', 'board.saveTemplate', 'board.archiveTemplate', 'board.restoreTemplate', 'items.create', 'board.placeCard', 'label.get', 'label.attach', 'checklist.add'] as const;
-      const [read, save, archive, restore, create, place, readLabels, attachLabels, addEntries] = await Promise.all(methods.map((m) => permissionFor(m, projectId)));
-      const yes = (p: string | undefined): boolean => p === 'yes';
-      return { ready: true, read: yes(read), save: yes(save), manage: yes(archive) && yes(restore), create: yes(create), place: yes(place), readLabels: yes(readLabels), attachLabels: yes(attachLabels), addEntries: yes(addEntries) };
-    },
-    [projectId, skip],
-    (notices) => notices.some((n) => n.entityKind.startsWith('access')),
-  );
-  return q.data ?? NONE;
+/** Droits des modèles : tous accordés (V1 sans comptes ni droits, D-428), aucun quand `skip` est vrai (copie reçue). */
+export function useTemplateRights(_projectId: string, skip: boolean): TemplateRights {
+  return skip ? { ...NONE, ready: true } : ALL;
 }
 
 export interface TemplatesState {

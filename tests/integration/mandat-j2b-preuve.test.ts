@@ -25,13 +25,12 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { overwriteFile } from '../helpers/remplacer-fichier';
 
-// Relance 1 : les vrais chargeurs de l'écran (`loadVisaPanel`, `loadVisaSections`, `readCarrierSections`) lisent sous l'aperçu des
-// droits ; ici, poste seul, chaque lecture part vers l'application réelle (`app.call`), sans rien simuler de la réponse.
+// Relance 1 : les vrais chargeurs de l'écran (`loadVisaPanel`, `loadVisaSections`, `readCarrierSections`) appellent le client de l'écran
+// (V1 sans comptes ni droits, D-428) ; ici, poste seul, chaque lecture part vers l'application réelle (`app.call`), sans rien simuler de la réponse.
 const pont = vi.hoisted(() => ({ app: null as unknown as { call(m: string, p: unknown): Promise<unknown> } }));
-vi.mock('../../src/renderer/components/permissions', async (orig) => ({
+vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
-  callIfAllowed: (m: string, x: unknown) => pont.app.call(m, x),
-  permissionFor: async () => 'yes',
+  call: (m: string, x: unknown) => pont.app.call(m, x),
 }));
 // Chemins tenus dans une variable : le typage des essais (Node) ne suit pas le code d'interface, qui suppose le DOM.
 const ECRANS = { visas: '../../src/renderer/features/docreviews/VisaPanel', attendus: '../../src/renderer/features/projects/ExpectedDocuments' };

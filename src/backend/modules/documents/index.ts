@@ -8,7 +8,6 @@ import { PosError } from '../../../core/contracts/errors';
 import type { ModuleCell } from '../../../core/contracts/entities';
 import { DOCUMENT_REVIEW_COLUMN, documentReviewCell } from '../../../core/documents/columns';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
-import { resolveDocumentsAccessTarget } from './access';
 import { documentsMigrations } from './migrations';
 import { changeFolder, checkFolderAtOpen, folderState, resolveDocumentPath } from './folder';
 import { exportView } from './export-view';
@@ -521,23 +520,13 @@ export const documentsModule: BackendModule = {
     return out;
   },
   // Contrôle d'accès (réponse K-3) : projet et objet d'un appel à partir des identifiants du module.
-  resolveAccessTarget: resolveDocumentsAccessTarget,
   migrations: documentsMigrations,
   /**
-   * Réplication des documents (DOC-1a, UC-42, UC-27, UC-25 ; conception `COLLAB_DOCUMENTS_2026-10-27.md`) : on réplique le
-   * **résultat**, pas le geste. `generate`, `importFile`, `importVersion`, `syncExternal` et `setArchived` se journalisent
-   * sous `documents.recordCreation` ou `documents.recordVersion` (rejeu seul, `journalUnder`) : identifiants imposés,
-   * lignes écrites sans rien régénérer, octets par empreinte (`fileRefs`, magasin des contenus du point). Les versions
-   * sont des fichiers gérés (`project_id` : clé (empreinte, projet) du magasin) ; `locate` dit où est le fichier sur ce
-   * poste (« Dossier des documents » réglé, P4B). La base de la copie de travail est propre au poste. Restent locales (non
-   * captées) : réglage du dossier et lectures, aperçus, exports.
-   *
-   * **Modèles (DOC-2, UC-23, UC-24)** : `importTemplate`, `addFromLibrary` et `copyTemplate` se journalisent sous
-   * `documents.recordTemplate`, `importTemplateVersion` sous `documents.recordTemplateVersion` (rejeu seul) ; les gestes sans
-   * octets (`associateTemplate`, `dissociateTemplate`, `updateTemplate`, `setBindings`, `publishTemplateVersion`,
-   * `discardTemplateDraft`) sont captés tels quels. Les fichiers des versions de modèles sont des fichiers gérés **d'espace**
-   * (table déclarée sans colonne de projet : contenu d'espace au point, clé = empreinte seule). Publier et ajouter une version
-   * à un modèle existant exigent la connexion au point (D-SD-15 B).
+   * Déclarations de tables et de fichiers gérés des documents (DOC-1a, DOC-2), lues par le fichier de projet et la
+   * corbeille. Capture et rejeu sont retirés (D-313, D-428) : `generate`, `importFile`, `importVersion`, `syncExternal`,
+   * `setArchived` et les gestes de modèles écrivent directement ; les méthodes `documents.record*` restent des opérations
+   * internes que le distributeur refuse à l'appel direct (`REPLAY_ONLY_METHODS`). Les versions sont des fichiers gérés ;
+   * `locate` dit où est le fichier sur ce poste (« Dossier des documents » réglé, P4B).
    */
   replication: {
     replicatedTables: ['document_details', 'document_versions', 'document_templates', 'document_template_versions'],

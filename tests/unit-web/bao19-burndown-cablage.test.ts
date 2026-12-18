@@ -1,6 +1,6 @@
 /**
- * BAO-19, relance 1 — câblage de `Burndown.tsx` : dépendances réelles (`BURNDOWN_DEPS` : `decisionFor`, `callFor('history.list')`
- * sous le compte décidé, jours de l'équipe par `isWorkday`), copie partielle transmise (aucun appel), relecture seulement sur un
+ * BAO-19, relance 1 — câblage de `Burndown.tsx` : dépendances réelles (`BURNDOWN_DEPS` : `call('history.list')` ; V1 sans comptes
+ * ni droits, D-428 ; jours de l'équipe par `isWorkday`), copie partielle transmise (aucun appel), relecture seulement sur un
  * avis d'élément du projet, de droits ou de `workcal.` ; `SprintsTab.tsx` ne relit pas le bloc à chaque rendu.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -10,16 +10,9 @@ import sprintsTabSource from '../../src/renderer/features/agile/SprintsTab.tsx?r
 const calls: string[] = [];
 vi.mock('../../src/renderer/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/renderer/api/client')>()),
-  callFor: vi.fn(async (account: unknown, method: string) => {
-    calls.push(`${method}:${String(account)}`);
+  call: vi.fn(async (method: string) => {
+    calls.push(method);
     return [];
-  }),
-}));
-vi.mock('../../src/renderer/components/permissions', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../src/renderer/components/permissions')>()),
-  decisionFor: vi.fn(async (method: string) => {
-    calls.push(`decision:${method}`);
-    return { permission: 'yes', account: 'compte-1' };
   }),
 }));
 const team = { value: null as unknown };
@@ -33,7 +26,6 @@ vi.mock('../../src/renderer/features/projects/views/use-plan-days', async (impor
 
 const { BURNDOWN_DEPS, fetchBurndown } = await import('../../src/renderer/features/agile/Burndown');
 const { burndownRefresh } = await import('../../src/renderer/features/agile/burndown-load');
-const permissions = await import('../../src/renderer/components/permissions');
 
 beforeEach(() => {
   calls.length = 0;
@@ -41,11 +33,10 @@ beforeEach(() => {
 });
 
 describe('Burndown.tsx : dépendances réelles', () => {
-  it('decisionFor est celle des droits ; history.list est appelé sous le compte décidé, avec les paramètres reçus', async () => {
-    expect(BURNDOWN_DEPS.decisionFor).toBe(permissions.decisionFor);
-    await BURNDOWN_DEPS.listHistory('compte-9' as never, { projectId: 'p', kinds: ['item'], limit: 1000, beforeSeq: 5 });
+  it('history.list est appelé avec les paramètres reçus', async () => {
+    await BURNDOWN_DEPS.listHistory({ projectId: 'p', kinds: ['item'], limit: 1000, beforeSeq: 5 });
     const client = await import('../../src/renderer/api/client');
-    expect(client.callFor).toHaveBeenLastCalledWith('compte-9', 'history.list', { projectId: 'p', kinds: ['item'], limit: 1000, beforeSeq: 5 });
+    expect(client.call).toHaveBeenLastCalledWith('history.list', { projectId: 'p', kinds: ['item'], limit: 1000, beforeSeq: 5 });
   });
 
   it('jours de l’équipe : null si non lus ; sinon les jours de travail de son calendrier', async () => {
@@ -60,14 +51,14 @@ describe('Burndown.tsx : dépendances réelles', () => {
 });
 
 describe('Burndown.tsx : chargement', () => {
-  it('copie partielle transmise : aucun appel, pas même la lecture du droit', async () => {
+  it('copie partielle transmise : aucun appel', async () => {
     expect(await fetchBurndown('p', true, '2031-01-06', 'ok')).toEqual({ kind: 'denied' });
     expect(calls).toEqual([]);
   });
 
-  it('projet ordinaire : droits lus, historique lu sous le compte décidé, jours de l’équipe lus', async () => {
+  it('projet ordinaire : historique lu, jours de l’équipe lus', async () => {
     expect(await fetchBurndown('p', false, '2031-01-06', 'ok')).toMatchObject({ kind: 'ok', events: [] });
-    expect(calls).toEqual(['decision:history.list', 'decision:items.get', 'history.list:compte-1', 'workcal']);
+    expect(calls).toEqual(['history.list', 'workcal']);
   });
 
   it('sprint sans dates ou aux dates inversées : rien n’est appelé', async () => {

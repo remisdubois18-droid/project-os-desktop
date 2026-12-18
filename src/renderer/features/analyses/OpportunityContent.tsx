@@ -38,9 +38,8 @@ import {
 } from '../../../core/analyses/opportunity';
 import { money, OPPORTUNITY_NO_RATE, rateText, reconciliationAmount, reconciliationFrozenText, reconciliationGap, reconciliationHiddenText } from '../../../core/analyses/opportunity-print';
 import { computeRoi, paybackText, ROI_DEFINITIONS, roiPercentText } from '../../../core/analyses/roi';
-import { toApiError } from '../../api/client';
+import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { callIfAllowed, permissionFor } from '../../components/permissions';
 import { Button } from '../../components/ui';
 import { useCurrentPerson } from '../projects/views/use-current-person';
 import type { ProjectContext } from '../types';
@@ -168,9 +167,8 @@ type LiveReconciliation = { status: 'ok'; budget: ReconciliationBudget; at: stri
 /** Section « Rapprochement » (EXT-D4) : sur demande, réservée aux comptes qui lisent le budget ; figée par « Figer ce rapprochement ». */
 function ReconciliationSection({ data, editable, onChange, ctx }: Props) {
   const projectId = ctx.project.id;
-  const access = (n: { entityKind: string }[]) => n.some((x) => x.entityKind.startsWith('access') || x.entityKind === 'workspace');
-  const budgetRight = useQuery(() => permissionFor('finance.budget', projectId), [projectId, 'budget-right'], access).data ?? null;
-  const canBudget = budgetRight === 'yes';
+  const budgetRight = 'yes';
+  const canBudget = true;
   const { me, accountKey } = useCurrentPerson();
   // Une seule règle (noyau) : ouvert seulement en mode individuel (`local`) avec le droit ; compte pas encore lu : mode inconnu.
   const state = reconciliationAccess(accountKey === null ? null : accountKey === 'local', budgetRight);
@@ -184,7 +182,7 @@ function ReconciliationSection({ data, editable, onChange, ctx }: Props) {
     setBusy(true);
     setNote('');
     try {
-      const summary = await callIfAllowed('finance.budget', { projectId }, projectId);
+      const summary = await call('finance.budget', { projectId });
       const budget = summary === null ? null : reconciliationBudgetOf(summary);
       setLive(summary === null ? { status: 'unread' } : budget === null ? { status: 'not_configured' } : { status: 'ok', budget, at: new Date().toISOString() });
     } catch (e) {

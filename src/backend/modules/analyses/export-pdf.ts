@@ -13,8 +13,8 @@
  *   Rien n'est écrit dans l'espace ; aucun événement.
  * - mandat D-288, tranche suites-v2 (EXT-D4) : les **montants** d'un rapprochement figé sont imprimés par la règle unique de l'écran
  *   (`reconciliationAccess`) : seulement sur un poste en **mode individuel** (aucun compte : tout le budget est lu ; V1 = un poste seul,
- *   D-289 Q4) ; en équipe, même pour un lecteur de tout le budget, la mention seule (date et auteur). Le mode est lu par `access.status`
- *   (toujours permis, aucun refus inscrit) **après** le contrôle de la destination et **seulement** si le dossier porte un rapprochement ;
+ *   D-289 Q4) ; en équipe, même pour un lecteur de tout le budget, la mention seule (date et auteur). Le mode (individuel en V1, D-428) est lu
+ *   **après** le contrôle de la destination et **seulement** si le dossier porte un rapprochement ;
  *   toujours aucun appel `finance.*`.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';

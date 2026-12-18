@@ -20,7 +20,7 @@ import type { ChangeRow, ImpactValue } from '../../../core/changes/impacts';
 import type { FieldValue, Item, Link } from '../../../core/contracts/entities';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { RACI_KINDS, computeRaciMatrix, resolveStakeholdersConfig } from '../../../core/stakeholders';
-import { callIfAllowed } from '../../components/permissions';
+import { call } from '../../api/client';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { DueDaysOf } from '../../../core/domain/automation-steps';
 import type { ShiftTask } from '../../../core/domain/successor-shift';
@@ -68,7 +68,7 @@ export const APPROVER_LINK = RACI_KINDS.A;
 
 /** Liens « A » de la matrice RACI du projet, lus sans trace ; `null` sans le droit de les lire (rien n'est appelé, aucun refus inscrit). */
 export function loadApproverLinks(projectId: string): Promise<Link[] | null> {
-  return callIfAllowed('links.list', { projectId, kind: APPROVER_LINK }, projectId);
+  return call('links.list', { projectId, kind: APPROVER_LINK });
 }
 
 /**

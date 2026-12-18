@@ -22,7 +22,6 @@ import { applyFieldPatch, initialFieldValues } from '../../../core/domain/fields
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { ServiceWriteTarget } from '../types';
 import { notFound } from './errors';
 
 interface ProposalRow {
@@ -138,7 +137,7 @@ export class ProposalService {
   create(params: ProposalCreateParams): Proposal {
     return this.s.tx(() => {
       // Fuite n° 11 (EQUIPE-DROITS 1a, CH-264) : projet introuvable décidé comme un projet non lu pendant une opération de service.
-      const project = this.s.projects.getForWrite(params.projectId, 'propose', 'proposals.create');
+      const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
       const def = this.s.projects.methodOf(project);
       if (params.sourceId) {
@@ -151,7 +150,6 @@ export class ProposalService {
       let target: Item | null = null;
       let expected: ProposalExpected | null = null;
       let toState: string | null = null;
-      let subject: { title: string; state: string | null; fields: FieldValues };
       if (params.kind === 'update' || params.kind === 'transition') {
         kind = params.kind;
         target = this.targetOf(project.id, params.itemId, params.baseRev);
@@ -180,7 +178,6 @@ export class ProposalService {
             fields: Object.fromEntries(changedKeys.map((k) => [k, target!.fields[k] ?? null])),
           };
           payload = { title: titleChanged ? title! : target.title, fields: Object.fromEntries(changedKeys.map((k) => [k, patched.values[k] ?? null])) };
-          subject = { title: payload.title, state: target.state, fields: patched.values };
         } else {
           const workflow = findWorkflow(def, type.key);
           if (!workflow) throw new PosError('VALIDATION', `Le type « ${type.label} » n’a pas de statuts.`);
@@ -190,7 +187,6 @@ export class ProposalService {
           expected = { state: target.state };
           toState = params.to;
           payload = { title: target.title, fields: {} };
-          subject = { title: target.title, state: toState, fields: target.fields };
         }
       } else {
         const type = findType(def, params.targetTypeKey);
@@ -199,15 +195,7 @@ export class ProposalService {
         const { values, issues } = initialFieldValues(type.fields, params.payload.fields ?? {});
         if (issues.length) throw new PosError('VALIDATION', 'La proposition contient des valeurs invalides.', issues);
         payload = { title: params.payload.title.trim(), fields: values };
-        subject = { title: payload.title, state: null, fields: values };
       }
-      this.s.authorizeServiceWrite('propose', 'proposals.create', {
-        projectId: project.id,
-        typeKey,
-        ...(target ? { objectId: target.id } : params.sourceId ? { objectId: params.sourceId } : {}),
-        subject,
-        proposalKind: kind,
-      });
       const sourceLabel = this.s.callInfo().service?.label?.trim().slice(0, 500) || null;
       const id = params.kind === 'update' || params.kind === 'transition' ? this.s.newEntityId() : (params.id ?? this.s.newEntityId());
       this.s.db.run(
@@ -258,10 +246,6 @@ export class ProposalService {
     return item;
   }
 
-  /** Cible de la décision d'une proposition (P3-2, revue P31-13) : projet, type visé, objet visé s'il y en a un. */
-  private decisionTarget(p: Proposal): ServiceWriteTarget {
-    return { projectId: p.projectId, typeKey: p.targetTypeKey, ...(p.targetItemId ? { objectId: p.targetItemId } : {}), proposalKind: p.kind };
-  }
 
   /** Validation par une personne (D-08) : l'acteur courant accepte, avec ou sans modification. */
   accept(params: { id: string; overrides?: { title?: string | undefined; fields?: FieldValues | undefined } | undefined; note?: string | undefined }): { proposal: Proposal; item: Item } {
@@ -286,8 +270,7 @@ export class ProposalService {
   /**
    * **Application par politique** (RC-01, RC-04 ; revue P3-6, P36-5) : une politique de l'espace applique la proposition
    * sans confirmation ligne à ligne. Réservée au module qui l'exécute (aucune méthode d'API), **dans une opération de
-   * service** (`session.runServiceOperation`, compte qui a configuré ou lancé l'opération) ; la décision d'accès des
-   * écritures de service s'applique à l'objet visé. Refusée pour une proposition d'IA (D-08 : toujours validée par une
+   * service** (`session.runServiceOperation`, compte qui a configuré ou lancé l'opération). Refusée pour une proposition d'IA (D-08 : toujours validée par une
    * personne), pour une proposition d'une autre source que l'opération (LP36-3), pour une transition vers un état
    * terminé (catégorie sensible « Décision arrivant dans un état terminé », toujours confirmée) et pour une transition
    * dont le workflow exige un commentaire (LP36-2) ; jamais de justification par défaut. Tracée comme telle : mode
@@ -345,7 +328,6 @@ export class ProposalService {
     },
   ): { proposal: Proposal; item: Item } {
     if (p.status !== 'pending') throw new PosError('CONFLICT', 'Cette proposition a déjà été traitée.');
-    this.s.authorizeServiceWrite('decide', 'proposals.accept', this.decisionTarget(p));
     const now = this.s.now();
     let item: Item;
     let modified = false;
@@ -427,7 +409,6 @@ export class ProposalService {
       const p = this.get(params.id);
       if (p.status !== 'pending') throw new PosError('CONFLICT', 'Cette proposition a déjà été traitée.');
       this.s.projects.assertWritable(this.s.projects.get(p.projectId));
-      this.s.authorizeServiceWrite('decide', 'proposals.reject', this.decisionTarget(p));
       this.s.db.run(
         `UPDATE proposals SET status = 'rejected', decided_at = ?, decided_by = ?, decision_note = ? WHERE id = ?`,
         this.s.now(),

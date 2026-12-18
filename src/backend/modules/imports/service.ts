@@ -12,9 +12,6 @@
  * - L'empreinte ne porte que sur le contenu : l'avertissement d'un dossier de travail resté du lecteur Access
  *   (`WORK_DIRECTORY_LEFT`) est montré dans l'aperçu et ajouté au message d'un refus, jamais compté dans l'empreinte ni
  *   inscrit dans l'historique ; après une exécution réussie, il est consigné au journal du poste.
- * - Compte partiel (`partialAccount`, décisions SEC-1, SEC-3 et SEC-4) : l'import d'un tableau ne fait que mettre à jour
- *   des objets lus, l'import d'un dossier de documents ne fait que rattacher des fichiers aux documents lus ; rien n'est
- *   créé, et la réponse ne dépend jamais d'un objet caché.
  * Les écritures passent toutes par les services du noyau (`session.items`, `session.projects`).
  *
  * US-053 (D-343) : le service est découpé par sous-domaine en couches qui s'héritent, chacune n'appelant que les
@@ -35,7 +32,7 @@ import { writeFileAtomic } from '../../util/files';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { parseJson } from '../../util/json';
 import type { ImportApplyParams } from '../../../core/contracts/api/imports';
-import { type Analysis, type Applied, type BeforeSnapshot, IMPORT_ENTITY, NOT_APPLIED, NO_BATCH_DOCUMENT_REFUSAL, OUTCOME_OF_STATUS, PARTIAL_DOCUMENT_REFUSAL, type PreparedDatabase, type RowRecord, attachedDocument, keyOfRow, normalizeExternalKey, planKeysOf, referenceOf, removeQuietly, safeFileName, withLeftoverNotice } from './service-support';
+import { type Analysis, type Applied, type BeforeSnapshot, IMPORT_ENTITY, OUTCOME_OF_STATUS, type PreparedDatabase, type RowRecord, keyOfRow, planKeysOf, referenceOf, removeQuietly, safeFileName, withLeftoverNotice } from './service-support';
 import { ImportSources } from './service-sources';
 import { linksText, writeImportLinks, type ImportLinksWritten } from './links';
 
@@ -78,7 +75,7 @@ export class ImportService extends ImportSources {
         `${plural(decisionsTaken, 'ligne importe', 'lignes importent')} une décision comme prise : cochez la confirmation distincte avant d’importer. Rien n’a été importé.`,
       );
     }
-    // Un seul instant pour tout le lot (REP-IMP-3, K) : celui que le journal reporte et que les autres postes rejouent.
+    // Un seul instant pour tout le lot (REP-IMP-3, K).
     const at = this.s.now();
     const decisionConfirmation = decisionsTaken > 0 ? { count: decisionsTaken, confirmedBy: this.s.actor.name, confirmedAt: at } : null;
     const toWrite = a.plan.filter((r) => r.status === 'create' || r.status === 'update');
@@ -87,7 +84,6 @@ export class ImportService extends ImportSources {
     const batchId = newId();
     const { source } = a.preview;
     const params = this.applyParamsOf(a, p.target, batchId, decisionConfirmation);
-    this.declareReplication(params);
     const relativePath = `files/imports/${batchId}/${safeFileName(source.fileName)}`;
     const absolute = join(this.s.info.directory, relativePath);
     writeFileAtomic(absolute, a.content, { readOnly: true, failure: 'L’écriture du fichier a échoué ; rien n’a été enregistré.' });
@@ -102,92 +98,7 @@ export class ImportService extends ImportSources {
     return this.get(batchId);
   }
 
-  /**
-   * Borne d'une opération réplicable (REP-IMP, décision (3) d'ORCH ; REP-IMP-3, D). Limite réelle d'envoi : le poste
-   * n'envoie jamais une opération de plus de 4 Mio de JSON (`MAX_BATCH_BYTES` de `sync`, sous les 8 Mio du corps admis
-   * par le point, `maxOpsBodyBytes`) : elle reste « locale : trop volumineuse », sans alerte. L'opération complète est
-   * mesurée telle que le journal l'écrit (paramètres, identifiants créés, enveloppe) ; une opération seule par envoi
-   * tient dans la limite de 200 opérations, qui ne joue donc pas. Un lot plus gros est **refusé** (rien n'est importé),
-   * jamais tronqué ni envoyé en partie : un découpage romprait le « tout ou rien » du lot.
-   */
-  static readonly MAX_REPLICATED_BYTES = 4 * 1024 * 1024;
-  /** Octets de l'enveloppe d'une opération journalisée (compte, horloge, nœud, heure : < 1 Kio) et d'un identifiant créé (UUID entre guillemets, virgule). */
-  private static readonly OPERATION_ENVELOPE_BYTES = 2048;
-  private static readonly CREATED_ID_BYTES = 40;
 
-  /** Taille de l'opération `imports.apply` telle que le journal de synchronisation l'écrira et que le poste l'enverra. */
-  static journalBytes(params: ImportApplyParams): number {
-    const created = params.rows.filter((r) => r.write?.decision === 'create').length + ('newProject' in params.target ? 1 : 0);
-    return Buffer.byteLength(JSON.stringify(params), 'utf8') + created * ImportService.CREATED_ID_BYTES + ImportService.OPERATION_ENVELOPE_BYTES;
-  }
-
-  /**
-   * Ce que le journal de synchronisation retient : un espace d'équipe dont un point est configuré (`journalTransaction`
-   * de `sync` : poste inscrit, ou point configuré sans inscription). Même condition ; sinon rien n'est journalisé, donc
-   * rien à borner ni à faire rejouer.
-   */
-  private isJournaled(): boolean {
-    return false; // V1 sans équipe (D-313) : rien n'est journalisé.
-  }
-
-
-  /**
-   * Déclare que l'exécution se journalise sous `imports.apply` (plan converti, minimisé : `journalParamsOf`) : les autres
-   * postes reçoivent les éléments, sans chemin ni octet du fichier source. Rien n'est journalisé hors de l'équipe ou sans
-   * point : alors ni borne, ni droit de rejeu à vérifier. Contrôles avant toute écriture.
-   */
-  private declareReplication(full: ImportApplyParams): void {
-    const params = this.journalParamsOf(full);
-    if (!this.isJournaled()) {
-      // Rien n'est journalisé : ni droit de rejeu ni borne ; la déclaration reste faite (la couche de capture voit la même
-      // opération qu'en équipe) et son refus éventuel ne bloque pas l'import.
-      try {
-        this.s.journalUnder('imports.apply', params);
-      } catch {
-        /* sans effet hors de l'équipe */
-      }
-      return;
-    }
-    // REP-IMP-4 (A) : le rejeu de `imports.apply` s'évalue comme `imports.execute` (catalogue : `equivalentTo`) ; l'appelant
-    // a déjà passé ce contrôle à l'appel, aucun refus préalable n'est plus nécessaire.
-    const bytes = ImportService.journalBytes(params);
-    if (bytes > ImportService.MAX_REPLICATED_BYTES) {
-      throw new PosError(
-        'VALIDATION',
-        `Ce lot est trop volumineux pour être partagé avec l’équipe en une seule opération (${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} Mo, limite ${ImportService.MAX_REPLICATED_BYTES / 1024 / 1024} Mo). Rien n’a été importé : scindez le fichier en plusieurs fichiers.`,
-      );
-    }
-    this.s.journalUnder('imports.apply', params);
-  }
-
-  /**
-   * Plan journalisé (REP-IMP-3, J) : seulement ce que le rejeu et le compte rendu exigent. Les lignes écrites gardent leur
-   * contenu converti ; une ligne non importée ne garde que son rang et son issue (titre et message de l'erreur, qui
-   * peuvent reprendre la valeur brute d'une cellule, ne partent pas ; une ligne inchangée garde la référence de l'objet
-   * déjà partagé) ; l'empreinte et la taille du fichier ne partent pas ; une correspondance de valeurs d'une colonne
-   * exclue et la décision d'une ligne non écrite non plus. Le nom du fichier part (compte rendu, historique).
-   */
-  private journalParamsOf(full: ImportApplyParams): ImportApplyParams {
-    const mapped = new Set((full.settings.mapping ?? []).filter((t) => t !== ''));
-    const written = new Set(full.rows.filter((r) => r.write).map((r) => String(r.index)));
-    const rows = full.rows.map((r): ImportApplyParams['rows'][number] => {
-      if (r.write) return r;
-      const base = { index: r.index, line: r.line, outcome: r.outcome };
-      if (r.outcome === 'unchanged') return { ...base, title: r.title, message: null, itemId: r.itemId, itemRef: r.itemRef };
-      const message = r.outcome === 'error' ? 'Ligne en erreur sur le poste importateur : le détail n’est pas partagé avec l’équipe.' : 'Ligne ignorée à l’import.';
-      return { ...base, title: '', message, itemId: null, itemRef: null };
-    });
-    return {
-      ...full,
-      source: { name: full.source.name, sha256: null, size: null, encoding: full.source.encoding, delimiter: full.source.delimiter, ...(full.source.sheet ? { sheet: full.source.sheet } : {}) },
-      settings: {
-        ...full.settings,
-        valueMappings: Object.fromEntries(Object.entries(full.settings.valueMappings ?? {}).filter(([target]) => mapped.has(target))),
-        decisions: Object.fromEntries(Object.entries(full.settings.decisions ?? {}).filter(([index]) => written.has(index))),
-      },
-      rows,
-    };
-  }
 
   /** Plan confirmé converti en paramètres de `imports.apply` : ni chemin, ni octet du fichier source. */
   private applyParamsOf(a: Analysis, target: ImportTarget, batchId: string, decisionConfirmation: { count: number; confirmedBy: string; confirmedAt: string } | null): ImportApplyParams {
@@ -232,16 +143,15 @@ export class ImportService extends ImportSources {
 
   /**
    * Applique un lot converti, dans la transaction de l'appelant : projet éventuel, éléments (provenance `import`), lot,
-   * résultat de chaque ligne, événement d'historique. Chemin unique de l'exécution locale (`execute`) et du rejeu sur les
-   * autres postes (`apply`) : mêmes écritures, donc mêmes identifiants imposés dans le même ordre. `storedPath` : fichier
-   * source conservé sur le poste importateur seulement.
+   * résultat de chaque ligne, événement d'historique. Chemin de l'exécution locale (`execute`) et de l'opération interne
+   * `apply`. `storedPath` : fichier source conservé.
    */
   private applyBatch(
     p: ImportApplyParams,
     storedPath: string | null,
     extra?: { access?: unknown; odb?: unknown },
     known?: Analysis['context'],
-    /** Exécution locale (S28) : numéro de ticket et outil de chaque ligne du plan, inchangées comprises ; au rejeu, ceux des écritures. */
+    /** Exécution locale (S28) : numéro de ticket et outil de chaque ligne du plan, inchangées comprises ; sinon, ceux des écritures. */
     planKeys?: ReadonlyMap<number, { key: string; source: string | null }>,
   ): void {
     const batchId = p.batchId;
@@ -249,12 +159,9 @@ export class ImportService extends ImportSources {
     const context = known ?? this.targetContext(p.target, p.typeKey);
     const projectId = this.ensureProject(context, p.target);
     const results = new Map<number, Applied>();
-    // Rejeu d'un lot reçu (REP-IMP-3, B, F, H) : une ligne qui ne peut plus s'appliquer (élément modifié, supprimé ou
-    // illisible, clé externe déjà présente, création refusée à un compte partiel) est ignorée et comptée, jamais
-    // silencieusement ; les autres lignes s'appliquent. Exécution locale : le plan vient d'être contrôlé, tout échec annule le lot.
-    const replayed = this.s.callInfo().replayed;
+    // Le plan vient d'être contrôlé : tout échec d'écriture annule le lot. Seul un enfant dont le parent n'est pas importé
+    // est ignoré et compté, jamais silencieusement.
     const notApplied = new Map<number, string>();
-    const guard = replayed ? this.replayGuard(projectId, context) : null;
     const touched = new Set<string>();
     // BAO-2 : index de ligne → élément écrit ici, pour résoudre `parentIndex`.
     const itemOfRow = new Map<number, string>();
@@ -263,7 +170,7 @@ export class ImportService extends ImportSources {
      * Parent d'une création (BAO-2, relance 1). Ligne parent créée ici : son élément ; ligne parent « mettre à jour » (même
      * refusée ici par la garde) ou inchangée : l'élément rapproché (`itemId`). Sinon (création non appliquée ici, ligne en
      * erreur ou ignorée, ligne absente) : non résolu, et l'enfant est refusé, même sans garde — jamais rangé à la racine en
-     * silence. Au rejeu, un parent supprimé entre-temps est accepté (comme `items.create` rejoué) ; il doit exister dans le projet.
+     * silence ; il doit exister dans le projet.
      * Exécution locale (relance 2) : un parent rapproché supprimé depuis l'aperçu refuse le lot entier, avec une phrase claire.
      */
     const parentOf = (row: ImportApplyParams['rows'][number], w: NonNullable<ImportApplyParams['rows'][number]['write']>): { id: string | null; ok: boolean } => {
@@ -275,7 +182,7 @@ export class ImportService extends ImportSources {
       if (!id) return { id: null, ok: false };
       const found = this.s.db.get<{ project_id: string; ref: string; deleted_at: string | null }>('SELECT project_id, ref, deleted_at FROM items WHERE id = ?', id);
       if (!found || found.project_id !== projectId) return { id: null, ok: false };
-      if (found.deleted_at && !replayed) {
+      if (found.deleted_at) {
         throw new PosError('CONFLICT', `La ligne ${row.line} ne peut plus être importée : son parent ${found.ref} (ligne ${pr!.line}) a été supprimé depuis l’aperçu. Rien n’a été importé : relancez l’aperçu.`);
       }
       return { id, ok: true };
@@ -283,17 +190,11 @@ export class ImportService extends ImportSources {
     for (const row of p.rows) {
       const w = row.write;
       if (!w) continue;
-      let why = guard ? guard.refuse(w, row.itemId, touched) : null;
-      // BAO-2 : si la ligne parent ne désigne aucun élément sur ce poste, l'enfant n'est pas appliqué non plus : un poste a
-      // les deux ou aucun, jamais un enfant rangé ailleurs.
+      // BAO-2 : si la ligne parent ne désigne aucun élément, l'enfant n'est pas appliqué non plus, jamais rangé ailleurs.
       const parent = parentOf(row, w);
       const parentId = parent.id;
-      if (!why && !parent.ok) why = 'parent non importé sur ce poste';
-      if (why) {
-        // La création ignorée consomme tout de même son identifiant imposé : les identifiants suivent les lignes, quelle
-        // que soit la décision de chaque poste (sinon « rejeu divergent » dès qu'un poste ignore une ligne que l'autre applique).
-        if (w.decision === 'create') this.s.newEntityId();
-        notApplied.set(row.index, why);
+      if (!parent.ok) {
+        notApplied.set(row.index, 'parent non importé');
         continue;
       }
       try {
@@ -388,38 +289,6 @@ export class ImportService extends ImportSources {
     });
   }
 
-  /**
-   * Contrôles propres au rejeu d'un lot reçu (REP-IMP-3, B, F, H) : motif pour lequel une ligne ne s'applique pas ici
-   * (`null` : elle s'applique). Les motifs ne disent rien d'un objet que le compte ne lit pas (ni référence, ni révision,
-   * ni existence : « modifié, supprimé ou introuvable » est la réponse unique), et les contrôles de lecture et de projet
-   * précèdent celui de la révision.
-   */
-  private replayGuard(projectId: string, context: Analysis['context']): { refuse: (w: NonNullable<ImportApplyParams['rows'][number]['write']>, itemId: string | null, touched: ReadonlySet<string>) => string | null } {
-    const account = this.partialAccount(projectId, context.def);
-    // Clés externes présentes avant le lot : deux lignes du même lot qui portent la même clé s'appliquent toutes deux
-    // (comme à l'exécution locale, le plan les avait avertis), seule une clé d'un objet antérieur au lot est un doublon.
-    const keys = new Map<string, { ref: string; source: string | undefined }[]>();
-    for (const i of this.s.items.list({ projectId })) {
-      if (i.deletedAt || i.origin.kind !== 'import' || !i.origin.externalKey) continue;
-      const k = normalizeExternalKey(i.origin.externalKey);
-      keys.set(k, [...(keys.get(k) ?? []), { ref: i.ref, source: i.origin.externalSource }]);
-    }
-    return {
-      refuse: (w, itemId, touched) => {
-        if (w.decision === 'create') {
-          if (account.partial) return NOT_APPLIED.partial;
-          const same = w.externalKey ? (keys.get(normalizeExternalKey(w.externalKey)) ?? []) : [];
-          return same.some((x) => !w.externalSource || !x.source || x.source === w.externalSource) ? NOT_APPLIED.duplicate : null;
-        }
-        const row = itemId ? this.s.db.get<{ rev: number; deleted_at: string | null; project_id: string; type_key: string }>('SELECT rev, deleted_at, project_id, type_key FROM items WHERE id = ?', itemId) : undefined;
-        if (!itemId || !row || row.deleted_at || row.project_id !== projectId || row.type_key !== context.type.key) return NOT_APPLIED.stale;
-        if (account.partial && !account.reads.row(this.s.items.get(itemId))) return NOT_APPLIED.stale;
-        if (w.rev !== null && !touched.has(itemId) && Number(row.rev) !== w.rev) return NOT_APPLIED.stale;
-        return null;
-      },
-    };
-  }
-
   /** « 2 lignes non appliquées : élément modifié depuis l'aperçu (…), … » : compte rendu d'un lot rejoué. */
   private notAppliedText(refused: ReadonlyMap<number, string>): string {
     const byReason = new Map<string, number>();
@@ -429,8 +298,7 @@ export class ImportService extends ImportSources {
   }
 
   /**
-   * Rejeu d'un lot reçu d'un autre poste (`imports.apply`, jamais appelée directement : garde du dispatcher). Écrit au nom
-   * du compte auteur du rejeu ; la décision d'accès de chaque écriture est celle des écritures de service d'un import.
+   * `imports.apply` : opération interne, jamais appelée directement (le distributeur la refuse, `REPLAY_ONLY_METHODS`).
    */
   apply(p: ImportApplyParams): ImportBatchDetail {
     this.asImport(p.batchId, () => this.s.tx(() => this.applyBatch(p, null)));
@@ -452,24 +320,17 @@ export class ImportService extends ImportSources {
 
   /**
    * Annule un lot : objets créés supprimés (suppression logique), objets mis à jour remis à leurs valeurs d'avant. Appel
-   * direct : tout ou rien, les motifs sont listés. Rejeu d'une annulation faite sur un autre poste (REP-IMP-3, G) : le lot
-   * ne peut pas échouer en entier à cause d'une ligne ; une ligne dont l'élément a changé ici est laissée en l'état,
-   * comptée au compte rendu du lot (événement d'historique et message de la ligne), jamais silencieusement.
+   * direct : tout ou rien, les motifs sont listés.
    */
   revert(id: string, reason: string): ImportBatchDetail {
-    const replayed = this.s.callInfo().replayed;
-    // Un seul instant pour toutes les écritures de l'annulation (REP-IMP-3, K) ; au rejeu, c'est déjà celui de l'opération.
+    // Un seul instant pour toutes les écritures de l'annulation (REP-IMP-3, K).
     const at = this.s.now();
     this.s.atInstant(at, () => this.asImport(id, () => this.s.tx(() => {
       const b = this.batchRow(id);
       const rows = this.rowRecords(id);
       const batchReasons = [...this.lotBlockers(b), ...this.projectBlockers(b)];
-      const kept = new Map<number, string[]>();
-      for (const r of this.lotBlockers(b).length ? [] : rows) {
-        const why = this.rowBlockers(b, r, rows);
-        if (why.length) kept.set(Number(r.row_index), why);
-      }
-      const blockers = [...batchReasons, ...(replayed ? [] : [...kept.values()].flat())];
+      const rowReasons = (this.lotBlockers(b).length ? [] : rows).flatMap((r) => this.rowBlockers(b, r, rows));
+      const blockers = [...batchReasons, ...rowReasons];
       if (blockers.length) throw new PosError('CONFLICT', 'Ce lot ne peut pas être annulé.', blockers.map((message) => ({ message })));
       let deleted = 0;
       let restored = 0;
@@ -481,7 +342,6 @@ export class ImportService extends ImportSources {
         unlinked++;
       }
       for (const r of rows) {
-        if (kept.has(Number(r.row_index))) continue;
         if (r.outcome === 'created') {
           this.s.items.delete({ id: r.item_id!, rev: Number(r.item_rev), correlationId: id });
           deleted++;
@@ -500,9 +360,7 @@ export class ImportService extends ImportSources {
           restored++;
         }
       }
-      // Les résultats de ligne sont figés (déclencheur) : le compte rendu des lignes laissées en l'état est ajouté au motif.
-      const keptText = kept.size ? `${plural(kept.size, 'ligne non annulée', 'lignes non annulées')} : élément modifié depuis l’import` : '';
-      this.s.db.run('UPDATE import_batches SET reverted_at = ?, reverted_by = ?, revert_reason = ? WHERE id = ?', at, this.s.actor.name, [reason.trim(), keptText].filter(Boolean).join(' — '), id);
+      this.s.db.run('UPDATE import_batches SET reverted_at = ?, reverted_by = ?, revert_reason = ? WHERE id = ?', at, this.s.actor.name, reason.trim(), id);
       this.s.record({
         projectId: b.project_id,
         entityKind: IMPORT_ENTITY,
@@ -512,8 +370,7 @@ export class ImportService extends ImportSources {
           ref: 'Import',
           title: b.file_name,
           summary:
-            `Import de « ${b.file_name} » annulé : ${plural(deleted, 'élément supprimé', 'éléments supprimés')}, ${plural(restored, 'élément remis à ses valeurs d’avant', 'éléments remis à leurs valeurs d’avant')}${unlinked ? `, ${plural(unlinked, 'lien retiré', 'liens retirés')}` : ''} — motif : « ${reason.trim()} »` +
-            (keptText ? ` — ${keptText}` : ''),
+            `Import de « ${b.file_name} » annulé : ${plural(deleted, 'élément supprimé', 'éléments supprimés')}, ${plural(restored, 'élément remis à ses valeurs d’avant', 'éléments remis à leurs valeurs d’avant')}${unlinked ? `, ${plural(unlinked, 'lien retiré', 'liens retirés')}` : ''} — motif : « ${reason.trim()} »`,
           reason: reason.trim(),
         },
         correlationId: id,
@@ -561,19 +418,8 @@ export class ImportService extends ImportSources {
     } catch {
       throw new PosError('NOT_FOUND', `Dossier introuvable ou illisible : ${p.directory}`);
     }
-    // Compte partiel (SEC-4) : rapprochement sur les seuls documents lus ; chaque fichier est soit rattaché au document
-    // lu de même titre, soit refusé (il créerait un document) avec le même message — titre d'un document caché ≡ titre
-    // nouveau. Aucun fichier n'est alors importable : l'assistant ne coche ni n'importe un fichier qui porte un motif.
-    // Non partiel (mode individuel, lecteur de tout) : réponse inchangée.
-    const account = this.partialAccount(project.id, def);
-    // Tranche SEC-2b : un compte qui peut créer des documents (`documents.importFile`, ligne Documents) sans pouvoir
-    // enregistrer le lot (`imports.recordDocuments`, ligne Import) créerait les documents avant le refus du lot : aucun
-    // fichier ne lui est importable. Décisions à blanc, sans trace. Un compte qui ne peut créer aucun document n'est pas
-    // concerné (rien ne serait créé) : réponse inchangée.
-    const untraceable = !this.mayWrite('imports.recordDocuments', { projectId: project.id }) && this.mayWrite('documents.importFile', { projectId: project.id, typeKey: type.key });
     const all = this.s.items.list({ projectId: project.id, typeKeys: [type.key] });
-    const existing = account.partial ? all.filter((i) => account.reads.row(i)) : all;
-    const byTitle = new Map(existing.map((i) => [normalizeLabel(i.title), i]));
+    const byTitle = new Map(all.map((i) => [normalizeLabel(i.title), i]));
     const files = entries.map((name) => {
       const path = join(p.directory, name);
       const stat = statSync(path);
@@ -584,13 +430,10 @@ export class ImportService extends ImportSources {
       let problem: string | null = null;
       if (name.startsWith('~$') || name.startsWith('.')) problem = 'Fichier temporaire ou caché : non importé.';
       else if (size === 0) problem = 'Fichier vide : non importé.';
-      else if (account.partial) problem = same ? attachedDocument(same) : PARTIAL_DOCUMENT_REFUSAL;
-      else if (untraceable) problem = NO_BATCH_DOCUMENT_REFUSAL;
       return { fileName: name, path, size, extension, title: title.slice(0, 500), match: same ? { itemId: same.id, ref: same.ref, title: same.title } : null, problem, modifiedAt: stat.mtime.toISOString() };
     });
     // S06 (s06-versions) : versions d'un même document proposées parmi les seuls fichiers importables (règle pure du plan
-    // d'import) ; rapprochement du titre proposé sur les mêmes documents lus que les fichiers. Un compte partiel ou sans lot
-    // n'a aucun fichier importable, donc aucun groupe (rien ne dit qu'un document caché porte ce titre).
+    // d'import) ; rapprochement du titre proposé sur les mêmes documents que les fichiers.
     const versionGroups = groupDocumentVersions(files.filter((f) => f.problem === null)).map((g) => {
       const same = byTitle.get(normalizeLabel(g.title));
       return { ...g, title: g.title.slice(0, 500), match: same ? { itemId: same.id, ref: same.ref, title: same.title } : null };
@@ -613,20 +456,13 @@ export class ImportService extends ImportSources {
       const def = this.s.projects.methodOf(project);
       const type = this.documentTypes(def).find((t) => t.key === p.typeKey);
       if (!type) throw new PosError('VALIDATION', `Le type « ${p.typeKey} » n’est pas un type de document de la méthode.`);
-      // Compte partiel (SEC-4) : aucune ligne « créé » — même refus pour tout document (lu, caché, introuvable, de ce lot
-      // ou d'un autre), décidé avant toute lecture de l'objet : rien ne dit que l'objet existe.
-      // Non partiel : un objet qu'il ne lit pas (autre projet) donne le refus d'un identifiant introuvable (celui
-      // d'`items.get`) ; sa référence n'est jamais rendue.
-      const account = this.partialAccount(project.id, def);
       /** S06 : documents créés plus haut dans ce lot, seuls à pouvoir recevoir une version ajoutée (`updated`). */
       const createdHere = new Set<string>();
       const rows: RowRecord[] = p.results.map((r, index) => {
         let item: Item | null = null;
         if (r.outcome === 'created' || r.outcome === 'updated') {
-          if (account.partial) throw new PosError('VALIDATION', `Ligne ${index + 1} : ${PARTIAL_DOCUMENT_REFUSAL}`);
           if (!r.itemId) throw new PosError('VALIDATION', `Ligne ${index + 1} : élément créé non indiqué.`);
           item = this.s.items.get(r.itemId);
-          if (!account.reads.row(item)) throw new PosError('NOT_FOUND', 'Élément introuvable.', { id: r.itemId });
           if (item.projectId !== project.id || item.typeKey !== type.key) throw new PosError('VALIDATION', `${item.ref} n’est pas un document de ce projet.`);
           if (p.batchId && (item.origin.kind !== 'import' || item.origin.importId !== p.batchId)) {
             throw new PosError('VALIDATION', `${item.ref} ne porte pas la provenance de ce lot d’import.`);

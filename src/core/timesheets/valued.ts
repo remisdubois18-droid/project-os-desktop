@@ -185,7 +185,7 @@ export interface ValuedByItem {
 }
 
 export interface TimesheetsValuedSource {
-  /** `reads` : seuls les éléments pour lesquels il rend vrai sont lus et comptés. Jamais d'erreur : illisible, `null`. */
-  forProject(projectId: string, options: { until: string; reads?: (itemId: string) => boolean }): ValuedByItem | null;
+  /** Éléments vivants du projet (filtre `reads` retiré, D-428 lot 3). Jamais d'erreur : illisible, `null`. */
+  forProject(projectId: string, options: { until: string }): ValuedByItem | null;
 }
 export const NO_VALUED_SOURCE: TimesheetsValuedSource = { forProject: () => null };

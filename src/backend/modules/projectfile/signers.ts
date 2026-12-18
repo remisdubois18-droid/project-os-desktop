@@ -127,9 +127,6 @@ import type { ProjectSignerRecognized, ProjectSignerSelf, ProjectSignerView } fr
 import { vaultLockedError, type SecretStore } from '../../app/secrets';
 import { readProjectFileHeader, fileError } from './read';
 import { ensureOwnSigner, readOwnSigner, verifyHeaderSignature } from './signature';
-import { isTeamSpace } from './service';
-
-const teamRefusal = (): PosError => refusal('UNSUPPORTED', 'team_space', PROJECT_FILE_PHRASES.team_space);
 
 export const signerView = (r: SignerRow): ProjectSignerView => ({ id: r.id, fingerprint: r.fingerprint, short: shortFingerprint(r.fingerprint), label: r.label, recognizedAt: r.recognizedAt, retiredAt: r.retiredAt });
 
@@ -139,20 +136,17 @@ function selfView(state: ReturnType<typeof readOwnSigner>, profile: Actor): Proj
 }
 
 /** `projectfile.signer` : lecture pure. Ne crée jamais de clé et ne déclenche jamais de déverrouillage. */
-export function readSelf(session: WorkspaceSession, secrets: SecretStore, profile: Actor): ProjectSignerSelf {
-  if (isTeamSpace(session)) throw teamRefusal();
+export function readSelf(secrets: SecretStore, profile: Actor): ProjectSignerSelf {
   return selfView(readOwnSigner(secrets), profile);
 }
 
 /** `projectfile.createSigner` : le geste qui crée le sceau, une seule fois. */
 export function createSelf(session: WorkspaceSession, secrets: SecretStore, profile: Actor): ProjectSignerSelf {
-  if (isTeamSpace(session)) throw teamRefusal();
   ensureOwnSigner(secrets, () => session.now());
   return selfView(readOwnSigner(secrets), profile);
 }
 
 export function listForApi(session: WorkspaceSession): ProjectSignerView[] {
-  if (isTeamSpace(session)) throw teamRefusal();
   return listSigners(session).map(signerView);
 }
 
@@ -161,7 +155,6 @@ export function listForApi(session: WorkspaceSession): ProjectSignerView[] {
  * sous le nom confirmé. Un fichier sans signature ou à signature fausse ne reconnaît personne. Un fichier de ce poste est déjà reconnu.
  */
 export async function recognizeFromFile(session: WorkspaceSession, secrets: SecretStore, path: string, name: unknown): Promise<ProjectSignerRecognized> {
-  if (isTeamSpace(session)) throw teamRefusal();
   const label = judgeSignerLabel(name);
   if (label === null) throw nameInvalid();
   const read = await readProjectFileHeader(path);
@@ -182,7 +175,6 @@ export async function recognizeFromFile(session: WorkspaceSession, secrets: Secr
 
 /** `projectfile.retire` : « Ne plus reconnaître ». Le sceau de ce poste n'a pas de ligne : le retirer est refusé clairement. */
 export function retireForApi(session: WorkspaceSession, secrets: SecretStore, fingerprint: string): { signer: ProjectSignerView; alreadyRetired: boolean } {
-  if (isTeamSpace(session)) throw teamRefusal();
   const own = readOwnSigner(secrets);
   if (own.state === 'ready' && own.signer.fingerprint === fingerprint) throw refusal('VALIDATION', 'own_signer', PROJECT_FILE_PHRASES.own_signer);
   const done = retireSigner(session, fingerprint);

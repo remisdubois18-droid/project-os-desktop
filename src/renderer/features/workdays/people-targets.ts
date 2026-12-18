@@ -22,31 +22,21 @@ export const OTHER_VALUE = 'other';
 export const targetValue = (t: Target): string => (t.account !== null ? `a:${t.account}` : `n:${t.name ?? ''}`);
 
 /**
- * Personnes proposées, **repérées par l'identité de leur ligne** (compte ou nom, D-156) : un compte non administrateur ne voit que la sienne ;
- * l'Administrateur (en équipe : écrit pour tous **et** lit tout) les comptes actifs, les comptes inactifs qui ont des jours et les personnes sans
- * compte déjà saisies ; en espace individuel, la seule personne écrit pour elle et pour toute autre, et une personne dont les jours sont rattachés
- * à un compte est proposée par ce compte (jamais par un nom : ce serait une seconde ligne).
+ * Personnes proposées, **repérées par l'identité de leur ligne** (compte ou nom, D-156) : la seule personne du poste écrit pour elle et pour
+ * toute autre (V1 sans équipe, D-428), et une personne dont les jours sont rattachés à un compte est proposée par ce compte (jamais par un nom :
+ * ce serait une seconde ligne).
  */
-export function targetOptions(self: WorkcalSelf, people: readonly WorkcalPerson[], accounts: readonly AccountChoice[]): TargetOption[] {
+export function targetOptions(self: WorkcalSelf, people: readonly WorkcalPerson[]): TargetOption[] {
   const out: TargetOption[] = [];
   const add = (target: Target, label: string) => {
     const value = targetValue(target);
     if (!out.some((o) => o.value === value)) out.push({ value, label, target });
   };
-  if (self.team) {
-    if (self.accountId !== null) add({ account: self.accountId, name: null }, `${self.name} (moi)`);
-    if (self.admin) {
-      for (const a of accounts) if (a.active !== false && a.id !== self.accountId) add({ account: a.id, name: null }, a.name);
-      for (const p of people) if (p.account !== null) add({ account: p.account, name: null }, p.name);
-      for (const p of people) if (p.account === null) add({ account: null, name: p.name }, `${p.name} (sans compte)`);
-    }
-  } else {
-    const mine = people.find((p) => p.account !== null && sameName(p.name, self.name));
-    add(mine ? { account: mine.account, name: null } : { account: null, name: self.name }, `${self.name} (moi)`);
-    for (const p of people) {
-      if (p.account !== null) add({ account: p.account, name: null }, p.name);
-      else if (!sameName(p.name, self.name) || !mine) add({ account: null, name: p.name }, p.name);
-    }
+  const mine = people.find((p) => p.account !== null && sameName(p.name, self.name));
+  add(mine ? { account: mine.account, name: null } : { account: null, name: self.name }, `${self.name} (moi)`);
+  for (const p of people) {
+    if (p.account !== null) add({ account: p.account, name: null }, p.name);
+    else if (!sameName(p.name, self.name) || !mine) add({ account: null, name: p.name }, p.name);
   }
   return out;
 }

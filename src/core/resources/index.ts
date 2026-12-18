@@ -55,14 +55,8 @@ export const RESOURCE_ASSIGNMENTS_SERVICE = 'resources.assignments';
 export interface ResourceAssignmentsSource {
   /** Affectations des éléments du projet, prêtes pour `computeWorkload`. Jamais d'erreur : illisibles, aucune. */
   forProject(projectId: string): WorkloadAssignments;
-  /**
-   * Les mêmes, **seulement si le compte de l'appel lit « Budget et charge » de ce projet** (`resources.project`, décision à blanc, sans
-   * trace) ; sinon aucune. Pour une vue qui se lit sans ce droit (charge partagée du portefeuille ; D-267, question 6) : la charge s'y
-   * répartit alors sans les affectations, et ni nom ni part n'apparaît. Espace individuel : toutes.
-   */
-  forProjectIfReadable(projectId: string): WorkloadAssignments;
 }
-export const NO_ASSIGNMENTS_SOURCE: ResourceAssignmentsSource = { forProject: () => NO_ASSIGNMENTS, forProjectIfReadable: () => NO_ASSIGNMENTS };
+export const NO_ASSIGNMENTS_SOURCE: ResourceAssignmentsSource = { forProject: () => NO_ASSIGNMENTS };
 
 /**
  * D-274, S1-D1 — lecteur interne des **taux enregistrés**, pour le réalisé valorisé (BAO-4, source S1 ; BAO-24 étape 2a). Le module

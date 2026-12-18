@@ -21,9 +21,9 @@ import reportsWeatherSource from '../../src/renderer/features/reports/Weather.ts
 
 const served: { value: ProjectWeather[] } = { value: [] };
 const calls: unknown[] = [];
-vi.mock('../../src/renderer/components/permissions', () => ({
-  callIfAllowed: async (_method: string, params: unknown) => (calls.push(params), served.value),
-  permissionFor: async () => 'yes',
+vi.mock('../../src/renderer/api/client', async (orig) => ({
+  ...(await orig<object>()),
+  call: async (_method: string, params: unknown) => (calls.push(params), served.value),
 }));
 /** Double de `useQuery` : garde la dernière lecture et son filtre d'avis ; rend la dernière donnée lue. */
 const query: { fetcher?: () => Promise<unknown>; refreshOn?: (n: ChangeNotice[]) => boolean; data: unknown } = { data: undefined };
