@@ -5,7 +5,6 @@
  * Tous les mots de l'écran sont ici : une décision de vocabulaire (ORCH, D-64 (1)) ne change que ce fichier.
  */
 import type { Project, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
-import { plural } from '../../components/text';
 import { formatDateTime } from '../../components/ui';
 import { readItemCountLabel } from './reads-each-item';
 

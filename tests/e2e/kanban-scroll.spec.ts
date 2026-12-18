@@ -8,6 +8,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { nouveauProjet } from './helpers/espaces';
 
 /** Méthode de test publiée par l'API : le workflow des actions a huit états (colonnes plus larges que l'écran). */
 async function publishWideMethod(page: Page): Promise<void> {
@@ -49,7 +50,7 @@ test('glisser une carte vers une colonne hors écran : défilement automatique p
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await publishWideMethod(page);
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode de test Kanban/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet large');

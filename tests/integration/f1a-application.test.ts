@@ -14,7 +14,7 @@ import { makeJudge } from '../../src/backend/modules/projectfile/judge';
 import { PosError } from '../../src/core/contracts/errors';
 import { readProjectFile } from '../../src/backend/modules/projectfile/read';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
-import { recognizes, signerOf, forge, forgeText, hostileKit, poste, setCell, spaceFingerprint, table, testEnv, type Kit, type TestEnv } from './f1a-montage';
+import { recognizes, signerOf, forge, forgeText, hostileKit, poste, setCell, spaceFingerprint, table, type Kit, type TestEnv } from './f1a-montage';
 
 const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
 let kit: Kit;

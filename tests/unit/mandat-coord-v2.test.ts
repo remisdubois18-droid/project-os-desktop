@@ -14,7 +14,7 @@ import { lateItems, type ReplanCandidate } from '../../src/core/timesheets/repla
 import { REPORT_STANDARD_KEY, reportStandardCopy } from '../../src/core/communications';
 import { diffMethods } from '../../src/core/domain/method-diff';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 describe('règle unique « en retard » (endPassed)', () => {
   it('fin (ou seule date) avant le jour : en retard ; ce jour-là : non ; aucune date : non', () => {

@@ -22,7 +22,7 @@ import {
 import { methodElementIds } from '../../src/core/studio/ids';
 import { definitionV2Essai } from '../helpers/journal-technique';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
 
 const base = (): Souple => definitionV2Essai('user.sm14_edition');
 const points = (def: Souple, step = 'cadrage'): Souple[] => def.phases.find((p: Souple) => p.key === step).points ?? [];

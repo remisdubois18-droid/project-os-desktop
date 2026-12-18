@@ -6,8 +6,8 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import { phasesMethod } from '../../src/core/methods/builtin';
 import { poste, testEnv, type TestEnv } from './f1a-montage';
 
-type Souple = any; // eslint-disable-line @typescript-eslint/no-explicit-any
-const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p); // eslint-disable-line @typescript-eslint/no-explicit-any
+type Souple = any;
+const call = (x: BackendApp, m: string, p?: unknown): Promise<any> => (x.call as (m: string, p?: unknown) => Promise<any>).call(x, m, p);
 const KEY = 'user.zrf';
 let env: TestEnv;
 

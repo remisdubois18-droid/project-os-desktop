@@ -10,7 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -40,7 +40,7 @@ test('« Nouveau projet » : une méthode prête à l’emploi choisie est ajout
   try {
     await espace(page, 'Bibliotheque', s.workspaces);
     const dialog = page.getByRole('dialog');
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     const groupe = dialog.getByTestId('wizard-library');
     // Replié par défaut : la liste habituelle reste la seule visible.
     await expect(groupe.locator('summary')).toHaveText('Plus de méthodes prêtes à l’emploi (10)');
@@ -67,7 +67,7 @@ test('« Nouveau projet » : une méthode prête à l’emploi choisie est ajout
 
     // Rouverte : la méthode est rangée avec celles de l'espace, plus dans le groupe.
     await rubrique(page, 'Projets');
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     await expect(dialog.getByRole('radio', { name: /Cycle en V/ })).toBeVisible();
     await expect(dialog.getByTestId('wizard-library').locator('summary')).toHaveText('Plus de méthodes prêtes à l’emploi (9)');
     await expect(dialog.locator('[data-library-choice="pret.cycle_v"]')).toHaveCount(0);
@@ -84,7 +84,7 @@ test('Studio : la page d’une méthode dit ce que les modèles de documents fou
   try {
     await espace(page, 'Modeles', s.workspaces);
     await rubrique(page, 'Méthodes');
-    await page.getByRole('button', { name: 'Ouvrir la version 1.12.0 de « Méthode simple »' }).click();
+    await page.getByRole('button', { name: 'Ouvrir la version 1.13.0 de « Méthode simple »' }).click();
     const panneau = page.locator('details[data-deliverable-gaps]');
     await expect(panneau.locator('summary')).toHaveText(/^Modèles de documents fournis : \d+ modèles attendent une information que la méthode ne fournit pas$/);
     await panneau.locator('summary').click();

@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
-import { rubrique } from './helpers/espaces';
+import { rubrique, nouveauProjet as ouvrirNouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -39,7 +39,7 @@ async function espace(page: Page, dossier: string, workspaces: string): Promise<
 
 /** « Nouveau projet » avec la méthode nommée (dernière version publiée) ; rend le projet créé, lu par l'API. */
 async function nouveauProjet(page: Page, methode: RegExp, nom: string): Promise<Projet> {
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await ouvrirNouveauProjet(page);
   await page.getByRole('radio', { name: methode }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(nom);
@@ -125,7 +125,7 @@ test('Méthode simple : action, risque, partie prenante, mise en production, not
   try {
     await espace(page, 'Simple', s.workspaces);
     const p = await nouveauProjet(page, /Méthode simple/, 'Portail des demandes');
-    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.simple', '1.12.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.simple', '1.13.0']);
     expect(await onglets(page)).toEqual(expect.arrayContaining(['RAID', 'Parties prenantes', 'Mises en production']));
     const dialog = page.getByRole('dialog');
 
@@ -185,7 +185,7 @@ test('Méthode par phases : livrable, jalon de cadrage, parties prenantes, march
   try {
     await espace(page, 'Phases', s.workspaces);
     const p = await nouveauProjet(page, /Méthode par phases/, 'Téléphonie');
-    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.phases', '1.10.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.phases', '1.11.0']);
     expect(await onglets(page)).toEqual(expect.arrayContaining(['RAID', 'Parties prenantes', 'Marchés et achats', 'Recette']));
     const dialog = page.getByRole('dialog');
     const stepper = page.getByRole('list', { name: 'Étapes du projet' });

@@ -15,7 +15,6 @@ import { replayAsOldPost } from './t4-poste-ancien';
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 
-const WS = { kind: 'workspace' } as const;
 const VIEW = 'kanban';
 
 async function rejected(p: Promise<unknown>, code: string): Promise<PosError> {
@@ -236,7 +235,6 @@ describe('Journal (f)', () => {
 
 describe('export, sauvegarde (g)', () => {
   const PW = 'mot-de-passe-de-test';
-  const tableOf = (doc: { tables: { name: string; rows: Record<string, unknown>[] }[] }, name: string) => doc.tables.find((t) => t.name === name)!;
   it('sauvegarde restaurée et espace rouvert : mêmes limites', async () => {
     const { app, libre, fixe } = await setup();
     const [, doing] = await threeColumns(app, libre.id);

@@ -120,7 +120,7 @@ describe('préparer et annuler', () => {
 
   it('un cas de test déjà préparé dans la campagne n’y reçoit pas une seconde exécution ; c’est dit', async () => {
     const calls: unknown[] = [];
-    const call = (async (m: string, p: Record<string, unknown>) => {
+    const call = (async (_m: string, p: Record<string, unknown>) => {
       calls.push(p);
       return item(`n${calls.length}`, 'execution', 'a_executer', p.fields as Record<string, unknown>, { ref: `EXE-${calls.length}` });
     }) as unknown as QualityCall;

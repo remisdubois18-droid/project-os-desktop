@@ -14,7 +14,7 @@ import { applyHostedDisplay, dragCardToColumn, dragCardToPosition } from './help
 import { tabUntilFocused } from './helpers/keyboard';
 import { boardMenuButton, boardMenuEntries, openColumnsPanel } from './helpers/tl2-menus';
 import { ongletProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -41,7 +41,7 @@ async function setup(s: Sandbox, projectName: string, method: RegExp = /Méthode
   // Panneau de premier lancement (UI-08) : écarté pour garder la géométrie du glisser-déposer aux coordonnées.
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   if (prepare) await prepare(page);
-  await page.getByRole('button', { name: 'Nouveau projet' }).click();
+  await nouveauProjet(page);
   await page.getByRole('radio', { name: method }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(projectName);

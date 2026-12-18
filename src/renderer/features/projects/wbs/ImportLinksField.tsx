@@ -3,7 +3,7 @@
  * la table des tâches d'un planning (comme « Garder la hiérarchie »), **cochée par défaut** : à la première lecture d'un tel fichier, le réglage
  * `keepLinks: true` est posé (nouvel aperçu, rien n'est écrit). Décochée : aucun lien n'est créé, comme avant.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ImportLinksSummary, ImportPreview, ImportSettings } from '../../../../core/contracts/api/imports';
 import { offersHierarchy } from './ImportHierarchyField';
 
@@ -48,7 +48,11 @@ export function ImportLinksSummaryView({ links, done }: { links: ImportLinksSumm
 export function ImportLinksField({ preview, settings, onChange }: { preview: ImportPreview; settings: ImportSettings; onChange: (s: ImportSettings) => void }) {
   const offered = offersHierarchy(preview.source);
   const unset = settings.keepLinks === undefined;
+  // Réglages et rappel lus au moment de l'effet, sans le relancer à chaque rendu.
+  const latest = useRef({ settings, onChange });
+  latest.current = { settings, onChange };
   useEffect(() => {
+    const { settings, onChange } = latest.current;
     // Rendu après les cases de la hiérarchie et de l'avancement, au même rendu et à partir des mêmes réglages : ce dernier effet pose aussi leurs
     // valeurs par défaut s'ils ne le sont pas encore, pour ne pas effacer ce que les effets précédents viennent de poser.
     if (offered && unset) {

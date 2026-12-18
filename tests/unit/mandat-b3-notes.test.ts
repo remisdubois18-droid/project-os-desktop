@@ -22,7 +22,7 @@ import { buildCommunicationContext } from '../../src/core/communications';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { parseXml } from '../../src/core/documents/xml';
 import { drawingParagraphTexts } from '../../src/core/presentations/drawingml';
-import { buildDeck, buildDeckParts, DECK_IMAGES_MAX, DECK_MILESTONES_PER_SLIDE, type DeckMediaPart, type DeckPart, type DeckSlide } from '../../src/core/presentations/deck-build';
+import { buildDeck, buildDeckParts, DECK_IMAGES_MAX, DECK_MILESTONES_PER_SLIDE, type DeckMediaPart, type DeckPart } from '../../src/core/presentations/deck-build';
 import { readSlideText } from '../../src/core/presentations/slide-text';
 import { MILESTONE_FRISE_TITLE, pointMilestones, REPORT_DECK_SLIDE_LABELS, reportDeckSlides, type ReportDeckInput } from '../../src/core/reports';
 import { STORED_JPEG_PASTED, STORED_PNG_PASTED } from '../fixtures/tableau-blanc/images-rangees';

@@ -6,7 +6,7 @@
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { anomalie, api, createWorkspace, espaceRouvert, launch, nav, sandbox, stubOpenDialog } from './aides';
+import { api, createWorkspace, espaceRouvert, launch, sandbox, stubOpenDialog, rubrique } from './aides';
 
 const ROWS = [
   ['Intitulé', 'Responsable', 'Échéance', 'Statut'],
@@ -25,7 +25,7 @@ function utf16be(text: string): Buffer {
 }
 
 async function analyse(app: ElectronApplication, page: Page, file: string, projectName: string): Promise<void> {
-  await nav(page).getByRole('button', { name: 'Import', exact: true }).click();
+  await rubrique(page, 'Import');
   await expect(page.getByRole('heading', { name: 'Importer un projet déjà commencé' })).toBeVisible();
   await page.getByRole('radio', { name: /Nouveau projet/ }).check();
   await page.getByLabel('Nom du nouveau projet').fill(projectName);
@@ -113,7 +113,8 @@ test('QA-05 UTF-16 LE sans BOM à majorité cyrillique, refusé : l’aperçu ne
   const { app, page } = await launch(s);
   await createWorkspace(page, s, 'Espace QA-05');
   await analyse(app, page, file, 'Reprise QA-05');
-  await expect(page.getByRole('alert').filter({ hasText: /octets nuls|UTF-16/ })).toBeVisible();
+  // Message reformulé en français simple depuis (« ne ressemble pas à du texte ordinaire ») : le refus reste dit, sans aperçu.
+  await expect(page.getByRole('alert').filter({ hasText: /octets nuls|UTF-16|ne ressemble pas à du texte ordinaire/ })).toBeVisible();
   await expect.soft(page.getByText(/Détecté : (UTF-8|Windows-1252)/)).toHaveCount(0);
   await expect.soft(page.locator('.imports-source')).not.toContainText(/\d+ ligne\(s\) de données/);
   // Attendu précisé par la coordination (MC12-Q-1, choix réversible) : un aperçu refusé ne montre que le refus.
@@ -129,7 +130,7 @@ test('QA-03 écran des formats : la limite affichée pour l’import CSV est coh
   const s = sandbox();
   const { app, page } = await launch(s);
   await createWorkspace(page, s, 'Espace formats UTF16');
-  await nav(page).getByRole('button', { name: 'Types de fichiers lus', exact: true }).click();
+  await rubrique(page, 'Types de fichiers lus');
   await expect(page.getByRole('heading', { name: 'Types de fichiers lus', exact: true })).toBeVisible();
   const details = page.locator('details.content-review').filter({ has: page.locator('summary').filter({ hasText: 'Valeurs séparées (CSV)' }) }).filter({ hasText: 'Aperçu sans écriture : encodage et séparateur détectés' });
   await expect(details).toHaveCount(1);

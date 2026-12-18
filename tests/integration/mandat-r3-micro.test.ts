@@ -17,7 +17,6 @@ import { MICROPHONE_TEST_MAX_MS } from '../../src/core/contracts/api/recordings'
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
-const WS = { kind: 'workspace' } as const;
 
 let env: TestEnv;
 let app: BackendApp;

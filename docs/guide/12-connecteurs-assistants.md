@@ -26,7 +26,9 @@ Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
 
 ## Synchroniser un projet avec un tableur
 
-1. Section **Connecteurs**, **Nouvelle connexion**. Choisissez le **Projet** et donnez un **Nom de la connexion**.
+1. Section **Connecteurs**, **Nouvelle connexion** : la page demande d’abord ce que vous reliez (un fichier ou un outil,
+   un compte de messagerie, un compte Microsoft 365) ; gardez « Un fichier ou un outil ». Choisissez le **Projet** et donnez
+   un **Nom de la connexion**.
 2. **Nouveau fichier…** (ou **Fichier existant…**) : fichier d’échange CSV ou Excel `.xlsx`. Pour un classeur, choisissez
    la **Feuille synchronisée**.
 3. Choisissez le **Type d’objet synchronisé** (par exemple les actions), les champs à synchroniser et, pour chacun,
@@ -341,7 +343,7 @@ Limites connues :
 > dans les messages d’erreur ; un mot de passe de moins de 4 caractères est refusé au réglage. Ne la considérez pas comme
 > fonctionnelle avec votre messagerie.
 
-Section **Connecteurs**, région **Messagerie** : **Nouveau compte de messagerie** (nom du compte, serveur et port IMAP,
+Section **Connecteurs**, **Nouvelle connexion**, « Un compte de messagerie » (nom du compte, serveur et port IMAP,
 sécurité, identifiant), puis **Créer le compte**. La boîte est lue **en lecture seule** ; rien n’est lu ni envoyé par
 défaut. Le mot de passe (d’application) est gardé dans le **coffre du poste** : si le coffre n’est pas disponible,
 l’application refuse de l’enregistrer et le dit, et **Tester** l’indique aussi.
@@ -393,7 +395,7 @@ phrase type** la rétablit. Avec **Ne rien joindre** (Outlook), la phrase ne par
 passe, comme tout texte, par l’aperçu exact et l’accord.
 
 **Phrase réglée par l’espace et par le projet (relance D-265, étape R-2).** La section **Phrase d’envoi du compte rendu
-(espace)**, sur cette page, règle la phrase par défaut de tous les projets ; la rubrique **Communications** d’un projet règle
+(espace)**, sur cette page (sous **Texte d’envoi des comptes rendus**), règle la phrase par défaut de tous les projets ; la rubrique **Communications** d’un projet règle
 la sienne, qui l’emporte. Ordre : phrase du projet, sinon de l’espace, sinon celle du produit. La phrase choisie est
 préremplie dans les deux panneaux (messagerie du projet et Outlook) et reste modifiable à chaque envoi. Quand rien n’est
 joint (**Ne rien joindre**), c’est toujours la phrase du produit sans pièce jointe qui sert, même si une phrase est réglée.
@@ -447,7 +449,7 @@ organisation sur un nuage national saisit en plus ses deux adresses (connexion e
 
 ### Créer le compte et se connecter
 
-1. Section **Connecteurs**, région **Outlook et Microsoft 365** : **Ajouter un compte Microsoft 365**. Saisissez le **Nom du
+1. Section **Connecteurs**, **Nouvelle connexion**, « Un compte Microsoft 365 ». Saisissez le **Nom du
    compte**, l’**Identifiant d’application (client)** et l’**Annuaire (locataire)** reçus du service informatique, puis cochez
    les usages voulus (**Inviter à une réunion par Outlook**, **Envoyer un courriel depuis mon compte**). La liste à déclarer
    se met à jour sous le formulaire. Une organisation sur un nuage national ouvre **Adresses (nuage national ou

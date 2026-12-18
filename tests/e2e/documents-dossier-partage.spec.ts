@@ -14,7 +14,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
-import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 async function stubChoose(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, dir) => {
@@ -57,7 +57,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
       const r = await b.invoke('methods.importDefinition', { definition });
       if (!r.ok) throw new Error(r.error.message);
     }, documentsSimpleMethod());
-    await page.getByRole('button', { name: 'Nouveau projet' }).click();
+    await nouveauProjet(page);
     await page.getByRole('radio', { name: /exemple documentaire/ }).check();
     await page.getByRole('button', { name: 'Continuer' }).click();
     await page.getByLabel('Nom du projet').fill('Refonte intranet');
