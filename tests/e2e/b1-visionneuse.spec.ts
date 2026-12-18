@@ -491,7 +491,15 @@ test('LibreOffice installé pendant que l’application tourne : « Vérifier de
     if (windows) symlinkSync(dirname(real), fakeProgram, 'junction');
     else symlinkSync(real, fakeSoffice);
     await help.getByRole('button', { name: 'Vérifier de nouveau' }).click();
-    await expect(viewer(page).locator('[data-viewer-number]')).toHaveText(/^Page 1 sur \d+$/, { timeout: 90_000 });
+    await expect(viewer(page).locator('[data-viewer-number]'))
+      .toHaveText(/^Page 1 sur \d+$/, { timeout: 90_000 })
+      .catch(async (e: unknown) => {
+        // Relevé pour la recette Windows (rouge sans détail le 18/12) : écran de la visionneuse et état du convertisseur.
+        const ecran = await viewer(page).innerText().catch(() => '(visionneuse illisible)');
+        const etat = await page.evaluate(`window.projectOs.invoke('documents.converterStatus', {})`).catch((x: unknown) => String(x));
+        console.log(`[b1-459] visionneuse : ${JSON.stringify(ecran.slice(0, 600))}\n[b1-459] convertisseur : ${JSON.stringify(etat)}\n[b1-459] lien : ${fakeSoffice}`);
+        throw e;
+      });
     await expect(viewer(page).locator('[data-libreoffice-help]')).toHaveCount(0);
     await app.close();
   } finally {

@@ -7,4 +7,6 @@
 .timeline-off-band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--muted) 12%, transparent); }
 /* Jours d'une personne : hachurés SUR la barre de son élément (un fond serait caché sous la barre), sans clic ni focus ; le titre de la barre reste lisible. */
 .timeline-bar-off { position: absolute; top: 0; bottom: 0; pointer-events: none; background: repeating-linear-gradient(135deg, var(--hatch) 0 3px, transparent 3px 6px); border-left: 1px solid var(--swatch-border); border-right: 1px solid var(--swatch-border); }
-.timeline-bar-text { position: relative; z-index: 1; }
+/* Titre coupé dans la barre (bloc, ellipse) : une police plus large (Windows) ne le fait plus déborder hors de la barre,
+   où le contraste se mesurait contre le fond de la page (recette Windows du 18/12, Planning sombre). */
+.timeline-bar-text { position: relative; z-index: 1; display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

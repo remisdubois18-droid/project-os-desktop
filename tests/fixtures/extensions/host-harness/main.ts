@@ -371,7 +371,10 @@ async function main(): Promise<Record<string, unknown>> {
   // l'exécution la trace.
   const transmission = await (async () => {
     const id = 'essai.transmission';
-    const path = buildCodeExtension(join(root, 'transmission.posext'), readFileSync(join(securityDir, 'attente.js'), 'utf8'), { id, name: 'Essai transmission', sign: { key, publisher: 'Éditeur de test' } });
+    // Exécution de 6 s (sous le plafond de 10 s) : sur une machine chargée, la fenêtre isolée peut n'apparaître qu'après
+    // une à deux secondes ; avec les 1,5 s d'« attente.js », la requête partait après la fin de l'exécution et n'était plus
+    // comptée pour elle (parcours Linux du 18/12, run 50283981386).
+    const path = buildCodeExtension(join(root, 'transmission.posext'), "await new Promise((r) => setTimeout(r, 6000));\nreturn 'terminée';\n", { id, name: 'Essai transmission', sign: { key, publisher: 'Éditeur de test' } });
     const inspection = await backend.call('extensions.inspect', { path });
     await backend.call('extensions.install', { path, checksum: inspection.checksum, grants: [{ permission: 'data.read', scope: { kind: 'type', typeKey: 'action', projectId } }] });
     const known = new Set(BrowserWindow.getAllWindows().map((w) => w.id));

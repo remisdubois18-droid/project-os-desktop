@@ -150,6 +150,9 @@ test('Q26 : après une diffusion, le Portefeuille et un document généré compt
   await ongletProjet(page, 'Documents', { exact: true });
   await page.getByRole('button', { name: 'Générer un document' }).click();
   const gen = page.getByRole('dialog', { name: 'Générer un document' });
+  // Titre proposé par le modèle attendu avant la saisie : sur un poste lent, il arrivait pendant la saisie et s'y ajoutait
+  // (« Bilan de projet (modèle générique)Bilan de mai », recette Windows du 18/12).
+  await expect(gen.getByLabel('Titre du document')).not.toHaveValue('', { timeout: 30_000 });
   await gen.getByLabel('Titre du document').fill('Bilan de mai');
   await gen.getByRole('button', { name: 'Générer', exact: true }).click();
   await expect(gen).toBeHidden();
