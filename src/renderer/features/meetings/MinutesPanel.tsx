@@ -443,7 +443,8 @@ export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
           title="Aucun brouillon de compte rendu"
           action={
             detail.editable.content && (
-              <Button variant="primary" disabled={busy} onClick={() => void run(() => call('meetings.generateMinutes', { meetingId: detail.meeting.id }), 'Brouillon généré')}>
+              // D1 (GES-04) : bouton ordinaire — le seul bouton bleu de la page est « + Réunion », dans l'en-tête.
+              <Button disabled={busy} onClick={() => void run(() => call('meetings.generateMinutes', { meetingId: detail.meeting.id }), 'Brouillon généré')}>
                 Générer le brouillon
               </Button>
             )
