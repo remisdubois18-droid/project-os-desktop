@@ -52,7 +52,8 @@ export function MethodCard({
 
   return (
     <li className="studio-gallery-card" data-gallery-card={token} data-gallery-content={card.content}>
-      <h3>
+      {/* Le titre garde le nom de la méthode comme nom accessible ; le lien qu'il porte se nomme « Ouvrir la version … ». */}
+      <h3 aria-label={opener ? card.name : undefined}>
         {opener ? (
           <button type="button" className="link-button studio-gallery-open" aria-label={opener.name} data-gallery-focus={`${opener.kind}:${token}`} onClick={() => onAction(card, opener)}>
             {card.name}
