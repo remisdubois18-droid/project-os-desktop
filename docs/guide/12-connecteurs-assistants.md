@@ -740,7 +740,11 @@ ligne et reçoit le texte masqué ; seule une IA de ce poste (localhost, 127.0.0
   vous n’avez pas cochée (« Choisir les données envoyées à l’IA ») ne part toujours pas, et l’accord de la
   connexion reste exigé : les étiquettes s’ajoutent à ce réglage, elles ne le remplacent pas.
 - **Connexion sur ce poste** (Ollama, LM Studio à une adresse locale) : rien n’est remplacé, les données ne quittent pas
-  le poste ; l’aperçu le dit.
+  le poste ; l’aperçu le dit. **Exception : un modèle dont le nom contient « cloud »** (Ollama connecté à votre compte
+  Ollama, par exemple « gpt-oss:120b-cloud » ou « gemma4:cloud ») tourne en ligne : Ollama transmet la demande à son
+  service. Project OS le traite alors comme une connexion hors du poste (liste des modèles, accord, aperçu, remplacement
+  ci-dessus). Une adresse de ce poste ne garde les données sur le poste que si le programme qui y répond fait lui-même
+  le calcul : un autre programme qui les renverrait en ligne ne peut pas être repéré par Project OS.
 - **Assistant « Administration »** : il envoie des clés et des libellés de méthode, sans donnée de projet, **et votre
   question**. Vers une connexion hors du poste, **seule votre question** passe par le remplacement : un nom de la liste
   des personnes, une adresse de courriel, un téléphone, un montant, un IBAN ou une adresse postale qui y
@@ -848,7 +852,7 @@ la réponse n’y figurent. Limite : sur la copie d’une méthode, aucun projet
 n’utilise encore le brouillon ; l’écran dit alors qu’il n’a pas d’élément pour montrer un exemple.
 
 **IA de ce poste d’abord ; ce qui est transmis sur la conservation.** Quand plusieurs connexions sont activées, les assistants
-proposent d’abord une connexion **de ce poste** (Ollama, LM Studio, ou toute adresse de ce poste) : elle est choisie
+proposent d’abord une connexion **de ce poste** (Ollama, LM Studio, ou toute adresse de ce poste, sauf modèle en ligne) : elle est choisie
 par défaut, et vous pouvez en choisir une autre dans la liste. Pour une connexion hors du poste, l’aperçu dit ce qu’il
 en est de la conservation par le service :
 

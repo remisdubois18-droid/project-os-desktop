@@ -12,8 +12,7 @@ Cas d’usage : UC-37. [Retour au sommaire](README.md)
 Onglet **Historique** du projet : chaque création, modification, changement d’état, décision de jalon, exception justifiée,
 ou import, avec son auteur et sa date. Un filtre isole les exceptions justifiées ; une case voisine, **Commentaires uniquement**, n’affiche que les
 commentaires (cocher l’une décoche l’autre). Le bouton **Afficher plus** lit les événements plus anciens quand la
-liste est pleine ; il annonce combien d’événements ont été ajoutés. Depuis le tableau, l’entrée **Historique du projet** des Actions du tableau ouvre cet
-onglet.
+liste est pleine ; il annonce combien d’événements ont été ajoutés.
 
 ## Le journal de l’espace
 
@@ -22,7 +21,7 @@ d’accès. Filtres : **Projet**, type, **Auteur**, période, texte. **Détail**
 
 ![Journal filtré](images/a-03-journal-filtre.webp)
 
-- **Exporter pour Excel (CSV)…** enregistre la sélection affichée après un **mot de passe** (8 caractères minimum, confirmé) : le
+- **Exporter pour Excel (CSV)…** enregistre la sélection affichée après un **mot de passe** (12 caractères minimum, mots de passe trop courants refusés, confirmé) : le
   fichier est toujours chiffré. Sans filtre, il contient tout l’historique de l’espace : à ne remettre qu’à une personne de confiance, comme la sauvegarde et l’export JSON
   ([chapitre 2](02-espace-sauvegarde.md)).
 - Le journal ne peut être que complété : un utilisateur ne peut ni modifier ni supprimer une entrée depuis

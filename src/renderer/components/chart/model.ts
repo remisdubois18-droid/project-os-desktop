@@ -37,6 +37,11 @@ export interface ChartModel {
   /** Nom d'une catégorie au singulier et au pluriel, pour la description (ex. « catégorie », « catégories »). */
   categoryNoun: [string, string];
   categories: string[];
+  /**
+   * Libellés courts de l'axe du dessin, dans l'ordre de `categories` (facultatif ; audit du 18/12/2026, PAR-T12) : un nom long
+   * serait coupé au bord du dessin. La description et le tableau équivalent gardent toujours `categories`.
+   */
+  axisLabels?: string[];
   series: ChartSeries[];
   unit: ChartUnit;
   /** Barres horizontales (catégories sur l'axe vertical). */

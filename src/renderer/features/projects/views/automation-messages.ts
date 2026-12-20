@@ -7,8 +7,12 @@ import { plural } from '../../../components/text';
 import type { ButtonRunResult } from './automation-run';
 import type { UndoResult } from './automation-undo';
 
-export const AUTOMATIONS_ENTRY = 'Automatisations…';
-export const AUTOMATIONS_TITLE = 'Automatisations';
+/**
+ * C6 (audit du 18/12/2026, GES-09) : ex-« Automatisations », renommée pour ne plus se confondre avec « Règles automatiques » :
+ * ici, des boutons que l'on appuie et des cartes qui se répètent ; là-bas, des règles qui agissent seules.
+ */
+export const AUTOMATIONS_TITLE = 'Boutons et cartes qui se répètent';
+export const AUTOMATIONS_ENTRY = `${AUTOMATIONS_TITLE}…`;
 export const AUTOMATIONS_CLOSE = 'Fermer';
 export const AUTOMATIONS_HELP = 'Un bouton enchaîne quelques actions que vous feriez à la main. Il ne change jamais le statut d’une carte ni l’avancement du projet, et il agit seulement quand vous l’appuyez, sur ce poste. Ces actions portent votre nom. Rien ne se fait application fermée.';
 export const AUTOMATIONS_LOADING = 'Chargement des boutons…';

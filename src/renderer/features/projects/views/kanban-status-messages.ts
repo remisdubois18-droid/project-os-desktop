@@ -25,7 +25,8 @@ export const previewNo = (refs: readonly string[]): string =>
 /* ------------------------------------------------------------------------------------------------------- Ligne du tableau */
 export const FOLLOW_LINE_YES = 'Déplacer une carte change son statut';
 export const FOLLOW_LINE_NO = 'Déplacer une carte ne change pas son statut (choix du chef de projet)';
-export const CHANGE_BUTTON = 'Changer…';
+/** C6 (audit du 18/12/2026) : l'ex-bouton « Changer… » de la ligne du tableau devient une entrée du menu du tableau. */
+export const STATUS_FOLLOW_ENTRY = 'Choisir si déplacer une carte change son statut…';
 /** « Pourquoi ? » en mode « Oui » (l'explication d'avant reste pour « Non »). */
 export const MODE_FOLLOW_WHY =
   'Vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Une colonne qui porte un statut de la méthode le suit : y déplacer une carte change son statut, avec les mêmes conditions que dans la fiche. L’avancement du projet, le tableau de bord et les rappels suivent. Une colonne que vous avez ajoutée ne fait que ranger. Les actions groupées (déplacer toutes les cartes, trier, copier, règles automatiques) ne changent jamais un statut. Une carte reste alors affichée dans la colonne de son statut.';

@@ -119,7 +119,7 @@ async function nouveauProjet(page: Page, nom: string): Promise<void> {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(nom);
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByTestId('wizard-step')).toHaveText('Étape 3 sur 3');
+  await expect(page.getByTestId('wizard-step')).toHaveText('Page 3 sur 3');
 }
 
 test('assistant quitté sur un échec : la réunion de lancement est planifiée depuis l’onglet Réunions, dans son étape, une seule fois', async () => {

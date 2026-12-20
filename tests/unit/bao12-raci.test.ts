@@ -74,7 +74,7 @@ describe('exemple recommandé et bloc', () => {
     expect(messages(bloc(['inconnu']))).toEqual(['modules.stakeholders.raci.activityTypes.0 : Type d’élément inconnu : inconnu.']);
     expect(messages(bloc(['action', 'action']))).toEqual(['modules.stakeholders.raci.activityTypes.1 : Type d’activité cité deux fois : action.']);
     expect(messages(bloc(['partie_prenante']))).toEqual([
-      'modules.stakeholders.raci.activityTypes.0 : Le type « Partie prenante » est un type de partie prenante : il ne peut pas être une ligne de la matrice RACI.',
+      'modules.stakeholders.raci.activityTypes.0 : Le type « Partie prenante » est un type de partie prenante : il ne peut pas être une ligne du tableau « Qui fait quoi » (RACI).',
     ]);
   });
 });

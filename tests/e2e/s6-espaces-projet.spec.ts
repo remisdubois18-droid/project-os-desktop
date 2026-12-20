@@ -53,13 +53,13 @@ test('S6 : huit espaces, seules les rubriques de l’espace ouvert', async () =>
   await expect(rubriqueProjet(page, 'Planning', { exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('[data-project-panel="view:planning"]')).toBeVisible();
   await expect(page.locator('.project-header .create-group')).toHaveCount(0);
-  await expect(rubriqueProjet(page, 'RAID', { exact: true })).toHaveCount(0);
+  await expect(rubriqueProjet(page, 'Risques et points ouverts', { exact: true })).toHaveCount(0);
   if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/s6-planning.png` });
 
   // La dernière rubrique ouverte dans un espace est reprise en y revenant.
   await ongletProjet(page, 'Étapes et jalons');
   await ongletProjet(page, 'Registre des décisions');
-  await expect(menu.locator('[data-tab]')).toHaveText(['RAID', 'Registre des décisions', 'Retards et impacts', 'Changements']);
+  await expect(menu.locator('[data-tab]')).toHaveText(['Risques et points ouverts', 'Registre des décisions', 'Retards et impacts', 'Changements']);
   await espaceProjet(page, 'Planning').click();
   await expect(rubriqueProjet(page, 'Étapes et jalons')).toHaveAttribute('aria-current', 'page');
 

@@ -11,6 +11,8 @@ import { call, toApiError } from '../../api/client';
 import { Badge, Button, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { useVaultStatus, vaultMutate } from './vault-state';
+import { PasswordStrength } from '../../components/password-strength';
+import { WORKSPACE_PASSWORD_MIN, newPasswordProblem } from '../../../core/domain/workspace-password';
 
 const STATUS_LABEL: Record<VaultStatus, string> = {
   'os-keyring': 'Trousseau du système',
@@ -212,10 +214,11 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
                 </Button>
               </div>
             </FormField>
-            <FormField label="Mot de passe du coffre (8 caractères au moins)" htmlFor="vault-create-password" required>
-              <input id="vault-create-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" required minLength={8} />
+            <FormField label={`Mot de passe du coffre (${WORKSPACE_PASSWORD_MIN} caractères au moins)`} htmlFor="vault-create-password" required>
+              <input id="vault-create-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" required minLength={WORKSPACE_PASSWORD_MIN} />
             </FormField>
-            <Button type="submit" variant="primary" disabled={busy || newPassword.length < 8}>
+            <PasswordStrength value={newPassword} subject="vault" />
+            <Button type="submit" variant="primary" disabled={busy || newPasswordProblem(newPassword, 'vault') !== null}>
               Créer le coffre
             </Button>
           </form>

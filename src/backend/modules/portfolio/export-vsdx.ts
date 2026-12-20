@@ -34,7 +34,7 @@ export async function exportDependenciesVsdx(ctx: ModuleContext, p: ApiParams<'p
   if (overview.edges.length === 0) throw new PosError('VALIDATION', 'Aucune dépendance à exporter : rien n’a été écrit.');
   const projectName = p.projectId ? overview.edges.flatMap((e) => [e.downstream, e.upstream]).find((end) => end.projectId === p.projectId)?.projectName : undefined;
   // Le nom de la page dit le sens des flèches (MC18-VSDX-6) : l'onglet se lit « A dépend de B », le diagramme de B vers A.
-  const graph = dependencyGraph(overview, `${projectName ? `Dépendances — ${projectName}` : 'Dépendances du portefeuille'} (flèches : amont → aval)`);
+  const graph = dependencyGraph(overview, `${projectName ? `Dépendances — ${projectName}` : 'Dépendances du portefeuille'} (flèches : de l’élément attendu vers l’élément qui l’attend)`);
   const parts = vsdxParts(graph);
   const zip = ZipWriter.inMemory();
   for (const part of [...parts.filter((x) => x.name === FIRST_PART), ...parts.filter((x) => x.name !== FIRST_PART)]) zip.add(part.name, Buffer.from(part.data, 'utf8'));

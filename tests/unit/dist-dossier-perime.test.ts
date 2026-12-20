@@ -246,6 +246,25 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
     expect(fn.errors[0]).toMatch(/^Wine est introuvable/);
   });
 
+  it('paquet de recette et installateur complet : noms distincts de l’installateur à remettre (audit du 18/12/2026, S6)', () => {
+    const variants: [NodeJS.ProcessEnv, string][] = [
+      [{ POS_DIST_RECETTE: '1' }, '-recette'],
+      [{ POS_DIST_COMPLET: '1' }, '-complet'],
+      [{ POS_DIST_COMPLET: '1', POS_DIST_RECETTE: '1' }, '-complet-recette'],
+    ];
+    for (const [env, suffix] of variants) {
+      const s = scene(STALE_WIN);
+      const f = fx(s, { platform: 'win32', env });
+      distWin(f.args);
+      const files = [`release/Project-OS-Setup-9.9.9${suffix}.exe`, `release/Project-OS-Setup-9.9.9${suffix}.exe.blockmap`];
+      // Seuls les fichiers de cette variante sont retirés : l'installateur à remettre n'est jamais effacé par une recette.
+      expect(s.calls.slice(2, 4)).toEqual(files.map((p) => `rm ${p} {"force":true}`));
+      const builder = s.calls.find((c) => c.includes('electron-builder')) ?? '';
+      expect(builder).toContain(`-c.nsis.artifactName=Project-OS-Setup-\${version}${suffix}.\${ext}`);
+      expect(builder.includes('-c.electronFuses.enableNodeCliInspectArguments=true')).toBe(env.POS_DIST_RECETTE === '1');
+    }
+  });
+
   it('installateur retiré (avant electron-builder, après son échec, après un refus) = celui que produit la configuration effective (MC26-COORD-P-14, en partie)', async () => {
     // Chargeur d'electron-builder lui-même (comme le test de configuration de L) : `electron-builder.yml` ou clé `build`.
     const { getConfig } = await import('app-builder-lib/out/util/config/config');

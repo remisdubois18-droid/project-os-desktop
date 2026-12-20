@@ -6,11 +6,15 @@ import { COLUMN_RANK_OVERFLOW_MESSAGE, PROVISIONAL_COLUMN_LABEL } from '../../..
 
 /* ------------------------------------------------------------------------------------------------ Ligne du tableau */
 export const WHY_BUTTON = 'Pourquoi ?';
-/** Une seule ligne pour tous les tableaux : les colonnes sont à la personne, quelle que soit la méthode (K-LIBRE). */
-export const MODE_LINE = 'Vos colonnes : à votre idée.';
-/** Cartes à étapes : le tableau range, il ne fait jamais avancer le projet (D-66) ; l'étape se change dans la fiche. */
+/**
+ * C6 (audit du 18/12/2026, PIL-10) : la ligne du tableau dit en une phrase ce que fait un déplacement. « Vos colonnes : à votre
+ * idée. » est retirée : posée à côté de « Déplacer une carte change son statut », elle laissait croire que les colonnes ne font
+ * que ranger. Cette phrase-ci sert quand le tableau ne suit pas les statuts (tableau libre, ou aucune colonne qui porte un statut).
+ */
+export const MODE_LINE = 'Déplacer une carte la range, sans changer son statut';
+/** Cartes à étapes, tableau qui ne suit pas les statuts : le tableau range, il ne fait pas avancer le projet (D-66) ; l'étape se change dans la fiche. */
 export const MODE_STEPS_WHY =
-  'Vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Le tableau est un outil de rangement : déplacer une carte ne change ni son statut, ni l’avancement du projet, ni le tableau de bord, ni les rappels. Pour changer le statut d’une carte, ouvrez-la et utilisez le volet « Statut ».';
+  'Vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Ici, le tableau sert à ranger : déplacer une carte ne change ni son statut, ni l’avancement du projet, ni le tableau de bord, ni les rappels. Pour changer le statut d’une carte, ouvrez-la et utilisez le volet « Statut ».';
 export const modeFreeWhy = (methodName: string): string =>
   `Votre méthode (« ${methodName} ») ne fixe pas de statuts pour ces cartes : vous créez, nommez, déplacez et archivez les colonnes comme vous voulez. Placer une carte dans une colonne ne change aucun statut de la méthode, et ne la marque ni « terminée » ni « en retard » dans le tableau de bord et les rappels.`;
 export const MODE_MIXED = 'Ce tableau mélange des cartes avec et sans statuts : il ne peut pas s’afficher. Corrigez la méthode (menu Méthodes).';

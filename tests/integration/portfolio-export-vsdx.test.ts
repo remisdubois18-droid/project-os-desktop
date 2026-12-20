@@ -72,7 +72,7 @@ describe('export du graphe des dépendances en .vsdx', () => {
       `${prep.ref} — Commander (Infrastructure)`,
       '1 conflit',
     ]);
-    expect(partsOf(out).get('visio/pages/pages.xml')).toContain('Name="Dépendances du portefeuille (flèches : amont → aval)"');
+    expect(partsOf(out).get('visio/pages/pages.xml')).toContain('Name="Dépendances du portefeuille (flèches : de l’élément attendu vers l’élément qui l’attend)"');
   });
 
   it('projet : dépendances du projet seulement, page nommée d’après le projet ; archive identique à l’écriture de L', async () => {
@@ -80,11 +80,11 @@ describe('export du graphe des dépendances en .vsdx', () => {
     const out = join(outDir, 'messagerie.vsdx');
     const r = await app.call('portfolio.exportDependenciesVsdx', { today: TODAY, projectId: phased, targetPath: out });
     expect(r).toMatchObject({ nodes: 2, edges: 1 });
-    expect(partsOf(out).get('visio/pages/pages.xml')).toContain('Name="Dépendances — Messagerie (flèches : amont → aval)"');
+    expect(partsOf(out).get('visio/pages/pages.xml')).toContain('Name="Dépendances — Messagerie (flèches : de l’élément attendu vers l’élément qui l’attend)"');
     expect(readerFor(out)!.paragraphs(out)).toEqual(['Page 1', `${up.ref} — Installer les serveurs (Infrastructure)`, `${down.ref} — Basculer la messagerie (Messagerie)`, '1 conflit']);
     // Même contenu que l'écriture de l'archive par le module Documents (L), pour le même graphe.
     const ref = join(outDir, 'reference.vsdx');
-    writeGraphVsdx(ref, dependencyGraph(await app.call('portfolio.dependencies', { today: TODAY, projectId: phased }), 'Dépendances — Messagerie (flèches : amont → aval)'));
+    writeGraphVsdx(ref, dependencyGraph(await app.call('portfolio.dependencies', { today: TODAY, projectId: phased }), 'Dépendances — Messagerie (flèches : de l’élément attendu vers l’élément qui l’attend)'));
     const mine = partsOf(out);
     const theirs = partsOf(ref);
     expect([...mine.keys()]).toEqual([...theirs.keys()]);

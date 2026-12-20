@@ -15,6 +15,7 @@
  */
 import { useId, useState } from 'react';
 import type { ProviderConfig, ProvidersCatalog } from '../../../core/contracts/api/providers';
+import { LOCAL_RELAY_NOTE } from '../../../core/providers/endpoint';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
@@ -238,6 +239,7 @@ function AccordDialog({ config, mode, onClose, onDone }: { config: ProviderConfi
       <p>
         Destination des données : <strong>{config.destination}</strong> ({config.providerLabel}, modèle « {config.model} »).
       </p>
+      {!config.embedded && !config.sendsOutside && <p className="small muted" data-local-relay-note>{LOCAL_RELAY_NOTE}</p>}
       {modify && <p className="small">Les assistants accordés sont cochés. Un retrait s’applique dès l’enregistrement ; un ajout vous redemande votre accord avant tout changement.</p>}
       {renewal && <p className="small">Un type de données a été ajouté depuis votre accord. Les assistants déjà accordés restent cochés ; vérifiez-les puis confirmez.</p>}
       <p className="small muted">Chaque envoi est précédé de son aperçu. Un court message fixe est envoyé lors du test de connexion.</p>

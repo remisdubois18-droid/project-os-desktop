@@ -11,7 +11,8 @@ import { plural } from '../../components/text';
 /** S8 (D-444) : une seule entrée pour chercher, aller à un geste ou demander à l'assistant. */
 export const SEARCH_BUTTON = 'Rechercher ou demander';
 export const SEARCH_TITLE = 'Rechercher ou demander';
-export const SEARCH_INTRO = 'Écrivez ce que vous voulez faire (« ajouter un risque », « exporter vers MS Project ») ou ce que vous cherchez.';
+/** U3 (TRV-01) : des exemples qui répondent partout, même sans projet ouvert. */
+export const SEARCH_INTRO = 'Écrivez ce que vous voulez faire (« créer un projet », « faire une sauvegarde ») ou ce que vous cherchez (« risques », « en retard »).';
 export const GESTURES_HEAD = 'Aller à';
 export const gesturesCountText = (n: number): string => `${plural(n, 'raccourci proposé', 'raccourcis proposés')}, aucun élément trouvé.`;
 export const ELEMENTS_HEAD = 'Éléments trouvés';

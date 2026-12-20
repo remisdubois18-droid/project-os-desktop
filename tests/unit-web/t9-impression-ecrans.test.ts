@@ -52,20 +52,20 @@ describe('la fenêtre « Imprimer en colonnes »', () => {
 });
 
 describe('entrées du menu du tableau', () => {
-  const base: BoardMenuState = { status: 'active', canColumns: false, copy: false, canLabels: false, canClose: false, canReopen: false };
-  it('« Imprimer en colonnes… » et « Exporter le projet… » viennent après « Garder comme modèle » et avant « Historique du projet »', () => {
-    const keys = boardMenuEntries({ ...base, canCopyBoard: true, canSaveModel: true, canPrint: true, canExportProject: true });
-    expect(keys).toEqual(['copyBoard', 'saveModel', 'print', 'exportProject', 'history']);
+  const base: BoardMenuState = { status: 'active', canColumns: false, copy: false, canLabels: false };
+  it('« Imprimer en colonnes… » vient après « Garder comme modèle » ; C6 : « Exporter le projet… » n’est plus dans ce menu (page « Passer un projet »)', () => {
+    const keys = boardMenuEntries({ ...base, canCopyBoard: true, canSaveModel: true, canPrint: true });
+    expect(keys).toEqual(['copyBoard', 'saveModel', 'print']);
     expect(BOARD_ENTRY.print).toBe('Imprimer en colonnes…');
-    expect(BOARD_ENTRY.exportProject).toBe('Exporter le projet…');
+    expect(Object.values(BOARD_ENTRY)).not.toContain('Exporter le projet…');
   });
   it('un état d’essai qui ne fournit pas les drapeaux garde la liste actuelle (testés avec === true)', () => {
-    expect(boardMenuEntries(base)).toEqual(['history']);
-    expect(boardMenuEntries({ ...base, canPrint: undefined, canExportProject: undefined })).toEqual(['history']);
-    expect(boardMenuEntries({ ...base, canPrint: 'oui' as never, canExportProject: 1 as never })).toEqual(['history']);
+    expect(boardMenuEntries(base)).toEqual([]);
+    expect(boardMenuEntries({ ...base, canPrint: undefined })).toEqual([]);
+    expect(boardMenuEntries({ ...base, canPrint: 'oui' as never })).toEqual([]);
   });
-  it('projets clos et archivés : imprimer et exporter sont des lectures, donc offertes ; une copie reçue n’a ni l’une ni l’autre', () => {
-    for (const status of ['closed', 'archived'] as const) expect(boardMenuEntries({ ...base, status, canPrint: true, canExportProject: true })).toEqual(['print', 'exportProject', 'history']);
-    expect(boardMenuEntries({ ...base, copy: true, canPrint: true, canExportProject: true })).toEqual(['history']);
+  it('projets clos et archivés : imprimer est une lecture, donc offerte ; une copie reçue ne l’a pas', () => {
+    for (const status of ['closed', 'archived'] as const) expect(boardMenuEntries({ ...base, status, canPrint: true })).toEqual(['print']);
+    expect(boardMenuEntries({ ...base, copy: true, canPrint: true })).toEqual([]);
   });
 });

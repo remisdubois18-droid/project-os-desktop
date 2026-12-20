@@ -84,15 +84,15 @@ sans la date du point (voir plus haut).
 
 ## Dépendances entre projets
 
-Dans un projet, rubrique **Dépendances** : choisissez l’**Élément du projet (aval)**, recherchez la cible dans un autre
-projet, puis **Ajouter la dépendance**. Un conflit de dates est expliqué (« L’échéance de l’amont … dépasse le début
-de l’aval … ») ; une dépendance circulaire est refusée. Le projet amont voit la dépendance sous « nécessaire à ».
-Les dates se comptent comme dans le Gantt, en jours de travail du responsable de l’amont (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt) et dates comprises :
-un aval qui commence le jour même où l’amont finit est en conflit (« 1 jour de travail de retard »), un aval qui
+Dans un projet, rubrique **Dépendances** : choisissez l’**Élément du projet qui attend**, recherchez l’**élément attendu** (celui qui doit finir avant) dans un autre
+projet, puis **Ajouter la dépendance**. Un conflit de dates est expliqué (« L’élément attendu … finit le …, après le début
+de l’élément qui l’attend … ») ; une dépendance circulaire est refusée. Le projet de l’élément attendu voit la dépendance sous « nécessaire à ».
+Les dates se comptent comme dans le Gantt, en jours de travail du responsable de l’élément attendu (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt) et dates comprises :
+un élément qui commence le jour même où l’élément qu’il attend finit est en conflit (« 1 jour de travail de retard »), un élément qui
 commence le premier jour de travail suivant (le lundi après un vendredi) ne l’est pas.
 Pour une méthode sans dates, l’onglet l’indique.
 
-**Simuler un glissement.** Dans la rubrique **Dépendances** du projet amont, chaque ligne « Nécessaire à » porte le bouton **« Simuler un
+**Simuler un glissement.** Dans la rubrique **Dépendances** du projet de l’élément attendu, chaque ligne « Nécessaire à » porte le bouton **« Simuler un
 glissement »**. Saisissez de combien de jours de travail l’élément glisse (de 1 à 130) : la fenêtre montre, projet par projet, les éléments
 et les jalons qui en dépendent repoussés juste assez (dates avant et après, comme dans le Gantt, en jours de travail de chaque élément), ceux
 qui ne bougent pas et pourquoi (assez de marge, terminé, annulé, sans dates, supprimé), la fin de chaque projet avant et après, et la source
@@ -107,7 +107,7 @@ charge ne change, dans ce projet comme dans les autres ; les liens entre projets
 ### Exporter le graphe des dépendances
 
 Le bouton **Exporter le schéma pour Visio (.vsdx)…**, dans la rubrique **Dépendances** d’un projet et dans le **Portefeuille**,
-enregistre un fichier `.vsdx` : une forme par élément, une flèche de l’amont vers l’aval, les conflits comptés. Le
+enregistre un fichier `.vsdx` : une forme par élément, une flèche de l’élément attendu vers l’élément qui l’attend, les conflits comptés. Le
 fichier n’est jamais écrit dans le dossier de l’espace, et un fichier existant n’est remplacé qu’après confirmation.
 Son ouverture dans Visio ou LibreOffice Draw n’est pas encore vérifiée.
 

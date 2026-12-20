@@ -1,0 +1,5 @@
+/* Audit du 18/12/2026 (TRV-14) : « Les mots du projet », une ligne aérée par mot ; le mot choisi depuis la recherche est souligné. */
+.help-mots-liste { margin: 0; display: grid; gap: 12px; max-width: 72ch; }
+.help-mot { padding: 4px 8px; border-radius: 6px; }
+.help-mot dd { margin: 2px 0 0; }
+.help-mot-choisi { outline: 2px solid var(--focus); outline-offset: 2px; }

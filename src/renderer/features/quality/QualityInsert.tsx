@@ -45,10 +45,10 @@ function StatesPicker({ id, draft, typeKey, value, onChange }: { id: string; dra
     onChange(next);
   };
   return (
-    <table className="small" aria-label={`États de « ${wf.label} »`}>
+    <table className="small" aria-label={`Statuts de « ${wf.label} »`}>
       <thead>
         <tr>
-          <th scope="col">État</th>
+          <th scope="col">Statut</th>
           <th scope="col">Réussi</th>
           <th scope="col">En échec</th>
         </tr>
