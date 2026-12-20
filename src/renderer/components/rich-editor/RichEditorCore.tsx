@@ -87,7 +87,7 @@ const svg = (path: ReactNode) => (
 );
 /**
  * Petites icônes de la barre (audit du 18/12/2026, VIS-11) : le nom du geste reste le nom accessible du bouton et sa bulle d'aide
- * (`aria-label`, `title`), les lettres suivent l'usage des traitements de texte en français (G gras, I italique, S souligné).
+ * (texte réservé au lecteur d'écran, `title`), les lettres suivent l'usage des traitements de texte en français (G gras, I italique, S souligné).
  */
 const BAR_ICONS: Record<string, ReactNode> = {
   bold: <b className="rich-icon-letter">G</b>,
@@ -134,7 +134,6 @@ export function RichEditorBar({ label, items }: { label: string; items: readonly
           type="button"
           tabIndex={i === current ? 0 : -1}
           aria-pressed={item.pressed}
-          aria-label={BAR_ICONS[item.key] ? item.label : undefined}
           title={item.label}
           className={['rich-icon-button', BAR_GROUP_START.has(item.key) && i > 0 ? 'rich-group-start' : ''].join(' ').trim()}
           data-rich-action={item.key}
@@ -143,7 +142,17 @@ export function RichEditorBar({ label, items }: { label: string; items: readonly
           onFocus={() => setCurrent(i)}
           onClick={item.run}
         >
-          {BAR_ICONS[item.key] ?? item.label}
+          {BAR_ICONS[item.key] ? (
+            <>
+              <span aria-hidden="true" className="rich-icon">
+                {BAR_ICONS[item.key]}
+              </span>
+              {/* Nom du geste lu par le lecteur d'écran (texte du bouton, pas une étiquette de champ : « Titre » ne se confond pas avec le champ Titre). */}
+              <span className="sr-only">{item.label}</span>
+            </>
+          ) : (
+            item.label
+          )}
         </Button>
       ))}
     </div>

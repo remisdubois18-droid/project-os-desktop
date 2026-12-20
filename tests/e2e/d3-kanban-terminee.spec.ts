@@ -13,6 +13,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { plusDOptions } from './helpers/fiche';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -160,6 +161,7 @@ test('case « Terminé » : à la souris et au clavier, barrée avec le mot « T
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
+  await plusDOptions(dialog); // D5 : sections secondaires sous « Plus d’options »
   await expect(dialog.getByTestId('item-done-section')).toBeVisible();
   await expect(dialog.getByRole('checkbox', { name: 'Terminé : C-3 — Carte 3' })).toBeChecked();
   await expect(dialog.getByTestId('item-done-section')).toContainText('Repère sur le tableau : cela ne change ni le statut, ni l’avancement du projet.');
@@ -184,6 +186,7 @@ test('case « Terminé » : à la souris et au clavier, barrée avec le mot « T
   await ficheBox.click();
   await expect(ficheBox).toBeChecked();
   await expect(ficheBox).toBeFocused();
+  await plusDOptions(fiche); // D5 : sections secondaires sous « Plus d’options »
   await expect(fiche.getByTestId('item-done-status')).toContainText('C-4 : marquée terminée.');
   await expect(card(page, 'C-4')).toHaveAttribute('data-done', 'true');
   // Fiche ouverte pendant qu'une autre session coche (par l'API) : la fiche l'affiche.
@@ -321,6 +324,7 @@ test('méthode à étapes : aucune case ; projet clôturé : le mot sans la case
   await shot(page, 'd3-projet-cloture-mot-sans-case');
   // La fiche d'une carte d'un projet clôturé : le mot sans la case.
   await card(page, 'C-1').locator('.kanban-card-open').click();
+  await plusDOptions(page.getByRole('dialog')); // D5 : sections secondaires sous « Plus d’options »
   await expect(page.getByRole('dialog').getByTestId('item-done-section')).toContainText('Terminée');
   await expect(page.getByRole('dialog').getByRole('checkbox', { name: /^Terminé :/ })).toHaveCount(0);
   await page.keyboard.press('Escape');

@@ -20,6 +20,7 @@ import { openWorkspaceDbWithPassword } from '../helpers/backend';
 import { controlerEcran } from './helpers/w3-4-controles';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { plusDOptions } from './helpers/fiche';
 
 async function creerEspace(page: Page, dossier: string, nom: string): Promise<void> {
   await page.getByLabel('Nom de l’espace').fill(nom);
@@ -171,6 +172,7 @@ test('champ qui prend le focus dans une fenêtre déjà ouverte : Échap rend le
     const ouvrir = page.getByRole('button', { name: 'Préparer la recette' });
     await ouvrir.focus();
     await page.keyboard.press('Enter');
+    await plusDOptions(fenetre); // D5 : sections secondaires sous « Plus d’options »
     const cases = fenetre.getByTestId('checklist-block');
     await cases.getByLabel('Nouvelle case').fill('Écrire le scénario');
     await cases.getByRole('button', { name: 'Ajouter', exact: true }).click();

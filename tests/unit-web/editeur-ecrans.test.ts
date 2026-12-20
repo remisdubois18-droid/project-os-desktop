@@ -19,7 +19,7 @@ describe('éditeur riche chargé', () => {
     expect(html).toContain('role="toolbar" aria-label="Mise en forme de la description"');
     // Boutons de la barre ; « Raccourcis et collage » (aide repliée, D-395) est hors de la barre et de son arrêt de tabulation.
     // VIS-11 (audit du 18/12/2026) : boutons en petites icônes ; le nom du geste est leur nom accessible et leur bulle d'aide.
-    const buttons = [...html.matchAll(/<button[^>]*data-rich-action[^>]*>/g)].map((b) => [b[0], /aria-label="([^"]*)"/.exec(b[0])?.[1] ?? ''] as const);
+    const buttons = [...html.matchAll(/<button[^>]*data-rich-action[^>]*>.*?<span class="sr-only">([^<]*)<\/span><\/button>/g)].map((b) => [b[0], b[1] ?? ''] as const);
     for (const b of buttons) expect(b[0]).toContain(`title="${b[1]}"`);
     expect(html).toMatch(/<button[^>]*more-help-toggle[^>]*aria-expanded="false"[^>]*>Raccourcis et collage<\/button>/);
     expect(buttons.map((b) => b[1])).toEqual(['Gras', 'Italique', 'Souligné', 'Titre', 'Liste à puces', 'Liste numérotée', 'Lien', 'Modifier avec les signes de mise en forme']);

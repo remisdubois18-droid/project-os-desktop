@@ -15,6 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { plusDOptions } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -71,6 +72,7 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   // 1. Saisie depuis la fiche : 40 % → début réel proposé au début prévu (lundi 13).
   await row(A).getByRole('button', { name: A.title }).click();
   const editor = page.getByRole('dialog');
+  await plusDOptions(editor); // D5 : sections secondaires sous « Plus d’options »
   const section = editor.getByTestId('item-progress');
   await expect(section.getByTestId('item-progress-value')).toHaveText('Rien de saisi : 0 %, ni début ni fin réels.');
   await section.getByTestId('item-progress-open').click();

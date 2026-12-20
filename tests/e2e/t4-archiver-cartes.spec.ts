@@ -14,6 +14,7 @@ import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { plusDOptions } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -268,6 +269,7 @@ test('archiver depuis la fiche ; supprimée puis restaurée de la corbeille, la 
   // Fiche : la phrase d'aide, « Archiver » ; la fiche se ferme, le focus va à un contrôle visible.
   await openBtn(page, 'C-1').click();
   let sheet = page.getByRole('dialog');
+  await plusDOptions(sheet); // D5 : sections secondaires sous « Plus d’options »
   await expect(sheet.getByTestId('item-archive-section')).toContainText('Archiver un élément le range hors du tableau Kanban et des autres vues ; il reste dans le projet et ne change ni son avancement ni ses rappels. Pour le retirer du projet, utilisez Supprimer.');
   await shot(page, 't4-fiche-archiver');
   await sheet.getByTestId('item-archive-button').click();

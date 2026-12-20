@@ -10,6 +10,7 @@ import { launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { api } from './helpers/tl2-menus';
+import { plusDOptions } from './helpers/fiche';
 
 type ItemLite = { id: string; ref: string; rev: number; state: string | null; typeKey: string; title: string; fields: Record<string, unknown> };
 
@@ -57,7 +58,7 @@ test('(a) RAID : hypothèse invalidée transformée en risque ; dépendance bloq
   await dialog.locator('#transition-comment').fill('Mesure du 12 janvier : débit insuffisant.');
   await dialog.locator('.comment-box').getByRole('button').first().click();
   await expect.poll(async () => (await api<ItemLite>(page, 'items.get', { id: hyp.id })).state).toBe('invalidee');
-  await dialog.getByRole('button', { name: 'Annuler' }).last().click();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
   await expect(dialog).toBeHidden();
 
   const transform = row.getByRole('button', { name: `Transformer ${hyp.ref} en risque` });
@@ -93,6 +94,7 @@ test('(b) mise en production : la liste de bascule de la méthode est ajoutée e
   await ongletProjet(page, 'Mises en production');
   await page.getByRole('button', { name: 'Go MEP messagerie' }).click();
   const dialog = page.getByRole('dialog');
+  await plusDOptions(dialog); // D5 : sections secondaires sous « Plus d’options »
   const template = dialog.getByTestId('checklist-template');
   await expect(template).toContainText('« Avant la bascule », « Bascule », « Après la bascule » (14 cases)');
   await template.getByRole('button', { name: 'Ajouter les listes de la méthode' }).click();

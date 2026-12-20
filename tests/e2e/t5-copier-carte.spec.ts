@@ -13,6 +13,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { plusDOptions } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -82,6 +83,7 @@ test('copier depuis la fiche : la copie est sous l’original, mêmes étiquette
   const before = await api<{ id: string; rev: number; rank: string }[]>(page, 'items.list', { projectId });
 
   await card(page, 'A-1').locator('.kanban-card-open').click();
+  await plusDOptions(page); // D5 : sections secondaires sous « Plus d’options »
   const section = page.getByTestId('card-reuse');
   await expect(section).toBeVisible();
   await expect(section).toContainText('Copier l’élément reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance).');
@@ -129,6 +131,7 @@ test('copier au clavier seul ; « Enregistrez d’abord la carte » quand la fic
   await expect(page.locator('.kanban-card')).toHaveCount(2);
   await card(page, 'A-1').locator('.kanban-card-open').focus();
   await page.keyboard.press('Enter');
+  await plusDOptions(page); // D5 : sections secondaires sous « Plus d’options »
   const section = page.getByTestId('card-reuse');
   await expect(section).toBeVisible();
   // Une modification non enregistrée désactive la copie, avec sa raison.

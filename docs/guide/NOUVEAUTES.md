@@ -8,6 +8,18 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- La fiche d'une tâche est plus courte : en haut, le statut, les commentaires et les pièces jointes ; la liste à cocher,
+  le découpage, l'avancement réel, la répétition, la copie, la provenance et l'historique sont rangés sous « Plus d'options ».
+  Une fois ouvert, ce bloc reste ouvert pour les fiches suivantes. La fiche d'une réunion ne montre plus le découpage,
+  l'avancement réel ni la copie en modèle.
+- Fiche d'une tâche : quand tout est enregistré, le bas de la fiche n'affiche plus que « Fermer » ; « Annuler » et
+  « Enregistrer » apparaissent dès que vous modifiez un champ. Un clic sur un statut l'enregistre aussitôt, comme avant.
+  Les boutons de statut sont sur une ligne et « Publier » (commentaire) n'est plus en bleu.
+- Fiche d'une tâche : la liste « Parent » ne propose plus que des éléments qui vont avec (une tâche sous une tâche ou un
+  livrable), plus les risques, réunions ou décisions.
+- Liste des tâches : la pastille du statut s'ouvre d'un clic sur les statuts possibles (À faire, En cours…), sans ouvrir
+  la fiche. Un statut impossible est grisé avec sa raison ; « Ouvrir la fiche » reste au bas du petit menu.
+- La barre de mise en forme de la description montre de petites icônes (G, I, S, listes, lien) ; leur nom s'affiche au survol.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
