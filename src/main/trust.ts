@@ -142,19 +142,55 @@ export function measureIpcBytes(value: unknown, depth = 0, seen = new Set<object
 }
 
 /**
- * Options de lancement qui affaiblissent l'application (SEC-A-8) : celles du bac à sable (`WEAKENING_SWITCHES`,
- * même liste que l'hôte des extensions — jamais dupliquée) plus celles qui retirent des protections du contenu ou
- * ouvrent le débogage à distance.
+ * Options de mise au point (audit du 18/12/2026, chantier S3) : débogage à distance de Chromium et débogueur de Node.
+ * Elles laissent un autre programme du poste piloter l'écran, donc le pont entier (espace protégé déverrouillé
+ * compris) ; aucun fusible d'Electron ne ferme `--remote-debugging-port`. Refusées au lancement de la version
+ * installée (voir `refusedDebugSwitches`).
  */
-export const APP_WEAKENING_SWITCHES = [
-  ...WEAKENING_SWITCHES,
-  'disable-web-security',
+export const DEBUG_SWITCHES = [
   'remote-debugging-port',
   'remote-debugging-pipe',
   'inspect',
   'inspect-brk',
+  'inspect-wait',
+  'inspect-port',
   'inspect-publish-url',
 ] as const;
+
+/**
+ * Options de lancement qui affaiblissent l'application (SEC-A-8) : celles du bac à sable (`WEAKENING_SWITCHES`,
+ * même liste que l'hôte des extensions — jamais dupliquée) plus celles qui retirent des protections du contenu ou
+ * ouvrent le débogage à distance.
+ */
+export const APP_WEAKENING_SWITCHES = [...WEAKENING_SWITCHES, 'disable-web-security', ...DEBUG_SWITCHES] as const;
+
+/**
+ * Options de mise au point à refuser au lancement (audit du 18/12/2026, chantier S3) : liste vide = lancement admis.
+ * - Développement (`packaged` faux) : tout est admis (essais Playwright sur `dist/`).
+ * - Version installée : toute option de `DEBUG_SWITCHES` est refusée, sauf si le débogueur de Node est réellement actif
+ *   (`nodeInspectorActive`, lu par `inspector.url()`). Seul le paquet de recette (`POS_DIST_RECETTE=1`, jamais remis)
+ *   le permet : son fusible EnableNodeCliInspectArguments reste actif pour Playwright, qui lance avec
+ *   `--inspect=0 --remote-debugging-port=0` ; dans le paquet remis ce fusible est coupé (contrôlé par
+ *   `scripts/check-package.mjs`, inspectFuses), `--inspect` y est ignoré et le débogueur ne peut pas être actif.
+ *   L'exception est donc liée au fusible du paquet, pas à une variable ou un fichier qu'un autre programme poserait.
+ */
+export function refusedDebugSwitches(launch: { packaged: boolean; hasSwitch: (name: string) => boolean; nodeInspectorActive: boolean }): string[] {
+  if (!launch.packaged || launch.nodeInspectorActive) return [];
+  return DEBUG_SWITCHES.filter((s) => launch.hasSwitch(s));
+}
+
+/** Message montré quand la version installée refuse une option de mise au point (français simple, LEXIQUE). */
+export function debugRefusalMessage(switches: readonly string[]): { title: string; content: string } {
+  return {
+    title: 'Project OS ne peut pas démarrer',
+    content:
+      "Project OS a été lancé avec une option de mise au point qui permettrait à un autre programme de le piloter. " +
+      "Par sécurité, il s'arrête.\n\n" +
+      'Relancez-le depuis son raccourci habituel. Si ce message revient, un programme de cet ordinateur essaie de le lancer ' +
+      "ainsi : signalez-le à la personne qui s'occupe de votre ordinateur.\n\n" +
+      `Option refusée : ${switches.map((s) => `--${s}`).join(', ')}`,
+  };
+}
 
 /** Options affaiblissantes présentes à la ligne de commande (`hasSwitch` = `app.commandLine.hasSwitch`). */
 export function weakeningSwitchesPresent(hasSwitch: (name: string) => boolean): string[] {
