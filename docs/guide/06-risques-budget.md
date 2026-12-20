@@ -43,8 +43,8 @@ le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou s
 ## RAID : risques, hypothèses, problèmes, dépendances, décisions
 
 La rubrique **RAID** d’un projet (espace « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **hypothèses**, les
-**problèmes**, les **dépendances** et les **décisions**. Elle apparaît si la méthode a un type de risque ou de décision,
-ou un réglage RAID. Les actions ne s’y affichent pas : elles se suivent dans l’espace « Tâches » (celles qui traitent un
+**problèmes**, les **dépendances** et les **décisions**. Elle apparaît si la méthode a un type de risque, d’action ou de
+décision, ou un réglage RAID. Les actions ne s’y affichent pas : elles se suivent dans l’espace « Tâches » (celles qui traitent un
 risque restent visibles dans la colonne **Traitement** du risque).
 
 - **Sélection** : « Ouverts (ni terminés ni annulés) » par défaut, ou « Tous les états » ; chaque section donne son nombre
