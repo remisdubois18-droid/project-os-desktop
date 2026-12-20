@@ -729,7 +729,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
         <section className="card" aria-labelledby="current-phase-title">
           <h2 id="current-phase-title">Étape en cours : {phaseDef.label}</h2>
           {phaseDef.description && <p className="muted">{phaseDef.description}</p>}
-          <MilestoneTodo def={def} phaseKey={phaseDef.key} overview={o} openItem={ctx.openItem} />
+          <MilestoneTodo def={def} phaseKey={phaseDef.key} overview={o} openItem={ctx.openItem} canAct={ctx.project.status === 'active'} />
           {(phaseDef.deliverableTypes ?? []).length > 0 && (
             <>
               <h3>Éléments attendus dans l’étape</h3>

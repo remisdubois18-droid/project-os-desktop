@@ -31,21 +31,25 @@ export function MilestoneTodo({
   phaseKey,
   overview,
   openItem,
+  canAct,
 }: {
   def: MethodDefinition;
   phaseKey: string;
   overview: Pick<PhaseOverview, 'canApprove' | 'checks' | 'missingPoints'>;
   openItem: (id: string) => void;
+  /** Projet actif : le bouton bleu « Ouvrir … » n'existe que là (projet clos ou archivé : la liste seule). */
+  canAct: boolean;
 }) {
   const todo = overview.checks.filter((c) => !c.ok);
   const points = overview.missingPoints ?? [];
   const first = firstToOpen(overview);
   if (todo.length === 0 && points.length === 0) {
-    return (
+    // Rien ne reste : la phrase n'invite à décider que si le noyau le permet (projet actif, approbation possible).
+    return overview.canApprove ? (
       <p className="milestone-todo" data-phases="reste-a-faire" data-done="true">
-        {overview.canApprove ? 'Tout est fait pour passer cette étape : vous pouvez décider le jalon.' : 'Aucune condition à remplir : vous pouvez décider le jalon.'}
+        Tout est fait pour passer cette étape : vous pouvez décider le jalon.
       </p>
-    );
+    ) : null;
   }
   return (
     <div className="milestone-todo" data-phases="reste-a-faire">
@@ -71,7 +75,7 @@ export function MilestoneTodo({
           </li>
         ))}
       </ul>
-      {first && (
+      {first && canAct && (
         <p>
           <Button variant="primary" onClick={() => openItem(first.id)}>
             Ouvrir {first.ref}

@@ -23,6 +23,6 @@ export async function demandesDeChangement(page: Page, onglet: 'suivi' | 'liste'
 export async function effetsDesChangements(page: Page): Promise<void> {
   await demandesDeChangement(page, 'suivi');
   const effets = page.locator('[data-changes="effets"]');
-  if (!(await effets.evaluate((e) => (e as HTMLDetailsElement).open))) await effets.locator('summary').click();
+  if (!(await effets.evaluate((e) => (e as unknown as { open: boolean }).open))) await effets.locator('summary').click();
   await expect(effets).toHaveJSProperty('open', true);
 }

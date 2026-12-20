@@ -8,6 +8,12 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Pages mieux rangées. Les décisions n’ont plus qu’une liste, le « Registre des décisions » : le RAID y mène par le bouton
+  « Voir les décisions », et c’est dans le registre qu’on lie une décision à sa réunion. Les demandes de changement ont une
+  seule page, « Demandes de changement », avec la liste en onglet et les effets (délai, coût, comparaison) repliés dessous ;
+  les « Dates réelles de fin » sont maintenant dans « Planning ». Sur « Étapes et jalons », une phrase dit ce qu’il reste à
+  faire pour passer à l’étape suivante, le bouton bleu ouvre l’élément à reprendre, et les conditions disent « Fait » ou
+  « À faire ».
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

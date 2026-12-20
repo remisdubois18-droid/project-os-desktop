@@ -129,11 +129,11 @@ describe('C7 — REG-04 : le registre des décisions, seule liste, porte le « p
 });
 
 describe('C7 — PIL-05 : « Étapes et jalons » dit ce qu’il reste, sans « impossible »', () => {
-  const failing: CheckResult = { message: 'Cahier des charges validé', ok: false, detail: '0 sur 1 fait.', failing: [{ id: 'l1', ref: 'L-1', title: 'Cahier des charges' }] };
+  const failing: CheckResult = { message: 'Cahier des charges validé', ok: false, detail: 'Avancement : 0 sur 1.', failing: [{ id: 'l1', ref: 'L-1', title: 'Cahier des charges' }] };
   const minimum: CheckResult = { message: 'Au moins une note de cadrage', ok: false, detail: '0 élément pour 1 attendu.', failing: [] };
   const done: CheckResult = { message: 'Fiche remplie', ok: true, detail: 'Conforme.', failing: [] };
-  const todo = (overview: { canApprove: boolean; checks: CheckResult[]; missingPoints?: { key: string; label: string }[] }) =>
-    renderToStaticMarkup(createElement(MilestoneTodo, { def: phasesMethod, phaseKey: phasesMethod.phases[0]!.key, overview, openItem: () => undefined }));
+  const todo = (overview: { canApprove: boolean; checks: CheckResult[]; missingPoints?: { key: string; label: string }[] }, canAct = true) =>
+    renderToStaticMarkup(createElement(MilestoneTodo, { def: phasesMethod, phaseKey: phasesMethod.phases[0]!.key, overview, openItem: () => undefined, canAct }));
 
   it('phrase de tête vers l’étape suivante ; dernière étape : « Pour terminer… »', () => {
     expect(todoLead(phasesMethod, phasesMethod.phases[0]!.key)).toBe(`Pour passer à l’étape « ${phasesMethod.phases[1]!.label} », il reste :`);
@@ -161,9 +161,16 @@ describe('C7 — PIL-05 : « Étapes et jalons » dit ce qu’il reste, sans « 
     expect(firstToOpen({ canApprove: true, checks: [failing] })).toBeUndefined();
   });
 
+  it('projet clos : la liste sans bouton « Ouvrir » ; rien ne reste sans approbation possible : aucune invitation à décider', () => {
+    const closed = todo({ canApprove: false, checks: [failing] }, false);
+    expect(closed).toContain('Cahier des charges (L-1)');
+    expect(closed).not.toContain('Ouvrir L-1');
+    expect(todo({ canApprove: false, checks: [done] }, false)).toBe('');
+  });
+
   it('les conditions disent « Fait » et « À faire »', () => {
     const html = renderToStaticMarkup(createElement(CheckList, { checks: [failing, done], ctx: ctxOf(phasesMethod) }));
-    expect(html).toContain('À faire — 0 sur 1 fait.');
+    expect(html).toContain('À faire — Avancement : 0 sur 1.');
     expect(html).toContain('Fait — Conforme.');
     expect(html).not.toContain('Non rempli');
     expect(renderToStaticMarkup(createElement(CheckList, { checks: [], ctx: ctxOf(phasesMethod) }))).toContain('Aucune condition fixée');

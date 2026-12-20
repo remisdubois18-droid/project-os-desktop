@@ -38,8 +38,9 @@ le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou s
 
 ## RAID : risques, actions, problèmes, décisions
 
-La rubrique **RAID** d’un projet (espace « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **problèmes**, les
-**décisions** et les **actions**. Il apparaît si la méthode a un type de risque, d’action ou de décision, ou un réglage
+La rubrique **RAID** d’un projet (espace « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **problèmes**
+et les **actions**. Les **décisions** n’ont qu’une liste, le **Registre des décisions** : la section « Décisions » du RAID n’est plus
+qu’un bouton **Voir les décisions (N)** qui y mène. Il apparaît si la méthode a un type de risque, d’action ou de décision, ou un réglage
 RAID.
 
 - **Sélection** : « Ouverts (à faire et en cours) » par défaut, ou « Tous les états » ; chaque section donne son nombre
@@ -93,10 +94,9 @@ planifier (sans date) reste seulement dans l’onglet RAID. La notification de b
 nombre seulement (par exemple « 2 échéances de modules »), jamais par le titre d’un risque.
 
 **Décisions.** Dans le même cadre du Studio, **Décisions : champ du « pourquoi »** désigne, pour un type de décision,
-le champ texte qui en donne la raison. L’onglet RAID affiche alors ce champ et signale une décision sans « pourquoi »
-(« « Pourquoi » manquant ») quand elle est **ouverte ou prise** ; une décision **abandonnée** n’est pas signalée. Le
-nombre annoncé en tête de section ne compte que les décisions affichées (choisissez « Tous les états » pour voir les
-autres). La colonne **Réunion** montre la réunion où la décision a été prise : le lien est posé d’office quand une
+le champ texte qui en donne la raison. Le **Registre des décisions** du projet affiche alors ce champ et signale une décision
+sans « pourquoi » (« « Pourquoi » manquant ») quand elle est **ouverte ou prise** ; une décision **abandonnée** n’est pas
+signalée. La colonne **Réunion** montre la réunion où la décision a été prise : le lien est posé d’office quand une
 décision naît d’une réunion ; **Lier à une réunion** propose les réunions du projet, **Délier** retire le lien. Chaque
 lien posé ou retiré figure au Journal (« décision prise en réunion »).
 
@@ -111,7 +111,7 @@ payé). L’onglet affiche les totaux avec **leur règle de calcul**, les écart
 d’alerte de la méthode, enveloppe de la fiche projet, **dépassement du payé au-delà du commandé** tant qu’il n’est pas
 traité) et les ventilations. Une ligne annulée est exclue des totaux, et c’est écrit.
 
-Pour retrouver **pourquoi** le budget a bougé, la rubrique **Impacts et fins réelles** montre le bloc **Écarts au budget et décisions** :
+Pour retrouver **pourquoi** le budget a bougé, la rubrique **Demandes de changement** (bloc replié **Effets sur le délai et le coût**) montre le bloc **Écarts au budget et décisions** :
 montants de la première référence et d’aujourd’hui, part due aux décisions posées depuis (hausses approuvées reportées, prévus baissés par
 une économie), et chaque demande approuvée avec l’effet posé : une économie approuvée reste « à constater plus tard » tant qu’aucun effet
 n’est choisi ; libérée, elle a baissé l’enveloppe, et le prévu d’une ligne si la case a été cochée ; réaffectée, elle a déplacé du prévu

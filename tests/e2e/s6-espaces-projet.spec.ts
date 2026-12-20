@@ -40,7 +40,7 @@ test('S6 : huit espaces, seules les rubriques de l’espace ouvert', async () =>
     .poll(async () => (await ongletsProjet(page)).map((e) => e.famille))
     .toEqual(['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet']);
   const espaces = await ongletsProjet(page);
-  expect(espaces.find((e) => e.famille === 'Planning')!.onglets).toEqual(['Planning', 'Étapes et jalons', 'Références', 'Dépendances']);
+  expect(espaces.find((e) => e.famille === 'Planning')!.onglets).toEqual(['Planning', 'Étapes et jalons', 'Références', 'Dates réelles de fin', 'Dépendances']);
   // Arrivée : le tableau de bord ; seules ses rubriques sont montrées.
   await expect(rubriqueProjet(page, 'Tableau de bord', { exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(menu.locator('[data-tab]')).toHaveText(['Tableau de bord', 'Points d’avancement']);
@@ -49,7 +49,7 @@ test('S6 : huit espaces, seules les rubriques de l’espace ouvert', async () =>
   // Planning : seulement ce qui touche au planning, pas de bouton de création dans l'en-tête.
   await espaceProjet(page, 'Planning').click();
   await expect(espaceProjet(page, 'Planning')).toHaveAttribute('aria-current', 'true');
-  await expect(menu.locator('[data-tab]')).toHaveText(['Planning', 'Étapes et jalons', 'Références', 'Dépendances']);
+  await expect(menu.locator('[data-tab]')).toHaveText(['Planning', 'Étapes et jalons', 'Références', 'Dates réelles de fin', 'Dépendances']);
   await expect(rubriqueProjet(page, 'Planning', { exact: true })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('[data-project-panel="view:planning"]')).toBeVisible();
   await expect(page.locator('.project-header .create-group')).toHaveCount(0);
@@ -59,7 +59,7 @@ test('S6 : huit espaces, seules les rubriques de l’espace ouvert', async () =>
   // La dernière rubrique ouverte dans un espace est reprise en y revenant.
   await ongletProjet(page, 'Étapes et jalons');
   await ongletProjet(page, 'Registre des décisions');
-  await expect(menu.locator('[data-tab]')).toHaveText(['RAID', 'Registre des décisions', 'Impacts et fins réelles', 'Changements']);
+  await expect(menu.locator('[data-tab]')).toHaveText(['RAID', 'Registre des décisions', 'Demandes de changement']);
   await espaceProjet(page, 'Planning').click();
   await expect(rubriqueProjet(page, 'Étapes et jalons')).toHaveAttribute('aria-current', 'page');
 

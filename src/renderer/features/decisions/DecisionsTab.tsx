@@ -23,11 +23,12 @@ import { loadDecisionLinks } from './decision-links';
 export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
   const nav = useNavigation();
   const projectId = ctx.project.id;
-  const reg = useQuery(() => call('decisions.register', { projectId }), [projectId, ctx.items]);
+  const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === projectId);
+  // Relu aussi à chaque écriture du projet (lien « décision prise en réunion » posé ou retiré : date et recherche du registre).
+  const reg = useQuery(() => call('decisions.register', { projectId }), [projectId, ctx.items], concerns);
   const types = decisionTypes(ctx.method.definition);
   const writable = projectWritable(ctx.project);
   const def = ctx.method.definition;
-  const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === projectId);
   const links = useQuery(() => (types.length > 0 ? loadDecisionLinks(projectId) : Promise.resolve(null)), [projectId, types.length], concerns);
   // Droit de lier toujours acquis sur un projet modifiable (V1 sans droits, D-428) ; projet en lecture seule : aucun geste.
   const cells = useMemo(

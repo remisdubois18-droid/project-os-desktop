@@ -229,7 +229,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           <h2 id={`raid-${s.key}-title`}>
             {s.label} {s.key !== 'decisions' && <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>}
           </h2>
-          {s.note && s.key !== 'decisions' && <p className="small muted">{s.note}</p>}
+          {s.note && (s.key !== 'decisions' || !s.configured) && <p className="small muted">{s.note}</p>}
           {(s.key === 'problems' || s.key === 'assumptions') && create.data === true && (
             <div className="raid-create">
               {(s.key === 'problems' ? problemTypes : assumptionTypes).map((t) => (

@@ -1,6 +1,7 @@
 /**
  * BAO-11, étape 3 — décisions sur le produit construit : « pourquoi » manquant signalé puis renseigné, décision liée à
- * une réunion du projet puis déliée, depuis l'onglet RAID ; persistance après relance.
+ * une réunion du projet puis déliée ; persistance après relance. Depuis l'audit du 18/12/2026 (REG-04), ces gestes sont dans le
+ * registre des décisions : le RAID ne montre plus qu'un lien « Voir les décisions (N) » vers lui.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -49,9 +50,11 @@ test('décisions : pourquoi signalé, réunion liée puis déliée', async () =>
   await ouvrirProjet(page, 'Projet décisions');
   await ongletProjet(page, 'RAID', { exact: true });
   const section = page.locator('[data-raid-section="decisions"]');
-  const row = section.locator('tr[data-item-ref="D-1"]');
-  await expect(row.locator('[data-raid="pourquoi-manquant"]')).toHaveText('« Pourquoi » manquant');
-  await expect(section.locator('[data-raid="decisions-note"]')).toContainText('1 décision affichée sans « Pourquoi »');
+  await expect(section.locator('tr')).toHaveCount(0);
+  await section.getByRole('button', { name: 'Voir les décisions (1)' }).click();
+  await expect(page.getByRole('navigation', { name: 'Menu du projet' }).locator('[data-tab="tab:decisions"]')).toHaveAttribute('aria-current', 'page');
+  const row = page.locator('.decision-register-table tr[data-item-ref="D-1"]');
+  await expect(row.locator('[data-decision-cell="pourquoi-manquant"]')).toHaveText('« Pourquoi » manquant');
   await expect(row).toContainText('Aucune réunion liée');
 
   // Lier à une réunion du projet (seuls les éléments de trait « réunion » sont proposés).
@@ -60,7 +63,7 @@ test('décisions : pourquoi signalé, réunion liée puis déliée', async () =>
   await expect(select.locator('option')).toHaveText(['— choisir —', 'R-1 Comité de pilotage (27/11/2026)']);
   await select.selectOption({ label: 'R-1 Comité de pilotage (27/11/2026)' });
   await row.getByRole('button', { name: 'Lier', exact: true }).click();
-  await expect(row.locator('[data-raid="reunion"]')).toContainText('R-1 Comité de pilotage');
+  await expect(row.locator('[data-decision-cell="reunion"]')).toContainText('R-1 Comité de pilotage');
   await expect(row).not.toContainText('Aucune réunion liée');
   await shot(page, 'bao11-04-decision-reunion');
 
@@ -71,15 +74,15 @@ test('décisions : pourquoi signalé, réunion liée puis déliée', async () =>
   await dialog.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(row).toContainText('Seul fournisseur à tenir le délai.');
-  await expect(row.locator('[data-raid="pourquoi-manquant"]')).toHaveCount(0);
+  await expect(row.locator('[data-decision-cell="pourquoi-manquant"]')).toHaveCount(0);
 
   // Relance : le lien est conservé ; puis délier.
   await app.close();
   ({ app, page } = await launch(s));
   await ouvrirProjet(page, 'Projet décisions');
-  await ongletProjet(page, 'RAID', { exact: true });
-  const again = page.locator('[data-raid-section="decisions"] tr[data-item-ref="D-1"]');
-  await expect(again.locator('[data-raid="reunion"]')).toContainText('R-1 Comité de pilotage');
+  await ongletProjet(page, 'Registre des décisions', { exact: true });
+  const again = page.locator('.decision-register-table tr[data-item-ref="D-1"]');
+  await expect(again.locator('[data-decision-cell="reunion"]')).toContainText('R-1 Comité de pilotage');
   await again.getByRole('button', { name: 'Délier D-1 de R-1' }).click();
   await expect(again).toContainText('Aucune réunion liée');
   await app.close();
