@@ -1,0 +1,5 @@
+/* PIL-05 (audit du 18/12/2026) : ce qu’il reste à faire pour passer l’étape, en tête de « Étapes et jalons ». */
+.milestone-todo { margin: 0 0 16px; padding: 12px 16px; border-radius: 8px; background: var(--surface-2, #f5f7fa); }
+.milestone-todo > p { margin: 0 0 8px; }
+.milestone-todo > p:last-child { margin-bottom: 0; }
+.milestone-todo ul { margin: 0 0 8px; padding-left: 1.25rem; }

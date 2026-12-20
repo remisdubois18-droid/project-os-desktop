@@ -8,6 +8,7 @@
 import type { CheckResult, PhaseOverview } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { Button } from '../../components/ui';
+import './milestone-todo.css';
 
 /** Premier élément à reprendre pour passer le jalon, si le jalon ne peut pas encore être validé ; sinon `undefined`. */
 export function firstToOpen(o: Pick<PhaseOverview, 'canApprove' | 'checks'>): CheckResult['failing'][number] | undefined {
