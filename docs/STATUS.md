@@ -15,8 +15,8 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 |---|---|---|---|
 | UC-01 | Installer et lancer | vérifié (Linux) | `tranche1.spec.ts` |
 | UC-02 | Espace local | vérifié (Linux) ; ouverture malgré un fichier conservé abîmé (D-372) | `d372-fichiers-a-verifier.spec.ts`, `documents-dossier-accueil.spec.ts`, `documents-dossier-poste-neuf.spec.ts`, `documents-dossier-partage.spec.ts` |
-| UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un espace, rappel « jamais sauvegardé » sans programmation (D-371) | `w3-4-a-sauvegarde-restauration.spec.ts` (sauvegarde puis restauration complète), `documents-dossier-poste-neuf.spec.ts`, `sauvegarde-programmee.spec.ts`, `resilience.spec.ts`, `d371-rappel-sauvegarde.spec.ts` |
-| UC-04 | Choisir une méthode | vérifié (Linux) ; méthodes prêtes à l’emploi proposées dans « Nouveau projet » (D-356) | `tranche1.spec.ts`, `d356-methodes-nouveau-projet.spec.ts` |
+| UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un espace, rappel « jamais sauvegardé » sans programmation (D-371) ; mots de passe des copies, exports et coffre à 12 caractères, mots courants refusés, copies programmées suivant le changement du mot de passe de l’espace (D-466) | `w3-4-a-sauvegarde-restauration.spec.ts` (sauvegarde puis restauration complète), `documents-dossier-poste-neuf.spec.ts`, `sauvegarde-programmee.spec.ts`, `resilience.spec.ts`, `d371-rappel-sauvegarde.spec.ts`, `d466-mots-de-passe-copies.spec.ts` |
+| UC-04 | Choisir une méthode | vérifié (Linux) ; méthodes prêtes à l’emploi proposées dans « Nouveau projet » (D-356) ; une phrase par méthode, sans numéro de version, Méthode simple conseillée en tête, détail replié (audit du 18/12, C5) | `tranche1.spec.ts`, `d356-methodes-nouveau-projet.spec.ts`, `c5-nouveau-projet-methodes.spec.ts` |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | `ux-six-familles.spec.ts`, `tranche1.spec.ts` |
 | UC-06 | Importer un projet | vérifié (Linux) pour CSV et XLSX ; `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés ; `.mpp` binaire non pris en charge, dit clairement (pièce et assistant d’import, vérifié Linux) | `fin-d-mpp-non-pris-en-charge.spec.ts`, `imports-profils.spec.ts`, `documents-one.spec.ts` |
 | UC-07 | Objets, champs, relations | vérifié (Linux) | `studio.spec.ts` |
@@ -30,6 +30,8 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-15 | Cockpit | vérifié (Linux) ; « Mon travail » : livrable et réunion sans participant dans « Ce qui me concerne », retards jamais tus, nom pris en compte aussitôt (D-468) | `cockpit.spec.ts`, `phases.spec.ts`, `risks.spec.ts`, `u2-mon-travail-juste.spec.ts` |
 | UC-16 | Actions multi-vues | vérifié (Linux) | `meetings.spec.ts` (étape 7 : même action dans Actions, Kanban, Planning et Calendrier), `t4-archiver-cartes.spec.ts`, `kanban-scroll.spec.ts` (défilement pendant un glisser) |
 | UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur les méthodes fournies simple et par phases (D-352) | `view-columns.spec.ts`, `risks.spec.ts`, `d335-raid-mep.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
+| UC-18 | Budget, achats, ressources | vérifié (Linux) ; marchés et achats dans la Méthode par phases fournie (D-352), budget sur méthode configurée ; case « Budget du projet » et phrase du reste sur la page Budget, éléments ouverts d’une personne tous projets depuis la Liste des personnes (audit du 18/12/2026, U5) | `budget-import.spec.ts`, `finance.spec.ts`, `finance-capacity-unit.spec.ts`, `d352-methodes-fournies-parcours.spec.ts`, `u5-personne-budget.spec.ts` |
+| UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur les méthodes fournies simple et par phases (D-352) ; page ouverte sur la liste courte des risques, matrice et cotation repliées, sans section Actions ni second bouton de création (chantier D3 de l’audit du 18/12/2026) | `view-columns.spec.ts`, `risks.spec.ts`, `d335-raid-mep.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
 | UC-18 | Budget, achats, ressources | vérifié (Linux) ; marchés et achats dans la Méthode par phases fournie (D-352), budget sur méthode configurée | `budget-import.spec.ts`, `finance.spec.ts`, `finance-capacity-unit.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
 | UC-19 | Changement majeur | vérifié (Linux), coût dans les références compris | `fin-b1-cout-references.spec.ts`, `baselines.spec.ts`, `baselines-cost.spec.ts` |
 | UC-20 | Valider un jalon | vérifié (Linux) ; éléments restés ouverts d’une étape passée comptés et reportables (D-366) | `mandat-l2-preuve-jalon.spec.ts`, `bao26-jalons.spec.ts`, `b6-jalons-livrables.spec.ts` |
@@ -97,7 +99,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Méthodes prêtes à l’emploi proposées dans « Nouveau projet » ; modèles de documents fournis face à une méthode, au Studio | D-356 |
 | 78 | Espace protégé : base en clair refusée, fichiers non chiffrés dits à l’écran | D-368 |
 | — | Méthodes fournies simple 1.10.0 et par phases 1.8.0 : descriptions rangées par Piloter / Gouverner / Produire, « rubrique » au lieu de « onglet » (passage sans perte) | D-362 |
-| — | Vérifications : Vitest complet (4 parts) sur chaque PR, parcours d'écran Linux (8 parts) lançables d'un clic et rendus verts sur GitHub, recette manuelle Windows 11 écrite (`docs/exploitation/RECETTE_WINDOWS_11.md`) ; aucun passage programmé | D-365 |
+| — | Vérifications : Vitest complet (4 parts) sur chaque PR, parcours d'écran Linux (8 parts) lançables d'un clic et rendus verts sur GitHub, recette manuelle Windows 11 écrite (`docs/exploitation/RECETTE_WINDOWS_11.md`) ; aucun passage programmé. Sur GitHub, un parcours rouge est relancé une seule fois : vert à la relance, il est nommé « Parcours instable » (avertissement et résumé du passage), rouge deux fois il reste rouge (ESS-02, audit du 18/12, chantier S5) | D-365 |
 | — | Jalons : éléments restés ouverts dans une étape passée comptés, cités et reportables en un geste ; « Créer un livrable… » crée le livrable, validé avec son document | D-366 |
 | — | Version 0.9.1 traçable (construction dans « À propos » et l’aide, onglet Nouveautés, étiquette par installateur remis), Electron 44.13.0, Dependabot hebdomadaire, consignes des agents à jour | D-369 |
 | — | Un fichier conservé absent ou modifié n’empêche plus d’ouvrir l’espace : « Fichiers à vérifier » le nomme et le remplace depuis une sauvegarde ou une copie, à empreinte égale (audit du 16/12, B4) | D-372 |
@@ -118,6 +120,13 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Restes du mode équipe retirés du moteur, premier lot : fausses décisions de droits, prédicat « espace d'équipe », lecteurs partiels, crochets de cible d'accès et déploiement du point de synchronisation ; protections locales (prêt, copie rendue, projet clôturé, corbeille) inchangées (audit du 16/12, ARCH-N02) | D-428 |
 | — | Restes du mode équipe retirés de l'écran, deuxième lot : gardes d'appel qui disaient toujours oui (`callIfAllowed`, `callFor`, `decisionFor`, `permissionFor`, compte épinglé) remplacées par l'appel direct, champs de contrat à valeur fixe retirés ; protections locales (projet clôturé, copie, prêt, pause) inchangées (ARCH-N02) | D-428 |
 | — | Restes du mode équipe nettoyés, troisième lot : essais d'écran sur `call` seul, commentaires qui citaient les fonctions retirées réécrits, neuf méthodes internes de rejeu retirées de l'API, colonnes de compte jamais lues retirées par migration (essai sur une base à l'ancien schéma) ; aucun changement visible | D-460 |
+| — | IA « de ce poste » qui relaie en ligne (audit du 18/12, S4, RES-02) : un modèle dont le nom contient « cloud » (Ollama connecté à un compte : `gpt-oss:120b-cloud`, `gemma4:cloud`) est traité comme une connexion hors du poste, même derrière localhost — destination dite hors du poste, masquage des noms, montants et coordonnées avant l'envoi, accord à redonner ; la liste des modèles le signale ; phrase du catalogue corrigée ; toute connexion de ce poste rappelle à l'accord que rien ne sort seulement si le programme fait lui-même le calcul. Essais `res02-modele-en-ligne.test.ts`, `res02-ia-locale-en-ligne.spec.ts` | audit 18/12, RES-02 |
+| — | « Nouveau projet » (audit du 18/12, chantier C5 : GES-05, PAR-T06, MOT-07) : une phrase courte par méthode, sans numéro de version ni jargon ; Méthode simple en tête, étiquette « Conseillée si vous débutez » ; contenu replié sous « Que contient-elle ? » ; encart des enseignements montré seulement s'il y en a ; la fenêtre tient sans défiler (1440 × 900) | — |
+| — | Vue par personne et budget (audit du 18/12/2026, chantier U5 ; TRV-06, TRV-11) : un nom de la Liste des personnes ouvre ses éléments ouverts de tous les projets ; page Budget avec la case « Budget du projet » (champ d’enveloppe de la fiche) et la phrase « … il reste Z € » ; tri des colonnes de liste dans l’ordre alphabétique français | — |
+| — | « Rechercher ou demander » comprend le débutant (audit du 18/12, chantier U3 : TRV-01, TRV-02, TRV-03, GES-03) : hors d'un projet, gestes du dernier projet ouvert (nom du projet dans le chemin) ; mots voisins (créer, nouveau, noter, tâche, copie de sécurité, compte rendu, ordre du jour) ; page dont le nom est tapé en tête ; éléments trouvés par leur genre (« risques », « décision ») et leur état (« en retard », « bloquée », « à faire »), petits mots (« de », « en ») ignorés | D-444 |
+| — | Audit du 18/12/2026, chantier C9 : Portefeuille — « Priorités par projet » aligné (nombres sous leur titre, « Blocages » en toutes lettres), compteurs des filtres en projets, « jalon » expliqué, texte des tableaux à 13 px au moins, code seul sur l'axe du graphique d'avancement ; « Mes jours de travail » — même marge pour les deux parties, un seul « En savoir plus », chaque partie dit ses changements non enregistrés ; Aide — six gestes de tous les jours avec un bouton qui y mène, « Chercher dans l’aide » sans IA (PAR-T12, PAR-T13, PAR-T18) | — (`c9-portefeuille-jours-aide.spec.ts`) |
+| — | Tableau en colonnes allégé (audit du 18/12/2026, chantier C6, PIL-10 et GES-09) : un seul menu « ⋯ » par carte (« Étiquettes… », « Archiver la carte »), une seule phrase sur la ligne du tableau (« Vos colonnes : à votre idée. » et « Changer… » retirés, le réglage passe au menu du tableau), menu du tableau sans export, historique ni clôture du projet, « Automatisations » renommée « Boutons et cartes qui se répètent », lexique et aide d'accord avec l'écran ; essais `c6-kanban-allege.spec.ts` et `tests/unit-web/c6-kanban-allege.test.ts` | D-470 |
+| — | Audit du 18/12/2026, chantier U4 (les mots) : mots de spécialiste renommés, lexique unique repris dans l’Aide et cherchable | D-465 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -136,15 +145,36 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   d'écran » sur ce commit, il demande confirmation (`POS_REMISE_SANS_PARCOURS=1` pour passer outre). Avant une remise :
   lancer « Parcours d'écran » sur main (Actions, « Run workflow ») ; le badge du README montre ce passage. L'étiquette
   `v<version>` est publiée et relue après la construction.
-- Moteur (OPS-N03) : Electron **44.13.2** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
+  Audit du 18/12/2026, chantier S6 : la remise refuse aussi un commit dont les « Vérifications automatiques » ou la
+  « Sécurité du code » (passages de la fusion sur main) ne sont pas vertes, sans contournement, et un commit dont la
+  « Recette Windows » est en échec (dernier passage de chaque tâche jouée, lu tâche par tâche) ; sans passage vert de sa
+  tâche « installateur » (recette absente, non autorisée, de portée « tests » seule), confirmation demandée
+  (`POS_REMISE_SANS_RECETTE=1` pour passer outre). Après l'étiquette, `scripts/empreinte-remise.mjs` écrit `release/<installateur>.sha256` et publie
+  l'empreinte SHA-256 dans la page `v<version>` des publications GitHub du dépôt (jeton d'écriture du propriétaire :
+  `GH_TOKEN`, `GITHUB_TOKEN` ou `gh auth login` ; sans jeton, code d'échec et consigne de ne pas remettre ; aucune
+  empreinte publiée à ce jour). `assembler-installateur.cmd` renvoie à cette page. Le paquet de recette porte un nom
+  distinct, `Project-OS-Setup-<version>-recette.exe`, et le découpage en morceaux le refuse. Inchangé (D-338, D-389) :
+  installateur non signé, mise à jour en ligne éteinte faute de clé de publication.
+- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169 ; dernier correctif de la branche 44 au 2026-12-20 ;
+  D-464), version 0.9.1 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
-  recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
+  recette Windows ; date butoir proposée par l'audit du 18/12 : mi-février 2027 (à confirmer par le propriétaire). Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
   (Electron, outils, interface, autres) ; celle d'Electron est rouge par construction et sert d'alerte : il se monte
   à la main avec ses sources (D-387) ; les 11
   vulnérabilités modérées de la chaîne de construction (electron-builder 26.18.1, deux avis : glob et semver) attendent une
   version qui les lève : exceptions datées dans `docs/exploitation/VULNERABILITES_EXCEPTIONS.md`, contrôlées par
   `scripts/check-audit.mjs` (D-426).
+- Composants livrés hors npm (LibreOffice, Java, lecteurs MPP, Access, XLSB et OneNote ; audit du 18/12, D-464) : liste
+  datée `docs/exploitation/COMPOSANTS_HORS_NPM.md`, contrôlée par `scripts/check-audit.mjs` (version livrée, revue
+  au plus mensuelle, échec si la date est dépassée) ; `node scripts/composants-hors-npm.mjs --en-ligne` compare aux
+  versions publiées. Relevé du 2026-12-20 : MPXJ 16.12.2, Jackcess 5.0.4, commons-io 2.22.0, commons-collections4 4.6.0,
+  commons-codec 1.23.0, log4j-api 2.26.1 et le lecteur OneNote 2.1.1 sont publiés, pas encore livrés ; LibreOffice,
+  Java et SheetJS non comparés (sites bloqués dans la session) ; avis de sécurité non lus.
+- Version installée lancée avec une option de mise au point (`--remote-debugging-port`, `--remote-debugging-pipe`,
+  `--inspect*`) : refus au démarrage avec un message, sauf le paquet de recette (débogueur de Node actif par son fusible ;
+  D-464). Vérifié sous Linux sur un vrai moteur Electron (`tests/integration/s3-options-mise-au-point.test.ts`) ; la
+  boîte de message de Windows n'est pas éprouvée.
 - Rien n'est encore vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par
   des serveurs simulés dans les essais (aucun compte réel dans les sessions de développement). Pour les IA, la
   vérification complète (D-346, bouton « Vérifier les réponses ») se lance dans l'application avec sa propre clé : elle
@@ -164,7 +194,10 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 - Espace protégé (D-368) : le mot de passe chiffre les données des projets, **pas les fichiers** du dossier de l'espace
   (documents et versions, pièces jointes, enregistrements, imports et exports) : l'écran le dit et conseille BitLocker ;
   chiffrer ces fichiers reste à décider (option C9 de l'audit du 16/12). Une base en clair est refusée dans un espace
-  connu comme protégé ; un poste qui n'a jamais ouvert l'espace demande l'accord, avec un avertissement.
+  connu comme protégé ; un poste qui n'a jamais ouvert l'espace demande l'accord, avec un avertissement. Depuis D-466,
+  un avertissement « Disque non chiffré » paraît quand Windows dit que le disque de l'espace n'est pas chiffré (lecture
+  de BitLocker sans droits d'administrateur, signification des valeurs à vérifier sous Windows) ; les noms des fichiers
+  des documents gardent leur titre (proposition DON-02 laissée au propriétaire).
 - Partie locale séparée (D-331) : processus séparé et clé du poste (DPAPI) non encore éprouvés sur un vrai poste Windows.
 - Recette Windows sur machine GitHub (16/12/2026, Windows Server 2022, compte administrateur, sans Office, antivirus ni
   micro) : suite Vitest verte (6 parts) ; parcours sur les sources : 882 verts et 26 rouges à la première passe, les 26

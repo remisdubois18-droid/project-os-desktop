@@ -34,7 +34,6 @@ const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { NavigationContext } = await import('../../src/renderer/shell/navigation');
 const { PhasesTab, DecisionDialog, exitKinds, pointKinds } = await import('../../src/renderer/features/projects/PhasesTab');
 const { ClosurePanel, CLOSE_BLOCKED_NOTE, closureBlockedNote, closureKinds } = await import('../../src/renderer/features/projects/ClosurePanel');
-const { ClosureEntryDialogs } = await import('../../src/renderer/features/projects/views/KanbanBoardMenu');
 const { StepPanel } = await import('../../src/renderer/features/studio/StepPanel');
 const { PhasesEditor } = await import('../../src/renderer/features/studio/ViewsPhasesEditor');
 
@@ -231,12 +230,5 @@ describe('Clôture : approbation réservée à un autre compte', () => {
     expect(text(html)).toContain('vous n’avez pas le droit de clôturer le projet');
   });
 
-  it('menu du tableau : la fenêtre dit la raison, pas `CLOSE_BLOCKED_NOTE` ; sans approbation réservée, la phrase d’avant', () => {
-    const entry = (o: unknown) => ({ shown: { kind: 'close' as const, overview: o as never }, start: noop, close: noop });
-    let html = render(createElement(ClosureEntryDialogs, { ctx, entry: entry(closureOverview(approval(false))) }));
-    expect(text(html)).toContain(REASON);
-    expect(text(html)).not.toContain(CLOSE_BLOCKED_NOTE);
-    html = render(createElement(ClosureEntryDialogs, { ctx, entry: entry(closureOverview(undefined, false)) }));
-    expect(text(html)).toContain(CLOSE_BLOCKED_NOTE);
-  });
+
 });

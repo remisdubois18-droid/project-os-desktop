@@ -23,7 +23,7 @@ export const FUNCTION_TOPICS: readonly FunctionTopic[] = [
     id: 'kanban',
     title: 'Le tableau Kanban d’un projet',
     entry: 'shell:projects',
-    text: 'Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et archivez comme vous voulez. C’est un outil facultatif : déplacer une carte ne change ni son statut ni l’avancement du projet, sauf si le chef de projet a choisi, pour son projet, que le statut suit la colonne (question posée à la première ouverture d’un tableau à statuts, réponse modifiable avec « Changer… » sur la ligne du tableau). Pour changer le statut d’une carte, ouvrez-la ou, dans ce cas, déplacez-la dans la colonne de ce statut (une règle « carte arrivée dans une colonne » part alors comme pour un simple rangement). Dans le menu d’une colonne, vous pouvez la trier (les cartes sont vraiment rangées, et « Annuler » remet l’ordre d’avant), la replier, la copier ou ajouter une colonne à sa gauche ou à sa droite ; glissez son en-tête pour la déplacer, et une carte peut porter des listes à cocher.',
+    text: 'Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et archivez comme vous voulez ; c’est un outil facultatif. Par défaut, déplacer une carte dans une colonne qui porte un statut change son statut et l’avancement suit (une colonne que vous ajoutez ne fait que ranger) : la phrase au-dessus des colonnes le dit, et l’entrée « Choisir si déplacer une carte change son statut… » du menu du tableau en fait un simple rangement. Pour changer le statut d’une carte, ouvrez-la ou déplacez-la dans la colonne de ce statut (une règle « carte arrivée dans une colonne » part alors comme pour un simple rangement). Dans le menu d’une colonne, vous pouvez la trier (les cartes sont vraiment rangées, et « Annuler » remet l’ordre d’avant), la replier, la copier ou ajouter une colonne à sa gauche ou à sa droite ; glissez son en-tête pour la déplacer, et une carte peut porter des listes à cocher.',
   },
   {
     id: 'retrouver-projet',
@@ -79,24 +79,29 @@ export function panelFor(fromKey: string | null | undefined): 'start' | 'fonctio
   return fromKey && FUNCTION_TOPICS.some((t) => t.entry === fromKey) ? 'fonctions' : 'start';
 }
 
-export function FunctionsHelp() {
+/** Un sujet, avec son bouton « Y aller » ; sert aussi aux résultats de la recherche dans l'Aide (PAR-T18). */
+export function FunctionTopicItem({ topic: t }: { topic: FunctionTopic }) {
   const nav = useNavigation();
+  const label = labelOfEntry(t.entry) ?? t.title;
+  return (
+    <li data-topic={t.id}>
+      <h3>{t.title}</h3>
+      <p>{t.text.replace('{rubrique}', label)}</p>
+      <Button size="sm" variant="secondary" aria-label={`Y aller : ${t.title}`} onClick={() => nav.navigate(routeOf(t.entry))}>
+        Y aller
+      </Button>
+    </li>
+  );
+}
+
+export function FunctionsHelp() {
   return (
     <section className="help-fonctions" data-testid="help-fonctions">
       <p className="muted small">Quelques fonctions pour s’y retrouver. Chacune a un bouton qui mène à son écran.</p>
       <ul className="plain-list">
-        {FUNCTION_TOPICS.map((t) => {
-          const label = labelOfEntry(t.entry) ?? t.title;
-          return (
-            <li key={t.id} data-topic={t.id}>
-              <h3>{t.title}</h3>
-              <p>{t.text.replace('{rubrique}', label)}</p>
-              <Button size="sm" variant="secondary" aria-label={`Y aller : ${t.title}`} onClick={() => nav.navigate(routeOf(t.entry))}>
-                Y aller
-              </Button>
-            </li>
-          );
-        })}
+        {FUNCTION_TOPICS.map((t) => (
+          <FunctionTopicItem key={t.id} topic={t} />
+        ))}
       </ul>
     </section>
   );

@@ -4,7 +4,7 @@
  * 1. Deux actions saisies pendant le cadrage ; Documents, « Créer un livrable… », Note de cadrage, « Générer » : le livrable
  *    « Note de cadrage » est créé dans « Livrables » et relié au document ; le document passé à « Terminé » valide le livrable, et le
  *    jalon du cadrage est validé sans autre saisie.
- * 2. En réalisation : l'écran cite les deux actions restées ouvertes dans le cadrage, le prérequis des actions est « Non rempli » et
+ * 2. En réalisation : l'écran cite les deux actions restées ouvertes dans le cadrage, le prérequis des actions est « Condition non remplie » et
  *    « Validé » n'est pas proposé ; « Reporter les 2 éléments ouverts à l'étape « Clôture »… » les reporte, et le jalon peut être validé.
  * Données fictives ; aucune requête hors du poste.
  */
@@ -95,7 +95,7 @@ test('Note de cadrage = livrable validé avec son document ; actions du cadrage 
     await expect(reste).toContainText('étape « Cadrage »');
     const actions = page.locator('.check-list li', { hasText: 'Toutes les actions de la réalisation sont terminées ou annulées.' });
     await expect(actions).toHaveClass(/check-ko/);
-    await expect(actions).toContainText('Non rempli — 0 sur 2 conformes.');
+    await expect(actions).toContainText('Condition non remplie — Aucun élément sur 2 ne remplit la condition.');
     await shot(page, 'b6-actions-restees-ouvertes');
     await page.getByRole('button', { name: 'Décider le jalon…' }).click();
     await expect(dialog.getByRole('radio', { name: 'Validé', exact: true })).toHaveCount(0);

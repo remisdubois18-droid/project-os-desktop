@@ -4,8 +4,8 @@
  * n'avance le projet (D-66) ; l'étape se change dans la fiche, volet « Statut ». Les valeurs calculées par un module pour les types
  * de la vue (niveau de risque, document à examiner : écarts EC-09, EC-16) s'affichent sur les cartes.
  *
- * l3-6 (D-293 Q28) : le chef de projet choisit, pour son projet, si déplacer une carte change son statut (« Changer… » sur la ligne du
- * tableau). Audit US-029 : sans réponse, c'est « Oui » (les colonnes portent les statuts). En « Oui », déposer une carte (ou Alt + ← →) dans une colonne-statut d'un autre
+ * l3-6 (D-293 Q28) : le chef de projet choisit, pour son projet, si déplacer une carte change son statut (entrée du menu du
+ * tableau, C6). Audit US-029 : sans réponse, c'est « Oui » (les colonnes portent les statuts). En « Oui », déposer une carte (ou Alt + ← →) dans une colonne-statut d'un autre
  * statut change son statut par `use-status-follow.ts` (mêmes droits et conditions que la fiche) ; les cartes s'affichent selon la
  * règle unique du noyau (`board-status.ts`). Les gestes groupés, les règles et les copies ne font que ranger (D-66). En « Non », le
  * tableau ne fait que ranger.
@@ -52,9 +52,7 @@ import { limitSentenceFor, useLimitGuard } from './use-limit-guard';
 import { buildColumns, stepColumnNames, useBoardState, withoutArchivedColumns, type ViewColumn } from './use-board-state';
 import { DATE_PASSED_FILTER_NOTE } from './kanban-dates-messages';
 import { boardMenuEntries, columnMenuEntries, type BoardMenuKey, type ColumnMenuKey } from '../../../../core/domain/board-menu';
-import { usePilotRights } from '../../../components/pilot-rights';
-import { ClosureEntryDialogs, KanbanBoardMenu } from './KanbanBoardMenu';
-import { useClosureEntry } from './use-closure-entry';
+import { KanbanBoardMenu } from './KanbanBoardMenu';
 import { useBoardMenus, useMenuRights } from './use-board-menus';
 import { computeFilterContext, useFilterKeys, useSharedFilter } from './use-shared-filter';
 import { intakeColumnId, ranksToAppend, withoutArchived } from '../../../../core/domain/board-archive';
@@ -104,9 +102,6 @@ import { findType, roleDate } from '../../../../core/domain/method-model';
 import { ALL_FOLDED, ALL_UNFOLDED, FOLD_HELP, FOLD_SKIPPED, columnFolded, columnUnfolded } from './kanban-fold-messages';
 import { HEADER_HINT, NO_EDGE_LEFT, NO_EDGE_RIGHT, arrangeFailed, arrangeFailedAfterIntake, arrangeFailedIntakeMoved, columnInserted, insertedAtEnd, columnPlace, headerName, keptAsIntake } from './kanban-arrange-messages';
 import { KanbanPrintDialog } from './KanbanPrintDialog';
-import { Button, Modal } from '../../../components/ui';
-import { ExportProjectPanel, useExportOffer } from '../../../components/ExportProjectPanel';
-import { EXPORT_CLOSE, EXPORT_TITLE } from '../../../components/export-project-messages';
 import { projectWritable } from '../../../../core/domain/project-writable';
 import { dropIntent, needsIntake, stateOfColumn, statusEligibility, switchPreview } from '../../../../core/domain/board-status';
 import { KanbanStatusDialog } from './KanbanStatusDialog';
@@ -142,8 +137,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const board = useBoardState(ctx, view.key, info.mode, readOnly);
   const labels = useLabelsState(ctx, readOnly);
   // Menus (TL2) : droits lus sans trace, renommage et ajout en tête ouverts, focus rendu ; remis à zéro avec le tableau.
-  const pilot = usePilotRights(ctx.project);
-  const closure = useClosureEntry(ctx);
   // Fenêtre « Étiquettes du projet » ouverte depuis le menu du tableau (sans carte).
   const [labelsProject, setLabelsProject] = useState(false);
   const menuRights = useMenuRights(ctx.project.id, readOnly || board.fallback || info.mode === 'mixed');
@@ -170,15 +163,13 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const [automationsOpen, setAutomationsOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   // T9b : fenêtre « Copier le tableau » ou « Garder comme modèle de tableau » ; remise à zéro quand le projet, le tableau ou le droit change (leçon 6).
-  const [boardDialog, setBoardDialog] = useState<'copy' | 'model' | 'print' | 'export' | null>(null);
+  const [boardDialog, setBoardDialog] = useState<'copy' | 'model' | 'print' | null>(null);
   const { navigate } = useNavigation();
   // L6 : la vue est réutilisée d'un projet à l'autre ; la fenêtre ne reste pas ouverte sur le projet suivant.
   useEffect(() => setAutomationsOpen(false), [ctx.project.id]);
   useEffect(() => setRulesOpen(false), [ctx.project.id, view.key]);
   const templates = useTemplatesState(ctx.project.id, copy);
   const boardCopyRights = useBoardCopyRights(copy);
-  // T9c : « Exporter le projet… » : droit d'administration de sauvegarde lu sans trace, jamais en équipe, ni prêté ou donné (aucun refus au Journal).
-  const exportOffer = useExportOffer(ctx.project.id, copy);
   const [archiveBusy, setArchiveBusy] = useState<string | null>(null);
   // Carte dont la case a le focus : si la carte disparaît du tableau (retirée par un autre poste), le focus va au bouton « Filtrer ».
   const doneFocus = useRef<{ id: string; ref: string } | null>(null);
@@ -243,7 +234,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     setLabelsFor(null);
     menus.reset();
     setLabelsProject(false);
-    closure.close();
     setArchiveOpen(false);
     setUndo(null);
     setArchiveBusy(null);
@@ -396,13 +386,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const readsAll = !copy && !board.fallback && !labels.limited && !archive.limited && templates.rights.read && templates.templates !== null && readsEach === true;
   const canCopyBoard = freeBoard && readsAll && boardCopyRights.create;
   const canSaveModel = freeBoard && readsAll && boardCopyRights.model;
-  const canExportProject = !copy && exportOffer.allowed && !exportOffer.lent;
   useEffect(() => {
     setBoardDialog(null);
   }, [ctx.project.id, view.key]);
   useEffect(() => {
-    if ((boardDialog === 'copy' && !canCopyBoard) || (boardDialog === 'model' && !canSaveModel) || (boardDialog === 'export' && !canExportProject)) setBoardDialog(null);
-  }, [boardDialog, canCopyBoard, canSaveModel, canExportProject]);
+    if ((boardDialog === 'copy' && !canCopyBoard) || (boardDialog === 'model' && !canSaveModel)) setBoardDialog(null);
+  }, [boardDialog, canCopyBoard, canSaveModel]);
   if (info.mode === 'mixed') return <p className="muted">{MODE_MIXED}</p>;
   if (!board.ready) return null;
   // Une carte archivée n'est plus sur le tableau (ni « 2 sur 5 », ni limite, ni glisser, ni ajout) : la règle est celle du noyau.
@@ -656,10 +645,13 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     else if (e.clientX < r.left + edge) el.scrollLeft -= 6 + Math.round((r.left + edge - e.clientX) / 3);
   };
 
-  // Menu du tableau (modèle pur) : droits de clôture lus sans trace ; l'historique y est toujours, comme l'onglet « Historique ».
+  // Menu du tableau (modèle pur) : seulement des gestes du tableau (C6). l3-6 : le choix « Déplacer une carte change son statut »
+  // s'y règle, pour un tableau à statuts communs dont une colonne porte un statut (sinon, le choix ne change rien ici).
+  const canStatusFollow = statusLayout !== null && statusEligibilityHere !== 'no-status-column' && board.canChooseStatus && !moveLocked && !copy;
   const boardKeys = boardMenuEntries({
     status: ctx.project.status,
     canColumns: arrangeable,
+    canStatusFollow,
     canFoldAll: !board.fallback && foldInfo.foldAllIds.length > 0,
     canUnfoldAll: !board.fallback && foldInfo.canUnfoldAll,
     copy,
@@ -672,9 +664,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     canCopyBoard: canCopyBoard,
     canSaveModel: canSaveModel,
     canPrint: !copy && shownColumns.some((c) => !c.provisional),
-    canExportProject,
-    canClose: pilot?.('projects.close') === true,
-    canReopen: pilot?.('projects.reopen') === true,
   });
   // T5b : modèles de carte actifs et lisibles dont le type est dans ce tableau (« Ajouter une carte depuis un modèle… » n'est proposée que s'il y en a).
   const usableTemplates = (templates.templates ?? []).filter((t) => t.archivedAt === null && t.usable && view.typeKeys.includes(t.typeKey)).length;
@@ -724,9 +713,10 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     else if (key === 'copyBoard') setBoardDialog('copy');
     else if (key === 'saveModel') setBoardDialog('model');
     else if (key === 'print') setBoardDialog('print');
-    else if (key === 'exportProject') setBoardDialog('export');
-    else if (key === 'history') ctx.showTab('history');
-    else closure.start(key);
+    else if (key === 'statusFollow') {
+      statusChoice.clearError();
+      setStatusDialog(true);
+    }
   };
 
   /** Rend le focus à un contrôle dès qu'il existe (au prochain rendu, 2 s au plus). */
@@ -1126,16 +1116,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
               ? {
                   follow: {
                     mode: followMode(board.board?.statusChoice),
-                    canChange: board.canChooseStatus && !moveLocked && !copy,
+                    canChange: canStatusFollow,
                     noStatusColumn: statusEligibilityHere === 'no-status-column',
-                    onChange: () => {
-                      statusChoice.clearError();
-                      setStatusDialog(true);
-                    },
                   },
                 }
               : {})}
-            menu={<KanbanBoardMenu keys={boardKeys} status={ctx.project.status} copy={copy} onSelect={onBoardEntry} archivedCount={archive.cards.length + archive.columns.length} rulesPaused={rulesUi.state?.paused === true} />} />
+            menu={<KanbanBoardMenu keys={boardKeys} onSelect={onBoardEntry} archivedCount={archive.cards.length + archive.columns.length} rulesPaused={rulesUi.state?.paused === true} />} />
         }
       />
       {dueRangesOf(filter).includes('late') && info.mode === 'free' ? (
@@ -1484,7 +1470,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             }}
           />
         )}
-        <ClosureEntryDialogs ctx={ctx} entry={closure} />
         {boardDialog === 'copy' && <KanbanCopyBoardDialog project={ctx.project} view={view} types={def.objectTypes} cardCount={columns.reduce((n, c) => n + c.cards.length, 0)} onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }} onOpen={(id) => navigate({ kind: 'project', projectId: id, tab: 'view:kanban' })} />}
         {boardDialog === 'model' && <KanbanModelDialog project={ctx.project} view={view} types={def.objectTypes} cardCount={columns.reduce((n, c) => n + c.cards.length, 0)} onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }} />}
         {boardDialog === 'print' && (
@@ -1495,11 +1480,6 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             hiddenCount={hiddenCards}
             onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }}
           />
-        )}
-        {boardDialog === 'export' && (
-          <Modal title={EXPORT_TITLE} onClose={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }} footer={<Button onClick={() => { setBoardDialog(null); focusUi('[data-testid="kanban-board-menu"]'); }}>{EXPORT_CLOSE}</Button>}>
-            <ExportProjectPanel projectId={ctx.project.id} projectName={ctx.project.name} focusSubmit />
-          </Modal>
         )}
         {rulesOpen && <KanbanRulesDialog ui={rulesUi} onClose={() => { setRulesOpen(false); focusUi('[data-testid="kanban-board-menu"]'); }} />}
         {automationsOpen && <AutomationsDialog ui={automations} onClose={() => setAutomationsOpen(false)} editorBoard={automations.board} />}

@@ -13,6 +13,7 @@ import { applyHostedDisplay, dragCardToColumn, dragCardToPosition, START_COLUMN 
 import { columnMenuButton, openLimitDialog } from './helpers/tl2-menus';
 import { existsSync, readFileSync } from 'node:fs';
 import { ongletProjet } from './helpers/onglets-projet';
+import { cardMenuEntry, chooseCardMenuEntry } from './helpers/carte-menu';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 /** Appelle l'API du noyau comme l'écran (pont du processus de rendu). */
@@ -78,7 +79,7 @@ const chips = (page: Page, ref: string) => card(page, ref).locator('.kanban-labe
 const chipTexts = (page: Page, ref: string) => chips(page, ref).allTextContents();
 const labelsDialog = (page: Page, ref: string) => page.getByRole('dialog', { name: `${ref} — Étiquettes` });
 const openLabels = async (page: Page, ref: string) => {
-  await card(page, ref).getByTestId('kanban-labels-open').click();
+  await chooseCardMenuEntry(card(page, ref), 'kanban-labels-open');
   await expect(labelsDialog(page, ref)).toBeVisible();
   return labelsDialog(page, ref);
 };
@@ -190,11 +191,14 @@ test('étiquettes au clavier seul : Tab, Entrée, Espace, flèches des couleurs,
   await api(page, 'label.attach', { itemId: items.find((i) => i.ref === 'A-2')!.id, labelId: urgent });
   await expect.poll(() => chipTexts(page, 'A-2')).toEqual(['Urgent']);
 
-  // Tab jusqu'au bouton de la carte, Entrée ouvre la fenêtre, Espace coche, Échap ferme, le focus revient au bouton.
-  const button = card(page, 'A-1').getByTestId('kanban-labels-open');
+  // C6 : Tab jusqu'au menu « ⋯ » de la carte, Entrée l'ouvre sur « Étiquettes… », Entrée ouvre la fenêtre, Espace coche,
+  // Échap ferme, le focus revient au bouton du menu.
+  const button = card(page, 'A-1').getByTestId('kanban-card-menu');
   await card(page, 'A-1').locator('.kanban-card-open').focus();
   await page.keyboard.press('Tab');
   await expect(button).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(card(page, 'A-1').getByTestId('kanban-labels-open')).toBeFocused();
   await page.keyboard.press('Enter');
   const dlg = labelsDialog(page, 'A-1');
   await expect(dlg).toBeVisible();
@@ -263,9 +267,11 @@ test('étiquettes : glisser une carte étiquetée, ajout rapide inchangé, proje
   await rubrique(page, 'Projets');
   await ouvrirProjet(page, 'Projet glisser');
   await ongletProjet(page, 'Kanban');
-  await expect(page.getByTestId('kanban-labels-open').first()).toBeVisible();
+  await expect(await cardMenuEntry(card(page, 'A-1'), 'kanban-labels-open')).toBeVisible();
+  await page.keyboard.press('Escape');
   const p = (await api<{ project: { rev: number } }>(page, 'projects.get', { id: projectId })).project;
   await api(page, 'projects.close', { id: projectId, rev: p.rev, kind: 'approved', comment: 'Projet terminé, bilan fait.' });
+  await expect(page.getByTestId('kanban-card-menu')).toHaveCount(0);
   await expect(page.getByTestId('kanban-labels-open')).toHaveCount(0);
   await expect(chips(page, 'A-1')).toHaveText(['Urgent']);
   await app.close();
@@ -277,7 +283,7 @@ test('étiquettes : glisser une carte étiquetée, ajout rapide inchangé, proje
   page = free.page;
   const first = page.locator('.kanban-card').first();
   const ref = (await first.getAttribute('data-item-ref'))!;
-  await first.getByTestId('kanban-labels-open').click();
+  await chooseCardMenuEntry(first, 'kanban-labels-open');
   const dlg = labelsDialog(page, ref);
   await createLabel(dlg, ref, 'Idée', 'Violet');
   await expect(chips(page, ref)).toHaveText(['Idée']);

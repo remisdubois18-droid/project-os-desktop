@@ -288,7 +288,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
       rows: groups.map((g) => [text(g.label), numeric(g.count), ...measures.map((m) => money(g.totals[m.key as keyof BudgetAmounts])), text(g.overrun ? 'Dépassement' : null)]),
     });
     if (s.byCategory.length > 0) blocks.push(group('Par catégorie', 'Catégorie', s.byCategory));
-    blocks.push(group('Par état', 'État', s.byState));
+    blocks.push(group('Par statut', 'Statut', s.byState));
 
     const showDate = hasLineDates(s);
     // Sous-étape 4c-2 : « Fin de la ligne » seulement si une ligne en porte une ; signal de la répartition dans « Alerte » (mêmes mots qu'à l'écran).
@@ -306,7 +306,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     };
     blocks.push({
       heading: counted('Lignes', s.lines.length),
-      columns: ['Réf.', 'Objet', 'Type', 'État', 'Catégorie', ...(showDate ? ['Date', 'Année'] : []), ...(showEnd ? ['Fin de la ligne'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', ...OVERRUN_COLUMNS] : []), 'Alerte', ...(showPieces ? LINKED_PIECES_COLUMNS : [])],
+      columns: ['Réf.', 'Objet', 'Type', 'Statut', 'Catégorie', ...(showDate ? ['Date', 'Année'] : []), ...(showEnd ? ['Fin de la ligne'] : []), ...(natures ? ['Nature'] : []), ...lineCols.map((m) => m.label), ...cols.map((c) => c.label), ...(o ? ['Origine du coût final estimé', ...OVERRUN_COLUMNS] : []), 'Alerte', ...(showPieces ? LINKED_PIECES_COLUMNS : [])],
       rows: s.lines.map((l) => [
         text(l.ref),
         text(l.title),
@@ -395,7 +395,7 @@ export function budgetExportDocument(input: BudgetExportInput): BudgetExportDocu
     }
     blocks.push({
       heading: counted(`Risques — ${typeLabel}`, r.rows.length),
-      columns: ['Réf.', 'Titre', 'Niveau', r.scoreLabel, r.ownerLabel ?? 'Responsable', 'État', ...r.treatmentColumns.map((c) => c.label)],
+      columns: ['Réf.', 'Titre', 'Niveau', r.scoreLabel, r.ownerLabel ?? 'Responsable', 'Statut', ...r.treatmentColumns.map((c) => c.label)],
       rows: r.rows.map((row) => [
         text(row.ref),
         text(row.title),

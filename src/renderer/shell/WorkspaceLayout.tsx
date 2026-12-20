@@ -14,8 +14,9 @@ import { answerClose, dirtyGuards, registerGeneralClosePresenter } from '../comp
 import { MenuIcon } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
 import { DeepFolderNotice } from './DeepFolderNotice';
+import { DiskEncryptionNotice } from './DiskEncryptionNotice';
 import { useToast } from '../components/toast';
-import { MyNameContext, notifyPeopleChanged, PeopleContext, peopleFrom, usePeopleChanged } from '../components/people-context';
+import { MyNameContext, notifyPeopleChanged, PeopleContext, peopleFrom, registerPersonWork, usePeopleChanged } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
 import { FEATURES, workspaceSections } from '../features/registry';
 import { PanelBoundary } from '../features/projects/module-panel-list';
@@ -25,6 +26,8 @@ const ProjectsPage = lazyScreen(() => import('../features/projects/ProjectsPage'
 const AllMeetingsPage = lazyScreen(() => import('../features/meetings/AllMeetingsPage'), 'AllMeetingsPage');
 import { loadRemindersShared, localToday } from '../features/reminders/data';
 const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'MyWorkPage');
+// Audit du 18/12/2026 (TRV-06) : la « Liste des personnes » ouvre les éléments d'une personne par l'emplacement commun (`people-context`).
+registerPersonWork(lazyScreen(() => import('../features/my-work/PersonWork'), 'PersonWorkDialog'));
 const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
 // Écran d'arrivée par défaut (`DEFAULT_LANDING`, « Mon travail ») et pages des projets : lus avec le cadre, sans attendre leur
 // premier affichage ni la lecture en tâche de fond (ouvrir un projet est le geste le plus courant).
@@ -46,6 +49,7 @@ import { LentConfirmGate } from '../features/sharing/LentConfirmGate';
 import { RelayEndNotices } from '../features/sharing/RelayEndNotices';
 import { SearchButton, SearchDialog } from '../features/search/SearchDialog';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
+import { PROJECT_WORDS } from '../features/help/lexicon';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
@@ -262,6 +266,9 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Entrée d'où l'on ouvre l'Aide : une rubrique qui correspond à une fonction principale ouvre l'onglet qui l'explique.
   const lastEntryBeforeHelp = useRef<string | null>(null);
   if (activeKey !== SHELL_KEYS.help) lastEntryBeforeHelp.current = activeKey;
+  // Audit du 18/12/2026 (TRV-14) : chaque nouvelle demande d'un mot remonte l'Aide sur ce mot, même si c'est le même qu'avant.
+  const helpVisit = useRef<{ route: Route | null; n: number }>({ route: null, n: 0 });
+  if (route.kind === 'help' && route.word && route !== helpVisit.current.route) helpVisit.current = { route, n: helpVisit.current.n + 1 };
   const entryButton = (key: string, label: string) => (
     <button type="button" className={activeKey === key ? 'nav-item active' : 'nav-item'} aria-current={activeKey === key ? 'page' : undefined} onClick={() => openEntry(key)}>
       <MenuIcon entryKey={key} />
@@ -454,10 +461,14 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </div>
           )}
           {workspace.networkShare && <NetworkShareNotice />}
-          <DeepFolderNotice directory={workspace.directory} />
+          {/* D-455, D-466 : pastilles d'avertissement flottantes, empilées en bas à gauche. */}
+          <div className="notice-chips">
+            <DeepFolderNotice directory={workspace.directory} />
+            <DiskEncryptionNotice directory={workspace.directory} />
+          </div>
           <ReminderCenter />
           <RelayEndNotices />
-          {searchOpen && <SearchDialog entries={available} onClose={() => setSearchOpen(false)} />}
+          {searchOpen && <SearchDialog entries={available} words={PROJECT_WORDS} onClose={() => setSearchOpen(false)} />}
           <LentConfirmGate />
           {/* Liste des personnes : écrans des projets, de « Mon travail » et des réunions seulement ; les rubriques (Studio
               compris) ne la reçoivent pas (D-PIL-13). */}
@@ -473,7 +484,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           </PeopleContext.Provider>
           </MyNameContext.Provider>
           {route.kind === 'project-choice' && <ProjectChoicePage projects={projects.data} error={projects.error} onOpen={(projectId) => go({ kind: 'project', projectId })} onAll={() => go({ kind: 'projects' })} />}
-          {route.kind === 'help' && <HelpPage from={lastEntryBeforeHelp.current} />}
+          {route.kind === 'help' && <HelpPage key={`${route.panel ?? ''}|${route.word ?? ''}|${route.word ? helpVisit.current.n : 0}`} from={lastEntryBeforeHelp.current} initialPanel={route.panel} word={route.word} />}
           {route.kind === 'section' && current && current.render()}
         </main>
       </div>

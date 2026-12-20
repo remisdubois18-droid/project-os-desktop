@@ -57,7 +57,7 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
   await dialog.getByRole('button', { name: 'Préciser davantage' }).click();
   const next = dialog.getByRole('button', { name: 'Suivant' });
   // Page 1 : le nom ; « Suivant » est désactivé tant qu'il manque, avec la raison.
-  await expect(dialog).toContainText('Étape 1 sur 6');
+  await expect(dialog).toContainText('Page 1 sur 6');
   await expect(next).toBeDisabled();
   await expect(dialog).toContainText('Donnez un nom à votre méthode.');
   await dialog.getByLabel('Nom de la méthode').fill('Suivi des travaux');
@@ -70,7 +70,7 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
   await dialog.getByLabel('Des actions').check();
   await dialog.getByLabel('Des documents').check();
   await shot(page, 'e-methode-03-genres');
-  await expect(dialog).toContainText('Étape 2 sur 7');
+  await expect(dialog).toContainText('Page 2 sur 7');
   await next.click();
   // Page 3 : étapes fixes « avec blocage ».
   await expect(dialog).toContainText('Comment avancent vos actions ?');

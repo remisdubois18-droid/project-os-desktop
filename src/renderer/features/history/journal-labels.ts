@@ -23,7 +23,7 @@ export const PROJECT_STATUS_LABELS: Record<string, string> = { active: 'Actif', 
 
 const GENERIC_FIELDS: Record<string, string> = {
   title: 'Titre',
-  state: 'État',
+  state: 'Statut',
   name: 'Nom',
   id: 'Identifiant',
   description: 'Description',

@@ -70,13 +70,20 @@ export function columnMenuEntries(s: ColumnMenuState): ColumnMenuKey[] {
   return keys;
 }
 
-export type BoardMenuKey = 'columns' | 'foldAll' | 'unfoldAll' | 'labels' | 'select' | 'templates' | 'automations' | 'rules' | 'archive' | 'copyBoard' | 'saveModel' | 'print' | 'exportProject' | 'history' | 'close' | 'reopen';
+/**
+ * C6 (audit du 18/12/2026, PIL-10 et GES-09) : le menu ne porte que des gestes du tableau. « Exporter le projet », « Historique du
+ * projet » et « Clôturer / Rouvrir le projet » en sont sortis (ils restent dans la page « Passer un projet », l'onglet « Historique »
+ * et la fiche du projet) ; « Déplacer une carte change son statut » s'y règle (`statusFollow`, ex-bouton « Changer… » de la ligne).
+ */
+export type BoardMenuKey = 'columns' | 'statusFollow' | 'foldAll' | 'unfoldAll' | 'labels' | 'select' | 'templates' | 'automations' | 'rules' | 'archive' | 'copyBoard' | 'saveModel' | 'print';
 
 export interface BoardMenuState {
   status: ProjectState;
   /** Le compte peut régler les colonnes (droit lu sans trace), le projet est actif et le tableau a au moins une colonne. */
   canColumns: boolean;
-  /** Copie partielle : ni étiquettes ni clôture. */
+  /** l3-6 (D-293 Q28) : le compte peut choisir si déplacer une carte change son statut (tableau à statuts communs, projet modifiable). */
+  canStatusFollow?: boolean;
+  /** Copie partielle : ni étiquettes ni réglages. */
   copy: boolean;
   /** Le compte peut créer ou gérer les étiquettes et les lit (lecture non limitée). */
   canLabels: boolean;
@@ -96,21 +103,17 @@ export interface BoardMenuState {
   canSaveModel?: boolean;
   /** T9c : « Imprimer en colonnes… » : tout compte qui lit le projet (lecture même partielle), tableau avec au moins une colonne, hors copie reçue ; offerte aussi sur un projet clos ou archivé (c'est une lecture). */
   canPrint?: boolean;
-  /** T9c : « Exporter le projet… » : espace individuel, droit d'administration de sauvegarde lu sans trace, projet ni prêté ni donné, hors copie reçue ; offerte aussi sur un projet clos ou archivé. */
-  canExportProject?: boolean;
   /** T6a : « Tout replier » : au moins deux colonnes visibles dont une autre que la première est dépliée ; un état d'écran, offert même en lecture seule. */
   canFoldAll?: boolean;
   /** T6a : « Tout déplier » : au moins une colonne est repliée. */
   canUnfoldAll?: boolean;
-  /** Droits de clôture lus sans trace (`projects.close`, `projects.reopen`). */
-  canClose: boolean;
-  canReopen: boolean;
 }
 
-/** Entrées du menu du tableau, dans l'ordre d'affichage. L'historique du projet y est toujours, comme l'onglet « Historique ». */
+/** Entrées du menu du tableau, dans l'ordre d'affichage. Un menu sans entrée n'est pas affiché. */
 export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   const keys: BoardMenuKey[] = [];
   if (s.status === 'active' && !s.copy && s.canColumns) keys.push('columns');
+  if (!s.copy && s.canStatusFollow === true) keys.push('statusFollow');
   if (s.canFoldAll === true) keys.push('foldAll');
   if (s.canUnfoldAll === true) keys.push('unfoldAll');
   if (s.status === 'active' && !s.copy && s.canLabels) keys.push('labels');
@@ -122,16 +125,5 @@ export function boardMenuEntries(s: BoardMenuState): BoardMenuKey[] {
   if (!s.copy && s.canCopyBoard === true) keys.push('copyBoard');
   if (!s.copy && s.canSaveModel === true) keys.push('saveModel');
   if (!s.copy && s.canPrint === true) keys.push('print');
-  if (!s.copy && s.canExportProject === true) keys.push('exportProject');
-  keys.push('history');
-  if (!s.copy) {
-    if (s.status === 'active' && s.canClose) keys.push('close');
-    if (s.status === 'closed' && s.canReopen) keys.push('reopen');
-  }
   return keys;
-}
-
-/** Phrase à dire à côté du menu : un projet archivé ne se clôture ni ne se rouvre. */
-export function boardMenuNote(s: Pick<BoardMenuState, 'status' | 'copy'>): 'archived' | null {
-  return s.status === 'archived' && !s.copy ? 'archived' : null;
 }

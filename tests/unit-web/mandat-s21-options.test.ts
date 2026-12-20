@@ -114,7 +114,7 @@ describe('vue côte à côte', () => {
     expect(text(cell(html, 'fin', 'C2'))).toBe('Inchangée : 20/10/2031.');
     expect(text(cell(html, 'budget', 'C2'))).toBe(`+${eur(8000)} : ligne nouvelle « Changement C2 : Renfort externe ».`);
     expect(text(cell(html, 'ecart', 'C2'))).toBe(`Prévu du projet : +${eur(8000)}. Enveloppe : ${eur(50000)} → ${eur(58000)}`);
-    expect(text(cell(html, 'approuve', 'C1'))).toBe('Marie Martin (« A » de la matrice RACI)');
+    expect(text(cell(html, 'approuve', 'C1'))).toBe('Marie Martin (« A » du tableau « Qui fait quoi »)');
     expect(text(cell(html, 'manque', 'C2'))).toBe(S.NOTHING_MISSING);
     expect(text(html)).toContain(S.COMPARE_OPEN);
   });
@@ -126,7 +126,7 @@ describe('vue côte à côte', () => {
     expect(missing).toContain(S.MISSING_TEXT.delay_unrated);
     expect(missing).toContain(S.MISSING_TEXT.cost_unrated);
     expect(missing).toContain(S.MISSING_TEXT.approver);
-    expect(text(cell(html, 'approuve', 'C3'))).toBe('Aucun « A » à la matrice RACI pour cette demande.');
+    expect(text(cell(html, 'approuve', 'C3'))).toBe('Aucun « A » dans le tableau « Qui fait quoi » pour cette demande.');
     expect(text(cell(html, 'fin', 'C3'))).toBe('20/10/2031 aujourd’hui ; après l’option : non calculée.');
   });
 
@@ -134,7 +134,7 @@ describe('vue côte à côte', () => {
     ready();
     approvers = null;
     const unread = render(['c1', 'c2']);
-    expect(text(cell(unread, 'approuve', 'C1'))).toBe('Matrice RACI non lue pour votre compte.');
+    expect(text(cell(unread, 'approuve', 'C1'))).toBe('Tableau « Qui fait quoi » non lu.');
     expect(text(cell(unread, 'manque', 'C1'))).toBe(S.MISSING_TEXT.approver_unread);
     ready();
     const html = render(['c1', 'c2'], rows, null);
