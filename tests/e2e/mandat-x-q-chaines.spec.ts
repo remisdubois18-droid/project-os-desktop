@@ -67,8 +67,10 @@ test('(a) RAID : risque → action de traitement → risque réalisé, applicati
   await ouvrirProjet(page, 'Chantier fictif');
   await ongletProjet(page, 'RAID', { exact: true });
   const risks = page.locator('[data-raid-section="risks"]');
+  // D3 : la colonne « Traitement » est dans le tableau replié « Voir la cotation et le traitement de chaque risque ».
+  await risks.getByText('Voir la cotation et le traitement de chaque risque').click();
   await expect(risks.getByRole('columnheader', { name: 'Traitement', exact: true })).toBeVisible();
-  const row = risks.locator(`tr[data-item-ref="${risk.ref}"]`);
+  const row = risks.locator(`tr[data-risk-detail="${risk.ref}"]`);
   await expect(row.locator('[data-raid="traitement"]')).toContainText('Aucun traitement relié');
 
   await row.getByRole('button', { name: `Créer une action de traitement pour ${risk.ref}` }).click();
@@ -79,7 +81,8 @@ test('(a) RAID : risque → action de traitement → risque réalisé, applicati
   expect(action.fields.responsable ?? null).toBeNull();
   expect(action.fields.echeance ?? null).toBeNull();
   await expect(row.locator('[data-raid="traitement"]')).toContainText(`${action.ref} ${action.title}`);
-  await expect(page.locator(`[data-raid-section="actions"] tr[data-item-ref="${action.ref}"]`)).toContainText(`Traite : ${risk.ref}`);
+  // D3 : plus de section « Actions » dans le RAID (les actions se suivent dans « Tâches »).
+  await expect(page.locator('[data-raid-section="actions"]')).toHaveCount(0);
 
   // « Le risque s’est réalisé » : on attend la relecture des liens (le problème apparaît dans la colonne et dans la section
   // Problèmes), puis on vérifie que la confirmation, la phrase et « Annuler » sont toujours à l'écran (relecture X-Q, S22).
@@ -129,7 +132,8 @@ test('(a) RAID : risque → action de traitement → risque réalisé, applicati
   ({ app, page } = await launch(s));
   await ouvrirProjet(page, 'Chantier fictif');
   await ongletProjet(page, 'RAID', { exact: true });
-  const again = page.locator(`[data-raid-section="risks"] tr[data-item-ref="${risk.ref}"] [data-raid="traitement"]`);
+  await page.locator('[data-raid-section="risks"]').getByText('Voir la cotation et le traitement de chaque risque').click();
+  const again = page.locator(`[data-raid-section="risks"] tr[data-risk-detail="${risk.ref}"] [data-raid="traitement"]`);
   await expect(again).toContainText(`${action.ref} ${action.title}`);
   await expect(again).toContainText(`${problem.ref} ${problem.title}`);
   await expect(again.getByRole('button', { name: `${risk.ref} : le risque s’est réalisé` })).toHaveCount(0);
@@ -288,7 +292,8 @@ test('(c) projet clôturé ou archivé : aucun bouton de chaîne', async () => {
   // RAID : boutons présents tant que le projet est actif, absents une fois clôturé, puis archivé.
   await ouvrirProjet(page, 'Chantier clos');
   await ongletProjet(page, 'RAID', { exact: true });
-  const cell = page.locator(`[data-raid-section="risks"] tr[data-item-ref="${risk.ref}"] [data-raid="traitement"]`);
+  await page.locator('[data-raid-section="risks"]').getByText('Voir la cotation et le traitement de chaque risque').click();
+  const cell = page.locator(`[data-raid-section="risks"] tr[data-risk-detail="${risk.ref}"] [data-raid="traitement"]`);
   await expect(cell.getByRole('button', { name: `Créer une action de traitement pour ${risk.ref}` })).toBeVisible();
   await api(page, 'projects.close', { id: raidId, rev: await rev(raidId), kind: 'approved', comment: 'Terminé' });
   await expect(cell.getByRole('button')).toHaveCount(0);
