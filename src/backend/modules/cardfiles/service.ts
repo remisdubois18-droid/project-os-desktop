@@ -196,7 +196,7 @@ export class CardFileService {
   private async addFromRef(c: { item: Item; project: Project }, ref: FileRef, projectId: string | undefined): Promise<CardFileList> {
     if (projectId !== c.project.id) throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de la carte : pièce refusée.');
     const fileName = cardFileName(ref.fileName);
-    // Forme transportée (aussi rejouée) : liste d'avant D-464 seulement, pour qu'une pièce acceptée par un poste plus ancien
+    // Forme transportée (aussi rejouée) : liste d'avant D-467 seulement, pour qu'une pièce acceptée par un poste plus ancien
     // se rejoue toujours ; le geste local (`addFromSource`) a déjà appliqué la liste entière.
     if (!isReplayAttachable(ref.fileName) || !isReplayAttachable(fileName)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
     if (this.count(c.item.id) >= CARD_FILE_MAX_PER_ITEM) throw new PosError('VALIDATION', cardFileLimitMessage());

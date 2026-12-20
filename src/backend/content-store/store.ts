@@ -17,7 +17,7 @@
  *   remplacement) ; le temporaire n'est touché que par le descripteur de son écriture (`fsync`, `fchmod`, `fstat`),
  *   puis relu par `lstat` juste avant le renommage (fichier ordinaire, même `dev`/`ino`, revue MC49-K-1) ; la cible est
  *   relue **après** le renommage (revue MC50-K-3). Modes (revue MC50-K-6) : contenu rangé en 400, sortie en 644 ou 444.
- *   **Marque « venu d'Internet » (audit du 18/12/2026, FIC-01, chantier S2, D-464)** : tout fichier posé ici est une pièce
+ *   **Marque « venu d'Internet » (audit du 18/12/2026, FIC-01, chantier S2, D-467)** : tout fichier posé ici est une pièce
  *   (pièce de carte, pièce jointe de réunion, ici ou rejouée d'un autre poste), traitée comme venue d'Internet (D-390 : son
  *   origine n'est pas relevée, même pour un diaporama ou un compte rendu produit ici puis joint) ; la copie par les octets
  *   ne reprend pas la marque de l'original, elle est donc posée (zone 3, Windows seulement) sur le fichier posé, dès son
