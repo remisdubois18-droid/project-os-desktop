@@ -135,7 +135,7 @@ describe('ligne du tableau et « Pourquoi ? »', () => {
   const boardMenu = (canColumns: boolean) => renderToStaticMarkup(createElement(KanbanBoardMenu, { keys: entries(canColumns), status: 'active', copy: false, onSelect: () => undefined, defaultOpen: true }));
   it('cartes à étapes : « Vos colonnes : à votre idée. », « Pourquoi ? » dit que le tableau ne change ni l’étape ni l’avancement et où l’étape se change', () => {
     const closed = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true }));
-    expect(text(closed)).toContain('Vos colonnes : à votre idée.');
+    expect(text(closed)).not.toContain('Vos colonnes : à votre idée.'); // D1 (VIS-09) : dans l'aide repliée
     expect(closed).toContain('aria-expanded="false"');
     // TL2 : « Colonnes » n'est plus un bouton de la ligne ; la porte est l'entrée « Colonnes… » du menu du tableau.
     expect(closed).not.toContain('data-testid="kanban-columns-open"');
@@ -143,6 +143,7 @@ describe('ligne du tableau et « Pourquoi ? »', () => {
     expect(text(boardMenu(true))).toContain('Colonnes…');
     const open = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, defaultWhyOpen: true }));
     expect(open).toContain('aria-expanded="true"');
+    expect(text(open)).toContain('Vos colonnes : à votre idée.');
     const why = text(open);
     expect(why).toContain('déplacer une carte ne change ni son statut, ni l’avancement du projet, ni le tableau de bord, ni les rappels');
     expect(why).toContain('ouvrez-la et utilisez le volet « Statut »');

@@ -95,7 +95,9 @@ describe('ligne du tableau (ex-bandeau du mode)', () => {
   const noColumnsEntry = () => expect(boardMenuEntries({ status: 'active', copy: false, canColumns: false, canLabels: true, canClose: true, canReopen: false })).not.toContain('columns');
   it('ligne unique, « Pourquoi ? » replié ; « Colonnes… » est une entrée du menu du tableau (TL2) (contraire de « Ces colonnes sont les étapes de votre méthode »)', () => {
     const html = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true }));
-    expect(html).toContain('Vos colonnes : à votre idée.');
+    // D1 (VIS-09, audit du 18/12/2026) : la phrase des colonnes passe dans l'aide repliée ; la ligne garde « Pourquoi ? » et le menu.
+    expect(html).not.toContain('Vos colonnes : à votre idée.');
+    expect(renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, defaultWhyOpen: true }))).toContain('Vos colonnes : à votre idée.');
     expect(html).not.toContain('Ces colonnes sont les étapes de votre méthode');
     expect(html).toContain('Pourquoi ?');
     expect(html).toContain('aria-expanded="false"');
@@ -121,7 +123,7 @@ describe('ligne du tableau (ex-bandeau du mode)', () => {
     const html = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true }));
     expect(html).not.toContain('data-testid="kanban-columns-open"');
     noColumnsEntry(); // TL2 : la porte est l'entrée « Colonnes… » du menu du tableau, absente sans le droit
-    expect(html).toContain('Vos colonnes : à votre idée.');
+    expect(html).toContain('Pourquoi ?'); // D1 : la phrase de lecture est dans l'aide repliée
   });
   it('lecture limitée : la phrase de repli en lecture seule, aucune commande de réglage', () => {
     const steps = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, limited: true }));
