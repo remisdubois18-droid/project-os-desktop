@@ -7,7 +7,7 @@
  *
  * US-053 (D-343) : le service est découpé par sous-domaine en couches qui s'héritent, chacune n'appelant que les
  * couches au-dessous d'elle : socle (`service-base.ts`) → données du compte rendu au jour de la réunion
- * (`service-minutes-input.ts`) → contenu de la réunion (`service-content.ts`) → ce fichier (parole, génération,
+ * (`service-minutes-input.ts`) → contenu de la réunion (`service-content.ts`) → réunions récurrentes (`service-series.ts`, R1) → ce fichier (parole, génération,
  * brouillon et publication du compte rendu, copies des invités). Aides sans état : `service-support.ts`.
  */
 import { guestMeetingDocumentSchema, type GuestMeetingDocument, type GuestMeetingSummary, type MeetingTypeConfig, type MinutesDraft, type MinutesMode, type MinutesRegeneration, type MinutesSection, type MinutesSourceInfo, type MinutesVersion } from '../../../core/contracts/api/meetings';
@@ -27,10 +27,10 @@ import { checksumOf, sha256 } from '../../util/hash';
 import { readSpokenTranscripts } from './spoken';
 import { SESSION_LOG_MAX_ENTRIES, sameAsLast, type SessionLogEntry, type SessionLogKind } from '../../../core/meetings/session-log';
 import { type MeetingContext, type MinutesGenerateParams, type MinutesGenerateResolution, type MinutesRow, assertTransportable, regenerationOf, toVersion, unionSpeakers, withRegeneration } from './service-support';
-import { MeetingContent } from './service-content';
+import { MeetingSeriesLayer } from './service-series';
 
 
-export class MeetingService extends MeetingContent {
+export class MeetingService extends MeetingSeriesLayer {
   /**
    * Écrit une entrée du journal de séance (console de la Tenue) : heure du service ; point et pièce **de cette réunion**
    * seulement, nom et empreinte de la pièce relus ici. Propre au poste, non captée, sans événement au Journal. Entrée

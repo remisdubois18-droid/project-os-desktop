@@ -274,4 +274,40 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0012_series',
+    description: 'R1 (D-478) : réunions récurrentes — série (rythme, première et dernière date, réglages communs) et séance de série',
+    up(db) {
+      // Ajout seul. Une série garde ses réglages communs ; chacune de ses séances est une réunion ordinaire (objet du noyau et
+      // `meeting_details`) qui porte `series_id` et `series_date` (date prévue par le rythme, gardée même si la séance est déplacée).
+      // Pas de REFERENCES sur `series_id` (colonne ajoutée ; liaison contrôlée par le service). Tables répliquées : les identifiants
+      // sont créés par `session.newEntityId()` et imposés au rejeu. Heures : mêmes règles que `meetings.0010_hours`.
+      db.exec(`
+        CREATE TABLE meeting_series (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          type_key TEXT NOT NULL,
+          meeting_type TEXT NOT NULL,
+          title TEXT NOT NULL,
+          rhythm TEXT NOT NULL CHECK (rhythm IN ('weekly', 'biweekly', 'monthly_day', 'monthly_weekday')),
+          first_date TEXT NOT NULL,
+          until_date TEXT NOT NULL CHECK (until_date >= first_date),
+          start_time TEXT CHECK (start_time IS NULL OR (length(start_time) = 5 AND start_time GLOB '[0-2][0-9]:[0-5][0-9]' AND start_time <= '23:59')),
+          end_time TEXT CHECK (end_time IS NULL OR (length(end_time) = 5 AND end_time GLOB '[0-2][0-9]:[0-5][0-9]' AND end_time <= '23:59' AND start_time IS NOT NULL AND end_time > start_time)),
+          time_zone TEXT CHECK ((time_zone IS NULL AND start_time IS NULL AND end_time IS NULL) OR (time_zone IS NOT NULL AND start_time IS NOT NULL AND end_time IS NOT NULL AND length(time_zone) BETWEEN 1 AND 64)),
+          modality TEXT CHECK (modality IS NULL OR modality IN ('room', 'remote', 'hybrid')),
+          access_link TEXT,
+          stopped_at TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+        CREATE INDEX meeting_series_project ON meeting_series (project_id);
+        ALTER TABLE meeting_details ADD COLUMN series_id TEXT;
+        ALTER TABLE meeting_details ADD COLUMN series_date TEXT;
+        CREATE INDEX meeting_details_series ON meeting_details (series_id, series_date);
+      `);
+    },
+  },
 ];

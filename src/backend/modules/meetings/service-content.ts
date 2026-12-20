@@ -21,6 +21,20 @@ import { removeQuietly } from '../../util/files';
 import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow, MAX_ATTACHMENT_BYTES, MEETING_PATH_ID_MESSAGE, MEETING_SOURCE_KIND, type MeetingContext, judgedAccessLink, judgedHours, safeFileName, toAgenda, toParticipant } from './service-support';
 import { MeetingMinutesInput } from './service-minutes-input';
 
+/** Ce que demande la planification d'une réunion (`meetings.schedule`, sans `repeat`). */
+export interface ScheduleParams {
+  projectId: string;
+  typeKey?: string | undefined;
+  title: string;
+  date?: string | undefined;
+  meetingType?: string | undefined;
+  fields?: FieldValues | undefined;
+  phase?: string | null | undefined;
+  modality?: MeetingModality | undefined;
+  accessLink?: string | undefined;
+  hours?: MeetingHours | undefined;
+}
+
 /** Couche du contenu du service des réunions (voir `service.ts`). */
 export abstract class MeetingContent extends MeetingMinutesInput {
   get(meetingId: string): MeetingDetail {
@@ -66,27 +80,22 @@ export abstract class MeetingContent extends MeetingMinutesInput {
 
   /* ------------------------------------------------------------ Planification et compléments */
 
+  /** Planifie une réunion seule (`meetings.schedule` sans `repeat`). */
+  schedule(params: ScheduleParams): MeetingDetail {
+    return this.get(this.createMeeting(params));
+  }
+
   /**
+   * Crée une réunion et ses compléments ; rend son identifiant. R1 (D-478) : sert aussi à chaque séance d'une série.
    * `phase` (mandat D-288, L1-B) : étape de rattachement passée à `items.create` — même contrôle (`resolvePhase` du noyau :
    * étape connue de la méthode, méthode à étapes) et même défaut (absente : étape courante) ; la réunion naît dans son étape,
    * dans la transaction de la planification : un échec n'en laisse aucune, un nouvel essai n'en crée qu'une.
    */
-  schedule(params: {
-    projectId: string;
-    typeKey?: string | undefined;
-    title: string;
-    date?: string | undefined;
-    meetingType?: string | undefined;
-    fields?: FieldValues | undefined;
-    phase?: string | null | undefined;
-    modality?: MeetingModality | undefined;
-    accessLink?: string | undefined;
-    hours?: MeetingHours | undefined;
-  }): MeetingDetail {
+  protected createMeeting(params: ScheduleParams): string {
     // Lien et heures jugés avant toute écriture (règle unique) : refusés, aucune réunion n'est créée.
     const accessLink = judgedAccessLink(params.accessLink ?? null);
     const hours = judgedHours(params.hours ?? null);
-    const id = this.s.tx(() => {
+    return this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
       this.s.projects.assertWritable(project);
       const def = this.s.projects.methodOf(project);
@@ -153,7 +162,6 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       });
       return item.id;
     });
-    return this.get(id);
   }
 
   setMeetingType(meetingId: string, meetingType: string): MeetingDetail {

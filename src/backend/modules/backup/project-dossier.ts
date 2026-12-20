@@ -354,7 +354,7 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   // Ce qui n'est pas repris, en nombres.
   const notCarried: Record<string, number> = { ...collected.notCarried };
   // Anon-v2 (R1) : la clé ne compte que les liens d'accès des réunions, jamais la liste cachée des intervenants, aussi retenue.
-  const accessLinks = withholdColumns(collected.tables, { meeting_details: ['access_link'] }).withheld;
+  const accessLinks = withholdColumns(collected.tables, { meeting_details: ['access_link'], meeting_series: ['access_link'] }).withheld;
   if (accessLinks > 0) notCarried[WITHHELD_NOT_CARRIED_KEY] = accessLinks;
   if (templateIds.size > 0) notCarried.document_templates = templateIds.size;
 

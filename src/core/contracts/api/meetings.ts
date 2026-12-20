@@ -19,6 +19,8 @@ import { fileRefSchema } from '../capture';
 import { fieldValuesSchema, idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, noParams, revSchema, type ModuleApi } from './common';
 import type { CollectionGap } from './recordings';
 import { RICH_LINK_MAX, safeRichLink, type SafeRichLink } from '../../domain/rich-text-links';
+import { MEETING_RHYTHMS, SERIES_MAX_SESSIONS, type MeetingRhythm } from '../../meetings/recurrence';
+export type { MeetingRhythm } from '../../meetings/recurrence';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.meetings`) */
 
@@ -310,6 +312,8 @@ export interface MeetingSummary {
   minutesVersion: number | null;
   /** Mandat D-288, heures (ajout) : heures de la réunion ; `null` ou absent : journée entière. */
   hours?: MeetingHours | null;
+  /** R1 (D-478, ajout) : série dont la réunion est une séance ; `null` ou absent : réunion seule. */
+  series?: MeetingSeriesRef | null;
 }
 
 export interface MeetingDetail {
@@ -336,6 +340,61 @@ export interface MeetingDetail {
   accessLink?: string | null;
   /** Mandat D-288, heures (ajout) : heures de la réunion ; `null` ou absent : journée entière. */
   hours?: MeetingHours | null;
+  /** R1 (D-478, ajout) : série dont la réunion est une séance ; `null` ou absent : réunion seule. */
+  series?: MeetingSeriesRef | null;
+}
+
+/* ------------------------------------------------------------------ Réunions récurrentes (chantier R1, D-478) */
+
+/**
+ * Séance d'une série, vue depuis la réunion : rythme en mots, place de la séance parmi les séances non supprimées (`position`,
+ * 1 = la première ; `null` si la réunion n'est plus parmi elles) et leur nombre.
+ */
+export interface MeetingSeriesRef {
+  id: string;
+  rhythm: MeetingRhythm;
+  rhythmLabel: string;
+  firstDate: string;
+  untilDate: string;
+  position: number | null;
+  count: number;
+  stopped: boolean;
+}
+
+export interface MeetingSeriesSession {
+  meetingId: string;
+  ref: string;
+  title: string;
+  date: string | null;
+  category: StateCategory | null;
+  hours: MeetingHours | null;
+}
+
+/**
+ * Série de réunions : réglages communs (titre, rythme, première et dernière date, heures, modalité, lien) et séances non supprimées,
+ * dans l'ordre des dates. Chaque séance est une réunion ordinaire, modifiable une à une.
+ */
+export interface MeetingSeries {
+  id: string;
+  projectId: string;
+  title: string;
+  rhythm: MeetingRhythm;
+  rhythmLabel: string;
+  firstDate: string;
+  untilDate: string;
+  hours: MeetingHours | null;
+  modality: MeetingModality | null;
+  accessLink: string | null;
+  /** Moment où la série a été arrêtée ; `null` : série en cours. */
+  stoppedAt: string | null;
+  sessions: MeetingSeriesSession[];
+}
+
+/** Ce qu'une modification de la série a fait : séances à venir modifiées, ajoutées (fin repoussée), mises à la corbeille. */
+export interface MeetingSeriesOutcome {
+  updated: number;
+  added: number;
+  removed: number;
 }
 
 export const PREPARATION_SECTION_KEYS = [
@@ -613,7 +672,42 @@ export const meetingsParams = {
     accessLink: z.string().trim().max(RICH_LINK_MAX).optional(),
     /** Mandat D-288, heures (ajout facultatif) : heures de début et de fin, fuseau du poste d'origine ; absentes : journée entière. */
     hours: meetingHoursSchema.optional(),
+    /**
+     * R1 (D-478, ajout facultatif) : réunion qui se répète. `date` donne la première séance et le jour ; la fin est une dernière
+     * date (`until`) ou un nombre de séances (`count`), l'un ou l'autre. Toutes les séances sont créées d'avance, dans la même
+     * transaction (au plus `SERIES_MAX_SESSIONS`) ; le résultat est la première séance.
+     */
+    repeat: z
+      .strictObject({
+        rhythm: z.enum(MEETING_RHYTHMS),
+        until: isoDate.optional(),
+        count: z.number().int().min(2).max(SERIES_MAX_SESSIONS).optional(),
+      })
+      .refine((r) => (r.until === undefined) !== (r.count === undefined), { message: 'Donnez la date de la dernière séance, ou le nombre de séances.', path: ['until'] })
+      .optional(),
   }),
+  /** R1 (D-478) : une série et ses séances non supprimées. */
+  'meetings.series': z.strictObject({ seriesId: idSchema }),
+  /**
+   * R1 (D-478) : modifie la série « d'un geste ». Chaque valeur absente reste inchangée. Titre, heures, modalité et lien passent aux
+   * séances ouvertes datées de `from` ou après (`from` : la date du jour à l'écran) **qui avaient encore la valeur de la série** : une
+   * séance modifiée une à une garde son réglage. `until` repousse la fin (séances ajoutées) ou la rapproche (séances ouvertes
+   * au-delà, datées de `from` ou après, mises à la corbeille). Rien d'écrit si rien ne change.
+   */
+  'meetings.updateSeries': z.strictObject({
+    seriesId: idSchema,
+    from: isoDate,
+    title: text(500).min(1).optional(),
+    hours: meetingHoursSchema.nullable().optional(),
+    modality: z.enum(MEETING_MODALITIES).nullable().optional(),
+    accessLink: z.string().trim().max(RICH_LINK_MAX).nullable().optional(),
+    until: isoDate.optional(),
+  }),
+  /**
+   * R1 (D-478) : arrête la série. Les séances ouvertes datées **après** `from` vont à la corbeille (on peut les y reprendre) ; les
+   * séances passées, du jour, tenues ou annulées restent. La série ne crée plus de séance.
+   */
+  'meetings.stopSeries': z.strictObject({ seriesId: idSchema, from: isoDate }),
   'meetings.setMeetingType': z.strictObject({ meetingId: idSchema, meetingType: z.string().min(1).max(64) }),
   'meetings.updateNotes': z.strictObject({ meetingId: idSchema, generalNotes: text(100_000) }),
   /**
@@ -859,6 +953,9 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.list': MeetingSummary[];
   'meetings.get': MeetingDetail;
   'meetings.schedule': MeetingDetail;
+  'meetings.series': MeetingSeries;
+  'meetings.updateSeries': MeetingSeries & { outcome: MeetingSeriesOutcome };
+  'meetings.stopSeries': MeetingSeries & { outcome: MeetingSeriesOutcome };
   'meetings.setMeetingType': MeetingDetail;
   'meetings.updateNotes': MeetingDetail;
   'meetings.setAccess': MeetingAccess;
