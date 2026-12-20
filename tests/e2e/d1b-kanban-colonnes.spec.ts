@@ -357,7 +357,7 @@ test('méthode fournie « Tableau libre » : un projet neuf montre un tableau li
   await nouveauProjet(page);
   // La méthode fournie est proposée avec sa description claire ; aucune méthode d'essai n'a été publiée.
   await expect(page.getByRole('radio', { name: /Tableau libre/ })).toBeVisible();
-  await expect(page.getByText('Des cartes rangées dans des colonnes que vous créez ; aucune étape imposée.')).toBeVisible();
+  await expect(page.getByText('Des cartes rangées dans des colonnes que vous créez, comme sur un tableau mural.')).toBeVisible();
   await page.getByRole('radio', { name: /Tableau libre/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet tableau libre');
