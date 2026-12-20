@@ -4,11 +4,12 @@
  * posé par le module des personnes, `registerPersonAdder`) puis la choisit. Avant l'ajout, l'écran signale un nom qui ne diffère d'une
  * personne de la liste que par la casse, les accents, la ponctuation, les espaces ou une initiale (« Vouliez-vous dire »), ou qui est une
  * autre écriture confirmée d'une personne : il propose alors cette personne.
- * Une valeur enregistrée qui n'est pas dans la liste (donnée ancienne) reste montrée, marquée « hors liste ».
+ * Une valeur enregistrée qui n'est pas dans la liste (donnée ancienne) reste montrée, marquée « hors liste ». La personne de l'écran
+ * (`MyNameContext`) vient en premier, « Moi (son nom) » (U2, PAR-03).
  * Sans liste (hors contexte : Studio, essais de méthode), c'est une saisie de texte ordinaire : aucune personne réelle n'y est proposée.
  */
-import { useId, useState, type InputHTMLAttributes, type KeyboardEvent } from 'react';
-import { aliasChoice, addPerson, closeChoice, type PersonChoice } from './people-context';
+import { useContext, useId, useState, type InputHTMLAttributes, type KeyboardEvent } from 'react';
+import { aliasChoice, addPerson, closeChoice, MyNameContext, type PersonChoice } from './people-context';
 
 type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'list' | 'type'>;
 
@@ -38,6 +39,7 @@ export function PersonInput({
   const [busy, setBusy] = useState(false);
   const nearId = `${id}-person-near`;
   const addId = `${useId()}-person-add`;
+  const myName = useContext(MyNameContext)?.trim() || null;
   if (!choices) {
     return (
       <>
@@ -109,9 +111,10 @@ export function PersonInput({
       >
         <option value="">—</option>
         {!listed && <option value={current}>{current} (hors liste)</option>}
-        {choices.map((c) => (
+        {/* U2 (PAR-03) : la personne de l'écran d'abord, « Moi (son nom) » ; les autres ensuite, dans l'ordre de la liste. */}
+        {[...choices.filter((c) => c.name === myName), ...choices.filter((c) => c.name !== myName)].map((c) => (
           <option key={c.accountId ?? c.name} value={c.name}>
-            {c.name}
+            {c.name === myName ? `Moi (${c.name})` : c.name}
           </option>
         ))}
         {!noAdd && <option value={ADD}>{PERSON_ADD_LABEL}</option>}

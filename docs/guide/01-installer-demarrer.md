@@ -89,15 +89,19 @@ disparaissent seuls, trois au plus à la fois. Dès deux notifications, **Tout f
 À l’ouverture d’un espace — y compris au démarrage, quand l’application rouvre le dernier espace utilisé — vous
 arrivez dans la partie **Ma journée**, sur **Mon travail** (toujours le même écran d’arrivée). Cet
 écran réunit, en une colonne, ce qui demande votre attention dans vos projets actifs. En tête, une liste unique
-**À faire aujourd’hui** : les éléments en retard d’abord (marqués « En retard »), puis ceux à faire cette semaine,
-chacun par date. En dessous ne paraissent que les familles qui ont au moins un élément : **Réunions de la semaine**,
+**À faire cette semaine**, en deux parties : **En retard ou pour aujourd’hui** (les retards marqués « En retard »),
+puis **Plus tard dans la semaine** (échéances des six jours suivants), chacune par date. Quand plusieurs projets sont
+affichés, la référence d’un élément est précédée du code de son projet (« MSG A-1 ») pour ne pas confondre deux « A-1 ». En dessous ne paraissent que les familles qui ont au moins un élément : **Réunions de la semaine**,
 **Décisions à prendre**, **Jalons à surveiller** et **Propositions à valider** (les propositions viennent des réunions,
 des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md)). Quand rien ne demande votre attention,
 une seule phrase le dit.
 Chaque ligne citée ouvre l’élément dans son projet. Un projet qui n’a pas pu
 être lu en entier est signalé en bas de page.
-« Mon travail » s’ouvre sur **Ce qui me concerne** : les actions dont le champ « personne » porte votre nom, les réunions
-dont vous êtes participant, et les propositions de ces réunions. Le bouton **Tous mes projets** montre tout ce que
+« Mon travail » s’ouvre sur **Ce qui me concerne** : les actions dont le champ « personne » porte votre nom, les éléments
+datés dont vous êtes responsable (un livrable par exemple), les réunions dont vous êtes participant ou qui n’ont encore
+aucun participant, et les propositions de ces réunions. C’est **votre nom** (demandé à la création de l’espace, modifiable
+par « Modifier mon nom » en bas du menu) qui sert à les reconnaître ; après un changement, l’écran se relit aussitôt.
+Quand des éléments sont en retard dans vos projets sans être à votre nom, l’écran le dit plutôt que d’écrire « aucun retard ». Le bouton **Tous mes projets** montre tout ce que
 vos projets contiennent. Si rien ne vous concerne, l’écran s’ouvre sur **Tous mes projets** et une note le dit.
 Plus bas, le bloc **Mes temps de la semaine, tous projets** montre et saisit vos temps de la semaine sur tous vos
 projets : voir « Temps passés », [chapitre 6](06-risques-budget.md).
@@ -109,7 +113,7 @@ projet** ; ensuite, un nouveau projet se crée depuis Portefeuille › **Projets
 
 Le bouton **Personnaliser** de « Mon travail » ouvre une section où chaque famille peut être retirée (case à cocher) ou
 réordonnée (**↑** / **↓**) ; **Enregistrer la disposition** applique, **Revenir au modèle** restaure la disposition
-fournie. « À faire aujourd’hui : en retard » et « À faire aujourd’hui : cette semaine » règlent les deux parties de la
+fournie. « À faire cette semaine : en retard » et « À faire cette semaine : échéances de la semaine » règlent les deux parties de la
 liste unique, qui prend la place de la première des deux.
 
 Quand une liste dépasse douze lignes, elle n’en affiche que douze et propose **Voir les N éléments** : un dialogue
