@@ -18,8 +18,8 @@ projet par fichier entre deux postes reste décrit au [chapitre 16](16-partage-d
 |---|---|---|---|
 | UC-01 | Installer et lancer | vérifié (Linux) | [1](01-installer-demarrer.md) |
 | UC-02 | Espace local | vérifié (Linux) ; ouverture malgré un fichier conservé abîmé (D-372) | [2](02-espace-sauvegarde.md) |
-| UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un espace, rappel « jamais sauvegardé » sans programmation (D-371) | [2](02-espace-sauvegarde.md) |
-| UC-04 | Choisir une méthode | vérifié (Linux) ; méthodes prêtes à l’emploi proposées dans « Nouveau projet » (D-356) | [1](01-installer-demarrer.md) |
+| UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un espace, rappel « jamais sauvegardé » sans programmation (D-371) ; mots de passe des copies, exports et coffre à 12 caractères, mots courants refusés, copies programmées suivant le changement du mot de passe de l’espace (D-466) | [2](02-espace-sauvegarde.md) |
+| UC-04 | Choisir une méthode | vérifié (Linux) ; méthodes prêtes à l’emploi proposées dans « Nouveau projet » (D-356) ; une phrase par méthode, sans numéro de version, Méthode simple conseillée en tête, détail replié (audit du 18/12, C5) | [1](01-installer-demarrer.md) |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | [1](01-installer-demarrer.md), [4](04-projets-vues.md) |
 | UC-06 | Importer un projet | vérifié (Linux) pour CSV et XLSX ; `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés ; `.mpp` binaire non pris en charge, dit clairement (pièce et assistant d’import, vérifié Linux) | [10](10-import.md) |
 | UC-07 | Objets, champs, relations | vérifié (Linux) | [3](03-methodes-studio.md) |
@@ -32,8 +32,8 @@ projet par fichier entre deux postes reste décrit au [chapitre 16](16-partage-d
 | UC-14 | Migration de méthode | vérifié (Linux) | [3](03-methodes-studio.md) |
 | UC-15 | Cockpit | vérifié (Linux) | [4](04-projets-vues.md) |
 | UC-16 | Actions multi-vues | vérifié (Linux) | [4](04-projets-vues.md) |
-| UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur les méthodes fournies simple et par phases (D-352) | [6](06-risques-budget.md) |
-| UC-18 | Budget, achats, ressources | vérifié (Linux) ; marchés et achats dans la Méthode par phases fournie (D-352), budget sur méthode configurée | [6](06-risques-budget.md) |
+| UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur les méthodes fournies simple et par phases (D-352) ; page ouverte sur la liste courte des risques, matrice et cotation repliées, sans section Actions ni second bouton de création (chantier D3 de l’audit du 18/12/2026) | [6](06-risques-budget.md) |
+| UC-18 | Budget, achats, ressources | vérifié (Linux) ; marchés et achats dans la Méthode par phases fournie (D-352), budget sur méthode configurée ; case « Budget du projet » et phrase du reste sur la page Budget, éléments ouverts d’une personne tous projets depuis la Liste des personnes (audit du 18/12/2026, U5) | [6](06-risques-budget.md) |
 | UC-19 | Changement majeur | vérifié (Linux), coût dans les références compris | [5](05-phases-jalons.md) |
 | UC-20 | Valider un jalon | vérifié (Linux) ; éléments restés ouverts d’une étape passée comptés et reportables (D-366) | [5](05-phases-jalons.md) |
 | UC-21 | Portefeuille | vérifié (Linux) | [7](07-portefeuille.md) |

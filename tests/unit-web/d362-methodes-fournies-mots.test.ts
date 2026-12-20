@@ -17,6 +17,7 @@ import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { projectNavGroups } from '../../src/renderer/features/projects/projectNavAdapter';
 import { projectTabs } from '../../src/renderer/features/registry';
 import type { ProjectContext } from '../../src/renderer/features/types';
+import raidTabSource from '../../src/renderer/features/raid/RaidTab.tsx?raw';
 
 /** Dernière version de chaque clé. */
 function latest(defs: readonly MethodDefinition[]): MethodDefinition[] {
@@ -75,7 +76,7 @@ describe('D-362 — mots des méthodes fournies', () => {
     expect(Object.keys(menu)).toEqual(['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet']);
     expect(menu['Tableau de bord']).toEqual(expect.arrayContaining(['Tableau de bord', 'Points d’avancement']));
     expect(menu['Tâches']).toEqual(expect.arrayContaining(['Actions', 'Kanban', 'Calendrier']));
-    expect(menu['Risques et décisions']).toEqual(expect.arrayContaining(['RAID', 'Registre des décisions']));
+    expect(menu['Risques et décisions']).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Registre des décisions']));
     expect(menu['Réunions et communication']).toEqual(expect.arrayContaining(['Réunions', 'Parties prenantes', 'Communications']));
     expect(menu['Budget et achats']).toEqual(['Budget']);
     expect(menu.Documents).toEqual(expect.arrayContaining(['Documents', 'Mises en production']));
@@ -89,7 +90,7 @@ describe('D-362 — mots des méthodes fournies', () => {
     expect(menu['Tâches']).toEqual(expect.arrayContaining(['Livrables', 'Actions']));
     expect(menu.Planning).toEqual(expect.arrayContaining(['Planning', 'Étapes et jalons', 'Références', 'Dates réelles de fin']));
     // Audit du 18/12/2026 (REG-07) : « changements » de la description = la page « Demandes de changement ».
-    expect(menu['Risques et décisions']).toEqual(expect.arrayContaining(['RAID', 'Registre des décisions', 'Demandes de changement']));
+    expect(menu['Risques et décisions']).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Registre des décisions', 'Demandes de changement']));
     expect(menu['Réunions et communication']).toEqual(expect.arrayContaining(['Réunions', 'Parties prenantes']));
     expect(menu['Budget et achats']).toEqual(expect.arrayContaining(['Budget', 'Marchés et achats']));
     expect(menu.Documents).toEqual(expect.arrayContaining(['Documents', 'Recette', 'Mises en production']));
@@ -102,9 +103,12 @@ describe('D-362 — mots des méthodes fournies', () => {
       expect(def.projectForm?.sections.find((s) => s.key === 'cadrage')?.description).toBe('Repris par la note de cadrage : espace « Documents », « Créer un livrable… ».');
       expect(menu.Documents).toContain('Documents');
       const all = texts(def).join('\n');
+      // Audit du 18/12/2026 (U4) : la rubrique « RAID » s'appelle « Risques et points ouverts » ; les méthodes publiées disent
+      // encore « depuis la rubrique « RAID » » jusqu'à leur prochaine version : la page rappelle l'ancien nom (essai ci-dessous).
       expect(all).toContain('depuis la rubrique « RAID »');
       expect(all).toContain('(rubrique « Communications »)');
-      expect(menu['Risques et décisions']).toContain('RAID');
+      expect(menu['Risques et décisions']).toContain('Risques et points ouverts');
+      expect(raidTabSource).toContain('Ancien nom de la rubrique : « RAID »');
       expect(menu['Réunions et communication']).toContain('Communications');
     }
   });

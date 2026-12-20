@@ -43,7 +43,7 @@ async function preparer(page: Page, s: Sandbox): Promise<string> {
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await expect(r1.locator('[data-console-current]')).toHaveText('Budget');
   // Garde la main sur les flux ouverts par l'application, pour couper le micro comme un périphérique débranché.
   await page.evaluate(() => {

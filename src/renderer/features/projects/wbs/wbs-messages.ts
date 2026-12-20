@@ -14,9 +14,9 @@ export const KEYS_HELP =
   '↑ ↓ : ligne ; → déplier ; ← replier ; Entrée : ouvrir la fiche ; Alt + Maj + → : abaisser sous la ligne au-dessus ; Alt + Maj + ← : remonter d’un niveau.';
 export const KEYS_HELP_READ = '↑ ↓ : ligne ; → déplier ; ← replier ; Entrée : ouvrir la fiche.';
 export const UNDO = 'Annuler';
-export const SECTION_TITLE = 'Découpage';
-export const PARENT_LABEL = 'Parent';
-export const PARENT_NONE = '(aucun : à la racine)';
+export const SECTION_TITLE = 'Place dans le projet';
+export const PARENT_LABEL = 'Fait partie de';
+export const PARENT_NONE = '(aucun)';
 export const CHILDREN_LABEL = 'Sous-éléments';
 export const CHILDREN_NONE = 'Aucun sous-élément.';
 export const ADD_CHILD = 'Ajouter un sous-élément';

@@ -46,7 +46,7 @@ describe('FUN-N14 — le jalon de réalisation compte les actions restées ouver
     expect(o.current).toBe('realisation');
     const actions = checkOf(o, 'Toutes les actions de la réalisation');
     expect(actions.ok).toBe(false);
-    expect(actions.detail).toBe('Avancement : 0 sur 2.');
+    expect(actions.detail).toBe('Aucun élément sur 2 ne remplit la condition.');
     expect(actions.failing.map((f) => f.ref).sort()).toEqual([a1.ref, a2.ref].sort());
     expect(o.canApprove).toBe(false);
     const p2 = (await project(p.id)).project;

@@ -9,7 +9,7 @@ export const PEOPLE_INTRO =
 export const PEOPLE_STATION_NOTE =
   'Cette liste est gardée sur ce poste.';
 export const PEOPLE_MERGE_RULE =
-  'Deux écritures d’un même nom (« J. Martin » et « Jean Martin ») ne sont jamais rapprochées d’office : une fusion se propose, et ne s’applique qu’après votre confirmation. Quand une personne de la liste est absorbée, les champs « personne » qui la citent prennent le nom de la personne gardée ; les capacités et les jours de travail notés sous l’autre écriture sont comptés avec la personne. Une fusion ne déplace qu’une écriture à la fois, celle que la fenêtre de confirmation cite, et se défait ici : l’écriture redevient un nom à part.';
+  'Deux écritures d’un même nom (« J. Martin » et « Jean Martin ») ne sont jamais rapprochées d’office : une fusion se propose, et ne s’applique qu’après votre confirmation. Après une fusion, les champs « personne » qui citaient l’autre écriture prennent le nom gardé. Les capacités et les jours de travail notés sous l’autre écriture comptent pour la personne gardée. Une fusion ne déplace qu’une écriture à la fois, celle que la fenêtre de confirmation cite. Elle se défait ici : l’écriture redevient un nom à part.';
 /** RES-PERS2 (D-255) : la liste est tenue par l'Administrateur et par les responsables de projet ; l'écran lit le droit, il ne code aucun rôle. */
 export const PEOPLE_NO_RIGHT = 'Vous pouvez consulter la liste des personnes ; l’Administrateur et les responsables de projet l’écrivent et confirment une fusion.';
 

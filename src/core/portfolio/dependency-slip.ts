@@ -311,7 +311,7 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
     const timing = timingShort(l.type ?? 'fs', l.lag ?? 0);
     const source = holder
       ? `lien posé dans le projet ${holder} le ${formatDateFr(localDay(l.createdAt))}${l.createdBy ? ` par ${l.createdBy}` : ''} (${timing})`
-      : `lien posé par le projet de l’élément aval (${timing})`;
+      : `lien posé par le projet de l’élément qui attend (${timing})`;
     // Le lien est tenu par le projet de l'aval : « entre projets » se lit sur lui, sans rien lire de l'aval non lu.
     const crossProject = l.projectId !== p.input.project.id;
     let outcome: SlipLinkOutcome;

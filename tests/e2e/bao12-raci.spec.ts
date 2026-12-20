@@ -50,7 +50,7 @@ test('matrice RACI : lettres posées, changées, retirées ; avertissements ; ca
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Refonte');
   await ongletProjet(page, 'Parties prenantes', { exact: true });
-  await page.getByRole('tab', { name: 'Matrice RACI', exact: true }).click();
+  await page.getByRole('tab', { name: 'Qui fait quoi', exact: true }).click();
   const raci = page.locator('[data-stk="raci"]');
   await expect(raci.locator('[data-stk="raci-legende"]')).toContainText('R = Réalise ; A = Approuve et rend compte ; C = Consulté ; I = Informé');
   const ligne = (ref: string) => raci.locator(`tr[data-item-ref="${ref}"]`);
@@ -85,7 +85,7 @@ test('matrice RACI : lettres posées, changées, retirées ; avertissements ; ca
   // 4. Recharger l'écran : même matrice.
   await ongletProjet(page, 'Tableau de bord', { exact: true });
   await ongletProjet(page, 'Parties prenantes', { exact: true });
-  await page.getByRole('tab', { name: 'Matrice RACI', exact: true }).click();
+  await page.getByRole('tab', { name: 'Qui fait quoi', exact: true }).click();
   await expect(caseDe('A-1', 'PP-1')).toHaveAttribute('data-letters', 'A');
   await expect(caseDe('A-1', 'PP-2')).toHaveAttribute('data-letters', 'A');
   await expect(caseDe('A-2', 'PP-1')).toHaveAttribute('data-letters', '');

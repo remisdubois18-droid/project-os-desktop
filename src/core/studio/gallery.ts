@@ -42,11 +42,13 @@ export function galleryRights(granted: (method: string) => boolean): GalleryRigh
 
 export const GALLERY = {
   title: 'Méthodes',
-  lead: 'Une méthode décrit les étapes, les points de validation, les documents et les réunions de vos projets. Une version publiée ne change plus : chaque projet garde la sienne.',
+  lead: 'Une méthode décrit les étapes, les points de validation, les documents et les réunions de vos projets.',
+  /** Audit du 18/12/2026 (MOT-09) : seconde phrase repliée sous « En savoir plus ». */
+  leadMore: 'Une version publiée ne change plus : chaque projet garde la sienne.',
   pathsTitle: 'Créer une méthode',
   /** Audit de simplicité (S4, D-448) : un seul bouton de création, qui propose ensuite les quatre façons. */
   newMethod: 'Nouvelle méthode…',
-  otherActions: 'Autres gestes',
+  otherActions: 'Autres choix',
   referenceNote: 'Les méthodes de référence sont montrées d’office, dans leur ordre de priorité. Aucune n’est imposée : la « Méthode simple » reste proposée par défaut à chaque nouveau projet.',
   readyTitle: 'Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez',
   readyButton: 'Méthodes prêtes à l’emploi…',
@@ -64,7 +66,7 @@ export const GALLERY = {
   notInSpace: 'Pas encore dans l’espace',
   nameTaken: 'Une méthode de l’espace porte déjà ce nom court avec un autre contenu : cette méthode ne peut pas être ajoutée.',
   readyOrigin: 'Prête à l’emploi',
-  more: 'Plus ▾',
+  more: 'Autres choix ▾',
   versionsTitle: 'Versions',
   shownVersion: 'version affichée',
   chooseSource: 'Choisissez d’abord la méthode de départ.',
@@ -349,7 +351,7 @@ export function buildGallery(input: GalleryInput): GalleryModel {
       seen.set(slot, n);
       who += `, ${SECTION_COMPLEMENTS[d.card.section]}${n > 1 ? `, n° ${n}` : ''}`;
     }
-    return { ...d.card, actions: d.kinds.map((k) => action(k, d.card.version, who)), moreName: `Plus d’actions pour ${who}` };
+    return { ...d.card, actions: d.kinds.map((k) => action(k, d.card.version, who)), moreName: `Autres choix pour ${who}` };
   };
 
   const sections = (Object.keys(SECTION_TITLES) as SectionId[]).map((id) => {

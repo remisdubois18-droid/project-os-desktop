@@ -95,7 +95,7 @@ test('Note de cadrage = livrable validé avec son document ; actions du cadrage 
     await expect(reste).toContainText('étape « Cadrage »');
     const actions = page.locator('.check-list li', { hasText: 'Toutes les actions de la réalisation sont terminées ou annulées.' });
     await expect(actions).toHaveClass(/check-ko/);
-    await expect(actions).toContainText('À faire — Avancement : 0 sur 2.');
+    await expect(actions).toContainText('À faire — Aucun élément sur 2 ne remplit la condition.');
     await shot(page, 'b6-actions-restees-ouvertes');
     await page.getByRole('button', { name: 'Décider le jalon…' }).click();
     await expect(dialog.getByRole('radio', { name: 'Validé', exact: true })).toHaveCount(0);

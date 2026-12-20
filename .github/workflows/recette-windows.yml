@@ -810,7 +810,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Remove-Item Env:POS_DIST_RECETTE
           $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
-          $setup = Get-Item (Join-Path (Get-Location) "release/Project-OS-Setup-$version.exe")
+          # Nom distinct du paquet de recette (audit du 18/12/2026, chantier S6) : jamais confondu avec l'installateur remis.
+          $setup = Get-Item (Join-Path (Get-Location) "release/Project-OS-Setup-$version-recette.exe")
           if ($setup.LastWriteTime -lt $started) { throw 'INSTALLER_OLDER_THAN_BUILD' }
           # D-227 : passe principale SANS LibreOffice ; /LIBREOFFICE=0 retire la copie posée par la première installation (D-373).
           $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S', '/LIBREOFFICE=0' -WindowStyle Hidden -Wait -PassThru

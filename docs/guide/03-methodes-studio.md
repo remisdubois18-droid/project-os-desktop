@@ -59,7 +59,7 @@ Les boutons d’une carte agissent sur la version qu’elle décrit :
   changer) ;
 - **Ouvrir** montre la version ; **Retour aux méthodes** ramène à la galerie ;
 - **Copier** crée une méthode à vous à partir de celle-ci (l’originale ne change pas) ;
-- **Plus ▾** range **Nouvelle version** (jamais pour une méthode fournie ni prête à l’emploi), **Exporter la version…** et
+- **Autres choix ▾** range **Nouvelle version** (jamais pour une méthode fournie ni prête à l’emploi), **Exporter la version…** et
   **Archiver…** (motif obligatoire) ;
 - une méthode archivée montre **Ouvrir** et **Restaurer**.
 
@@ -534,7 +534,7 @@ nouveaux projets, ou ceux que vous migrez.
 
 ## Partager une méthode ou des éléments
 
-- **Méthode entière** : **Exporter la version…** (sous « Plus ▾ » d’une carte) ou **Exporter…** (page d’une version) produit un
+- **Méthode entière** : **Exporter la version…** (sous « Autres choix ▾ » d’une carte) ou **Exporter…** (page d’une version) produit un
   fichier (`.json`) ; **Importer un fichier** (bandeau « Créer une méthode ») dans un autre espace ouvre la fenêtre « Importer
   un fichier de méthode », qui montre un aperçu. Une méthode déjà présente n’est jamais remplacée en silence.
 - **Le fichier porte le nom de la personne qui exporte**, avec la date et le nom du logiciel ; **Exporter sans mon nom** le laisse
@@ -551,7 +551,7 @@ nouveaux projets, ou ceux que vous migrez.
 
 ![Aperçu de l’import d’un fichier de méthode](images/studio-08-apercu-import.webp)
 
-- **Éléments réutilisables** (bouton **Éléments réutilisables** sous **Autres gestes**, en bas de la page **Méthodes**) : partagez seulement des statuts ou des formulaires. **Créer un
+- **Éléments réutilisables** (bouton **Éléments réutilisables** sous **Autres choix**, en bas de la page **Méthodes**) : partagez seulement des statuts ou des formulaires. **Créer un
   ensemble…** depuis une méthode, **Exporter…**, puis **Importer un ensemble…** ailleurs ; au Studio, « Insérer un formulaire
   (ou des statuts) depuis un ensemble d’éléments réutilisables » montre ce que fera l’insertion avant de l’appliquer.
 

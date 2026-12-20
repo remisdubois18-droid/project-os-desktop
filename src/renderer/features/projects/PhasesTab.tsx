@@ -149,7 +149,7 @@ export function CheckList({ checks, ctx }: { checks: CheckResult[]; ctx: Project
         <li key={i} className={c.ok ? 'check-ok' : 'check-ko'}>
           <span className="check-icon" aria-hidden="true">{c.ok ? '✓' : '✗'}</span>
           <div>
-            {/* PIL-05 (audit du 18/12/2026) : « Fait » et « À faire », plutôt que « Rempli » et « Non rempli ». */}
+            {/* PIL-05 (audit du 18/12/2026) : « Fait » et « À faire », plutôt que « Condition remplie » et « Condition non remplie » ; le détail dit déjà la condition (REG-03). */}
             <strong>{c.message}</strong> <span className="small muted">{c.ok ? 'Fait' : 'À faire'} — {c.detail}</span>
             {c.failing.length > 0 && (
               <ul className="check-failing">

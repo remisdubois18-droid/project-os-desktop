@@ -5,7 +5,7 @@
  *
  * - fonctions pures (essayées sans écran) : mode de la ligne, disposition lue du tableau ;
  * - `useStatusChoice` : enregistrer le choix (`board.setStatusChoice`). Audit US-029 : sans réponse, le statut suit la colonne ;
- *   aucune question n'est posée, « Changer… » sur la ligne du tableau permet de choisir « Non » ;
+ *   aucune question n’est posée, une entrée du menu du tableau (C6) permet de choisir « Non » ;
  * - `useStatusDrop` : dépôt ou Alt + flèche vers une colonne-statut d'un autre statut. Lire les passages offerts ; refuser (non prévu,
  *   conditions non remplies : raisons du noyau, exception si la méthode la permet) ; commentaire exigé ; confirmation de limite ; puis
  *   `items.transition` avec le rang, et `board.placeCard` sans rang si le rangement brut diffère (pour un retour à « Non »), dans un

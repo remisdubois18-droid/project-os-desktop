@@ -110,9 +110,11 @@ export const setCheckCoverage = (result: object, cov: CheckCoverage): void => vo
 export const INCOMPLETE_CHECK = 'Vérification incomplète : votre compte ne lit pas tous les éléments concernés.';
 
 /** Textes d'un contrôle d'éléments, accordés au nombre (jamais « (s) ») ; les anciens textes enregistrés restent reconnus par `ITEM_CHECK_TEXT`. */
-// PIL-05 (audit du 18/12/2026) : « Avancement : N sur M » (sans accord à deviner) plutôt que « conforme » ; les textes « conforme »
-// déjà enregistrés restent reconnus.
-const allItemsDetail = (conform: number, total: number): string => `Avancement : ${conform} sur ${total}.`;
+// Audit du 18/12/2026 (REG-03) : « 1 sur 8 conformes » devient « 1 élément sur 8 remplit la condition ».
+const allItemsDetail = (conform: number, total: number): string =>
+  conform === 0
+    ? `Aucun élément sur ${total} ne remplit la condition.`
+    : `${conform} ${conform > 1 ? 'éléments' : 'élément'} sur ${total} ${conform > 1 ? 'remplissent' : 'remplit'} la condition.`;
 const minItemsDetail = (found: number, expected: number): string => `${plural(found, 'élément', 'éléments')} pour ${plural(expected, 'attendu', 'attendus')}.`;
 
 /** Texte d'un contrôle d'éléments quand le compte n'en lit qu'une partie : recompté sur les seuls éléments lus. */
@@ -131,7 +133,7 @@ export function partialCheckDetail(cov: CheckCoverage, readable: ReadonlySet<str
 }
 
 /** Texte enregistré d'un contrôle d'éléments (décision de jalon) : sans la liste couverte, aucun nombre n'est sûr. */
-const ITEM_CHECK_TEXT = /^(Aucun élément concerné\.|Avancement : \d+ sur \d+\.|\d+ sur \d+ conforme(?:s|\(s\))?\.|\d+ élément(?:s|\(s\))? pour \d+ attendus?\.|\d+ élément\(s\) pour \d+ attendu\(s\)\.|\d+ sur \d+ (fournis?|tenues?)\.( Manquant(e?s?) : .*)?)$/u;
+const ITEM_CHECK_TEXT = /^(Aucun élément concerné\.|\d+ sur \d+ conforme(?:s|\(s\))?\.|\d+ éléments? sur \d+ rempli(?:t|ssent) la condition\.|Aucun élément sur \d+ ne remplit la condition\.|\d+ élément(?:s|\(s\))? pour \d+ attendus?\.|\d+ élément\(s\) pour \d+ attendu\(s\)\.|\d+ sur \d+ (fournis?|tenues?)\.( Manquant(e?s?) : .*)?)$/u;
 export const isItemCheckDetail = (detail: string): boolean => ITEM_CHECK_TEXT.test(detail);
 
 const brief = (i: Item) => ({ id: i.id, ref: i.ref, title: i.title });

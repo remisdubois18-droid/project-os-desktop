@@ -578,7 +578,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
             {pending.data.slice(0, 6).map((p) => (
               <li key={p.id} className="cockpit-entry">
                 <span>
-                  {p.kind === 'update' ? 'Modification de ' : p.kind === 'transition' ? 'Changement d’état de ' : ''}
+                  {p.kind === 'update' ? 'Modification de ' : p.kind === 'transition' ? 'Changement de statut de ' : ''}
                   {p.payload.title}
                 </span>
                 <span className="small muted">

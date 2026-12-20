@@ -7,13 +7,16 @@ import { takeOpenRequest } from '../../components/diagram/open-request';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 import type { ProjectContext } from '../types';
 import { DiagramEditor } from './DiagramEditor';
 import { editorExtras } from './extras';
 import { NewDiagramDialog } from './NewDiagramDialog';
 import './diagrams.css';
 
-const EMPTY_TEXT = 'Un schéma se dessine ici et se range parmi les documents du projet : chaque enregistrement fait une nouvelle version, les précédentes sont gardées. Un plan textuel accompagne toujours le dessin.';
+// Audit du 18/12/2026 (MOT-09) : une phrase visible, le reste replié sous « En savoir plus ».
+const EMPTY_LEAD = 'Dessinez ici un schéma du projet ; il se range parmi ses documents.';
+const EMPTY_MORE = 'Chaque enregistrement fait une nouvelle version ; les précédentes sont gardées. Un plan écrit accompagne toujours le dessin.';
 
 export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
@@ -50,7 +53,11 @@ export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
       {list.loading && !list.data ? (
         <Spinner />
       ) : diagrams.length === 0 ? (
-        <EmptyState title="Aucun schéma dans ce projet">{EMPTY_TEXT}</EmptyState>
+        <EmptyState title="Aucun schéma dans ce projet">
+          <MoreHelp lead={EMPTY_LEAD}>
+            <p>{EMPTY_MORE}</p>
+          </MoreHelp>
+        </EmptyState>
       ) : (
         <ul className="diagrams-list">
           {diagrams.map((d) => (

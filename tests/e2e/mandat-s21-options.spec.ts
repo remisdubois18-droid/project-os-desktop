@@ -82,7 +82,7 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
 
     // Qui approuve : la lettre « A » posée par Claire dans la matrice RACI du projet (relance 1, R1), à l'écran.
     await ongletProjet(page, 'Parties prenantes', { exact: true });
-    await page.getByRole('tab', { name: 'Matrice RACI', exact: true }).click();
+    await page.getByRole('tab', { name: 'Qui fait quoi', exact: true }).click();
     const raci = page.locator('[data-stk="raci"]');
     for (const titre of ['Décaler la recette de deux semaines', 'Renfort externe']) await raci.getByRole('combobox', { name: `${titre} — Marie Martin` }).selectOption('A');
     await expect.poll(async () => (await api<{ kind: string; fromId: string }[]>(page, 'links.list', { projectId, kind: 'stakeholders.raci_a' })).filter((l) => l.fromId === marie.id).length).toBe(2);
@@ -110,8 +110,8 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     await expect(cell('fin', 'C-2')).toHaveText('Inchangée : 20/10/2031.');
     await expect(cell('budget', 'C-2')).toHaveText(`+${eur(8000)} : ligne nouvelle « Changement C-2 : Renfort externe ».`);
     await expect(cell('ecart', 'C-2')).toHaveText(`Prévu du projet : +${eur(8000)}. Enveloppe : ${eur(50000)} → ${eur(58000)}`);
-    await expect(cell('approuve', 'C-1')).toHaveText('Marie Martin (« A » de la matrice RACI)');
-    await expect(cell('approuve', 'C-2')).toHaveText('Marie Martin (« A » de la matrice RACI)');
+    await expect(cell('approuve', 'C-1')).toHaveText('Marie Martin (« A » du tableau « Qui fait quoi »)');
+    await expect(cell('approuve', 'C-2')).toHaveText('Marie Martin (« A » du tableau « Qui fait quoi »)');
     await expect(cell('manque', 'C-2')).toHaveText('Rien : l’option peut être décidée.');
     await expect(view.locator('[data-options-decision="open"]')).toContainText('Rien n’est écrit tant qu’aucune option n’est approuvée.');
     await view.scrollIntoViewIfNeeded();

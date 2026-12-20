@@ -55,11 +55,13 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const dialog = page.getByRole('dialog');
 
-  await ongletProjet(page, 'RAID', { exact: true });
-  await expect(page.locator('[data-raid-section="risks"]')).toContainText('Aucun élément dans cette sélection');
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
+  await expect(page.locator('[data-raid-section="risks"]')).toContainText('Aucun risque dans cette sélection');
 
   const createRisk = async (title: string, probability?: string, impact?: string) => {
-    await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
+    // D3 (D-434) : un seul bouton crée un risque, le bouton bleu de l'en-tête.
+    await expect(page.getByRole('button', { name: 'Nouvel élément : Risque' })).toHaveCount(0);
+    await page.locator('.create-group').getByRole('button', { name: /^\+ Risque/ }).click();
     await dialog.getByLabel('Titre').fill(title);
     if (probability) await dialog.getByLabel('Probabilité').selectOption({ label: probability });
     if (impact) await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: impact });
@@ -73,10 +75,17 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   // Même risque dans le registre et dans la matrice.
   const register = page.locator('[data-raid-section="risks"]');
   const row = register.locator('tr[data-item-ref="RQ-1"]');
+  // D3 : liste courte d'abord (cinq colonnes, les plus graves en haut) ; la cotation est dans le tableau replié.
+  const detail = register.locator('tr[data-risk-detail="RQ-1"]');
   await expect(row).toContainText('Retard de livraison du prestataire');
-  await expect(row).toContainText('9');
+  await expect(detail).toContainText('9');
   await expect(row).toContainText('Élevé');
-  await expect(register.locator('.raid-table tbody tr')).toHaveCount(3);
+  await expect(register.locator('[data-raid="liste-risques"] tbody tr')).toHaveCount(3);
+  await expect(register.locator('[data-raid="liste-risques"] tbody tr').first()).toHaveAttribute('data-item-ref', 'RQ-1');
+  await expect(register.locator('[data-raid="liste-risques"] thead th')).toHaveText(['Risque', 'Niveau', 'Responsable', 'Échéance', 'État']);
+  // La matrice est repliée : on la déplie.
+  await expect(page.locator('[data-risks="matrice"]')).toBeHidden();
+  await register.getByText('Voir la matrice des risques').click();
   const cell = (p: string, i: string) => page.locator(`td.risks-cell[data-probability="${p}"][data-impact="${i}"]`);
   await expect(cell('probable', 'fort')).toHaveAttribute('data-count', '1');
   await expect(cell('probable', 'fort')).toContainText('1 risque');
@@ -95,7 +104,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await expect(cell('probable', 'fort')).toHaveAttribute('data-count', '0');
   await expect(cell('probable', 'critique')).toHaveAttribute('data-count', '1');
   await expect(cell('probable', 'critique')).toContainText('Critique');
-  await expect(row).toContainText('12');
+  await expect(detail).toContainText('12');
 
   // Évolution de la cotation dans l'historique de l'objet.
   await row.getByRole('button', { name: 'Retard de livraison du prestataire' }).click();
@@ -127,7 +136,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await app.close();
   ({ app, page } = await launch(s));
   await ouvrirProjet(page, 'Projet à risques');
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   await expect(page.locator('[data-raid-section="risks"] tr[data-item-ref="RQ-1"]')).toContainText('Critique');
   await expect(page.locator('td.risks-cell[data-probability="probable"][data-impact="critique"]')).toHaveAttribute('data-count', '1');
   await expect(page.locator('[data-risks="non-cotes"]')).toContainText('RQ-3');
@@ -154,7 +163,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.13.0.')).toBeVisible();
   // Audit US-020 : les risques sont dans l'onglet « RAID » (l'onglet « Risques » y est fusionné).
-  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('RAID');
+  await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Risques et points ouverts');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Risques');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Budget');
   await expect(page.locator('[data-cockpit="budget"]')).toHaveCount(1);
@@ -175,8 +184,8 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
 
   // Configuration d'exemple : probabilité « Probable » (3) × impact « Critique » (4) = 12 → niveau « Critique ».
   const dialog = page.getByRole('dialog');
-  await ongletProjet(page, 'RAID', { exact: true });
-  await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
+  await page.locator('.create-group').getByRole('button', { name: /^\+ Risque/ }).click();
   // D-373 : le focus entre dans le titre, comme pour une action, malgré le lien d'aide des champs placé avant lui.
   await expect(dialog.getByLabel('Titre')).toBeFocused();
   await dialog.getByLabel('Titre').fill('Indisponibilité du prestataire');
@@ -185,7 +194,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('td.risks-cell[data-probability="probable"][data-impact="critique"]')).toHaveAttribute('data-count', '1');
-  await expect(page.locator('[data-raid-section="risks"] tr[data-item-ref="RQ-1"]')).toContainText('12');
+  await expect(page.locator('[data-raid-section="risks"] tr[data-risk-detail="RQ-1"]')).toContainText('12');
 
   // Budget et charge : onglets disponibles avec la méthode d'exemple ; une ligne dont l'engagé dépasse le prévu.
   await ongletProjet(page, 'Budget', { exact: true });
@@ -209,9 +218,9 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   await expect(budgetCard.locator('[data-measure="committed"]')).toHaveText(/12\s500\s€/);
   await expect(budgetCard).toContainText('B-1 « Serveurs » : commandé');
   await shot(page, '15-cockpit-risques-budget');
-  await risksCard.getByRole('button', { name: 'Voir la matrice et le registre' }).click();
-  await expect(rubriqueProjet(page, 'RAID', { exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(page.locator('[data-risks="matrice"]')).toBeVisible();
+  await risksCard.getByRole('button', { name: 'Voir tous les risques' }).click();
+  await expect(rubriqueProjet(page, 'Risques et points ouverts', { exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('[data-raid="liste-risques"] tr[data-item-ref="RQ-1"]')).toBeVisible();
   await ongletProjet(page, 'Tableau de bord');
   await budgetCard.getByRole('button', { name: 'Voir le budget détaillé' }).click();
   await expect(rubriqueProjet(page, 'Budget', { exact: true })).toHaveAttribute('aria-current', 'page');

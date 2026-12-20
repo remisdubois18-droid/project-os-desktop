@@ -35,6 +35,7 @@ import { meetingTypeOf, resolveMeetingsConfig } from '../../../core/meetings/con
 import type { Db } from '../../db/sqlite';
 import type { AttachmentRef, AttachmentTexts } from './attachment-text';
 import { fieldTexts, itemSkip, parseFields } from './field-text';
+import { itemGenreText } from '../../../core/domain/search-genre';
 
 /** Familles de sources de l'index (une version de document est une source à part entière). */
 export type IndexKind = 'project' | 'item' | 'comment' | 'case' | 'version' | 'cardfile' | 'meetingfile';
@@ -393,8 +394,8 @@ export class SearchTextIndex {
   }
 
   private itemText(id: string): { projectId: string; text: string } | null {
-    const item = this.db.get<{ project_id: string; type_key: string; ref: string; title: string; fields: string; method_key: string; method_version: string }>(
-      'SELECT i.project_id AS project_id, i.type_key AS type_key, i.ref AS ref, i.title AS title, i.fields AS fields, p.method_key AS method_key, p.method_version AS method_version ' +
+    const item = this.db.get<{ project_id: string; type_key: string; ref: string; title: string; state: string | null; fields: string; method_key: string; method_version: string }>(
+      'SELECT i.project_id AS project_id, i.type_key AS type_key, i.ref AS ref, i.title AS title, i.state AS state, i.fields AS fields, p.method_key AS method_key, p.method_version AS method_version ' +
         'FROM main.items i JOIN main.projects p ON p.id = i.project_id WHERE i.id = ?',
       id,
     );
@@ -403,6 +404,8 @@ export class SearchTextIndex {
     const def = this.methodOf(item.method_key, item.method_version);
     const type = def ? findType(def, item.type_key) : undefined;
     if (def && type?.traits.includes('meeting')) {
+      // U3 : genre et état de la réunion (jamais « en retard »).
+      parts.push(itemGenreText(def, type, item.state, null, null, false));
       const details = this.hasTable('meeting_details')
         ? this.db.get<{ meeting_type: string; general_notes: string }>('SELECT meeting_type, general_notes FROM main.meeting_details WHERE meeting_id = ? AND project_id = ?', id, item.project_id)
         : undefined;
@@ -410,14 +413,16 @@ export class SearchTextIndex {
       parts.push(meetingTypeOf(config ?? ({ meetingTypes: [] } as never), details?.meeting_type).label, details?.general_notes ?? '');
       if (this.hasTable('meeting_agenda')) for (const a of this.db.all<{ title: string; notes: string }>('SELECT title, notes FROM main.meeting_agenda WHERE meeting_id = ?', id)) parts.push(a.title, a.notes);
       if (this.hasTable('meeting_participants')) for (const r of this.db.all<{ name: string }>('SELECT name FROM main.meeting_participants WHERE meeting_id = ?', id)) parts.push(r.name);
-    } else if (type && item.fields !== '{}') {
+    } else if (def && type) {
       let values: FieldValues | null = null;
       try {
-        const parsed = JSON.parse(item.fields) as unknown;
+        const parsed = item.fields === '{}' ? null : (JSON.parse(item.fields) as unknown);
         if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) values = parsed as FieldValues;
       } catch {
         values = null;
       }
+      // U3 : genre et état ; « En retard » dès qu'une échéance existe (sur-ensemble : le service tranche avec le jour).
+      parts.push(itemGenreText(def, type, item.state, values, null));
       if (values) parts.push(renderPlain(textOf(roleValue(type, 'description', values))), textOf(roleValue(type, 'assignee', values)), ...fieldTexts(type.fields, values, itemSkip(type.roles)));
     }
     return { projectId: item.project_id, text: parts.join('\n') };

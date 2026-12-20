@@ -154,7 +154,7 @@ describe('types de carte, carte supprimée, projet clos (d)', () => {
     const meeting = await app.call('items.create', { projectId: alpha.id, typeKey: 'reunion', title: 'Copil', fields: { date_reunion: '2026-10-12' } });
     const doc = await app.call('items.create', { projectId: alpha.id, typeKey: 'document', title: 'Note' });
     const m = await rejected(app.call('cardfile.add', { itemId: meeting.id, sourcePath: src('a.txt') }), 'VALIDATION');
-    expect(m.message).toBe('Les fichiers d’une réunion se joignent dans l’onglet « Tenue » de la réunion.');
+    expect(m.message).toBe('Les fichiers d’une réunion se joignent dans l’onglet « Pendant la réunion ».');
     const d = await rejected(app.call('cardfile.add', { itemId: doc.id, sourcePath: src('b.txt') }), 'VALIDATION');
     expect(d.message).toBe('Un document garde ses fichiers dans la rubrique « Documents ».');
     const cur = await app.call('items.get', { id: a1.id });

@@ -11,7 +11,8 @@ import { SetAsideLine } from './SetAsideLine';
 import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
 import { DocumentsReplayCard } from './RestoreDiagnostic';
-import { passwordOk } from './password';
+import { COPY_PASSWORD_OPENS_ALL, passwordOk } from './password';
+import { PasswordStrength } from '../../components/password-strength';
 import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, missingBackupActionsText, useBackupAccess, useBackupProgress, useMarkBackupPageShown, useScheduleAccess } from './common';
 import { BACKUP_ANCHORS } from './ReminderBanner';
 import { useAnchorFocus } from '../../components/anchor-focus';
@@ -133,7 +134,7 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
   }, [view.reload]);
 
   const needsPassword = data?.passwordSet !== true;
-  const pwOk = pw.length === 0 ? !needsPassword : pw.length >= 8 && pw === pw2;
+  const pwOk = pw.length === 0 ? !needsPassword : passwordOk(pw, pw2);
   const canSave = destination.trim() !== '' && pwOk && !busy && data?.status !== 'newer';
 
   const act = async (label: string, fn: () => Promise<void>) => {
@@ -266,13 +267,15 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
           <label htmlFor="backup-schedule-pw">{needsPassword ? 'Mot de passe de la programmation' : 'Nouveau mot de passe (laisser vide pour garder l’actuel)'}</label>
           <input id="backup-schedule-pw" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
         </div>
+        <PasswordStrength value={pw} subject="file" />
         <div className="form-field">
           <label htmlFor="backup-schedule-pw2">Confirmer le mot de passe de la programmation</label>
           <input id="backup-schedule-pw2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
         </div>
         {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-        <p className="muted small">
-          8 caractères minimum, gardé dans le coffre de ce PC (jamais dans le réglage). Sans ce mot de passe les fichiers sont illisibles : aucune récupération possible. Notez-le ailleurs.
+        <p className="muted small" data-copy-password-scope>
+          12 caractères minimum, gardé dans le coffre de ce PC (jamais dans le réglage). {COPY_PASSWORD_OPENS_ALL} Sans ce mot de passe les fichiers sont illisibles :
+          aucune récupération possible. Notez-le ailleurs.
         </p>
         <div className="input-row">
           {/* S2 (audit de simplicité) : le bouton bleu de la page est celui de la création d'une sauvegarde. */}
@@ -603,12 +606,15 @@ export function BackupPage() {
               <label htmlFor="backup-create-pw">Mot de passe de la sauvegarde</label>
               <input id="backup-create-pw" type="password" autoComplete="off" value={createPw} onChange={(e) => setCreatePw(e.target.value)} />
             </div>
+            <PasswordStrength value={createPw} subject="file" />
             <div className="form-field">
               <label htmlFor="backup-create-pw2">Confirmation</label>
               <input id="backup-create-pw2" type="password" autoComplete="off" value={createPw2} onChange={(e) => setCreatePw2(e.target.value)} />
             </div>
             {createPw2.length > 0 && createPw !== createPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-            <p className="muted small">8 caractères minimum ; sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+            <p className="muted small" data-copy-password-scope>
+              12 caractères minimum. {COPY_PASSWORD_OPENS_ALL} Sans ce mot de passe le fichier est illisible, aucune récupération possible.
+            </p>
             <Button variant="primary" disabled={running || !passwordOk(createPw, createPw2)} onClick={() => void create()}>
               Créer une sauvegarde…
             </Button>
@@ -687,12 +693,13 @@ export function BackupPage() {
                   <label htmlFor="backup-export-pw">Mot de passe de l’export</label>
                   <input id="backup-export-pw" type="password" autoComplete="off" value={exportPw} onChange={(e) => setExportPw(e.target.value)} />
                 </div>
+                <PasswordStrength value={exportPw} subject="file" />
                 <div className="form-field">
                   <label htmlFor="backup-export-pw2">Confirmation</label>
                   <input id="backup-export-pw2" type="password" autoComplete="off" value={exportPw2} onChange={(e) => setExportPw2(e.target.value)} />
                 </div>
                 {exportPw2.length > 0 && exportPw !== exportPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-                <p className="muted small">8 caractères minimum ; sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+                <p className="muted small">12 caractères minimum. Ce mot de passe suffit à lire toutes les données de l’export sur n’importe quel PC ; sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
                 <Button disabled={running || !passwordOk(exportPw, exportPw2)} onClick={() => void exportData(false)}>
                   Exporter les données (chiffré)…
                 </Button>

@@ -86,7 +86,9 @@ test('Gantt : bascule, chemin critique, clavier, souris, liens, Annuler, thème 
   await expect(view.getByTestId('gantt-calendar-sentence')).toBeVisible();
   await view.getByTestId('gantt-help-toggle').click();
 
-  // Liste lisible : marges et chemin critique comptés à la main (C : 3 jours de marge ; A, B, D critiques).
+  // Liste lisible : marges et chemin critique comptés à la main (C : 3 jours de marge ; A, B, D critiques). C1 (PIL-08) : colonnes détaillées à la demande.
+  await expect(view.getByTestId('gantt-critical')).toHaveCount(0);
+  await view.getByTestId('gantt-all-columns').check();
   const row = (it: ItemLite) => view.locator(`tr[data-row-id="${it.id}"]`);
   await expect(row(A).getByTestId('gantt-critical')).toHaveText('oui');
   await expect(row(B).getByTestId('gantt-critical')).toHaveText('oui');
@@ -163,20 +165,9 @@ test('Gantt : bascule, chemin critique, clavier, souris, liens, Annuler, thème 
   await expect.poll(async () => (await links()).some((l) => l.id === dc.id)).toBe(false);
   await view.getByTestId('gantt-undo').click();
   await expect.poll(async () => (await links()).some((l) => l.fromId === D.id && l.toId === C.id)).toBe(true);
-  await view.getByTestId('gantt-link-succ').selectOption(C.id);
-  await view.getByTestId('gantt-link-pred').selectOption(B.id);
-  await view.getByRole('button', { name: 'Ajouter le lien' }).click();
-  // GANTT-LIENS : C dépend de B (fin le 24) et commençait le 20 : C est repoussé au lundi 27 (+ 5 j), D après C (+ 2 j) ; aucun retard.
-  await expect(announce).toHaveText(`Lien ajouté : ${C.ref} dépend de ${B.ref}. 2 éléments repoussés : ${C.ref} (+ 5 j), ${D.ref} (+ 2 j).`);
-  await expect.poll(async () => (await links()).some((l) => l.fromId === C.id && l.toId === B.id)).toBe(true);
-  await expect.poll(() => fields(C)).toMatchObject({ debut: '2031-10-27', echeance: '2031-10-28' });
-  await expect(view.getByTestId('gantt-late')).toHaveCount(0);
-  // Un seul « Annuler » : dates remises, puis lien retiré.
-  await view.getByTestId('gantt-undo').click();
-  await expect.poll(async () => (await links()).some((l) => l.fromId === C.id && l.toId === B.id)).toBe(false);
-  await expect.poll(() => fields(C)).toMatchObject({ debut: '2031-10-20', echeance: '2031-10-21' });
-  await expect.poll(() => fields(D)).toMatchObject({ debut: '2031-10-27', echeance: '2031-10-28' });
-  await expect(view.getByTestId('gantt-late')).toHaveCount(0);
+  // C1 (PIL-09) : plus de formulaire d'ajout sous le Gantt ; « Lier deux tâches » mène au formulaire de la rubrique « Dépendances ».
+  await expect(view.getByTestId('gantt-link-succ')).toHaveCount(0);
+  await expect(view.getByTestId('gantt-link-tasks')).toHaveText('Lier deux tâches');
 
   // Icônes de SVAR (police « wxi » non chargée) : aucune icône vide. Le bouton qui retire un lien choisi sur le dessin porte « × » et un nom.
   await expect(async () => {
@@ -278,6 +269,7 @@ test('Gantt : marges et gestes aux jours de la personne en charge (vendredi chô
   const view = page.getByTestId('gantt-view');
   const row = (it: ItemLite) => view.locator(`tr[data-row-id="${it.id}"]`);
   // Paule : ]16, 20] = lundi 20 seulement (vendredi chômé) → 1 jour ; « Inconnu » : jours de base → vendredi 17 et lundi 20 → 2 jours.
+  await view.getByTestId('gantt-all-columns').check();
   await expect(row(P).getByTestId('gantt-total-float')).toHaveText('1 jour');
   await expect(row(P).getByTestId('gantt-days')).toHaveText('jours de Paule');
   await expect(row(U).getByTestId('gantt-total-float')).toHaveText('2 jours');
@@ -313,11 +305,6 @@ test('Gantt : marges et gestes aux jours de la personne en charge (vendredi chô
   await expect(announce).toHaveText(`${P.ref} déplacé : du 20/10/2031 au 21/10/2031.`);
   expect(await page.evaluate(() => (globalThis as unknown as { __second: string }).__second)).toBe('envoyé');
   await expect.poll(() => fields(P)).toMatchObject({ debut: '2031-10-20', echeance: '2031-10-21' });
-  // Un échec (lien d'un élément vers lui-même) n'efface pas l'annulation du geste précédent.
-  await view.getByTestId('gantt-link-succ').selectOption(P.id);
-  await view.getByTestId('gantt-link-pred').selectOption(P.id);
-  await view.getByRole('button', { name: 'Ajouter le lien' }).click();
-  await expect(announce).toHaveText('Le changement n’a pas été enregistré : Un élément ne peut pas dépendre de lui-même.');
   await expect(view.getByTestId('gantt-undo')).toBeVisible();
   // « Annuler » est toujours offert et défait le second geste seulement.
   await view.getByTestId('gantt-undo').click();
@@ -343,7 +330,7 @@ test('Gantt : marges et gestes aux jours de la personne en charge (vendredi chô
   await ongletProjet(page, 'Historique', { exact: true });
   await ongletProjet(page, 'Planning', { exact: true });
   await expect(view.getByTestId('gantt-readonly')).toHaveText('Ce projet n’est pas modifiable : le Gantt est en lecture seule.');
-  await expect(view.getByRole('button', { name: 'Ajouter le lien' })).toHaveCount(0);
+  await expect(view.getByTestId('gantt-link-tasks')).toHaveCount(0);
   await expect(row(P).getByTestId('gantt-row')).not.toHaveAttribute('aria-keyshortcuts', /.+/);
   await row(P).getByTestId('gantt-row').focus();
   await page.keyboard.press('Alt+ArrowRight');

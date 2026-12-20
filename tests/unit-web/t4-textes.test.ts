@@ -39,7 +39,6 @@ describe('phrases-clés', () => {
 describe('noms accessibles : la référence et le titre en entier', () => {
   const title = 'T'.repeat(300);
   it('jamais coupés', () => {
-    expect(M.archiveButtonName('A-1', title)).toContain(title);
     expect(M.restoreName('A-1', title)).toContain(title);
     expect(M.undoName('A-1', title)).toContain(title);
   });

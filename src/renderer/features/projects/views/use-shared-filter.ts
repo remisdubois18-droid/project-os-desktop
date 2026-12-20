@@ -117,13 +117,20 @@ export interface FilterKeys {
 
 const NOTICE_MS = 6000;
 
+export interface FilterFrameProps {
+  tabIndex: -1;
+  onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
+  /** `on` une fois le réglage du poste lu et actif : les touches agissent. Marque sans effet visible, lue par les parcours d'écran (ESS-02). */
+  'data-filter-keys': 'on' | 'off';
+}
+
 /**
  * Touches `f` (ouvrir le filtre) et `x` (l'effacer) d'une vue (TL3). Le gestionnaire se pose sur le cadre de la vue (jamais
  * `window`) : la touche n'agit que si un contrôle de la vue, ou le cadre lui-même, a le focus. Le réglage du poste est lu une fois,
  * après vérification du droit sans trace ; en cas d'échec ou de refus, les touches restent coupées. Ouvrir donne d'abord le focus au
  * bouton « Filtrer » : la fenêtre le rend à sa fermeture. Effacer passe par le bouton « Effacer » du bandeau (qui rend le focus à « Filtrer »).
  */
-export function useFilterKeys(active: boolean, what: FilterNoun): { frameProps: { tabIndex: -1; onKeyDown: (e: KeyboardEvent<HTMLElement>) => void }; keys: FilterKeys } {
+export function useFilterKeys(active: boolean, what: FilterNoun): { frameProps: FilterFrameProps; keys: FilterKeys } {
   const [setting, setSetting] = useState<{ enabled: boolean; readable: boolean }>({ enabled: false, readable: false });
   const [notice, setNotice] = useState('');
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -176,7 +183,7 @@ export function useFilterKeys(active: boolean, what: FilterNoun): { frameProps: 
     frame.querySelector<HTMLElement>('[data-testid="kanban-filter-clear"]')?.click();
     say(keysCleared(what));
   };
-  return { frameProps: { tabIndex: -1, onKeyDown }, keys: { enabled: setting.enabled, readable: setting.readable, notice, onToggle } };
+  return { frameProps: { tabIndex: -1, onKeyDown, 'data-filter-keys': setting.enabled ? 'on' : 'off' }, keys: { enabled: setting.enabled, readable: setting.readable, notice, onToggle } };
 }
 
 /**

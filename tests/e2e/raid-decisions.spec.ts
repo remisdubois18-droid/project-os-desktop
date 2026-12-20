@@ -48,7 +48,7 @@ test('décisions : pourquoi signalé, réunion liée puis déliée', async () =>
   ]);
 
   await ouvrirProjet(page, 'Projet décisions');
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   const section = page.locator('[data-raid-section="decisions"]');
   await expect(section.locator('tr')).toHaveCount(0);
   await section.getByRole('button', { name: 'Voir les décisions (1)' }).click();

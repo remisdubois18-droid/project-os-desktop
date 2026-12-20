@@ -22,6 +22,7 @@ import { isWorkday } from '../../../../core/domain/workdays';
 import { LENT_REASON, assigneeOf, type ButtonContext } from './automation-run';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
 import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, BLOCK_RIGHT, cardNotMade, REPEAT_NA_CHANGED, REPEAT_NA_COLUMN, REPEAT_NA_MODEL, unreadDaysCard, unreadPeopleCard } from './automation-repeat-messages';
+import { UNEXPECTED_FAILURE } from '../../../components/error-messages';
 
 export type OpenCall = CopyCall;
 
@@ -84,7 +85,7 @@ export interface OpenResult {
 
 const errOf = (e: unknown): { message: string; reason: string | null; code: string | null } => {
   const err = e as { message?: unknown; code?: unknown; details?: { reason?: unknown } | null };
-  return { message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
+  return { message: typeof err?.message === 'string' ? err.message : UNEXPECTED_FAILURE, reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
 };
 
 const emptyResult = (): OpenResult => ({ created: [], missed: [], notApplicable: [], over: 0, failures: [], stopped: false });

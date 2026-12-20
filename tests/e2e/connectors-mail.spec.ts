@@ -57,7 +57,7 @@ test('messagerie : compte créé depuis l’écran ; mot de passe gardé dans le
       await expect(coffre.getByTestId('vault-setup-intro')).toContainText('Pour garder ce mot de passe ou cette clé');
       await expect(card).toContainText('Mot de passe à saisir');
       expect(mail.imapLog).toEqual([]);
-      await coffre.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill('coffre-messagerie-essai');
+      await coffre.getByLabel('Mot de passe du coffre (12 caractères au moins)').fill('coffre-messagerie-essai');
       await coffre.getByRole('button', { name: 'Créer le coffre' }).click();
       await expect(coffre).toBeHidden();
     }

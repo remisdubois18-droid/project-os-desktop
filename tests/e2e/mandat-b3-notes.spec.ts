@@ -124,6 +124,10 @@ test('diaporama d’un point avec notes, frise, graphique et photo : diffusé, p
   await expect(choices.locator('[data-deck-summary]')).toHaveText('Le diaporama de ce point sera exporté ou diffusé avec : 2 notes de l’orateur, frise des jalons, 2 images.');
   await shot(page, 'mandat-b3-notes-01-choix', { hideNotifications: true });
   await choices.getByRole('button', { name: 'Fermer' }).click();
+  // ESS-02 (audit du 18/12/2026) : « Fermer » garde les choix avec le point (nouvelle révision) et ne ferme le panneau qu'une fois
+  // l'écriture faite. Cliquer « Diffuser… » avant relançait une écriture sur l'ancienne révision, refusée : la fenêtre ne s'ouvrait pas.
+  // Le résumé existe aussi dans le panneau ouvert : on attend donc le panneau fermé, pas seulement le résumé.
+  await expect(choices).toHaveCount(0);
   await expect(tab.locator('[data-deck-summary]')).toContainText('2 notes de l’orateur, frise des jalons, 2 images');
 
   // 2. « Diffuser… » en diaporama.

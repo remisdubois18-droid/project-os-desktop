@@ -48,7 +48,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   const dialog = page.getByRole('dialog');
 
   // Ligne budgétaire créée à l'écran : 12 000.
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Créer autre chose…' }).click();
   await page.getByRole('menuitem', { name: 'Ligne budgétaire' }).click();
   await dialog.getByLabel('Objet de la dépense').fill('Serveurs');
   await dialog.getByLabel('Montant prévu').fill('12000');

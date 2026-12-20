@@ -105,7 +105,7 @@ test('seance-points : point → réunion de comité préparée → Tenue → sch
   expect(attached.find((a) => a.fileName === supportFile)?.sha256).toBe(support.versions[0]!.sha256);
 
   // Tenue : le schéma du projet se projette (console et écran public).
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   const slides = r1.locator('[data-slides]');
   const select = slides.getByLabel('Présentation');
   await expect(select.locator('optgroup[label="Schémas du projet"] option')).toHaveText(['Carte du déploiement (version 1)']);
@@ -169,7 +169,7 @@ test('seance-points : panne — pièce du point altérée (dite, non jointe), sa
   await shot(page, 'mandat-seance-points-panne');
 
   // Saisie sans projection : rien n'est noté.
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.locator('li.meetings-point').nth(0).getByRole('button', { name: /^Saisir un élément depuis/ }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('[data-quick-presented]')).toHaveCount(0);

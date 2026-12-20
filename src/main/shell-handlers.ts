@@ -11,6 +11,7 @@ import type { Handlers } from '../backend/modules/types';
 import { PREVIEW_PREFIX } from '../backend/modules/documents/conversions';
 import { isNetworkPath, isWithinDirectory, realPathOf } from '../backend/util/paths';
 import { broadFolderOf } from '../backend/util/system-folders';
+import { INTERNET_ZONE, writeZoneMark, zoneMarkIo, type ZoneMarkIo } from '../backend/util/zone-mark';
 import type { BoardDesktopReminders } from './board-reminders';
 import type { DesktopReminders } from './desktop-reminders';
 import type { KeyShortcuts } from './key-shortcuts';
@@ -215,6 +216,21 @@ export function canShowItemInFolder(path: string, workspaceDir: string | null, t
   return parts.length === 2 && parts[0]!.startsWith(PREVIEW_PREFIX) && parts[1] !== '';
 }
 
+/**
+ * FIC-01 (audit du 18/12/2026, chantier S2) : un fichier de l'espace (ou de son dossier des documents) que l'application
+ * n'ouvre pas elle-même (type hors de la liste autorisée, ou programme) n'est montré dans son dossier qu'avec la marque
+ * « venu d'Internet » (zone 3, Windows seulement) : un double-clic dans l'Explorateur garde le contrôle de Windows
+ * (SmartScreen, blocage des macros d'un complément). Posée ici, par le processus principal, sans dépendre de l'écran. Un
+ * fichier que l'application ouvre (bureautique, PDF…) n'est pas touché ici : sa marque suit son origine (`documents.pathToOpen`,
+ * `documents.prepareFileOpen`, dépôt). Les aperçus produits par l'application ne sont jamais marqués. Rend vrai si posée.
+ */
+export function markShownInFolder(path: string, workspaceDir: string | null, documentsDir: string | null, io: ZoneMarkIo = zoneMarkIo): boolean {
+  const inside = (dir: string | null) => dir !== null && isWithinDirectory(dir, path, { strict: true });
+  if (!inside(workspaceDir) && !inside(documentsDir)) return false;
+  if (canOpenDirectly(path) && canOpenDirectly(realPathOf(path))) return false;
+  return writeZoneMark(resolve(path), INTERNET_ZONE, io);
+}
+
 export function createShellHandlers(
   getWindow: () => BrowserWindow | null,
   getWorkspaceDir: () => string | null,
@@ -274,6 +290,7 @@ export function createShellHandlers(
       if (!canShowItemInFolder(p.path, getWorkspaceDir(), tmpdir(), getDocumentsDir())) {
         throw new PosError('FORBIDDEN', 'Seuls les fichiers de l’espace ouvert ou les aperçus produits par l’application peuvent être montrés ainsi.');
       }
+      markShownInFolder(p.path, getWorkspaceDir(), getDocumentsDir());
       shell.showItemInFolder(resolve(p.path));
       return null;
     },
