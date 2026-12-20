@@ -259,6 +259,9 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Entrée d'où l'on ouvre l'Aide : une rubrique qui correspond à une fonction principale ouvre l'onglet qui l'explique.
   const lastEntryBeforeHelp = useRef<string | null>(null);
   if (activeKey !== SHELL_KEYS.help) lastEntryBeforeHelp.current = activeKey;
+  // Audit du 18/12/2026 (TRV-14) : chaque nouvelle demande d'un mot remonte l'Aide sur ce mot, même si c'est le même qu'avant.
+  const helpVisit = useRef<{ route: Route | null; n: number }>({ route: null, n: 0 });
+  if (route.kind === 'help' && route.word && route !== helpVisit.current.route) helpVisit.current = { route, n: helpVisit.current.n + 1 };
   const entryButton = (key: string, label: string) => (
     <button type="button" className={activeKey === key ? 'nav-item active' : 'nav-item'} aria-current={activeKey === key ? 'page' : undefined} onClick={() => openEntry(key)}>
       <MenuIcon entryKey={key} />
@@ -463,7 +466,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </PeopleListProvider>
           </PeopleContext.Provider>
           {route.kind === 'project-choice' && <ProjectChoicePage projects={projects.data} error={projects.error} onOpen={(projectId) => go({ kind: 'project', projectId })} onAll={() => go({ kind: 'projects' })} />}
-          {route.kind === 'help' && <HelpPage key={`${route.panel ?? ''}|${route.word ?? ''}`} from={lastEntryBeforeHelp.current} initialPanel={route.panel} word={route.word} />}
+          {route.kind === 'help' && <HelpPage key={`${route.panel ?? ''}|${route.word ?? ''}|${route.word ? helpVisit.current.n : 0}`} from={lastEntryBeforeHelp.current} initialPanel={route.panel} word={route.word} />}
           {route.kind === 'section' && current && current.render()}
         </main>
       </div>

@@ -31,7 +31,7 @@ export function RecommendedInsert({ draft, apply }: StudioDraftContext) {
       {open && (
         <div className="studio-panel">
           <p className="small">
-            Registre des parties prenantes, carte influence × intérêt, matrice RACI et plan de communication d’un projet. La rubrique « Parties prenantes »
+            Registre des parties prenantes, carte influence × intérêt, tableau « Qui fait quoi » (RACI) et plan de communication d’un projet. La rubrique « Parties prenantes »
             n’apparaît dans un projet que si sa méthode porte cette configuration.
           </p>
           {state.config && (

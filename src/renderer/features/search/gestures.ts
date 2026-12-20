@@ -141,6 +141,9 @@ function score(words: readonly string[], label: string, extra: string): number {
   return hit(all) ? 1 : 0;
 }
 
+/** Mots qui disent qu'on demande un sens, sans nommer le mot cherché (pliés, au singulier). */
+const QUESTION_WORDS = new Set(['comprendre', 'sens', 'definition', 'signification', 'mot']);
+
 /** La saisie demande le sens d'un mot (« c'est quoi RAID », « que veut dire jalon », « définition de criticité »). */
 export function isWordQuestion(query: string): boolean {
   const w = wordsOf(query);
@@ -185,13 +188,16 @@ export function findGestures(query: string, sources: GestureSources, max = 6): G
     if (!entries.has(g.entry)) continue;
     add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.entry), route: sources.routeOf(g.entry) }, score(words, g.label, g.words));
   }
-  // Mots du projet : « Comprendre « Jalon » », trouvé par le mot ou l'un de ses autres mots (« RAID », « amont »), après les gestes.
-  // Une question (« c'est quoi », « que veut dire », « signifie ») les met en tête ; sinon ils suivent les gestes.
+  // Mots du projet : « Comprendre « Jalon » », trouvé par le mot ou l'un de ses autres mots (« RAID », « amont »). Les mots de
+  // question (« comprendre », « définition ») ne suffisent pas : il faut un mot cherché. Une question (« c'est quoi »,
+  // « que veut dire ») met la définition en tête ; sinon elle ne prend qu'une place laissée libre par les gestes et les rubriques.
   const asks = isWordQuestion(query);
-  for (const w of sources.words ?? []) {
-    const found1 = score(words, w.word, `${w.aliases.join(' ')} mot definition signification sens comprendre`);
-    const s = found1 > 0 && asks ? found1 + 2 : found1;
-    add({ id: `mot:${w.id}`, label: `Comprendre « ${w.word} »`, where: 'Aide › Les mots du projet', route: { kind: 'help', panel: 'mots', word: w.id } }, s);
+  const asked = words.filter((w) => !QUESTION_WORDS.has(w));
+  if (asked.length > 0) {
+    for (const w of sources.words ?? []) {
+      const found1 = score(asked, w.word, w.aliases.join(' '));
+      add({ id: `mot:${w.id}`, label: `Comprendre « ${w.word} »`, where: 'Aide › Les mots du projet', route: { kind: 'help', panel: 'mots', word: w.id } }, found1 === 0 ? 0 : asks ? found1 + 2 : 0.5);
+    }
   }
   for (const e of sources.entries) {
     if (e.key === 'shell:help') continue;

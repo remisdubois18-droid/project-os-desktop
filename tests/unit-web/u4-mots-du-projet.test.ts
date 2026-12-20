@@ -25,6 +25,11 @@ const find = (q: string) => findGestures(q, { entries, project: null, routeOf, w
 describe('U4 — les mots du projet, lus dans le LEXIQUE', () => {
   it('la section du LEXIQUE donne une vingtaine de mots, chacun défini, sans doublon', () => {
     expect(PROJECT_WORDS.length).toBeGreaterThanOrEqual(20);
+    // Aucune ligne de la section ignorée en silence : autant de mots que de lignes « - ** ».
+    const section = lexique.split('## Les mots du projet')[1]!.split('\n## ')[0]!;
+    expect(PROJECT_WORDS.length).toBe(section.split('\n').filter((l: string) => l.startsWith('- **')).length);
+    // « dérogation » reste refusé à l'écran (glossaire A1) : l'Aide ne l'affiche pas.
+    expect(PROJECT_WORDS.flatMap((w) => [w.word, ...w.aliases, w.definition]).join(' ')).not.toMatch(/dérogation/i);
     const ids = PROJECT_WORDS.map((w) => w.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const w of PROJECT_WORDS) expect(w.definition.length, w.word).toBeGreaterThan(20);
@@ -64,6 +69,26 @@ describe('U4 — « Rechercher ou demander » trouve les mots et l’Aide (TRV-1
     expect(find('que veut dire jalon')[0]!.route).toEqual({ kind: 'help', panel: 'mots', word: 'jalon' });
     expect(find('c\'est quoi l’amont')[0]!.label).toBe('Comprendre « Dépendance »');
     expect(find('comprendre criticité')[0]!.label).toBe('Comprendre « Criticité »');
+  });
+
+  it('sans question, une définition ne passe pas devant un geste ; « comprendre » seul ne liste pas tout le lexique', () => {
+    const project = {
+      projectId: 'p1',
+      projectName: 'P',
+      openTab: () => undefined,
+      groups: [
+        { key: 'tableau', label: 'Tableau de bord', tabs: [{ key: 'tab:reports', label: 'Points d’avancement' }] },
+        { key: 'planning', label: 'Planning', tabs: [{ key: 'view:planning', label: 'Planning' }] },
+      ],
+    };
+    const withProject = (q: string) => findGestures(q, { entries, project, routeOf, words: PROJECT_WORDS });
+    const statut = withProject('statut');
+    expect(statut[0]!.label).toBe('Préparer un point d’avancement');
+    expect(statut.findIndex((g) => g.label === 'Comprendre « Statut »')).toBe(statut.length - 1);
+    expect(withProject('marge')[0]!.label).toBe('Recalculer le planning, chemin critique');
+    const comprendre = find('comprendre');
+    expect(comprendre[0]!.label).toBe('Ouvrir l’aide');
+    expect(comprendre.some((g) => g.label.startsWith('Comprendre « '))).toBe(false);
   });
 
   it('« aide » ouvre l’Aide', () => {

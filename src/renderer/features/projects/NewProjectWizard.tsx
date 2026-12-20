@@ -320,7 +320,7 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
       }
     >
       <p className="muted small" data-testid="wizard-step">
-        Étape 3 sur 3
+        Page 3 sur 3
       </p>
       <p>
         Le projet est créé. La méthode propose ces éléments pour démarrer : décochez ceux dont vous n’avez pas besoin. Ce sont

@@ -77,7 +77,7 @@ recherche (on peut taper « RAID » ou « amont ») et sont montrés à côté d
 - **Problème** : une difficulté déjà là, qui gêne le projet maintenant (à la différence du risque, qui n'est pas encore arrivé).
 - **Dépendance** (autres mots : amont, aval, prédécesseur, successeur) : un lien entre deux éléments : l'élément attendu doit finir avant que l'élément qui attend puisse avancer.
 - **Décision** : un choix fait pendant le projet, noté avec sa raison, pour pouvoir le retrouver plus tard.
-- **Exception justifiée** (autres mots : dérogation) : passer outre une règle de la méthode en écrivant pourquoi. La raison reste dans l'historique.
+- **Exception justifiée** : passer outre une règle de la méthode en écrivant pourquoi. La raison reste dans l'historique.
 - **Partie prenante** : une personne ou un service concerné par le projet, qui y participe ou qui en subit les effets.
 - **Qui fait quoi** (autres mots : RACI, matrice) : le tableau qui dit, pour chaque activité, qui réalise (R), qui approuve (A), qui est consulté (C) et qui est informé (I).
 - **Référence** (autres mots : baseline) : une photo des dates et des coûts prévus, prise à un moment, pour comparer plus tard avec ce qui s'est vraiment passé.
