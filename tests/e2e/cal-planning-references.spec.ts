@@ -16,6 +16,14 @@ import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet } from './helpers/espaces';
 
+/** C1 (PIL-07) : l'échelle et le regroupement sont repliés sous « Affichage » ; l'essai les déplie. */
+async function openSettings(page: Page) {
+  const t = page.getByTestId('timeline-display-toggle');
+  if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click();
+  await expect(page.getByRole('radiogroup', { name: 'Échelle du temps' })).toBeVisible();
+}
+
+
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -72,6 +80,7 @@ test('Planning et Références en jours de travail : en-tête grisé, barres hac
 
   await ouvrirProjet(page, 'Alpha');
   await ongletProjet(page, 'Planning', { exact: true });
+  await openSettings(page);
   await expect(page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Automatique' })).toBeChecked();
   // En-tête grisé exactement à J+1 et J+2 (ni samedi ni dimanche, ni férié).
   await expect(page.locator('.timeline-day[data-off]')).toHaveCount(2);
