@@ -18,11 +18,12 @@ export const workdaysFeature: FeatureModule = {
       label: MY_DAYS_TITLE,
       order: 24,
       // Une seule rubrique : les jours de la personne, puis ceux de l'équipe (CAL-d, aucune rubrique neuve au menu).
+      // Audit du 18/12/2026 (PAR-T13) : un seul cadre de page pour les deux parties, qui ont donc la même marge.
       render: () => (
-        <>
+        <div className="page workdays-screen">
           <MyWorkDaysPage />
           <WorkDaysPage />
-        </>
+        </div>
       ),
     },
   ],

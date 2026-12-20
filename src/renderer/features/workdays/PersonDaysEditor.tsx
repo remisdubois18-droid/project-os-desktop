@@ -3,7 +3,6 @@
  * travaillés, jours travaillés exceptionnels. Aucun motif. Composant d'affichage : le brouillon vient d'en haut, rien n'est écrit ici.
  */
 import { useState } from 'react';
-import { MoreHelp } from '../../components/MoreHelp';
 import { Button } from '../../components/ui';
 import {
   DAY_KIND_LABELS,
@@ -123,9 +122,8 @@ export function PersonDaysEditor({ draft, onChange, disabled }: { draft: PersonD
         <summary>Rythme de la semaine et jours travaillés quand même</summary>
         <section className="workdays-block" aria-labelledby="workdays-rhythm-h" data-testid="workdays-rhythms">
           <h3 id="workdays-rhythm-h">Rythme de la semaine</h3>
-          <MoreHelp lead="Sans rythme propre, ce sont les jours de l’équipe.">
-            <p>Un nouveau rythme vaut à partir de sa date : le passé garde l’ancien.</p>
-          </MoreHelp>
+          {/* Audit du 18/12/2026 (PAR-T13) : un seul « En savoir plus » sur la page ; ces deux phrases courtes restent visibles. */}
+          <p className="muted small">Sans rythme propre, ce sont les jours de l’équipe. Un nouveau rythme vaut à partir de sa date : le passé garde l’ancien.</p>
           {draft.rhythms.length === 0 && <p className="muted">Aucun rythme propre.</p>}
           <ul className="workdays-rows">
             {draft.rhythms.map((r, i) => (

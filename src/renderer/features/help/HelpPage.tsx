@@ -5,8 +5,10 @@
  * (REP-20261005-1230-U, U-9 (b) ; exception des frontières `979e760`, REP-20261005-1630-U, U-14) : U n'en récrit
  * aucun texte. Toujours dans le menu, jamais masquée (R-51).
  * « Comprendre les champs » (`FieldsHelp`, `features/projects/`) est hors ligne : la page ne fait aucun appel réseau.
+ * Audit du 18/12/2026 (PAR-T18) : « Pour commencer » donne d'abord six gestes de tous les jours, chacun avec un bouton qui y mène
+ * (`everyday-gestures.ts`), puis les repères des cinq parties ; un champ « Chercher dans l’aide » trouve gestes et fonctions, sans IA.
  */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import etats from '../../../../docs/guide/etats.md?raw';
 import nouveautes from '../../../../docs/guide/NOUVEAUTES.md?raw';
 import { buildLine } from '../../../core/domain/app-build';
@@ -16,14 +18,20 @@ import { Button, ErrorBanner, Tabs } from '../../components/ui';
 import { plural } from '../../components/text';
 import { OtherActions } from '../../components/OtherActions';
 import { Markdown } from './markdown';
+import './help.css';
 import { FieldsHelp } from '../projects/fields-help';
-import { FunctionsHelp, panelFor } from './functions-help';
+import { FUNCTION_TOPICS, FunctionTopicItem, FunctionsHelp, panelFor } from './functions-help';
+import { EVERYDAY_GESTURES, gestureButton, gestureRoute, searchHelp, type EverydayGesture } from './everyday-gestures';
+import { useNavigation } from '../../shell/navigation';
 
 type Panel = 'start' | 'fonctions' | 'champs' | 'etats' | 'nouveautes';
 
 /** `from` : clé de l'entrée du menu d'où l'on vient ; une rubrique qui correspond à une fonction principale ouvre cet onglet. */
 export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: string | null }) {
   const [panel, setPanel] = useState<Panel>(initialPanel ?? panelFor(from));
+  const [query, setQuery] = useState('');
+  const searchId = useId();
+  const found = searchHelp(query);
   const [exportError, setExportError] = useState<ApiError | null>(null);
   const [exportDone, setExportDone] = useState<string | null>(null);
   // SM-05 : journal technique du poste (codes, méthodes, nombres ; aucune donnée de l'espace), écrit là où la personne le choisit.
@@ -48,9 +56,14 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
       <header className="page-header">
         <div>
           <h1>Aide</h1>
-          <p className="muted">Repères pour commencer, aide sur les fonctions principales et sur les champs, et état de vérification des fonctions, repris du guide d’utilisation.</p>
+          <p className="muted">Les gestes de tous les jours, où trouver les fonctions principales et ce que veulent dire les champs.</p>
         </div>
       </header>
+      <div className="help-search" role="search">
+        <label htmlFor={searchId}>Chercher dans l’aide</label>{' '}
+        <input id={searchId} type="search" placeholder="Par exemple : noter un risque" value={query} onChange={(e) => setQuery(e.target.value)} data-testid="help-search" />
+      </div>
+      {found !== null && <HelpSearchResults query={query.trim()} gestures={found.gestures} topics={found.topics} />}
       <Tabs<Panel>
         label="Rubriques de l’aide"
         active={panel}
@@ -66,6 +79,13 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
       >
         {panel === 'start' && (
           <section className="help-start">
+            <h2>Les gestes de tous les jours</h2>
+            <ul className="plain-list help-gestures" data-testid="help-gestures">
+              {EVERYDAY_GESTURES.map((g) => (
+                <GestureItem key={g.id} gesture={g} />
+              ))}
+            </ul>
+            <h2>Se repérer dans l’application</h2>
             <ul>
               <li>« Mon travail » réunit ce qui demande votre attention dans vos projets : retards, réunions de la semaine, décisions, propositions.</li>
               <li>« Projets » liste vos projets ; « Nouveau projet » en crée un à partir d’une méthode.</li>
@@ -109,6 +129,45 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
         )}
       </OtherActions>
     </div>
+  );
+}
+
+/** Un geste de tous les jours : ce qu'on fait, où, et le bouton qui y mène (PAR-T18). */
+function GestureItem({ gesture: g }: { gesture: EverydayGesture }) {
+  const nav = useNavigation();
+  const button = gestureButton(g);
+  return (
+    <li data-gesture={g.id}>
+      <h3>{g.title}</h3>
+      <p>{g.how}</p>
+      <Button size="sm" variant="secondary" aria-label={`${button} : ${g.title}`} onClick={() => nav.navigate(gestureRoute(g))}>
+        {button}
+      </Button>
+    </li>
+  );
+}
+
+/** Résultats de « Chercher dans l’aide » : gestes puis fonctions qui répondent ; sinon, renvoi à « Rechercher ou demander ». */
+function HelpSearchResults({ query, gestures, topics }: { query: string; gestures: readonly string[]; topics: readonly string[] }) {
+  const total = gestures.length + topics.length;
+  return (
+    <section className="help-search-results" aria-label="Résultats dans l’aide" data-testid="help-search-results">
+      <p role="status" className="muted small">
+        {total === 0
+          ? `Rien dans l’aide pour « ${query} ». Essayez « Rechercher ou demander », en haut de l’écran (Ctrl + K) : il cherche aussi dans vos projets.`
+          : `${plural(total, 'sujet trouvé', 'sujets trouvés')} dans l’aide pour « ${query} ».`}
+      </p>
+      {total > 0 && (
+        <ul className="plain-list help-gestures">
+          {EVERYDAY_GESTURES.filter((g) => gestures.includes(g.id)).map((g) => (
+            <GestureItem key={g.id} gesture={g} />
+          ))}
+          {FUNCTION_TOPICS.filter((t) => topics.includes(t.id)).map((t) => (
+            <FunctionTopicItem key={t.id} topic={t} />
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 
