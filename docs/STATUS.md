@@ -155,7 +155,8 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   LibreOffice. Sans eux, les essais concernés sont **ignorés avec leur motif** ; `docs/DEVELOPMENT.md` dit comment
   les préparer. D-341 : l'installateur Windows embarque le lecteur OneNote, le lecteur Access et un runtime Java réduit
   (le paquet est refusé s'ils manquent) ; sans LibreOffice, Word, Excel et PowerPoint du poste font l'aperçu fidèle et
-  l'export PDF (lanceur d'essai, jamais essayé avec un vrai Office) ; LibreOffice 26.8.3 est embarqué et proposé par une
+  l'export PDF (lanceur d'essai, jamais essayé avec un vrai Office), **sauf pour un document reçu** (zone 3 ou plus,
+  D-464 : aperçu simple du texte, export et import d'un ancien format reçu refusés sans LibreOffice) ; LibreOffice 26.8.3 est embarqué et proposé par une
   case de l'installation. Rien de cela n'est encore essayé sous Windows.
 - `.mpp` binaire : lecteur MPXJ livré dans l'installateur Windows (D-341, MPXJ remplaçable), jamais essayé sous
   Windows ; sans lui (paquet Linux), message clair à l'import ; l'échange de l'avancement avec MS Project passe par le XML

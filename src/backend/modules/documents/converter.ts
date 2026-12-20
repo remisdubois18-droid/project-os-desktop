@@ -402,6 +402,9 @@ export interface ConversionOrigin {
   received?: boolean;
 }
 
+/** Recherche de LibreOffice pour un fichier reçu (remplaçable dans les essais, dont le poste a LibreOffice). */
+export const receivedConversion = { locateLibreOffice: (): string | null => locateLibreOffice() };
+
 /** Phrase du refus d'Office pour un fichier reçu (FIC-03), sans le nom de l'opération. */
 export const RECEIVED_NOT_TO_OFFICE =
   'ce fichier vient de l’extérieur (Internet, courriel) : Project OS ne le confie pas à Word, Excel ou PowerPoint en arrière-plan, qui le liraient sans leur mode protégé. Installez LibreOffice (proposé par l’installateur de Project OS) pour le voir ou le convertir ici';
@@ -414,7 +417,7 @@ export const RECEIVED_NOT_TO_OFFICE =
  * et propose d'ouvrir le fichier dans l'éditeur du poste, qui l'ouvre en mode protégé (marque posée à l'ouverture).
  */
 async function convertReceivedWithoutOffice(source: string, target: string, what: string): Promise<Buffer> {
-  const libreOffice = locateLibreOffice();
+  const libreOffice = receivedConversion.locateLibreOffice();
   if (libreOffice) return convertFile(libreOffice, source, target, what);
   throw new PosError('UNSUPPORTED', `${what} : ${RECEIVED_NOT_TO_OFFICE}.`, { converter: 'absent', family: converterFamilyOf(source), refusedForSafety: true, received: true });
 }
