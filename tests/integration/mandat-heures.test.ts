@@ -87,7 +87,7 @@ describe('heures de la réunion', () => {
     expect(await setHours(m.meeting.id, { start: '09:00', end: '10:00' })).toEqual({ modality: 'hybrid', accessLink: LINK, hours: { start: '09:00', end: '10:00', timeZone: PARIS } });
     const last = (await journal())[0]!;
     expect(JSON.stringify(last)).toContain('Horaire : 09 h 00 – 10 h 00');
-    expect(JSON.stringify(last)).not.toContain('Lieu :');
+    expect(JSON.stringify(last)).not.toContain('En salle ou à distance :');
   });
 });
 

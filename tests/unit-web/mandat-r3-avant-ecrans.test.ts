@@ -87,7 +87,7 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
     const html = view();
     const text = strip(html);
     expect(text).toContain('Avant la séance');
-    expect(text).toContain('Lieu : À distance');
+    expect(text).toContain('En salle ou à distance : À distance');
     expect(text).toContain('Lien d’accès : teams.example.invalid');
     expect(html).toMatch(/<button[^>]*data-access-open[^>]*>Ouvrir le lien<\/button>/);
     expect(html).toMatch(/<button[^>]*data-access-copy[^>]*>Copier le lien<\/button>/);
@@ -98,7 +98,7 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
 
   it('réunion existante : « Non précisé », ni lien ni bouton d’ouverture', () => {
     const html = view({ modality: null, accessLink: null });
-    expect(strip(html)).toContain('Lieu : Non précisé');
+    expect(strip(html)).toContain('En salle ou à distance : Non précisé');
     expect(html).not.toContain('Ouvrir le lien');
     expect(html).toContain('data-meeting-access="unset"');
   });
@@ -253,9 +253,9 @@ describe('r3-avant — lien saisi et console de la Tenue (RD-1a)', () => {
     const render = (access: unknown) => renderToStaticMarkup(h(SessionConsole, { points: [point] as never, meetingId: 'm1', projectId: 'p1', editable: false, access: access as never, children: () => null }));
     const html = render({ modality: 'remote', accessLink: LINK });
     expect(html).toContain('data-console-access');
-    expect(strip(html)).toContain('Lieu : À distance');
+    expect(strip(html)).toContain('En salle ou à distance : À distance');
     expect(html).toMatch(/<button[^>]*>Ouvrir le lien<\/button>/);
-    expect(strip(render({ modality: null, accessLink: null }))).toContain('Lieu : Non précisé');
+    expect(strip(render({ modality: null, accessLink: null }))).toContain('En salle ou à distance : Non précisé');
   });
 });
 

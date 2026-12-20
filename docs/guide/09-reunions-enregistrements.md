@@ -54,7 +54,7 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
 
 1. Ouvrez le projet, rubrique **Réunions**, puis **Planifier une réunion**.
 2. Donnez un **Objet** (par exemple « Comité de suivi ») ; la **Date de la réunion** est proposée à aujourd’hui.
-   Facultatif : le **Lieu** (En salle, À distance, En salle et à distance) et le **Lien d’accès** (lien Teams, Zoom ou Meet collé).
+   Facultatif : le choix **En salle ou à distance** (En salle, À distance, En salle et à distance) et le **Lien d’accès** (lien Teams, Zoom ou Meet collé).
    Seules les adresses `https://` et `http://` sont acceptées ; un autre lien est refusé avant l’envoi et **Planifier**
    reste grisé. **Planifier** : la réunion reçoit une référence (R-1). Une réunion planifiée sans modalité dit « Non
    précisé ».
@@ -104,7 +104,7 @@ projection d’un document ou d’un schéma du projet : seules les pièces de l
 Dans la **Préparation**, le bloc **Avant la séance** rassemble ce qu’il faut vérifier avant d’ouvrir la séance. L’ouvrir
 n’enregistre rien.
 
-- **Lieu et lien d’accès** : le lieu (« Non précisé » s’il n’a pas été donné) et l’hôte du lien.
+- **Accès à la réunion** : en salle ou à distance (« Non précisé » si rien n’a été choisi) et l’hôte du lien.
   **Ouvrir le lien** demande d’abord votre confirmation (Project OS montre l’adresse exacte) ; **Copier le lien** le
   copie, puis vide le presse-papiers au bout d’une minute (le lien peut porter le code de la réunion) : collez-le
   aussitôt. **Modifier la modalité et le lien** puis **Enregistrer**. À distance ou en hybride : « La séance se tient dans

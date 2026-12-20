@@ -11,7 +11,7 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Boutons au nom plus clair : « Autre… » devient « Créer autre chose… », les menus du tableau Kanban s’appellent
   « Actions du tableau » et « Actions » (colonne), « Autres gestes » et « Plus ▾ » deviennent « Autres choix ». Rubriques
   renommées : « Retards et impacts » (au lieu de « Impacts et fins réelles »), « Totaux du portefeuille ». Dans une
-  réunion : « Pendant la réunion », « À valider », « Documents de la réunion », « Lieu ». Dans une fiche : « Place dans le
+  réunion : « Pendant la réunion », « À valider », « Documents de la réunion », « En salle ou à distance ». Dans une fiche : « Place dans le
   projet » et « Fait partie de ».
 - Mots plus simples dans le Journal (« Aucune modification détectée », « code de contrôle », « Exporter pour
   Excel »), le coffre (« coffre à mots de passe ») et les exports (« Exporter le schéma pour Visio », « Importer une
