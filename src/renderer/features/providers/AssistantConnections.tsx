@@ -4,7 +4,8 @@
  * - **Mon compte Claude** : Claude Code installé sur le poste, connecté par la personne (`providers.connectClaudeCode`) ;
  * - **Mon compte ChatGPT** : connexion par la page d'OpenAI dans le navigateur (`providers.connectChatGpt`) ;
  * - **Une clé API Claude** : la connexion d'avant (`ClaudeSetup` de `AssistantPage.tsx`) ;
- * - **Une IA installée sur ce poste** : Ollama ou LM Studio, adresse locale, rien ne quitte le poste.
+ * - **Une IA installée sur ce poste** : Ollama ou LM Studio, adresse locale ; rien ne quitte le poste si le modèle y tourne
+ *   (un modèle en ligne d'Ollama, nom contenant « cloud », est traité comme une IA en ligne : RES-02).
  *
  * Chaque façon finit par le même accord (`ConsentBlock`) et la même vérification ; les réglages fins restent dans
  * « Services d’IA ».
@@ -13,6 +14,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import type { ProviderConfig, ProviderTestResult } from '../../../core/contracts/api/providers';
 import { CLAUDE_CODE_MODELS, CLAUDE_CODE_PROVIDER_ID } from '../../../core/providers/claude-code';
 import { CONSENT_ASSISTANTS, consentAssistants } from '../../../core/providers/consent';
+import { isOnlineModel, modelOptionLabel } from '../../../core/providers/endpoint';
 import { DATA_CLASS_KEYS, type DataClassKey } from '../../../core/providers/data-classes';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField } from '../../components/ui';
@@ -26,7 +28,7 @@ export const ASSISTANT_WAYS = [
   { key: 'claude-account', providers: [CLAUDE_CODE_PROVIDER_ID], label: 'Mon compte Claude (abonnement Pro ou Max)', hint: 'Par Claude Code, installé sur ce poste et connecté à votre compte. Sans clé API.' },
   { key: 'chatgpt-account', providers: [CHATGPT_PROVIDER], label: 'Mon compte ChatGPT (abonnement Plus ou Pro)', hint: 'Connexion par la page d’OpenAI dans votre navigateur. Sans clé API.' },
   { key: 'claude-key', providers: ['anthropic'], label: 'Une clé API Claude (Anthropic)', hint: 'Facturée à part de l’abonnement, selon l’usage.' },
-  { key: 'local', providers: [...LOCAL_PROVIDERS], label: 'Une IA installée sur ce poste (Ollama, LM Studio)', hint: 'Rien ne quitte le poste. L’IA doit être installée et démarrée.' },
+  { key: 'local', providers: [...LOCAL_PROVIDERS], label: 'Une IA installée sur ce poste (Ollama, LM Studio)', hint: 'Rien ne quitte le poste si le modèle y tourne. L’IA doit être installée et démarrée.' },
 ] as const;
 export type AssistantWay = (typeof ASSISTANT_WAYS)[number]['key'];
 
@@ -47,8 +49,16 @@ export function connectionFor(configs: readonly ProviderConfig[], providers: rea
 
 /** Ce que l'accord couvre, dit simplement, selon la destination. */
 export function consentText(c: ProviderConfig): string {
-  if (!c.sendsOutside) return 'J’accepte que mes questions et les éléments des projets que j’interroge soient lus par l’IA installée sur ce poste (rien ne quitte le poste). Je pourrai désactiver l’assistant à tout moment.';
-  const who = c.providerId === CHATGPT_PROVIDER ? 'OpenAI (ChatGPT)' : c.providerId === CLAUDE_CODE_PROVIDER_ID || c.providerId === 'anthropic' ? 'Anthropic' : c.destination;
+  if (!c.sendsOutside) return 'J’accepte que mes questions et les éléments des projets que j’interroge soient lus par l’IA installée sur ce poste (rien ne quitte le poste si ce programme fait lui-même le calcul). Je pourrai désactiver l’assistant à tout moment.';
+  // Modèle en ligne servi par un programme de ce poste (Ollama, RES-02) : le service en ligne de ce modèle, pas « ce poste ».
+  const who =
+    c.providerId === CHATGPT_PROVIDER
+      ? 'OpenAI (ChatGPT)'
+      : c.providerId === CLAUDE_CODE_PROVIDER_ID || c.providerId === 'anthropic'
+        ? 'Anthropic'
+        : isOnlineModel(c.model)
+          ? `le service en ligne du modèle « ${c.model ?? ''} »`
+          : c.destination.replace(/^hors du poste : /, '');
   return `J’accepte que mes questions et les éléments des projets que j’interroge partent chez ${who}, hors de ce poste, après masquage des noms de personnes. Je pourrai désactiver l’assistant à tout moment.`;
 }
 
@@ -154,7 +164,7 @@ function ModelPicker({ config, busy, run, onTest, hint }: { config: ProviderConf
         {!config.model && <option value="">Choisissez un modèle</option>}
         {(config.options.models ?? []).map((m) => (
           <option key={m.id} value={m.id}>
-            {m.label ?? m.id}
+            {modelOptionLabel(m.label ?? m.id, m.id)}
           </option>
         ))}
       </select>
@@ -360,13 +370,16 @@ export function LocalAiSetup({ configs, onChanged }: { configs: readonly Provide
   const config = configs.find((c) => c.providerId === engine && !c.archivedAt) ?? null;
   const [test, setTest] = useState<ProviderTestResult | null>(null);
   const shown = test ?? (config?.lastTest && !config.lastTest.ok ? config.lastTest : null);
+  // Modèle en ligne (nom contenant « cloud », RES-02) : distinct d'une adresse d'un autre poste du réseau.
+  const online = isOnlineModel(config?.model);
   return (
     <section className="card" aria-labelledby={`${uid}-title`} data-local-ai-setup>
       <h2 id={`${uid}-title`}>IA installée sur ce poste</h2>
-      <StateBadge s={stateLine(config, `Assistant prêt : ${LOCAL_LABELS[engine]} sur ce poste`, 'Aucune IA de ce poste n’est encore branchée.')} />
+      <StateBadge s={stateLine(config, online ? `Assistant prêt : ${LOCAL_LABELS[engine]}, modèle en ligne` : `Assistant prêt : ${LOCAL_LABELS[engine]} sur ce poste`, 'Aucune IA de ce poste n’est encore branchée.')} />
       <p className="small">
-        Installez et démarrez Ollama (ollama.com) ou LM Studio (lmstudio.ai), téléchargez-y un modèle, puis cliquez sur « Détecter ». Vos données ne quittent pas le poste ; les réponses
-        dépendent de la puissance du poste et du modèle choisi.
+        Installez et démarrez Ollama (ollama.com) ou LM Studio (lmstudio.ai), téléchargez-y un modèle, puis cliquez sur « Détecter ». Vos données ne quittent pas le poste si le modèle y
+        tourne ; les réponses dépendent de la puissance du poste et du modèle choisi. Certains modèles d’Ollama passent par Internet (nom contenant « cloud ») : Project OS les traite comme
+        une IA en ligne et masque les noms, montants et coordonnées avant l’envoi.
       </p>
       <fieldset className="assistant-scope">
         <legend>Logiciel</legend>
@@ -390,9 +403,14 @@ export function LocalAiSetup({ configs, onChanged }: { configs: readonly Provide
           {busy ? 'Recherche…' : 'Détecter'}
         </Button>
       </div>
-      {config && <ModelPicker config={config} busy={busy} run={run} onTest={setTest} hint="Modèles téléchargés dans ce logiciel. Changer de modèle demande de redonner votre accord." />}
+      {config && <ModelPicker config={config} busy={busy} run={run} onTest={setTest} hint="Modèles de ce logiciel. Changer de modèle demande de redonner votre accord." />}
+      {online && (
+        <p className="banner small" data-online-model>
+          Ce modèle tourne en ligne, pas sur ce poste : vos données quittent le poste, après masquage des noms de personnes. Pour les garder sur le poste, choisissez un modèle téléchargé.
+        </p>
+      )}
       {shown && <TestSteps test={shown} />}
-      {config && <Finish config={config} busy={busy} setBusy={setBusy} run={run} onChanged={onChanged} title="Ce que l’IA de ce poste pourra lire" />}
+      {config && <Finish config={config} busy={busy} setBusy={setBusy} run={run} onChanged={onChanged} title={online ? 'Ce qui peut partir chez le service en ligne de ce modèle' : config.sendsOutside ? 'Ce qui peut partir hors de ce poste' : 'Ce que l’IA de ce poste pourra lire'} />}
       <ErrorBanner error={error} />
     </section>
   );

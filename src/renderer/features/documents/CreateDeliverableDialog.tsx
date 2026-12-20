@@ -16,6 +16,7 @@ import { typesWithTrait } from '../../../core/domain/method-model';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, FormField, Modal } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 import type { ProjectContext } from '../types';
 import { createDeliverable, deliverableRights } from './create-deliverable-steps';
 import type { StepCall } from './example-model-steps';
@@ -63,18 +64,18 @@ export function CreateDeliverableDialog({ ctx, onClose, onReady }: { ctx: Projec
         </>
       }
     >
-      <p className="small">
-        Le livrable est préparé à partir du modèle fourni (rangé dans « Modèles de documents »), relié par le nom aux données du projet, puis généré. Une section sans donnée de même nom est
-        laissée « à rédiger » dans le document et une valeur absente y est signalée, jamais inventée ; le document s’ouvre ensuite dans Project OS pour que vous le complétiez et l’enregistriez
-        comme nouvelle version.
+      {/* Audit du 18/12/2026 (MOT-08, MOT-09) : une phrase visible ; le détail, en phrases courtes, replié sous « En savoir plus ». */}
+      <MoreHelp lead="Choisissez un livrable : Project OS le prépare avec les données du projet, puis l’ouvre pour que vous le complétiez.">
+        <p>Le livrable part du modèle fourni, rangé dans « Modèles de documents ».</p>
+        <p>Une section sans donnée reste « à rédiger » dans le document. Une valeur absente y est signalée, jamais inventée.</p>
+        <p>Vous complétez le document dans Project OS, puis vous l’enregistrez comme nouvelle version.</p>
         {typesWithTrait(def, 'deliverable')[0] && (
-          <>
-            {' '}
-            Un élément « {typesWithTrait(def, 'deliverable')[0]!.label} » du même nom est aussi créé (ou retrouvé, s’il est encore ouvert) dans la rubrique «{' '}
-            {typesWithTrait(def, 'deliverable')[0]!.pluralLabel} » et relié au document : passer le document à « terminé » le valide pour le jalon.
-          </>
+          <p>
+            Un élément « {typesWithTrait(def, 'deliverable')[0]!.label} » du même nom est aussi créé dans la rubrique « {typesWithTrait(def, 'deliverable')[0]!.pluralLabel} ».
+            S’il existe déjà et reste ouvert, il est repris. Passer le document à « terminé » le valide pour le jalon.
+          </p>
         )}
-      </p>
+      </MoreHelp>
       {docTypes.length > 1 && (
         <FormField label="Type de document" htmlFor="deliverable-doc-type">
           <select id="deliverable-doc-type" value={docTypeKey} onChange={(e) => setDocTypeKey(e.target.value)}>

@@ -12,7 +12,7 @@ import { documentsMigrations } from './migrations';
 import { changeFolder, checkFolderAtOpen, folderState, resolveDocumentPath } from './folder';
 import { exportView } from './export-view';
 import { converterStatus } from './converter';
-import { conversionNote, derivePdf, exportPdf, LEGACY_FORMATS, PreviewStore, previewFileText, previewPdf, withImportableSource, withPublisherText } from './conversions';
+import { conversionNote, derivePdf, exportPdf, LEGACY_FORMATS, PreviewStore, previewFileText, previewPdf, receivedOrigin, withImportableSource, withPublisherText } from './conversions';
 import { exportPlanningPdf, exportProjectPlanXml, exportProjectXml } from './planning-export';
 import { exportOfficeFile, exportVersionCopy, identicalVersionCopy } from './office-export';
 import { documentsMergeHandlers } from './merge-list';
@@ -23,7 +23,7 @@ import { type ExternalChange, type ExternalSyncParams, type ExternalSyncRefusal 
 import { oneBeyondReader, oneStatus, readOne, snapshotOne, type OneSourceSnapshot } from './one';
 import { previewTooLarge } from './package';
 import { activeContentOf, prepareReceivedFileOpen } from './origin-mark';
-import { readZoneId } from '../../util/zone-mark';
+import { isProtectedZone, readZoneId } from '../../util/zone-mark';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -212,7 +212,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.importTemplate': (p) => {
       const documents = d(); // Conserver la session de l’appel pendant la conversion asynchrone.
       documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425) : un lien choisi hors de l'espace n'est jamais suivi.
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplate({ ...p, sourcePath, ...(c ? { description: [p.description, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
+      const origin = receivedOrigin(p.sourcePath); // FIC-03 : relevé sur le fichier choisi, jamais sur une copie.
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplate({ ...p, sourcePath, ...(c ? { description: [p.description, conversionNote(c)].filter(Boolean).join('\n') } : {}) }), origin);
       // D235-MODELE-ANCIEN-FORMAT : un ancien format est lu par son chemin avant le service (conversion) ; sous le dossier des documents
       // ou celui de l'espace, toute la chaîne part de la copie contrôlée de `withChosenSourceCopy` (jamais lue à travers un lien, une
       // jonction hors de sa place ni un second nom ; jamais une seconde copie), comme pour `documents.importFile`. Ailleurs, et pour les
@@ -228,7 +229,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.inspectFile': (p) => {
       const documents = d();
       documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425).
-      return documents.withChosenSourceCopy(p.sourcePath, (path) => withImportableSource(path, (sourcePath, c) => (c ? { ...documents.inspectFile(sourcePath), convertedFrom: conversionNote(c) } : documents.inspectFile(sourcePath))));
+      const origin = receivedOrigin(p.sourcePath); // FIC-03.
+      return documents.withChosenSourceCopy(p.sourcePath, (path) => withImportableSource(path, (sourcePath, c) => (c ? { ...documents.inspectFile(sourcePath), convertedFrom: conversionNote(c) } : documents.inspectFile(sourcePath)), origin));
     },
     'documents.reviewTemplate': (p) => d().reviewTemplate(p),
     'documents.library': () => d().library(),
@@ -279,7 +281,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.importTemplateVersion': async (p) => {
       const documents = d();
       documents.refuseLinkElsewhere(p.sourcePath); // SEC-N11 (D-425).
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplateVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }));
+      const origin = receivedOrigin(p.sourcePath); // FIC-03.
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => documents.importTemplateVersion({ ...p, sourcePath, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n') } : {}) }), origin);
       // D235-MODELE-ANCIEN-FORMAT : ancien format sous une racine, copie contrôlée d'abord, comme pour `documents.importTemplate`.
       return LEGACY_FORMATS[extname(p.sourcePath).toLowerCase()] !== undefined ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },
@@ -325,7 +328,8 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
         })();
       }
       // D-288 (Doc-F, ajout) : un ancien format converti garde son fichier d'origine (`original`, la source avant conversion).
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourceZone, sourcePath: snapshot, ...(c ? { conversionNote: conversionNote(c), original: source } : {}) }, read)));
+      // FIC-03 : un ancien format « venu d'Internet » n'est jamais confié à Office en arrière-plan.
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importFile({ ...p, sourceZone, sourcePath: snapshot, ...(c ? { conversionNote: conversionNote(c), original: source } : {}) }, read)), { received: isProtectedZone(sourceZone) });
       // D234-IMPORT-DOCUMENT-SANS-LIEN : un ancien format, une publication et un PDF (texte lu par pdf.js, audit FUN-09) sont lus par
       // leur chemin avant le service ; sous le dossier des documents ou celui de l'espace, toute la chaîne part d'une copie
       // contrôlée. Les autres formats : contrôle au service.
@@ -360,7 +364,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
         })();
       }
       // D-288 (Doc-F, ajout) : même chose pour une nouvelle version (original gardé avec elle).
-      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourceZone, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n'), original: source } : {}) }, read)));
+      const chain = (source: string) => withImportableSource(source, (sourcePath, c) => withPublisherText(sourcePath, (snapshot, read) => documents.importVersion({ ...p, sourceZone, sourcePath: snapshot, ...(c ? { note: [p.note, conversionNote(c)].filter(Boolean).join('\n'), original: source } : {}) }, read)), { received: isProtectedZone(sourceZone) });
       // D234-IMPORT-DOCUMENT-SANS-LIEN : ancien format, publication ou PDF sous une racine, la chaîne part d'une copie contrôlée.
       return LEGACY_FORMATS[ext] !== undefined || ext === '.pub' || ext === '.pdf' ? documents.withChosenSourceCopy(p.sourcePath, chain) : chain(p.sourcePath);
     },

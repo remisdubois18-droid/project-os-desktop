@@ -23,6 +23,7 @@ import { LENT_REASON, type ButtonContext, type RunRights } from './automation-ru
 import { undoRun, type UndoResult } from './automation-undo';
 import { planCopyPlacements, runCardCopy, type CopyCall, type CopyRights } from './card-copy-run';
 import { dueSkipped, DUE_NO_DATE, DUE_NO_RIGHT, DUE_NOT_ON_BOARD, DUE_UNDO_NEWER } from './automation-due-messages';
+import { UNEXPECTED_FAILURE } from '../../../components/error-messages';
 
 export type DueCall = CopyCall;
 
@@ -60,7 +61,7 @@ export interface DueRunResult {
 
 const errOf = (e: unknown): { message: string; reason: string | null } => {
   const err = e as { message?: unknown; details?: { reason?: unknown } | null };
-  return { message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', reason: typeof err?.details?.reason === 'string' ? err.details.reason : null };
+  return { message: typeof err?.message === 'string' ? err.message : UNEXPECTED_FAILURE, reason: typeof err?.details?.reason === 'string' ? err.details.reason : null };
 };
 
 const empty = (refusal: string | null): DueRunResult => ({ started: false, refusal, run: null, status: null, next: null, nextDue: null, skipped: 0, archived: false, failures: [], effects: { cards: [] } });

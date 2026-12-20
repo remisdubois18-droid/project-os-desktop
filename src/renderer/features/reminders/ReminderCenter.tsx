@@ -10,6 +10,7 @@ import { computeBoardCardReminders, computeCaseReminders, type BoardCardReminder
 import type { Reminders } from '../../../core/reminders/compute';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { BoardCardsSection } from './BoardCardsSection';
 import { BOARD_NOTIFICATION_LABEL, BOARD_NOTIFICATION_NOTE, BOARD_NOTIFICATION_ONLY_NOTE, LEAD_CHOICES, LEAD_LABEL, LEAD_LABELS, BOARD_SECTION_LABEL, boardBadgeName } from './board-cards-model';
@@ -200,10 +201,12 @@ export function ReminderPanel({
           {BACKGROUND_LABEL}
         </label>
         {off && <p className="muted small reminders-note">{SETTINGS_UNAVAILABLE}</p>}
-        <p className="muted small reminders-note">{settings.background && !off ? BACKGROUND_NOTE : SETTINGS_NOTE}</p>
-        {/* Jours non lus : la phrase des lectures manquantes dit « jours du calendrier » ; jamais les deux phrases à la fois (D-163). */}
-        {!skipped.workdaysUnread && <p className="muted small reminders-note" data-testid="reminders-workdays-note">{WORKDAYS_NOTE}</p>}
-        <p className="muted small reminders-note">{STATION_NOTE}</p>
+        {/* Audit du 18/12/2026 (MOT-09) : la phrase utile reste visible, les précisions sont repliées sous « En savoir plus ». */}
+        <MoreHelp lead={settings.background && !off ? BACKGROUND_NOTE : SETTINGS_NOTE}>
+          {/* Jours non lus : la phrase des lectures manquantes dit « jours du calendrier » ; jamais les deux phrases à la fois (D-163). */}
+          {!skipped.workdaysUnread && <p className="reminders-note" data-testid="reminders-workdays-note">{WORKDAYS_NOTE}</p>}
+          <p className="reminders-note">{STATION_NOTE}</p>
+        </MoreHelp>
         <ErrorBanner error={settingsError} />
       </fieldset>
       {onBoardLead && boardLead !== undefined && (
@@ -227,8 +230,9 @@ export function ReminderPanel({
           </div>
           {onBoardEnabled && boardEnabled !== undefined && (
             <>
-              <p className="muted small reminders-note">{BOARD_NOTIFICATION_NOTE}</p>
-              <p className="muted small reminders-note">{BOARD_NOTIFICATION_ONLY_NOTE}</p>
+              <MoreHelp lead={BOARD_NOTIFICATION_NOTE}>
+                <p className="reminders-note">{BOARD_NOTIFICATION_ONLY_NOTE}</p>
+              </MoreHelp>
             </>
           )}
         </fieldset>

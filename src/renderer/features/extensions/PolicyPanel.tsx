@@ -52,7 +52,7 @@ export function PolicyPanel() {
   };
   return (
     <details className="card extension-policy">
-      <summary>Politique de signature de l’espace</summary>
+      <summary>Extensions acceptées dans cet espace</summary>
       <ErrorBanner error={error ?? policy.error} />
       <p className="small muted">
         La signature atteste l’identité de la clé de l’éditeur et l’intégrité du paquet ; elle n’accorde aucune permission. Par défaut, toute extension

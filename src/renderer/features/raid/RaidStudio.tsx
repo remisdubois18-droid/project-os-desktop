@@ -37,9 +37,9 @@ export function RaidStudioInsert({ draft, apply: applyToStudio }: StudioDraftCon
 
   return (
     <section className="raid-studio" aria-labelledby="raid-studio-title" data-raid="studio">
-      <h3 id="raid-studio-title">Module RAID : risques, hypothèses, problèmes, dépendances, décisions, actions</h3>
+      <h3 id="raid-studio-title">Rubrique « Risques et points ouverts » (RAID) : risques, hypothèses, problèmes, dépendances, décisions, actions</h3>
       <p className="small muted">
-        Réglages du bloc « modules.raid ». Sans bloc, la rubrique « RAID » d’un projet montre les risques, les dépendances, les décisions et les actions, sans
+        Réglages du bloc « modules.raid ». Sans bloc, la rubrique « Risques et points ouverts » d’un projet montre les risques, les dépendances, les décisions et les actions, sans
         sections « Hypothèses » ni « Problèmes ».
       </p>
       <fieldset className="raid-studio-problems">

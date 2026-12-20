@@ -81,7 +81,7 @@ test('B2 : rubriques du quotidien visibles sans défiler, réunion ouverte sur s
   const espaces = ['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet'];
   for (const nom of espaces) expect.soft(await visibleSansDefiler(espaceProjet(page, nom)), `espace « ${nom} » visible sans faire défiler à 1366×768`).toBe(true);
   await shot(page, 'b2-menu-projet-1366x768');
-  for (const nom of ['Planning', 'RAID', 'Réunions', 'Actions', 'Kanban', 'Calendrier', 'Documents']) {
+  for (const nom of ['Planning', 'Risques et points ouverts', 'Réunions', 'Actions', 'Kanban', 'Calendrier', 'Documents']) {
     await ongletProjet(page, nom, { exact: true });
     const entree = rubriqueProjet(page, nom, { exact: true });
     await expect(entree, `rubrique « ${nom} »`).toHaveCount(1);

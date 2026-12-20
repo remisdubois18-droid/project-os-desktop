@@ -35,19 +35,20 @@ describe('le mode par défaut (audit US-029)', () => {
 describe('la ligne du tableau', () => {
   const note = (follow: Record<string, unknown> | undefined) =>
     render(createElement(KanbanModeNote, { steps: true, methodName: 'Hybride', limited: false, defaultWhyOpen: true, ...(follow ? { follow } : {}) } as never));
-  it('« Oui » : la phrase, « Changer… » pour qui a le droit, un « Pourquoi ? » neuf', () => {
-    const html = note({ mode: 'oui', canChange: true, noStatusColumn: false, onChange: () => undefined });
+  it('« Oui » : la phrase seule (C6 : « Changer… » est une entrée du menu du tableau), un « Pourquoi ? » neuf', () => {
+    const html = note({ mode: 'oui', canChange: true, noStatusColumn: false });
     expect(html).toContain('data-status-follow="oui"');
     expect(html).toContain('data-board-mode="free"');
     const t = text(html);
     expect(t).toContain('Déplacer une carte change son statut');
     expect(t).not.toContain('choix du chef de projet');
-    expect(t).toContain('Changer…');
+    expect(t).not.toContain('Changer…');
+    expect(html).not.toContain('data-testid="kanban-mode-line"'); // une seule phrase sur la ligne
     expect(t).toContain(T.MODE_FOLLOW_WHY);
     expect(t).not.toContain(MODE_STEPS_WHY);
   });
-  it('« Non » : la phrase inverse, l’explication d’avant ; sans le droit, pas de « Changer… »', () => {
-    const html = note({ mode: 'non', canChange: false, noStatusColumn: false, onChange: () => undefined });
+  it('« Non » : la phrase inverse, l’explication d’avant ; jamais de « Changer… » sur la ligne', () => {
+    const html = note({ mode: 'non', canChange: false, noStatusColumn: false });
     expect(html).toContain('data-status-follow="non"');
     const t = text(html);
     expect(t).toContain('Déplacer une carte ne change pas son statut (choix du chef de projet)');
@@ -55,7 +56,9 @@ describe('la ligne du tableau', () => {
     expect(t).toContain(MODE_STEPS_WHY);
   });
   it('aucune colonne ne correspond à un statut : le « Pourquoi ? » le dit', () => {
-    const t = text(note({ mode: 'oui', canChange: true, noStatusColumn: true, onChange: () => undefined }));
+    const t = text(note({ mode: 'oui', canChange: true, noStatusColumn: true }));
+    expect(t).toContain('Déplacer une carte la range, sans changer son statut');
+    expect(t).not.toContain('Déplacer une carte change son statut');
     expect(t).toContain('Aucune colonne de ce tableau ne correspond à un statut de la méthode : déplacer une carte ne fait que la ranger.');
   });
   it('sans `follow` (tableau sans statuts communs) : aucune ligne de choix', () => {

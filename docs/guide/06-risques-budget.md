@@ -8,7 +8,7 @@ Cas d’usage : UC-17, UC-18. [Retour au sommaire](README.md)
 | Budget, achats, charge et capacité — UC-18 | Vérifié sous Linux ; budget sur méthode configurée, marchés et achats dans la Méthode par phases fournie (e2e `finance.spec.ts`, `finance-capacity-unit.spec.ts`) |
 | Encarts Risques et Budget au tableau de bord | Vérifié sous Linux (e2e `risks.spec.ts`) |
 
-> **Les risques sont actifs dans les deux méthodes fournies** (Méthode simple et Méthode par phases : rubrique **RAID**,
+> **Les risques sont actifs dans les deux méthodes fournies** (Méthode simple et Méthode par phases : rubrique **Risques et points ouverts**,
 > D-352), **le budget aussi** depuis la Méthode simple 1.12.0 et la Méthode par phases 1.10.0 (D-393) : rubrique
 > **Budget** dans l’espace « Budget et achats », lignes budgétaires (catégorie, montants prévu, commandé et payé), encart **Budget** au tableau de
 > bord et colonne Budget du portefeuille ; l’enveloppe est le **Budget envisagé** de la fiche. Dans la Méthode par phases,
@@ -19,14 +19,18 @@ Cas d’usage : UC-17, UC-18. [Retour au sommaire](README.md)
 
 ## Risques
 
-Les risques se suivent dans la rubrique **RAID** du projet, section **Risques** (un seul lieu pour les risques) :
+Les risques se suivent dans la rubrique **Risques et points ouverts** du projet, section **Risques** (un seul lieu pour les risques). La page
+s’ouvre sur la liste des risques :
 
-- **+ Risque** (en haut à droite de la page) : titre, **Probabilité**, **Impact** (listes définies par la méthode), stratégie de
-  traitement ;
-- la **matrice** probabilité × impact et la liste de la section montrent les mêmes risques ; chaque niveau est écrit et
-  coloré ; un clic sur une référence ouvre la fiche ;
-- un risque incomplet apparaît parmi les « non cotés » ;
-- l’explication du calcul (score, seuils) est affichée.
+- **+ Risque** (le bouton bleu en haut de la page) : titre, **Probabilité**, **Impact** (listes définies par la méthode),
+  stratégie de traitement ;
+- la liste a cinq colonnes : le risque (un clic sur son titre ouvre la fiche), son **niveau** écrit et coloré, le
+  responsable, l’échéance et l’état ; les plus graves sont en haut (tri « Par niveau », proposé d’office) ;
+- **Voir la matrice des risques** (replié) : la **matrice** probabilité × impact montre les mêmes risques que la liste ; un
+  risque à qui il manque la probabilité ou l’impact est compté parmi les « risques à évaluer » ; l’explication du calcul
+  (score, seuils) est dessous ;
+- **Voir la cotation et le traitement de chaque risque** (replié) : probabilité, impact, calcul, champs de traitement du
+  registre et colonne **Traitement**.
 
 ![Registre et matrice](images/e01-risques-matrice.webp)
 
@@ -36,18 +40,22 @@ le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou s
 
 ![Niveau de risque dans une liste](images/ec09-liste-niveau.webp)
 
-## RAID : risques, actions, problèmes, décisions
+## Risques et points ouverts (ancien nom : RAID)
 
-La rubrique **RAID** d’un projet (espace « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **problèmes**, les
-**décisions** et les **actions**. Il apparaît si la méthode a un type de risque, d’action ou de décision, ou un réglage
-RAID.
+La rubrique **Risques et points ouverts** d’un projet (espace « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **hypothèses**, les
+**problèmes**, les **dépendances** et les **décisions**. Elle apparaît si la méthode a un type de risque, d’action ou de
+décision, ou un réglage RAID (ancien nom de la rubrique). Les actions ne s’y affichent pas : elles se suivent dans l’espace « Tâches » (celles qui traitent un
+risque restent visibles dans la colonne **Traitement** du risque).
 
-- **Sélection** : « Ouverts (à faire et en cours) » par défaut, ou « Tous les états » ; chaque section donne son nombre
+- **Sélection** : « Ouverts (ni terminés ni annulés) » par défaut, ou « Tous les états » ; chaque section donne son nombre
   (par exemple « 3 sur 4 » : trois ouverts sur quatre).
-- **Tri** : par date (les éléments sans date à la fin) ou par référence.
+- **Tri** : par niveau (les risques les plus graves d’abord ; les autres sections par date), par date (les éléments sans
+  date à la fin) ou par référence.
+- Les risques viennent en premier (voir « Risques » ci-dessus). Une section qui n’a rien à montrer est repliée : un clic
+  sur son titre la déplie (et donne son bouton « Nouvel élément », pour une hypothèse ou un problème).
 - Chaque élément n’apparaît qu’une fois : un type de risque reste dans « Risques », même s’il est aussi une action.
-- Colonnes : référence (un clic ouvre la fiche), titre, type, état, personne en charge, date. Pour les risques, s’y
-  ajoutent la **probabilité**, l’**impact**, la **criticité**, le **niveau** et les champs de traitement du registre.
+- Colonnes des hypothèses, problèmes et décisions : référence (un clic ouvre la fiche), titre, type, état, personne en
+  charge, date.
 
 **Traitement.** La colonne **Traitement** relie risques, actions et problèmes : pour un risque, ses actions et ses
 problèmes reliés ; pour une action, le risque qu’elle traite ; pour un problème, le risque d’origine. **Créer une
@@ -58,7 +66,7 @@ avec le titre, la description et les mesures du risque ; le risque garde son ét
 ; si le lien n’a pas pu être posé, **Relier à nouveau** le pose sans recréer l’élément. Ces boutons n’apparaissent pas sur un projet clôturé ou archivé.
 
 **Problèmes.** Une méthode n’a pas de type « problème » d’office. Dans le Studio, onglet **Types d’éléments**, le cadre
-**Module RAID** permet :
+**Rubrique « Risques et points ouverts » (RAID)** permet :
 
 - de cocher les types qui sont des **problèmes** (un type de risque ou de décision ne peut pas l’être) ;
 - d’**Ajouter un registre des problèmes (exemple à valider)** : un type « Problème » (description, personne en charge,
@@ -71,7 +79,7 @@ configuré dans le module Risques : champ de la **prochaine revue** (date), de l
 **probabilité et impact résiduels** (listes avec les mêmes options, dans le même ordre, que la probabilité et l’impact ;
 sinon un message le dit) et un **écart proposé** en jours pour la prochaine revue, que la personne peut toujours changer.
 
-Dans l’onglet RAID, sous les risques, **Revues des risques** donne le nombre de revues en retard, à faire et à
+Dans la rubrique « Risques et points ouverts », sous les risques, **Revues des risques** donne le nombre de revues en retard, à faire et à
 planifier :
 
 - **En retard** : la date de la prochaine revue est passée ;
@@ -89,19 +97,19 @@ seule modification de l’élément visible dans son historique, la date du jour
 dans le groupe **Échéances des modules**, placé après les autres groupes (« Revue du risque : » suivi du titre du
 risque). Elles sont comptées avec les mêmes jours de travail que les autres rappels. Un risque déjà rappelé dans un
 autre groupe (par exemple « Échéances proches » pour son échéance de traitement) n’y est pas répété ; une revue à
-planifier (sans date) reste seulement dans l’onglet RAID. La notification de bureau compte aussi ce groupe, par un
+planifier (sans date) reste seulement dans la rubrique « Risques et points ouverts ». La notification de bureau compte aussi ce groupe, par un
 nombre seulement (par exemple « 2 échéances de modules »), jamais par le titre d’un risque.
 
 **Décisions.** Dans le même cadre du Studio, **Décisions : champ du « pourquoi »** désigne, pour un type de décision,
-le champ texte qui en donne la raison. L’onglet RAID affiche alors ce champ et signale une décision sans « pourquoi »
+le champ texte qui en donne la raison. La rubrique « Risques et points ouverts » affiche alors ce champ et signale une décision sans « pourquoi »
 (« « Pourquoi » manquant ») quand elle est **ouverte ou prise** ; une décision **abandonnée** n’est pas signalée. Le
 nombre annoncé en tête de section ne compte que les décisions affichées (choisissez « Tous les états » pour voir les
 autres). La colonne **Réunion** montre la réunion où la décision a été prise : le lien est posé d’office quand une
 décision naît d’une réunion ; **Lier à une réunion** propose les réunions du projet, **Délier** retire le lien. Chaque
 lien posé ou retiré figure au Journal (« décision prise en réunion »).
 
-Un réglage invalide est signalé dans ce cadre et empêche la publication, comme pour les risques. Sans réglage, l’onglet
-RAID fonctionne sans section « Problèmes » et le dit. Les méthodes fournies n’ont pas encore ce réglage (exemple en
+Un réglage invalide est signalé dans ce cadre et empêche la publication, comme pour les risques. Sans réglage, la rubrique
+« Risques et points ouverts » fonctionne sans section « Problèmes » et le dit. Les méthodes fournies n’ont pas encore ce réglage (exemple en
 attente de validation).
 
 ## Budget
@@ -111,7 +119,7 @@ payé). L’onglet affiche les totaux avec **leur règle de calcul**, les écart
 d’alerte de la méthode, enveloppe de la fiche projet, **dépassement du payé au-delà du commandé** tant qu’il n’est pas
 traité) et les ventilations. Une ligne annulée est exclue des totaux, et c’est écrit.
 
-Pour retrouver **pourquoi** le budget a bougé, la rubrique **Impacts et fins réelles** montre le bloc **Écarts au budget et décisions** :
+Pour retrouver **pourquoi** le budget a bougé, la rubrique **Retards et impacts** montre le bloc **Écarts au budget et décisions** :
 montants de la première référence et d’aujourd’hui, part due aux décisions posées depuis (hausses approuvées reportées, prévus baissés par
 une économie), et chaque demande approuvée avec l’effet posé : une économie approuvée reste « à constater plus tard » tant qu’aucun effet
 n’est choisi ; libérée, elle a baissé l’enveloppe, et le prévu d’une ligne si la case a été cochée ; réaffectée, elle a déplacé du prévu

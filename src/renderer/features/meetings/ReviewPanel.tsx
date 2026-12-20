@@ -544,7 +544,7 @@ export function ReviewPanel({ detail, ctx, onReadPassage }: { detail: MeetingDet
       <section className="meetings-block" aria-labelledby="meetings-pending-h">
         <h3 id="meetings-pending-h">Propositions en attente ({pending.length})</h3>
         {pending.length === 0 ? (
-          <EmptyState title="Aucune proposition en attente">Les propositions se font depuis les notes, dans l’étape « Tenue ».</EmptyState>
+          <EmptyState title="Aucune proposition en attente">Les propositions se font depuis les notes, dans l’onglet « Pendant la réunion ».</EmptyState>
         ) : (
           <ul className="meetings-proposals">
             {pending.map((mp) => (

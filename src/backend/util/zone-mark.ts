@@ -54,12 +54,16 @@ export function readZoneId(path: string, io: ZoneMarkIo = zoneMarkIo): number | 
   }
 }
 
+/** Vrai si cette zone déclenche les protections de Windows et d'Office (fichier « venu d'Internet »). */
+export const isProtectedZone = (zoneId: number | null | undefined): boolean => typeof zoneId === 'number' && zoneId >= PROTECTED_ZONE_MIN;
+
 /**
  * Pose la marque `zoneId` sur `path` (Windows seulement) ; une marque déjà là, de zone égale ou plus grande, est gardée.
- * Un fichier en lecture seule (version figée) est rendu inscriptible le temps de l'écriture, puis remis en lecture seule.
+ * Un fichier en lecture seule (version figée) est rendu inscriptible le temps de l'écriture, puis remis en lecture seule,
+ * sauf `keepMode` (magasin des contenus : jamais de changement de droits sur un fichier posé, revue MC48-K-1).
  * Rend vrai si le fichier porte la marque en sortie. Un échec n'empêche jamais l'ouverture : il est rendu faux.
  */
-export function writeZoneMark(path: string, zoneId: number, io: ZoneMarkIo = zoneMarkIo): boolean {
+export function writeZoneMark(path: string, zoneId: number, io: ZoneMarkIo = zoneMarkIo, opts: { keepMode?: boolean } = {}): boolean {
   if (io.platform !== 'win32' || !Number.isInteger(zoneId) || zoneId < 0 || zoneId > 4) return false;
   const present = readZoneId(path, io);
   if (present !== null && present >= zoneId) return true;
@@ -68,6 +72,7 @@ export function writeZoneMark(path: string, zoneId: number, io: ZoneMarkIo = zon
     io.write(`${path}${STREAM}`, text);
     return true;
   } catch {
+    if (opts.keepMode) return false;
     // Lecture seule (attribut de Windows) : rendu inscriptible le temps de l'écriture.
     let mode: number | null = null;
     try {

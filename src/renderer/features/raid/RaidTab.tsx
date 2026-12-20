@@ -5,14 +5,18 @@
  * viennent de `risks.register` (aucune seconde règle), lu par `call` ; registre non lu : la section le dit.
  *
  * Audit US-020 (FUN-10) : un seul lieu pour les risques. L'ancien onglet « Risques » est fusionné ici : la section « Risques » porte la
- * matrice probabilité × impact (`RaidRiskMatrix`, mêmes risques que la liste), les colonnes de cotation et de traitement du registre,
- * (la création d'un risque passe par le bouton « + Risque » de l'en-tête, D1).
+ * matrice probabilité × impact (`RaidRiskMatrix`, mêmes risques que la liste), les colonnes de cotation et de traitement du registre.
+ *
+ * Chantier D3 de l'audit du 18/12/2026 (REG-02, TRV-13, PAR-07) : la page s'ouvre sur la liste courte des risques (cinq colonnes,
+ * les plus graves d'abord) ; matrice et tableau de cotation et de traitement sont repliés dessous ; les autres sections vides sont
+ * repliées ; la section « Actions » n'est plus affichée (les actions se suivent dans « Tâches », celles qui traitent un risque restent
+ * lisibles dans la colonne « Traitement ») ; un seul bouton de création de risque, celui de l'en-tête (« + Risque », D-434).
  */
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow } from '../../../core/domain/method-model';
-import { computeDecisions, computeRaidDependencies, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
+import { computeDecisions, computeRaidDependencies, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
@@ -22,14 +26,15 @@ import { canWrite, loadDecisionLinks, loadDependencies, loadReviewCalendar, load
 import { treatmentColumn, TreatmentsNote } from './RaidTreatments';
 import { computeTreatments, treatmentTypes } from '../../../core/raid/treatments';
 import { decisionColumns } from './RaidDecisions';
-import { LevelTag, RaidRiskMatrix, RiskTypeChoice } from './RaidRiskMatrix';
+import { RaidRiskMatrix, RiskTypeChoice } from './RaidRiskMatrix';
+import { byLevel, RiskDetail, RiskList, type Extra } from './RaidRiskList';
 import { RaidReviews } from './RaidReviews';
 import { RaidDependenciesSection } from './RaidDependencies';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
 import { createLabel } from '../../components/page-action';
 
-function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectContext; extra?: { head: string[]; cells: (r: RaidRow) => React.ReactNode[] } }) {
+function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectContext; extra?: Extra | undefined }) {
   if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
   return (
     <div className="table-wrap">
@@ -39,7 +44,7 @@ function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectConte
             <th scope="col">Réf.</th>
             <th scope="col">Titre</th>
             <th scope="col">Type</th>
-            <th scope="col">État</th>
+            <th scope="col">Statut</th>
             <th scope="col">Personne en charge</th>
             <th scope="col">Date</th>
             {extra?.head.map((h) => (
@@ -73,8 +78,6 @@ function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectConte
   );
 }
 
-type Extra = { head: string[]; cells: (r: RaidRow) => React.ReactNode[] };
-
 /** Colonnes ajoutées bout à bout (niveaux du registre, puis « Traitement ») ; `undefined` si aucune. */
 function joinExtra(...parts: (Extra | undefined)[]): Extra | undefined {
   const present = parts.filter((x): x is Extra => x !== undefined);
@@ -82,20 +85,19 @@ function joinExtra(...parts: (Extra | undefined)[]): Extra | undefined {
   return { head: present.flatMap((x) => x.head), cells: (r) => present.flatMap((x) => x.cells(r)) };
 }
 
-/** Colonnes du registre des risques : probabilité, impact, criticité, niveau, puis les champs de traitement de la méthode. */
-function RisksExtra(levels: RiskLevels | undefined): { head: string[]; cells: (r: RaidRow) => React.ReactNode[] } | undefined {
+/** Colonnes du registre des risques : probabilité, impact, criticité, puis les champs de traitement de la méthode (le niveau est dans la liste). */
+function RisksExtra(levels: RiskLevels | undefined): Extra | undefined {
   if (levels?.status !== 'ready') return undefined;
   const reg = levels.register;
   const none = <span className="muted">—</span>;
   return {
-    head: [reg.matrix?.probabilityLabel ?? 'Probabilité', reg.matrix?.impactLabel ?? 'Impact', levels.scoreLabel, 'Niveau', ...reg.treatmentColumns.map((c) => c.label)],
+    head: [reg.matrix?.probabilityLabel ?? 'Probabilité', reg.matrix?.impactLabel ?? 'Impact', levels.scoreLabel, ...reg.treatmentColumns.map((c) => c.label)],
     cells: (r) => {
       const row = levels.rows.get(r.id);
       return [
         row?.probability?.label ?? none,
         row?.impact?.label ?? none,
         levels.scores.get(r.id) ?? none,
-        <LevelTag level={levels.levels.get(r.id)} />,
         ...reg.treatmentColumns.map((c) => {
           const v = row?.treatment.find((t) => t.key === c.key)?.value;
           return v ? <span className="risks-treatment">{v}</span> : none;
@@ -132,6 +134,26 @@ function RisksNote({ levels }: { levels: RiskLevels | undefined }) {
   return null;
 }
 
+/**
+ * Section repliable (D3, PAR-07) : ouverte quand elle montre au moins une ligne, repliée sinon ; le titre (et son nombre) reste
+ * lisible dans le résumé. `data-raid-section` garde la clé de la section, comme avant.
+ */
+export function FoldSection({ sectionKey, title, open, children }: { sectionKey: string; title: ReactNode; open: boolean; children: ReactNode }) {
+  return (
+    <section className="raid-block" aria-labelledby={`raid-${sectionKey}-title`} data-raid-section={sectionKey}>
+      <details className="raid-fold" open={open}>
+        <summary>
+          <h2 id={`raid-${sectionKey}-title`}>{title}</h2>
+        </summary>
+        {children}
+      </details>
+    </section>
+  );
+}
+
+/** Tri de l'écran : ceux de la vue (`date`, `ref`), plus « par niveau » pour les risques (les autres sections suivent alors la date). */
+type ScreenSort = RaidSort | 'level';
+
 /** Date du jour du poste, relue à minuit et au retour sur la fenêtre : un onglet laissé ouvert ne garde pas la veille. */
 function useRaidToday(): string {
   const [today, setToday] = useState(raidToday);
@@ -149,16 +171,16 @@ function useRaidToday(): string {
 
 export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const [scope, setScope] = useState<RaidScope>('open');
-  const [sort, setSort] = useState<RaidSort>('date');
+  const [sort, setSort] = useState<ScreenSort>('level');
   const def = ctx.method.definition;
   const state = useMemo(() => resolveRaidConfig(def), [def]);
-  const view = useMemo(() => computeRaidOverview(def, state, ctx.items, { scope, sort }), [def, state, ctx.items, scope, sort]);
+  const view = useMemo(() => computeRaidOverview(def, state, ctx.items, { scope, sort: sort === 'level' ? 'date' : sort }), [def, state, ctx.items, scope, sort]);
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id || x.entityKind.startsWith('access'));
   const [riskType, setRiskType] = useState<string | undefined>(undefined);
   const levels = useQuery(() => loadRiskLevels(ctx.project.id, riskType), [ctx.project.id, riskType], concerns);
   const writable = projectWritable(ctx.project);
   const today = useRaidToday();
-  // Boutons « + Problème » et « + Hypothèse » : seulement si le droit de créer est « oui » (un Observateur ne le voit pas, rien n'est appelé).
+  // Boutons « + Hypothèse », « + Problème » (D1) : seulement si le droit de créer est « oui » ; le risque se crée par le bouton de l'en-tête (D3, D-434).
   const create = useQuery(async () => writable && (await canWrite('items.create', ctx.project.id)), [ctx.project.id, writable], concerns);
   const reviewsWanted = (state.config?.riskReviews ?? []).length > 0 && levels.data?.status === 'ready';
   const side = useQuery(
@@ -198,18 +220,30 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   // Audit US-035 : dépendances du projet (règle unique `portfolio.dependencies`), lues sans trace ; sans droit, rien n'est appelé.
   const deps = useQuery(() => loadDependencies(ctx.project.id, today), [ctx.project.id, today], (n) => n.length > 0);
   const dependencies = useMemo(() => (deps.data ? computeRaidDependencies(deps.data.edges, ctx.project.id, scope) : null), [deps.data, ctx.project.id, scope]);
+  // D3 (REG-02) : sans la section « Actions » ; risques du plus grave au moins grave quand le tri est « par niveau » et le registre lu.
+  const scores = levels.data?.status === 'ready' ? levels.data.scores : null;
+  const sections = useMemo(
+    () => view.sections.filter((x) => x.key !== 'actions').map((x) => (x.key === 'risks' && sort === 'level' && scores ? { ...x, rows: byLevel(x.rows, scores) } : x)),
+    [view.sections, sort, scores],
+  );
 
   return (
     <div className="raid" data-raid="vue">
+      {/* Audit du 18/12/2026 (REG-03) : le mot de spécialiste expliqué en une phrase ; les méthodes déjà publiées citent encore « RAID ». */}
+      <p className="small muted" data-raid="intro">
+        Ce qui pourrait mal tourner (risques), ce que l’on suppose sans l’avoir vérifié (hypothèses), ce qui pose déjà problème et ce dont le projet dépend.
+        Ancien nom de la rubrique : « RAID ».
+      </p>
       <div className="raid-toolbar">
         <FormField label="Sélection" htmlFor="raid-scope">
           <select id="raid-scope" value={scope} onChange={(e) => setScope(e.target.value as RaidScope)}>
-            <option value="open">Ouverts (à faire et en cours)</option>
-            <option value="all">Tous les états (y compris terminés et annulés)</option>
+            <option value="open">Ouverts (ni terminés ni annulés)</option>
+            <option value="all">Tous les statuts (y compris terminés et annulés)</option>
           </select>
         </FormField>
         <FormField label="Tri" htmlFor="raid-sort">
-          <select id="raid-sort" value={sort} onChange={(e) => setSort(e.target.value as RaidSort)}>
+          <select id="raid-sort" value={sort} onChange={(e) => setSort(e.target.value as ScreenSort)}>
+            <option value="level">Par niveau (les plus graves d’abord)</option>
             <option value="date">Par date (sans date à la fin)</option>
             <option value="ref">Par référence</option>
           </select>
@@ -227,72 +261,84 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           </ul>
         </div>
       )}
-      {view.sections.map((s) => (
-        <Fragment key={s.key}>
-        <section className="raid-block" aria-labelledby={`raid-${s.key}-title`} data-raid-section={s.key}>
-          <h2 id={`raid-${s.key}-title`}>
-            {s.label} <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>
-          </h2>
-          {s.note && <p className="small muted">{s.note}</p>}
-          {(s.key === 'problems' || s.key === 'assumptions') && create.data === true && (
-            <div className="raid-create">
-              {(s.key === 'problems' ? problemTypes : assumptionTypes).map((t) => (
-                <Button key={t.key} onClick={() => ctx.createItem(t.key)}>
-                  {createLabel(t.label)}
-                </Button>
-              ))}
-            </div>
-          )}
-          {/* D1 (VIS-01) : le risque se crée par le bouton bleu « + Risque » de l'en-tête (et « Autre… » pour un autre type de
-              risque) ; plus de second bouton « Nouvel élément : Risque » qui faisait le même geste. */}
-          {s.key === 'risks' && levels.error && <ErrorBanner error={levels.error} title="Impossible de lire le registre des risques." />}
-          {s.key === 'risks' && s.configured && <RisksNote levels={levels.data} />}
-          {s.key === 'risks' && s.configured && levels.data?.status === 'ready' && (
-            <>
-              <RiskTypeChoice register={levels.data.register} onChange={setRiskType} />
-              <RaidRiskMatrix register={levels.data.register} rows={levels.data.rows} shownIds={s.rows.map((r) => r.id)} ctx={ctx} />
-            </>
-          )}
-          {s.key === 'risks' && s.configured && <TreatmentsNote data={treat.data} />}
-          {s.key === 'decisions' && s.configured && (
-            // D-321 : un seul lieu pour toutes les décisions du projet (jalons, visas, réunions comprises) : le registre (D-317).
-            <p className="small" data-raid="decisions-registre">
-              Cette section ne montre que les décisions saisies comme éléments. Toutes les décisions du projet, jalons et visas compris, sont dans le registre.{' '}
-              <Button size="sm" variant="ghost" onClick={() => ctx.showTab('decisions')}>
-                Ouvrir le registre des décisions
-              </Button>
-            </p>
-          )}
-          {s.key === 'decisions' && decisions && (
-            <p className="small muted" data-raid="decisions-note">
-              {(() => {
-                const missing = countMissingAmong(decisions, s.rows.map((r) => r.id));
-                return missing > 0 ? `${plural(missing, 'décision affichée sans', 'décisions affichées sans')} « ${decisions.reasonLabel} » (ouvertes et prises ; une décision abandonnée n’est pas signalée). ` : '';
-              })()}
-              {!decisions.linksRead && 'Votre compte ne peut pas lire les liens de ce projet : la réunion de chaque décision n’est pas affichée.'}
-            </p>
-          )}
-          {s.configured && (
-            <Rows
-              section={s}
-              ctx={ctx}
-              {...(s.key === 'risks'
-                ? { extra: joinExtra(RisksExtra(levels.data), chainColumn('risks')) }
-                : s.key === 'decisions'
-                  ? decisions && links.data
-                    ? { extra: decisionColumns(ctx, decisions, links.data) }
-                    : {}
-                  : { extra: chainColumn(s.key) })}
-            />
-          )}
-          {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} canReview={side.data.canReview} />}
-        </section>
-        {s.key === 'problems' && <RaidDependenciesSection ctx={ctx} data={dependencies} loading={deps.loading} error={deps.error} denied={deps.data === null && !deps.loading && !deps.error} />}
-        </Fragment>
-      ))}
+      {sections.map((s) => {
+        const count = <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>;
+        if (s.key === 'risks') {
+          const extra = joinExtra(RisksExtra(levels.data), chainColumn('risks'));
+          const ready = levels.data?.status === 'ready' ? levels.data : null;
+          return (
+            <section key={s.key} className="raid-block" aria-labelledby="raid-risks-title" data-raid-section="risks">
+              <h2 id="raid-risks-title">
+                {s.label} {count}
+              </h2>
+              {s.note && <p className="small muted">{s.note}</p>}
+              {levels.error && <ErrorBanner error={levels.error} title="Impossible de lire le registre des risques." />}
+              {s.configured && <RisksNote levels={levels.data} />}
+              {s.configured && <RiskList section={s} ctx={ctx} levels={levels.data} />}
+              {s.configured && ready && s.rows.length > 0 && (
+                <details className="raid-fold raid-fold-sub" data-raid="matrice-repliee">
+                  <summary>Voir la matrice des risques (tableau de couleurs)</summary>
+                  <RiskTypeChoice register={ready.register} onChange={setRiskType} />
+                  <RaidRiskMatrix register={ready.register} rows={ready.rows} shownIds={s.rows.map((r) => r.id)} ctx={ctx} />
+                </details>
+              )}
+              {s.configured && <TreatmentsNote data={treat.data} />}
+              {s.configured && extra && s.rows.length > 0 && (
+                <details className="raid-fold raid-fold-sub" data-raid="cotation-repliee">
+                  <summary>Voir la cotation et le traitement de chaque risque</summary>
+                  <RiskDetail section={s} ctx={ctx} extra={extra} />
+                </details>
+              )}
+              {reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} canReview={side.data.canReview} />}
+            </section>
+          );
+        }
+        return (
+          <Fragment key={s.key}>
+            <FoldSection sectionKey={s.key} open={s.rows.length > 0} title={<>{s.label} {count}</>}>
+              {s.note && <p className="small muted">{s.note}</p>}
+              {(s.key === 'problems' || s.key === 'assumptions') && create.data === true && (
+                <div className="raid-create">
+                  {(s.key === 'problems' ? problemTypes : assumptionTypes).map((t) => (
+                    <Button key={t.key} onClick={() => ctx.createItem(t.key)}>
+                      {createLabel(t.label)}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {s.key === 'decisions' && s.configured && (
+                // D-321 : un seul lieu pour toutes les décisions du projet (jalons, visas, réunions comprises) : le registre (D-317).
+                <p className="small" data-raid="decisions-registre">
+                  Cette section ne montre que les décisions saisies comme éléments. Toutes les décisions du projet, jalons et visas compris, sont dans le registre.{' '}
+                  <Button size="sm" variant="ghost" onClick={() => ctx.showTab('decisions')}>
+                    Ouvrir le registre des décisions
+                  </Button>
+                </p>
+              )}
+              {s.key === 'decisions' && decisions && (
+                <p className="small muted" data-raid="decisions-note">
+                  {(() => {
+                    const missing = countMissingAmong(decisions, s.rows.map((r) => r.id));
+                    return missing > 0 ? `${plural(missing, 'décision affichée sans', 'décisions affichées sans')} « ${decisions.reasonLabel} » (ouvertes et prises ; une décision abandonnée n’est pas signalée). ` : '';
+                  })()}
+                  {!decisions.linksRead && 'Votre compte ne peut pas lire les liens de ce projet : la réunion de chaque décision n’est pas affichée.'}
+                </p>
+              )}
+              {s.configured && (
+                <Rows
+                  section={s}
+                  ctx={ctx}
+                  {...(s.key === 'decisions' ? (decisions && links.data ? { extra: decisionColumns(ctx, decisions, links.data) } : {}) : { extra: chainColumn(s.key) })}
+                />
+              )}
+            </FoldSection>
+            {s.key === 'problems' && <RaidDependenciesSection ctx={ctx} data={dependencies} loading={deps.loading} error={deps.error} denied={deps.data === null && !deps.loading && !deps.error} />}
+          </Fragment>
+        );
+      })}
       <p className="small muted">
-        {plural(view.sections.reduce((n, s) => n + s.rows.length, 0), 'élément affiché', 'éléments affichés')} ; chaque élément n’apparaît qu’une fois (ordre : risque, hypothèse, problème,
-        décision, action).
+        {plural(sections.reduce((n, s) => n + s.rows.length, 0), 'élément affiché', 'éléments affichés')} ; chaque élément n’apparaît qu’une fois (ordre : risque, hypothèse, problème,
+        décision). Les actions se suivent dans « Tâches » ; celles qui traitent un risque se lisent aussi dans « Voir la cotation et le traitement ».
       </p>
     </div>
   );

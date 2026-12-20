@@ -71,7 +71,15 @@ Excel, PowerPoint, texte…) :
 - Pour voir un fichier Word, Excel ou PowerPoint dans l’application, il faut un convertisseur sur le poste : LibreOffice
   s’il est installé, sinon (sous Windows) Word, Excel et PowerPoint du poste, utilisés sans fenêtre et en lecture seule
   (D-341). Un PDF ou une image s’affichent sans eux. Les dessins (`.odg`, Visio, Publisher) demandent LibreOffice. Sans
-  convertisseur, ouvrez le fichier dans l’éditeur de votre poste. Word, Excel et PowerPoint réels ne sont pas encore
+  convertisseur, ouvrez le fichier dans l’éditeur de votre poste.
+- Un document venu d’Internet ou d’un courriel n’est jamais confié à Word, Excel ou PowerPoint en arrière-plan : ils le
+  liraient sans leur mode protégé. Sans LibreOffice, « Voir » montre alors son texte seul (aperçu simple), avec le bouton
+  « Ouvrir dans l’éditeur du poste », qui l’ouvre en mode protégé ; l’export PDF et l’import d’un ancien format
+  (`.doc`, `.xls`, `.ppt`) reçu demandent LibreOffice.
+- Une pièce de carte ou de réunion et un document importé d’un fichier reçu gardent la marque « venu d’Internet » dans le
+  dossier de l’espace : ouverts depuis l’Explorateur, Windows et Office les traitent comme le fichier d’origine. Les images
+  disque (`.iso`, `.img`, `.vhd`), aides compilées (`.chm`), compléments Office (`.xlam`, `.xll`, `.ppam`), paquets
+  d’application (`.msix`, `.appx`) et connexions à distance (`.rdp`) sont refusés à l’ajout, comme les programmes. Word, Excel et PowerPoint réels ne sont pas encore
   essayés : à vérifier sur un poste Windows.
 
 ## Essayer avec le modèle d’exemple

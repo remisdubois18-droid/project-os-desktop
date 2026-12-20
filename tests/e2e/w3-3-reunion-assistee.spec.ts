@@ -182,7 +182,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await shot(page, 'w3-3-01-preparation');
 
     // 3. Tenir : participants et présences, console de séance, notes, point incertain, saisie rapide, écran public.
-    await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
     await r1.getByLabel('Nom du participant').fill('Alex');
     await r1.getByLabel('Nom du participant').press('Enter'); // clavier : Entrée ajoute le participant
     await expect(r1.locator('tr[data-participant="Alex"]')).toBeVisible();
@@ -299,7 +299,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
 
     // 7. Propositions depuis les notes : une action, un doublon d’une action existante, une décision qui contredit la décision D-1.
     const r1b = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-    await r1b.getByRole('tab', { name: 'Tenue' }).click();
+    await r1b.getByRole('tab', { name: 'Pendant la réunion' }).click();
     // Depuis la tranche B-1 du mandat D-288 (console de séance, reprise après coupure), la séance reprend au point laissé
     // avant la relance (« Hébergement ») et le dit ; la cheffe de projet revient au premier point par « Précédent ».
     await expect(r1b.locator('[data-seance-reprise]')).toContainText('Reprise au point « Hébergement »');
@@ -346,10 +346,10 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await shot(page, 'w3-3-05-contradiction');
     await dialog(page).getByRole('button', { name: 'Enregistrer la proposition' }).click();
     await expect(dialog(page)).toBeHidden();
-    await expect(r1b.getByRole('tab', { name: /Propositions \(3 en attente\)/ })).toBeVisible();
+    await expect(r1b.getByRole('tab', { name: /À valider \(3 en attente\)/ })).toBeVisible();
 
     // 8. Examen : doublon rejeté avec motif, action modifiée puis acceptée, contradiction acceptée après vérification.
-    await r1b.getByRole('tab', { name: /^Propositions/ }).click();
+    await r1b.getByRole('tab', { name: /^À valider/ }).click();
     const doublon = r1b.locator('li.meetings-proposal[data-proposal-title="Recenser les besoins"]');
     await expect(doublon).toContainText('Doublon possible');
     await expect(doublon).toContainText('depuis le point « A-1 — Recenser les besoins »');
@@ -406,7 +406,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     // 10. Clore la réunion : un refus en français tant qu’une présence est inconnue, puis « Tenue ».
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
-    await r1b.getByRole('tab', { name: 'Tenue' }).click();
+    await r1b.getByRole('tab', { name: 'Pendant la réunion' }).click();
     await r1b.getByLabel('Chemin du fichier à joindre').fill(join(s.root, 'absent.txt'));
     await r1b.getByRole('button', { name: 'Joindre' }).click();
     await expect(r1b).toContainText('Fichier introuvable ou illisible.');
@@ -537,7 +537,7 @@ test('tenue : le formulaire d’ajout d’un participant revient à « Présent 
     await page.getByRole('dialog').getByLabel('Objet').fill('Comité de suivi');
     await page.getByRole('dialog').getByRole('button', { name: 'Planifier' }).click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-    await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
     await r1.getByLabel('Nom du participant').fill('Dominique');
     await r1.getByLabel('Présence', { exact: true }).selectOption('excused');
     await r1.getByRole('button', { name: 'Ajouter le participant' }).click();

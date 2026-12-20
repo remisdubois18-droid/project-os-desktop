@@ -75,7 +75,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<'ws-dir' | 'ws-password' | 'ws-password2', string>>>({});
   /** « Afficher le mot de passe » (UX-N04) : les deux saisies en clair, à la demande. */
   const [showPassword, setShowPassword] = useState(false);
-  /** S1 (D-431) : options de la création (dossier, « Se souvenir », votre nom), repliées ; rouvertes par une erreur sur le dossier. */
+  /** S1 (D-431) : options de la création (dossier, « Se souvenir »), repliées ; rouvertes par une erreur sur le dossier. Le nom en est sorti (U2). */
   const [optionsOpen, setOptionsOpen] = useState(false);
   /** Saisie d'un champ de la création : efface son erreur et le bandeau périmé (UX-N04). */
   const edited = (field: 'ws-name' | 'ws-dir' | 'ws-password' | 'ws-password2') => {
@@ -404,6 +404,19 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             maxLength={120}
           />
         </FormField>
+        {/* U2 (audit du 18/12/2026, PAR-03 ; reprend en partie D-431) : le nom est demandé hors du repli, prérempli du compte du poste ; il
+            décide de « Ce qui me concerne » dans Mon travail. */}
+        <FormField
+          label="Votre nom"
+          htmlFor="ws-user"
+          hint={
+            nameConfirmed
+              ? 'Votre nom est confirmé : il ne se change plus ici. Pour le changer (une seule fois), ouvrez la rubrique Partage de projets.'
+              : 'Votre prénom et nom : il sert à trouver ce qui vous concerne dans Mon travail.'
+          }
+        >
+          <input id="ws-user" value={userName} onChange={(e) => setUserName(e.target.value)} maxLength={120} readOnly={nameConfirmed} autoComplete="name" />
+        </FormField>
         <FormField
           label="Mot de passe de l’espace"
           htmlFor="ws-password"
@@ -466,10 +479,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             setDirEdited(true);
           }}
         />
-        {/* S1 (D-431) : le dossier est proposé d'office, le nom vient du compte du poste, « Se souvenir » reste décoché ;
-            tout se change ici, replié. Une erreur sur le dossier rouvre ce bloc. */}
+        {/* S1 (D-431) : le dossier est proposé d'office, « Se souvenir » reste décoché ; tout se change ici, replié (le nom en est
+            sorti, U2). Une erreur sur le dossier rouvre ce bloc. */}
         <details className="welcome-more welcome-options" data-create-options open={optionsOpen} onToggle={(e) => setOptionsOpen((e.currentTarget as HTMLDetailsElement).open)}>
-          <summary>Changer l’emplacement ou votre nom</summary>
+          <summary>Changer l’emplacement</summary>
           <FormField label="Dossier de l’espace" htmlFor="ws-dir" required hint="Le dossier sera créé s’il n’existe pas ; il doit être vide." error={fieldErrors['ws-dir']}>
             <div className="input-row">
               <input
@@ -490,13 +503,6 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
             </div>
           </FormField>
           <RememberOnStation id="ws-remember" checked={wsRemember} onChange={setWsRemember} />
-          <FormField
-            label="Votre nom"
-            htmlFor="ws-user"
-            hint={nameConfirmed ? 'Votre nom est confirmé : il ne se change plus ici. Pour le changer (une seule fois), ouvrez la rubrique Partage de projets.' : 'Utilisé dans l’historique pour indiquer qui a fait quoi.'}
-          >
-            <input id="ws-user" value={userName} onChange={(e) => setUserName(e.target.value)} maxLength={120} readOnly={nameConfirmed} />
-          </FormField>
         </details>
         {/* S2 (D-434) : avec un espace récent ou une question en cours, le bouton bleu est celui de l'ouverture. */}
         <Button variant={hasRecent || prompting ? 'secondary' : 'primary'} type="submit" disabled={busy || !name.trim() || !directory.trim()}>

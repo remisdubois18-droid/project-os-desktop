@@ -8,6 +8,7 @@
  * Relance 1 de 4a (D-271) : état du dépassement du payé, cause, coût et gestes de l'outil sur la ligne (`BudgetOverrunDialog.tsx`).
  * Étape 4d (D-271, réponse 14) : section « Dépassements » sous les alertes, repliée, historique lu à la demande (`BudgetOverrunSection.tsx`).
  * Sous-étape 4c-3 (D-274) : sous une ligne qui a des pièces d'achat liées, l'explication du module des achats et l'écart avec les montants saisis.
+ * Audit du 18/12/2026 (TRV-11, chantier U5) : en tête, la case « Budget du projet » et la phrase « … il reste Z € » (`BudgetHeadline.tsx`).
  */
 import { OtherActions } from '../../components/OtherActions';
 import { HowComputed } from '../../components/MoreHelp';
@@ -29,6 +30,7 @@ import { EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import { BudgetChart } from './BudgetChart';
 import { BudgetExportButton } from './BudgetExportButton';
+import { BudgetHeadline } from './BudgetHeadline';
 import { BudgetOutlookResources } from './BudgetOutlookResources';
 import { EarnedValueSection } from './EarnedValueSection';
 import {
@@ -158,8 +160,13 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
       <div className="finance">
         {/* D1 (VIS-01) : le bouton bleu « + Nom » dans l'en-tête de la page ; les autres types en boutons ordinaires. */}
         {writable && <div className="finance-toolbar"><CreateTypes types={s.types} onCreate={ctx.createItem} /></div>}
+        <BudgetHeadline ctx={ctx} summary={s} />
         <div data-finance="lignes">
-          <EmptyState title="Aucune ligne budgétaire">Les totaux et la prévision paraissent dès la première ligne.</EmptyState>
+          {/* TRV-11 (audit du 18/12/2026) : dire d'où vient le budget avant la première ligne. */}
+          <EmptyState title="Aucune ligne budgétaire">
+            Le prévu est la somme des lignes budgétaires : ajoutez une ligne par dépense prévue. Les totaux, le reste et la prévision paraissent dès la
+            première ligne.
+          </EmptyState>
         </div>
       </div>
     );
@@ -171,6 +178,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
         {writable && <CreateTypes types={s.types} onCreate={ctx.createItem} />}
         <BudgetExportButton projectId={ctx.project.id} projectName={ctx.project.name} projectCode={ctx.project.code ?? null} />
       </div>
+
+      <BudgetHeadline ctx={ctx} summary={s} />
 
       <div className="finance-kpis">
         {kpis.map((k) => (
@@ -237,7 +246,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                 <tr>
                   <th scope="col">Réf.</th>
                   <th scope="col">Objet</th>
-                  <th scope="col">État</th>
+                  <th scope="col">Statut</th>
                   <th scope="col">Catégorie</th>
                   {showYear && <th scope="col">Année</th>}
                   {o?.natureConfigured && <th scope="col">Nature</th>}

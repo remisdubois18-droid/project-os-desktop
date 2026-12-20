@@ -41,7 +41,7 @@ async function tenue(page: Page, workspaces: string) {
     await r1.getByRole('button', { name: 'Ajouter le point' }).click();
   }
   await expect(r1.locator('.meetings-agenda li')).toHaveCount(2);
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await expect(r1.locator('[data-console-current]')).toHaveText('Hébergement');
   return r1;
 }
@@ -130,7 +130,7 @@ async function project(app: ElectronApplication, r1: ReturnType<Page['locator']>
     expect(app.windows()).toHaveLength(1);
 
     // Fermeture 3 : fermeture de l'espace.
-    await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
     const pub3 = await project(app, r1);
     const closed3 = pub3.waitForEvent('close');
     await page.evaluate(() => (globalThis as unknown as { projectOs: { invoke(m: string): Promise<unknown> } }).projectOs.invoke('workspace.close'));

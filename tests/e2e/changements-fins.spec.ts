@@ -1,6 +1,6 @@
 /**
  * BAO-15, étape 2 (UC-19) — produit construit : un livrable planifié, une référence, l'échéance repoussée, puis le
- * livrable validé ; l'onglet « Impacts et fins réelles » montre l'échéance à la référence, l'échéance actuelle, la date
+ * livrable validé ; l'onglet « Retards et impacts » montre l'échéance à la référence, l'échéance actuelle, la date
  * réelle (tirée de l'historique) et les écarts en jours de travail ; persistance après relance.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -46,7 +46,7 @@ test('dates réelles de fin : référence, prévu actuel, réel et écarts', asy
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Portail usagers');
-  await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+  await ongletProjet(page, 'Retards et impacts', { exact: true });
   const check = async () => {
     const row = page.locator('.changes-ends tr[data-item-ref="L-1"]');
     await expect(row.locator('[data-col="reference"]')).toHaveText(formatDateFr(today));
@@ -61,7 +61,7 @@ test('dates réelles de fin : référence, prévu actuel, réel et écarts', asy
 
   ({ app, page } = await launch(s));
   await ouvrirProjet(page, 'Portail usagers');
-  await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+  await ongletProjet(page, 'Retards et impacts', { exact: true });
   await check();
   await app.close();
 });

@@ -19,7 +19,7 @@ async function champDeLaFenetre(page: Page): Promise<string> {
   })()`)) as string;
 }
 
-test('curseur sur le premier champ : accueil, nouveau risque, planifier une réunion ; historique atteignable ; « Autre… » trouvé', async () => {
+test('curseur sur le premier champ : accueil, nouveau risque, planifier une réunion ; historique atteignable ; « Créer autre chose… » trouvé', async () => {
   test.setTimeout(180_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -43,8 +43,8 @@ test('curseur sur le premier champ : accueil, nouveau risque, planifier une réu
 
     // « Autre… » : nom lu qui commence par le texte visible (ACC-R01), puis « Nouveau risque ».
     await ongletProjet(page, 'Actions', { exact: true });
-    const autre = page.getByRole('button', { name: /^Autre…/ });
-    await expect(autre).toHaveAccessibleName('Autre… : créer un autre type d’élément');
+    const autre = page.getByRole('button', { name: /^Créer autre chose…/ });
+    await expect(autre).toHaveAccessibleName('Créer autre chose…');
     await autre.click();
     await page.getByRole('menuitem', { name: 'Risque', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();

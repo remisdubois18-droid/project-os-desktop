@@ -1,6 +1,6 @@
 /**
  * BAO-11, étape 1 — parcours sur le produit construit : régler le bloc RAID dans le Studio (exemple « Problème » ajouté au
- * brouillon, puis publié), créer un problème, le voir dans l'onglet « RAID » avec les actions, une seule fois.
+ * brouillon, puis publié), créer un problème, le voir dans l'onglet « RAID », une seule fois (D3 : les actions n'y sont plus).
  */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
@@ -53,9 +53,12 @@ test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Chantier');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   const problems = page.locator('[data-raid-section="problems"]');
   await expect(problems).toContainText('Aucun élément dans cette sélection.');
+  // D3 : une section vide est repliée ; un clic sur son titre la déplie et donne son bouton.
+  await expect(problems.getByRole('button', { name: '+ Problème' })).toBeHidden();
+  await problems.locator('summary').click();
   await problems.getByRole('button', { name: '+ Problème' }).click();
   await dialog.getByLabel('Titre').fill('Matériau non conforme');
   await pickPerson(dialog.getByLabel('Personne en charge'), 'Carla');

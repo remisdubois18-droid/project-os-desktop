@@ -75,7 +75,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await shot(page, 'c01-preparation');
 
   // 3. Tenue : participants, notes, point incertain, pièce jointe.
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByLabel('Nom du participant').fill('Alex');
   await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
   await expect(r1.locator('tr[data-participant="Alex"]')).toBeVisible();
@@ -144,7 +144,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await dialog.getByLabel('Intitulé').fill('Héberger l’intranet en interne');
   await dialog.getByRole('button', { name: 'Enregistrer la proposition' }).click();
   await expect(dialog).toBeHidden();
-  await expect(r1.getByRole('tab', { name: /Propositions \(2 en attente\)/ })).toBeVisible();
+  await expect(r1.getByRole('tab', { name: /À valider \(2 en attente\)/ })).toBeVisible();
 
   // Rien n'est encore entré au registre : la liste des actions ne contient que A-1.
   await ongletProjet(page, 'Actions');
@@ -166,7 +166,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await shot(page, 'c03-compte-rendu-brouillon');
 
   // 6. Examen : accepter l'action en modifiant l'échéance, rejeter la décision avec motif.
-  await r1.getByRole('tab', { name: /^Propositions/ }).click();
+  await r1.getByRole('tab', { name: /^À valider/ }).click();
   const actionCard = r1.locator('li.meetings-proposal[data-proposal-title="Rédiger le cahier des charges"]');
   await expect(actionCard).toContainText('Alex rédige le cahier des charges à partir des besoins recensés.');
   await expect(actionCard).toContainText('depuis le point « A-1 — Recenser les besoins »');
@@ -244,7 +244,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await expect(again.locator('.meetings-agenda > li')).toHaveText([/A-1 — Recenser les besoins/, /Hébergement/, /Planning de déploiement/]);
-  await again.getByRole('tab', { name: 'Tenue' }).click();
+  await again.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await expect(again.getByLabel('Présence de Dominique')).toHaveValue('excused');
   const againNext = again.getByRole('button', { name: 'Suivant', exact: true });
   const againPrevious = again.getByRole('button', { name: 'Précédent', exact: true });
@@ -263,7 +263,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(again.locator('li.meetings-point').nth(2).getByRole('checkbox', { name: /Point incertain/ })).toBeChecked();
   await expect(again.getByLabel('Notes générales', { exact: true })).toHaveValue('Séance constructive.');
   await expect(again.locator('li[data-attachment="support-seance.txt"]')).toBeVisible();
-  await again.getByRole('tab', { name: /^Propositions/ }).click();
+  await again.getByRole('tab', { name: /^À valider/ }).click();
   await expect(again.locator('tr[data-proposal-title="Rédiger le cahier des charges"]')).toContainText('Acceptée A-2');
   await expect(again.locator('tr[data-proposal-title="Héberger l’intranet en interne"]')).toContainText('Rejetée');
   await again.getByRole('tab', { name: 'Compte rendu' }).click();
@@ -305,7 +305,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await r1.getByRole('button', { name: 'Ajouter le point' }).click();
 
   // Pièce jointe introuvable : message explicite, rien n'est joint.
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByLabel('Chemin du fichier à joindre').fill(join(s.root, 'absent.pdf'));
   await r1.getByRole('button', { name: 'Joindre' }).click();
   await expect(r1.getByRole('alert').filter({ hasText: 'Fichier introuvable ou illisible.' })).toBeVisible();
@@ -319,7 +319,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
     await dialog.getByRole('button', { name: 'Enregistrer la proposition' }).click();
     await expect(dialog).toBeHidden();
   }
-  await r1.getByRole('tab', { name: /^Propositions/ }).click();
+  await r1.getByRole('tab', { name: /^À valider/ }).click();
   const first = r1.locator('li.meetings-proposal[data-proposal-title="Rédiger le cahier des charges"]');
   await expect(first.locator('[data-alert="duplicate_proposal"]')).toContainText(/^Doublon possible avec une autre proposition en attente/);
   await expect(first).toContainText('aucun conflit n’est établi');
@@ -344,7 +344,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await expect(r1.locator('[data-publish-info]')).toContainText('Sections qui changeront : Faits et échanges (modifiée)');
 
   // Saisie de notes non enregistrée, puis fermeture au milieu du brouillon.
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await point.getByRole('textbox').fill('Note tapée juste avant la fermeture');
   await app.close();
 
@@ -364,7 +364,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await expect(again.locator('details[data-version="2"]')).toContainText('correction : Erratum sur le périmètre');
   await again.locator('details[data-version="1"] summary').click();
   await expect(again.locator('details[data-version="1"]')).not.toContainText('Erratum');
-  await again.getByRole('tab', { name: 'Tenue' }).click();
+  await again.getByRole('tab', { name: 'Pendant la réunion' }).click();
   const pointAgain = again.locator('li.meetings-point').first();
   await expect(pointAgain.getByRole('textbox')).toHaveValue('');
   await pointAgain.getByRole('button', { name: 'Reprendre la saisie' }).click();
@@ -381,7 +381,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await expect(again.locator('[data-meeting-state="held"]')).toContainText('L’ordre du jour est figé');
   await again.getByRole('tab', { name: /^Préparation/ }).click();
   await expect(again.getByLabel('Nouveau point')).toHaveCount(0);
-  await again.getByRole('tab', { name: 'Tenue' }).click();
+  await again.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await expect(again.getByLabel('Nom du participant')).toBeEditable();
 
   // Réunion annulée : contenu en lecture seule, examen des propositions toujours possible.
@@ -391,7 +391,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await expect(again.locator('[data-meeting-state="cancelled"]')).toContainText('lecture seule');
   await expect(again.getByLabel('Nom du participant')).toHaveCount(0);
   await expect(again.locator('li.meetings-point').first().getByRole('textbox')).toBeDisabled();
-  await again.getByRole('tab', { name: /^Propositions/ }).click();
+  await again.getByRole('tab', { name: /^À valider/ }).click();
   const pending = again.locator('li.meetings-proposal[data-proposal-title="Rédiger un cahier des charges"]');
   await pending.getByRole('button', { name: 'Rejeter' }).click();
   await pending.getByLabel('Motif du rejet').fill('Doublon de A-1');
@@ -437,7 +437,7 @@ test('réunion : pièce jointe supprimée du dossier est signalée, rétablie, e
   await dialog.getByLabel('Objet').fill('Séance pièces');
   await dialog.getByRole('button', { name: 'Planifier' }).click();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByLabel('Chemin du fichier à joindre').fill(one);
   await r1.getByRole('button', { name: 'Joindre' }).click();
   await expect(r1.locator('li[data-attachment="piece-une.txt"]')).toBeVisible();
@@ -458,7 +458,7 @@ test('réunion : pièce jointe supprimée du dossier est signalée, rétablie, e
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-  await again.getByRole('tab', { name: 'Tenue' }).click();
+  await again.getByRole('tab', { name: 'Pendant la réunion' }).click();
 
   const missing = again.locator('li[data-attachment="piece-une.txt"]');
   await expect(missing).toHaveAttribute('data-file-state', 'missing');

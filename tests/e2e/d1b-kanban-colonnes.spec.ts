@@ -83,10 +83,10 @@ test('projet à étapes : colonnes de départ libres — ligne du tableau, renom
 
   // 1. Ligne du tableau et « Pourquoi ? » : les colonnes sont à vous, le tableau ne change ni l'étape ni l'avancement.
   const note = page.locator('.kanban-mode');
-  // D1 (VIS-09) : la phrase des colonnes est dans l'aide repliée, avec l'explication.
+  // C6 : une seule phrase sur la ligne ; ce tableau à statuts est réglé sur « Non » (rangement libre), la phrase le dit.
+  await expect(note.locator('.kanban-mode-line')).toHaveText('Déplacer une carte ne change pas son statut (choix du chef de projet)');
   await expect(page.getByTestId('kanban-mode-why')).toHaveCount(0);
   await note.getByRole('button', { name: 'Pourquoi ?' }).click();
-  await expect(note.getByTestId('kanban-mode-line')).toHaveText('Vos colonnes : à votre idée.');
   await expect(page.getByTestId('kanban-mode-why')).toContainText('déplacer une carte ne change ni son statut, ni l’avancement du projet');
   await shot(page, 'd1b-fixe-bandeau-pourquoi');
   await note.getByRole('button', { name: 'Pourquoi ?' }).click();
@@ -170,8 +170,8 @@ test('mode libre : colonnes construites, départ rapide sans doublon, cartes ran
   // 1. Tableau neuf : le mode, l'invite, une colonne provisoire « Cartes » qui porte les trois cartes.
   const note = page.locator('.kanban-mode');
   await expect(note).toHaveAttribute('data-board-mode', 'free');
+  await expect(note.getByTestId('kanban-mode-line')).toHaveText('Déplacer une carte la range, sans changer son statut');
   await note.getByRole('button', { name: 'Pourquoi ?' }).click();
-  await expect(note.getByTestId('kanban-mode-line')).toHaveText('Vos colonnes : à votre idée.'); // D1 : dans l'aide repliée
   await expect(page.getByTestId('kanban-mode-why')).toContainText('ne la marque ni « terminée » ni « en retard »');
   await shot(page, 'd1b-libre-vide');
   await note.getByRole('button', { name: 'Pourquoi ?' }).click();

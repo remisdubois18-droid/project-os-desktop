@@ -14,8 +14,9 @@ const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { DocumentsTab } = await import('../../src/renderer/features/documents/DocumentsTab');
 
 const INTERNAL = /trait|type d['’]usage|workflow|statut documentaire|rattachement|association|empreinte|convertisseur|Studio|\(s\)/i;
-const BODY =
-  'Ici, vous rangez les fichiers du projet (PDF, images, Word, Excel, PowerPoint) et vous préparez des documents remplis avec les données du projet. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image ; pour un fichier Word, Excel ou PowerPoint, il faut que LibreOffice soit installé, sinon ouvrez-le dans l’éditeur de votre poste.';
+const { EMPTY_LEAD, EMPTY_MORE } = await import('../../src/renderer/features/documents/DocumentsTab');
+// Audit du 18/12/2026 (MOT-09) : une phrase visible, le détail replié sous « En savoir plus » (toujours dans la page).
+const BODY = `${EMPTY_LEAD} En savoir plus ${EMPTY_MORE}`;
 
 const ctx = (status: string) => ({ project: { id: 'p', status, methodKey: 'builtin.simple' }, method: { definition: simpleMethod_1_6_0 } }) as never;
 const render = (status = 'active') => renderToStaticMarkup(createElement(ToastProvider, null, createElement(DocumentsTab, { ctx: ctx(status) })));
@@ -23,6 +24,8 @@ const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g,
 
 describe('état vide', () => {
   it('titre conservé (documents.spec.ts le cherche), phrase exacte, les deux gestes', () => {
+    expect(EMPTY_LEAD).toBe('Rangez ici les fichiers du projet, ou créez un document rempli avec ses données.');
+    expect(EMPTY_MORE).toContain('il faut LibreOffice');
     const html = render();
     expect(html).toContain('Aucun document pour l’instant');
     expect(plain(html)).toContain(BODY.replace(/’/g, '’'));

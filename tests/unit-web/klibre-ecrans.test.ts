@@ -131,11 +131,11 @@ describe('étape d’une carte : du texte, jamais un bouton', () => {
 
 describe('ligne du tableau et « Pourquoi ? »', () => {
   const base = { methodName: 'Méthode simple', limited: false };
-  const entries = (canColumns: boolean) => boardMenuEntries({ status: 'active', copy: false, canColumns, canLabels: false, canClose: false, canReopen: false });
-  const boardMenu = (canColumns: boolean) => renderToStaticMarkup(createElement(KanbanBoardMenu, { keys: entries(canColumns), status: 'active', copy: false, onSelect: () => undefined, defaultOpen: true }));
-  it('cartes à étapes : « Vos colonnes : à votre idée. », « Pourquoi ? » dit que le tableau ne change ni l’étape ni l’avancement et où l’étape se change', () => {
+  const entries = (canColumns: boolean) => boardMenuEntries({ status: 'active', copy: false, canColumns, canLabels: false });
+  const boardMenu = (canColumns: boolean) => renderToStaticMarkup(createElement(KanbanBoardMenu, { keys: entries(canColumns), onSelect: () => undefined, defaultOpen: true }));
+  it('cartes à étapes : « Déplacer une carte la range, sans changer son statut », « Pourquoi ? » dit que le tableau ne change ni l’étape ni l’avancement et où l’étape se change', () => {
     const closed = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true }));
-    expect(text(closed)).not.toContain('Vos colonnes : à votre idée.'); // D1 (VIS-09) : dans l'aide repliée
+    expect(text(closed)).toContain('Déplacer une carte la range, sans changer son statut');
     expect(closed).toContain('aria-expanded="false"');
     // TL2 : « Colonnes » n'est plus un bouton de la ligne ; la porte est l'entrée « Colonnes… » du menu du tableau.
     expect(closed).not.toContain('data-testid="kanban-columns-open"');
@@ -143,7 +143,6 @@ describe('ligne du tableau et « Pourquoi ? »', () => {
     expect(text(boardMenu(true))).toContain('Colonnes…');
     const open = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: true, defaultWhyOpen: true }));
     expect(open).toContain('aria-expanded="true"');
-    expect(text(open)).toContain('Vos colonnes : à votre idée.');
     const why = text(open);
     expect(why).toContain('déplacer une carte ne change ni son statut, ni l’avancement du projet, ni le tableau de bord, ni les rappels');
     expect(why).toContain('ouvrez-la et utilisez le volet « Statut »');
@@ -151,7 +150,7 @@ describe('ligne du tableau et « Pourquoi ? »', () => {
   });
   it('cartes sans étapes : la même ligne, la phrase de D1B pour « Pourquoi ? » (sans dire que le tableau de bord les compte)', () => {
     const open = renderToStaticMarkup(createElement(KanbanModeNote, { ...base, steps: false, defaultWhyOpen: true }));
-    expect(text(open)).toContain('Vos colonnes : à votre idée.');
+    expect(text(open)).toContain('Déplacer une carte la range, sans changer son statut');
     expect(text(open)).toContain('Votre méthode (« Méthode simple ») ne fixe pas de statuts pour ces cartes');
     expect(text(open)).not.toMatch(/tableau de bord (les )?compte/);
     noInternal(open);
@@ -305,9 +304,10 @@ describe('textes : aucun mot interne, aucune promesse devenue fausse', () => {
   });
   it('aide du sujet « Kanban » : colonnes à soi, outil facultatif, l’étape se change en ouvrant la carte', () => {
     const kanban = FUNCTION_TOPICS.find((t) => t.id === 'kanban')!;
-    expect(kanban.text).toContain('Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et archivez comme vous voulez.');
-    // l3-6 (D-293 Q28) : le choix du chef de projet, par projet, est dit.
-    expect(kanban.text).toContain('C’est un outil facultatif : déplacer une carte ne change ni son statut ni l’avancement du projet, sauf si le chef de projet a choisi, pour son projet, que le statut suit la colonne');
+    expect(kanban.text).toContain('Le tableau Kanban range les cartes d’un projet en colonnes que vous créez, nommez, déplacez et archivez comme vous voulez ; c’est un outil facultatif.');
+    // l3-6 (D-293 Q28, « Oui » par défaut depuis US-029) ; C6 : l'aide dit le défaut et où le changer, comme l'écran et le lexique.
+    expect(kanban.text).toContain('Par défaut, déplacer une carte dans une colonne qui porte un statut change son statut');
+    expect(kanban.text).toContain('« Choisir si déplacer une carte change son statut… »');
     expect(kanban.text).toContain('Pour changer le statut d’une carte, ouvrez-la');
     expect(kanban.text).not.toMatch(/tableau libre|celles de la méthode|quand la méthode n’en fixe pas/);
   });

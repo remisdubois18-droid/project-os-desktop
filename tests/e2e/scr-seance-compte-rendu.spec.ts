@@ -118,7 +118,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
     await r1.getByRole('button', { name: 'Ajouter le point' }).click();
     await expect(r1.locator(`li[data-agenda-title="${point}"]`)).toBeVisible();
   }
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByLabel('Nom du participant').fill('Alex');
   await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
   await r1.getByLabel('Nom du participant').fill('Sam');
@@ -156,7 +156,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   await expect(dialog).toBeHidden();
   await r1.getByRole('tab', { name: /^Préparation/ }).click();
   await expect(r1.locator('.meetings-agenda li', { hasText: 'RS-1' })).toBeVisible();
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   // La console est un état local (non enregistré) : on constate seulement qu'elle reste affichée après le changement d'étape.
   await expect(consolePanel.locator('[data-console-current]')).toBeVisible();
   const note = r1.locator('li.meetings-point', { hasText: 'Hébergement' }).first().getByRole('textbox');

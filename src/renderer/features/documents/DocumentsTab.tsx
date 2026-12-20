@@ -6,6 +6,7 @@ import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model'
 import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 import { useToast } from '../../components/toast';
 import { takeRequestedDocument } from '../../shell/menu/document-request';
 import { StateBadge } from '../projects/StateBadge';
@@ -32,9 +33,13 @@ export const HANDOVER_HINT =
 /** Le livrable créé est-il le dossier d'exploitation ? Reconnu par sa clé (relance 1, passage P-2), jamais par son libellé. */
 export const isHandover = (key: string | undefined): boolean => key === HANDOVER_DELIVERABLE;
 
-/** Phrase de l'état vide : exacte sur ce que la visionneuse fait sans LibreOffice (A2-METHODES-DOCUMENT). */
-const EMPTY_TEXT =
-  'Ici, vous rangez les fichiers du projet (PDF, images, Word, Excel, PowerPoint) et vous préparez des documents remplis avec les données du projet. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image ; pour un fichier Word, Excel ou PowerPoint, il faut que LibreOffice soit installé, sinon ouvrez-le dans l’éditeur de votre poste.';
+/**
+ * Phrases de l'état vide : exactes sur ce que la visionneuse fait sans LibreOffice (A2-METHODES-DOCUMENT). Audit du 18/12/2026
+ * (MOT-09) : une phrase visible, le reste replié sous « En savoir plus ».
+ */
+export const EMPTY_LEAD = 'Rangez ici les fichiers du projet, ou créez un document rempli avec ses données.';
+export const EMPTY_MORE =
+  'Fichiers acceptés : PDF, images, Word, Excel, PowerPoint. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image. Pour un fichier Word, Excel ou PowerPoint, il faut LibreOffice ; sinon, ouvrez-le dans l’éditeur de votre poste.';
 
 function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null }) {
   return (
@@ -205,7 +210,9 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <>
               <EmptyState title={hits.length ? 'Sélectionnez un document' : 'Aucun document pour l’instant'}>
-                {EMPTY_TEXT}
+                <MoreHelp lead={EMPTY_LEAD}>
+                  <p>{EMPTY_MORE}</p>
+                </MoreHelp>
               </EmptyState>
               {writable && (
                 <ExampleModelCard

@@ -10,24 +10,12 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { boardMenuEntries } from '../../src/core/domain/board-menu';
 import { ToastProvider } from '../../src/renderer/components/toast';
-import { ArchiveMention, ArchivePanel, ArchiveUndoBar, KanbanArchiveButton, type ArchivePanelProps } from '../../src/renderer/features/projects/views/KanbanArchivePanel';
+import { ArchiveMention, ArchivePanel, ArchiveUndoBar, type ArchivePanelProps } from '../../src/renderer/features/projects/views/KanbanArchivePanel';
 import { archiveAccess } from '../../src/renderer/features/projects/views/use-archive-state';
 
 const html = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(node);
 
-describe('bouton « Archiver » de la carte', () => {
-  const out = html(createElement(KanbanArchiveButton, { itemRef: 'A-12', title: 'Préparer la réunion « du lundi » & plus', busy: false, onClick: () => undefined }));
-  it('texte visible « Archiver » et nom accessible qui cite la référence et le titre entiers', () => {
-    expect(out).toContain('>Archiver<');
-    expect(out).toContain('aria-label="Archiver la carte A-12 — Préparer la réunion « du lundi » &amp; plus"');
-    expect(out).toContain('data-testid="kanban-card-archive"');
-  });
-  it('occupé : aria-busy, jamais disabled (le focus reste sur le bouton)', () => {
-    const busy = html(createElement(KanbanArchiveButton, { itemRef: 'A-12', title: 'T', busy: true, onClick: () => undefined }));
-    expect(busy).toContain('aria-busy="true"');
-    expect(busy).not.toContain('disabled');
-  });
-});
+// C6 (audit du 18/12/2026) : le bouton « Archiver » de la carte devient une entrée du menu « ⋯ » de la carte (essai : c6-kanban-allege).
 
 describe('message « Carte archivée · Annuler »', () => {
   const out = html(createElement(ArchiveUndoBar, { itemRef: 'A-12', title: 'Titre', busy: false, onUndo: () => undefined, onClose: () => undefined }));
@@ -120,13 +108,13 @@ describe('panneau « Éléments archivés »', () => {
 });
 
 describe('entrée du menu du tableau et droits (modèle pur)', () => {
-  const state = { status: 'active' as const, canColumns: true, copy: false, canLabels: true, canClose: true, canReopen: false };
-  it('« Éléments archivés… » est offerte à qui lit l’archive, avant l’historique', () => {
-    expect(boardMenuEntries({ ...state, canArchive: true })).toEqual(['columns', 'labels', 'archive', 'history', 'close']);
+  const state = { status: 'active' as const, canColumns: true, copy: false, canLabels: true };
+  it('« Éléments archivés… » est offerte à qui lit l’archive', () => {
+    expect(boardMenuEntries({ ...state, canArchive: true })).toEqual(['columns', 'labels', 'archive']);
   });
   it('absente en lecture limitée, en copie reçue et sur un projet clos ou archivé ; le modèle sans la clé garde ses anciennes entrées', () => {
     expect(boardMenuEntries({ ...state, canArchive: false })).not.toContain('archive');
-    expect(boardMenuEntries(state)).toEqual(['columns', 'labels', 'history', 'close']);
+    expect(boardMenuEntries(state)).toEqual(['columns', 'labels']);
     expect(boardMenuEntries({ ...state, copy: true, canArchive: true })).not.toContain('archive');
     expect(boardMenuEntries({ ...state, status: 'closed', canArchive: true })).not.toContain('archive');
     expect(boardMenuEntries({ ...state, status: 'archived', canArchive: true })).not.toContain('archive');

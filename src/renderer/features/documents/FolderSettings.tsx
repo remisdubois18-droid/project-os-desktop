@@ -9,6 +9,7 @@ import type { DocumentsFolderChange, DocumentsFolderRefusal, DocumentsFolderStat
 import { ApiError, call, toApiError } from '../../api/client';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 
 /* ------------------------------------------------------------------ Éléments refusés (D234-CHANGEMENT-DOSSIER) */
 
@@ -240,12 +241,16 @@ export function FolderSettings() {
       )}
       <section>
         <h2>À savoir</h2>
+        {/* Audit du 18/12/2026 (MOT-09) : les mises en garde (sauvegarde, coédition, accès au dossier) restent visibles, le détail est replié. */}
+        <p>Ce dossier n’est pas sauvegardé par Project OS : prévoyez sa sauvegarde à part.</p>
+        <p>Deux personnes qui modifient le même document en même temps peuvent s’écraser : Project OS ne l’empêche pas.</p>
+        <p>Toute personne qui a accès au dossier partagé peut ouvrir ces fichiers, même sans Project OS.</p>
+        <MoreHelp>
         <ul>
-          <li>Pas de coédition : deux personnes qui modifient le même document en même temps ne sont pas protégées l’une de l’autre ; ProjectOS ne pose aucun verrou entre postes.</li>
           <li>Le dossier est sauvegardé par l’entreprise, pas par ProjectOS. Restaurer une sauvegarde ne rend pas ces documents.</li>
-          <li>Les droits sur le dossier sont ceux du partage : ProjectOS contrôle les droits par projet, mais n’empêche pas l’Explorateur d’ouvrir les fichiers.</li>
           <li>Chaque poste règle son propre dossier. Les chemins réseau Windows (\\serveur\partage) n’ont pas été vérifiés.</li>
         </ul>
+        </MoreHelp>
       </section>
     </div>
   );

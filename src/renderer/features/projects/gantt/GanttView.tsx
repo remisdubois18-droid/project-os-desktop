@@ -14,6 +14,10 @@
  * et allongent d'un jour de travail ; chaque changement est annoncé dans une zone `aria-live` ; « Annuler » est un bouton atteignable au clavier.
  * Arbre (FINITIONS-D280 F2) : sous-éléments en retrait, barre d'un parent calculée (`gantt-model.ts`), jamais déplacée (souris et clavier refusés, dit
  * par une phrase) ; plier et déplier par un bouton (`GanttFold`), état de l'écran seulement ; aucun raccourci nouveau.
+ * C1 (audit du 18/12/2026) : rouge réservé au retard (règle du noyau `overdueIds`, comme la frise), critique entouré de gris quand la case
+ * « Chemin critique seulement » est cochée (PIL-04) ; colonne « Tâche » fixe à gauche, diagramme à la hauteur de ses lignes, tableau sur ses
+ * colonnes de base (PIL-08) ; un lien s'ajoute au clavier par le seul formulaire de la rubrique « Dépendances » (PIL-09), la souris trace toujours
+ * un lien dans le diagramme (successeurs repoussés), « Changer… » et « × » restent dans le tableau.
  */
 import { MoreHelp } from '../../../components/MoreHelp';
 import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
@@ -23,6 +27,7 @@ import './gantt-plan.css';
 import './gantt-actual.css';
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { DEPENDENCY_TYPES, effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
+import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { criticalPath, type ScheduledTask } from '../../../../core/domain/critical-path';
@@ -153,6 +158,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const refFinish = refMap ? referenceFinish(cpm.tasks.map((t) => t.id).filter((id) => !model.parentIds.has(id)), refMap) : null;
   const refFinishGap = refFinish && planFinish && calendar ? endGap(calendar, { end: planFinish }, { start: refFinish, end: refFinish }) : null;
   const itemById = useMemo(() => new Map<string, Item>(ctx.items.map((i) => [i.id, i])), [ctx.items]);
+  // PIL-04 : retard selon la règle du noyau (la même que la frise et le tableau de bord) ; le seul rouge du Gantt.
+  const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
+  // PIL-08 : tableau sous le diagramme sur ses colonnes de base ; les autres à la demande (état de l'écran).
+  const [allColumns, setAllColumns] = useState(false);
   const refOf = (id: string): string => itemById.get(id)?.ref ?? M.OTHER_PROJECT_END;
 
   const [message, setMessage] = useState<{ text: string; undo: GanttUndo | null }>({ text: '', undo: null });
@@ -457,7 +466,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const undoLabel = busy ? M.WORKING : M.UNDO;
 
   // Données passées à SVAR (mémorisées : un changement d'identité réinitialise son magasin).
-  const tasks = useMemo<ITask[]>(() => ganttTasks({ rows: shownRows, cancelled: model.cancelled }, scheduled, refMap, progress), [shownRows, model.cancelled, scheduled, refMap, progress]);
+  const tasks = useMemo<ITask[]>(() => ganttTasks({ rows: shownRows, cancelled: model.cancelled }, scheduled, refMap, progress, late), [shownRows, model.cancelled, scheduled, refMap, progress, late]);
   // Chaque flèche prend son vrai type (GANTT-LIENS) ; SVAR ne dessine pas le décalage : la liste et la phrase de l'annonce le disent en texte.
   const svarLinks = useMemo(() => {
     const shown = new Set(shownRows.map((r) => r.id));
@@ -468,6 +477,15 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   // D-440 : choix de la personne, « Automatique » si le niveau choisi est trop fin pour la durée montrée.
   const scaleChoice: TimelineScale = ganttScaleAvailable(display.scale, days) ? display.scale : 'auto';
   const scalePlan = useMemo(() => ganttScalePlan(days, scaleChoice), [days, scaleChoice]);
+  // C1 (PIL-08) : la colonne « Tâche » prend de la largeur ; un changement d'échelle revient sur aujourd'hui (sinon la position en pixels de
+  // l'échelle d'avant peut le laisser hors de l'écran).
+  const firstLevel = useRef(scalePlan.level);
+  useEffect(() => {
+    if (firstLevel.current === scalePlan.level) return;
+    firstLevel.current = scalePlan.level;
+    const api = ganttApi.current;
+    if (api) setTimeout(() => scrollToToday(api), 0);
+  }, [scalePlan.level]);
   const highlightTime = useCallback(
     (date: Date, unit: string): string => {
       // Seule la ligne du bas (jours, semaines ou mois) marque aujourd'hui ; la ligne du haut de l'échelle reste neutre.
@@ -489,18 +507,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 
   const readonly = isReadonly(can);
   const linkable = model.rows.filter((r) => !r.phase);
-  const [succSel, setSuccSel] = useState('');
-  const [predSel, setPredSel] = useState('');
-  const [typeSel, setTypeSel] = useState<DependencyType>('fs');
-  const [lagText, setLagText] = useState('0');
   // « Changer… » d'un prédécesseur : le lien ouvert et ses deux champs.
   const [editing, setEditing] = useState<{ linkId: string; type: DependencyType; lag: string } | null>(null);
-  const submitAdd = () => {
-    if (!succSel || !predSel) return;
-    const lag = parseLag(lagText);
-    if (lag === null) return say(M.LAG_INVALID);
-    addLink(predSel, succSel, { type: typeSel, lag });
-  };
   const submitChange = (l: { id: string; pred: string; succ: string; type?: DependencyType; lag?: number }) => {
     if (!editing) return;
     const lag = parseLag(editing.lag);
@@ -816,13 +824,22 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
       </div>
 
       {shownRows.length > 0 && (
-        <div className="pos-gantt" role="region" aria-label={M.GANTT_REGION} aria-describedby={`gantt-hint-${view.key}`} data-testid="gantt-chart" data-scale={scalePlan.level}>
+        <div
+          className={`pos-gantt is-fitted${criticalOnly ? ' shows-critical' : ''}`}
+          role="region"
+          aria-label={M.GANTT_REGION}
+          aria-describedby={`gantt-hint-${view.key}`}
+          data-testid="gantt-chart"
+          data-scale={scalePlan.level}
+          // PIL-08 : hauteur à la mesure des lignes montrées (plus de grille vide sous deux actions), au plus celle d'avant.
+          style={{ ['--pos-gantt-fit' as string]: `${chartHeight(shownRows.length, scalePlan.scales.length)}px` }}
+        >
           <Gantt
             key={themeName}
             tasks={tasks}
             links={svarLinks}
             scales={scalePlan.scales}
-            columns={false}
+            columns={NAME_COLUMNS}
             cellWidth={scalePlan.cellWidth}
             cellHeight={36}
             scaleHeight={30}
@@ -840,6 +857,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         <MoreHelp label="Raccourcis clavier">
           <p id={`gantt-keys-${view.key}`}>{M.KEYBOARD_HINT}</p>
         </MoreHelp>
+        <label className="small gantt-all-columns">
+          <input type="checkbox" checked={allColumns} onChange={(e) => setAllColumns(e.target.checked)} data-testid="gantt-all-columns" /> {M.ALL_COLUMNS}
+        </label>
         <table className="table gantt-table" data-testid="gantt-table">
           <caption id={`gantt-caption-${view.key}`}>{M.TABLE_CAPTION}</caption>
           <thead>
@@ -848,22 +868,32 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
               <th scope="col">{M.COL_START}</th>
               <th scope="col">{M.COL_END}</th>
               <th scope="col">{M.COL_DURATION}</th>
-              <th scope="col">{M.COL_TOTAL}</th>
-              <th scope="col">{M.COL_FREE}</th>
-              <th scope="col">{M.COL_CRITICAL}</th>
+              {allColumns && (
+                <>
+                  <th scope="col">{M.COL_TOTAL}</th>
+                  <th scope="col">{M.COL_FREE}</th>
+                  <th scope="col">{M.COL_CRITICAL}</th>
+                </>
+              )}
               <th scope="col">{M.COL_PREDECESSORS}</th>
-              <th scope="col">{M.COL_DAYS}</th>
+              {allColumns && <th scope="col">{M.COL_DAYS}</th>}
               <th scope="col">{M.COL_PERCENT}</th>
-              <th scope="col">{M.COL_ACTUAL_START}</th>
-              <th scope="col">{M.COL_ACTUAL_END}</th>
-              {refMap && (
+              {allColumns && (
+                <>
+                  <th scope="col">{M.COL_ACTUAL_START}</th>
+                  <th scope="col">{M.COL_ACTUAL_END}</th>
+                </>
+              )}
+              {refMap && allColumns && (
                 <>
                   <th scope="col">{M.COL_REF_START}</th>
                   <th scope="col">{M.COL_REF_END}</th>
-                  <th scope="col" title={M.REAL_GAP_NOTE}>
-                    {M.COL_REF_GAP}
-                  </th>
                 </>
+              )}
+              {refMap && (
+                <th scope="col" title={M.REAL_GAP_NOTE}>
+                  {M.COL_REF_GAP}
+                </th>
               )}
             </tr>
           </thead>
@@ -877,7 +907,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                   key={r.id}
                   data-row-id={r.id}
                   data-critical={s?.critical ? 'true' : 'false'}
-                  className={s?.critical ? 'is-critical' : undefined}
+                  {...(late.has(r.id) ? { 'data-late': 'true' } : {})}
                   {...(r.level !== undefined ? { 'data-level': r.level, 'data-parent-row': r.hasChildren ? 'true' : 'false' } : {})}
                 >
                   <th scope="row" {...(r.level !== undefined ? { className: 'gantt-tree-cell', style: { paddingInlineStart: `calc(${r.level - 1} * 1.5em)` } } : {})}>
@@ -900,6 +930,12 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                         {r.milestone ? ` (${M.MILESTONE})` : ''}
                       </button>
                     )}
+                    {!r.phase && late.has(r.id) && !model.cancelled.has(r.id) && (
+                      <>
+                        {' '}
+                        <OverdueTag compact />
+                      </>
+                    )}
                     {r.outOfFilter && <span className="muted small"> ({M.OUT_OF_FILTER})</span>}
                   </th>
                   <td>{formatDateFr(r.start)}</td>
@@ -914,9 +950,13 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                     )}
                   </td>
                   <td>{r.phase || model.cancelled.has(r.id) || !s ? '—' : String(s.duration)}</td>
-                  <td data-testid="gantt-total-float">{marginOf(r, s, 'totalFloat')}</td>
-                  <td>{marginOf(r, s, 'freeFloat')}</td>
-                  <td data-testid="gantt-critical">{s?.critical ? <strong>{M.YES}</strong> : M.NO}</td>
+                  {allColumns && (
+                    <>
+                      <td data-testid="gantt-total-float">{marginOf(r, s, 'totalFloat')}</td>
+                      <td>{marginOf(r, s, 'freeFloat')}</td>
+                      <td data-testid="gantt-critical">{s?.critical ? <strong>{M.YES}</strong> : M.NO}</td>
+                    </>
+                  )}
                   <td>
                     {preds.length === 0 && externals.length === 0 ? (
                       M.NONE
@@ -991,21 +1031,23 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                       </ul>
                     )}
                   </td>
-                  <td data-testid="gantt-days">
-                    {r.phase || model.cancelled.has(r.id) || calendar === null ? (
-                      '—'
-                    ) : (
-                      <>
-                        {rowDays.get(r.id)?.origin ?? ''}
-                        {rowDays.get(r.id)?.mention && (
-                          <span className="muted" data-testid="gantt-days-mention">
-                            {' '}
-                            ({rowDays.get(r.id)?.mention})
-                          </span>
-                        )}
-                      </>
-                    )}
-                  </td>
+                  {allColumns && (
+                    <td data-testid="gantt-days">
+                      {r.phase || model.cancelled.has(r.id) || calendar === null ? (
+                        '—'
+                      ) : (
+                        <>
+                          {rowDays.get(r.id)?.origin ?? ''}
+                          {rowDays.get(r.id)?.mention && (
+                            <span className="muted" data-testid="gantt-days-mention">
+                              {' '}
+                              ({rowDays.get(r.id)?.mention})
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </td>
+                  )}
                   <td data-testid="gantt-percent">
                     {r.phase ? '—' : M.percentText(progress.get(r.id)?.computed ? (progress.get(r.id)?.percent ?? null) : (progress.get(r.id)?.percent ?? 0))}
                     {progress.get(r.id)?.computed && <span className="muted small"> ({M.PERCENT_COMPUTED})</span>}
@@ -1037,12 +1079,20 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                       />
                     )}
                   </td>
-                  <td data-testid="gantt-actual-start">{r.phase ? '—' : formatDateFr(progress.get(r.id)?.actualStart ?? null) || '—'}</td>
-                  <td data-testid="gantt-actual-end">{r.phase ? '—' : formatDateFr(progress.get(r.id)?.actualEnd ?? null) || '—'}</td>
-                  {refMap && (
+                  {allColumns && (
+                    <>
+                      <td data-testid="gantt-actual-start">{r.phase ? '—' : formatDateFr(progress.get(r.id)?.actualStart ?? null) || '—'}</td>
+                      <td data-testid="gantt-actual-end">{r.phase ? '—' : formatDateFr(progress.get(r.id)?.actualEnd ?? null) || '—'}</td>
+                    </>
+                  )}
+                  {refMap && allColumns && (
                     <>
                       <td data-testid="gantt-ref-start">{refCell(r, 'start')}</td>
                       <td data-testid="gantt-ref-end">{refCell(r, 'end')}</td>
+                    </>
+                  )}
+                  {refMap && (
+                    <>
                       <td data-testid="gantt-ref-gap">{r.phase || model.cancelled.has(r.id) ? '—' : M.refGapText(endGap(calOf(r.id), endForGap(r, progress.get(r.id)), refMap.get(r.id)))}</td>
                     </>
                   )}
@@ -1053,57 +1103,16 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         </table>
 
         {can.linkCreate && linkable.length > 1 && (
-          <form
-            className="gantt-add-link"
-            aria-label={M.ADD_LINK_TITLE}
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitAdd();
-            }}
-          >
-            <h3 className="small">{M.ADD_LINK_TITLE}</h3>
-            <label>
-              {M.ADD_LINK_SUCC}{' '}
-              <select value={succSel} onChange={(e) => setSuccSel(e.target.value)} data-testid="gantt-link-succ">
-                <option value="">{M.CHOOSE}</option>
-                {linkable.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.ref} {r.title}
-                  </option>
-                ))}
-              </select>
-            </label>{' '}
-            <label>
-              {M.ADD_LINK_PRED}{' '}
-              <select value={predSel} onChange={(e) => setPredSel(e.target.value)} data-testid="gantt-link-pred">
-                <option value="">{M.CHOOSE}</option>
-                {linkable.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.ref} {r.title}
-                  </option>
-                ))}
-              </select>
-            </label>{' '}
-            <label>
-              {M.ADD_LINK_TYPE}{' '}
-              <select value={typeSel} onChange={(e) => setTypeSel(e.target.value as DependencyType)} data-testid="gantt-link-type">
-                {DEPENDENCY_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {M.typeLabel(t)}
-                  </option>
-                ))}
-              </select>
-            </label>{' '}
-            <label>
-              {M.ADD_LINK_LAG}{' '}
-              <input type="text" inputMode="numeric" size={5} value={lagText} onChange={(e) => setLagText(e.target.value)} aria-describedby={`gantt-lag-hint-${view.key}`} data-testid="gantt-link-lag" />
-            </label>{' '}
-            <button type="submit" className="btn btn-secondary btn-sm" disabled={busy || !succSel || !predSel}>
-              {M.ADD_LINK_SUBMIT}
-            </button>
-          </form>
+          <p className="small gantt-link-tasks">
+            <button type="button" className="btn btn-link btn-sm" onClick={() => ctx.showTab('dependencies', { anchor: M.LINK_FORM_ANCHOR })} aria-describedby={`gantt-link-hint-${view.key}`} data-testid="gantt-link-tasks">
+              {M.LINK_TASKS}
+            </button>{' '}
+            <span className="muted" id={`gantt-link-hint-${view.key}`}>
+              {M.LINK_TASKS_HINT}
+            </span>
+          </p>
         )}
-        {(can.linkCreate || can.linkUpdate) && (
+        {can.linkUpdate && (
           <p className="muted small" id={`gantt-lag-hint-${view.key}`}>
             {M.LAG_HINT}
           </p>
@@ -1162,15 +1171,16 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   );
 }
 
-/** Contenu d'une barre : le texte, et « ! » devant un élément critique (marqué autrement que par la couleur) ; barre d'un parent : `is-parent`. */
+/** Contenu d'une barre : le texte ; `is-late` (rouge, le mot « En retard » est écrit dans la colonne « Tâche »), `is-critical` (contour gris si la case
+ *  « Chemin critique seulement » est cochée) ; barre d'un parent : `is-parent`. */
 function GanttBarText({ data }: { data: ITask }) {
-  const cls = `pos-gantt-bar${data.posCritical ? ' is-critical' : ''}${data.posPhase ? ' is-step' : ''}${data.posCancelled ? ' is-cancelled' : ''}${data.posParent ? ' is-parent' : ''}`;
+  const cls = `pos-gantt-bar${data.posCritical ? ' is-critical' : ''}${data.posLate ? ' is-late' : ''}${data.posPhase ? ' is-step' : ''}${data.posCancelled ? ' is-cancelled' : ''}${data.posParent ? ' is-parent' : ''}`;
   const floatPx = typeof data.posFloatPx === 'number' ? data.posFloatPx : 0;
   const percent = typeof data.posPercent === 'number' ? data.posPercent : 0;
   const ref = data.posRef as { left: number; width: number } | undefined;
   return (
     <>
-      <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} {...(data.posParent ? { 'data-pos-parent': 'true' } : {})} title={String(data.text ?? '')}>
+      <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} {...(data.posParent ? { 'data-pos-parent': 'true' } : {})} title={`${String(data.text ?? '')}${data.posLate ? ` (${M.LATE_WORD})` : ''}`}>
         {data.type === 'milestone' ? '' : String(data.text ?? '')}
       </span>
       {/* D-329 : marge totale après la barre, référence sous la barre ; décoratifs (la liste sous le diagramme dit les mêmes valeurs). Jalon (D-333) :
@@ -1193,6 +1203,23 @@ function GanttBarText({ data }: { data: ITask }) {
     </>
   );
 }
+
+/** Hauteur du diagramme (PIL-08) : lignes de 36 px, une ou deux lignes d'échelle de 30 px, la barre de défilement ; au moins trois lignes. */
+export function chartHeight(rows: number, scaleRows: number): number {
+  return Math.max(rows, 3) * 36 + scaleRows * 30 + 20;
+}
+
+/** Colonne « Tâche » (PIL-08) : référence et titre à gauche, collés au diagramme, avec « En retard » écrit (jamais la seule couleur). */
+function GanttNameCell({ row }: { row: ITask }) {
+  const text = String(row.text ?? '');
+  return (
+    <span className="pos-gantt-name" title={text} data-testid="gantt-name-cell">
+      {row.posLate === true && <OverdueTag compact />}
+      <span className="pos-gantt-name-text">{text}</span>
+    </span>
+  );
+}
+const NAME_COLUMNS = [{ id: 'text', header: M.NAME_COLUMN, width: 240, sort: false, cell: GanttNameCell }];
 
 /** Fait défiler le diagramme jusqu'à aujourd'hui moins sept jours (UX-N10). */
 function scrollToToday(api: IApi): void {

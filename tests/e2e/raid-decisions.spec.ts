@@ -47,7 +47,7 @@ test('décisions : pourquoi signalé, réunion liée puis déliée', async () =>
   ]);
 
   await ouvrirProjet(page, 'Projet décisions');
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   const section = page.locator('[data-raid-section="decisions"]');
   const row = section.locator('tr[data-item-ref="D-1"]');
   await expect(row.locator('[data-raid="pourquoi-manquant"]')).toHaveText('« Pourquoi » manquant');
@@ -77,7 +77,7 @@ test('décisions : pourquoi signalé, réunion liée puis déliée', async () =>
   await app.close();
   ({ app, page } = await launch(s));
   await ouvrirProjet(page, 'Projet décisions');
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   const again = page.locator('[data-raid-section="decisions"] tr[data-item-ref="D-1"]');
   await expect(again.locator('[data-raid="reunion"]')).toContainText('R-1 Comité de pilotage');
   await again.getByRole('button', { name: 'Délier D-1 de R-1' }).click();

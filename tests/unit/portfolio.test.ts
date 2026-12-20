@@ -174,13 +174,13 @@ describe('conflits de dépendance', () => {
   it('amont annulé, supprimé, en retard ; échéance après le début ou l’échéance de l’aval', () => {
     const down = end({ ref: 'B-1', projectId: 'p2', projectName: 'Messagerie', start: '2026-10-01', due: '2026-10-31' });
     expect(dependencyConflicts(down, end({ category: 'cancelled', stateLabel: 'Annulée' }), TODAY)).toEqual([
-      { kind: 'upstream_cancelled', message: 'L’élément amont A-1 « T » (projet P1) est annulé (Annulée) : B-1 « T » (projet Messagerie) en dépend encore.' },
+      { kind: 'upstream_cancelled', message: 'L’élément attendu A-1 « T » (projet P1) est annulé (Annulée) : B-1 « T » (projet Messagerie) en dépend encore.' },
     ]);
     expect(dependencyConflicts(down, end({ deleted: true }), TODAY).map((c) => c.kind)).toEqual(['upstream_deleted']);
     expect(dependencyConflicts(down, end({ due: '2026-09-01' }), TODAY).map((c) => c.kind)).toEqual(['upstream_overdue']);
     const late = dependencyConflicts(down, end({ due: '2026-10-15' }), TODAY);
     expect(late.map((c) => c.kind)).toEqual(['upstream_after_start']);
-    expect(late[0]!.message).toContain('(15/10/2026) dépasse le début de l’aval B-1');
+    expect(late[0]!.message).toContain('finit le 15/10/2026, après le début de l’élément qui l’attend B-1');
     const noStart = { ...down, start: null };
     expect(dependencyConflicts(noStart, end({ due: '2026-11-15' }), TODAY).map((c) => c.kind)).toEqual(['upstream_after_due']);
   });

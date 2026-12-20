@@ -59,7 +59,7 @@ function Details({ p, ctx, target }: { p: Proposal; ctx: ProposalScope; target: 
   if (p.kind === 'transition') {
     return (
       <p className="small" data-testid="proposal-transition">
-        Changement d’état de {itemLabel(target, p.payload.title)} : <strong>{stateLabel(ctx, p.targetTypeKey, p.expected?.state)}</strong> →{' '}
+        Changement de statut de {itemLabel(target, p.payload.title)} : <strong>{stateLabel(ctx, p.targetTypeKey, p.expected?.state)}</strong> →{' '}
         <strong>{stateLabel(ctx, p.targetTypeKey, p.toState)}</strong>
         {p.stale && target && <> (état actuel : {stateLabel(ctx, p.targetTypeKey, target.state)})</>}
       </p>
@@ -193,7 +193,7 @@ export function ProposalRow({ p, ctx, onDone }: { p: Proposal; ctx: ProposalScop
       {p.status === 'pending' && own && <p className="small muted">{own}</p>}
       {blocked.length > 0 && (
         <p className="small" data-testid="proposal-blocked">
-          Changement d’état actuellement bloqué : {blocked.join(' ; ')}.{' '}
+          Changement de statut actuellement bloqué : {blocked.join(' ; ')}.{' '}
           {check?.derogable
             ? 'Une exception justifiée ne se fait pas par une proposition : rejetez-la, puis changez l’état depuis la fiche de l’élément.'
             : 'La proposition ne peut pas être acceptée tant que ces conditions ne sont pas remplies.'}

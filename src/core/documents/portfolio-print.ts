@@ -93,7 +93,7 @@ export function portfolioPrintDocument({ overview, rows, footer, weather }: Port
       rows: rows.map((r) => detailRow(r, weather)),
     },
     {
-      heading: `Synthèses du portefeuille — ${plural(overview.rows.length, 'projet retenu', 'projets retenus')} par le filtre (${scope}) ; la recherche et les filtres d’affichage ne les modifient pas`,
+      heading: `Totaux du portefeuille — ${plural(overview.rows.length, 'projet retenu', 'projets retenus')} par le filtre (${scope}) ; la recherche et les filtres d’affichage ne les modifient pas`,
       columns: ['Synthèse', 'Valeur', 'Règle de calcul', 'Projets exclus'],
       rows: overview.totals.map((t) => [t.label, t.value, t.rule, t.exclusion ?? NO_VALUE]),
     },

@@ -26,6 +26,8 @@ import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL, SQL_CANDIDATES } from './sources';
 import { SearchTextIndex, type Candidates, type IndexKind } from './text-index';
 import { AttachmentTexts } from './attachment-text';
 import { fieldTexts, itemSkip, parseFields } from './field-text';
+import { itemGenreText } from '../../../core/domain/search-genre';
+import { toIsoDate } from '../../../core/domain/dates';
 
 export interface SearchRunParams {
   query: string;
@@ -51,6 +53,7 @@ interface ItemRow {
   type_key: string;
   ref: string;
   title: string;
+  state: string | null;
   fields: string;
   updated_at: string;
   deleted_at: string | null;
@@ -294,6 +297,8 @@ export class SearchService {
       for (const r of this.s.db.all<{ meeting_id: string; name: string }>(SQL.meetingParticipants, project.id)) (participants.get(r.meeting_id) ?? participants.set(r.meeting_id, []).get(r.meeting_id)!).push(r.name);
     }
     const archived = archivedSet;
+    // Jour local du poste, comme le tableau de bord : « en retard » quand l'échéance est passée.
+    const today = toIsoDate(new Date(this.s.now()));
     const onlyJson = only === null ? null : JSON.stringify(only);
     let after = '';
     for (;;) {
@@ -313,10 +318,18 @@ export class SearchService {
           const m = matchText(text, words);
           if (m.hits.length > 0) fields.push({ field, hits: m.hits, snippet: m.snippet });
         };
+        // U3 (GES-03, TRV-02) : genre et état (« Risque Risques À traiter En retard ») : champ « type » sans extrait (le genre est déjà dit à l'écran).
+        const pushGenre = (values: FieldValues | null): void => {
+          const m = matchText(itemGenreText(def, type, item.state, values, today, !isMeeting), words);
+          // Extrait repris d'un autre champ trouvé (description, note…) : le genre ne fait jamais disparaître l'extrait.
+          const borrowed = fields.find((f) => f.snippet !== '' && f.field !== 'title' && f.field !== 'name' && f.field !== 'ref')?.snippet ?? '';
+          if (m.hits.length > 0) fields.push({ field: 'type', hits: m.hits, snippet: borrowed });
+        };
         push('title', item.title);
         push('ref', item.ref);
         if (isMeeting) {
           push('type', meetingTypeOf(meetingConfig ?? { meetingTypes: [] } as never, meetingTypes.get(item.id)).label);
+          pushGenre(null);
           // Notes générales et points de l'ordre du jour : un champ « note » par morceau ; le filtre de droits les retire pour qui ne lit pas la réunion.
           push('note', details.get(item.id)?.general_notes ?? '');
           for (const a of agenda.get(item.id) ?? []) {
@@ -342,6 +355,8 @@ export class SearchService {
             // FUN-N22 : autres champs texte de la fiche (« Ce qui est mis en production », justification…).
             for (const t of fieldTexts(type.fields, values, itemSkip(type.roles))) push('description', t);
           }
+          // Après les autres champs : à poids égal, l'extrait vient d'un champ qui en a un.
+          pushGenre(values);
         }
         if (!covers(fields, words.length)) continue;
         const state: SearchState = trashed ? 'trash' : archived.has(item.id) ? 'archived' : null;
