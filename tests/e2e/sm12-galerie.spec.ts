@@ -241,7 +241,7 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   // Utiliser : la création s'ouvre à l'étape des informations, méthode et version déjà choisies ; « Retour » montre le choix coché.
   await bouton(page, 'Utiliser la version 1.0.0 de « Méthode Atelier »').click();
   await expect(page.getByRole('dialog', { name: 'Nouveau projet — informations' })).toBeVisible();
-  await expect(dialog).toContainText('Méthode : Méthode Atelier v1.0.0');
+  await expect(dialog).toContainText('Méthode : Méthode Atelier.');
   await dialog.getByRole('button', { name: 'Retour' }).click();
   await expect(dialog.getByRole('radio', { name: /Méthode Atelier/ })).toBeChecked();
   await dialog.getByRole('button', { name: 'Continuer' }).click();
@@ -324,7 +324,7 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   expect(await nomsDesCartes(rubrique(page, 'provided'))).toEqual(['Méthode simple', 'Méthode par phases', 'Méthode vierge', 'Tableau libre', ...REFERENCES]);
   await expect(bouton(page, 'Ajouter à l’espace la méthode « Cycle en V »')).toHaveCount(0);
   await bouton(page, 'Utiliser la version 1.0.0 de « Cycle en V »').click();
-  await expect(dialog).toContainText('Méthode : Cycle en V v1.0.0');
+  await expect(dialog).toContainText('Méthode : Cycle en V.');
   await creerLeProjet(page, 'Projet en V', true);
   expect((await api<{ name: string; methodKey: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Projet en V')!.methodKey).toBe('pret.cycle_v');
 

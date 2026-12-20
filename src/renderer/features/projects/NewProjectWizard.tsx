@@ -31,14 +31,13 @@ import { useExtensionOrigins } from './extension-origins';
 import { readClosedLessons, type ClosedLesson, type LessonReads } from './closed-lessons';
 export { isLessonDocument, LESSONS_MAX, readClosedLessons, type ClosedLesson, type LessonReads } from './closed-lessons';
 import { latestPublishedMethods } from './method-choices';
+import { hasMoreDescription, METHOD_DETAILS_SUMMARY, methodPitch, RECOMMENDED_METHOD_KEY, RECOMMENDED_TAG, recommendedFirst } from './method-pitch';
 import { askConfirm } from '../../components/confirm-dialog';
+import './new-project-wizard.css';
 
 /** D-356 : phrase du groupe des méthodes prêtes à l'emploi de « Nouveau projet ». */
 export const WIZARD_LIBRARY_NOTE =
   'Choisie ici, une méthode est ajoutée à l’espace quand vous continuez ; elle sera ensuite proposée pour vos autres projets. Ses valeurs sont des exemples, modifiables en copiant la méthode.';
-
-/** Méthode proposée par défaut pour un nouveau projet (R4). */
-const RECOMMENDED_FIRST_METHOD = 'builtin.simple';
 
 /**
  * UI-07 : phrase « obligatoire » de l'étape 2, calculée sur la définition de la méthode choisie — jamais
@@ -75,7 +74,7 @@ export function WizardProjectField({ def, value, onChange, error }: { def: Field
 }
 
 function MethodSummary({ definition }: { definition: MethodDefinition | undefined }) {
-  if (!definition) return null;
+  if (!definition) return <Spinner />;
   const d = definition;
   return (
     <div className="method-summary">
@@ -103,8 +102,13 @@ export const LESSONS_TITLE = 'Enseignements des projets clos de cette méthode';
 export const LESSONS_NONE = 'Aucun bilan ni retour d’expérience dans les projets clos de cette méthode que vous pouvez lire.';
 export const LESSONS_FAILED = 'Les enseignements des projets clos n’ont pas pu être lus. Rouvrez « Nouveau projet » pour réessayer.';
 
-/** Vue de l'encart (sans état propre). `onOpen` absent : aucune navigation possible, le bouton n'est pas proposé. */
-export function ClosedLessonsView({ lessons, failed, onOpen }: { lessons: ClosedLesson[] | null; failed: boolean; onOpen?: ((l: ClosedLesson) => void) | undefined }) {
+/**
+ * Vue de l'encart (sans état propre). `onOpen` absent : aucune navigation possible, le bouton n'est pas proposé.
+ * Audit du 2026-12-18 (C5, GES-05) : tant qu'aucun enseignement n'existe (ou pendant la lecture), l'encart n'est pas
+ * montré ; `showEmpty` garde l'ancienne phrase « aucun » pour qui la demande explicitement.
+ */
+export function ClosedLessonsView({ lessons, failed, onOpen, showEmpty = false }: { lessons: ClosedLesson[] | null; failed: boolean; onOpen?: ((l: ClosedLesson) => void) | undefined; showEmpty?: boolean }) {
+  if (!failed && !showEmpty && (lessons === null || lessons.length === 0)) return null;
   return (
     <section className="closed-lessons" aria-label={LESSONS_TITLE} data-testid="closed-lessons">
       <h3>{LESSONS_TITLE}</h3>
@@ -477,7 +481,9 @@ export function NewProjectWizard({
   const origins = useExtensionOrigins();
   // R4 (chantier U, constat 15) : la méthode simple fournie est proposée d'abord (« Pour démarrer vite ») ; choix
   // réversible en attendant une règle partagée dans `method-choices.ts` (demande U-7).
-  const recommended = choices.find((c) => c.origin === 'builtin' && c.key === RECOMMENDED_FIRST_METHOD) ?? choices[0];
+  // Audit du 2026-12-18 (C5) : la méthode conseillée est aussi montrée en tête de la liste.
+  const ordered = useMemo(() => recommendedFirst(choices), [choices]);
+  const recommended = choices.find((c) => c.origin === 'builtin' && c.key === RECOMMENDED_METHOD_KEY) ?? choices[0];
   const selectedKey = methodKey ?? recommended?.key ?? null;
   const versions = (methods.data ?? []).filter((m) => m.key === selectedKey && m.status === 'published').sort((a, b) => compareSemver(b.version, a.version));
   const selectedVersion = version ?? versions[0]?.version ?? null;
@@ -681,27 +687,37 @@ export function NewProjectWizard({
       {step === 1 && (
         <fieldset className="method-choices">
           <legend>Méthode du projet</legend>
-          {choices.map((m) => (
-            <label key={m.key} className={m.key === selectedKey ? 'method-choice selected' : 'method-choice'}>
-              <input
-                type="radio"
-                name="method"
-                value={m.key}
-                checked={m.key === selectedKey && !libraryPick}
-                disabled={adding}
-                onChange={() => chooseMethod(m.key)}
-              />
-              <span className="method-choice-body">
-                <span className="method-choice-title">
-                  {m.name} <span className="muted">v{m.version}</span>
-                  {m.origin !== 'builtin' && <span className="muted"> · méthode de l’espace</span>}
-                  {origins.method(m.key, m.version) && <span className="muted" data-origin="extension"> · {origins.method(m.key, m.version)}</span>}
-                </span>
-                <span className="muted">{m.description}</span>
-                {m.key === selectedKey && !libraryPick && <MethodSummary definition={record.data?.definition} />}
-              </span>
-            </label>
-          ))}
+          {/* Audit du 2026-12-18 (C5) : une phrase par méthode, sans numéro de version ; le détail est replié. */}
+          {ordered.map((m) => {
+            const chosen = m.key === selectedKey && !libraryPick;
+            return (
+              <div key={m.key} className="method-choice-item">
+                <label className={chosen ? 'method-choice selected' : 'method-choice'} data-method-choice={m.key}>
+                  <input type="radio" name="method" value={m.key} checked={chosen} disabled={adding} onChange={() => chooseMethod(m.key)} />
+                  <span className="method-choice-body">
+                    <span className="method-choice-title">
+                      {m.name}
+                      {m.origin === 'builtin' && m.key === RECOMMENDED_METHOD_KEY && (
+                        <span className="badge badge-success method-recommended" data-testid="method-recommended">
+                          {RECOMMENDED_TAG}
+                        </span>
+                      )}
+                      {m.origin !== 'builtin' && <span className="muted"> · méthode de l’espace</span>}
+                      {origins.method(m.key, m.version) && <span className="muted" data-origin="extension"> · {origins.method(m.key, m.version)}</span>}
+                    </span>
+                    <span className="muted">{methodPitch(m)}</span>
+                  </span>
+                </label>
+                {chosen && (
+                  <details className="method-details" data-testid="method-details">
+                    <summary>{METHOD_DETAILS_SUMMARY}</summary>
+                    {hasMoreDescription(m) && <p className="muted small">{m.description}</p>}
+                    <MethodSummary definition={record.data?.definition} />
+                  </details>
+                )}
+              </div>
+            );
+          })}
         </fieldset>
       )}
       {step === 1 && library.length > 0 && (
@@ -712,17 +728,24 @@ export function NewProjectWizard({
           <fieldset className="method-choices">
             <legend className="sr-only">Méthodes prêtes à l’emploi, pas encore dans l’espace</legend>
             {library.map((e) => (
-              <label key={e.definition.key} className={e.definition.key === libraryPick ? 'method-choice selected' : 'method-choice'} data-library-choice={e.definition.key}>
-                <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick} disabled={adding} onChange={() => chooseLibrary(e.definition.key)} />
-                <span className="method-choice-body">
-                  <span className="method-choice-title">
-                    {e.definition.name} <span className="muted">v{e.definition.version}</span>
-                    <span className="muted"> · prête à l’emploi, pas encore dans l’espace</span>
+              <div key={e.definition.key} className="method-choice-item">
+                <label className={e.definition.key === libraryPick ? 'method-choice selected' : 'method-choice'} data-library-choice={e.definition.key}>
+                  <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick} disabled={adding} onChange={() => chooseLibrary(e.definition.key)} />
+                  <span className="method-choice-body">
+                    <span className="method-choice-title">
+                      {e.definition.name}
+                      <span className="muted"> · prête à l’emploi, pas encore dans l’espace</span>
+                    </span>
+                    <span className="muted">{e.idea}</span>
                   </span>
-                  <span className="muted">{e.idea}</span>
-                  {e.definition.key === libraryPick && <MethodSummary definition={e.definition} />}
-                </span>
-              </label>
+                </label>
+                {e.definition.key === libraryPick && (
+                  <details className="method-details" data-testid="method-details">
+                    <summary>{METHOD_DETAILS_SUMMARY}</summary>
+                    <MethodSummary definition={e.definition} />
+                  </details>
+                )}
+              </div>
             ))}
           </fieldset>
         </details>
@@ -732,7 +755,9 @@ export function NewProjectWizard({
         <form id="new-project-form" onSubmit={submit}>
           <ErrorBanner error={error} />
           <p className="muted">
-            Méthode : <strong>{record.data?.name}</strong> v{selectedVersion}
+            Méthode : <strong>{record.data?.name}</strong>
+            {/* Audit C5 : le numéro de version n'est dit que pour une version qui n'est pas la plus récente. */}
+            {selectedVersion && versions[0] && selectedVersion !== versions[0].version && <span data-testid="np-old-version"> (version {selectedVersion}, pas la plus récente)</span>}
             {requiredFieldsSentence(record.data) ? `. ${requiredFieldsSentence(record.data)}` : '.'}
           </p>
           <FormField label="Nom du projet" htmlFor="np-name" required error={fieldIssues.get('name')} hint={name.trim() ? undefined : 'Donnez un nom au projet pour pouvoir le créer.'}>

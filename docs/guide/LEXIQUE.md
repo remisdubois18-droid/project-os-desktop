@@ -23,6 +23,7 @@ complète le glossaire détaillé de l'ergonomie (`docs/ergonomie/GLOSSAIRE.md`)
 | Modèle d'une carte du Kanban | **modèle de carte** | modèle seul (réservé aux modèles de documents et d'interface) | comme « carte », seulement autour du tableau Kanban ; « Garder comme modèle de carte » reste le bouton de la fiche |
 | Total d'un montant (budget, marchés) | **Total « Montant prévu » sur 3 lignes** | « Somme du champ … de … non annulées liées » | une phrase courte ; les lignes annulées ou sans montant sont dites à part (« 1 ligne annulée, non comptée ») |
 | Méthode d'un projet dans l'en-tête | **le nom seul** (« Méthode simple ») | « Méthode simple · v1.13.0 » | le numéro de version se lit dans la bulle d'aide du repère, dans la fiche du projet et dans la page Méthodes |
+| Méthode proposée dans « Nouveau projet » | **le nom seul et une phrase courte** (« Méthode simple — Pour démarrer vite… ») | « Méthode simple v1.13.0 », liste des rubriques | la version se choisit dans « Paramètres avancés » de l'étape 2 ; le contenu se lit sous « Que contient-elle ? » (audit du 18/12, C5) |
 
 ## Façon d'écrire
 

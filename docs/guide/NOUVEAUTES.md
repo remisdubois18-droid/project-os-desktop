@@ -15,6 +15,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - IA installée sur ce poste : un modèle d’Ollama dont le nom contient « cloud » tourne en ligne, pas sur le poste.
   Project OS le dit maintenant dans la liste des modèles et avant votre accord, et le traite comme une IA en ligne :
   les noms, montants et coordonnées sont masqués avant l’envoi. Un modèle téléchargé reste sur le poste comme avant.
+- « Nouveau projet » : chaque méthode est présentée en une phrase simple, sans numéro de version ; la Méthode simple vient
+  en premier avec l’étiquette « Conseillée si vous débutez » ; son contenu se lit en ouvrant « Que contient-elle ? ».
+  L’encart des enseignements des projets clos n’apparaît que s’il y en a.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
