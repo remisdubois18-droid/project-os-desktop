@@ -45,7 +45,7 @@ test('supprimer, retrouver dans « Éléments supprimés », restaurer, relancer
   const dialog = page.getByRole('dialog');
   const echeance = addDays(isoToday(), 5);
   for (const [title, due] of [['Première action', echeance], ['Seconde action', '']] as const) {
-    await page.getByRole('button', { name: '+ Action' }).click();
+    await page.getByRole('button', { name: '+ Tâche' }).click();
     await dialog.getByLabel('Titre').fill(title);
     if (due) await dialog.getByLabel('Échéance').fill(due);
     await dialog.getByRole('button', { name: 'Créer' }).click();
@@ -53,7 +53,7 @@ test('supprimer, retrouver dans « Éléments supprimés », restaurer, relancer
   }
 
   // Suppression depuis la fiche : la confirmation annonce la corbeille.
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Première action' }).click();
   // W4-4 : la confirmation est la fenêtre de l'application (titre et boutons en français), pas la boîte du système.
   await dialog.getByRole('button', { name: 'Supprimer' }).click();
@@ -83,7 +83,7 @@ test('supprimer, retrouver dans « Éléments supprimés », restaurer, relancer
   await expect(trash.locator('tr[data-item-ref="A-1"]')).toHaveCount(0);
   await expect(trash).toContainText('Aucun élément supprimé dans ce projet.');
   await shot(page, 'a4-corbeille-02-vide', { hideNotifications: true });
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Première action');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText(/\d{2}\/\d{2}\/\d{4}|\d{4}-\d{2}-\d{2}/);
 
@@ -93,7 +93,7 @@ test('supprimer, retrouver dans « Éléments supprimés », restaurer, relancer
   await expect(page.getByText(/Suppression|suppr/i).first()).toBeVisible();
 
   // Supprimer de nouveau, relancer : la corbeille contient encore A-1 ; bascule « Tous les projets ».
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Première action' }).click();
   await dialog.getByRole('button', { name: 'Supprimer' }).click();
   await page.getByRole('dialog', { name: 'Supprimer cet élément ?' }).getByRole('button', { name: 'Supprimer l’élément' }).click();

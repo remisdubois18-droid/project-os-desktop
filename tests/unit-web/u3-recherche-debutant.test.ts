@@ -72,9 +72,9 @@ describe('U3 / TRV-01 — gestes de projet hors d’un projet', () => {
 });
 
 describe('U3 / TRV-03 — les mots du débutant', () => {
-  it('créer, nouveau, noter, saisir disent « ajouter » ; tâche dit « action »', () => {
+  it('créer, nouveau, noter, saisir disent « ajouter » ; action dit « tâche »', () => {
     for (const q of ['créer un risque', 'nouveau risque', 'noter un risque', 'saisir un risque', 'ajouter un risque']) expect(first(inProject(q)), q).toBe('Ajouter un risque');
-    for (const q of ['ajouter une tâche', 'nouvelle tâche', 'créer une action']) expect(first(inProject(q)), q).toBe('Ajouter une action');
+    for (const q of ['ajouter une tâche', 'nouvelle tâche', 'créer une action']) expect(first(inProject(q)), q).toBe('Ajouter une tâche');
     expect(first(inProject('ajouter une décision'))).toBe('Enregistrer une décision');
     expect(first(inProject('nouveau projet'))).toBe('Créer un projet');
     expect(SAME_AS.every((g) => new Set(g).size === g.length)).toBe(true);

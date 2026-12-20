@@ -85,7 +85,7 @@ test('assistant IA : brancher Claude, accord, conversation citée, suite sans no
     const conv = page.locator('[data-project-assistant]');
     await conv.getByRole('button', { name: 'Faire le point sur le projet' }).click();
     const pending = conv.locator('[data-pending-preview]');
-    await expect(pending.locator('[data-ask-preview]')).toContainText('Action : 1');
+    await expect(pending.locator('[data-ask-preview]')).toContainText('Tâche : 1');
     expect(chats()).toHaveLength(0);
     await pending.getByRole('button', { name: 'Envoyer à Claude' }).click();
     const current = conv.locator('[data-answer-current]');

@@ -30,7 +30,7 @@ test('(a) RAID : hypothèse invalidée transformée en risque ; dépendance bloq
   const { app, page } = await launch(s);
   await espace(page, s, 'RAID complet');
   const project = await api<{ id: string; methodVersion: string }>(page, 'projects.create', { name: 'Bascule messagerie', methodKey: 'builtin.simple' });
-  expect(project.methodVersion).toBe('1.13.0');
+  expect(project.methodVersion).toBe('1.14.0');
   const projectId = project.id;
   const hyp = await api<ItemLite>(page, 'items.create', { projectId, typeKey: 'hypothese', title: 'Le débit réseau suffit', fields: { description: 'Mesuré en 2025 sur le site principal.' } });
   const attendue = await api<ItemLite>(page, 'items.create', { projectId, typeKey: 'action', title: 'Livrer les serveurs', fields: {} });

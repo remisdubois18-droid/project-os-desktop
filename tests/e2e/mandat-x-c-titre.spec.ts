@@ -93,7 +93,7 @@ test('outil connecté remplacé : rapprochement par le titre montré puis appliq
 
     // Fiche de l'élément retrouvé : reprise d'origine gardée, et l'outil qui le suit aujourd'hui avec son numéro.
     await ouvrirProjet(page, 'Intranet');
-    await ongletProjet(page, 'Actions');
+    await ongletProjet(page, 'Liste des tâches');
     await page.locator(`.view-list tr[data-item-ref="${badges.ref}"]`).getByText('Commander les badges').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByTestId('provenance-reprise')).toHaveText(/^Repris de Redmine : demandes le \d{2}\/\d{2}\/\d{4}.* · suivi aujourd’hui par OpenProject : lots de travaux, numéro 1001$/);

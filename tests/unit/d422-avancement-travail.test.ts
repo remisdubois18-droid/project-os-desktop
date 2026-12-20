@@ -21,7 +21,7 @@ describe('FUN-N23 — avancement limité au travail', () => {
     expect(counted(phasesMethod)).toEqual(['livrable', 'action', 'document', 'mise_en_production']);
   });
 
-  it('méthode simple : actions, documents et mise en production', () => {
+  it('méthode simple : tâches, documents et mise en production', () => {
     expect(counted(simpleMethod)).toEqual(['action', 'document', 'mise_en_production']);
   });
 
@@ -44,7 +44,7 @@ describe('FUN-N23 — avancement limité au travail', () => {
 
   it('phrase au survol : ce qui compte et ce qui n’y entre pas', () => {
     const text = progressScopeText(simpleMethod);
-    expect(text.startsWith('Avancement : éléments terminés (actions, documents et mises en production), parmi ceux qui ne sont pas annulés.')).toBe(true);
+    expect(text.startsWith('Avancement : éléments terminés (tâches, documents et mises en production), parmi ceux qui ne sont pas annulés.')).toBe(true);
     expect(text).toContain('Les autres éléments (');
     expect(text).toContain('n’y entrent pas.');
   });

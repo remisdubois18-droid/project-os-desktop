@@ -255,7 +255,7 @@ describe('compte rendu (UC-32)', () => {
     // Correction : régénération après acceptation, nouvelle version motivée.
     await app.call('meetings.acceptProposal', { id: prop.proposal.id });
     const regenerated = await app.call('meetings.generateMinutes', { meetingId: m.meeting.id });
-    expect(regenerated.sections.find((s) => s.key === 'valide')!.body).toContain('A-1 [Action] Suivre le budget');
+    expect(regenerated.sections.find((s) => s.key === 'valide')!.body).toContain('A-1 [Tâche] Suivre le budget');
     expect(regenerated.sections.find((s) => s.key === 'en_attente')!.body).toBe('Aucun élément.');
     await expect(app.call('meetings.publishMinutes', { meetingId: m.meeting.id })).rejects.toMatchObject({ code: 'VALIDATION' });
     const v2 = await app.call('meetings.publishMinutes', { meetingId: m.meeting.id, reason: 'Ajout de l’action validée' });

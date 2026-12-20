@@ -94,7 +94,7 @@ test('Note de cadrage = livrable validé avec son document ; actions du cadrage 
     await expect(reste.locator('[data-carried]')).toHaveCount(2);
     await expect(reste).toContainText(`${a1.ref} Recenser les boîtes`);
     await expect(reste).toContainText('étape « Cadrage »');
-    const actions = page.locator('.check-list li', { hasText: 'Toutes les actions de la réalisation sont terminées ou annulées.' });
+    const actions = page.locator('.check-list li', { hasText: 'Toutes les tâches de la réalisation sont terminées ou annulées.' });
     await expect(actions).toHaveClass(/check-ko/);
     await expect(actions).toContainText('À faire — Aucun élément sur 2 ne remplit la condition.');
     await shot(page, 'b6-actions-restees-ouvertes');

@@ -81,7 +81,7 @@ test('atelier : depuis la synthèse d’un sondage de la réunion, proposer une 
   const expected = `Sondage « Bilan de l’atelier », question « ${question} » : « ${REPERE} »`;
   await expect(excerpt).toHaveValue(expected);
   const types = await dialog.getByLabel('Nature de l’élément proposé').locator('option').allTextContents();
-  expect(types).toEqual(['Action']);
+  expect(types).toEqual(['Tâche']);
   await dialog.getByLabel('Intitulé').fill('Former les agents');
   await shot(page, 'mandat-atelier-02-proposer');
 

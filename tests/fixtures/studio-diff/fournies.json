@@ -261,5 +261,25 @@
       "~ Mise en page de la fiche du projet : modification"
     ],
     "synthese": "~ 2 réglages modifiés"
+  },
+  "builtin.simple@1.13.0→1.14.0": {
+    "detail": [
+      "~ Type d’élément « Tâche » renommé (avant « Action ») : noms ou description modifiés ; contrôles modifiés",
+      "~ Vue « Liste des tâches » renommée (avant « Actions »)",
+      "~ Description de la méthode : modification"
+    ],
+    "synthese": "~ 1 type d’élément renommé, ~ 1 vue renommée, ~ 1 réglage modifié"
+  },
+  "builtin.phases@1.11.0→1.12.0": {
+    "detail": [
+      "~ Étape « Réalisation » modifiée : description modifiée",
+      "~ Type d’élément « Tâche » renommé (avant « Action ») : noms ou description modifiés",
+      "~ Type d’élément « Réserve » modifié : noms ou description modifiés",
+      "~ Vue « Liste des tâches » renommée (avant « Actions »)",
+      "~ Validation « Fin de réalisation » modifiée (étape « Réalisation ») : 1 prérequis modifié",
+      "~ Validation « Clôture du projet » modifiée : 1 prérequis modifié",
+      "~ Description de la méthode : modification"
+    ],
+    "synthese": "~ 1 étape modifiée, ~ 1 type d’élément renommé, ~ 1 type d’élément modifié, ~ 1 vue renommée, ~ 2 validations modifiées, ~ 1 réglage modifié"
   }
 }

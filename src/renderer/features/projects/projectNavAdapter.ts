@@ -92,6 +92,12 @@ export function viewSpace(def: MethodDefinition, view: ViewDef): ProjectSpace {
   return 'taches';
 }
 
+/** U1 (audit du 18/12/2026) : vue liste dont tous les types sont des tâches (trait « action ») — la rubrique d'entrée de l'espace « Tâches ». */
+export function isTaskListView(def: MethodDefinition, view: ViewDef): boolean {
+  if (view.kind !== 'list' || view.typeKeys.length === 0) return false;
+  return view.typeKeys.every((k) => findType(def, k)?.traits.includes('action') === true);
+}
+
 /** Espace de chaque onglet de module connu ; l'ordre de la liste est l'ordre dans l'espace. */
 const MODULE_SPACES: readonly (readonly [string, ProjectSpace])[] = [
   ['reports', 'tableau'],
@@ -181,7 +187,11 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   };
   const views = (copy ? def.views.filter((v) => v.kind !== 'kanban') : def.views).filter((v) => !(register && isDecisionListView(def, v)) && !absorbed(v));
   const pushViews = (space: ProjectSpace) => {
-    for (const v of views) if (viewSpace(def, v) === space) push(space, { key: `view:${v.key}`, label: v.label });
+    const inSpace = views.filter((v) => viewSpace(def, v) === space);
+    // U1 (audit du 18/12/2026, TRV-04, PIL-03) : l'espace « Tâches » s'ouvre sur la liste des tâches (première vue liste des seuls types
+    // « action »), jamais sur les livrables ; les autres vues gardent l'ordre de la méthode.
+    const first = space === 'taches' ? inSpace.find((v) => isTaskListView(def, v)) : undefined;
+    for (const v of first ? [first, ...inSpace.filter((x) => x !== first)] : inSpace) push(space, { key: `view:${v.key}`, label: v.label });
   };
   const pushModules = (space: ProjectSpace) => {
     for (const [k, s] of MODULE_SPACES) {

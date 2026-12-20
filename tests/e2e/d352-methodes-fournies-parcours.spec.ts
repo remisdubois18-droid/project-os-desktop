@@ -126,16 +126,16 @@ test('Méthode simple : action, risque, partie prenante, mise en production, not
   try {
     await espace(page, 'Simple', s.workspaces);
     const p = await nouveauProjet(page, /Méthode simple/, 'Portail des demandes');
-    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.simple', '1.13.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.simple', '1.14.0']);
     expect(await onglets(page)).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Parties prenantes', 'Mises en production']));
     const dialog = page.getByRole('dialog');
 
     // Élément principal : une action, terminée à l'écran.
-    await page.getByRole('button', { name: '+ Action' }).click();
+    await page.getByRole('button', { name: '+ Tâche' }).click();
     await dialog.getByLabel('Titre').fill('Recenser les demandes');
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();
-    await ongletProjet(page, 'Actions');
+    await ongletProjet(page, 'Liste des tâches');
     await page.locator('tr[data-item-ref="A-1"]').getByRole('button', { name: /Recenser les demandes/ }).click();
     await dialog.getByRole('button', { name: 'Terminée' }).click();
     await page.keyboard.press('Escape');
@@ -186,7 +186,7 @@ test('Méthode par phases : livrable, jalon de cadrage, parties prenantes, march
   try {
     await espace(page, 'Phases', s.workspaces);
     const p = await nouveauProjet(page, /Méthode par phases/, 'Téléphonie');
-    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.phases', '1.11.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.phases', '1.12.0']);
     expect(await onglets(page)).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Parties prenantes', 'Marchés et achats', 'Recette']));
     const dialog = page.getByRole('dialog');
     const stepper = page.getByRole('list', { name: 'Étapes du projet' });

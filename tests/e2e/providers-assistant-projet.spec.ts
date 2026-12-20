@@ -109,7 +109,7 @@ test('assistant Projet : accord, question, aperçu, envoi, réponse en texte bru
     const preview = panel.locator('[data-pending-preview] [data-ask-preview]');
     await expect(preview).toBeVisible();
     await expect(preview).toContainText('Classes de données autorisées');
-    await expect(preview).toContainText('Action : 1');
+    await expect(preview).toContainText('Tâche : 1');
     await expect(preview).toContainText('inconnu');
     await expect(preview).toContainText('POST');
     await preview.getByText('Contenu exact de la requête').click();

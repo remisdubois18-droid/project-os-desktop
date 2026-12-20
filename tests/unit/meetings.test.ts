@@ -265,7 +265,7 @@ describe('génération du compte rendu (UC-32)', () => {
     expect(body.faits).toContain('1. Budget\n   Budget tenu.');
     expect(body.faits).not.toContain('livraison');
     expect(body.faits).toContain('Notes générales\n   Séance cordiale.');
-    expect(body.valide).toBe(`- ${accepted.ref} [Action] Rédiger la note (Responsable : Alex, Échéance : 15/11/2026) — validation : Camille`);
+    expect(body.valide).toBe(`- ${accepted.ref} [Tâche] Rédiger la note (Responsable : Alex, Échéance : 15/11/2026) — validation : Camille`);
     expect(body.en_attente).toBe('- [Décision] Retenir le prestataire\n  Extrait : « On part sur le prestataire B. »');
     expect(body.incertain).toBe('- Planning\n   Date de livraison à confirmer');
     expect(body.rej).toBe('- [Décision] Abandonner le lot 2 — motif : Hors périmètre');
@@ -399,7 +399,7 @@ describe('document invité (R-48, lot L4.3)', () => {
     expect(Object.keys(doc.participants[0]!).sort()).toEqual(['attendance', 'member', 'name', 'position', 'role']);
     expect(doc.participants[0]).toMatchObject({ name: 'Ève', member: true });
     expect(Object.keys(doc.attachments[0]!).sort()).toEqual(['fileName', 'id', 'sha256', 'size']);
-    expect(doc.produced[0]).toMatchObject({ id: producedItem.id, ref: producedItem.ref, typeLabel: 'Action', title: 'Rédiger la note', keyFacts: 'Responsable : Alex, Échéance : 15/11/2026' });
+    expect(doc.produced[0]).toMatchObject({ id: producedItem.id, ref: producedItem.ref, typeLabel: 'Tâche', title: 'Rédiger la note', keyFacts: 'Responsable : Alex, Échéance : 15/11/2026' });
     // Aucune fuite : identifiants hors objets produits, comptes, chemins, audio/transcription.
     const json = JSON.stringify(doc);
     for (const leak of ['itemId', 'accountId', 'relativePath', 'absolutePath', 'recordings', 'transcription', 'id-secret', 'acc-1', 'files/meetings']) {

@@ -78,7 +78,7 @@ test('S35-a et S35-c : cause d’un échec dite en mots dans l’historique, rej
 
     // 3. Fiche d'un élément repris : outil, date, dernière synchronisation.
     await ouvrirProjet(page, 'Déménagement des services');
-    await ongletProjet(page, 'Actions');
+    await ongletProjet(page, 'Liste des tâches');
     await page.locator('.view-list tr[data-item-ref="A-1"]').getByText('Commander les badges').click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByTestId('provenance-reprise')).toHaveText(/^Repris de Suivi du prestataire le \d{2}\/\d{2}\/\d{4}/);

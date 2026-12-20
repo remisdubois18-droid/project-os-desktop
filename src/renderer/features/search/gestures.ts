@@ -85,7 +85,8 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Décider un jalon, passer à l’étape suivante', words: 'jalon etape phase valider passage go', tab: hasTab('phases') },
   { label: 'Ajouter une dépendance', words: 'dependance lien predecesseur successeur', tab: hasTab('tab:dependencies') },
   { label: 'Voir la charge des personnes', words: 'charge surcharge disponibilite capacite ressource personne', tab: firstOf('tab:workload', 'tab:resources') },
-  { label: 'Ajouter une action', words: 'action tache faire travail', tab: firstIn('taches') },
+  // U1 (audit du 18/12/2026, TRV-04) : l'espace « Tâches » commence par la liste des tâches (`projectNavGroups`), jamais par les livrables.
+  { label: 'Ajouter une tâche', words: 'tache action faire travail nouvelle creer', tab: firstIn('taches') },
   { label: 'Déplacer une carte du Kanban', words: 'kanban carte colonne tableau', tab: (groups) => groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban') || searchFold(t.label).includes('tableau'))?.key },
   { label: 'Préparer un point d’avancement', words: 'point avancement rapport meteo statut reporting flash', tab: hasTab('tab:reports') },
   { label: 'Ajouter une ligne budgétaire', words: 'budget cout depense montant argent euros enveloppe', tab: hasTab('tab:finance') },

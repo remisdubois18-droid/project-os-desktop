@@ -54,6 +54,11 @@ import { agile_1_3_0 } from './agile-1.3.0';
 import { agilepm_1_3_0 } from './agilepm-1.3.0';
 import { safe_1_3_0 } from './safe-1.3.0';
 import { hybride_1_3_0 } from './hybride-1.3.0';
+import { etapes_2_4_0 } from './etapes-2.4.0';
+import { cinqTemps_2_4_0 } from './cinq-temps-2.4.0';
+import { cycleV_2_4_0 } from './cycle-v-2.4.0';
+import { services_2_4_0 } from './services-2.4.0';
+import { hybride_1_4_0 } from './hybride-1.4.0';
 
 /** Préfixe réservé des clés de la bibliothèque. */
 export const METHOD_LIBRARY_PREFIX = 'pret.' as const;
@@ -120,6 +125,12 @@ export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   { definition: agilepm_1_3_0, idea: 'Date et budget tenus, contenu ajusté : exigences classées par importance, périodes de durée fixe, revue avec le métier, six étapes de l’idée au bilan.' },
   { definition: safe_1_3_0, idea: 'Plusieurs équipes qui livrent ensemble : cycle de planification commun, dépendances suivies, démonstration commune ; niveau projet et équipes d’équipes seulement.' },
   { definition: hybride_1_3_0, idea: 'Cadrage, conception et recette validés par jalons ; réalisation en itérations courtes sur un carnet ordonné.' },
+  // Audit du 18/12/2026, chantier U1 (D-477, mot « Tâche » confirmé le 20/12/2026) : « Action » devient « Tâche » ; idées reprises.
+  { definition: etapes_2_4_0, idea: 'Projet découpé en Étapes ; à chaque fin d’Étape, un comité décide de poursuivre ; documents et réunions attendus aux fins d’Étape.' },
+  { definition: cinqTemps_2_4_0, idea: 'Initialisation, planification, exécution avec maîtrise des écarts, clôture ; valeur attendue, parties prenantes, documents et réunions attendus.' },
+  { definition: cycleV_2_4_0, idea: 'Exigences, conception et réalisation, puis vérification en miroir ; documents et revues attendus à chaque fin d’étape, jusqu’à la recette.' },
+  { definition: services_2_4_0, idea: 'Mise en service et vie d’un service : changements arbitrés, mise en œuvre planifiée, démarrage suivi ; documents et revues attendus.' },
+  { definition: hybride_1_4_0, idea: 'Cadrage, conception et recette validés par jalons ; réalisation en itérations courtes sur un carnet ordonné.' },
 ];
 
 export {
@@ -169,4 +180,9 @@ export {
   agilepm_1_3_0,
   safe_1_3_0,
   hybride_1_3_0,
+  etapes_2_4_0,
+  cinqTemps_2_4_0,
+  cycleV_2_4_0,
+  services_2_4_0,
+  hybride_1_4_0,
 };

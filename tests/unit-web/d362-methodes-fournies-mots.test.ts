@@ -64,9 +64,9 @@ describe('D-362 — mots des méthodes fournies', () => {
     }
   });
 
-  it('versions courantes : simple 1.13.0 et par phases 1.11.0 (S6, D-443, après les 1.12.0 et 1.10.0 de D-393)', () => {
-    expect(simpleMethod.version).toBe('1.13.0');
-    expect(phasesMethod.version).toBe('1.11.0');
+  it('versions courantes : simple 1.14.0 et par phases 1.12.0 (U1, mot « Tâche », après les 1.13.0 et 1.11.0 de S6, D-443)', () => {
+    expect(simpleMethod.version).toBe('1.14.0');
+    expect(phasesMethod.version).toBe('1.12.0');
   });
 
   // S6 (D-443) : les descriptions nomment les huit espaces du menu du projet ; chaque rubrique citée est dans l'espace annoncé.
@@ -75,7 +75,7 @@ describe('D-362 — mots des méthodes fournies', () => {
     expect(simpleMethod.description).toMatch(/huit espaces : Tableau de bord .* ; Tâches .* ; Planning ; Risques et décisions .* ; Réunions et communication .* ; Budget et achats .* ; Documents .* ; Fiche projet /);
     expect(Object.keys(menu)).toEqual(['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet']);
     expect(menu['Tableau de bord']).toEqual(expect.arrayContaining(['Tableau de bord', 'Points d’avancement']));
-    expect(menu['Tâches']).toEqual(expect.arrayContaining(['Actions', 'Kanban', 'Calendrier']));
+    expect(menu['Tâches']).toEqual(expect.arrayContaining(['Liste des tâches', 'Kanban', 'Calendrier']));
     expect(menu['Risques et décisions']).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Registre des décisions']));
     expect(menu['Réunions et communication']).toEqual(expect.arrayContaining(['Réunions', 'Parties prenantes', 'Communications']));
     expect(menu['Budget et achats']).toEqual(['Budget']);
@@ -87,7 +87,7 @@ describe('D-362 — mots des méthodes fournies', () => {
     const menu = menuOf(phasesMethod);
     expect(phasesMethod.description).toMatch(/huit espaces : Tableau de bord ; Tâches .* ; Planning .* ; Risques et décisions .* ; Réunions et communication .* ; Budget et achats .* ; Documents .* ; Fiche projet /);
     expect(phasesMethod.description).toContain('marchés et achats');
-    expect(menu['Tâches']).toEqual(expect.arrayContaining(['Livrables', 'Actions']));
+    expect(menu['Tâches']).toEqual(expect.arrayContaining(['Livrables', 'Liste des tâches']));
     expect(menu.Planning).toEqual(expect.arrayContaining(['Planning', 'Étapes et jalons', 'Références', 'Dates réelles de fin']));
     // Audit du 18/12/2026 (REG-07) : « changements » de la description = la page « Demandes de changement ».
     expect(menu['Risques et décisions']).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Registre des décisions', 'Demandes de changement']));

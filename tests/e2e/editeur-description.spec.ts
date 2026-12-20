@@ -62,6 +62,10 @@ const FOREIGN = 'a, img, table, script, style, iframe, object, embed, b, i, u, s
 async function open(page: Page, ref: string) {
   await card(page, ref).locator('.kanban-card-open').click();
   const dialog = page.getByRole('dialog');
+  // La description est sous « Plus de détails » (repliée tant qu'elle est vide) : on la déplie pour atteindre l'éditeur.
+  const plus = dialog.locator('details[data-section="more-details"]');
+  await expect(plus).toHaveCount(1);
+  if ((await plus.getAttribute('open')) === null) await plus.locator('> summary').click();
   await expect(editorOf(dialog)).toBeVisible();
   return dialog;
 }

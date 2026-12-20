@@ -52,7 +52,7 @@ async function start(page: Page, workspaces: string): Promise<string> {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet COPIL');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByRole('button', { name: '+ Action' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Tâche' })).toBeVisible();
   const projectId = (await api<Array<{ id: string; name: string }>>(page, 'projects.list')).find((p) => p.name === 'Projet COPIL')!.id;
   await ongletProjet(page, 'Points d’avancement'); // D2 : l'encart Météo vide est masqué
   await newPoint(page, '2026-11-19', 'À surveiller', 'Comité du jeudi');

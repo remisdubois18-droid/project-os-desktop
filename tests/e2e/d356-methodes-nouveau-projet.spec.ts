@@ -63,9 +63,9 @@ test('« Nouveau projet » : une méthode prête à l’emploi choisie est ajout
 
     const projets = await api<{ name: string; methodKey: string; methodVersion: string }[]>(page, 'projects.list', {});
     const p = projets.find((x) => x.name === 'Refonte du portail')!;
-    expect([p.methodKey, p.methodVersion]).toEqual(['pret.cycle_v', '2.3.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['pret.cycle_v', '2.4.0']);
     const methodes = await api<{ key: string; version: string; status: string }[]>(page, 'methods.list', {});
-    expect(methodes.filter((m) => m.key === 'pret.cycle_v').map((m) => [m.version, m.status])).toEqual([['2.3.0', 'published']]);
+    expect(methodes.filter((m) => m.key === 'pret.cycle_v').map((m) => [m.version, m.status])).toEqual([['2.4.0', 'published']]);
 
     // Rouverte : la méthode est rangée avec celles de l'espace, plus dans le groupe.
     await rubrique(page, 'Projets');
@@ -86,7 +86,7 @@ test('Studio : la page d’une méthode dit ce que les modèles de documents fou
   try {
     await espace(page, 'Modeles', s.workspaces);
     await rubrique(page, 'Méthodes');
-    await page.getByRole('button', { name: 'Ouvrir la version 1.13.0 de « Méthode simple »' }).click();
+    await page.getByRole('button', { name: 'Ouvrir la version 1.14.0 de « Méthode simple »' }).click();
     const panneau = page.locator('details[data-deliverable-gaps]');
     await expect(panneau.locator('summary')).toHaveText(/^Modèles de documents fournis : \d+ modèles attendent une information que la méthode ne fournit pas$/);
     await panneau.locator('summary').click();

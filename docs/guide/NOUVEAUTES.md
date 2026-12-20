@@ -8,6 +8,15 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Un seul mot pour le travail à faire : « Tâche ». Dans un projet neuf, le bouton dit « + Tâche » et la liste s'appelle
+  « Liste des tâches » (un projet déjà créé garde « Action » tant que vous ne passez pas sa méthode à la nouvelle version).
+  « Tâches » s'ouvre toujours sur la liste des tâches, même dans la méthode par phases (les livrables viennent après).
+- La fiche d'une nouvelle tâche montre d'abord Responsable, Échéance, Priorité et Début ; l'étape et la description sont
+  sous « Plus de détails ». Une personne ajoutée à la liste n'est plus perdue si l'on remplit l'échéance aussitôt après.
+- « Mon travail » a un bouton « Ajouter une tâche » : choisissez le projet, la fiche s'ouvre.
+- Les méthodes prêtes à l'emploi Étapes contrôlées, Cinq temps, Cycle en V, Services et Hybride disent aussi « Tâche »
+  dans leur nouvelle version (un projet existant garde « Action » jusqu'à son changement de version).
+- L'en-tête d'un projet dit « 14 éléments dans le projet » : ce nombre compte tout le projet, pas la liste affichée.
 - Le bouton bleu de chaque rubrique est toujours au même endroit, en haut à droite à côté du nom du projet, et se lit
   toujours de la même façon : « + Réunion », « + Ligne budgétaire », « + Schéma »… (dans Documents, c’est « Ajouter un document… »).
 - Le texte est un peu plus grand et plus régulier : cinq tailles seulement, et plus aucun texte minuscule (pastilles, en-têtes de tableaux, boutons des cartes du Kanban).

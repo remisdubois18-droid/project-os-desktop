@@ -50,7 +50,7 @@ describe('chaque fournisseur d’assistant du catalogue répond à l’assistant
       c = await app.call('providers.enable', { id: c.id, rev: c.rev, consent: true, assistants: ['project'] });
       const input = { configId: c.id, assistant: 'project' as const, task: 'project.status' as const, projectId, perimeter: { typeKeys: ['action'] }, question: 'Fais le point.' };
       const preview = await app.call('providers.askPreview', input);
-      expect(preview.sent).toEqual([{ label: 'Action', count: 1 }]);
+      expect(preview.sent).toEqual([{ label: 'Tâche', count: 1 }]);
       const result = await app.call('providers.ask', { ...input, fingerprint: preview.fingerprint });
       expect(result.run.outcome, result.error ?? '').toBe('answered');
       expect(result.answer!.sources).toEqual([{ ref: 'A-1', verified: true, itemId: item.id }]);

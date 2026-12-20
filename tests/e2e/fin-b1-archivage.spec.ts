@@ -44,7 +44,7 @@ test('archivage du projet : archiver, retrouver, lire, relancer, sortir des arch
   await page.getByLabel('Nom du projet').fill('Migration messagerie');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Basculer les boîtes');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
@@ -64,7 +64,7 @@ test('archivage du projet : archiver, retrouver, lire, relancer, sortir des arch
   await expect(closure.getByRole('button', { name: 'Sortir des archives' })).toBeVisible();
   // Lecture seule : aucune création, mais l'action reste lisible.
   await expect(page.getByRole('button', { name: /^\+ / })).toHaveCount(0);
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Basculer les boîtes');
   // Intégration g44 (revue) : la lecture seule tient au serveur, pas seulement à l'écran.
   const projets = await api<{ id: string; name: string }[]>(page, 'projects.list', { status: ['archived'] });
@@ -85,7 +85,7 @@ test('archivage du projet : archiver, retrouver, lire, relancer, sortir des arch
   await ouvrirProjet(page, 'Archivés', 'Migration messagerie');
   await expect(page.locator('.closure-panel .decision-history')).toContainText('Messagerie migrée.');
   await expect(page.locator('.closure-panel').getByRole('button', { name: 'Sortir des archives' })).toBeVisible();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Basculer les boîtes');
 
   // Désarchiver : retour dans « Clôturés », réouverture à nouveau proposée, historique tracé.

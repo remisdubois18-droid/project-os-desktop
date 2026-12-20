@@ -170,7 +170,7 @@ describe('deux espaces individuels, un fichier', () => {
     expect(items(a, alpha).length + items(d, alpha2).length).toBeLessThanOrEqual(2);
     const last = await a.call('connectors.analyse', { id: cA.id });
     expect(at(last, 2)).toMatchObject({ kind: 'new_in_file', status: 'signal', allowed: ['keep', 'create'] });
-    expect(at(last, 2).warnings[0]).toMatch(/elle a la forme des références du type « Décision », pas de ce type \(« Action »\)/);
+    expect(at(last, 2).warnings[0]).toMatch(/elle a la forme des références du type « Décision », pas de ce type \(« Tâche »\)/);
   });
 
   it('X7-un-espace : dans un même espace, un fichier n’appartient qu’à une connexion, même pour un autre type', async () => {

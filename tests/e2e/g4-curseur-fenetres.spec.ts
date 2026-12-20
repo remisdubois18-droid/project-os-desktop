@@ -43,7 +43,7 @@ test('curseur sur le premier champ : accueil, nouveau risque, planifier une réu
     await ouvrirProjet(page, 'Projet curseur');
 
     // « Autre… » : nom lu qui commence par le texte visible (ACC-R01), puis « Nouveau risque ».
-    await ongletProjet(page, 'Actions', { exact: true });
+    await ongletProjet(page, 'Liste des tâches', { exact: true });
     const autre = page.getByRole('button', { name: /^Créer autre chose…/ });
     await expect(autre).toHaveAccessibleName('Créer autre chose…');
     await autre.click();
@@ -62,7 +62,7 @@ test('curseur sur le premier champ : accueil, nouveau risque, planifier une réu
     await expect(page.getByRole('dialog')).toHaveCount(0);
 
     // Fiche : l'historique, liste qui défile, est un arrêt de tabulation.
-    await ongletProjet(page, 'Actions', { exact: true });
+    await ongletProjet(page, 'Liste des tâches', { exact: true });
     await page.getByText('Rédiger la note', { exact: true }).first().click();
     await plusDOptions(page); // D5 : sections secondaires sous « Plus d’options »
     const historique = page.getByRole('list', { name: 'Historique' });

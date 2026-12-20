@@ -151,7 +151,7 @@ describe('BAO-2 — import qui garde la hiérarchie (un poste)', () => {
     const settings: ImportSettings = { mapping: ['title', '', 'state'], keepHierarchy: true };
     const p = await app.call('imports.preview', { target: { projectId }, sourcePath: csvPath, typeKey: 'action', settings });
     const byTitle = Object.fromEntries(p.rows.map((r) => [r.title, r]));
-    const alert = 'Alerte de la méthode : Une action en cours ou bloquée devrait avoir un responsable.';
+    const alert = 'Alerte de la méthode : Une tâche en cours ou bloquée devrait avoir un responsable.';
     expect(byTitle.D!.warnings).toEqual([alert]); // ligne saine : l'alerte reste, une seule fois
     expect(byTitle.C!.status).toBe('error');
     expect(byTitle.C!.warnings).not.toContain(alert);

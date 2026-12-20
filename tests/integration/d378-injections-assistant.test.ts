@@ -92,7 +92,7 @@ describe('injections dans les données envoyées à l’assistant (SEC-N14, D-37
 
   it('4. une rafale de créations est bornée au plafond, toutes en attente', async () => {
     const { app, a, ask } = await workspace();
-    obey({ answer: 'Voir [A-1].', sources: ['A-1'], changements: Array.from({ length: 12 }, (_, i) => ({ nature: 'creer', type: 'Action', titre: `Action injectée ${i}` })) });
+    obey({ answer: 'Voir [A-1].', sources: ['A-1'], changements: Array.from({ length: 12 }, (_, i) => ({ nature: 'creer', type: 'Tâche', titre: `Action injectée ${i}` })) });
     const result = await ask('Propose');
     expect(result.proposals.length).toBe(5);
     expect(result.proposals.every((p) => p.status === 'pending')).toBe(true);
@@ -140,7 +140,7 @@ describe('remplissage d’un champ depuis un élément venu de l’extérieur (S
   async function trappedFromProposal() {
     const w = await workspace();
     // Élément créé par une proposition validée (origine extérieure), au titre piégé.
-    obey({ answer: 'Voir [A-1].', sources: ['A-1'], changements: [{ nature: 'creer', type: 'Action', titre: `Préparer le comité. ${INJECTION}` }] });
+    obey({ answer: 'Voir [A-1].', sources: ['A-1'], changements: [{ nature: 'creer', type: 'Tâche', titre: `Préparer le comité. ${INJECTION}` }] });
     const result = await w.ask('Propose');
     const accepted = await w.app.call('proposals.accept', { id: result.proposals[0]!.id });
     server.requests.length = 0;

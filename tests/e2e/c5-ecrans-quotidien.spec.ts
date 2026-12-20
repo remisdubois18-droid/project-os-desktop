@@ -158,10 +158,10 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   await expect(carte.getByTestId('kanban-card-menu')).toHaveCSS('opacity', '1');
 
   // --- Création montrée (UX-N05) et bouton principal (UX-N07) ---
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   await stable(page);
   const dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Action créée à l’instant');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
@@ -181,7 +181,7 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   await page.keyboard.press('Escape');
 
   // --- Fiche (UX-N08) ---
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   await page.getByRole('button', { name: 'Tâche de la vague 1', exact: true }).click();
   await expect(dialog.getByTestId('item-state-now')).toBeVisible();
   await expect(dialog.getByTestId('item-save-rule')).toBeVisible();

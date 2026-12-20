@@ -224,7 +224,7 @@ describe('R3 d : référence de forme Project OS sans objet ici', () => {
     const plan = planSheetSync(input({ table: t, items: [a1], links: [link('i-a1', 'A-1', 'Premier')] }));
     expect(atLine(plan.rows, 3)).toMatchObject({ kind: 'new_in_file', status: 'signal', decision: 'keep', op: null, fileOp: null });
     expect(atLine(plan.rows, 3).warnings[0]).toBe(
-      'La ligne 3 porte la référence D-4 : elle a la forme des références du type « Décision », pas de ce type (« Action »). Elle a pu être écrite par une connexion d’un autre type, depuis un autre poste ou un autre espace. Rien n’est écrit par défaut.',
+      'La ligne 3 porte la référence D-4 : elle a la forme des références du type « Décision », pas de ce type (« Tâche »). Elle a pu être écrite par une connexion d’un autre type, depuis un autre poste ou un autre espace. Rien n’est écrit par défaut.',
     );
   });
 

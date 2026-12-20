@@ -117,10 +117,10 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await expect(page.locator('[data-project-panel]')).toHaveAttribute('data-project-panel', (await secondTab.getAttribute('data-tab'))!);
 
   // ---------------------------------------------------------------- Fiche d'un objet : création
-  // Saisie puis « Annuler » : dialogue ; « Continuer la saisie » garde le titre. « + Action » est sur le tableau de bord (D-434).
+  // Saisie puis « Annuler » : dialogue ; « Continuer la saisie » garde le titre. « + Tâche » est sur le tableau de bord (D-434).
   await ongletProjet(page, 'Tableau de bord', { exact: true });
-  await page.getByRole('button', { name: '+ Action' }).click();
-  const createDialog = page.getByRole('dialog', { name: 'Action — création' });
+  await page.getByRole('button', { name: '+ Tâche' }).click();
+  const createDialog = page.getByRole('dialog', { name: 'Tâche — création' });
   await createDialog.getByLabel('Titre').fill('Première tâche');
   await createDialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(CONFIRM(page)).toBeVisible();
@@ -137,25 +137,25 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await createDialog.getByRole('button', { name: 'Annuler' }).click();
   await CONFIRM(page).getByRole('button', { name: 'Abandonner les modifications' }).click();
   await expect(createDialog).toBeHidden();
-  await page.getByRole('button', { name: '+ Action' }).click();
-  await page.getByRole('dialog', { name: 'Action — création' }).getByRole('button', { name: 'Fermer', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Action — création' })).toBeHidden();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
+  await page.getByRole('dialog', { name: 'Tâche — création' }).getByRole('button', { name: 'Fermer', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Tâche — création' })).toBeHidden();
   await expect(CONFIRM(page)).toHaveCount(0);
 
   // Double clic sur « Créer » : un seul élément enregistré (double soumission empêchée).
-  await page.getByRole('button', { name: '+ Action' }).click();
-  const singleDialog = page.getByRole('dialog', { name: 'Action — création' });
+  await page.getByRole('button', { name: '+ Tâche' }).click();
+  const singleDialog = page.getByRole('dialog', { name: 'Tâche — création' });
   await singleDialog.getByLabel('Titre').fill('Une seule');
   await singleDialog.getByRole('button', { name: 'Créer' }).dblclick();
   await expect(singleDialog).toBeHidden();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('tr', { hasText: 'Une seule' })).toHaveCount(1);
 
   // ---------------------------------------------------------------- Fiche d'un objet : modification
-  await page.getByRole('button', { name: '+ Action' }).click();
-  await page.getByRole('dialog', { name: 'Action — création' }).getByLabel('Titre').fill('Tâche gardée');
-  await page.getByRole('dialog', { name: 'Action — création' }).getByRole('button', { name: 'Créer' }).click();
-  await ongletProjet(page, 'Actions');
+  await page.getByRole('button', { name: '+ Tâche' }).click();
+  await page.getByRole('dialog', { name: 'Tâche — création' }).getByLabel('Titre').fill('Tâche gardée');
+  await page.getByRole('dialog', { name: 'Tâche — création' }).getByRole('button', { name: 'Créer' }).click();
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Tâche gardée' }).click();
   const editDialog = page.getByRole('dialog', { name: /— Tâche gardée/ });
   await expect(editDialog.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
@@ -191,7 +191,7 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await espaceProjet(page, 'Tâches').click();
   await fenetre('Quitter sans enregistrer');
   expect(seen).toHaveLength(2);
-  await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
+  await expect(rubriqueProjet(page, 'Liste des tâches')).toHaveAttribute('aria-current', 'page');
   // La saisie n'a pas été enregistrée au passage (jamais d'enregistrement automatique).
   await ongletProjet(page, 'Fiche projet');
   await expect(page.getByLabel('Nom du projet')).toHaveValue('Projet garde');
@@ -199,8 +199,8 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await page.getByLabel('Nom du projet').fill('Projet gardé');
   await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
-  await ongletProjet(page, 'Actions');
-  await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
+  await ongletProjet(page, 'Liste des tâches');
+  await expect(rubriqueProjet(page, 'Liste des tâches')).toHaveAttribute('aria-current', 'page');
   await expect(CONFIRM(page)).toHaveCount(0);
   expect(seen).toHaveLength(2);
 

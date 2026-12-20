@@ -47,7 +47,7 @@ describe('changements proposés par l’assistant dans une conversation', () => 
   it('les consignes partent avec la demande ; chaque changement devient une proposition en attente, rien n’est appliqué', async () => {
     const { app, projectId, action, ask } = await workspace();
     replyWith([
-      { nature: 'creer', type: 'Action', titre: 'Préparer le comité', echeance: '2027-01-15', pourquoi: 'Comité dans un mois' },
+      { nature: 'creer', type: 'Tâche', titre: 'Préparer le comité', echeance: '2027-01-15', pourquoi: 'Comité dans un mois' },
       { nature: 'creer', type: 'Décision', titre: 'Retenir la solution B', pourquoi: 'Moins chère' },
       { nature: 'etat', reference: 'A-1', etat: 'En cours', pourquoi: 'Relance faite' },
       { nature: 'echeance', reference: 'A-1', echeance: '2027-02-01' },
@@ -56,7 +56,7 @@ describe('changements proposés par l’assistant dans une conversation', () => 
     const { preview, result } = await ask('Que proposes-tu ?');
     const body = (JSON.parse(preview.request.body) as { messages: { content: string }[] }).messages[0]!.content;
     expect(body).toContain('"changements"');
-    expect(body).toContain('Types que tu peux créer : Action, Décision, Risque.');
+    expect(body).toContain('Types que tu peux créer : Tâche, Décision, Risque.');
 
     expect(result.error).toBeNull();
     expect(result.proposals.map((p) => p.kind)).toEqual(['create', 'create', 'transition', 'update']);
@@ -84,7 +84,7 @@ describe('changements proposés par l’assistant dans une conversation', () => 
     replyWith([
       { nature: 'creer', type: 'Décision', titre: 'Retenir la solution B', pourquoi: 'Moins chère' },
       { nature: 'etat', reference: 'A-1', etat: 'En cours' },
-      { nature: 'creer', type: 'Action', titre: 'Action superflue' },
+      { nature: 'creer', type: 'Tâche', titre: 'Action superflue' },
     ]);
     const { result } = await ask('Propose');
     const [decision, transition, superflue] = result.proposals;
@@ -118,7 +118,7 @@ describe('changements proposés par l’assistant dans une conversation', () => 
     const { ask } = await workspace();
     replyWith([
       { nature: 'etat', reference: 'A-1', etat: 'À faire' },
-      { nature: 'creer', type: 'Action', titre: 'Garder celle-ci' },
+      { nature: 'creer', type: 'Tâche', titre: 'Garder celle-ci' },
     ]);
     const { result } = await ask('Propose');
     expect(result.proposals.map((p) => p.payload.title)).toEqual(['Garder celle-ci']);
@@ -130,7 +130,7 @@ describe('changements proposés par l’assistant dans une conversation', () => 
     const { app, projectId, ask } = await workspace();
     const project = (await app.call('projects.get', { id: projectId })).project;
     await app.call('projects.close', { id: projectId, rev: project.rev, kind: 'approved', comment: 'Terminé' });
-    replyWith([{ nature: 'creer', type: 'Action', titre: 'Ne doit pas exister' }]);
+    replyWith([{ nature: 'creer', type: 'Tâche', titre: 'Ne doit pas exister' }]);
     const { preview, result } = await ask('Propose');
     expect(preview.request.body).not.toContain('Types que tu peux créer');
     expect(result.answer?.text).toBe('Voici mes propositions, voir [A-1].');
@@ -173,7 +173,7 @@ describe('responsable proposé par l’assistant, choisi parmi les fiches de per
           answer: 'Voir [A-1].',
           sources: ['A-1'],
           changements: [
-            { nature: 'creer', type: 'Action', titre: 'Préparer le comité', responsable: sent[1], pourquoi: 'Elle anime le comité' },
+            { nature: 'creer', type: 'Tâche', titre: 'Préparer le comité', responsable: sent[1], pourquoi: 'Elle anime le comité' },
             { nature: 'responsable', reference: 'A-1', responsable: sent[0], pourquoi: 'Suit le prestataire' },
             { nature: 'responsable', reference: 'A-1', responsable: 'Inconnu Total' },
           ],
@@ -182,7 +182,7 @@ describe('responsable proposé par l’assistant, choisi parmi les fiches de per
     });
     const { preview, result } = await ask('Qui devrait s’en occuper ?');
     const body = (JSON.parse(preview.request.body) as { messages: { content: string }[] }).messages[0]!.content;
-    expect(body).toContain('Types qui ont un responsable : Action, Décision, Risque.');
+    expect(body).toContain('Types qui ont un responsable : Tâche, Décision, Risque.');
     expect(body).toContain('Personnes que tu peux désigner comme responsable (écris le nom exactement ainsi) : ');
     expect(sent).toEqual(['Camille Martin', 'Dominique Leroy']);
     // Seules les personnes déjà nommées dans les éléments envoyés partent : jamais toute la liste de l'espace.
@@ -208,7 +208,7 @@ describe('responsable proposé par l’assistant, choisi parmi les fiches de per
   it('classe « Personnes » non cochée : aucune liste ne part, un responsable proposé n’est pas repris', async () => {
     const { ask } = await withPeople(false);
     replyWith([
-      { nature: 'creer', type: 'Action', titre: 'Sans responsable', responsable: 'Camille Martin' },
+      { nature: 'creer', type: 'Tâche', titre: 'Sans responsable', responsable: 'Camille Martin' },
       { nature: 'responsable', reference: 'A-1', responsable: 'Camille Martin' },
     ]);
     const { preview, result } = await ask('Qui ?');

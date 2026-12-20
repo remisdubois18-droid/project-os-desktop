@@ -132,6 +132,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await kanbanSansStatut(page, { name: 'Projet personnalisé' }); // le parcours vérifie le rangement libre du tableau (K-LIBRE)
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Chiffrer la solution');
+  await dialog.locator('details[data-section="more-details"] > summary').click();
   await dialog.getByLabel('Charge (j)').fill('2.5');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
@@ -315,6 +316,7 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Développer le connecteur');
+  await dialog.locator('details[data-section="more-details"] > summary').click();
   await dialog.getByLabel('Charge (j)', { exact: true }).fill('2.5');
   await dialog.getByLabel('Taux journalier', { exact: true }).fill('450');
   await dialog.getByRole('button', { name: 'Créer' }).click();

@@ -67,7 +67,7 @@ test('diaporama de comité : KPI daté, sans note d’orateur, relu par un lecte
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const dialog = page.getByRole('dialog');
   for (const title of ['Relancer le fournisseur', 'Commander les tablettes']) {
-    await page.getByRole('button', { name: '+ Action' }).click();
+    await page.getByRole('button', { name: '+ Tâche' }).click();
     await dialog.getByLabel('Titre').fill(title);
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();

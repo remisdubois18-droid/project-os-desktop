@@ -59,6 +59,8 @@ test('description mise en forme : marques, rendu, balise écrite telle quelle, p
   await card(page, 'A-1').locator('.kanban-card-open').click();
   const dialog = page.getByRole('dialog');
   const area = dialog.locator('#item-f-description');
+  // U1 : la description d'une tâche est sous « Plus de détails », replié tant qu'elle est vide.
+  await dialog.locator('details[data-section="more-details"] > summary').click();
   await expect(dialog.getByRole('toolbar', { name: 'Mise en forme de la description' })).toBeVisible();
   // EDITEUR (D-258) : la fiche s'ouvre sur l'éditeur riche ; la zone de texte de T7c est derrière ce bouton.
   await dialog.getByRole('button', { name: 'Modifier avec les signes de mise en forme' }).click();
@@ -127,6 +129,9 @@ test('description : barre et bascule au clavier seul', async () => {
   await card(page, 'A-1').locator('.kanban-card-open').click();
   const dialog = page.getByRole('dialog');
   const area = dialog.locator('#item-f-description');
+  // U1 : « Plus de détails » s'ouvre au clavier (Entrée sur son résumé).
+  await dialog.locator('details[data-section="more-details"] > summary').focus();
+  await page.keyboard.press('Enter');
   await dialog.getByRole('button', { name: 'Modifier avec les signes de mise en forme' }).click();
   await area.fill('texte');
   await area.press('Control+a');

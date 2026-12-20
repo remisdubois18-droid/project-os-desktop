@@ -192,7 +192,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     await api(m, 'documents.setFolder', { folderPath: partage });
     await reprendre(m, 'Paul');
     await ouvrirProjet(m, 'Déménagement');
-    await ongletProjet(m, 'Actions');
+    await ongletProjet(m, 'Liste des tâches');
     await m.locator('.view-list tr[data-item-ref="A-1"]').getByRole('button', { name: 'Réserver le camion' }).click();
     const dialogue = m.getByRole('dialog');
     await dialogue.getByLabel('Titre').fill('Réserver le camion de 20 m³');
@@ -212,7 +212,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     // ------------------------------------------------------------ 4. Paul reprend le retour
     await reprendre(p, 'Marie', true);
     await ouvrirProjet(p, 'Déménagement');
-    await ongletProjet(p, 'Actions');
+    await ongletProjet(p, 'Liste des tâches');
     await expect(p.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Réserver le camion de 20 m³');
     expect(existsSync(fichierExport)).toBe(true);
   } finally {

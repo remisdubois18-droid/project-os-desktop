@@ -605,7 +605,8 @@ describe('CH-RD-M : avis non modal d’une méthode non éligible', () => {
     expect(hint).toBe('Une version plus récente de cette méthode est fournie avec Project OS : l’administrateur peut l’ajouter depuis « Méthodes prêtes à l’emploi… ».');
     expect(r.calls).toEqual(['methods.list']);
     // Une version déjà dans l'espace mais dépréciée n'est pas une cible, et elle ne s'« ajoute » pas : rien de plus que l'avis.
-    const dep = reader([{ key: 'pret.etapes', version: '2.3.0', status: 'deprecated' }], [e230]);
+    // Depuis U1, la bibliothèque porte aussi la 2.4.0 : l'espace doit avoir déprécié la 2.3.0 et la 2.4.0 pour qu'aucune ne reste à ajouter.
+    const dep = reader([{ key: 'pret.etapes', version: '2.3.0', status: 'deprecated' }, { key: 'pret.etapes', version: '2.4.0', status: 'deprecated' }], [e230]);
     expect(await rf.readUpgradeHint(e220, dep.read)).toBeNull();
     expect(dep.calls).toEqual(['methods.list']);
     // Une définition plus récente illisible : on ne sait pas, rien de plus que l'avis (jamais la phrase de la bibliothèque à tort).

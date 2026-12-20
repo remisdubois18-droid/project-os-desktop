@@ -45,7 +45,7 @@ async function donneesRetrouvees(page: Page): Promise<void> {
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace B');
   await nav(page, 'Projets');
   await ouvrirProjet(page, 'Projet B');
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Appeler le prestataire');
 }
 
@@ -71,8 +71,8 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet B');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await ongletProjet(page, 'Actions');
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await ongletProjet(page, 'Liste des tâches');
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Titre').fill('Appeler le prestataire');
   await dialog.getByRole('button', { name: 'Créer' }).click();

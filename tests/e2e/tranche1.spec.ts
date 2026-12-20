@@ -40,7 +40,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   // Audit du 2026-12-18 (C5) : le contenu de la méthode est replié sous « Que contient-elle ? ».
   await page.getByTestId('method-details').locator('summary').click();
-  await expect(page.getByText(/Contenu :.*Actions, Décisions, Réunions/)).toBeVisible();
+  await expect(page.getByText(/Contenu :.*Tâches, Décisions, Réunions/)).toBeVisible();
   await shot(page, '02-choix-methode');
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
@@ -49,13 +49,13 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await page.getByLabel('Objectif').fill('Moderniser l’intranet municipal');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
-  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.13.0.')).toBeVisible();
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.14.0.')).toBeVisible();
   await kanbanSansStatut(page, { name: 'Refonte intranet' }); // le parcours vérifie le rangement libre (K-LIBRE) ; le mode « Oui », par défaut depuis D-321, a ses propres essais
   await expect(rubriqueProjet(page, 'Tableau de bord').and(page.locator('[aria-current="page"]'))).toBeVisible();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
 
   // 4. Création d'une action.
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Titre').fill('Recenser les besoins');
   await pickPerson(dialog.getByLabel('Responsable', { exact: true }), 'Alex');
@@ -79,7 +79,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await dragCardToColumn(page, 'A-1', { name: 'En cours' });
   await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"]')).toBeVisible();
   await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « À faire »');
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(listRow).toContainText('À faire');
   await ongletProjet(page, 'Kanban');
   await page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open').click();
@@ -99,7 +99,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await shot(page, '06-calendrier');
 
   // 8. Retour à la liste : le changement d'étape fait depuis la fiche y apparaît.
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(listRow).toContainText('En cours');
 
   // 8 bis. Modification depuis la liste : visible dans le Kanban, le planning et le calendrier, même référence.
@@ -114,7 +114,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await expect(page.locator('.timeline-row[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
   await ongletProjet(page, 'Calendrier');
   await expect(page.locator(`td[data-date="${today}"] [data-item-ref="A-1"]`)).toContainText('Recenser les besoins des services');
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
 
   // 9. Workflow configurable : une décision ne peut être « prise » sans décideur ni date (explication visible).
   await page.getByRole('button', { name: 'Créer autre chose…' }).click();
@@ -137,8 +137,8 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await applyHostedDisplay(app);
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace DSI');
   await ouvrirProjet(page, 'Refonte intranet');
-  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.13.0.')).toBeVisible();
-  await ongletProjet(page, 'Actions');
+  await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.14.0.')).toBeVisible();
+  await ongletProjet(page, 'Liste des tâches');
   const rowAfter = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(rowAfter).toContainText('Recenser les besoins des services');
   await expect(rowAfter).toContainText('En cours');

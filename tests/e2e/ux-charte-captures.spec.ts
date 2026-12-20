@@ -25,7 +25,7 @@ async function screens(page: Page): Promise<void> {
   await rubrique(nav, 'Projet de démonstration');
   await ongletProjet(page, 'Tableau de bord');
   await shot(page, `u2-charte-2-tableau-de-bord`, { hideNotifications: true });
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toBeVisible();
   await shot(page, `u2-charte-3-actions`, { hideNotifications: true });
   await page.getByRole('button', { name: 'Préparer la recette' }).click();
@@ -60,7 +60,7 @@ test('charte appliquée et icônes du menu : règles des icônes, captures des �
     ['Relancer le fournisseur', addDays(today, -3)],
     ['Préparer la recette', addDays(today, 5)],
   ] as const) {
-    await page.getByRole('button', { name: '+ Action' }).click();
+    await page.getByRole('button', { name: '+ Tâche' }).click();
     await dialog.getByLabel('Titre').fill(title);
     await dialog.getByLabel('Échéance').fill(due);
     await dialog.getByRole('button', { name: 'Créer' }).click();

@@ -33,7 +33,7 @@ test('le focus reste dans la fiche après un changement de statut, et dans la fe
 
     // 1. Fiche : un bouton de statut activé au clavier.
     await ouvrirProjet(page, 'Projet clavier');
-    await ongletProjet(page, 'Actions', { exact: true });
+    await ongletProjet(page, 'Liste des tâches', { exact: true });
     await page.getByText('Rédiger la note', { exact: true }).first().click();
     const statut = page.getByRole('complementary', { name: 'Statut et historique' });
     const avant = await page.getByTestId('item-state-now').innerText();

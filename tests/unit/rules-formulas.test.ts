@@ -61,7 +61,7 @@ describe('comparaison entre champs et contrôles', () => {
   it('sépare contrôles bloquants et alertes', () => {
     const r = evaluateRules(action, { title: 't', state: 'en_cours', fields: { debut: '2026-10-05', echeance: '2026-10-01' } });
     expect(r.errors.map((e) => e.message)).toEqual(['L’échéance ne peut pas précéder la date de début.']);
-    expect(r.warnings.map((e) => e.message)).toEqual(['Une action en cours ou bloquée devrait avoir un responsable.']);
+    expect(r.warnings.map((e) => e.message)).toEqual(['Une tâche en cours ou bloquée devrait avoir un responsable.']);
     expect(evaluateRules(action, { title: 't', state: 'a_faire', fields: { debut: '2026-10-01' } })).toEqual({ errors: [], warnings: [] });
   });
 });

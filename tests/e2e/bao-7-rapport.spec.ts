@@ -53,7 +53,7 @@ test('rapport d’un point : préparé dans « Communications », exporté en Wo
   await page.getByLabel('Nom du projet').fill('Projet comité');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Relancer le fournisseur');
   await dialog.getByLabel('Échéance').fill('2020-01-06');
   await dialog.getByRole('button', { name: 'Créer' }).click();

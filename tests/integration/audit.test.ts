@@ -145,7 +145,7 @@ describe('journal de l’espace (UC-37)', () => {
     expect(f.actors.map((a) => a.name)).toEqual(['Camille', 'Dominique']);
     expect(f.elementTypes).toEqual(
       expect.arrayContaining([
-        { value: 'item:action', label: 'Élément — Action' },
+        { value: 'item:action', label: 'Élément — Tâche' },
         { value: 'item:decision', label: 'Élément — Décision' },
         { value: 'project', label: 'Projet' },
         { value: 'link', label: 'Lien' },

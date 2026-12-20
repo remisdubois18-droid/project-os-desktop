@@ -96,8 +96,8 @@ test('supprimer un élément : fenêtre de l’application ; « Garder l’élé
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await ongletProjet(page, 'Actions');
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await ongletProjet(page, 'Liste des tâches');
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   const editeur = page.getByRole('dialog').first();
   await editeur.getByLabel('Titre').fill('À supprimer');
   await editeur.getByLabel('Début').fill(isoToday());

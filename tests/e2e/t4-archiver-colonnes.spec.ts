@@ -115,7 +115,7 @@ test('archiver une colonne au clavier : elle quitte le tableau avec ses cartes, 
   await expect(page.locator('table.table tbody tr[data-item-ref]')).toHaveCount(4);
   await expect(page.locator('table.table tbody tr[data-item-ref="C-2"], table.table tbody tr[data-item-ref="C-3"]')).toHaveCount(0);
   await expect(page.getByTestId('view-archive-mention')).toContainText('2 éléments archivés masqués.');
-  await expect(page.locator('.project-meta').getByText('6 éléments', { exact: true })).toBeVisible();
+  await expect(page.locator('.project-meta').getByText('6 éléments dans le projet', { exact: true })).toBeVisible();
   await shot(page, 't4-colonne-archivee-liste');
   await ongletProjet(page, 'Calendrier', { exact: true });
   await expect(page.locator('.calendar-chip', { hasText: 'Carte 2' })).toHaveCount(0);

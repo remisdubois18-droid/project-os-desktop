@@ -98,7 +98,7 @@ test('écrans principaux : aucune violation axe grave ou critique, en clair et e
   }
 
   // Une fiche ouverte depuis l'onglet « Actions ».
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   await page.getByText('Recenser les besoins', { exact: true }).first().click();
   await mesurer(page, 'Projet › Actions › fiche ouverte', releve);
   await page.keyboard.press('Escape');

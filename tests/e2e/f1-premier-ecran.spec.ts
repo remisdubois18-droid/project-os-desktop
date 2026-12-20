@@ -76,7 +76,7 @@ async function rubriquesDuProjet(app: ElectronApplication, page: Page, largeur: 
   await fenetre(app, largeur, hauteur, 1);
   const taille = `${largeur}x${hauteur}`;
 
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   await stable(page);
   // D-452 : l'avertissement « dossier profond » (Windows, dossier d'espace de plus de 90 signes) décale tout le contenu
   // d'environ 85 px ; il ne doit pas paraître ici (dossier des parcours court : scripts/run-e2e.mjs).

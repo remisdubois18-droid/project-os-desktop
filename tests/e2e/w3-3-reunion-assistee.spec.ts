@@ -151,7 +151,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await ecran(page, 'projet neuf');
 
     // Une action ouverte, pour que le dossier de préparation la propose.
-    await page.getByRole('button', { name: '+ Action' }).click();
+    await page.getByRole('button', { name: '+ Tâche' }).click();
     await dialog(page).getByLabel('Titre').fill('Recenser les besoins');
     await dialog(page).getByLabel('Échéance').fill(aujourdhui);
     await dialog(page).getByRole('button', { name: 'Créer' }).click();
@@ -388,7 +388,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await ecran(page, 'propositions examinées');
 
     // 9. L’élément validé est visible, sous la même référence, dans toutes les vues du projet.
-    await ongletProjet(page, 'Actions', { exact: true });
+    await ongletProjet(page, 'Liste des tâches', { exact: true });
     const ligne = page.locator('.view-list tr[data-item-ref="A-2"]');
     await expect(ligne).toContainText('Rédiger le cahier des charges');
     await expect(ligne).toContainText('Alex');
@@ -402,7 +402,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await ongletProjet(page, 'Registre des décisions', { exact: true });
     await expect(page.locator('.decision-register-table tr[data-item-ref="D-2"]')).toContainText('Héberger l’intranet chez un prestataire');
     await ecran(page, 'décisions');
-    await ongletProjet(page, 'Actions', { exact: true });
+    await ongletProjet(page, 'Liste des tâches', { exact: true });
     await page.locator('.view-list tr[data-item-ref="A-2"]').getByRole('button', { name: 'Rédiger le cahier des charges' }).click();
     await expect(dialog(page)).toContainText('validée par Camille Test');
     await expect(dialog(page)).toContainText('modifiée avant validation');
@@ -443,7 +443,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await r1b.getByRole('tab', { name: 'Compte rendu' }).click();
     await expect(r1b.getByLabel('Participants', { exact: true })).toHaveValue('Présents : Alex\nExcusés : Dominique\nAbsents : Sam');
     await expect(r1b.getByLabel('Faits et échanges')).toHaveValue(/Alex rédige le cahier des charges/);
-    await expect(r1b.getByLabel('Décisions et actions validées')).toHaveValue(/A-2 \[Action\] Rédiger le cahier des charges/);
+    await expect(r1b.getByLabel('Décisions et actions validées')).toHaveValue(/A-2 \[Tâche\] Rédiger le cahier des charges/);
     await expect(r1b.getByLabel('Décisions et actions validées')).toHaveValue(/D-2 \[Décision\] Héberger l’intranet chez un prestataire/);
     await expect(r1b.getByLabel('Propositions en attente')).toHaveValue('Aucun élément.');
     await ecran(page, 'compte rendu : brouillon');
@@ -477,7 +477,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await r1c.getByRole('button', { name: 'Publier la version 1' }).click();
     const v1 = r1c.locator('details[data-version="1"]');
     await expect(v1).toContainText('Figée');
-    await expect(v1).toContainText('A-2 [Action] Rédiger le cahier des charges');
+    await expect(v1).toContainText('A-2 [Tâche] Rédiger le cahier des charges');
     await expect(r1c.getByRole('button', { name: 'Publier la version 2' })).toBeDisabled();
     await ecran(page, 'compte rendu publié');
     await shot(page, 'w3-3-10-publie', { hideNotifications: true });

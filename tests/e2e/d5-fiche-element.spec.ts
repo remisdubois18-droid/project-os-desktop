@@ -42,7 +42,7 @@ test('fiche d’un élément resserrée et statut changé depuis la liste', asyn
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const dialog = page.getByRole('dialog');
 
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.locator('#item-title').fill('Préparer la recette');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
@@ -59,7 +59,7 @@ test('fiche d’un élément resserrée et statut changé depuis la liste', asyn
   for (const [typeKey, title, fields] of autres) await appelPont(page, 'items.create', { projectId, typeKey, title, fields });
 
   // --- PAR-06 : statut depuis la liste ---
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   const row = page.locator(`tr[data-item-ref="${action!.ref}"]`);
   const pastille = row.getByTestId('list-state-button');
   await expect(pastille).toHaveAccessibleName(`À faire : changer le statut de ${action!.ref}`);
@@ -89,7 +89,8 @@ test('fiche d’un élément resserrée et statut changé depuis la liste', asyn
   mesures['colonne-droite-px'] = await dialog.locator('.editor-side').evaluate((el) => Math.round(el.getBoundingClientRect().height));
   mesures['fiche-defilement-px'] = await dialog.locator('.modal-body').evaluate((el) => el.scrollHeight);
   await page.screenshot({ path: join(SORTIE, 'fiche-action.png') });
-  // Barre de mise en forme : icônes nommées.
+  // Barre de mise en forme : icônes nommées. U1 (D-477) : la description d'une tâche est sous « Plus de détails », replié tant qu'elle est vide.
+  await dialog.locator('details[data-section="more-details"] > summary').click();
   const bar = dialog.getByRole('toolbar', { name: 'Mise en forme de la description' });
   await expect(bar.getByRole('button', { name: 'Gras', exact: true })).toHaveAttribute('title', 'Gras');
   await expect(bar.getByRole('button', { name: 'Gras', exact: true }).locator('.rich-icon')).toHaveText('G');

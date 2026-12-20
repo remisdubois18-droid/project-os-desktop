@@ -78,7 +78,7 @@ async function openCalendar(page: Page) {
 
 /** La Liste (« Actions ») et le Planning montrent l'échéance du 19 mars sous la référence A-1. */
 async function checkOtherViews(page: Page) {
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('19/03/2027');
   await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.locator('.timeline-row[data-item-ref="A-1"] .timeline-bar')).toHaveAttribute('aria-label', /^A-1 Recette, du 15\/03\/2027 au 19\/03\/2027/);

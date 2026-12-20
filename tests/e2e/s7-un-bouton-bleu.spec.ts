@@ -149,7 +149,7 @@ test('C1 : au plus un bouton bleu sur chaque page', async () => {
   await mesurer(page, 'Projet / Documents / fenêtre « Créer un livrable »');
   await page.keyboard.press('Escape');
   // Fiche d'une action existante (commentaire « Publier » et « Enregistrer »).
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   await page.getByText('Rédiger le cahier des charges').first().click();
   await expect(page.getByRole('dialog').first()).toBeVisible();
   await mesurer(page, 'Projet / Actions / fiche d’une action');

@@ -119,7 +119,7 @@ test('espace peuplé : aucune violation axe grave ou critique, menus et fenêtre
   await page.keyboard.press('Escape');
 
   // Fiche de l'action bloquée.
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   await page.getByText('Valider l’arborescence avec la direction générale', { exact: true }).first().click();
   await mesurer(page, 'Fiche de l’action bloquée', releve);
   await page.keyboard.press('Escape');

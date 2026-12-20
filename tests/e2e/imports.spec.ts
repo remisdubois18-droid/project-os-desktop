@@ -125,7 +125,7 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   // 5. Objets visibles dans les vues du projet, avec leur provenance.
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
   await expect(page.getByRole('heading', { name: /Reprise messagerie/ })).toBeVisible();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Terminée');
   await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('En cours');
   await expect(page.locator('.view-list tr[data-item-ref="A-3"]')).toContainText('Bloquée');
@@ -147,13 +147,13 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await expect(lot).toContainText('4 créés, 0 mis à jour, 0 inchangé, 0 ignoré, 1 en erreur');
   await expect(lot).toContainText('par Camille Test');
   await ongletProjet(page, 'Historique');
-  await expect(page.locator('.project-history')).toContainText('Import de « suivi-projet.csv » (Action) : 4 créés');
+  await expect(page.locator('.project-history')).toContainText('Import de « suivi-projet.csv » (Tâche) : 4 créés');
 
   // 7. Fermer, relancer : tout est conservé.
   await app.close();
   ({ app, page } = await launch(s));
   await ouvrirProjet(page, 'Reprise messagerie');
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('.view-list tbody tr')).toHaveCount(4);
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Terminée');
   await ongletProjet(page, 'Imports');
@@ -279,7 +279,7 @@ test('classeur XLSX : choix de la feuille, dates du tableur, import', async () =
   await page.getByRole('button', { name: 'Importer 2 lignes' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créés');
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('12/10/2026');
   await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('03/11/2026');
   await shot(page, 'h08-classeur');
@@ -351,7 +351,7 @@ test('dates à barre oblique ambiguës : avertissement non bloquant dans l’ape
   await page.getByRole('button', { name: 'Importer 2 lignes' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créés');
   await page.getByRole('button', { name: 'Ouvrir le projet' }).click();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('10/09/2026');
   await app.close();
 });

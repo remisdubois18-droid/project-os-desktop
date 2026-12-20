@@ -30,7 +30,7 @@ const reply = (): string =>
     sources: ['A-1'],
     changements: [
       { nature: 'etat', reference: 'A-1', etat: 'En cours', pourquoi: 'La relance est commencée' },
-      { nature: 'creer', type: 'Action', titre: 'Préparer le comité de pilotage', echeance: '2027-01-15', pourquoi: 'Comité dans un mois' },
+      { nature: 'creer', type: 'Tâche', titre: 'Préparer le comité de pilotage', echeance: '2027-01-15', pourquoi: 'Comité dans un mois' },
       { nature: 'creer', type: 'Décision', titre: 'Retenir la solution B', pourquoi: 'Moins chère' },
     ],
   });

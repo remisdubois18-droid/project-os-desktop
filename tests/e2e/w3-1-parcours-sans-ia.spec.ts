@@ -57,8 +57,8 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await dialog().getByRole('button', { name: 'Créer' }).click();
   await expect(dialog()).toBeHidden();
   await controlerEcran(page, 'Liste des livrables');
-  await ongletProjet(page, 'Actions', { exact: true });
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog().getByLabel('Titre').fill('Recenser les boîtes aux lettres');
   await pickPerson(dialog().getByLabel('Responsable', { exact: true }), 'Alex');
   await dialog().getByLabel('Échéance').fill(today);
@@ -86,8 +86,8 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await controlerEcran(page, 'Calendrier');
   await shot(page, 'w3-1-05-calendrier');
   // Clavier : Entrée ouvre la fenêtre depuis le bouton, Tab reste dans la fenêtre, Échap la ferme et rend le focus.
-  await ongletProjet(page, 'Actions', { exact: true });
-  const plus = page.getByRole('button', { name: '+ Action' });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
+  const plus = page.getByRole('button', { name: '+ Tâche' });
   await plus.focus();
   await page.keyboard.press('Enter');
   await expect(dialog()).toBeVisible();
@@ -218,7 +218,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(etapes.locator('[aria-current="step"]')).toContainText('Réalisation');
   await ongletProjet(page, 'Registre des décisions', { exact: true });
   await expect(page.locator('tr[data-item-ref="D-1"]')).toContainText('Prise');
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Recenser les boîtes aux lettres');
   await expect(page.locator('tr[data-item-ref="A-3"]')).toContainText('Vérifier les 12 boîtes restantes');
   await ongletProjet(page, 'Réunions', { exact: true });
@@ -367,8 +367,8 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   await creer.click();
   await expect(page.getByRole('heading', { name: /Projet d’essai/ })).toBeVisible();
   // Action : échéance avant le début → refus dit en français, la fenêtre reste ouverte avec la saisie.
-  await ongletProjet(page, 'Actions', { exact: true });
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog().getByLabel('Titre').fill('Essai');
   await dialog().getByLabel('Début').fill('2026-12-10');
   await dialog().getByLabel('Échéance').fill('2026-12-01');
@@ -437,8 +437,8 @@ test('W3-1 clavier : chaque contrôle atteint par Tab a un focus visible (écran
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Essai clavier');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await ongletProjet(page, 'Actions', { exact: true });
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog().getByLabel('Titre').fill('Première action');
   await dialog().getByRole('button', { name: 'Créer' }).click();
   await expect(dialog()).toBeHidden();
@@ -463,7 +463,7 @@ test('W3-1 clavier : chaque contrôle atteint par Tab a un focus visible (écran
     }
     expect(sans, `${libelle} : contrôles sans focus visible`).toEqual([]);
   };
-  for (const onglet of ['Actions', 'Kanban', 'Calendrier', 'Étapes et jalons', 'Réunions', 'Documents', 'Fiche projet']) {
+  for (const onglet of ['Liste des tâches', 'Kanban', 'Calendrier', 'Étapes et jalons', 'Réunions', 'Documents', 'Fiche projet']) {
     await ongletProjet(page, onglet, { exact: true });
     await parcourir(`Onglet « ${onglet} »`);
   }

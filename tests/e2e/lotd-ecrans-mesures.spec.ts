@@ -95,7 +95,7 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
   expect(petites, 'commandes de moins de 24 px de haut').toEqual([]);
 
   // ---------- UI-N05 : Liste des actions, en clair puis en sombre ----------
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   await expect(page.locator('.view-list tr[data-item-ref]')).toHaveCount(15);
   await calme(page);
   for (const theme of ['light', 'dark'] as const) {
@@ -150,18 +150,18 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
 
   // ---------- UI-N03 : notification et pied de la fenêtre ouverte ----------
   await ouvrirProjet(page, 'Projet lot D');
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   for (const [l, h] of [[1366, 768], [960, 600]] as const) {
     await fenetre(app, l, h);
     await page.waitForTimeout(300);
     const dialogue = page.getByRole('dialog');
-    await page.getByRole('button', { name: '+ Action' }).click();
+    await page.getByRole('button', { name: '+ Tâche' }).click();
     await dialogue.getByLabel('Titre').fill(`Créée à ${l}×${h}`);
     await dialogue.getByRole('button', { name: 'Créer' }).click();
     await expect(dialogue).toBeHidden();
     await expect(page.locator('.toasts .toast')).not.toHaveCount(0);
     // Deuxième saisie à la suite : la notification de la première est encore affichée.
-    await page.getByRole('button', { name: '+ Action' }).click();
+    await page.getByRole('button', { name: '+ Tâche' }).click();
     await expect(dialogue).toBeVisible();
     await calme(page);
     await page.waitForTimeout(100);

@@ -44,7 +44,7 @@ describe('FUN-N14 — le jalon de réalisation compte les actions restées ouver
     await passCadrage(p.id);
     const o = await app.call('phases.overview', { projectId: p.id });
     expect(o.current).toBe('realisation');
-    const actions = checkOf(o, 'Toutes les actions de la réalisation');
+    const actions = checkOf(o, 'Toutes les tâches de la réalisation');
     expect(actions.ok).toBe(false);
     expect(actions.detail).toBe('Aucun élément sur 2 ne remplit la condition.');
     expect(actions.failing.map((f) => f.ref).sort()).toEqual([a1.ref, a2.ref].sort());
@@ -60,7 +60,7 @@ describe('FUN-N14 — le jalon de réalisation compte les actions restées ouver
     const a = await app.call('items.get', { id: a1.id });
     await app.call('items.transition', { id: a.id, rev: a.rev, to: 'terminee' });
     const o = await app.call('phases.overview', { projectId: p.id });
-    expect(checkOf(o, 'Toutes les actions de la réalisation').ok).toBe(true);
+    expect(checkOf(o, 'Toutes les tâches de la réalisation').ok).toBe(true);
     expect(o.canApprove).toBe(true);
   });
 
@@ -76,7 +76,7 @@ describe('FUN-N14 — le jalon de réalisation compte les actions restées ouver
     expect(after.map((i) => i.phase)).toEqual(['cloture', 'cloture']);
     expect(after.map((i) => i.state)).toEqual(open.map((i) => i.state));
     const o = await app.call('phases.overview', { projectId: p.id });
-    expect(checkOf(o, 'Toutes les actions de la réalisation')).toMatchObject({ ok: true, detail: 'Aucun élément concerné.' });
+    expect(checkOf(o, 'Toutes les tâches de la réalisation')).toMatchObject({ ok: true, detail: 'Aucun élément concerné.' });
     expect(o.canApprove).toBe(true);
   });
 

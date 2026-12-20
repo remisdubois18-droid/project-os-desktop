@@ -115,7 +115,7 @@ describe('Doc-B3 — source « À rédiger dans le document » et tableau à rem
 
 describe('Doc-B3 — trois livrables aboutis sur les méthodes fournies', () => {
   it('chaque méthode fournie, chaque type Document : note de cadrage, relevé et PV de mise en production sans reste, publiables sans erreur', () => {
-    expect(ALL.length).toBe(46); // 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
+    expect(ALL.length).toBe(51); // 36 + dix versions « Réserve » (D-294, tranche CH-RD-M) + cinq versions « Tâche » (U1)
     let checked = 0;
     for (const def of ALL) {
       for (const dt of def.objectTypes.filter((t) => t.traits.includes('document'))) {

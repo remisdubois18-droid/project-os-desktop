@@ -83,6 +83,8 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   await rubrique(page, 'Projets');
   await ouvrirProjet(page, 'Chantier');
   await page.getByRole('button', { name: 'Recette' }).first().click();
+  // U1 : les champs ajoutés à la tâche sont sous « Plus de détails », replié tant qu'ils sont vides.
+  await dialog.locator('details[data-section="more-details"] > summary').click();
   await dialog.getByLabel('Optimiste').fill('5');
   await dialog.getByLabel('Probable').fill('4');
   await dialog.getByLabel('Pessimiste').fill('12');

@@ -33,6 +33,7 @@ async function createAction(page: Page, title: string, fields: { start?: string;
   await pickPerson(dialog.getByLabel('Responsable'), fields.who);
   if (fields.start) await dialog.getByLabel('Début').fill(fields.start);
   await dialog.getByLabel('Échéance').fill(fields.due);
+  await dialog.locator('details[data-section="more-details"] > summary').click();
   await dialog.getByLabel('Charge (j)').fill(fields.load);
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();

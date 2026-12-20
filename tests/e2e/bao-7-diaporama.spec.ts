@@ -40,7 +40,7 @@ test('diaporama de comité d’un point : écrit, relu, ouvert par LibreOffice s
   await page.getByLabel('Nom du projet').fill('Projet diaporama');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Relancer le fournisseur');
   await dialog.getByLabel('Échéance').fill('2020-01-06');
   await dialog.getByRole('button', { name: 'Créer' }).click();

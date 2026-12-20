@@ -29,7 +29,7 @@ async function prepareWorkspaceWithOverdue(s: Sandbox): Promise<void> {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet en retard');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Titre').fill('Relancer le fournisseur');
   await dialog.getByLabel('Échéance').fill(addDays(isoToday(), -3));

@@ -56,24 +56,24 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await shot(page, 'u1-r11-tableau-de-bord-vide');
   await start.getByRole('button', { name: 'compléter la fiche du projet' }).click();
   await expect(rubriqueProjet(page, 'Fiche projet')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText(/Méthode : Méthode simple, version 1\.13\.0/)).toBeVisible();
+  await expect(page.getByText(/Méthode : Méthode simple, version 1\.14\.0/)).toBeVisible();
   await expect(page.getByText('Méthode Méthode')).toHaveCount(0);
   await ongletProjet(page, 'Tableau de bord');
-  await start.getByRole('button', { name: /ajouter un élément « Action »/ }).click();
+  await start.getByRole('button', { name: /ajouter un élément « Tâche »/ }).click();
   // Titre long : la marque « En retard » ne doit jamais être coupée (MC69-U-3).
   await dialog.getByLabel('Titre').fill('Relancer le fournisseur pour la livraison des postes de travail du service informatique');
   await dialog.getByLabel('Échéance').fill(addDays(today, -3));
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await expect(start).toBeHidden();
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Préparer la recette');
   await dialog.getByLabel('Échéance').fill(addDays(today, 5));
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
 
   // R1 : retard visible dans la liste, le Kanban et le planning.
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('En retard');
   await expect(page.locator('tr[data-item-ref="A-2"]')).not.toContainText('En retard');
   await expect(page.locator('.view-list .view-toolbar')).toContainText('2 éléments');

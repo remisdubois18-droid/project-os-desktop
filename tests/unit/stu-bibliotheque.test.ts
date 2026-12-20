@@ -73,6 +73,12 @@ const FROZEN: Record<string, string> = {
   'pret.agilepm@1.3.0': '66f827dbdd2b5d6c9789510e0e6fef35f89579d85cc1c4d4f503dc45b986ff6f',
   'pret.safe@1.3.0': '6ef7aa9871e498a9aaf282b0e6fcc0605d2f54219ae96e8a890af9875ce273d9',
   'pret.hybride@1.3.0': '345421afbaaa0ee5cd14f6c292b41f4362cb338089fb544f2e6780ab05bff930',
+  // Chantier U1 (mot « Tâche », D-477) : cinq versions neuves, gelées à la livraison ; les quarante-six ci-dessus restent intactes.
+  'pret.etapes@2.4.0': 'd13313802d723155c65359a6543d942cd384b4b1b252b046fb4bd7280a7f178a',
+  'pret.cinq_temps@2.4.0': '804387ba481b6d182058f221738ee090e5681f80d4f266657837c48e2d0d79d8',
+  'pret.cycle_v@2.4.0': 'dd6e9d1eb96db20b3f92f2ee39bc7f6c7642fa540e8df9cc8fbb36e3b0a3dd9c',
+  'pret.services@2.4.0': '1a9824783447512304667f05f673348c798fd0243c98f05e6c7942dc8aa4b4d0',
+  'pret.hybride@1.4.0': 'd22962e15d72f07a7bb560272576dcf483025601535d068aebfe1c80b69756fc',
 };
 
 const EX = 'Valeurs d’exemple, modifiables dans Méthodes';
@@ -81,9 +87,9 @@ const all = METHOD_LIBRARY.map((e) => e.definition);
 const typeWith = (def: MethodDefinition, trait: Trait) => def.objectTypes.find((t) => t.traits.includes(trait));
 
 describe('stu-T3a : bibliothèque des méthodes prêtes à l’emploi', () => {
-  it('quarante-six versions (huit 1.0.0 de stu-T3a et stu-T3b, six 2.0.0 de SM-31 et SM-32, AgilePM et SAFe de SM-36, les dix versions « Registre des documents » de D-265, les dix versions « mots du budget » de D-271 et les dix versions « Réserve » de D-294), clés réservées `pret.`, jamais parmi les méthodes installées d’office (Q-STU-6)', () => {
+  it('cinquante et une versions (huit 1.0.0 de stu-T3a et stu-T3b, six 2.0.0 de SM-31 et SM-32, AgilePM et SAFe de SM-36, les dix versions « Registre des documents » de D-265, les dix versions « mots du budget » de D-271 et les dix versions « Réserve » de D-294, les cinq versions « Tâche » d’U1), clés réservées `pret.`, jamais parmi les méthodes installées d’office (Q-STU-6)', () => {
     expect(all.map((d) => `${d.key}@${d.version}`)).toEqual(expect.arrayContaining(Object.keys(FROZEN)));
-    expect(Object.keys(FROZEN)).toHaveLength(46);
+    expect(Object.keys(FROZEN)).toHaveLength(51);
     for (const d of all) expect(d.key.startsWith(METHOD_LIBRARY_PREFIX) && isLibraryKey(d.key)).toBe(true);
     expect(BUILTIN_METHODS.some((m) => isLibraryKey(m.key))).toBe(false);
     const ids = all.map((d) => `${d.key}@${d.version}`);

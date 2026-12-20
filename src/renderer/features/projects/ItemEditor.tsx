@@ -7,13 +7,13 @@ import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item'
 import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { DEROGATE_BUTTON, DEROGATION_HINT, SUBMIT_COMMENT, SUBMIT_DEROGATION, commentLabel, derogationLabel } from './status-texts';
 import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, TransitionOption } from '../../../core/contracts/entities';
-import type { MethodDefinition } from '../../../core/contracts/method';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { resolveQualityConfig } from '../../../core/quality/config';
 import { decisionPlace, FOLLOWED_KIND, followedFrom, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { fieldHint } from '../../../core/domain/sample-options';
 import { applyFormulas } from '../../../core/domain/expressions';
-import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
+import { findState, findType, findWorkflow, formSections, MORE_DETAILS_LABEL, quickEntryLayout } from '../../../core/domain/method-model';
 import { evaluateRules } from '../../../core/domain/rules';
 import { failureCauseText } from '../../../core/connectors/failure-cause';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -67,6 +67,9 @@ export const RELATED_TITLE = 'Éléments reliés';
  * élément resté ouvert après le jalon de son étape est compté par le jalon de l'étape en cours (`isCarriedOver`).
  */
 export const PHASE_FIELD_HINT = 'Le jalon de cette étape compte l’élément ; s’il reste ouvert une fois l’étape passée, le jalon de l’étape suivante le compte aussi.';
+/** U1 (audit du 18/12/2026, PAR-01) : dit à la création qu'aucun responsable n'est choisi (la fiche reste enregistrable). */
+export const NO_ASSIGNEE_HINT = 'Aucun responsable choisi pour l’instant.';
+const emptyValue = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
 /** Bouton qui déplie l'explication du champ « Étape » (audit du 18/12/2026 : l'ancien « Quel jalon compte l'élément ? » n'était pas compris). */
 export const PHASE_HELP_TOGGLE = 'À quoi sert l’étape ?';
 /** Règle d'enregistrement écrite sous le statut (GES-02, PAR-06) : le bouton « Enregistrer » ne paraît que pour une saisie en cours. */
@@ -291,6 +294,8 @@ export function ItemEditor({
   const [busy, setBusy] = useState(false);
   const [pendingTransition, setPendingTransition] = useState<{ option: TransitionOption; derogation: boolean } | null>(null);
   const [comment, setComment] = useState('');
+  /** « Plus de détails » (U1) : choix de la personne pendant la fiche ; `null` : pas encore touché. */
+  const [moreOpen, setMoreOpen] = useState<boolean | null>(null);
 
   const initialValues = useMemo<Record<string, FieldValue>>(() => {
     if (item) return item.fields;
@@ -299,6 +304,10 @@ export function ItemEditor({
     for (const f of type?.fields ?? []) if (f.defaultValue !== undefined) defaults[f.key] = f.defaultValue as FieldValue;
     return { ...defaults, ...(preset as Record<string, FieldValue>) };
   }, [item, type, target]);
+  // Dernières valeurs de départ (élément relu, préremplissage) : une saisie qui arrive après coup (personne ajoutée à la liste) ne
+  // repart jamais d'une copie prise avant la relecture.
+  const initialRef = useRef(initialValues);
+  initialRef.current = initialValues;
   const currentTitle = title ?? item?.title ?? (target.mode === 'create' ? target.preset?.title ?? '' : '');
   // Aperçu immédiat des champs calculés et des contrôles (le backend reste l'autorité).
   const currentValues = useMemo(
@@ -411,6 +420,8 @@ export function ItemEditor({
     } catch (err) {
       const apiErr = toApiError(err);
       setError(apiErr);
+      // U1 : une section « Plus de détails » repliée à la main se rouvre si l'erreur y est ; ouverte, elle le reste.
+      setMoreOpen((open) => (open === false ? null : open));
       if (apiErr.code === 'CONFLICT') existing.reload();
       // Saisie conservée après l'échec ; focus sur le premier champ invalide une fois la section dépliée.
       requestAnimationFrame(() => focusField(issueTargetId(apiErr.issues[0]?.path, { title: 'item-title' }, 'item-f-')));
@@ -501,6 +512,69 @@ export function ItemEditor({
     }
   };
 
+  // U1 (audit du 18/12/2026, TRV-15, GES-08, PAR-12) : responsable, échéance, priorité et début sous le titre ; étape, description et
+  // champs calculés sous « Plus de détails », replié à la création (déplié en modification si l'un d'eux est rempli, ou en erreur).
+  const quick = quickEntryLayout(type);
+  const assigneeKey = type.roles?.assignee;
+  const moreShown =
+    (moreOpen ?? (!!item && (quick?.more ?? []).some((f) => !f.formula && !emptyValue(item.fields[f.key])))) ||
+    issues.has('phase') ||
+    (quick?.more ?? []).some((f) => issues.has(`fields.${f.key}`));
+  // PAR-01 : chaque saisie part de l'état à jour du formulaire, jamais d'une copie prise à un rendu antérieur : un responsable ajouté
+  // à la liste pendant qu'on remplit l'échéance n'est plus effacé (ni l'échéance par le responsable).
+  const setField = (key: string, v: FieldValue) => setValues((prev) => ({ ...(prev ?? initialRef.current), [key]: v }));
+  const phaseBlock =
+    method.definition.phases.length > 0 ? (
+      <>
+        {/* F1 (UX-R01) : la règle du jalon est dépliée à la demande. */}
+        <FormField label="Étape" htmlFor="item-phase" hint={target.mode === 'create' ? 'Par défaut : l’étape en cours du projet.' : undefined}>
+          <select id="item-phase" value={phase === undefined ? (item ? item.phase ?? '' : '') : phase ?? ''} onChange={(e) => setPhase(e.target.value || null)}>
+            <option value="">{target.mode === 'create' ? '(étape en cours)' : '—'}</option>
+            {method.definition.phases.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </FormField>
+        {!type.traits.includes('meeting') && (
+          <MoreHelp label={PHASE_HELP_TOGGLE} testId="item-phase-more">
+            <p>{PHASE_FIELD_HINT}</p>
+          </MoreHelp>
+        )}
+      </>
+    ) : null;
+  const renderField = (f: FieldDef) => (
+    <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
+      <FormField
+        label={f.label}
+        htmlFor={`item-f-${f.key}`}
+        required={f.required}
+        hint={target.mode === 'create' && f.key === assigneeKey && emptyValue(currentValues[f.key]) ? NO_ASSIGNEE_HINT : fieldHint(f)}
+        error={issues.get(`fields.${f.key}`)}
+      >
+        {type.roles?.description === f.key && f.type === 'longtext' && !f.formula ? (
+          <DescriptionField
+            key={item?.id ?? 'new'}
+            id={`item-f-${f.key}`}
+            name={f.key}
+            value={typeof currentValues[f.key] === 'string' ? (currentValues[f.key] as string) : ''}
+            onChange={(v) => setField(f.key, v)}
+            readOnly={!!item?.deletedAt}
+          />
+        ) : (
+          <FieldInput def={f} id={`item-f-${f.key}`} value={currentValues[f.key]} onChange={(v) => setField(f.key, v)} referenceOptions={referenceOptions(f.refType)} />
+        )}
+      </FormField>
+      {/* C1 (PIL-04) : début ou échéance posé un jour non travaillé de l'équipe, signalé sans bloquer. */}
+      {f.type === 'date' && (type.roles?.due === f.key || type.roles?.start === f.key || type.roles?.date === f.key) && (
+        <OffDayNote projectId={projectId} value={currentValues[f.key]} id={`item-f-${f.key}-off`} />
+      )}
+      {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
+      {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
+    </div>
+  );
+
   const childCount = item ? items.filter((i) => i.parentId === item.id && !i.deletedAt).length : 0;
   const parts = sideParts(type, method.definition, { breakdown: !!item?.parentId || childCount > 0, progress: !!item && !isEmptyProgress(progressOf(item)) });
   const heading = target.mode === 'create' ? `${type.label} — création` : item ? `${item.ref} — ${item.title}` : type.label;
@@ -586,64 +660,25 @@ export function ItemEditor({
           <FormField label={type.titleLabel ?? 'Titre'} htmlFor="item-title" required error={issues.get('title')}>
             <input id="item-title" value={currentTitle} onChange={(e) => setTitle(e.target.value)} maxLength={500} required data-autofocus />
           </FormField>
-          {method.definition.phases.length > 0 && (
+          {quick ? (
             <>
-              {/* F1 (UX-R01) : la règle du jalon est dépliée à la demande. */}
-              <FormField label="Étape" htmlFor="item-phase" hint={target.mode === 'create' ? 'Par défaut : l’étape en cours du projet.' : undefined}>
-                <select
-                  id="item-phase"
-                  value={phase === undefined ? (item ? item.phase ?? '' : '') : phase ?? ''}
-                  onChange={(e) => setPhase(e.target.value || null)}
-                >
-                  <option value="">{target.mode === 'create' ? '(étape en cours)' : '—'}</option>
-                  {method.definition.phases.map((p) => (
-                    <option key={p.key} value={p.key}>
-                      {p.label}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-              {!type.traits.includes('meeting') && (
-                <MoreHelp label={PHASE_HELP_TOGGLE} testId="item-phase-more">
-                  <p>{PHASE_FIELD_HINT}</p>
-                </MoreHelp>
+              <div className="form-grid" data-testid="item-quick-fields">
+                {quick.first.map(renderField)}
+              </div>
+              {(quick.more.length > 0 || phaseBlock) && (
+                <details className="form-section" data-section="more-details" open={moreShown || undefined} onToggle={(e) => setMoreOpen(e.currentTarget.open)}>
+                  <summary>{MORE_DETAILS_LABEL}</summary>
+                  {phaseBlock}
+                  <div className="form-grid">{quick.more.map(renderField)}</div>
+                </details>
               )}
             </>
+          ) : (
+            <>
+              {phaseBlock}
+              <FormSections sections={formSections(type)} hasError={(f) => issues.has(`fields.${f.key}`)} renderField={renderField} />
+            </>
           )}
-          <FormSections
-            sections={formSections(type)}
-            hasError={(f) => issues.has(`fields.${f.key}`)}
-            renderField={(f) => (
-              <div key={f.key} className={f.type === 'longtext' || f.type === 'multienum' ? 'span-2' : ''}>
-                <FormField label={f.label} htmlFor={`item-f-${f.key}`} required={f.required} hint={fieldHint(f)} error={issues.get(`fields.${f.key}`)}>
-                  {type.roles?.description === f.key && f.type === 'longtext' && !f.formula ? (
-                    <DescriptionField
-                      key={item?.id ?? 'new'}
-                      id={`item-f-${f.key}`}
-                      name={f.key}
-                      value={typeof currentValues[f.key] === 'string' ? (currentValues[f.key] as string) : ''}
-                      onChange={(v) => setValues({ ...currentValues, [f.key]: v })}
-                      readOnly={!!item?.deletedAt}
-                    />
-                  ) : (
-                    <FieldInput
-                      def={f}
-                      id={`item-f-${f.key}`}
-                      value={currentValues[f.key]}
-                      onChange={(v) => setValues({ ...currentValues, [f.key]: v })}
-                      referenceOptions={referenceOptions(f.refType)}
-                    />
-                  )}
-                </FormField>
-                {/* C1 (PIL-04) : début ou échéance posé un jour non travaillé de l'équipe, signalé sans bloquer. */}
-                {f.type === 'date' && (type.roles?.due === f.key || type.roles?.start === f.key || type.roles?.date === f.key) && (
-                  <OffDayNote projectId={projectId} value={currentValues[f.key]} id={`item-f-${f.key}-off`} />
-                )}
-                {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
-                {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
-              </div>
-            )}
-          />
           </fieldset>
         </form>
         {item && (

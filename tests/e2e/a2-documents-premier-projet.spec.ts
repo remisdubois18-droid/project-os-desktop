@@ -220,7 +220,7 @@ test('modèle d’exemple : carte, ajout en un geste, génération, « Voir », 
   await viewer(page).getByRole('button', { name: 'Fermer la visionneuse' }).click();
 
   // Le modèle est publié : la carte a disparu (onglet rouvert, aucun document sélectionné).
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('Sélectionnez un document')).toBeVisible();
   await expect(page.locator('[data-example-model]')).toHaveCount(0);

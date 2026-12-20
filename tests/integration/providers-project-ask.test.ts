@@ -123,7 +123,7 @@ describe('accord et aperçu', () => {
     expect(preview.assistant.kind).toBe('project');
     expect(preview.projectId).toBe(projectId);
     expect(preview.dataKinds.map((k) => k.key)).toEqual(['instructions.fixed', 'project.summary', 'project.items']);
-    expect(preview.sent).toEqual([{ label: 'Action', count: 2 }]);
+    expect(preview.sent).toEqual([{ label: 'Tâche', count: 2 }]);
     expect(preview.notSent).toEqual([]);
     expect(preview.notices).toContain('Seuls les éléments que votre compte peut lister en entier sont envoyés.');
     expect(preview.request.body).toContain('Action visible alpha');
@@ -317,7 +317,7 @@ describe('étendue des lectures', () => {
     await app.call('items.create', { projectId, typeKey: 'decision', title: 'Décision gardée petite' });
     const { preview, result } = await askAll(askInput(c.id, 'Point ?', ['action', 'decision']));
     expect(preview.sent).toEqual([{ label: 'Décision', count: 1 }]);
-    expect(preview.notSent).toEqual([{ label: 'Action', reason: 'limit', count: 130 }]);
+    expect(preview.notSent).toEqual([{ label: 'Tâche', reason: 'limit', count: 130 }]);
     expect(preview.request.body).not.toContain(long);
     expect(result.answer!.text).toContain('Réponse fondée sur un contexte partiel');
   }, 120_000);
