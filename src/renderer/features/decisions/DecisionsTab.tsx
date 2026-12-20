@@ -3,8 +3,13 @@
  * jalons et points de validation, visas de documents, et toute source ajoutée par un module). Il remplace la vue de liste
  * « Décisions » de la méthode (retirée de la barre d'onglets quand cet onglet est là, `isDecisionListView`) : on y crée aussi une
  * décision. Relu après chaque écriture du projet.
+ *
+ * Audit du 18/12/2026 (REG-04) : seule liste des décisions du projet. Les décisions saisies comme éléments y montrent aussi le
+ * « pourquoi » manquant et la réunion où elles ont été prises, avec « Lier à une réunion » et « Délier » (gestes venus du RAID).
  */
+import { useMemo } from 'react';
 import { decisionTypes, type DecisionEntry } from '../../../core/decisions';
+import { computeDecisions, resolveRaidConfig } from '../../../core/raid';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -12,6 +17,8 @@ import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
 import { DecisionRegisterTable } from './DecisionRegister';
+import { decisionItemCells } from './DecisionMeetings';
+import { loadDecisionLinks } from './decision-links';
 
 export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
   const nav = useNavigation();
@@ -19,6 +26,14 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
   const reg = useQuery(() => call('decisions.register', { projectId }), [projectId, ctx.items]);
   const types = decisionTypes(ctx.method.definition);
   const writable = projectWritable(ctx.project);
+  const def = ctx.method.definition;
+  const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === projectId);
+  const links = useQuery(() => (types.length > 0 ? loadDecisionLinks(projectId) : Promise.resolve(null)), [projectId, types.length], concerns);
+  // Droit de lier toujours acquis sur un projet modifiable (V1 sans droits, D-428) ; projet en lecture seule : aucun geste.
+  const cells = useMemo(
+    () => (types.length > 0 && links.data !== undefined ? decisionItemCells(ctx, computeDecisions(def, resolveRaidConfig(def).config, ctx.items, links.data), { create: writable, remove: writable }) : undefined),
+    [ctx, def, links.data, types.length, writable],
+  );
   const open = (e: DecisionEntry) => {
     const t = e.target;
     if (!t) return;
@@ -39,6 +54,7 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
           register={reg.data}
           workspace={false}
           onOpen={open}
+          {...(cells ? { itemCells: cells } : {})}
           actions={
             writable &&
             // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.

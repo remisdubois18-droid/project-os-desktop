@@ -47,6 +47,7 @@ import { milestoneDecisionAnchor } from '../../../core/decisions';
 import { useAnchorFocus } from '../../components/anchor-focus';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { DECISION_WHY_TITLE, exitWhy, pointWhy } from './decision-why';
+import { firstToOpen, MilestoneTodo } from './MilestoneTodo';
 
 export const DECISION_LABELS: Record<MilestoneDecisionKind, string> = {
   approved: 'Validé',
@@ -141,14 +142,15 @@ export function PhaseStepper({ overview }: { overview: PhaseOverview }) {
 }
 
 export function CheckList({ checks, ctx }: { checks: CheckResult[]; ctx: ProjectContext }) {
-  if (checks.length === 0) return <p className="muted small">Aucun prérequis défini : la décision est laissée à l’appréciation du décideur.</p>;
+  if (checks.length === 0) return <p className="muted small">Aucune condition fixée : la décision est laissée au décideur.</p>;
   return (
     <ul className="check-list">
       {checks.map((c, i) => (
         <li key={i} className={c.ok ? 'check-ok' : 'check-ko'}>
           <span className="check-icon" aria-hidden="true">{c.ok ? '✓' : '✗'}</span>
           <div>
-            <strong>{c.message}</strong> <span className="small muted">{c.ok ? 'Rempli' : 'Non rempli'} — {c.detail}</span>
+            {/* PIL-05 (audit du 18/12/2026) : « Fait » et « À faire », plutôt que « Rempli » et « Non rempli ». */}
+            <strong>{c.message}</strong> <span className="small muted">{c.ok ? 'Fait' : 'À faire'} — {c.detail}</span>
             {c.failing.length > 0 && (
               <ul className="check-failing">
                 {c.failing.map((f) => (
@@ -196,7 +198,7 @@ export function DecisionHistory({
           {d.reserves && <div className="small">Réserves : « {d.reserves} »</div>}
           {follow?.(d)}
           {d.checks.some((c) => !c.ok) && (
-            <div className="small muted">Prérequis non remplis au moment de la décision : {d.checks.filter((c) => !c.ok).map((c) => c.message).join(' ; ')}</div>
+            <div className="small muted">Restait à faire au moment de la décision : {d.checks.filter((c) => !c.ok).map((c) => c.message).join(' ; ')}</div>
           )}
         </li>
       ))}
@@ -727,6 +729,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
         <section className="card" aria-labelledby="current-phase-title">
           <h2 id="current-phase-title">Étape en cours : {phaseDef.label}</h2>
           {phaseDef.description && <p className="muted">{phaseDef.description}</p>}
+          <MilestoneTodo def={def} phaseKey={phaseDef.key} overview={o} openItem={ctx.openItem} />
           {(phaseDef.deliverableTypes ?? []).length > 0 && (
             <>
               <h3>Éléments attendus dans l’étape</h3>
@@ -826,17 +829,18 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           {ctx.project.status === 'active' && can && !can('phases.decide') && <NoRightNote>Vous pouvez suivre ce jalon ; vous n’avez pas le droit de le décider.</NoRightNote>}
           {ctx.project.status === 'active' && can?.('phases.decide') && (
             <p>
-              <Button variant="primary" onClick={() => setDeciding(true)}>
+              {/* PIL-05 : tant que des éléments bloquent, le bouton bleu est « Ouvrir … » (en tête) ; décider reste possible, en second. */}
+              <Button variant={firstToOpen(o) ? 'secondary' : 'primary'} onClick={() => setDeciding(true)}>
                 Décider le jalon…
               </Button>
               {!o.canApprove && (!o.approval || o.approval.canDecide) && (
-                <span className="small muted">
+                <span className="small muted" data-phases="decider-quand-meme">
                   {' '}
                   {missing.length > 0
-                    ? 'Validation impossible tant que des points obligatoires ne sont pas décidés.'
+                    ? 'Décidez d’abord les points obligatoires ; en attendant, vous pouvez seulement refuser le jalon.'
                     : o.derogable
-                      ? 'Validation impossible sans exception justifiée.'
-                      : 'Validation impossible tant que les prérequis ne sont pas remplis.'}
+                      ? 'Vous pouvez passer quand même, en écrivant pourquoi, ou refuser le jalon.'
+                      : 'Il reste des choses à faire ; en attendant, vous pouvez seulement refuser le jalon.'}
                 </span>
               )}
             </p>

@@ -4,6 +4,9 @@
  * calculés par la fonction pure `computeRaidOverview` sur les éléments déjà chargés du projet. Les niveaux des risques
  * viennent de `risks.register` (aucune seconde règle), lu par `call` ; registre non lu : la section le dit.
  *
+ * Audit du 18/12/2026 (REG-04) : les décisions n'ont qu'une liste, le registre (D-317). La section « Décisions » du RAID n'est plus
+ * qu'un lien « Voir les décisions (N) » vers lui ; le « pourquoi » manquant et la réunion de chaque décision y sont montrés.
+ *
  * Audit US-020 (FUN-10) : un seul lieu pour les risques. L'ancien onglet « Risques » est fusionné ici : la section « Risques » porte la
  * matrice probabilité × impact (`RaidRiskMatrix`, mêmes risques que la liste), les colonnes de cotation et de traitement du registre,
  * et le bouton « Nouvel élément » du type de risque.
@@ -12,16 +15,16 @@ import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
-import { computeDecisions, computeRaidDependencies, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
+import { computeRaidDependencies, computeRaidOverview, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { StateBadge } from '../projects/StateBadge';
-import { canWrite, loadDecisionLinks, loadDependencies, loadReviewCalendar, loadRiskLevels, loadTreatments, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
+import { call } from '../../api/client';
+import { canWrite, loadDependencies, loadReviewCalendar, loadRiskLevels, loadTreatments, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
 import { treatmentColumn, TreatmentsNote } from './RaidTreatments';
 import { computeTreatments, treatmentTypes } from '../../../core/raid/treatments';
-import { decisionColumns } from './RaidDecisions';
 import { LevelTag, RaidRiskMatrix, RiskTypeChoice } from './RaidRiskMatrix';
 import { RaidReviews } from './RaidReviews';
 import { RaidDependenciesSection } from './RaidDependencies';
@@ -165,20 +168,13 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
     [ctx.project.id, reviewsWanted, writable, today],
     concerns,
   );
+  // REG-04 : le nombre du lien vers le registre est celui du registre (décisions, jalons et visas), pas celui des seuls éléments.
   const hasDecisions = view.sections.some((x) => x.key === 'decisions' && x.configured);
-  const links = useQuery(
-    async () =>
-      hasDecisions
-        ? {
-            links: await loadDecisionLinks(ctx.project.id),
-            create: writable && (await canWrite('links.create', ctx.project.id)),
-            remove: writable && (await canWrite('links.delete', ctx.project.id)),
-          }
-        : null,
-    [ctx.project.id, hasDecisions, writable],
+  const registered = useQuery(
+    async () => (hasDecisions ? (await call('decisions.register', { projectId: ctx.project.id })).entries.length : null),
+    [ctx.project.id, hasDecisions, ctx.items],
     concerns,
   );
-  const decisions = useMemo(() => (links.data ? computeDecisions(def, state.config, ctx.items, links.data.links) : null), [links.data, def, state.config, ctx.items]);
   const reviews = useMemo(
     () =>
       reviewsWanted && side.data
@@ -231,9 +227,9 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
         <Fragment key={s.key}>
         <section className="raid-block" aria-labelledby={`raid-${s.key}-title`} data-raid-section={s.key}>
           <h2 id={`raid-${s.key}-title`}>
-            {s.label} <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>
+            {s.label} {s.key !== 'decisions' && <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>}
           </h2>
-          {s.note && <p className="small muted">{s.note}</p>}
+          {s.note && s.key !== 'decisions' && <p className="small muted">{s.note}</p>}
           {(s.key === 'problems' || s.key === 'assumptions') && create.data === true && (
             <div className="raid-create">
               {(s.key === 'problems' ? problemTypes : assumptionTypes).map((t) => (
@@ -262,34 +258,20 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
           )}
           {s.key === 'risks' && s.configured && <TreatmentsNote data={treat.data} />}
           {s.key === 'decisions' && s.configured && (
-            // D-321 : un seul lieu pour toutes les décisions du projet (jalons, visas, réunions comprises) : le registre (D-317).
-            <p className="small" data-raid="decisions-registre">
-              Cette section ne montre que les décisions saisies comme éléments. Toutes les décisions du projet, jalons et visas compris, sont dans le registre.{' '}
-              <Button size="sm" variant="ghost" onClick={() => ctx.showTab('decisions')}>
-                Ouvrir le registre des décisions
+            // D-321, REG-04 : un seul lieu pour toutes les décisions du projet (jalons, visas, réunions comprises) : le registre (D-317).
+            <p data-raid="decisions-registre">
+              <Button size="sm" onClick={() => ctx.showTab('decisions')}>
+                {typeof registered.data === 'number' ? `Voir les décisions (${registered.data})` : 'Voir les décisions'}
               </Button>
             </p>
           )}
-          {s.key === 'decisions' && decisions && (
-            <p className="small muted" data-raid="decisions-note">
-              {(() => {
-                const missing = countMissingAmong(decisions, s.rows.map((r) => r.id));
-                return missing > 0 ? `${plural(missing, 'décision affichée sans', 'décisions affichées sans')} « ${decisions.reasonLabel} » (ouvertes et prises ; une décision abandonnée n’est pas signalée). ` : '';
-              })()}
-              {!decisions.linksRead && 'Votre compte ne peut pas lire les liens de ce projet : la réunion de chaque décision n’est pas affichée.'}
-            </p>
-          )}
-          {s.configured && (
+          {s.configured && s.key !== 'decisions' && (
             <Rows
               section={s}
               ctx={ctx}
               {...(s.key === 'risks'
                 ? { extra: joinExtra(RisksExtra(levels.data), chainColumn('risks')) }
-                : s.key === 'decisions'
-                  ? decisions && links.data
-                    ? { extra: decisionColumns(ctx, decisions, links.data) }
-                    : {}
-                  : { extra: chainColumn(s.key) })}
+                : { extra: chainColumn(s.key) })}
             />
           )}
           {s.key === 'risks' && reviews && side.data && <RaidReviews ctx={ctx} reviews={reviews} today={today} canReview={side.data.canReview} />}
@@ -298,8 +280,8 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
         </Fragment>
       ))}
       <p className="small muted">
-        {plural(view.sections.reduce((n, s) => n + s.rows.length, 0), 'élément affiché', 'éléments affichés')} ; chaque élément n’apparaît qu’une fois (ordre : risque, hypothèse, problème,
-        décision, action).
+        {plural(view.sections.reduce((n, s) => n + (s.key === 'decisions' ? 0 : s.rows.length), 0), 'élément affiché', 'éléments affichés')} ; chaque élément n’apparaît qu’une fois
+        (ordre : risque, hypothèse, problème, action ; les décisions sont dans le registre).
       </p>
     </div>
   );
