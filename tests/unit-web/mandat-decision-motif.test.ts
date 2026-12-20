@@ -216,3 +216,11 @@ describe('decision-motif : clôture depuis le menu du tableau (seconde porte, m�
     expect(html).not.toContain('decision-why');
   });
 });
+
+describe('audit du 18/12/2026 (C3, GES-06) : ponctuation du motif', () => {
+  it('un prérequis dont le message finit par un point : jamais « . : » devant le détail', async () => {
+    const { missingTexts: texts } = await vi.importActual<typeof import('../../src/renderer/features/projects/DecisionRequestDialog')>('../../src/renderer/features/projects/DecisionRequestDialog');
+    const out = texts({ checks: [{ ok: false, message: 'Le cahier des charges est validé.', detail: '0 élément pour 1 attendu.' }] as never, missingPoints: [], extraMissing: [] });
+    expect(out).toEqual(['Le cahier des charges est validé : 0 élément pour 1 attendu.']);
+  });
+});

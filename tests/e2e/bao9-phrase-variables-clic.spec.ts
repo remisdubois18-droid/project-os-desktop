@@ -27,6 +27,8 @@ test('clic d’un bouton « Insérer une valeur » : le jeton exact est inséré
 
     await autresGestes(page, 'Texte d’envoi des comptes rendus');
     const ws = page.locator('[data-mailsend-phrase="workspace"]');
+    // Audit du 18/12/2026 (C3, REG-05) : le champ est replié sous « Modifier la phrase ».
+    await ws.locator('details.send-mail-phrase-edit > summary').click();
     const field = ws.getByLabel('Phrase', { exact: true });
     const group = ws.locator('[data-mailsend-phrase-variables]');
     await expect(group).toBeVisible();

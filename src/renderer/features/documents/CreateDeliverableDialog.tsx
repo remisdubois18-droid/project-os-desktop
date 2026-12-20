@@ -8,6 +8,7 @@
  * inventé. Droits lus sans trace (`deliverableRights`), phrase propre à ce geste.
  */
 import { useState } from 'react';
+import { MoreHelp } from '../../components/MoreHelp';
 import { PROJECT_DELIVERABLES } from '../../../core/documents/library-deliverables';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { call, withBatch, type Atomic } from '../../api/client';
@@ -42,10 +43,13 @@ export function CreateDeliverableDialog({ ctx, onClose, onReady }: { ctx: Projec
 
   return (
     <Modal title="Créer un livrable" onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>
+      {/* Audit du 18/12/2026 (C3, GES-06) : une phrase d'action visible, le fonctionnement replié. */}
+      <p>Choisissez le document à préparer : il est prérempli avec les données du projet, vous le complétez ensuite.</p>
+      <MoreHelp label="En savoir plus">
       <p className="small">
-        Le livrable est préparé à partir du modèle fourni (rangé dans « Modèles de documents »), relié par le nom aux données du projet, puis généré. Une section sans donnée de même nom est
-        laissée « à rédiger » dans le document et une valeur absente y est signalée, jamais inventée ; le document s’ouvre ensuite dans Project OS pour que vous le complétiez et l’enregistriez
-        comme nouvelle version.
+        Le document part du modèle rangé dans « Modèles de documents ». Une partie sans information dans le projet reste « à rédiger » et une valeur
+        absente est signalée, jamais inventée. Le document s’ouvre ensuite dans Project OS pour que vous le complétiez et l’enregistriez comme
+        nouvelle version.
         {typesWithTrait(def, 'deliverable')[0] && (
           <>
             {' '}
@@ -54,6 +58,7 @@ export function CreateDeliverableDialog({ ctx, onClose, onReady }: { ctx: Projec
           </>
         )}
       </p>
+      </MoreHelp>
       {docTypes.length > 1 && (
         <FormField label="Type de document" htmlFor="deliverable-doc-type">
           <select id="deliverable-doc-type" value={docTypeKey} onChange={(e) => setDocTypeKey(e.target.value)}>
