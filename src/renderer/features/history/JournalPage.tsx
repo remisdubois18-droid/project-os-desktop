@@ -42,6 +42,7 @@ export const KIND_LABELS: Record<string, string> = {
   link: 'Lien',
   proposal: 'Proposition',
   meeting: 'Réunion',
+  meeting_series: 'Série de réunions',
   communication: 'Communication',
   // BAO-7 (D8) : points d'avancement.
   report: 'Point d’avancement',
