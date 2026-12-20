@@ -16,6 +16,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { demandesDeChangement, effetsDesChangements } from './helpers/demandes-changement';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -74,7 +75,7 @@ test('report d’une demande approuvée au budget : aperçu, ligne créée, budg
   await dialog.getByLabel('Commentaire pour « Approuver »').fill('Accord du comité');
   await dialog.getByRole('button', { name: 'Confirmer' }).click();
   await expect(dialog.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   await effetsDesChangements(page);
   // Devise du budget dans l'onglet (demande 4 réglée).

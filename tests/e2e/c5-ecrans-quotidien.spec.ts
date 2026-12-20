@@ -18,6 +18,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet } from './helpers/espaces';
 import { appelPont } from './helpers/pont';
 import { fenetre } from './helpers/sm29-releves';
+import { fermerFiche } from './helpers/fiche';
 
 interface Item { id: string; ref: string; rev: number }
 
@@ -191,7 +192,7 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   mesures['fiche-colonne'] = ordre.titres;
   expect(ordre.statut).toBe(0);
   await page.screenshot({ path: join(SORTIE, 'fiche-1366x768.png') });
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   // --- Relancement : l'espace récent avant la création (UX-N03) ---
   await app.close();

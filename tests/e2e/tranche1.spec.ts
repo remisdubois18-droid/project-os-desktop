@@ -11,6 +11,7 @@ import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { fermerFiche } from './helpers/fiche';
 
 test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   const s = sandbox();
@@ -126,7 +127,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await expect(dialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
   await expect(dialog.getByText('Le champ « Décideur » doit être renseigné.')).toBeVisible();
   await shot(page, '07-transition-bloquee');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   // 10. Fermeture complète de l'application.
   await app.close();

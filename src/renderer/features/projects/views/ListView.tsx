@@ -18,7 +18,8 @@ import type { ProjectContext, ViewExportScope } from '../../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../copy-text';
 import { readItemCountLabel, useReadsEachItem } from '../reads-each-item';
 import { useViewTableOptions } from '../projectNavAdapter';
-import { StateBadge } from '../StateBadge';
+import { projectWritable } from '../../../../core/domain/project-writable';
+import { ListStateCell } from '../ListStateCell';
 import { typesOf } from './common';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { ArchiveMention } from './KanbanArchivePanel';
@@ -33,6 +34,8 @@ import { ViewActions } from './view-actions';
 export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const copy = isCopy(ctx.project);
+  // PAR-06 (audit du 18/12/2026) : statut changé depuis la liste, sauf projet en lecture (clos, archivé, copie rendue).
+  const readOnly = copy || !projectWritable(ctx.project);
   // EQUIPE-DROITS 1b-suite (suite de la décision (f)) : le nombre de la liste n'est dit comme celui du projet qu'à qui lit chaque élément.
   const readsEach = useReadsEachItem(ctx.project);
   const types = typesOf(def, view.typeKeys);
@@ -147,7 +150,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                             {i.title}
                           </button>
                         )}
-                        {c === 'state' && <StateBadge workflow={findWorkflow(def, i.typeKey)} state={i.state} />}
+                        {c === 'state' && <ListStateCell item={i} workflow={findWorkflow(def, i.typeKey)} readOnly={readOnly} onOpen={() => ctx.openItem(i.id)} />}
                         {c === lateColumn && late.has(i.id) && <> <OverdueTag compact /></>}
                         {c === 'phase' && (def.phases.find((p) => p.key === i.phase)?.label ?? '')}
                         {isModuleColumn(c) && <ModuleCellView cell={cells?.[c]?.[i.id]} column={c} />}

@@ -13,6 +13,7 @@ import { isoToday, launch, sandbox, type Sandbox } from './app';
 import { api } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet } from './helpers/espaces';
+import { plusDOptions } from './helpers/fiche';
 
 const METROPOLE_KEYS = frenchHolidays(2000).map((h) => h.key);
 const VIEW = 'kanban';
@@ -87,6 +88,7 @@ test('bouton de carte « dans N jours de travail » : jours de l’équipe, jour
   await openBoard(page, 'Tableau jours');
   const press = async (card: string, button: string) => {
     await page.locator('.kanban-card[data-item-ref]').filter({ hasText: card }).locator('.kanban-card-open').click();
+    await plusDOptions(page); // D5 : sections secondaires sous « Plus d’options »
     const section = page.getByTestId('card-automations');
     await expect(section).toBeVisible();
     await section.getByRole('button', { name: `Appuyer : ${button}`, exact: true }).click();

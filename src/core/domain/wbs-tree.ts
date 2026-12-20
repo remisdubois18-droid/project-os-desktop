@@ -51,6 +51,22 @@ export function judgeParentMove(input: ParentMoveInput): ParentMoveVerdict {
 
 /* ------------------------------------------------------------------ Arbre (étape 2) */
 
+/** Traits d'un type qui n'est pas du travail à découper : réunion, risque, décision, document, ligne budgétaire. */
+export const WBS_NOT_WORK_TRAITS: readonly string[] = ['meeting', 'risk', 'decision', 'document', 'cost'];
+
+/**
+ * Type admis comme parent proposé dans la fiche (audit du 18/12/2026, GES-02) : le même type, ou deux types de travail. Est du travail
+ * tout type qui n'a aucun trait de `WBS_NOT_WORK_TRAITS` : action, livrable, mais aussi les types sans trait des méthodes (lot, histoire
+ * de SAFe, exigence et cas de test du cycle en V, types créés au Studio). Une réunion, un risque, une décision, un document ou une ligne
+ * budgétaire n'est proposé que sous un élément de son type, et jamais comme parent d'une action. Règle d'écran : le service garde la
+ * règle du cycle et de la profondeur seule (un découpage importé d'un autre outil n'est pas refusé), et un parent déjà posé reste affiché.
+ */
+export function parentTypeFits(child: { typeKey: string; traits: readonly string[] }, parent: { typeKey: string; traits: readonly string[] }): boolean {
+  if (child.typeKey === parent.typeKey) return true;
+  const work = (t: readonly string[]) => !t.some((x) => WBS_NOT_WORK_TRAITS.includes(x));
+  return work(child.traits) && work(parent.traits);
+}
+
 /** Ce que l'arbre lit d'un élément : identité, ordre (`rank`, puis `ref`), parent, suppression. */
 export interface WbsTreeInput {
   id: string;

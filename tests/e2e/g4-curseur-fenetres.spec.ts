@@ -9,6 +9,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet } from './helpers/espaces';
 import { appelPont } from './helpers/pont';
+import { plusDOptions } from './helpers/fiche';
 
 /** Le contrôle qui a le focus est un champ de saisie de la fenêtre ouverte. */
 async function champDeLaFenetre(page: Page): Promise<string> {
@@ -63,6 +64,7 @@ test('curseur sur le premier champ : accueil, nouveau risque, planifier une réu
     // Fiche : l'historique, liste qui défile, est un arrêt de tabulation.
     await ongletProjet(page, 'Actions', { exact: true });
     await page.getByText('Rédiger la note', { exact: true }).first().click();
+    await plusDOptions(page); // D5 : sections secondaires sous « Plus d’options »
     const historique = page.getByRole('list', { name: 'Historique' });
     await expect(historique).toHaveAttribute('tabindex', '0');
     await historique.focus();

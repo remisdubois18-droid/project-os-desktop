@@ -25,6 +25,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { plusDOptions } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -183,6 +184,7 @@ test('« Mon travail » : échéance en jours de travail à part ; retour à « 
   // Passage à une autre fiche depuis la fiche venue de « Mon travail » : la fermeture de cette autre fiche laisse sur le projet.
   await ligne('Visite du chantier').getByRole('button', { name: /Visite du chantier/ }).first().click();
   await expect(fiche).toHaveValue('Visite du chantier');
+  await plusDOptions(page); // D5 : sections secondaires sous « Plus d’options »
   await page.getByTestId('wbs-children').getByRole('button', { name: new RegExp(`${prep.ref} « Préparer la visite »`) }).click();
   await expect(fiche).toHaveValue('Préparer la visite');
   await page.keyboard.press('Escape');

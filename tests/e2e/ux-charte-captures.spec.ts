@@ -11,6 +11,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { deplierGroupes, partie, rubrique, nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function screens(page: Page): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
@@ -30,7 +31,7 @@ async function screens(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Préparer la recette' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await shot(page, `u2-charte-4-fiche`, { hideNotifications: true });
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(page.getByRole('dialog'));
 }
 
 test('charte appliquée et icônes du menu : règles des icônes, captures des écrans de la proposition', async () => {

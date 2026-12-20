@@ -17,6 +17,18 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   recalcul sont rangés sous « Autres commandes ».
 - « Marquer tenue », « Démarrer l’enregistrement », « Générer le brouillon » et « Publier » (commentaire) deviennent
   des boutons blancs : il ne reste qu’un bouton bleu par page et par fenêtre.
+- La fiche d'une tâche est plus courte : en haut, le statut, les commentaires et les pièces jointes ; la liste à cocher,
+  le découpage, l'avancement réel, la répétition, la copie, la provenance et l'historique sont rangés sous « Plus d'options ».
+  Une fois ouvert, ce bloc reste ouvert pour les fiches suivantes. La fiche d'une réunion ne montre plus le découpage,
+  l'avancement réel ni la copie en modèle.
+- Fiche d'une tâche : quand tout est enregistré, le bas de la fiche n'affiche plus que « Fermer » ; « Annuler » et
+  « Enregistrer » apparaissent dès que vous modifiez un champ. Un clic sur un statut l'enregistre aussitôt, comme avant.
+  Les boutons de statut sont sur une ligne et « Publier » (commentaire) n'est plus en bleu.
+- Fiche d'une tâche : la liste « Parent » ne propose plus que des éléments qui vont avec (une tâche sous une tâche ou un
+  livrable), plus les risques, réunions ou décisions.
+- Liste des tâches : la pastille du statut s'ouvre d'un clic sur les statuts possibles (À faire, En cours…), sans ouvrir
+  la fiche. Un statut impossible est grisé avec sa raison ; « Ouvrir la fiche » reste au bas du petit menu.
+- La barre de mise en forme de la description montre de petites icônes (G, I, S, listes, lien) ; leur nom s'affiche au survol.
 - Page d’une réunion plus courte : l’onglet « Préparation » ne garde que les participants, l’ordre du jour (les éléments du
   projet à reprendre sont repliés sous « Reprendre depuis le dossier ») et les documents de la réunion ; l’horaire et
   l’accès à la réunion tiennent sur une ligne repliée. Le test du micro, le son d’essai, la notice et l’accord sont dans l’onglet

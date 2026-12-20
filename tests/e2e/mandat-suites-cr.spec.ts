@@ -20,6 +20,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { join } from 'node:path';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -265,7 +266,7 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     let m = await ouvrirReunion(page, 'R-1');
     await m.getByRole('button', { name: 'Fiche et statut' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Tenue', exact: true }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(page.getByRole('dialog'));
     await expect(m.locator('[data-meeting-state="held"]')).toBeVisible();
     await m.getByRole('tab', { name: 'Compte rendu' }).click();
     const levee = `Réserve RS-2 « Housses manquantes » levée le ${formatDateFr(today)}`;

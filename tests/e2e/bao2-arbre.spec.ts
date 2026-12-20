@@ -10,6 +10,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { plusDOptions } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -112,6 +113,7 @@ test('Arbre : bascule, niveaux, cumuls, abaisser au clavier, Annuler, fiche « D
   // Entrée ouvre la fiche ; section « Découpage » : parent dit, ajout d'un sous-élément qui ouvre sa fiche.
   await row(a).focus();
   await page.keyboard.press('Enter');
+  await plusDOptions(page); // D5 : sections secondaires sous « Plus d’options »
   const section = page.getByTestId('wbs-section');
   await expect(section).toBeVisible();
   await expect(section.getByTestId('wbs-parent')).toHaveValue(lot.id);

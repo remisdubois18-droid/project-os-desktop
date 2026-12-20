@@ -16,6 +16,7 @@ import { cheminsChoisisEnv, isoToday, launch, sandbox, shot, type Sandbox, optio
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 // Le saut « application empaquetée » ne porte que sur le premier essai (faux moteur, POS_STT_*) : l'essai de la présence remise à « Présent » (D2) se joue aussi sur le produit empaqueté.
 
@@ -426,7 +427,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(dialog(page)).toContainText('La présence de ce participant n’est pas qualifiée : Sam. Indiquez présent, excusé ou absent avant de tenir la réunion.');
     await expect(dialog(page).locator('[data-state="tenue"]')).toHaveCount(0);
     await ecran(page, 'clôture refusée (présence inconnue)');
-    await dialog(page).getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog(page));
     await expect(dialog(page)).toBeHidden();
     await expect(r1b.locator('[data-meeting-state="held"]')).toHaveCount(0);
     // Puis la présence est qualifiée, et « Tenue » est acceptée.
@@ -435,7 +436,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await r1b.getByRole('button', { name: 'Fiche et statut' }).click();
     await dialog(page).getByRole('button', { name: 'Tenue', exact: true }).click();
     await expect(dialog(page).locator('[data-state="tenue"]')).toBeVisible();
-    await dialog(page).getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog(page));
     await expect(r1b.locator('[data-meeting-state="held"]')).toBeVisible();
 
     // 11. Compte rendu : brouillon du type, puis « Le texte parlé » classé par point.

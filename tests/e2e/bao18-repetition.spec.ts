@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { plusDOptions } from './helpers/fiche';
 
 interface Item {
   id: string;
@@ -26,6 +27,7 @@ const items = (page: Page, projectId: string) => api<Item[]>(page, 'items.list',
 const openFiche = async (page: Page, ref: string) => {
   await page.locator(`.kanban-card[data-item-ref="${ref}"] .kanban-card-open`).click();
   const dialog = page.getByRole('dialog');
+  await plusDOptions(dialog); // D5 : sections secondaires sous « Plus d’options »
   const section = dialog.getByTestId('status-repeat');
   await expect(section).toBeVisible();
   return { dialog, section };

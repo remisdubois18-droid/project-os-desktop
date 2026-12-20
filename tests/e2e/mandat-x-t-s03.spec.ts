@@ -14,6 +14,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { demandesDeChangement } from './helpers/demandes-changement';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -81,7 +82,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
     await dialog.getByLabel('Commentaire pour « Rejeter »').fill('Hors budget 2027 : à revoir au prochain exercice');
     await dialog.getByRole('button', { name: 'Confirmer' }).click();
     await expect(dialog.getByRole('button', { name: 'Rejeter' })).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
     await expect(c1).toContainText('Rejetée');
 
     // Aucun écart à la référence : le refus n'a rien changé.
@@ -105,7 +106,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
     await dialog.getByLabel('Commentaire pour « Approuver »').fill('Accord du comité de pilotage du 12/01');
     await dialog.getByRole('button', { name: 'Confirmer' }).click();
     await expect(dialog.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
     await expect(c2).toContainText('Approuvée');
 
     // Le livrable est reporté.

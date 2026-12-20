@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { demandesDeChangement, effetsDesChangements } from './helpers/demandes-changement';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -62,7 +63,7 @@ test('report d’une demande approuvée au planning : aperçu, confirmation, ann
   await dialog.getByLabel('Commentaire pour « Approuver »').fill('Accord du comité');
   await dialog.getByRole('button', { name: 'Confirmer' }).click();
   await expect(dialog.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   // Élément concerné, puis aperçu du report.
   await effetsDesChangements(page);

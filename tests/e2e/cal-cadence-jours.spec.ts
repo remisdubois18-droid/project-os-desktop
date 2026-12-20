@@ -21,6 +21,7 @@ import { tabUntilFocused } from './helpers/keyboard';
 import { api, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { plusDOptions } from './helpers/fiche';
 
 interface Item {
   id: string;
@@ -91,6 +92,7 @@ async function openAutomations(page: Page): Promise<Locator> {
 
 async function openFiche(page: Page, title: string): Promise<Locator> {
   await page.locator('.kanban-card', { hasText: title }).locator('.kanban-card-open').click();
+  await plusDOptions(page); // D5 : sections secondaires sous « Plus d’options »
   const section = page.getByTestId('due-repeat');
   await expect(section).toBeVisible();
   return section;
