@@ -179,7 +179,7 @@ test('analyses : une Pareto comptée depuis les éléments (corbeille et archiv�
   await page.getByRole('button', { name: 'Créer', exact: true }).click();
   const editor = page.locator('[data-analyses="editeur"]');
   await expect(editor).toHaveAttribute('data-kind', 'pareto');
-  await editor.getByLabel('Compter depuis les éléments du projet').selectOption({ label: 'Actions — Priorité' });
+  await editor.getByLabel('Compter depuis les éléments du projet').selectOption({ label: 'Tâches — Priorité' });
   await editor.getByRole('button', { name: 'Compter', exact: true }).click();
   await expect(editor.locator('[data-pareto="message"]')).toContainText('4 éléments comptés, dont 1 sans valeur ; 1 écarté (archivé ou à la corbeille)');
   // L'élément à la corbeille n'est pas dans les éléments de l'écran : il n'est ni compté ni dit écarté ; l'archivé est écarté.
@@ -223,7 +223,7 @@ test('analyses : une Pareto comptée depuis les éléments (corbeille et archiv�
   await openAnalyses(page);
   await page.locator('[data-analyses="liste"] button', { hasText: 'Pareto du projet' }).click();
   const again = page.locator('[data-analyses="editeur"]');
-  await expect(again.locator('[data-pareto="origine"]')).toContainText('depuis Actions, champ « Priorité »');
+  await expect(again.locator('[data-pareto="origine"]')).toContainText('depuis Tâches, champ « Priorité »');
   await expect(again.locator('[data-pareto="tableau"] tbody tr')).toHaveCount(3);
   await page.locator('[data-analyses="liste"] button', { hasText: 'Ishikawa du projet' }).click();
   await expect(again.getByLabel('Effet étudié')).toHaveValue('Retards de livraison');

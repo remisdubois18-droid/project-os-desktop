@@ -403,8 +403,8 @@ export function ItemEditor({
     } catch (err) {
       const apiErr = toApiError(err);
       setError(apiErr);
-      // U1 : une section « Plus de détails » repliée à la main se rouvre si l'erreur y est.
-      setMoreOpen(null);
+      // U1 : une section « Plus de détails » repliée à la main se rouvre si l'erreur y est ; ouverte, elle le reste.
+      setMoreOpen((open) => (open === false ? null : open));
       if (apiErr.code === 'CONFLICT') existing.reload();
       // Saisie conservée après l'échec ; focus sur le premier champ invalide une fois la section dépliée.
       requestAnimationFrame(() => focusField(issueTargetId(apiErr.issues[0]?.path, { title: 'item-title' }, 'item-f-')));
