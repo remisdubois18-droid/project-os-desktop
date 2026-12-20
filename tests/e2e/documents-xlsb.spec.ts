@@ -142,6 +142,7 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     // The exact same path/confirmation cannot turn unsupported formulas into a successful value-only export.
     await ongletProjet(page, 'Documents', { exact: true });
     await page.locator('.documents-row[data-item-ref="N-2"]').click();
+    await plusVersion(page, 1);
     const destinationHash = sha256(readFileSync(destination));
     await exportButton.click(); await dialog.getByLabel('Format de destination').selectOption('xlsb');
     await consent.check(); await choose.click();
@@ -159,6 +160,7 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     await dialog.getByRole('button', { name: 'Annuler', exact: true }).click(); await expect(dialog).toBeHidden();
     await ongletProjet(page, 'Documents', { exact: true });
     await page.locator('.documents-row[data-item-ref="N-3"]').click();
+    await plusVersion(page, 1);
     await exportButton.click(); await dialog.getByLabel('Format de destination').selectOption('xlsb');
     before = workDirectories(); await consent.check(); await choose.click();
     await expect(dialog.getByText(/Export XLSB refusé.*(valeur|numérique)/)).toBeVisible({ timeout: 40_000 });

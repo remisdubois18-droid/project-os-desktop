@@ -674,7 +674,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
 
       {version && version.intact && /\.docx$/i.test(version.fileName) && <NativeReviewSection documentId={documentId} versionId={version.id} version={version.version} projectId={ctx.project.id} />}
 
-      <CardComments itemId={d.item.id} projectId={ctx.project.id} deleted={!!d.item.deletedAt} idScope="document" topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
+      <CardComments secondary itemId={d.item.id} projectId={ctx.project.id} deleted={!!d.item.deletedAt} idScope="document" topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
 
       {lastGenerated?.report && (
         <section className="documents-block" aria-labelledby="documents-report-title">

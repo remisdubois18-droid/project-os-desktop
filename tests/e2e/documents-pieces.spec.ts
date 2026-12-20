@@ -148,6 +148,7 @@ test('planning MPX importé comme pièce : « Exporter en XML de projet… » é
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
+  await plusVersion(doc, 1);
   await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en XML de projet…' }).click();
   await expect(page.getByText(/Version 1 exportée en XML de projet \(2 tâches, 1 ressource\)/)).toBeVisible();
   const xml = readFileSync(target, 'utf8');
