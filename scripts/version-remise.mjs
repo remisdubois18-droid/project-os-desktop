@@ -13,6 +13,12 @@
 //                                               sources des logiciels libres que promet l'avis livré sont en ligne, au
 //                                               complet ; un passage vert des « Parcours d'écran » existe pour ce commit
 //                                               (sinon confirmation demandée, ou POS_REMISE_SANS_PARCOURS=1) ;
+//                                               Audit du 18/12/2026 (chantier S6) : les « Vérifications automatiques »
+//                                               (contrôles, essais unitaires, suite complète) et la « Sécurité du code »
+//                                               (CodeQL, gitleaks) ont un passage vert sur ce commit, sinon refus sans
+//                                               contournement ; une « Recette Windows » en échec sur ce commit est un
+//                                               refus ; sans recette concluante, confirmation demandée (ou
+//                                               POS_REMISE_SANS_RECETTE=1) ;
 //   node scripts/version-remise.mjs etiqueter   après une construction acceptée : pose l'étiquette légère v<version> sur
 //                                               le commit construit, la publie (git push origin v<version>) et vérifie
 //                                               qu'elle est en ligne (OPS-N01).
@@ -147,7 +153,7 @@ function publier(fx, tag, commit, messages) {
 }
 
 /** Commit désigné par l'étiquette dans le dépôt d'origine, `null` si elle n'y est pas, `undefined` si le dépôt est injoignable. */
-function remoteTag(fx, tag) {
+export function remoteTag(fx, tag) {
   const r = fx.git(['ls-remote', '--tags', 'origin', `refs/tags/${tag}`, `refs/tags/${tag}^{}`]);
   if (r.status !== 0 || r.error != null) return undefined;
   const lines = String(r.stdout ?? '').trim().split('\n').filter(Boolean).map((l) => l.split(/\s+/));
@@ -156,24 +162,42 @@ function remoteTag(fx, tag) {
   return peeled ? peeled[0] : null;
 }
 
-/** Flux GitHub dont le passage vert est exigé (ou confirmé) avant une remise, et flux dont l'état est seulement montré. */
+/**
+ * Flux GitHub regardés avant une remise : passage vert exigé sans contournement (vérifications automatiques, sécurité
+ * du code), exigé ou confirmé (parcours d'écran), refus si en échec et confirmation s'il manque (recette Windows).
+ */
 export const PARCOURS = 'parcours-ecran.yml';
 export const RECETTE_WINDOWS = 'recette-windows.yml';
+export const VERIFICATIONS = 'verifications.yml';
+export const SECURITE = 'securite.yml';
 
-/** Dernier passage terminé d'un flux pour un commit : `{ conclusion, url }`, `null` si aucun, ou `{ erreur }`. */
-async function lastRun(fx, workflow, commit) {
+/** Conclusions GitHub qui disent qu'un flux a joué et trouvé un défaut (les autres — annulé, sauté… — ne concluent rien). */
+const ECHECS = new Set(['failure', 'timed_out', 'startup_failure']);
+
+/**
+ * Dernier passage terminé d'un flux pour un commit : `{ conclusion, url }` (un vert l'emporte), `null` si aucun passage
+ * terminé (`enCours` : nombre de passages pas encore terminés), ou `{ erreur }`. `event` restreint aux passages lancés par
+ * cet évènement (« push » : la suite complète, jamais un lancement manuel allégé).
+ */
+async function lastRun(fx, workflow, commit, { event } = {}) {
   const r = await fx.fetchJson(`https://api.github.com/repos/${SOURCES_REPO}/actions/workflows/${workflow}/runs?head_sha=${commit}&per_page=30`);
   if (!r.ok) return { erreur: r.erreur ?? `réponse ${r.status}` };
-  const runs = (r.json?.workflow_runs ?? []).filter((x) => x.head_sha === commit && x.status === 'completed');
-  if (runs.length === 0) return null;
+  const all = (r.json?.workflow_runs ?? []).filter((x) => x.head_sha === commit && (event == null || x.event === event));
+  const runs = all.filter((x) => x.status === 'completed');
+  if (runs.length === 0) return all.length ? { enCours: all.length } : null;
   const green = runs.find((x) => x.conclusion === 'success');
   const chosen = green ?? runs[0];
   return { conclusion: chosen.conclusion, url: chosen.html_url };
 }
 
+/** État lisible d'un passage rendu par `lastRun`. */
+const etatDe = (run) =>
+  run === null ? 'aucun passage' : run.erreur ? `état illisible (${run.erreur})` : run.enCours ? 'passage en cours, pas encore terminé' : `${run.conclusion} (${run.url})`;
+
 /**
- * Contrôles en ligne d'une remise (OPS-R01). Rend `{ problems, warnings, infos, aConfirmer }` : `aConfirmer` est la
- * question à poser quand le passage vert des parcours d'écran manque (refus si personne ne confirme).
+ * Contrôles en ligne d'une remise (OPS-R01, audit du 18/12/2026). Rend `{ problems, warnings, infos, aConfirmer }` :
+ * `aConfirmer` est la question à poser quand le passage vert des parcours d'écran ou une recette Windows concluante
+ * manque (refus si personne ne confirme).
  * @param {Fx & { fetchJson: (url: string) => Promise<{ ok: boolean, status?: number, json?: any, erreur?: string }> }} fx
  */
 export async function verifierEnLigne(fx) {
@@ -206,18 +230,41 @@ export async function verifierEnLigne(fx) {
     else if (missing.length) out.problems.push(`Publication des sources ${sources} incomplète (manque : ${missing.join(', ')}) : relancez le flux « Sources des logiciels libres ».`);
     else out.infos.push(`Sources des logiciels libres en ligne : ${sources}.`);
   }
-  // 4. Parcours d'écran joués et verts sur ce commit ; recette Windows montrée.
+  // 4. Vérifications automatiques et sécurité du code vertes sur ce commit (audit du 18/12/2026, S6) : refus sans contournement.
+  for (const [workflow, nom] of [
+    [VERIFICATIONS, 'Vérifications automatiques'],
+    [SECURITE, 'Sécurité du code'],
+  ]) {
+    const run = await lastRun(fx, workflow, commit, { event: 'push' });
+    if (run?.conclusion === 'success') out.infos.push(`${nom} sur ${short} : vert (${run.url}).`);
+    else
+      out.problems.push(
+        `${nom} sur ${short} : ${etatDe(run)}. Un installateur remis se construit sur un commit dont « ${nom} » est vert : ` +
+          (run?.enCours ? 'attendez la fin du passage.' : run?.conclusion ? 'corrigez le défaut sur main, ou relancez le passage s’il s’agit d’un aléa (Actions, « Re-run jobs »).' : 'attendez ou relancez son passage sur main (Actions).'),
+      );
+  }
+  // 5. Parcours d'écran joués et verts sur ce commit (confirmation sinon).
+  const aConfirmer = [];
   const parcours = await lastRun(fx, PARCOURS, commit);
   const quoi = `Parcours d'écran sur ${short}`;
   if (parcours?.conclusion === 'success') out.infos.push(`${quoi} : vert (${parcours.url}).`);
   else {
-    const etat = parcours === null ? 'aucun passage' : parcours.erreur ? `état illisible (${parcours.erreur})` : `${parcours.conclusion} (${parcours.url})`;
     const comment = 'lancez « Parcours d’écran » sur main (Actions, « Run workflow ») et attendez qu’il soit vert';
-    if (fx.env.POS_REMISE_SANS_PARCOURS === '1') out.warnings.push(`${quoi} : ${etat}. Remise acceptée sans passage vert (POS_REMISE_SANS_PARCOURS=1).`);
-    else out.aConfirmer = `${quoi} : ${etat} ; ${comment}. Remettre quand même cet installateur ?`;
+    if (fx.env.POS_REMISE_SANS_PARCOURS === '1') out.warnings.push(`${quoi} : ${etatDe(parcours)}. Remise acceptée sans passage vert (POS_REMISE_SANS_PARCOURS=1).`);
+    else aConfirmer.push(`${quoi} : ${etatDe(parcours)} ; ${comment}`);
   }
+  // 6. Recette Windows (audit du 18/12/2026, S6) : en échec, refus ; verte, annoncée ; absente ou non concluante, confirmation.
   const recette = await lastRun(fx, RECETTE_WINDOWS, commit);
-  out.infos.push(`Recette Windows sur ${short} : ${recette === null ? 'aucun passage' : recette.erreur ? `état illisible (${recette.erreur})` : `${recette.conclusion} (${recette.url})`}.`);
+  const quoiR = `Recette Windows sur ${short}`;
+  if (recette?.conclusion === 'success') out.infos.push(`${quoiR} : vert (${recette.url}).`);
+  else if (recette?.conclusion && ECHECS.has(recette.conclusion))
+    out.problems.push(`${quoiR} : ${etatDe(recette)}. Une version en échec sur Windows n’est pas remise : corrigez le défaut, ou relancez la recette s’il s’agit d’un aléa.`);
+  else {
+    const comment = 'la version n’a pas été essayée sur l’application installée ; lancez « Recette Windows (diagnostic manuel) » sur ce commit (Actions, « Run workflow », exécution facturable)';
+    if (fx.env.POS_REMISE_SANS_RECETTE === '1') out.warnings.push(`${quoiR} : ${etatDe(recette)}. Remise acceptée sans recette Windows concluante (POS_REMISE_SANS_RECETTE=1).`);
+    else aConfirmer.push(`${quoiR} : ${etatDe(recette)} ; ${comment}`);
+  }
+  if (aConfirmer.length) out.aConfirmer = `${aConfirmer.join('. ')}. Remettre quand même cet installateur ?`;
   return out;
 }
 
@@ -268,7 +315,10 @@ if (isEntryPoint(import.meta.url)) {
     }
     if (online.aConfirmer && !(await confirmer(online.aConfirmer))) {
       console.error(`${online.aConfirmer.replace(/ Remettre quand même cet installateur \?$/, '')}`);
-      console.error('Construction de l’installateur refusée : pas de passage vert des parcours d’écran pour ce commit (OPS-R01). Pour passer outre en connaissance de cause : POS_REMISE_SANS_PARCOURS=1 (PowerShell : $env:POS_REMISE_SANS_PARCOURS=1 ; cmd : set POS_REMISE_SANS_PARCOURS=1).');
+      console.error(
+        'Construction de l’installateur refusée : pas de passage vert des parcours d’écran ou de la recette Windows pour ce commit (OPS-R01, audit du 18/12/2026). ' +
+          'Pour passer outre en connaissance de cause : POS_REMISE_SANS_PARCOURS=1 (parcours d’écran) ou POS_REMISE_SANS_RECETTE=1 (recette Windows) ; PowerShell : $env:POS_REMISE_SANS_RECETTE=1 ; cmd : set POS_REMISE_SANS_RECETTE=1.',
+      );
       process.exit(1);
     }
     process.exit(0);

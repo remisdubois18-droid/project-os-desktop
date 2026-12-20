@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { assetNames, releaseTag, SOURCES_REPO } from '../../scripts/publier-sources-tierces.mjs';
-import { etiqueter, PARCOURS, RECETTE_WINDOWS, verifierEnLigne } from '../../scripts/version-remise.mjs';
+import { etiqueter, PARCOURS, RECETTE_WINDOWS, SECURITE, VERIFICATIONS, verifierEnLigne } from '../../scripts/version-remise.mjs';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -53,16 +53,18 @@ function api(opts: { release?: Json | null | 'panne'; runs?: Record<string, Json
       return release ? { ok: true, status: 200, json: release } : { ok: false, status: 404 };
     }
     const wf = /\/actions\/workflows\/([^/]+)\/runs\?head_sha=([0-9a-f]+)/.exec(url);
-    if (wf) return { ok: true, status: 200, json: { workflow_runs: (opts.runs?.[wf[1]!] ?? []).map((r: Json) => ({ head_sha: wf[2], status: 'completed', html_url: `https://exemple/${wf[1]}`, ...r })) } };
+    if (wf) return { ok: true, status: 200, json: { workflow_runs: (opts.runs?.[wf[1]!] ?? []).map((r: Json) => ({ head_sha: wf[2], status: 'completed', event: 'push', html_url: `https://exemple/${wf[1]}`, ...r })) } };
     return { ok: false, status: 404 };
   };
   return { fetchJson, calls };
 }
 
-const vert = { [PARCOURS]: [{ conclusion: 'success' }], [RECETTE_WINDOWS]: [{ conclusion: 'failure' }] };
+/** Vérifications automatiques et sécurité du code vertes (exigées sans contournement, audit du 18/12/2026, S6). */
+const essais = { [VERIFICATIONS]: [{ conclusion: 'success' }], [SECURITE]: [{ conclusion: 'success' }] };
+const vert = { ...essais, [PARCOURS]: [{ conclusion: 'success' }], [RECETTE_WINDOWS]: [{ conclusion: 'success', event: 'workflow_dispatch' }] };
 
 describe('contrôles en ligne de la remise (OPS-R01)', () => {
-  it('tout est en ordre : aucun problème, sources et parcours annoncés, état de la recette Windows montré', async () => {
+  it('tout est en ordre : aucun problème, sources, essais, sécurité, parcours et recette Windows annoncés', async () => {
     const { d, g, commit } = setup();
     const { fetchJson, calls } = api({ runs: vert });
     const r = await verifierEnLigne({ git: g, readFile: (p) => readFileSync(join(d, p), 'utf8'), env: {}, fetchJson });
@@ -70,7 +72,9 @@ describe('contrôles en ligne de la remise (OPS-R01)', () => {
     expect(r.aConfirmer).toBeNull();
     expect(r.infos.join('\n')).toContain(`Sources des logiciels libres en ligne : ${releaseTag()}.`);
     expect(r.infos.join('\n')).toContain(`Parcours d'écran sur ${commit().slice(0, 9)} : vert`);
-    expect(r.infos.join('\n')).toContain('Recette Windows sur');
+    expect(r.infos.join('\n')).toContain(`Recette Windows sur ${commit().slice(0, 9)} : vert`);
+    expect(r.infos.join('\n')).toContain(`Vérifications automatiques sur ${commit().slice(0, 9)} : vert`);
+    expect(r.infos.join('\n')).toContain(`Sécurité du code sur ${commit().slice(0, 9)} : vert`);
     expect(calls).toContain(`https://api.github.com/repos/${SOURCES_REPO}/releases/tags/${releaseTag()}`);
     expect(calls).toContain(`https://api.github.com/repos/${SOURCES_REPO}/actions/workflows/${PARCOURS}/runs?head_sha=${commit()}&per_page=30`);
   });
@@ -119,17 +123,74 @@ describe('contrôles en ligne de la remise (OPS-R01)', () => {
   it('parcours d’écran absents ou rouges : confirmation demandée ; POS_REMISE_SANS_PARCOURS=1 la remplace par un avertissement', async () => {
     const { d, g } = setup();
     const read = (p: string) => readFileSync(join(d, p), 'utf8');
-    const sans = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: {} }).fetchJson });
+    const recette = { [RECETTE_WINDOWS]: [{ conclusion: 'success' }] };
+    const sans = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: { ...essais, ...recette } }).fetchJson });
     expect(sans.problems).toEqual([]);
-    expect(sans.aConfirmer).toMatch(/Parcours d'écran sur [0-9a-f]{9} : aucun passage ; lancez « Parcours d’écran » sur main .* Remettre quand même cet installateur \?$/);
-    const rouge = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: { [PARCOURS]: [{ conclusion: 'failure' }] } }).fetchJson });
+    expect(sans.aConfirmer).toMatch(/^Parcours d'écran sur [0-9a-f]{9} : aucun passage ; lancez « Parcours d’écran » sur main .* Remettre quand même cet installateur \?$/);
+    const rouge = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: { ...essais, ...recette, [PARCOURS]: [{ conclusion: 'failure' }] } }).fetchJson });
     expect(rouge.aConfirmer).toContain('failure (https://exemple/parcours-ecran.yml)');
     // Un passage vert parmi plusieurs suffit (relance après un échec).
-    const relance = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: { [PARCOURS]: [{ conclusion: 'failure' }, { conclusion: 'success' }] } }).fetchJson });
+    const relance = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: { ...essais, ...recette, [PARCOURS]: [{ conclusion: 'failure' }, { conclusion: 'success' }] } }).fetchJson });
     expect(relance.aConfirmer).toBeNull();
-    const force = await verifierEnLigne({ git: g, readFile: read, env: { POS_REMISE_SANS_PARCOURS: '1' }, fetchJson: api({ runs: {} }).fetchJson });
+    const force = await verifierEnLigne({ git: g, readFile: read, env: { POS_REMISE_SANS_PARCOURS: '1' }, fetchJson: api({ runs: { ...essais, ...recette } }).fetchJson });
     expect(force.aConfirmer).toBeNull();
     expect(force.warnings.join('\n')).toContain('Remise acceptée sans passage vert (POS_REMISE_SANS_PARCOURS=1)');
+  });
+
+  it('vérifications automatiques ou sécurité du code pas vertes sur ce commit : refus, sans contournement (audit du 18/12/2026, S6)', async () => {
+    const { d, g } = setup();
+    const read = (p: string) => readFileSync(join(d, p), 'utf8');
+    // Même avec tous les contournements posés : les essais ne se contournent pas.
+    const env = { POS_REMISE_SANS_PARCOURS: '1', POS_REMISE_SANS_RECETTE: '1' };
+    const avec = (runs: Record<string, Json[]>) => verifierEnLigne({ git: g, readFile: read, env, fetchJson: api({ runs: { ...vert, ...runs } }).fetchJson });
+    const rouge = await avec({ [VERIFICATIONS]: [{ conclusion: 'failure' }] });
+    expect(rouge.problems.join('\n')).toMatch(/^Vérifications automatiques sur [0-9a-f]{9} : failure \(https:\/\/exemple\/verifications\.yml\)\. .*corrigez le défaut/);
+    const absent = await avec({ [SECURITE]: [] });
+    expect(absent.problems.join('\n')).toMatch(/^Sécurité du code sur [0-9a-f]{9} : aucun passage\./);
+    const enCours = await avec({ [VERIFICATIONS]: [{ status: 'in_progress', conclusion: null }] });
+    expect(enCours.problems.join('\n')).toContain('passage en cours, pas encore terminé');
+    expect(enCours.problems.join('\n')).toContain('attendez la fin du passage');
+    // Un lancement manuel (suite allégée possible) ne remplace pas le passage de la fusion sur main.
+    const manuel = await avec({ [VERIFICATIONS]: [{ conclusion: 'success', event: 'workflow_dispatch' }] });
+    expect(manuel.problems.join('\n')).toMatch(/^Vérifications automatiques sur [0-9a-f]{9} : aucun passage\./);
+    // Relancé après un aléa : un vert parmi plusieurs suffit.
+    const relance = await avec({ [SECURITE]: [{ conclusion: 'failure' }, { conclusion: 'success' }] });
+    expect(relance.problems).toEqual([]);
+    // API illisible : refus (rien ne prouve que les essais passent).
+    const panne = await verifierEnLigne({
+      git: g,
+      readFile: read,
+      env,
+      fetchJson: async (url: string) => (url.includes('/actions/') ? { ok: false, erreur: 'getaddrinfo ENOTFOUND api.github.com' } : api({ runs: vert }).fetchJson(url)),
+    });
+    expect(panne.problems.join('\n')).toContain('Vérifications automatiques sur');
+    expect(panne.problems.join('\n')).toContain('état illisible (getaddrinfo ENOTFOUND api.github.com)');
+  });
+
+  it('recette Windows : en échec, refus ; absente ou non concluante, confirmation ; POS_REMISE_SANS_RECETTE=1 la remplace par un avertissement (S6)', async () => {
+    const { d, g } = setup();
+    const read = (p: string) => readFileSync(join(d, p), 'utf8');
+    const avec = (runs: Json[], env: Record<string, string> = {}) =>
+      verifierEnLigne({ git: g, readFile: read, env, fetchJson: api({ runs: { ...vert, [RECETTE_WINDOWS]: runs } }).fetchJson });
+    for (const conclusion of ['failure', 'timed_out', 'startup_failure']) {
+      const r = await avec([{ conclusion }], { POS_REMISE_SANS_RECETTE: '1' });
+      expect(r.problems.join('\n')).toMatch(new RegExp(`^Recette Windows sur [0-9a-f]{9} : ${conclusion} .*n’est pas remise`));
+    }
+    const sans = await avec([]);
+    expect(sans.problems).toEqual([]);
+    expect(sans.aConfirmer).toMatch(/^Recette Windows sur [0-9a-f]{9} : aucun passage ; la version n’a pas été essayée sur l’application installée ; .* Remettre quand même cet installateur \?$/);
+    const annulee = await avec([{ conclusion: 'cancelled' }]);
+    expect(annulee.problems).toEqual([]);
+    expect(annulee.aConfirmer).toContain('cancelled (https://exemple/recette-windows.yml)');
+    const relancee = await avec([{ conclusion: 'failure' }, { conclusion: 'success' }]);
+    expect(relancee.problems).toEqual([]);
+    expect(relancee.aConfirmer).toBeNull();
+    const force = await avec([], { POS_REMISE_SANS_RECETTE: '1' });
+    expect(force.aConfirmer).toBeNull();
+    expect(force.warnings.join('\n')).toContain('Remise acceptée sans recette Windows concluante (POS_REMISE_SANS_RECETTE=1)');
+    // Parcours et recette manquent tous deux : une seule question, qui nomme les deux.
+    const deux = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: essais }).fetchJson });
+    expect(deux.aConfirmer).toMatch(/^Parcours d'écran sur .*\. Recette Windows sur .* Remettre quand même cet installateur \?$/);
   });
 
   it('paquet de recette (jamais remis) : aucun contrôle en ligne', async () => {

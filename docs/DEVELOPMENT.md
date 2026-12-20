@@ -26,7 +26,7 @@
 | `npm run verify` | `check` + e2e — **à passer avant toute demande d'intégration** |
 | `npm run licenses` | Inventaire des licences ; échoue si un composant distribué n'est pas permissif |
 | `npm run dist:linux` | Application empaquetée Linux (`release/linux-unpacked`) |
-| `npm run dist:win` | Installateur Windows `release/Project-OS-Setup-<version>.exe` ; refuse une version sans entrée dans `docs/guide/NOUVEAUTES.md` ou déjà étiquetée sur un autre commit, puis pose l'étiquette locale `v<version>` (à publier par `git push origin v<version>` quand l'installateur est remis). Le paquet de recette (`POS_DIST_RECETTE=1`) n'est ni contrôlé ni étiqueté |
+| `npm run dist:win` | Installateur Windows `release/Project-OS-Setup-<version>.exe` ; refuse une version sans entrée dans `docs/guide/NOUVEAUTES.md` ou déjà étiquetée sur un autre commit, et (en ligne) un commit hors de main, dont les vérifications automatiques ou la sécurité du code ne sont pas vertes, ou dont la recette Windows est en échec ; pose et publie l'étiquette `v<version>`, puis publie l'empreinte SHA-256 dans la page `v<version>` des publications GitHub (`scripts/empreinte-remise.mjs`, jeton du propriétaire). Le paquet de recette (`POS_DIST_RECETTE=1`) s'appelle `Project-OS-Setup-<version>-recette.exe` ; il n'est ni contrôlé, ni étiqueté, ni publié |
 | `node scripts/split-installer.mjs` | Découpe l'installateur en morceaux < 30 Mo + script Windows de réassemblage vérifié |
 
 Vérifications automatiques (D-325) : `.github/workflows/verifications.yml` passe sous Linux, à chaque PR vers `main` et à chaque
