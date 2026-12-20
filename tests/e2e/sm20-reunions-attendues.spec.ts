@@ -100,7 +100,7 @@ test('réunions attendues : saisie au clavier, « À tenir », « Planifier cett
   await expect(reunions).toContainText('Réunion de lancement');
   await expect(reunions).toContainText('Obligatoire');
   await expect(reunions.locator('[data-expected-meeting="missing"]')).toHaveCount(1);
-  await expect(page.getByText('Réunions obligatoires tenues')).toBeVisible();
+  await expect(page.getByText('Réunions obligatoires tenues', { exact: true })).toBeVisible(); // C7 (PIL-05) : la condition est aussi citée en tête, sous « il reste »
 
   // Le passage ne se valide pas tant que la réunion n’est pas tenue.
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
