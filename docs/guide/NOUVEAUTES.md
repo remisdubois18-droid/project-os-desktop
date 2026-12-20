@@ -36,6 +36,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   dessous (« Voir la matrice des risques », « Voir la cotation et le traitement de chaque risque »). Les sections vides
   sont repliées, la liste des actions n’y est plus répétée (elle est dans « Tâches »), et seul le bouton bleu « + Risque »
   crée un risque.
+- Portefeuille, « Priorités par projet » : chaque nombre est sous son titre de colonne, les blocages sont écrits en toutes
+  lettres (« 2 éléments bloqués », « 1 décision en attente »), le texte du tableau est plus grand, et une phrase dit ce
+  qu'est un jalon. Les cases de filtre comptent des projets (« En retard (1 projet) »). Le graphique d'avancement montre
+  le code du projet au lieu d'un nom coupé.
+- « Mes jours de travail » : la partie des jours de l'équipe est alignée sur la première, un seul « En savoir plus »
+  réunit les explications, et chaque partie dit « Changements pas encore enregistrés » près de son propre bouton.
+- Aide : « Pour commencer » montre six gestes de tous les jours (ajouter une tâche, noter un risque, préparer une
+  réunion…), chacun avec un bouton qui y mène, et un champ « Chercher dans l’aide » trouve la bonne explication.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
