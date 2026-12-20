@@ -78,7 +78,7 @@ test('base en clair refusée sur le poste qui connaît l’espace ; ancien espac
   expect(head(dir)).not.toBe('SQLite format 3');
   expect(readKeyFile(dir)?.password).not.toBeNull();
   if (await page.getByRole('button', { name: 'Choisir « Complet »' }).isVisible()) await page.getByRole('button', { name: 'Choisir « Complet »' }).click();
-  await rubrique(page, 'Coffre à mots de passe');
+  await rubrique(page, 'Mots de passe');
   await expect(page.locator('[data-encryption-panel]').getByText('Mot de passe choisi')).toBeVisible();
   await app.close();
 });

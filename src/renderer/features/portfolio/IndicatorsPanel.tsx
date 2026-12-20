@@ -33,7 +33,7 @@ function CountLink({ row, k, one, many }: { row: PortfolioProjectRow; k: 'overdu
       ind={row[k]}
       render={(items) => (
         <SourceLink projectId={row.projectId} tab={row.tabs[k]} label={`${plural(items.length, one, many)} — ouvrir le projet ${row.name}`} title={items.length ? refsTitle(items) : undefined} testId={k}>
-          <span className={items.length ? 'portfolio-alert' : ''}>{items.length}</span>
+          <span className={items.length ? 'portfolio-alert' : 'portfolio-zero'}>{items.length}</span>
         </SourceLink>
       )}
     />
@@ -514,7 +514,7 @@ export function IndicatorsPanel({
           <h2 id="portfolio-totals-title">Totaux du portefeuille</h2>
         </summary>
         <p className="muted small" data-portfolio="totaux-perimetre">
-          Recalculés par le noyau sur les {plural(data.rows.length, 'projet retenu', 'projets retenus')} par le filtre du portefeuille (
+          Calculés sur les {plural(data.rows.length, 'projet retenu', 'projets retenus')} par le filtre du portefeuille (
           {data.includeClosed ? 'actifs, clôturés et archivés' : 'actifs'}) ; la recherche et les filtres d’affichage ne modifient pas ces valeurs.
         </p>
         <div className="portfolio-totals">

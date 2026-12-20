@@ -8,3 +8,7 @@
 .decision-register-actions { display: flex; gap: var(--space-2, 8px); margin-left: auto; padding-bottom: 2px; }
 .decision-register-why { max-width: 28rem; }
 .decision-register-table td { vertical-align: top; }
+/* Audit du 18/12/2026 (REG-04) : « pourquoi » manquant et réunion liée d'une décision saisie comme élément (venus du RAID). */
+.decision-missing { color: var(--danger, #b91c1c); font-weight: 600; }
+.decision-meeting { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; }
+.decision-link-form { display: flex; flex-wrap: wrap; gap: 0.25rem 0.5rem; align-items: center; margin-top: 0.25rem; }

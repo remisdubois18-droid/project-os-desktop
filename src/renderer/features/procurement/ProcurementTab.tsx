@@ -217,7 +217,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
     return (
       <div data-procurement="sans-droit">
         <EmptyState title="Marchés et achats : lecture non accordée">
-          <p>Votre rôle ne permet pas de lire les marchés et achats de ce projet (groupe « Budget et charge »).</p>
+          <p>Les marchés et achats de ce projet ne peuvent pas être lus.</p>
         </EmptyState>
       </div>
     );

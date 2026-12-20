@@ -71,14 +71,30 @@ export function moduleCardsFor(def: MethodDefinition): { key: string; label: str
 export const DEFAULT_FIRST_CARDS: readonly DashboardBuiltinCard[] = ['retards', 'blocages', 'prochain-jalon', 'decisions', 'avancement', 'prochaine-action', 'prochaine-reunion'];
 
 /**
- * Composition par défaut, identique au tableau de bord d'une méthode qui n'en compose pas : encarts fixes, encarts des
- * modules utiles insérés avant « À vérifier ». Point de départ de l'éditeur du Studio.
+ * Audit du 18/12/2026 (chantier D2, PIL-02) : encarts de modules remontés juste après « Décisions attendues », dans le premier écran
+ * (« Risques principaux », utile chaque semaine) ; les autres encarts de modules restent après « Prochaine réunion ».
+ */
+export const DEFAULT_EARLY_MODULE_CARDS: readonly string[] = ['risks'];
+
+/**
+ * Composition par défaut, identique au tableau de bord d'une méthode qui n'en compose pas : encarts fixes (« Risques principaux »
+ * juste après « Décisions attendues », D2), encarts des autres modules utiles insérés avant « À vérifier ». Point de départ de
+ * l'éditeur du Studio.
  */
 export function defaultDashboard(def: MethodDefinition): DashboardCardDef[] {
   const builtin = (key: DashboardBuiltinCard): DashboardCardDef => ({ kind: 'builtin', key });
-  const beforeModules = DEFAULT_FIRST_CARDS.map(builtin);
+  const mod = (key: string): DashboardCardDef => ({ kind: 'module', key });
+  const split = DEFAULT_FIRST_CARDS.indexOf('decisions') + 1;
+  const modules = moduleCardsFor(def).map((c) => c.key);
+  const early = modules.filter((k) => DEFAULT_EARLY_MODULE_CARDS.includes(k));
   const afterModules = DASHBOARD_BUILTIN_CARDS.slice(DASHBOARD_BUILTIN_CARDS.indexOf('alertes')).map(builtin);
-  return [...beforeModules, ...moduleCardsFor(def).map((c): DashboardCardDef => ({ kind: 'module', key: c.key })), ...afterModules];
+  return [
+    ...DEFAULT_FIRST_CARDS.slice(0, split).map(builtin),
+    ...early.map(mod),
+    ...DEFAULT_FIRST_CARDS.slice(split).map(builtin),
+    ...modules.filter((k) => !early.includes(k)).map(mod),
+    ...afterModules,
+  ];
 }
 
 /**

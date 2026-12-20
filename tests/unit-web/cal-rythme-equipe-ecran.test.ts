@@ -158,7 +158,7 @@ describe('CAL-k : écran', () => {
     expect(html(props(view(dated), { draft: removeRhythm(draftOfTeam(dated, TODAY), '2031-09-08'), today: '2031-09-01' }))).not.toContain(REMOVED_STARTED_NOTE);
     expect(html(props(view(dated)))).not.toContain(REMOVED_STARTED_NOTE);
     // D-174 : un compte qui ne peut pas changer le rythme ne lit pas « cochez d’autres jours ».
-    expect(html(props(view(baseTeam, false)))).toContain('Le rythme de l’équipe est le même pour tous les jours.');
+    expect(html(props(view(baseTeam, false)))).toContain('Le rythme par défaut est le même pour tous les jours.');
     expect(html(props(view(baseTeam, false)))).not.toContain('cochez d’autres jours');
     expect(html(props(view(baseTeam)))).toContain('cochez d’autres jours');
   });

@@ -371,7 +371,7 @@ export function MailPanel({ creating, onCreatingChange }: { creating: boolean; o
       </header>
       <MoreHelp lead="Un message reçu devient une proposition à valider ; chaque envoi est montré puis confirmé.">
         <p>
-          IMAP en lecture seule et SMTP (testés sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test). Aucun texte de message n’est
+          Réception en lecture seule et envoi (pas encore essayés avec un vrai serveur : le test de connexion le vérifie). Aucun texte de message n’est
           conservé, hors d’une proposition.
         </p>
       </MoreHelp>

@@ -4,6 +4,9 @@
  * calculés par la fonction pure `computeRaidOverview` sur les éléments déjà chargés du projet. Les niveaux des risques
  * viennent de `risks.register` (aucune seconde règle), lu par `call` ; registre non lu : la section le dit.
  *
+ * Audit du 18/12/2026 (REG-04) : les décisions n'ont qu'une liste, le registre (D-317). La section « Décisions » du RAID n'est plus
+ * qu'un lien « Voir les décisions (N) » vers lui ; le « pourquoi » manquant et la réunion de chaque décision y sont montrés.
+ *
  * Audit US-020 (FUN-10) : un seul lieu pour les risques. L'ancien onglet « Risques » est fusionné ici : la section « Risques » porte la
  * matrice probabilité × impact (`RaidRiskMatrix`, mêmes risques que la liste), les colonnes de cotation et de traitement du registre.
  *
@@ -16,65 +19,87 @@ import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow } from '../../../core/domain/method-model';
-import { computeDecisions, computeRaidDependencies, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
+import { computeRaidDependencies, computeRaidOverview, computeRiskReviews, resolveRaidConfig, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { StateBadge } from '../projects/StateBadge';
-import { canWrite, loadDecisionLinks, loadDependencies, loadReviewCalendar, loadRiskLevels, loadTreatments, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
+import { call } from '../../api/client';
+import { canWrite, loadDependencies, loadReviewCalendar, loadRiskLevels, loadTreatments, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
 import { treatmentColumn, TreatmentsNote } from './RaidTreatments';
 import { computeTreatments, treatmentTypes } from '../../../core/raid/treatments';
-import { decisionColumns } from './RaidDecisions';
 import { RaidRiskMatrix, RiskTypeChoice } from './RaidRiskMatrix';
 import { byLevel, RiskDetail, RiskList, type Extra } from './RaidRiskList';
 import { RaidReviews } from './RaidReviews';
 import { RaidDependenciesSection } from './RaidDependencies';
+import { RaidColumnsChoice, useRaidColumns, type RaidColumn } from './RaidColumns';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
 import { createLabel } from '../../components/page-action';
 
+/** Ordre d'importance des colonnes de base (audit du 18/12/2026, VIS-08) : référence, titre, statut, puis personne, date et type. */
+const BASE_COLS: RaidColumn[] = [
+  { head: 'Réf.', prio: 0 },
+  { head: 'Titre', prio: 1 },
+  { head: 'Type', prio: 7 },
+  { head: 'Statut', prio: 2 },
+  { head: 'Personne en charge', prio: 5 },
+  { head: 'Date', prio: 6 },
+];
+
+/**
+ * Tableau d'une section (hypothèses, problèmes, décisions, actions). VIS-08 : six colonnes visibles d'office ; les autres
+ * restent dans le tableau, masquées (`hidden`), et s'affichent par « Colonnes… ».
+ */
 function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectContext; extra?: Extra | undefined }) {
+  const cols: RaidColumn[] = [...BASE_COLS, ...(extra?.head ?? []).map((h) => ({ head: h, prio: 3 }))];
+  const columns = useRaidColumns(section.key, cols);
   if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
+  const hide = (i: number) => !columns.shown.has(i);
+  const n = BASE_COLS.length;
   return (
-    <div className="table-wrap">
-      <table className="table raid-table">
-        <thead>
-          <tr>
-            <th scope="col">Réf.</th>
-            <th scope="col">Titre</th>
-            <th scope="col">Type</th>
-            <th scope="col">Statut</th>
-            <th scope="col">Personne en charge</th>
-            <th scope="col">Date</th>
-            {extra?.head.map((h) => (
-              <th scope="col" key={h}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {section.rows.map((r) => (
-            <tr key={r.id} data-item-ref={r.ref}>
-              <td className="ref">
-                <button type="button" className="link-button" aria-label={`${r.ref} ${r.title} — ouvrir la fiche`} onClick={() => ctx.openItem(r.id)}>
-                  {r.ref}
-                </button>
-              </td>
-              <td>{r.title}</td>
-              <td>{r.typeLabel}</td>
-              <td>
-                <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} />
-              </td>
-              <td>{r.assignee ?? <span className="muted">—</span>}</td>
-              <td>{r.date ? formatDateFr(r.date) : <span className="muted">—</span>}</td>
-              {extra?.cells(r).map((c, i) => <td key={i}>{c}</td>)}
+    <>
+      <RaidColumnsChoice section={section.key} cols={cols} columns={columns} />
+      <div className="table-wrap">
+        <table className="table raid-table">
+          <thead>
+            <tr>
+              {cols.map((c, i) => (
+                <th scope="col" key={c.head} hidden={hide(i)} className={i === 1 ? 'raid-title' : undefined}>
+                  {c.head}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {section.rows.map((r) => (
+              <tr key={r.id} data-item-ref={r.ref}>
+                <td className="ref">
+                  <button type="button" className="link-button" aria-label={`${r.ref} ${r.title} — ouvrir la fiche`} onClick={() => ctx.openItem(r.id)}>
+                    {r.ref}
+                  </button>
+                </td>
+                <td className="raid-title">{r.title}</td>
+                <td hidden={hide(2)}>{r.typeLabel}</td>
+                <td hidden={hide(3)}>
+                  <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} />
+                </td>
+                <td hidden={hide(4)} className="cell-person">
+                  {r.assignee ?? <span className="muted">—</span>}
+                </td>
+                <td hidden={hide(5)}>{r.date ? formatDateFr(r.date) : <span className="muted">—</span>}</td>
+                {extra?.cells(r).map((c, i) => (
+                  <td key={i} hidden={hide(n + i)}>
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
@@ -188,20 +213,13 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
     [ctx.project.id, reviewsWanted, writable, today],
     concerns,
   );
+  // REG-04 : le nombre du lien vers le registre est celui du registre (décisions, jalons et visas), pas celui des seuls éléments.
   const hasDecisions = view.sections.some((x) => x.key === 'decisions' && x.configured);
-  const links = useQuery(
-    async () =>
-      hasDecisions
-        ? {
-            links: await loadDecisionLinks(ctx.project.id),
-            create: writable && (await canWrite('links.create', ctx.project.id)),
-            remove: writable && (await canWrite('links.delete', ctx.project.id)),
-          }
-        : null,
-    [ctx.project.id, hasDecisions, writable],
+  const registered = useQuery(
+    async () => (hasDecisions ? (await call('decisions.register', { projectId: ctx.project.id })).entries.length : null),
+    [ctx.project.id, hasDecisions, ctx.items],
     concerns,
   );
-  const decisions = useMemo(() => (links.data ? computeDecisions(def, state.config, ctx.items, links.data.links) : null), [links.data, def, state.config, ctx.items]);
   const reviews = useMemo(
     () =>
       reviewsWanted && side.data
@@ -293,6 +311,24 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
             </section>
           );
         }
+        if (s.key === 'decisions') {
+          // D-321, REG-04 (D-471) : un seul lieu pour toutes les décisions du projet (jalons, visas, réunions comprises) : le registre
+          // (D-317). La section n'est plus qu'un bouton vers lui ; sans type de décision, la note de la vue le dit.
+          return (
+            <section key={s.key} className="raid-block" aria-labelledby="raid-decisions-title" data-raid-section="decisions">
+              <h2 id="raid-decisions-title">{s.label}</h2>
+              {s.configured ? (
+                <p data-raid="decisions-registre">
+                  <Button size="sm" onClick={() => ctx.showTab('decisions')}>
+                    {typeof registered.data === 'number' ? `Voir les décisions (${registered.data})` : 'Voir les décisions'}
+                  </Button>
+                </p>
+              ) : (
+                s.note && <p className="small muted">{s.note}</p>
+              )}
+            </section>
+          );
+        }
         return (
           <Fragment key={s.key}>
             <FoldSection sectionKey={s.key} open={s.rows.length > 0} title={<>{s.label} {count}</>}>
@@ -306,29 +342,11 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
                   ))}
                 </div>
               )}
-              {s.key === 'decisions' && s.configured && (
-                // D-321 : un seul lieu pour toutes les décisions du projet (jalons, visas, réunions comprises) : le registre (D-317).
-                <p className="small" data-raid="decisions-registre">
-                  Cette section ne montre que les décisions saisies comme éléments. Toutes les décisions du projet, jalons et visas compris, sont dans le registre.{' '}
-                  <Button size="sm" variant="ghost" onClick={() => ctx.showTab('decisions')}>
-                    Ouvrir le registre des décisions
-                  </Button>
-                </p>
-              )}
-              {s.key === 'decisions' && decisions && (
-                <p className="small muted" data-raid="decisions-note">
-                  {(() => {
-                    const missing = countMissingAmong(decisions, s.rows.map((r) => r.id));
-                    return missing > 0 ? `${plural(missing, 'décision affichée sans', 'décisions affichées sans')} « ${decisions.reasonLabel} » (ouvertes et prises ; une décision abandonnée n’est pas signalée). ` : '';
-                  })()}
-                  {!decisions.linksRead && 'Votre compte ne peut pas lire les liens de ce projet : la réunion de chaque décision n’est pas affichée.'}
-                </p>
-              )}
               {s.configured && (
                 <Rows
                   section={s}
                   ctx={ctx}
-                  {...(s.key === 'decisions' ? (decisions && links.data ? { extra: decisionColumns(ctx, decisions, links.data) } : {}) : { extra: chainColumn(s.key) })}
+                  extra={chainColumn(s.key)}
                 />
               )}
             </FoldSection>
@@ -337,8 +355,8 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
         );
       })}
       <p className="small muted">
-        {plural(sections.reduce((n, s) => n + s.rows.length, 0), 'élément affiché', 'éléments affichés')} ; chaque élément n’apparaît qu’une fois (ordre : risque, hypothèse, problème,
-        décision). Les actions se suivent dans « Tâches » ; celles qui traitent un risque se lisent aussi dans « Voir la cotation et le traitement ».
+        {plural(sections.reduce((n, s) => n + (s.key === 'decisions' ? 0 : s.rows.length), 0), 'élément affiché', 'éléments affichés')} ; chaque élément n’apparaît qu’une
+        fois (ordre : risque, hypothèse, problème ; les décisions sont dans le registre). Les actions se suivent dans « Tâches » ; celles qui traitent un risque se lisent aussi dans « Voir la cotation et le traitement ».
       </p>
     </div>
   );

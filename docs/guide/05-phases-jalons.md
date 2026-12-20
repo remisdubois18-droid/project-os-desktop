@@ -49,7 +49,10 @@ Le bandeau des étapes, en haut du projet, montre l’étape courante. Les livra
 autres éléments sont rattachés à une étape.
 
 Onglet **Étapes et jalons** : chaque étape se termine par un **jalon**, avec des **prérequis** contrôlés (par exemple
-« Au moins un livrable du cadrage est validé. ») ; les éléments en cause sont cités.
+« Au moins un livrable du cadrage est validé. ») ; les éléments en cause sont cités. En tête de l’étape, une phrase dit ce
+qu’il reste : « Pour passer à l’étape « Réalisation », il reste : … », avec chaque élément en lien. Tant qu’un élément
+bloque, le bouton bleu l’ouvre (**Ouvrir L-1**) ; **Décider le jalon…** reste possible en bouton ordinaire (pour refuser ou,
+si la méthode le permet, passer quand même en écrivant pourquoi). Chaque condition est marquée **Fait** ou **À faire**.
 
 **Éléments restés ouverts dans une étape passée (D-366).** Un élément est rattaché à l’étape en cours au moment de sa
 création (champ **Étape** de sa fiche). S’il n’est ni terminé ni annulé quand son étape est passée, le jalon de l’étape en
@@ -332,7 +335,8 @@ Quelques précisions de lecture :
   Marc peut en prendre une sur le projet Alpha avant les congés, puis une autre à son retour. Les suivantes peuvent
   s’appuyer sur une **demande de changement approuvée** : la référence garde alors le lien avec cette demande.
 
-- Onglet **Changements**, **+ Demande de changement** : titre et justification. Après **Instruire**,
+- Rubrique **Demandes de changement** (espace « Risques et décisions »), **+ Demande de changement** : titre et justification. La liste
+  **Changements** de la méthode y est un onglet, à côté de **Suivi des demandes**. Après **Instruire**,
   **Approuver** exige au moins un impact (délai, coût ou périmètre) et un commentaire.
 - La rubrique **Références** compare l’état actuel à une référence : écarts de dates en **jours de travail de l’équipe**
   (« +10 jours de travail » pour deux semaines lundi à vendredi ; les dates restent celles du calendrier, et une demi-journée
@@ -411,14 +415,14 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   porte l’**impact sur le délai** et celui qui porte l’**impact sur le coût**, puis **Appliquer au brouillon**,
   **Enregistrer le brouillon** et publiez. Aucune méthode fournie n’est réglée d’avance. L’impact sur le délai est
   compté en **jours de travail**.
-- Onglet **Retards et impacts** du projet : chaque demande avec son statut et ses impacts, le **cumul des demandes
+- Rubrique **Demandes de changement** du projet, onglet **Suivi des demandes** : chaque demande avec son statut et ses impacts, le **cumul des demandes
   approuvées** et, à part, celui des demandes **en attente**. Une demande compte « approuvée » quand son statut est de
   catégorie « terminé » ; refusées et annulées ne comptent pas. Un impact vide est dit **non chiffré** et nommé ; un
   impact négatif (économie, gain de délai) est montré à part et n’est jamais reporté. Sans réglage, la page dit
   « Impacts non réglés pour cette méthode » et liste quand même les demandes.
 - **Éléments concernés** : dans la même page, choisissez un élément du projet et **Lier** ; **Délier** le retire. 
 - L’approbation reste la transition **Approuver** de la demande : cette page ne la fait jamais.
-- **Dates réelles de fin** : pour chaque élément terminé, la date de son dernier passage à un statut « terminé » par
+- Rubrique **Dates réelles de fin** (espace « Planning ») : pour chaque élément terminé, la date de son dernier passage à un statut « terminé » par
   un changement de statut fait par une personne, lue dans l’historique, à côté de l’échéance prévue à la **dernière
   référence** et de l’échéance actuelle, avec les écarts en jours de travail. Un statut changé par le passage du projet
   à une autre version de méthode (ou par son retour arrière) ne compte pas comme une fin. Un élément marqué terminé en
@@ -427,7 +431,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   le statut a été changé.
 - **Comparer deux options** (situation 21) : quand une demande urgente laisse plusieurs choix, décrivez chaque option comme
   une demande de changement (par exemple A « Décaler la recette de deux semaines », impact sur le délai 10, liée à la
-  recette ; B « Renfort externe », impact sur le coût 8 000). Dans la section **Comparer deux options** de la même page,
+  recette ; B « Renfort externe », impact sur le coût 8 000). Dans la section **Comparer deux options** de la même page (bloc replié **Effets sur le délai et le coût**, à ouvrir d’un clic),
   choisissez **Option A** et **Option B** : Project OS les montre côte à côte, **comme si chacune était approuvée**, avec
   les mêmes calculs que **Aperçu du report** et **Aperçu du report au budget** : éléments et jalons repoussés, fin du
   projet avant et après (en jours de travail de l’équipe), montant, ligne budgétaire nouvelle et enveloppe, **qui

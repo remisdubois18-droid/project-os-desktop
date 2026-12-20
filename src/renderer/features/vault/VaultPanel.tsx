@@ -16,8 +16,8 @@ import { WORKSPACE_PASSWORD_MIN, newPasswordProblem } from '../../../core/domain
 
 const STATUS_LABEL: Record<VaultStatus, string> = {
   'os-keyring': 'Trousseau du système',
-  'app-vault-unlocked': 'Coffre applicatif — déverrouillé',
-  'app-vault-locked': 'Coffre applicatif — verrouillé',
+  'app-vault-unlocked': 'Coffre Project OS — déverrouillé',
+  'app-vault-locked': 'Coffre Project OS — verrouillé',
   none: 'Aucun coffre',
 };
 
@@ -33,15 +33,15 @@ const VAULT_FILTERS = [{ name: 'Coffre Project OS', extensions: ['posvault'] }];
 function describe(s: VaultStatusInfo): string {
   switch (s.status) {
     case 'os-keyring':
-      return 'Les secrets du poste (clés des fournisseurs, clés des sauvegardes automatiques) sont chiffrés par le trousseau du système.';
+      return 'Les mots de passe des connexions (services d’IA, sauvegarde programmée) sont protégés par Windows.';
     case 'app-vault-unlocked':
-      return `Les secrets du poste sont chiffrés par le coffre à mots de passe${s.vaultPath ? ` « ${s.vaultPath} »` : ''}.`;
+      return `Les mots de passe des connexions sont gardés dans le coffre${s.vaultPath ? ` « ${s.vaultPath} »` : ''}, protégé par son propre mot de passe.`;
     case 'app-vault-locked':
-      return `Le coffre à mots de passe${s.vaultPath ? ` « ${s.vaultPath} »` : ''} est verrouillé : les opérations sur les secrets demanderont son mot de passe.`;
+      return `Le coffre${s.vaultPath ? ` « ${s.vaultPath} »` : ''} est verrouillé : son mot de passe sera demandé quand une connexion en aura besoin.`;
     case 'none':
       return s.osKeyring
-        ? 'Aucun coffre ne garde les secrets en ce moment alors que le trousseau du système est disponible.'
-        : 'Aucun coffre chiffré n’est en service : créez un coffre protégé par mot de passe ou rouvrez un fichier « .posvault » existant. Sans coffre, les mots de passe des connexions ne peuvent pas être enregistrés.';
+        ? 'Aucun coffre ne garde les mots de passe des connexions en ce moment, alors que Windows peut les protéger.'
+        : 'Sans coffre, les mots de passe des connexions (services d’IA, sauvegarde programmée) ne peuvent pas être enregistrés. Créez-en un si vous en avez besoin.';
   }
 }
 
@@ -85,14 +85,14 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
           password: newPassword,
           ...(createPath.trim() !== '' ? { path: createPath.trim() } : {}),
         }),
-      'Coffre applicatif créé et déverrouillé',
+      'Coffre créé et déverrouillé',
     );
     setNewPassword('');
     setCreatePath('');
   };
 
   const declare = async () => {
-    const path = await call('shell.chooseFile', { title: 'Choisir un coffre « .posvault » existant', filters: VAULT_FILTERS }).catch(() => null);
+    const path = await call('shell.chooseFile', { title: 'Choisir le fichier du coffre', filters: VAULT_FILTERS }).catch(() => null);
     if (!path) return;
     await run(() => call('vault.declare', { path }), 'Coffre déclaré : déverrouillez-le avec son mot de passe');
   };
@@ -206,7 +206,7 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
           <form onSubmit={create} className="vault-block">
             <h3>Créer le coffre à mots de passe</h3>
             <p className="muted">Chiffré par votre mot de passe (aucune récupération possible si vous l’oubliez).</p>
-            <FormField label="Emplacement du fichier « .posvault »" htmlFor="vault-create-path" hint="Vide : dans les réglages du poste.">
+            <FormField label="Emplacement du fichier du coffre" htmlFor="vault-create-path" hint="Vide : dans les réglages du poste.">
               <div className="actions">
                 <input id="vault-create-path" type="text" value={createPath} onChange={(e) => setCreatePath(e.target.value)} placeholder="Emplacement par défaut" />
                 <Button size="sm" variant="secondary" onClick={() => void chooseCreatePath()}>
@@ -224,10 +224,10 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
           </form>
 
           <div className="vault-block">
-            <h3>Déclarer un coffre existant</h3>
-            <p className="muted">Incorporer un fichier « .posvault » (d’un autre poste ou d’une copie) : il devient le coffre de ce poste.</p>
+            <h3>Reprendre un coffre existant</h3>
+            <p className="muted">Le fichier du coffre d’un autre poste ou d’une copie devient le coffre de ce poste.</p>
             <Button variant="secondary" disabled={busy} onClick={() => void declare()}>
-              Choisir un fichier « .posvault »…
+              Choisir le fichier du coffre…
             </Button>
           </div>
         </>

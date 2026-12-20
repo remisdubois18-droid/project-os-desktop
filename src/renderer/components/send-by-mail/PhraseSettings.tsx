@@ -54,6 +54,32 @@ export function insertToken(text: string, name: string, at: number | null, end: 
   return { text: text.slice(0, from) + token + text.slice(to), caret: from + token.length };
 }
 
+/**
+ * Morceaux d'une phrase à lire en clair (audit du 18/12/2026, C3, REG-05) : les crochets d'un morceau facultatif sont retirés et
+ * chaque `{{nom}}` devient son libellé (celui des communications), montré comme une étiquette. Le texte envoyé ne change pas.
+ */
+export function readablePhraseParts(body: string): ({ text: string } | { label: string })[] {
+  const plain = body.replace(/\[([^[\]]*\{\{[^}]+\}\}[^[\]]*)\]/g, '$1');
+  const labels = new Map(phraseVariables().map((v) => [v.name as string, v.label]));
+  const out: ({ text: string } | { label: string })[] = [];
+  let last = 0;
+  for (const m of plain.matchAll(/\{\{\s*([^}\s]+)\s*\}\}/g)) {
+    if (m.index > last) out.push({ text: plain.slice(last, m.index) });
+    out.push({ label: labels.get(m[1]!) ?? m[1]! });
+    last = m.index + m[0].length;
+  }
+  if (last < plain.length) out.push({ text: plain.slice(last) });
+  return out;
+}
+
+function ReadablePhrase({ body }: { body: string }) {
+  return (
+    <>
+      {readablePhraseParts(body).map((p, i) => ('label' in p ? <span key={i} className="send-mail-phrase-value">{p.label}</span> : <span key={i}>{p.text}</span>))}
+    </>
+  );
+}
+
 /** Avis après lequel les réglages sont à relire : une phrase réglée (ici ou reçue d'un autre poste), un compte ou un droit changé. */
 export function phraseNotice(notices: readonly Pick<ChangeNotice, 'action' | 'entityKind'>[]): boolean {
   return notices.some((n) => n.entityKind === 'mailsend_phrase' || n.action.startsWith('access.') || n.entityKind.startsWith('access_'));
@@ -131,8 +157,13 @@ export function PhraseSettingsForm(props: {
   // `null` : texte non touché, il montre la phrase réglée à ce niveau, sinon la phrase de repli (point de départ). Une phrase
   // reçue d'ailleurs ne remplace jamais un brouillon (m4).
   const [edit, setEdit] = useState<PhraseDraft | null>(props.initialDraft ?? null);
+  // « Modifier la phrase » : ouvert à la main, ou dès qu'une modification commence ; la personne peut toujours le replier.
+  const [editOpen, setEditOpen] = useState(props.initialDraft != null);
   const draft = edit?.text ?? null;
-  const setDraft = (text: string) => setEdit((e) => ({ text, rev: e?.rev ?? view.rev }));
+  const setDraft = (text: string) => {
+    setEdit((e) => ({ text, rev: e?.rev ?? view.rev }));
+    setEditOpen(true);
+  };
   const newer = newerArrived(edit, view);
   const save = async (body: string | null) => {
     if ((await props.onSave(body, view.rev)) === true) setEdit(null);
@@ -152,11 +183,21 @@ export function PhraseSettingsForm(props: {
         Phrase employée avec une pièce jointe : {MINUTES_PHRASE_SOURCE_LABELS[view.effective.source]}
         {view.own !== null && view.updatedAt ? ` (réglée le ${formatDateTime(view.updatedAt)}${view.updatedBy ? ` par ${view.updatedBy}` : ''})` : ''}.
       </p>
+      {/* Audit du 18/12/2026 (C3, REG-05) : la phrase se lit en clair (valeurs nommées, sans « {{…}} » ni crochets) ; le
+          champ, les valeurs à insérer et la règle d'écriture sont repliés sous « Modifier la phrase ». */}
+      <p className="send-mail-phrase-preview" data-mailsend-phrase-preview>
+        <ReadablePhrase body={shown} />
+      </p>
       {props.canSet ? (
-        <>
-          <FormField label="Phrase" htmlFor={`${uid}-body`} hint={PHRASE_SYNTAX_HELP}>
+        <details className="send-mail-phrase-edit" open={editOpen} onToggle={(e) => setEditOpen(e.currentTarget.open)}>
+          <summary>Modifier la phrase</summary>
+          <FormField label="Phrase" htmlFor={`${uid}-body`}>
             <textarea id={`${uid}-body`} ref={bodyRef} rows={5} value={shown} onChange={(e) => setDraft(e.target.value)} />
           </FormField>
+          <details className="small muted">
+            <summary>Règles d’écriture</summary>
+            <p>{PHRASE_SYNTAX_HELP}</p>
+          </details>
           <div className="send-mail-actions" role="group" aria-label="Insérer une valeur" data-mailsend-phrase-variables>
             <span className="small">Insérer une valeur :</span>
             {phraseVariables().map((v) => (
@@ -208,7 +249,7 @@ export function PhraseSettingsForm(props: {
               </Button>
             )}
           </div>
-        </>
+        </details>
       ) : (
         <>
           <pre className="send-mail-phrase-text" data-mailsend-phrase-readonly>

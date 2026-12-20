@@ -1,4 +1,4 @@
-/** Mise en forme des impacts et des écarts de l'onglet « Retards et impacts » (BAO-15). */
+/** Mise en forme des impacts et des écarts des pages « Demandes de changement » et « Dates réelles de fin » (BAO-15). */
 
 /** « 1 jour de travail », « 3 jours de travail ». */
 export const days = (n: number) => `${n} jour${Math.abs(n) > 1 ? 's' : ''} de travail`;

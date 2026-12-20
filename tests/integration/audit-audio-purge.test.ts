@@ -99,12 +99,12 @@ describe('purge audio après audit', () => {
     expect((await app.call('recordings.list', { meetingId })).every((r) => r.audioPurgePending === false)).toBe(true);
   });
 
-  it('notice : accords, originaux et conservation propres au poste ; partage uniquement explicite', async () => {
+  it('notice : accords, originaux et conservation propres au poste ; rien d’envoyé sans accord ; aucun reste du mode équipe (C3)', async () => {
     const notes = (await app.call('recordings.settings')).notes.join(' ');
-    expect(notes).toContain('restent propres à ce poste, même en mode équipe');
-    expect(notes).toContain('ne sont pas synchronisés automatiquement');
-    expect(notes).toContain('publication explicite');
+    expect(notes).toContain('restent sur ce poste');
+    expect(notes).toContain('rien n’est envoyé ailleurs sans votre accord');
     expect(notes).not.toContain('partagés entre les postes');
+    expect(notes).not.toMatch(/mode équipe|l’équipe|octets/);
   });
 
   it('ancienne suppression logique avec fichier orphelin : migration puis purge à la réouverture, sans activer de règle', async () => {

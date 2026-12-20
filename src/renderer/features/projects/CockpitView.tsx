@@ -13,7 +13,7 @@
  * `report.list` ni `timesheets.summary` ne sont lus.
  */
 import { MoreHelp } from '../../components/MoreHelp';
-import { Fragment, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { DashboardBuiltinCard, DashboardCardDef } from '../../../core/contracts/method';
 import {
   computeCockpit,
@@ -31,6 +31,7 @@ import { DEFAULT_VIEW_CARD_LIMIT, projectDefaultDashboard } from '../../../core/
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { useQuery } from '../../api/hooks';
 import { Button, DashboardCard, formatDateTime } from '../../components/ui';
+import { QuietCardsProvider, quietLineText } from '../../components/dashboard-quiet';
 import { cockpitCards, projectTabs } from '../registry';
 import { applyOverlay, composedCardIds, type AppliedOverlay } from '../../../core/ui/dashboard';
 import { uiScopeSchema, type DashboardOverlay } from '../../../core/ui/layout';
@@ -51,6 +52,8 @@ import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
 
 /** Identifiant de l'encart « Avancement » (composition et surcouche personnelle). */
 const PROGRESS_CARD_ID = 'builtin:avancement';
+/** D2 (PIL-02) : lignes de « Dernières modifications » montrées avant « Voir tout l’historique ». */
+const RECENT_LINES = 3;
 
 function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string }) {
   return (
@@ -266,12 +269,14 @@ function DashboardPersonalization({
   overlay,
   applied,
   prefs,
+  tools,
 }: {
   ctx: ProjectContext;
   cards: { id: string; label: string }[];
   overlay: DashboardOverlay | null;
   applied: AppliedOverlay;
   prefs: Preferences;
+  tools: ReactNode;
 }) {
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -315,7 +320,9 @@ function DashboardPersonalization({
           </Button>
         </div>
       )}
-      <div className="cockpit-personal-bar">
+      {/* D2 (VIS-03) : une seule rangée de commandes — Exporter, Imprimer, Personnaliser. */}
+      <div className="cockpit-personal-bar" data-print-hide="">
+        {tools}
         {scopeValid ? (
           <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => { setList(initial); setOpen(!open); }}>
             Personnaliser le tableau de bord
@@ -377,8 +384,9 @@ function DashboardPersonalization({
 }
 
 /** Corps du tableau de bord : les encarts de la méthode, inchangés par T8. */
-function CockpitBody({ ctx }: { ctx: ProjectContext }) {
+function CockpitBody({ ctx, tools }: { ctx: ProjectContext; tools: ReactNode }) {
   const prefs = usePrefs();
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const today = toIsoDate(new Date());
   const concerns = (n: { projectId: string | null }[]) => n.some((x) => x.projectId === ctx.project.id);
   // Tranche l3-5 : l'encart « Avancement » est-il affiché (composition de la méthode, puis surcouche personnelle) ? Masqué : ni les
@@ -444,6 +452,12 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
     );
   };
 
+  // Audit du 18/12/2026 (D2, PIL-02, VIS-03) : l'avancement est dit une fois — une barre et une phrase, avec le pourcentage du
+  // portefeuille (même total, FUN-N23, D-422) ; le détail par type, la charge et les indicateurs du jour sont repliés dessous.
+  const total = progressTotal(cockpit.progress);
+  const totalPct = total.ratio === null ? null : Math.round(total.ratio * 100);
+  // « Prochaine action » ne répète pas une entrée déjà listée dans « En retard » (six premières), quand « En retard » est affiché.
+  const shown = { retards: true };
   const builtin: Record<DashboardBuiltinCard, () => ReactNode> = {
     avancement: () => (
       <DashboardCard title="Avancement" testId="avancement">
@@ -451,22 +465,15 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
           <p className="muted small">Aucun élément suivi pour l’instant.</p>
         ) : (
           <>
-            <ul className="cockpit-progress">{progressMain.map(progressLine)}</ul>
-            {/* UX-N06 (C5) : livrables et actions d'abord ; le détail des autres types derrière « Voir tout ». */}
-            {progressRest.length > 0 && (
-              <details className="cockpit-progress-more" data-testid="avancement-voir-tout">
-                <summary>Voir tout ({plural(progressRest.length, 'autre type', 'autres types')})</summary>
-                <ul className="cockpit-progress">{progressRest.map(progressLine)}</ul>
-              </details>
-            )}
+            <div className="progress" role="progressbar" aria-label="Avancement du projet" aria-valuemin={0} aria-valuemax={100} {...(totalPct === null ? {} : { 'aria-valuenow': totalPct })}>
+              <div className="progress-bar" style={{ width: `${totalPct ?? 0}%` }} />
+            </div>
+            {/* FUN-N23 (D-422) : un seul total, le même que le portefeuille et la liste des projets ; ce qui compte, au survol. */}
+            <p className="small cockpit-progress-total" data-testid="avancement-total" title={progressScopeText(ctx.method.definition)}>
+              {`${total.done} sur ${plural(total.counted, 'élément terminé', 'éléments terminés')}${totalPct === null ? '' : ` (${totalPct} %)`}`}
+              <span className="sr-only">{` (${progressScopeText(ctx.method.definition)})`}</span>
+            </p>
           </>
-        )}
-        {/* FUN-N23 (D-422) : un seul total, le même que le portefeuille et la liste des projets ; ce qui compte, au survol. */}
-        {cockpit.progress.length > 0 && (
-          <p className="small" data-testid="avancement-total" title={progressScopeText(ctx.method.definition)}>
-            {`Total : ${progressTotal(cockpit.progress).done} sur ${progressTotal(cockpit.progress).counted} terminés`}
-            <span className="sr-only">{` (${progressScopeText(ctx.method.definition)})`}</span>
-          </p>
         )}
         {excluded.size > 0 && (
           <p className="muted small" role="note" data-testid="avancement-editions">
@@ -478,11 +485,23 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
             {EDITIONS_UNREAD_TEXT}
           </p>
         )}
-        {cockpit.progress.length > 0 && <ProgressMeasuresList m={measures} timesLoading={timesLoading} indicators={indicators} />}
+        {cockpit.progress.length > 0 && (
+          <details className="cockpit-progress-more" data-testid="avancement-detail">
+            <summary>Détail par type{measures.unit !== null ? ' et charge' : ''}</summary>
+            {/* UX-N06 (C5) : livrables et actions d'abord, puis les autres types. */}
+            <ul className="cockpit-progress">{[...progressMain, ...progressRest].map(progressLine)}</ul>
+            <ProgressMeasuresList m={measures} timesLoading={timesLoading} indicators={indicators} />
+          </details>
+        )}
       </DashboardCard>
     ),
     'prochaine-action': () => (
-      <DashboardCard title="Prochaine action" testId="prochaine-action">
+      <DashboardCard
+        title="Prochaine action"
+        testId="prochaine-action"
+        empty={!cockpit.nextAction}
+        redundant={shown.retards && !!cockpit.nextAction && cockpit.overdue.slice(0, 6).some((e) => e.id === cockpit.nextAction!.id)}
+      >
         {cockpit.nextAction ? (
           <ul className="cockpit-list">
             <EntryLine e={cockpit.nextAction} ctx={ctx} dateLabel="échéance" />
@@ -508,7 +527,15 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     ),
     'prochain-jalon': () => (
-      <DashboardCard title="Prochain jalon" testId="prochain-jalon" tone={milestoneLate ? 'danger' : undefined}>
+      // D2 (PIL-02) : sans étapes ni jalon à venir, l'encart est masqué (nommé dans « Rien à signaler ») ; une méthode sans jalons
+      // n'a rien à en dire (masqué sans être nommé).
+      <DashboardCard
+        title="Prochain jalon"
+        testId="prochain-jalon"
+        tone={milestoneLate ? 'danger' : undefined}
+        empty={!hasPhases && !cockpit.noMilestoneType && !cockpit.nextMilestone}
+        redundant={!hasPhases && cockpit.noMilestoneType}
+      >
         {hasPhases && phases.data ? (
           phases.data.current ? (
             <p className="small">
@@ -595,10 +622,11 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     ),
     activite: () => (
-      <DashboardCard title="Dernières modifications" testId="activite">
+      // D2 (PIL-02) : trois lignes, puis « Voir tout l’historique » ; sans activité, l'encart est masqué.
+      <DashboardCard title="Dernières modifications" testId="activite" empty={!!recent.data && recent.data.length === 0}>
         {recent.data && recent.data.length > 0 ? (
           <ul className="cockpit-list">
-            {recent.data.map((ev) => {
+            {recent.data.slice(0, RECENT_LINES).map((ev) => {
               const d = describeProjectEvent(ev, ctx.method, byId);
               return (
                 <li key={ev.id} className="cockpit-entry">
@@ -614,6 +642,11 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
           </ul>
         ) : (
           <p className="muted small">{recent.data === null ? 'Votre compte ne lit pas l’historique de ce projet.' : 'Aucune activité.'}</p>
+        )}
+        {recent.data && recent.data.length > 0 && (
+          <button type="button" className="link-button small" onClick={() => ctx.showTab('history')}>
+            Voir tout l’historique
+          </button>
         )}
       </DashboardCard>
     ),
@@ -647,77 +680,57 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
     ctx.method.version,
   );
   const cardById = new Map(cards.map((c) => [c.id, c]));
-  const personalBar = prefs && (
-    <DashboardPersonalization ctx={ctx} cards={cards} overlay={overlay} applied={applied} prefs={prefs} />
+  shown.retards = overlay ? applied.shown.includes('builtin:retards') : cards.some((c) => c.id === 'builtin:retards');
+  const personalBar = prefs ? (
+    <DashboardPersonalization ctx={ctx} cards={cards} overlay={overlay} applied={applied} prefs={prefs} tools={tools} />
+  ) : (
+    <div className="cockpit-personal-bar" data-print-hide="">
+      {tools}
+    </div>
   );
 
-  // Surcouche personnelle : un seul quadrillage, dans l'ordre de la personne.
-  if (overlay) {
-    return (
-      <div className={composed ? 'cockpit cockpit-composed' : 'cockpit'} data-dashboard={composed ? 'composed' : 'default'} data-personal="true">
-        <GettingStarted ctx={ctx} />
-        {personalBar}
-        <div className="cockpit-grid">
-          {applied.shown.map((id) => (
-            <Fragment key={id}>
-              {applied.added.includes(id) && <span className="sr-only">Nouveau dans la méthode : </span>}
-              <div className={applied.added.includes(id) ? 'cockpit-card-new' : undefined} data-card-id={id}>
-                {cardById.get(id)!.render()}
-              </div>
-            </Fragment>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (composed) {
-    return (
-      <div className="cockpit cockpit-composed" data-dashboard="composed">
-        <GettingStarted ctx={ctx} />
-        {personalBar}
-        <div className="cockpit-grid">
-          {composed.cards.map((card, i) => (
-            <Fragment key={`${i}-${card.kind}`}>{renderComposed(card, i)}</Fragment>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
+  // Audit du 18/12/2026 (D2, VIS-03) : un seul quadrillage à deux colonnes dont les encarts gardent leur hauteur ; les encarts
+  // vides sont masqués et nommés sur une ligne « Rien à signaler ». Surcouche personnelle : dans l'ordre de la personne ; méthode
+  // qui compose : dans son ordre ; sinon, composition par défaut (`projectDefaultDashboard`, la même que l'export).
+  const grid = overlay ? (
+    <div className="cockpit-grid" data-testid="cockpit-synthese">
+      {applied.shown.map((id) => (
+        <Fragment key={id}>
+          {applied.added.includes(id) && <span className="sr-only">Nouveau dans la méthode : </span>}
+          <div className={applied.added.includes(id) ? 'cockpit-card-new' : undefined} data-card-id={id}>
+            {cardById.get(id)!.render()}
+          </div>
+        </Fragment>
+      ))}
+    </div>
+  ) : composed ? (
+    <div className="cockpit-grid" data-testid="cockpit-synthese">
+      {composed.cards.map((card, i) => (
+        <Fragment key={`${i}-${card.kind}`}>{renderComposed(card, i)}</Fragment>
+      ))}
+    </div>
+  ) : (
+    <div className="cockpit-grid" data-testid="cockpit-synthese">
+      {cards.map((c) => (
+        <Fragment key={c.id}>{c.render()}</Fragment>
+      ))}
+    </div>
+  );
   return (
-    <div className="cockpit">
-      <GettingStarted ctx={ctx} />
-      {personalBar}
-      {/* UX-N06 (C5) : retards, blocages, prochain jalon et décisions attendues d'abord (même ordre que `defaultDashboard`). */}
-      <div className="cockpit-grid" data-testid="cockpit-synthese">
-        {builtin.retards()}
-        {builtin.blocages()}
-        {builtin['prochain-jalon']()}
-        {builtin.decisions()}
-      </div>
-
-      {builtin.avancement()}
-
-      <div className="cockpit-grid">
-        {builtin['prochaine-action']()}
-        {builtin['prochaine-reunion']()}
-      </div>
-
-      {moduleCards.length > 0 && (
-        <div className="cockpit-grid">
-          {moduleCards.map((c) => (
-            <Fragment key={c.key}>{c.render(ctx)}</Fragment>
-          ))}
+    <QuietCardsProvider root={() => rootRef.current}>
+      {(quiet) => (
+        <div ref={rootRef} className={composed ? 'cockpit cockpit-composed' : 'cockpit'} data-dashboard={composed ? 'composed' : 'default'} data-personal={overlay ? 'true' : undefined}>
+          <GettingStarted ctx={ctx} />
+          {personalBar}
+          {quiet.length > 0 && (
+            <p className="small muted cockpit-quiet" data-testid="cockpit-rien-a-signaler">
+              {quietLineText(quiet)}
+            </p>
+          )}
+          {grid}
         </div>
       )}
-
-      <div className="cockpit-grid">
-        {builtin.alertes()}
-        {builtin.propositions()}
-        {builtin.activite()}
-      </div>
-    </div>
+    </QuietCardsProvider>
   );
 }
 
@@ -734,11 +747,15 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
           {PARTIAL_READ_DASHBOARD_NOTE}
         </p>
       )}
-      <div className="screen-export-bar" data-print-hide="">
-        <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />
-        <PrintButton root="dashboard" />
-      </div>
-      <CockpitBody ctx={ctx} />
+      <CockpitBody
+        ctx={ctx}
+        tools={
+          <>
+            <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />
+            <PrintButton root="dashboard" />
+          </>
+        }
+      />
       <BoardSpreadSection ctx={ctx} />
     </div>
   );

@@ -19,6 +19,7 @@ import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
 const SECRET = 'CONTENU-TEMOIN-HORS-DES-RACINES';
@@ -121,7 +122,7 @@ test('changement de dossier avec le dossier d’un document remplacé par un lie
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
-    await page.getByRole('button', { name: '+ Document' }).click();
+    await creerDepuisModele(page, 'Générer un document…');
     await dialog.getByRole('button', { name: 'Générer' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator('.documents-document[data-document-ref="DOC-1"] .documents-header')).toContainText('Version 1');
@@ -250,7 +251,7 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
-    await page.getByRole('button', { name: '+ Document' }).click();
+    await creerDepuisModele(page, 'Générer un document…');
     await dialog.getByRole('button', { name: 'Générer' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator('.documents-document[data-document-ref="DOC-1"] .documents-header')).toContainText('Version 1');

@@ -62,10 +62,10 @@ async function fermerLeSite(page: Page, jour = FERME): Promise<void> {
   await rubrique(page, 'Mes jours de travail');
   const team = page.getByTestId('workdays-team');
   await team.getByRole('button', { name: 'Ajouter une fermeture' }).click();
-  await team.getByLabel('Fermeture de l’équipe : début 1').fill(jour);
-  await team.getByLabel('Fermeture de l’équipe : fin 1').fill(jour);
-  await team.getByRole('button', { name: 'Enregistrer pour l’équipe' }).click();
-  await expect(team.getByTestId('workdays-team-saved')).toHaveText('Jours de l’équipe enregistrés.');
+  await team.getByLabel('Fermeture : début 1').fill(jour);
+  await team.getByLabel('Fermeture : fin 1').fill(jour);
+  await team.getByRole('button', { name: 'Enregistrer les jours par défaut' }).click();
+  await expect(team.getByTestId('workdays-team-saved')).toHaveText('Jours par défaut enregistrés.');
 }
 
 async function ouvrirProjet(page: Page): Promise<void> {
@@ -119,7 +119,7 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
     // Écart : « +1 jour de travail » (mercredi fermé non compté), aux Références puis au rapport du point.
     await ecartsLus(page, '+1 jour de travail');
     await ongletProjet(page, 'Tableau de bord');
-    await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
+    await ongletProjet(page, 'Points d’avancement'); // D2 : l'encart Météo vide est masqué
     const tab = page.getByTestId('reports-tab');
     await tab.getByRole('button', { name: 'Nouveau point' }).click();
     const form = page.getByRole('form', { name: 'Enregistrer le point' });

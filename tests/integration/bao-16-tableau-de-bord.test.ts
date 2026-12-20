@@ -349,12 +349,14 @@ describe('étape E2 : « Documents à examiner » (lecture `documents.list` sous
 });
 
 describe('étape E3 : « Météo du projet » (lecture `report.latest` sous les droits)', () => {
-  // Lignes du tableau `heading` (après sa ligne de colonnes), jusqu'au tableau suivant de cette méthode (« Risques
-  // principaux », rang 20) : le lecteur du produit saute les lignes vides.
+  // Lignes du tableau `heading` (après sa ligne de colonnes), jusqu'au tableau suivant : D2 (audit du 18/12/2026) remonte
+  // « Risques principaux » après « Décisions attendues » ; l'encart qui suit la météo est le premier encart de module restant ou
+  // « À vérifier ». Le lecteur du produit saute les lignes vides.
   const rowsAfter = (rows: string[][], heading: string) => {
     const at = rows.findIndex((x) => x[0] === heading);
     expect(at, heading).toBeGreaterThan(0);
-    return rows.slice(at + 2, rows.findIndex((x, i) => i > at && x[0]!.startsWith('Risques principaux')));
+    const next = ['Budget', 'Marchés et achats', 'Documents à examiner', 'À vérifier'];
+    return rows.slice(at + 2, rows.findIndex((x, i) => i > at && next.some((t) => x[0]!.startsWith(t))));
   };
 
   it('point publié : le texte de l’encart (`weatherCardText`), PDF et classeur ; place de l’encart dans la disposition', async () => {

@@ -377,6 +377,34 @@ function ScheduleState({ data }: { data: ScheduleView }) {
 }
 
 /**
+ * Ligne toujours visible de la page (audit du 18/12/2026, C3, GES-11) : dit si une sauvegarde programmée existe, et mène à
+ * son réglage (carte « Sauvegarde programmée », sous « Autres gestes », qui s'ouvre d'elle-même à l'arrivée sur ce repère).
+ */
+function ScheduleSummary({ onOpen }: { onOpen: () => void }) {
+  const view = useQuery(() => call('backup.scheduleGet'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
+  const settings = view.data?.settings ?? null;
+  if (view.error)
+    return (
+      <div className="backup-quick-row" data-testid="backup-schedule-summary">
+        <p>
+          <strong>Sauvegarde programmée :</strong> état illisible pour le moment.
+        </p>
+        <Button onClick={onOpen}>Voir la programmation…</Button>
+      </div>
+    );
+  if (!view.data) return null;
+  return (
+    <div className="backup-quick-row" data-testid="backup-schedule-summary">
+      <p>
+        <strong>Sauvegarde programmée :</strong>{' '}
+        {settings ? describeRhythm(settings.rhythm) : <span className="backup-quick-none">aucune pour le moment</span>}
+      </p>
+      <Button onClick={onOpen}>{settings ? 'Modifier la programmation…' : 'Programmer…'}</Button>
+    </div>
+  );
+}
+
+/**
  * Résultat de la dernière opération. Après une vérification, « Restaurer cette sauvegarde… » n'est proposé qu'avec le droit de
  * restaurer (`backup.restore`, EQUIPE-DROITS étape 3a) ; le résultat de la vérification reste affiché.
  */
@@ -629,7 +657,26 @@ export function BackupPage() {
           </section>
         )}
 
-      {/* Audit de simplicité (S5) : un seul geste en tête, « Sauvegarder » ; les autres sont repliés dessous. */}
+      {/* Audit du 18/12/2026 (C3, GES-11) : restaurer et l'état de la sauvegarde programmée restent visibles sous le geste
+          principal, sans déplier « Autres gestes » ; boutons gris (le seul bouton bleu reste « Créer une sauvegarde… »). */}
+      {(canRestore.allowed || schedule.allowed) && (
+        <section className="card backup-quick" aria-label="Restaurer et programmer" data-testid="backup-quick">
+          {canRestore.allowed && (
+            <div className="backup-quick-row">
+              <p>
+                <strong id="backup-restore">Restaurer une sauvegarde</strong>{' '}
+                <span className="muted">— crée un nouvel espace dans un dossier vide ; l’espace ouvert n’est pas modifié.</span>
+              </p>
+              <Button disabled={running} onClick={() => setRestore({ path: null })}>
+                Restaurer une sauvegarde…
+              </Button>
+            </div>
+          )}
+          {schedule.allowed && <ScheduleSummary onOpen={() => nav?.navigate({ kind: 'section', key: 'backup', anchor: BACKUP_ANCHORS.schedule })} />}
+        </section>
+      )}
+
+      {/* Audit de simplicité (S5) : un seul geste en tête, « Sauvegarder » ; les gestes rares sont repliés dessous. */}
       <OtherActions openWhen={anchor === BACKUP_ANCHORS.schedule || (canSave.known && !canSave.allowed)} testId="backup-other-actions">
       <div className="backup-grid">
         <section className="card backup-card" aria-labelledby="backup-check">
@@ -642,15 +689,6 @@ export function BackupPage() {
         <VerifyFilesCard disabled={running} />
         {/* D-461 : fichiers mis de côté (D-420), vidés seulement par ce geste ; rien quand il n'y en a pas. */}
         <SetAsideLine busy={running} />
-        {canRestore.allowed && (
-          <section className="card backup-card" aria-labelledby="backup-restore">
-            <h2 id="backup-restore">Restaurer une sauvegarde</h2>
-            <p className="muted">Crée un nouvel espace dans un dossier vide. L’espace ouvert n’est pas modifié.</p>
-            <Button disabled={running} onClick={() => setRestore({ path: null })}>
-              Restaurer une sauvegarde…
-            </Button>
-          </section>
-        )}
         {canExport.allowed && (
           <section className="card backup-card" aria-labelledby="backup-export">
             <h2 id="backup-export">Exporter les données</h2>

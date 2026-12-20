@@ -14,3 +14,7 @@
 .send-mail-phrase-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--border); border-radius: var(--radius); padding: 8px; }
 /* Version reçue pendant une modification (BAO-9, R-2, relance 1, m4) : le brouillon est gardé. */
 .send-mail-phrase-newer { border-left: 4px solid var(--info, #2563eb); padding: 4px 8px; margin: 0; }
+/* Audit du 18/12/2026 (C3, REG-05) : phrase lue en clair, chaque valeur en étiquette. */
+.send-mail-phrase-preview { white-space: pre-line; }
+.send-mail-phrase-value { display: inline-block; padding: 0 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: var(--fs-info); }
+.send-mail-phrase-edit > summary { cursor: pointer; color: var(--text-2); margin: 4px 0 8px; }

@@ -24,6 +24,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { rubrique } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 /** Marqueur d'une section « à rédiger » : il nomme la section (relecture R2). */
 const MARK = (slot: string) => `[Valeur absente : À rédiger — ${slot}]`;
@@ -77,7 +78,7 @@ async function espace(page: Page, s: Sandbox, nom: string, dossier: string) {
 
 /** « Créer un livrable… » → « Créer ce livrable » → « Générer » : l'éditeur natif s'ouvre seul, une seule fois. */
 async function creerEtGenerer(page: Page, label: string, modele: string) {
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
+  await creerDepuisModele(page, 'Créer un livrable…');
   const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
   // D1 : le livrable se choisit dans la liste, puis un seul « Créer ce livrable » en pied de fenêtre.
   await choix.getByRole('radio', { name: label }).check();

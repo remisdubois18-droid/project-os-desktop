@@ -139,7 +139,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                 return (
                   <tr key={i.id} data-item-ref={i.ref} className={late.has(i.id) ? 'is-overdue' : undefined}>
                     {columns.map((c) => (
-                      <td key={c}>
+                      // Audit du 18/12/2026 (VIS-14) : un nom de personne ne se coupe pas sur deux lignes en fenêtre étroite.
+                      <td key={c} className={type?.fields.find((f) => f.key === c)?.type === 'person' ? 'cell-person' : undefined}>
                         {c === 'ref' && <span className="ref">{i.ref}</span>}
                         {c === 'title' && (
                           <button type="button" className="link-button" onClick={() => ctx.openItem(i.id)}>

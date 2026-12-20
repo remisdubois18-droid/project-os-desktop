@@ -94,9 +94,9 @@ export function genreHint(kind: ConnectorKind, incoming: boolean, isSource: bool
 
 /** Aide sous le choix de l'emplacement. */
 export function transportHint(transport: ConnectorTransport, isSource: boolean): string {
-  if (isSource) return 'Connecteur testé sur serveur simulé ; compatibilité avec votre outil à vérifier par le test de connexion. L’outil n’est lu, en lecture seule, qu’à l’analyse et à l’application.';
+  if (isSource) return 'Pas encore essayé avec un vrai outil : le test de connexion le vérifie avec le vôtre. L’outil n’est lu, en lecture seule, qu’à l’analyse et à l’application.';
   return transport === 'webdav'
-    ? 'Connecteur testé sur serveur simulé ; compatibilité avec votre serveur à vérifier par le test de connexion. Le fichier est lu et écrit par le réseau seulement à l’analyse et à l’application.'
+    ? 'Pas encore essayé avec un vrai serveur : le test de connexion le vérifie avec le vôtre. Le fichier est lu et écrit par le réseau seulement à l’analyse et à l’application.'
     : 'Aucun réseau ni compte.';
 }
 

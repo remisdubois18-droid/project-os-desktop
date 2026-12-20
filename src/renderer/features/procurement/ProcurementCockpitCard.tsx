@@ -26,14 +26,15 @@ export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
   if (s === null || !s.configured) {
     return (
       <DashboardCard title={TITLE} testId="marches">
-        <p className="muted small">{s === null ? 'Lecture des marchés et achats non accordée à votre rôle.' : s.explanations[0]?.text}</p>
+        <p className="muted small">{s === null ? 'Les marchés et achats ne peuvent pas être lus.' : s.explanations[0]?.text}</p>
       </DashboardCard>
     );
   }
   const f = procurementCockpitFigures(s);
   const alerts = f.alerts;
   return (
-    <DashboardCard title={TITLE} count={f.alertCount || undefined} tone={f.tone ?? undefined} testId="marches">
+    // D2 (PIL-02) : aucun marché ni alerte : encart masqué, nommé dans « Rien à signaler ».
+    <DashboardCard title={TITLE} count={f.alertCount || undefined} tone={f.tone ?? undefined} testId="marches" empty={s.contracts.length === 0 && alerts.length === 0}>
       <dl className="cockpit-figures">
         <div>
           <dt>Marchés ouverts</dt>

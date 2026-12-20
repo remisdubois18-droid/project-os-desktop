@@ -94,7 +94,7 @@ export function WorkDaysView(p: WorkDaysViewProps) {
       </h2>
       {/* Audit du 18/12/2026 (PAR-T13) : le détail (ce que ces jours changent, Journal, rythme, fermetures, fériés) est dans le seul
           « En savoir plus » de la page, sous son titre ; ici, une phrase. */}
-      <p className="muted small">Les jours travaillés de toute l’équipe, sauf pour qui a ses propres jours. Cette partie a son propre bouton d’enregistrement, en bas.</p>
+      <p className="muted small">Les jours travaillés de tout le monde, sauf pour qui a ses propres jours. Cette partie a son propre bouton d’enregistrement, en bas.</p>
       {team.source === 'default' && (
         <p className="muted" data-testid="workdays-team-default">
           {TEAM_DEFAULT_NOTE}
@@ -116,7 +116,7 @@ export function WorkDaysView(p: WorkDaysViewProps) {
               <span>{day}</span>
               <input
                 type="checkbox"
-                aria-label={`Jour travaillé de l’équipe : ${day.toLowerCase()}`}
+                aria-label={`Jour travaillé par défaut : ${day.toLowerCase()}`}
                 checked={draft.weekdays === null ? weekdayShown(draft, i) : draft.weekdays[i]!}
                 disabled={off || draft.weekdays === null}
                 onChange={(e) => p.onDraft({ ...draft, weekdays: draft.weekdays!.map((on, j) => (j === i ? e.target.checked : on)) })}
@@ -136,15 +136,15 @@ export function WorkDaysView(p: WorkDaysViewProps) {
             <li key={i} className="workdays-row">
               <label>
                 <span>Du</span>{' '}
-                <input type="date" aria-label={`Fermeture de l’équipe : début ${i + 1}`} value={s.from} disabled={off} onChange={(e) => p.onDraft({ ...draft, closed: replace(draft.closed, i, { ...s, from: e.target.value }) })} />
+                <input type="date" aria-label={`Fermeture : début ${i + 1}`} value={s.from} disabled={off} onChange={(e) => p.onDraft({ ...draft, closed: replace(draft.closed, i, { ...s, from: e.target.value }) })} />
               </label>
               <label>
                 <span>au</span>{' '}
-                <input type="date" aria-label={`Fermeture de l’équipe : fin ${i + 1}`} value={s.to} disabled={off} onChange={(e) => p.onDraft({ ...draft, closed: replace(draft.closed, i, { ...s, to: e.target.value }) })} />
+                <input type="date" aria-label={`Fermeture : fin ${i + 1}`} value={s.to} disabled={off} onChange={(e) => p.onDraft({ ...draft, closed: replace(draft.closed, i, { ...s, to: e.target.value }) })} />
               </label>
               <label>
                 <span className="sr-only">Partie de la journée</span>
-                <select aria-label={`Fermeture de l’équipe : partie ${i + 1}`} value={s.part} disabled={off} onChange={(e) => p.onDraft({ ...draft, closed: replace(draft.closed, i, { ...s, part: e.target.value as typeof s.part }) })}>
+                <select aria-label={`Fermeture : partie ${i + 1}`} value={s.part} disabled={off} onChange={(e) => p.onDraft({ ...draft, closed: replace(draft.closed, i, { ...s, part: e.target.value as typeof s.part }) })}>
                   {(Object.keys(PART_LABELS) as (keyof typeof PART_LABELS)[]).map((k) => (
                     <option key={k} value={k}>
                       {PART_LABELS[k]}
@@ -152,7 +152,7 @@ export function WorkDaysView(p: WorkDaysViewProps) {
                   ))}
                 </select>
               </label>
-              <Button size="sm" disabled={off} aria-label={`Fermeture de l’équipe : retirer la ligne ${i + 1}`} onClick={() => p.onDraft({ ...draft, closed: draft.closed.filter((_, j) => j !== i) })}>
+              <Button size="sm" disabled={off} aria-label={`Fermeture : retirer la ligne ${i + 1}`} onClick={() => p.onDraft({ ...draft, closed: draft.closed.filter((_, j) => j !== i) })}>
                 Retirer
               </Button>
             </li>

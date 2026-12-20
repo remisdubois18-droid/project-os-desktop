@@ -15,7 +15,7 @@ import { computeDecisions, resolveRaidConfig } from '../../src/core/raid';
 import { raidMethod } from '../fixtures/raid/projet';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-const RUNTIME = { client: '../../src/renderer/api/client', data: '../../src/renderer/features/raid/raid-data' };
+const RUNTIME = { client: '../../src/renderer/api/client', data: '../../src/renderer/features/raid/raid-data', links: '../../src/renderer/features/decisions/decision-links' };
 type Data = {
   loadDecisionLinks(projectId: string): Promise<Link[] | null>;
   linkMeeting(projectId: string, decisionId: string, meetingId: string): Promise<Link>;
@@ -47,7 +47,8 @@ describe('décisions : réunion liée', () => {
   let foreignMeetingId: string;
 
   beforeAll(async () => {
-    data = (await import(RUNTIME.data)) as unknown as Data;
+    // REG-04 (audit du 18/12/2026) : les gestes de lien sont rangés avec le registre des décisions ; le droit reste lu par le RAID.
+    data = { ...((await import(RUNTIME.data)) as object), ...((await import(RUNTIME.links)) as object) } as unknown as Data;
     env = testEnv();
     app = env.makeApp();
     current = app;

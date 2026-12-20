@@ -11,12 +11,12 @@
  * bouton bleu « Créer ce livrable » en pied de fenêtre — plus un gros bouton bleu par carte.
  */
 import { useState } from 'react';
+import { MoreHelp } from '../../components/MoreHelp';
 import { PROJECT_DELIVERABLES } from '../../../core/documents/library-deliverables';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, FormField, Modal } from '../../components/ui';
-import { MoreHelp } from '../../components/MoreHelp';
 import type { ProjectContext } from '../types';
 import { createDeliverable, deliverableRights } from './create-deliverable-steps';
 import type { StepCall } from './example-model-steps';

@@ -10,7 +10,10 @@ export const MOUNTS_SECTION_KEY = 'disques-montes';
 export const MOUNTS_SECTION_LABEL = 'Dossiers à autoriser';
 
 export const MOUNTS_INTRO =
-  'Sous Windows, un disque peut être monté dans un dossier sans lettre de lecteur. Project OS ne peut pas vérifier où mène un tel dossier : il refuse de s’en servir quand c’est un dossier qu’il a créé lui-même. Le reste du logiciel continue de fonctionner.';
+  'Quand Project OS refuse un dossier parce qu’il ne peut pas vérifier où il mène, ce dossier apparaît ici : autorisez-le seulement si vous savez où il mène. Le reste du logiciel continue de fonctionner.';
+/** Détail replié sous l'introduction (audit du 18/12/2026, C3, PAR-T02) : le cas technique d'un disque monté. */
+export const MOUNTS_DETAIL =
+  'Sous Windows, un disque peut être monté dans un dossier sans lettre de lecteur. Project OS ne peut pas vérifier où mène un tel dossier : il refuse de s’en servir quand c’est un dossier qu’il a créé lui-même.';
 
 export const REFUSED_TITLE = 'Refusés récemment sur ce poste';
 export const REFUSED_HINT = 'Cette liste est celle du lancement en cours de Project OS : elle repart de zéro au prochain lancement.';

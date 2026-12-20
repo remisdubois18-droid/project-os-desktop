@@ -148,7 +148,8 @@ describe('réglages : aucune durée par défaut', () => {
     expect(s.retention.transcript).toMatchObject({ days: null });
     expect(s.notice).toBeNull();
     expect(s.limits.maxBytes).toBe(500 * 1024 * 1024);
-    expect(s.notes.join(' ')).toMatch(/durée de conservation de 12 mois est proposée ; elle se change .*rien n’est réglé ni supprimé tant qu’elle n’est pas validée/);
+    // Audit du 18/12/2026 (C3) : rappel réécrit en mots simples, même sens (12 mois proposés, rien d’effacé avant le choix).
+    expect(s.notes.join(' ')).toMatch(/12 mois sont proposés, et rien n’est effacé avant votre choix/);
     expect(s.notes.join(' ')).toMatch(/sauvegarde déjà faite n’est pas modifiée/);
     await expect(app.call('recordings.setRetention', { kind: 'audio', days: 30 })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/incomplète/) });
     const p = await app.call('recordings.previewRetention', { kind: 'audio' });

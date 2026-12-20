@@ -97,10 +97,11 @@ describe('étape E3 : « Météo du projet »', () => {
     expect(JSON.stringify(rows)).not.toContain(WEATHER_CARD_EMPTY);
   });
 
-  it('place de l’encart : celle de la disposition (premier encart de module, rang 5)', () => {
+  it('place de l’encart : celle de la disposition (rang 5, après « Prochaine réunion » ; « Risques principaux » remonté après les décisions, D2)', () => {
     const h = doc(base).tables.map((t) => t.heading);
-    expect(h.indexOf('Météo du projet')).toBe(7);
-    expect(h[8]?.startsWith('Risques principaux')).toBe(true);
+    expect(h[4]?.startsWith('Risques principaux')).toBe(true);
+    expect(h.indexOf('Météo du projet')).toBe(8);
+    expect(h[7]).toBe('Prochaine réunion');
   });
 });
 
@@ -146,7 +147,7 @@ describe('étape E4 : « Marchés et achats »', () => {
   });
 
   it('non lu (compte sans droit) ; non configuré : la phrase de l’écran', () => {
-    expect(table(doc(withBlock), 'Marchés et achats')!.rows).toEqual([['Lecture des marchés et achats non accordée à votre rôle.']]);
+    expect(table(doc(withBlock), 'Marchés et achats')!.rows).toEqual([['Les marchés et achats ne peuvent pas être lus.']]);
     const off = summary({ configured: false, explanations: [{ text: 'Les marchés et achats ne sont pas configurés.' }] as never });
     const d = doc(withBlock, { procurement: off });
     expect(table(d, 'Marchés et achats')!.rows).toEqual([['Les marchés et achats ne sont pas configurés.']]);

@@ -257,7 +257,7 @@ describe('noms accessibles', () => {
     expect(c.actions.map((a) => [a.kind, a.label, a.name, a.menu])).toEqual([
       ['use', 'Utiliser', 'Utiliser la version 1.0.0 de « Méthode Atelier »', false],
       ['open', 'Ouvrir', 'Ouvrir la version 1.0.0 de « Méthode Atelier »', false],
-      ['copy', 'Copier', 'Copier la version 1.0.0 de « Méthode Atelier »', false],
+      ['copy', 'Copier', 'Copier la version 1.0.0 de « Méthode Atelier »', true],
       ['newVersion', 'Nouvelle version', 'Nouvelle version depuis la version 1.0.0 de « Méthode Atelier »', true],
       ['export', 'Exporter la version…', 'Exporter la version 1.0.0 de « Méthode Atelier »', true],
       ['archive', 'Archiver…', 'Archiver la version 1.0.0 de « Méthode Atelier »', true],

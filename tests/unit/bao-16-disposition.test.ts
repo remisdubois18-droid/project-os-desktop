@@ -42,17 +42,17 @@ const doc = (def: MethodDefinition, plan: ReturnType<typeof dashboardExportPlan>
 const headings = (d: ReturnType<typeof doc>) => d.tables.map((t) => t.heading);
 
 describe('règle unique de la composition par défaut (point 2 bis)', () => {
-  it('encarts de modules dans l’ordre des rangs de l’écran : Météo, Risques, Budget, Marchés et achats, Documents', () => {
+  it('encarts de modules dans l’ordre des rangs de l’écran : Risques (remonté après les décisions, D2), Météo, Budget, Marchés et achats, Documents', () => {
     expect(ids(projectDefaultDashboard(full, {}))).toEqual([
       'builtin:retards',
       'builtin:blocages',
       'builtin:prochain-jalon',
       'builtin:decisions',
+      'module:risks',
       'builtin:avancement',
       'builtin:prochaine-action',
       'builtin:prochaine-reunion',
       'module:reports',
-      'module:risks',
       'module:finance',
       'module:procurement',
       'module:documents',
@@ -61,7 +61,7 @@ describe('règle unique de la composition par défaut (point 2 bis)', () => {
       'builtin:activite',
     ]);
     // Point de départ du Studio (sans projet) : même ordre.
-    expect(ids(defaultDashboard(full)).filter((x) => x.startsWith('module:'))).toEqual(['module:reports', 'module:risks', 'module:finance', 'module:procurement', 'module:documents']);
+    expect(ids(defaultDashboard(full)).filter((x) => x.startsWith('module:'))).toEqual(['module:risks', 'module:reports', 'module:finance', 'module:procurement', 'module:documents']);
   });
 
   it('« Documents à examiner » : absent sans type Document ni `moduleData.documents`, présent avec l’un des deux', () => {
@@ -104,7 +104,8 @@ describe('plan de l’export : la disposition choisie', () => {
     expect(plan.cards.map((c) => c.id)).toEqual(ids(projectDefaultDashboard(withoutDocuments(full), {})));
     expect(plan.omitted).toEqual([]);
     const d = doc(full, plan);
-    expect(headings(d).slice(0, 7)).toEqual(['En retard (0)', 'Blocages (0)', 'Prochain jalon', 'Décisions attendues (0)', 'Avancement', 'Prochaine action', 'Prochaine réunion']);
+    // D2 (audit du 18/12/2026) : « Risques principaux » juste après « Décisions attendues », comme à l'écran.
+    expect(headings(d).slice(0, 8)).toEqual(['En retard (0)', 'Blocages (0)', 'Prochain jalon', 'Décisions attendues (0)', 'Risques principaux', 'Avancement', 'Prochaine action', 'Prochaine réunion']);
     expect(headings(d).slice(-3)).toEqual(['À vérifier (0)', 'Propositions à valider', 'Dernières modifications']);
     expect(headings(d)).not.toContain('Encarts non repris');
   });

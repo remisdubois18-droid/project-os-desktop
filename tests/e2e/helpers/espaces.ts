@@ -42,7 +42,7 @@ const PARTIE_DE: Readonly<Record<string, Partie>> = {
   'Mes jours de travail': 'Paramètres',
   'Sauvegarde et restauration': 'Paramètres',
   'Mises à jour': 'Paramètres',
-  'Coffre à mots de passe': 'Paramètres',
+  'Mots de passe': 'Paramètres',
   Journal: 'Paramètres',
 };
 
@@ -57,6 +57,12 @@ export async function partie(page: Page, nom: Partie): Promise<void> {
   const bouton = barreParties(page).getByRole('button', { name: nom, exact: true });
   await bouton.click();
   await expect(bouton).toHaveAttribute('aria-current', 'true');
+}
+
+/** Déplie les groupes repliés du menu de la partie ouverte (« Avancé » des Paramètres, audit du 18/12/2026, C3). */
+export async function deplierGroupes(page: Page): Promise<void> {
+  const replie = menuPartie(page).locator('.sidebar-group-toggle[aria-expanded="false"]');
+  for (let i = await replie.count(); i > 0; i--) await replie.first().click();
 }
 
 /**
@@ -99,6 +105,10 @@ async function chercherRubrique(page: Page, nom: string): Promise<Locator | null
       await bouton.click();
       await expect(page.locator('.spaces-bar [aria-current="true"]').filter({ hasText: p }).or(garde).first()).toBeVisible();
       if (await garde.isVisible()) return null;
+      if ((await entree().count()) > 0) break;
+      // Groupe replié de la partie (« Avancé » des Paramètres, audit du 18/12/2026) : déplié avant d'y chercher l'entrée.
+      const replie = menuPartie(page).locator('.sidebar-group-toggle[aria-expanded="false"]');
+      for (let i = await replie.count(); i > 0; i--) await replie.first().click();
       if ((await entree().count()) > 0) break;
     }
   }

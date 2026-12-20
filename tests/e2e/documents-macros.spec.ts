@@ -11,6 +11,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -44,7 +45,7 @@ test('modèle .docm : le document généré signale qu’il contient les macros 
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: '+ Document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();

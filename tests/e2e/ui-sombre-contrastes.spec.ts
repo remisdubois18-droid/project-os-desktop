@@ -6,7 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox, optionsCreation } from './app';
-import { partie, type Partie } from './helpers/espaces';
+import { deplierGroupes, partie, type Partie } from './helpers/espaces';
 import { releveContraste } from './helpers/sm29-releves';
 
 const KEY = 'projectos.ui.theme';
@@ -69,6 +69,7 @@ test('trois choix de thème, gardés par poste, contrastes AA écran par écran'
   const rubriques: { p: Partie; nom: string }[] = [];
   for (const p of ['Ma journée', 'Portefeuille', 'Studio', 'Paramètres'] as const) {
     await partie(page, p);
+    await deplierGroupes(page); // « Avancé » replié (audit du 18/12/2026, C3)
     for (const t of await nav.locator('[data-space-menu] .nav-item .nav-label, .sidebar-bottom .nav-item .nav-label').allInnerTexts()) if (t.trim()) rubriques.push({ p, nom: t.trim() });
   }
   expect(rubriques.length, 'le menu a des rubriques').toBeGreaterThan(3);
@@ -79,6 +80,7 @@ test('trois choix de thème, gardés par poste, contrastes AA écran par écran'
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Sombre', { timeout: 30_000 });
     for (const { p, nom } of rubriques) {
       await partie(page, p);
+      await deplierGroupes(page);
       await nav.locator('[data-space-menu] .nav-item, .sidebar-bottom .nav-item').filter({ hasText: nom }).first().click();
       await expect(page.locator('main, .page').first()).toBeVisible();
       await verifier(`rubrique « ${nom} »`);

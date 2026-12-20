@@ -12,6 +12,7 @@ import { writeChampsDocx } from '../fixtures/modeles-champs/docx';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -49,7 +50,7 @@ test('génération : un seul formulaire pour les champs du document, refus au cl
 
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: '+ Document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   const dialog = page.getByRole('dialog');
 
   // Le formulaire demande les champs obligatoires et ceux que le modèle utilise ; les autres sont repliés.

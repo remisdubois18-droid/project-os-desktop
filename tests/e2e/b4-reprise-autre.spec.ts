@@ -14,6 +14,7 @@ import { launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -59,7 +60,7 @@ test('cas 3 — document d’un autre projet : deux listes, états, prérempliss
 
   await ouvrirProjet(page, 'Plan 2026');
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: '+ Document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   const dialog = page.getByRole('dialog');
   const mode = dialog.getByLabel('Reprendre depuis', { exact: true });
   await mode.selectOption({ label: 'Un document d’un autre projet de la même méthode' });
@@ -134,7 +135,7 @@ test('cas 3 — document d’un autre projet : deux listes, états, prérempliss
   expect((await api<unknown[]>(page, 'documents.list', { projectId: current.id })).length).toBe(0);
 
   // Génération réelle.
-  await page.getByRole('button', { name: '+ Document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   const d2 = page.getByRole('dialog');
   await d2.getByLabel('Reprendre depuis', { exact: true }).selectOption({ label: 'Un document d’un autre projet de la même méthode' });
   await d2.getByLabel('Projet d’origine', { exact: true }).selectOption({ label: 'Plan 2025' });
@@ -162,7 +163,7 @@ test('cas 3 — document d’un autre projet : deux listes, états, prérempliss
 
   // Refus à l'écran : le document d'origine est supprimé entre l'affichage du plan et « Générer ».
   await page.getByRole('button', { name: 'Documents', exact: true }).first().click().catch(() => undefined);
-  await page.getByRole('button', { name: '+ Document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   const d3 = page.getByRole('dialog');
   await d3.getByLabel('Reprendre depuis', { exact: true }).selectOption({ label: 'Un document d’un autre projet de la même méthode' });
   await d3.getByLabel('Projet d’origine', { exact: true }).selectOption({ label: 'Chantier voisin' });
@@ -209,7 +210,7 @@ test('cas 3 — aucune source lisible : la même phrase, annoncée', async () =>
   await api(page, 'documents.publishTemplateVersion', { versionId: tpl.versions[0]!.id });
   await ouvrirProjet(page, 'Seul');
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: '+ Document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Reprendre depuis', { exact: true }).selectOption({ label: 'Un document d’un autre projet de la même méthode' });
   const empty = dialog.locator('[data-reuse-no-source]');

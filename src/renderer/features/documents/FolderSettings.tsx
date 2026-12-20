@@ -247,8 +247,9 @@ export function FolderSettings() {
         <p>Toute personne qui a accès au dossier partagé peut ouvrir ces fichiers, même sans Project OS.</p>
         <MoreHelp>
         <ul>
-          <li>Le dossier est sauvegardé par l’entreprise, pas par ProjectOS. Restaurer une sauvegarde ne rend pas ces documents.</li>
-          <li>Chaque poste règle son propre dossier. Les chemins réseau Windows (\\serveur\partage) n’ont pas été vérifiés.</li>
+          {/* Audit du 18/12/2026 (C3, PAR-T01, PAR-T04) : ni reste du mode équipe, ni état des essais. */}
+          <li>Le dossier est sauvegardé par l’entreprise, pas par Project OS. Restaurer une sauvegarde ne rend pas ces documents.</li>
+          <li>Chaque poste règle son propre dossier.</li>
         </ul>
         </MoreHelp>
       </section>

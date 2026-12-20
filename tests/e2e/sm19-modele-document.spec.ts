@@ -14,6 +14,7 @@ import { methodeV2, NOTE_METHOD_KEY } from '../helpers/sm19-modeles';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 type Json = Record<string, any>;
 async function api<T = Json>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -55,7 +56,7 @@ test('modèle d’origine à la génération après une copie ; modèle d’un d
   await rubrique(page, 'Projets');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: '+ Document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Modèle')).toContainText('Note de lancement');
   await expect(dialog.locator('[data-template-origin]')).toHaveText('Modèle de la méthode d’origine « Méthode de test documentaire »');

@@ -15,6 +15,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
+import { creerDepuisModele } from './helpers/documents-gestes';
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
     async ([m, p]) => {
@@ -91,7 +92,7 @@ test('modèle ODT : import, correspondances, aperçu, génération d’un .odt ;
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: '+ Document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');

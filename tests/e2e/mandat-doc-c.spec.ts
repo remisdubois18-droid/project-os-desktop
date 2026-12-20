@@ -19,6 +19,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { plusVersion } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -85,6 +86,7 @@ test('copie à l’identique de toute version et commentaire rattaché à une ve
   await page.locator(`.documents-row[data-item-ref="${budget.item.ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${budget.item.ref}"]`);
   const ligne = docView.locator('tr[data-version="1"]');
+  await plusVersion(docView, 1);
   const copie = ligne.getByRole('button', { name: 'Exporter une copie de la version 1' });
   await expect(copie).toHaveText('Exporter une copie (.xlsx)…');
   const xlsx = join(envoi, 'Budget v1.xlsx');
@@ -119,6 +121,7 @@ test('copie à l’identique de toute version et commentaire rattaché à une ve
   // 4. Présentation : même geste, extension de la version.
   await page.locator(`.documents-row[data-item-ref="${comite.item.ref}"]`).click();
   const deckView = page.locator(`.documents-document[data-document-ref="${comite.item.ref}"]`);
+  await plusVersion(deckView, 1);
   const copieDeck = deckView.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter une copie de la version 1' });
   await expect(copieDeck).toHaveText('Exporter une copie (.pptx)…');
   const pptx = join(envoi, 'Comité v1.pptx');

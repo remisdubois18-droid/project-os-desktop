@@ -9,7 +9,7 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 ## 0.9.1 — en préparation
 
 - Le bouton bleu de chaque rubrique est toujours au même endroit, en haut à droite à côté du nom du projet, et se lit
-  toujours de la même façon : « + Réunion », « + Document », « + Ligne budgétaire », « + Schéma »…
+  toujours de la même façon : « + Réunion », « + Ligne budgétaire », « + Schéma »… (dans Documents, c’est « Ajouter un document… »).
 - Le texte est un peu plus grand et plus régulier : cinq tailles seulement, et plus aucun texte minuscule (pastilles, en-têtes de tableaux, boutons des cartes du Kanban).
 - Une action « Bloquée » a désormais une pastille orange, bien distincte de « En cours ».
 - « Créer un livrable » : on choisit le livrable dans la liste, puis un seul bouton « Créer ce livrable ».
@@ -17,6 +17,28 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   recalcul sont rangés sous « Autres commandes ».
 - « Marquer tenue », « Démarrer l’enregistrement », « Générer le brouillon » et « Publier » (commentaire) deviennent
   des boutons blancs : il ne reste qu’un bouton bleu par page et par fenêtre.
+- Risques et points ouverts : les tableaux des hypothèses, problèmes, décisions et actions ne montrent d’office que six
+  colonnes ; « Colonnes… » affiche les autres et retient votre choix sur ce poste.
+- Portefeuille et Liste des personnes : le nom du projet ou de la personne s’affiche à la taille du texte ; les chiffres
+  « En retard » est aligné sous son titre, et un zéro n’est plus en bleu.
+- Petite fenêtre ou écran de portable : le menu de gauche tient sans sa propre barre de défilement, et « Modifier mon nom »
+  reste visible en bas ; un nom de personne ne se coupe plus sur deux lignes dans les listes.
+- Studio : chaque carte de méthode n’a plus qu’un bouton (« Utiliser ») ; cliquez sur son nom pour l’ouvrir, et
+  « Copier » est rangé sous « Autres choix ▾ ».
+- Tableau de bord du projet plus court et sans case vide : un encart qui n’a rien à montrer (budget, marchés, documents
+  à examiner, météo, blocages…) disparaît et son nom s’affiche sur une seule ligne « Rien à signaler ». « Risques
+  principaux » vient juste après les retards et les décisions ; l’avancement tient en une barre et une phrase
+  (« 1 sur 9 éléments terminés (11 %) », le même pourcentage que le Portefeuille), le détail est replié dessous ;
+  « Prochaine action » ne répète plus une action déjà en retard ; « Dernières modifications » montre trois lignes et
+  « Voir tout l’historique ». Les encarts sont sur deux colonnes et ne s’étirent plus ; Exporter, Imprimer et
+  Personnaliser sont sur une seule ligne.
+- Le bouton sous le tableau de bord dit ce qu’il montre : « Voir les cartes du Kanban par colonne, responsable et étiquette ».
+- Pages mieux rangées. Les décisions n’ont plus qu’une liste, le « Registre des décisions » : la page « Risques et points
+  ouverts » y mène par le bouton « Voir les décisions », et c’est dans le registre qu’on lie une décision à sa réunion.
+  Les demandes de changement ont une seule page, « Demandes de changement » (au lieu de « Retards et impacts » et
+  « Changements »), avec la liste en onglet et les effets (délai, coût, comparaison) repliés dessous ; les « Dates réelles
+  de fin » sont maintenant dans « Planning ». Sur « Étapes et jalons », une phrase dit ce qu’il reste à faire pour passer
+  à l’étape suivante, le bouton bleu ouvre l’élément à reprendre, et les conditions disent « Fait » ou « À faire ».
 - Fichiers reçus plus sûrs : une pièce de carte ou de réunion, et un document importé d’un fichier venu d’Internet ou d’un
   courriel, gardent dans le dossier de l’espace la marque « venu d’Internet » : ouverts depuis l’Explorateur, Windows et
   Office les traitent avec la même prudence que le fichier d’origine. Les images disque (.iso, .vhd…), aides
@@ -34,8 +56,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - À la création d’un espace, « Votre nom » est demandé directement (plus replié) et l’écran dit qu’il sert à trouver ce qui
   vous concerne ; la fenêtre « Modifier mon nom » le rappelle aussi.
 - Boutons au nom plus clair : « Autre… » devient « Créer autre chose… », les menus du tableau Kanban s’appellent
-  « Actions du tableau » et « Actions » (colonne), « Autres gestes » et « Plus ▾ » deviennent « Autres choix ». Rubriques
+  « Actions du tableau » et « Actions » (colonne), « Autres gestes » et « Autres choix ▾ » deviennent « Autres choix ». Rubriques
   renommées : « Retards et impacts » (au lieu de « Impacts et fins réelles »), « Totaux du portefeuille ». Dans une
+  « Actions du tableau » et « Actions » (colonne), « Autres gestes » et « Plus ▾ » deviennent « Autres choix ». Rubrique
+  renommée : « Totaux du portefeuille ». Dans une
   réunion : « Pendant la réunion », « À valider », « Documents de la réunion », « En salle ou à distance ». Dans une fiche : « Place dans le
   projet » et « Fait partie de ».
 - Mots plus simples dans le Journal (« Aucune modification détectée », « code de contrôle », « Exporter pour
@@ -53,7 +77,7 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - En changeant le mot de passe de l'espace, la case « Changer aussi le mot de passe des copies programmées » (cochée
   d'office) protège les copies suivantes par le nouveau mot de passe.
 - Quand Windows indique que le disque de l'espace n'est pas chiffré (BitLocker coupé), une pastille « Disque non
-  chiffré » le rappelle en bas à gauche, et « Chiffrement de l'espace » le dit aussi : les fichiers de l'espace ne sont
+  chiffré » le rappelle en bas à gauche, et « Mot de passe de l'espace » (Paramètres › Mots de passe) le dit aussi : les fichiers de l'espace ne sont
   pas chiffrés par Project OS.
 - L’empreinte de chaque installateur remis est publiée sur la page de sa version, dans GitHub : vous pouvez vérifier
   que le fichier reçu vient bien de son auteur avant de l’installer (guide, chapitre 1). Le script qui réunit les
@@ -87,7 +111,7 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   lettres (« 2 éléments bloqués », « 1 décision en attente »), le texte du tableau est plus grand, et une phrase dit ce
   qu'est un jalon. Les cases de filtre comptent des projets (« En retard (1 projet) »). Le graphique d'avancement montre
   le code du projet au lieu d'un nom coupé.
-- « Mes jours de travail » : la partie des jours de l'équipe est alignée sur la première, un seul « En savoir plus »
+- « Mes jours de travail » : la partie des jours par défaut est alignée sur la première, un seul « En savoir plus »
   réunit les explications, et chaque partie dit « Changements pas encore enregistrés » près de son propre bouton.
 - Aide : « Pour commencer » montre six gestes de tous les jours (ajouter une tâche, noter un risque, préparer une
   réunion…), chacun avec un bouton qui y mène, et un champ « Chercher dans l’aide » trouve la bonne explication.
@@ -111,6 +135,27 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Frise : l'échelle et le regroupement sont rangés sous « Affichage », l'explication des jours grisés sous « Pourquoi
   des jours grisés ? », et un seul bouton « Exporter… » propose aussi la frise dessinée en PDF.
 - Fiche d'une tâche : une date posée un dimanche ou un autre jour non travaillé est signalée (sans rien bloquer).
+- Page Documents : le bouton bleu est maintenant « Ajouter un document… ». Les trois façons de partir d’un modèle
+  (générer un document, générer depuis une liste, créer un livrable) sont rangées sous « Créer à partir d’un modèle… ».
+- « Générer un document » sans aucun modèle : la fenêtre propose directement « Ajouter le modèle d’exemple » au lieu de
+  vous renvoyer ailleurs.
+- La page Documents rappelle les livrables du projet (par exemple le cahier des charges), avec un lien vers leur fiche.
+- Document déposé : sur la ligne d’une version, seul « Voir » reste affiché ; les autres gestes sont sous « Plus… ». Les
+  boutons qui ne servent pas pour ce fichier (export en PDF d’un PDF, écarts avec les données d’un fichier déposé, colonne
+  « Absentes ») ne sont plus montrés.
+- Page Recette vide : un bouton « + Campagne » en haut et des liens pour créer la première campagne et le premier cas de
+  test.
+- Paramètres : les réglages rares sont rangés sous « Avancé », replié ; cliquez sur « Avancé » pour les voir. La rubrique
+  « Coffre à mots de passe » s'appelle « Mots de passe » : le mot de passe de l'espace d'abord, puis celui des connexions.
+- Sauvegarde : « Restaurer une sauvegarde… » est visible tout de suite, avec une ligne qui dit si une sauvegarde est
+  programmée (« Programmer… » sinon).
+- Enregistrements : la page s'ouvre sur le choix de la réunion ; une ligne vous invite à choisir combien de temps garder
+  le son et le texte, et « Régler… » ouvre ce réglage.
+- Mes jours de travail : on parle des « jours de travail par défaut », plus de « l'équipe ».
+- Textes plus simples : les services d'IA non encore essayés avec un vrai compte sont marqués « À essayer avec votre
+  compte » ; les versions des logiciels utilisés (Java, LibreOffice) sont rangées sous « Détails techniques » ;
+  « Créer un livrable » commence par une phrase qui dit quoi faire ; la phrase d'envoi du compte rendu se lit sans
+  « {{…}} » (« Modifier la phrase » pour la changer).
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

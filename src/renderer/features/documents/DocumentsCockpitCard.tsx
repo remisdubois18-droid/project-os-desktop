@@ -33,7 +33,8 @@ export function DocumentsCockpitCard({ ctx }: { ctx: ProjectContext }) {
     return signal ? [{ ...d, signal }] : [];
   });
   return (
-    <DashboardCard title="Documents à examiner" count={toReview.length} tone={toReview.length > 0 ? 'warning' : undefined} testId="documents">
+    // D2 (PIL-02) : aucun document à examiner : encart masqué, nommé dans « Rien à signaler ».
+    <DashboardCard title="Documents à examiner" count={toReview.length} tone={toReview.length > 0 ? 'warning' : undefined} testId="documents" empty={toReview.length === 0}>
       {toReview.length === 0 ? (
         <p className="muted small">Aucun document à examiner.</p>
       ) : (

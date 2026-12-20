@@ -161,3 +161,25 @@
 .backup-scheduled-banner .backup-progress {
   margin: 0 0 12px;
 }
+/* Audit du 18/12/2026 (C3, GES-11) : restaurer et programmer, visibles sous « Sauvegarder cet espace ». */
+.backup-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0;
+}
+.backup-quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.backup-quick-row p {
+  margin: 0;
+  flex: 1 1 260px;
+}
+.backup-quick-none {
+  color: var(--warning-text);
+  font-weight: 600;
+}

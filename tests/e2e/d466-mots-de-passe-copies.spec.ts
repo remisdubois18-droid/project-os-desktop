@@ -88,7 +88,7 @@ test('changement du mot de passe de l’espace : les copies programmées suivant
     await card.getByRole('button', { name: 'Enregistrer la programmation' }).click();
     await expect(page.getByText('Sauvegarde programmée enregistrée')).toBeVisible();
 
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Mots de passe');
     const panel = page.locator('[data-encryption-panel]');
     const also = panel.getByLabel('Changer aussi le mot de passe des copies programmées');
     await expect(also).toBeChecked();
@@ -128,7 +128,7 @@ test('disque non chiffré : pastille sur chaque écran, bandeau du chiffrement, 
     await expect(chip).toContainText('Windows indique que le disque C:, qui garde des fichiers de l’espace, n’est pas protégé par le chiffrement');
     await expect(chip).toContainText('BitLocker');
     await shot(page, 'd466-disque-non-chiffre');
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Mots de passe');
     await expect(page.locator('[data-disk-encryption-warning]')).toContainText('pas les fichiers');
     await expect(chip).toBeVisible();
     await chip.getByRole('button', { name: 'Ne plus afficher' }).click();

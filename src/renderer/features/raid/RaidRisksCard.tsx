@@ -44,7 +44,8 @@ export function RaidRisksCard({ ctx }: { ctx: ProjectContext }) {
   const rated = r.rows.filter((row) => row.score !== null);
   const unrated = r.rows.length - rated.length;
   return (
-    <DashboardCard title="Risques principaux" count={r.rows.length} tone={atTop > 0 ? 'danger' : undefined} testId="risques">
+    // D2 (PIL-02) : aucun risque ouvert : encart masqué, nommé dans « Rien à signaler ».
+    <DashboardCard title="Risques principaux" count={r.rows.length} tone={atTop > 0 ? 'danger' : undefined} testId="risques" empty={r.rows.length === 0}>
       {r.rows.length === 0 ? (
         <p className="muted small">Aucun risque ouvert.</p>
       ) : (

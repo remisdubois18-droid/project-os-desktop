@@ -24,3 +24,4 @@
 @media print {
   .quality .linked-create button, .quality-refusal button { display: none; }
 }
+.quality-create-links { display: flex; flex-wrap: wrap; gap: 12px; }

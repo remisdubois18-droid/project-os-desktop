@@ -26,3 +26,7 @@
 @media (max-width: 720px) {
   .spaces-bar { grid-column: 1; }
 }
+
+/* Audit du 18/12/2026 (C3, PAR-T02) : intitulé d'un groupe replié (« Avancé »), bouton qui garde l'allure d'un intitulé. */
+.sidebar-group-toggle { width: 100%; text-align: left; background: none; border: 0; cursor: pointer; font-family: inherit; border-radius: var(--radius); }
+.sidebar-group-toggle:hover { color: var(--sidebar-text); }

@@ -210,10 +210,14 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   };
 }
 
-/** Bloc « Commentaires » de la fiche d'une carte (chargé). */
-export function CardComments({ itemId, projectId, deleted, topics, idScope }: { itemId: string; projectId: string; deleted: boolean; topics?: readonly string[]; idScope?: string }) {
+/**
+ * Bloc « Commentaires » de la fiche d'une carte (chargé).
+ * `secondary` (audit du 18/12/2026, PAR-11 ; D-434) : « Publier » en bouton blanc, pour un fil posé dans une page qui a déjà son
+ * bouton bleu (page d'un document) ; dans la fiche (fenêtre), il reste bleu.
+ */
+export function CardComments({ itemId, projectId, deleted, topics, idScope, secondary }: { itemId: string; projectId: string; deleted: boolean; topics?: readonly string[]; idScope?: string; secondary?: boolean }) {
   const model = useCardComments(itemId, projectId, deleted, { ...(topics ? { topics } : {}), ...(idScope ? { idScope } : {}) });
-  return model ? <CommentsPanel model={model} /> : null;
+  return model ? <CommentsPanel model={model} {...(secondary ? { secondary } : {})} /> : null;
 }
 
 const onCtrlEnter = (submit: () => void) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -224,7 +228,7 @@ const onCtrlEnter = (submit: () => void) => (e: KeyboardEvent<HTMLTextAreaElemen
 };
 
 /** Affichage pur du fil et de ses commandes. */
-export function CommentsPanel({ model }: { model: CommentsModel }) {
+export function CommentsPanel({ model, secondary = false }: { model: CommentsModel; secondary?: boolean }) {
   const { thread, canWrite, actions } = model;
   const scope = model.idScope ? `${model.idScope}-` : '';
   const headingId = `comments-h-${scope}${model.itemId}`;
@@ -278,7 +282,7 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
                       onKeyDown={onCtrlEnter(actions.saveEdit)}
                     />
                     <div className="card-comment-actions">
-                      <Button size="sm" variant="primary" disabled={model.busy || !model.editing!.text.trim()} onClick={actions.saveEdit}>
+                      <Button size="sm" variant={secondary ? 'secondary' : 'primary'} disabled={model.busy || !model.editing!.text.trim()} onClick={actions.saveEdit}>
                         {COMMENT_SAVE}
                       </Button>
                       <Button size="sm" variant="ghost" disabled={model.busy} onClick={actions.cancelEdit}>

@@ -15,6 +15,7 @@ import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 async function stubChoose(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, dir) => {
@@ -110,7 +111,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
-    await page.getByRole('button', { name: '+ Document' }).click();
+    await creerDepuisModele(page, 'Générer un document…');
     await dialog.getByRole('button', { name: 'Générer' }).click();
     await expect(dialog).toBeHidden();
     const doc = page.locator('.documents-document[data-document-ref="DOC-1"]');
@@ -132,7 +133,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
-    await page.getByRole('button', { name: '+ Document' }).click();
+    await creerDepuisModele(page, 'Générer un document…');
     await dialog.getByRole('button', { name: 'Générer' }).click();
     await expect(dialog.getByRole('alert')).toContainText('dans le dossier des documents, qui est injoignable');
     await expect(page.locator('.documents-row[data-item-ref="DOC-1"]')).toHaveCount(1);

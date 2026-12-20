@@ -5,6 +5,7 @@ import { HANDOVER_DELIVERABLE } from '../../../core/documents/library-deliverabl
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { MenuButton } from '../../components/Menu';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { MoreHelp } from '../../components/MoreHelp';
 import { useToast } from '../../components/toast';
@@ -20,7 +21,8 @@ import { DocumentView } from './DocumentView';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
 import { MergeDialog } from './MergeDialog';
-import { CreateButton } from '../../components/page-action';
+import { ProjectDeliverables } from './ProjectDeliverables';
+import { PageAction } from '../../components/page-action';
 
 /**
  * x-e (EXT-E3) : après la génération du dossier d'exploitation, le geste de remise au support. L'accusé est un visa reçu daté (D-301)
@@ -143,22 +145,28 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
     <div className="documents">
       <div className="documents-layout">
         <nav className="documents-list" aria-label="Documents du projet">
-          {/* D1 (VIS-01) : bouton bleu « + Document » dans l'en-tête de la page (il génère un document depuis un modèle). */}
-          {writable && <CreateButton thing="Document" title="Générer un document depuis un modèle" onClick={() => setGenerating(true)} />}
+          {/* Audit du 18/12/2026 (REG-13, PAR-02) : ranger un fichier est le geste principal de la page (seul bouton bleu, D-434) ; les
+              trois façons de partir d'un modèle sont regroupées sous un seul bouton blanc. */}
+          {/* D1 (VIS-01) : le bouton bleu de la page, dans l'en-tête, à droite du nom du projet (libellé de C2). */}
+          {canAdd && (
+            <PageAction>
+              <Button variant="primary" onClick={() => setAdding(true)} data-page-action="">
+                Ajouter un document…
+              </Button>
+            </PageAction>
+          )}
           {writable && (
-            <Button onClick={() => setMerging(true)} className="documents-wide-btn">
-              Générer depuis une liste…
-            </Button>
-          )}
-          {canAdd && (
-            <Button onClick={() => setDeliverable({ step: 'choose' })} className="documents-wide-btn">
-              Créer un livrable…
-            </Button>
-          )}
-          {canAdd && (
-            <Button onClick={() => setAdding(true)} className="documents-wide-btn">
-              Ajouter un document…
-            </Button>
+            <div className="documents-from-model">
+              <MenuButton
+                label="Créer à partir d’un modèle…"
+                testId="documents-from-model"
+                entries={[
+                  { key: 'generate', label: 'Générer un document…', onSelect: () => setGenerating(true) },
+                  { key: 'merge', label: 'Générer depuis une liste…', onSelect: () => setMerging(true) },
+                  ...(canAdd ? [{ key: 'deliverable', label: 'Créer un livrable…', onSelect: () => setDeliverable({ step: 'choose' }) }] : []),
+                ]}
+              />
+            </div>
           )}
           <FormField label="Rechercher (titre, statut, texte)" htmlFor="documents-search">
             <input id="documents-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} />
@@ -182,6 +190,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               ))}
             </ul>
           )}
+          {!query.trim() && <ProjectDeliverables ctx={ctx} />}
         </nav>
         <section className="documents-detail" aria-label="Document sélectionné">
           {current ? (

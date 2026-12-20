@@ -4,7 +4,7 @@
  * 1. Deux actions saisies pendant le cadrage ; Documents, « Créer un livrable… », Note de cadrage, « Générer » : le livrable
  *    « Note de cadrage » est créé dans « Livrables » et relié au document ; le document passé à « Terminé » valide le livrable, et le
  *    jalon du cadrage est validé sans autre saisie.
- * 2. En réalisation : l'écran cite les deux actions restées ouvertes dans le cadrage, le prérequis des actions est « Condition non remplie » et
+ * 2. En réalisation : l'écran cite les deux actions restées ouvertes dans le cadrage, le prérequis des actions est « À faire » et
  *    « Validé » n'est pas proposé ; « Reporter les 2 éléments ouverts à l'étape « Clôture »… » les reporte, et le jalon peut être validé.
  * Données fictives ; aucune requête hors du poste.
  */
@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -55,7 +56,7 @@ test('Note de cadrage = livrable validé avec son document ; actions du cadrage 
 
     // 1. « Créer un livrable… » → Note de cadrage : un livrable du même nom porte le document.
     await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-    await page.getByRole('button', { name: 'Créer un livrable…' }).click();
+    await creerDepuisModele(page, 'Créer un livrable…');
     const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
     await choix.getByRole('button', { name: 'Créer ce livrable : Note de cadrage' }).click();
     await expect(choix).toBeHidden();
@@ -95,7 +96,7 @@ test('Note de cadrage = livrable validé avec son document ; actions du cadrage 
     await expect(reste).toContainText('étape « Cadrage »');
     const actions = page.locator('.check-list li', { hasText: 'Toutes les actions de la réalisation sont terminées ou annulées.' });
     await expect(actions).toHaveClass(/check-ko/);
-    await expect(actions).toContainText('Condition non remplie — Aucun élément sur 2 ne remplit la condition.');
+    await expect(actions).toContainText('À faire — Aucun élément sur 2 ne remplit la condition.');
     await shot(page, 'b6-actions-restees-ouvertes');
     await page.getByRole('button', { name: 'Décider le jalon…' }).click();
     await expect(dialog.getByRole('radio', { name: 'Validé', exact: true })).toHaveCount(0);
