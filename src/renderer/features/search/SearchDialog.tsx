@@ -81,9 +81,10 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   const hitsFirst = hits.length > 0 && state.answered === state.query && asksForGenre(state.query, hits.filter((h) => h.kind === 'card' || h.kind === 'meeting').map((h) => h.typeLabel));
   // L'ordre change (éléments avant gestes) ou des éléments s'ajoutent devant les gestes : la ligne choisie est oubliée,
   // jamais remplacée en silence par une autre.
+  const orderKey = hitsFirst ? hits.length : -1;
   useEffect(() => {
     setActive(-1);
-  }, [hitsFirst, hitsFirst ? hits.length : 0]);
+  }, [orderKey]);
   const total = gestures.length + hits.length;
   const activeIndex = Math.min(active, total - 1);
   const question = state.query.trim();
