@@ -30,3 +30,7 @@ html .kanban-card { padding: 7px 10px; }
 /* Frise (D1, VIS-02) : réglages passés de 12 à 13 px ; interligne resserré pour garder une seule ligne d'outils à 1280 px. */
 html .timeline-controls { line-height: 1.25; }
 html .timeline-controls .timeline-radio input { margin-top: 0; margin-bottom: 0; }
+html .timeline-controls { gap: 0 10px; }
+html .timeline-controls .timeline-radios { gap: 0 6px; }
+html .timeline-controls .timeline-radio { gap: 3px; }
+html .timeline-controls .timeline-radios > .timeline-radios-title { margin-right: 2px; }
