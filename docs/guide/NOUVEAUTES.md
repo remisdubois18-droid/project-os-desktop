@@ -8,6 +8,16 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Le bouton bleu de chaque rubrique est toujours au même endroit, en haut à droite à côté du nom du projet, et se lit
+  toujours de la même façon : « + Réunion », « + Document », « + Ligne budgétaire », « + Risque »… Le second bouton
+  « Nouvel élément : Risque » des risques a disparu : « + Risque » suffit.
+- Le texte est un peu plus grand et plus régulier : cinq tailles seulement, et plus aucun texte minuscule (pastilles, en-têtes de tableaux, boutons des cartes du Kanban).
+- Une action « Bloquée » a désormais une pastille orange, bien distincte de « En cours ».
+- « Créer un livrable » : on choisit le livrable dans la liste, puis un seul bouton « Créer ce livrable ».
+- Planning en Gantt : une seule ligne d’outils ; l’export vers MS Project, l’enregistrement d’une référence et le
+  recalcul sont rangés sous « Autres commandes ». Kanban : les explications sur les colonnes sont sous « Pourquoi ? ».
+- « Marquer tenue », « Démarrer l’enregistrement », « Générer le brouillon » et « Publier » (commentaire) deviennent
+  des boutons blancs : il ne reste qu’un bouton bleu par page et par fenêtre.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
