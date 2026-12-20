@@ -8,6 +8,17 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Page d’une réunion plus courte : l’onglet « Préparation » ne garde que les participants, l’ordre du jour (les éléments du
+  projet à reprendre sont repliés sous « Reprendre depuis le dossier ») et les pièces jointes ; l’horaire et le lien
+  d’accès tiennent sur une ligne repliée. Le test du micro, le son d’essai, la notice et l’accord sont dans l’onglet
+  « Pendant la réunion » (l’ancien onglet « Tenue »), repliés ; le bloc d’enregistrement et de transcription est replié
+  tant que vous ne l’ouvrez pas.
+- « Clore la réunion » et « Annuler la réunion » sont dans l’en-tête d’une réunion dès le jour de la réunion ; une réunion
+  tenue passe aussitôt dans « Passées ».
+- Onglet « Compte rendu » : « Rédiger le compte rendu » ouvre les sections à écrire et pose le curseur dans la première
+  (au lieu de « Générer le brouillon »).
+- La page Réunions ouvre d’office la prochaine réunion ; l’encart « Prochaine réunion » du tableau de bord et Mon travail
+  ouvrent la page de la réunion au lieu de sa fiche ; un seul bouton bleu sur la page (« Planifier une réunion »).
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

@@ -476,7 +476,7 @@ supprime pas l’octet** : le contenu reste dans le stockage de l’espace, **sa
 retire un fichier sensible doit donc savoir que son contenu reste dans le dossier de l’espace de ce poste. **Un programme n’est jamais ajouté ni ouvert** (fichiers .exe, .bat, scripts,
 raccourcis…). Mais un fichier **à macros** (.docm, .xlsm, .pptm) joint à une carte **s’ouvre sans l’avertissement** que
 l’application donne pour une version de document : « jamais un programme ouvert » ne dit pas « pièce inoffensive ». Une réunion et
-un document n’ont pas de pièces jointes de carte : la réunion garde les siennes dans l’onglet « Tenue », le document ses versions
+un document n’ont pas de pièces jointes de carte : la réunion garde les siennes dans l’onglet « Pendant la réunion », le document ses versions
 dans la rubrique « Documents ». Un fichier modifié sur votre poste depuis son ajout le dit. Il n’y a pas de « Voir » dans l’application pour une pièce de carte (prévu plus tard) : seulement « Ouvrir ».
 
 **Ce que ces deux blocs ne font pas.** Les compteurs ne se voient **que sur le tableau** (ni la Liste, ni le Planning, ni le
