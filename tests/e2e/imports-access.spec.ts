@@ -37,7 +37,7 @@ test('Access : table choisie, NULL visible, exclusions explicites, import et ann
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Access fictif');
     await rubrique(page, 'Import');
-    await expect(page.getByText(/Lecteur Access disponible/)).toBeVisible();
+    await expect(page.getByText('Fichiers Access : lisibles.')).toBeVisible();
     await page.getByRole('radio', { name: /Nouveau projet/ }).check();
     await page.getByLabel('Nom du nouveau projet').fill('Projet Access');
     await page.getByLabel('Méthode').selectOption('builtin.simple');

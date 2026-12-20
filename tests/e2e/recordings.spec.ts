@@ -134,10 +134,10 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     // 7. Moteur de transcription externe : configurable contre le serveur simulé, jamais activable sans clé.
     await rubrique(nav, 'Services d’IA');
     // Moteur embarqué (R-34) : implémenté et activable après auto-test ; le parcours local est dans local-stt.spec.ts.
-    await expect(page.locator('[data-provider="transcription-local"] .badge')).toHaveText('Testé (tests automatisés du dépôt)');
+    await expect(page.locator('[data-provider="transcription-local"] .badge')).toHaveText('Disponible');
     await expect(page.locator('[data-provider="transcription-local"]').getByRole('button', { name: 'Configurer…' })).toBeVisible();
     const external = page.locator('li[data-provider="transcription-external"]');
-    await expect(external.locator('.badge')).toHaveText('Testé sur serveur simulé');
+    await expect(external.locator('.badge')).toHaveText('À essayer avec votre compte');
     await external.getByRole('button', { name: 'Configurer…' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Adresse du point d’accès').fill(server.base.openai);

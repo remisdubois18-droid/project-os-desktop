@@ -104,7 +104,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Voir toutes les réunions', words: 'reunions toutes agenda calendrier', entry: 'shell:meetings' },
   { label: 'Voir mon travail du jour', words: 'mon travail jour aujourd hui taches retard', entry: 'shell:my-work' },
   { label: 'Voir le portefeuille de projets', words: 'portefeuille projets synthese vue ensemble meteo', entry: 'portfolio' },
-  { label: 'Gérer les mots de passe (coffre)', words: 'coffre mot passe secret identifiant', entry: 'vault' },
+  { label: 'Changer le mot de passe de l’espace ou gérer le coffre', words: 'coffre mot passe secret identifiant changer espace chiffrement', entry: 'vault' },
   { label: 'Mettre à jour l’application', words: 'mise jour version update nouveaute', entry: 'updates' },
   { label: 'Brancher un connecteur (GLPI, Microsoft 365…)', words: 'connecteur glpi microsoft 365 teams outlook sharepoint planner', entry: 'connectors' },
 ];

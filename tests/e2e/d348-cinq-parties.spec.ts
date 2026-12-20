@@ -26,7 +26,7 @@ const MENUS: Record<'Ma journée' | 'Portefeuille' | 'Studio' | 'Paramètres', s
     'Sauvegarde et restauration',
     'Apparence',
     'Mes jours de travail',
-    'Coffre à mots de passe',
+    'Mots de passe',
     'Mises à jour',
     'Services d’IA',
     'Connecteurs',
@@ -75,6 +75,14 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
   // Chaque partie : exactement ses rubriques ; « Aide » toujours en bas.
   for (const [nom, attendu] of Object.entries(MENUS) as [keyof typeof MENUS, string[]][]) {
     await partie(page, nom);
+    if (nom === 'Paramètres') {
+      // Audit du 18/12/2026 (C3, PAR-T02) : « Avancé » est replié ; huit rubriques visibles, les six autres au clic.
+      const avance = menuPartie(page).getByRole('button', { name: 'Avancé' });
+      await expect(avance).toHaveAttribute('aria-expanded', 'false');
+      await expect(menuPartie(page).locator('button.nav-item:visible .nav-label')).toHaveText(attendu.slice(0, 8));
+      await avance.click();
+      await expect(avance).toHaveAttribute('aria-expanded', 'true');
+    }
     await expect(entrees(page)).toHaveText(attendu);
     await expect(page.locator('.sidebar-bottom').getByRole('button', { name: 'Aide', exact: true })).toBeVisible();
     if (nom === 'Studio') await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();

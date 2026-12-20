@@ -153,7 +153,7 @@ export async function backupBeforeMigrate(input: BeforeMigrateInput, now: Date =
       }
       throw new PosError(
         'VALIDATION',
-        'La sauvegarde automatique de sécurité demande un coffre chiffré : aucun n’est utilisable sur ce poste. Ouvrez « Coffre à mots de passe » pour créer un coffre protégé par mot de passe ou rouvrir un coffre existant.',
+        'La sauvegarde automatique de sécurité demande un coffre chiffré : aucun n’est utilisable sur ce poste. Ouvrez « Mots de passe » (Paramètres) pour créer un coffre protégé par mot de passe ou rouvrir un coffre existant.',
         // US-045 (D-340) : l'interface propose de créer le coffre, puis rejoue l'ouverture (rien n'a été modifié ici).
         { vaultRequired: true, vaultMissing: true, pending: input.pending },
       );

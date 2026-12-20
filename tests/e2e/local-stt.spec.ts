@@ -70,7 +70,7 @@ test('transcription locale : contrôle du moteur sans réseau, activation consen
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await rubrique(nav, 'Services d’IA');
     const row = page.locator('[data-provider="transcription-local"]');
-    await expect(row.locator('.badge')).toHaveText('Testé (tests automatisés du dépôt)');
+    await expect(row.locator('.badge')).toHaveText('Disponible');
     await row.getByRole('button', { name: 'Configurer…' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Moteur inclus');

@@ -69,17 +69,17 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
   await controlerEcran(page, 'programmation réglée');
 
   // ---------------------------------------------------------------- 2. Coffre verrouillé par l’écran
-  await nav(page, 'Coffre à mots de passe');
+  await nav(page, 'Mots de passe');
   await page.getByRole('button', { name: 'Verrouiller', exact: true }).click();
-  await expect(page.locator('.vault-banner')).toContainText('Coffre applicatif verrouillé');
+  await expect(page.locator('.vault-banner')).toContainText('Coffre verrouillé');
   await nav(page, 'Sauvegarde et restauration');
   await autresGestes(page);
   const verrouille = page.getByTestId('backup-schedule');
-  await expect(verrouille).toContainText('Le coffre du poste est verrouillé : déverrouillez-le (« Coffre à mots de passe »).');
+  await expect(verrouille).toContainText('Le coffre du poste est verrouillé : déverrouillez-le (« Mots de passe » (Paramètres)).');
   await expect(verrouille).toContainText('Aucune sauvegarde programmée n’est faite tant qu’il l’est ; elle reprend dès son déverrouillage.');
   await expect(verrouille.getByRole('button', { name: 'Sauvegarder maintenant' })).toBeDisabled();
   // La rubrique citée existe bien dans le menu, sous ce nom.
-  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Coffre à mots de passe', exact: true })).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' }).getByRole('button', { name: 'Mots de passe', exact: true })).toBeVisible();
   // Les copies déjà écrites ne sont pas dites illisibles parce que le coffre est verrouillé.
   // Seules les phrases d’avertissement sur le mot de passe (« sans ce mot de passe … illisible ») disent « illisible ».
   const texte = await page.evaluate<string>('document.body.innerText');
@@ -103,7 +103,7 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
   ({ app, page } = await launch(s, { noKeyring: true }));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace C');
   const bandeau = page.locator('.vault-banner');
-  await expect(bandeau).toContainText('Coffre applicatif verrouillé');
+  await expect(bandeau).toContainText('Coffre verrouillé');
   await bandeau.getByRole('button', { name: 'Déverrouiller…' }).click();
   const dlg = page.getByRole('dialog');
   await controlerEcran(page, 'déverrouillage du coffre');

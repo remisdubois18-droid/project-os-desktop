@@ -146,7 +146,7 @@ describe('étape E4 : « Marchés et achats »', () => {
   });
 
   it('non lu (compte sans droit) ; non configuré : la phrase de l’écran', () => {
-    expect(table(doc(withBlock), 'Marchés et achats')!.rows).toEqual([['Lecture des marchés et achats non accordée à votre rôle.']]);
+    expect(table(doc(withBlock), 'Marchés et achats')!.rows).toEqual([['Les marchés et achats ne peuvent pas être lus.']]);
     const off = summary({ configured: false, explanations: [{ text: 'Les marchés et achats ne sont pas configurés.' }] as never });
     const d = doc(withBlock, { procurement: off });
     expect(table(d, 'Marchés et achats')!.rows).toEqual([['Les marchés et achats ne sont pas configurés.']]);

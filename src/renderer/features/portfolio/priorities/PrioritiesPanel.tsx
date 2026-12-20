@@ -236,7 +236,7 @@ export function PrioritiesBody({ state, actions, error }: { state: PrioritiesSta
       <>
         {notice}
         <p className="muted" data-priorities="refus">
-          Votre rôle ne permet pas de lire les priorités du portefeuille.
+          Les priorités du portefeuille ne peuvent pas être lues.
         </p>
       </>
     );
@@ -249,7 +249,7 @@ export function PrioritiesBody({ state, actions, error }: { state: PrioritiesSta
       {notice}
       {readOnly && (
         <p className="muted" data-priorities="lecture-seule">
-          Lecture seule : votre rôle ne permet pas de modifier les critères ni les notes.
+          Lecture seule : les critères et les notes ne peuvent pas être modifiés.
         </p>
       )}
       <ErrorBanner error={error ?? null} />

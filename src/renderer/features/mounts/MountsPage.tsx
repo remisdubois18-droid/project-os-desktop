@@ -5,6 +5,7 @@
  * pour le dossier en cause ; la personne le lève pour ce dossier (case à cocher, jamais par défaut).
  * `MountsView` et `AllowDialog` sont sans état d'appel : ils se rendent d'après leurs propriétés.
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { StationMount, StationMounts } from '../../../core/contracts/api/core';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -26,6 +27,7 @@ import {
   forgetMount,
   FORGOTTEN_DONE,
   mountKey,
+  MOUNTS_DETAIL,
   MOUNTS_INTRO,
   MOUNTS_SECTION_LABEL,
   REFRESH_BUTTON,
@@ -109,6 +111,9 @@ export function MountsView({
         <div>
           <h1>{MOUNTS_SECTION_LABEL}</h1>
           <p className="muted">{MOUNTS_INTRO}</p>
+          <MoreHelp>
+            <p>{MOUNTS_DETAIL}</p>
+          </MoreHelp>
         </div>
       </header>
       <ErrorBanner error={error} />

@@ -26,7 +26,7 @@ export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
   if (s === null || !s.configured) {
     return (
       <DashboardCard title={TITLE} testId="marches">
-        <p className="muted small">{s === null ? 'Lecture des marchés et achats non accordée à votre rôle.' : s.explanations[0]?.text}</p>
+        <p className="muted small">{s === null ? 'Les marchés et achats ne peuvent pas être lus.' : s.explanations[0]?.text}</p>
       </DashboardCard>
     );
   }

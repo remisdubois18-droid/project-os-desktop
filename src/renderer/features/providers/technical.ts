@@ -32,3 +32,23 @@ export function splitTechnical(text: string): { visible: string; refs: string[] 
 export function badgeText(label: string): string {
   return label ? label.charAt(0).toUpperCase() + label.slice(1) : label;
 }
+
+/**
+ * Texte d'écran de l'état d'un fournisseur ou d'un connecteur (audit du 18/12/2026, C3, PAR-T01 et MOT-06) : on dit à la
+ * personne ce qu'elle peut faire, pas comment le logiciel a été essayé. L'état reste exact (R-26 : jamais « fonctionnel » sans
+ * preuve) : « testé sur serveur simulé » devient « À essayer avec votre compte » (l'essai de la connexion le fait), « conçu »
+ * devient « Pas encore disponible », un composant local testé devient « Disponible ». Le libellé exact du catalogue reste
+ * dans l'info-bulle (`statusDetail`).
+ */
+export function statusText(status: string, label: string): string {
+  if (status === 'designed') return 'Pas encore disponible';
+  if (status === 'simulated') return /tests automatisés du dépôt/.test(label) ? 'Disponible' : 'À essayer avec votre compte';
+  return badgeText(label);
+}
+
+/** Détail de l'état, pour l'info-bulle : le libellé exact du catalogue et, pour un état simulé, ce qu'il veut dire. */
+export function statusDetail(status: string, label: string): string {
+  if (status === 'simulated' && !/tests automatisés du dépôt/.test(label))
+    return 'Pas encore essayé avec le vrai service, seulement avec un service imité : l’essai de la connexion le fait avec votre compte.';
+  return badgeText(label);
+}

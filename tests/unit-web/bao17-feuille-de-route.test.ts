@@ -54,7 +54,7 @@ describe('BAO-17 — onglet « Feuille de route » : états', () => {
   });
   it('droit refusé : dit, sans tableau', () => {
     const html = render({ kind: 'refused' });
-    expect(html).toContain('Votre rôle ne permet pas de lire la feuille de route');
+    expect(html).toContain('La feuille de route du portefeuille ne peut pas être lue');
     expect(html).not.toContain('roadmap-row');
   });
   it('vide : explique quoi faire', () => {

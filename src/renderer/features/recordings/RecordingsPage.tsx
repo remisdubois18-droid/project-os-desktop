@@ -22,7 +22,7 @@ import { plural } from '../../components/text';
 import { DATA_KIND_LABELS, type DataKind } from '../../../core/providers/consent';
 import { gapSentences } from '../../../core/recordings/collection-gaps';
 import { formatDateFr } from '../../../core/domain/dates';
-import { RETENTION_DEFAULT_DAYS, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
+import { RECORDING_NOTES, RECORDING_NOTES_LEAD, RETENTION_DEFAULT_DAYS, retentionChoicePending, retentionDueSentence } from '../../../core/recordings/retention';
 import { ErasedCopiesNotice } from '../../components/erased-copies';
 import { RetentionFirstChoice } from './RetentionFirstChoice';
 
@@ -159,7 +159,7 @@ function RetentionBlock({ kind, rule, onSaved }: { kind: RetentionKind; rule: Re
               <p className="small muted">
                 Les sauvegardes déjà faites ne sont pas modifiées.{' '}
                 {kind === 'audio'
-                  ? 'Le fichier audio est supprimé par le système de fichiers, sans écrasement de ses octets sur le disque.'
+                  ? 'Le fichier audio est supprimé comme un fichier ordinaire : il peut rester récupérable sur le disque.'
                   : 'Le texte est effacé de la base de l’espace (effacement sécurisé).'}
               </p>
               <Button
@@ -652,6 +652,8 @@ export function RecordingsPage() {
   const projects = useQuery(() => call('projects.list', { status: ['active'] }), []);
   const [projectId, setProjectId] = useState('');
   const [meetingId, setMeetingId] = useState('');
+  // « Régler… » de la ligne d'avertissement : ouvre les réglages repliés (audit du 18/12/2026, C3, PAR-T05).
+  const [settingsAsked, setSettingsAsked] = useState(false);
   const detail = useQuery(() => (projectId ? call('projects.get', { id: projectId }) : Promise.resolve(null)), [projectId]);
   const items = useQuery(() => (projectId ? call('items.list', { projectId }) : Promise.resolve([])), [projectId]);
   const meetingTypes = new Set((detail.data?.method.definition.objectTypes ?? []).filter((t) => t.traits.includes('meeting')).map((t) => t.key));
@@ -700,17 +702,33 @@ export function RecordingsPage() {
         {projectId && meetings.length === 0 && <EmptyState title="Aucune réunion dans ce projet" />}
       </section>
       {meetingId && <MeetingPanel key={meetingId} meetingId={meetingId} />}
-      {/* Audit de simplicité (S3) : la liste d'abord ; notice et règles de conservation repliées dessous. */}
+      {/* Audit de simplicité (S3) : la liste d'abord ; notice et règles de conservation repliées dessous.
+          Audit du 18/12/2026 (C3, PAR-T05) : la partie reste repliée même quand la durée n'est pas encore choisie (D-437
+          l'emporte sur l'ouverture d'office de D-421) ; une ligne le dit, et « Régler… » l'ouvre. */}
+      {settings.data && retentionChoicePending(settings.data.retention) && !settingsAsked && (
+        <p className="banner banner-info recordings-retention-pending" role="status" data-testid="recordings-retention-pending">
+          Avant le premier enregistrement, choisissez combien de temps garder le son et le texte des réunions (12 mois proposés).{' '}
+          <Button size="sm" onClick={() => setSettingsAsked(true)}>
+            Régler…
+          </Button>
+        </p>
+      )}
       {settings.data && (
-        // D-421 : tant que la durée de conservation n'est pas choisie, la partie s'ouvre d'elle-même sur ce choix.
-        <OtherActions label="Réglages : notice et conservation" testId="recordings-settings" openWhen={retentionChoicePending(settings.data.retention)}>
+        <OtherActions label="Réglages : notice et conservation" testId="recordings-settings" openWhen={settingsAsked}>
         <section className="card" aria-labelledby={`${uid}-s`}>
           <h2 id={`${uid}-s`}>Réglages</h2>
           <ul className="small recordings-notes">
-            {settings.data.notes.map((n) => (
+            {[...settings.data.notes.slice(0, RECORDING_NOTES_LEAD), ...settings.data.notes.slice(RECORDING_NOTES.length)].map((n) => (
               <li key={n}>{n}</li>
             ))}
           </ul>
+          <MoreHelp label="En savoir plus">
+            <ul className="small recordings-notes">
+              {settings.data.notes.slice(RECORDING_NOTES_LEAD, RECORDING_NOTES.length).map((n) => (
+                <li key={n}>{n}</li>
+              ))}
+            </ul>
+          </MoreHelp>
           <NoticeForm key={JSON.stringify(settings.data.notice)} notice={settings.data.notice} draft={DEFAULT_NOTICE} onSaved={() => settings.reload()} />
           <RetentionFirstChoice settings={settings.data} onSaved={() => settings.reload()} />
           {(['audio', 'transcript'] as const).map((k) => (

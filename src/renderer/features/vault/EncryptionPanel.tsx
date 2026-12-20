@@ -72,7 +72,7 @@ export function EncryptionPanel() {
 
   return (
     <section className="card" aria-labelledby="encryption-title" data-encryption-panel>
-      <h2 id="encryption-title">Chiffrement de l’espace</h2>
+      <h2 id="encryption-title">Mot de passe de l’espace</h2>
       {status.error && <p className="banner banner-error" role="alert">{status.error.message}</p>}
       {s && (
         <>

@@ -128,6 +128,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const routeSpace = spaceOfRoute(route);
   if (routeSpace) lastRouteOf.current.set(routeSpace, routeToRemember(route));
   const menuGroups = spaceMenu(space, available);
+  // Groupes repliables ouverts à la main pendant la session (« Avancé » des Paramètres).
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
   const help = available.find((e) => e.key === SHELL_KEYS.help);
   const openSpace = (target: SpaceKey) => {
     const remembered = lastRouteOf.current.get(target);
@@ -355,14 +357,38 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </div>
           ) : (
             <ul className="sidebar-nav" data-space-menu={space}>
-              {menuGroups.map((g) => (
-                <li key={g.key} className="sidebar-group">
-                  {g.label && (
+              {menuGroups.map((g) => {
+                // Groupe replié par défaut (« Avancé », audit du 18/12/2026, PAR-T02) : ouvert au clic, ou de lui-même quand
+                // l'écran affiché est l'une de ses rubriques.
+                const folded = g.collapsed === true && !openGroups.has(g.key) && !g.entries.some((e) => e.key === activeKey);
+                return (
+                <li key={g.key} className="sidebar-group" data-menu-group={g.key}>
+                  {g.label && g.collapsed ? (
+                    <button
+                      type="button"
+                      className="sidebar-group-label sidebar-group-toggle"
+                      id={`menu-group-${g.key}`}
+                      aria-expanded={!folded}
+                      aria-controls={`menu-group-entries-${g.key}`}
+                      onClick={() =>
+                        setOpenGroups((prev) => {
+                          const next = new Set(prev);
+                          if (folded) next.add(g.key);
+                          else next.delete(g.key);
+                          return next;
+                        })
+                      }
+                    >
+                      <span aria-hidden="true">{folded ? '▸' : '▾'}</span> {g.label}
+                    </button>
+                  ) : (
+                    g.label && (
                     <span className="sidebar-group-label" id={`menu-group-${g.key}`}>
                       {g.label}
                     </span>
+                    )
                   )}
-                  <ul className="sidebar-group-entries" {...(g.label ? { 'aria-labelledby': `menu-group-${g.key}` } : {})}>
+                  <ul className="sidebar-group-entries" id={`menu-group-entries-${g.key}`} hidden={folded} {...(g.label ? { 'aria-labelledby': `menu-group-${g.key}` } : {})}>
                     {g.entries.map((e) => (
                       <li key={e.key}>
                         {entryButton(e.key, e.label)}
@@ -371,7 +397,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                     ))}
                   </ul>
                 </li>
-              ))}
+                );
+              })}
               {space === 'journee' && projectLinks && (
                 // Accès direct aux projets en cours depuis la journée (le même accès que sous « Projets » du portefeuille).
                 <li className="sidebar-group">

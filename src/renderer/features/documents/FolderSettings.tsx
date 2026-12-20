@@ -241,10 +241,11 @@ export function FolderSettings() {
       <section>
         <h2>À savoir</h2>
         <ul>
-          <li>Pas de coédition : deux personnes qui modifient le même document en même temps ne sont pas protégées l’une de l’autre ; ProjectOS ne pose aucun verrou entre postes.</li>
-          <li>Le dossier est sauvegardé par l’entreprise, pas par ProjectOS. Restaurer une sauvegarde ne rend pas ces documents.</li>
-          <li>Les droits sur le dossier sont ceux du partage : ProjectOS contrôle les droits par projet, mais n’empêche pas l’Explorateur d’ouvrir les fichiers.</li>
-          <li>Chaque poste règle son propre dossier. Les chemins réseau Windows (\\serveur\partage) n’ont pas été vérifiés.</li>
+          {/* Audit du 18/12/2026 (C3, PAR-T01, PAR-T04) : ni reste du mode équipe (droits par projet), ni état des essais. */}
+          <li>Un document ouvert ailleurs en même temps n’est pas protégé : Project OS ne bloque pas un fichier qu’un autre logiciel modifie.</li>
+          <li>Le dossier est sauvegardé par l’entreprise, pas par Project OS. Restaurer une sauvegarde ne rend pas ces documents.</li>
+          <li>Qui peut lire ces fichiers dépend des droits du dossier, réglés hors de Project OS.</li>
+          <li>Chaque poste règle son propre dossier.</li>
         </ul>
       </section>
     </div>
