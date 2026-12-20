@@ -4,6 +4,9 @@
  * valeur à la fois, en mémoire de l'écran seulement (jamais écrite) ; la page la retire en se démontant.
  */
 
+/** Projet et ses espaces, sans geste d'écran (U3 : projet récent proposé hors d'un projet). */
+export type ShownProjectNav = Omit<CurrentProjectNav, 'openTab'>;
+
 export interface CurrentProjectNav {
   projectId: string;
   projectName: string;
@@ -14,6 +17,8 @@ export interface CurrentProjectNav {
 }
 
 let current: CurrentProjectNav | null = null;
+/** U3 (TRV-01) : dernier projet affiché dans cette session (sans `openTab`), pour proposer ses gestes hors d'un projet. */
+let last: ShownProjectNav | null = null;
 let signature = '';
 let latestOpen: ((tab: string) => void) | null = null;
 const listeners = new Set<() => void>();
@@ -28,6 +33,7 @@ export function publishProjectNav(value: CurrentProjectNav | null): void {
   if (next === signature) return;
   signature = next;
   current = value ? { ...value, openTab: (tab) => latestOpen?.(tab) } : null;
+  if (value) last = { projectId: value.projectId, projectName: value.projectName, groups: value.groups };
   for (const l of listeners) l();
 }
 
@@ -40,4 +46,14 @@ export function subscribeProjectNav(listener: () => void): () => void {
 /** Projet affiché et ses espaces ; `null` hors d'un projet. */
 export function currentProjectNav(): CurrentProjectNav | null {
   return current;
+}
+
+/** U3 (TRV-01) : dernier projet affiché pendant cette session ; `null` si aucun ne l'a été. En mémoire seulement. */
+export function lastProjectNav(): ShownProjectNav | null {
+  return last;
+}
+
+/** Oublie le dernier projet affiché (projet supprimé, changement d'espace, essais). */
+export function forgetLastProjectNav(): void {
+  last = null;
 }

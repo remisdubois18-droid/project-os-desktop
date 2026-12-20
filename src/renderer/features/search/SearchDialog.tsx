@@ -13,7 +13,8 @@ import { useNavigation, type Route } from '../../shell/navigation';
 import { routeOf } from '../../shell/menu/model';
 import { requestAssistantQuestion } from '../../shell/menu/assistant-request';
 import { currentProjectNav, subscribeProjectNav } from '../projects/current-project-nav';
-import { findGestures, type Gesture } from './gestures';
+import { loadRecentProjectNav } from '../projects/recent-project-nav';
+import { asksForGenre, findGestures, type Gesture } from './gestures';
 import { SearchResults } from './SearchResults';
 import {
   SEARCH_ARCHIVED_LABEL,
@@ -62,7 +63,22 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   const hits = groupedHits(state.hits);
   // S8 (D-444) : gestes et pages trouvés sans IA, en tête de la liste ; les éléments viennent ensuite (indices décalés).
   const shownProject = useSyncExternalStore(subscribeProjectNav, currentProjectNav);
-  const gestures = useMemo(() => findGestures(state.query, { entries, project: shownProject, routeOf }), [state.query, entries, shownProject]);
+  // U3 (TRV-01) : hors d'un projet, les gestes du projet récent (lu une fois à l'ouverture de la fenêtre).
+  const [recent, setRecent] = useState<Awaited<ReturnType<typeof loadRecentProjectNav>>>(null);
+  const outside = shownProject === null;
+  useEffect(() => {
+    if (!outside) return;
+    let live = true;
+    void loadRecentProjectNav().then((nav) => {
+      if (live) setRecent(nav);
+    });
+    return () => {
+      live = false;
+    };
+  }, [outside]);
+  const gestures = useMemo(() => findGestures(state.query, { entries, project: shownProject, recent: outside ? recent : null, routeOf }), [state.query, entries, shownProject, outside, recent]);
+  // U3 (GES-03) : « risques », « décision » : les éléments de ce genre passent avant les gestes.
+  const hitsFirst = hits.length > 0 && state.answered === state.query && asksForGenre(state.query, hits.map((h) => h.typeLabel));
   const total = gestures.length + hits.length;
   const activeIndex = Math.min(active, total - 1);
   const question = state.query.trim();
@@ -112,7 +128,10 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
     go(routeOf('assistant-ia'));
   };
   const openAt = (index: number) => {
-    if (index < gestures.length) openGesture(gestures[index]!);
+    if (hitsFirst) {
+      if (index < hits.length) open(hits[index]!);
+      else if (gestures[index - hits.length]) openGesture(gestures[index - hits.length]!);
+    } else if (index < gestures.length) openGesture(gestures[index]!);
     else if (hits[index - gestures.length]) open(hits[index - gestures.length]!);
   };
 
@@ -216,6 +235,7 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
             </span>
             <SearchResults
               gestures={gestures}
+              hitsFirst={hitsFirst}
               onGesture={openGesture}
               hits={hits}
               listId={listId}
