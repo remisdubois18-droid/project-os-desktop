@@ -17,6 +17,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { readZipPart } from '../fixtures/formats/odf-builder';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { launch, sandbox } from './app';
+import { plusVersion } from './helpers/documents-gestes';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
@@ -109,7 +110,7 @@ test('présentation générée : « Exporter en PDF… » écrit un PDF sans rep
     const target = join(out, 'Présentation de lancement v1.pdf');
     await stubSaveDialog(app, target);
     const doc = page.locator(`.documents-document[data-document-ref="${ref}"]`);
-    await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en PDF…' }).click();
+    await (await plusVersion(doc, 1)).getByRole('button', { name: 'Exporter en PDF…' }).click();
     await expect(page.getByText(/Version 1 exportée en PDF par LibreOffice/)).toBeVisible({ timeout: 180_000 });
 
     expect(readFileSync(target).subarray(0, 5).toString('latin1')).toBe('%PDF-');

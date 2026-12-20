@@ -264,6 +264,10 @@ test('Liste : le choix revient à « tout » après un changement de vue, le foc
   await expect(dlg).toBeVisible();
   await page.keyboard.press('ArrowDown');
   await expect(dlg.getByRole('radio', { name: /Seulement ce qui est affiché/ })).toBeChecked();
+  // C1 (audit du 18/12/2026) : le format revient au classeur à chaque ouverture ; Tab mène au champ « Format ».
+  await page.keyboard.press('Tab');
+  await expect(dlg.getByLabel('Format')).toBeFocused();
+  await dlg.getByLabel('Format').selectOption('csv');
   const go = dlg.getByRole('button', { name: 'Choisir l’emplacement et exporter' });
   await go.focus();
   await page.keyboard.press('Enter');

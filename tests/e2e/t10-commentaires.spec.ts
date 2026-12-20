@@ -52,7 +52,8 @@ test('commentaires et notes de réunion : trouvés par « Rechercher », un clic
   await expect(status(page)).toHaveText('1 résultat');
   await expect(dialog(page).getByRole('group', { name: 'Commentaires' }).getByRole('option')).toContainText('sur l’élément « Plan des cartons »');
   await field(page).fill('bascule');
-  await expect(options(page).first()).toContainText('Comité de suivi');
+  // U4 : « bascule » est aussi un autre mot de « Mise en production » ; « Comprendre » se range parmi les gestes, en tête.
+  await expect(dialog(page).getByRole('group', { name: 'Réunions' }).getByRole('option').first()).toContainText('Comité de suivi');
   await field(page).fill('fournisseur');
   await expect(options(page).first()).toContainText('sur l’élément « Plan des cartons »');
   await options(page).first().click();

@@ -350,9 +350,18 @@ test('clavier seul dans le Kanban, le Calendrier et le Planning : ouverture, fl�
     await page.keyboard.press('Enter');
     const dlg = exportDialog(page);
     await expect(dlg).toBeVisible();
-    // Choix offert : le focus initial est sur la réponse cochée (« tout »).
     const all = dlg.getByRole('radio', { name: /^Toutes les lignes/ });
     const shown = dlg.getByRole('radio', { name: /^Seulement ce qui est affiché/ });
+    if (view === 'planning') {
+      // C1 (audit du 18/12/2026, PIL-07) : le Planning propose d'abord son dessin (la frise), sans choix des lignes ; le tableau
+      // se choisit au clavier dans « Format », puis Maj+Tab revient à la réponse cochée.
+      await expect(dlg.getByTestId('export-drawing-note')).toBeVisible();
+      await expect(all).toHaveCount(0);
+      await dlg.getByLabel('Format').focus();
+      await dlg.getByLabel('Format').selectOption('csv');
+      await page.keyboard.press('Shift+Tab');
+    }
+    // Choix offert : le focus est sur la réponse cochée (« tout »), d'emblée hors du Planning.
     await expect(all).toBeFocused();
     await expect(all).toBeChecked();
     // Les flèches passent à l'autre réponse et la cochent ; la phrase de tête (région status) reste celle de la vue.

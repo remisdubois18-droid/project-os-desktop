@@ -85,7 +85,7 @@ test('page d’une réunion : préparation courte, outils repliés, clôture dan
     await expect(aClore).toContainText('À clore');
     await expect(page.locator(`.meetings-row[data-item-ref="${hier.meeting.ref}"]`)).not.toContainText('Planifiée');
     await expect(aClore).not.toContainText('Date passée');
-    expect(await bleus(page)).toEqual(['Planifier une réunion']);
+    expect(await bleus(page)).toEqual(['+ Réunion']);
 
     // GES-01 : « Préparation » sans chiffre ; dossier, horaire et outils repliés ; ni micro ni transcription.
     await expect(r.getByRole('tab', { name: 'Préparation', exact: true })).toBeVisible();
@@ -114,7 +114,7 @@ test('page d’une réunion : préparation courte, outils repliés, clôture dan
     await expect(r.locator('details[data-meeting-tools]')).toHaveAttribute('open', '');
     await expect(r.locator('[data-capture-source]')).toHaveCount(1);
     await expect(r).not.toContainText('macOS');
-    expect(await bleus(page)).toEqual(['Planifier une réunion']);
+    expect(await bleus(page)).toEqual(['+ Réunion']);
     await shot(page, 'd4-02-pendant');
 
     // PAR-05 : « Clore la réunion » dans l'en-tête le jour même ; la réunion tenue passe dans « Passées ».
@@ -132,11 +132,11 @@ test('page d’une réunion : préparation courte, outils repliés, clôture dan
     await rh.getByRole('tab', { name: 'Compte rendu' }).click();
     const rediger = rh.getByRole('button', { name: 'Rédiger le compte rendu' });
     await expect(rediger).toBeVisible();
-    expect(await bleus(page)).toEqual(['Planifier une réunion']);
+    expect(await bleus(page)).toEqual(['+ Réunion']);
     await rediger.click();
     const premiere = rh.locator('.meetings-minutes-sections textarea').first();
     await expect(premiere).toBeFocused();
-    expect(await bleus(page)).toEqual(['Planifier une réunion']);
+    expect(await bleus(page)).toEqual(['+ Réunion']);
     await shot(page, 'd4-03-compte-rendu');
   } finally {
     await app.close();

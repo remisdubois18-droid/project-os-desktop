@@ -484,7 +484,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     if (firstLevel.current === scalePlan.level) return;
     firstLevel.current = scalePlan.level;
     const api = ganttApi.current;
-    if (api) setTimeout(() => scrollToToday(api), 0);
+    // E1 : saut fait dans l'effet même (SVAR a déjà pris la nouvelle échelle : l'effet de l'enfant passe avant celui-ci), avant que le
+    // navigateur ne bride l'ancienne position. Remis à plus tard (`setTimeout`), il arrivait après ce bridage, que SVAR prend pour un
+    // défilement de la personne : le saut suivant n'était alors pas appliqué à l'écran (aujourd'hui hors de vue, essai intermittent).
+    if (api) scrollToToday(api);
   }, [scalePlan.level]);
   const highlightTime = useCallback(
     (date: Date, unit: string): string => {
