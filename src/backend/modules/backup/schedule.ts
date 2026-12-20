@@ -1140,7 +1140,7 @@ export class ScheduleRunner {
   }
 
   /**
-   * D-464 : change seulement le mot de passe des sauvegardes programmées (proposé au changement du mot de passe de l'espace).
+   * D-466 : change seulement le mot de passe des sauvegardes programmées (proposé au changement du mot de passe de l'espace).
    * Le réglage (dossier, rythme, conservation, historique) n'est pas touché ; le dossier n'a pas besoin d'être branché.
    */
   async setPassword(password: string): Promise<ScheduleView> {

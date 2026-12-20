@@ -446,7 +446,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </div>
           )}
           {workspace.networkShare && <NetworkShareNotice />}
-          {/* D-455, D-464 : pastilles d'avertissement flottantes, empilées en bas à gauche. */}
+          {/* D-455, D-466 : pastilles d'avertissement flottantes, empilées en bas à gauche. */}
           <div className="notice-chips">
             <DeepFolderNotice directory={workspace.directory} />
             <DiskEncryptionNotice directory={workspace.directory} />

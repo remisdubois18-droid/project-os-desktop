@@ -1,5 +1,5 @@
 /**
- * D-464 (constats DON-01 et DON-02 de l'audit du 18/12/2026) : règle commune des nouveaux mots de passe (espace, fichiers
+ * D-466 (constats DON-01 et DON-02 de l'audit du 18/12/2026) : règle commune des nouveaux mots de passe (espace, fichiers
  * chiffrés, coffre), contrats qui l'appliquent, règle de l'écran, et lecture du chiffrement du disque sous Windows.
  */
 import { describe, expect, it } from 'vitest';

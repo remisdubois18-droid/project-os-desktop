@@ -1,7 +1,7 @@
 /**
  * Indicateur de robustesse d'un nouveau mot de passe (D-396, constat SEC-N08) : calculé sur le poste, rien n'est envoyé. Dit
  * aussi pourquoi un mot de passe est refusé (trop court, trop courant) et conseille une phrase de quatre mots. Ce n'est
- * qu'un conseil : seule la règle (`newPasswordProblem`) refuse. D-464 : sert aussi aux mots de passe des copies, des
+ * qu'un conseil : seule la règle (`newPasswordProblem`) refuse. D-466 : sert aussi aux mots de passe des copies, des
  * exports chiffrés et du coffre (`subject`).
  */
 import { PASSPHRASE_ADVICE, newPasswordProblem, passwordStrength, type PasswordStrength as Strength, type PasswordSubject } from '../../core/domain/workspace-password';

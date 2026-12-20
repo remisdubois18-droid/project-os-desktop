@@ -1,5 +1,5 @@
 /**
- * D-464 (chantier S1 de l'audit du 18/12/2026, constats DON-01 et DON-02) sur l'application construite :
+ * D-466 (chantier S1 de l'audit du 18/12/2026, constats DON-01 et DON-02) sur l'application construite :
  * 1) copie faite à la main : un mot de passe courant (« password », « 12345678 ») ou trop court laisse le bouton éteint, avec
  *    l'indicateur « Refusé » et la phrase « suffit à ouvrir toute la copie » ; une phrase de quatre mots crée la copie ;
  * 2) changement du mot de passe de l'espace avec une sauvegarde programmée réglée : « Changer aussi le mot de passe des
@@ -57,7 +57,7 @@ test('copie à la main : mot de passe courant refusé, phrase de quatre mots acc
       await expect(create).toBeDisabled();
     }
     await expect(strength).toContainText('12 caractères');
-    await shot(page, 'd464-copie-mot-de-passe-refuse');
+    await shot(page, 'd466-copie-mot-de-passe-refuse');
     await carte.getByLabel('Mot de passe de la sauvegarde').fill(WS_PW);
     await carte.getByLabel('Confirmation').fill(WS_PW);
     await expect(strength).toHaveAttribute('data-password-strength', 'bon');
@@ -101,7 +101,7 @@ test('changement du mot de passe de l’espace : les copies programmées suivant
     await panel.getByRole('button', { name: 'Changer le mot de passe' }).click();
     await expect(panel.getByRole('alert')).toContainText('Le coffre de ce PC est verrouillé');
     await ensureTestVault(page);
-    await shot(page, 'd464-changer-aussi-les-copies');
+    await shot(page, 'd466-changer-aussi-les-copies');
     await panel.getByRole('button', { name: 'Changer le mot de passe' }).click();
     await expect(page.getByText('Les prochaines copies programmées utiliseront aussi ce mot de passe.')).toBeVisible();
 
@@ -127,7 +127,7 @@ test('disque non chiffré : pastille sur chaque écran, bandeau du chiffrement, 
     await chip.locator('summary').click();
     await expect(chip).toContainText('Windows indique que le disque C:, qui garde des fichiers de l’espace, n’est pas protégé par le chiffrement');
     await expect(chip).toContainText('BitLocker');
-    await shot(page, 'd464-disque-non-chiffre');
+    await shot(page, 'd466-disque-non-chiffre');
     await rubrique(page, 'Coffre à mots de passe');
     await expect(page.locator('[data-disk-encryption-warning]')).toContainText('pas les fichiers');
     await expect(chip).toBeVisible();

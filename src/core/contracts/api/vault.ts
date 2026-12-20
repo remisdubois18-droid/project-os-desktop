@@ -39,7 +39,7 @@ import { newPasswordProblem } from '../../domain/workspace-password';
 const vaultPath = z.string().min(1).max(1024);
 
 /**
- * Mot de passe d'un **nouveau** coffre (le paramètre `password` n'est jamais capté — `SECRET_PARAM`). D-464 (constat DON-01
+ * Mot de passe d'un **nouveau** coffre (le paramètre `password` n'est jamais capté — `SECRET_PARAM`). D-466 (constat DON-01
  * de l'audit du 18/12/2026) : même règle que le mot de passe de l'espace (douze caractères, mots de passe courants refusés,
  * `newPasswordProblem`). Un coffre déjà créé avec un mot de passe plus court se déverrouille toujours (`vault.unlock`).
  */

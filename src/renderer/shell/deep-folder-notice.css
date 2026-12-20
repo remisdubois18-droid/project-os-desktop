@@ -1,5 +1,5 @@
 /* D-455 : avertissement « dossier profond » en pastille flottante, hors du flux de la page (il ne décale plus aucun écran). */
-/* D-464 : les pastilles (dossier profond, disque non chiffré) s'empilent dans un même cadre flottant. */
+/* D-466 : les pastilles (dossier profond, disque non chiffré) s'empilent dans un même cadre flottant. */
 .notice-chips {
   position: fixed;
   left: 16px;

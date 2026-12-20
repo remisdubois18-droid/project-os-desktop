@@ -1,5 +1,5 @@
 /**
- * Avertissement durable « disque non chiffré » (D-464, constat DON-02 de l'audit du 18/12/2026) : le mot de passe de
+ * Avertissement durable « disque non chiffré » (D-466, constat DON-02 de l'audit du 18/12/2026) : le mot de passe de
  * l'espace chiffre la base, pas les fichiers (D-368) ; quand Windows dit que le disque de l'espace n'est pas chiffré
  * (`workspace.diskEncryption`), une pastille flottante (même forme que l'avertissement « dossier profond », D-455) le
  * rappelle sur chaque écran de l'espace. « Ne plus afficher » retient le choix pour ce dossier sur ce poste ; l'écran

@@ -309,7 +309,7 @@ export const coreParams = {
    */
   'workspace.stationProtection': noParams,
   /**
-   * Chiffrement du disque qui porte l'espace ouvert (D-464, constat DON-02 de l'audit du 18/12/2026) : demandé à Windows sans
+   * Chiffrement du disque qui porte l'espace ouvert (D-466, constat DON-02 de l'audit du 18/12/2026) : demandé à Windows sans
    * droits d'administrateur (BitLocker ou chiffrement de l'appareil). `unknown` hors de Windows, pour un chemin réseau ou si
    * Windows ne répond pas ; aucun espace ouvert : `unknown`. Sert à l'avertissement « disque non chiffré » : le mot de passe
    * de l'espace ne chiffre pas les fichiers (D-368).

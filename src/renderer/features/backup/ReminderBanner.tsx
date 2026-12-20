@@ -152,7 +152,7 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
   const toast = useToast();
   const info = useQuery(() => call('app.info'), []);
   const ws = useQuery(() => call('workspace.current'), []);
-  // D-464 : le mot de passe de l'espace tout juste choisi n'est repris que s'il suit la règle des copies (toujours vrai pour
+  // D-466 : le mot de passe de l'espace tout juste choisi n'est repris que s'il suit la règle des copies (toujours vrai pour
   // un espace créé depuis D-396) ; sinon un mot de passe de copie est demandé ici.
   const remembered = creationPasswordFor(ws.data?.id);
   const held = remembered !== null && newPasswordProblem(remembered, 'file') === null ? remembered : null;

@@ -6,7 +6,7 @@
  * Le mot de passe n'est envoyé qu'au backend, une fois ; il n'est jamais gardé.
  * D-396 : règle et indicateur de robustesse du nouveau mot de passe (SEC-N08), option « renouveler aussi la clé »
  * (SEC-N09), et « Se souvenir sur ce poste » refusé sur un poste qui ne sait pas protéger la clé (SEC-N10).
- * D-464 (audit du 18/12/2026) : avec une sauvegarde programmée réglée sur ce poste, « Changer aussi le mot de passe des copies
+ * D-466 (audit du 18/12/2026) : avec une sauvegarde programmée réglée sur ce poste, « Changer aussi le mot de passe des copies
  * programmées » (cochée d'office) applique le nouveau mot de passe aux copies suivantes (`backup.schedulePasswordSet`) ;
  * avertissement durable quand Windows dit que le disque de l'espace n'est pas chiffré (`DiskEncryptionWarning`).
  */

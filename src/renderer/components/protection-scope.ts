@@ -14,7 +14,7 @@ export const UNPROTECTED_FILES =
   'Il ne chiffre pas les fichiers : documents et leurs versions, pièces jointes, enregistrements des réunions, fichiers importés, échangés ou exportés restent lisibles dans le dossier de l’espace. Pour eux, activez le chiffrement de l’appareil de Windows (BitLocker) et ne rangez pas l’espace dans un dossier synchronisé.';
 
 /**
- * Avertissement quand Windows dit que le disque de l'espace n'est pas chiffré (D-464, constat DON-02) : les fichiers de
+ * Avertissement quand Windows dit que le disque de l'espace n'est pas chiffré (D-466, constat DON-02) : les fichiers de
  * l'espace se lisent si le PC est perdu ou volé. Le logiciel ne chiffre pas les fichiers (D-368) : il le dit et conseille.
  */
 export function diskNotEncryptedText(volume: string | null): string {

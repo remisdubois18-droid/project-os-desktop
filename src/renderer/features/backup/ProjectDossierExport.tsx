@@ -34,7 +34,7 @@ export function dossierProjectChoices(list: readonly ProjectSummary[] | null | u
     .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true }));
 }
 
-/** Mot de passe acceptable : règle des mots de passe des fichiers chiffrés (D-464, 12 caractères, mots courants refusés), confirmé à l'identique. */
+/** Mot de passe acceptable : règle des mots de passe des fichiers chiffrés (D-466, 12 caractères, mots courants refusés), confirmé à l'identique. */
 export const dossierPasswordOk = passwordOk;
 
 /** Le bouton d'export est actif : un projet choisi, aucune opération en cours, et pour la forme chiffrée un mot de passe confirmé. */

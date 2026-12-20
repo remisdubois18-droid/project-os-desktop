@@ -1,5 +1,5 @@
 /**
- * Chiffrement du disque de l'espace sous Windows (D-464, constat DON-02 de l'audit du 18/12/2026) : le mot de passe de
+ * Chiffrement du disque de l'espace sous Windows (D-466, constat DON-02 de l'audit du 18/12/2026) : le mot de passe de
  * l'espace chiffre la base, pas les fichiers (D-368) ; ceux-ci ne sont protégés d'un vol du PC que si Windows chiffre le
  * disque (BitLocker ou « chiffrement de l'appareil »). On le demande à Windows **sans droits d'administrateur**, par la
  * propriété du Shell `System.Volume.BitLockerProtection` (celle qu'affiche l'Explorateur), lue par PowerShell au plus une

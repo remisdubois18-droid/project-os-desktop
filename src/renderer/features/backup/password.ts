@@ -1,7 +1,7 @@
 /**
  * Nouveau mot de passe d'un fichier chiffré saisi à l'écran (SEC-01), confirmé à l'identique. Règle unique des cartes de
  * l'écran « Sauvegarde et restauration », du dossier d'un projet, de la copie proposée à l'arrivée et de l'export du Journal.
- * D-464 (constat DON-01 de l'audit du 18/12/2026) : même règle que le mot de passe de l'espace (douze caractères, mots de
+ * D-466 (constat DON-01 de l'audit du 18/12/2026) : même règle que le mot de passe de l'espace (douze caractères, mots de
  * passe courants refusés), car une copie chiffrée s'ouvre avec ce seul mot de passe, documents compris.
  */
 import { newPasswordProblem } from '../../../core/domain/workspace-password';

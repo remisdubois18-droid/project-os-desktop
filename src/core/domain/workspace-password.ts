@@ -7,7 +7,7 @@
  * La règle vaut à la création d'un espace, à la protection d'un espace antérieur et au changement de mot de passe ; un
  * mot de passe déjà choisi, plus court, ouvre toujours son espace.
  *
- * D-464 (constat DON-01 de l'audit du 18/12/2026) : la même règle vaut pour tout nouveau mot de passe qui protège un
+ * D-466 (constat DON-01 de l'audit du 18/12/2026) : la même règle vaut pour tout nouveau mot de passe qui protège un
  * fichier chiffré (copie de sécurité faite à la main ou programmée, export chiffré, dossier d'un projet, export du
  * Journal) et pour le coffre du poste (`newPasswordProblem`, seul le début de la phrase change). Une copie chiffrée
  * emporte la clé de la base : son mot de passe ouvre tout l'espace. Un fichier ou un coffre déjà protégé par un mot de
@@ -149,7 +149,7 @@ export function isCommonPassword(password: string): boolean {
 }
 
 /**
- * Ce que protège un nouveau mot de passe (D-464) : l'espace, un fichier chiffré (copie de sécurité, export, dossier d'un
+ * Ce que protège un nouveau mot de passe (D-466) : l'espace, un fichier chiffré (copie de sécurité, export, dossier d'un
  * projet, export du Journal) ou le coffre du poste. Même règle pour tous ; seule la phrase du refus pour longueur change.
  */
 export type PasswordSubject = 'workspace' | 'file' | 'vault';

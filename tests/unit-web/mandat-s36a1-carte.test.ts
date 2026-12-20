@@ -105,7 +105,7 @@ describe('carte : formulaire', () => {
     expect(m.dossierCanExport(base)).toBe(true);
     expect(m.dossierCanExport({ ...base, projectId: '' })).toBe(false);
     expect(m.dossierCanExport({ ...base, pw2: 'girafe cartable orage velourS' })).toBe(false);
-    // D-464 : règle des mots de passe de l'espace (12 caractères, mots courants refusés).
+    // D-466 : règle des mots de passe de l'espace (12 caractères, mots courants refusés).
     expect(m.dossierCanExport({ ...base, pw: 'motdepasse', pw2: 'motdepasse' })).toBe(false);
     expect(m.dossierCanExport({ ...base, pw: 'Motdepasse2024!', pw2: 'Motdepasse2024!' })).toBe(false);
     expect(m.dossierCanExport({ ...base, pw: 'court', pw2: 'court' })).toBe(false);

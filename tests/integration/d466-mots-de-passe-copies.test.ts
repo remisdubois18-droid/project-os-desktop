@@ -1,5 +1,5 @@
 /**
- * D-464 (constat DON-01 de l'audit du 18/12/2026 et point ajouté « copies programmées après un changement de mot de passe ») :
+ * D-466 (constat DON-01 de l'audit du 18/12/2026 et point ajouté « copies programmées après un changement de mot de passe ») :
  * sur le backend réel, un nouveau mot de passe de copie, d'export chiffré, de dossier, d'export du Journal ou de coffre suit
  * la règle de l'espace (12 caractères, mots courants refusés) ; une copie déjà protégée par un mot de passe plus court
  * s'ouvre toujours ; `backup.schedulePasswordSet` change seulement le mot de passe des copies programmées suivantes, sans
@@ -64,14 +64,14 @@ describe('règle des nouveaux mots de passe de fichiers chiffrés', () => {
   it('un ancien mot de passe court de programmation et un ancien coffre court servent toujours', async () => {
     const { app, dest, os } = await setup();
     await app.call('backup.scheduleSet', { destination: dest, rhythm: DAILY, keep: null, password: OLD });
-    // Réglage fait avant D-464 avec 8 caractères : le mot de passe est au coffre, tel quel.
+    // Réglage fait avant D-466 avec 8 caractères : le mot de passe est au coffre, tel quel.
     const id = (await app.call('workspace.current'))!.id;
     os.set(schedulePasswordKey(id), '12345678');
     const run = await app.call('backup.scheduleRunNow');
     expect(run.lastError).toBeNull();
     const path = join(dest, run.lastFileName!);
     expect((await app.call('backup.inspect', { path, password: '12345678' })).valid).toBe(true);
-    // Coffre applicatif créé avant D-464 avec 8 caractères : il se déclare et se déverrouille.
+    // Coffre applicatif créé avant D-466 avec 8 caractères : il se déclare et se déverrouille.
     const first = env;
     const file = join(first.root, 'ancien.posvault');
     new AppVaultSecretStore(file).create('12345678');
@@ -89,7 +89,7 @@ describe('règle des nouveaux mots de passe de fichiers chiffrés', () => {
     const info = await app.call('backup.create', { destination: join(dest, 'copie.posbackup'), password: OLD });
     expect(info.encrypted).toBe(true);
     expect((await app.call('backup.inspect', { path: info.path, password: OLD })).valid).toBe(true);
-    // Une copie faite avant D-464 avec 8 caractères : le contrat d'ouverture n'impose pas la nouvelle règle.
+    // Une copie faite avant D-466 avec 8 caractères : le contrat d'ouverture n'impose pas la nouvelle règle.
     const parsed = (await import('../../src/core/contracts/api/backup')).backupParams;
     expect(parsed['backup.inspect'].safeParse({ path: info.path, password: '12345678' }).success).toBe(true);
     expect(parsed['backup.restore'].safeParse({ path: info.path, directory: join(env.root, 'r'), password: '12345678' }).success).toBe(true);

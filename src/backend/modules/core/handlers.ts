@@ -52,7 +52,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'workspace.keyStatus': () => ctx.app.keyStatus(),
     'workspace.setPassword': (p) => ctx.app.setWorkspacePassword(p.current, p.password, p.renewKey === true),
     'workspace.stationProtection': () => ctx.app.stationProtection(),
-    // D-464 (DON-02) : lecture seule, réglage du poste ; jamais une erreur.
+    // D-466 (DON-02) : lecture seule, réglage du poste ; jamais une erreur.
     // Dossier de l'espace et, s'il est réglé sur ce poste, dossier des documents (souvent sur un autre disque).
     'workspace.diskEncryption': () => {
       const directory = ctx.app.currentInfo()?.directory;

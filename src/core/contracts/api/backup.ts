@@ -27,7 +27,7 @@ const auditFilters = {
 };
 
 /**
- * **Nouveau** mot de passe d'un fichier chiffré POSENC (SEC-01) : jamais capté ni journalisé (`SECRET_PARAM`). D-464
+ * **Nouveau** mot de passe d'un fichier chiffré POSENC (SEC-01) : jamais capté ni journalisé (`SECRET_PARAM`). D-466
  * (constat DON-01 de l'audit du 18/12/2026) : même règle que le mot de passe de l'espace (douze caractères, mots de passe
  * courants refusés, `newPasswordProblem`), car une copie chiffrée emporte la clé de la base et s'ouvre avec ce seul mot de
  * passe. Vaut pour `backup.create`, `exportData`, `exportProjectDossier`, `scheduleSet`, `schedulePasswordSet` et
@@ -198,7 +198,7 @@ export const backupParams = {
     password: backupPassword.optional(),
   }),
   /**
-   * Change seulement le mot de passe des sauvegardes programmées de l'espace ouvert (D-464, point ajouté à l'audit du
+   * Change seulement le mot de passe des sauvegardes programmées de l'espace ouvert (D-466, point ajouté à l'audit du
    * 18/12/2026) : proposé à l'écran du changement de mot de passe de l'espace, pour que les copies suivantes ne restent pas
    * protégées par l'ancien. Écrit au coffre du poste seulement ; le dossier n'a pas besoin d'être branché. Sans
    * programmation réglée : `VALIDATION` ; coffre verrouillé ou inutilisable : même erreur que `scheduleSet`. Les
