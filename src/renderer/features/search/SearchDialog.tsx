@@ -78,7 +78,12 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   }, [outside]);
   const gestures = useMemo(() => findGestures(state.query, { entries, project: shownProject, recent: outside ? recent : null, routeOf }), [state.query, entries, shownProject, outside, recent]);
   // U3 (GES-03) : « risques », « décision » : les éléments de ce genre passent avant les gestes.
-  const hitsFirst = hits.length > 0 && state.answered === state.query && asksForGenre(state.query, hits.map((h) => h.typeLabel));
+  const hitsFirst = hits.length > 0 && state.answered === state.query && asksForGenre(state.query, hits.filter((h) => h.kind === 'card' || h.kind === 'meeting').map((h) => h.typeLabel));
+  // L'ordre change (éléments avant gestes) ou des éléments s'ajoutent devant les gestes : la ligne choisie est oubliée,
+  // jamais remplacée en silence par une autre.
+  useEffect(() => {
+    setActive(-1);
+  }, [hitsFirst, hitsFirst ? hits.length : 0]);
   const total = gestures.length + hits.length;
   const activeIndex = Math.min(active, total - 1);
   const question = state.query.trim();

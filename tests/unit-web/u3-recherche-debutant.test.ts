@@ -113,6 +113,8 @@ describe('U3 / GES-03 — un genre tapé met les éléments en tête', () => {
     expect(asksForGenre('en retard', ['Action'])).toBe(false);
     expect(asksForGenre('migration', ['Risque'])).toBe(false);
     expect(asksForGenre('risques', [])).toBe(false);
+    // Libellés d'une pièce jointe ou d'une version : jamais lus comme un genre par la fenêtre (elle ne passe que les éléments).
+    expect(asksForGenre('contrat', ['Action'])).toBe(false);
   });
 });
 

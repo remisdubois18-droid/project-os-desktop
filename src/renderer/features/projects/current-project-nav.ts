@@ -53,7 +53,7 @@ export function lastProjectNav(): ShownProjectNav | null {
   return last;
 }
 
-/** Oublie le dernier projet affiché (projet supprimé, changement d'espace, essais). */
+/** Oublie le dernier projet affiché (introuvable, supprimé ou copie : `loadRecentProjectNav` ; essais). */
 export function forgetLastProjectNav(): void {
   last = null;
 }

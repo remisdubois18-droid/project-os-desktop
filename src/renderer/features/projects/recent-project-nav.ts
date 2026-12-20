@@ -4,14 +4,14 @@
  * récents (préférences `projects`, écrites à l'ouverture d'un projet). Ses espaces sont calculés par la règle unique du menu du
  * projet (`projectNavGroups`) : un geste dont la page n'existe pas dans ce projet n'est jamais proposé.
  *
- * Lecture seule, sans trace : `ui.getPreferences`, puis `projects.get` pour un projet au plus. Un projet supprimé ou une copie
+ * Lecture seule, sans trace : `ui.getPreferences`, puis `projects.get` pour trois projets au plus (le premier proposable). Un projet supprimé ou une copie
  * partielle reçue n'est pas proposé (aucun geste à y faire). Toute erreur rend `null` : la recherche garde ses autres réponses.
  */
 import type { ProjectDetail } from '../../../core/contracts/entities';
 import { call } from '../../api/client';
 import { projectTabs } from '../registry';
 import type { ProjectContext } from '../types';
-import { lastProjectNav, type ShownProjectNav } from './current-project-nav';
+import { forgetLastProjectNav, lastProjectNav, type ShownProjectNav } from './current-project-nav';
 import { projectNavGroups } from './projectNavAdapter';
 
 /** Espaces du menu d'un projet lu (hors copie partielle, aucune proposition comptée). */
@@ -32,22 +32,33 @@ export function navOfDetail(detail: ProjectDetail): ShownProjectNav | null {
   return { projectId: detail.project.id, projectName: detail.project.name, groups };
 }
 
-/** Identifiant du projet à proposer : le dernier affiché dans la session, sinon le premier des récents. */
-async function recentProjectId(): Promise<string | null> {
-  const shown = lastProjectNav();
-  if (shown) return shown.projectId;
-  const prefs = await call('ui.getPreferences', undefined);
-  const entry = prefs?.entries.find((e) => e.scope === 'projects');
-  return entry && entry.scope === 'projects' ? (entry.data.recent[0] ?? null) : null;
+/** Projets candidats, dans l'ordre : le dernier affiché dans la session, puis les récents de l'espace ouvert. */
+async function candidateIds(): Promise<string[]> {
+  const shown = lastProjectNav()?.projectId;
+  let recent: readonly string[] = [];
+  try {
+    const prefs = await call('ui.getPreferences', undefined);
+    const entry = prefs?.entries.find((e) => e.scope === 'projects');
+    if (entry && entry.scope === 'projects') recent = entry.data.recent;
+  } catch {
+    recent = [];
+  }
+  return [...new Set([...(shown ? [shown] : []), ...recent])];
 }
 
-/** Projet récent et ses espaces, ou `null` (aucun, supprimé, copie, lecture impossible). */
+/** Lus au plus : un projet supprimé, une copie ou un projet d'un autre espace laisse la place au suivant. */
+const TRIES = 3;
+
+/** Projet récent et ses espaces, ou `null` (aucun, supprimés, copies, lecture impossible). */
 export async function loadRecentProjectNav(): Promise<ShownProjectNav | null> {
-  try {
-    const id = await recentProjectId();
-    if (!id) return null;
-    return navOfDetail(await call('projects.get', { id }));
-  } catch {
-    return null;
+  for (const id of (await candidateIds()).slice(0, TRIES)) {
+    try {
+      const nav = navOfDetail(await call('projects.get', { id }));
+      if (nav) return nav;
+    } catch {
+      // Projet introuvable ici (autre espace ouvert depuis) : le suivant.
+    }
+    if (lastProjectNav()?.projectId === id) forgetLastProjectNav();
   }
+  return null;
 }

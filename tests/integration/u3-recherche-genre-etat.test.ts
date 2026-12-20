@@ -49,6 +49,13 @@ describe('U3 — recherche par genre', () => {
     expect(titles(await run(app, 'actions de Thomas'))).toEqual(['Former les agents', 'Rédiger la charte']);
   });
 
+  it('le genre ne fait pas disparaître l’extrait d’une description trouvée', async () => {
+    const { app, p } = await monde();
+    await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Préparer la formation', fields: { description: 'Lister les actions de formation des agents' } });
+    const hit = (await run(app, 'actions')).hits.find((h) => h.title === 'Préparer la formation');
+    expect(hit?.snippet).toContain('actions de formation');
+  });
+
   it('genre et mot du titre ensemble ; un mot du titre seul trouve comme avant', async () => {
     const { app } = await monde();
     expect(titles(await run(app, 'risque migration'))).toEqual(['Perte de documents lors de la migration']);

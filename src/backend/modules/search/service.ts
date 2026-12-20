@@ -321,7 +321,9 @@ export class SearchService {
         // U3 (GES-03, TRV-02) : genre et état (« Risque Risques À traiter En retard ») : champ « type » sans extrait (le genre est déjà dit à l'écran).
         const pushGenre = (values: FieldValues | null): void => {
           const m = matchText(itemGenreText(def, type, item.state, values, today, !isMeeting), words);
-          if (m.hits.length > 0) fields.push({ field: 'type', hits: m.hits, snippet: '' });
+          // Extrait repris d'un autre champ trouvé (description, note…) : le genre ne fait jamais disparaître l'extrait.
+          const borrowed = fields.find((f) => f.snippet !== '' && f.field !== 'title' && f.field !== 'name' && f.field !== 'ref')?.snippet ?? '';
+          if (m.hits.length > 0) fields.push({ field: 'type', hits: m.hits, snippet: borrowed });
         };
         push('title', item.title);
         push('ref', item.ref);

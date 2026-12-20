@@ -227,7 +227,8 @@ export function findGestures(query: string, sources: GestureSources, max = 6): G
 
 /**
  * U3 (GES-03) : la saisie ne nomme qu'un genre d'élément trouvé (« risques », « décision », « réunions en retard » n'en est pas
- * un : « retard » n'est pas un genre) ? Alors les éléments passent avant les gestes. `typeLabels` : genres des éléments trouvés.
+ * un : « retard » n'est pas un genre) ? Alors les éléments passent avant les gestes. `typeLabels` : genres des éléments et réunions
+ * trouvés (jamais le libellé d'une pièce jointe ou d'une version de document).
  */
 export function asksForGenre(query: string, typeLabels: readonly string[]): boolean {
   const words = queryWords(query);
