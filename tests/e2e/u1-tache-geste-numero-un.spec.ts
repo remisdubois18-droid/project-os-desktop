@@ -80,7 +80,7 @@ test('U1 : la tâche, geste numéro un', async () => {
   const existante = page.getByRole('dialog', { name: /Tâche 1/ });
   await expect(existante.getByLabel('Responsable')).toHaveValue('Sonia Petit');
   await expect(existante.locator('details[data-section="more-details"]')).not.toHaveAttribute('open');
-  await existante.getByRole('button', { name: 'Annuler' }).click();
+  await existante.getByRole('button', { name: 'Fermer', exact: true }).click();
 
   // TRV-15 : « Ajouter une tâche » sur « Mon travail », projet choisi dans la fenêtre, même fiche.
   await partie(page, 'Ma journée');
