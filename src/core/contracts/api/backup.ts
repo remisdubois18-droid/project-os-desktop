@@ -9,6 +9,7 @@
 import { z } from 'zod';
 import type { BackupReason, BackupSummary } from '../../backup/format';
 import type { HistoryEvent } from '../entities';
+import { newPasswordProblem } from '../../domain/workspace-password';
 import { idSchema, noParams, type ModuleApi } from './common';
 
 const filePath = z.string().min(1).max(1024);
@@ -25,8 +26,21 @@ const auditFilters = {
   text: z.string().trim().max(200).optional(),
 };
 
-/** Mot de passe d'un fichier chiffré POSENC (SEC-01) : jamais capté ni journalisé (`SECRET_PARAM`). */
-const backupPassword = z.string().min(8, 'Le mot de passe fait au moins 8 caractères : sans lui le fichier sera illisible, aucune récupération possible.').max(1024);
+/**
+ * **Nouveau** mot de passe d'un fichier chiffré POSENC (SEC-01) : jamais capté ni journalisé (`SECRET_PARAM`). D-464
+ * (constat DON-01 de l'audit du 18/12/2026) : même règle que le mot de passe de l'espace (douze caractères, mots de passe
+ * courants refusés, `newPasswordProblem`), car une copie chiffrée emporte la clé de la base et s'ouvre avec ce seul mot de
+ * passe. Vaut pour `backup.create`, `exportData`, `exportProjectDossier`, `scheduleSet`, `schedulePasswordSet` et
+ * `auditExportCsv`. Ouvrir un fichier (`inspect`, `restore`, `verifyProjectDossier`) accepte toujours un mot de passe plus
+ * court, choisi avant cette règle.
+ */
+const backupPassword = z
+  .string()
+  .max(1024)
+  .superRefine((value, ctx) => {
+    const problem = newPasswordProblem(value, 'file');
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  });
 
 export const backupParams = {
   /**
@@ -183,6 +197,14 @@ export const backupParams = {
     keep: z.number().int().min(1).max(99).nullable(),
     password: backupPassword.optional(),
   }),
+  /**
+   * Change seulement le mot de passe des sauvegardes programmées de l'espace ouvert (D-464, point ajouté à l'audit du
+   * 18/12/2026) : proposé à l'écran du changement de mot de passe de l'espace, pour que les copies suivantes ne restent pas
+   * protégées par l'ancien. Écrit au coffre du poste seulement ; le dossier n'a pas besoin d'être branché. Sans
+   * programmation réglée : `VALIDATION` ; coffre verrouillé ou inutilisable : même erreur que `scheduleSet`. Les
+   * sauvegardes déjà écrites gardent l'ancien mot de passe.
+   */
+  'backup.schedulePasswordSet': z.strictObject({ password: backupPassword }),
   /** Retire la programmation de cet espace sur ce poste et son mot de passe du coffre ; aucune sauvegarde déjà écrite n'est touchée. */
   'backup.scheduleClear': noParams,
   /**
@@ -720,6 +742,7 @@ export interface BackupResults {
   'backup.cancel': { cancelled: boolean };
   'backup.scheduleGet': ScheduleView;
   'backup.scheduleSet': ScheduleView;
+  'backup.schedulePasswordSet': ScheduleView;
   'backup.scheduleClear': ScheduleView;
   'backup.scheduleRunNow': ScheduleView;
   'backup.freshness': BackupFreshness;

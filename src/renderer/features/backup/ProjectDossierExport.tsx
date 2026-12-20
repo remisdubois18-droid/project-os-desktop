@@ -21,6 +21,7 @@ import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { OperationProgress, cancelledMessage, isCancelled, useBackupProgress } from './common';
 import { passwordOk } from './password';
+import { PasswordStrength } from '../../components/password-strength';
 
 export const DOSSIER_METHOD = 'backup.exportProjectDossier' as const;
 
@@ -33,7 +34,7 @@ export function dossierProjectChoices(list: readonly ProjectSummary[] | null | u
     .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true }));
 }
 
-/** Mot de passe acceptable : 8 caractères au moins, confirmé à l'identique. */
+/** Mot de passe acceptable : règle des mots de passe des fichiers chiffrés (D-464, 12 caractères, mots courants refusés), confirmé à l'identique. */
 export const dossierPasswordOk = passwordOk;
 
 /** Le bouton d'export est actif : un projet choisi, aucune opération en cours, et pour la forme chiffrée un mot de passe confirmé. */
@@ -173,12 +174,13 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
             <label htmlFor="backup-dossier-pw">Mot de passe du dossier</label>
             <input id="backup-dossier-pw" type="password" autoComplete="off" value={pw} onChange={(e) => setPw(e.target.value)} disabled={active} />
           </div>
+          <PasswordStrength value={pw} subject="file" />
           <div className="form-field">
             <label htmlFor="backup-dossier-pw2">Confirmer le mot de passe du dossier</label>
             <input id="backup-dossier-pw2" type="password" autoComplete="off" value={pw2} onChange={(e) => setPw2(e.target.value)} disabled={active} />
           </div>
           {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-          <p className="muted small">8 caractères minimum ; sans ce mot de passe le dossier est illisible, aucune récupération possible.</p>
+          <p className="muted small">12 caractères minimum. Ce mot de passe suffit à ouvrir tout le dossier, documents compris, sur n’importe quel PC ; sans lui le dossier est illisible, aucune récupération possible.</p>
           {/* S2 (audit de simplicité) : le bouton bleu de la page Sauvegarde est « Créer une sauvegarde… ». */}
           <Button disabled={!dossierCanExport({ projectId, plain, pw, pw2, busy: active })} onClick={() => void run(false)}>
             Exporter le dossier…

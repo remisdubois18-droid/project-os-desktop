@@ -6,6 +6,12 @@
  *
  * La règle vaut à la création d'un espace, à la protection d'un espace antérieur et au changement de mot de passe ; un
  * mot de passe déjà choisi, plus court, ouvre toujours son espace.
+ *
+ * D-464 (constat DON-01 de l'audit du 18/12/2026) : la même règle vaut pour tout nouveau mot de passe qui protège un
+ * fichier chiffré (copie de sécurité faite à la main ou programmée, export chiffré, dossier d'un projet, export du
+ * Journal) et pour le coffre du poste (`newPasswordProblem`, seul le début de la phrase change). Une copie chiffrée
+ * emporte la clé de la base : son mot de passe ouvre tout l'espace. Un fichier ou un coffre déjà protégé par un mot de
+ * passe plus court s'ouvre toujours.
  */
 
 /** Longueur minimale du mot de passe de l'espace. */
@@ -143,17 +149,35 @@ export function isCommonPassword(password: string): boolean {
 }
 
 /**
- * Raison du refus d'un nouveau mot de passe de l'espace, en français simple ; `null` s'il est accepté. Sert à l'écran
- * (avant l'envoi) et à la partie locale (contrat et service), avec les mêmes phrases.
+ * Ce que protège un nouveau mot de passe (D-464) : l'espace, un fichier chiffré (copie de sécurité, export, dossier d'un
+ * projet, export du Journal) ou le coffre du poste. Même règle pour tous ; seule la phrase du refus pour longueur change.
  */
-export function workspacePasswordProblem(password: string): string | null {
-  if (password.length < WORKSPACE_PASSWORD_MIN) {
-    return `Le mot de passe de l’espace fait au moins ${WORKSPACE_PASSWORD_MIN} caractères : il sert à rouvrir l’espace sur un autre poste, aucune récupération n’est possible sans lui. Une phrase de quatre mots convient bien.`;
-  }
-  if (isCommonPassword(password)) {
-    return 'Ce mot de passe est trop courant ou trop simple (mot connu, suite du clavier, motif répété) : il se devine en quelques essais. Choisissez plutôt une phrase de quatre mots sans lien entre eux.';
-  }
+export type PasswordSubject = 'workspace' | 'file' | 'vault';
+
+/** Phrase du refus pour longueur, selon ce que le mot de passe protège. */
+const TOO_SHORT: Readonly<Record<PasswordSubject, string>> = {
+  workspace: `Le mot de passe de l’espace fait au moins ${WORKSPACE_PASSWORD_MIN} caractères : il sert à rouvrir l’espace sur un autre poste, aucune récupération n’est possible sans lui. Une phrase de quatre mots convient bien.`,
+  file: `Le mot de passe fait au moins ${WORKSPACE_PASSWORD_MIN} caractères : il suffit à ouvrir le fichier sur n’importe quel PC, et sans lui le fichier est illisible, aucune récupération n’est possible. Une phrase de quatre mots convient bien.`,
+  vault: `Le mot de passe du coffre fait au moins ${WORKSPACE_PASSWORD_MIN} caractères : il est la seule protection du coffre, aucune récupération n’est possible sans lui. Une phrase de quatre mots convient bien.`,
+};
+
+/** Refus d'un mot de passe trop courant, commun à tous les cas. */
+const TOO_COMMON =
+  'Ce mot de passe est trop courant ou trop simple (mot connu, suite du clavier, motif répété) : il se devine en quelques essais. Choisissez plutôt une phrase de quatre mots sans lien entre eux.';
+
+/**
+ * Raison du refus d'un nouveau mot de passe, en français simple ; `null` s'il est accepté. Sert à l'écran (avant l'envoi)
+ * et à la partie locale (contrats), avec les mêmes phrases.
+ */
+export function newPasswordProblem(password: string, subject: PasswordSubject): string | null {
+  if (password.length < WORKSPACE_PASSWORD_MIN) return TOO_SHORT[subject];
+  if (isCommonPassword(password)) return TOO_COMMON;
   return null;
+}
+
+/** Raison du refus d'un nouveau mot de passe de l'espace (D-396) ; `null` s'il est accepté. */
+export function workspacePasswordProblem(password: string): string | null {
+  return newPasswordProblem(password, 'workspace');
 }
 
 /** Robustesse estimée d'un mot de passe : `refuse` (la règle le refuse), `faible`, `moyen` ou `bon`. */

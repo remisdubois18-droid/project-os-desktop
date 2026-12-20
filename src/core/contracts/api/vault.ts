@@ -33,15 +33,23 @@
  */
 import { z } from 'zod';
 import { noParams, type ModuleApi } from './common';
+import { newPasswordProblem } from '../../domain/workspace-password';
 
 /** Chemin local d'un fichier coffre, borné comme les autres chemins de l'API (`backup.inspect`). */
 const vaultPath = z.string().min(1).max(1024);
 
-/** Mot de passe du coffre : borne de transport (le paramètre `password` n'est jamais capté — `SECRET_PARAM`). */
+/**
+ * Mot de passe d'un **nouveau** coffre (le paramètre `password` n'est jamais capté — `SECRET_PARAM`). D-464 (constat DON-01
+ * de l'audit du 18/12/2026) : même règle que le mot de passe de l'espace (douze caractères, mots de passe courants refusés,
+ * `newPasswordProblem`). Un coffre déjà créé avec un mot de passe plus court se déverrouille toujours (`vault.unlock`).
+ */
 const vaultPassword = z
   .string()
-  .min(8, 'Le mot de passe fait au moins 8 caractères : il est la seule protection du coffre, aucune récupération possible.')
-  .max(1024);
+  .max(1024)
+  .superRefine((value, ctx) => {
+    const problem = newPasswordProblem(value, 'vault');
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  });
 
 export const vaultParams = {
   'vault.status': noParams,

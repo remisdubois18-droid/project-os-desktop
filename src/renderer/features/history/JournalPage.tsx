@@ -11,6 +11,8 @@ import { Badge, Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from 
 import { useToast } from '../../components/toast';
 import { journalActionText } from '../projects/action-labels';
 import './history.css';
+import { newPasswordProblem } from '../../../core/domain/workspace-password';
+import { PasswordStrength } from '../../components/password-strength';
 import { plural } from '../../components/text';
 import { changeLabel, changeValue, type JournalMethod } from './journal-labels';
 
@@ -215,11 +217,12 @@ export function JournalPage() {
             <label htmlFor="journal-export-pw">Mot de passe de l’export</label>
             <input id="journal-export-pw" type="password" autoComplete="off" value={exportPw} onChange={(e) => setExportPw(e.target.value)} required />
           </div>
+          <PasswordStrength value={exportPw} subject="file" />
           <div className="form-field">
             <label htmlFor="journal-export-pw2">Confirmation</label>
             <input id="journal-export-pw2" type="password" autoComplete="off" value={exportPw2} onChange={(e) => setExportPw2(e.target.value)} required />
           </div>
-          <Button size="sm" variant="primary" type="submit" disabled={exportPw.length < 8 || exportPw !== exportPw2}>
+          <Button size="sm" variant="primary" type="submit" disabled={newPasswordProblem(exportPw, 'file') !== null || exportPw !== exportPw2}>
             Exporter
           </Button>
           {exportPw2.length > 0 && exportPw !== exportPw2 && (
@@ -227,7 +230,7 @@ export function JournalPage() {
               Les deux mots de passe ne correspondent pas.
             </p>
           )}
-          <p className="hint">Le CSV est toujours chiffré ; 8 caractères minimum, sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+          <p className="hint">Le CSV est toujours chiffré ; 12 caractères minimum. Ce mot de passe suffit à lire le fichier sur n’importe quel PC ; sans lui le fichier est illisible, aucune récupération possible.</p>
         </form>
       )}
 

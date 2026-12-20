@@ -2,6 +2,7 @@
 import type { ApiParsedParams, CoreApi } from '../../../core/contracts/api';
 import type { ProjectDetail, ProjectSummary } from '../../../core/contracts/entities';
 import type { Handlers, ModuleContext } from '../types';
+import { diskEncryptionOf } from '../../util/disk-encryption';
 
 export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi & string> {
   const s = () => ctx.requireSession();
@@ -50,6 +51,11 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'workspace.keyStatus': () => ctx.app.keyStatus(),
     'workspace.setPassword': (p) => ctx.app.setWorkspacePassword(p.current, p.password, p.renewKey === true),
     'workspace.stationProtection': () => ctx.app.stationProtection(),
+    // D-464 (DON-02) : lecture seule, réglage du poste ; jamais une erreur.
+    'workspace.diskEncryption': () => {
+      const directory = ctx.app.currentInfo()?.directory;
+      return directory ? diskEncryptionOf(directory) : Promise.resolve({ state: 'unknown' as const, volume: null });
+    },
     'workspace.rememberOnStation': (p) => ctx.app.setRememberOnStation(p.remember, p.password),
     'workspace.close': () => ctx.app.closeWorkspace(),
     'workspace.cancelOpening': () => ctx.app.cancelOpening(),
