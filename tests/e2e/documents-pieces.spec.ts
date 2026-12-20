@@ -12,6 +12,7 @@ import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { plusVersion } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -45,6 +46,7 @@ test('message .eml importé comme pièce : « Aperçu du texte » de la version 
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
+  await plusVersion(doc, 1);
   await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu du texte' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.locator('.documents-preview')).toContainText('Objet : Compte rendu du comité');
@@ -82,6 +84,7 @@ test('planning MPX trop long importé comme pièce : coupure annoncée en tête 
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
+  await plusVersion(doc, 1);
   await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu du texte' }).click();
   const dialog = page.getByRole('dialog');
   // Annonce visible au-dessus du texte, avant les 20 000 lignes montrées.
@@ -114,6 +117,7 @@ test('planning coupé par la lecture partagée de R : coupure annoncée dans le 
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator('.documents-row[data-item-ref="N-1"]').click();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
+  await plusVersion(doc, 1);
   await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu du texte' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('status')).toHaveText(/^Aperçu tronqué \(lecture : Ligne 5 : valeur de 100\D?001 caractères.*coupée à la lecture\)\.$/u);

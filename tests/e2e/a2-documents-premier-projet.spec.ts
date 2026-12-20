@@ -16,6 +16,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 import { absenceDeConvertisseurImpossible, OFFICE_DU_POSTE } from './helpers/office-poste';
+import { creerDepuisModele, plusVersion } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -299,15 +300,31 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   await voirV1(page).click();
   await expect(viewer(page).locator('[data-viewer-number]')).toHaveText('Page 1 sur 3', { timeout: 30_000 });
   await closeViewer(page);
-  // Le modèle d'exemple reste proposé tant qu'aucun modèle n'est publié : la personne ouvre « Générer un document » ailleurs.
-  await page.getByRole('button', { name: 'Générer un document' }).click();
-  await expect(page.getByRole('dialog', { name: 'Générer un document' })).toContainText('Aucun modèle publié pour la méthode de ce projet.');
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
-  await row(page, 'Plan de projet').click(); // déjà sélectionné : la carte n'est montrée que sans sélection
-  await ongletProjet(page, 'Actions', { exact: true });
-  await ongletProjet(page, 'Documents', { exact: true });
-  await page.locator('[data-example-model="offer"]').getByRole('button', { name: 'Ajouter le modèle d’exemple' }).click();
+  // Audit du 18/12/2026 (PAR-11) : pour un PDF déposé, « Voir » seul sur la ligne, le reste replié dans « Plus… » ; ni colonne
+  // « Absentes », ni écarts, ni bouton PDF grisé ou phrase « pas pris en charge » ; un seul bouton bleu sur la page.
+  const doc = page.locator('.documents-document');
+  await expect(doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Voir la version 1 dans l’application' })).toBeVisible();
+  await expect(doc.getByRole('columnheader', { name: 'Absentes' })).toHaveCount(0);
+  await expect(doc.getByRole('button', { name: 'Consulter la version 1' })).toBeHidden();
+  const plus = await plusVersion(doc, 1);
+  await expect(plus.getByRole('button', { name: 'Consulter la version 1' })).toBeVisible();
+  await expect(plus.locator('[data-export-pdf], [data-preview-pdf]')).toHaveCount(0);
+  await expect(plus.getByRole('button', { name: /Voir les écarts/ })).toHaveCount(0);
+  await expect(doc).not.toContainText('pas pris en charge');
+  await expect(doc.getByRole('heading', { name: /Écarts avec les données/ })).toHaveCount(0);
+  await expect(page.locator('.documents .btn-primary')).toHaveCount(1);
+  await expect(page.locator('.documents .btn-primary')).toHaveText('Ajouter un document…');
+  await shot(page, 'c2-01-pdf-depose');
+  // Audit du 18/12/2026 (PAR-02) : sans modèle publié, la fenêtre « Générer un document » offre le modèle d'exemple elle-même,
+  // au lieu de renvoyer vers une carte de la page cachée tant qu'un document est ouvert.
+  await creerDepuisModele(page, 'Générer un document…');
   const gen = page.getByRole('dialog', { name: 'Générer un document' });
+  await expect(gen).toContainText('Aucun modèle publié pour la méthode de ce projet.');
+  await expect(gen).not.toContainText('onglet Documents');
+  await shot(page, 'c2-02-generer-sans-modele');
+  await gen.locator('[data-example-model="offer"]').getByRole('button', { name: 'Ajouter le modèle d’exemple' }).click();
+  await expect(gen.getByLabel('Modèle')).toContainText('Tableau de suivi (exemple)');
+  await expect(gen.locator('[data-example-model]')).toHaveCount(0);
   await gen.getByLabel('Titre du document').fill('Suivi');
   await gen.getByRole('button', { name: 'Générer', exact: true }).click();
   await expect(gen).toBeHidden();

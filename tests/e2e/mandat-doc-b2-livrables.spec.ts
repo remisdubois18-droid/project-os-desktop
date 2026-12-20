@@ -21,6 +21,7 @@ import { methodeLivrables } from '../fixtures/mandat-doc-b2/methode-livrables';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -74,7 +75,7 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   // 1. Note de cadrage : Doc-B3, plus d'arrêt sur la méthode fournie (sections « à rédiger ») ; la génération s'ouvre,
   // annulée ici : aucun document (le parcours complet est dans `mandat-doc-b3-livrables.spec.ts`).
   await documentsDuProjet(page, 'Messagerie fictive');
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
+  await creerDepuisModele(page, 'Créer un livrable…');
   const choix0 = page.getByRole('dialog', { name: 'Créer un livrable' });
   await choix0.getByRole('button', { name: 'Créer ce livrable : Note de cadrage' }).click();
   await expect(choix0).toBeHidden();
@@ -87,7 +88,7 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   expect(await api<unknown[]>(page, 'documents.listTemplates', {})).toHaveLength(1);
 
   // 2. Relevé de décisions : préparé, généré, ouvert dans l'éditeur natif, complété, V2.
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
+  await creerDepuisModele(page, 'Créer un livrable…');
   const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
   await choix.getByRole('button', { name: 'Créer ce livrable : Relevé de décisions' }).click();
   await expect(choix).toBeHidden();
@@ -132,7 +133,7 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   const ch = await api<{ id: string }>(page, 'items.create', { projectId: mep.id, typeKey: 'changement', title: 'Nouveau serveur de messagerie' });
   await api(page, 'items.create', { projectId: mep.id, typeKey: 'mise_en_production', title: 'Bascule de la messagerie', fields: { changement: ch.id, debut: '2026-12-12', fin: '2026-12-13' } });
   await documentsDuProjet(page, 'Bascule fictive');
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
+  await creerDepuisModele(page, 'Créer un livrable…');
   await page.getByRole('dialog', { name: 'Créer un livrable' }).getByRole('button', { name: 'Créer ce livrable : Procès-verbal de mise en production' }).click();
   const gen2 = page.getByRole('dialog', { name: 'Générer un document' });
   await expect(gen2.locator('[data-generate-signataires]')).toContainText('L’emplacement « signataires » n’est pas relié à un champ « personne » du document');

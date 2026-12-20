@@ -12,6 +12,7 @@ import { noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { plusVersion } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -100,6 +101,7 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     await ouvrirProjet(page, 'Projet XLSB fictif', { exact: true });
     await ongletProjet(page, 'Documents', { exact: true });
     await page.locator('.documents-row[data-item-ref="N-1"]').click();
+    await plusVersion(page, 1);
     const exportButton = page.getByRole('button', { name: 'Exporter la version 1 dans un autre format', exact: true });
     const dialog = page.getByRole('dialog', { name: 'Exporter la version 1', exact: true });
     const choose = dialog.getByRole('button', { name: 'Choisir l’emplacement…', exact: true });

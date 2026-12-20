@@ -13,6 +13,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet as ouvrirNouveauProjet } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -74,7 +75,7 @@ async function remplirFiche(page: Page, p: Projet): Promise<void> {
 /** Onglet Documents → « Créer un livrable… » → note de cadrage → « Générer » : aucune valeur absente, rien à rédiger. */
 async function noteDeCadrage(page: Page): Promise<void> {
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
+  await creerDepuisModele(page, 'Créer un livrable…');
   const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
   await choix.getByRole('button', { name: 'Créer ce livrable : Note de cadrage' }).click();
   await expect(choix).toBeHidden();
