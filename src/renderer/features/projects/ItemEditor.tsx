@@ -48,6 +48,7 @@ import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item
 import { askConfirm } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
 import { MoreHelp } from '../../components/MoreHelp';
+import { OffDayNote } from './OffDayNote';
 
 /* ------------------------------------------------------------------ Éléments reliés (tranche suites-libelles) */
 
@@ -604,6 +605,10 @@ export function ItemEditor({
                     />
                   )}
                 </FormField>
+                {/* C1 (PIL-04) : début ou échéance posé un jour non travaillé de l'équipe, signalé sans bloquer. */}
+                {f.type === 'date' && (type.roles?.due === f.key || type.roles?.start === f.key || type.roles?.date === f.key) && (
+                  <OffDayNote projectId={projectId} value={currentValues[f.key]} id={`item-f-${f.key}-off`} />
+                )}
                 {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
                 {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
               </div>

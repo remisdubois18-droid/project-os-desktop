@@ -69,11 +69,24 @@ test('exporter la frise en PDF : PDF réel A4 paysage, échelle, filtre, non pla
 
   await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.locator('.timeline-row')).toHaveCount(3);
-  // Les deux boutons PDF cohabitent, libellés distincts.
-  await expect(page.getByRole('button', { name: 'Exporter…' })).toBeVisible();
-  const open = page.getByTestId('timeline-print-open');
-  await expect(open).toHaveText('Exporter la frise en PDF…');
+  // C1 (PIL-07) : un seul bouton « Exporter… » ; la frise dessinée y est le premier format, choisi d'avance.
+  await expect(page.getByRole('button', { name: 'Exporter…' })).toHaveCount(1);
+  await expect(page.getByRole('button', { name: /frise en PDF/ })).toHaveCount(0);
+  const open = {
+    click: async () => {
+      await page.getByRole('button', { name: 'Exporter…' }).click();
+      const exp = page.getByRole('dialog', { name: /^Exporter la vue/ });
+      await expect(exp.getByLabel('Format')).toHaveValue('drawing');
+      await expect(exp.getByLabel('Format').locator('option').first()).toHaveText('La frise dessinée, telle que vous la voyez (.pdf)');
+      await exp.getByRole('button', { name: 'Continuer' }).click();
+      await expect(exp).toBeHidden();
+    },
+  };
+  // Réglages repliés sous « Affichage » (PIL-07).
+  await expect(page.getByRole('radiogroup', { name: 'Échelle du temps' })).toHaveCount(0);
+  await page.getByTestId('timeline-display-toggle').click();
   await page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Par semaine' }).click();
+  await expect(page.getByTestId('timeline-display-toggle')).toContainText('par semaine, sans regroupement');
 
   const out = join(s.root, 'sorties');
   await import('node:fs').then((fs) => fs.mkdirSync(out));

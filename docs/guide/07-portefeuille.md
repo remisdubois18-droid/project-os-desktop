@@ -84,8 +84,9 @@ sans la date du point (voir plus haut).
 
 ## Dépendances entre projets
 
-Dans un projet, rubrique **Dépendances** : choisissez l’**Élément du projet qui attend**, recherchez l’**élément attendu** (celui qui doit finir avant) dans un autre
-projet, puis **Ajouter la dépendance**. Un conflit de dates est expliqué (« L’élément attendu … finit le …, après le début
+Dans un projet, rubrique **Dépendances**, formulaire **« Lier deux tâches »** : choisissez **Cette tâche** (l’élément qui attend),
+cherchez celle qu’elle **attend** (l’élément attendu, au besoin dans un autre projet), puis **Lier les deux tâches** (vers un
+autre projet, seul « attend la fin de », sans écart). Un conflit de dates est expliqué (« L’élément attendu … finit le …, après le début
 de l’élément qui l’attend … ») ; une dépendance circulaire est refusée. Le projet de l’élément attendu voit la dépendance sous « nécessaire à ».
 Les dates se comptent comme dans le Gantt, en jours de travail du responsable de l’élément attendu (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt) et dates comprises :
 un élément qui commence le jour même où l’élément qu’il attend finit est en conflit (« 1 jour de travail de retard »), un élément qui

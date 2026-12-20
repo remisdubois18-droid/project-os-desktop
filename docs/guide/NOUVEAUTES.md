@@ -73,6 +73,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   « Page 1 sur 2 », et un prérequis d'étape dit « Aucun élément sur 2 ne remplit la condition » au lieu de « 0 sur 2 conformes ».
 - Nouvel onglet de l'aide, « Les mots du projet » : jalon, livrable, risque, criticité, recette… expliqués en une ou deux
   phrases. Tapez « c'est quoi un jalon » ou « aide » dans « Rechercher ou demander » pour y aller directement.
+- Gantt : le rouge veut dire « en retard », comme partout ailleurs ; une tâche critique n'est plus rouge, elle est
+  entourée de gris quand vous cochez « Chemin critique seulement ». Une colonne « Tâche » donne le nom de chaque ligne,
+  le diagramme n'a plus de lignes vides, et le tableau en dessous montre l'essentiel (« Toutes les colonnes » pour le reste).
+- Pour lier deux tâches, un seul formulaire : « Lier deux tâches », dans Planning › Dépendances (« Cette tâche attend
+  la fin de… », le reste sous « Options avancées ») ; le bouton du même nom sous le Gantt y mène.
+- Frise : l'échelle et le regroupement sont rangés sous « Affichage », l'explication des jours grisés sous « Pourquoi
+  des jours grisés ? », et un seul bouton « Exporter… » propose aussi la frise dessinée en PDF.
+- Fiche d'une tâche : une date posée un dimanche ou un autre jour non travaillé est signalée (sans rien bloquer).
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
