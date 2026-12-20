@@ -1,0 +1,5 @@
+/* Audit du 18/12/2026 (PAR-T13) — feuille à part (essai ui-sombre-clair-identique). Un seul cadre `.page` porte les deux parties
+   de « Mes jours de travail » (même marge) ; la partie de l'équipe se détache par un filet ; changements non enregistrés en vue. */
+.workdays-screen { display: grid; gap: 14px; }
+.workdays-screen .workdays-team { border-top: 1px solid var(--border); padding-top: 20px; }
+.workdays-unsaved { color: var(--warning, #b7791f); font-weight: 600; }

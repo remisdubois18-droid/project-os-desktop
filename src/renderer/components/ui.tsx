@@ -2,6 +2,7 @@
 import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
 import { StatusIcon } from './icons';
+import { errorAdvice } from './error-messages';
 import { useDeclareQuiet } from './dashboard-quiet';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
@@ -48,6 +49,8 @@ export function ErrorBanner({ error, title }: { error: ApiError | { message: str
   const issues = 'issues' in error ? error.issues : [];
   const reasons = 'reasons' in error ? error.reasons : [];
   const list = [...issues.map((i) => i.message), ...reasons];
+  // MOT-11 (audit du 18/12/2026) : une phrase dit quoi faire quand le message ne le dit pas (erreur imprévue, espace fermé).
+  const advice = errorAdvice(error);
   return (
     <div className="banner banner-error" role="alert">
       <StatusIcon kind="error" />
@@ -59,6 +62,11 @@ export function ErrorBanner({ error, title }: { error: ApiError | { message: str
             <li key={i}>{m}</li>
           ))}
         </ul>
+      )}
+      {advice && (
+        <div className="small" data-error-advice="">
+          {advice}
+        </div>
       )}
     </div>
   );

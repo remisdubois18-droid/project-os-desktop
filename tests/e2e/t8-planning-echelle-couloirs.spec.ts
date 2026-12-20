@@ -14,6 +14,14 @@ import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 
+/** C1 (PIL-07) : l'échelle et le regroupement sont repliés sous « Affichage » ; l'essai les déplie. */
+async function openSettings(page: Page) {
+  const t = page.getByTestId('timeline-display-toggle');
+  if ((await t.getAttribute('aria-expanded')) !== 'true') await t.click();
+  await expect(page.getByRole('radiogroup', { name: 'Échelle du temps' })).toBeVisible();
+}
+
+
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
     async ({ method, params }) => {
@@ -76,6 +84,7 @@ test('Planning : échelle du temps (Automatique = avant), quatre niveaux, date a
   await card(page, short, 'Court un', { debut: d(-2), echeance: d(3) });
   await card(page, short, 'Court deux', { debut: d(0), echeance: d(8) });
   await ongletProjet(page, 'Planning', { exact: true });
+  await openSettings(page);
   // 30 jours environ : « Automatique » = 26 px par jour, comme avant.
   const from0 = dayNumber(d(-2)) - 3;
   const days = Math.max(dayNumber(d(8)) + 7, from0 + 34) - from0 + 1;
@@ -107,6 +116,7 @@ test('Planning : échelle du temps (Automatique = avant), quatre niveaux, date a
   await card(page, long, 'Long deux', { debut: d(100), echeance: d(190) });
   await ouvrirProjet(page, 'Long');
   await ongletProjet(page, 'Planning', { exact: true });
+  await openSettings(page);
   const longDays = Math.max(dayNumber(d(190)) + 7, dayNumber(d(0)) - 3 + 34) - (dayNumber(d(0)) - 3) + 1;
   expect(widthBefore(longDays)).toBe(10);
   expect(await barWidth(page, 'C-1')).toBe(5 * 10);
@@ -126,6 +136,7 @@ test('Planning : échelle du temps (Automatique = avant), quatre niveaux, date a
   await card(page, far, 'Très loin', { debut: '2999-01-01', echeance: '2999-01-05' });
   await ouvrirProjet(page, 'Lointain');
   await ongletProjet(page, 'Planning', { exact: true });
+  await openSettings(page);
   await expect(scaleRadio(page, 'Par jour')).toHaveAttribute('aria-disabled', 'true');
   await expect(scaleRadio(page, 'Par jour')).not.toHaveAttribute('disabled', /.*/);
   await expect(page.getByRole('radiogroup', { name: 'Échelle du temps' })).toContainText('Cette échelle est trop fine pour une durée aussi longue.');
@@ -163,6 +174,7 @@ test('Planning : regrouper par responsable, étiquette, colonne ; un seul décom
   await api(page, 'board.placeCard', { itemId: c3, viewKey: 'kanban', columnId: enCours });
   const eventsBefore = (await api<unknown[]>(page, 'history.list', { projectId, limit: 500 })).length;
   await ongletProjet(page, 'Planning', { exact: true });
+  await openSettings(page);
   await expect(page.locator('.timeline-row')).toHaveCount(4);
   await expect(page.locator('.timeline-lane')).toHaveCount(0);
 
@@ -232,6 +244,7 @@ test('Planning : réglages gardés en changeant de vue, remis à zéro en change
   const a = await createBoard(page, 'Projet A');
   await card(page, a, 'Un', { debut: d(0), echeance: d(3), responsable: 'Marie' });
   await ongletProjet(page, 'Planning', { exact: true });
+  await openSettings(page);
   const firstRow = page.locator('.timeline-row').first();
   const before = (await firstRow.boundingBox())!.y;
   await pick(scaleRadio(page, 'Par semaine'));
@@ -247,16 +260,19 @@ test('Planning : réglages gardés en changeant de vue, remis à zéro en change
   expect(before).toBeLessThan(viewport);
   await ongletProjet(page, 'Liste', { exact: true });
   await ongletProjet(page, 'Planning', { exact: true });
+  await openSettings(page);
   await expect(scaleRadio(page, 'Par semaine')).toBeChecked();
   await expect(groupRadio(page, 'Responsable')).toBeChecked();
   const b = await api<{ id: string }>(page, 'projects.create', { name: 'Projet B', methodKey: 'builtin.board' });
   await card(page, b.id, 'Deux', { debut: d(0), echeance: d(3) });
   await ouvrirProjet(page, 'Projet B');
   await ongletProjet(page, 'Planning', { exact: true });
+  await openSettings(page);
   await expect(scaleRadio(page, 'Automatique')).toBeChecked();
   await expect(groupRadio(page, 'Aucun regroupement')).toBeChecked();
   await ouvrirProjet(page, 'Projet A');
   await ongletProjet(page, 'Planning', { exact: true });
+  await openSettings(page);
   await expect(scaleRadio(page, 'Automatique')).toBeChecked();
   await expect(groupRadio(page, 'Aucun regroupement')).toBeChecked();
   await app.close();
@@ -272,6 +288,7 @@ test('Planning : méthode à plusieurs tableaux et projet sans tableau commun : 
   await card(page, projectId, 'Un', { debut: d(0), echeance: d(3) });
   await ouvrirProjet(page, 'Deux tableaux');
   await ongletProjet(page, 'Planning', { exact: true });
+  await openSettings(page);
   const column = groupRadio(page, 'Colonne');
   await expect(column).toHaveAttribute('aria-disabled', 'true');
   await expect(page.getByRole('radiogroup', { name: 'Regrouper par' })).toContainText('Ce projet a plusieurs tableaux : choisissez le regroupement dans le tableau.');

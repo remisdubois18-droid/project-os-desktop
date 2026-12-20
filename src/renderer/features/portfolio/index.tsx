@@ -11,6 +11,7 @@ const DependenciesTab = lazyScreen(() => import('./DependenciesTab'), 'Dependenc
 const PortfolioPage = lazyScreen(() => import('./PortfolioPage'), 'PortfolioPage');
 const RequestsPage = lazyScreen(() => import('./requests/RequestsPage'), 'RequestsPage');
 import './portfolio.css';
+import './portfolio-priorites.css';
 import { lazyScreen } from '../../components/lazy-screen';
 
 export const portfolioFeature: FeatureModule = {

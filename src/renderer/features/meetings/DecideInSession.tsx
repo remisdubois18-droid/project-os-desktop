@@ -130,7 +130,7 @@ function DecideDialog({ decision, meetingId, ctx, meetingDate, onClose, onDone }
         </p>
       )}
       {targets.length > 1 && (
-        <FormField label="État de la décision" htmlFor="decide-session-state">
+        <FormField label="Statut de la décision" htmlFor="decide-session-state">
           <select id="decide-session-state" value={chosen?.to ?? ''} onChange={(e) => setTo(e.target.value)}>
             {targets.map((t) => (
               <option key={t.to} value={t.to}>

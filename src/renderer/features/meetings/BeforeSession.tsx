@@ -57,8 +57,8 @@ export const BEFORE_SESSION_TEXTS = {
   toneButton: 'Jouer un son d’essai',
   tonePlayed: 'Son d’essai joué. Si vous ne l’avez pas entendu, vérifiez le volume et la sortie son du poste.',
   toneFailed: 'Le son d’essai n’a pas pu être joué : vérifiez la sortie son du poste.',
-  rehearse: '« Répéter » et le choix de l’écran de projection sont dans le Dossier de séance, ci-dessous.',
-  previousRoles: 'Pour reprendre les participants et leurs rôles de la réunion précédente : « Reprendre les participants et leurs rôles », dans le Dossier de séance, ci-dessous.',
+  rehearse: '« Répéter » et le choix de l’écran de projection sont dans « Documents de la réunion », ci-dessous.',
+  previousRoles: 'Pour reprendre les participants de la réunion précédente : « Reprendre les participants et leurs rôles », ci-dessous.',
 } as const;
 
 /** Phrase dite après « Copier le lien » (le presse-papiers est vidé ensuite : le lien peut porter un code de réunion). */
@@ -89,7 +89,7 @@ export function AccessLine({ modality, accessLink }: { modality: MeetingModality
   return (
     <div className="before-session-access" data-meeting-access={modality ?? 'unset'}>
       <p className="before-session-row">
-        <span>Modalité :</span> <Badge tone={modality ? 'info' : 'neutral'}>{meetingModalityLabel(modality)}</Badge>
+        <span>En salle ou à distance :</span> <Badge tone={modality ? 'info' : 'neutral'}>{meetingModalityLabel(modality)}</Badge>
         {link ? (
           <span className="small" data-access-host>
             Lien d’accès : {link.shown}
@@ -131,7 +131,7 @@ export function accessLinkProblem(raw: string): string | null {
 export function AccessFields({ idPrefix, modality, link, onModality, onLink, problem }: { idPrefix: string; modality: MeetingModality | ''; link: string; onModality: (m: MeetingModality | '') => void; onLink: (l: string) => void; problem: string | null }) {
   return (
     <div className="before-session-fields">
-      <label htmlFor={`${idPrefix}-modality`}>Modalité</label>
+      <label htmlFor={`${idPrefix}-modality`}>En salle ou à distance</label>
       <select id={`${idPrefix}-modality`} value={modality} onChange={(e) => onModality(e.target.value as MeetingModality | '')}>
         <option value="">Non précisé</option>
         {MEETING_MODALITIES.map((m) => (
@@ -172,7 +172,7 @@ function AccessEditor({ detail }: { detail: MeetingDetail }) {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (problem) return;
-    const done = await run(() => call('meetings.setAccess', { meetingId: detail.meeting.id, modality: modality || null, accessLink: link.trim() || null }), 'Modalité et lien d’accès enregistrés');
+    const done = await run(() => call('meetings.setAccess', { meetingId: detail.meeting.id, modality: modality || null, accessLink: link.trim() || null }), 'Accès à la réunion enregistré');
     if (done) setEditing(false);
   };
   return (
@@ -452,7 +452,7 @@ export function BeforeSessionView({ detail, source, panels }: { detail: MeetingD
       <h4>{HOURS_TEXTS.title}</h4>
       <HoursEditor key={detail.hours ? `${detail.hours.start}|${detail.hours.end}|${detail.hours.timeZone}` : 'all-day'} detail={detail} />
 
-      <h4>Modalité et lien d’accès</h4>
+      <h4>Accès à la réunion</h4>
       <AccessEditor key={`${detail.modality ?? ''}|${detail.accessLink ?? ''}`} detail={detail} />
 
       {(detail.modality === 'remote' || detail.modality === 'hybrid' || !!detail.accessLink) && (

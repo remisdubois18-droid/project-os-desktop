@@ -261,12 +261,12 @@ export function MeetingContent({
         onChange={setStep}
         groups={[
           { key: 'avant', label: 'Avant', tabs: [{ key: 'preparation', label: `Préparation (${d.agenda.length})` }] },
-          { key: 'pendant', label: 'Pendant', tabs: [{ key: 'session', label: 'Tenue' }] },
+          { key: 'pendant', label: 'Pendant', tabs: [{ key: 'session', label: 'Pendant la réunion' }] },
           {
             key: 'apres',
             label: 'Après',
             tabs: [
-              { key: 'review', label: `Propositions${pending ? ` (${pending} en attente)` : ''}` },
+              { key: 'review', label: `À valider${pending ? ` (${pending} en attente)` : ''}` },
               { key: 'minutes', label: 'Compte rendu' },
             ],
           },

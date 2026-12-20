@@ -169,7 +169,7 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   await dialog.getByLabel('Titre').fill('Câblage');
   const responsable = dialog.getByLabel('Responsable', { exact: true });
   expect(await responsable.evaluate((el) => el.tagName)).toBe('SELECT');
-  expect(await responsable.locator('option').allTextContents()).toEqual(['—', 'Ana Prestataire', 'Jean Martin', 'Léa Test', 'Ajouter une personne…']);
+  expect(await responsable.locator('option').allTextContents()).toEqual(['—', 'Moi (Léa Test)', 'Ana Prestataire', 'Jean Martin', 'Ajouter une personne…']);
   const newName = dialog.getByLabel('Nom de la nouvelle personne');
   await responsable.selectOption({ label: 'Ajouter une personne…' });
   await newName.fill('J. Martin');

@@ -192,7 +192,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
               ))}
             </ul>
           )}
-          {ctx.moduleData.stakeholders === true && <p>Ce projet porte des lettres de matrice RACI : rien n’est perdu, elles reviendront à l’écran quand la méthode sera de nouveau configurée.</p>}
+          {ctx.moduleData.stakeholders === true && <p>Ce projet porte des lettres du tableau « Qui fait quoi » : rien n’est perdu, elles reviendront à l’écran quand la méthode sera de nouveau configurée.</p>}
         </EmptyState>
       </div>
     );
@@ -204,7 +204,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
 
   const tabs: { key: SubTab; label: string }[] = [
     { key: 'registre', label: 'Registre et carte' },
-    ...(state.config.raci ? [{ key: 'raci' as const, label: 'Matrice RACI' }] : []),
+    ...(state.config.raci ? [{ key: 'raci' as const, label: 'Qui fait quoi' }] : []),
   ];
   const active = tabs.some((t) => t.key === tab) ? tab : 'registre';
 

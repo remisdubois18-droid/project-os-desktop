@@ -232,7 +232,7 @@ function risksTable(r: RiskRegister): PrintTable {
 
 /** Nombre de dernières modifications écrites (comme l'écran, `CockpitView.tsx` : `limit: 8`). */
 export const DASHBOARD_ACTIVITY_LIMIT = 8;
-const PROPOSAL_KIND_PREFIX: Record<string, string> = { update: 'Modification de ', transition: 'Changement d’état de ' };
+const PROPOSAL_KIND_PREFIX: Record<string, string> = { update: 'Modification de ', transition: 'Changement de statut de ' };
 /** Date et heure d'un horodatage, à l'heure du poste (comme l'écran). */
 const dateTime = (iso: string) => new Date(iso).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' });
 

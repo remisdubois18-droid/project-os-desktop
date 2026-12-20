@@ -156,7 +156,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await r1.getByRole('button', { name: 'Ajouter le point' }).click();
   await controlerEcran(page, 'Réunion préparée');
   await shot(page, 'w3-1-09-reunion-preparee');
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByLabel('Nom du participant').fill('Alex');
   await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
   await expect(r1.locator('tr[data-participant="Alex"]')).toBeVisible();
@@ -178,7 +178,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await dialog().getByLabel('Échéance').fill(today);
   await dialog().getByRole('button', { name: 'Enregistrer la proposition' }).click();
   await expect(dialog()).toBeHidden();
-  await r1.getByRole('tab', { name: /^Propositions/ }).click();
+  await r1.getByRole('tab', { name: /^À valider/ }).click();
   await controlerEcran(page, 'Propositions de la réunion');
   const carteDecision = r1.locator('li.meetings-proposal[data-proposal-title="Basculer le 15 décembre"]');
   await carteDecision.getByRole('button', { name: /^Accepter/ }).first().click();

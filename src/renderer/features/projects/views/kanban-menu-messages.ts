@@ -16,16 +16,19 @@ import { AUTOMATIONS_ENTRY } from './automation-messages';
 import { RULES_ENTRY } from './kanban-rules-messages';
 import { BOARD_COPY_ENTRY } from './kanban-board-copy-messages';
 import { MODEL_ENTRY } from './board-models-messages';
+import { STATUS_FOLLOW_ENTRY } from './kanban-status-messages';
 import { PRINT_ENTRY } from './kanban-print-messages';
-import { EXPORT_ENTRY } from '../../../components/export-project-messages';
+import { LABELS_BUTTON, LABELS_BUTTON_EDIT } from './kanban-labels-messages';
 import type { BoardMenuKey, ColumnMenuKey } from '../../../../core/domain/board-menu';
 
 // ---- Menu du tableau
-export const BOARD_MENU_BUTTON = 'Menu du tableau ▾';
-export const BOARD_MENU_NAME = 'Menu du tableau';
+// Audit du 18/12/2026 (MOT-13) : « Menu » ne disait pas ce que le bouton contient ; « Actions du tableau » le dit.
+export const BOARD_MENU_BUTTON = 'Actions du tableau ▾';
+export const BOARD_MENU_NAME = 'Actions du tableau';
 
 export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
   columns: 'Colonnes…',
+  statusFollow: STATUS_FOLLOW_ENTRY,
   foldAll: FOLD_ALL_ENTRY,
   unfoldAll: UNFOLD_ALL_ENTRY,
   labels: 'Étiquettes…',
@@ -37,18 +40,12 @@ export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
   copyBoard: BOARD_COPY_ENTRY,
   saveModel: MODEL_ENTRY,
   print: PRINT_ENTRY,
-  exportProject: EXPORT_ENTRY,
-  history: 'Historique du projet',
-  close: 'Clôturer le projet…',
-  reopen: 'Rouvrir le projet…',
 };
 
-export const BOARD_ARCHIVED_NOTE = 'Ce projet est archivé : il ne peut plus être clôturé ni rouvert.';
-
 // ---- Menu de la colonne
-export const COLUMN_MENU_BUTTON = 'Menu ▾';
-/** Le nom de la colonne est cité en entier si possible ; coupé par `cutColumnName` sinon (idempotent). */
-export const columnMenuName = (column: string): string => `Menu de la colonne « ${cutColumnName(column)} »`;
+export const COLUMN_MENU_BUTTON = 'Actions ▾';
+/** Le nom lu commence par le texte visible (WCAG 2.5.3) ; la colonne est citée en entier si possible, coupée par `cutColumnName` sinon. */
+export const columnMenuName = (column: string): string => `Actions de la colonne « ${cutColumnName(column)} »`;
 
 export const COLUMN_ENTRY: Record<ColumnMenuKey, string> = {
   rename: 'Renommer la colonne',
@@ -82,14 +79,7 @@ export const addedNotOnTop = (ref: string, target: string): string => `${ref} a 
 /** La carte a été retirée entre la création et la mise en tête (un autre poste). */
 export const addedGone = (ref: string): string => `${ref} a été ajoutée, puis retirée avant d’être mise en haut : elle n’existe plus.`;
 
-// ---- Clôturer le projet depuis le menu du tableau (mêmes fenêtres que la fiche du projet)
-export const CLOSE_TITLE = 'Clôturer le projet';
-export const CLOSE_SEE_CHECKS = 'Voir les contrôles';
-export const CLOSE_DISMISS = 'Fermer';
-/** Le compte peut clôturer mais ne lit pas les contrôles de clôture : la fenêtre ne devine rien. */
-export const CLOSE_CHECKS_UNREADABLE = 'Les contrôles de clôture ne peuvent pas être lus avec votre compte : ouvrez la fiche du projet.';
-
-// ---- Historique du projet : « Commentaires uniquement » et « Afficher plus » (TL2, lecture seulement)
+// ---- Historique du projet (onglet « Historique ») : « Commentaires uniquement » et « Afficher plus » (TL2, lecture seulement)
 export const HISTORY_COMMENTS_ONLY = 'Commentaires uniquement';
 export const HISTORY_MORE = 'Afficher plus';
 /** Compte qui ne lit pas tout le projet : le filtre ne porte que sur ce qui est déjà affiché ; on n'affirme jamais qu'il n'y a rien de plus ancien. */
@@ -100,3 +90,11 @@ export const HISTORY_NO_COMMENT = 'Aucun commentaire dans ce projet.';
 export const HISTORY_NO_COMMENT_LOCAL = 'Aucun commentaire parmi les événements affichés.';
 export const eventsAdded = (n: number): string => `${plural(n, 'événement ajouté', 'événements ajoutés')}.`;
 export const eventsShown = (n: number): string => `${plural(n, 'événement affiché', 'événements affichés')}.`;
+
+// ---- Menu d'une carte (C6, audit du 18/12/2026) : un seul petit bouton à la place de « Étiquettes » et « Archiver » sur chaque carte
+export const CARD_MENU_BUTTON = '⋯';
+/** Nom lu du bouton : la référence et le titre de la carte, pour distinguer les menus des cartes voisines. */
+export const cardMenuName = (ref: string, title: string): string => `Autres choix pour la carte ${ref} — ${title}`;
+export const cardLabelsEntry = (hasLabels: boolean): string => `${hasLabels ? LABELS_BUTTON_EDIT : LABELS_BUTTON}…`;
+export const CARD_ARCHIVE_ENTRY = 'Archiver la carte';
+export const CARD_ARCHIVE_BUSY = 'Archivage en cours.';

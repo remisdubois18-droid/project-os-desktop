@@ -135,7 +135,7 @@ export function ProjectHistory({ ctx }: { ctx: ProjectContext }) {
               if (e.target.checked) setCommentsOnly(false);
             }}
           />
-          Exceptions justifiées uniquement
+          Seulement les exceptions justifiées (règle passée outre, avec sa raison)
         </label>
         {mode !== 'none' && (
           <label className="checkbox">

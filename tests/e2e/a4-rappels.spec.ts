@@ -151,7 +151,7 @@ test('interrupteur et fréquence réglés à l’écran, écrits par l’applica
   const settings = page.getByTestId('reminders-settings');
   await expect(settings.getByLabel('Notification de bureau')).toBeChecked();
   // Arrière-plan actif par défaut (EP-14) : la phrase dit que les rappels arrivent fenêtre fermée.
-  await expect(settings).toContainText('Fermer la fenêtre la range dans la zone de notification : les rappels arrivent même fenêtre fermée. Rien n’est envoyé hors de ce poste.');
+  await expect(settings).toContainText('Fermer la fenêtre la range près de l’horloge : les rappels arrivent même fenêtre fermée. Rien n’est envoyé hors de ce poste.');
   await expect(settings).toContainText('Ce réglage vaut pour ce poste.');
   await shot(page, 'a4-rappels-02-reglages', { hideNotifications: true });
   await settings.getByLabel('Notification de bureau').uncheck();

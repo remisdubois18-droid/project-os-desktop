@@ -111,7 +111,7 @@ test('relance 1 : « Annuler » depuis la fenêtre « Automatisations… » met 
   await expect(dialog).toBeHidden();
 
   await page.getByTestId('kanban-board-menu').click();
-  await page.getByRole('menuitem', { name: 'Automatisations…' }).click();
+  await page.getByRole('menuitem', { name: 'Boutons et cartes qui se répètent…' }).click();
   const automations = page.getByTestId('automations-dialog');
   await expect(automations).toBeVisible();
   const run = automations.getByTestId('automation-run').filter({ hasText: 'Échéance qui se répète' });

@@ -15,6 +15,7 @@ import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { NoRightNote, usePilotRights } from '../../components/pilot-rights';
@@ -338,11 +339,14 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
           )}
         </div>
         {projectWritable(ctx.project) && can && !can('baselines.capture') && <NoRightNote>Vous pouvez consulter et comparer les références ; vous n’avez pas le droit d’en créer.</NoRightNote>}
-        <p className="small muted">
-          Une référence fige le périmètre et le planning à un instant donné. Une demande de changement approuvée fonde une nouvelle référence
-          {projectWritable(ctx.project) ? ' ; une référence de simple constat, sans demande de changement, est aussi possible à tout moment' : ''}.
-          Les précédentes restent consultables et comparables.
-        </p>
+        {/* Audit du 18/12/2026 (MOT-09, MOT-16) : une phrase visible qui dit ce qu'est une référence, le reste replié. */}
+        <MoreHelp lead="Une référence garde une photo du planning pour le comparer plus tard.">
+          <p>
+            Elle fige le périmètre et le planning à un instant donné. Une demande de changement approuvée fonde une nouvelle référence
+            {projectWritable(ctx.project) ? ' ; une référence de simple constat, sans demande de changement, est aussi possible à tout moment' : ''}.
+            Les précédentes restent consultables et comparables.
+          </p>
+        </MoreHelp>
         {pending.length > 0 && (
           <div className="banner banner-info" role="status">
             {pending.length === 1 ? '1 demande de changement approuvée n’a' : `${pending.length} demandes de changement approuvées n’ont`} pas encore donné lieu

@@ -9,6 +9,7 @@
  *   « réunion »). Le type de correspondance (mot entier, début de mot, morceau) sert au tri (`search-rank.ts`).
  * - Une lettre ne suffit pas : un mot d'une seule lettre est écarté ; sans aucun mot d'au moins deux lettres, la requête
  *   est refusée avec sa phrase (`SEARCH_TOO_SHORT`).
+ * - Petits mots de liaison (« de », « en », « les »…, `SEARCH_LINK_WORDS`) : ignorés quand d'autres mots sont tapés (U3).
  *
  * Écarts écrits avec le filtre du tableau (TL3 : découpe en mots, `foldText`, `includes`) : pour les mots d'au
  * moins deux lettres, **quand le filtre dit oui, la recherche dit oui** ; la recherche est plus tolérante sur « œ/æ »,
@@ -77,8 +78,15 @@ export function parseQuery(query: string): ParsedQuery {
     if ([...w].length < SEARCH_WORD_MIN) continue;
     if (!words.includes(w)) words.push(w);
   }
-  return words.length === 0 ? { words, problem: 'short' } : { words, problem: null };
+  if (words.length === 0) return { words, problem: 'short' };
+  // U3 (audit du 18/12/2026, TRV-02) : « tâches de Thomas », « en retard » : les petits mots de liaison sont ignorés quand la
+  // saisie a aussi d'autres mots (une saisie faite seulement de petits mots est cherchée telle quelle).
+  const useful = words.filter((w) => !SEARCH_LINK_WORDS.has(w));
+  return { words: useful.length > 0 ? useful : words, problem: null };
 }
+
+/** Petits mots de liaison (pliés) ignorés à côté d'autres mots (U3). */
+export const SEARCH_LINK_WORDS: ReadonlySet<string> = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'au', 'aux', 'et', 'ou', 'en', 'par', 'pour', 'sur', 'dans', 'avec', 'mon', 'ma', 'mes', "l'", "d'"]);
 
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 const isWordChar = (ch: string | undefined): boolean => ch !== undefined && ch !== '' && WORD_CHAR.test(ch);

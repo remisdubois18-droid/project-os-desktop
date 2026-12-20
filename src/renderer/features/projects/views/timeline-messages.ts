@@ -9,6 +9,10 @@ import type { ColumnsUnavailable } from './board-columns-view';
 
 export const SCALE_GROUP = 'Échelle du temps';
 export const GROUP_GROUP = 'Regrouper par';
+/** C1 (PIL-07) : bouton qui déplie l'échelle et le regroupement. */
+export const DISPLAY_TOGGLE = 'Affichage';
+/** C1 (PIL-07) : aide repliée qui porte la phrase des jours non travaillés. */
+export const DAYS_HELP = 'Pourquoi des jours grisés ?';
 
 export const SCALE_LABELS: Readonly<Record<TimelineScale, string>> = { auto: 'Automatique', day: 'Par jour', week: 'Par semaine', month: 'Par mois' };
 export const GROUP_LABELS: Readonly<Record<CardGroupBy, string>> = { none: 'Aucun regroupement', assignee: 'Responsable', label: 'Étiquette', column: 'Colonne' };
@@ -38,6 +42,11 @@ const GROUP_NONE: Record<Exclude<CardGroupBy, 'none'>, string> = { assignee: 'Sa
 export function groupTitle(by: Exclude<CardGroupBy, 'none'>, name: string | null, count: number): string {
   const head = name === null ? GROUP_NONE[by] : `${GROUP_PREFIX[by]} : ${name}`;
   return `${head} · ${plural(count, 'élément', 'éléments')}`;
+}
+
+/** Ce que montre le bouton « Affichage » : « automatique, sans regroupement », « par semaine, par responsable ». */
+export function displaySummary(scale: TimelineScale, groupBy: CardGroupBy): string {
+  return `${SCALE_LABELS[scale].toLowerCase()}, ${groupBy === 'none' ? 'sans regroupement' : `par ${GROUP_LABELS[groupBy].toLowerCase()}`}`;
 }
 
 export const announceScale = (scale: TimelineScale): string => `Échelle du temps : ${SCALE_LABELS[scale].toLowerCase()}.`;

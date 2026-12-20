@@ -122,7 +122,8 @@ export async function viewVersion(d: DocumentService, p: ApiParams<'documents.vi
   const base = { fileName: v.fileName, version: v.version };
   if (kind === 'converted') {
     // Les octets du PDF sont ceux que LibreOffice vient de produire (contrôlés `%PDF-`), jamais cru sur parole.
-    const d2 = await derivePdf(v, 'Voir le document');
+    // FIC-03 : un document « venu d'Internet » n'est jamais confié à Office en arrière-plan (LibreOffice, ou aperçu du texte).
+    const d2 = await derivePdf(v, 'Voir le document', undefined, { received: d.receivedFromOutside(p.documentId) });
     const notes = notesOf(v);
     return { ...base, kind: 'pdf', converted: true, converter: d2.converter, dataBase64: d2.pdf.toString('base64'), ...(notes ? { notes } : {}) };
   }

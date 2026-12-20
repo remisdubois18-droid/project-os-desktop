@@ -30,7 +30,7 @@ export const capHelp = (cap: number): string => `Au plus ${cap} actions de règl
 
 export const PAUSE_ON = 'Mettre en pause les automatisations';
 export const PAUSE_OFF = 'Reprendre les automatisations';
-export const PAUSE_NOTE = 'En pause, aucune règle n’agit. C’est la même pause que dans la fenêtre « Automatisations » : elle arrête aussi les cartes qui se répètent. Les boutons restent utilisables.';
+export const PAUSE_NOTE = 'En pause, aucune règle n’agit. C’est la même pause que dans « Boutons et cartes qui se répètent ». Elle arrête aussi les cartes qui se répètent. Les boutons restent utilisables.';
 export const PAUSED_NOW = 'Les automatisations sont en pause : aucune règle n’agit.';
 export const RESUMED_NOW = 'Les automatisations ont repris.';
 export const PAUSE_FAILED = 'La pause n’a pas pu être changée.';

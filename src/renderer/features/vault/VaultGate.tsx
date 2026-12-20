@@ -172,7 +172,7 @@ export function VaultGate() {
         <Modal title="Déverrouiller le coffre" onClose={() => finishUnlock(false)}>
           <form onSubmit={unlock}>
             <p className="muted">
-              Le coffre applicatif{status?.vaultPath ? ` « ${status.vaultPath} »` : ''} est verrouillé : l’opération demandée en a
+              Le coffre à mots de passe{status?.vaultPath ? ` « ${status.vaultPath} »` : ''} est verrouillé : l’opération demandée en a
               besoin. Saisissez son mot de passe ; l’opération sera ensuite rejouée.
             </p>
             {failure && (

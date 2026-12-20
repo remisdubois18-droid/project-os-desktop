@@ -731,7 +731,7 @@ export class PortfolioService {
       projectId: projectId ?? null,
       edges,
       conflictCount: edges.filter((e) => e.conflicts.length > 0).length,
-      rules: [...DEPENDENCY_RULES, ...(projectId ? [] : [includeClosed ? 'Tous les projets sont retenus.' : 'Dépendances dont l’élément aval appartient à un projet actif.'])],
+      rules: [...DEPENDENCY_RULES, ...(projectId ? [] : [includeClosed ? 'Tous les projets sont retenus.' : 'Dépendances dont l’élément qui attend appartient à un projet actif.'])],
     };
   }
 

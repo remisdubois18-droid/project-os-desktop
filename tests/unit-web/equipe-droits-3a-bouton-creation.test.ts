@@ -32,7 +32,7 @@ describe('bouton et menu de création selon le droit de créer (n° 27)', () => 
   it('bouton et menu, aucune note', () => {
     const html = render();
     expect(html).toContain('>+ Action<');
-    expect(html).toContain('créer un autre type d’élément');
+    expect(html).toContain('Créer autre chose…');
     expect(html).not.toContain('data-create-right-note');
     expect(html).not.toContain('data-create-right="no"');
   });

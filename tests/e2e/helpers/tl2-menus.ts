@@ -55,9 +55,9 @@ export const column = (page: Page, name: string): Locator => page.locator(`.kanb
 export const headers = (page: Page) => page.locator('.kanban-col .kanban-col-header > span:first-child').allTextContents();
 export const refsIn = (page: Page, name: string) => column(page, name).locator('.kanban-card').evaluateAll((els) => els.map((e) => e.getAttribute('data-item-ref')));
 
-/** Bouton « Menu » d'une colonne (nom accessible « Menu de la colonne « X » »). */
-export const columnMenuButton = (page: Page, name: string): Locator => column(page, name).getByRole('button', { name: `Menu de la colonne « ${name} »` });
-export const boardMenuButton = (page: Page): Locator => page.getByRole('button', { name: 'Menu du tableau' });
+/** Bouton « Menu » d'une colonne (nom accessible « Actions de la colonne « X » »). */
+export const columnMenuButton = (page: Page, name: string): Locator => column(page, name).getByRole('button', { name: `Actions de la colonne « ${name} »` });
+export const boardMenuButton = (page: Page): Locator => page.getByRole('button', { name: 'Actions du tableau' });
 
 /** Ouvre le menu de la colonne et choisit l'entrée de ce nom, à la souris. */
 export async function chooseColumnEntry(page: Page, name: string, entry: string): Promise<void> {

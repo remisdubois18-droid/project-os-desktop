@@ -16,3 +16,12 @@
 @media print {
   .raid .linked-create button { display: none; }
 }
+/* D3 (audit du 18/12/2026) : liste courte des risques d'abord, matrice, cotation et sections vides repliées. */
+.raid-fold > summary { cursor: pointer; list-style-position: outside; }
+.raid-fold > summary h2 { display: inline; margin: 0; }
+.raid-fold:not([open]) > summary { margin-bottom: var(--space-2, 8px); }
+.raid-fold-sub { margin: var(--space-2, 8px) 0; }
+.raid-fold-sub > summary { font-weight: 600; }
+.raid-risk-title { min-width: 16rem; }
+.raid-risk-title .link-button { text-align: left; }
+.raid-risk-title .ref { margin-right: 4px; }

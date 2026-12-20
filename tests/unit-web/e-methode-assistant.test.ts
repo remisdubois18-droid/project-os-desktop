@@ -36,10 +36,10 @@ const render = (a: GuidedAnswers, page: string, sub = 0) =>
 
 describe('navigation : pages, retour sans perte, fil d’étapes', () => {
   const full = answers({ genres: ['action', 'decision', 'document'] });
-  it('les sept pages, dans l’ordre, avec « Étape 2 sur 7 »', () => {
+  it('les sept pages, dans l’ordre, avec « Page 2 sur 7 »', () => {
     expect(flow.wizardPages(full)).toEqual(['nom', 'genres', 'etapes', 'infos', 'documents', 'vues', 'recap']);
-    expect(flow.positionLabel(full, { page: 'genres', sub: 0 })).toBe('Étape 2 sur 7');
-    expect(flow.positionLabel(full, { page: 'recap', sub: 0 })).toBe('Étape 7 sur 7');
+    expect(flow.positionLabel(full, { page: 'genres', sub: 0 })).toBe('Page 2 sur 7');
+    expect(flow.positionLabel(full, { page: 'recap', sub: 0 })).toBe('Page 7 sur 7');
   });
   it('page des documents seulement si « documents » est coché ; page des vues seulement avec un genre principal ; pas de page 3 ni 4 pour les seuls risques', () => {
     expect(flow.wizardPages(answers({ genres: ['action'] }))).toEqual(['nom', 'genres', 'etapes', 'infos', 'vues', 'recap']);
@@ -208,7 +208,7 @@ describe('fenêtre : « Suivant » désactivé avec la raison, « Créer le brou
     const a = answers({ name: '' });
     expect(disabled(buttons(a, 'nom'), 'Suivant')).toBe(true);
     expect(plain(content(a, 'nom'))).toContain('Donnez un nom à votre méthode.');
-    expect(plain(content(a, 'nom'))).toContain('Étape 1 sur 6 — Le nom de votre méthode');
+    expect(plain(content(a, 'nom'))).toContain('Page 1 sur 6 — Le nom de votre méthode');
   });
   it('nom donné : « Suivant » disponible et aucune raison affichée ; « Retour » indisponible sur la première page', () => {
     const a = answers();

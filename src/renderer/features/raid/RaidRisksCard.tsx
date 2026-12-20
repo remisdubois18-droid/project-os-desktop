@@ -70,7 +70,7 @@ export function RaidRisksCard({ ctx }: { ctx: ProjectContext }) {
         </>
       )}
       <Button size="sm" variant="ghost" onClick={() => ctx.showTab('raid')}>
-        Voir la matrice et le registre
+        Voir tous les risques
       </Button>
     </DashboardCard>
   );

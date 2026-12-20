@@ -3,7 +3,7 @@
  * du haut et par Ctrl + K : on écrit ce qu'on veut faire et on y va directement ; l'assistant branché reçoit la question.
  * Parcours réel, contre le serveur simulé du protocole Anthropic (aucune clé réelle, aucun réseau extérieur) :
  * - dans un projet, « ajouter un risque » propose le geste en tête, avec son chemin (projet › espace › rubrique) ; Entrée ouvre
- *   la rubrique « RAID » de l'espace « Risques et décisions » ;
+ *   la rubrique « Risques et points ouverts » (ex-« RAID ») de l'espace « Risques et décisions » ;
  * - hors projet, « sauvegarde » mène à la page de sauvegarde, sans IA ;
  * - « Demander à l’assistant » recopie la question dans l'assistant : rien ne part avant que la personne envoie.
  */
@@ -56,20 +56,20 @@ test('S8 : rechercher ou demander, gestes trouvés sans IA et question passée �
     await expect(gestes).toContainText('Aller à');
     const premier = gestes.locator('[data-gesture]').first();
     await expect(premier).toContainText('Ajouter un risque');
-    await expect(premier).toContainText('Projet « Refonte de l’intranet » › Risques et décisions › RAID');
+    await expect(premier).toContainText('Projet « Refonte de l’intranet » › Risques et décisions › Risques et points ouverts');
     if (CAPTURES) await page.screenshot({ path: `${CAPTURES}/s8-geste.png` });
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect(dialogue(page)).toHaveCount(0);
     await expect(espaceProjet(page, 'Risques et décisions')).toHaveAttribute('aria-current', 'true');
-    await expect(rubriqueProjet(page, 'RAID', { exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(rubriqueProjet(page, 'Risques et points ouverts', { exact: true })).toHaveAttribute('aria-current', 'page');
     // Même geste après être passé ailleurs dans le projet : la rubrique s'ouvre encore (la route nomme déjà RAID).
     await espaceProjet(page, 'Planning').click();
     await expect(espaceProjet(page, 'Planning')).toHaveAttribute('aria-current', 'true');
     await page.keyboard.press('Control+K');
     await champ(page).fill('ajouter un risque');
     await dialogue(page).locator('[data-gesture]').first().click();
-    await expect(rubriqueProjet(page, 'RAID', { exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(rubriqueProjet(page, 'Risques et points ouverts', { exact: true })).toHaveAttribute('aria-current', 'page');
 
     // Hors projet : « sauvegarde » mène à la page de sauvegarde, sans IA.
     await partie(page, 'Ma journée');
@@ -77,6 +77,20 @@ test('S8 : rechercher ou demander, gestes trouvés sans IA et question passée �
     await champ(page).fill('sauvegarde');
     await dialogue(page).locator('[data-gesture]').filter({ hasText: 'Faire ou restaurer une sauvegarde' }).click();
     await expect(page.getByRole('heading', { level: 1, name: /Sauvegarde/ })).toBeVisible();
+    expect(server.requests).toHaveLength(0);
+
+    // Audit du 18/12/2026 (U4, TRV-14) : « c’est quoi RAID » mène à sa définition dans l’Aide, « Les mots du projet ».
+    await bouton.click();
+    await champ(page).fill('c’est quoi RAID');
+    const mot = dialogue(page).locator('[data-gesture]').first();
+    await expect(mot).toContainText('Comprendre « Risques et points ouverts »');
+    await expect(mot).toContainText('Aide › Les mots du projet');
+    await mot.click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Aide' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Les mots du projet' })).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('[data-mot="risques-et-points-ouverts"]')).toHaveClass(/help-mot-choisi/);
+    await expect(page.locator('[data-mot="risques-et-points-ouverts"]')).toContainText('on dit aussi : RAID');
+    await expect(page.locator('[data-mot="jalon"]')).toContainText('point de contrôle à la fin d');
     expect(server.requests).toHaveLength(0);
     // Aucun assistant branché : rien à qui demander, le bouton n'est pas proposé.
     await bouton.click();

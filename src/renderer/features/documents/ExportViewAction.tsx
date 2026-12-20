@@ -4,6 +4,8 @@
  * courantes : recherche, éléments terminés masqués, tri) en `.xlsx`, `.ods`, `.csv` ou `.pdf` (impression intégrée,
  * décision Q-23), à l'emplacement choisi ; toutes
  * les valeurs en texte, aucune formule. Le calcul de la table est celui du noyau, fait par `documents.exportView`.
+ * C1 (audit du 18/12/2026, PIL-07) : une vue qui publie un dessin (`drawing`, la frise) l'offre en premier format ; le choisir ferme cette
+ * fenêtre et ouvre celle du dessin, qui garde ses propres contrôles.
  */
 import { useEffect, useState } from 'react';
 import { VIEW_EXPORT_FORMATS, type ViewExportFormat } from '../../../core/contracts/api/documents';
@@ -24,10 +26,14 @@ const FORMAT_LABELS: Record<ViewExportFormat, string> = {
 
 /** Nom de fichier proposé : libellé de la vue rendu portable par la règle unique du produit (M3-L-6). */
 const fileNameOf = (label: string, format: ViewExportFormat) => `${portableFileName(label, 'Vue', 120)}.${format}`;
+/** Valeur de la liste « Format » pour le dessin de la vue (jamais envoyée au serveur). */
+const DRAWING = 'drawing';
+type FormatChoice = ViewExportFormat | typeof DRAWING;
+const DRAWING_NOTE = 'La fenêtre suivante dit ce qui sera imprimé, puis demande l’emplacement du fichier.';
 
 export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
   const [open, setOpen] = useState(false);
-  const [format, setFormat] = useState<ViewExportFormat>('xlsx');
+  const [picked, setPicked] = useState<FormatChoice>('xlsx');
   // Cliché des lignes affichées pris à l'ouverture (TL3B) : la phrase et l'envoi gardent les nombres et les identifiants de l'ouverture,
   // quoi que devienne l'écran fenêtre ouverte. Le choix revient à « tout » à chaque ouverture et quand la vue ou le projet change.
   const [snapshot, setSnapshot] = useState<ViewExportScope | undefined>(undefined);
@@ -44,8 +50,17 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
   const offered = exportChoiceOffered(snapshot);
   const sentences = snapshot ? exportSentences(snapshot, restriction, ctx.view.kind) : null;
   const applied = effectiveChoice(choice, snapshot);
+  const drawing = snapshot?.drawing ?? null;
+  // Sans dessin publié, le choix « dessin » n'existe pas : retour au classeur.
+  const format: ViewExportFormat = picked === DRAWING ? 'pdf' : picked;
+  const drawingPicked = picked === DRAWING && drawing !== null;
 
   const exportTo = async () => {
+    if (drawingPicked) {
+      setOpen(false);
+      drawing.open();
+      return;
+    }
     const target = await run(() =>
       call('shell.chooseSaveTarget', { title: `Exporter la vue « ${ctx.view.label} »`, defaultPath: fileNameOf(ctx.view.label, format), filters: [{ name: FORMAT_LABELS[format], extensions: [format] }] }),
     );
@@ -59,7 +74,14 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
 
   return (
     <>
-      <Button size="sm" variant="secondary" onClick={() => { setError(null); setSnapshot(ctx.readScope?.()); setChoice('all'); setOpen(true); }} data-view-export={ctx.view.key}>
+      <Button size="sm" variant="secondary" onClick={() => {
+          const scope = ctx.readScope?.();
+          setError(null);
+          setSnapshot(scope);
+          setChoice('all');
+          setPicked(scope?.drawing ? DRAWING : 'xlsx');
+          setOpen(true);
+        }} data-view-export={ctx.view.key}>
         Exporter…
       </Button>
       {open && (
@@ -72,11 +94,17 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
                 Annuler
               </Button>
               <Button variant="primary" disabled={busy} onClick={() => void exportTo()}>
-                Choisir l’emplacement et exporter
+                {drawingPicked ? 'Continuer' : 'Choisir l’emplacement et exporter'}
               </Button>
             </>
           }
         >
+          {drawingPicked ? (
+            <p className="muted small" data-testid="export-drawing-note">
+              {DRAWING_NOTE}
+            </p>
+          ) : (
+          <>
           <p className="muted small">
             {ctx.view.kind === 'list' ? `Colonnes, ordre et valeurs de la vue telle qu’affichée${restrictionText ? `, avec ${restrictionText} en cours` : ''}.` : EXPORT_FILE_ORDER} {format === 'pdf'
               ? 'Toutes les valeurs sont imprimées comme du texte (A4 paysage, en-tête répété à chaque page).'
@@ -124,8 +152,11 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
               {EXPORT_NO_CHOICE}
             </p>
           )}
+          </>
+          )}
           <FormField label="Format" htmlFor="view-export-format">
-            <select id="view-export-format" value={format} onChange={(e) => setFormat(e.target.value as ViewExportFormat)}>
+            <select id="view-export-format" value={drawingPicked ? DRAWING : format} onChange={(e) => setPicked(e.target.value as FormatChoice)}>
+              {drawing && <option value={DRAWING}>{drawing.label}</option>}
               {VIEW_EXPORT_FORMATS.map((f) => (
                 <option key={f} value={f}>
                   {FORMAT_LABELS[f]}

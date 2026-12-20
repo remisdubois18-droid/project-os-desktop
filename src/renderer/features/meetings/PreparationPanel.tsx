@@ -314,12 +314,12 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
       } finally {
         doc.reload();
       }
-    }, (a) => (a ? `Version jointe au dossier de séance : ${a.fileName}` : 'Rien n’a été joint'));
+    }, (a) => (a ? `Version jointe aux documents de la réunion : ${a.fileName}` : 'Rien n’a été joint'));
 
   return (
     <section className="meetings-block" aria-labelledby="meetings-seance-h" data-seance-dossier>
-      <h3 id="meetings-seance-h">Dossier de séance</h3>
-      <p className="small muted">Composez le dossier à partir d’un point d’avancement, de la réunion précédente et des versions des documents du projet. Chaque reprise est un geste de votre part.</p>
+      <h3 id="meetings-seance-h">Documents de la réunion</h3>
+      <p className="small muted">Ajoutez ici ce que la réunion doit montrer : un point d’avancement, la réunion précédente ou un document du projet.</p>
       <ErrorBanner error={error} />
 
       <h4>Depuis un point d’avancement</h4>
@@ -381,7 +381,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
         <p className="small muted">Aucune réunion précédente de ce type dans le projet.</p>
       )}
 
-      <h4>Pièces versionnées</h4>
+      <h4>Documents du projet</h4>
       {(docs.data ?? []).length === 0 ? (
         <p className="small muted">Aucun document du projet à joindre (ou aucun que vous lisez).</p>
       ) : (

@@ -223,7 +223,7 @@ const citationsCode = [
   ['01-installer-demarrer.md', 'src/renderer/features/projects/CockpitView.tsx', '<h2 id="cockpit-start-h">Commencez par</h2>', null, '**Commencez par**'],
   ['01-installer-demarrer.md', 'src/renderer/components/toast.tsx', 'onClick={onClear}> Tout fermer', null, '**Tout fermer**'],
   ['01-installer-demarrer.md', 'src/renderer/features/projects/NewProjectWizard.tsx', '<FormField label="Description" htmlFor="np-desc"', null, '**Description**'],
-  ['04-projets-vues.md', 'src/renderer/features/projects/ProjectPage.tsx', 'label={<>Autre…<span className="sr-only">', null, '**Autre… ▾**'],
+  ['04-projets-vues.md', 'src/renderer/features/projects/ProjectPage.tsx', 'label={<>Créer autre chose…', null, '**Créer autre chose… ▾**'],
   ['04-projets-vues.md', 'src/renderer/features/projects/ItemEditor.tsx', 'Selon la version enregistrée :'],
   ['04-projets-vues.md', 'src/renderer/components/overdue.tsx', 'data-overdue="true"> En retard', null, '**En retard**'],
   ['07-portefeuille.md', 'src/renderer/features/portfolio/IndicatorsPanel.tsx', '<summary>Comment est-ce calculé ?</summary>', null, 'Comment est-ce calculé ?'],
