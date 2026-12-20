@@ -20,3 +20,9 @@ html .kanban-mode-help { display: grid; gap: 4px; justify-items: start; margin: 
 html .kanban-mode-help p { margin: 0; }
 /* Gantt (D1, VIS-09) : la fin du planning sous la ligne d'outils. */
 html .gantt-plan-finish { margin: 0 0 8px; }
+
+/* Cartes du Kanban (D1, VIS-02) : pastilles et petits boutons passés à 13 px ; interligne resserré pour garder cinq cartes entières
+   dans une colonne à 1366×768 (D-392). */
+html .kanban-card-meta > span:not(.kanban-card-step):not([class*='module-cell']), html .kanban-card-meta .badge { line-height: 1.3; padding: 0 5px; }
+html .kanban-card-actions .btn { line-height: 1.25; padding: 0 3px; }
+html .kanban-card { padding: 7px 10px; }
