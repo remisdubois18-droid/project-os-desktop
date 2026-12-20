@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -55,7 +56,7 @@ test('Note de cadrage = livrable validé avec son document ; actions du cadrage 
 
     // 1. « Créer un livrable… » → Note de cadrage : un livrable du même nom porte le document.
     await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-    await page.getByRole('button', { name: 'Créer un livrable…' }).click();
+    await creerDepuisModele(page, 'Créer un livrable…');
     const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
     await choix.getByRole('button', { name: 'Créer ce livrable : Note de cadrage' }).click();
     await expect(choix).toBeHidden();

@@ -16,6 +16,7 @@ import { editZip } from '../fixtures/formats/odf-builder';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -112,7 +113,7 @@ async function generated(c: Case) {
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');

@@ -17,6 +17,7 @@ import { methodeSuivi } from '../fixtures/mandat-ch-rd/methode';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -103,7 +104,7 @@ test('(b) PV de mise en production : réserves suivies remplies à la générati
   await rubrique(page, 'Projets');
   await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: 'Messagerie fictive' }).click();
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
+  await creerDepuisModele(page, 'Créer un livrable…');
   const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
   await choix.getByRole('button', { name: 'Créer ce livrable : Procès-verbal de mise en production' }).click();
   const gen = page.getByRole('dialog', { name: 'Générer un document' });

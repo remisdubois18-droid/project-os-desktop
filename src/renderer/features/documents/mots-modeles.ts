@@ -64,7 +64,10 @@ export const MOTS = {
   autresInformations: 'Autres informations (facultatif)',
   champObligatoire: 'Ce champ est obligatoire.',
   generationAide: 'Les valeurs proviennent des données du projet selon les liens du modèle.',
-  aucunModele: 'Aucun modèle publié pour la méthode de ce projet. Importez et publiez un modèle dans « Modèles de documents », ou essayez le modèle d’exemple proposé dans l’onglet Documents.',
+  // Audit du 18/12/2026 (PAR-02) : plus de renvoi vers une carte de l'onglet Documents (cachée dès qu'un document est ouvert).
+  aucunModele: 'Aucun modèle publié pour la méthode de ce projet. Importez et publiez un modèle dans « Modèles de documents ».',
+  /** Fenêtre « Générer un document » sans modèle : le modèle d'exemple est offert juste en dessous (PAR-02). */
+  aucunModeleExemple: 'Aucun modèle publié pour la méthode de ce projet. Ajoutez le modèle d’exemple ci-dessous pour essayer tout de suite, ou importez et publiez votre propre modèle dans « Modèles de documents ».',
   resumeRefus: (n: number, labels: string[]) => `${plural(n, 'champ est', 'champs sont')} à corriger : ${labels.join(', ')}.`,
 
   /** Panneau des champs et fichier d'un modèle. */

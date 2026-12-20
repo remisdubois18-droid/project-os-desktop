@@ -20,6 +20,7 @@ import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -148,7 +149,7 @@ test('Q26 : après une diffusion, le Portefeuille et un document généré compt
   // 3. Générer un bilan : mêmes nombres que le tableau de bord (le bilan lui-même est un document ouvert, compté des deux côtés).
   await openProject(page);
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   const gen = page.getByRole('dialog', { name: 'Générer un document' });
   // Titre proposé par le modèle attendu avant la saisie : sur un poste lent, il arrivait pendant la saisie et s'y ajoutait
   // (« Bilan de projet (modèle générique)Bilan de mai », recette Windows du 18/12).
