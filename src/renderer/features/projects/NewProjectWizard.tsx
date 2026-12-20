@@ -33,6 +33,7 @@ export { isLessonDocument, LESSONS_MAX, readClosedLessons, type ClosedLesson, ty
 import { latestPublishedMethods } from './method-choices';
 import { hasMoreDescription, METHOD_DETAILS_SUMMARY, methodPitch, RECOMMENDED_METHOD_KEY, RECOMMENDED_TAG, recommendedFirst } from './method-pitch';
 import { askConfirm } from '../../components/confirm-dialog';
+import './new-project-wizard.css';
 
 /** D-356 : phrase du groupe des méthodes prêtes à l'emploi de « Nouveau projet ». */
 export const WIZARD_LIBRARY_NOTE =
