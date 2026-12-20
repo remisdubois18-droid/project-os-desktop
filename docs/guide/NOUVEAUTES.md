@@ -8,6 +8,12 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- « Rechercher ou demander » comprend mieux vos mots : depuis « Mon travail », « ajouter un risque », « budget » ou
+  « planning » proposent les gestes du dernier projet ouvert (son nom est écrit dans le chemin) ; « créer », « nouveau »
+  ou « noter » valent « ajouter », « tâche » vaut « action », « copie de sécurité » trouve la sauvegarde, « compte rendu »
+  et « ordre du jour » mènent aux réunions ; « planning » ouvre d’abord la page Planning.
+- La recherche trouve les éléments par leur genre et leur état : « risques », « décisions », « actions de Thomas »,
+  « en retard », « bloquée ». Quand vous tapez un genre (« risques »), les éléments trouvés passent avant les raccourcis.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

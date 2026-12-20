@@ -22,7 +22,7 @@ async function monde() {
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Espace' });
   const p = await app.call('projects.create', { name: 'Refonte de l’intranet', methodKey: 'builtin.simple' });
   const db = app.requireSession().db;
-  const item = async (typeKey: string, title: string, fields: Record<string, unknown> = {}, state?: string) => {
+  const item = async (typeKey: string, title: string, fields: Record<string, string> = {}, state?: string) => {
     const i = await app.call('items.create', { projectId: p.id, typeKey, title, fields });
     if (state) db.run('UPDATE items SET state = ? WHERE id = ?', state, i.id);
     return i;
