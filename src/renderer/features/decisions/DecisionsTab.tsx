@@ -8,10 +8,11 @@ import { decisionTypes, type DecisionEntry } from '../../../core/decisions';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { ErrorBanner, Spinner } from '../../components/ui';
 import { useNavigation } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
 import { DecisionRegisterTable } from './DecisionRegister';
+import { CreateTypes } from '../../components/page-action';
 
 export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
   const nav = useNavigation();
@@ -40,13 +41,8 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
           workspace={false}
           onOpen={open}
           actions={
-            writable &&
-            // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
-            types.map((t, i) => (
-              <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem(t.key)}>
-                {types.length === 1 ? 'Nouvelle décision' : `Nouveau : ${t.label}`}
-              </Button>
-            ))
+            // D1 (VIS-01) : le premier type en bouton bleu « + Nom » dans l'en-tête de la page ; les autres en boutons ordinaires ici.
+            writable && <CreateTypes types={types} onCreate={ctx.createItem} />
           }
         />
       )}

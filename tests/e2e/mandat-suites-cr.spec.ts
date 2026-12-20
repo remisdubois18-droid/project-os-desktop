@@ -193,7 +193,7 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
 
     // ---- Réunion planifiée.
     await ongletProjet(page, 'Réunions', { exact: true });
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     const plan = page.getByRole('dialog');
     await plan.getByLabel('Objet').fill('Comité de suivi');
     await plan.getByLabel('Date de la réunion').fill(today);

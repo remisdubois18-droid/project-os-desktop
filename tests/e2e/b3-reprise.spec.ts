@@ -162,7 +162,7 @@ test('cas 2 — nouveau document à partir d’un autre : champs préremplis vis
   });
   await typeInFile(page, src.document.item.id, 'But saisi dans la source');
   await openDocuments(page);
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await page.getByRole('button', { name: '+ Document' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Auteur').first()).toHaveValue('');
   await dialog.getByLabel('Reprendre depuis').selectOption({ label: 'Un autre document de ce projet' });

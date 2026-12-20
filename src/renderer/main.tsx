@@ -13,6 +13,8 @@ import './ecrans.css';
 // Audit de simplicité (17/12/2026) : gestes rares repliés, après relecture.css.
 import './simplicite.css';
 import './simplicite-s4.css';
+// Gabarit de page (chantier D1, audit du 18/12/2026) : place du bouton bleu, après les autres feuilles.
+import './gabarit.css';
 import { installTheme } from './shell/theme';
 
 installTheme();

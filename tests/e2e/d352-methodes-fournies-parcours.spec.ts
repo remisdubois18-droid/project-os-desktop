@@ -94,7 +94,7 @@ async function noteDeCadrage(page: Page): Promise<void> {
 async function partiePrenante(page: Page): Promise<void> {
   const dialog = page.getByRole('dialog');
   await ongletProjet(page, 'Parties prenantes', { exact: true });
-  await page.getByRole('button', { name: 'Nouvel élément : Partie prenante' }).click();
+  await page.getByRole('button', { name: '+ Partie prenante' }).click();
   await dialog.getByLabel('Personne ou groupe').fill('Services techniques');
   await dialog.getByRole('button', { name: 'Continuer' }).click();
   await dialog.getByLabel('Influence').selectOption({ label: 'Forte' });
@@ -142,7 +142,7 @@ test('Méthode simple : action, risque, partie prenante, mise en production, not
 
     // Risque coté au RAID (échelles d'exemple).
     await ongletProjet(page, 'RAID', { exact: true });
-    await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
+    await page.getByRole('button', { name: '+ Risque' }).click();
     await dialog.getByLabel('Titre').fill('Retard du prestataire');
     await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
     await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Fort' });

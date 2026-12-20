@@ -354,7 +354,8 @@ export function MeetingRecordingPanel({ ctx, integrated }: { ctx: MeetingPanelCo
         <>
         <CaptureSourceChoice meetingId={meetingId} disabled={busy || !ctx.editable || readOnly} />
         <div className="recordings-actions">
-          <Button variant="primary" disabled={!canStart || micTesting} title={micTesting ? MIC_TEST_BLOCKS_CAPTURE : undefined} onClick={start}>
+          {/* D1 (VIS-10, GES-04) : bouton ordinaire — le seul bouton bleu de la page de la réunion est celui de l'en-tête. */}
+          <Button disabled={!canStart || micTesting} title={micTesting ? MIC_TEST_BLOCKS_CAPTURE : undefined} onClick={start}>
             Démarrer l’enregistrement
           </Button>
           <span className="small muted">Le micro n’est ouvert qu’entre le démarrage et l’arrêt ; rien n’est envoyé hors du poste.</span>

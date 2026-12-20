@@ -21,7 +21,7 @@ Cas d’usage : UC-17, UC-18. [Retour au sommaire](README.md)
 
 Les risques se suivent dans la rubrique **RAID** du projet, section **Risques** (un seul lieu pour les risques) :
 
-- **Nouvel élément : Risque** : titre, **Probabilité**, **Impact** (listes définies par la méthode), stratégie de
+- **+ Risque** (en haut à droite de la page) : titre, **Probabilité**, **Impact** (listes définies par la méthode), stratégie de
   traitement ;
 - la **matrice** probabilité × impact et la liste de la section montrent les mêmes risques ; chaque niveau est écrit et
   coloré ; un clic sur une référence ouvre la fiche ;
@@ -106,7 +106,7 @@ attente de validation).
 
 ## Budget
 
-Onglet **Budget** : **Nouvel élément : Ligne budgétaire** (objet de la dépense, catégorie, montants prévu, commandé,
+Onglet **Budget** : **+ Ligne budgétaire** (en haut à droite) (objet de la dépense, catégorie, montants prévu, commandé,
 payé). L’onglet affiche les totaux avec **leur règle de calcul**, les écarts, les alertes (dépassement, seuil
 d’alerte de la méthode, enveloppe de la fiche projet, **dépassement du payé au-delà du commandé** tant qu’il n’est pas
 traité) et les ventilations. Une ligne annulée est exclue des totaux, et c’est écrit.

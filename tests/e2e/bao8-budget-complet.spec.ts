@@ -112,7 +112,7 @@ test('prévision du budget : champs choisis au Studio, coût final estimé, rest
   await ongletProjet(page, 'Budget', { exact: true });
   const dialog = page.getByRole('dialog');
   const createLine = async (title: string, l: { planned?: string; committed?: string; actual?: string; date?: string; nature?: string; quote?: string }) => {
-    await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
+    await page.getByRole('button', { name: '+ Ligne budgétaire' }).click();
     await dialog.getByLabel('Objet de la dépense').fill(title);
     if (l.nature) await dialog.getByLabel('Nature').selectOption({ label: l.nature });
     if (l.planned) await dialog.getByLabel('Montant prévu').fill(l.planned);

@@ -53,6 +53,7 @@ import {
 import { QuestionsEditor, type DraftValues } from './QuestionsEditor';
 import { SummaryView } from './SummaryView';
 import { openUrn } from './Urn';
+import { CreateButton } from '../../components/page-action';
 
 const isSurveyNotice = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'survey' || x.entityKind.startsWith('access_') || x.entityKind === 'project');
 
@@ -665,9 +666,8 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
             ))}
           </ul>
         )}
-        <Button variant="primary" onClick={() => setCreating(true)}>
-          Nouveau sondage
-        </Button>
+        {/* D1 (VIS-01) : bouton bleu « + Sondage » dans l'en-tête de la page. */}
+        <CreateButton thing="Sondage" onClick={() => setCreating(true)} />
         <p className="survey-actions">
           <Button size="sm" onClick={() => setAnswering(true)}>
             Répondre à un questionnaire reçu

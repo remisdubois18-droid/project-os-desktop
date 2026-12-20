@@ -36,7 +36,7 @@
 }
 .diagrams-toolbar-title {
   margin: 0 8px 0 0;
-  font-size: 1.05rem;
+  font-size: var(--fs-texte);
 }
 .diagrams-toolbar-spacer {
   flex: 1;
@@ -64,7 +64,7 @@
 }
 .diagrams-panel h3 {
   margin: 0 0 6px;
-  font-size: 0.95rem;
+  font-size: var(--fs-info);
 }
 .diagrams-plan {
   list-style: none;

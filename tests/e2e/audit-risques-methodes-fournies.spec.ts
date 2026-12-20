@@ -23,7 +23,7 @@ async function coterUnRisque(page: Page, titre: string): Promise<void> {
   const registre = page.locator('[data-raid-section="risks"]');
   await expect(registre).toContainText('Aucun élément dans cette sélection');
   const dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
+  await page.getByRole('button', { name: '+ Risque' }).click();
   await dialog.getByLabel('Titre').fill(titre);
   await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
   await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Fort' });

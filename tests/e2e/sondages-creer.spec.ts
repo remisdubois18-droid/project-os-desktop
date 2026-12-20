@@ -13,7 +13,7 @@ test('nouveau sondage par modèle, éditeur de questions, ouverture, réponse sa
   await expect(root).toContainText('Aucun sondage dans ce projet.');
 
   // 1. « Nouveau sondage » : quatre modèles neutres, deux modes.
-  await root.getByRole('button', { name: 'Nouveau sondage' }).click();
+  await page.getByRole('button', { name: '+ Sondage' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByRole('heading', { name: 'Nouveau sondage' })).toBeVisible();
   const models = dialog.locator('[data-survey="modeles"] label');

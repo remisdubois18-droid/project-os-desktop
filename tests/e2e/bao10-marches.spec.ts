@@ -177,7 +177,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await page.locator('[data-register-tabs="procurement"]').getByRole('tab', { name: 'Suivi des marchés' }).click();
   await expect(card.locator('[data-procurement="actuel"]')).toContainText(eur('1 100'));
   await expect(page.getByRole('button', { name: /^Ajouter : / })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /^Nouvel élément : / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^(Nouvel élément : |\+ )/ })).toHaveCount(0);
   await shot(page, 'bao10-02-projet-clos');
   await app.close();
 });

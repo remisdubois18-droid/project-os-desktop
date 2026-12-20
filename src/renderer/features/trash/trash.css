@@ -1,16 +1,16 @@
 /* Module Corbeille (A4) — classes préfixées « trash- » ; jetons de styles.css seulement. */
 .trash-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
-.trash-heading { font-size: 1.1rem; margin: 0; }
+.trash-heading { font-size: var(--fs-carte); margin: 0; }
 .trash-heading:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
 .trash-scope-switch { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .trash-scope-switch .btn { min-height: 28px; min-width: 24px; }
 .trash-summary { margin: 0; font-weight: 600; }
 .trash-scope { margin: 0 0 var(--space-2); }
 .trash-group { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }
-.trash-project { font-size: 1rem; margin: 0; }
+.trash-project { font-size: var(--fs-texte); margin: 0; }
 .trash-table { width: 100%; border-collapse: collapse; background: var(--surface); }
 .trash-table th, .trash-table td { border-bottom: 1px solid var(--border); padding: var(--space-2) var(--space-3); text-align: left; vertical-align: top; }
-.trash-table thead th { background: var(--surface-2); font-size: 0.86rem; }
+.trash-table thead th { background: var(--surface-2); font-size: var(--fs-info); }
 .trash-table .ref { font-weight: 700; white-space: nowrap; }
 .trash-action { white-space: normal; }
 .trash-action .btn { min-height: 28px; min-width: 24px; }

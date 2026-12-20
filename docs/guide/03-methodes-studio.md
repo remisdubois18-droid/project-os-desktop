@@ -188,7 +188,7 @@ dont vous n’avez pas besoin, renseignez la date d’une réunion ou une person
 pas être créé (valeur refusée, par exemple) est signalé avec sa raison, sans annuler le projet ni les autres éléments ;
 **Réessayer les éléments en échec** le recrée. Une méthode sans éléments de départ garde un assistant en deux étapes.
 Une réunion de départ absente du projet (étape quittée sur un échec, décochée, ou projet créé avant) reste proposée dans le projet, rubrique **Réunions**,
-**Planifier une réunion**, champ **Réunion prévue par la méthode** : elle y est créée dans son étape prévue, et jamais une seconde
+**+ Réunion** (fenêtre « Planifier une réunion »), champ **Réunion prévue par la méthode** : elle y est créée dans son étape prévue, et jamais une seconde
 fois, même si une réponse s’est perdue (la réunion déjà créée est retrouvée).
 
 Au Studio, onglet **Modules**, section **Éléments de départ** : **Type du nouvel élément de départ**, **Titre du nouvel élément

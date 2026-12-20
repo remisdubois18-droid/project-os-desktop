@@ -49,7 +49,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   // 1. Planifier R-1.
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.getByText('Aucune réunion pour l’instant')).toBeVisible();
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await expect(dialog.getByLabel('Date de la réunion')).toHaveValue(today);
   await dialog.getByRole('button', { name: 'Planifier' }).click();
@@ -225,7 +225,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await shot(page, 'c05-compte-rendu-publie', { hideNotifications: true });
 
   // 9. Réunion suivante : A-2 est suggérée (suites de la réunion précédente).
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi n° 2');
   await dialog.getByRole('button', { name: 'Planifier' }).click();
   await expect(dialog).toBeHidden();
@@ -297,7 +297,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   let dialog = page.getByRole('dialog');
 
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Réunion de lancement');
   await dialog.getByRole('button', { name: 'Planifier' }).click();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
@@ -432,7 +432,7 @@ test('réunion : pièce jointe supprimée du dossier est signalée, rétablie, e
   await page.getByRole('button', { name: 'Créer le projet' }).click();
 
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Objet').fill('Séance pièces');
   await dialog.getByRole('button', { name: 'Planifier' }).click();

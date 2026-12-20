@@ -6,12 +6,12 @@
  *
  * Audit US-020 (FUN-10) : un seul lieu pour les risques. L'ancien onglet « Risques » est fusionné ici : la section « Risques » porte la
  * matrice probabilité × impact (`RaidRiskMatrix`, mêmes risques que la liste), les colonnes de cotation et de traitement du registre,
- * et le bouton « Nouvel élément » du type de risque.
+ * (la création d'un risque passe par le bouton « + Risque » de l'en-tête, D1).
  */
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
-import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { findWorkflow } from '../../../core/domain/method-model';
 import { computeDecisions, computeRaidDependencies, computeRaidOverview, countMissingAmong, computeRiskReviews, resolveRaidConfig, type RaidRow, type RaidScope, type RaidSection, type RaidSort } from '../../../core/raid';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
@@ -27,6 +27,7 @@ import { RaidReviews } from './RaidReviews';
 import { RaidDependenciesSection } from './RaidDependencies';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
+import { createLabel } from '../../components/page-action';
 
 function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectContext; extra?: { head: string[]; cells: (r: RaidRow) => React.ReactNode[] } }) {
   if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
@@ -157,7 +158,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const levels = useQuery(() => loadRiskLevels(ctx.project.id, riskType), [ctx.project.id, riskType], concerns);
   const writable = projectWritable(ctx.project);
   const today = useRaidToday();
-  // Bouton « Nouvel élément » : seulement si le droit de créer est « oui » (un Observateur ne le voit pas, rien n'est appelé).
+  // Boutons « + Problème » et « + Hypothèse » : seulement si le droit de créer est « oui » (un Observateur ne le voit pas, rien n'est appelé).
   const create = useQuery(async () => writable && (await canWrite('items.create', ctx.project.id)), [ctx.project.id, writable], concerns);
   const reviewsWanted = (state.config?.riskReviews ?? []).length > 0 && levels.data?.status === 'ready';
   const side = useQuery(
@@ -188,7 +189,6 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   );
   const problemTypes = def.objectTypes.filter((t) => (state.config?.problems ?? []).some((p) => p.typeKey === t.key));
   const assumptionTypes = def.objectTypes.filter((t) => (state.config?.assumptions ?? []).some((p) => p.typeKey === t.key));
-  const riskTypes = typesWithTrait(def, 'risk');
   // Mandat D-288, X-Q : colonne « Traitement » (liens `relates`) et gestes de chaîne, si la vue a des risques et un type à créer.
   const chainTypes = useMemo(() => treatmentTypes(def, state), [def, state]);
   const hasChains = view.sections.some((x) => x.key === 'risks' && x.configured) && chainTypes.actions.length + chainTypes.problems.length + assumptionTypes.length > 0;
@@ -238,20 +238,13 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
             <div className="raid-create">
               {(s.key === 'problems' ? problemTypes : assumptionTypes).map((t) => (
                 <Button key={t.key} onClick={() => ctx.createItem(t.key)}>
-                  Nouvel élément : {t.label}
+                  {createLabel(t.label)}
                 </Button>
               ))}
             </div>
           )}
-          {s.key === 'risks' && create.data === true && (
-            <div className="raid-create">
-              {riskTypes.map((t) => (
-                <Button key={t.key} onClick={() => ctx.createItem(t.key)}>
-                  Nouvel élément : {t.label}
-                </Button>
-              ))}
-            </div>
-          )}
+          {/* D1 (VIS-01) : le risque se crée par le bouton bleu « + Risque » de l'en-tête (et « Autre… » pour un autre type de
+              risque) ; plus de second bouton « Nouvel élément : Risque » qui faisait le même geste. */}
           {s.key === 'risks' && levels.error && <ErrorBanner error={levels.error} title="Impossible de lire le registre des risques." />}
           {s.key === 'risks' && s.configured && <RisksNote levels={levels.data} />}
           {s.key === 'risks' && s.configured && levels.data?.status === 'ready' && (

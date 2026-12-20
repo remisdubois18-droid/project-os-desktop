@@ -406,7 +406,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
 
     // ---- Comité 2, comité de direction. 7. R-2 planifiée ; RS-1 suivie depuis la préparation, inscrite, levée.
     await ongletProjet(page, 'Réunions', { exact: true });
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     const plan = page.getByRole('dialog');
     await plan.getByLabel('Objet').fill('Comité de direction');
     // Tenu le jour même (suites-cr, D-310 Q7 : seule une levée le jour de la réunion est proposée au compte rendu).

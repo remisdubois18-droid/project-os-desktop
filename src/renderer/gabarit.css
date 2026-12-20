@@ -1,0 +1,16 @@
+/*
+ * Gabarit de page (chantier D1, audit du 18/12/2026 : VIS-01, REG-11). Le bouton bleu de la page a une seule place : en haut à droite,
+ * à hauteur du titre (`page-action.tsx`). Feuille neuve, chargée en dernier.
+ */
+html .page-header > .page-action { display: flex; gap: 8px; align-items: center; flex-shrink: 0; margin-left: auto; }
+html .page-action-slot { display: flex; gap: 8px; align-items: center; }
+html .page-action-slot:empty { display: none; }
+html .page-action-inline { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; }
+
+/* « Créer un livrable » (D1, VIS-10) : une ligne par modèle, choix par clic, un seul bouton bleu en pied. */
+html .deliverable-choice { border: 0; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
+html .deliverable-option { display: flex; gap: 10px; align-items: flex-start; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; background: var(--surface); }
+html .deliverable-option.is-chosen { border-color: var(--primary); background: var(--surface-2); }
+html .deliverable-option input { margin-top: 3px; }
+html .deliverable-option-title { display: block; font-weight: 600; }
+html .deliverable-option-text { display: block; }

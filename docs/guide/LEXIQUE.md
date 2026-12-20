@@ -8,7 +8,7 @@ complète le glossaire détaillé de l'ergonomie (`docs/ergonomie/GLOSSAIRE.md`)
 
 | Chose | Mot à l'écran | À éviter | Remarque |
 |---|---|---|---|
-| Ce que contient un projet (action, décision, réunion, risque…) | **élément** | objet, entité, carte (hors Kanban) | « Nouvel élément : Risque », « Copier l'élément », « Éléments archivés » |
+| Ce que contient un projet (action, décision, réunion, risque…) | **élément** | objet, entité, carte (hors Kanban) | « Copier l'élément », « Éléments archivés » |
 | Écran qui montre et modifie un élément | **fiche** | formulaire, détail | « Ouvrir la fiche » |
 | Un élément posé dans une colonne du tableau Kanban | **carte** | — | seulement dans le tableau Kanban, ses menus et ses colonnes |
 | Colonne d'un tableau Kanban | **colonne** | étape | déplacer une carte ne change pas son statut |

@@ -1,17 +1,17 @@
 /* Feuille de route du portefeuille (BAO-17) — classes préfixées « roadmap- » ; jetons de styles.css seulement (thèmes clair et sombre). */
 .roadmap-scale, .roadmap-row { display: grid; grid-template-columns: minmax(160px, 15rem) minmax(0, 1fr); gap: 10px; align-items: center; }
-.roadmap-months { position: relative; height: 1.4rem; border-bottom: 1px solid var(--border); font-size: 0.8rem; color: var(--text-2); }
+.roadmap-months { position: relative; height: 1.4rem; border-bottom: 1px solid var(--border); font-size: var(--fs-info); color: var(--text-2); }
 .roadmap-months span { position: absolute; top: 0; white-space: nowrap; overflow: hidden; border-left: 1px solid var(--border); padding-left: 4px; }
 .roadmap-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .roadmap-row { padding: 6px 0; border-bottom: 1px solid var(--border); }
 .roadmap-head { min-width: 0; }
 .roadmap-name { font-weight: 600; text-align: left; }
 .roadmap-dates { margin-top: 2px; }
-.roadmap-conflicts { display: inline-block; margin-top: 2px; color: var(--danger-text); font-size: 0.86rem; font-weight: 600; }
+.roadmap-conflicts { display: inline-block; margin-top: 2px; color: var(--danger-text); font-size: var(--fs-info); font-weight: 600; }
 .roadmap-track { position: relative; height: 2rem; background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; overflow: visible; }
 .roadmap-bar { position: absolute; top: 0.55rem; height: 0.9rem; min-width: 3px; background: var(--primary-soft); border: 1px solid var(--primary); border-radius: 4px; }
-.roadmap-none { position: absolute; left: 8px; top: 0.35rem; font-size: 0.82rem; font-style: italic; color: var(--muted); }
-.roadmap-mark { position: absolute; top: 0.2rem; transform: translateX(-50%); font-size: 0.95rem; line-height: 1; font-weight: 700; }
+.roadmap-none { position: absolute; left: 8px; top: 0.35rem; font-size: var(--fs-info); font-style: italic; color: var(--muted); }
+.roadmap-mark { position: absolute; top: 0.2rem; transform: translateX(-50%); font-size: var(--fs-info); line-height: 1; font-weight: 700; }
 .roadmap-milestone { color: var(--text); }
 .roadmap-step { color: var(--text-2); top: auto; bottom: 0.1rem; }
 .roadmap-late { color: var(--danger-text); }

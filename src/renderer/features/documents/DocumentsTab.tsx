@@ -19,6 +19,7 @@ import { DocumentView } from './DocumentView';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
 import { MergeDialog } from './MergeDialog';
+import { CreateButton } from '../../components/page-action';
 
 /**
  * x-e (EXT-E3) : après la génération du dossier d'exploitation, le geste de remise au support. L'accusé est un visa reçu daté (D-301)
@@ -137,11 +138,8 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
     <div className="documents">
       <div className="documents-layout">
         <nav className="documents-list" aria-label="Documents du projet">
-          {writable && (
-            <Button variant="primary" onClick={() => setGenerating(true)} className="documents-wide-btn">
-              Générer un document
-            </Button>
-          )}
+          {/* D1 (VIS-01) : bouton bleu « + Document » dans l'en-tête de la page (il génère un document depuis un modèle). */}
+          {writable && <CreateButton thing="Document" title="Générer un document depuis un modèle" onClick={() => setGenerating(true)} />}
           {writable && (
             <Button onClick={() => setMerging(true)} className="documents-wide-btn">
               Générer depuis une liste…

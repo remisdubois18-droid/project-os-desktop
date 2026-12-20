@@ -6,12 +6,13 @@ import { useEffect, useRef, useState } from 'react';
 import { takeOpenRequest } from '../../components/diagram/open-request';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
-import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
+import { Badge, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DiagramEditor } from './DiagramEditor';
 import { editorExtras } from './extras';
 import { NewDiagramDialog } from './NewDiagramDialog';
 import './diagrams.css';
+import { CreateButton } from '../../components/page-action';
 
 const EMPTY_TEXT = 'Un schéma se dessine ici et se range parmi les documents du projet : chaque enregistrement fait une nouvelle version, les précédentes sont gardées. Un plan textuel accompagne toujours le dessin.';
 
@@ -40,11 +41,8 @@ export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
       <div className="diagrams-toolbar">
         <h2 className="diagrams-toolbar-title">Schémas</h2>
         <span className="diagrams-toolbar-spacer" />
-        {writable && (
-          <Button variant="primary" onClick={() => setCreating(true)} data-testid="diagram-new">
-            Nouveau schéma
-          </Button>
-        )}
+        {/* D1 (VIS-01) : bouton bleu « + Schéma » dans l'en-tête de la page. */}
+        {writable && <CreateButton thing="Schéma" onClick={() => setCreating(true)} testId="diagram-new" />}
       </div>
       <ErrorBanner error={list.error} />
       {list.loading && !list.data ? (

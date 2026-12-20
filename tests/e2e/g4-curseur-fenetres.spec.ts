@@ -54,7 +54,7 @@ test('curseur sur le premier champ : accueil, nouveau risque, planifier une réu
 
     // « Planifier une réunion » : le champ, pas « Importer une invitation (.ics)… ».
     await ongletProjet(page, 'Réunions', { exact: true });
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect.poll(() => champDeLaFenetre(page)).toBe('champ');
     await page.keyboard.press('Escape');

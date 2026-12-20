@@ -52,7 +52,7 @@ n’est forcée ; les noms des onglets eux-mêmes sont inchangés.
 
 ## Préparer une réunion
 
-1. Ouvrez le projet, rubrique **Réunions**, puis **Planifier une réunion**.
+1. Ouvrez le projet, rubrique **Réunions**, puis **+ Réunion** (en haut à droite de la page).
 2. Donnez un **Objet** (par exemple « Comité de suivi ») ; la **Date de la réunion** est proposée à aujourd’hui.
    Facultatif : la **Modalité** (En salle, À distance, Hybride) et le **Lien d’accès** (lien Teams, Zoom ou Meet collé).
    Seules les adresses `https://` et `http://` sont acceptées ; un autre lien est refusé avant l’envoi et **Planifier**
@@ -765,7 +765,7 @@ dans le registre des décisions.
 
 ### Créer un sondage
 
-**Nouveau sondage** propose quatre modèles de départ (satisfaction après une réunion, retour d’expérience, choix d’une date,
+**+ Sondage** (en haut à droite de la page) propose quatre modèles de départ (satisfaction après une réunion, retour d’expérience, choix d’une date,
 vote) et deux modes :
 
 - **Nominatif** : chaque réponse porte le nom du répondant ;

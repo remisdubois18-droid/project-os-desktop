@@ -26,7 +26,7 @@ describe('état vide', () => {
     const html = render();
     expect(html).toContain('Aucun document pour l’instant');
     expect(plain(html)).toContain(BODY.replace(/’/g, '’'));
-    expect(html).toContain('Générer un document');
+    expect(html).toContain('+ Document');
     expect(html).toContain('Ajouter un document…');
   });
   it('aucun mot interne, aucun « (s) »', () => {
@@ -36,6 +36,6 @@ describe('état vide', () => {
   it('projet non actif : ni génération ni ajout', () => {
     const html = render('closed');
     expect(html).not.toContain('Ajouter un document…');
-    expect(html).not.toContain('Générer un document');
+    expect(html).not.toContain('+ Document');
   });
 });

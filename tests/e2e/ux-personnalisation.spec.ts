@@ -48,7 +48,7 @@ test('personnalisation : Mon travail, réunions, tableau de bord, relance', asyn
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await dialog.getByLabel('Date de la réunion').fill(addDays(today, 2));
   await dialog.getByRole('button', { name: 'Planifier' }).click();

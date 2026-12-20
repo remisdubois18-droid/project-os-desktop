@@ -6,7 +6,7 @@
   float: right;
   display: inline-flex;
   margin: 0 0 var(--space-1) var(--space-3);
-  font-size: 13px;
+  font-size: var(--fs-info);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   overflow: hidden;
@@ -61,12 +61,12 @@
   white-space: nowrap;
 }
 .wbs-mark {
-  font-size: 12px;
+  font-size: var(--fs-info);
   color: var(--muted);
   font-style: italic;
 }
 .wbs-flag {
-  font-size: 12px;
+  font-size: var(--fs-info);
   color: var(--warning-text);
 }
 .wbs-live {

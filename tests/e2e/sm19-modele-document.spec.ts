@@ -55,7 +55,7 @@ test('modèle d’origine à la génération après une copie ; modèle d’un d
   await rubrique(page, 'Projets');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await page.getByRole('button', { name: '+ Document' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Modèle')).toContainText('Note de lancement');
   await expect(dialog.locator('[data-template-origin]')).toHaveText('Modèle de la méthode d’origine « Méthode de test documentaire »');

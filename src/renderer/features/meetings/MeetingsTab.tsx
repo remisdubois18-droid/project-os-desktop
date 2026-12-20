@@ -33,6 +33,7 @@ import { INVITATION_MAX_BYTES, INVITATION_REFUSALS, invitationTimeSentence, MEET
 import { prefillFromReport, prefillSentence, requestSeanceReport } from './PreparationPanel';
 import { RegisterTabs } from '../projects/RegisterTabs';
 import { meetingToClose, PastMeetingClose } from './PastMeetingClose';
+import { CreateButton } from '../../components/page-action';
 
 /* ------------------------------------------------------------------ Réunion de comité depuis un point (seance-points) */
 
@@ -566,11 +567,8 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
     <div className="meetings">
       <div className="meetings-layout">
         <nav className="meetings-list" aria-label="Réunions du projet">
-          {writable && (
-            <Button variant="primary" onClick={() => setScheduling(true)} className="meetings-schedule-btn">
-              Planifier une réunion
-            </Button>
-          )}
+          {/* D1 (VIS-01) : bouton bleu « + Réunion » dans l'en-tête de la page, plus en pleine largeur de la colonne. */}
+          {writable && <CreateButton thing="Réunion" title="Planifier une réunion" onClick={() => setScheduling(true)} />}
           <ErrorBanner error={list.error} />
           {list.loading && !list.data && <Spinner />}
           <h3>À venir</h3>

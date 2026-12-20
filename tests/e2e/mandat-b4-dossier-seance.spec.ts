@@ -124,7 +124,7 @@ const reunion = (page: Page, ref = 'R-2'): Locator => page.locator(`.meetings-me
 async function planifier(page: Page): Promise<Locator> {
   const dialog = page.getByRole('dialog');
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité Tablettes');
   await dialog.getByRole('button', { name: 'Planifier' }).click();
   await expect(dialog).toBeHidden();

@@ -88,7 +88,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(page.locator('[data-raid-section="risks"]')).toContainText('Aucun élément dans cette sélection');
   await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="lignes"]')).toContainText('Aucune ligne budgétaire');
-  await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
+  await page.getByRole('button', { name: '+ Ligne budgétaire' }).click();
   await dialog.getByLabel('Objet de la dépense').fill('Licences');
   await dialog.getByLabel('Catégorie').selectOption({ label: 'Logiciel' });
   await dialog.getByLabel('Montant prévu').fill('1500');
@@ -96,7 +96,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(dialog).toBeHidden();
   await expect(page.locator('[data-finance="lignes"]')).toContainText('Licences');
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await expect(dialog.getByLabel('Type de réunion')).toContainText('Revue du sprint');
   await dialog.getByLabel('Objet').fill('Rétrospective du sprint 1');
   await dialog.getByLabel('Date de la réunion').fill('2026-11-13');

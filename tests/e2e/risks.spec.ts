@@ -59,7 +59,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await expect(page.locator('[data-raid-section="risks"]')).toContainText('Aucun élément dans cette sélection');
 
   const createRisk = async (title: string, probability?: string, impact?: string) => {
-    await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
+    await page.getByRole('button', { name: '+ Risque' }).click();
     await dialog.getByLabel('Titre').fill(title);
     if (probability) await dialog.getByLabel('Probabilité').selectOption({ label: probability });
     if (impact) await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: impact });
@@ -176,7 +176,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
   // Configuration d'exemple : probabilité « Probable » (3) × impact « Critique » (4) = 12 → niveau « Critique ».
   const dialog = page.getByRole('dialog');
   await ongletProjet(page, 'RAID', { exact: true });
-  await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
+  await page.getByRole('button', { name: '+ Risque' }).click();
   // D-373 : le focus entre dans le titre, comme pour une action, malgré le lien d'aide des champs placé avant lui.
   await expect(dialog.getByLabel('Titre')).toBeFocused();
   await dialog.getByLabel('Titre').fill('Indisponibilité du prestataire');
@@ -189,7 +189,7 @@ test('exemple de pilotage appliqué explicitement : risques, budget et charge, s
 
   // Budget et charge : onglets disponibles avec la méthode d'exemple ; une ligne dont l'engagé dépasse le prévu.
   await ongletProjet(page, 'Budget', { exact: true });
-  await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
+  await page.getByRole('button', { name: '+ Ligne budgétaire' }).click();
   await dialog.getByLabel('Objet de la dépense').fill('Serveurs');
   await dialog.getByLabel('Montant prévu').fill('10000');
   await dialog.getByLabel('Montant commandé').fill('12500');

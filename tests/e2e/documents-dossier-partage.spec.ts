@@ -110,7 +110,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
-    await page.getByRole('button', { name: 'Générer un document' }).click();
+    await page.getByRole('button', { name: '+ Document' }).click();
     await dialog.getByRole('button', { name: 'Générer' }).click();
     await expect(dialog).toBeHidden();
     const doc = page.locator('.documents-document[data-document-ref="DOC-1"]');
@@ -132,7 +132,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
-    await page.getByRole('button', { name: 'Générer un document' }).click();
+    await page.getByRole('button', { name: '+ Document' }).click();
     await dialog.getByRole('button', { name: 'Générer' }).click();
     await expect(dialog.getByRole('alert')).toContainText('dans le dossier des documents, qui est injoignable');
     await expect(page.locator('.documents-row[data-item-ref="DOC-1"]')).toHaveCount(1);

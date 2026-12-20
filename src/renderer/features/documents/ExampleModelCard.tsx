@@ -60,7 +60,7 @@ export function ExampleModelCard({ ctx, onReady }: { ctx: ProjectContext; onRead
         Le « Tableau de suivi » liste les actions du projet avec leur responsable, leur échéance et leur statut. Ajoutez-le pour générer un premier document rempli avec les données du projet.
         Il est rangé dans « Modèles de documents ».
       </p>
-      {/* S2 (audit de simplicité) : le bouton bleu de la page reste « Générer un document ». */}
+      {/* S2 (audit de simplicité) : le bouton bleu de la page est « + Document », dans l’en-tête (D1). */}
       <Button onClick={() => void add()} disabled={busy}>
         Ajouter le modèle d’exemple
       </Button>

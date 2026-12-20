@@ -45,7 +45,7 @@ async function verifierMots(page: Page, ligne: string, mots: { commande: string;
   await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
   await expect(dialog).toBeHidden();
   // Création d'une ligne depuis l'onglet : mêmes mots.
-  await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
+  await page.getByRole('button', { name: '+ Ligne budgétaire' }).click();
   await expect(dialog.getByLabel(mots.commande)).toBeVisible();
   await expect(dialog.getByLabel(mots.paye)).toBeVisible();
   for (const absent of mots.absents) await expect(dialog.getByLabel(absent)).toHaveCount(0);

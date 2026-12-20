@@ -82,7 +82,7 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
 
     // RD-1a : planifier « À distance » ; le lien `javascript:` est refusé avant tout envoi.
     await openProjectMeetings(page, 'Partenariat');
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Objet').fill('COPIL du partenaire');
     await dialog.getByLabel('Date de la réunion').fill('2026-12-15');

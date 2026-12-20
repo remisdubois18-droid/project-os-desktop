@@ -125,7 +125,7 @@ test('espace peuplé : aucune violation axe grave ou critique, menus et fenêtre
 
   // Fenêtres de saisie : planifier une réunion, créer un livrable.
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await mesurer(page, 'Fenêtre « Planifier une réunion »', releve);
   await page.keyboard.press('Escape');

@@ -70,7 +70,7 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await page.getByRole('button', { name: '+ Document' }).click();
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();
   const doc = page.locator('.documents-document[data-document-ref="DOC-1"]');

@@ -1,7 +1,7 @@
 /* Module Temps passés (BAO-4) — classes préfixées « timesheets- » ; couleurs par les jetons de styles.css seulement. */
 .timesheets { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .timesheets-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
-.timesheets-block h2 { font-size: 1rem; }
+.timesheets-block h2 { font-size: var(--fs-texte); }
 .timesheets-purpose { margin: 0 0 12px; padding: 8px 12px; border-left: 4px solid var(--primary); background: var(--surface); border-radius: var(--radius); }
 .timesheets-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 8px; }
 .timesheets-toolbar label { font-weight: 560; }
@@ -19,7 +19,7 @@
 .timesheets-note p { margin: 0 0 4px; }
 .timesheets-note ul { margin: 0; padding-left: 20px; }
 .timesheets-reestimate { display: flex; gap: 6px; align-items: center; }
-.timesheets-detail { font-size: 0.86rem; color: var(--text-2); white-space: normal; }
+.timesheets-detail { font-size: var(--fs-info); color: var(--text-2); white-space: normal; }
 .timesheets-detail ul { margin: 2px 0 0; padding-left: 16px; text-align: left; }
 .timesheets-detail summary { white-space: nowrap; cursor: pointer; }
 /* R-d — section « À replanifier » : bordure d'avertissement, jamais la seule couleur (la phrase dit l'alerte). */
@@ -29,7 +29,7 @@
 .timesheets-replan-proposal { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; margin: 4px 0; }
 .timesheets-replan-proposal p { margin: 0; flex: 1 1 320px; }
 /* R-b — note facultative d'une case : une marque visible (jamais la seule couleur) et le champ sous la grille. */
-.timesheets-note-mark { margin-left: 2px; color: var(--text-2); font-size: 0.8rem; }
+.timesheets-note-mark { margin-left: 2px; color: var(--text-2); font-size: var(--fs-info); }
 .timesheets-note-zone { margin-top: 10px; }
 .timesheets-note-field { display: grid; gap: 4px; max-width: 640px; }
 .timesheets-note-field label { font-weight: 560; }

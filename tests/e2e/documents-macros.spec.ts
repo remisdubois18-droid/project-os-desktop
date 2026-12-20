@@ -44,7 +44,7 @@ test('modèle .docm : le document généré signale qu’il contient les macros 
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await page.getByRole('button', { name: '+ Document' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();

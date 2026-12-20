@@ -34,7 +34,7 @@ async function createProject(page: Page, name: string) {
 
 async function planMeeting(page: Page, title: string) {
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Objet').fill(title);
   await dialog.getByRole('button', { name: 'Planifier' }).click();

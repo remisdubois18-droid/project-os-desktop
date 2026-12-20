@@ -269,9 +269,9 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
     if (busy) return; // création en cours : l'étape reste ouverte jusqu'à la fin
     const losing = pending.length > 0 && (!explicit || touched);
     if (losing) {
-      // L1-B2 : une réunion non créée reste proposée, dans son étape, par « Planifier une réunion » (onglet Réunions).
+      // L1-B2 : une réunion non créée reste proposée, dans son étape, par « + Réunion » (onglet Réunions, D1).
       const message = pending.some(isMeeting)
-        ? 'Quitter sans créer les éléments de départ cochés ? Une réunion prévue restera proposée, dans son étape, par « Planifier une réunion » (onglet Réunions du projet) ; les autres éléments ne seront plus proposés.'
+        ? 'Quitter sans créer les éléments de départ cochés ? Une réunion prévue restera proposée, dans son étape, par « + Réunion » (onglet Réunions du projet) ; les autres éléments ne seront plus proposés.'
         : 'Quitter sans créer les éléments de départ cochés ? Ils ne seront plus proposés pour ce projet.';
       void askConfirm({ title: 'Quitter sans créer les éléments de départ ?', message, confirmLabel: 'Quitter sans créer', cancelLabel: 'Rester ici' }).then((yes) => {
         if (yes) onDone();
@@ -386,7 +386,7 @@ function StarterItemsStep({ def, projectId, onDone }: { def: MethodDefinition; p
                 </p>
               )}
               {outcome?.ok === false && isMeeting(item) && (
-                <p className="muted small">Si vous quittez cette étape, la réunion reste proposée, dans son étape, par « Planifier une réunion » (onglet Réunions du projet).</p>
+                <p className="muted small">Si vous quittez cette étape, la réunion reste proposée, dans son étape, par « + Réunion » (onglet Réunions du projet).</p>
               )}
             </li>
           );

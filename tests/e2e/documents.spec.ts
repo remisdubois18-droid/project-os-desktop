@@ -130,7 +130,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('Aucun document pour l’instant').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await page.getByRole('button', { name: '+ Document' }).click();
   await expect(dialog.getByLabel('Titre du document')).toHaveValue('Note de lancement');
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();

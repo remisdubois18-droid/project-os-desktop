@@ -34,7 +34,7 @@ async function generer(page: Page, modele: string, titre: string) {
   await rubrique(page, 'Projets');
   await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: 'Messagerie fictive' }).click();
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await page.getByRole('button', { name: '+ Document' }).click();
   const gen = page.getByRole('dialog', { name: 'Générer un document' });
   // Libellé « Modèle * » (marque d'obligation comprise) : la liste n'est pas nommée par aria-labelledby ici.
   await gen.getByLabel(/^Modèle/).selectOption({ label: `${modele} (v1, Document)` });

@@ -66,6 +66,7 @@ test('(a) dossier d’exploitation : créé, complété, V2 remise ; accusé du 
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await page.getByRole('button', { name: 'Créer un livrable…' }).click();
   const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
+  await choix.getByRole('radio', { name: 'Dossier d’exploitation' }).check(); // D1 : choix dans la liste, puis un seul bouton
   await choix.getByRole('button', { name: 'Créer ce livrable : Dossier d’exploitation' }).click();
   const gen = page.getByRole('dialog', { name: 'Générer un document' });
   await expect(gen.getByLabel('Titre du document')).toHaveValue('Dossier d’exploitation');
