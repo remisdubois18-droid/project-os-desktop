@@ -5,6 +5,7 @@
  * aucune donnée du projet).
  */
 import { useState } from 'react';
+import { plural } from '../../components/text';
 
 /** Une colonne candidate : `prio` petit = plus important. */
 export interface RaidColumn {
@@ -64,7 +65,7 @@ export function RaidColumnsChoice({ section, cols, columns }: { section: string;
   if (cols.length <= RAID_VISIBLE_MAX && !columns.changed) return null;
   return (
     <details className="raid-columns" data-raid-colonnes={section}>
-      <summary>Colonnes…{hidden > 0 ? ` (${hidden} masquée${hidden > 1 ? 's' : ''})` : ''}</summary>
+      <summary>Colonnes…{hidden > 0 ? ` (${plural(hidden, 'masquée', 'masquées')})` : ''}</summary>
       <fieldset>
         <legend className="sr-only">Colonnes affichées</legend>
         {cols.map((c, i) =>
