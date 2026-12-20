@@ -386,6 +386,12 @@ const focusIs = (page: Page, testId: string) => expect(page.getByTestId(testId))
 const dialogs = (page: Page) => page.locator('[role="dialog"]');
 /** Donne le focus au cadre de la vue (rien d'autre n'a le focus dans la vue). */
 const focusFrame = (page: Page) => page.locator('[data-filter-frame]').first().focus();
+/**
+ * ESS-02 (audit du 18/12/2026) : le réglage des touches est lu à l'ouverture de chaque vue, sans attente ; tant qu'il n'est pas revenu,
+ * f et x ne font rien. Sur une machine chargée, une touche frappée trop tôt était perdue. Le cadre dit `data-filter-keys="on"` une fois
+ * les touches actives : on l'attend avant de frapper, et avant un contrôle « rien ne s'ouvre » (sinon il passerait pour une mauvaise raison).
+ */
+const keysOn = (page: Page) => expect(page.locator('[data-filter-frame]').first()).toHaveAttribute('data-filter-keys', 'on');
 
 test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dans un champ ni un menu ; focus rendu ; interrupteur gardé au poste', async () => {
   test.setTimeout(300_000);
@@ -402,6 +408,7 @@ test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dan
   await expect(page.locator('.kanban-card')).toHaveCount(3);
 
   // Kanban : f ouvre la fenêtre, le focus y entre ; Échap la ferme et le focus revient à « Filtrer ».
+  await keysOn(page);
   await focusFrame(page);
   await page.keyboard.press('f');
   await expect(page.getByRole('dialog', { name: 'Filtrer les cartes' })).toBeVisible();
@@ -454,6 +461,7 @@ test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dan
   for (const tab of ['Liste', 'Calendrier', 'Planning']) {
     await ongletProjet(page, tab, { exact: true });
     await expect(page.locator('[data-filter-frame]').first()).toBeVisible();
+    await keysOn(page);
     await rubriqueProjet(page, tab, { exact: true }).focus();
     await page.keyboard.press('f');
     await expect(dialogs(page), `${tab} : focus hors de la vue`).toHaveCount(0);
@@ -482,6 +490,7 @@ test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dan
   await box.click();
   await expect(box).not.toBeChecked();
   await filterClose(page);
+  await expect(page.locator('[data-filter-frame]').first()).toHaveAttribute('data-filter-keys', 'off');
   await focusFrame(page);
   await page.keyboard.press('f');
   await expect(dialogs(page)).toHaveCount(0);
@@ -500,6 +509,7 @@ test('touches f et x : ouvrent et effacent le filtre dans chaque vue, jamais dan
   await next.page.getByTestId('kanban-filter-keys').click();
   await expect(next.page.getByTestId('kanban-filter-keys')).toBeChecked();
   await filterClose(next.page);
+  await keysOn(next.page);
   await focusFrame(next.page);
   await next.page.keyboard.press('f');
   await expect(next.page.getByRole('dialog', { name: 'Filtrer les cartes' })).toBeVisible();
