@@ -56,7 +56,7 @@ si la méthode le permet, passer quand même en écrivant pourquoi). Chaque cond
 
 **Éléments restés ouverts dans une étape passée (D-366).** Un élément est rattaché à l’étape en cours au moment de sa
 création (champ **Étape** de sa fiche). S’il n’est ni terminé ni annulé quand son étape est passée, le jalon de l’étape en
-cours le compte avec les siens pour les prérequis « tous les éléments… » : une action créée pendant le cadrage et restée
+cours le compte avec les siens pour les prérequis « tous les éléments… » : une tâche créée pendant le cadrage et restée
 ouverte empêche **Validé** au jalon « Fin de réalisation ». L’onglet les cite sous **Éléments ouverts restés dans une étape
 passée**. Pour décider le jalon sans eux, **Reporter les N éléments ouverts à l’étape « … »…** rattache d’un geste, à
 l’étape suivante, tous les éléments encore ouverts que ce jalon regarde (leur statut ne change pas) ; le jalon suivant, puis
@@ -152,7 +152,7 @@ réserves**. Chaque ligne cochée donne :
 
 Si un enregistrement échoue, la fenêtre s’arrête et dit ce qui n’a pas abouti ; **Reprendre** (ou **Relier à nouveau** pour un
 lien) continue sans rien créer en double ; fermer la fenêtre ou changer d’onglet ne perd pas ce déroulé (« Suivre ces
-réserves… » le rouvre), seule une relance de l’application le perd. **Annuler** met les réserves et les actions créées à la
+réserves… » le rouvre), seule une relance de l’application le perd. **Annuler** met les réserves et les tâches créées à la
 corbeille et retire leurs liens ; si la réserve ou son action a été modifiée depuis, les deux sont gardées, avec leur lien (la
 fenêtre le dit). 
 
@@ -160,9 +160,9 @@ L’historique des décisions dit ensuite **Réserves suivies : RS-1 (ouverte), 
 tant qu’une ligne n’est pas suivie (une ligne déjà suivie est dite « déjà suivie » et ne se recrée pas). Une décision ancienne
 avec réserves l’offre aussi. La réserve est retrouvée par la phrase de provenance : si vous l’effacez de sa description, elle
 n’est plus rattachée à la décision. La méthode doit avoir un type de réserve avec un champ de description (Studio, « Recette et
-qualité ») et un type d’action affiché au tableau ; sinon un avis dit pourquoi et les réserves restent en texte. Les actions
+qualité ») et un type de tâche affiché au tableau ; sinon un avis dit pourquoi et les réserves restent en texte. Les tâches
 créées comptent comme les autres, par exemple dans le prérequis de clôture « Aucune action ne reste ouverte ».
-La fiche d’une action née d’une réserve montre la section **Éléments reliés** : la réserve, avec un lien vers sa fiche, et la
+La fiche d’une tâche née d’une réserve montre la section **Éléments reliés** : la réserve, avec un lien vers sa fiche, et la
 décision « Validé avec réserves » dont elle vient (décision d’une étape, d’un point ou de la clôture) ; un clic sur la décision
 ouvre son historique (**Étapes et jalons**, ou **Fiche projet** pour la clôture). La fiche de la réserve montre l’action en retour.
 
@@ -379,7 +379,7 @@ propres états « réussi » et « en échec ».
   une réserve à sa campagne, à cette campagne (sinon la page le dit). La rendre bloquante ou la lever se fait dans sa
   fiche. Le bouton n’apparaît pas sur un projet clôturé ou archivé.
 - **Matrice de traçabilité** : une ligne par exigence, ses cas de test, le dernier résultat (celui de la campagne la plus
-  récente, sinon l’état du cas de test), les anomalies ouvertes, les actions et les réserves reliées (à l’exigence, à un cas de test ou à l’une de ses
+  récente, sinon l’état du cas de test), les anomalies ouvertes, les tâches et les réserves reliées (à l’exigence, à un cas de test ou à l’une de ses
   exécutions). La campagne la plus
   récente est celle dont la date de fin est la plus tardive ; une campagne sans date de fin est rangée par sa date de
   début, et une campagne sans aucune date passe après les autres. Une exigence sans cas de test et un cas de test sans

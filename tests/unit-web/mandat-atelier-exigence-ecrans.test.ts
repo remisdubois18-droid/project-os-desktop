@@ -1,7 +1,7 @@
 /**
  * Mandat D-288, tranche atelier-exigence (suite de S16) — écrans : la fenêtre « Proposer » des réunions et la synthèse d'un
  * sondage offrent l'**exigence** quand la méthode déclare le rôle « Exigences » (Recette et qualité). Sans ce rôle, rendu et
- * libellés d'avant (« Proposer une action »). Rendu statique ; le parcours réel est dans `tests/e2e/mandat-atelier-exigence.spec.ts`.
+ * libellés d'avant (« Proposer une tâche »). Rendu statique ; le parcours réel est dans `tests/e2e/mandat-atelier-exigence.spec.ts`.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -95,7 +95,7 @@ describe('atelier-exigence — synthèse d’un sondage', () => {
     const both = renderToStaticMarkup(createElement(view.SummaryView, { summary, onPropose: noop, proposeWords: 'une action ou une exigence' }));
     expect(both).toContain('>Proposer une action ou une exigence<');
     const plain = renderToStaticMarkup(createElement(view.SummaryView, { summary, onPropose: noop }));
-    expect(plain).toContain('>Proposer une action<');
+    expect(plain).toContain('>Proposer une tâche<');
     expect(plain).not.toContain('exigence');
   });
 
@@ -118,7 +118,7 @@ describe('atelier-exigence — synthèse d’un sondage', () => {
         createElement(panel.MeetingSurveyCard, { survey, presents: null, canWrite: true, canReadResponses: true, minutes: 'hidden', onEnter: noop, onAdd: noop, onPropose: noop, ...(proposeWords ? { proposeWords } : {}) }),
       );
     expect(card('une action ou une exigence')).toContain('Proposer une action ou une exigence depuis la synthèse');
-    expect(card()).toContain('Proposer une action depuis la synthèse');
+    expect(card()).toContain('Proposer une tâche depuis la synthèse');
   });
 
   it('natures offertes depuis une synthèse, selon la méthode du projet ; aucune : aucun geste', () => {

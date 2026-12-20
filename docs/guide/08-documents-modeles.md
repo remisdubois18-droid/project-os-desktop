@@ -86,7 +86,7 @@ Excel, PowerPoint, texte…) :
 
 Tant qu’aucun modèle n’est publié pour la méthode du projet, la rubrique **Documents** propose **Ajouter le modèle d’exemple**.
 Il ajoute à l’espace une copie du « Tableau de suivi » (modèle générique), le relie aux données du projet, le publie, puis
-ouvre **Générer un document** avec ce modèle : vous obtenez un Word qui liste les actions du projet avec leur
+ouvre **Générer un document** avec ce modèle : vous obtenez un Word qui liste les tâches du projet avec leur
 responsable, leur échéance et leur statut (une ligne « Aucun élément » s’il n’y a pas d’action).
 
 - Le modèle se retrouve dans **Modèles de documents**, sous le nom « Tableau de suivi (exemple) » ; il n’est jamais ajouté
@@ -235,7 +235,7 @@ le prérequis du jalon (« au moins un livrable validé ») est rempli sans rien
 attend qu’ils soient tous terminés ; un document rouvert ne rouvre pas le livrable.
 
 **Dossier d'exploitation.** « Créer ce livrable » propose aussi le **dossier d'exploitation**, à remettre au support :
-service remis, contacts, exploitation courante, réserves suivies avec, sur la ligne de chaque réserve, l'action qui la
+service remis, contacts, exploitation courante, réserves suivies avec, sur la ligne de chaque réserve, la tâche qui la
 lève, son responsable et son échéance, pièces à remettre. Ce qui n'a pas de donnée dans le projet est « à rédiger ».
 Une fois le dossier complété et enregistré, remettez-le au support, puis inscrivez son accusé comme **visa reçu daté**
 sur la version remise : « Fiche et statut », encart « Visas », « Ouvrir un circuit de visa » avec la personne du

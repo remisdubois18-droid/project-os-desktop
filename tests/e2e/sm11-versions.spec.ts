@@ -180,7 +180,7 @@ test('publier avec une note, nouvelle version, archiver et restaurer une version
   for (let i = 0; i < 12; i++) {
     const next = wizard.getByRole('button', { name: 'Suivant' });
     if (await wizard.getByRole('button', { name: 'Créer le brouillon' }).isVisible().catch(() => false)) break;
-    if (await wizard.getByLabel('Des actions').isVisible().catch(() => false)) await wizard.getByLabel('Des actions').check();
+    if (await wizard.getByLabel('Des tâches').isVisible().catch(() => false)) await wizard.getByLabel('Des tâches').check();
     await next.click();
   }
   await wizard.getByRole('button', { name: 'Créer le brouillon' }).click();

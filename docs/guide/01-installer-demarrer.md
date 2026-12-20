@@ -104,7 +104,7 @@ des assistants et des extensions : [chapitre 9](09-reunions-enregistrements.md))
 une seule phrase le dit.
 Chaque ligne citée ouvre l’élément dans son projet. Un projet qui n’a pas pu
 être lu en entier est signalé en bas de page.
-« Mon travail » s’ouvre sur **Ce qui me concerne** : les actions dont le champ « personne » porte votre nom, les éléments
+« Mon travail » s’ouvre sur **Ce qui me concerne** : les tâches dont le champ « personne » porte votre nom, les éléments
 datés dont vous êtes responsable (un livrable par exemple), les réunions dont vous êtes participant ou qui n’ont encore
 aucun participant, et les propositions de ces réunions. C’est **votre nom** (demandé à la création de l’espace, modifiable
 par « Modifier mon nom » en bas du menu) qui sert à les reconnaître ; après un changement, l’écran se relit aussitôt.

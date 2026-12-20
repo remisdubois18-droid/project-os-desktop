@@ -92,7 +92,7 @@ describe('BAO-18 A : action suivante d’une action à statuts', () => {
     const { app, projectId, action, series, def } = await setup();
     const count = (await app.call('items.list', { projectId })).length;
     const r = await advance(app, projectId, def, action, series);
-    expect(r).toMatchObject({ started: false, refusal: 'L’action n’est pas à un statut terminé : l’échéance n’avance pas.' });
+    expect(r).toMatchObject({ started: false, refusal: 'La tâche n’est pas à un statut terminé : l’échéance n’avance pas.' });
     expect((await app.call('items.list', { projectId })).length).toBe(count);
     expect((await app.call('automation.list', { projectId })).runs).toEqual([]);
   });
@@ -103,7 +103,7 @@ describe('BAO-18 A : action suivante d’une action à statuts', () => {
     const one = await advance(app, projectId, def, action, series);
     const two = await advance(app, projectId, def, action, series);
     expect(one.started).toBe(true);
-    expect(two).toMatchObject({ started: false, refusal: 'Cette action ne porte plus la répétition : rien n’a avancé.' });
+    expect(two).toMatchObject({ started: false, refusal: 'Cette tâche ne porte plus la répétition : rien n’a avancé.' });
     expect((await app.call('items.list', { projectId })).length).toBe(2);
   });
 
@@ -115,7 +115,7 @@ describe('BAO-18 A : action suivante d’une action à statuts', () => {
     // L'action suivante change : « Annuler » la laisse en place et ne touche pas la série.
     const n = await app.call('items.get', { id: r.next!.id });
     await app.call('items.update', { id: n.id, rev: n.rev, title: 'Relevé de mars' });
-    expect(await undo()).toMatchObject({ ok: false, trashed: false, why: 'L’action suivante a été modifiée depuis sa création (titre, informations ou statut) : elle reste en place. Supprimez-la vous-même si vous n’en voulez pas.' });
+    expect(await undo()).toMatchObject({ ok: false, trashed: false, why: 'La tâche suivante a été modifiée depuis sa création (titre, informations ou statut) : elle reste en place. Supprimez-la vous-même si vous n’en voulez pas.' });
     expect((await app.call('items.get', { id: n.id })).deletedAt).toBeNull();
     expect((await app.call('automation.list', { projectId })).dueRepeats[0]!.cardId).toBe(n.id);
     const fresh = await app.call('items.get', { id: n.id });

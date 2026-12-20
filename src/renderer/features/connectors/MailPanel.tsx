@@ -309,7 +309,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
                             })
                           }
                         >
-                          Proposer une action
+                          Proposer une tâche
                         </Button>
                       )}
                     </td>

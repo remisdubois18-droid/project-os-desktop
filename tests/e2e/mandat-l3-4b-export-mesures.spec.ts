@@ -86,11 +86,11 @@ test('tableau de bord exporté (PDF réel et .xlsx) : quatre mesures de l’avan
   // Texte relu du PDF : coupures de ligne des cellules étroites ignorées (seuls les lettres et les chiffres sont comparés).
   const flat = (t: string) => t.normalize('NFKC').replace(/[^\p{Ll}\p{Lu}\p{Lo}\p{N}]/gu, '');
   const text = flat(await pdfText(pdf));
-  for (const w of ['Avancement', 'Indicateur', 'Arrêté au', 'Part de la charge prévue portée par les actions terminées', '10 % (1 j sur 10 j prévus)', 'Charge réalisée (temps saisis)', '2 j j', 'Reste à faire 7 j', '50 % (1 sur 2)', day, 'Remarques']) {
+  for (const w of ['Avancement', 'Indicateur', 'Arrêté au', 'Part de la charge prévue portée par les tâches terminées', '10 % (1 j sur 10 j prévus)', 'Charge réalisée (temps saisis)', '2 j j', 'Reste à faire 7 j', '50 % (1 sur 2)', day, 'Remarques']) {
     expect(text, w).toContain(flat(w));
   }
   expect(text).toContain(flat(MEASURE_DISTINCT_TEXT));
-  expect(text.indexOf(flat('Remarques'))).toBeLessThan(text.indexOf(flat('Prochaine action')));
+  expect(text.indexOf(flat('Remarques'))).toBeLessThan(text.indexOf(flat('Prochaine tâche')));
   await dialog.locator('[data-export-close="dashboard"]').click();
   await expect(dialog).toBeHidden();
 
@@ -106,14 +106,14 @@ test('tableau de bord exporté (PDF réel et .xlsx) : quatre mesures de l’avan
   const row = (label: string) => rows.find((r) => r[0] === label);
   expect(row('Indicateur')).toEqual(['Indicateur', 'Valeur', 'Unité', 'Arrêté au', 'Règle et exclusions', 'Sources']);
   expect(row('Actions : éléments terminés')!.slice(1, 4)).toEqual(['50 % (1 sur 2)', '% des éléments (en nombre)', day]);
-  expect(row('Part de la charge prévue portée par les actions terminées')!.slice(1, 4)).toEqual(['10 % (1 j sur 10 j prévus)', '% de la charge prévue (j)', day]);
+  expect(row('Part de la charge prévue portée par les tâches terminées')!.slice(1, 4)).toEqual(['10 % (1 j sur 10 j prévus)', '% de la charge prévue (j)', day]);
   expect(row('Charge réalisée (temps saisis)')!.slice(1, 3)).toEqual(['2 j', 'j']);
   expect(row('Reste à faire')!.slice(1, 3)).toEqual(['7 j', 'j']);
   expect(rows).toContainEqual([MEASURE_DISTINCT_TEXT]);
   expect(sheetXml(xlsx)).not.toContain('<f>');
   // Titres : « Avancement » puis les encarts d'avant ; les indicateurs n'ont pas de titre propre.
-  const titles = rows.map((r) => r[0] ?? '').filter((t) => ['Avancement', 'Prochaine action', 'Prochaine réunion'].includes(t));
-  expect(titles).toEqual(['Avancement', 'Prochaine action', 'Prochaine réunion']);
+  const titles = rows.map((r) => r[0] ?? '').filter((t) => ['Avancement', 'Prochaine tâche', 'Prochaine réunion'].includes(t));
+  expect(titles).toEqual(['Avancement', 'Prochaine tâche', 'Prochaine réunion']);
   expect(rows.map((r) => r[0])).not.toContain('Indicateurs du comité');
   await dialog.locator('[data-export-close="dashboard"]').click();
   const denied = (await api<{ seq: number; action: string }[]>(page, 'history.list', { limit: 1000 })).filter((e) => e.seq > seq && e.action === 'access.denied');

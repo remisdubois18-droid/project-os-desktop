@@ -48,7 +48,7 @@ parcours e2e ni sur un `.mpp` réel ; les autres formats s'importent à plat.
 
 Chaque élément importé garde sa **provenance** (fichier, ligne, référence d’origine).
 
-![Provenance d’une action importée](images/h04-provenance.webp)
+![Provenance d’une tâche importée](images/h04-provenance.webp)
 
 ## Décisions déjà prises
 

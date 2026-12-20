@@ -155,7 +155,7 @@ export function LibraryDialog({
     <Modal title="Méthodes prêtes à l’emploi" onClose={onClose} wide footer={<Button onClick={onClose}>Fermer</Button>}>
       <ErrorBanner error={error} />
       <p>
-        Méthodes complètes — actions, décisions, réunions, documents, risques, budget, charge, étapes et jalons — à ajouter à l’espace pour démarrer tout de suite.
+        Méthodes complètes — tâches, décisions, réunions, documents, risques, budget, charge, étapes et jalons — à ajouter à l’espace pour démarrer tout de suite.
         Toutes leurs valeurs sont des exemples, modifiables en copiant la méthode ; aucune n’est une règle de votre organisation.
       </p>
       <p className="small muted">

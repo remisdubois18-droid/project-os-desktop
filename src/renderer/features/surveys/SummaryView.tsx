@@ -62,7 +62,7 @@ export function summaryExcerpt(surveyTitle: string, pick: SummaryPick): string {
 const shortLabel = (label: string): string => (label.length > 80 ? `${label.slice(0, 79)}…` : label);
 
 /** Natures nommées par défaut sur les boutons. */
-const DEFAULT_PROPOSE_WORDS = 'une action';
+const DEFAULT_PROPOSE_WORDS = 'une tâche';
 
 function ProposeButton({ pick, onPropose, words, named }: { pick: SummaryPick; onPropose: (pick: SummaryPick) => void; words: string; named?: boolean }): ReactNode {
   const label = `Proposer ${words} depuis « ${shortLabel(pick.name)} »`;

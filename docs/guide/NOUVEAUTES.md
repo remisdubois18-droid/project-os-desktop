@@ -8,6 +8,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Les textes de l'application disent « tâche » pour le travail à faire : « Prochaine tâche » sur le tableau de bord,
+  l'échéance qui se répète (« Créer la tâche suivante »), l'assistant de création d'une méthode (« Des tâches »), la page des
+  risques, « Proposer une tâche » dans les sondages et les courriels, l'aide et le guide. « Action » reste pour un geste
+  (bouton, menu, automatisme) et pour l'action de traitement d'un risque.
 - Un seul mot pour le travail à faire : « Tâche ». Dans un projet neuf, le bouton dit « + Tâche » et la liste s'appelle
   « Liste des tâches » (un projet déjà créé garde « Action » tant que vous ne passez pas sa méthode à la nouvelle version).
   « Tâches » s'ouvre toujours sur la liste des tâches, même dans la méthode par phases (les livrables viennent après).

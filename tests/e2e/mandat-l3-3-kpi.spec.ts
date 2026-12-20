@@ -62,7 +62,7 @@ test('mandat-l3-3 : quatre mesures distinctes au tableau de bord — 50 % des ac
   // Quatre libellés distincts ; la part de la charge n'est pas présentée comme la valeur acquise en euros.
   await expect(card.locator('.cockpit-measures dt')).toHaveText([
     'Éléments terminés (en nombre)',
-    'Part de la charge prévue portée par les actions terminées',
+    'Part de la charge prévue portée par les tâches terminées',
     'Charge réalisée (temps saisis)',
     'Reste à faire',
   ]);

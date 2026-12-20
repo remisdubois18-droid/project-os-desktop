@@ -10,7 +10,7 @@ import { TRAIT_LABELS } from './method-model';
 
 export const BUILTIN_CARD_LABELS: Record<DashboardBuiltinCard, string> = {
   avancement: 'Avancement',
-  'prochaine-action': 'Prochaine action',
+  'prochaine-action': 'Prochaine tâche',
   'prochaine-reunion': 'Prochaine réunion',
   'prochain-jalon': 'Prochain jalon',
   retards: 'En retard',

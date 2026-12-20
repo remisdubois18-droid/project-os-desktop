@@ -113,7 +113,7 @@ grisé, avec la raison écrite dessous, tant que la page n’est pas complète.
 
 1. **Le nom** : « Comment s’appelle votre méthode ? » et, si vous voulez, « À quoi sert-elle ? ». Le logiciel choisit tout
    seul le nom court de la méthode (il ne vous le demande jamais) et la version 1.0.0.
-2. **Ce que vous suivez** : des actions, des décisions, des risques, des documents, des réunions, « autre chose » (jusqu’à
+2. **Ce que vous suivez** : des tâches, des décisions, des risques, des documents, des réunions, « autre chose » (jusqu’à
    trois noms). Les risques reprennent l’exemple du module Risques : ses valeurs sont **à relire** avant de vous en servir.
 3. **Les statuts** : « Des statuts fixes » (l’un des cinq modèles, ou « Écrire mes statuts » : pas commencé, en cours,
    bloqué, terminé, abandonné, « dans l’ordre » ou « librement ») ou « Un tableau libre : je crée mes colonnes dans

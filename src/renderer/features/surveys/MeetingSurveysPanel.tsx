@@ -147,7 +147,7 @@ export function MeetingSurveyCard({
   onEnter,
   onAdd,
   onPropose,
-  proposeWords = 'une action',
+  proposeWords = 'une tâche',
 }: {
   survey: SurveyListEntry;
   /** Présents rapprochés des réponses ; `null` : non lus. Ignorés pour un sondage anonyme. */

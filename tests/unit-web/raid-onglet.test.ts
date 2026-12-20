@@ -79,7 +79,7 @@ describe('onglet RAID', () => {
     expect(h.match(/data-item-ref="RQ-1"/g)).toHaveLength(1);
     expect(h).toContain('5 éléments affichés');
     expect(h).toContain('les décisions sont dans le registre');
-    expect(h).toContain('Les actions se suivent dans « Tâches »');
+    expect(h).toContain('Les tâches se suivent dans « Tâches »');
   });
 
   it('D-321, REG-04 : la section « Décisions » n’est qu’un lien « Voir les décisions (N) » vers le registre unique (D-317)', () => {

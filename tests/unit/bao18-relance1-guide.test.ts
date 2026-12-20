@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 describe('BAO-18 relance 1 : guide', () => {
   it('le guide le dit aussi, et nomme « ailleurs que dans la fiche »', () => {
     const guide = readFileSync(join(__dirname, '../../docs/guide/04-projets-vues.md'), 'utf8');
-    const start = guide.indexOf('### L\'échéance qui se répète sur une action à statuts');
+    const start = guide.indexOf('### L\'échéance qui se répète sur une tâche à statuts');
     const section = guide.slice(start, guide.indexOf('### Cartes qui se répètent', start));
     expect(start).toBeGreaterThan(0);
     for (const w of ['ne reprend pas', 'étape courante du projet', 'pièces jointes', 'dépendances', 'commentaires']) expect(section).toContain(w);

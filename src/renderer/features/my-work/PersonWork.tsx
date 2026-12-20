@@ -35,7 +35,7 @@ export function PersonWorkDialog({ name, directory, onClose, onLeave }: PersonWo
       kind="open"
       title={title}
       work={personWork(q.data, name, directory)}
-      note={`Actions et autres éléments à échéance, encore ouverts, dont « ${name} » est responsable (sous ce nom ou une autre écriture), dans les projets actifs accessibles à votre compte.`}
+      note={`Tâches et autres éléments à échéance, encore ouverts, dont « ${name} » est responsable (sous ce nom ou une autre écriture), dans les projets actifs accessibles à votre compte.`}
       onOpen={(projectId, itemId) => {
         onClose();
         onLeave?.();

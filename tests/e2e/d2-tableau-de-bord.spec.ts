@@ -4,7 +4,7 @@
  * Méthode par phases et la Méthode simple :
  * - rien de vide : aucun encart visible à zéro (Budget, Marchés, Documents à examiner, Météo, Prochain jalon sans jalon) ; ils sont
  *   nommés sur une ligne « Rien à signaler » ;
- * - « Prochaine action » ne répète pas l'action déjà listée dans « En retard » ;
+ * - « Prochaine tâche » ne répète pas l'action déjà listée dans « En retard » ;
  * - l'avancement est dit une fois (une barre, une phrase avec le pourcentage du portefeuille), le détail replié ;
  * - « Risques principaux » commence dans le premier écran ;
  * - aucune carte étirée : chaque encart garde sa hauteur ; une seule rangée de commandes ;
@@ -100,7 +100,7 @@ for (const methode of [
     mesures['encarts visibles'] = cartesVisibles;
     for (const vide of ['meteo', 'budget', 'marches', 'documents', 'blocages', 'propositions']) expect(cartesVisibles, vide).not.toContain(vide);
 
-    // « Prochaine action » ne répète pas A-1, déjà dans « En retard ».
+    // « Prochaine tâche » ne répète pas A-1, déjà dans « En retard ».
     await expect(visible('retards')).toContainText('Relancer le prestataire');
     await expect(visible('prochaine-action')).toBeHidden();
 

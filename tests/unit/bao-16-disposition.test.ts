@@ -105,7 +105,7 @@ describe('plan de l’export : la disposition choisie', () => {
     expect(plan.omitted).toEqual([]);
     const d = doc(full, plan);
     // D2 (audit du 18/12/2026) : « Risques principaux » juste après « Décisions attendues », comme à l'écran.
-    expect(headings(d).slice(0, 8)).toEqual(['En retard (0)', 'Blocages (0)', 'Prochain jalon', 'Décisions attendues (0)', 'Risques principaux', 'Avancement', 'Prochaine action', 'Prochaine réunion']);
+    expect(headings(d).slice(0, 8)).toEqual(['En retard (0)', 'Blocages (0)', 'Prochain jalon', 'Décisions attendues (0)', 'Risques principaux', 'Avancement', 'Prochaine tâche', 'Prochaine réunion']);
     expect(headings(d).slice(-3)).toEqual(['À vérifier (0)', 'Propositions à valider', 'Dernières modifications']);
     expect(headings(d)).not.toContain('Encarts non repris');
   });

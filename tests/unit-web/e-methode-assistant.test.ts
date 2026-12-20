@@ -88,14 +88,14 @@ describe('« Suivant » désactivé avec la raison', () => {
     expect(flow.pageProblem(answers({ genres: [] }), { page: 'genres', sub: 0 })).toBe('Choisissez au moins une chose à suivre.');
     expect(flow.pageProblem(answers({ genres: ['autre'], otherNames: [''] }), { page: 'genres', sub: 0 })).toBe('Un des noms de « autre chose » est vide.');
     expect(flow.pageProblem(answers({ kinds: { action: { stages: { kind: 'custom', ordered: true, stages: [{ name: 'A', kind: 'todo' }] } } } }), { page: 'etapes', sub: 0 })).toBe('Écrivez au moins deux statuts.');
-    expect(flow.pageProblem(answers({ kinds: { action: { extra: [{ name: ' ', kind: 'text', required: false, choices: [] }] } } }), { page: 'infos', sub: 0 })).toBe('Une information de « Action » n’a pas de nom.');
+    expect(flow.pageProblem(answers({ kinds: { action: { extra: [{ name: ' ', kind: 'text', required: false, choices: [] }] } } }), { page: 'infos', sub: 0 })).toBe('Une information de « Tâche » n’a pas de nom.');
     expect(flow.pageProblem(answers({ genres: ['document'], documentNames: ['Rapport', ' '] }), { page: 'documents', sub: 0 })).toBe('Un nom de document est vide.');
-    expect(flow.pageProblem(answers({ views: [] }), { page: 'vues', sub: 0 })).toBe('Choisissez au moins une façon de voir vos actions.');
+    expect(flow.pageProblem(answers({ views: [] }), { page: 'vues', sub: 0 })).toBe('Choisissez au moins une façon de voir vos tâches.');
   });
   it('une page valide n’a pas de raison, et une erreur d’une autre page ne bloque pas celle-ci', () => {
     expect(flow.pageProblem(answers({ views: [] }), { page: 'nom', sub: 0 })).toBeNull();
     expect(flow.pageProblem(answers(), { page: 'recap', sub: 0 })).toBeNull();
-    expect(flow.pageProblem(answers({ views: [] }), { page: 'recap', sub: 0 })).toBe('Choisissez au moins une façon de voir vos actions.');
+    expect(flow.pageProblem(answers({ views: [] }), { page: 'recap', sub: 0 })).toBe('Choisissez au moins une façon de voir vos tâches.');
   });
 });
 
@@ -131,14 +131,14 @@ describe('pages rendues (rendu statique)', () => {
   });
   it('page 2 : six choix et jusqu’à trois noms pour « autre chose »', () => {
     const html = render(answers({ genres: ['autre'], otherNames: ['Contrat'] }), 'genres');
-    for (const label of ['Des actions', 'Des décisions', 'Des risques', 'Des documents', 'Des réunions', 'Autre chose']) expect(plain(html)).toContain(label);
+    for (const label of ['Des tâches', 'Des décisions', 'Des risques', 'Des documents', 'Des réunions', 'Autre chose']) expect(plain(html)).toContain(label);
     expect(html).toContain('value="Contrat"');
     expect(plain(html)).toContain('Ajouter un autre nom');
     expect(plain(html)).toContain('Risques : valeurs d’exemple à relire');
   });
   it('page 3 : étapes fixes ou tableau libre ; le tableau libre dit sa remarque unique', () => {
     const fixed = plain(render(answers(), 'etapes'));
-    expect(fixed).toContain('Comment avancent vos actions ?');
+    expect(fixed).toContain('Comment avancent vos tâches ?');
     expect(fixed).toContain('Des statuts fixes');
     expect(fixed).toContain('Un tableau libre : je crée mes colonnes dans chaque projet');
     expect(fixed).toContain('Suivi avec blocage et abandon');
@@ -154,7 +154,7 @@ describe('pages rendues (rendu statique)', () => {
   });
   it('page 4 : les informations du genre ; un tableau libre ne propose ni Échéance ni Début ; « obligatoire » absent pour un document', () => {
     const html = plain(render(answers(), 'infos'));
-    expect(html).toContain('Quelles informations voulez-vous remplir pour chaque action ?');
+    expect(html).toContain('Quelles informations voulez-vous remplir pour chaque tâche ?');
     for (const label of ['Description', 'Responsable', 'Échéance', 'Début', 'Priorité', 'Ajouter une information']) expect(html).toContain(label);
     const free = plain(render(answers({ kinds: { action: { stages: { kind: 'free' } } } }), 'infos'));
     expect(free).toContain('Description');
@@ -180,7 +180,7 @@ describe('pages rendues (rendu statique)', () => {
   });
   it('page 6 : le calendrier et le planning grisés avec la raison pour un tableau libre', () => {
     const free = render(answers({ views: ['kanban'], kinds: { action: { stages: { kind: 'free' } } } }), 'vues');
-    expect(plain(free)).toContain('Comment voulez-vous voir vos actions ?');
+    expect(plain(free)).toContain('Comment voulez-vous voir vos tâches ?');
     expect(plain(free)).toContain('Un tableau libre n’a pas d’échéance : le calendrier et le planning n’auraient rien à montrer.');
     expect(free.match(/disabled=""/g)?.length).toBeGreaterThanOrEqual(2);
     const open = render(answers({ kinds: { action: { infos: ['echeance'] } } }), 'vues');

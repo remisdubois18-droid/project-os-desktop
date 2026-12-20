@@ -52,7 +52,7 @@ describe('mandat-l3-4 — L3.7-b : indicateurs de comité (fonction unique)', ()
     const [done, share, actual, rest] = set.indicators;
     expect(done).toMatchObject({ value: '50 %', detail: '1 sur 2', unit: '% des éléments (en nombre)', asOf: '2027-01-14', missing: null, exclusions: [] });
     expect(done!.sources).toEqual(['éléments « Actions » du projet (2)']);
-    expect(share).toMatchObject({ label: 'Part de la charge prévue portée par les actions terminées', value: '10 %', detail: '1 j sur 10 j prévus', unit: '% de la charge prévue (j)' });
+    expect(share).toMatchObject({ label: 'Part de la charge prévue portée par les tâches terminées', value: '10 %', detail: '1 j sur 10 j prévus', unit: '% de la charge prévue (j)' });
     expect(actual).toMatchObject({ value: 'Aucun temps saisi', unit: 'j' });
     expect(rest).toMatchObject({ value: '9 j', unit: 'j', exclusions: [] });
     for (const i of set.indicators) {
@@ -61,7 +61,7 @@ describe('mandat-l3-4 — L3.7-b : indicateurs de comité (fonction unique)', ()
       expect(i.sources.length, i.key).toBeGreaterThan(0);
     }
     expect(committeeIndicatorLine(share!)).toBe(
-      'Part de la charge prévue portée par les actions terminées : 10 % (1 j sur 10 j prévus) · unité : % de la charge prévue (j) · arrêté au 14/01/2027 · règle : charge prévue des éléments terminés sur charge prévue des éléments suivis (un parent dont des sous-éléments sont chargés compte pour eux) · exclusions : éléments annulés ou supprimés · sources : charge prévue des éléments du projet',
+      'Part de la charge prévue portée par les tâches terminées : 10 % (1 j sur 10 j prévus) · unité : % de la charge prévue (j) · arrêté au 14/01/2027 · règle : charge prévue des éléments terminés sur charge prévue des éléments suivis (un parent dont des sous-éléments sont chargés compte pour eux) · exclusions : éléments annulés ou supprimés · sources : charge prévue des éléments du projet',
     );
   });
 

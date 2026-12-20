@@ -60,7 +60,7 @@ import { GUIDED_API, StepsWizard } from './WizardPages';
 import './studio-guided.css';
 
 const GENRE_CHOICES: { genre: GuidedGenre; label: string; hint?: string }[] = [
-  { genre: 'action', label: 'Des actions' },
+  { genre: 'action', label: 'Des tâches' },
   { genre: 'decision', label: 'Des décisions' },
   { genre: 'risque', label: 'Des risques', hint: 'Risques : valeurs d’exemple à relire avant de vous en servir.' },
   { genre: 'document', label: 'Des documents' },

@@ -67,19 +67,19 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
   // Page 2 : ce que l'on suit.
   await expect(next).toBeDisabled();
   await expect(dialog).toContainText('Choisissez au moins une chose à suivre.');
-  await dialog.getByLabel('Des actions').check();
+  await dialog.getByLabel('Des tâches').check();
   await dialog.getByLabel('Des documents').check();
   await shot(page, 'e-methode-03-genres');
   await expect(dialog).toContainText('Page 2 sur 7');
   await next.click();
   // Page 3 : étapes fixes « avec blocage ».
-  await expect(dialog).toContainText('Comment avancent vos actions ?');
+  await expect(dialog).toContainText('Comment avancent vos tâches ?');
   await dialog.getByLabel('Modèle de statuts', { exact: true }).selectOption({ label: 'Suivi avec blocage et abandon' });
   await expect(dialog).toContainText('À faire → En cours → Bloqué → Terminé → Abandonné');
   await shot(page, 'e-methode-04-etapes');
   await next.click();
   // Page 4 : informations, un genre à la fois (actions, puis documents).
-  await expect(dialog).toContainText('Quelles informations voulez-vous remplir pour chaque action ?');
+  await expect(dialog).toContainText('Quelles informations voulez-vous remplir pour chaque tâche ?');
   await expect(dialog.getByLabel('Échéance')).toBeChecked();
   await shot(page, 'e-methode-05-informations');
   await next.click();
@@ -92,14 +92,14 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
   await shot(page, 'e-methode-06-documents');
   await next.click();
   // Page 6 : vues, avec le calendrier.
-  await expect(dialog).toContainText('Comment voulez-vous voir vos actions ?');
+  await expect(dialog).toContainText('Comment voulez-vous voir vos tâches ?');
   await dialog.getByLabel('Calendrier').check();
   await shot(page, 'e-methode-07-vues');
   await next.click();
   // Page 7 : récapitulatif en phrases.
   await expect(dialog).toContainText('Voici votre méthode');
   await expect(dialog).toContainText('Votre méthode s’appelle « Suivi des travaux ».');
-  await expect(dialog).toContainText('Vous suivrez : des actions et des documents (Compte rendu).');
+  await expect(dialog).toContainText('Vous suivrez : des tâches et des documents (Compte rendu).');
   await shot(page, 'e-methode-08-recapitulatif');
   expect(await userDrafts(page)).toEqual([]);
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -125,7 +125,7 @@ test('assistant : actions et documents, étapes avec blocage, calendrier → bro
   // Mode expert : ajouter un champ à la main, enregistrer.
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
-  await expect(page.getByRole('button', { name: /^Action/ })).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByRole('button', { name: /^Tâche/ })).toHaveAttribute('aria-current', 'true');
   await page.getByLabel('Libellé du nouveau champ').fill('Charge (j)');
   await page.getByLabel('Type du nouveau champ').selectOption({ label: 'Nombre' });
   await page.getByRole('button', { name: 'Ajouter le champ' }).click();
@@ -178,7 +178,7 @@ test('assistant : tableau libre (ni échéance ni début, calendrier et planning
   expect(natives, 'aucune boîte du système').toEqual([]);
 
   await next.click();
-  await dialog.getByLabel('Des actions').check();
+  await dialog.getByLabel('Des tâches').check();
   await next.click();
   await dialog.getByLabel('Un tableau libre : je crée mes colonnes dans chaque projet').check();
   await expect(dialog).toContainText('Tableau libre : les colonnes ne sont pas fixées par la méthode, chaque projet crée les siennes ; déplacer une carte ne la termine pas.');
@@ -186,7 +186,7 @@ test('assistant : tableau libre (ni échéance ni début, calendrier et planning
   await shot(page, 'e-methode-10-tableau-libre');
   await next.click();
   // Ni Échéance ni Début ne sont proposés pour ce tableau.
-  await expect(dialog).toContainText('Quelles informations voulez-vous remplir pour chaque action ?');
+  await expect(dialog).toContainText('Quelles informations voulez-vous remplir pour chaque tâche ?');
   await expect(dialog.getByLabel('Description')).toBeChecked();
   await expect(dialog.getByLabel('Échéance')).toHaveCount(0);
   await expect(dialog.getByLabel('Début')).toHaveCount(0);
@@ -198,7 +198,7 @@ test('assistant : tableau libre (ni échéance ni début, calendrier et planning
   await expect(dialog).toContainText('Un tableau libre n’a pas d’échéance : le calendrier et le planning n’auraient rien à montrer.');
   await shot(page, 'e-methode-11-vues-tableau-libre');
   await next.click();
-  await expect(dialog).toContainText('Pour vos actions, vous utilisez un tableau libre : vous créez vos colonnes dans chaque projet.');
+  await expect(dialog).toContainText('Pour vos tâches, vous utilisez un tableau libre : vous créez vos colonnes dans chaque projet.');
   await shot(page, 'e-methode-12-recapitulatif-tableau-libre');
 
   // Double clic sur « Créer le brouillon » : un seul brouillon.

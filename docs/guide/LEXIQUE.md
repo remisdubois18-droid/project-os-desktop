@@ -28,7 +28,7 @@ trouvée par « Rechercher ou demander » (« c'est quoi un jalon ») : la modif
 | Une méthode enregistrée dans un fichier pour la passer à quelqu'un | **fichier de méthode** | pack de méthode, pack | « Importer un fichier de méthode », « Exporter la méthode » |
 | Modèle d'une carte du Kanban | **modèle de carte** | modèle seul (réservé aux modèles de documents et d'interface) | comme « carte », seulement autour du tableau Kanban ; « Garder comme modèle de carte » reste le bouton de la fiche |
 | Total d'un montant (budget, marchés) | **Total « Montant prévu » sur 3 lignes** | « Somme du champ … de … non annulées liées » | une phrase courte ; les lignes annulées ou sans montant sont dites à part (« 1 ligne annulée, non comptée ») |
-| Chose à faire dans un projet (A-1, A-2…) | **action** | tâche (sauf le nom de l'espace « Tâches », choix D-443, et les tâches importées de Microsoft Project ou Planner) | U4 ; « élément » quand on parle de plusieurs sortes à la fois |
+| Chose à faire dans un projet (A-1, A-2…) | **tâche** | action (ancien nom, gardé par les méthodes déjà publiées et les projets qui ne sont pas passés à leur nouvelle version) | D-477, chantier M1 ; « élément » quand on parle de plusieurs sortes à la fois ; « action » reste pour un geste (bouton, menu, automatisme) et pour l'action de traitement d'un risque |
 | Où en est un élément (À faire, En cours, Terminée…) | **statut** | état | U4 ; colonnes « Statut », journal « Changement de statut » ; « état » reste pour les choses qui ne sont pas des éléments (connexion, extension, fichier) |
 | Partie du déroulé d'un projet (Cadrage, Réalisation, Clôture) | **étape** | phase (sauf le nom de la « Méthode par phases », fixé par la méthode publiée) | U4 ; les fenêtres en plusieurs écrans disent « Page 1 sur 2 », jamais « Étape 1 sur 2 » |
 | Point de contrôle à la fin d'une étape | **jalon** | — | U4 ; mot gardé, défini dans « Les mots du projet » |
@@ -79,8 +79,8 @@ trouvée par « Rechercher ou demander » (« c'est quoi un jalon ») : la modif
 Repris dans l'Aide. Une ligne par mot : `- **Mot** (autres mots : …) : une ou deux phrases.` Les « autres mots » servent à la
 recherche (on peut taper « RAID » ou « amont ») et sont montrés à côté du mot.
 
-- **Action** (autres mots : tâche) : une chose à faire dans le projet, avec un responsable et une échéance. Les actions se suivent en liste, au Kanban et au calendrier.
-- **Élément** : tout ce que contient un projet (action, risque, décision, réunion, livrable…). Le mot sert quand on parle de plusieurs sortes à la fois.
+- **Tâche** (autres mots : action) : une chose à faire dans le projet, avec un responsable et une échéance. Les tâches se suivent en liste, au Kanban et au calendrier.
+- **Élément** : tout ce que contient un projet (tâche, risque, décision, réunion, livrable…). Le mot sert quand on parle de plusieurs sortes à la fois.
 - **Statut** (autres mots : état) : où en est un élément : à faire, en cours, terminé, annulé… Il se change dans la fiche de l'élément.
 - **Étape** (autres mots : phase) : une grande partie du déroulé du projet, par exemple Cadrage, Réalisation, Clôture.
 - **Jalon** (autres mots : point de validation, passage) : le point de contrôle à la fin d'une étape. On vérifie que ce qui était prévu est fait, puis une personne décide de passer à l'étape suivante.
@@ -113,8 +113,6 @@ recherche (on peut taper « RAID » ou « amont ») et sont montrés à côté d
   les messages du coffre et du moteur ; « empreinte » reste dans les messages des extensions et des imports.
 - Lignes « U4 » du tableau et section « Les mots du projet » (audit du 18/12/2026, chantier U4) : appliquées à l'écran, à
   valider par le propriétaire (D-462 ne couvre que les lignes d'avant).
-- Nom de l'espace « Tâches », qui contient des « Actions » (D-443, choix du propriétaire) : l'audit propose « Actions » ;
-  à rouvrir par le propriétaire.
 - Les méthodes fournies déjà publiées (simple 1.13.0, par phases 1.11.0) disent encore « RAID », « phases » et « rubrique
   « RAID » » dans leurs descriptions : ces textes ne changent qu'avec une nouvelle version de méthode (fenêtre « Nouveau
   projet », chantier C5).

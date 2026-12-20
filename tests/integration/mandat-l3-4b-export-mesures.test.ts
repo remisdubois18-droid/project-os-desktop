@@ -81,9 +81,9 @@ describe('mandat-l3-4b — quatre mesures de l’avancement dans l’export du t
     const row = (label: string) => rows.find((r) => r[0] === label);
     expect(row('Indicateur')).toEqual(['Indicateur', 'Valeur', 'Unité', 'Arrêté au', 'Règle et exclusions', 'Sources']);
     expect(row('Actions : éléments terminés')!.slice(1, 4)).toEqual(['50 % (1 sur 2)', '% des éléments (en nombre)', '14/01/2027']);
-    expect(row('Part de la charge prévue portée par les actions terminées')!.slice(1, 4)).toEqual(['10 % (1 j sur 10 j prévus)', '% de la charge prévue (j)', '14/01/2027']);
-    expect(row('Part de la charge prévue portée par les actions terminées')![4]).toContain('Exclusions : éléments annulés ou supprimés');
-    expect(row('Part de la charge prévue portée par les actions terminées')![5]).toBe('charge prévue des éléments du projet');
+    expect(row('Part de la charge prévue portée par les tâches terminées')!.slice(1, 4)).toEqual(['10 % (1 j sur 10 j prévus)', '% de la charge prévue (j)', '14/01/2027']);
+    expect(row('Part de la charge prévue portée par les tâches terminées')![4]).toContain('Exclusions : éléments annulés ou supprimés');
+    expect(row('Part de la charge prévue portée par les tâches terminées')![5]).toBe('charge prévue des éléments du projet');
     expect(row('Charge réalisée (temps saisis)')!.slice(1, 3)).toEqual(['2 j', 'j']);
     expect(row('Reste à faire')!.slice(1, 3)).toEqual(['7 j', 'j']);
     expect(rows).toContainEqual(['Remarques']);
@@ -101,7 +101,7 @@ describe('mandat-l3-4b — quatre mesures de l’avancement dans l’export du t
     // Titres des tableaux : ceux d'avant (les indicateurs et les remarques n'ont pas de titre).
     // UX-N06 (C5) : la synthèse vient d'abord, « Avancement » est suivi de ses deux encarts voisins.
     const avancement = headings(html).indexOf('Avancement');
-    expect(headings(html).slice(avancement, avancement + 3)).toEqual(['Avancement', 'Prochaine action', 'Prochaine réunion']);
+    expect(headings(html).slice(avancement, avancement + 3)).toEqual(['Avancement', 'Prochaine tâche', 'Prochaine réunion']);
     expect(headings(html)).not.toContain('Indicateurs du comité');
     expect(x.tables).toBe((await exportTo(w, 'tdb2.xlsx', 'xlsx')).tables);
   }, 90_000);

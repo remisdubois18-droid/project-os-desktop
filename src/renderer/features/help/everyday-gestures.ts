@@ -27,7 +27,7 @@ export const EVERYDAY_GESTURES: readonly EverydayGesture[] = [
   {
     id: 'tache',
     title: 'Ajouter une tâche',
-    how: 'Ouvrez le projet, puis l’espace « Tâches » du menu de gauche : le bouton bleu en haut de la page (« + Action ») ajoute une tâche. Donnez-lui un responsable et une date.',
+    how: 'Ouvrez le projet, puis l’espace « Tâches » du menu de gauche : le bouton bleu en haut de la page (« + Tâche ») ajoute une tâche. Donnez-lui un responsable et une date.',
     words: 'tache action faire travail carte element responsable echeance',
     target: 'project',
   },
