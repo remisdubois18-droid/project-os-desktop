@@ -198,13 +198,13 @@ describe('encarts repris : « À vérifier », « Propositions à valider », «
   });
 
   it('« À vérifier » : éléments ouverts qui déclenchent un contrôle, avec les messages', () => {
-    // Règle de la méthode simple : une action en cours devrait avoir un responsable.
+    // Règle de la méthode simple : une tâche en cours devrait avoir un responsable.
     const items = [item('action', 'en_cours', {}, { title: 'Sans responsable' })];
     const d = doc(simpleMethod, plan, items);
     const w = d.tables.find((t) => t.heading?.startsWith('À vérifier'))!;
     expect(w.heading).toBe('À vérifier (1)');
     expect(w.rows[0]![1]).toBe('Sans responsable');
-    expect(w.rows[0]!.at(-1)).toBe('Une action en cours ou bloquée devrait avoir un responsable.');
+    expect(w.rows[0]!.at(-1)).toBe('Une tâche en cours ou bloquée devrait avoir un responsable.');
   });
 });
 

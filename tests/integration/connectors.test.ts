@@ -84,7 +84,7 @@ describe('connexion', () => {
     expect((await app.call('projects.get', { id: projectId })).moduleData.connectors).toBe(false);
     const c = await connect();
     expect((await app.call('projects.get', { id: projectId })).moduleData.connectors).toBe(true);
-    expect(c).toMatchObject({ kind: 'spreadsheet', typeKey: 'action', typeLabel: 'Action', lastSync: null, linked: 0, spreadsheet: CONFIG });
+    expect(c).toMatchObject({ kind: 'spreadsheet', typeKey: 'action', typeLabel: 'Tâche', lastSync: null, linked: 0, spreadsheet: CONFIG });
     await expect(connect()).rejects.toMatchObject({ code: 'VALIDATION', details: [{ message: expect.stringContaining('déjà utilisé') }] });
     await expect(
       app.call('connectors.create', { projectId, kind: 'spreadsheet', label: 'X', filePath: join(env.root, 'y.csv'), spreadsheet: { ...CONFIG, fields: [{ target: 'field:inconnu', column: 'X', master: 'file' }] } }),

@@ -89,3 +89,5 @@ Format d'une ligne : `| AAAA-MM-JJ | fichier.json | sha256:<12 caractères> | lo
 | 2026-12-17 | builtin.simple@1.12.0.json | sha256:732aaf367493 | AUDIT C7 D-393 | exemples des champs « Fournisseur » et « Suivie par » sans nom de personne : un export anonymisé ne doit porter aucun nom |
 | 2026-12-17 | builtin.phases@1.11.0.json | sha256:8f92bce43039 | AUDIT S6 D-443 | nouvelle version : description et renvoi du cadrage dans les mots des huit espaces du menu du projet ; aucun type, champ, état ni vue ne change |
 | 2026-12-17 | builtin.simple@1.13.0.json | sha256:422a6da78722 | AUDIT S6 D-443 | nouvelle version : description et renvoi du cadrage dans les mots des huit espaces du menu du projet ; aucun type, champ, état ni vue ne change |
+| 2026-12-18 | builtin.phases@1.12.0.json | sha256:5b4b551bde66 | AUDIT U1 | nouvelle version : le type « Action » devient « Tâche », sa vue « Liste des tâches » ; clés inchangées |
+| 2026-12-18 | builtin.simple@1.14.0.json | sha256:3d785f4c825c | AUDIT U1 | nouvelle version : le type « Action » devient « Tâche », sa vue « Liste des tâches » ; clés inchangées |

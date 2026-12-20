@@ -24,8 +24,8 @@ const create = async (projectId: string, typeKey: string, title: string, fields:
 
 describe('C7 — budget des méthodes fournies (FUN-N17)', () => {
   it.each([
-    ['builtin.simple', '1.13.0'],
-    ['builtin.phases', '1.11.0'],
+    ['builtin.simple', '1.14.0'],
+    ['builtin.phases', '1.12.0'],
   ])('%s %s : budget configuré, sans seuil, enveloppe = « Budget envisagé », colonne du portefeuille remplie', async (methodKey, version) => {
     const p = await app.call('projects.create', { name: 'Projet budgété', methodKey, fields: { enveloppe_budgetaire: 20000 } } as never);
     expect(p.methodVersion).toBe(version);

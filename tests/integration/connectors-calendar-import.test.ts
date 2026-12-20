@@ -46,7 +46,7 @@ describe('agenda ICS entrant local, manuel', () => {
     expect(inspected).toMatchObject({ problems: [], file: { format: 'ics', dataRows: 2, headers: expect.arrayContaining(['UID', 'Fuseau', 'Heure']) }, suggestion: { idColumn: 'UID' } });
     expect(await items()).toEqual([]);
     const c = await connect();
-    expect(c).toMatchObject({ typeKey: 'action', typeLabel: 'Action', calendar: CONFIG });
+    expect(c).toMatchObject({ typeKey: 'action', typeLabel: 'Tâche', calendar: CONFIG });
     const a = await analyse(c.id);
     expect(a).toMatchObject({ problems: [], counts: { toProject: 2, toFile: 0, errors: 0 }, file: { format: 'ics' } });
     expect(await items()).toEqual([]);

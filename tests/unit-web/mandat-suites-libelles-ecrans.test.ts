@@ -47,7 +47,7 @@ describe('suites-libelles, point 4 — « Éléments reliés » sur la fiche', (
     expect(r.entries.map((e) => e.item.ref)).toEqual(['A-1']);
     expect(r.decisions.map((d) => d.id)).toEqual(['d1']);
     const out = html({ ...r, failed: false, onOpen: () => {} });
-    expect(out).toContain('Action : <button type="button" class="link-button">A-1 « Lever la réserve : délai de bascule »</button>');
+    expect(out).toContain('Tâche : <button type="button" class="link-button">A-1 « Lever la réserve : délai de bascule »</button>');
     expect(out).toContain(`(${RELATED_DECISION_HINT})`);
     expect(RELATED_DECISION_HINT).toContain('« Étapes et jalons »');
   });
