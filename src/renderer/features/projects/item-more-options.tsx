@@ -4,9 +4,9 @@
  * le reste (liste à cocher, découpage, avancement réel, échéance qui se répète, boutons, réutiliser, provenance, historique, terminé,
  * archiver). Le repli est fermé à l'ouverture de l'application ; une fois ouvert, il reste ouvert pour les fiches suivantes de la session.
  *
- * Les sections sans objet pour un type ne sont pas montrées (`sideParts`) : une réunion n'a ni découpage, ni avancement réel, ni modèle de
- * carte, sauf si l'élément porte déjà un parent, des sous-éléments ou un avancement (la section reste alors montrée). Ce qui est replié
- * reste dans la page ; seule la copie d'une réunion (« Réutiliser ») n'est plus proposée, comme le demande l'audit (GES-02, PAR-05).
+ * Les sections sans objet pour un type ne sont pas montrées (`sideParts`) : une réunion n'a ni découpage ni avancement réel, sauf si l'élément porte déjà un parent, des sous-éléments ou un avancement (la section reste alors montrée). Ce qui est replié
+ * reste dans la page. La copie d'une réunion (« Réutiliser ») n'est pas proposée (audit GES-02 et PAR-05, confirmé par le propriétaire le
+ * 20/12/2026).
  */
 import { useState, type ReactNode } from 'react';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
@@ -23,7 +23,8 @@ export interface SideParts {
   breakdown: boolean;
   /** Avancement réel : pas pour une réunion (une date de réunion n'est pas une durée de travail). */
   progress: boolean;
-  /** Réutiliser (copier, garder comme modèle de carte) : pas pour une réunion. */
+  /** Réutiliser (copier, garder comme modèle de carte) : pas pour une réunion (décision du propriétaire du 20/12/2026 : une copie oubliée
+   * serait un problème ; les réunions qui reviennent attendent une vraie fonction de réunions récurrentes). */
   reuse: boolean;
 }
 

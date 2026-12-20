@@ -11,7 +11,7 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - La fiche d'une tâche est plus courte : en haut, le statut, les commentaires et les pièces jointes ; la liste à cocher,
   le découpage, l'avancement réel, la répétition, la copie, la provenance et l'historique sont rangés sous « Plus d'options ».
   Une fois ouvert, ce bloc reste ouvert pour les fiches suivantes. La fiche d'une réunion ne montre plus le découpage,
-  l'avancement réel ni la copie en modèle.
+  l'avancement réel ni la copie.
 - Fiche d'une tâche : quand tout est enregistré, le bas de la fiche n'affiche plus que « Fermer » ; « Annuler » et
   « Enregistrer » apparaissent dès que vous modifiez un champ. Un clic sur un statut l'enregistre aussitôt, comme avant.
   Les boutons de statut sont sur une ligne et « Publier » (commentaire) n'est plus en bleu.
