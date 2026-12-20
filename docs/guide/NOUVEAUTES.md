@@ -31,6 +31,11 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   et « ordre du jour » mènent aux réunions ; « planning » ouvre d’abord la page Planning.
 - La recherche trouve les éléments par leur genre et leur état : « risques », « décisions », « actions de Thomas »,
   « en retard », « bloquée ». Quand vous tapez un genre (« risques »), les éléments trouvés passent avant les raccourcis.
+- Page des risques (RAID) : elle s’ouvre sur la liste des risques, les plus graves en haut, en cinq colonnes (risque,
+  niveau, responsable, échéance, état). La matrice de couleurs et le détail de la cotation et du traitement sont repliés
+  dessous (« Voir la matrice des risques », « Voir la cotation et le traitement de chaque risque »). Les sections vides
+  sont repliées, la liste des actions n’y est plus répétée (elle est dans « Tâches »), et seul le bouton bleu « + Risque »
+  crée un risque.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
