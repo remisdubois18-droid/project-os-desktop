@@ -60,7 +60,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await rubrique(nav, 'Enregistrements');
     await autresGestes(page, 'Réglages : notice et conservation');
     await expect(page.getByRole('heading', { level: 1, name: 'Enregistrements' })).toBeVisible();
-    await expect(page.getByText('une durée de conservation de 12 mois est proposée', { exact: false }).first()).toBeVisible();
+    await expect(page.getByText('12 mois sont proposés', { exact: false }).first()).toBeVisible();
     for (const k of ['audio', 'transcript']) await expect(page.locator(`[data-retention="${k}"]`)).toContainText('aucune (rien n’est supprimé)');
 
     // 2. Règle de conservation : durée sans justification refusée, puis enregistrée ; aperçu sans suppression.
