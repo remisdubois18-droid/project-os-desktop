@@ -15,7 +15,36 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Petite fenêtre ou écran de portable : le menu de gauche tient sans sa propre barre de défilement, et « Modifier mon nom »
   reste visible en bas ; un nom de personne ne se coupe plus sur deux lignes dans les listes.
 - Studio : chaque carte de méthode n’a plus qu’un bouton (« Utiliser ») ; cliquez sur son nom pour l’ouvrir, et
-  « Copier » est rangé sous « Plus ▾ ».
+  « Copier » est rangé sous « Autres choix ▾ ».
+- Fichiers reçus plus sûrs : une pièce de carte ou de réunion, et un document importé d’un fichier venu d’Internet ou d’un
+  courriel, gardent dans le dossier de l’espace la marque « venu d’Internet » : ouverts depuis l’Explorateur, Windows et
+  Office les traitent avec la même prudence que le fichier d’origine. Les images disque (.iso, .vhd…), aides
+  compilées (.chm), compléments Office (.xlam, .xll…), paquets d’application (.msix…) et connexions à distance
+  (.rdp) sont refusés à l’ajout, comme les programmes.
+- Sans LibreOffice, un document venu d’Internet ou d’un courriel n’est plus confié à Word, Excel ou PowerPoint en
+  arrière-plan : « Voir » montre son texte seul, avec « Ouvrir dans l’éditeur du poste » (en mode protégé) ; installez
+  LibreOffice pour le voir tel quel, l’exporter en PDF ou importer un ancien format (.doc, .xls, .ppt) reçu.
+- « Mon travail », vue « Ce qui me concerne » : un livrable (ou tout élément daté) dont vous êtes responsable et une réunion
+  de la semaine sans participant inscrit y paraissent désormais. Après « Modifier mon nom », l’écran se met à jour tout de
+  suite, et il ne dit plus « aucun retard » quand vos projets ont des retards qui ne sont pas à votre nom : il donne leur nombre.
+- La liste en tête de « Mon travail » s’appelle « À faire cette semaine », en deux parties : « En retard ou pour
+  aujourd’hui », puis « Plus tard dans la semaine ». Quand plusieurs projets sont affichés, la référence d’un élément est
+  précédée du code de son projet (« MSG A-1 »).
+- À la création d’un espace, « Votre nom » est demandé directement (plus replié) et l’écran dit qu’il sert à trouver ce qui
+  vous concerne ; la fenêtre « Modifier mon nom » le rappelle aussi.
+- Boutons au nom plus clair : « Autre… » devient « Créer autre chose… », les menus du tableau Kanban s’appellent
+  « Actions du tableau » et « Actions » (colonne), « Autres gestes » et « Autres choix ▾ » deviennent « Autres choix ». Rubriques
+  renommées : « Retards et impacts » (au lieu de « Impacts et fins réelles »), « Totaux du portefeuille ». Dans une
+  réunion : « Pendant la réunion », « À valider », « Documents de la réunion », « En salle ou à distance ». Dans une fiche : « Place dans le
+  projet » et « Fait partie de ».
+- Mots plus simples dans le Journal (« Aucune modification détectée », « code de contrôle », « Exporter pour
+  Excel »), le coffre (« coffre à mots de passe ») et les exports (« Exporter le schéma pour Visio », « Importer une
+  invitation de calendrier »).
+- Les aides longues tiennent en une phrase ; le reste s’ouvre avec « En savoir plus » (Documents, Schémas, Références,
+  Marchés et achats, Rappels, « Créer un livrable », dossier des documents, page Méthodes).
+- Un message d’erreur imprévue dit maintenant quoi faire : réessayer, puis, si cela recommence, fermer et rouvrir la page
+  et noter le message.
+
 - Le mot de passe d'une sauvegarde, d'une sauvegarde programmée, d'un export chiffré, du dossier d'un projet, de l'export
   du Journal ou d'un nouveau coffre suit la même règle que celui de l'espace : 12 caractères au moins, mots de passe trop
   courants refusés, avec l'indicateur de robustesse. L'écran rappelle qu'il suffit à ouvrir toute la copie, documents
@@ -63,7 +92,7 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   réunion…), chacun avec un bouton qui y mène, et un champ « Chercher dans l’aide » trouve la bonne explication.
 - Tableau en colonnes (Kanban) plus léger : chaque carte n’a plus qu’un petit bouton « ⋯ » qui ouvre « Étiquettes… » et
   « Archiver la carte » ; la ligne au-dessus du tableau dit en une phrase si déplacer une carte change son statut, et
-  ce réglage se change dans « Menu du tableau ». Ce menu ne garde que ce qui concerne le tableau : l’export, l’historique
+  ce réglage se change dans « Actions du tableau ». Ce menu ne garde que ce qui concerne le tableau : l’export, l’historique
   et la clôture du projet restent dans la page « Passer un projet », l’onglet « Historique » et la fiche du projet.
   « Automatisations » s’appelle désormais « Boutons et cartes qui se répètent », pour ne plus se confondre avec les
   « Règles automatiques ».
@@ -73,6 +102,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   « Page 1 sur 2 », et un prérequis d'étape dit « Aucun élément sur 2 ne remplit la condition » au lieu de « 0 sur 2 conformes ».
 - Nouvel onglet de l'aide, « Les mots du projet » : jalon, livrable, risque, criticité, recette… expliqués en une ou deux
   phrases. Tapez « c'est quoi un jalon » ou « aide » dans « Rechercher ou demander » pour y aller directement.
+- Gantt : le rouge veut dire « en retard », comme partout ailleurs ; une tâche critique n'est plus rouge, elle est
+  entourée de gris quand vous cochez « Chemin critique seulement ». Une colonne « Tâche » donne le nom de chaque ligne,
+  le diagramme n'a plus de lignes vides, et le tableau en dessous montre l'essentiel (« Toutes les colonnes » pour le reste).
+- Pour lier deux tâches, un seul formulaire : « Lier deux tâches », dans Planning › Dépendances (« Cette tâche attend
+  la fin de… », le reste sous « Options avancées ») ; le bouton du même nom sous le Gantt y mène.
+- Frise : l'échelle et le regroupement sont rangés sous « Affichage », l'explication des jours grisés sous « Pourquoi
+  des jours grisés ? », et un seul bouton « Exporter… » propose aussi la frise dessinée en PDF.
+- Fiche d'une tâche : une date posée un dimanche ou un autre jour non travaillé est signalée (sans rien bloquer).
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

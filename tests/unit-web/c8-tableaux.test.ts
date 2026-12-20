@@ -43,14 +43,14 @@ describe('Studio : une carte, un seul bouton', () => {
     createdAt: '2026-12-01T00:00:00.000Z',
     projectCount: 0,
   };
-  it('le nom ouvre la version ; « Utiliser » seul ; « Copier » sous « Plus ▾ »', () => {
+  it('le nom ouvre la version ; « Utiliser » seul ; « Copier » sous « Autres choix ▾ »', () => {
     const g = buildGallery({ methods: [method] as never, rights: { use: true, createDraft: true, export: true, archive: true, restore: true, importDefinition: true } as never });
     const card = g.sections.flatMap((s) => s.cards).find((c) => c.name === 'Méthode Atelier')!;
     expect(card.actions.filter((a) => !a.menu).map((a) => a.kind)).toEqual(['use', 'open']);
     expect(card.actions.filter((a) => a.menu).map((a) => a.kind)[0]).toBe('copy');
     const html = renderToStaticMarkup(createElement(MethodCard, { card, token: 'c1', restoreNoteId: 'r', addNoteId: 'a', onAction: () => {} }));
     const buttons = [...html.matchAll(/<button[^>]*>([^<]*)<\/button>/g)].map((m) => m[1]);
-    expect(buttons).toEqual(['Méthode Atelier', 'Utiliser', 'Plus ▾']);
+    expect(buttons).toEqual(['Méthode Atelier', 'Utiliser', 'Autres choix ▾']);
     expect(html).toContain('aria-label="Ouvrir la version 1.0.0 de « Méthode Atelier »"');
   });
 });

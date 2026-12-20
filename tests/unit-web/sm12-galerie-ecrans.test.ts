@@ -242,7 +242,7 @@ describe('compte en lecture seule', () => {
   it('« Utiliser », « Ouvrir » et « Exporter la version… » restent', () => {
     expect(html).toContain('aria-label="Utiliser la version 1.0.0 de « Méthode Atelier »"');
     expect(html).toContain('aria-label="Ouvrir la version 1.0.0 de « Méthode Atelier »"');
-    expect(html).toContain('aria-label="Plus d’actions pour « Méthode Atelier »"');
+    expect(html).toContain('aria-label="Autres choix pour « Méthode Atelier »"');
     expect(html).toContain('aria-label="Ouvrir le brouillon 1.0.0 de « Neuf »"');
   });
   it('aucun contrôle désactivé ni grisé', () => {
@@ -254,10 +254,10 @@ describe('compte en lecture seule', () => {
 describe('« Plus ▾ »', () => {
   it('bouton nommé, replié au rendu (aria-expanded="false"), absent quand il serait vide', () => {
     const html = decode(gallery([...BUILTINS, summary(), draft({ key: 'user.neuf', name: 'Neuf' })], ADMIN));
-    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-label="Plus d’actions pour « Méthode Atelier »"|<button[^>]*aria-label="Plus d’actions pour « Méthode Atelier »"[^>]*aria-expanded="false"/);
-    expect(html).not.toContain('Plus d’actions pour « Neuf »');
+    expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*aria-label="Autres choix pour « Méthode Atelier »"|<button[^>]*aria-label="Autres choix pour « Méthode Atelier »"[^>]*aria-expanded="false"/);
+    expect(html).not.toContain('Autres choix pour « Neuf »');
     const sansRien = decode(gallery([summary()], galleryRights((m) => m === 'projects.create')));
-    expect(sansRien).not.toContain('Plus d’actions pour');
+    expect(sansRien).not.toContain('Autres choix pour');
   });
 });
 

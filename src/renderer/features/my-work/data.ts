@@ -12,6 +12,8 @@
  * reconnu par son compte), nom du profil hors équipe (participant reconnu par son nom). Calculé sur les données déjà lues ;
  * les participants sont lus par `meetings.get` (droit vérifié sans trace) pour les réunions de la semaine et les réunions
  * sources des propositions, sans changer les lectures « sautées » ni le mode « Tous mes projets ».
+ * U2 (audit du 18/12/2026, TRV-07) : s'y ajoutent l'élément daté dont la personne est responsable (`responsibleOn` : livrable, risque…)
+ * et la réunion de la semaine sans aucun participant inscrit (poste à une seule personne, D-312). Choix de la session, à confirmer.
  *
  * Extension F du mandat D-288 (tranche X-F1) : « qu'est-ce qui attend une décision, et qui doit agir ».
  * - Chaque ligne de décision dit son décideur (rôle `assignee` du type) et sa date attendue (`rowMeta`, EXT-F-2a).
@@ -39,6 +41,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { dueThisWeek, openWithDue } from '../../../core/domain/my-work-week';
+import { findType } from '../../../core/domain/method-model';
 import { searchFold } from '../../../core/domain/search-text';
 import { holderAbsenceText } from '../../../core/domain/role-absence';
 import { calendarOfPersons, computeMilestoneWatch, hasItemTrait, type CalendarOfPerson, type MilestoneWatchLine } from '../../../core/reminders/compute';
@@ -133,8 +136,10 @@ export interface ProjectWork {
   /**
    * Ce qui me concerne (PIL-M) : éléments désignés et réunions où je suis participant, parmi ce qui est lu ; absent = rien.
    * `decidingIds` (X-F1, EXT-F-2b) : décisions ouvertes dont la personne est le décideur (affichage seulement, hors `itemIds`).
+   * `openMeetingIds` (U2, TRV-07) : réunions comptées « à moi » parce qu'aucun participant n'y est inscrit (comprises dans `meetingIds`) ;
+   * affichées en « Ce qui me concerne », mais elles ne décident pas du mode d'arrivée (`hasMine`).
    */
-  mine?: { itemIds: string[]; meetingIds: string[]; meetingsUnread?: boolean; decidingIds?: string[] };
+  mine?: { itemIds: string[]; meetingIds: string[]; meetingsUnread?: boolean; decidingIds?: string[]; openMeetingIds?: string[] };
   /** Fin de l'étape courante à décider (X-F1) : au plus une ligne ; absent = étapes non demandées par l'appelant. */
   exits?: StageExit[];
   /** Étapes non lues pour un projet à étapes : droit absent (`rights`) ou lecture en échec (`error`) ; absent = lues ou sans objet. */
@@ -205,13 +210,15 @@ export function scopeWork(w: MyWork, scope: MyWorkScope): MyWork {
  */
 export function hasMine(w: MyWork, encarts: readonly string[] = myWorkEncarts()): boolean {
   const shown = new Set(encarts);
+  // U2 : une réunion « à moi » faute de participant (et ses propositions) ne fait pas arriver sur « Ce qui me concerne ».
+  const open = new Set(w.projects.flatMap((p) => p.mine?.openMeetingIds ?? []));
   return scopeWork(w, 'mine').projects.some(
     (p) =>
       (shown.has('overdue') && p.overdue.length > 0) ||
       (shown.has('decisions') && p.decisions.length > 0) ||
       (shown.has(MY_WORK_WEEK) && (p.week ?? []).length > 0) ||
-      (shown.has('meetings-week') && p.meetings.length > 0) ||
-      (shown.has('proposals') && p.proposals.length > 0),
+      (shown.has('meetings-week') && p.meetings.some((m) => !open.has(m.item.id))) ||
+      (shown.has('proposals') && p.proposals.some((x) => !(x.sourceId && open.has(x.sourceId)))),
   );
 }
 
@@ -333,7 +340,7 @@ export function workRows(w: MyWork | undefined, kind: MyWorkListKind): MyWorkRow
 export function filterWorkRows(rows: readonly MyWorkRow[], query: string, projectId: string): MyWorkRow[] {
   const q = searchFold(query.trim());
   return rows.filter(
-    ({ p, e }) => (projectId === '' || p.project.id === projectId) && (!q || searchFold(`${e.ref} ${e.title} ${p.project.name}`).includes(q)),
+    ({ p, e }) => (projectId === '' || p.project.id === projectId) && (!q || searchFold(`${p.project.code ?? ''} ${e.ref} ${e.title} ${p.project.name}`).includes(q)),
   );
 }
 
@@ -356,6 +363,24 @@ export function rowMeta(kind: MyWorkListKind, { p, e }: MyWorkRow): string {
       ? [p.project.name, e.assignee, e.date ? `échéance ${formatDateFr(e.date)}` : null]
       : [p.project.name, e.stateLabel, e.assignee ? `décideur : ${e.assignee}` : 'décideur non renseigné', e.date ? `attendue le ${formatDateFr(e.date)}` : null];
   return parts.filter(Boolean).join(' · ');
+}
+
+/**
+ * Référence affichée d'un élément (U2, constat PAR-T19) : quand l'écran mêle plusieurs projets, le code du projet la précède (« MSG A-1 »),
+ * pour ne pas confondre deux « A-1 » de projets différents ; un projet sans code garde la référence seule (son nom est sur la ligne).
+ */
+export function refLabel(w: MyWork | undefined, p: ProjectWork, ref: string): string {
+  const code = p.project.code?.trim();
+  return code && (w?.projects.length ?? 0) > 1 ? `${code} ${ref}` : ref;
+}
+
+/**
+ * Retards de tous les projets cachés par « Ce qui me concerne » (U2, constat PAR-04) : nombre d'éléments en retard de `loaded` (données
+ * entières) qui ne sont pas à la personne. L'écran le dit au lieu d'affirmer « aucun retard ».
+ */
+export function hiddenOverdue(loaded: MyWork | undefined, scope: MyWorkScope): number {
+  if (!loaded || scope !== 'mine') return 0;
+  return workRows(loaded, 'overdue').length - workRows(scopeWork(loaded, 'mine'), 'overdue').length;
 }
 
 /** Ligne secondaire d'une fin d'étape à décider (X-F1) : projet, nature, décideur attendu, date prévue, points obligatoires restants. */
@@ -534,6 +559,21 @@ export async function currentPerson(): Promise<Me | null> {
   }
 }
 
+/**
+ * U2 (constat TRV-07 de l'audit du 18/12/2026) : élément dont la personne est **responsable** — type qui porte une échéance (rôle `due`) et
+ * un responsable (rôle `assignee`), valeur égale au nom exact (même comparaison que `designatedOn`, sans normalisation). Couvre un livrable,
+ * un risque, un document à rédiger… que `designatedOn` (actions seulement) ne voit pas. Une décision (date sans échéance) n'y entre pas :
+ * son décideur reste traité à part (`decidingIds`, X-F1). Affichage de « Mon travail » seulement : `designatedOn` (droits) ne change pas.
+ */
+export function responsibleOn(def: MethodDefinition, item: Item, name: string): boolean {
+  if (name === '' || item.deletedAt) return false;
+  const type = findType(def, item.typeKey);
+  const key = type?.roles?.assignee;
+  if (!key || !type?.roles?.due) return false;
+  const value = item.fields[key];
+  return Array.isArray(value) ? value.includes(name) : value === name;
+}
+
 async function loadProject(project: ProjectSummary, rights: ProjectRights, today: string, weekEnd: string, me: Me | null, withExits: boolean, watchCtx: WatchContext | null): Promise<ProjectWork> {
   let can: (method: string) => boolean;
   try {
@@ -569,9 +609,10 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
   // semaine et les sources des propositions (participants lus seulement si `meetings.get` est permis ; refus ou échec : non compté,
   // sans toucher aux lectures sautées ni en échec).
   const def = detail?.method.definition;
-  const itemIds = me && def ? items.filter((i) => designatedOn({ typeKey: i.typeKey, subject: { fields: i.fields } }, me.name, def)).map((i) => i.id) : [];
+  const itemIds = me && def ? items.filter((i) => designatedOn({ typeKey: i.typeKey, subject: { fields: i.fields } }, me.name, def) || responsibleOn(def, i, me.name)).map((i) => i.id) : [];
   const toCheck = [...new Set([...week.map((m) => m.item.id), ...proposals.filter((x) => x.sourceKind === 'meeting' && x.sourceId).map((x) => x.sourceId!)])];
   const meetingIds: string[] = [];
+  const openMeetingIds: string[] = [];
   const meetingsUnread = !!me && toCheck.length > 0 && !can('meetings.get');
   if (me && toCheck.length > 0 && can('meetings.get')) {
     for (const meetingId of toCheck) {
@@ -579,7 +620,13 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
       try {
         const detail = await call('meetings.get', { meetingId });
         const isMe = (p: { accountId: string | null; name: string }) => (me.accountId ? p.accountId === me.accountId : p.name === me.name);
+        // U2 (TRV-07) : une réunion sans aucun participant inscrit n'appartient à personne d'autre ; sur ce poste à une seule
+        // personne (D-312, identité sans compte), elle est à préparer par elle.
         if (detail.participants.some(isMe)) meetingIds.push(meetingId);
+        else if (detail.participants.length === 0 && !me.accountId) {
+          meetingIds.push(meetingId);
+          openMeetingIds.push(meetingId);
+        }
       } catch (e) {
         if (e instanceof SupersededLoadError) throw e;
       }
@@ -620,7 +667,7 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
     proposals,
     skipped,
     failed,
-    mine: { itemIds, meetingIds, meetingsUnread, decidingIds },
+    mine: { itemIds, meetingIds, meetingsUnread, decidingIds, ...(openMeetingIds.length > 0 ? { openMeetingIds } : {}) },
     ...(exits ? { exits } : {}),
     ...(exitsUnread ? { exitsUnread } : {}),
     ...(watchCtx ? { watch: watched?.lines ?? [] } : {}),

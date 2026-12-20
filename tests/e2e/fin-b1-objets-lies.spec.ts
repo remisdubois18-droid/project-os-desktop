@@ -56,16 +56,16 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await dialog.getByLabel('Titre').fill('Déployer');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Créer autre chose…' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();
   await dialog.getByLabel('Titre').fill('Choisir la solution');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await ongletProjet(page, 'Dépendances');
-  await page.getByLabel('Élément du projet qui attend').selectOption({ label: 'A-1 — Déployer' });
-  await page.getByLabel('Élément attendu (doit finir avant)').selectOption({ index: 1 });
-  await page.getByRole('button', { name: 'Ajouter la dépendance' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Dépendance ajoutée' })).toBeVisible();
+  await page.getByLabel('Cette tâche').selectOption({ label: 'A-1 — Déployer' });
+  await page.getByLabel('attend la fin de').selectOption({ index: 1 });
+  await page.getByRole('button', { name: 'Lier les deux tâches' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Tâches liées' })).toBeVisible();
 
   // Fiche de l'action : « Terminée » bloquée, explication de la méthode ; « En cours » reste permis (autre transition).
   await ongletProjet(page, 'Actions');

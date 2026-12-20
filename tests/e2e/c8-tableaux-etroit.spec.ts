@@ -7,7 +7,7 @@
  *          Liste des personnes) à 14 px, couleur du texte.
  * VIS-14 — à 1024×700 (menu du projet ouvert sur « Tâches ») et dans les Paramètres à 1024×700 et 1366×768 : le menu de gauche
  *          n'a pas sa propre barre de défilement et « Modifier mon nom » se voit en entier ; un nom de personne tient sur une ligne.
- * VIS-16 — Studio : une carte de méthode porte un seul bouton, plus son nom (qui ouvre) et « Plus ▾ ».
+ * VIS-16 — Studio : une carte de méthode porte un seul bouton, plus son nom (qui ouvre) et « Autres choix ▾ ».
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -130,7 +130,7 @@ test('C8 : tableaux lisibles, menu sans barre propre en petite fenêtre, cartes 
   // ---------- VIS-16 : Studio ----------
   await partie(page, 'Studio');
   const carte = page.locator('[data-gallery-card]').filter({ has: page.getByRole('heading', { name: 'Méthode par phases' }) });
-  await expect(carte.getByRole('button')).toHaveText(['Méthode par phases', 'Utiliser', 'Plus ▾']);
+  await expect(carte.getByRole('button')).toHaveText(['Méthode par phases', 'Utiliser', 'Autres choix ▾']);
   await carte.getByRole('button', { name: /^Ouvrir la version .* de « Méthode par phases »$/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: /Méthode par phases/ })).toBeVisible();
   await shot(page, 'c8-studio-1366');

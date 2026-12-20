@@ -16,7 +16,7 @@ import { NetworkShareNotice } from './NetworkShareNotice';
 import { DeepFolderNotice } from './DeepFolderNotice';
 import { DiskEncryptionNotice } from './DiskEncryptionNotice';
 import { useToast } from '../components/toast';
-import { PeopleContext, peopleFrom, registerPersonWork } from '../components/people-context';
+import { MyNameContext, notifyPeopleChanged, PeopleContext, peopleFrom, registerPersonWork, usePeopleChanged } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
 import { FEATURES, workspaceSections } from '../features/registry';
 import { PanelBoundary } from '../features/projects/module-panel-list';
@@ -153,6 +153,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     [projectSlot],
   );
   const profile = useQuery(() => call('profile.get'), []);
+  // U2 : un nom changé ailleurs (rubrique Partage de projets) se relit ici aussi (« Vous êtes », « Moi (…) »).
+  usePeopleChanged(profile.reload);
   // Projets actifs, relus à chaque changement de projet ou d'espace.
   const projects = useQuery(
     () => call('projects.list', { status: ['active'] }),
@@ -204,6 +206,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     try {
       await call('profile.update', { name: editingName.trim() });
       profile.reload();
+      // U2 (PAR-04) : « Mon travail » et les champs « personne » dépendent de ce nom : ils se relisent.
+      notifyPeopleChanged();
       setEditingName(null);
       toast.success('Nom mis à jour');
     } catch (err) {
@@ -423,7 +427,12 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             }
           >
             <form id="profile-form" onSubmit={saveName}>
-              <FormField label="Nom affiché dans l’historique" htmlFor="profile-name" hint="S’applique aux prochaines modifications ; l’historique existant n’est pas réécrit." required>
+              <FormField
+                label="Nom affiché dans l’historique"
+                htmlFor="profile-name"
+                hint="Votre prénom et nom. Sert aussi à trouver ce qui vous concerne dans Mon travail. S’applique aux prochaines modifications ; l’historique existant n’est pas réécrit."
+                required
+              >
                 <input id="profile-name" value={editingName} onChange={(e) => setEditingName(e.target.value)} maxLength={120} required />
               </FormField>
             </form>
@@ -463,6 +472,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           <LentConfirmGate />
           {/* Liste des personnes : écrans des projets, de « Mon travail » et des réunions seulement ; les rubriques (Studio
               compris) ne la reçoivent pas (D-PIL-13). */}
+          <MyNameContext.Provider value={profile.data?.name ?? null}>
           <PeopleContext.Provider value={people}>
             {/* RES-PERS : la liste des personnes de l'espace complète les comptes proposés (personnes sans compte, autres écritures). */}
             <PeopleListProvider>
@@ -472,6 +482,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             {route.kind === 'project' && <ProjectPage key={route.projectId} projectId={route.projectId} initialTab={route.tab} initialItemId={route.itemId} initialAnchor={route.anchor} />}
             </PeopleListProvider>
           </PeopleContext.Provider>
+          </MyNameContext.Provider>
           {route.kind === 'project-choice' && <ProjectChoicePage projects={projects.data} error={projects.error} onOpen={(projectId) => go({ kind: 'project', projectId })} onAll={() => go({ kind: 'projects' })} />}
           {route.kind === 'help' && <HelpPage key={`${route.panel ?? ''}|${route.word ?? ''}|${route.word ? helpVisit.current.n : 0}`} from={lastEntryBeforeHelp.current} initialPanel={route.panel} word={route.word} />}
           {route.kind === 'section' && current && current.render()}

@@ -59,7 +59,7 @@ test('fichier de méthode signé : export par la fenêtre, signataire montré, n
   const dialog = page.getByRole('dialog');
   await cartesCompletes(page);
   const c = carte(page, 'Atelier signé');
-  await c.getByRole('button', { name: 'Plus d’actions pour « Atelier signé »' }).click();
+  await c.getByRole('button', { name: 'Autres choix pour « Atelier signé »' }).click();
   await c.getByRole('button', { name: /^Exporter la version 1\.0\.0 de « Atelier signé »/ }).click();
   await expect(dialog).toContainText('Facultatif');
   const signe = join(s.root, 'signe.json');

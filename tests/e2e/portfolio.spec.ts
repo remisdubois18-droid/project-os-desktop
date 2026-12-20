@@ -74,12 +74,12 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   // Dépendance entre projets depuis l'onglet « Dépendances » du projet aval.
   await ongletProjet(page, 'Dépendances');
   await expect(page.locator('[data-portfolio="conflits-projet"]')).toContainText('0 dépendance de ce projet');
-  await page.getByLabel('Élément du projet qui attend').selectOption({ label: 'A-1 — Basculer la messagerie' });
-  await page.getByLabel('Rechercher la cible (référence, titre, projet)').fill('serveurs');
-  const target = page.getByLabel('Élément attendu (doit finir avant)');
+  await page.getByLabel('Cette tâche').selectOption({ label: 'A-1 — Basculer la messagerie' });
+  await page.getByLabel('Chercher une tâche (référence, titre, projet)').fill('serveurs');
+  const target = page.getByLabel('attend la fin de');
   await expect(target.locator('option', { hasText: 'Infrastructure — A-1 Installer les serveurs' })).toHaveCount(1);
   await target.selectOption({ label: 'Infrastructure — A-1 Installer les serveurs (Action, À faire)' });
-  await page.getByRole('button', { name: 'Ajouter la dépendance' }).click();
+  await page.getByRole('button', { name: 'Lier les deux tâches' }).click();
   const row = page.locator('[data-portfolio="depend-de"] tr[data-dependency="A-1->A-1"]');
   await expect(row).toContainText('Projet Infrastructure');
   await expect(row).toContainText('⚠ Conflit');
@@ -185,10 +185,10 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   await expect(page.getByRole('dialog')).toBeHidden();
   await ongletProjet(page, 'Dépendances');
   await expect(page.locator('[data-portfolio="sans-dates"]')).toContainText('ne déclare pas de dates');
-  await page.getByLabel('Élément du projet qui attend').selectOption({ label: 'A-1 — Mettre à jour la veille' });
-  await page.getByLabel('Rechercher la cible (référence, titre, projet)').fill('serveurs');
-  await page.getByLabel('Élément attendu (doit finir avant)').selectOption({ label: 'Infrastructure — A-1 Installer les serveurs (Action, À faire)' });
-  await page.getByRole('button', { name: 'Ajouter la dépendance' }).click();
+  await page.getByLabel('Cette tâche').selectOption({ label: 'A-1 — Mettre à jour la veille' });
+  await page.getByLabel('Chercher une tâche (référence, titre, projet)').fill('serveurs');
+  await page.getByLabel('attend la fin de').selectOption({ label: 'Infrastructure — A-1 Installer les serveurs (Action, À faire)' });
+  await page.getByRole('button', { name: 'Lier les deux tâches' }).click();
   await expect(page.locator('[data-portfolio="depend-de"] tr[data-dependency="A-1->A-1"]')).toContainText('Projet Infrastructure');
   await expect(page.locator('[data-portfolio="conflits-projet"]')).toContainText('1 dépendance de ce projet, dont 0 en conflit');
 

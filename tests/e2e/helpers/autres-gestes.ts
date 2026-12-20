@@ -5,7 +5,7 @@
  */
 import { expect, type Page } from '@playwright/test';
 
-export async function autresGestes(page: Page, libelle = 'Autres gestes'): Promise<void> {
+export async function autresGestes(page: Page, libelle = 'Autres choix'): Promise<void> {
   const bouton = page.locator('#contenu .other-actions-toggle').filter({ hasText: libelle }).first();
   await expect(bouton).toBeVisible();
   if ((await bouton.getAttribute('aria-expanded')) !== 'true') await bouton.click();

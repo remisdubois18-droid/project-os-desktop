@@ -94,7 +94,7 @@ export function ProposalDialog({
       }
     >
       <p className="small muted">
-        La proposition n’entre dans le registre qu’après acceptation explicite dans la rubrique « Propositions ».
+        La proposition n’entre dans le registre qu’après acceptation explicite, dans l’onglet « À valider » de la réunion.
       </p>
       <ErrorBanner error={error} />
       <form id="meetings-proposal" onSubmit={submit}>

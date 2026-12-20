@@ -24,6 +24,12 @@ export interface PersonChoice {
 
 export const PeopleContext = createContext<readonly PersonChoice[] | null>(null);
 
+/**
+ * U2 (audit du 18/12/2026, PAR-03) : nom de la personne de l'écran (profil), posé par le cadre de l'espace avec la liste. Un champ
+ * « personne » le propose en premier, sous la forme « Moi (Léa Durand) » ; la valeur enregistrée reste le nom. `null` : inconnu.
+ */
+export const MyNameContext = createContext<string | null>(null);
+
 /** Personnes proposées à l'écran courant ; `null` hors du contexte (Studio, écran non prévu). */
 export function usePeople(): readonly PersonChoice[] | null {
   return useContext(PeopleContext);

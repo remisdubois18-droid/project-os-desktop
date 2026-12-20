@@ -137,7 +137,7 @@ test('B1 : menus et calendrier lisibles en sombre ; la page ne défile jamais, s
   await lisibleDansLesDeuxThemes(page, 'Calendrier', '.calendar-chip', premier !== today ? 3 : 2);
 
   // ACC-N01 — menu « Autre… » (créer un autre type d'élément).
-  const autre = page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' });
+  const autre = page.getByRole('button', { name: 'Créer autre chose…' });
   await autre.click();
   await expect(page.getByRole('menu')).toBeVisible();
   await lisibleDansLesDeuxThemes(page, 'Menu Autre', '[role="menu"] [role="menuitem"]', 5);
@@ -151,7 +151,7 @@ test('B1 : menus et calendrier lisibles en sombre ; la page ne défile jamais, s
   await lisibleDansLesDeuxThemes(page, 'Kanban menu du tableau', '[role="menu"] [role="menuitem"]', 3);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toBeHidden();
-  await page.getByRole('button', { name: /^Menu de la colonne/ }).first().click();
+  await page.getByRole('button', { name: /^Actions de la colonne/ }).first().click();
   await expect(page.getByRole('menu')).toBeVisible();
   await lisibleDansLesDeuxThemes(page, 'Kanban menu de colonne', '[role="menu"] [role="menuitem"]', 2);
   await page.keyboard.press('Escape');

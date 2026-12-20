@@ -102,8 +102,11 @@ describe('clavier : type et décalage saisis', () => {
     expect(parseLag(' -365 ')).toBe(-365);
     expect(parseLag('')).toBe(0);
     for (const bad of ['1,5', '366', '-366', 'deux', '2j']) expect(parseLag(bad), bad).toBeNull();
-    expect(viewSource).toContain('data-testid="gantt-link-type"');
-    expect(viewSource).toContain('data-testid="gantt-link-lag"');
+    // C1 (PIL-09) : plus de formulaire d'ajout sous le Gantt ; le lien « Lier deux tâches » ouvre celui de la rubrique « Dépendances ».
+    expect(viewSource).not.toContain('data-testid="gantt-link-type"');
+    expect(viewSource).toContain("ctx.showTab('dependencies', { anchor: M.LINK_FORM_ANCHOR })");
+    expect(viewSource).toContain('data-testid="gantt-change-type"');
+    expect(viewSource).toContain('data-testid="gantt-change-lag"');
     expect(viewSource).toContain('{M.CHANGE_LINK_TEXT}');
     // Droit lu sans trace (`decide`), jamais par un appel « pour voir ».
     expect(viewSource).toContain('{can.linkUpdate && (');

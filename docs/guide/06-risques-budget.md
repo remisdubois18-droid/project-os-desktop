@@ -119,7 +119,7 @@ payé). L’onglet affiche les totaux avec **leur règle de calcul**, les écart
 d’alerte de la méthode, enveloppe de la fiche projet, **dépassement du payé au-delà du commandé** tant qu’il n’est pas
 traité) et les ventilations. Une ligne annulée est exclue des totaux, et c’est écrit.
 
-Pour retrouver **pourquoi** le budget a bougé, la rubrique **Impacts et fins réelles** montre le bloc **Écarts au budget et décisions** :
+Pour retrouver **pourquoi** le budget a bougé, la rubrique **Retards et impacts** montre le bloc **Écarts au budget et décisions** :
 montants de la première référence et d’aujourd’hui, part due aux décisions posées depuis (hausses approuvées reportées, prévus baissés par
 une économie), et chaque demande approuvée avec l’effet posé : une économie approuvée reste « à constater plus tard » tant qu’aucun effet
 n’est choisi ; libérée, elle a baissé l’enveloppe, et le prévu d’une ligne si la case a été cochée ; réaffectée, elle a déplacé du prévu

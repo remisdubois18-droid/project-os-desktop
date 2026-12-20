@@ -29,7 +29,7 @@ La rubrique **Partage de projets** se trouve dans la partie **Paramètres**, gro
 Elle n’a qu’un bouton en tête, **Donner un projet…** : la première fois, il propose d’abord de choisir le dossier partagé.
 Les prêts et dons en cours, puis les projets reçus dans le dossier, s’affichent dès qu’il y en a. Le reste (**Dossier
 partagé**, **Enregistrer un projet dans le dossier partagé**, **Exporter le dossier d’un projet**, **Mon nom**) est rangé sous
-**Autres gestes**, en bas de la page. Si vous ne partagez rien, vous ne voyez aucun mot nouveau
+**Autres choix**, en bas de la page. Si vous ne partagez rien, vous ne voyez aucun mot nouveau
 ailleurs : ni dans l’écran d’un projet, ni sur l’accueil, ni dans le menu principal.
 
 ## Dossier partagé

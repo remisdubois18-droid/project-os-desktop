@@ -135,7 +135,7 @@ export interface Rehearsal {
 export async function rehearseAttachment(attachment: Attachment, ask: typeof call = call, makeSession: () => DeckSession = () => new DeckSession()): Promise<Rehearsal> {
   const base = { attachmentId: attachment.id, fileName: attachment.fileName, pages: 0, withNotes: null, effects: [] as SlideEffects, converter: '', firstSlide: null };
   if (attachment.file.state !== 'available' && attachment.file.state !== 'modified') {
-    return { ...base, ok: false, message: 'le fichier de la pièce n’est pas disponible sur ce poste ; rétablissez-le dans l’étape « Tenue ».' };
+    return { ...base, ok: false, message: 'le fichier de la pièce n’est pas disponible sur ce poste ; rétablissez-le dans l’onglet « Pendant la réunion ».' };
   }
   const deck = makeSession();
   try {

@@ -85,7 +85,7 @@ test('économie approuvée : constater plus tard, libérer, annuler, réaffecter
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Médiathèque');
-    await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+    await ongletProjet(page, 'Retards et impacts', { exact: true });
 
     const section = page.locator('[data-changes="budget"]');
     const ecarts = section.locator('[data-changes="budget-ecarts"]');
@@ -189,7 +189,7 @@ test('économie approuvée : constater plus tard, libérer, annuler, réaffecter
     // Relance : la trace est gardée, un second effet est refusé.
     ({ app, page } = await launch(s));
     await ouvrirProjet(page, 'Médiathèque');
-    await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+    await ongletProjet(page, 'Retards et impacts', { exact: true });
     const again = page.locator('[data-changes="budget"] [data-budget-report="C-2"]');
     await expect(again).toContainText('Effet déjà posé (économie réaffectée : de B-1 vers B-2) : un second effet est refusé tant que cette trace existe.');
     await expect(page.getByRole('button', { name: 'Choisir l’effet de l’économie de C-2' })).toHaveCount(0);

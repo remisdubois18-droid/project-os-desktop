@@ -172,10 +172,10 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   await stable(page);
   await expect(page.locator('.create-group').getByRole('button', { name: /^\+ Risque/ })).toBeVisible();
-  await page.locator('.create-group').getByRole('button', { name: /^Autre…|^Créer un autre type/ }).click();
+  await page.locator('.create-group').getByRole('button', { name: /^Créer autre chose…/ }).click();
   const menu = page.getByRole('menu');
   const bm = (await menu.boundingBox())!;
-  expect.soft(bm.y + bm.height, 'Menu « Autre… » dans la fenêtre').toBeLessThanOrEqual(HAUTEUR);
+  expect.soft(bm.y + bm.height, 'Menu « Créer autre chose… » dans la fenêtre').toBeLessThanOrEqual(HAUTEUR);
   await expect(menu.getByRole('separator').first()).toBeAttached();
   await page.keyboard.press('Escape');
 

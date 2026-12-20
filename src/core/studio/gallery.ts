@@ -42,11 +42,13 @@ export function galleryRights(granted: (method: string) => boolean): GalleryRigh
 
 export const GALLERY = {
   title: 'Méthodes',
-  lead: 'Une méthode décrit les étapes, les points de validation, les documents et les réunions de vos projets. Une version publiée ne change plus : chaque projet garde la sienne.',
+  lead: 'Une méthode décrit les étapes, les points de validation, les documents et les réunions de vos projets.',
+  /** Audit du 18/12/2026 (MOT-09) : seconde phrase repliée sous « En savoir plus ». */
+  leadMore: 'Une version publiée ne change plus : chaque projet garde la sienne.',
   pathsTitle: 'Créer une méthode',
   /** Audit de simplicité (S4, D-448) : un seul bouton de création, qui propose ensuite les quatre façons. */
   newMethod: 'Nouvelle méthode…',
-  otherActions: 'Autres gestes',
+  otherActions: 'Autres choix',
   referenceNote: 'Les méthodes de référence sont montrées d’office, dans leur ordre de priorité. Aucune n’est imposée : la « Méthode simple » reste proposée par défaut à chaque nouveau projet.',
   readyTitle: 'Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez',
   readyButton: 'Méthodes prêtes à l’emploi…',
@@ -64,7 +66,7 @@ export const GALLERY = {
   notInSpace: 'Pas encore dans l’espace',
   nameTaken: 'Une méthode de l’espace porte déjà ce nom court avec un autre contenu : cette méthode ne peut pas être ajoutée.',
   readyOrigin: 'Prête à l’emploi',
-  more: 'Plus ▾',
+  more: 'Autres choix ▾',
   versionsTitle: 'Versions',
   shownVersion: 'version affichée',
   chooseSource: 'Choisissez d’abord la méthode de départ.',
@@ -125,7 +127,7 @@ export interface CardAction {
   label: string;
   /** Nom accessible : avec la version et le nom de la méthode. */
   name: string;
-  /** Rangée sous « Plus ▾ ». */
+  /** Rangée sous « Autres choix ▾ ». */
   menu: boolean;
 }
 export interface GalleryCard {
@@ -143,7 +145,7 @@ export interface GalleryCard {
   /** Lignes de la carte, la première dit l'état et la version. */
   lines: string[];
   actions: CardAction[];
-  /** Nom accessible de « Plus ▾ ». */
+  /** Nom accessible de « Autres choix ▾ ». */
   moreName: string;
 }
 export interface GallerySection {
@@ -244,7 +246,7 @@ const LABELS: Record<CardActionKind, string> = {
   restore: 'Restaurer',
   add: 'Ajouter à l’espace',
 };
-// Audit du 18/12/2026 (VIS-16, chantier C8) : « Copier » rejoint « Plus ▾ » ; la carte ne garde qu'un bouton (« Utiliser »,
+// Audit du 18/12/2026 (VIS-16, chantier C8) : « Copier » rejoint « Autres choix ▾ » ; la carte ne garde qu'un bouton (« Utiliser »,
 // « Restaurer » ou « Ajouter à l’espace ») et son nom, qui ouvre la version (« Ouvrir »).
 const MENU_KINDS: ReadonlySet<CardActionKind> = new Set(['copy', 'newVersion', 'export', 'archive']);
 
@@ -351,7 +353,7 @@ export function buildGallery(input: GalleryInput): GalleryModel {
       seen.set(slot, n);
       who += `, ${SECTION_COMPLEMENTS[d.card.section]}${n > 1 ? `, n° ${n}` : ''}`;
     }
-    return { ...d.card, actions: d.kinds.map((k) => action(k, d.card.version, who)), moreName: `Plus d’actions pour ${who}` };
+    return { ...d.card, actions: d.kinds.map((k) => action(k, d.card.version, who)), moreName: `Autres choix pour ${who}` };
   };
 
   const sections = (Object.keys(SECTION_TITLES) as SectionId[]).map((id) => {

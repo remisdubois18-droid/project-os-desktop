@@ -162,6 +162,11 @@ export interface ViewExportScope {
   archived: number;
   /** Calendrier seulement : éléments affichés (retenus par le filtre) qui n'ont pas de date, absents de la grille mais présents dans le fichier. */
   undated?: number;
+  /**
+   * Frise seulement (C1, PIL-07) : le dessin de la vue, proposé comme un format de plus dans « Exporter… » ; `open` ferme la fenêtre d'export et
+   * ouvre celle de la vue (rien n'est écrit sans le geste de la personne).
+   */
+  drawing?: { label: string; open: () => void };
 }
 
 /** Action ajoutée par un module à la barre d'une vue de la méthode (ex. « Exporter »). */

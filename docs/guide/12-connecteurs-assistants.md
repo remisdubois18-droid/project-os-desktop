@@ -571,7 +571,7 @@ Si un assistant est activé, le projet affiche une rubrique **Assistant IA**. Co
 3. **Valider** ou **Rejeter** chaque proposition.
 
 Une **Réunion source (facultatif)** peut être choisie : ses notes générales remplissent le texte à envoyer s’il est vide, et
-les propositions validées apparaissent ensuite dans l’onglet **Propositions** de cette réunion (« Éléments produits par
+les propositions validées apparaissent ensuite dans l’onglet **À valider** de cette réunion (« Éléments produits par
 cette réunion »).
 
 ![Assistant appliqué à une réunion](images/m08-assistant-reunion-source.webp)
