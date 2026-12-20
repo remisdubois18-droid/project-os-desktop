@@ -28,12 +28,12 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-13 | Publier, versionner, importer | vérifié (Linux) | `stu-brouillon-conflit.spec.ts`, `stu-export-anonyme.spec.ts`, `studio.spec.ts` |
 | UC-14 | Migration de méthode | vérifié (Linux) | `stu-migration-copie.spec.ts`, `migration.spec.ts` |
 | UC-15 | Cockpit | vérifié (Linux) | `cockpit.spec.ts`, `phases.spec.ts`, `risks.spec.ts` |
-| UC-16 | Actions multi-vues | vérifié (Linux) | `meetings.spec.ts` (étape 7 : même action dans Actions, Kanban, Planning et Calendrier), `t4-archiver-cartes.spec.ts`, `kanban-scroll.spec.ts` (défilement pendant un glisser) |
+| UC-16 | Actions multi-vues | vérifié (Linux) ; planning en barres revu (D-475 : rouge = retard, colonne « Tâche », frise repliée) | `meetings.spec.ts` (étape 7 : même action dans Actions, Kanban, Planning et Calendrier), `c1-planning-barres.spec.ts`, `t4-archiver-cartes.spec.ts`, `kanban-scroll.spec.ts` (défilement pendant un glisser) |
 | UC-17 | Risques, RAID (hypothèses, dépendances) | vérifié (Linux), sur les méthodes fournies simple et par phases (D-352) | `view-columns.spec.ts`, `risks.spec.ts`, `d335-raid-mep.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
 | UC-18 | Budget, achats, ressources | vérifié (Linux) ; marchés et achats dans la Méthode par phases fournie (D-352), budget sur méthode configurée | `budget-import.spec.ts`, `finance.spec.ts`, `finance-capacity-unit.spec.ts`, `d352-methodes-fournies-parcours.spec.ts` |
 | UC-19 | Changement majeur | vérifié (Linux), coût dans les références compris | `fin-b1-cout-references.spec.ts`, `baselines.spec.ts`, `baselines-cost.spec.ts` |
 | UC-20 | Valider un jalon | vérifié (Linux) ; éléments restés ouverts d’une étape passée comptés et reportables (D-366) | `mandat-l2-preuve-jalon.spec.ts`, `bao26-jalons.spec.ts`, `b6-jalons-livrables.spec.ts` |
-| UC-21 | Portefeuille | vérifié (Linux) | `portfolio.spec.ts`, `history-amont.spec.ts`, `portfolio-export-vsdx.spec.ts` |
+| UC-21 | Portefeuille | vérifié (Linux) ; « Lier deux tâches », seul formulaire de lien (D-475) | `portfolio.spec.ts`, `c1-planning-barres.spec.ts`, `history-amont.spec.ts`, `portfolio-export-vsdx.spec.ts` |
 | UC-22 | Clôturer et archiver | vérifié (Linux), archivage du projet compris | `fin-b1-archivage.spec.ts`, `phases.spec.ts` |
 | UC-23 | Modèles documentaires | vérifié (Linux) pour DOCX, ODT, bibliothèque générique et contenu actif ; autres formats partiels selon `docs/formats/MATRICE.md` ; Word non vérifié | `communications.spec.ts`, `scr-seance-compte-rendu.spec.ts`, `formats.spec.ts` |
 | UC-24 | Lier modèle et champs | vérifié (Linux) | `communications.spec.ts` |
