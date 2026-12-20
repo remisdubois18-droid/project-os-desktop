@@ -42,7 +42,7 @@ test('fiche d’un élément resserrée et statut changé depuis la liste', asyn
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const dialog = page.getByRole('dialog');
 
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.locator('#item-title').fill('Préparer la recette');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
@@ -59,7 +59,7 @@ test('fiche d’un élément resserrée et statut changé depuis la liste', asyn
   for (const [typeKey, title, fields] of autres) await appelPont(page, 'items.create', { projectId, typeKey, title, fields });
 
   // --- PAR-06 : statut depuis la liste ---
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   const row = page.locator(`tr[data-item-ref="${action!.ref}"]`);
   const pastille = row.getByTestId('list-state-button');
   await expect(pastille).toHaveAccessibleName(`À faire : changer le statut de ${action!.ref}`);

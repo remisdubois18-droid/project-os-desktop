@@ -69,7 +69,7 @@ test('C8 : tableaux lisibles, menu sans barre propre en petite fenêtre, cartes 
 
   // ---------- VIS-14 : fenêtre étroite ----------
   await fenetre(app, 1024, 700);
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await menuSansBarre(page, '1024×700, projet, Tâches ouvert');
   const personne = page.locator('.view-list td.cell-person, td.cell-person').first();
   await expect(personne).toHaveText('Camille Martin');
