@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { Button, Modal } from '../../components/ui';
 import { plural } from '../../components/text';
-import { filterWorkRows, listCoverage, rowMeta, workRows, type MyWork, type MyWorkListKind, type MyWorkScope } from './data';
+import { filterWorkRows, listCoverage, refLabel, rowMeta, workRows, type MyWork, type MyWorkListKind, type MyWorkScope } from './data';
 
 export function MyWorkFullList({
   kind,
@@ -115,7 +115,7 @@ export function MyWorkFullList({
           {shown.map(({ p, e }) => (
             <li key={e.id} className="cockpit-entry" data-item-ref={e.ref} data-item-id={e.id} data-project-id={p.project.id}>
               <button type="button" className="link-button" onClick={() => onOpen(p.project.id, e.id)}>
-                <span className="ref">{e.ref}</span> {e.title}
+                <span className="ref">{refLabel(work, p, e.ref)}</span> {e.title}
               </button>
               <span className="small muted">{rowMeta(kind, { p, e })}</span>
             </li>

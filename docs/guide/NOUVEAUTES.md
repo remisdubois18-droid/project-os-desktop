@@ -16,6 +16,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Sans LibreOffice, un document venu d’Internet ou d’un courriel n’est plus confié à Word, Excel ou PowerPoint en
   arrière-plan : « Voir » montre son texte seul, avec « Ouvrir dans l’éditeur du poste » (en mode protégé) ; installez
   LibreOffice pour le voir tel quel, l’exporter en PDF ou importer un ancien format (.doc, .xls, .ppt) reçu.
+- « Mon travail », vue « Ce qui me concerne » : un livrable (ou tout élément daté) dont vous êtes responsable et une réunion
+  de la semaine sans participant inscrit y paraissent désormais. Après « Modifier mon nom », l’écran se met à jour tout de
+  suite, et il ne dit plus « aucun retard » quand vos projets ont des retards qui ne sont pas à votre nom : il donne leur nombre.
+- La liste en tête de « Mon travail » s’appelle « À faire cette semaine », en deux parties : « En retard ou pour
+  aujourd’hui », puis « Plus tard dans la semaine ». Quand plusieurs projets sont affichés, la référence d’un élément est
+  précédée du code de son projet (« MSG A-1 »).
+- À la création d’un espace, « Votre nom » est demandé directement (plus replié) et l’écran dit qu’il sert à trouver ce qui
+  vous concerne ; la fenêtre « Modifier mon nom » le rappelle aussi.
 - Le mot de passe d'une sauvegarde, d'une sauvegarde programmée, d'un export chiffré, du dossier d'un projet, de l'export
   du Journal ou d'un nouveau coffre suit la même règle que celui de l'espace : 12 caractères au moins, mots de passe trop
   courants refusés, avec l'indicateur de robustesse. L'écran rappelle qu'il suffit à ouvrir toute la copie, documents
