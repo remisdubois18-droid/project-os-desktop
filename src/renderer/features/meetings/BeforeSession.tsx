@@ -42,13 +42,13 @@ import { useRunner } from './common';
 import { ReadyLine, ReadyList } from '../../components/ready-line';
 import { MODE_LABELS } from './MinutesMode';
 import './before-session.css';
+import { openMeetingTools } from './meeting-tools';
 import { CAPABILITY_NOTE, CAPABILITY_STATE_LABELS, hostRequestMessage, MEETING_PLATFORM_LABELS, meetingPlatform, platformCapabilities, type MeetingPlatform } from '../../../core/meetings/invitation';
 
 /* ------------------------------------------------------------------ Textes (essais) */
 
 export const BEFORE_SESSION_TEXTS = {
-  title: 'Avant la séance',
-  intro: 'Tout ce qu’il faut vérifier avant d’ouvrir la séance, à un seul endroit. Ouvrir ce bloc n’enregistre rien.',
+  title: 'Horaire et accès à la réunion',
   remote: 'La séance se tient dans l’outil du lien ; Project OS capte le micro de ce poste, et aussi le son du poste si vous choisissez « Micro et son du poste ».',
   linkPrivate: 'Le lien n’est jamais repris au compte rendu ni montré à l’écran public.',
   noLink: 'Aucun lien d’accès.',
@@ -57,8 +57,14 @@ export const BEFORE_SESSION_TEXTS = {
   toneButton: 'Jouer un son d’essai',
   tonePlayed: 'Son d’essai joué. Si vous ne l’avez pas entendu, vérifiez le volume et la sortie son du poste.',
   toneFailed: 'Le son d’essai n’a pas pu être joué : vérifiez la sortie son du poste.',
-  rehearse: '« Répéter » et le choix de l’écran de projection sont dans le Dossier de séance, ci-dessous.',
-  previousRoles: 'Pour reprendre les participants et leurs rôles de la réunion précédente : « Reprendre les participants et leurs rôles », dans le Dossier de séance, ci-dessous.',
+} as const;
+
+/** Textes du bloc « Avant de démarrer » de l'onglet « Pendant la réunion » (D4, GES-01). */
+export const BEFORE_START_TEXTS = {
+  title: 'Avant de démarrer : micro, son, notice et accord',
+  intro: 'À vérifier avant d’enregistrer la réunion. Ouvrir ce bloc n’enregistre rien.',
+  openTools: 'Ouvrir l’enregistrement et la transcription',
+  toolsHint: 'Le choix du son à enregistrer et l’état de la transcription sont à côté de « Démarrer l’enregistrement ».',
 } as const;
 
 /** Phrase dite après « Copier le lien » (le presse-papiers est vidé ensuite : le lien peut porter un code de réunion). */
@@ -89,7 +95,7 @@ export function AccessLine({ modality, accessLink }: { modality: MeetingModality
   return (
     <div className="before-session-access" data-meeting-access={modality ?? 'unset'}>
       <p className="before-session-row">
-        <span>Modalité :</span> <Badge tone={modality ? 'info' : 'neutral'}>{meetingModalityLabel(modality)}</Badge>
+        <span>En salle ou à distance :</span> <Badge tone={modality ? 'info' : 'neutral'}>{meetingModalityLabel(modality)}</Badge>
         {link ? (
           <span className="small" data-access-host>
             Lien d’accès : {link.shown}
@@ -131,7 +137,7 @@ export function accessLinkProblem(raw: string): string | null {
 export function AccessFields({ idPrefix, modality, link, onModality, onLink, problem }: { idPrefix: string; modality: MeetingModality | ''; link: string; onModality: (m: MeetingModality | '') => void; onLink: (l: string) => void; problem: string | null }) {
   return (
     <div className="before-session-fields">
-      <label htmlFor={`${idPrefix}-modality`}>Modalité</label>
+      <label htmlFor={`${idPrefix}-modality`}>En salle ou à distance</label>
       <select id={`${idPrefix}-modality`} value={modality} onChange={(e) => onModality(e.target.value as MeetingModality | '')}>
         <option value="">Non précisé</option>
         {MEETING_MODALITIES.map((m) => (
@@ -172,7 +178,7 @@ function AccessEditor({ detail }: { detail: MeetingDetail }) {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (problem) return;
-    const done = await run(() => call('meetings.setAccess', { meetingId: detail.meeting.id, modality: modality || null, accessLink: link.trim() || null }), 'Modalité et lien d’accès enregistrés');
+    const done = await run(() => call('meetings.setAccess', { meetingId: detail.meeting.id, modality: modality || null, accessLink: link.trim() || null }), 'Accès à la réunion enregistré');
     if (done) setEditing(false);
   };
   return (
@@ -439,20 +445,30 @@ export function TestTone({ play = () => playTestTone() }: { play?: () => Promise
   );
 }
 
-/* ------------------------------------------------------------------ Bloc */
+/* ------------------------------------------------------------------ Blocs */
 
-/** Vue du bloc (pure, essais) : la lecture du mode du compte rendu et les encarts des modules sont donnés. */
-export function BeforeSessionView({ detail, source, panels }: { detail: MeetingDetail; source: MinutesSourceInfo | null | undefined; panels: ReactNode }) {
-  const roles = detail.participants.filter((p) => p.role?.trim());
+/** Résumé lu sur la ligne repliée « Horaire et accès à la réunion » (D4, GES-01) : horaire, puis modalité. */
+export function scheduleSummary(detail: Pick<MeetingDetail, 'hours' | 'modality' | 'accessLink'>): string {
+  const hours = detail.hours ? hoursText(detail.hours) : 'journée entière';
+  const modality = detail.modality ? meetingModalityLabel(detail.modality) : null;
+  return [hours, modality, detail.accessLink ? 'lien d’accès enregistré' : null].filter((x): x is string => !!x).join(' · ');
+}
+
+/**
+ * Étape « Préparation » (D4 de l'audit du 18/12/2026, GES-01, D-474) : l'horaire, la modalité, le lien d'accès et la plateforme de l'hôte
+ * sont rangés sur une ligne repliée qui dit déjà leur valeur. Les rôles se lisent dans « Participants » ; le micro, le son, la notice
+ * et l'accord sont dans l'onglet « Pendant la réunion » (`BeforeStartView`).
+ */
+export function BeforeSessionView({ detail }: { detail: MeetingDetail }) {
   return (
-    <section className="meetings-block before-session" aria-labelledby={`before-${detail.meeting.id}-h`} data-before-session>
-      <h3 id={`before-${detail.meeting.id}-h`}>{BEFORE_SESSION_TEXTS.title}</h3>
-      <p className="small muted">{BEFORE_SESSION_TEXTS.intro}</p>
-
+    <details className="meetings-block before-session" data-before-session>
+      <summary>
+        <strong>{BEFORE_SESSION_TEXTS.title}</strong> <span className="small muted">: {scheduleSummary(detail)}</span>
+      </summary>
       <h4>{HOURS_TEXTS.title}</h4>
       <HoursEditor key={detail.hours ? `${detail.hours.start}|${detail.hours.end}|${detail.hours.timeZone}` : 'all-day'} detail={detail} />
 
-      <h4>Modalité et lien d’accès</h4>
+      <h4>Accès à la réunion</h4>
       <AccessEditor key={`${detail.modality ?? ''}|${detail.accessLink ?? ''}`} detail={detail} />
 
       {(detail.modality === 'remote' || detail.modality === 'hybrid' || !!detail.accessLink) && (
@@ -461,30 +477,37 @@ export function BeforeSessionView({ detail, source, panels }: { detail: MeetingD
           <HostPlatform detail={detail} />
         </>
       )}
+    </details>
+  );
+}
 
-      <h4>Rôles</h4>
-      <div data-before-roles>
-        {detail.participants.length === 0 ? (
-          <p className="small muted">Aucun participant inscrit.</p>
-        ) : (
-          <>
-            <p className="small">
-              {plural(detail.participants.length, 'participant inscrit', 'participants inscrits')}, dont {plural(roles.length, 'avec un rôle', 'avec un rôle', 'aucun avec un rôle')}.
-            </p>
-            {roles.length > 0 && (
-              <ul className="small before-session-list">
-                {roles.map((p) => (
-                  <li key={p.id}>
-                    {p.name} — {p.role}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-        <p className="small muted">{BEFORE_SESSION_TEXTS.previousRoles}</p>
-      </div>
+/** Bloc replié « Horaire et accès à la réunion » de l'étape Préparation. */
+export function BeforeSession({ detail }: { detail: MeetingDetail }) {
+  return <BeforeSessionView detail={detail} />;
+}
 
+/**
+ * Onglet « Pendant la réunion » (D4, GES-01, D-474) : vérifications d'avant le démarrage, repliées et montrées une seule fois — micro
+ * (encart du module « recordings », `meetingPreparationPanels`), son d'essai, notice et accord, préparation du compte rendu. Le moteur
+ * de transcription et le choix « Micro seul / Micro et son du poste » sont dans le bloc des outils, à côté de « Démarrer
+ * l'enregistrement » : un bouton l'ouvre. Se lit sans écrire ; seul « Tester le micro » ouvre le micro.
+ */
+export function BeforeStartView({
+  source,
+  panels,
+  onOpenTools,
+}: {
+  source: MinutesSourceInfo | null | undefined;
+  panels: ReactNode;
+  /** Absent : aucun outil d'enregistrement dans cette installation. */
+  onOpenTools?: (() => void) | undefined;
+}) {
+  return (
+    <details className="meetings-block before-session" data-before-start>
+      <summary>
+        <strong>{BEFORE_START_TEXTS.title}</strong>
+      </summary>
+      <p className="small muted">{BEFORE_START_TEXTS.intro}</p>
       {panels}
 
       <h4>Son</h4>
@@ -501,22 +524,27 @@ export function BeforeSessionView({ detail, source, panels }: { detail: MeetingD
               ? 'état inconnu.'
               : source.chosenMode !== null
                 ? `choisie : « ${MODE_LABELS[source.effectiveMode]} ».`
-                : `pas encore choisie pour cette réunion (par défaut : « ${MODE_LABELS[source.effectiveMode]} ») ; à choisir dans l’étape « Compte rendu ».`
+                : `pas encore choisie pour cette réunion (par défaut : « ${MODE_LABELS[source.effectiveMode]} ») ; à choisir dans l’onglet « Compte rendu ».`
           }
         />
       </ReadyList>
-
-      <h4>Répéter</h4>
-      <p className="small muted">{BEFORE_SESSION_TEXTS.rehearse}</p>
-    </section>
+      {onOpenTools && (
+        <p className="before-session-row">
+          <Button size="sm" onClick={onOpenTools} data-open-meeting-tools>
+            {BEFORE_START_TEXTS.openTools}
+          </Button>
+          <span className="small muted">{BEFORE_START_TEXTS.toolsHint}</span>
+        </p>
+      )}
+    </details>
   );
 }
 
-/** Bloc « Avant la séance » de l'étape Préparation : lecture seule du mode du compte rendu, encarts des modules, puis la vue. */
-export function BeforeSession({ detail, ctx }: { detail: MeetingDetail; ctx: ProjectContext }) {
+/** Bloc « Avant de démarrer » de l'onglet « Pendant la réunion » : lecture du mode du compte rendu, encarts des modules, puis la vue. */
+export function BeforeStart({ detail, ctx, hasTools }: { detail: MeetingDetail; ctx: ProjectContext; hasTools: boolean }) {
   const meetingId = detail.meeting.id;
   const source = useQuery(() => call('meetings.minutesSource', { meetingId }), [meetingId]);
   const panelCtx = { project: ctx, meetingId, category: detail.category, editable: detail.editable.content };
   const panels = meetingPreparationPanels().map((p) => <Fragment key={p.key}>{p.render(panelCtx)}</Fragment>);
-  return <BeforeSessionView detail={detail} source={source.data} panels={panels} />;
+  return <BeforeStartView source={source.data} panels={panels} onOpenTools={hasTools ? openMeetingTools : undefined} />;
 }

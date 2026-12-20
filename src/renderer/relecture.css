@@ -7,7 +7,7 @@
 
 /* ---------- Apparence : le thème se choisit sur un aperçu, pas sur un simple bouton radio ---------- */
 html .theme-choice { border: none; padding: 0; margin: 0; }
-html .theme-choice > legend { font-weight: 650; font-size: 1rem; margin-bottom: 10px; padding: 0; }
+html .theme-choice > legend { font-weight: 650; font-size: var(--fs-texte); margin-bottom: 10px; padding: 0; }
 html .theme-cards { display: flex; flex-wrap: wrap; gap: 14px; }
 html .theme-card {
   display: flex; flex-direction: column; align-items: stretch; gap: 10px; width: 200px; padding: 10px; cursor: pointer;
@@ -59,10 +59,10 @@ html .studio-gallery-paths { padding: 6px 18px 16px; }
 html .studio-gallery-cards { gap: 14px; }
 html .studio-gallery-card { padding: 16px 18px; gap: 6px; transition: transform 0.15s ease-out, box-shadow 0.15s ease-out; }
 html .studio-gallery-card:hover { transform: translateY(-2px); box-shadow: var(--card-shadow-hover); }
-html .studio-gallery-card h3 { font-size: 1.02rem; font-weight: 650; }
-html .studio-gallery-state { font-weight: 560; font-size: 0.84rem; color: var(--text-2); }
-html .studio-gallery-line { font-size: 0.86rem; line-height: 1.45; color: var(--text-2); }
-html .studio-gallery h2, html .studio-gallery-versions h2 { font-size: 1.02rem; font-weight: 650; margin-top: 22px; }
+html .studio-gallery-card h3 { font-size: var(--fs-texte); font-weight: 650; }
+html .studio-gallery-state { font-weight: 560; font-size: var(--fs-info); color: var(--text-2); }
+html .studio-gallery-line { font-size: var(--fs-info); line-height: 1.45; color: var(--text-2); }
+html .studio-gallery h2, html .studio-gallery-versions h2 { font-size: var(--fs-texte); font-weight: 650; margin-top: 22px; }
 html .studio-gallery-menu { border-radius: 12px; border-color: var(--card-border); box-shadow: var(--shadow-pop); }
 html .studio-card { padding: 14px 18px 16px; }
 @media (prefers-reduced-motion: reduce) { html .studio-gallery-card { transition: none; } html .studio-gallery-card:hover { transform: none; } }
@@ -81,8 +81,8 @@ html :is(.connectors-fieldset, .recordings-box, .survey-edit-options, .survey-ed
 }
 /* Indicateurs du budget : le chiffre d'abord, lisible d'un coup d'œil. */
 html .finance-kpi { padding: 16px 18px; }
-html .finance-kpi h2 { font-size: 0.78rem; letter-spacing: 0.03em; text-transform: uppercase; font-weight: 650; color: var(--muted); }
-html .finance-kpi-value { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+html .finance-kpi h2 { font-size: var(--fs-info); letter-spacing: 0.03em; text-transform: uppercase; font-weight: 650; color: var(--muted); }
+html .finance-kpi-value { font-size: var(--fs-titre); font-weight: 700; letter-spacing: -0.01em; }
 /* Liste des sondages : éléments de liste du nouveau design. */
 html .surveys-item { border-radius: var(--radius-btn); border-color: var(--card-border); padding: 10px 12px; }
 

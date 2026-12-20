@@ -17,7 +17,7 @@
 .kanban-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .kanban-label {
   display: inline-block; max-width: 100%; padding: 1px 8px; border: 1px solid var(--label-border); border-radius: 999px;
-  background: var(--label-bg); color: var(--label-fg); font-size: 0.8rem; font-weight: 600; line-height: 1.4;
+  background: var(--label-bg); color: var(--label-fg); font-size: var(--fs-info); font-weight: 600; line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
@@ -31,9 +31,9 @@
 .kanban-labels-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .kanban-labels-actions .btn-sm { min-height: 24px; min-width: 24px; }
 .kanban-labels-new, .kanban-labels-edit { display: grid; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
-.kanban-labels-new h3, .kanban-labels-edit h3 { margin: 0; font-size: 1rem; }
+.kanban-labels-new h3, .kanban-labels-edit h3 { margin: 0; font-size: var(--fs-texte); }
 .kanban-labels-colors { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 10px; }
-.kanban-labels-colors legend { font-size: 0.86rem; font-weight: 600; padding: 0; margin-bottom: 4px; }
+.kanban-labels-colors legend { font-size: var(--fs-info); font-weight: 600; padding: 0; margin-bottom: 4px; }
 .kanban-labels-color { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; }
 .kanban-labels-confirm { margin-top: 12px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); display: grid; gap: 8px; }
 .kanban-labels-confirm p { margin: 0; }

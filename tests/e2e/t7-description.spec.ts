@@ -10,6 +10,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -105,7 +106,7 @@ test('description mise en forme : marques, rendu, balise écrite telle quelle, p
   await card(page, 'A-2').locator('.kanban-card-open').click();
   await expect(dialog.getByTestId('rich-editor-input')).toHaveText('');
   await expect(dialog.getByTestId('rich-text')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
 
   // Relance : la valeur est le texte exact, marques comprises.
@@ -118,7 +119,7 @@ test('description mise en forme : marques, rendu, balise écrite telle quelle, p
   await card(page, 'A-1').locator('.kanban-card-open').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Modifier avec les signes de mise en forme' }).click();
   await expect(page.getByRole('dialog').locator('#item-f-description')).toHaveValue(TEXT);
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(page.getByRole('dialog'));
   await app.close();
 });
 

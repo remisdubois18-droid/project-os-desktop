@@ -62,10 +62,10 @@ async function fermerLeSite(page: Page, jour = FERME): Promise<void> {
   await rubrique(page, 'Mes jours de travail');
   const team = page.getByTestId('workdays-team');
   await team.getByRole('button', { name: 'Ajouter une fermeture' }).click();
-  await team.getByLabel('Fermeture de l’équipe : début 1').fill(jour);
-  await team.getByLabel('Fermeture de l’équipe : fin 1').fill(jour);
-  await team.getByRole('button', { name: 'Enregistrer pour l’équipe' }).click();
-  await expect(team.getByTestId('workdays-team-saved')).toHaveText('Jours de l’équipe enregistrés.');
+  await team.getByLabel('Fermeture : début 1').fill(jour);
+  await team.getByLabel('Fermeture : fin 1').fill(jour);
+  await team.getByRole('button', { name: 'Enregistrer les jours par défaut' }).click();
+  await expect(team.getByTestId('workdays-team-saved')).toHaveText('Jours par défaut enregistrés.');
 }
 
 async function ouvrirProjet(page: Page): Promise<void> {
@@ -119,7 +119,7 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
     // Écart : « +1 jour de travail » (mercredi fermé non compté), aux Références puis au rapport du point.
     await ecartsLus(page, '+1 jour de travail');
     await ongletProjet(page, 'Tableau de bord');
-    await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
+    await ongletProjet(page, 'Points d’avancement'); // D2 : l'encart Météo vide est masqué
     const tab = page.getByTestId('reports-tab');
     await tab.getByRole('button', { name: 'Nouveau point' }).click();
     const form = page.getByRole('form', { name: 'Enregistrer le point' });
@@ -168,7 +168,8 @@ test('S07-c : jalon proche posé sur le jour fermé : « Mon travail » et la fr
     await expect(ligne.locator('.timeline-label-col [data-milestone-off]')).toHaveText('Jour non travaillé');
     await expect(ligne.locator('.timeline-label-col [data-milestone-off]')).toBeVisible();
     await shot(page, 'mandat-jalon-ferme-frise');
-    // Échelle « Par semaine » : le signal reste, sans hachure ni colonne grisée.
+    // Échelle « Par semaine » : le signal reste, sans hachure ni colonne grisée. C1 (PIL-07) : réglages sous « Affichage ».
+    await page.getByTestId('timeline-display-toggle').click();
     await page.getByRole('radiogroup', { name: 'Échelle du temps' }).getByRole('radio', { name: 'Par semaine' }).check();
     await expect(point).toHaveAttribute('aria-label', /, jour non travaillé$/);
     await expect(page.locator('.timeline-off-band, .timeline-bar-off, .timeline-day[data-off]')).toHaveCount(0);

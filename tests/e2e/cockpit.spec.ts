@@ -5,6 +5,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 test('tableau de bord : retards, blocages, prochaine action, décisions attendues, prochaine réunion', async () => {
   const s = sandbox();
@@ -36,20 +37,20 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
   await createAction('Préparer la recette', addDays(today, 5)); // A-3
 
   // A-2 passe à « Bloquée » depuis sa fiche.
-  await page.locator('[data-cockpit="prochaine-action"]').waitFor();
+  await page.locator('[data-cockpit="prochaine-action"]').waitFor({ state: 'attached' });
   await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Valider le budget' }).click();
   await dialog.getByRole('button', { name: 'Bloquée' }).click();
   await expect(dialog.locator('[data-state="bloquee"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   // Une décision à instruire et une réunion à venir.
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Créer autre chose…' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();
   await dialog.getByLabel('Titre').fill('Choisir le prestataire');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Créer autre chose…' }).click();
   await page.getByRole('menuitem', { name: 'Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await dialog.getByLabel('Date').fill(addDays(today, 2));
@@ -61,6 +62,12 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
   await expect(page.locator('[data-cockpit="retards"]')).not.toContainText('A-3');
   await expect(page.locator('[data-cockpit="blocages"]')).toContainText('A-2');
   await expect(page.locator('[data-cockpit="prochaine-action"]')).toContainText('A-1');
+  // Audit du 18/12/2026 (D2, PIL-02) : A-1 est déjà dans « En retard » : « Prochaine action » ne le répète pas ; un jalon absent
+  // (méthode simple) non plus. Les encarts vides sont nommés sur une ligne ; l'avancement est dit une fois.
+  await expect(page.locator('[data-cockpit="prochaine-action"]')).toBeHidden();
+  await expect(page.locator('[data-cockpit="prochain-jalon"]')).toBeHidden();
+  await expect(page.getByTestId('cockpit-rien-a-signaler')).toContainText('Prochain jalon');
+  await expect(page.getByTestId('avancement-total')).toHaveText(/^0 sur \d+ éléments? terminés? \(0 %\)/);
   await expect(page.locator('[data-cockpit="decisions"]')).toContainText('D-1');
   await expect(page.locator('[data-cockpit="prochaine-reunion"]')).toContainText('R-1');
   await expect(page.locator('[data-cockpit="prochain-jalon"]')).toContainText('Aucun jalon à venir.');
@@ -70,9 +77,10 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
   // Terminer A-1 : il quitte les retards et l'avancement progresse.
   await page.locator('[data-cockpit="retards"]').getByRole('button', { name: /Relancer le fournisseur/ }).click();
   await dialog.getByRole('button', { name: 'Terminée' }).click();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(page.locator('[data-cockpit="retards"]')).toContainText('Aucun élément en retard.');
   await expect(page.locator('[data-cockpit="avancement"]')).toContainText('1 terminé sur 3');
   await expect(page.locator('[data-cockpit="prochaine-action"]')).toContainText('A-3');
+  await expect(page.locator('[data-cockpit="prochaine-action"]')).toBeVisible();
   await app.close();
 });

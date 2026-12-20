@@ -15,6 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 const FIX = join(__dirname, '..', 'fixtures', 'mandat-x-t');
 const GLPI = 'GLPI (export CSV d’une recherche de tickets, français ou anglais ; versions 9.5, 10 et 11)';
@@ -51,7 +52,7 @@ async function reserveSays(page: Page, text: string): Promise<void> {
   await ongletProjet(page, 'Recette');
   await page.locator('tr[data-reserve="RS-1"]').getByRole('button', { name: /RS-1 Imprimante du hall/ }).click();
   await expect(page.getByRole('dialog').getByTestId('related-items')).toContainText(text);
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(page.getByRole('dialog'));
 }
 
 test('S28 : réserve suivie par un ticket GLPI repris en CSV ; statut repris ; ticket renommé : retrouvé par son numéro, sans doublon', async () => {

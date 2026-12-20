@@ -61,7 +61,7 @@ async function tenue(page: Page, s: Sandbox): Promise<Locator> {
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
   const dialog = page.getByRole('dialog');
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await expect(dialog.getByLabel('Date de la réunion')).toHaveValue(isoToday());
   await dialog.getByRole('button', { name: 'Planifier' }).click();
@@ -73,7 +73,7 @@ async function tenue(page: Page, s: Sandbox): Promise<Locator> {
     await r1.getByRole('button', { name: 'Ajouter le point' }).click();
   }
   await expect(r1.locator('.meetings-agenda li')).toHaveCount(2);
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   // Notes de l'orateur de la diapositive 2, rangées dans notesSlide1.xml (numéro de fichier ≠ numéro de diapositive).
   const deck = writePptx(join(s.root, 'comite.pptx'), { notesSlide: { slide: 2, file: 1 } });
   await r1.getByLabel('Chemin du fichier à joindre').fill(deck);

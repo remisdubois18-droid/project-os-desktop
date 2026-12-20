@@ -11,6 +11,7 @@ import { documentsSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, file) => {
@@ -70,7 +71,7 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();
   const doc = page.locator('.documents-document[data-document-ref="DOC-1"]');
@@ -81,7 +82,7 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
   await doc.getByRole('button', { name: 'Fiche et statut' }).click();
   await dialog.getByRole('button', { name: 'À valider' }).click();
   await expect(dialog.locator('.badge[data-state="a_valider"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.getByRole('button', { name: 'Fermer', exact: true }).first().click();
   await expect(doc.locator('.documents-header .badge[data-state="a_valider"]')).toBeVisible();
   await app.close();
 

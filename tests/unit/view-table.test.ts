@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { Item, ModuleColumnValues } from '../../src/core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../src/core/contracts/method';
 import { applyFormulas } from '../../src/core/domain/expressions';
-import { DEFAULT_VIEW_TABLE_OPTIONS, compareCells, refNumber, viewCellText, viewColumn, viewColumnKeys, viewRows, viewTable } from '../../src/core/domain/view-table';
+import { DEFAULT_VIEW_TABLE_OPTIONS, compareCells, compareSortValues, refNumber, viewCellText, viewColumn, viewColumnKeys, viewRows, viewTable } from '../../src/core/domain/view-table';
 import { simpleMethod_1_3_0 as simpleMethod } from '../../src/core/methods/builtin';
 import { withRecommendedRisks } from '../../src/core/risks';
 import { RISK_LEVEL_COLUMN } from '../../src/core/risks/columns';
@@ -90,5 +90,21 @@ describe('table d’une vue', () => {
     expect(compareCells(cell(1), cell(2))).toBeLessThan(0);
     expect(compareCells(undefined, cell(1))).toBeGreaterThan(0);
     expect(compareCells(cell('b'), cell('a'))).toBeGreaterThan(0);
+  });
+
+  it('tri par responsable dans l’ordre alphabétique français (audit du 18/12/2026, TRV-06) : « Élodie » avant « Thomas », vide en dernier', () => {
+    const who = (title: string, responsable: string | null) => {
+      const i = risk(title);
+      return { ...i, fields: { ...i.fields, responsable } } as Item;
+    };
+    const list = [who('t', 'Thomas Girard'), who('e', 'Élodie Perrin'), who('v', null), who('a', 'alain Durand'), who('z', 'Zoé Martin')];
+    const asc = viewRows(def, view, list, { ...DEFAULT_VIEW_TABLE_OPTIONS, sort: { key: 'responsable', dir: 1 } }, null).map((i) => i.title);
+    expect(asc).toEqual(['a', 'e', 't', 'z', 'v']);
+    const desc = viewRows(def, view, list, { ...DEFAULT_VIEW_TABLE_OPTIONS, sort: { key: 'responsable', dir: -1 } }, null).map((i) => i.title);
+    expect(desc).toEqual(['v', 'z', 't', 'e', 'a']);
+    expect(compareSortValues('Élodie', 'Thomas')).toBeLessThan(0);
+    expect(compareSortValues('Tâche 10', 'Tâche 9')).toBeGreaterThan(0);
+    expect(compareSortValues(2, 10)).toBeLessThan(0);
+    expect(compareSortValues(null, 'a')).toBeGreaterThan(0);
   });
 });

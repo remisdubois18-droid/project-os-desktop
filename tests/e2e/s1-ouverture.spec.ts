@@ -1,7 +1,7 @@
 /**
  * S1 (D-431, audit de simplicité du 17/12/2026) — application de bureau assemblée, blocs repliés laissés tels quels
  * (`depliages: false`) : chaque écran de l'ouverture ne montre qu'un chemin.
- * 1) premier lancement : la seule carte « Créer mon espace » ; dossier, « Se souvenir » et votre nom repliés ; ouvrir un
+ * 1) premier lancement : la seule carte « Créer mon espace » ; dossier et « Se souvenir » repliés, le nom demandé (U2) ; ouvrir un
  *    espace existant replié ;
  * 2) espace tout neuf : un seul bouton, « Créer mon premier projet » ; ni « Nouveau projet », ni « Personnaliser », ni
  *    proposition de copie ;
@@ -23,13 +23,16 @@ test('ouverture : un seul chemin par écran, le reste replié', async () => {
     await expect(page.locator('[data-open-card]')).toBeHidden();
     await expect(page.locator('[data-recent-card]')).toHaveCount(0);
     await expect(page.getByLabel('Dossier de l’espace')).toBeHidden();
-    await expect(page.getByLabel('Votre nom')).toBeHidden();
+    // U2 (PAR-03) : le nom est demandé hors du repli, prérempli, avec à quoi il sert.
+    await expect(page.getByLabel('Votre nom')).toBeVisible();
+    await expect(page.getByLabel('Votre nom')).not.toHaveValue('');
+    await expect(creer).toContainText('il sert à trouver ce qui vous concerne dans Mon travail');
     await expect(page.locator('#ws-remember')).toBeHidden();
     await expect(page.getByText('J’ai déjà un espace ou une sauvegarde')).toBeVisible();
     // Un seul bouton bleu à l'écran.
     await expect(page.locator('main.welcome .btn-primary:visible')).toHaveCount(1);
     await page.getByLabel('Nom de l’espace').fill('Espace simple');
-    await page.getByText('Changer l’emplacement ou votre nom').click();
+    await page.getByText('Changer l’emplacement', { exact: true }).click();
     await page.getByLabel('Dossier de l’espace').fill(join(s.workspaces, 'Espace simple'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');

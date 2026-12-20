@@ -15,6 +15,177 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   sous « Plus de détails ». Une personne ajoutée à la liste n'est plus perdue si l'on remplit l'échéance aussitôt après.
 - « Mon travail » a un bouton « Ajouter une tâche » : choisissez le projet, la fiche s'ouvre.
 - L'en-tête d'un projet dit « 14 éléments dans le projet » : ce nombre compte tout le projet, pas la liste affichée.
+- Le bouton bleu de chaque rubrique est toujours au même endroit, en haut à droite à côté du nom du projet, et se lit
+  toujours de la même façon : « + Réunion », « + Ligne budgétaire », « + Schéma »… (dans Documents, c’est « Ajouter un document… »).
+- Le texte est un peu plus grand et plus régulier : cinq tailles seulement, et plus aucun texte minuscule (pastilles, en-têtes de tableaux, boutons des cartes du Kanban).
+- Une action « Bloquée » a désormais une pastille orange, bien distincte de « En cours ».
+- « Créer un livrable » : on choisit le livrable dans la liste, puis un seul bouton « Créer ce livrable ».
+- Planning en Gantt : une seule ligne d’outils ; l’export vers MS Project, l’enregistrement d’une référence et le
+  recalcul sont rangés sous « Autres commandes ».
+- « Marquer tenue », « Démarrer l’enregistrement », « Générer le brouillon » et « Publier » (commentaire) deviennent
+  des boutons blancs : il ne reste qu’un bouton bleu par page et par fenêtre.
+- La fiche d'une tâche est plus courte : en haut, le statut, les commentaires et les pièces jointes ; la liste à cocher,
+  le découpage, l'avancement réel, la répétition, la copie, la provenance et l'historique sont rangés sous « Plus d'options ».
+  Une fois ouvert, ce bloc reste ouvert pour les fiches suivantes. La fiche d'une réunion ne montre plus le découpage,
+  l'avancement réel ni la copie en modèle.
+- Fiche d'une tâche : quand tout est enregistré, le bas de la fiche n'affiche plus que « Fermer » ; « Annuler » et
+  « Enregistrer » apparaissent dès que vous modifiez un champ. Un clic sur un statut l'enregistre aussitôt, comme avant.
+  Les boutons de statut sont sur une ligne et « Publier » (commentaire) n'est plus en bleu.
+- Fiche d'une tâche : la liste « Parent » ne propose plus que des éléments qui vont avec (une tâche sous une tâche ou un
+  livrable), plus les risques, réunions ou décisions.
+- Liste des tâches : la pastille du statut s'ouvre d'un clic sur les statuts possibles (À faire, En cours…), sans ouvrir
+  la fiche. Un statut impossible est grisé avec sa raison ; « Ouvrir la fiche » reste au bas du petit menu.
+- La barre de mise en forme de la description montre de petites icônes (G, I, S, listes, lien) ; leur nom s'affiche au survol.
+- Page d’une réunion plus courte : l’onglet « Préparation » ne garde que les participants, l’ordre du jour (les éléments du
+  projet à reprendre sont repliés sous « Reprendre depuis le dossier ») et les documents de la réunion ; l’horaire et
+  l’accès à la réunion tiennent sur une ligne repliée. Le test du micro, le son d’essai, la notice et l’accord sont dans l’onglet
+  « Pendant la réunion » (l’ancien onglet « Tenue »), repliés ; le bloc d’enregistrement et de transcription est replié
+  tant que vous ne l’ouvrez pas.
+- « Clore la réunion » et « Annuler la réunion » sont dans l’en-tête d’une réunion dès le jour de la réunion ; une réunion
+  tenue passe aussitôt dans « Passées ».
+- Onglet « Compte rendu » : « Rédiger le compte rendu » ouvre les sections à écrire et pose le curseur dans la première
+  (au lieu de « Générer le brouillon »).
+- La page Réunions ouvre d’office la prochaine réunion ; l’encart « Prochaine réunion » du tableau de bord et Mon travail
+  ouvrent la page de la réunion au lieu de sa fiche ; un seul bouton bleu sur la page (« Planifier une réunion »).
+- Risques et points ouverts : les tableaux des hypothèses, problèmes, décisions et actions ne montrent d’office que six
+  colonnes ; « Colonnes… » affiche les autres et retient votre choix sur ce poste.
+- Portefeuille et Liste des personnes : le nom du projet ou de la personne s’affiche à la taille du texte ; les chiffres
+  « En retard » est aligné sous son titre, et un zéro n’est plus en bleu.
+- Petite fenêtre ou écran de portable : le menu de gauche tient sans sa propre barre de défilement, et « Modifier mon nom »
+  reste visible en bas ; un nom de personne ne se coupe plus sur deux lignes dans les listes.
+- Studio : chaque carte de méthode n’a plus qu’un bouton (« Utiliser ») ; cliquez sur son nom pour l’ouvrir, et
+  « Copier » est rangé sous « Autres choix ▾ ».
+- Tableau de bord du projet plus court et sans case vide : un encart qui n’a rien à montrer (budget, marchés, documents
+  à examiner, météo, blocages…) disparaît et son nom s’affiche sur une seule ligne « Rien à signaler ». « Risques
+  principaux » vient juste après les retards et les décisions ; l’avancement tient en une barre et une phrase
+  (« 1 sur 9 éléments terminés (11 %) », le même pourcentage que le Portefeuille), le détail est replié dessous ;
+  « Prochaine action » ne répète plus une action déjà en retard ; « Dernières modifications » montre trois lignes et
+  « Voir tout l’historique ». Les encarts sont sur deux colonnes et ne s’étirent plus ; Exporter, Imprimer et
+  Personnaliser sont sur une seule ligne.
+- Le bouton sous le tableau de bord dit ce qu’il montre : « Voir les cartes du Kanban par colonne, responsable et étiquette ».
+- Pages mieux rangées. Les décisions n’ont plus qu’une liste, le « Registre des décisions » : la page « Risques et points
+  ouverts » y mène par le bouton « Voir les décisions », et c’est dans le registre qu’on lie une décision à sa réunion.
+  Les demandes de changement ont une seule page, « Demandes de changement » (au lieu de « Retards et impacts » et
+  « Changements »), avec la liste en onglet et les effets (délai, coût, comparaison) repliés dessous ; les « Dates réelles
+  de fin » sont maintenant dans « Planning ». Sur « Étapes et jalons », une phrase dit ce qu’il reste à faire pour passer
+  à l’étape suivante, le bouton bleu ouvre l’élément à reprendre, et les conditions disent « Fait » ou « À faire ».
+- Fichiers reçus plus sûrs : une pièce de carte ou de réunion, et un document importé d’un fichier venu d’Internet ou d’un
+  courriel, gardent dans le dossier de l’espace la marque « venu d’Internet » : ouverts depuis l’Explorateur, Windows et
+  Office les traitent avec la même prudence que le fichier d’origine. Les images disque (.iso, .vhd…), aides
+  compilées (.chm), compléments Office (.xlam, .xll…), paquets d’application (.msix…) et connexions à distance
+  (.rdp) sont refusés à l’ajout, comme les programmes.
+- Sans LibreOffice, un document venu d’Internet ou d’un courriel n’est plus confié à Word, Excel ou PowerPoint en
+  arrière-plan : « Voir » montre son texte seul, avec « Ouvrir dans l’éditeur du poste » (en mode protégé) ; installez
+  LibreOffice pour le voir tel quel, l’exporter en PDF ou importer un ancien format (.doc, .xls, .ppt) reçu.
+- « Mon travail », vue « Ce qui me concerne » : un livrable (ou tout élément daté) dont vous êtes responsable et une réunion
+  de la semaine sans participant inscrit y paraissent désormais. Après « Modifier mon nom », l’écran se met à jour tout de
+  suite, et il ne dit plus « aucun retard » quand vos projets ont des retards qui ne sont pas à votre nom : il donne leur nombre.
+- La liste en tête de « Mon travail » s’appelle « À faire cette semaine », en deux parties : « En retard ou pour
+  aujourd’hui », puis « Plus tard dans la semaine ». Quand plusieurs projets sont affichés, la référence d’un élément est
+  précédée du code de son projet (« MSG A-1 »).
+- À la création d’un espace, « Votre nom » est demandé directement (plus replié) et l’écran dit qu’il sert à trouver ce qui
+  vous concerne ; la fenêtre « Modifier mon nom » le rappelle aussi.
+- Boutons au nom plus clair : « Autre… » devient « Créer autre chose… », les menus du tableau Kanban s’appellent
+  « Actions du tableau » et « Actions » (colonne), « Autres gestes » et « Autres choix ▾ » deviennent « Autres choix ». Rubriques
+  renommées : « Retards et impacts » (au lieu de « Impacts et fins réelles »), « Totaux du portefeuille ». Dans une
+  « Actions du tableau » et « Actions » (colonne), « Autres gestes » et « Plus ▾ » deviennent « Autres choix ». Rubrique
+  renommée : « Totaux du portefeuille ». Dans une
+  réunion : « Pendant la réunion », « À valider », « Documents de la réunion », « En salle ou à distance ». Dans une fiche : « Place dans le
+  projet » et « Fait partie de ».
+- Mots plus simples dans le Journal (« Aucune modification détectée », « code de contrôle », « Exporter pour
+  Excel »), le coffre (« coffre à mots de passe ») et les exports (« Exporter le schéma pour Visio », « Importer une
+  invitation de calendrier »).
+- Les aides longues tiennent en une phrase ; le reste s’ouvre avec « En savoir plus » (Documents, Schémas, Références,
+  Marchés et achats, Rappels, « Créer un livrable », dossier des documents, page Méthodes).
+- Un message d’erreur imprévue dit maintenant quoi faire : réessayer, puis, si cela recommence, fermer et rouvrir la page
+  et noter le message.
+
+- Le mot de passe d'une sauvegarde, d'une sauvegarde programmée, d'un export chiffré, du dossier d'un projet, de l'export
+  du Journal ou d'un nouveau coffre suit la même règle que celui de l'espace : 12 caractères au moins, mots de passe trop
+  courants refusés, avec l'indicateur de robustesse. L'écran rappelle qu'il suffit à ouvrir toute la copie, documents
+  compris, sur n'importe quel PC. Une sauvegarde déjà faite avec un mot de passe plus court s'ouvre toujours.
+- En changeant le mot de passe de l'espace, la case « Changer aussi le mot de passe des copies programmées » (cochée
+  d'office) protège les copies suivantes par le nouveau mot de passe.
+- Quand Windows indique que le disque de l'espace n'est pas chiffré (BitLocker coupé), une pastille « Disque non
+  chiffré » le rappelle en bas à gauche, et « Mot de passe de l'espace » (Paramètres › Mots de passe) le dit aussi : les fichiers de l'espace ne sont
+  pas chiffrés par Project OS.
+- L’empreinte de chaque installateur remis est publiée sur la page de sa version, dans GitHub : vous pouvez vérifier
+  que le fichier reçu vient bien de son auteur avant de l’installer (guide, chapitre 1). Le script qui réunit les
+  morceaux rappelle cette adresse.
+
+- IA installée sur ce poste : un modèle d’Ollama dont le nom contient « cloud » tourne en ligne, pas sur le poste.
+  Project OS le dit maintenant dans la liste des modèles et avant votre accord, et le traite comme une IA en ligne :
+  les noms, montants et coordonnées sont masqués avant l’envoi. Un modèle téléchargé reste sur le poste comme avant.
+- « Nouveau projet » : chaque méthode est présentée en une phrase simple, sans numéro de version ; la Méthode simple vient
+  en premier avec l’étiquette « Conseillée si vous débutez » ; son contenu se lit en ouvrant « Que contient-elle ? ».
+  L’encart des enseignements des projets clos n’apparaît que s’il y en a.
+- « Liste des personnes » : cliquer sur un nom montre ses éléments ouverts dans tous les projets (recherche et filtre
+  par projet compris) ; un clic sur un élément l'ouvre dans son projet.
+- Page Budget : en tête, une phrase dit ce qu'il reste (« Prévu 30 000 €, déjà commandé 12 000 € : il reste… »), et une
+  case « Budget du projet » se remplit directement sur la page (c'est le « Budget envisagé » de la fiche du projet). Sans
+  ligne, la page explique que le prévu est la somme des lignes budgétaires.
+- Les listes triées par une colonne (par exemple les actions par responsable) suivent l'ordre alphabétique français :
+  « Élodie » vient avant « Thomas ».
+- « Rechercher ou demander » comprend mieux vos mots : depuis « Mon travail », « ajouter un risque », « budget » ou
+  « planning » proposent les gestes du dernier projet ouvert (son nom est écrit dans le chemin) ; « créer », « nouveau »
+  ou « noter » valent « ajouter », « tâche » vaut « action », « copie de sécurité » trouve la sauvegarde, « compte rendu »
+  et « ordre du jour » mènent aux réunions ; « planning » ouvre d’abord la page Planning.
+- La recherche trouve les éléments par leur genre et leur état : « risques », « décisions », « actions de Thomas »,
+  « en retard », « bloquée ». Quand vous tapez un genre (« risques »), les éléments trouvés passent avant les raccourcis.
+- Page des risques (RAID) : elle s’ouvre sur la liste des risques, les plus graves en haut, en cinq colonnes (risque,
+  niveau, responsable, échéance, état). La matrice de couleurs et le détail de la cotation et du traitement sont repliés
+  dessous (« Voir la matrice des risques », « Voir la cotation et le traitement de chaque risque »). Les sections vides
+  sont repliées, la liste des actions n’y est plus répétée (elle est dans « Tâches »), et seul le bouton bleu « + Risque »
+  crée un risque.
+- Portefeuille, « Priorités par projet » : chaque nombre est sous son titre de colonne, les blocages sont écrits en toutes
+  lettres (« 2 éléments bloqués », « 1 décision en attente »), le texte du tableau est plus grand, et une phrase dit ce
+  qu'est un jalon. Les cases de filtre comptent des projets (« En retard (1 projet) »). Le graphique d'avancement montre
+  le code du projet au lieu d'un nom coupé.
+- « Mes jours de travail » : la partie des jours par défaut est alignée sur la première, un seul « En savoir plus »
+  réunit les explications, et chaque partie dit « Changements pas encore enregistrés » près de son propre bouton.
+- Aide : « Pour commencer » montre six gestes de tous les jours (ajouter une tâche, noter un risque, préparer une
+  réunion…), chacun avec un bouton qui y mène, et un champ « Chercher dans l’aide » trouve la bonne explication.
+- Tableau en colonnes (Kanban) plus léger : chaque carte n’a plus qu’un petit bouton « ⋯ » qui ouvre « Étiquettes… » et
+  « Archiver la carte » ; la ligne au-dessus du tableau dit en une phrase si déplacer une carte change son statut, et
+  ce réglage se change dans « Actions du tableau ». Ce menu ne garde que ce qui concerne le tableau : l’export, l’historique
+  et la clôture du projet restent dans la page « Passer un projet », l’onglet « Historique » et la fiche du projet.
+  « Automatisations » s’appelle désormais « Boutons et cartes qui se répètent », pour ne plus se confondre avec les
+  « Règles automatiques ».
+- Mots plus simples, suite : la rubrique « RAID » s'appelle « Risques et points ouverts », l'onglet « Matrice RACI » s'appelle
+  « Qui fait quoi », les dépendances parlent d'« élément attendu » et d'« élément qui attend » au lieu d'« amont » et d'« aval »,
+  et les listes disent partout « Statut » (le journal dit « Changement de statut »). Les fenêtres en plusieurs écrans disent
+  « Page 1 sur 2 », et un prérequis d'étape dit « Aucun élément sur 2 ne remplit la condition » au lieu de « 0 sur 2 conformes ».
+- Nouvel onglet de l'aide, « Les mots du projet » : jalon, livrable, risque, criticité, recette… expliqués en une ou deux
+  phrases. Tapez « c'est quoi un jalon » ou « aide » dans « Rechercher ou demander » pour y aller directement.
+- Gantt : le rouge veut dire « en retard », comme partout ailleurs ; une tâche critique n'est plus rouge, elle est
+  entourée de gris quand vous cochez « Chemin critique seulement ». Une colonne « Tâche » donne le nom de chaque ligne,
+  le diagramme n'a plus de lignes vides, et le tableau en dessous montre l'essentiel (« Toutes les colonnes » pour le reste).
+- Pour lier deux tâches, un seul formulaire : « Lier deux tâches », dans Planning › Dépendances (« Cette tâche attend
+  la fin de… », le reste sous « Options avancées ») ; le bouton du même nom sous le Gantt y mène.
+- Frise : l'échelle et le regroupement sont rangés sous « Affichage », l'explication des jours grisés sous « Pourquoi
+  des jours grisés ? », et un seul bouton « Exporter… » propose aussi la frise dessinée en PDF.
+- Fiche d'une tâche : une date posée un dimanche ou un autre jour non travaillé est signalée (sans rien bloquer).
+- Page Documents : le bouton bleu est maintenant « Ajouter un document… ». Les trois façons de partir d’un modèle
+  (générer un document, générer depuis une liste, créer un livrable) sont rangées sous « Créer à partir d’un modèle… ».
+- « Générer un document » sans aucun modèle : la fenêtre propose directement « Ajouter le modèle d’exemple » au lieu de
+  vous renvoyer ailleurs.
+- La page Documents rappelle les livrables du projet (par exemple le cahier des charges), avec un lien vers leur fiche.
+- Document déposé : sur la ligne d’une version, seul « Voir » reste affiché ; les autres gestes sont sous « Plus… ». Les
+  boutons qui ne servent pas pour ce fichier (export en PDF d’un PDF, écarts avec les données d’un fichier déposé, colonne
+  « Absentes ») ne sont plus montrés.
+- Page Recette vide : un bouton « + Campagne » en haut et des liens pour créer la première campagne et le premier cas de
+  test.
+- Paramètres : les réglages rares sont rangés sous « Avancé », replié ; cliquez sur « Avancé » pour les voir. La rubrique
+  « Coffre à mots de passe » s'appelle « Mots de passe » : le mot de passe de l'espace d'abord, puis celui des connexions.
+- Sauvegarde : « Restaurer une sauvegarde… » est visible tout de suite, avec une ligne qui dit si une sauvegarde est
+  programmée (« Programmer… » sinon).
+- Enregistrements : la page s'ouvre sur le choix de la réunion ; une ligne vous invite à choisir combien de temps garder
+  le son et le texte, et « Régler… » ouvre ce réglage.
+- Mes jours de travail : on parle des « jours de travail par défaut », plus de « l'équipe ».
+- Textes plus simples : les services d'IA non encore essayés avec un vrai compte sont marqués « À essayer avec votre
+  compte » ; les versions des logiciels utilisés (Java, LibreOffice) sont rangées sous « Détails techniques » ;
+  « Créer un livrable » commence par une phrase qui dit quoi faire ; la phrase d'envoi du compte rendu se lit sans
+  « {{…}} » (« Modifier la phrase » pour la changer).
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
@@ -138,8 +309,11 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Plus d'informations dès le premier coup d'œil sur un portable : l'en-tête du projet est plus compact (les étapes sont
   sur la ligne de la méthode), chaque vue n'a plus qu'une ligne d'outils (« Filtrer », recherche, « Exporter… »), et les
   longues explications (planning, création de l'espace, fiche, sauvegarde) se déplient à la demande.
-- Moteur d'affichage mis à jour (Electron 44.13.2) : trois nouveaux correctifs de sécurité dans la lecture des vidéos
-  (FFmpeg). Composants de l'interface mis à jour (Gantt, éditeur de texte, icônes, lecteur PDF).
+- Moteur d'affichage mis à jour (Electron 44.13.3) : quatre nouveaux correctifs de sécurité dans la lecture des vidéos
+  et du son (FFmpeg) et un dans le moteur JavaScript. Composants de l'interface mis à jour (Gantt, éditeur de texte,
+  icônes, lecteur PDF).
+- Par sécurité, Project OS refuse de démarrer s'il est lancé avec une option de mise au point, qui permettrait à un autre
+  programme de l'ordinateur de le piloter : un message le dit et invite à le relancer depuis son raccourci habituel.
 - Le journal technique (« Exporter le journal technique ») dit maintenant quelle version tournait et note les arrêts
   inattendus d'une fenêtre ou d'une partie de l'application, pour faciliter le dépannage. Il ne contient toujours ni nom,
   ni texte, ni chemin de fichier.

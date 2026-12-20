@@ -1,7 +1,7 @@
 /* Listes à cocher d'une carte (T7a). Couleurs et espacements de la charte : aucune valeur propre. */
 .checklist-list { margin-top: var(--space-3, 0.75rem); }
 .checklist-list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
-.checklist-list-head h4 { margin: 0; font-size: 1rem; }
+.checklist-list-head h4 { margin: 0; font-size: var(--fs-texte); }
 .checklist-list-tools { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; margin-left: auto; }
 .checklist-entry { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
 .checklist-tools { display: inline-flex; flex-wrap: wrap; gap: 0.25rem; margin-left: auto; }

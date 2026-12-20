@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest';
 import type { LabelState } from '../../src/core/contracts/api/labels';
 import { LABEL_COLORS } from '../../src/core/domain/labels';
 import { ToastProvider } from '../../src/renderer/components/toast';
-import { KanbanLabelChips, KanbanLabelsButton } from '../../src/renderer/features/projects/views/KanbanLabelChips';
+import { KanbanLabelChips } from '../../src/renderer/features/projects/views/KanbanLabelChips';
 import { KanbanColumnMenu } from '../../src/renderer/features/projects/views/KanbanColumnMenu';
 import { KanbanColumnHeader } from '../../src/renderer/features/projects/views/KanbanColumnHeader';
 import { KanbanFilterBar } from '../../src/renderer/features/projects/views/KanbanFilterBar';
@@ -83,14 +83,7 @@ describe('pastilles et bouton de la carte', () => {
   it('une carte sans étiquette n’en montre aucune', () => {
     expect(renderToStaticMarkup(createElement(KanbanLabelChips, { labels: [] }))).toBe('');
   });
-  it('le bouton : « Étiquettes » sans pose, « Modifier les étiquettes » avec ; nom accessible qui cite la carte', () => {
-    const without = renderToStaticMarkup(createElement(KanbanLabelsButton, { itemRef: 'A-3', hasLabels: false, onClick: () => undefined }));
-    expect(text(without)).toContain('Étiquettes');
-    expect(without).toContain('aria-label="Étiquettes de A-3"');
-    const withLabels = renderToStaticMarkup(createElement(KanbanLabelsButton, { itemRef: 'A-3', hasLabels: true, onClick: () => undefined }));
-    expect(text(withLabels)).toContain('Modifier les étiquettes');
-    expect(withLabels).toContain('aria-label="Modifier les étiquettes de A-3"');
-  });
+
 });
 
 describe('fenêtre « A-3 — Étiquettes »', () => {
@@ -265,7 +258,7 @@ describe('en-tête de colonne et limite', () => {
     const html = menu(['limit']);
     expect(html).toContain('data-testid="kanban-col-menu-limit"');
     expect(text(html)).toContain('Limite de cartes…');
-    expect(html).toContain('aria-label="Menu de la colonne « En cours »"');
+    expect(html).toContain('aria-label="Actions de la colonne « En cours »"');
     expect(menu(['rename'])).not.toContain('kanban-col-menu-limit');
   });
   it('colonne provisoire « Cartes » : pas de bouton, la phrase « Créez d’abord une colonne »', () => {

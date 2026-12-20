@@ -13,6 +13,7 @@ import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { holidayDates } from '../../src/core/domain/public-holidays';
 import { pickPerson } from './helpers/personne';
+import { fermerFiche } from './helpers/fiche';
 
 /**
  * R5-D1 (a), BAO-4 relance 6 : semaine d'essai calculée à partir du jour, mêmes jours de la semaine qu'avant (lundi à vendredi) :
@@ -82,7 +83,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="lignes"]')).toContainText('Aucune ligne budgétaire');
   const createLine = async (title: string, category: string, planned: string, committed?: string) => {
-    await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
+    await page.getByRole('button', { name: '+ Ligne budgétaire' }).click();
     await dialog.getByLabel('Objet de la dépense').fill(title);
     await dialog.getByLabel('Catégorie').selectOption({ label: category });
     await dialog.getByLabel('Montant prévu').fill(planned);
@@ -113,7 +114,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   await dialog.getByLabel(/Commentaire pour « Annuler l’achat »/).fill('Licences mutualisées');
   await dialog.getByRole('button', { name: 'Confirmer' }).click();
   await expect(dialog.locator('[data-state="annulee"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await fermerFiche(dialog);
   await expect(planned).toContainText(eur('10 000'));
   await expect(planned).toContainText('1 ligne annulée, non comptée');
   await expect(alerts).toContainText('Dépassement : le total commandé');

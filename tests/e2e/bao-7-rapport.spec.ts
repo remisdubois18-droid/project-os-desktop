@@ -17,6 +17,7 @@ import { docxAdapter } from '../../src/backend/modules/documents/docx';
 import { launch, sandbox } from './app';
 import { rubriqueProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function pdfText(file: string): Promise<{ text: string; width: number; height: number }> {
   const pdfjs = (await import('pdfjs-dist/legacy/build/pdf.mjs')) as any;
@@ -59,7 +60,7 @@ test('rapport d’un point : préparé dans « Communications », exporté en Wo
   await expect(dialog).toBeHidden();
 
   // Un point d'avancement.
-  await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
+  await ongletProjet(page, 'Points d’avancement'); // D2 : l'encart Météo vide est masqué
   const tab = page.getByTestId('reports-tab');
   await tab.getByRole('button', { name: 'Nouveau point' }).click();
   const form = page.getByRole('form', { name: 'Enregistrer le point' });

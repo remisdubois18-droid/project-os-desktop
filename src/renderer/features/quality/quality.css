@@ -1,8 +1,8 @@
 /* Module Recette et qualité (BAO-14) — classes préfixées « quality- » (ne pas modifier styles.css). */
 .quality { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .quality-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
-.quality-block h2 { font-size: 1rem; }
-.quality-table .ref { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.86rem; white-space: nowrap; }
+.quality-block h2 { font-size: var(--fs-texte); }
+.quality-table .ref { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: var(--fs-info); white-space: nowrap; }
 .quality-inline { list-style: none; display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0 0 8px; padding: 0; }
 .quality-quote { margin: 4px 0; padding-left: 10px; border-left: 3px solid var(--border-strong); white-space: pre-wrap; }
 .quality-tests { border: 1px solid var(--border); border-radius: var(--radius); margin: 10px 0; padding: 8px 12px; max-height: 260px; overflow: auto; }
@@ -24,3 +24,4 @@
 @media print {
   .quality .linked-create button, .quality-refusal button { display: none; }
 }
+.quality-create-links { display: flex; flex-wrap: wrap; gap: 12px; }

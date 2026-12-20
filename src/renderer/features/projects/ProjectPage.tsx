@@ -49,6 +49,8 @@ import { useRecordRecent } from './use-record-recent';
 import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
+import { PageActionSlot } from '../../components/page-action';
+import { typesWithTrait } from '../../../core/domain/method-model';
 
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
  *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
@@ -188,6 +190,9 @@ export function ProjectPage({
   const latestProject = useRef(detail.data?.project);
   latestProject.current = detail.data?.project;
   const heading = useRef<HTMLHeadingElement>(null);
+  // D1 : emplacement du bouton bleu dans l'en-tête, fourni aux rubriques (`CreateButton`).
+  const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null);
+  const actionSlotValue = useMemo(() => ({ present: true as const, element: actionSlot }), [actionSlot]);
   const openedByLink = useRef(false);
   useEffect(() => {
     alive.current = true;
@@ -212,7 +217,16 @@ export function ProjectPage({
         setEditor({ mode: 'edit', itemId: id });
       });
     };
-    if (items.data.some((i) => i.id === id)) return open();
+    // D4 de l'audit du 18/12/2026 (TRV-09) : une réunion demandée par un lien (Mon travail, Portefeuille…) s'ouvre sur sa page, onglet
+    // « Préparation », comme depuis la recherche ; « Fiche et statut » reste dans l'en-tête de la réunion.
+    const found = items.data.find((i) => i.id === id);
+    const meetingTypes = typesWithTrait(detail.data.method.definition, 'meeting');
+    if (found && !isCopy(project) && meetingTypes.some((t) => t.key === found.typeKey) && projectTabs().some((t) => t.key === 'meetings')) {
+      // Une fiche ouverte depuis Mon travail y ramène à sa fermeture : pas « Fiche et statut » ouverte ensuite depuis la réunion.
+      returnOf.current = { ...returnOf.current, itemId: null };
+      return afterLeaveGuards(() => goTab('tab:meetings', { meetingId: id }));
+    }
+    if (found) return open();
     const unavailable = () =>
       setItemNotice(
         isCopy(project)
@@ -388,7 +402,12 @@ export function ProjectPage({
             {phases.data && <PhaseStepper overview={phases.data} />}
           </div>
         </div>
-        {!copy && projectWritable(project) && primaryType && <CreateItemGroup projectId={project.id} primaryType={primaryType} creatable={creatable} onCreate={ctx.createItem} />}
+        {/* D1 (VIS-01, REG-11) : une seule place pour le bouton bleu — ici, à droite du titre. Le bouton des types de la rubrique, ou
+            celui qu'une rubrique à fenêtre propre y porte (`CreateButton`, emplacement ci-dessous). */}
+        <div className="page-action" data-page-action-slot="">
+          {!copy && projectWritable(project) && primaryType && <CreateItemGroup projectId={project.id} primaryType={primaryType} creatable={creatable} onCreate={ctx.createItem} />}
+          <div className="page-action-slot" ref={setActionSlot} />
+        </div>
       </header>
       {copy && <CopyBanner projectName={project.name} />}
       {itemNotice && (
@@ -400,6 +419,7 @@ export function ProjectPage({
         ? createPortal(projectMenu, menuSlot.element)
         : // Hors du cadre de l'espace (essais de composants) : le menu en tête de page.
           projectMenu}
+      <PageActionSlot.Provider value={actionSlotValue}>
       <div className="tab-panel" data-project-panel={active ?? ''}>
         {active === 'cockpit' && <CockpitView ctx={ctx} />}
         {active === 'cockpit' && (
@@ -430,6 +450,7 @@ export function ProjectPage({
         {active === 'history' && <ProjectHistory ctx={ctx} />}
         {active === 'proposals' && <ProposalsTab ctx={ctx} />}
       </div>
+      </PageActionSlot.Provider>
       {editor &&
         (copy || editingItem?.copy === true ? (
           editingItem && <CopyItemView item={editingItem} method={ctx.method} projectId={project.id} onClose={closeEditor} />
@@ -481,8 +502,9 @@ export function CreateItemGroup({
       </Button>
       {creatable.length > 1 && (
         <MenuButton
-          // ACC-R01 (lot G4) : le nom lu commence par le texte visible « Autre… » (WCAG 2.5.3), le complément est lu seulement.
-          label={<>Autre…<span className="sr-only"> : créer un autre type d’élément</span> <span aria-hidden="true">▾</span></>}
+          // ACC-R01 (lot G4) : le nom lu est le texte visible (WCAG 2.5.3). Audit du 18/12/2026 (MOT-13) : « Autre… » disait mal
+          // ce que le menu contient ; « Créer autre chose… » le dit sans complément lu seulement.
+          label={<>Créer autre chose… <span aria-hidden="true">▾</span></>}
           testId="create-other"
           // UX-N07 (C5) : types rangés par famille, séparées d'un trait.
           entries={groupedCreateTypes(creatable).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) }))}

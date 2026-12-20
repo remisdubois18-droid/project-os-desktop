@@ -25,7 +25,7 @@ import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { Item, Link, MilestoneDecision } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
-import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
+import { findType, findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import { qualityOverview, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
@@ -175,6 +175,23 @@ export function qualityAvailable(def: MethodDefinition): boolean {
   return resolveQualityConfig(def).config !== null;
 }
 
+/**
+ * Audit du 18/12/2026 (REG-08) : types que crée le bouton principal de la page Recette (en-tête du projet, `createTypes`), dans
+ * l'ordre : campagne d'abord, puis cas de test, anomalie, réserve. Types absents de la méthode écartés.
+ */
+export function qualityCreateTypes(def: MethodDefinition): string[] {
+  const config = resolveQualityConfig(def).config;
+  if (!config) return [];
+  return [config.campaigns?.typeKey, config.tests?.typeKey, config.anomalies?.typeKey, config.reserves?.typeKey].filter((k): k is string => !!k && !!findType(def, k));
+}
+
+/** Campagne et cas de test encore absents du projet, à créer avant de préparer une campagne (REG-08). */
+export function missingToCreate(def: MethodDefinition, config: QualityConfig, items: readonly Item[]): { typeKey: string; label: string }[] {
+  return [config.campaigns?.typeKey, config.tests?.typeKey]
+    .filter((k): k is string => !!k && !items.some((i) => i.typeKey === k))
+    .map((k) => ({ typeKey: k, label: findType(def, k)?.label ?? k }));
+}
+
 function ItemLink({ ctx, item, id }: { ctx: Pick<ProjectContext, 'openItem'>; item: Pick<Item, 'ref' | 'title'> | undefined; id: string }) {
   if (!item) return <span className="muted">élément non visible</span>;
   return (
@@ -229,7 +246,7 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
         <thead>
           <tr>
             <th scope="col">Campagne</th>
-            <th scope="col">État</th>
+            <th scope="col">Statut</th>
             <th scope="col">Fin</th>
             <th scope="col">Réussis</th>
             <th scope="col">En échec</th>
@@ -290,7 +307,7 @@ function ReservesTable({ ctx, rows, byId, def }: { ctx: Pick<ProjectContext, 'op
         <thead>
           <tr>
             <th scope="col">Réserve</th>
-            <th scope="col">État</th>
+            <th scope="col">Statut</th>
             <th scope="col">Saisie par</th>
             <th scope="col">Origine</th>
           </tr>
@@ -400,7 +417,22 @@ export function PrepareOutcome({ done, undone, busy, canUndo, onUndo }: { done: 
 }
 
 /** « Préparer une campagne » : une exécution par cas de test choisi ; « Annuler » met les exécutions créées à la corbeille. */
-export function PreparePanel(p: { projectId: string; config: QualityConfig; campaigns: Item[]; tests: Item[]; executions: Item[]; decision: { permission: Permission }; deleteDecision: { permission: Permission }; call: QualityCall }) {
+export function PreparePanel(p: {
+  projectId: string;
+  config: QualityConfig;
+  campaigns: Item[];
+  tests: Item[];
+  executions: Item[];
+  decision: { permission: Permission };
+  deleteDecision: { permission: Permission };
+  call: QualityCall;
+  /**
+   * Audit du 18/12/2026 (REG-08) : ce qui manque (campagne, cas de test) se crée d'ici, par le formulaire de création de la page
+   * (`ctx.createItem`) ; absent (projet en lecture, essai) : seule la phrase est dite.
+   */
+  create?: { typeKey: string; label: string }[];
+  onCreate?: (typeKey: string) => void;
+}) {
   const { projectId, config, campaigns, tests, executions, decision, deleteDecision, call } = p;
   const [campaignId, setCampaignId] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
@@ -455,7 +487,18 @@ export function PreparePanel(p: { projectId: string; config: QualityConfig; camp
     <section className="quality-block" aria-labelledby="quality-prepare-title" data-quality="preparer">
       <h2 id="quality-prepare-title">Préparer une campagne</h2>
       {campaigns.length === 0 || tests.length === 0 ? (
-        <p className="muted small">Créez d’abord une campagne et des cas de test.</p>
+        <>
+          <p className="muted small">Créez d’abord une campagne et des cas de test.</p>
+          {p.onCreate && (p.create ?? []).length > 0 && (
+            <p className="small quality-create-links" data-quality="creer">
+              {(p.create ?? []).map((c) => (
+                <button key={c.typeKey} type="button" className="link-button" onClick={() => p.onCreate!(c.typeKey)}>
+                  + {c.label}
+                </button>
+              ))}
+            </p>
+          )}
+        </>
       ) : (
         <>
           <div className="studio-label">
@@ -621,7 +664,18 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const d = prepareRight;
   const ofType = (key: string | undefined) => (key ? ctx.items.filter((i) => i.typeKey === key) : []);
   const prepare = (
-    <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} decision={d} deleteDecision={d} call={qualityCall} />
+    <PreparePanel
+      projectId={projectId}
+      config={config}
+      campaigns={ofType(config.campaigns?.typeKey)}
+      tests={ofType(config.tests?.typeKey)}
+      executions={ofType(config.executions?.typeKey)}
+      decision={d}
+      deleteDecision={d}
+      call={qualityCall}
+      create={missingToCreate(def, config, ctx.items)}
+      {...(writable && !isCopy(ctx.project) ? { onCreate: (typeKey: string) => ctx.createItem(typeKey) } : {})}
+    />
   );
   const generate = ctx.generateDocument;
   // FUN-N18 : modèle « Procès-verbal de recette » fourni préparé à la demande, par le geste de « Créer un livrable… » (droits lus sans trace).

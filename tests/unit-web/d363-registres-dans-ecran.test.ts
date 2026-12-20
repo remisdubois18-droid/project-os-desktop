@@ -20,12 +20,14 @@ const menu = (def: MethodDefinition, moduleTabs: ProjectTab[]) =>
   projectNavGroups({ def, items: [], moduleTabs, baselines: false, proposals: false, copy: false }).flatMap((g) => g.tabs.map((t) => `${t.key}=${t.label}`));
 
 describe('D-363 — règle de reprise', () => {
-  it('vue liste des réunions → écran « Réunions » ; vue des marchés → écran « Marchés et achats » ; le reste → aucun', () => {
+  it('vue liste des réunions → écran « Réunions » ; vue des marchés → écran « Marchés et achats » ; des changements → « Demandes de changement » ; le reste → aucun', () => {
     const def = phasesMethod_1_7_0;
     const view = (k: string) => def.views.find((v) => v.key === k)!;
     expect(registerHolderOf(def, view('reunions'))).toBe('meetings');
     expect(registerHolderOf(def, view('registre_marches'))).toBe('procurement');
-    for (const v of def.views.filter((x) => !['reunions', 'registre_marches'].includes(x.key))) expect(registerHolderOf(def, v)).toBeNull();
+    // Audit du 18/12/2026 (REG-07) : la liste des demandes de changement rejoint la page « Demandes de changement ».
+    expect(registerHolderOf(def, view('changements'))).toBe('changes');
+    for (const v of def.views.filter((x) => !['reunions', 'registre_marches', 'changements'].includes(x.key))) expect(registerHolderOf(def, v)).toBeNull();
     expect(registerViewsOf(def, 'meetings').map((v) => v.key)).toEqual(['reunions']);
     expect(registerViewsOf(def, 'procurement').map((v) => v.key)).toEqual(['registre_marches']);
   });

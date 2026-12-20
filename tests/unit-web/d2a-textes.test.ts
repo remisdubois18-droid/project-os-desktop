@@ -47,7 +47,6 @@ describe('le détecteur de mots internes', () => {
 
 describe('étiquettes : textes de l’écran', () => {
   const samples = {
-    labelsButtonName: [['A-3', false], ['A-3', true]],
     chipsGroupName: [[['Urgent', 'Client']]],
     labelsDialogTitle: [['A-3']],
     createAndAttach: [['A-3']],

@@ -59,7 +59,7 @@ async function start(page: Page, workspaces: string): Promise<string> {
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   const projectId = (await api<Array<{ id: string; name: string }>>(page, 'projects.list')).find((p) => p.name === 'Projet COPIL')!.id;
-  await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
+  await ongletProjet(page, 'Points d’avancement'); // D2 : l'encart Météo vide est masqué
   return projectId;
 }
 

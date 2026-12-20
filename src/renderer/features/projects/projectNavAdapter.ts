@@ -104,6 +104,8 @@ const MODULE_SPACES: readonly (readonly [string, ProjectSpace])[] = [
   ['analyses', 'tableau'],
   ['agile', 'taches'],
   ['timesheets', 'taches'],
+  // Audit du 18/12/2026 (REG-07, REG-14) : les dates réelles de fin se cherchent avec les dates, pas avec les changements.
+  ['actual-ends', 'planning'],
   ['dependencies', 'planning'],
   ['workload', 'planning'],
   ['resources', 'planning'],

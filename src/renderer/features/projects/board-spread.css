@@ -1,12 +1,12 @@
 /* Section « Répartition des cartes du tableau » du tableau de bord (T8) : classes propres (`board-spread-*`), jamais celles des encarts. */
 .board-spread { margin-top: 16px; display: grid; gap: 12px; }
 .board-spread-block { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 12px; display: grid; gap: 8px; }
-.board-spread-block h3 { margin: 0; font-size: 1rem; }
+.board-spread-block h3 { margin: 0; font-size: var(--fs-texte); }
 .board-spread-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
-.board-spread-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.board-spread-table { width: 100%; border-collapse: collapse; font-size: var(--fs-info); }
 .board-spread-table caption { text-align: left; font-weight: 600; padding-bottom: 4px; }
 .board-spread-table th { text-align: left; font-weight: 400; padding: 2px 4px; overflow-wrap: anywhere; }
 .board-spread-table td { white-space: nowrap; padding: 2px 4px; text-align: right; }
 .board-spread-bar { display: block; min-width: 60px; height: 8px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
 .board-spread-bar > span { display: block; height: 100%; background: var(--primary); }
-.board-spread-more summary { cursor: pointer; font-size: 0.86rem; padding: 2px 4px; }
+.board-spread-more summary { cursor: pointer; font-size: var(--fs-info); padding: 2px 4px; }

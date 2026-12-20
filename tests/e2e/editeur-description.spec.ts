@@ -10,6 +10,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -145,7 +146,7 @@ test('éditeur : chargé à la demande, saisie, gras, italique et souligné au c
   await expect(bar.locator('button[tabindex="0"]')).toHaveCount(1);
 
   // Ouverte puis fermée sans changement : aucune écriture, aucune garde de sortie.
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
   expect((await get(page, a1.id)).rev).toBe(a1.rev);
 

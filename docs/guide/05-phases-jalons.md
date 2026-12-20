@@ -49,7 +49,10 @@ Le bandeau des étapes, en haut du projet, montre l’étape courante. Les livra
 autres éléments sont rattachés à une étape.
 
 Onglet **Étapes et jalons** : chaque étape se termine par un **jalon**, avec des **prérequis** contrôlés (par exemple
-« Au moins un livrable du cadrage est validé. ») ; les éléments en cause sont cités.
+« Au moins un livrable du cadrage est validé. ») ; les éléments en cause sont cités. En tête de l’étape, une phrase dit ce
+qu’il reste : « Pour passer à l’étape « Réalisation », il reste : … », avec chaque élément en lien. Tant qu’un élément
+bloque, le bouton bleu l’ouvre (**Ouvrir L-1**) ; **Décider le jalon…** reste possible en bouton ordinaire (pour refuser ou,
+si la méthode le permet, passer quand même en écrivant pourquoi). Chaque condition est marquée **Fait** ou **À faire**.
 
 **Éléments restés ouverts dans une étape passée (D-366).** Un élément est rattaché à l’étape en cours au moment de sa
 création (champ **Étape** de sa fiche). S’il n’est ni terminé ni annulé quand son étape est passée, le jalon de l’étape en
@@ -212,7 +215,7 @@ décision, et les prérequis. **Décider le point « … »…** (le nom du poin
 précédentes restent dans l’historique). Quand « Validé » n’est pas proposé, la fenêtre de décision dit pourquoi, sous
 « Décision » : documents ou visa manquants, prérequis non remplis, points obligatoires non décidés, étapes non passées (clôture),
 ou décision réservée à un autre rôle. Il en va de même pour **Décider le jalon…**, et pour **Clôturer le projet…** depuis la fiche
-du projet comme depuis le menu du tableau. Une décision de point ne fait pas avancer l’étape. Tant qu’un point obligatoire n’est pas
+du projet. Une décision de point ne fait pas avancer l’étape. Tant qu’un point obligatoire n’est pas
 décidé, le jalon de sortie ne peut ni être validé ni passé par exception justifiée ; il peut seulement être refusé. L’exception
 justifiée du jalon de sortie ne couvre que ses propres prérequis.
 
@@ -332,7 +335,8 @@ Quelques précisions de lecture :
   Marc peut en prendre une sur le projet Alpha avant les congés, puis une autre à son retour. Les suivantes peuvent
   s’appuyer sur une **demande de changement approuvée** : la référence garde alors le lien avec cette demande.
 
-- Onglet **Changements**, **+ Demande de changement** : titre et justification. Après **Instruire**,
+- Rubrique **Demandes de changement** (espace « Risques et décisions »), **+ Demande de changement** : titre et justification. La liste
+  **Changements** de la méthode y est un onglet, à côté de **Suivi des demandes**. Après **Instruire**,
   **Approuver** exige au moins un impact (délai, coût ou périmètre) et un commentaire.
 - La rubrique **Références** compare l’état actuel à une référence : écarts de dates en **jours de travail de l’équipe**
   (« +10 jours de travail » pour deux semaines lundi à vendredi ; les dates restent celles du calendrier, et une demi-journée
@@ -411,14 +415,14 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   porte l’**impact sur le délai** et celui qui porte l’**impact sur le coût**, puis **Appliquer au brouillon**,
   **Enregistrer le brouillon** et publiez. Aucune méthode fournie n’est réglée d’avance. L’impact sur le délai est
   compté en **jours de travail**.
-- Onglet **Impacts et fins réelles** du projet : chaque demande avec son statut et ses impacts, le **cumul des demandes
+- Rubrique **Demandes de changement** du projet, onglet **Suivi des demandes** : chaque demande avec son statut et ses impacts, le **cumul des demandes
   approuvées** et, à part, celui des demandes **en attente**. Une demande compte « approuvée » quand son statut est de
   catégorie « terminé » ; refusées et annulées ne comptent pas. Un impact vide est dit **non chiffré** et nommé ; un
   impact négatif (économie, gain de délai) est montré à part et n’est jamais reporté. Sans réglage, la page dit
   « Impacts non réglés pour cette méthode » et liste quand même les demandes.
 - **Éléments concernés** : dans la même page, choisissez un élément du projet et **Lier** ; **Délier** le retire. 
 - L’approbation reste la transition **Approuver** de la demande : cette page ne la fait jamais.
-- **Dates réelles de fin** : pour chaque élément terminé, la date de son dernier passage à un statut « terminé » par
+- Rubrique **Dates réelles de fin** (espace « Planning ») : pour chaque élément terminé, la date de son dernier passage à un statut « terminé » par
   un changement de statut fait par une personne, lue dans l’historique, à côté de l’échéance prévue à la **dernière
   référence** et de l’échéance actuelle, avec les écarts en jours de travail. Un statut changé par le passage du projet
   à une autre version de méthode (ou par son retour arrière) ne compte pas comme une fin. Un élément marqué terminé en
@@ -427,11 +431,11 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   le statut a été changé.
 - **Comparer deux options** (situation 21) : quand une demande urgente laisse plusieurs choix, décrivez chaque option comme
   une demande de changement (par exemple A « Décaler la recette de deux semaines », impact sur le délai 10, liée à la
-  recette ; B « Renfort externe », impact sur le coût 8 000). Dans la section **Comparer deux options** de la même page,
+  recette ; B « Renfort externe », impact sur le coût 8 000). Dans la section **Comparer deux options** de la même page (bloc replié **Effets sur le délai et le coût**, à ouvrir d’un clic),
   choisissez **Option A** et **Option B** : Project OS les montre côte à côte, **comme si chacune était approuvée**, avec
   les mêmes calculs que **Aperçu du report** et **Aperçu du report au budget** : éléments et jalons repoussés, fin du
   projet avant et après (en jours de travail de l’équipe), montant, ligne budgétaire nouvelle et enveloppe, **qui
-  approuve** (la lettre « A » de la matrice RACI de la demande) et **ce qui manque pour
+  approuve** (la lettre « A » de le tableau « Qui fait quoi » de la demande) et **ce qui manque pour
   décider** (impact non chiffré, élément concerné à lier, personne qui approuve non désignée…). **Rien n’est écrit** :
   la comparaison ne fait que lire. La décision reste la transition de la demande, sur sa fiche (**Ouvrir C-1 pour
   décider**, puis **Approuver** ou **Rejeter** avec le motif). Une fois une option approuvée, la comparaison dit
@@ -443,15 +447,15 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   un changement d’onglet ou une relance.
 - **Faire apparaître qui approuve** : une méthode fournie ne se modifie pas ; dans **Méthodes**, **Copier** la méthode du
   projet, puis, au Studio, dans la partie des parties prenantes de la copie, **Partir de l’exemple recommandé** (il met
-  les demandes de changement dans les lignes de la matrice RACI, sans poser de lettre) et publiez. Un projet déjà créé
+  les demandes de changement dans les lignes de le tableau « Qui fait quoi », sans poser de lettre) et publiez. Un projet déjà créé
   garde sa méthode : dans sa **Fiche projet**, **Changer pour une copie de cette méthode**, **Examiner le passage à
-  « … »**, puis **Passer à « … »** (voir le guide 03). Enfin, dans la rubrique **Parties prenantes** du projet, **Matrice
-  RACI**, posez la lettre « A » à la personne qui approuve chaque demande. Tant que ces gestes ne sont pas faits, la
-  comparaison dit « La matrice RACI ne couvre pas ce type de demande » (ou « Aucun « A » » si seule la lettre manque).
-  Limite : une méthode dont la matrice RACI est déjà réglée garde ses lignes ; l’exemple recommandé n’y ajoute pas les
+  « … »**, puis **Passer à « … »** (voir le guide 03). Enfin, dans la rubrique **Parties prenantes** du projet, **Qui fait
+  quoi**, posez la lettre « A » à la personne qui approuve chaque demande. Tant que ces gestes ne sont pas faits, la
+  comparaison dit « Le tableau « Qui fait quoi » ne couvre pas ce type de demande » (ou « Aucun « A » » si seule la lettre manque).
+  Limite : une méthode dont le tableau « Qui fait quoi » est déjà réglée garde ses lignes ; l’exemple recommandé n’y ajoute pas les
   demandes de changement.
 - Limites de la comparaison : tant que l’une n’est pas rejetée, les deux options en attente comptent toutes deux dans le
-  cumul « En attente » ; la demande d’origine n’est reliée à aucune option (décrivez-la dans leur justification). Si la matrice RACI ne couvre pas les demandes de changement, la page dit que personne n’est désigné pour approuver.
+  cumul « En attente » ; la demande d’origine n’est reliée à aucune option (décrivez-la dans leur justification). Si le tableau « Qui fait quoi » ne couvre pas les demandes de changement, la page dit que personne n’est désigné pour approuver.
 - **Report au planning** : section **Report au planning** de la même page. Pour une demande **approuvée** dont l’impact
   sur le délai est un nombre entier positif, **Aperçu du report** montre, sans rien écrire, chaque élément concerné
   (non terminé, non annulé, daté) repoussé de ce nombre de **jours de travail** de sa personne en charge (sinon de

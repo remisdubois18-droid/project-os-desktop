@@ -48,7 +48,7 @@ Chaque opération est inscrite au **Journal**.
 
 ## Créer une extension depuis l’espace
 
-**Créer une extension…** (sous **Autres gestes**, en bas de la page) : cochez les méthodes et modèles à partager, donnez un **Nom de l’extension**, un
+**Créer une extension…** (sous **Autres choix**, en bas de la page) : cochez les méthodes et modèles à partager, donnez un **Nom de l’extension**, un
 **Identifiant** et un **Fichier de destination**, puis **Créer le fichier**. Les métadonnées identifiantes des modèles
 sont retirées, mais **cela ne rend pas un modèle anonyme** : l’application vous invite à relire le contenu visible
 (texte, en-têtes, images) avant de partager.
@@ -65,7 +65,7 @@ sont retirées, mais **cela ne rend pas un modèle anonyme** : l’application v
 l’espace, un projet, un type d’objet ou un objet), et l’installation reste impossible tant qu’elle n’est pas choisie.
 
 **Par défaut, une extension non signée est refusée** (D-350). Pour en installer une, décochez « Exiger une signature
-valide » dans la **Politique de signature de l’espace** ; elle exige alors une case d’acceptation supplémentaire et reste
+valide » dans le bloc **Extensions acceptées dans cet espace** ; elle exige alors une case d’acceptation supplémentaire et reste
 marquée « non vérifiée ».
 
 **Éditeur vérifié ou non reconnu** (D-378). Une signature prouve que le paquet n’a pas été modifié et qu’il est signé
@@ -123,7 +123,7 @@ confirmation » avec l’élément modifié (A-1), le bouton **Voir l’historiq
 Les accords et les planifications d’une extension valent **pour ce poste seulement** : un accord donné sur un autre
 poste n’ouvre aucun droit ici (`STATUS.md`, UC-38 : EC-46, limite écrite).
 
-La **Politique de signature de l’espace** permet de fixer un plafond des permissions accordables.
+Le bloc **Extensions acceptées dans cet espace** permet de fixer un plafond des permissions accordables.
 
 ![Politique de l’espace](images/extensions-x3-02-politique.webp)
 

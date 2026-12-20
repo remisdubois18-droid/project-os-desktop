@@ -10,7 +10,8 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
-import { partie, rubrique, nouveauProjet } from './helpers/espaces';
+import { deplierGroupes, partie, rubrique, nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function screens(page: Page): Promise<void> {
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
@@ -30,7 +31,7 @@ async function screens(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Préparer la recette' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await shot(page, `u2-charte-4-fiche`, { hideNotifications: true });
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(page.getByRole('dialog'));
 }
 
 test('charte appliquée et icônes du menu : règles des icônes, captures des écrans de la proposition', async () => {
@@ -73,6 +74,7 @@ test('charte appliquée et icônes du menu : règles des icônes, captures des �
   let total = 0;
   for (const p of ['Ma journée', 'Portefeuille', 'Studio', 'Paramètres'] as const) {
     await partie(page, p);
+    await deplierGroupes(page); // « Avancé » replié (audit du 18/12/2026, C3)
     const entries = nav.locator('[data-space-menu] .nav-item, .sidebar-bottom .nav-item');
     const count = await entries.count();
     total += count;

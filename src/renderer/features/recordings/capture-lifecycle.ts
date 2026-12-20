@@ -119,7 +119,7 @@ export async function openCaptureStream<S extends CaptureStream>(source: Capture
   if (system.length === 0) {
     stopAll(mic);
     stopAll(display);
-    throw new Error(`Son du poste non capté : ce poste ne le permet pas (Windows (macOS à vérifier)). ${ADVICE}`);
+    throw new Error(`Son du poste non capté : ce poste ne le permet pas (possible sous Windows seulement). ${ADVICE}`);
   }
   const micTracks = mic.getAudioTracks();
   let mixer: { stream: S; close(): void };

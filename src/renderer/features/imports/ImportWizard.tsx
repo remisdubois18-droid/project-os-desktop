@@ -6,6 +6,7 @@
  * 4) exécution confirmée puis compte rendu exportable.
  * Aucune écriture avant la confirmation : chaque étape appelle `imports.preview`, qui n'écrit rien.
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ImportBatchDetail,
@@ -273,8 +274,10 @@ export function ImportWizard({ fixedProjectId, onFinished, onOpenProject }: { fi
               </select>
             </FormField>
           </div>
-          {accessReader.data && <p className="small" role="status">{accessReader.data.message}</p>}
-          {!odbReader.error && odbReader.data && <p className="small" role="status">{odbReader.data.message}</p>}
+          {/* Audit du 18/12/2026 (C3, PAR-T01, MOT-06) : un lecteur prêt se dit en mots simples ; le détail (composant, version de
+              Java, témoins relus) reste dans « Détails techniques ». Un lecteur absent ou en échec garde son message, qui dit quoi faire. */}
+          {accessReader.data && <ReaderLine label="Fichiers Access" state={accessReader.data.state} message={accessReader.data.message} />}
+          {!odbReader.error && odbReader.data && <ReaderLine label="Bases LibreOffice" state={odbReader.data.state} message={odbReader.data.message} />}
           <ErrorBanner error={odbReader.error} />
           {odbReader.data?.state !== 'unsupported' && <Button size="sm" onClick={odbReader.reload} disabled={odbReader.loading || busy}>{odbReader.loading ? 'Vérification du lecteur ODB…' : 'Réessayer le lecteur ODB'}</Button>}
           <div className="imports-actions">
@@ -797,5 +800,23 @@ function PreviewStep({
         </div>
       </div>
     </section>
+  );
+}
+
+/** Ligne d'état d'un lecteur de fichiers : « lisibles » quand il est prêt (détail replié), son message sinon. */
+function ReaderLine({ label, state, message }: { label: string; state: string; message: string }) {
+  if (state !== 'available')
+    return (
+      <p className="small" role="status">
+        {message}
+      </p>
+    );
+  return (
+    <div className="small" role="status">
+      {label} : lisibles.{' '}
+      <MoreHelp label="Détails techniques">
+        <p>{message}</p>
+      </MoreHelp>
+    </div>
   );
 }

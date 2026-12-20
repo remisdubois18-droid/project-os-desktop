@@ -1,6 +1,6 @@
 /* Module Enregistrements — classes préfixées « recordings- » (ne pas modifier styles.css). */
 .recordings .card { margin-top: 14px; display: grid; gap: 10px; }
-.recordings h2 { font-size: 1.1rem; margin: 0; }
+.recordings h2 { font-size: var(--fs-carte); margin: 0; }
 .recordings-box { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin: 0; display: grid; gap: 8px; }
 .recordings-box legend { font-weight: 600; padding: 0 4px; }
 .recordings-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -17,6 +17,6 @@
 .recordings-warning { color: var(--warning); }
 .recordings-notes { margin: 0; padding-left: 18px; }
 @media (max-width: 900px) { .recordings-row { grid-template-columns: minmax(0, 1fr); } }
-.recordings-meeting-panel h3 { margin: 0; font-size: 1rem; }
+.recordings-meeting-panel h3 { margin: 0; font-size: var(--fs-texte); }
 .recordings-live { border: 2px solid var(--danger, #c0392b); border-radius: var(--radius); padding: 8px 12px; display: grid; gap: 6px; }
 .recordings-live-paused { border-color: var(--border); }

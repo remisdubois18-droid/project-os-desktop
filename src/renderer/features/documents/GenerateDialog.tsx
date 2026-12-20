@@ -12,6 +12,7 @@ import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { useRunner } from './common';
+import { ExampleModelCard } from './ExampleModelCard';
 import { focusFirstFault, GenerationFields, refusalSummary } from './GenerationFields';
 import { MOTS } from './mots-modeles';
 import { ReusePanel, useReusePlan, type ReuseMode } from './ReusePanel';
@@ -223,9 +224,13 @@ export function GenerateDialog({
       <ErrorBanner error={error} />
       {templates.loading && !templates.data && <Spinner />}
       {templates.data && usable.length === 0 && (
-        <div className="banner banner-warning" role="status">
-          {MOTS.aucunModele}
-        </div>
+        <>
+          <div className="banner banner-warning" role="status">
+            {documentId ? MOTS.aucunModele : MOTS.aucunModeleExemple}
+          </div>
+          {/* Audit du 18/12/2026 (PAR-02) : le modèle d'exemple s'ajoute ici même, puis il est choisi dans la liste. */}
+          {!documentId && <ExampleModelCard ctx={ctx} onReady={(id) => setChosen(id)} />}
+        </>
       )}
       <form id="documents-generate" ref={formRef} onSubmit={submit} noValidate>
         <FormField label="Modèle" htmlFor="documents-generate-template" required>

@@ -14,6 +14,10 @@
  * Mandat D-288, tranche seance-points (L2bis-A1) : « Préparer la réunion de comité… » d'un point (onglet « Points d'avancement »)
  * préremplit le dossier par les **mêmes règles** (`prefillFromReport` : `decisionsToAdd`, puis chaque pièce du point jointe à sa
  * version par `attachDocumentVersion`) et remet le point choisi au dossier de séance (`requestSeanceReport`).
+ *
+ * Audit du 18/12/2026, chantier D4 (GES-01, D-474) : l'étape tient en trois blocs — Participants, Ordre du jour (le dossier de
+ * préparation calculé y est replié sous « Reprendre depuis le dossier »), Documents de la réunion — plus une ligne repliée
+ * « Horaire et accès à la réunion ». Micro, son, transcription, notice et accord sont dans l'onglet « Pendant la réunion ».
  */
 import { plural } from '../../components/text';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -314,12 +318,12 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
       } finally {
         doc.reload();
       }
-    }, (a) => (a ? `Version jointe au dossier de séance : ${a.fileName}` : 'Rien n’a été joint'));
+    }, (a) => (a ? `Version jointe aux documents de la réunion : ${a.fileName}` : 'Rien n’a été joint'));
 
   return (
     <section className="meetings-block" aria-labelledby="meetings-seance-h" data-seance-dossier>
-      <h3 id="meetings-seance-h">Dossier de séance</h3>
-      <p className="small muted">Composez le dossier à partir d’un point d’avancement, de la réunion précédente et des versions des documents du projet. Chaque reprise est un geste de votre part.</p>
+      <h3 id="meetings-seance-h">Documents de la réunion</h3>
+      <p className="small muted">Ajoutez ici ce que la réunion doit montrer : un point d’avancement, la réunion précédente ou un document du projet.</p>
       <ErrorBanner error={error} />
 
       <h4>Depuis un point d’avancement</h4>
@@ -381,7 +385,7 @@ function SeanceDossier({ detail, ctx, previousMeetingId }: { detail: MeetingDeta
         <p className="small muted">Aucune réunion précédente de ce type dans le projet.</p>
       )}
 
-      <h4>Pièces versionnées</h4>
+      <h4>Documents du projet</h4>
       {(docs.data ?? []).length === 0 ? (
         <p className="small muted">Aucun document du projet à joindre (ou aucun que vous lisez).</p>
       ) : (
@@ -613,6 +617,11 @@ function AgendaTitle({ id, title, editable }: { id: string; title: string; edita
   );
 }
 
+/** Nombre d'éléments du dossier de préparation qui ne sont pas encore à l'ordre du jour. */
+export function toPropose(prep: { sections: ReadonlyArray<{ entries: ReadonlyArray<{ inAgenda: boolean }> }> }): number {
+  return prep.sections.reduce((n, s) => n + s.entries.filter((e) => !e.inAgenda).length, 0);
+}
+
 export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: ProjectContext }) {
   const meetingId = detail.meeting.id;
   const prep = useQuery(() => call('meetings.preparation', { meetingId }), [meetingId], concernsProject(ctx.project.id));
@@ -646,7 +655,7 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
         <h3 id="meetings-agenda-h">Ordre du jour</h3>
         <ErrorBanner error={error} />
         {detail.agenda.length === 0 ? (
-          <p className="muted">Aucun point pour l’instant. Ajoutez des points libres ou reprenez des éléments du dossier ci-dessous.</p>
+          <p className="muted">Aucun point pour l’instant. Ajoutez un point, ou reprenez des éléments du projet avec « Reprendre depuis le dossier ».</p>
         ) : (
           <ol className="meetings-agenda">
             {detail.agenda.map((p, i) => {
@@ -692,62 +701,65 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
             </Button>
           </form>
         )}
-      </section>
-
-      {/* Mandat D-288, r3-avant (RD-1b) : préparer la séance à un seul endroit. */}
-      <BeforeSession detail={detail} ctx={ctx} />
-      <SeanceDossier detail={detail} ctx={ctx} previousMeetingId={prep.data?.previousMeeting?.id ?? null} />
-
-      <section className="meetings-block" aria-labelledby="meetings-dossier-h">
-        <h3 id="meetings-dossier-h">Dossier de préparation</h3>
-        {prep.error && <ErrorBanner error={prep.error} />}
-        {!prep.data ? (
-          <Spinner />
-        ) : (
-          <>
-            <p className="muted small">
-              Calculé à partir des données du projet au {formatDateFr(prep.data.referenceDate)}
-              {prep.data.previousMeeting ? ` ; réunion précédente : ${prep.data.previousMeeting.ref} « ${prep.data.previousMeeting.title} »` : ''}.
-            </p>
-            {prep.data.sections.map((s) => (
-              <div key={s.key} className="meetings-dossier-section" data-section={s.key}>
-                <h4>
-                  {s.title} <span className="muted small">({s.entries.length})</span>
-                </h4>
-                {s.entries.length === 0 ? (
-                  <p className="muted small">Aucun élément.</p>
-                ) : (
-                  <ul className="meetings-dossier">
-                    {s.entries.map((e) => (
-                      <li key={e.itemId ?? e.proposalId} data-item-ref={e.ref ?? undefined}>
-                        <span>
-                          {e.ref && e.itemId ? (
-                            <button type="button" className="link-button" onClick={() => ctx.openItem(e.itemId!)}>
-                              <span className="ref">{e.ref}</span> {e.title}
-                            </button>
+        {/* D4 (GES-01) : le dossier calculé (retards, décisions attendues, propositions…) est replié sous l'ordre du jour. */}
+        <details className="meetings-prep-dossier" data-prep-dossier>
+          <summary>
+            Reprendre depuis le dossier
+            {prep.data && editable && <span className="small muted"> — {plural(toPropose(prep.data), 'élément à proposer', 'éléments à proposer', 'rien de nouveau à proposer')}</span>}
+          </summary>
+          {prep.error && <ErrorBanner error={prep.error} />}
+          {!prep.data ? (
+            <Spinner />
+          ) : (
+            <>
+              <p className="muted small">
+                Calculé à partir des données du projet au {formatDateFr(prep.data.referenceDate)}
+                {prep.data.previousMeeting ? ` ; réunion précédente : ${prep.data.previousMeeting.ref} « ${prep.data.previousMeeting.title} »` : ''}.
+              </p>
+              {prep.data.sections.map((s) => (
+                <div key={s.key} className="meetings-dossier-section" data-section={s.key}>
+                  <h4>
+                    {s.title} <span className="muted small">({s.entries.length})</span>
+                  </h4>
+                  {s.entries.length === 0 ? (
+                    <p className="muted small">Aucun élément.</p>
+                  ) : (
+                    <ul className="meetings-dossier">
+                      {s.entries.map((e) => (
+                        <li key={e.itemId ?? e.proposalId} data-item-ref={e.ref ?? undefined}>
+                          <span>
+                            {e.ref && e.itemId ? (
+                              <button type="button" className="link-button" onClick={() => ctx.openItem(e.itemId!)}>
+                                <span className="ref">{e.ref}</span> {e.title}
+                              </button>
+                            ) : (
+                              e.title
+                            )}
+                            <span className="muted small"> — {e.detail}</span>
+                          </span>
+                          {e.inAgenda ? (
+                            <Badge tone="info">À l’ordre du jour</Badge>
                           ) : (
-                            e.title
+                            editable && (
+                              <Button size="sm" disabled={busy} onClick={() => void addEntry(e)}>
+                                Ajouter à l’ordre du jour<span className="sr-only"> : {e.ref ?? e.title}</span>
+                              </Button>
+                            )
                           )}
-                          <span className="muted small"> — {e.detail}</span>
-                        </span>
-                        {e.inAgenda ? (
-                          <Badge tone="info">À l’ordre du jour</Badge>
-                        ) : (
-                          editable && (
-                            <Button size="sm" disabled={busy} onClick={() => void addEntry(e)}>
-                              Ajouter à l’ordre du jour<span className="sr-only"> : {e.ref ?? e.title}</span>
-                            </Button>
-                          )
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            ))}
-          </>
-        )}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </>
+          )}
+        </details>
       </section>
+
+      {/* D4 (GES-01) : horaire, modalité et lien, repliés sur une ligne qui dit leur valeur. */}
+      <BeforeSession detail={detail} />
+      <SeanceDossier detail={detail} ctx={ctx} previousMeetingId={prep.data?.previousMeeting?.id ?? null} />
     </div>
   );
 }

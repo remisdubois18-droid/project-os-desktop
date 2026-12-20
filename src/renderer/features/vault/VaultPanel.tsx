@@ -11,11 +11,13 @@ import { call, toApiError } from '../../api/client';
 import { Badge, Button, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { useVaultStatus, vaultMutate } from './vault-state';
+import { PasswordStrength } from '../../components/password-strength';
+import { WORKSPACE_PASSWORD_MIN, newPasswordProblem } from '../../../core/domain/workspace-password';
 
 const STATUS_LABEL: Record<VaultStatus, string> = {
   'os-keyring': 'Trousseau du système',
-  'app-vault-unlocked': 'Coffre applicatif — déverrouillé',
-  'app-vault-locked': 'Coffre applicatif — verrouillé',
+  'app-vault-unlocked': 'Coffre Project OS — déverrouillé',
+  'app-vault-locked': 'Coffre Project OS — verrouillé',
   none: 'Aucun coffre',
 };
 
@@ -31,15 +33,15 @@ const VAULT_FILTERS = [{ name: 'Coffre Project OS', extensions: ['posvault'] }];
 function describe(s: VaultStatusInfo): string {
   switch (s.status) {
     case 'os-keyring':
-      return 'Les secrets du poste (clés des fournisseurs, clés des sauvegardes automatiques) sont chiffrés par le trousseau du système.';
+      return 'Les mots de passe des connexions (services d’IA, sauvegarde programmée) sont protégés par Windows.';
     case 'app-vault-unlocked':
-      return `Les secrets du poste sont chiffrés par le coffre applicatif${s.vaultPath ? ` « ${s.vaultPath} »` : ''}.`;
+      return `Les mots de passe des connexions sont gardés dans le coffre${s.vaultPath ? ` « ${s.vaultPath} »` : ''}, protégé par son propre mot de passe.`;
     case 'app-vault-locked':
-      return `Le coffre applicatif${s.vaultPath ? ` « ${s.vaultPath} »` : ''} est verrouillé : les opérations sur les secrets demanderont son mot de passe.`;
+      return `Le coffre${s.vaultPath ? ` « ${s.vaultPath} »` : ''} est verrouillé : son mot de passe sera demandé quand une connexion en aura besoin.`;
     case 'none':
       return s.osKeyring
-        ? 'Aucun coffre ne garde les secrets en ce moment alors que le trousseau du système est disponible.'
-        : 'Aucun coffre chiffré n’est en service : créez un coffre protégé par mot de passe ou rouvrez un fichier « .posvault » existant. Sans coffre, les mots de passe des connexions ne peuvent pas être enregistrés.';
+        ? 'Aucun coffre ne garde les mots de passe des connexions en ce moment, alors que Windows peut les protéger.'
+        : 'Sans coffre, les mots de passe des connexions (services d’IA, sauvegarde programmée) ne peuvent pas être enregistrés. Créez-en un si vous en avez besoin.';
   }
 }
 
@@ -83,14 +85,14 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
           password: newPassword,
           ...(createPath.trim() !== '' ? { path: createPath.trim() } : {}),
         }),
-      'Coffre applicatif créé et déverrouillé',
+      'Coffre créé et déverrouillé',
     );
     setNewPassword('');
     setCreatePath('');
   };
 
   const declare = async () => {
-    const path = await call('shell.chooseFile', { title: 'Choisir un coffre « .posvault » existant', filters: VAULT_FILTERS }).catch(() => null);
+    const path = await call('shell.chooseFile', { title: 'Choisir le fichier du coffre', filters: VAULT_FILTERS }).catch(() => null);
     if (!path) return;
     await run(() => call('vault.declare', { path }), 'Coffre déclaré : déverrouillez-le avec son mot de passe');
   };
@@ -159,12 +161,12 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
         <div className="vault-block">
           <h3>Secrets encore dans l’ancien fichier</h3>
           <p className="muted">
-            {status.legacyKeys > 1 ? `${status.legacyKeys} secrets sont encore gardés` : '1 secret est encore gardé'} dans « secrets.json », l’ancien magasin du poste : le coffre applicatif ne le
+            {status.legacyKeys > 1 ? `${status.legacyKeys} secrets sont encore gardés` : '1 secret est encore gardé'} dans « secrets.json », l’ancien magasin du poste : le coffre à mots de passe ne le
             relit pas. Vous pouvez le basculer maintenant — il est copié dans le coffre puis retiré du fichier après vérification ; une
             copie de sécurité « secrets.json.migrated-*.bak » est produite à côté.
           </p>
           <div className="actions">
-            <Button variant="primary" disabled={busy} onClick={() => void run(() => call('vault.migrateSecrets'), 'Secrets basculés vers le coffre applicatif')}>
+            <Button variant="primary" disabled={busy} onClick={() => void run(() => call('vault.migrateSecrets'), 'Secrets basculés vers le coffre à mots de passe')}>
               {status.legacyKeys > 1 ? `Migrer les ${status.legacyKeys} secrets vers le coffre` : 'Migrer le secret vers le coffre'}
             </Button>
             <Button variant="ghost" onClick={() => setMigrationDismissed(true)}>
@@ -202,9 +204,9 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
       {!declared && (
         <>
           <form onSubmit={create} className="vault-block">
-            <h3>Créer un coffre applicatif</h3>
+            <h3>Créer le coffre à mots de passe</h3>
             <p className="muted">Chiffré par votre mot de passe (aucune récupération possible si vous l’oubliez).</p>
-            <FormField label="Emplacement du fichier « .posvault »" htmlFor="vault-create-path" hint="Vide : dans les réglages du poste.">
+            <FormField label="Emplacement du fichier du coffre" htmlFor="vault-create-path" hint="Vide : dans les réglages du poste.">
               <div className="actions">
                 <input id="vault-create-path" type="text" value={createPath} onChange={(e) => setCreatePath(e.target.value)} placeholder="Emplacement par défaut" />
                 <Button size="sm" variant="secondary" onClick={() => void chooseCreatePath()}>
@@ -212,19 +214,20 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
                 </Button>
               </div>
             </FormField>
-            <FormField label="Mot de passe du coffre (8 caractères au moins)" htmlFor="vault-create-password" required>
-              <input id="vault-create-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" required minLength={8} />
+            <FormField label={`Mot de passe du coffre (${WORKSPACE_PASSWORD_MIN} caractères au moins)`} htmlFor="vault-create-password" required>
+              <input id="vault-create-password" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} autoComplete="new-password" required minLength={WORKSPACE_PASSWORD_MIN} />
             </FormField>
-            <Button type="submit" variant="primary" disabled={busy || newPassword.length < 8}>
+            <PasswordStrength value={newPassword} subject="vault" />
+            <Button type="submit" variant="primary" disabled={busy || newPasswordProblem(newPassword, 'vault') !== null}>
               Créer le coffre
             </Button>
           </form>
 
           <div className="vault-block">
-            <h3>Déclarer un coffre existant</h3>
-            <p className="muted">Incorporer un fichier « .posvault » (d’un autre poste ou d’une copie) : il devient le coffre de ce poste.</p>
+            <h3>Reprendre un coffre existant</h3>
+            <p className="muted">Le fichier du coffre d’un autre poste ou d’une copie devient le coffre de ce poste.</p>
             <Button variant="secondary" disabled={busy} onClick={() => void declare()}>
-              Choisir un fichier « .posvault »…
+              Choisir le fichier du coffre…
             </Button>
           </div>
         </>

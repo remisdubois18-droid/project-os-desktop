@@ -64,7 +64,7 @@ test('plan de communication : ligne créée, rappels, lien vers les communicatio
   await expect(plan.locator('[data-comm-plan="plan-retards"]')).toHaveText('En retard : 1.');
 
   // 1. Nouvelle ligne : destinataire parmi les parties prenantes, communication parmi celles du projet, titre proposé.
-  await plan.getByRole('button', { name: 'Nouvel élément : Communication prévue' }).click();
+  await page.getByRole('button', { name: '+ Communication prévue' }).click();
   await dialog.getByLabel('Destinataire').selectOption({ label: `${NOMS.claire} (PP-1)` });
   await dialog.getByLabel('Communication', { exact: true }).selectOption({ label: 'Point d’avancement mensuel' });
   await expect(dialog.getByLabel('Objet de la communication')).toHaveValue('Point d’avancement mensuel');

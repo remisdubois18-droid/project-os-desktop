@@ -10,6 +10,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox } from './app';
 import { api, boardOf, col, colId, setupFree } from './helpers/t6-colonnes';
 import { ongletProjet } from './helpers/onglets-projet';
+import { plusDOptions } from './helpers/fiche';
 
 const doneIds = async (page: Page, projectId: string) => (await api<{ done: { itemId: string }[] }>(page, 'board.getDone', { projectId })).done.map((d) => d.itemId);
 const cardId = async (page: Page, projectId: string, title: string) => (await api<{ id: string; title: string }[]>(page, 'items.list', { projectId })).find((i) => i.title === title)!.id;
@@ -23,6 +24,7 @@ test('bouton de carte : le créer dans la fiche, l’appuyer, attendre l’état
   const s = sandbox();
   let { app, page, projectId } = await setupFree(s, 'Boutons', 3);
   await page.locator('.kanban-card[data-item-ref]').first().locator('.kanban-card-open').click();
+  await plusDOptions(page); // D5 : sections secondaires sous « Plus d’options »
   const section = page.getByTestId('card-automations');
   await expect(section).toBeVisible();
   await expect(section.getByRole('heading', { name: 'Boutons' })).toBeVisible();
@@ -72,7 +74,7 @@ test('bouton de tableau : aperçu « Appliquer / Ne rien faire », pause du proj
   const before = await col(page, todo).boundingBox();
   console.log(`[e2e T11a] colonne ${Math.round(before!.width)} px, fenêtre ${JSON.stringify(page.viewportSize())}`);
   await expect(page.locator('.kanban-card [data-testid^="card-automation"]')).toHaveCount(0);
-  await openBoardMenuEntry(page, 'Automatisations…');
+  await openBoardMenuEntry(page, 'Boutons et cartes qui se répètent…');
   const dialog = page.getByTestId('automations-dialog');
   await expect(dialog).toBeVisible();
   await dialog.getByTestId('automation-new-board').click();

@@ -14,7 +14,7 @@
 .backup-card h2,
 .backup-autos h2,
 .backup-result h2 {
-  font-size: 1rem;
+  font-size: var(--fs-texte);
   margin: 0;
 }
 .backup-card p {
@@ -27,7 +27,7 @@
 }
 .backup-path {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.86rem;
+  font-size: var(--fs-info);
   word-break: break-all;
 }
 .backup-facts {
@@ -46,7 +46,7 @@
   list-style: none;
   padding: 0;
   margin: 8px 0;
-  font-size: 0.9rem;
+  font-size: var(--fs-info);
 }
 .backup-restore-check {
   margin: 8px 0 16px;
@@ -75,7 +75,7 @@
 }
 .backup-restore-mode .hint {
   color: var(--muted);
-  font-size: 0.86rem;
+  font-size: var(--fs-info);
   margin: 0;
 }
 .backup-restore-radios {
@@ -125,7 +125,7 @@
   margin: 16px 0;
 }
 .backup-schedule h2 {
-  font-size: 1rem;
+  font-size: var(--fs-texte);
   margin: 0 0 4px;
 }
 .backup-schedule-form {
@@ -160,4 +160,26 @@
 /* Barre d'un passage programmé en tête des autres écrans (§ 4.A 6) : même espacement que le rappel de fraîcheur. */
 .backup-scheduled-banner .backup-progress {
   margin: 0 0 12px;
+}
+/* Audit du 18/12/2026 (C3, GES-11) : restaurer et programmer, visibles sous « Sauvegarder cet espace ». */
+.backup-quick {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 16px 0;
+}
+.backup-quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.backup-quick-row p {
+  margin: 0;
+  flex: 1 1 260px;
+}
+.backup-quick-none {
+  color: var(--warning-text);
+  font-weight: 600;
 }

@@ -53,7 +53,7 @@ test('heures de réunion : fin avant le début refusée ; heure dans la liste et
     await ouvrirProjet(page, 'Partenariat');
     await ongletProjet(page, 'Réunions', { exact: true });
 
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Objet').fill('COPIL du partenaire');
     await dialog.getByLabel('Date de la réunion').fill('2026-12-15');

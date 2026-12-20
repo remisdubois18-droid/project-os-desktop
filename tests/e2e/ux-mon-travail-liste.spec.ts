@@ -184,7 +184,7 @@ test('UI-16 — captures du guide : panneau compact, six familles, liste complè
 
   // Réunion en trois zones nommées : avant / pendant / après.
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await dialog.getByRole('button', { name: 'Planifier' }).click();

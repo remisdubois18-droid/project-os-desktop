@@ -17,6 +17,7 @@ import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, partie, rubrique } from './helpers/espaces';
 import { appelPont } from './helpers/pont';
 import { vuePortefeuille } from './helpers/vues-portefeuille';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 interface Item { id: string; ref: string; rev: number }
 
@@ -98,7 +99,7 @@ test('espace peuplé : aucune violation axe grave ou critique, menus et fenêtre
   await ouvrirProjet(page, 'Refonte de l’intranet');
   await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(2);
   // ACC-R01 (lot G4) : le bouton « Autre… » se trouve par son texte visible (commande vocale, aide à distance).
-  await expect(page.getByRole('button', { name: /^Autre…/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Créer autre chose…/ })).toBeVisible();
   for (const famille of await ongletsProjet(page)) {
     for (const onglet of famille.onglets) {
       await ongletProjet(page, onglet, { exact: true });
@@ -125,7 +126,7 @@ test('espace peuplé : aucune violation axe grave ou critique, menus et fenêtre
 
   // Fenêtres de saisie : planifier une réunion, créer un livrable.
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await mesurer(page, 'Fenêtre « Planifier une réunion »', releve);
   await page.keyboard.press('Escape');
@@ -143,7 +144,7 @@ test('espace peuplé : aucune violation axe grave ou critique, menus et fenêtre
   }
 
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
+  await creerDepuisModele(page, 'Créer un livrable…');
   await expect(page.getByRole('dialog')).toBeVisible();
   await mesurer(page, 'Fenêtre « Créer un livrable »', releve);
   await page.keyboard.press('Escape');

@@ -47,5 +47,35 @@ html .view.gantt .gantt-scale-choice > select {
   height: 28px;
   padding-top: 1px;
   padding-bottom: 1px;
-  font-size: 13px;
+  font-size: var(--fs-info);
+}
+/*
+ * C1 (audit du 18/12/2026, PIL-08) : colonne « Tâche » fixe à gauche du diagramme (référence et titre, « En retard » écrit) ; diagramme à la
+ * hauteur de ses lignes (plus de grille vide sous deux actions), jamais plus haut qu'avant.
+ */
+html .pos-gantt.is-fitted .wx-gantt {
+  height: min(var(--pos-gantt-fit, 520px), 60vh, 520px);
+}
+html .pos-gantt .pos-gantt-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  overflow: hidden;
+}
+html .pos-gantt .pos-gantt-name-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+html .view.gantt .gantt-all-columns {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+}
+/* C1 (PIL-08) : la grille de SVAR apporte un bouton de repli (icône de la police « wxi », jamais chargée) : masqué, la colonne se règle à la souris. */
+html .pos-gantt .wx-resizer [class*='wxi-'],
+html .pos-gantt [class*='wxi-menu'] {
+  display: none;
 }

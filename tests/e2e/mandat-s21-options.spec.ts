@@ -1,7 +1,7 @@
 /**
  * Mandat D-288, tranche s21-options (S21 ; UC-15, UC-16) — produit construit, situation 21, données fictives écrites à la main.
  * Une demande urgente arrive ; Claire décrit deux options : A « Décaler la recette de deux semaines » (+10 jours de travail, recette liée, jalon
- * « Mise en service » à la suite) et B « Renfort externe » (+8 000 €). Dans « Impacts et fins réelles », « Comparer deux options » les montre côte
+ * « Mise en service » à la suite) et B « Renfort externe » (+8 000 €). Dans « Demandes de changement », « Comparer deux options » les montre côte
  * à côte (planning, jalon, fin du projet, budget, enveloppe, Marie Martin qui approuve, ce qui manque) ; rien n'est écrit (relu par l'API).
  * Panne : une option C « à chiffrer » (aucun impact, personne qui approuve) : les manques sont dits. Décision : A approuvée sur sa fiche
  * (ouverte au clavier depuis la comparaison), B rejetée avec son motif ; la comparaison dit « C-1 retenue ; C-2 non retenue » ; le report
@@ -18,7 +18,9 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { withRecommendedStakeholders } from '../../src/core/stakeholders/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { effetsDesChangements } from './helpers/demandes-changement';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -81,11 +83,11 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
 
     // Qui approuve : la lettre « A » posée par Claire dans la matrice RACI du projet (relance 1, R1), à l'écran.
     await ongletProjet(page, 'Parties prenantes', { exact: true });
-    await page.getByRole('tab', { name: 'Matrice RACI', exact: true }).click();
+    await page.getByRole('tab', { name: 'Qui fait quoi', exact: true }).click();
     const raci = page.locator('[data-stk="raci"]');
     for (const titre of ['Décaler la recette de deux semaines', 'Renfort externe']) await raci.getByRole('combobox', { name: `${titre} — Marie Martin` }).selectOption('A');
     await expect.poll(async () => (await api<{ kind: string; fromId: string }[]>(page, 'links.list', { projectId, kind: 'stakeholders.raci_a' })).filter((l) => l.fromId === marie.id).length).toBe(2);
-    await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+    await effetsDesChangements(page);
 
     // État du projet avant la comparaison (relu à la fin : rien n'est écrit).
     const snapshot = async () => ({
@@ -109,8 +111,8 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     await expect(cell('fin', 'C-2')).toHaveText('Inchangée : 20/10/2031.');
     await expect(cell('budget', 'C-2')).toHaveText(`+${eur(8000)} : ligne nouvelle « Changement C-2 : Renfort externe ».`);
     await expect(cell('ecart', 'C-2')).toHaveText(`Prévu du projet : +${eur(8000)}. Enveloppe : ${eur(50000)} → ${eur(58000)}`);
-    await expect(cell('approuve', 'C-1')).toHaveText('Marie Martin (« A » de la matrice RACI)');
-    await expect(cell('approuve', 'C-2')).toHaveText('Marie Martin (« A » de la matrice RACI)');
+    await expect(cell('approuve', 'C-1')).toHaveText('Marie Martin (« A » du tableau « Qui fait quoi »)');
+    await expect(cell('approuve', 'C-2')).toHaveText('Marie Martin (« A » du tableau « Qui fait quoi »)');
     await expect(cell('manque', 'C-2')).toHaveText('Rien : l’option peut être décidée.');
     await expect(view.locator('[data-options-decision="open"]')).toContainText('Rien n’est écrit tant qu’aucune option n’est approuvée.');
     await view.scrollIntoViewIfNeeded();
@@ -135,7 +137,7 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     await dialog.getByLabel('Commentaire pour « Approuver »').fill('Option A retenue en comité');
     await dialog.getByRole('button', { name: 'Confirmer' }).click();
     await expect(dialog.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
     await expect(view.locator('[data-options-decision="retained"]')).toContainText(
       'C-1 est approuvée ; C-2 reste « En instruction ». Si C-2 était une autre option de la même demande, rejetez-la sur sa fiche',
     );
@@ -146,7 +148,7 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     await dialog.getByLabel('Commentaire pour « Rejeter »').fill('Option B non retenue : coût');
     await dialog.getByRole('button', { name: 'Confirmer' }).click();
     await expect(dialog.getByRole('button', { name: 'Rejeter' })).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
     await expect(view.locator('[data-options-decision="retained"]')).toHaveText('C-1 retenue ; C-2 non retenue (trace : son statut « Rejetée »).');
     await expect(cell('decision', 'C-2')).toHaveText('Non retenue (« Rejetée »).');
     expect((await api<It>(page, 'items.get', { id: b.id })).state).toBe('rejetee');

@@ -1,6 +1,6 @@
 /* « Fichiers à vérifier » (D-372) — classes préfixées files-to-check. Feuille neuve : les feuilles antérieures ne changent pas. */
 .files-to-check h2 {
-  font-size: 1rem;
+  font-size: var(--fs-texte);
   margin: 0 0 4px;
 }
 .files-to-check-list {

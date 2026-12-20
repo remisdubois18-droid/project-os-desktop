@@ -8,6 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { sandbox } from './app';
 import { api, setupFree } from './helpers/t6-colonnes';
+import { plusDOptions } from './helpers/fiche';
 
 interface Item {
   id: string;
@@ -26,6 +27,7 @@ const items = (page: Page, projectId: string) => api<Item[]>(page, 'items.list',
 const openFiche = async (page: Page, ref: string) => {
   await page.locator(`.kanban-card[data-item-ref="${ref}"] .kanban-card-open`).click();
   const dialog = page.getByRole('dialog');
+  await plusDOptions(dialog); // D5 : sections secondaires sous « Plus d’options »
   const section = dialog.getByTestId('status-repeat');
   await expect(section).toBeVisible();
   return { dialog, section };
@@ -111,7 +113,7 @@ test('relance 1 : « Annuler » depuis la fenêtre « Automatisations… » met 
   await expect(dialog).toBeHidden();
 
   await page.getByTestId('kanban-board-menu').click();
-  await page.getByRole('menuitem', { name: 'Automatisations…' }).click();
+  await page.getByRole('menuitem', { name: 'Boutons et cartes qui se répètent…' }).click();
   const automations = page.getByTestId('automations-dialog');
   await expect(automations).toBeVisible();
   const run = automations.getByTestId('automation-run').filter({ hasText: 'Échéance qui se répète' });

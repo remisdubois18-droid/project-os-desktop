@@ -19,6 +19,7 @@ import { ensureTestVault, launch, sandbox, type Sandbox } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { fermerFiche, plusDOptions } from './helpers/fiche';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -94,7 +95,7 @@ async function openProject(page: Page, name: string): Promise<void> {
 }
 async function openItem(page: Page, title: string): Promise<void> {
   await ongletProjet(page, 'Liste des tâches');
-  await page.getByRole('button', { name: title }).click();
+  await page.getByRole('button', { name: title, exact: true }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 }
 
@@ -122,6 +123,7 @@ test('Paul donne son projet : lire est libre, la première modification demande 
     await expect(p.getByRole('note', { name: 'Partage de ce projet' })).toContainText('Une confirmation vous sera demandée avant de modifier ce projet ; elle vaut 2 minutes.');
     await openItem(p, 'Réserver le camion');
     const dialog = p.getByRole('dialog');
+    await plusDOptions(dialog); // D5 : sections secondaires sous « Plus d’options »
     const block = dialog.getByTestId('checklist-block');
     await expect(block).toContainText('Aucune case');
     await expect(p.getByRole('dialog', { name: /Ce projet est chez/ })).toHaveCount(0);
@@ -170,7 +172,7 @@ test('Paul donne son projet : lire est libre, la première modification demande 
     await expect(dialog.getByTestId('checklist-counter')).toHaveText('1/2');
     await expect(gate).toHaveCount(0);
     expect(await confirmations(p, project.id)).toBe(1); // une seule confirmation, donc une seule trace, pour trois gestes
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
     await expect(dialog).toBeHidden();
 
     /* ------------------------------------------------------------------ Un second projet, une autre personne : rien du premier */
@@ -184,7 +186,7 @@ test('Paul donne son projet : lire est libre, la première modification demande 
     await expect(gate2).toContainText(`jusqu’au ${frDay(inDays(20))}`);
     await p.keyboard.press('Escape');
     await expect(gate2).toBeHidden();
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
 
     /* ------------------------------------------------------------------ Marie rend : le retour est refusé comme annoncé */
     const m = marie.page;
@@ -229,6 +231,7 @@ test('une personne qui ne partage rien ne voit aucune fenêtre ni aucun mot nouv
     await invoke(p, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Faire' });
     await openProject(p, 'Mon projet');
     await openItem(p, 'Faire');
+    await plusDOptions(p.getByRole('dialog')); // D5 : sections secondaires sous « Plus d’options »
     const block = p.getByRole('dialog').getByTestId('checklist-block');
     await block.getByLabel('Nouvelle case').fill('Une case');
     await block.getByRole('button', { name: 'Ajouter' }).click();

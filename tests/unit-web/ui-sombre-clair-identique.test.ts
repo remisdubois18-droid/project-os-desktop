@@ -109,6 +109,9 @@ const CHANGED_OK: Record<string, { ancien: string; nouveau: string }> = {
   'src/renderer/styles.css :: .timeline-bar.cat-cancelled | background #1': { ancien: '#9aa3b0', nouveau: '#6b7686' },
 };
 
+/** Les cinq tailles de texte du gabarit (jetons `--fs-*` de styles.css, chantier D1). */
+const TAILLES_D1 = new Set(['13px', '14px', '16px', '20px', '28px']);
+
 describe('thème clair : valeurs calculées identiques à la base', () => {
   it('la base est lisible (historique git présent)', () => {
     expect(baseOf('src/renderer/styles.css')).toContain('--primary: #2b5797');
@@ -124,6 +127,8 @@ describe('thème clair : valeurs calculées identiques à la base', () => {
       const nv = b.values.get(k);
       const ok = CHANGED_OK[`${path} :: ${k}`]; // clé = chemin de la feuille + déclaration : aucune autre feuille n'en profite
       if (ok && v === ok.ancien && nv === ok.nouveau) continue; // D-255 : contraste AA des barres de frise en clair
+      // D1 (VIS-02, audit du 18/12/2026, D-464) : les tailles de texte passent aux cinq jetons ; une taille changée n'est admise que vers l'un d'eux.
+      if (/\| font-size #\d+$/.test(k) && nv !== undefined && TAILLES_D1.has(nv)) continue;
       if (nv !== v) diffs.push(`${k}\n   base : ${v}\n   clair : ${nv ?? '(absent)'}`);
     }
     for (const [k, v] of b.values) {

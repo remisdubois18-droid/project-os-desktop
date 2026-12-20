@@ -2,7 +2,7 @@
 .rules-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .rules-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; border-bottom: 1px solid var(--border, #d0d4da); }
 .rules-sentence { flex: 1 1 18rem; min-width: 0; overflow-wrap: anywhere; }
-.rules-state { font-size: 0.85em; padding: 1px 8px; border-radius: 999px; background: var(--surface-2, #eef1f5); }
+.rules-state { font-size: var(--fs-info); padding: 1px 8px; border-radius: 999px; background: var(--surface-2, #eef1f5); }
 .rules-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .rules-help { margin: 4px 0 10px; padding-left: 1.2rem; }
 .rules-pause { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }

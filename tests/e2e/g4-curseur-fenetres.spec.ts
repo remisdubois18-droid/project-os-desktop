@@ -9,6 +9,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet } from './helpers/espaces';
 import { appelPont } from './helpers/pont';
+import { plusDOptions } from './helpers/fiche';
 
 /** Le contrôle qui a le focus est un champ de saisie de la fenêtre ouverte. */
 async function champDeLaFenetre(page: Page): Promise<string> {
@@ -19,7 +20,7 @@ async function champDeLaFenetre(page: Page): Promise<string> {
   })()`)) as string;
 }
 
-test('curseur sur le premier champ : accueil, nouveau risque, planifier une réunion ; historique atteignable ; « Autre… » trouvé', async () => {
+test('curseur sur le premier champ : accueil, nouveau risque, planifier une réunion ; historique atteignable ; « Créer autre chose… » trouvé', async () => {
   test.setTimeout(180_000);
   const s = sandbox();
   const { app, page } = await launch(s);
@@ -43,8 +44,8 @@ test('curseur sur le premier champ : accueil, nouveau risque, planifier une réu
 
     // « Autre… » : nom lu qui commence par le texte visible (ACC-R01), puis « Nouveau risque ».
     await ongletProjet(page, 'Liste des tâches', { exact: true });
-    const autre = page.getByRole('button', { name: /^Autre…/ });
-    await expect(autre).toHaveAccessibleName('Autre… : créer un autre type d’élément');
+    const autre = page.getByRole('button', { name: /^Créer autre chose…/ });
+    await expect(autre).toHaveAccessibleName('Créer autre chose…');
     await autre.click();
     await page.getByRole('menuitem', { name: 'Risque', exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
@@ -54,7 +55,7 @@ test('curseur sur le premier champ : accueil, nouveau risque, planifier une réu
 
     // « Planifier une réunion » : le champ, pas « Importer une invitation (.ics)… ».
     await ongletProjet(page, 'Réunions', { exact: true });
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await expect.poll(() => champDeLaFenetre(page)).toBe('champ');
     await page.keyboard.press('Escape');
@@ -63,6 +64,7 @@ test('curseur sur le premier champ : accueil, nouveau risque, planifier une réu
     // Fiche : l'historique, liste qui défile, est un arrêt de tabulation.
     await ongletProjet(page, 'Liste des tâches', { exact: true });
     await page.getByText('Rédiger la note', { exact: true }).first().click();
+    await plusDOptions(page); // D5 : sections secondaires sous « Plus d’options »
     const historique = page.getByRole('list', { name: 'Historique' });
     await expect(historique).toHaveAttribute('tabindex', '0');
     await historique.focus();

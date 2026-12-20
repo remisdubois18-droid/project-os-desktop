@@ -20,9 +20,11 @@ import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { RegisterTabs } from '../projects/RegisterTabs';
+import { CreateTypes } from '../../components/page-action';
 
 export const KIND_LABELS: Record<PieceKind, string> = { quote: 'Devis', order: 'Commande', invoice: 'Facture' };
 
@@ -161,7 +163,7 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
                 <th scope="col">Réf.</th>
                 <th scope="col">Nature</th>
                 <th scope="col">Objet</th>
-                <th scope="col">État</th>
+                <th scope="col">Statut</th>
                 <th scope="col" className="finance-num">
                   Montant
                 </th>
@@ -215,7 +217,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
     return (
       <div data-procurement="sans-droit">
         <EmptyState title="Marchés et achats : lecture non accordée">
-          <p>Votre rôle ne permet pas de lire les marchés et achats de ce projet (groupe « Budget et charge »).</p>
+          <p>Les marchés et achats de ce projet ne peuvent pas être lus.</p>
         </EmptyState>
       </div>
     );
@@ -245,27 +247,15 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
   return (
     <div className="finance procurement" data-procurement="onglet">
       <div className="finance-toolbar">
-        {writable &&
-          // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
-          [...s.types.contracts, ...s.types.suppliers].map((t, i) => (
-            <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem(t.typeKey)}>
-              Nouvel élément : {t.label}
-            </Button>
-          ))}
-        {writable &&
-          s.types.pieces
-            .filter((t) => !t.contractField)
-            .map((t) => (
-              <Button key={t.typeKey} onClick={() => ctx.createItem(t.typeKey)}>
-                Nouvel élément : {t.label}
-              </Button>
-            ))}
+        {/* D1 (VIS-01) : le premier type en bouton bleu « + Nom » dans l'en-tête de la page ; les autres en boutons ordinaires ici. */}
+        {writable && <CreateTypes types={[...s.types.contracts, ...s.types.suppliers, ...s.types.pieces.filter((t) => !t.contractField)]} onCreate={ctx.createItem} />}
       </div>
-      <p className="small muted">
-        Le registre des marchés (liste, impression, export) est l’onglet voisin quand la méthode le prévoit. Montants additionnés tels que saisis (aucune
-        conversion HT ou TTC). Les seuils et ratios sont ceux saisis par la méthode : une alerte de seuil est « à vérifier par une personne ».
-        {!s.budgetLinked && ' Les montants ne sont pas comparés au budget : la méthode de ce projet ne relie pas les commandes et les factures à une ligne budgétaire.'}
-      </p>
+      {/* Audit du 18/12/2026 (MOT-09) : une phrase visible, les précisions repliées sous « En savoir plus ». */}
+      <MoreHelp lead="Les montants sont additionnés tels que saisis, sans conversion HT ou TTC.">
+        <p>Le registre des marchés (liste, impression, export) est dans l’onglet voisin, quand la méthode le prévoit.</p>
+        <p>Les seuils et ratios viennent de la méthode : une alerte de seuil est « à vérifier par une personne ».</p>
+        {!s.budgetLinked && <p>Les montants ne sont pas comparés au budget : la méthode de ce projet ne relie pas les commandes et les factures à une ligne budgétaire.</p>}
+      </MoreHelp>
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="procurement-alerts-title" data-procurement="alertes">
         <h2 id="procurement-alerts-title">Alertes ({s.alerts.length})</h2>
         {s.alerts.length === 0 ? (

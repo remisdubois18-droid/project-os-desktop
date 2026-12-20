@@ -11,6 +11,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 const METHOD: MethodDefinition = {
   format: 'project-os/method',
@@ -101,7 +102,7 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await ongletProjet(page, 'Liste');
 
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Créer autre chose…' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();
   await dialog.getByLabel('Titre').fill('Choisir l’hébergement');
   await dialog.getByRole('button', { name: 'Créer' }).click();
@@ -110,7 +111,7 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   await expect(dialog.getByRole('button', { name: 'Abandonné' })).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Terminé' })).toHaveCount(0);
   await shot(page, 'ec11-02-decision');
-  await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await fermerFiche(dialog);
 
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Préparer le serveur');

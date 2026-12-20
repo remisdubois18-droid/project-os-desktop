@@ -18,6 +18,7 @@ import { editDocx, readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { plusVersion } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -184,6 +185,7 @@ test('PV de recette de bout en bout dans Project OS : générer, viser V1, compl
   expect(circuits.circuits[0]).toMatchObject({ version: 1, reviewers: [{ verdict: 'favorable' }] });
 
   // 6. Retrouver V1 : lecture en blocs, décision encore à compléter, aucune modification proposée sur une version ancienne.
+  await plusVersion(docView, 1);
   await docView.getByRole('button', { name: 'Lire la version 1 dans Project OS' }).click();
   const read1 = page.getByTestId('native-editor');
   await expect(read1).toHaveAttribute('data-native-version', '1');

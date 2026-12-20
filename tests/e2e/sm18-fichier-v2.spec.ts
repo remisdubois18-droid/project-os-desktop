@@ -98,7 +98,7 @@ test('fichier de méthode v2 : texte d’export, aperçu « Ce qui change », im
   // (i) texte d'export : le nom est dit, aucune promesse « aucun nom ».
   await cartesCompletes(page);
   const c = carte(page, 'Atelier importé');
-  await c.getByRole('button', { name: 'Plus d’actions pour « Atelier importé »' }).click();
+  await c.getByRole('button', { name: 'Autres choix pour « Atelier importé »' }).click();
   await c.getByRole('button', { name: /^Exporter la version 1\.1\.0 de « Atelier importé »/ }).click();
   await expect(dialog).toContainText('porte le nom de la personne qui exporte');
   await expect(dialog).not.toContainText(/aucun nom/i);

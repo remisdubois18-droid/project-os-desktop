@@ -136,7 +136,7 @@ html:root[data-theme='dark'] {
 
 /* ---------- Texte ---------- */
 html:root { font-family: var(--font-ui); -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11'; }
-html h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
+html h1 { font-size: var(--fs-grand); font-weight: 700; letter-spacing: -0.02em; }
 html h2 { font-weight: 650; letter-spacing: -0.01em; }
 html .page { padding: 28px 36px 40px; }
 html .page-header { margin-bottom: 20px; align-items: center; }
@@ -160,9 +160,9 @@ html .reminders-button { border-radius: 999px; }
 /* ---------- Barre de gauche ---------- */
 html .sidebar { border-right: 1px solid var(--sidebar-border); padding: 14px 10px; }
 html .sidebar-ws { border-bottom: none; padding-bottom: 10px; }
-html .sidebar-ws-label { font-size: 0.72rem; font-weight: 650; letter-spacing: 0.08em; }
+html .sidebar-ws-label { font-size: var(--fs-info); font-weight: 650; letter-spacing: 0.08em; }
 html .sidebar-ws-name { font-weight: 700; }
-html .sidebar-link { text-decoration: none; font-weight: 560; font-size: 0.86rem; justify-self: start; text-align: left; }
+html .sidebar-link { text-decoration: none; font-weight: 560; font-size: var(--fs-info); justify-self: start; text-align: left; }
 html .sidebar-link:hover { text-decoration: underline; }
 html .project-menu-head { padding-bottom: 12px; }
 html .nav-item, html .nav-sub { border-radius: 8px; padding-top: 7px; padding-bottom: 7px; }
@@ -186,16 +186,16 @@ html input:focus-visible, html select:focus-visible, html textarea:focus-visible
 /* ---------- Surfaces ---------- */
 html .card, html .cockpit-card, html .project-card, html .sheet, html .timeline-scroll, html .table-wrap, html .opening-card, html .method-choice { border-radius: var(--radius-lg); border-color: var(--card-border); box-shadow: var(--card-shadow); }
 html .cockpit-card { padding: 18px 20px; }
-html .cockpit-card h2 { font-size: 0.95rem; }
+html .cockpit-card h2 { font-size: var(--fs-info); }
 /* Repère d'alerte à gauche, sans bordure épaisse : un trait intérieur. */
 html .cockpit-danger { border-left-width: 1px; box-shadow: var(--card-shadow), inset 3px 0 0 var(--danger); }
 html .cockpit-warning { border-left-width: 1px; box-shadow: var(--card-shadow), inset 3px 0 0 var(--warning-accent); }
 html .cockpit-count, html .kanban-col-header .count { background: var(--surface-2); font-weight: 650; }
 html .progress { height: 8px; border-color: transparent; }
 html .progress-bar { background: var(--primary); border-radius: 999px; }
-html .badge { padding: 1px 9px; font-weight: 560; font-size: 0.8rem; }
-html .ref { background: var(--ref-bg); color: var(--ref-text); border-radius: 6px; padding: 1px 6px; font-size: max(0.78em, 11px); font-weight: 600; }
-html .table th { background: var(--surface); color: var(--muted); font-size: 0.78rem; letter-spacing: 0.03em; font-weight: 650; }
+html .badge { padding: 1px 9px; font-weight: 560; font-size: var(--fs-info); }
+html .ref { background: var(--ref-bg); color: var(--ref-text); border-radius: 6px; padding: 1px 6px; font-size: var(--fs-info); font-weight: 600; }
+html .table th { background: var(--surface); color: var(--muted); font-size: var(--fs-info); letter-spacing: 0.03em; font-weight: 650; }
 html .table th, html .table td { padding: 10px 14px; border-bottom-color: var(--line); }
 html .modal { border-radius: 16px; }
 html .toast { border-radius: 12px; }
@@ -207,9 +207,9 @@ html .empty { border-radius: var(--radius-lg); border-color: var(--btn-border); 
 /* --kanban-col-min : largeur plancher d'une colonne ouverte, lue aussi par les pistes posées en ligne quand une colonne est repliée (KanbanView). */
 html .kanban { --kanban-col-min: 240px; gap: 14px; grid-auto-columns: minmax(min(var(--kanban-col-min), 100%), 1fr); }
 html .kanban-col { background: var(--column-bg); border-radius: var(--radius-lg); padding: 12px; }
-html .kanban-col-header { align-items: center; font-size: 0.9rem; }
+html .kanban-col-header { align-items: center; font-size: var(--fs-info); }
 html .kanban-col-header .count { background: var(--surface); color: var(--text-2); }
-html .kanban-col-header .btn { border-color: transparent; background: transparent; box-shadow: none; color: var(--text-2); padding: 3px 8px; font-size: 0.82rem; }
+html .kanban-col-header .btn { border-color: transparent; background: transparent; box-shadow: none; color: var(--text-2); padding: 3px 8px; font-size: var(--fs-info); }
 html .kanban-col-header .btn:hover:not(:disabled) { background: var(--surface); }
 html .kanban-cards { gap: 10px; }
 html .kanban-card { position: relative; border-radius: 12px; border-color: var(--card-border); box-shadow: var(--card-shadow); padding: 12px 14px; transition: box-shadow 0.15s; }
@@ -217,14 +217,14 @@ html .kanban-card:hover { box-shadow: var(--card-shadow-hover); }
 html .kanban-card.is-overdue { border-left: 1px solid var(--card-border); box-shadow: var(--card-shadow), inset 3px 0 0 var(--danger); }
 html .kanban-card-title { font-weight: 620; line-height: 1.35; margin-top: 4px; }
 html .kanban-card-meta { gap: 6px; margin-top: 10px; }
-html .kanban-card-meta > span:not(.badge):not(.kanban-card-step):not(.prio-haute):not([class*='module-cell']) { background: var(--surface-2); border-radius: 999px; padding: 1px 8px; font-size: 0.78rem; color: var(--text-2); }
-html .kanban-card-meta > .prio-haute { background: var(--danger-soft); color: var(--danger); border-radius: 999px; padding: 1px 8px; font-size: 0.78rem; }
+html .kanban-card-meta > span:not(.badge):not(.kanban-card-step):not(.prio-haute):not([class*='module-cell']) { background: var(--surface-2); border-radius: 999px; padding: 1px 8px; font-size: var(--fs-info); color: var(--text-2); }
+html .kanban-card-meta > .prio-haute { background: var(--danger-soft); color: var(--danger); border-radius: 999px; padding: 1px 8px; font-size: var(--fs-info); }
 /* Redites cachées à l'œil mais lues : le statut est celui de la colonne, la priorité « normale » ou « basse » est le cas courant. */
 html .kanban-card-step, html .kanban-card-meta > .prio-normale, html .kanban-card-meta > .prio-basse { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 /* Étiquettes et Archiver : petits boutons discrets alignés à droite, sous la carte (jamais par-dessus le titre). */
 html .kanban-card-labels { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; margin-top: 8px; }
 html .kanban-card-actions { display: flex; gap: 2px; margin-left: auto; }
-html .kanban-card-actions .btn, html .kanban-card-actions .link-button { border-color: transparent; box-shadow: none; background: transparent; color: var(--muted); padding: 2px 6px; font-size: 0.76rem; font-weight: 560; border-radius: 6px; }
+html .kanban-card-actions .btn, html .kanban-card-actions .link-button { border-color: transparent; box-shadow: none; background: transparent; color: var(--muted); padding: 2px 6px; font-size: var(--fs-info); font-weight: 560; border-radius: 6px; }
 html .kanban-card-actions .btn:hover:not(:disabled), html .kanban-card-actions .link-button:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
 
 /* ---------- Planning (frise) ---------- */
@@ -288,18 +288,18 @@ html .backup-unscheduled-banner { margin: 16px 36px 0; border-radius: var(--radi
    aides longues repliées derrière un bouton (« En savoir plus », « Comment lire le planning ? »). Marges et couleurs du design gardées. ---------- */
 html .page.page-project { padding-top: 18px; }
 html .project-header { margin-bottom: 12px; align-items: flex-start; }
-html .project-header h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 6px; }
+html .project-header h1 { font-size: var(--fs-titre); line-height: 1.25; margin: 0 0 6px; }
 html .project-header .project-meta { gap: 6px 10px; }
 html .project-header .phase-stepper { margin: 0; }
-html .project-header .phase-step { padding: 2px 10px 2px 4px; gap: 6px; font-size: 0.86rem; }
-html .project-header .phase-index { width: 18px; height: 18px; font-size: 0.72rem; }
-html .project-header .phase-date { font-size: 0.8rem; }
+html .project-header .phase-step { padding: 2px 10px 2px 4px; gap: 6px; font-size: var(--fs-info); }
+html .project-header .phase-index { width: 18px; height: 18px; font-size: var(--fs-info); }
+html .project-header .phase-date { font-size: var(--fs-info); }
 
 html .kanban-filter-row > .view-toolbar-inline { display: contents; }
 html .kanban-filter-extra { margin-left: auto; }
 html .kanban-filter-row > .kanban-mode { margin: 0; gap: 4px 16px; }
 html .kanban-filter-row > .gantt-plan-bar { margin: 0; gap: 6px 12px; flex: 1 1 0; min-width: 0; }
-html .gantt-help-toggle { min-height: 24px; font-size: 0.86rem; }
+html .gantt-help-toggle { min-height: 24px; font-size: var(--fs-info); }
 html .view.gantt .pos-gantt { margin-top: 4px; }
 html .kanban-filter-row > .gantt-plan-bar > p { flex-basis: auto; }
 html .view .kanban-filter { margin-bottom: 10px; }
@@ -324,14 +324,14 @@ html .just-created { outline: 2px solid var(--primary); outline-offset: -2px; ba
 html .create-group .menu { max-height: calc(100vh - 220px); overflow-y: auto; }
 /* UI-N04 : cartes du Kanban compactes ; « Étiquettes » et « Archiver » restent visibles et atteignables, en petits boutons. */
 html .kanban-card-labels { margin-top: 4px; gap: 4px; }
-html .kanban-card-actions .btn { min-height: 0; padding: 1px 3px; font-size: 0.72rem; line-height: 1.4; }
+html .kanban-card-actions .btn { min-height: 0; padding: 1px 3px; font-size: var(--fs-info); line-height: 1.4; }
 html .kanban-card { padding: 8px 10px; }
 html .kanban-card-open { display: block; }
 html .kanban-card-open .ref { display: inline-block; margin-right: 6px; vertical-align: 1px; }
 html .kanban-card-title { display: inline; margin-top: 0; line-height: 1.3; }
 html .kanban-card-meta { gap: 3px 4px; margin-top: 5px; }
-html .kanban-card-meta > span:not(.kanban-card-step):not([class*='module-cell']) { font-size: 0.74rem; padding: 0 6px; line-height: 1.5; }
-html .kanban-card-meta .badge { font-size: 0.72rem; padding: 0 6px; line-height: 1.5; }
+html .kanban-card-meta > span:not(.kanban-card-step):not([class*='module-cell']) { font-size: var(--fs-info); padding: 0 6px; line-height: 1.5; }
+html .kanban-card-meta .badge { font-size: var(--fs-info); padding: 0 6px; line-height: 1.5; }
 html .kanban-cards { gap: 6px; }
 /* Pastilles et boutons de la carte sur les mêmes lignes : « Étiquettes » et « Archiver » se rangent après la dernière pastille. */
 html .kanban-card { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 4px; }

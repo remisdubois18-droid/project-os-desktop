@@ -66,7 +66,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(page.locator('tr[data-method="pret.cycle_v@1.0.0"] [data-origin="pret"]')).toHaveText('Prête à l’emploi');
   await expect(page.getByRole('button', { name: /^Nouvelle version de « Cycle en V »/ })).toHaveCount(0);
   // SM-12 : la carte non plus n'offre pas « Nouvelle version » (son nom, sous « Plus ▾ », serait « Nouvelle version depuis la version … »).
-  await page.getByRole('button', { name: 'Plus d’actions pour « Cycle en V »', exact: true }).click();
+  await page.getByRole('button', { name: 'Autres choix pour « Cycle en V »', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Nouvelle version depuis la version 1\.0\.0 de « Cycle en V »/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Exporter la version 1.0.0 de « Cycle en V »', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
@@ -84,11 +84,11 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Passer cette étape' }).click();
   await expect(page.getByRole('list', { name: 'Étapes du projet' }).locator('[aria-current="step"]')).toContainText('Lancement');
-  await ongletProjet(page, 'RAID', { exact: true });
-  await expect(page.locator('[data-raid-section="risks"]')).toContainText('Aucun élément dans cette sélection');
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
+  await expect(page.locator('[data-raid-section="risks"]')).toContainText('Aucun risque dans cette sélection');
   await ongletProjet(page, 'Budget', { exact: true });
   await expect(page.locator('[data-finance="lignes"]')).toContainText('Aucune ligne budgétaire');
-  await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
+  await page.getByRole('button', { name: '+ Ligne budgétaire' }).click();
   await dialog.getByLabel('Objet de la dépense').fill('Licences');
   await dialog.getByLabel('Catégorie').selectOption({ label: 'Logiciel' });
   await dialog.getByLabel('Montant prévu').fill('1500');
@@ -96,7 +96,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(dialog).toBeHidden();
   await expect(page.locator('[data-finance="lignes"]')).toContainText('Licences');
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await expect(dialog.getByLabel('Type de réunion')).toContainText('Revue du sprint');
   await dialog.getByLabel('Objet').fill('Rétrospective du sprint 1');
   await dialog.getByLabel('Date de la réunion').fill('2026-11-13');

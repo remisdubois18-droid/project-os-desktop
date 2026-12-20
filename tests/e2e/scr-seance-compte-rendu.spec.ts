@@ -18,6 +18,7 @@ import { readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 /** Méthode d'essai : « Simple » + type « Réserve » (3 états) + type de réunion dont une section liste les réserves. */
 async function publishSeanceMethod(page: Page): Promise<void> {
@@ -105,7 +106,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
 
   // 1. Réunion avec participants (le type « Séance » est le seul proposé).
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Séance de réception');
   await dialog.getByRole('button', { name: 'Planifier' }).click();
   await expect(dialog).toBeHidden();
@@ -118,7 +119,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
     await r1.getByRole('button', { name: 'Ajouter le point' }).click();
     await expect(r1.locator(`li[data-agenda-title="${point}"]`)).toBeVisible();
   }
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByLabel('Nom du participant').fill('Alex');
   await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
   await r1.getByLabel('Nom du participant').fill('Sam');
@@ -156,7 +157,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   await expect(dialog).toBeHidden();
   await r1.getByRole('tab', { name: /^Préparation/ }).click();
   await expect(r1.locator('.meetings-agenda li', { hasText: 'RS-1' })).toBeVisible();
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   // La console est un état local (non enregistré) : on constate seulement qu'elle reste affichée après le changement d'étape.
   await expect(consolePanel.locator('[data-console-current]')).toBeVisible();
   const note = r1.locator('li.meetings-point', { hasText: 'Hébergement' }).first().getByRole('textbox');
@@ -169,7 +170,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   await expect.soft(dialog, 'refus lisible de la clôture').toContainText('Sam');
   await shot(page, 'e3-03-cloture-refusee');
   await expect(dialog.locator('[data-state="tenue"]')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(r1.locator('[data-meeting-state="held"]')).toHaveCount(0);
 
   // 5. Présence qualifiée, clôture acceptée.
@@ -178,12 +179,12 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   await r1.getByRole('button', { name: 'Fiche et statut' }).click();
   await dialog.getByRole('button', { name: 'Tenue', exact: true }).click();
   await expect(dialog.locator('[data-state="tenue"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(r1.locator('[data-meeting-state="held"]')).toBeVisible();
 
   // 6. Le brouillon est déjà là après la clôture, sans « Générer » ni autre ouverture.
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await expect(r1.getByRole('button', { name: 'Générer le brouillon' })).toHaveCount(0);
+  await expect(r1.getByRole('button', { name: 'Rédiger le compte rendu' })).toHaveCount(0);
   await expect(r1.getByLabel('Participants', { exact: true })).toHaveValue('Présents : Alex\nAbsents : Sam');
   await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Hébergement interne à confirmer\./);
   await expect.soft(r1.getByLabel('Réserves ouvertes')).toHaveValue(/RS-1 Hébergement non validé.*sponsor.*Ouverte/);

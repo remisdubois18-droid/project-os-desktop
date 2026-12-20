@@ -10,7 +10,7 @@
 import { createContext, createElement, useContext, useEffect, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import type { PeopleState } from '../../core/contracts/api/people';
 import { sameName } from '../../core/domain/workcal-resolve';
-import { closeNames } from '../../core/people';
+import { closeNames, type PeopleDirectory } from '../../core/people';
 
 /**
  * Personne proposée : nom à enregistrer, compte de l'équipe (`null` : personne sans compte, ou hors équipe). RES-PERS : `aliases`, les
@@ -23,6 +23,12 @@ export interface PersonChoice {
 }
 
 export const PeopleContext = createContext<readonly PersonChoice[] | null>(null);
+
+/**
+ * U2 (audit du 18/12/2026, PAR-03) : nom de la personne de l'écran (profil), posé par le cadre de l'espace avec la liste. Un champ
+ * « personne » le propose en premier, sous la forme « Moi (Léa Durand) » ; la valeur enregistrée reste le nom. `null` : inconnu.
+ */
+export const MyNameContext = createContext<string | null>(null);
 
 /** Personnes proposées à l'écran courant ; `null` hors du contexte (Studio, écran non prévu). */
 export function usePeople(): readonly PersonChoice[] | null {
@@ -149,4 +155,35 @@ const subscribeBlock = (l: () => void) => {
 export function MergeProposals(props: MergeProposalsProps): ReactNode {
   const Block = useSyncExternalStore(subscribeBlock, () => mergeProposalsBlock, () => mergeProposalsBlock);
   return Block ? createElement(Block, props) : null;
+}
+
+/* ------------------------------------------------------------------------------- Audit du 18/12/2026 (TRV-06) : éléments d'une personne */
+/**
+ * Emplacement de la fenêtre « Éléments ouverts de … » ouverte depuis un nom de la « Liste des personnes ». Le module « people » n'importe
+ * pas « Mon travail », qui porte la liste et son chargement : le cadre de l'espace inscrit la fenêtre ici (`registerPersonWork`,
+ * `shell/WorkspaceLayout.tsx`). Sans fenêtre inscrite, les noms restent du texte.
+ */
+export interface PersonWorkProps {
+  name: string;
+  /** Liste des personnes (autres écritures du nom) ; `null` : illisible, le nom exact seul. */
+  directory: PeopleDirectory | null;
+  onClose: () => void;
+  /** Un élément est ouvert dans son projet : la fenêtre qui porte la liste (charge du projet, charge partagée) se ferme aussi. */
+  onLeave?: () => void;
+}
+let personWorkDialog: ComponentType<PersonWorkProps> | null = null;
+const personWorkListeners = new Set<() => void>();
+export function registerPersonWork(dialog: ComponentType<PersonWorkProps> | null): void {
+  personWorkDialog = dialog;
+  for (const l of [...personWorkListeners]) l();
+}
+const subscribePersonWork = (l: () => void) => {
+  personWorkListeners.add(l);
+  return () => {
+    personWorkListeners.delete(l);
+  };
+};
+/** La fenêtre inscrite, ou `null`. */
+export function usePersonWorkDialog(): ComponentType<PersonWorkProps> | null {
+  return useSyncExternalStore(subscribePersonWork, () => personWorkDialog, () => personWorkDialog);
 }

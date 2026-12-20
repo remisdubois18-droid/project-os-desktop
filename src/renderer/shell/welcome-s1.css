@@ -6,4 +6,4 @@
 .welcome-others { margin-top: 20px; }
 .welcome-others > summary { max-width: 600px; margin: 0 auto; }
 .welcome-options { margin: 4px 0 14px; }
-.welcome-options > summary { font-size: 0.92rem; }
+.welcome-options > summary { font-size: var(--fs-info); }

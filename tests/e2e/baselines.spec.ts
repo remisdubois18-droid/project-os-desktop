@@ -8,6 +8,8 @@ import { join } from 'node:path';
 import { launch, sandbox, shot } from './app';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { demandesDeChangement } from './helpers/demandes-changement';
+import { fermerFiche } from './helpers/fiche';
 
 test('changement majeur : nouvelle référence sans écraser l’état initial', async () => {
   const s = sandbox();
@@ -53,7 +55,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await expect(page.locator('.baselines-tab')).toContainText('L’état actuel du projet est identique à cette référence.');
 
   // Demande de changement : l'approbation exige un impact, puis un commentaire d'arbitrage.
-  await ongletProjet(page, 'Changements');
+  await demandesDeChangement(page, 'liste');
   await page.getByRole('button', { name: '+ Demande de changement' }).click();
   await dialog.getByLabel('Titre').fill('Ajouter le paiement en ligne');
   await dialog.getByLabel('Justification').fill('Demande du comité des usagers');
@@ -72,7 +74,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await dialog.getByLabel('Commentaire pour « Approuver »').fill('Accord du comité de pilotage');
   await dialog.getByRole('button', { name: 'Confirmer' }).click();
   await expect(dialog.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(changeRow).toContainText('Approuvée');
 
   // Le planning bouge en conséquence.

@@ -21,6 +21,11 @@ export interface SpaceGroupDef {
   /** Intitulé du groupe dans le menu de gauche ; `null` : groupe sans intitulé (espace d'un seul groupe). */
   label: string | null;
   entries: readonly string[];
+  /**
+   * Groupe replié par défaut (audit du 18/12/2026, PAR-T02) : son intitulé devient un bouton qui le déplie ; il s'ouvre de
+   * lui-même quand l'écran affiché est l'une de ses rubriques.
+   */
+  collapsed?: boolean;
 }
 
 export interface SpaceDef {
@@ -50,10 +55,11 @@ export const SPACES: readonly SpaceDef[] = [
     label: 'Paramètres',
     // Audit de simplicité (17/12/2026, lot S5) : la partie s'ouvre sur la sauvegarde, le réglage qui compte pour tous (et non
     // plus sur Services d'IA, la page la plus lourde) ; les rubriques rares sont rangées en dernier, sous « Avancé ».
+    // Audit du 18/12/2026 (chantier C3, PAR-T02) : « Avancé » est replié par défaut ; le menu montre huit rubriques au lieu de quatorze.
     groups: [
       { key: 'application', label: 'Application', entries: ['backup', 'apparence', 'workdays', 'vault', 'updates'] },
       { key: 'branchements', label: 'Services branchés', entries: ['providers', 'connectors', 'imports'] },
-      { key: 'avance', label: 'Avancé', entries: ['extensions', 'sharing', 'documents-folder', 'disques-montes', 'documents-formats', 'journal'] },
+      { key: 'avance', label: 'Avancé', entries: ['extensions', 'sharing', 'documents-folder', 'disques-montes', 'documents-formats', 'journal'], collapsed: true },
     ],
   },
 ];
@@ -79,6 +85,8 @@ export interface SpaceMenuGroup<E extends MenuEntryLike> {
   key: string;
   label: string | null;
   entries: E[];
+  /** Replié par défaut (voir `SpaceGroupDef.collapsed`). */
+  collapsed?: boolean;
 }
 
 /**
@@ -90,7 +98,12 @@ export interface SpaceMenuGroup<E extends MenuEntryLike> {
 export function spaceMenu<E extends MenuEntryLike>(space: SpaceKey, available: readonly E[]): SpaceMenuGroup<E>[] {
   const byKey = new Map(available.map((e) => [e.key, e]));
   const groups: SpaceMenuGroup<E>[] = spaceDef(space)
-    .groups.map((g) => ({ key: g.key, label: g.label, entries: g.entries.flatMap((k) => (byKey.has(k) ? [byKey.get(k)!] : [])) }))
+    .groups.map((g) => ({
+      key: g.key,
+      label: g.label,
+      entries: g.entries.flatMap((k) => (byKey.has(k) ? [byKey.get(k)!] : [])),
+      ...(g.collapsed && g.label ? { collapsed: true } : {}),
+    }))
     .filter((g) => g.entries.length > 0);
   if (space === 'parametres') {
     const placed = new Set(SPACES.flatMap((s) => s.groups.flatMap((g) => g.entries)));

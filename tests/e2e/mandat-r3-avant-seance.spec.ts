@@ -5,7 +5,7 @@
  * - RD-1a : Claire planifie le COPIL « À distance » avec un lien fictif (copié par le processus principal, relance 1) ; un lien `javascript:` est refusé avant tout envoi
  *   (panne : donnée refusée) ; la console de la Tenue dit « À distance » ; **Ouvrir le lien** demande confirmation (refusée,
  *   puis acceptée) ; une réunion existante dit « Non précisé » ;
- * - RD-1b : Préparation → « Avant la séance » : Tester le micro (le bouton de l'autre panneau devient indisponible), son d'essai,
+ * - RD-1b (D4 du 18/12/2026 : bloc « Avant de démarrer » de l'onglet « Pendant la réunion ») : Tester le micro (le bouton de l'autre panneau devient indisponible), son d'essai,
  *   moteur de transcription ;
  * - RD-2g (D-299) : note privée tapée en Tenue (point et générale) ; brouillon généré, publié, exporté : note absente (écran,
  *   fichier HTML, Journal) ; relance de l'application : note relue.
@@ -82,11 +82,11 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
 
     // RD-1a : planifier « À distance » ; le lien `javascript:` est refusé avant tout envoi.
     await openProjectMeetings(page, 'Partenariat');
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Objet').fill('COPIL du partenaire');
     await dialog.getByLabel('Date de la réunion').fill('2026-12-15');
-    await dialog.getByLabel('Modalité').selectOption({ label: 'À distance' });
+    await dialog.getByLabel('En salle ou à distance').selectOption({ label: 'À distance' });
     await dialog.getByLabel('Lien d’accès').fill('javascript:alert(1)');
     await expect(dialog.getByRole('alert')).toContainText('seules les adresses https:// et http:// sont permises');
     await expect(dialog.getByRole('button', { name: 'Planifier' })).toBeDisabled();
@@ -107,7 +107,7 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
 
     // RD-1b : Préparation → « Avant la séance ».
     const before = m.locator('[data-before-session]');
-    await expect(before).toContainText('Modalité : À distance');
+    await expect(before).toContainText('En salle ou à distance : À distance');
     await expect(before).toContainText('Lien d’accès : teams.example.invalid');
     await expect(before).toContainText('La séance se tient dans l’outil du lien ; Project OS capte le micro de ce poste, et aussi le son du poste si vous choisissez « Micro et son du poste ».');
     // Ouvrir le lien : confirmation du processus principal ; refusée, rien n'est ouvert ; acceptée, le lien normalisé est ouvert.
@@ -125,8 +125,11 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
     await expect(before.locator('[data-access-copied]')).toContainText(/Lien copié\. Le presse-papiers sera vidé dans \d+ secondes? : le lien peut porter le code de la réunion\./);
     expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(LINK);
 
+    // D4 (audit du 18/12/2026, D-474) : micro, son, notice et accord sont dans l'onglet « Pendant la réunion », bloc « Avant de démarrer ».
+    await m.getByRole('tab', { name: 'Pendant la réunion' }).click();
+    const start = m.locator('[data-before-start]');
     // Tester le micro dans le bloc : le panneau Transcription dit que « Démarrer l'enregistrement » attend la fin du test.
-    const mic = before.locator('[data-before-mic]');
+    const mic = start.locator('[data-before-mic]');
     await mic.getByRole('button', { name: 'Tester le micro' }).click();
     await expect(mic.locator('[data-mic-test="running"]')).toContainText('Micro ouvert pour un test — rien n’est enregistré');
     const panel = page.locator(`[data-recording-panel="${copil.id}"]`);
@@ -139,20 +142,21 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
     await expect(panel.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeEnabled();
     await panel.getByLabel('Les participants ont reçu l’information ci-dessus').uncheck();
     // Son d'essai joué.
-    await before.getByRole('button', { name: 'Jouer un son d’essai' }).click();
-    await expect(before.locator('[data-test-tone]')).toHaveAttribute('data-test-tone', 'played', { timeout: 10_000 });
-    // Moteur de transcription : même vue que le panneau Transcription.
+    await start.getByRole('button', { name: 'Jouer un son d’essai' }).click();
+    await expect(start.locator('[data-test-tone]')).toHaveAttribute('data-test-tone', 'played', { timeout: 10_000 });
+    // Moteur de transcription : montré une seule fois (D4), dans le panneau Transcription.
     // D-373 : application installée avec le moteur mais sans le modèle (téléchargé au premier usage) : le titre dit
     // « Transcription sur ce poste : modèle à installer » ; tout état du moteur convient ici.
-    await expect(before.locator('[data-before-engine] [data-engine-action]')).toContainText(/Moteur de transcription|Transcription sur ce poste/);
+    await expect(start.locator('[data-engine-action]')).toHaveCount(0);
+    await expect(m.locator('[data-engine-action]').first()).toContainText(/Moteur de transcription|Transcription sur ce poste/);
     // Rien n'a été écrit par la lecture du bloc ni par le test : aucun accord, aucune capture.
     const st = await api<{ recordingConsent: unknown; captures: unknown[] }>(page, 'recordings.meeting', { meetingId: copil.id });
     expect(st.recordingConsent).toBeNull();
     expect(st.captures).toEqual([]);
 
     // Tenue : la console dit « À distance » ; notes publiques et notes privées.
-    await m.getByRole('tab', { name: 'Tenue' }).click();
-    await expect(m.locator('[data-console-access]')).toContainText('Modalité : À distance');
+    await m.getByRole('tab', { name: 'Pendant la réunion' }).click();
+    await expect(m.locator('[data-console-access]')).toContainText('En salle ou à distance : À distance');
     await expect(m.locator('[data-console-access]').getByRole('button', { name: 'Ouvrir le lien' })).toBeVisible();
     const point = m.locator('.meetings-point[data-agenda-title="Budget"]');
     await point.getByLabel('1. Budget').fill('Budget validé par le comité.');
@@ -187,7 +191,7 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
     // Réunion existante : « Non précisé ».
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /Point d’équipe/ }).click();
     const oldView = page.locator('.meetings-meeting').filter({ has: page.locator(`[data-recording-panel="${old.meeting.id}"]`) });
-    await expect(oldView.locator('[data-before-session]')).toContainText('Modalité : Non précisé');
+    await expect(oldView.locator('[data-before-session]')).toContainText('En salle ou à distance : Non précisé');
     await expect(oldView.locator('[data-before-session]').getByRole('button', { name: 'Ouvrir le lien' })).toHaveCount(0);
 
     // Relance de l'application : la note privée est relue (zone du poste).
@@ -197,7 +201,7 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
     await openProjectMeetings(page, 'Partenariat');
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: new RegExp(`${copil.ref} `) }).click();
     const m2 = page.locator(`.meetings-meeting[data-meeting-ref="${copil.ref}"]`);
-    await m2.getByRole('tab', { name: 'Tenue' }).click();
+    await m2.getByRole('tab', { name: 'Pendant la réunion' }).click();
     await expect(m2.locator('[data-private-point="Budget"]').getByLabel('Notes privées (restent sur ce poste, jamais dans le compte rendu)')).toHaveValue(PRIVATE_POINT);
     await expect(m2.locator('[data-private-notes="general"] textarea')).toHaveValue(PRIVATE_GENERAL);
   } finally {

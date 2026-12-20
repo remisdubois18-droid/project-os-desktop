@@ -19,6 +19,7 @@ import {
   canConfirmAllow,
   forgetMount,
   mountKey,
+  MOUNTS_DETAIL,
   MOUNTS_INTRO,
   MOUNTS_SECTION_KEY,
   MOUNTS_SECTION_LABEL,
@@ -58,11 +59,14 @@ describe('rendu des deux listes', () => {
     expect(buttons(html).map(([n]) => n)).toEqual(['Actualiser la liste']);
   });
 
-  it('en-tête : le texte de la fiche, mot pour mot', () => {
+  it('en-tête : ce que la personne peut faire ; le cas technique du disque monté replié (audit du 18/12/2026, C3)', () => {
     expect(MOUNTS_INTRO).toBe(
-      'Sous Windows, un disque peut être monté dans un dossier sans lettre de lecteur. Project OS ne peut pas vérifier où mène un tel dossier : il refuse de s’en servir quand c’est un dossier qu’il a créé lui-même. Le reste du logiciel continue de fonctionner.',
+      'Quand Project OS refuse un dossier parce qu’il ne peut pas vérifier où il mène, ce dossier apparaît ici : autorisez-le seulement si vous savez où il mène. Le reste du logiciel continue de fonctionner.',
     );
-    expect(text(view({ refused: [], allowed: [] }))).toContain(MOUNTS_INTRO);
+    expect(MOUNTS_DETAIL).toContain('monté dans un dossier sans lettre de lecteur');
+    const html = view({ refused: [], allowed: [] });
+    expect(text(html)).toContain(MOUNTS_INTRO);
+    expect(html).toMatch(/<details[^>]*>[\s\S]*sans lettre de lecteur[\s\S]*<\/details>/);
   });
 
   it('refusés : un libellé, l’endroit et l’heure par dossier, un bouton « Autoriser ce dossier sur ce poste… » actif', () => {
@@ -262,7 +266,7 @@ describe('aucun mot proscrit, aucun identifiant affiché', () => {
   });
 
   it('les textes de la rubrique (messages, avertissement) passent aussi le contrôle', () => {
-    for (const phrase of [MOUNTS_INTRO, ALLOW_WARNING, ALLOW_CHECKBOX, 'Dossier autorisé sur ce poste.', 'Autorisation retirée. Le refus reviendra au prochain usage de ce dossier.']) {
+    for (const phrase of [MOUNTS_INTRO, MOUNTS_DETAIL, ALLOW_WARNING, ALLOW_CHECKBOX, 'Dossier autorisé sur ce poste.', 'Autorisation retirée. Le refus reviendra au prochain usage de ce dossier.']) {
       expect(motsInterdits(phrase).map(([nom]) => nom), phrase).toEqual([]);
     }
   });

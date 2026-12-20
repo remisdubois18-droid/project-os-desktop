@@ -12,6 +12,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -65,13 +66,13 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
   // Assistant (UI-07) : étapes annoncées, retour à l'étape 1 sans perdre la saisie.
   await nouveauProjet(page);
   const wizard = page.getByRole('dialog', { name: /Nouveau projet/ });
-  await expect(wizard.getByTestId('wizard-step')).toHaveText('Étape 1 sur 2');
+  await expect(wizard.getByTestId('wizard-step')).toHaveText('Page 1 sur 2');
   await wizard.getByRole('button', { name: 'Continuer' }).click();
-  await expect(wizard.getByTestId('wizard-step')).toHaveText('Étape 2 sur 2');
+  await expect(wizard.getByTestId('wizard-step')).toHaveText('Page 2 sur 2');
   await expect(wizard.getByText('Seul le nom du projet est obligatoire.')).toBeVisible(); // méthode simple : vrai
   await wizard.getByLabel('Nom du projet').fill('Projet famille');
   await wizard.getByRole('button', { name: 'Retour' }).click();
-  await expect(wizard.getByTestId('wizard-step')).toHaveText('Étape 1 sur 2');
+  await expect(wizard.getByTestId('wizard-step')).toHaveText('Page 1 sur 2');
   await wizard.getByRole('button', { name: 'Continuer' }).click();
   await expect(wizard.getByLabel('Nom du projet')).toHaveValue('Projet famille');
   await wizard.getByRole('button', { name: 'Créer le projet' }).click();
@@ -92,7 +93,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
     { famille: 'Tâches', onglets: ['Liste des tâches', 'Kanban', 'Calendrier'] },
     { famille: 'Planning', onglets: ['Planning', 'Dépendances'] },
     // D-317 : la vue « Décisions » de la méthode est remplacée par le registre.
-    { famille: 'Risques et décisions', onglets: ['RAID', 'Registre des décisions'] },
+    { famille: 'Risques et décisions', onglets: ['Risques et points ouverts', 'Registre des décisions'] },
     // D-363 : « Registre des réunions » est un onglet de l'écran « Réunions », plus une rubrique.
     { famille: 'Réunions et communication', onglets: ['Réunions', 'Parties prenantes', 'Communications', 'Sondages'] },
     { famille: 'Budget et achats', onglets: ['Budget'] },
@@ -113,7 +114,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
   await search.fill('Alpha');
   await expect(page.locator('.view-list tr[data-item-ref]')).toHaveCount(1);
   await page.getByRole('button', { name: 'Alpha tâche' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(page.getByRole('dialog'));
   await expect(rubriqueProjet(page, 'Liste des tâches')).toHaveAttribute('aria-current', 'page');
   await expect(search).toHaveValue('Alpha');
   await expect(page.locator('.view-list tr[data-item-ref]')).toHaveCount(1);
@@ -143,7 +144,7 @@ test('UI-07 — méthode avec champ de fiche obligatoire : la phrase le nomme, l
   const wizard = page.getByRole('dialog', { name: /Nouveau projet/ });
   await wizard.getByRole('radio', { name: /Méthode exigeante/ }).check();
   await wizard.getByRole('button', { name: 'Continuer' }).click();
-  await expect(wizard.getByTestId('wizard-step')).toHaveText('Étape 2 sur 2');
+  await expect(wizard.getByTestId('wizard-step')).toHaveText('Page 2 sur 2');
   // Jamais « seul le nom » : le champ exigé par la méthode est nommé.
   await expect(wizard.getByText('Champs obligatoires : Nom du projet, Code affaire.')).toBeVisible();
   await wizard.getByLabel('Nom du projet').fill('Projet exigeant');

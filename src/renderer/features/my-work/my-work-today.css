@@ -1,4 +1,7 @@
-/* D-454 : « Mon travail » en une colonne ; la liste « À faire aujourd’hui » en tête, sans cadre de carte. */
+/* D-454 : « Mon travail » en une colonne ; la liste « À faire cette semaine » (U2) en tête, sans cadre de carte. */
 .my-work-grid { display: flex; flex-direction: column; gap: 16px; }
-.my-work-today h2 { font-size: 1.15rem; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+.my-work-today h2 { font-size: var(--fs-carte); margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
 .my-work-late { color: var(--danger); font-weight: 600; }
+/* U2 (TRV-08) : intertitres de « À faire cette semaine » (en retard ou pour aujourd’hui, puis plus tard dans la semaine). */
+.my-work-today-sub { font-size: var(--fs-info); font-weight: 600; margin: 12px 0 4px; color: var(--muted); }
+.my-work-today-list > div:first-child .my-work-today-sub { margin-top: 0; }

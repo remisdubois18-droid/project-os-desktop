@@ -12,4 +12,9 @@
   .studio-table td { border: none; padding: 0; }
   .studio-table td.studio-row { flex-wrap: wrap; }
   .studio-table input, .studio-table select { min-width: 0; width: 100%; max-width: 100%; }
+  /* D1 (VIS-02) : avec les tailles de texte du gabarit, le tableau des versions ne tient plus en largeur à 200 % : même repli. */
+  .studio-catalog thead { display: none; }
+  .studio-catalog, .studio-catalog tbody, .studio-catalog td { display: block; }
+  .studio-catalog tr { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+  .studio-catalog td { border: none; padding: 0; }
 }

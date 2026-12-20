@@ -4,7 +4,7 @@
  */
 
 /* Portefeuille : une vue à la fois, les autres sous « Autres vues ». */
-html .portfolio-view-title { font-size: 1.05rem; margin: 0; }
+html .portfolio-view-title { font-size: var(--fs-texte); margin: 0; }
 html .portfolio-toolbar-end { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-left: auto; }
 html .portfolio-closed { display: inline-flex; gap: 6px; align-items: center; }
 html .portfolio-views { position: relative; }
@@ -13,7 +13,7 @@ html .portfolio-views-list[hidden] { display: none; }
 html .portfolio-views-list button { display: block; width: 100%; text-align: left; padding: 6px 14px; }
 html .portfolio-views-list button[aria-current='page'] { font-weight: 650; }
 html .portfolio-totals-panel { margin-top: 16px; }
-html .portfolio-totals-panel > summary h2 { display: inline; font-size: 1rem; margin: 0; }
+html .portfolio-totals-panel > summary h2 { display: inline; font-size: var(--fs-texte); margin: 0; }
 
 /* Méthodes et modèles : un bouton qui déplie les façons de créer (details > summary en forme de bouton). */
 html details.studio-gallery-new, html details.templates-new { margin: 0 0 16px; }

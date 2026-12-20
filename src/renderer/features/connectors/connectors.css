@@ -1,12 +1,12 @@
 /* Module Connecteurs — classes préfixées « connectors- » (ne pas modifier styles.css). */
 .connectors-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; box-shadow: var(--shadow); display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 14px; }
-.connectors-card h2 { font-size: 1.1rem; margin: 0; }
-.connectors-card h3 { font-size: 1rem; margin: 6px 0 0; }
+.connectors-card h2 { font-size: var(--fs-carte); margin: 0; }
+.connectors-card h3 { font-size: var(--fs-texte); margin: 6px 0 0; }
 .connectors-card p { margin: 0; }
 .connectors-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .connectors-fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin: 0; display: grid; gap: 8px; }
 .connectors-fieldset legend { font-weight: 600; padding: 0 4px; }
-.connectors-fieldset .hint { color: var(--muted); font-size: 0.85rem; margin: 0; }
+.connectors-fieldset .hint { color: var(--muted); font-size: var(--fs-info); margin: 0; }
 .connectors-radios { display: flex; flex-wrap: wrap; gap: 16px; }
 .connectors-radios label, .connectors-check { display: inline-flex; gap: 6px; align-items: center; }
 .connectors-decisions { align-items: flex-start; }
@@ -17,7 +17,7 @@
 .connectors-mapping input, .connectors-mapping select, .connectors-rows select { width: auto; max-width: 100%; }
 .connectors-state { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .connectors-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 16px; margin: 0; }
-.connectors-facts dt { color: var(--text-2); font-size: 0.85rem; }
+.connectors-facts dt { color: var(--text-2); font-size: var(--fs-info); }
 .connectors-facts dd { margin: 0; overflow-wrap: anywhere; }
 .connectors-caption { caption-side: top; text-align: left; padding: 8px 12px; font-weight: 600; }
 .connectors-counts { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 0; padding: 0; }
@@ -26,7 +26,7 @@
 .connectors-changes dt { font-weight: 600; }
 .connectors-changes dd { margin: 0; }
 .connectors-resolution { border: 1px dashed var(--warning); border-radius: var(--radius); padding: 6px 10px; margin: 4px 0 0; display: grid; gap: 4px; }
-.connectors-resolution legend { font-size: 0.85rem; padding: 0 4px; }
+.connectors-resolution legend { font-size: var(--fs-info); padding: 0 4px; }
 .connectors-resolution label { display: inline-flex; gap: 6px; align-items: center; }
 .connectors-messages { margin: 4px 0 0; padding-left: 16px; display: grid; gap: 2px; }
 .connectors-error { color: var(--danger); }

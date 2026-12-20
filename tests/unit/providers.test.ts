@@ -11,11 +11,14 @@ import {
   buildChatRequest,
   buildModelsRequest,
   checkEndpoint,
+  computesOnStation,
   destinationLabel,
   extractJsonObject,
   httpError,
   isActivatable,
   isLoopbackHost,
+  isOnlineModel,
+  modelOptionLabel,
   meetingActionsRequest,
   notActivatableReason,
   parseChatResponse,
@@ -83,6 +86,29 @@ describe('points d’accès', () => {
     expect(named).toMatchObject({ ok: false, loopback: false, insecure: true });
     expect(named.problems.join(' ')).toMatch(/non chiffrée/);
     expect(destinationLabel(checkEndpoint('https://modeles.localhost/v1'))).toBe('hors du poste : modeles.localhost');
+  });
+
+  it('RES-02 : un modèle en ligne (nom contenant « cloud ») derrière une adresse de ce poste est hors du poste', () => {
+    for (const m of ['gpt-oss:120b-cloud', 'gemma4:cloud', 'Qwen3-Coder:480B-CLOUD', 'deepseek-v3.1:671b-cloud', 'cloud/modele']) expect(isOnlineModel(m), m).toBe(true);
+    for (const m of ['llama3.2', 'gpt-oss:20b', 'mistral:7b', '', null, undefined]) expect(isOnlineModel(m), String(m)).toBe(false);
+    const local = checkEndpoint('http://localhost:11434/v1');
+    expect(computesOnStation(local, 'llama3.2')).toBe(true);
+    expect(computesOnStation(local, 'gpt-oss:120b-cloud')).toBe(false);
+    expect(computesOnStation(local, 'gemma4:cloud')).toBe(false);
+    expect(computesOnStation(checkEndpoint('https://api.exemple/v1'), 'llama3.2')).toBe(false);
+    expect(destinationLabel(local, 'llama3.2')).toBe('ce poste (localhost:11434)');
+    expect(destinationLabel(local)).toBe('ce poste (localhost:11434)');
+    expect(destinationLabel(local, 'gemma4:cloud')).toBe('hors du poste : modèle en ligne, transmis par le programme de ce poste (localhost:11434)');
+    expect(destinationLabel(checkEndpoint('https://api.exemple/v1'), 'x-cloud')).toBe('hors du poste : api.exemple');
+    expect(modelOptionLabel('gemma4:cloud', 'gemma4:cloud')).toBe('gemma4:cloud — en ligne, les données quittent le poste');
+    expect(modelOptionLabel('Llama 3.2', 'llama3.2')).toBe('Llama 3.2');
+  });
+
+  it('RES-02 : le catalogue ne promet plus « rien ne sort » pour une simple adresse locale', () => {
+    const texts = PROVIDER_CATALOG.map((p) => p.compatibility).join('\n');
+    expect(texts).not.toContain('tant que l’adresse reste locale');
+    expect(PROVIDER_CATALOG.find((p) => p.id === 'ollama')!.compatibility).toContain('si le modèle tourne sur ce poste ; certains modèles d’Ollama passent par Internet');
+    expect(PROVIDER_CATALOG.find((p) => p.id === 'generic')!.compatibility).toContain('fait lui-même le calcul');
   });
 
   it('adresse illisible, autre protocole, identifiant ou paramètre dans l’adresse : refusés', () => {

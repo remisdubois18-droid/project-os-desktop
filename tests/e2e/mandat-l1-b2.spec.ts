@@ -119,7 +119,7 @@ async function nouveauProjet(page: Page, nom: string): Promise<void> {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(nom);
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByTestId('wizard-step')).toHaveText('Étape 3 sur 3');
+  await expect(page.getByTestId('wizard-step')).toHaveText('Page 3 sur 3');
 }
 
 test('assistant quitté sur un échec : la réunion de lancement est planifiée depuis l’onglet Réunions, dans son étape, une seule fois', async () => {
@@ -136,13 +136,13 @@ test('assistant quitté sur un échec : la réunion de lancement est planifiée 
   await pannes(app, [['meetings.schedule', 'refus']]);
   await dialog.getByRole('button', { name: 'Créer les éléments cochés' }).click();
   await expect(lancement).toContainText('Non créé : Refus simulé pour l’essai.');
-  await expect(lancement).toContainText('la réunion reste proposée, dans son étape, par « Planifier une réunion »');
+  await expect(lancement).toContainText('la réunion reste proposée, dans son étape, par « + Réunion »');
   await expect(list.locator('[data-starter="note"]')).toContainText('Créé.');
 
   // L'assistant est quitté : la confirmation renvoie à l'onglet Réunions.
   await dialog.getByRole('button', { name: 'Terminer' }).click();
   const quitter = page.getByRole('dialog', { name: 'Quitter sans créer les éléments de départ ?' });
-  await expect(quitter).toContainText('Une réunion prévue restera proposée, dans son étape, par « Planifier une réunion » (onglet Réunions du projet)');
+  await expect(quitter).toContainText('Une réunion prévue restera proposée, dans son étape, par « + Réunion » (onglet Réunions du projet)');
   await quitter.getByRole('button', { name: 'Quitter sans créer' }).click();
   await expect(dialog).toBeHidden();
   expect(await etat(page, 'Portail fictif')).toEqual({ reunions: [], planifiees: 0 });
@@ -150,7 +150,7 @@ test('assistant quitté sur un échec : la réunion de lancement est planifiée 
   // Onglet Réunions : la réunion prévue est proposée, dans « Réalisation ».
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.locator('.meetings-row')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   const planifier = page.getByRole('dialog', { name: 'Planifier une réunion' });
   const prevue = planifier.getByLabel('Réunion prévue par la méthode');
   await expect(prevue.locator('option')).toHaveText(['Aucune : nouvelle réunion', 'Réunion de lancement — étape « Réalisation »']);
@@ -183,7 +183,7 @@ test('assistant quitté sur un échec : la réunion de lancement est planifiée 
   await expect(page.locator('.meetings-row.selected')).toContainText('Réunion de lancement');
 
   // Plus proposée ; une réunion libre reste rattachée à l'étape courante (comportement inchangé).
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await expect(planifier.getByLabel('Réunion prévue par la méthode')).toHaveCount(0);
   await planifier.locator('#meetings-title').fill('Point d’équipe fictif');
   await planifier.getByRole('button', { name: 'Planifier' }).click();
@@ -247,7 +247,7 @@ test('projet existant d’une méthode de la bibliothèque : la réunion de dép
   await page.locator('.project-card', { hasText: 'Projet existant fictif' }).click();
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.locator('.meetings-row')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   const planifier = page.getByRole('dialog', { name: 'Planifier une réunion' });
   const prevue = planifier.getByLabel('Réunion prévue par la méthode');
   // Le champ apparaît (réunion de départ sans étape : étape courante), « Aucune » par défaut.
@@ -264,7 +264,7 @@ test('projet existant d’une méthode de la bibliothèque : la réunion de dép
   await expect(planifier).toBeHidden();
   expect(await reunions()).toEqual([avant[0], ['Point libre fictif', 'lancement', 'comite', expect.any(Number)]]); // ordre alphabétique
   // Toujours proposée (aucun « ne plus proposer » : choix de la session, à confirmer).
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await expect(planifier.getByLabel('Réunion prévue par la méthode').locator('option')).toHaveCount(2);
   await app.close();
 });

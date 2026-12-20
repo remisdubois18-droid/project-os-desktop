@@ -52,7 +52,7 @@
   justify-content: center;
   box-sizing: border-box;
   color: var(--diagram-ink);
-  font-size: 13px;
+  font-size: var(--fs-info);
   line-height: 16px;
   text-align: center;
   cursor: grab;
@@ -82,7 +82,7 @@
   -webkit-line-clamp: 3;
 }
 .diagram-node__task {
-  font-size: 11px;
+  font-size: var(--fs-info);
   line-height: 13px;
   color: var(--diagram-ink);
   opacity: 0.85;
@@ -149,7 +149,7 @@
   padding: 4px 6px;
   border-right: 1px solid var(--diagram-lane-border);
   color: var(--text);
-  font-size: 13px;
+  font-size: var(--fs-info);
   font-weight: 600;
   text-align: center;
   overflow: hidden;

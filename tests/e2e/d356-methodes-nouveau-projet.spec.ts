@@ -47,9 +47,11 @@ test('« Nouveau projet » : une méthode prête à l’emploi choisie est ajout
     await expect(dialog.getByRole('radio', { name: /Cycle en V/ })).toBeHidden();
     await groupe.locator('summary').click();
     await dialog.getByRole('radio', { name: /Cycle en V/ }).check();
-    await expect(groupe).toContainText('Étapes :');
+    // Audit du 2026-12-18 (C5) : le détail de la méthode choisie est replié sous « Que contient-elle ? ».
+    await groupe.getByTestId('method-details').locator('summary').click();
+    await expect(groupe.getByTestId('method-details')).toContainText('Étapes :');
     await dialog.getByRole('button', { name: 'Ajouter la méthode et continuer' }).click();
-    await expect(dialog).toContainText('Méthode : Cycle en V v2.3.0');
+    await expect(dialog).toContainText('Méthode : Cycle en V.');
     await dialog.getByLabel('Nom du projet').fill('Refonte du portail');
     await dialog.getByRole('button', { name: 'Créer le projet' }).click();
     // Éléments de départ éventuels de la méthode : étape passée, le sujet est la méthode.

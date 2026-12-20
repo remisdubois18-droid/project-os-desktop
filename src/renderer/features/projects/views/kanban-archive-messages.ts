@@ -7,8 +7,6 @@ import { cutColumnName } from '../../../../core/domain/board';
 import { plural } from '../../../components/text';
 
 export const ARCHIVE_BUTTON = 'Archiver';
-/** Nom accessible du bouton : le mot visible d'abord, puis la carte en entier. */
-export const archiveButtonName = (ref: string, title: string): string => `Archiver la carte ${ref} — ${title}`;
 /** Phrase d'aide : ce que fait l'archive, ce qu'elle ne change pas, et la différence avec « Supprimer ». */
 /** Phrase d'aide de la fiche (UX-N09 : la fiche dit « élément », le mot « carte » reste au Kanban). */
 export const ARCHIVE_HELP = 'Archiver un élément le range hors du tableau Kanban et des autres vues ; il reste dans le projet et ne change ni son avancement ni ses rappels. Pour le retirer du projet, utilisez Supprimer.';

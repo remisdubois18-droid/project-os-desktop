@@ -8,6 +8,7 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useRef, useState } from 'react';
 import { call, toApiError } from '../../api/client';
 import { Spinner } from '../../components/ui';
+import { notifyPeopleChanged } from '../../components/people-context';
 import { GivePanel } from './GivePanel';
 import { NameBlock } from './NameBlock';
 import { NameDialog, type NameDialogMode } from './NameDialog';
@@ -77,6 +78,8 @@ export function SharingPage() {
       if (dialog?.kind === 'confirm') await call('profile.confirmName', {});
       else if (newName) await call('profile.update', { name: newName, acknowledged: true });
       data.name.reload();
+      // U2 (PAR-04) : le cadre (« Vous êtes », « Moi (…) ») et « Mon travail » se relisent avec le nouveau nom.
+      if (newName) notifyPeopleChanged();
       close(true);
     } catch (e) {
       setDialogError(refusalMessage(toApiError(e)));
@@ -153,7 +156,7 @@ export function SharingPage() {
           {hasEntries && openPanel}
           {showSigners(people.signers.data, data.list.data?.entries, people.self.data) && <SignersPanel signers={people.signers.data} self={people.self.data} reload={people.reload} />}
           <details className="sharing-more" data-sharing-more>
-            <summary>Autres gestes</summary>
+            <summary>Autres choix</summary>
             {folderSet && <SharedFolderBlock folder={data.folder.data} />}
             <SaveProjectPanel
               projects={data.projects.data}

@@ -126,7 +126,7 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-    await r1.getByRole('tab', { name: /^Propositions/ }).click();
+    await r1.getByRole('tab', { name: /^À valider/ }).click();
     const section = r1.locator('[data-assistant-proposals]');
     await expect(section.getByRole('heading', { name: /Propositions de l’assistant, point par point \(5\)/ })).toBeVisible();
     await expect(section.locator('[data-assistant-point]')).toHaveCount(3);
@@ -188,7 +188,7 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
 
     // Compte rendu : la décision « à confirmer » est lue dans « Points à confirmer », pas parmi les propositions fermes.
     await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-    await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
     await expect(r1.getByLabel('Points à confirmer')).toHaveValue(/\[Décision\] Budget complémentaire validé — à confirmer \(négation\), point « Budget » — proposée par un assistant/);
     await expect(r1.getByLabel('Propositions en attente')).not.toHaveValue(/Budget complémentaire validé/);
     await expect(r1.getByLabel('Décisions et actions validées')).toHaveValue(/Fournisseur retenu : Tabléo/);

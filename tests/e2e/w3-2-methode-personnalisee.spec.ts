@@ -544,7 +544,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await ouvrirMethodes(page);
     await cartesCompletes(page);
     const c = carte(page, 'Méthode Atelier');
-    await c.getByRole('button', { name: 'Plus d’actions pour « Méthode Atelier »' }).click();
+    await c.getByRole('button', { name: 'Autres choix pour « Méthode Atelier »' }).click();
     await c.getByRole('button', { name: /^Exporter la version 1\.1\.0 de « Méthode Atelier »/ }).click();
     await ecran(page, 'fenêtre d’export');
     const fichier = join(s.root, 'methode-atelier.json');

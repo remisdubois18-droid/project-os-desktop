@@ -125,7 +125,7 @@ export function ModelInstallActions() {
     <div className="transcription-model-install" data-model-install>
       {!running ? (
         <p style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Button variant="primary" size="sm" onClick={download}>
+          <Button size="sm" onClick={download}>
             Télécharger le modèle
           </Button>
           <Button size="sm" onClick={() => void fromFolder()}>

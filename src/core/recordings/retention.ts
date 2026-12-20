@@ -78,13 +78,20 @@ export function retentionRuleProblems(days: number | null, justification: string
   return justification && justification.trim().length >= 3 ? [] : ['Justifiez la durée choisie par la finalité de l’enregistrement (aucune durée n’est imposée par Project OS).'];
 }
 
-/** Rappels affichés dans l'écran des réglages (information ; aucune règle juridique). */
+/**
+ * Rappels affichés dans l'écran des réglages (information ; aucune règle juridique). Audit du 18/12/2026 (C3, PAR-T05,
+ * MOT-06, MOT-10) : en mots simples, sans reste du mode équipe (D-312, D-313) ; les `RECORDING_NOTES_LEAD` premiers sont
+ * visibles, les autres repliés sous « En savoir plus ».
+ */
 export const RECORDING_NOTES = [
-  'À la mise en route des enregistrements, une durée de conservation de 12 mois est proposée ; elle se change (une autre durée, ou sans limite) et rien n’est réglé ni supprimé tant qu’elle n’est pas validée. Sans règle, rien n’est supprimé. Project OS n’applique aucun « minimum légal » : la durée se fixe selon la finalité, par le responsable de l’espace.',
-  'Appliquer une règle de conservation supprime les éléments de l’espace ; une sauvegarde déjà faite n’est pas modifiée. Le texte d’une transcription est effacé de la base (effacement sécurisé) ; un fichier audio est supprimé par le système de fichiers, sans écrasement de ses octets sur le disque.',
-  'L’application automatique d’une règle n’est jamais activée sans votre accord : à la mise en route, sa case est proposée décochée et, cochée, elle s’active à la validation si rien ne dépasse déjà la durée ; sinon le responsable l’active après avoir vu l’aperçu. Elle s’applique ensuite à chaque ouverture de l’espace, tracée dans l’historique. Modifier la règle la désactive.',
-  'Tant que l’accord d’enregistrement d’une réunion est retiré (ou refusé), aucun envoi de son audio ni de sa transcription n’est possible, même avec un accord d’envoi.',
-  'L’application aide au paramétrage, sans prétendre garantir seule la conformité ; l’accord de l’utilisateur ne remplace pas les obligations envers les personnes enregistrées.',
-  'Les accords d’enregistrement, la notice, les originaux audio, les transcriptions et leurs règles de conservation restent propres à ce poste, même en mode équipe. Ils ne sont pas synchronisés automatiquement. Le partage avec l’équipe exige une publication explicite, avec ses propres accords et règles de conservation ; les clés des moteurs restent dans le coffre de chaque poste.',
-  'Si un fichier audio ne peut pas être supprimé, il devient inaccessible dans l’application et sa suppression physique reste en attente. L’application réessaie à la prochaine ouverture de l’espace ou application d’une règle ; l’historique distingue la demande et la suppression effective.',
+  'Choisissez combien de temps garder le son et le texte des réunions : 12 mois sont proposés, et rien n’est effacé avant votre choix. Project OS n’impose aucun « minimum légal » : la durée dépend de l’usage de l’enregistrement.',
+  'Les enregistrements, leurs accords et la notice restent sur ce poste : rien n’est envoyé ailleurs sans votre accord.',
+  'Appliquer la durée efface ce qui est plus ancien ; une sauvegarde déjà faite n’est pas modifiée. Le texte est effacé de façon sûre ; le fichier audio est supprimé comme un fichier ordinaire, il peut donc rester récupérable sur le disque.',
+  'L’effacement automatique n’est jamais activé sans votre accord ; il a lieu ensuite à chaque ouverture de l’espace et il est noté dans l’historique. Changer la durée le désactive.',
+  'Tant que l’accord d’enregistrement d’une réunion est retiré ou refusé, son son et sa transcription ne peuvent pas être envoyés.',
+  'Ces réglages vous aident, mais votre accord ne remplace pas les obligations envers les personnes enregistrées.',
+  'Si un fichier audio ne peut pas être supprimé, il n’est plus accessible dans l’application et sa suppression est réessayée à la prochaine ouverture de l’espace.',
 ];
+
+/** Nombre de rappels toujours visibles ; les suivants de `RECORDING_NOTES` sont repliés (un avertissement ajouté reste visible). */
+export const RECORDING_NOTES_LEAD = 2;

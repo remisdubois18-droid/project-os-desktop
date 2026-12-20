@@ -1,12 +1,24 @@
 /* D-455 : avertissement « dossier profond » en pastille flottante, hors du flux de la page (il ne décale plus aucun écran). */
-.deep-folder-chip {
+/* D-466 : les pastilles (dossier profond, disque non chiffré) s'empilent dans un même cadre flottant. */
+.notice-chips {
   position: fixed;
   left: 16px;
   bottom: 16px;
   z-index: 30;
-  max-width: min(420px, calc(100vw - 32px));
-  font-size: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
 }
+.notice-chips:empty { display: none; }
+.deep-folder-chip {
+  position: relative;
+  max-width: min(420px, calc(100vw - 32px));
+  font-size: var(--fs-info);
+  pointer-events: auto;
+}
+.deep-folder-chip[open] { z-index: 1; }
 .deep-folder-chip > summary {
   display: inline-flex;
   align-items: center;

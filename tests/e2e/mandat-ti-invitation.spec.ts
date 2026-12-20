@@ -50,9 +50,9 @@ test('S18 : invitation Teams d’un partenaire importée, plateforme et message 
     await rubrique(page, 'Projets');
     await ouvrirProjet(page, 'Partenariat');
     await ongletProjet(page, 'Réunions', { exact: true });
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByRole('button', { name: 'Importer une invitation (.ics)…' })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Importer une invitation de calendrier (.ics)…' })).toBeVisible();
 
     // Panne : fichier qui n'est pas une invitation ; refus dit, rien n'est repris.
     await dialog.locator('[data-invitation-file]').setInputFiles(join(FIX, 'illisible.ics'));
@@ -69,7 +69,7 @@ test('S18 : invitation Teams d’un partenaire importée, plateforme et message 
     await expect(dialog.locator('[data-invitation-summary]')).toContainText('Invitation lue : « COPIL du partenaire, lot 2 », le 12/01/2027 à 14:00 (fuseau Romance Standard Time) ; plateforme : Microsoft Teams.');
     await expect(dialog.getByLabel('Objet')).toHaveValue('COPIL du partenaire, lot 2');
     await expect(dialog.getByLabel('Date de la réunion')).toHaveValue('2027-01-12');
-    await expect(dialog.getByLabel('Modalité')).toHaveValue('remote');
+    await expect(dialog.getByLabel('En salle ou à distance')).toHaveValue('remote');
     await expect(dialog.getByLabel('Lien d’accès')).toHaveValue(/^https:\/\/teams\.microsoft\.com\/l\/meetup-join\//);
     await expect(dialog.locator('[data-platform="teams"]')).toHaveText('Plateforme reconnue d’après le lien : Microsoft Teams.');
     await shot(page, 'ti-invitation-01-invitation-lue');
@@ -77,12 +77,12 @@ test('S18 : invitation Teams d’un partenaire importée, plateforme et message 
     await dialog.locator('[data-invitation-file]').setInputFiles(join(FIX, 'lien-hostile.ics'));
     await expect(dialog.getByLabel('Objet')).toHaveValue('Réunion piégée');
     await expect(dialog.getByLabel('Lien d’accès')).toHaveValue('');
-    await expect(dialog.getByLabel('Modalité')).toHaveValue('');
+    await expect(dialog.getByLabel('En salle ou à distance')).toHaveValue('');
     await expect(dialog.locator('[data-invitation-summary]')).toContainText('Un lien de l’invitation a été écarté');
     await expect(dialog.locator('[data-platform]')).toHaveCount(0);
     // Retour à l'invitation Teams, puis Planifier.
     await dialog.locator('[data-invitation-file]').setInputFiles(join(FIX, 'teams.ics'));
-    await expect(dialog.getByLabel('Modalité')).toHaveValue('remote');
+    await expect(dialog.getByLabel('En salle ou à distance')).toHaveValue('remote');
     await dialog.getByRole('button', { name: 'Planifier' }).click();
     await expect(dialog).toBeHidden();
 

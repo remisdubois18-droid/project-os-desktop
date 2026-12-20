@@ -22,6 +22,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { motsInterdits } from './helpers/w4-3-mots';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { plusVersion } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -112,7 +113,9 @@ test('fichiers reçus : présentation et classeur corrigés dans Project OS, per
   await editor.getByTestId('native-save').click();
   await expect(editor).toHaveAttribute('data-native-version', '2');
   await expect(editor.getByTestId('native-slides')).toContainText('Ouverture du portail des agents');
+  await plusVersion(docView, 1);
   await expect(docView.getByRole('button', { name: 'Lire la version 1 dans Project OS' })).toBeVisible();
+  await plusVersion(docView, 2);
   await expect(docView.getByRole('button', { name: 'Lire la version 2 dans Project OS' })).toBeVisible();
   const afterPptx = await api<Detail>(page, 'documents.get', { documentId: support.item.id });
   expect(afterPptx.versions.map((v) => v.version)).toEqual([1, 2]);
@@ -178,6 +181,7 @@ test('fichiers reçus : présentation et classeur corrigés dans Project OS, per
   await ongletProjet(page, 'Documents', { exact: true });
   await page.locator(`.documents-row[data-item-ref="${support.item.ref}"]`).click();
   const again = page.locator(`.documents-document[data-document-ref="${support.item.ref}"]`);
+  await plusVersion(again, 2);
   await again.getByRole('button', { name: 'Lire la version 2 dans Project OS' }).click();
   const reread = page.getByTestId('native-editor');
   await expect(reread).toHaveAttribute('data-native-version', '2');

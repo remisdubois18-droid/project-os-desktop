@@ -11,6 +11,7 @@ import { applyHostedDisplay, dragCardToColumn } from './helpers/kanban';
 import { tabUntilFocused } from './helpers/keyboard';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
+import { fermerFiche } from './helpers/fiche';
 
 test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   const s = sandbox();
@@ -37,6 +38,8 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   // 3. Choix explicite de la méthode simple puis création du projet.
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
+  // Audit du 2026-12-18 (C5) : le contenu de la méthode est replié sous « Que contient-elle ? ».
+  await page.getByTestId('method-details').locator('summary').click();
   await expect(page.getByText(/Contenu :.*Tâches, Décisions, Réunions/)).toBeVisible();
   await shot(page, '02-choix-methode');
   await page.getByRole('button', { name: 'Continuer' }).click();
@@ -114,7 +117,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await ongletProjet(page, 'Liste des tâches');
 
   // 9. Workflow configurable : une décision ne peut être « prise » sans décideur ni date (explication visible).
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Créer autre chose…' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();
   await dialog.getByLabel('Titre').fill('Choisir l’hébergement');
   await dialog.getByRole('button', { name: 'Créer' }).click();
@@ -124,7 +127,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await expect(dialog.getByRole('button', { name: 'Enregistrer la décision' })).toBeDisabled();
   await expect(dialog.getByText('Le champ « Décideur » doit être renseigné.')).toBeVisible();
   await shot(page, '07-transition-bloquee');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   // 10. Fermeture complète de l'application.
   await app.close();
@@ -197,6 +200,8 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode vierge/ }).check();
+  // Audit du 2026-12-18 (C5) : le contenu de la méthode est replié sous « Que contient-elle ? ».
+  await page.getByTestId('method-details').locator('summary').click();
   await expect(page.getByText('Étapes : aucune étape imposée')).toBeVisible();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet minimal');
@@ -210,7 +215,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
     { famille: 'Tableau de bord', onglets: ['Tableau de bord', 'Points d’avancement'] },
     { famille: 'Tâches', onglets: ['Liste', 'Kanban', 'Calendrier'] },
     { famille: 'Planning', onglets: ['Dépendances'] },
-    { famille: 'Risques et décisions', onglets: ['RAID', 'Registre des décisions'] },
+    { famille: 'Risques et décisions', onglets: ['Risques et points ouverts', 'Registre des décisions'] },
     { famille: 'Réunions et communication', onglets: ['Communications', 'Sondages'] },
     { famille: 'Documents', onglets: ['Documents', 'Schémas', 'Imports'] },
     { famille: 'Fiche projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés'] },

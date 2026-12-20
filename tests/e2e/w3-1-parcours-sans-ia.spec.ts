@@ -11,6 +11,7 @@ import { controlerEcran, fenetre, fenetreOuverteVisible, focusVisible } from './
 import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   test.setTimeout(420_000);
@@ -115,7 +116,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(page.locator('.decision-history')).toContainText('Objectifs à reformuler');
   await page.locator('.check-failing').getByRole('button', { name: /Note d’objectifs/ }).click();
   await dialog().getByRole('button', { name: 'Validé' }).click();
-  await dialog().getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog());
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await dialog().getByRole('radio', { name: 'Validé', exact: true }).check();
   await dialog().getByRole('button', { name: 'Enregistrer la décision' }).click();
@@ -142,7 +143,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.getByText('Aucune réunion pour l’instant')).toBeVisible();
   await controlerEcran(page, 'Réunions (vide)');
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog().getByLabel('Objet').fill('Comité de bascule');
   await controlerEcran(page, 'Planifier une réunion');
   await fenetreOuverteVisible(page, 'Planifier une réunion');
@@ -156,7 +157,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await r1.getByRole('button', { name: 'Ajouter le point' }).click();
   await controlerEcran(page, 'Réunion préparée');
   await shot(page, 'w3-1-09-reunion-preparee');
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByLabel('Nom du participant').fill('Alex');
   await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
   await expect(r1.locator('tr[data-participant="Alex"]')).toBeVisible();
@@ -178,7 +179,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await dialog().getByLabel('Échéance').fill(today);
   await dialog().getByRole('button', { name: 'Enregistrer la proposition' }).click();
   await expect(dialog()).toBeHidden();
-  await r1.getByRole('tab', { name: /^Propositions/ }).click();
+  await r1.getByRole('tab', { name: /^À valider/ }).click();
   await controlerEcran(page, 'Propositions de la réunion');
   const carteDecision = r1.locator('li.meetings-proposal[data-proposal-title="Basculer le 15 décembre"]');
   await carteDecision.getByRole('button', { name: /^Accepter/ }).first().click();
@@ -187,7 +188,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(r1.locator('.meetings-produced li[data-item-ref="D-1"]')).toContainText('Basculer le 15 décembre');
   await expect(r1.locator('.meetings-produced li[data-item-ref="A-3"]')).toContainText('Vérifier les 12 boîtes restantes');
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
   await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/120 boîtes/);
   await controlerEcran(page, 'Compte rendu (brouillon)');
   await r1.getByRole('button', { name: 'Publier la version 1' }).click();
@@ -228,7 +229,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(page.locator('.documents-row')).toHaveCount(1);
 
   // Balayage des onglets du projet et des rubriques du menu, à 1366 × 768 : mots, débordement, focus visible.
-  for (const nom of ['Tableau de bord', 'Livrables', 'Changements', 'Références', 'Dépendances', 'Fiche projet', 'Historique', 'Éléments supprimés', 'Imports', 'Communications']) {
+  for (const nom of ['Tableau de bord', 'Livrables', 'Demandes de changement', 'Dates réelles de fin', 'Références', 'Dépendances', 'Fiche projet', 'Historique', 'Éléments supprimés', 'Imports', 'Communications']) {
     await ongletProjet(page, nom, { exact: true });
     await expect(rubriqueProjet(page, nom, { exact: true })).toHaveAttribute('aria-current', 'page');
     await controlerEcran(page, `Onglet « ${nom} »`);
@@ -276,7 +277,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   for (const ref of ['A-1', 'A-2', 'A-3']) {
     await cloture.getByRole('button', { name: new RegExp(`^${ref} `) }).click();
     await dialog().getByRole('button', { name: 'Terminée', exact: true }).click();
-    await dialog().getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog());
     await expect(dialog()).toBeHidden();
   }
   await expect(cloture.locator('.check-ko')).toHaveCount(0);
@@ -383,7 +384,7 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   await page.keyboard.press('Escape');
   await expect(quitter).toBeHidden();
   await expect(dialog().getByLabel('Titre')).toHaveValue('Essai');
-  await dialog().getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog());
   await quitter.getByRole('button', { name: /Quitter|Abandonner|Oui/ }).click();
   await expect(dialog()).toBeHidden();
   // Code de projet déjà pris.
@@ -402,10 +403,10 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   // Réunion sans objet ; recherche d'une seule lettre.
   await ouvrirProjet(page, 'Projet d’essai');
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog().getByLabel('Objet').fill('');
   await expect(dialog().getByRole('button', { name: 'Planifier' })).toBeDisabled();
-  await dialog().getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog());
   await expect(dialog()).toBeHidden();
   const titre = 'Rechercher ou demander';
   await rubrique(page, 'Rechercher');

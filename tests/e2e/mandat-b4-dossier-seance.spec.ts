@@ -124,7 +124,7 @@ const reunion = (page: Page, ref = 'R-2'): Locator => page.locator(`.meetings-me
 async function planifier(page: Page): Promise<Locator> {
   const dialog = page.getByRole('dialog');
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité Tablettes');
   await dialog.getByRole('button', { name: 'Planifier' }).click();
   await expect(dialog).toBeHidden();
@@ -212,7 +212,7 @@ test('mandat-b4 : dossier de séance depuis le point d’avancement et la réuni
   await closed;
 
   // Tenue : la V2 jointe (PDF) projetée depuis la console, sur l'écran choisi.
-  await r2.getByRole('tab', { name: 'Tenue' }).click();
+  await r2.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r2.locator('li.meetings-point').nth(0).getByRole('textbox').fill(NOTE);
   const slides = r2.locator('[data-slides]');
   const option = slides.getByLabel('Présentation').locator('option', { hasText: v2Name });
@@ -248,7 +248,7 @@ test('mandat-b4 : dossier de séance depuis le point d’avancement et la réuni
   const pubClosed = pub.waitForEvent('close');
   await r2.locator('[data-public-stop]').click();
   await pubClosed;
-  await r2.getByRole('tab', { name: /Propositions/ }).click();
+  await r2.getByRole('tab', { name: /À valider/ }).click();
   const provenance = r2.locator('[data-presented-provenance]');
   await expect(provenance).toContainText('« Faire le test hors ligne » (point « ');
   await expect(provenance).toContainText(`proposé pendant la projection de « ${v2Name} », diapositive 2`);

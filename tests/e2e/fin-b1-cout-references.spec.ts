@@ -11,7 +11,9 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotagePhasesMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { demandesDeChangement } from './helpers/demandes-changement';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -47,7 +49,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   const dialog = page.getByRole('dialog');
 
   // Ligne budgétaire créée à l'écran : 12 000.
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Créer autre chose…' }).click();
   await page.getByRole('menuitem', { name: 'Ligne budgétaire' }).click();
   await dialog.getByLabel('Objet de la dépense').fill('Serveurs');
   await dialog.getByLabel('Montant prévu').fill('12000');
@@ -63,7 +65,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   await expect(budget.locator('tr[data-measure="planned"]')).toContainText(/12\s000/);
 
   // Demande de changement instruite (impact) puis approuvée.
-  await ongletProjet(page, 'Changements');
+  await demandesDeChangement(page, 'liste');
   await page.getByRole('button', { name: '+ Demande de changement' }).click();
   await dialog.getByLabel('Titre').fill('Doubler la capacité');
   await dialog.getByLabel('Justification').fill('Charge en hausse');
@@ -82,7 +84,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   // Demande BAO-8-D22 (coordination) : attendre la fin de la transition (boîte du commentaire fermée) avant de fermer la fenêtre ;
   // sinon deux boutons « Annuler » coexistent, selon le rythme de la machine.
   await expect(dialog.getByLabel('Commentaire pour « Approuver »')).toBeHidden();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(changeRow).toContainText('Approuvée');
 
   // Le coût monte à 14 000 (modification à l'écran).

@@ -290,7 +290,6 @@ function PendingCard({ mp, detail, ctx, source, onReadPassage }: { mp: MeetingPr
       {writable && !rejecting && !confirming && (
         <div className="meetings-proposal-tools">
           <Button
-            variant="primary"
             size="sm"
             disabled={busy}
             onClick={() => (mp.alerts.length > 0 ? setConfirming(true) : void run(() => call('meetings.acceptProposal', { id: p.id }), (r) => `Proposition acceptée : ${r.item.ref}`))}
@@ -434,7 +433,7 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
       <ErrorBanner error={error} />
       {writable && p.status === 'pending' && !rejecting && !confirming && (
         <div className="meetings-proposal-tools">
-          <Button variant="primary" size="sm" disabled={busy} onClick={() => (reason || alerts.length > 0 ? setConfirming(true) : void accept())}>
+          <Button size="sm" disabled={busy} onClick={() => (reason || alerts.length > 0 ? setConfirming(true) : void accept())}>
             Accepter
           </Button>
           <Button size="sm" disabled={busy} onClick={() => setEditing(true)}>
@@ -544,7 +543,7 @@ export function ReviewPanel({ detail, ctx, onReadPassage }: { detail: MeetingDet
       <section className="meetings-block" aria-labelledby="meetings-pending-h">
         <h3 id="meetings-pending-h">Propositions en attente ({pending.length})</h3>
         {pending.length === 0 ? (
-          <EmptyState title="Aucune proposition en attente">Les propositions se font depuis les notes, dans l’étape « Tenue ».</EmptyState>
+          <EmptyState title="Aucune proposition en attente">Les propositions se font depuis les notes, dans l’onglet « Pendant la réunion ».</EmptyState>
         ) : (
           <ul className="meetings-proposals">
             {pending.map((mp) => (

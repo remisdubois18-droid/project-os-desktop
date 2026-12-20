@@ -1,7 +1,7 @@
 /* Module Marchés et achats — classes préfixées « procurement- » ; reprend les classes « finance- » du module Finance. */
 .procurement-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin: 8px 0; }
 .procurement-figure { margin: 0; }
-.procurement-figure dt { font-size: 0.86rem; color: var(--text-2); }
+.procurement-figure dt { font-size: var(--fs-info); color: var(--text-2); }
 .procurement-figure dd { margin: 0; font-weight: 600; }
 .procurement-figure dd.finance-how { font-weight: 400; }
 .procurement-contract h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }

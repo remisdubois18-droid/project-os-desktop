@@ -116,6 +116,8 @@ test('situation 31 : point de janvier avec sa pièce ; données corrigées ; pho
   const card = page.locator('[data-cockpit="avancement"]');
   await expect(card.locator('[data-measure="part-charge"]')).toHaveText('100 % (10 j sur 10 j prévus)');
   await expect(card.locator('[data-measure="charge-realisee"]')).toHaveText('3 j');
+  // D2 (audit du 18/12/2026) : la charge et les indicateurs du jour sont sous « Détail par type et charge ».
+  await card.getByTestId('avancement-detail').locator('summary').first().click();
   const details = card.getByTestId('indicateurs-comite');
   await details.locator('summary').click();
   await expect(details.locator('[data-indicators-title]')).toContainText(`Aujourd’hui, arrêté au ${formatDateFr(toIsoDate(new Date()))}`);

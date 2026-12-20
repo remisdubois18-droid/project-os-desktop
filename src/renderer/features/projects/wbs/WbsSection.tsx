@@ -9,7 +9,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { findType } from '../../../../core/domain/method-model';
 import { projectWritable } from '../../../../core/domain/project-writable';
-import { judgeParentMove } from '../../../../core/domain/wbs-tree';
+import { judgeParentMove, parentTypeFits } from '../../../../core/domain/wbs-tree';
 import { call, toApiError } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { Button } from '../../../components/ui';
@@ -23,12 +23,16 @@ import './wbs.css';
 /**
  * Éléments qui peuvent devenir parent de `item` (règle unique, comme le service) : ni lui, ni un descendant, profondeur bornée.
  * `deleted` : éléments supprimés lus, comptés dans les niveaux comme le fait le service, jamais proposés. Une seule table.
+ * `def` donné : seuls les types qui vont avec celui de l'élément sont proposés (`parentTypeFits`, audit du 18/12/2026, GES-02).
  */
-export function parentChoices(item: Item, items: readonly Item[], deleted: readonly Item[] = []): Item[] {
+export function parentChoices(item: Item, items: readonly Item[], deleted: readonly Item[] = [], def?: MethodDefinition): Item[] {
   const index = wbsIndex(items, deleted);
   const height = subtreeHeightIn(index, item.id);
+  const traitsOf = (typeKey: string) => (def ? findType(def, typeKey)?.traits ?? [] : []);
+  const fits = (c: Item) => !def || parentTypeFits({ typeKey: item.typeKey, traits: traitsOf(item.typeKey) }, { typeKey: c.typeKey, traits: traitsOf(c.typeKey) });
   return items
     .filter((c) => !c.deletedAt && c.id !== item.id)
+    .filter(fits)
     .filter((c) => judgeParentMove({ itemId: item.id, itemRef: item.ref, parentId: c.id, parentRef: c.ref, ancestorsOfParent: ancestorsIn(index, c.id), subtreeHeight: height }).ok)
     .sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
 }
@@ -56,6 +60,8 @@ export interface WbsSectionViewProps {
   items: readonly Item[];
   /** Éléments supprimés du projet (comptés dans les niveaux, jamais proposés). */
   deleted?: readonly Item[] | undefined;
+  /** Méthode du projet : parents proposés parmi les types qui vont avec celui de l'élément (GES-02). */
+  def?: MethodDefinition | undefined;
   canMove: boolean;
   canCreate: boolean;
   busy: boolean;
@@ -71,7 +77,7 @@ export function WbsSectionView(p: WbsSectionViewProps) {
   const [title, setTitle] = useState('');
   const children = p.items.filter((i) => i.parentId === p.item.id && !i.deletedAt).sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
   const parent = p.item.parentId ? p.items.find((i) => i.id === p.item.parentId) : undefined;
-  const choices = useMemo(() => (p.canMove ? parentChoices(p.item, p.items, p.deleted) : []), [p.canMove, p.item, p.items, p.deleted]);
+  const choices = useMemo(() => (p.canMove ? parentChoices(p.item, p.items, p.deleted, p.def) : []), [p.canMove, p.item, p.items, p.deleted, p.def]);
   const selectId = `wbs-parent-${p.item.id}`;
   const addId = `wbs-add-${p.item.id}`;
   return (
@@ -199,6 +205,7 @@ export function WbsSection({ item, def, projectId, items, onOpenItem }: { item: 
       item={item}
       items={all}
       deleted={deleted.data ?? undefined}
+      def={def}
       canMove={!!rights.data?.move}
       canCreate={!!rights.data?.create}
       busy={busy}

@@ -18,6 +18,7 @@ import { NewStakeholderDialog, UNMASKED_EXPLANATION, UNMASKED_MENTION } from './
 import { CreationNotice } from '../../components/creation-right';
 import { RaciMatrixView } from './RaciMatrix';
 import { ReuseDialog } from './ReuseDialog';
+import { CreateButton } from '../../components/page-action';
 
 /** Audit US-020 : le plan de communication est dans l'onglet « Communications » (un seul lieu pour communiquer). */
 type SubTab = 'registre' | 'raci';
@@ -192,7 +193,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
               ))}
             </ul>
           )}
-          {ctx.moduleData.stakeholders === true && <p>Ce projet porte des lettres de matrice RACI : rien n’est perdu, elles reviendront à l’écran quand la méthode sera de nouveau configurée.</p>}
+          {ctx.moduleData.stakeholders === true && <p>Ce projet porte des lettres du tableau « Qui fait quoi » : rien n’est perdu, elles reviendront à l’écran quand la méthode sera de nouveau configurée.</p>}
         </EmptyState>
       </div>
     );
@@ -204,7 +205,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
 
   const tabs: { key: SubTab; label: string }[] = [
     { key: 'registre', label: 'Registre et carte' },
-    ...(state.config.raci ? [{ key: 'raci' as const, label: 'Matrice RACI' }] : []),
+    ...(state.config.raci ? [{ key: 'raci' as const, label: 'Qui fait quoi' }] : []),
   ];
   const active = tabs.some((t) => t.key === tab) ? tab : 'registre';
 
@@ -234,11 +235,8 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
                 </select>
               </FormField>
             )}
-            {offer.offered && (
-              <Button variant="primary" onClick={() => setCreating(true)}>
-                Nouvel élément : {type.label}
-              </Button>
-            )}
+            {/* D1 (VIS-01) : bouton bleu « + Nom » dans l'en-tête de la page. */}
+            {offer.offered && <CreateButton thing={type.label} onClick={() => setCreating(true)} />}
             {offer.offered && <Button onClick={() => setReusing(true)}>Reprendre d’un autre projet…</Button>}
           </div>
           <CreationNotice offer={offer} />

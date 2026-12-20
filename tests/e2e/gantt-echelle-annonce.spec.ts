@@ -17,6 +17,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet } from './helpers/espaces';
 import { appelPont } from './helpers/pont';
 import { fenetre } from './helpers/sm29-releves';
+import { plusDOptions } from './helpers/fiche';
 
 interface Item { id: string; ref: string; rev: number }
 
@@ -177,8 +178,10 @@ test('Gantt : échelle selon la durée, aujourd’hui marqué, annonce d’un ge
     return { colonne: k.length ? Math.round(k[k.length - 1].getBoundingClientRect().bottom - k[0].getBoundingClientRect().top) : 0 };
   })()`);
   writeFileSync(join(SORTIE, 'fiche.json'), JSON.stringify(hauteurs, null, 2));
-  // Colonne de droite d'une action neuve à 1366×768 : 2 264 px avant (aides dépliées), 1 742 px après.
-  expect.soft(hauteurs.colonne, 'hauteur de la colonne de droite de la fiche').toBeLessThanOrEqual(1800);
+  // Colonne de droite d'une action neuve à 1366×768 : 2 264 px avant (aides dépliées), 1 742 px après ; 1 837 px avec les tailles de
+  // texte du gabarit (D1, VIS-02). Le plafond garde l'écart avec les aides dépliées.
+  expect.soft(hauteurs.colonne, 'hauteur de la colonne de droite de la fiche').toBeLessThanOrEqual(1860);
+  await plusDOptions(fiche); // D5 : sections secondaires sous « Plus d’options »
   await expect(fiche.getByTestId('status-repeat-toggle')).toBeVisible();
   await expect(fiche.getByText('Quand vous passez cette action', { exact: false })).toBeHidden();
   await expect(fiche.getByTestId('card-reuse-copy')).toBeVisible();

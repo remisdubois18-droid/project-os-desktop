@@ -7,6 +7,7 @@
 import type { ActivityLine } from '../../../core/activity';
 import type { ApiError } from '../../api/client';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 import type { Route } from '../../shell/navigation';
 import type { ActivityLoad } from './activity-data';
 import {
@@ -14,7 +15,6 @@ import {
   ACTIVITY_HORIZON_NOTE,
   ACTIVITY_MARK_ALL,
   ACTIVITY_NEW,
-  ACTIVITY_SOLO_NOTE,
   ACTIVITY_TITLE,
   ACTIVITY_UNIDENTIFIED,
   activityBadgeCount,
@@ -41,6 +41,9 @@ export function ActivitySection({
   const unseen = activityBadgeCount(load);
   const isNew = (l: ActivityLine) => load.mark === null || l.seq > load.mark;
   const notes = activitySkippedMessages(load);
+  // Audit du 18/12/2026 (C3, MOT-10) : sur un poste seul, tous les gestes sont les vôtres ; un bloc vide, sans avertissement
+  // ni erreur, n'est pas montré (plus de phrase « reste normalement vide »).
+  if (!load.team && load.identified && lines.length === 0 && notes.length === 0 && !error) return null;
   return (
     <section className="reminders-group activity" aria-label={ACTIVITY_TITLE} data-testid="activity-section">
       <h3>{load.identified ? activitySectionTitle(lines.length, unseen) : ACTIVITY_TITLE}</h3>
@@ -74,8 +77,10 @@ export function ActivitySection({
             </Button>
           )}
           <ErrorBanner error={error} />
-          <p className="muted small reminders-note">{ACTIVITY_HORIZON_NOTE}</p>
-          {!load.team && <p className="muted small reminders-note">{ACTIVITY_SOLO_NOTE}</p>}
+          {/* Audit du 18/12/2026 (MOT-09) : explications repliées sous « En savoir plus ». */}
+          <MoreHelp>
+            <p className="reminders-note">{ACTIVITY_HORIZON_NOTE}</p>
+          </MoreHelp>
         </>
       )}
     </section>

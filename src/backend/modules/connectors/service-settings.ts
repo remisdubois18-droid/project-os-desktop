@@ -131,7 +131,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
     if (!this.secrets.available())
       throw new PosError(
         'VALIDATION',
-        'Aucun coffre à mots de passe n’est en service sur ce poste : la comparaison d’une source garde sa clé dans ce coffre. Ouvrez « Coffre à mots de passe » pour en créer ou en déclarer un. Rien n’est réinitialisé.',
+        'Aucun coffre à mots de passe n’est en service sur ce poste : la comparaison d’une source garde sa clé dans ce coffre. Ouvrez « Paramètres › Mots de passe » pour en créer ou en déclarer un. Rien n’est réinitialisé.',
         { vaultUnavailable: true, vaultMissing: true },
       );
     const links = this.s.db.all<LinkRow>('SELECT * FROM connector_links WHERE connection_id = ? ORDER BY entry_key', r.id);

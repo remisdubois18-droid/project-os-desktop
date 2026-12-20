@@ -131,15 +131,15 @@ function dateConflict(downstream: DependencyEnd, upstream: DependencyEnd, dates:
   const [pd, sd] = [formatDateFr(p.end), formatDateFr(sDay)];
   if (p.end > sDay && upstream.due === p.end) {
     // Textes d'avant (échéance de l'amont après le début, ou l'échéance, de l'aval), inchangés.
-    if (kind === 'upstream_after_start' && downstream.start === sDay) return { kind, message: `L’échéance de l’amont ${up} (${pd}) dépasse le début de l’aval ${down} (${sd}).` };
-    if (kind === 'upstream_after_due' && downstream.due === sDay) return { kind, message: `L’échéance de l’amont ${up} (${pd}) dépasse l’échéance de l’aval ${down} (${sd}).` };
+    if (kind === 'upstream_after_start' && downstream.start === sDay) return { kind, message: `L’élément attendu ${up} finit le ${pd}, après le début de l’élément qui l’attend ${down} (${sd}).` };
+    if (kind === 'upstream_after_due' && downstream.due === sDay) return { kind, message: `L’élément attendu ${up} finit le ${pd}, après l’échéance de l’élément qui l’attend ${down} (${sd}).` };
   }
   if (p.end === sDay) {
     return kind === 'upstream_after_start'
-      ? { kind, message: `L’aval ${down} commence le ${sd}, jour où finit l’amont ${up} (${pd}) : les dates étant comprises, il ne peut commencer que le premier jour de travail suivant (${late} de retard).` }
-      : { kind, message: `L’échéance de l’aval ${down} (${sd}) tombe le jour où finit l’amont ${up} : les dates étant comprises, l’aval ne peut se placer qu’après ce jour (${late} de retard).` };
+      ? { kind, message: `${down} commence le ${sd}, jour où finit l’élément qu’il attend ${up} (${pd}) : les dates étant comprises, il ne peut commencer que le premier jour de travail suivant (${late} de retard).` }
+      : { kind, message: `L’échéance de ${down} (${sd}) tombe le jour où finit l’élément qu’il attend ${up} : les dates étant comprises, ${down} ne peut se placer qu’après ce jour (${late} de retard).` };
   }
-  return { kind, message: `L’amont ${up} finit le ${pd}, après ${kind === 'upstream_after_start' ? 'le début' : 'l’échéance'} de l’aval ${down} (${sd}) : ${late} de retard.` };
+  return { kind, message: `L’élément attendu ${up} finit le ${pd}, après ${kind === 'upstream_after_start' ? 'le début' : 'l’échéance'} de l’élément qui l’attend ${down} (${sd}) : ${late} de retard.` };
 }
 
 /**
@@ -150,14 +150,14 @@ export function dependencyConflicts(downstream: DependencyEnd, upstream: Depende
   if (downstream.deleted || !isOpen(downstream)) return [];
   const up = name(upstream, downstream);
   const down = name(downstream, upstream);
-  if (upstream.deleted) return [{ kind: 'upstream_deleted', message: `L’élément amont ${up} a été supprimé : ${down} dépend d’un élément qui n’existe plus.` }];
+  if (upstream.deleted) return [{ kind: 'upstream_deleted', message: `L’élément attendu ${up} a été supprimé : ${down} dépend d’un élément qui n’existe plus.` }];
   if (upstream.category === 'cancelled') {
-    return [{ kind: 'upstream_cancelled', message: `L’élément amont ${up} est annulé (${upstream.stateLabel ?? 'annulé'}) : ${down} en dépend encore.` }];
+    return [{ kind: 'upstream_cancelled', message: `L’élément attendu ${up} est annulé (${upstream.stateLabel ?? 'annulé'}) : ${down} en dépend encore.` }];
   }
   if (upstream.category === 'done') return [];
   const out: DependencyConflict[] = [];
   if (upstream.due && upstream.due < today) {
-    out.push({ kind: 'upstream_overdue', message: `L’élément amont ${up} est en retard : échéance du ${formatDateFr(upstream.due)} dépassée et il n’est pas terminé.` });
+    out.push({ kind: 'upstream_overdue', message: `L’élément attendu ${up} est en retard : échéance du ${formatDateFr(upstream.due)} dépassée et il n’est pas terminé.` });
   }
   if (dates !== null) {
     const conflict = dateConflict(downstream, upstream, dates ?? { up: timedFromEnd(upstream), down: timedFromEnd(downstream), calendar: departureCalendar() }, up, down);
@@ -217,8 +217,8 @@ export function buildEdges(links: Link[], ctx: EdgeContext, today: string): Depe
 }
 
 export const DEPENDENCY_RULES = [
-  '« A dépend de B » : B (amont) est nécessaire à A (aval). Le lien appartient au projet de A ; B peut appartenir à un autre projet.',
-  'Conflit signalé seulement si l’aval est encore ouvert : amont supprimé ou annulé ; amont non terminé dont l’échéance est dépassée ; aval placé avant le premier jour de travail qui suit la fin de l’amont (dates comprises : commencer le jour où l’amont finit, c’est 1 jour de retard), compté comme au Gantt, sur les jours de travail du responsable de l’amont si votre compte peut lire ses jours, sinon ceux de son équipe ; pour un projet tenu par un prêt, ceux que porte le prêt ; jours illisibles : dates non comparées.',
+  '« A dépend de B » : B (l’élément attendu) doit finir avant que A (l’élément qui attend) puisse avancer. Le lien appartient au projet de A ; B peut appartenir à un autre projet.',
+  'Conflit signalé seulement si l’élément qui attend est encore ouvert : élément attendu supprimé ou annulé ; élément attendu non terminé dont l’échéance est dépassée ; élément qui attend placé avant le premier jour de travail qui suit la fin de l’élément attendu (dates comprises : commencer le jour où l’élément attendu finit, c’est 1 jour de retard), compté comme au Gantt, sur les jours de travail du responsable de l’élément attendu si votre compte peut lire ses jours, sinon ceux de son équipe ; pour un projet tenu par un prêt, ceux que porte le prêt ; jours illisibles : dates non comparées.',
   'Dates lues par les rôles de la méthode de chaque projet : début (rôle « start »), échéance (rôle « due », à défaut « date »).',
   'Dépendances circulaires refusées à la création (noyau).',
   'Lien début → début, fin → fin, début → fin ou avec décalage : dates contrôlées dans le Gantt du projet.',

@@ -137,7 +137,7 @@ test('B1 : menus et calendrier lisibles en sombre ; la page ne défile jamais, s
   await lisibleDansLesDeuxThemes(page, 'Calendrier', '.calendar-chip', premier !== today ? 3 : 2);
 
   // ACC-N01 — menu « Autre… » (créer un autre type d'élément).
-  const autre = page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' });
+  const autre = page.getByRole('button', { name: 'Créer autre chose…' });
   await autre.click();
   await expect(page.getByRole('menu')).toBeVisible();
   await lisibleDansLesDeuxThemes(page, 'Menu Autre', '[role="menu"] [role="menuitem"]', 5);
@@ -151,14 +151,14 @@ test('B1 : menus et calendrier lisibles en sombre ; la page ne défile jamais, s
   await lisibleDansLesDeuxThemes(page, 'Kanban menu du tableau', '[role="menu"] [role="menuitem"]', 3);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('menu')).toBeHidden();
-  await page.getByRole('button', { name: /^Menu de la colonne/ }).first().click();
+  await page.getByRole('button', { name: /^Actions de la colonne/ }).first().click();
   await expect(page.getByRole('menu')).toBeVisible();
   await lisibleDansLesDeuxThemes(page, 'Kanban menu de colonne', '[role="menu"] [role="menuitem"]', 2);
   await page.keyboard.press('Escape');
 
   // UI-N01 — une réunion ouverte dans le projet, pour l'écran « Réunion ouverte ».
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await dialog.getByRole('button', { name: 'Planifier' }).click();
@@ -166,7 +166,7 @@ test('B1 : menus et calendrier lisibles en sombre ; la page ne défile jamais, s
 
   const ECRANS: [string, () => Promise<void>][] = [
     ['Portefeuille', async () => { await partie(page, 'Portefeuille'); await rubrique(page, 'Portefeuille'); }],
-    ['RAID', async () => { await ouvrirProjet(page, 'Projet B1'); await ongletProjet(page, 'RAID', { exact: true }); }],
+    ['Risques et points ouverts', async () => { await ouvrirProjet(page, 'Projet B1'); await ongletProjet(page, 'Risques et points ouverts', { exact: true }); }],
     ['Réunion ouverte', async () => {
       await ongletProjet(page, 'Réunions', { exact: true });
       const reunion = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');

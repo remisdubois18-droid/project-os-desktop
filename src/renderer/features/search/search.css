@@ -1,5 +1,5 @@
 /* Fenêtre « Rechercher » (T10). Aucune couleur seule ne porte le sens : l'état s'écrit en mots. */
-.search-open { font: inherit; font-size: 0.86rem; padding: 1px 8px; border: 1px solid var(--sidebar-border); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.search-open { font: inherit; font-size: var(--fs-info); padding: 1px 8px; border: 1px solid var(--sidebar-border); border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
 .search-open:hover { background: var(--sidebar-hover, rgba(127, 127, 127, 0.15)); }
 .sidebar-ws-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .search-body { display: flex; flex-direction: column; gap: 8px; }

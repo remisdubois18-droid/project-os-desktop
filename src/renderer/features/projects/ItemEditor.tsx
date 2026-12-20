@@ -25,6 +25,7 @@ import { useToast } from '../../components/toast';
 import { describeItemEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { CopyItemView } from './copy';
 import './item-read-only.css';
+import './item-sheet.css';
 import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
 import { ATTENDANCE_LABELS } from '../../components/attendance';
@@ -48,6 +49,9 @@ import { DeletedItemBanner, useRestoreItem } from '../../components/restore-item
 import { askConfirm } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
 import { MoreHelp } from '../../components/MoreHelp';
+import { MoreOptions, moreOptionsSummary, sideParts } from './item-more-options';
+import { isEmptyProgress, progressOf } from '../../../core/domain/actual-progress';
+import { OffDayNote } from './OffDayNote';
 
 /* ------------------------------------------------------------------ Éléments reliés (tranche suites-libelles) */
 
@@ -66,6 +70,10 @@ export const PHASE_FIELD_HINT = 'Le jalon de cette étape compte l’élément ;
 /** U1 (audit du 18/12/2026, PAR-01) : dit à la création qu'aucun responsable n'est choisi (la fiche reste enregistrable). */
 export const NO_ASSIGNEE_HINT = 'Aucun responsable choisi pour l’instant.';
 const emptyValue = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
+/** Bouton qui déplie l'explication du champ « Étape » (audit du 18/12/2026 : l'ancien « Quel jalon compte l'élément ? » n'était pas compris). */
+export const PHASE_HELP_TOGGLE = 'À quoi sert l’étape ?';
+/** Règle d'enregistrement écrite sous le statut (GES-02, PAR-06) : le bouton « Enregistrer » ne paraît que pour une saisie en cours. */
+export const SAVE_RULE = 'Un clic sur un statut l’enregistre aussitôt.';
 export const RELATED_UNREAD = 'Les éléments reliés n’ont pas pu être lus. Rouvrez la fiche pour réessayer.';
 export const RELATED_DECISION_HINT = 'onglet « Étapes et jalons », historique des décisions';
 /** Décision de clôture : son historique est dans la fiche du projet. */
@@ -220,6 +228,15 @@ export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?:
  * compte ne peut **certainement** pas enregistrer (`no`) ; droit inconnu (chargement, erreur) ou « selon l'élément »
  * (`partial`) : comportement ordinaire.
  */
+/**
+ * Pied de la fiche (audit du 18/12/2026, GES-02) : « Annuler » et « Enregistrer » (ou « Créer ») pour une création ou une saisie en cours ;
+ * une fiche enregistrée n'offre que « Fermer », sans bouton bleu à côté de « Toutes les modifications sont enregistrées ». Un changement de
+ * statut en cours (`busy`) ne fait pas paraître « Enregistrer » : seule une saisie le fait (`dirty` reste vrai pendant son enregistrement).
+ */
+export function footerSaves(mode: 'create' | 'edit', dirty: boolean): boolean {
+  return mode === 'create' || dirty;
+}
+
 export function saveBeforeTransition(dirty: boolean, right: Permission | undefined): boolean {
   return dirty && right !== 'no';
 }
@@ -520,9 +537,11 @@ export function ItemEditor({
             ))}
           </select>
         </FormField>
-        <MoreHelp label="Quel jalon compte l’élément ?" testId="item-phase-more">
-          <p>{PHASE_FIELD_HINT}</p>
-        </MoreHelp>
+        {!type.traits.includes('meeting') && (
+          <MoreHelp label={PHASE_HELP_TOGGLE} testId="item-phase-more">
+            <p>{PHASE_FIELD_HINT}</p>
+          </MoreHelp>
+        )}
       </>
     ) : null;
   const renderField = (f: FieldDef) => (
@@ -547,11 +566,17 @@ export function ItemEditor({
           <FieldInput def={f} id={`item-f-${f.key}`} value={currentValues[f.key]} onChange={(v) => setField(f.key, v)} referenceOptions={referenceOptions(f.refType)} />
         )}
       </FormField>
+      {/* C1 (PIL-04) : début ou échéance posé un jour non travaillé de l'équipe, signalé sans bloquer. */}
+      {f.type === 'date' && (type.roles?.due === f.key || type.roles?.start === f.key || type.roles?.date === f.key) && (
+        <OffDayNote projectId={projectId} value={currentValues[f.key]} id={`item-f-${f.key}-off`} />
+      )}
       {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
       {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
     </div>
   );
 
+  const childCount = item ? items.filter((i) => i.parentId === item.id && !i.deletedAt).length : 0;
+  const parts = sideParts(type, method.definition, { breakdown: !!item?.parentId || childCount > 0, progress: !!item && !isEmptyProgress(progressOf(item)) });
   const heading = target.mode === 'create' ? `${type.label} — création` : item ? `${item.ref} — ${item.title}` : type.label;
 
   // Sortie protégée (UI-02) : croix, Échap, fond et « Annuler » passent par `requestClose` ; fermeture directe si
@@ -577,10 +602,20 @@ export function ItemEditor({
               <span className="muted small footer-left" role="status" data-testid="item-save-state">
                 {busy ? 'Enregistrement en cours…' : dirty ? 'Modifications non enregistrées' : target.mode === 'edit' && item ? 'Toutes les modifications sont enregistrées' : ''}
               </span>
-              <Button onClick={requestClose}>Annuler</Button>
-              <Button variant="primary" type="submit" form="item-form" disabled={busy || !currentTitle.trim() || (target.mode === 'edit' && !item)}>
-                {target.mode === 'create' ? 'Créer' : 'Enregistrer'}
-              </Button>
+              {/* Audit du 18/12/2026 (GES-02, PAR-06) : une fiche déjà enregistrée n'offre que « Fermer » ; « Annuler » et « Enregistrer »
+                  paraissent dès qu'un champ change, jamais à côté de « Toutes les modifications sont enregistrées ». */}
+              {footerSaves(target.mode, dirty) ? (
+                <>
+                  <Button onClick={requestClose}>Annuler</Button>
+                  <Button variant="primary" type="submit" form="item-form" disabled={busy || !currentTitle.trim() || (target.mode === 'edit' && !item)}>
+                    {target.mode === 'create' ? 'Créer' : 'Enregistrer'}
+                  </Button>
+                </>
+              ) : (
+                <Button onClick={requestClose} data-testid="item-close">
+                  Fermer
+                </Button>
+              )}
             </>
           )}
         </>
@@ -657,7 +692,7 @@ export function ItemEditor({
                 </p>
                 {!item.deletedAt && !readOnly && (
                   <p className="muted small" data-testid="item-save-rule">
-                    Un changement de statut s’enregistre aussitôt ; les champs de la fiche, avec « Enregistrer ».
+                    {SAVE_RULE}
                   </p>
                 )}
                 {!item.deletedAt && !readOnly && dirty && (transitions.data?.length ?? 0) > 0 && (
@@ -667,9 +702,11 @@ export function ItemEditor({
                 )}
                 {!item.deletedAt && !readOnly && (
                   <div className="transitions">
-                    {transitions.data?.map((t) => (
-                      <div key={t.to} className="transition">
+                    {/* VIS-11 (audit du 18/12/2026) : boutons de statut sur une ligne, raisons des passages refusés en dessous. */}
+                    <div className="transitions-row" role="group" aria-label="Changer le statut">
+                      {transitions.data?.map((t) => (
                         <Button
+                          key={t.to}
                           size="sm"
                           disabled={busy || (!t.allowed && !saveFirst)}
                           onClick={() => void (saveFirst ? saveThenTransition(t) : doTransition(t))}
@@ -677,23 +714,29 @@ export function ItemEditor({
                         >
                           {t.label}
                         </Button>
-                        {/* Pendant une saisie non enregistrée, les raisons du noyau portent sur la version enregistrée (R2,
-                            MC69-U-4) : elles restent affichées, avec cette mention, et sont relues après l'enregistrement. */}
-                        {!t.allowed && dirty && <p className="small muted reasons-note">Selon la version enregistrée :</p>}
-                        {!t.allowed && (
+                      ))}
+                    </div>
+                    {transitions.data
+                      ?.filter((t) => !t.allowed)
+                      .map((t) => (
+                        <div key={t.to} className="transition transition-refused" data-testid="transition-refused">
+                          {/* Pendant une saisie non enregistrée, les raisons du noyau portent sur la version enregistrée (R2,
+                              MC69-U-4) : elles restent affichées, avec cette mention, et sont relues après l'enregistrement. */}
+                          <p className="small transition-refused-title">
+                            {dirty ? `« ${t.label} », selon la version enregistrée :` : `« ${t.label} » n’est pas possible :`}
+                          </p>
                           <ul id={`why-${t.to}`} className="reasons">
                             {t.reasons.map((r, i) => (
                               <li key={i}>{r}</li>
                             ))}
                           </ul>
-                        )}
-                        {!t.allowed && t.derogable && (
-                          <Button size="sm" variant="ghost" disabled={busy} onClick={() => void (saveFirst ? saveThenTransition(t, true) : doTransition(t, undefined, true))}>
-                            {DEROGATE_BUTTON}
-                          </Button>
-                        )}
-                      </div>
-                    ))}
+                          {t.derogable && (
+                            <Button size="sm" variant="ghost" disabled={busy} onClick={() => void (saveFirst ? saveThenTransition(t, true) : doTransition(t, undefined, true))}>
+                              {DEROGATE_BUTTON}
+                            </Button>
+                          )}
+                        </div>
+                      ))}
                   </div>
                 )}
                 {pendingTransition && (
@@ -726,89 +769,92 @@ export function ItemEditor({
               </section>
             )}
             {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
-            {(type.traits.includes('action') || checklistTemplateOf(method.definition, type.key)) && (
-              <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-                <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} template={checklistTemplateOf(method.definition, type.key)} convert={{ item, def: method.definition, items, onOpenItem }} />
-              </fieldset>
-            )}
-            <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-              <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
-              <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
-            </fieldset>
-            <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
-            <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
-            <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-              <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
-              <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
-            </fieldset>
-            <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
+            {/* GES-02 (audit du 18/12/2026) : l'usage de tous les jours en haut (statut, commentaires, pièces jointes, éléments reliés) ;
+                le reste sous « Plus d'options », replié. Une réunion n'a ni découpage, ni avancement réel, ni modèle de carte. */}
+            <CardComments secondary itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
-            <section>
-              <h3>Provenance</h3>
-              <p className="small">
-                Créée par {item.createdBy} le {formatDateTime(item.createdAt)}
-                {item.origin.kind === 'proposal' && (
-                  <>
-                    <br />
-                    Issue d’une proposition ({PROPOSAL_SOURCE_LABELS[item.origin.sourceKind] ?? item.origin.sourceKind}
-                    {(() => {
-                      const origin = item.origin;
-                      const source = origin.kind === 'proposal' && origin.sourceId ? items.find((i) => i.id === origin.sourceId) : undefined;
-                      return source ? (
-                        <>
-                          {' '}
-                          {onOpenItem ? (
-                            <button type="button" className="link-button" onClick={() => onOpenItem(source.id)}>
-                              {source.ref} « {source.title} »
-                            </button>
-                          ) : (
-                            `${source.ref} « ${source.title} »`
-                          )}
-                        </>
-                      ) : null;
-                    })()}
-                    ){' '}
-                    {item.origin.policy
-                      ? `appliquée par la politique « ${item.origin.policy} » (compte ${item.origin.validatedBy})`
-                      : `validée par ${item.origin.validatedBy}`}{' '}
-                    le {formatDateTime(item.origin.validatedAt)}
-                    {item.origin.modified && ' — modifiée avant validation'}
-                  </>
-                )}
-                {(item.origin.kind === 'import' || item.origin.kind === 'connector') && <TakenFrom item={item} projectId={projectId} />}
-              </p>
-              <Badge title="Référence stable, identique dans toutes les vues">{item.ref}</Badge>
-            </section>
-            {/* Chantier IA-ANON : encarts des modules près de l'historique (champs remplis par l'assistant, « Annuler »). */}
+            <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
+            {/* Chantier IA-ANON : encarts des modules (champs remplis par l'assistant, « Annuler »). */}
             {item && type && itemFieldMarks().map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty })}</div>)}
-            {/* UX-N08 (C5) : « Statut » en tête de la colonne ; « Terminé » et « Archiver » en bas, après l'historique. */}
-            <section>
-              <h3>Historique</h3>
-              {history.data === null && <p className="muted small">Votre compte ne lit pas l’historique de cet élément.</p>}
-              {/* ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */}
-              <ol className="history-list" tabIndex={0} aria-label="Historique">
-                {history.data?.map((ev) => (
-                  <li key={ev.id}>
-                    <span className="small muted">
-                      {formatDateTime(ev.at)} · {ev.actorName}
-                    </span>
-                    <span className="small">{describeItemEvent(ev, type, method, type.key)}</span>
-                  </li>
-                ))}
-              </ol>
-            </section>
-            <ItemDoneSection item={item} def={method.definition} projectId={projectId} />
-            <ItemArchiveSection
-              item={item}
-              kanbanViewKey={kanbanView?.key ?? null}
-              inKanban={kanbanView?.typeKeys.includes(item.typeKey) === true}
-              projectId={projectId}
-              copy={false}
-              onArchived={() => {
-                requestClose();
-                focusBoardFallback();
-              }}
-            />
+            {/* `parts` : sections secondaires du type, gardées quand l'élément porte déjà des données (GES-02). */}
+            <MoreOptions summary={moreOptionsSummary(parts, childCount)}>
+              {parts.checklist && (
+                <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+                  <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} template={checklistTemplateOf(method.definition, type.key)} convert={{ item, def: method.definition, items, onOpenItem }} />
+                </fieldset>
+              )}
+              {parts.breakdown && <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />}
+              <fieldset className="item-read-only-frame" disabled={!!readOnly}>
+                {parts.progress && <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />}
+                <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+                <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
+                {parts.reuse && <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />}
+              </fieldset>
+              <section>
+                <h3>Provenance</h3>
+                <p className="small">
+                  Créée par {item.createdBy} le {formatDateTime(item.createdAt)}
+                  {item.origin.kind === 'proposal' && (
+                    <>
+                      <br />
+                      Issue d’une proposition ({PROPOSAL_SOURCE_LABELS[item.origin.sourceKind] ?? item.origin.sourceKind}
+                      {(() => {
+                        const origin = item.origin;
+                        const source = origin.kind === 'proposal' && origin.sourceId ? items.find((i) => i.id === origin.sourceId) : undefined;
+                        return source ? (
+                          <>
+                            {' '}
+                            {onOpenItem ? (
+                              <button type="button" className="link-button" onClick={() => onOpenItem(source.id)}>
+                                {source.ref} « {source.title} »
+                              </button>
+                            ) : (
+                              `${source.ref} « ${source.title} »`
+                            )}
+                          </>
+                        ) : null;
+                      })()}
+                      ){' '}
+                      {item.origin.policy
+                        ? `appliquée par la politique « ${item.origin.policy} » (compte ${item.origin.validatedBy})`
+                        : `validée par ${item.origin.validatedBy}`}{' '}
+                      le {formatDateTime(item.origin.validatedAt)}
+                      {item.origin.modified && ' — modifiée avant validation'}
+                    </>
+                  )}
+                  {(item.origin.kind === 'import' || item.origin.kind === 'connector') && <TakenFrom item={item} projectId={projectId} />}
+                </p>
+                <Badge title="Référence stable, identique dans toutes les vues">{item.ref}</Badge>
+              </section>
+              {/* UX-N08 (C5) : « Terminé » et « Archiver » en bas, après l'historique. */}
+              <section>
+                <h3>Historique</h3>
+                {history.data === null && <p className="muted small">Votre compte ne lit pas l’historique de cet élément.</p>}
+                {/* ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */}
+                <ol className="history-list" tabIndex={0} aria-label="Historique">
+                  {history.data?.map((ev) => (
+                    <li key={ev.id}>
+                      <span className="small muted">
+                        {formatDateTime(ev.at)} · {ev.actorName}
+                      </span>
+                      <span className="small">{describeItemEvent(ev, type, method, type.key)}</span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+              <ItemDoneSection item={item} def={method.definition} projectId={projectId} />
+              <ItemArchiveSection
+                item={item}
+                kanbanViewKey={kanbanView?.key ?? null}
+                inKanban={kanbanView?.typeKeys.includes(item.typeKey) === true}
+                projectId={projectId}
+                copy={false}
+                onArchived={() => {
+                  requestClose();
+                  focusBoardFallback();
+                }}
+              />
+            </MoreOptions>
           </aside>
         )}
       </div>
@@ -854,7 +900,7 @@ function HeldParticipants({ meetingId, projectId }: { meetingId: string; project
           </li>
         ))}
       </ul>
-      <p className="small muted">Saisis dans l’onglet « Tenue » de la réunion. Le champ « Participants » de la fiche n’est pas modifié.</p>
+      <p className="small muted">Saisis dans l’onglet « Pendant la réunion ». Le champ « Participants » de la fiche n’est pas modifié.</p>
     </section>
   );
 }

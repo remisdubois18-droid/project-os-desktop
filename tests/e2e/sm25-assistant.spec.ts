@@ -179,7 +179,7 @@ test('sans objet neuf : une méthode v1 ; jamais publiée ; « Préciser davanta
   // « Préciser davantage » : l'assistant actuel, le nom déjà écrit est repris.
   await dialog.getByLabel('Nom de la méthode').fill('Suivi simple');
   await dialog.getByRole('button', { name: 'Préciser davantage' }).click();
-  await expect(dialog).toContainText('Étape 1 sur 6');
+  await expect(dialog).toContainText('Page 1 sur 6');
   await expect(dialog.getByLabel('Nom de la méthode')).toHaveValue('Suivi simple');
   page.once('dialog', (d) => void d.accept());
   await dialog.getByRole('button', { name: 'Annuler' }).click();

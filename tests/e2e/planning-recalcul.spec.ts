@@ -58,7 +58,8 @@ test('Planning : recalcul proposé, appliqué en un lot, « dès que possible »
   await expect(view.getByTestId('gantt-late')).toContainText(B.ref);
 
   // Proposition « seulement repousser » : B passe au 20-21 (3 jours) ; C reste ; rien n'est écrit avant « Appliquer ».
-  await view.getByRole('button', { name: 'Recalculer le planning…' }).click();
+  await view.getByTestId('gantt-more').click(); // D1 : rangé dans « Autres commandes »
+  await view.getByRole('menuitem', { name: 'Recalculer le planning…' }).click();
   const panel = view.getByTestId('gantt-recalc-panel');
   await expect(panel.getByTestId('gantt-recalc-push')).toBeChecked();
   await expect(panel.getByTestId('gantt-recalc-sentence')).toHaveText('1 tâche à déplacer. Fin du planning inchangée : 28/10/2031.');
@@ -72,7 +73,8 @@ test('Planning : recalcul proposé, appliqué en un lot, « dès que possible »
   await expect(view.getByTestId('gantt-late')).toHaveCount(0);
 
   // « Dès que possible » : C est avancée juste après B (22-23) ; la fin du planning passe du 28 au 23.
-  await view.getByRole('button', { name: 'Recalculer le planning…' }).click();
+  await view.getByTestId('gantt-more').click(); // D1 : rangé dans « Autres commandes »
+  await view.getByRole('menuitem', { name: 'Recalculer le planning…' }).click();
   await panel.getByTestId('gantt-recalc-asap').check();
   await expect(panel.getByTestId('gantt-recalc-sentence')).toHaveText('1 tâche à déplacer. Fin du planning : 28/10/2031 → 23/10/2031.');
   await expect(panel.getByTestId('gantt-recalc-table').locator('tbody tr')).toHaveText([`${C.ref}27/10/2031 → 28/10/2031${'22/10/2031 → 23/10/2031'}− 3 jours de travail`]);
@@ -87,8 +89,9 @@ test('Planning : recalcul proposé, appliqué en un lot, « dès que possible »
   await view.getByTestId('gantt-undo').click();
   await expect(announce).toHaveText('Changement annulé.');
   await expect.poll(() => fields(C)).toMatchObject({ debut: '2031-10-27', echeance: '2031-10-28' });
-  await view.getByRole('button', { name: 'Recalculer le planning…' }).click();
-  await expect(panel.getByTestId('gantt-recalc-sentence')).toHaveText('Le planning est déjà à jour : aucune tâche à déplacer. Fin du planning inchangée : 28/10/2031.');
+  await view.getByTestId('gantt-more').click(); // D1 : rangé dans « Autres commandes »
+  await view.getByRole('menuitem', { name: 'Recalculer le planning…' }).click();
+  await expect(panel.getByTestId('gantt-recalc-sentence')).toHaveText('Le planning est déjà à jour : aucun élément à déplacer. Fin du planning inchangée : 28/10/2031.');
   await expect(panel.getByRole('button', { name: 'Appliquer' })).toHaveCount(0);
   await panel.getByRole('button', { name: 'Fermer' }).click();
   await expect(panel).toHaveCount(0);

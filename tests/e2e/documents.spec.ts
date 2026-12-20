@@ -14,6 +14,7 @@ import { NOTE_BINDINGS, noteMethod } from '../fixtures/documents/method';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { creerDepuisModele, plusVersion } from './helpers/documents-gestes';
 
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -130,7 +131,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('Aucun document pour l’instant').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   await expect(dialog.getByLabel('Titre du document')).toHaveValue('Note de lancement');
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();
@@ -150,6 +151,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await doc.getByRole('button', { name: 'Ouvrir pour modifier' }).click();
   await expect.poll(() => openedPaths(app)).toEqual([detail.workingPath]);
   expect(readPart(detail.workingPath)).toContain('[Valeur absente : Projet — Responsable du projet]');
+  await plusVersion(doc, 1);
   await doc.getByRole('button', { name: 'Consulter la version 1' }).click();
   await expect.poll(() => openedPaths(app)).toEqual([detail.workingPath, detail.versions[0]!.absolutePath]);
 
@@ -185,7 +187,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await doc.getByRole('button', { name: 'Fiche et statut' }).click();
   await dialog.getByRole('button', { name: 'Soumettre à validation' }).click();
   await expect(dialog.locator('.badge[data-state="a_valider"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.getByRole('button', { name: 'Fermer', exact: true }).first().click();
   await expect(doc.locator('.documents-header .badge[data-state="a_valider"]')).toBeVisible();
   await page.getByLabel('Rechercher (titre, statut, texte)').fill('simplifier');
   await expect(page.locator('.documents-row[data-item-ref="N-1"]')).toContainText('Moderniser et simplifier');

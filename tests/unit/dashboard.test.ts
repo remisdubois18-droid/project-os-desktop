@@ -65,7 +65,17 @@ describe('composition du tableau de bord', () => {
     ]);
     const withRisks = withRecommendedRisks(def);
     const cards = defaultDashboard(withRisks);
-    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.view)).slice(6, 11)).toEqual(['prochaine-reunion', 'module:reports', 'module:risks', 'module:documents', 'alertes']);
+    // Audit du 18/12/2026 (D2, PIL-02) : « Risques principaux » juste après « Décisions attendues », dans le premier écran.
+    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.view)).slice(3, 11)).toEqual([
+      'decisions',
+      'module:risks',
+      'avancement',
+      'prochaine-action',
+      'prochaine-reunion',
+      'module:reports',
+      'module:documents',
+      'alertes',
+    ]);
     // « Composer » à partir du défaut garde l'encart des documents : la composition est valide.
     expect(issuesOf({ ...def, dashboard: { cards: defaultDashboard(def) } })).toEqual([]);
   });

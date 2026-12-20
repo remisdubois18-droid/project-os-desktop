@@ -20,6 +20,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { join } from 'node:path';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -193,7 +194,7 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
 
     // ---- Réunion planifiée.
     await ongletProjet(page, 'Réunions', { exact: true });
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     const plan = page.getByRole('dialog');
     await plan.getByLabel('Objet').fill('Comité de suivi');
     await plan.getByLabel('Date de la réunion').fill(today);
@@ -215,7 +216,7 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     await expect(r1.locator('.meetings-agenda li', { hasText: 'RS-2' })).toBeVisible();
 
     // ---- Q6 : participants, l'un avec une adresse (facultative), l'autre sans.
-    await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
     await r1.getByLabel('Nom du participant').fill('Marie Martin');
     await r1.getByLabel('Adresse électronique (facultative)').fill('marie.martin@exemple.test');
     await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
@@ -265,7 +266,7 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     let m = await ouvrirReunion(page, 'R-1');
     await m.getByRole('button', { name: 'Fiche et statut' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Tenue', exact: true }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(page.getByRole('dialog'));
     await expect(m.locator('[data-meeting-state="held"]')).toBeVisible();
     await m.getByRole('tab', { name: 'Compte rendu' }).click();
     const levee = `Réserve RS-2 « Housses manquantes » levée le ${formatDateFr(today)}`;

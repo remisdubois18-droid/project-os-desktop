@@ -8,7 +8,7 @@
 .workdays-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .workdays-rhythm { border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; display: grid; gap: 8px; }
 .workdays-week { display: flex; flex-wrap: wrap; gap: 8px; }
-.workdays-weekday { display: grid; gap: 2px; font-size: 0.92em; }
+.workdays-weekday { display: grid; gap: 2px; font-size: var(--fs-info); }
 .workdays-pick { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 .workdays-actions { display: flex; gap: 12px; align-items: center; }
 .workdays-problem { color: var(--danger, #b42318); margin: 0; }

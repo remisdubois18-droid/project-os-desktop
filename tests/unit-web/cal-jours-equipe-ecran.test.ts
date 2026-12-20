@@ -40,7 +40,9 @@ describe('CAL-d : écran des jours de l’équipe', () => {
       'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.',
     );
     expect(TEAM_PHRASE).not.toContain('suivront');
-    expect(html(props(view(baseTeam, true)))).toContain(TEAM_PHRASE);
+    // Audit du 18/12/2026 (PAR-T13) : la phrase est dans le seul « En savoir plus » de la page, en tête de la rubrique
+    // (`MyWorkDaysView`, essayé dans `c9-portefeuille-jours-aide.test.ts`) ; la partie de l'équipe ne la répète pas.
+    expect(html(props(view(baseTeam, true)))).not.toContain('Ce que ces jours changent');
   });
   it('CAL-h, à l’intégration : le guide 13 recopie la phrase de l’équipe et sa « Limite actuelle » dit que le planning compte ces jours', () => {
     expect(guide13).toContain(`**${TEAM_PHRASE}**`);
@@ -49,7 +51,7 @@ describe('CAL-d : écran des jours de l’équipe', () => {
   });
   it('CAL-j, Demande J2 : la « Limite actuelle » du guide 13 ajoute l’échéance d’un prêt (jamais les jours d’une personne) et garde les répétitions en jours du calendrier', () => {
     const debut = guide13.indexOf('**Limite actuelle.**');
-    const limite = debut < 0 ? '' : guide13.slice(debut, guide13.indexOf('### Jours de travail de l’équipe', debut)).replace(/\s+/g, ' ');
+    const limite = debut < 0 ? '' : guide13.slice(debut, guide13.indexOf('### Jours de travail par défaut', debut)).replace(/\s+/g, ' ');
     expect(limite).toContain('l’**échéance d’un prêt** se compte aussi en jours de travail, mais jamais avec les jours d’une personne (voir le [chapitre 16](16-partage-de-projet.md))');
     expect(limite).toContain('Les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.');
     expect(limite).not.toContain('les prochaines livraisons de ce chantier les prendront en compte');
@@ -69,19 +71,19 @@ describe('CAL-d : écran des jours de l’équipe', () => {
   it('jours de départ dits (rien de réglé) ; lundi à vendredi cochés, samedi et dimanche non', () => {
     const out = html(props(view(baseTeam, true)));
     expect(out).toContain('lundi au vendredi');
-    for (const d of ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi']) expect(out).toMatch(new RegExp(`aria-label="Jour travaillé de l’équipe : ${d}"[^>]*checked`));
-    for (const d of ['samedi', 'dimanche']) expect(out).not.toMatch(new RegExp(`aria-label="Jour travaillé de l’équipe : ${d}"[^>]*checked`));
+    for (const d of ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi']) expect(out).toMatch(new RegExp(`aria-label="Jour travaillé par défaut : ${d}"[^>]*checked`));
+    for (const d of ['samedi', 'dimanche']) expect(out).not.toMatch(new RegExp(`aria-label="Jour travaillé par défaut : ${d}"[^>]*checked`));
   });
   it('tout le monde voit ; qui n’est pas Administrateur ne peut rien changer (cases désactivées, pas de bouton d’enregistrement)', () => {
     const out = html(props(view({ ...baseTeam, source: 'team', closed: [{ from: '2031-08-04', to: '2031-08-15', part: 'day' }] }, false)));
     expect(out).toContain(TEAM_READ_ONLY);
     expect(out).toContain('value="2031-08-04"');
-    expect(out).not.toContain('Enregistrer pour l’équipe');
+    expect(out).not.toContain('Enregistrer les jours par défaut');
     expect(out).not.toMatch(/<input(?![^>]*disabled)[^>]*type="checkbox"/);
   });
   it('l’Administrateur a le bouton ; les fériés de l’année affichée sont gardés d’office ; Alsace-Moselle ajoute le Vendredi saint', () => {
     const out = html(props(view(baseTeam, true)));
-    expect(out).toContain('Enregistrer pour l’équipe');
+    expect(out).toContain('Enregistrer les jours par défaut');
     expect(out).toContain('Férié gardé : Noël 2031');
     expect(out).not.toContain('Férié gardé : Vendredi saint');
     const alsace = html(props(view({ ...baseTeam, alsaceMoselle: true }, true), { draft: draftOfTeam({ ...baseTeam, alsaceMoselle: true }) }));

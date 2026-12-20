@@ -48,6 +48,13 @@ describe('D-348 : cinq parties', () => {
     expect(spaceMenu('projet', available())).toEqual([]);
   });
 
+  it('audit du 18/12/2026 (C3, PAR-T02) : seul « Avancé » est replié dans « Paramètres » ; huit rubriques restent visibles', () => {
+    const groups = spaceMenu('parametres', available());
+    expect(groups.filter((g) => g.collapsed).map((g) => g.key)).toEqual(['avance']);
+    expect(groups.filter((g) => !g.collapsed).flatMap((g) => g.entries.map((e) => e.key))).toEqual(['backup', 'apparence', 'workdays', 'vault', 'updates', 'providers', 'connectors', 'imports']);
+    for (const space of ['journee', 'portefeuille', 'studio'] as const) expect(spaceMenu(space, available()).some((g) => g.collapsed)).toBe(false);
+  });
+
   it('une rubrique inconnue va dans « Paramètres », groupe « Autres rubriques »', () => {
     const avec = [...available(), { key: 'extension-x', label: 'Extension X' }];
     expect(spaceOfEntry('extension-x')).toBe('parametres');

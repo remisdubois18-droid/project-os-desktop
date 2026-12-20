@@ -1,0 +1,16 @@
+/* Fiche d'un élément et statut de la Liste (audit du 18/12/2026, chantier D5 : GES-02, PAR-06, VIS-11). */
+/* PAR-06 : pastille de statut cliquable dans la Liste. */
+.list-state-cell .btn { padding: 0 4px; min-height: 0; background: transparent; border-color: transparent; display: inline-flex; align-items: center; gap: 4px; }
+.list-state-cell .btn:hover, .list-state-cell .btn[aria-expanded='true'] { border-color: var(--border); background: var(--surface-2); }
+.list-state-caret { color: var(--muted); font-size: var(--fs-info); }
+/* VIS-11 : boutons de statut en ligne, intertitres de la colonne espacés de 16 px, repli « Plus d'options ». */
+.transitions-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.transition-refused { margin-top: 8px; }
+.transition-refused-title { margin: 0; }
+.editor-side > * + *:not(:empty) { margin-top: 16px; }
+.editor-side h3 { margin: 0 0 6px; }
+.item-more-options { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 10px; }
+.item-more-options > summary { cursor: pointer; padding: 4px 0; }
+.item-more-options-title { font-weight: 600; }
+.item-more-options-body { margin-top: 8px; }
+.item-more-options-body > * + *:not(:empty) { margin-top: 16px; }

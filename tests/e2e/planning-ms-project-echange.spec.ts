@@ -15,6 +15,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { plusDOptions } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -71,6 +72,7 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   // 1. Saisie depuis la fiche : 40 % → début réel proposé au début prévu (lundi 13).
   await row(A).getByRole('button', { name: A.title }).click();
   const editor = page.getByRole('dialog');
+  await plusDOptions(editor); // D5 : sections secondaires sous « Plus d’options »
   const section = editor.getByTestId('item-progress');
   await expect(section.getByTestId('item-progress-value')).toHaveText('Rien de saisi : 0 %, ni début ni fin réels.');
   await section.getByTestId('item-progress-open').click();
@@ -85,6 +87,7 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   expect((await api<ItemLite>(page, 'items.get', { id: A.id })).percentComplete).toBe(40);
 
   // 2. Recalcul avec le report du travail en retard : le reste d'Inventorier (3 jours sur 5) reprend après aujourd'hui.
+  await view.getByTestId('gantt-more').click(); // D1 : rangé dans « Autres commandes »
   await view.getByTestId('gantt-recalc-open').click();
   const panel = view.getByTestId('gantt-recalc-panel');
   await expect(panel.getByTestId('gantt-recalc-late')).not.toBeChecked();
@@ -98,6 +101,7 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   // 3. Export vers Microsoft Project : la référence montrée (n° 1) est écrite en référence n° 0.
   const target = join(s.root, 'migration.xml');
   await stubSave(app, target);
+  await view.getByTestId('gantt-more').click(); // D1 : rangé dans « Autres commandes »
   await view.getByTestId('gantt-export-msp').click();
   await expect(page.getByText(/2 tâches exportées vers Microsoft Project, 1 lien, référence n° 1 pour 2 tâches/)).toBeVisible();
   const xml = readFileSync(target, 'utf8');

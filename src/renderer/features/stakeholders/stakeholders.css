@@ -3,19 +3,19 @@
 .stk-toolbar { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
 .stk-toolbar .form-field { margin-bottom: 0; min-width: 220px; }
 .stk-block { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; }
-.stk-block h2 { font-size: 1rem; }
+.stk-block h2 { font-size: var(--fs-texte); }
 .stk-map { border-collapse: collapse; width: 100%; table-layout: fixed; background: var(--surface); }
 .stk-map th, .stk-map td { border: 1px solid var(--border); padding: 6px 8px; vertical-align: top; }
-.stk-map thead th { background: var(--surface-2); font-size: 0.86rem; text-align: center; }
-.stk-map tbody th { background: var(--surface-2); font-size: 0.86rem; text-align: right; width: 130px; }
+.stk-map thead th { background: var(--surface-2); font-size: var(--fs-info); text-align: center; }
+.stk-map tbody th { background: var(--surface-2); font-size: var(--fs-info); text-align: right; width: 130px; }
 .stk-corner { width: 130px; font-weight: 500; color: var(--text-2); }
-.stk-cell-label { font-size: 0.86rem; font-weight: 600; color: var(--text-2); }
-.stk-cell-count { font-size: 0.9rem; margin: 2px 0; }
+.stk-cell-label { font-size: var(--fs-info); font-weight: 600; color: var(--text-2); }
+.stk-cell-count { font-size: var(--fs-info); margin: 2px 0; }
 .stk-cell-filled .stk-cell-count { font-weight: 700; }
 .stk-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .stk-list .link-button { text-align: left; }
 .stk-unplaced { margin-top: 10px; }
-.stk-mention { display: block; font-size: 0.82rem; color: var(--text-2); font-style: italic; }
+.stk-mention { display: block; font-size: var(--fs-info); color: var(--text-2); font-style: italic; }
 .stk-expectations { max-width: 320px; white-space: pre-wrap; }
 .stk-register .ref { white-space: nowrap; }
 .stk-insert summary { cursor: pointer; font-weight: 600; }

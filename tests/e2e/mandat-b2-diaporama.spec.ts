@@ -14,6 +14,7 @@ import { slideNotes } from '../../src/backend/modules/documents/pptx';
 import { launch, sandbox } from './app';
 import { pathToFileURL } from 'node:url';
 import { nouveauProjet } from './helpers/espaces';
+import { ongletProjet } from './helpers/onglets-projet';
 
 async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -72,7 +73,7 @@ test('diaporama de comité : KPI daté, sans note d’orateur, relu par un lecte
     await expect(dialog).toBeHidden();
   }
 
-  await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
+  await ongletProjet(page, 'Points d’avancement'); // D2 : l'encart Météo vide est masqué
   const tab = page.getByTestId('reports-tab');
   await tab.getByRole('button', { name: 'Nouveau point' }).click();
   const form = page.getByRole('form', { name: 'Enregistrer le point' });

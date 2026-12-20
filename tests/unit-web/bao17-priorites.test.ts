@@ -70,7 +70,7 @@ describe('BAO-17 — onglet « Priorités » : la phrase d’aide toujours visib
   it.each([
     ['chargement', { kind: 'loading' } as PrioritiesState, 'role="status"'],
     ['erreur', { kind: 'error', error: new ApiError('INTERNAL', 'Lecture impossible.') } as PrioritiesState, 'Lecture impossible.'],
-    ['droit refusé', { kind: 'refused' } as PrioritiesState, 'Votre rôle ne permet pas de lire les priorités'],
+    ['droit refusé', { kind: 'refused' } as PrioritiesState, 'Les priorités du portefeuille ne peuvent pas être lues'],
     ['vide', ok(data([]), true, []), 'data-priorities="vide"'],
     ['données', ok(data(ROWS), true, ['p-a']), 'data-priorities="tableau"'],
   ])('%s', (_, state, marker) => {

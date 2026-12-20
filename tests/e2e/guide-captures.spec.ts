@@ -35,7 +35,7 @@ test('captures du guide : Réunions de tous les projets, Aide « Pour commencer 
     ['Comité de suivi', addDays(today, 2)],
     ['Point d’avancement', addDays(today, 4)],
   ] as const) {
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     await dialog.getByLabel('Objet').fill(objet);
     await dialog.getByLabel('Date de la réunion').fill(date);
     await dialog.getByRole('button', { name: 'Planifier' }).click();

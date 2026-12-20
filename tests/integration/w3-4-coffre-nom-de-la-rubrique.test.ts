@@ -1,6 +1,7 @@
 /**
  * W3-4 (D-220), parcours « coffre verrouillé, sauvegarde programmée » : les messages de la sauvegarde renvoient vers la rubrique
- * du menu par son vrai nom, « Coffre à mots de passe » — jamais « Coffre et secrets », qui n’existe pas dans le menu.
+ * du menu par son vrai nom, « Mots de passe » (Paramètres ; « Coffre à mots de passe » jusqu'à l'audit du 18/12/2026, C3) — jamais
+ * « Coffre et secrets », qui n’existe pas dans le menu.
  */
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,26 +26,26 @@ async function setup(os: boolean) {
 const reglage = (dest: string) => ({ destination: dest, rhythm: { kind: 'daily', time: '12:00' } as const, keep: null, password: 'mot-de-passe-programme-42' });
 
 describe('sauvegarde : renvoi vers la rubrique du coffre', () => {
-  it('sans coffre utilisable, le refus du réglage nomme « Coffre à mots de passe »', async () => {
+  it('sans coffre utilisable, le refus du réglage nomme « Paramètres › Mots de passe »', async () => {
     const { app, dest } = await setup(false);
     const refus = await app.call('backup.scheduleSet', reglage(dest)).catch((e: Error) => e.message);
-    expect(refus).toContain('« Coffre à mots de passe »');
+    expect(refus).toContain('« Paramètres › Mots de passe »');
     expect(refus).not.toContain('Coffre et secrets');
   });
 
-  it('coffre verrouillé, l’état de la programmation nomme « Coffre à mots de passe »', async () => {
+  it('coffre verrouillé, l’état de la programmation nomme « Paramètres › Mots de passe »', async () => {
     const { app, dest } = await setup(false);
     await app.call('vault.create', { password: 'coffre-de-test-solide-1' });
     await app.call('backup.scheduleSet', reglage(dest));
     await app.call('vault.lock');
     const etat = await app.call('backup.scheduleGet');
-    expect(etat.statusMessage).toContain('« Coffre à mots de passe »');
+    expect(etat.statusMessage).toContain('« Paramètres › Mots de passe »');
     expect(etat.statusMessage).not.toContain('Coffre et secrets');
   });
 
-  it('la sauvegarde de sécurité sans coffre renvoie aussi vers « Coffre à mots de passe » (texte du module)', () => {
+  it('la sauvegarde de sécurité sans coffre renvoie aussi vers « Paramètres › Mots de passe » (texte du module)', () => {
     const source = readFileSync(join(__dirname, '../../src/backend/modules/backup/index.ts'), 'utf8');
     expect(source).not.toContain('Coffre et secrets');
-    expect(source).toContain('Ouvrez « Coffre à mots de passe »');
+    expect(source).toContain('Ouvrez « Paramètres › Mots de passe »');
   });
 });

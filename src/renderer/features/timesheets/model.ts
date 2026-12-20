@@ -159,7 +159,7 @@ export type EntryPermission = 'yes' | 'partial' | 'no';
 
 export const READ_ONLY_PROJECT = 'Ce projet ne se modifie plus : les temps se consultent, ils ne se saisissent pas.';
 export const READ_ONLY_ACCOUNT =
-  'Votre rôle permet de lire les temps de ce projet, pas d’en saisir : la saisie revient aux comptes dont un rôle porte le droit « Saisir ses propres temps passés » dans ce projet.';
+  'Les temps de ce projet se consultent ici, ils ne se saisissent pas.';
 
 /**
  * La grille offre-t-elle la saisie ? Seulement si le projet se modifie **et** si le compte tient, sans condition, le droit de saisir ses

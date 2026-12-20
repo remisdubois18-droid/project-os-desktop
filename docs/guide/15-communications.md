@@ -154,7 +154,7 @@ adapter, pas une règle.
 
 ### Registre et carte influence × intérêt
 
-- **Nouvel élément : Partie prenante** fait d’abord **choisir la personne** dans la liste des personnes de l’espace (la même
+- **+ Partie prenante** fait d’abord **choisir la personne** dans la liste des personnes de l’espace (la même
   que celle des champs « personne » ; aucune autre liste de noms n’existe), puis propose son nom comme titre. Pour un groupe
   (« Riverains »), laissez la personne vide et écrivez le titre.
 - Le **registre** liste chaque partie prenante : nom, personne, influence, intérêt, attentes, statut. Un clic ouvre la fiche.
@@ -176,9 +176,9 @@ Limites de cette étape :
   l’exemple mais n’offre pas encore de les modifier un par un.
 - Une méthode déjà publiée ne change pas : il faut publier une nouvelle version, puis y faire passer le projet.
 
-### Matrice RACI
+### Qui fait quoi (matrice RACI)
 
-Sous-onglet **Matrice RACI** de la rubrique « Parties prenantes », présent si la configuration de la méthode désigne des types
+Sous-onglet **Qui fait quoi** de la rubrique « Parties prenantes », présent si la configuration de la méthode désigne des types
 d’activité (l’exemple recommandé prend les types d’action, de livrable et de demande de changement de la méthode ; il ne
 remplit aucune lettre).
 
@@ -201,10 +201,10 @@ Limites de cette étape :
 
 Le plan s’affiche **en tête de la rubrique « Communications »**, au-dessus de vos textes : un seul endroit pour communiquer. Il est
 présent si la configuration de la méthode désigne un type pour le plan (l’exemple recommandé ajoute le type « Communication
-prévue »). La rubrique « Parties prenantes » garde le registre, la carte et la matrice RACI, avec un lien vers le plan.
+prévue »). La rubrique « Parties prenantes » garde le registre, la carte et le tableau « Qui fait quoi », avec un lien vers le plan.
 
 - Une **ligne du plan** dit quoi communiquer, **à qui** (une partie prenante du registre) et **pour quand** (une échéance).
-  « Nouvel élément : Communication prévue » propose les parties prenantes du projet et les **communications du projet**
+  « + Communication prévue » propose les parties prenantes du projet et les **communications du projet**
   (celles de « Vos communications », juste en dessous) ; le titre de la communication choisie est proposé comme objet.
 - **Rappels** : une ligne ouverte apparaît dans les rappels comme tout élément qui a une échéance — « Échéances proches » à
   l’approche de la date, puis « En retard » une fois la date passée. Marquez la ligne **faite** : elle en sort.
@@ -238,7 +238,7 @@ vers le projet ouvert.
 
 Limites de cette étape :
 
-- **Ne sont jamais repris** : le statut, les lettres de la matrice RACI, les lignes du plan de communication.
+- **Ne sont jamais repris** : le statut, les lettres de le tableau « Qui fait quoi », les lignes du plan de communication.
 - Aucun lien n’est gardé avec la fiche d’origine : une correction faite dans un projet n’est pas reportée dans l’autre.
 - Si une création échoue en cours de reprise, celles déjà faites restent ; la fenêtre dit combien ont été créées.
 

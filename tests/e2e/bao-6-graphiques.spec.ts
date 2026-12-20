@@ -130,7 +130,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   const dialog = page.getByRole('dialog');
   await ongletProjet(page, 'Budget', { exact: true });
   const createLine = async (title: string, category: string, planned: string, committed?: string) => {
-    await page.getByRole('button', { name: 'Nouvel élément : Ligne budgétaire' }).click();
+    await page.getByRole('button', { name: '+ Ligne budgétaire' }).click();
     await dialog.getByLabel('Objet de la dépense').fill(title);
     await dialog.getByLabel('Catégorie').selectOption({ label: category });
     await dialog.getByLabel('Montant prévu').fill(planned);

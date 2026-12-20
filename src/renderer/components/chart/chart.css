@@ -4,11 +4,11 @@
 .chart-compact { margin: var(--space-2) 0; }
 .chart-status { margin: var(--space-2) 0; }
 .chart-data { margin-top: var(--space-2); }
-.chart-data > summary { cursor: pointer; color: var(--text-2); font-size: 13px; }
+.chart-data > summary { cursor: pointer; color: var(--text-2); font-size: var(--fs-info); }
 .chart-data .chart-table { margin-top: var(--space-2); }
 .chart-table caption { text-align: left; font-weight: 600; padding-bottom: var(--space-1); }
 .chart-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.chart-tooltip { font-size: 13px; }
+.chart-tooltip { font-size: var(--fs-info); }
 
 /* Impression : info-bulle masquée, repli des données ouvert et non coupé, graphique en largeur fixe (A4 portrait, marges comprises). */
 @media print {

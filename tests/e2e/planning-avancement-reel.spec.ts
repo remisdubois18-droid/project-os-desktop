@@ -62,6 +62,7 @@ test('Planning : avancement réel saisi, écart au réel, recalcul aligné sur l
   const row = (it: ItemLite) => view.locator(`tr[data-row-id="${it.id}"]`);
   const bar = (it: ItemLite) => view.locator(`.wx-bar[data-id=":${it.id}"]`);
   await expect(row(A).getByTestId('gantt-percent')).toContainText('0 %');
+  await view.getByTestId('gantt-all-columns').check(); // C1 (PIL-08) : début et fin réels parmi les colonnes détaillées
   await expect(row(A).getByTestId('gantt-actual-start')).toHaveText('—');
 
   // Limites de D-329 levées : jalon J (le 24, au plus tard le 28 → 4 jours civils, 128 px) et son repère de référence ; parent P non rogné.
@@ -122,7 +123,8 @@ test('Planning : avancement réel saisi, écart au réel, recalcul aligné sur l
   await shot(page, 'planning-avancement-reel-gantt');
 
   // Recalcul « dès que possible » : A est alignée sur son réel (fin le 15), B avance au jeudi 16 → vendredi 17, le jalon suit au 17.
-  await view.getByRole('button', { name: 'Recalculer le planning…' }).click();
+  await view.getByTestId('gantt-more').click(); // D1 : rangé dans « Autres commandes »
+  await view.getByRole('menuitem', { name: 'Recalculer le planning…' }).click();
   const panel = view.getByTestId('gantt-recalc-panel');
   await panel.getByTestId('gantt-recalc-asap').check();
   const lines = panel.getByTestId('gantt-recalc-table').locator('tbody tr');

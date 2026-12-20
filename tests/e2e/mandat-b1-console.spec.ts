@@ -62,7 +62,7 @@ async function preparer(page: Page, s: Sandbox): Promise<{ pdfId: string; pngId:
 
   const dialog = page.getByRole('dialog');
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité Tablettes');
   await expect(dialog.getByLabel('Date de la réunion')).toHaveValue(isoToday());
   await dialog.getByRole('button', { name: 'Planifier' }).click();
@@ -74,7 +74,7 @@ async function preparer(page: Page, s: Sandbox): Promise<{ pdfId: string; pngId:
     await r1.getByRole('button', { name: 'Ajouter le point' }).click();
   }
   await expect(r1.locator('.meetings-agenda li')).toHaveCount(2);
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   const piece = join(s.root, 'pv-recette.pdf');
   writeFileSync(piece, makePdf(1));
   await r1.getByLabel('Chemin du fichier à joindre').fill(piece);
@@ -326,7 +326,7 @@ test('mandat-b1 : reprise après un arrêt brutal au même point, au même minut
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   r1 = reunion(page);
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   const reprise = r1.locator('[data-seance-reprise]');
   // L'heure dite est celle du dernier enregistrement de la position (pas forcément celle de la coupure).
   await expect(reprise.locator('strong')).toHaveText(/^Position de la séance enregistrée le \d\d\/\d\d à \d\d:\d\d\.$/);
@@ -355,7 +355,7 @@ test('mandat-b1 : reprise après un arrêt brutal au même point, au même minut
   await r1.getByRole('tab', { name: 'Préparation' }).click();
   await closed;
   await api(page, 'documents.setArchived', { documentId: pdfId, archived: true });
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await expect(r1.locator('[data-seance-reprise]')).toBeVisible();
   // Position inchangée depuis : rouvrir la Tenue ne déplace pas l'heure enregistrée.
   await expect(r1.locator('[data-seance-reprise] strong')).toHaveText(heure);
@@ -371,12 +371,12 @@ test('mandat-b1 : reprise après un arrêt brutal au même point, au même minut
 
   // « Repartir du début » : premier point, minuteur à zéro, aucune reprise au retour suivant.
   await r1.getByRole('tab', { name: 'Préparation' }).click();
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.locator('[data-seance-recommencer]').click();
   await expect(r1.locator('[data-console-current]')).toHaveText('Hébergement');
   await expect(r1.locator('.meetings-console-time')).toHaveText('0:00');
   await r1.getByRole('tab', { name: 'Préparation' }).click();
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await expect(r1.locator('[data-console-current]')).toHaveText('Hébergement');
   await expect(r1.locator('[data-seance-reprise]')).toHaveCount(0);
   await app.close();
