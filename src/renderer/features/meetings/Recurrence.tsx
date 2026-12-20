@@ -4,6 +4,7 @@
  * série se modifie ou s'arrête d'un geste, ici. Un seul bouton bleu dans la fenêtre (« Enregistrer », D-434).
  */
 import { useState, type FormEvent } from 'react';
+import './recurrence.css';
 import type { MeetingDetail, MeetingModality, MeetingRhythm, MeetingSeries, MeetingSeriesRef } from '../../../core/contracts/api/meetings';
 import { isIsoDate, toIsoDate } from '../../../core/domain/dates';
 import { MEETING_RHYTHMS, rhythmLabel, SERIES_DEFAULT_COUNT, SERIES_MAX_SESSIONS, seriesDates, seriesProblem, seriesSentence, untilFromCount, longDate } from '../../../core/meetings/recurrence';
