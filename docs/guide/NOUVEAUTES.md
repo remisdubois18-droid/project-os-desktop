@@ -8,6 +8,16 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Page Documents : le bouton bleu est maintenant « Ajouter un document… ». Les trois façons de partir d’un modèle
+  (générer un document, générer depuis une liste, créer un livrable) sont rangées sous « Créer à partir d’un modèle… ».
+- « Générer un document » sans aucun modèle : la fenêtre propose directement « Ajouter le modèle d’exemple » au lieu de
+  vous renvoyer ailleurs.
+- La page Documents rappelle les livrables du projet (par exemple le cahier des charges), avec un lien vers leur fiche.
+- Document déposé : sur la ligne d’une version, seul « Voir » reste affiché ; les autres gestes sont sous « Plus… ». Les
+  boutons qui ne servent pas pour ce fichier (export en PDF d’un PDF, écarts avec les données d’un fichier déposé, colonne
+  « Absentes ») ne sont plus montrés.
+- Page Recette vide : un bouton « + Campagne » en haut et des liens pour créer la première campagne et le premier cas de
+  test.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
