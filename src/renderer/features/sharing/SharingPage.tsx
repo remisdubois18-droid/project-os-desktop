@@ -156,7 +156,7 @@ export function SharingPage() {
           {hasEntries && openPanel}
           {showSigners(people.signers.data, data.list.data?.entries, people.self.data) && <SignersPanel signers={people.signers.data} self={people.self.data} reload={people.reload} />}
           <details className="sharing-more" data-sharing-more>
-            <summary>Autres gestes</summary>
+            <summary>Autres choix</summary>
             {folderSet && <SharedFolderBlock folder={data.folder.data} />}
             <SaveProjectPanel
               projects={data.projects.data}

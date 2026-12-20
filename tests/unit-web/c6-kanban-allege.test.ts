@@ -29,7 +29,7 @@ describe('menu « ⋯ » de la carte', () => {
   it('un seul bouton, nommé avec la référence et le titre entiers ; deux entrées qui gardent leurs identifiants d’essai', () => {
     const html = open();
     expect(html.match(/aria-haspopup="menu"/g)).toHaveLength(1);
-    expect(html).toContain('aria-label="Autres gestes pour la carte A-12 — Préparer « lundi » &amp; plus"');
+    expect(html).toContain('aria-label="Autres choix pour la carte A-12 — Préparer « lundi » &amp; plus"');
     expect(html).toContain('data-testid="kanban-card-menu"');
     expect(html).toContain('data-testid="kanban-labels-open"');
     expect(html).toContain('data-testid="kanban-card-archive"');
@@ -78,7 +78,7 @@ describe('ligne du tableau : une seule phrase', () => {
   });
   it('les textes « Pourquoi ? » ne contredisent pas la phrase : celui qui dit « ne change pas » ne sert que hors « Oui »', () => {
     expect(COLUMNS.MODE_STEPS_WHY).toMatch(/^Vous créez.*Ici, le tableau sert à ranger/);
-    expect(STATUS.MODE_FOLLOW_WHY).toContain('déplacer une carte dans l’une d’elles change son statut');
+    expect(STATUS.MODE_FOLLOW_WHY).toContain('y déplacer une carte change son statut');
   });
 });
 

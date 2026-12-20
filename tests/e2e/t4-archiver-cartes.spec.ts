@@ -68,8 +68,8 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
 
 const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`);
 const openBtn = (page: Page, ref: string) => card(page, ref).locator('.kanban-card-open');
-// C6 : « Archiver la carte » est une entrée du menu « ⋯ » de la carte (nom lu du bouton : « Autres gestes pour la carte … »).
-const cardMenu = (page: Page, ref: string, title: string) => page.getByRole('button', { name: `Autres gestes pour la carte ${ref} — ${title}`, exact: true });
+// C6 : « Archiver la carte » est une entrée du menu « ⋯ » de la carte (nom lu du bouton : « Autres choix pour la carte … »).
+const cardMenu = (page: Page, ref: string, title: string) => page.getByRole('button', { name: `Autres choix pour la carte ${ref} — ${title}`, exact: true });
 const archiveCard = (page: Page, ref: string) => chooseCardMenuEntry(card(page, ref), 'kanban-card-archive');
 const bar = (page: Page) => page.getByTestId('kanban-archive-bar');
 const columnRefs = (page: Page, columnId: string) => page.locator(`.kanban-col[data-column-id="${columnId}"] .kanban-card .ref`).allTextContents();
@@ -105,7 +105,7 @@ test('archiver une carte : elle quitte le tableau, le focus passe à un contrôl
   // C6 : le menu « ⋯ » est le dernier contrôle de la carte ; « Archiver la carte » est un texte visible dans ce menu.
   await expect(cardMenu(page, 'C-2', 'Carte 2')).toHaveText('⋯');
   const order = await card(page, 'C-2').locator('button, input').evaluateAll((els) => els.map((e) => (e as unknown as { textContent: string; getAttribute(n: string): string | null }).getAttribute('aria-label') ?? (e as unknown as { textContent: string }).textContent));
-  expect(order.at(-1)).toBe('Autres gestes pour la carte C-2 — Carte 2');
+  expect(order.at(-1)).toBe('Autres choix pour la carte C-2 — Carte 2');
   await expect(await cardMenuEntry(card(page, 'C-2'), 'kanban-card-archive')).toHaveText('Archiver la carte');
 
   // 1. À la souris : la carte quitte le tableau, « 5 sur 5 » ne la compte plus, le message est une région d'état, le focus va à la carte suivante.

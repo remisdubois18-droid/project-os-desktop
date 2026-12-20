@@ -215,7 +215,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       );
       const parts: string[] = [];
       // La modalité est dite quand elle est envoyée (comme avant cette tranche) ou quand elle change.
-      if (p.modality !== undefined || modalityBefore !== modality) parts.push(`Modalité : ${modality ? MEETING_MODALITY_LABELS[modality] : 'non précisée'}`);
+      if (p.modality !== undefined || modalityBefore !== modality) parts.push(`En salle ou à distance : ${modality ? MEETING_MODALITY_LABELS[modality] : 'non précisé'}`);
       if (linkBefore !== accessLink) parts.push(accessLink === null ? 'lien d’accès retiré' : linkBefore === null ? 'lien d’accès posé' : 'lien d’accès changé');
       if (!hoursSame) parts.push(`Horaire : ${meetingHoursLabel(hours)}`);
       this.record(c, 'access_changed', parts.join(' ; '), { before: modalityBefore, after: modality, ...(!hoursSame ? { hoursBefore, hoursAfter: hours } : {}) });

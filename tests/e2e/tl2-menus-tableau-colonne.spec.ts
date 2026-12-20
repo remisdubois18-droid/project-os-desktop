@@ -38,7 +38,7 @@ const focusOnPage = (page: Page) => page.evaluate(() => (globalThis as unknown a
 test('menu partagé : clavier seul (ouvrir, flèches, Début, Fin, Échap, Tab, Maj+Tab), clic sur une entrée, focus rendu', async () => {
   const s = sandbox();
   const { app, page } = await setup(s, 'Projet menus');
-  const more = page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' });
+  const more = page.getByRole('button', { name: 'Créer autre chose…' });
   await expect(more).toHaveAttribute('aria-haspopup', 'menu');
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await expect(more).not.toHaveAttribute('aria-controls');
@@ -123,7 +123,7 @@ test('menu de la colonne et renommer sur place : titre, entrée, Entrée, Échap
   const { app, page, projectId } = await setupBoard(s, 'Projet colonnes', 2);
   await expect.poll(() => headers(page)).toEqual(['À faire', 'En cours', 'Bloquée', 'Terminée', 'Annulée']);
   const menuBtn = columnMenuButton(page, 'À faire');
-  await expect(menuBtn).toHaveText('Menu ▾');
+  await expect(menuBtn).toHaveText('Actions ▾');
   await expect(menuBtn).toHaveAttribute('aria-haspopup', 'menu');
 
   // Au clavier seul : le bouton « Menu » s'atteint par Tab, le menu offre les deux entrées, Échap rend le focus.
@@ -310,7 +310,7 @@ test('menu du tableau : étiquettes sans carte, focus rendu ; C6 : ni historique
   const s = sandbox();
   const { app, page, projectId } = await setupBoard(s, 'Projet tableau', 2);
   const menu = boardMenuBtn(page);
-  await expect(menu).toHaveText('Menu du tableau ▾');
+  await expect(menu).toHaveText('Actions du tableau ▾');
   await tabUntilFocused(page, menu);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Choisir si déplacer une carte change son statut…', 'Tout replier sauf la première', 'Étiquettes…', 'Choisir des cartes', 'Modèles de carte…', 'Boutons et cartes qui se répètent…', 'Règles automatiques…', 'Éléments archivés (0)…', 'Imprimer en colonnes…']);

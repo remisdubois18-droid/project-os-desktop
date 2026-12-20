@@ -35,9 +35,9 @@ function describe(s: VaultStatusInfo): string {
     case 'os-keyring':
       return 'Les secrets du poste (clés des fournisseurs, clés des sauvegardes automatiques) sont chiffrés par le trousseau du système.';
     case 'app-vault-unlocked':
-      return `Les secrets du poste sont chiffrés par le coffre applicatif${s.vaultPath ? ` « ${s.vaultPath} »` : ''}.`;
+      return `Les secrets du poste sont chiffrés par le coffre à mots de passe${s.vaultPath ? ` « ${s.vaultPath} »` : ''}.`;
     case 'app-vault-locked':
-      return `Le coffre applicatif${s.vaultPath ? ` « ${s.vaultPath} »` : ''} est verrouillé : les opérations sur les secrets demanderont son mot de passe.`;
+      return `Le coffre à mots de passe${s.vaultPath ? ` « ${s.vaultPath} »` : ''} est verrouillé : les opérations sur les secrets demanderont son mot de passe.`;
     case 'none':
       return s.osKeyring
         ? 'Aucun coffre ne garde les secrets en ce moment alors que le trousseau du système est disponible.'
@@ -161,12 +161,12 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
         <div className="vault-block">
           <h3>Secrets encore dans l’ancien fichier</h3>
           <p className="muted">
-            {status.legacyKeys > 1 ? `${status.legacyKeys} secrets sont encore gardés` : '1 secret est encore gardé'} dans « secrets.json », l’ancien magasin du poste : le coffre applicatif ne le
+            {status.legacyKeys > 1 ? `${status.legacyKeys} secrets sont encore gardés` : '1 secret est encore gardé'} dans « secrets.json », l’ancien magasin du poste : le coffre à mots de passe ne le
             relit pas. Vous pouvez le basculer maintenant — il est copié dans le coffre puis retiré du fichier après vérification ; une
             copie de sécurité « secrets.json.migrated-*.bak » est produite à côté.
           </p>
           <div className="actions">
-            <Button variant="primary" disabled={busy} onClick={() => void run(() => call('vault.migrateSecrets'), 'Secrets basculés vers le coffre applicatif')}>
+            <Button variant="primary" disabled={busy} onClick={() => void run(() => call('vault.migrateSecrets'), 'Secrets basculés vers le coffre à mots de passe')}>
               {status.legacyKeys > 1 ? `Migrer les ${status.legacyKeys} secrets vers le coffre` : 'Migrer le secret vers le coffre'}
             </Button>
             <Button variant="ghost" onClick={() => setMigrationDismissed(true)}>
@@ -204,7 +204,7 @@ export function VaultPanel({ onDone }: { onDone?: () => void }) {
       {!declared && (
         <>
           <form onSubmit={create} className="vault-block">
-            <h3>Créer un coffre applicatif</h3>
+            <h3>Créer le coffre à mots de passe</h3>
             <p className="muted">Chiffré par votre mot de passe (aucune récupération possible si vous l’oubliez).</p>
             <FormField label="Emplacement du fichier « .posvault »" htmlFor="vault-create-path" hint="Vide : dans les réglages du poste.">
               <div className="actions">

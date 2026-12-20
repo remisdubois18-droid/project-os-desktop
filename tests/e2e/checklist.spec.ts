@@ -63,7 +63,7 @@ test('liste à cocher d’une action : créée, cochée, conservée après relan
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
 
   // Une décision n'a pas de liste à cocher.
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Créer autre chose…' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();
   await page.getByRole('dialog').getByLabel('Titre').fill('Choisir le prestataire');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();

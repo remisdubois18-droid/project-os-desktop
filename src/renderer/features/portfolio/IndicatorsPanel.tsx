@@ -511,10 +511,10 @@ export function IndicatorsPanel({
       )}
       <details className="portfolio-details-panel portfolio-totals-panel" aria-labelledby="portfolio-totals-title">
         <summary>
-          <h2 id="portfolio-totals-title">Synthèses du portefeuille</h2>
+          <h2 id="portfolio-totals-title">Totaux du portefeuille</h2>
         </summary>
         <p className="muted small" data-portfolio="totaux-perimetre">
-          Recalculées par le noyau sur les {plural(data.rows.length, 'projet retenu', 'projets retenus')} par le filtre du portefeuille (
+          Recalculés par le noyau sur les {plural(data.rows.length, 'projet retenu', 'projets retenus')} par le filtre du portefeuille (
           {data.includeClosed ? 'actifs, clôturés et archivés' : 'actifs'}) ; la recherche et les filtres d’affichage ne modifient pas ces valeurs.
         </p>
         <div className="portfolio-totals">

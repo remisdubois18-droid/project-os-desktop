@@ -217,7 +217,7 @@ test('rd-0e (b) : « Micro et son du poste » choisi avant la séance ; mélange
     await shot(page, 'mandat-rd-0e-avant-la-seance');
     await simulerSonDuPoste(page);
 
-    await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
     const panel = page.locator(`[data-recording-panel="${meetingId}"]`);
     await expect(panel.getByLabel('Micro et son du poste')).toBeChecked();
     const pub = await projeter(app, r1);
@@ -259,7 +259,7 @@ test('rd-0e (c) : son du poste refusé → message clair, rien n’est enregistr
     const caps = () => api<Cap[]>(page, 'recordings.captures', { meetingId });
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await simulerSonDuPoste(page, true);
-    await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
     const panel = page.locator(`[data-recording-panel="${meetingId}"]`);
     await panel.getByLabel('Micro et son du poste').check();
     await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();

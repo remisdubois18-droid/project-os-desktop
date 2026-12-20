@@ -24,6 +24,19 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   précédée du code de son projet (« MSG A-1 »).
 - À la création d’un espace, « Votre nom » est demandé directement (plus replié) et l’écran dit qu’il sert à trouver ce qui
   vous concerne ; la fenêtre « Modifier mon nom » le rappelle aussi.
+- Boutons au nom plus clair : « Autre… » devient « Créer autre chose… », les menus du tableau Kanban s’appellent
+  « Actions du tableau » et « Actions » (colonne), « Autres gestes » et « Plus ▾ » deviennent « Autres choix ». Rubriques
+  renommées : « Retards et impacts » (au lieu de « Impacts et fins réelles »), « Totaux du portefeuille ». Dans une
+  réunion : « Pendant la réunion », « À valider », « Documents de la réunion », « En salle ou à distance ». Dans une fiche : « Place dans le
+  projet » et « Fait partie de ».
+- Mots plus simples dans le Journal (« Aucune modification détectée », « code de contrôle », « Exporter pour
+  Excel »), le coffre (« coffre à mots de passe ») et les exports (« Exporter le schéma pour Visio », « Importer une
+  invitation de calendrier »).
+- Les aides longues tiennent en une phrase ; le reste s’ouvre avec « En savoir plus » (Documents, Schémas, Références,
+  Marchés et achats, Rappels, « Créer un livrable », dossier des documents, page Méthodes).
+- Un message d’erreur imprévue dit maintenant quoi faire : réessayer, puis, si cela recommence, fermer et rouvrir la page
+  et noter le message.
+
 - Le mot de passe d'une sauvegarde, d'une sauvegarde programmée, d'un export chiffré, du dossier d'un projet, de l'export
   du Journal ou d'un nouveau coffre suit la même règle que celui de l'espace : 12 caractères au moins, mots de passe trop
   courants refusés, avec l'indicateur de robustesse. L'écran rappelle qu'il suffit à ouvrir toute la copie, documents
@@ -71,7 +84,7 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   réunion…), chacun avec un bouton qui y mène, et un champ « Chercher dans l’aide » trouve la bonne explication.
 - Tableau en colonnes (Kanban) plus léger : chaque carte n’a plus qu’un petit bouton « ⋯ » qui ouvre « Étiquettes… » et
   « Archiver la carte » ; la ligne au-dessus du tableau dit en une phrase si déplacer une carte change son statut, et
-  ce réglage se change dans « Menu du tableau ». Ce menu ne garde que ce qui concerne le tableau : l’export, l’historique
+  ce réglage se change dans « Actions du tableau ». Ce menu ne garde que ce qui concerne le tableau : l’export, l’historique
   et la clôture du projet restent dans la page « Passer un projet », l’onglet « Historique » et la fiche du projet.
   « Automatisations » s’appelle désormais « Boutons et cartes qui se répètent », pour ne plus se confondre avec les
   « Règles automatiques ».

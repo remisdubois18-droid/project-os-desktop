@@ -258,7 +258,7 @@ describe('en-tête de colonne et limite', () => {
     const html = menu(['limit']);
     expect(html).toContain('data-testid="kanban-col-menu-limit"');
     expect(text(html)).toContain('Limite de cartes…');
-    expect(html).toContain('aria-label="Menu de la colonne « En cours »"');
+    expect(html).toContain('aria-label="Actions de la colonne « En cours »"');
     expect(menu(['rename'])).not.toContain('kanban-col-menu-limit');
   });
   it('colonne provisoire « Cartes » : pas de bouton, la phrase « Créez d’abord une colonne »', () => {

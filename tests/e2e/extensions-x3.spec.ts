@@ -126,7 +126,7 @@ test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafon
   }
 
   // Politique : avertissement réseau et plafond.
-  await page.getByText('Politique de signature de l’espace').click();
+  await page.getByText('Extensions acceptées dans cet espace').click();
   await expect(page.getByText(/ne peut pas vérifier ce qu’elle fait des données envoyées/)).toBeVisible();
   await page.getByRole('button', { name: /Fixer un plafond/ }).click();
   await expect(page.getByText('Plafond vide : aucune permission ne peut être accordée.')).toBeVisible();

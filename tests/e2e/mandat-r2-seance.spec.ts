@@ -105,7 +105,7 @@ test('(a)(b) Tenue enregistrée et projetée : repères posés par la séance, r
     // Tenue : la console ouvre la séance au point « Accueil ».
     await openMeeting(page, 'Partenariat', 'R-1');
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-    await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
     await expect(r1.locator('[data-console-current]')).toHaveText('Accueil');
 
     // Démarrer l'enregistrement, projeter « COPIL-v2.pdf », Suivant, diapositive suivante, pause, reprise, Suivant.
@@ -195,7 +195,7 @@ test('(a)(b) Tenue enregistrée et projetée : repères posés par la séance, r
     await shot(page, 'r2-seance-02-brouillon-propos-non-recueillis');
 
     // Relance 1 (D3) : retour à la Tenue, « Reprendre la projection » : la diapositive reprise est notée, puis sa fermeture.
-    await r1b.getByRole('tab', { name: 'Tenue' }).click();
+    await r1b.getByRole('tab', { name: 'Pendant la réunion' }).click();
     await expect(r1b.locator('[data-seance-reprise]')).toContainText('diapositive 2');
     const pubOpened = app.waitForEvent('window');
     await r1b.locator('[data-seance-reprendre]').click();
@@ -244,7 +244,7 @@ test('(c) VTT d’un COPIL Teams : aucun repère de séance pour un enregistreme
     await openMeeting(page, 'Partenariat', 'R-1');
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     // La Tenue est ouverte (journal écrit) avant l'import : il ne donne aucun repère à une transcription importée.
-    await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
     await r1.getByRole('button', { name: 'Suivant', exact: true }).click();
     await expect(r1.locator('[data-console-current]')).toHaveText('Budget');
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);

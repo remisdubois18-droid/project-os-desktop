@@ -66,7 +66,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(page.locator('tr[data-method="pret.cycle_v@1.0.0"] [data-origin="pret"]')).toHaveText('Prête à l’emploi');
   await expect(page.getByRole('button', { name: /^Nouvelle version de « Cycle en V »/ })).toHaveCount(0);
   // SM-12 : la carte non plus n'offre pas « Nouvelle version » (son nom, sous « Plus ▾ », serait « Nouvelle version depuis la version … »).
-  await page.getByRole('button', { name: 'Plus d’actions pour « Cycle en V »', exact: true }).click();
+  await page.getByRole('button', { name: 'Autres choix pour « Cycle en V »', exact: true }).click();
   await expect(page.getByRole('button', { name: /^Nouvelle version depuis la version 1\.0\.0 de « Cycle en V »/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Exporter la version 1.0.0 de « Cycle en V »', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');

@@ -290,7 +290,9 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   // La rubrique « Documents » est dans l'espace « Documents » (S6, D-443).
   await expect.poll(async () => (await ongletsProjet(page)).find((f) => f.famille === 'Documents')?.onglets ?? []).toContain('Documents');
   await ongletProjet(page, 'Documents', { exact: true });
-  await expect(page.getByText('« Voir » affiche tout de suite un PDF ou une image').first()).toBeVisible();
+  // Audit du 18/12/2026 (MOT-09) : une phrase visible ; le détail (dont « Voir ») est replié sous « En savoir plus ».
+  await expect(page.getByText('Rangez ici les fichiers du projet, ou créez un document rempli avec ses données.').first()).toBeVisible();
+  await expect(page.getByText('« Voir » affiche tout de suite un PDF ou une image').first()).toBeAttached();
   await page.getByRole('button', { name: 'Ajouter un document…' }).click();
   const add = page.getByRole('dialog', { name: 'Ajouter un document' });
   await add.getByLabel('Fichier').fill(f.pdf);

@@ -116,7 +116,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await ongletProjet(page, 'Actions');
 
   // 9. Workflow configurable : une décision ne peut être « prise » sans décideur ni date (explication visible).
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Créer autre chose…' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();
   await dialog.getByLabel('Titre').fill('Choisir l’hébergement');
   await dialog.getByRole('button', { name: 'Créer' }).click();

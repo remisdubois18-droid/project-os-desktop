@@ -630,7 +630,7 @@ test('limite de cartes : régler, lire « atteinte » et « dépassée » avec l
   const s = sandbox();
   let { app, page, projectId } = await setup(s, 'Projet limite', 5);
   await expect(countOf(page, 'en_cours')).toHaveText('0');
-  await expect(columnMenuButton(page, 'En cours')).toHaveAccessibleName('Menu de la colonne « En cours »'); // le menu de la colonne porte « Limite de cartes… »
+  await expect(columnMenuButton(page, 'En cours')).toHaveAccessibleName('Actions de la colonne « En cours »'); // le menu de la colonne porte « Limite de cartes… »
 
   // 1. Régler 2 sur « En cours » : « 0 carte sur 2 », aucun signal.
   await openLimitDialog(page, 'En cours');

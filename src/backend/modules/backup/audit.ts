@@ -486,21 +486,21 @@ export class AuditService {
     if (chain) {
       if (chain.altered === 0 && chain.unchained === 0) {
         messages.push(
-          `Contenu vérifié : chaque ligne correspond à son empreinte${chain.purged > 0 ? ` (dont ${plural(chain.purged, 'ligne effacée', 'lignes effacées')} par une suppression définitive, empreinte d’origine gardée)` : ''}.`,
+          `Contenu vérifié : chaque ligne correspond à son code de contrôle${chain.purged > 0 ? ` (dont ${plural(chain.purged, 'ligne effacée', 'lignes effacées')} par une suppression définitive, code de contrôle d’origine gardé)` : ''}.`,
         );
       }
       if (chain.altered > 0) {
         messages.push(
           chain.altered > 1
-            ? `Attention : ${chain.altered} lignes ne correspondent plus à leur empreinte (réécrites hors du logiciel ; première : ligne n° ${chain.firstAlteredSeq}).`
-            : `Attention : 1 ligne ne correspond plus à son empreinte (réécrite hors du logiciel : ligne n° ${chain.firstAlteredSeq}).`,
+            ? `Attention : ${chain.altered} lignes ne correspondent plus à leur code de contrôle (réécrites hors du logiciel ; première : ligne n° ${chain.firstAlteredSeq}).`
+            : `Attention : 1 ligne ne correspond plus à son code de contrôle (réécrite hors du logiciel : ligne n° ${chain.firstAlteredSeq}).`,
         );
       }
       if (chain.unchained > 0) {
         messages.push(
           chain.unchained > 1
-            ? `Attention : ${chain.unchained} lignes sont hors de la chaîne d’empreintes (ajoutées ou retirées hors du logiciel).`
-            : 'Attention : 1 ligne est hors de la chaîne d’empreintes (ajoutée ou retirée hors du logiciel).',
+            ? `Attention : ${chain.unchained} lignes sont hors de la chaîne des codes de contrôle (ajoutées ou retirées hors du logiciel).`
+            : 'Attention : 1 ligne est hors de la chaîne des codes de contrôle (ajoutée ou retirée hors du logiciel).',
         );
       }
     }
@@ -511,10 +511,10 @@ export class AuditService {
       compared = { seq: compareAt.seq, found: recorded !== null, same: recorded !== null && noted.length >= 16 && recorded.startsWith(noted) };
       messages.push(
         recorded === null
-          ? `Comparaison impossible : la ligne n° ${compareAt.seq} n’a pas d’empreinte.`
+          ? `Comparaison impossible : la ligne n° ${compareAt.seq} n’a pas de code de contrôle.`
           : compared.same
-            ? `Empreinte de la ligne n° ${compareAt.seq} identique à celle que vous avez notée : le Journal jusqu’à cette ligne n’a pas été recalculé.`
-            : `Attention : l’empreinte de la ligne n° ${compareAt.seq} diffère de celle que vous avez notée : le Journal jusqu’à cette ligne a été modifié depuis.`,
+            ? `Code de contrôle de la ligne n° ${compareAt.seq} identique à celui que vous avez noté : le Journal jusqu’à cette ligne n’a pas été recalculé.`
+            : `Attention : le code de contrôle de la ligne n° ${compareAt.seq} diffère de celui que vous avez noté : le Journal jusqu’à cette ligne a été modifié depuis.`,
       );
     }
     return {

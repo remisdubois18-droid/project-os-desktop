@@ -10,6 +10,7 @@ import type { Item } from '../../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import { planCaseToCard, type CaseToCardPlan } from '../../../../core/domain/checklist-cases';
 import type { CopyCall, CopyFailure, CopyPlacement } from './card-copy-run';
+import { UNEXPECTED_FAILURE } from '../../../components/error-messages';
 
 export interface ConvertRights {
   /** `items.create`. */
@@ -43,7 +44,7 @@ function failureOf(stage: ConvertStage, e: unknown): ConvertFailure {
   const err = e as { message?: unknown; code?: unknown; details?: { reason?: unknown } | null };
   return {
     stage,
-    message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.',
+    message: typeof err?.message === 'string' ? err.message : UNEXPECTED_FAILURE,
     code: typeof err?.code === 'string' ? err.code : null,
     reason: typeof err?.details?.reason === 'string' ? err.details.reason : null,
   };
