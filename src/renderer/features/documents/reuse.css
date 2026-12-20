@@ -1,6 +1,6 @@
 /* Panneau « Reprendre depuis » de la fenêtre de génération (B3) — classes préfixées « reuse- ». */
 .reuse-panel { border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin: 12px 0; display: grid; gap: 8px; }
-.reuse-panel h3 { margin: 0; font-size: 1rem; }
+.reuse-panel h3 { margin: 0; font-size: var(--fs-texte); }
 .reuse-summary { margin: 0; }
 .reuse-group { margin: 0; font-weight: 600; }
 .reuse-table { width: 100%; border-collapse: collapse; }

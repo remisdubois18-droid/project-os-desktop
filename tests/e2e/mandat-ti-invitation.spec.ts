@@ -50,7 +50,7 @@ test('S18 : invitation Teams d’un partenaire importée, plateforme et message 
     await rubrique(page, 'Projets');
     await ouvrirProjet(page, 'Partenariat');
     await ongletProjet(page, 'Réunions', { exact: true });
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('button', { name: 'Importer une invitation de calendrier (.ics)…' })).toBeVisible();
 

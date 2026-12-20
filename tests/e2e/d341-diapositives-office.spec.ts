@@ -49,7 +49,7 @@ test('séance : .pptx joint rendu en diapositives par PowerPoint du poste, sans 
     await page.getByRole('button', { name: 'Créer le projet' }).click();
     const dialog = page.getByRole('dialog');
     await ongletProjet(page, 'Réunions', { exact: true });
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     await dialog.getByLabel('Objet').fill('Comité de suivi');
     await expect(dialog.getByLabel('Date de la réunion')).toHaveValue(isoToday());
     await dialog.getByRole('button', { name: 'Planifier' }).click();

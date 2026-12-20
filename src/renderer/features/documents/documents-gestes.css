@@ -12,7 +12,7 @@
 .documents-deliverables .link-button { text-align: left; }
 /* Audit du 18/12/2026 (PAR-11) : gestes secondaires d'une version repliés dans « Plus… », dépliés sous la ligne sans élargir le tableau. */
 .documents-version-more { display: inline-block; }
-.documents-version-more > summary { cursor: pointer; display: inline-block; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9em; list-style: none; }
+.documents-version-more > summary { cursor: pointer; display: inline-block; padding: 2px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: var(--fs-info); list-style: none; }
 .documents-version-more > summary::-webkit-details-marker { display: none; }
 .documents-version-more > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 .documents-version-more-body { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }

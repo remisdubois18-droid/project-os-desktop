@@ -3,7 +3,7 @@
   margin: 12px 0 0;
 }
 .restore-diagnostic-title {
-  font-size: 1rem;
+  font-size: var(--fs-texte);
   margin: 0 0 4px;
 }
 .restore-diagnostic-counts {

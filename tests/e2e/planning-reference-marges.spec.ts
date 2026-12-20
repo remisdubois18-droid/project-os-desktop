@@ -75,7 +75,8 @@ test('Planning : marges dessinées, chemin critique seul, référence comparée,
   await expect(row(C)).toHaveCount(1);
 
   // Enregistrer une référence depuis le Gantt : elle est aussitôt montrée.
-  await view.getByRole('button', { name: 'Enregistrer une référence…' }).click();
+  await view.getByTestId('gantt-more').click(); // D1 : rangé dans « Autres commandes »
+  await view.getByRole('menuitem', { name: 'Enregistrer une référence…' }).click();
   await view.getByTestId('gantt-ref-name').fill('Planning validé');
   await view.getByTestId('gantt-ref-save').click();
   await expect(view.getByTestId('gantt-announce')).toHaveText('Référence n° 1 « Planning validé » enregistrée ; le Gantt la montre sous les barres.');
@@ -107,7 +108,8 @@ test('Planning : marges dessinées, chemin critique seul, référence comparée,
   const E = await mk('Monter les meubles', { debut: '2031-10-22', echeance: '2031-10-22' }, P.id);
   await api(page, 'links.create', { projectId, fromId: P.id, toId: D.id, kind: 'depends_on' });
   await expect(row(E)).toHaveCount(1);
-  await view.getByRole('button', { name: 'Recalculer le planning…' }).click();
+  await view.getByTestId('gantt-more').click(); // D1 : rangé dans « Autres commandes »
+  await view.getByRole('menuitem', { name: 'Recalculer le planning…' }).click();
   const panel = view.getByTestId('gantt-recalc-panel');
   await expect(panel.getByTestId('gantt-recalc-table').locator('tbody tr')).toHaveText([`${E.ref}22/10/2031${'27/10/2031'}+ 3 jours de travail`]);
   await panel.getByRole('button', { name: 'Appliquer' }).click();

@@ -13,6 +13,7 @@ import { deplierGroupes, ouvrirProjet, partie } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
 import { fenetre } from './helpers/sm29-releves';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 function jour(delta: number): string {
   const d = new Date();
@@ -28,6 +29,20 @@ const BLEUS = `(() => {
     .map((b) => (b.innerText || b.getAttribute('aria-label') || '?').trim().replace(/\\s+/g, ' '));
 })()`;
 
+/**
+ * D1 (GES-04, audit du 18/12/2026) : une fenêtre ouverte a, elle aussi, au plus un bouton bleu — son action. Une entrée par fenêtre
+ * visible : son nom et ses boutons bleus visibles.
+ */
+const BLEUS_FENETRES = `(() => {
+  const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e); return r.width > 0 && r.height > 0 && s.visibility !== 'hidden'; };
+  return Array.from(document.querySelectorAll('[role=dialog], [role=alertdialog], dialog[open]'))
+    .filter((d) => vis(d) && !d.parentElement.closest('[role=dialog], [role=alertdialog], dialog[open]'))
+    .map((d) => ({
+      nom: (d.getAttribute('aria-label') || (d.querySelector('h1, h2') || {}).textContent || '?').trim(),
+      bleus: Array.from(d.querySelectorAll('.btn-primary')).filter(vis).map((b) => (b.innerText || b.getAttribute('aria-label') || '?').trim().replace(/\\s+/g, ' ')),
+    }));
+})()`;
+
 const fautes: string[] = [];
 const vues: string[] = [];
 
@@ -37,6 +52,9 @@ async function mesurer(page: Page, nom: string): Promise<void> {
   const bleus = (await page.evaluate(BLEUS)) as string[];
   vues.push(nom);
   if (bleus.length > 1) fautes.push(`${nom} : ${bleus.length} boutons bleus (${bleus.join(' | ')})`);
+  for (const f of (await page.evaluate(BLEUS_FENETRES)) as { nom: string; bleus: string[] }[]) {
+    if (f.bleus.length > 1) fautes.push(`${nom}, fenêtre « ${f.nom} » : ${f.bleus.length} boutons bleus (${f.bleus.join(' | ')})`);
+  }
 }
 
 test('C1 : au plus un bouton bleu sur chaque page', async () => {
@@ -109,6 +127,33 @@ test('C1 : au plus un bouton bleu sur chaque page', async () => {
       await page.getByTestId('planning-switch').getByText('Frise', { exact: true }).click().catch(() => undefined);
     }
   }
+
+  // D1 (GES-04, audit du 18/12/2026) : les écrans les plus chargés, que le parcours des menus n'ouvre pas.
+  // Réunion d'hier encore « Planifiée » (« À clore »), ouverte, chacun de ses onglets.
+  await appelPont(page, 'meetings.schedule', { projectId: projet.id, title: 'Comité de bascule', date: jour(-1) });
+  await ongletProjet(page, 'Réunions', { exact: true });
+  await expect(page.getByTestId('meeting-to-close')).toBeVisible();
+  await mesurer(page, 'Projet / Réunions (réunion passée à clore)');
+  await page.locator('.meetings-list').getByRole('button', { name: /Comité de bascule/ }).first().click();
+  const reunion = page.locator('.meetings-meeting').first();
+  await expect(reunion).toBeVisible();
+  await mesurer(page, 'Projet / Réunions / réunion ouverte');
+  for (const onglet of await reunion.getByRole('tab').allInnerTexts()) {
+    await reunion.getByRole('tab', { name: onglet.trim(), exact: true }).first().click().catch(() => undefined);
+    await mesurer(page, `Projet / Réunions / réunion ouverte, onglet « ${onglet.trim()} »`);
+  }
+  // Fenêtre « Créer un livrable » (une ligne par modèle, un seul « Créer ce livrable »).
+  await ongletProjet(page, 'Documents', { exact: true });
+  await creerDepuisModele(page, 'Créer un livrable…'); // C2 : rangé sous « Créer à partir d’un modèle… »
+  await expect(page.getByRole('dialog', { name: 'Créer un livrable' })).toBeVisible();
+  await mesurer(page, 'Projet / Documents / fenêtre « Créer un livrable »');
+  await page.keyboard.press('Escape');
+  // Fiche d'une action existante (commentaire « Publier » et « Enregistrer »).
+  await ongletProjet(page, 'Actions', { exact: true });
+  await page.getByText('Rédiger le cahier des charges').first().click();
+  await expect(page.getByRole('dialog').first()).toBeVisible();
+  await mesurer(page, 'Projet / Actions / fiche d’une action');
+  await page.keyboard.press('Escape');
   await app.close();
 
   ({ app, page } = await launch(s));

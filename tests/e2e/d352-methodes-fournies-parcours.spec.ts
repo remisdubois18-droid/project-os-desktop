@@ -95,7 +95,7 @@ async function noteDeCadrage(page: Page): Promise<void> {
 async function partiePrenante(page: Page): Promise<void> {
   const dialog = page.getByRole('dialog');
   await ongletProjet(page, 'Parties prenantes', { exact: true });
-  await page.getByRole('button', { name: 'Nouvel élément : Partie prenante' }).click();
+  await page.getByRole('button', { name: '+ Partie prenante' }).click();
   await dialog.getByLabel('Personne ou groupe').fill('Services techniques');
   await dialog.getByRole('button', { name: 'Continuer' }).click();
   await dialog.getByLabel('Influence').selectOption({ label: 'Forte' });

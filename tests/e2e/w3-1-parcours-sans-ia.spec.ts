@@ -142,7 +142,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(page.getByText('Aucune réunion pour l’instant')).toBeVisible();
   await controlerEcran(page, 'Réunions (vide)');
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog().getByLabel('Objet').fill('Comité de bascule');
   await controlerEcran(page, 'Planifier une réunion');
   await fenetreOuverteVisible(page, 'Planifier une réunion');
@@ -402,7 +402,7 @@ test('W3-1 erreurs : refus rencontrés par un chef de projet, dits en français 
   // Réunion sans objet ; recherche d'une seule lettre.
   await ouvrirProjet(page, 'Projet d’essai');
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog().getByLabel('Objet').fill('');
   await expect(dialog().getByRole('button', { name: 'Planifier' })).toBeDisabled();
   await dialog().getByRole('button', { name: 'Annuler' }).click();

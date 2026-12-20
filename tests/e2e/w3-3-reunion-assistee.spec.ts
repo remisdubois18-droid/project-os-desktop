@@ -158,7 +158,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
 
     // 2. Préparer : planifier, ordre du jour, participants.
     await ongletProjet(page, 'Réunions', { exact: true });
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     await ecran(page, 'planifier une réunion');
     // Sans objet, « Planifier » reste inactif (le champ est marqué obligatoire par une étoile) : rien n’est créé par erreur.
     await expect(dialog(page).getByRole('button', { name: 'Planifier' })).toBeDisabled();
@@ -539,7 +539,7 @@ test('tenue : le formulaire d’ajout d’un participant revient à « Présent 
     await page.getByLabel('Nom du projet').fill('Refonte intranet');
     await page.getByRole('button', { name: 'Créer le projet' }).click();
     await ongletProjet(page, 'Réunions', { exact: true });
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     await page.getByRole('dialog').getByLabel('Objet').fill('Comité de suivi');
     await page.getByRole('dialog').getByRole('button', { name: 'Planifier' }).click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');

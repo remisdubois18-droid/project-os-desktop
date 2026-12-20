@@ -91,7 +91,7 @@ test('exemple recommandé depuis le Studio, puis registre et carte dans un proje
   await expect(page.locator('[data-stk="avis"]')).toContainText('appréciations sur des personnes');
 
   // 3. Création : la personne d'abord, proposée par la liste des personnes ; son nom devient le titre proposé.
-  await page.getByRole('button', { name: 'Nouvel élément : Partie prenante' }).click();
+  await page.getByRole('button', { name: '+ Partie prenante' }).click();
   const proposes = await dialog.locator('select[data-person-picker] option').evaluateAll((os) => os.map((o) => (o as unknown as { value: string }).value));
   expect(proposes).toContain(NOMS.claire); // venu de la liste des personnes
   expect(proposes).toContain('Léa Test'); // et du profil, comme tout champ « personne »
@@ -113,7 +113,7 @@ test('exemple recommandé depuis le Studio, puis registre et carte dans un proje
   await expect(dialog).toBeHidden();
 
   // Un groupe, sans personne : la limite est dite avant de continuer, puis au registre.
-  await page.getByRole('button', { name: 'Nouvel élément : Partie prenante' }).click();
+  await page.getByRole('button', { name: '+ Partie prenante' }).click();
   await dialog.getByLabel('Personne ou groupe').fill('Riverains du chantier');
   await expect(dialog.locator('[data-stk="non-masque"]')).toContainText('Nom non reconnu : il ne sera pas masqué.');
   await dialog.getByRole('button', { name: 'Continuer' }).click();

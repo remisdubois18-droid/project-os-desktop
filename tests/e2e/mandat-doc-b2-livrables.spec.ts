@@ -90,6 +90,7 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   // 2. Relevé de décisions : préparé, généré, ouvert dans l'éditeur natif, complété, V2.
   await creerDepuisModele(page, 'Créer un livrable…');
   const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
+  await choix.getByRole('radio', { name: 'Relevé de décisions' }).check(); // D1 : choix dans la liste, puis un seul bouton
   await choix.getByRole('button', { name: 'Créer ce livrable : Relevé de décisions' }).click();
   await expect(choix).toBeHidden();
   const gen = page.getByRole('dialog', { name: 'Générer un document' });
@@ -134,6 +135,7 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   await api(page, 'items.create', { projectId: mep.id, typeKey: 'mise_en_production', title: 'Bascule de la messagerie', fields: { changement: ch.id, debut: '2026-12-12', fin: '2026-12-13' } });
   await documentsDuProjet(page, 'Bascule fictive');
   await creerDepuisModele(page, 'Créer un livrable…');
+  await page.getByRole('dialog', { name: 'Créer un livrable' }).getByRole('radio', { name: 'Procès-verbal de mise en production' }).check();
   await page.getByRole('dialog', { name: 'Créer un livrable' }).getByRole('button', { name: 'Créer ce livrable : Procès-verbal de mise en production' }).click();
   const gen2 = page.getByRole('dialog', { name: 'Générer un document' });
   await expect(gen2.locator('[data-generate-signataires]')).toContainText('L’emplacement « signataires » n’est pas relié à un champ « personne » du document');

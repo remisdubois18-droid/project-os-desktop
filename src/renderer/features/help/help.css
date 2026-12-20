@@ -3,7 +3,7 @@
 .help-search label { font-weight: 560; }
 .help-search input { flex: 1 1 240px; }
 .help-search-results { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); padding: 12px 14px; margin: 0 0 16px; }
-.help-start h2 { font-size: 1.1rem; margin: 6px 0 10px; }
+.help-start h2 { font-size: var(--fs-carte); margin: 6px 0 10px; }
 .help-gestures > li { margin-bottom: 14px; }
-.help-gestures h3 { font-size: 1rem; margin: 0 0 4px; }
+.help-gestures h3 { font-size: var(--fs-texte); margin: 0 0 4px; }
 .help-gestures p { margin: 0 0 6px; }

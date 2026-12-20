@@ -154,7 +154,7 @@ adapter, pas une règle.
 
 ### Registre et carte influence × intérêt
 
-- **Nouvel élément : Partie prenante** fait d’abord **choisir la personne** dans la liste des personnes de l’espace (la même
+- **+ Partie prenante** fait d’abord **choisir la personne** dans la liste des personnes de l’espace (la même
   que celle des champs « personne » ; aucune autre liste de noms n’existe), puis propose son nom comme titre. Pour un groupe
   (« Riverains »), laissez la personne vide et écrivez le titre.
 - Le **registre** liste chaque partie prenante : nom, personne, influence, intérêt, attentes, statut. Un clic ouvre la fiche.
@@ -204,7 +204,7 @@ présent si la configuration de la méthode désigne un type pour le plan (l’e
 prévue »). La rubrique « Parties prenantes » garde le registre, la carte et le tableau « Qui fait quoi », avec un lien vers le plan.
 
 - Une **ligne du plan** dit quoi communiquer, **à qui** (une partie prenante du registre) et **pour quand** (une échéance).
-  « Nouvel élément : Communication prévue » propose les parties prenantes du projet et les **communications du projet**
+  « + Communication prévue » propose les parties prenantes du projet et les **communications du projet**
   (celles de « Vos communications », juste en dessous) ; le titre de la communication choisie est proposé comme objet.
 - **Rappels** : une ligne ouverte apparaît dans les rappels comme tout élément qui a une échéance — « Échéances proches » à
   l’approche de la date, puis « En retard » une fois la date passée. Marquez la ligne **faite** : elle en sort.

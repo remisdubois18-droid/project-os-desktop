@@ -132,7 +132,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   // R3 : compte rendu publié → « Marquer la réunion comme tenue » ; participants de la tenue dans la fiche. D-474 : la suggestion sert
   // aux réunions à venir (dès le jour même, « Clore la réunion » est dans l'en-tête) : réunion datée de demain.
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await dialog.getByLabel('Date de la réunion').fill(addDays(today, 1));
   await dialog.getByRole('button', { name: 'Planifier' }).click();

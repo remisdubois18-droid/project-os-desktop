@@ -2,7 +2,7 @@
    La météo est toujours dite par un symbole et un mot ; la couleur n'est qu'un repère en plus. */
 .reports-tab { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .reports-toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
-.reports-toolbar h2 { font-size: 1.1rem; margin: 0; }
+.reports-toolbar h2 { font-size: var(--fs-carte); margin: 0; }
 .reports-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .report-form { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 8px; }
 .report-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
@@ -16,7 +16,7 @@
 .weather-tag.weather-good { background: var(--success-soft); color: var(--success); border-color: var(--success-border); }
 .weather-tag.weather-watch { background: var(--warning-soft); color: var(--warning-text); border-color: var(--warning-border); }
 .weather-tag.weather-bad { background: var(--danger-soft); color: var(--danger-text); border-color: var(--danger-border); }
-.weather-current { font-size: 1.1rem; margin: 4px 0; }
+.weather-current { font-size: var(--fs-carte); margin: 4px 0; }
 .weather-card { display: grid; gap: 2px; }
 /* Tranche l3-4b : fenêtre « Diffuser… », éditions diffusées et pièces ajoutées après le point. */
 .report-diffuse { display: grid; gap: 8px; }

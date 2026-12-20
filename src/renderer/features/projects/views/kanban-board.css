@@ -21,6 +21,6 @@
 /* Ajout rapide (au bas de chaque colonne) */
 .kanban-add { margin-top: 6px; margin-bottom: 0; }
 .kanban-quick-add { display: grid; gap: 6px; margin-top: 8px; }
-.kanban-quick-add label { font-size: 0.86rem; font-weight: 600; }
+.kanban-quick-add label { font-size: var(--fs-info); font-weight: 600; }
 .kanban-quick-add-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .kanban-quick-add-error { color: var(--danger); margin: 0; }

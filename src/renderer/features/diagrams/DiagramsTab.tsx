@@ -6,13 +6,14 @@ import { useEffect, useRef, useState } from 'react';
 import { takeOpenRequest } from '../../components/diagram/open-request';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
-import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
+import { Badge, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
 import { MoreHelp } from '../../components/MoreHelp';
 import type { ProjectContext } from '../types';
 import { DiagramEditor } from './DiagramEditor';
 import { editorExtras } from './extras';
 import { NewDiagramDialog } from './NewDiagramDialog';
 import './diagrams.css';
+import { CreateButton } from '../../components/page-action';
 
 // Audit du 18/12/2026 (MOT-09) : une phrase visible, le reste replié sous « En savoir plus ».
 const EMPTY_LEAD = 'Dessinez ici un schéma du projet ; il se range parmi ses documents.';
@@ -43,11 +44,8 @@ export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
       <div className="diagrams-toolbar">
         <h2 className="diagrams-toolbar-title">Schémas</h2>
         <span className="diagrams-toolbar-spacer" />
-        {writable && (
-          <Button variant="primary" onClick={() => setCreating(true)} data-testid="diagram-new">
-            Nouveau schéma
-          </Button>
-        )}
+        {/* D1 (VIS-01) : bouton bleu « + Schéma » dans l'en-tête de la page. */}
+        {writable && <CreateButton thing="Schéma" onClick={() => setCreating(true)} testId="diagram-new" />}
       </div>
       <ErrorBanner error={list.error} />
       {list.loading && !list.data ? (

@@ -2,5 +2,5 @@
    (garde UI-SOMBRE) ; classes préfixées « comm-plan- ». */
 .comm-plan { grid-column: 1 / -1; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; display: grid; gap: 10px; }
 .comm-plan-toolbar { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
-.comm-plan-mention { display: block; font-size: 0.82rem; color: var(--text-2); font-style: italic; }
+.comm-plan-mention { display: block; font-size: var(--fs-info); color: var(--text-2); font-style: italic; }
 .comm-plan-table .ref { white-space: nowrap; }

@@ -55,6 +55,8 @@ function CloseGestures({ item, ctx, writable, place }: { item: Item; ctx: Projec
     return (
       <Button
         size="sm"
+        // D1 (VIS-10, GES-04, audit du 18/12/2026) : bouton ordinaire — le seul bouton bleu de la page est « + Réunion ».
+        variant="secondary"
         disabled={busy}
         data-close-gesture={category}
         title={direct ? undefined : 'Ce changement demande un commentaire ou une vérification : il se fait dans « Fiche et statut ».'}

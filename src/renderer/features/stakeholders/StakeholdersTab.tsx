@@ -18,6 +18,7 @@ import { NewStakeholderDialog, UNMASKED_EXPLANATION, UNMASKED_MENTION } from './
 import { CreationNotice } from '../../components/creation-right';
 import { RaciMatrixView } from './RaciMatrix';
 import { ReuseDialog } from './ReuseDialog';
+import { CreateButton } from '../../components/page-action';
 
 /** Audit US-020 : le plan de communication est dans l'onglet « Communications » (un seul lieu pour communiquer). */
 type SubTab = 'registre' | 'raci';
@@ -234,11 +235,8 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
                 </select>
               </FormField>
             )}
-            {offer.offered && (
-              <Button variant="primary" onClick={() => setCreating(true)}>
-                Nouvel élément : {type.label}
-              </Button>
-            )}
+            {/* D1 (VIS-01) : bouton bleu « + Nom » dans l'en-tête de la page. */}
+            {offer.offered && <CreateButton thing={type.label} onClick={() => setCreating(true)} />}
             {offer.offered && <Button onClick={() => setReusing(true)}>Reprendre d’un autre projet…</Button>}
           </div>
           <CreationNotice offer={offer} />

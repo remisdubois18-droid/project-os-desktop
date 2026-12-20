@@ -106,6 +106,7 @@ test('(b) PV de mise en production : réserves suivies remplies à la générati
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
   await creerDepuisModele(page, 'Créer un livrable…');
   const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
+  await choix.getByRole('radio', { name: 'Procès-verbal de mise en production' }).check(); // D1 : choix dans la liste, puis un seul bouton
   await choix.getByRole('button', { name: 'Créer ce livrable : Procès-verbal de mise en production' }).click();
   const gen = page.getByRole('dialog', { name: 'Générer un document' });
   await gen.getByRole('button', { name: 'Générer', exact: true }).click();

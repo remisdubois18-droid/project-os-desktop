@@ -105,7 +105,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
 
   // 1. Réunion avec participants (le type « Séance » est le seul proposé).
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Séance de réception');
   await dialog.getByRole('button', { name: 'Planifier' }).click();
   await expect(dialog).toBeHidden();

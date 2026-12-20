@@ -158,7 +158,7 @@ test('B1 : menus et calendrier lisibles en sombre ; la page ne défile jamais, s
 
   // UI-N01 — une réunion ouverte dans le projet, pour l'écran « Réunion ouverte ».
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await dialog.getByRole('button', { name: 'Planifier' }).click();

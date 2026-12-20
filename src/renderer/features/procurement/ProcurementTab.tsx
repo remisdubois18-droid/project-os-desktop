@@ -24,6 +24,7 @@ import { MoreHelp } from '../../components/MoreHelp';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { RegisterTabs } from '../projects/RegisterTabs';
+import { CreateTypes } from '../../components/page-action';
 
 export const KIND_LABELS: Record<PieceKind, string> = { quote: 'Devis', order: 'Commande', invoice: 'Facture' };
 
@@ -246,21 +247,8 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
   return (
     <div className="finance procurement" data-procurement="onglet">
       <div className="finance-toolbar">
-        {writable &&
-          // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
-          [...s.types.contracts, ...s.types.suppliers].map((t, i) => (
-            <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem(t.typeKey)}>
-              Nouvel élément : {t.label}
-            </Button>
-          ))}
-        {writable &&
-          s.types.pieces
-            .filter((t) => !t.contractField)
-            .map((t) => (
-              <Button key={t.typeKey} onClick={() => ctx.createItem(t.typeKey)}>
-                Nouvel élément : {t.label}
-              </Button>
-            ))}
+        {/* D1 (VIS-01) : le premier type en bouton bleu « + Nom » dans l'en-tête de la page ; les autres en boutons ordinaires ici. */}
+        {writable && <CreateTypes types={[...s.types.contracts, ...s.types.suppliers, ...s.types.pieces.filter((t) => !t.contractField)]} onCreate={ctx.createItem} />}
       </div>
       {/* Audit du 18/12/2026 (MOT-09) : une phrase visible, les précisions repliées sous « En savoir plus ». */}
       <MoreHelp lead="Les montants sont additionnés tels que saisis, sans conversion HT ou TTC.">

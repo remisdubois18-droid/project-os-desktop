@@ -26,7 +26,7 @@ import { BudgetPiecesAlign } from './BudgetPiecesAlign';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import { BudgetChart } from './BudgetChart';
 import { BudgetExportButton } from './BudgetExportButton';
@@ -47,6 +47,7 @@ import {
 } from './BudgetOutlookSection';
 import type { ProjectContext } from '../types';
 import { projectWritable } from '../../../core/domain/project-writable';
+import { CreateTypes } from '../../components/page-action';
 
 export function NotConfigured({ what, text, issues, testId }: { what: string; text: string; issues: Issue[]; testId: string }) {
   return (
@@ -157,14 +158,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   if (s.lines.length === 0)
     return (
       <div className="finance">
-        <div className="finance-toolbar">
-          {writable &&
-            s.types.map((t) => (
-              <Button key={t.typeKey} variant="primary" onClick={() => ctx.createItem(t.typeKey)}>
-                Nouvel élément : {t.label}
-              </Button>
-            ))}
-        </div>
+        {/* D1 (VIS-01) : le bouton bleu « + Nom » dans l'en-tête de la page ; les autres types en boutons ordinaires. */}
+        {writable && <div className="finance-toolbar"><CreateTypes types={s.types} onCreate={ctx.createItem} /></div>}
         <BudgetHeadline ctx={ctx} summary={s} />
         <div data-finance="lignes">
           {/* TRV-11 (audit du 18/12/2026) : dire d'où vient le budget avant la première ligne. */}
@@ -179,13 +174,8 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   return (
     <div className="finance">
       <div className="finance-toolbar">
-        {writable &&
-          // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
-          s.types.map((t, i) => (
-            <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem(t.typeKey)}>
-              Nouvel élément : {t.label}
-            </Button>
-          ))}
+        {/* D1 (VIS-01) : le bouton bleu « + Nom » dans l'en-tête de la page ; les autres types en boutons ordinaires ici. */}
+        {writable && <CreateTypes types={s.types} onCreate={ctx.createItem} />}
         <BudgetExportButton projectId={ctx.project.id} projectName={ctx.project.name} projectCode={ctx.project.code ?? null} />
       </div>
 

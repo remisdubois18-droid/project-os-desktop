@@ -22,6 +22,7 @@ import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
 import { MergeDialog } from './MergeDialog';
 import { ProjectDeliverables } from './ProjectDeliverables';
+import { PageAction } from '../../components/page-action';
 
 /**
  * x-e (EXT-E3) : après la génération du dossier d'exploitation, le geste de remise au support. L'accusé est un visa reçu daté (D-301)
@@ -146,10 +147,13 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
         <nav className="documents-list" aria-label="Documents du projet">
           {/* Audit du 18/12/2026 (REG-13, PAR-02) : ranger un fichier est le geste principal de la page (seul bouton bleu, D-434) ; les
               trois façons de partir d'un modèle sont regroupées sous un seul bouton blanc. */}
+          {/* D1 (VIS-01) : le bouton bleu de la page, dans l'en-tête, à droite du nom du projet (libellé de C2). */}
           {canAdd && (
-            <Button variant="primary" onClick={() => setAdding(true)} className="documents-wide-btn">
-              Ajouter un document…
-            </Button>
+            <PageAction>
+              <Button variant="primary" onClick={() => setAdding(true)} data-page-action="">
+                Ajouter un document…
+              </Button>
+            </PageAction>
           )}
           {writable && (
             <div className="documents-from-model">

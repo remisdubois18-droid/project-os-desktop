@@ -7,5 +7,5 @@
 .priorities-archived { margin-top: 10px; }
 .priorities-table select { width: auto; min-width: 3.5rem; }
 .priorities-table th[scope='row'] { font-weight: 500; text-align: left; }
-.priorities-detail { margin-top: 4px; font-size: 0.86rem; }
+.priorities-detail { margin-top: 4px; font-size: var(--fs-info); }
 .priorities-detail ul { margin: 4px 0 0; padding-left: 18px; }

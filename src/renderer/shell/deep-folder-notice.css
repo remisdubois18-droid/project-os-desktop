@@ -15,7 +15,7 @@
 .deep-folder-chip {
   position: relative;
   max-width: min(420px, calc(100vw - 32px));
-  font-size: 0.85rem;
+  font-size: var(--fs-info);
   pointer-events: auto;
 }
 .deep-folder-chip[open] { z-index: 1; }

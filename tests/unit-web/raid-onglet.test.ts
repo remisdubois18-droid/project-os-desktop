@@ -183,16 +183,17 @@ describe('onglet RAID', () => {
     expect(await loadRiskLevels('p1')).toEqual({ status: 'unconfigured', explanation: 'Non configuré.', issues: ['Bloc absent.'] });
   });
 
-  it('« Nouvel élément » : seulement si le droit de créer est « oui » (jamais pour un Observateur)', () => {
+  it('D1 (VIS-01, audit du 18/12/2026) : plus de second bouton « Nouvel élément : Risque » ; le risque se crée par « + Risque » de l’en-tête', () => {
     state.query.data = { status: 'denied' };
     state.create.data = true;
-    expect(html()).toContain('Nouvel élément : ');
+    expect(html()).toContain('raid-create'); // D1 : « + Problème », « + Hypothèse »
     // D3 (D-434) : le risque se crée par le seul bouton bleu de l'en-tête (« + Risque »), jamais par un second bouton ici.
-    expect(html()).not.toContain('Nouvel élément : Risque');
+    expect(html()).not.toContain('Nouvel élément');
+    expect(html()).not.toContain('+ Risque');
     state.create.data = false;
-    expect(html()).not.toContain('Nouvel élément');
+    expect(html()).not.toContain('raid-create');
     state.create.data = undefined; // droit pas encore lu : pas de bouton
-    expect(html()).not.toContain('Nouvel élément');
+    expect(html()).not.toContain('raid-create');
   });
 
   it('droit de créer toujours acquis (V1 locale sans droits, D-428)', async () => {

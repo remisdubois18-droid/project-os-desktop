@@ -57,9 +57,9 @@ test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet
   const problems = page.locator('[data-raid-section="problems"]');
   await expect(problems).toContainText('Aucun élément dans cette sélection.');
   // D3 : une section vide est repliée ; un clic sur son titre la déplie et donne son bouton.
-  await expect(problems.getByRole('button', { name: 'Nouvel élément : Problème' })).toBeHidden();
+  await expect(problems.getByRole('button', { name: '+ Problème' })).toBeHidden();
   await problems.locator('summary').click();
-  await problems.getByRole('button', { name: 'Nouvel élément : Problème' }).click();
+  await problems.getByRole('button', { name: '+ Problème' }).click();
   await dialog.getByLabel('Titre').fill('Matériau non conforme');
   await pickPerson(dialog.getByLabel('Personne en charge'), 'Carla');
   await dialog.getByRole('button', { name: 'Créer' }).click();

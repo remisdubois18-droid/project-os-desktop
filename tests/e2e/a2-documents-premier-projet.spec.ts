@@ -317,8 +317,8 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   expect(largeurs.contenu).toBeLessThanOrEqual(largeurs.vue);
   await expect(doc).not.toContainText('pas pris en charge');
   await expect(doc.getByRole('heading', { name: /Écarts avec les données/ })).toHaveCount(0);
-  await expect(page.locator('.documents .btn-primary')).toHaveCount(1);
-  await expect(page.locator('.documents .btn-primary')).toHaveText('Ajouter un document…');
+  await expect(page.locator('.btn-primary:visible') /* D1 : le bouton bleu est dans l’en-tête */).toHaveCount(1);
+  await expect(page.locator('.btn-primary:visible') /* D1 : le bouton bleu est dans l’en-tête */).toHaveText('Ajouter un document…');
   await shot(page, 'c2-01-pdf-depose');
   // Audit du 18/12/2026 (PAR-02) : sans modèle publié, la fenêtre « Générer un document » offre le modèle d'exemple elle-même,
   // au lieu de renvoyer vers une carte de la page cachée tant qu'un document est ouvert.

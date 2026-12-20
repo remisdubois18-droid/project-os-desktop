@@ -442,6 +442,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
           </div>
         </div>
         <div className="documents-actions">
+          {/* D1 (points ajoutés à l'audit du 18/12) : bouton ordinaire — le seul bouton bleu de la page est « + Document ». */}
           {d.currentVersion !== null && (
             <Button disabled={busy} onClick={() => void open()} title={writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined}>
               {!canOpenDirectly(latest?.fileName ?? '') ? 'Afficher dans le dossier' : writable ? 'Ouvrir pour modifier' : 'Consulter'}

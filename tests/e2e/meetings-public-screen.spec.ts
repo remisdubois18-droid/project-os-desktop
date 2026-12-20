@@ -29,7 +29,7 @@ async function tenue(page: Page, workspaces: string) {
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
   const dialog = page.getByRole('dialog');
   await ongletProjet(page, 'Réunions', { exact: true });
-  await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+  await page.getByRole('button', { name: '+ Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await expect(dialog.getByLabel('Date de la réunion')).toHaveValue(isoToday());
   await dialog.getByRole('button', { name: 'Planifier' }).click();

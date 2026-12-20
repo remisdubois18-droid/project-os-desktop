@@ -1506,7 +1506,7 @@ Un schéma est un **document du projet**. Il se retrouve donc aussi dans la rubr
 
 ### Créer un schéma
 
-1. Ouvrez la rubrique **Schémas**, puis cliquez sur **Nouveau schéma**.
+1. Ouvrez la rubrique **Schémas**, puis cliquez sur **+ Schéma** (en haut à droite).
 2. Donnez un titre et choisissez la sorte : **Carte d’idées**, **Procédure** ou **Tableau blanc**. Si la méthode a
    plusieurs types de document, choisissez-en un.
 3. Cliquez sur **Créer le schéma** : il s’ouvre avec son premier nœud (le titre, pour une carte ; « Début », pour une

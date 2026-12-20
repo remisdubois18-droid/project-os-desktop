@@ -1,6 +1,6 @@
 /* Sondages (chantier SONDAGES, D-258). Seulement les jetons de `styles.css` : aucune couleur écrite en dur. */
 .surveys { display: grid; grid-template-columns: minmax(220px, 280px) 1fr; gap: 20px; align-items: start; }
-.surveys-side h2 { font-size: 1.05rem; margin: 0 0 8px; }
+.surveys-side h2 { font-size: var(--fs-texte); margin: 0 0 8px; }
 .surveys-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 4px; }
 .surveys-item { display: grid; gap: 2px; width: 100%; text-align: left; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); cursor: pointer; font: inherit; }
 .surveys-item:hover { background: var(--row-hover); }

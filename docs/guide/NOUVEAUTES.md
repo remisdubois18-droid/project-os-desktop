@@ -8,6 +8,15 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Le bouton bleu de chaque rubrique est toujours au même endroit, en haut à droite à côté du nom du projet, et se lit
+  toujours de la même façon : « + Réunion », « + Ligne budgétaire », « + Schéma »… (dans Documents, c’est « Ajouter un document… »).
+- Le texte est un peu plus grand et plus régulier : cinq tailles seulement, et plus aucun texte minuscule (pastilles, en-têtes de tableaux, boutons des cartes du Kanban).
+- Une action « Bloquée » a désormais une pastille orange, bien distincte de « En cours ».
+- « Créer un livrable » : on choisit le livrable dans la liste, puis un seul bouton « Créer ce livrable ».
+- Planning en Gantt : une seule ligne d’outils ; l’export vers MS Project, l’enregistrement d’une référence et le
+  recalcul sont rangés sous « Autres commandes ».
+- « Marquer tenue », « Démarrer l’enregistrement », « Générer le brouillon » et « Publier » (commentaire) deviennent
+  des boutons blancs : il ne reste qu’un bouton bleu par page et par fenêtre.
 - Page d’une réunion plus courte : l’onglet « Préparation » ne garde que les participants, l’ordre du jour (les éléments du
   projet à reprendre sont repliés sous « Reprendre depuis le dossier ») et les documents de la réunion ; l’horaire et
   l’accès à la réunion tiennent sur une ligne repliée. Le test du micro, le son d’essai, la notice et l’accord sont dans l’onglet

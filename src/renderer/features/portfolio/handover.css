@@ -4,7 +4,7 @@
 .handover-list { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin: 0; }
 .handover-list label { display: block; padding: 2px 0; }
 .handover-outcome { margin: 0; padding-left: 18px; }
-.handover-flag { display: inline-block; font-size: 0.86rem; font-weight: 650; border-radius: 999px; padding: 0 8px; color: var(--warning); background: var(--warning-soft); border: 1px solid var(--warning-border); }
+.handover-flag { display: inline-block; font-size: var(--fs-info); font-weight: 650; border-radius: 999px; padding: 0 8px; color: var(--warning); background: var(--warning-soft); border: 1px solid var(--warning-border); }
 .handover-warning { color: var(--warning); }
 .handover-error { color: var(--danger); }
 .handover-message { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }

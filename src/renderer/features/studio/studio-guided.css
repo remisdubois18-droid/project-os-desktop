@@ -1,7 +1,7 @@
 /* Assistant « Créer ma méthode » (E1-METHODE-GUIDEE) — classes préfixées « wizard- ». */
 .wizard { display: grid; gap: 10px; min-width: min(640px, 100%); }
 .wizard h3 { margin: 0; }
-.wizard-progress { margin: 0; color: var(--text-2); font-size: 0.9rem; }
+.wizard-progress { margin: 0; color: var(--text-2); font-size: var(--fs-info); }
 .wizard-group { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px 10px; margin: 0; display: grid; gap: 6px; }
 .wizard-group > legend { font-weight: 600; padding: 0 6px; }
 .wizard-choice .hint { margin-left: 24px; }

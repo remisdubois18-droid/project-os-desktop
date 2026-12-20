@@ -36,6 +36,7 @@ import { RaidDependenciesSection } from './RaidDependencies';
 import { RaidColumnsChoice, useRaidColumns, type RaidColumn } from './RaidColumns';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
+import { createLabel } from '../../components/page-action';
 
 /** Ordre d'importance des colonnes de base (audit du 18/12/2026, VIS-08) : référence, titre, statut, puis personne, date et type. */
 const BASE_COLS: RaidColumn[] = [
@@ -204,7 +205,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const levels = useQuery(() => loadRiskLevels(ctx.project.id, riskType), [ctx.project.id, riskType], concerns);
   const writable = projectWritable(ctx.project);
   const today = useRaidToday();
-  // Boutons « Nouvel élément » (hypothèse, problème) : seulement si le droit de créer est « oui » ; le risque se crée par le bouton de l'en-tête (D3, D-434).
+  // Boutons « + Hypothèse », « + Problème » (D1) : seulement si le droit de créer est « oui » ; le risque se crée par le bouton de l'en-tête (D3, D-434).
   const create = useQuery(async () => writable && (await canWrite('items.create', ctx.project.id)), [ctx.project.id, writable], concerns);
   const reviewsWanted = (state.config?.riskReviews ?? []).length > 0 && levels.data?.status === 'ready';
   const side = useQuery(
@@ -336,7 +337,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
                 <div className="raid-create">
                   {(s.key === 'problems' ? problemTypes : assumptionTypes).map((t) => (
                     <Button key={t.key} onClick={() => ctx.createItem(t.key)}>
-                      Nouvel élément : {t.label}
+                      {createLabel(t.label)}
                     </Button>
                   ))}
                 </div>

@@ -47,7 +47,7 @@ html .view.gantt .gantt-scale-choice > select {
   height: 28px;
   padding-top: 1px;
   padding-bottom: 1px;
-  font-size: 13px;
+  font-size: var(--fs-info);
 }
 /*
  * C1 (audit du 18/12/2026, PIL-08) : colonne « Tâche » fixe à gauche du diagramme (référence et titre, « En retard » écrit) ; diagramme à la

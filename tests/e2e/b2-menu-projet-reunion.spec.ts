@@ -91,7 +91,7 @@ test('B2 : rubriques du quotidien visibles sans défiler, réunion ouverte sur s
   // UX-N02 — une réunion ouverte.
   await ongletProjet(page, 'Réunions', { exact: true });
   for (const objet of ['Comité de suivi', 'Point d’équipe']) {
-    await page.getByRole('button', { name: 'Planifier une réunion' }).click();
+    await page.getByRole('button', { name: '+ Réunion' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel('Objet').fill(objet);
     await dialog.getByRole('button', { name: 'Planifier' }).click();

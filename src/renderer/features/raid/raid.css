@@ -1,7 +1,7 @@
 /* Module RAID (BAO-11) : onglet « RAID » et emplacement du Studio. */
 .raid-toolbar { display: flex; flex-wrap: wrap; gap: var(--space-3, 12px); align-items: flex-end; margin-bottom: var(--space-3, 12px); }
 .raid-block { margin-bottom: var(--space-4, 16px); }
-.raid-block h2 { font-size: 1.05rem; margin: 0 0 var(--space-2, 8px); }
+.raid-block h2 { font-size: var(--fs-texte); margin: 0 0 var(--space-2, 8px); }
 .raid-level { display: inline-flex; align-items: center; gap: 6px; }
 .raid-swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; border: 1px solid var(--border, #999); }
 .raid-studio { border: 1px solid var(--border, #ccc); border-radius: 6px; padding: var(--space-3, 12px); margin-top: var(--space-3, 12px); }

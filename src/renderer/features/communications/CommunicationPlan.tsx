@@ -23,6 +23,7 @@ import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { CreationNotice } from '../../components/creation-right';
 import './comm-plan.css';
+import { CreateButton } from '../../components/page-action';
 
 function CommunicationCell({ row, onOpen }: { row: PlanRow; onOpen: (title: string) => void }) {
   const c = row.communication;
@@ -178,13 +179,8 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
       <h2 id="comm-plan-title-h">
         {type.pluralLabel} ({plan.rows.length})
       </h2>
-      <div className="comm-plan-toolbar">
-        {offer.offered && (
-          <Button variant="primary" onClick={() => setCreating(true)}>
-            Nouvel élément : {type.label}
-          </Button>
-        )}
-      </div>
+      {/* D1 (VIS-01) : bouton bleu « + Nom » dans l'en-tête de la page, plus dans la carte. */}
+      {offer.offered && <CreateButton thing={type.label} onClick={() => setCreating(true)} />}
       <CreationNotice offer={offer} />
       <MoreHelp lead="L’application n’envoie rien : préparez le texte, copiez-le, puis marquez la ligne comme faite.">
         <p data-comm-plan="plan-avis">

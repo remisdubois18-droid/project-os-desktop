@@ -15,7 +15,7 @@
   white-space: nowrap;
 }
 .spaces-bar .search-open-top:hover { border-color: var(--accent, #1d4ed8); }
-.search-open-kbd { margin-left: auto; font: inherit; font-size: 0.78rem; opacity: 0.7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+.search-open-kbd { margin-left: auto; font: inherit; font-size: var(--fs-info); opacity: 0.7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
 .search-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 /* Fenêtre étroite ou zoom fort : le bouton se réduit (raccourci caché, puis libellé lu mais non affiché), jamais hors de la barre. */
 @media (max-width: 1100px) {

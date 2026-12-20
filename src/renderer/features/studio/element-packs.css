@@ -4,7 +4,7 @@
 .packs-detail { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; }
 .packs-detail-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .packs-detail-header h2 { margin: 0; }
-.packs-key { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: 0.82em; background: var(--surface-2); border-radius: 4px; padding: 0 4px; }
+.packs-key { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: var(--fs-info); background: var(--surface-2); border-radius: 4px; padding: 0 4px; }
 .packs-refs { list-style: none; padding: 0; margin: 4px 0; display: grid; gap: 4px; }
 .packs-compare { margin: 4px 0; }
 .packs-form { display: grid; gap: 10px; }

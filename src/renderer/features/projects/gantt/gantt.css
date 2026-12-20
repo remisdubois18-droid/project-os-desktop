@@ -6,7 +6,7 @@
  */
 .pos-gantt {
   --wx-font-family: inherit;
-  --wx-font-size: 13px;
+  --wx-font-size: var(--fs-info);
   --wx-font-size-sm: 12px;
   --wx-font-weight: 400;
   --wx-font-weight-md: 600;
@@ -99,7 +99,7 @@
   text-overflow: ellipsis;
   padding: 0 var(--space-1);
   color: var(--on-accent);
-  font-size: 12px;
+  font-size: var(--fs-info);
   line-height: 24px;
 }
 .pos-gantt .wx-bar:has(.pos-gantt-bar.is-late) {
