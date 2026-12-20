@@ -142,7 +142,7 @@ test('Méthode simple : action, risque, partie prenante, mise en production, not
 
     // Risque coté au RAID (échelles d'exemple).
     await ongletProjet(page, 'Risques et points ouverts', { exact: true });
-    await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
+    await page.locator('.create-group').getByRole('button', { name: /^\+ Risque/ }).click();
     await dialog.getByLabel('Titre').fill('Retard du prestataire');
     await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
     await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Fort' });

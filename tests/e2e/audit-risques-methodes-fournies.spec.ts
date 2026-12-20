@@ -21,18 +21,19 @@ async function nouveauProjet(page: Page, methode: RegExp, nom: string): Promise<
 async function coterUnRisque(page: Page, titre: string): Promise<void> {
   await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   const registre = page.locator('[data-raid-section="risks"]');
-  await expect(registre).toContainText('Aucun élément dans cette sélection');
+  await expect(registre).toContainText('Aucun risque dans cette sélection');
   const dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: 'Nouvel élément : Risque' }).click();
+  await page.locator('.create-group').getByRole('button', { name: /^\+ Risque/ }).click();
   await dialog.getByLabel('Titre').fill(titre);
   await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
   await dialog.getByLabel('Impact', { exact: true }).selectOption({ label: 'Fort' });
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  const ligne = registre.locator('.raid-table tbody tr').first();
+  // D3 : liste courte (titre, niveau…) ; la cotation (3 × 3 = 9) est dans le tableau replié dessous.
+  const ligne = registre.locator('[data-raid="liste-risques"] tbody tr').first();
   await expect(ligne).toContainText(titre);
-  await expect(ligne).toContainText('9'); // 3 × 3
   await expect(ligne).toContainText('Élevé');
+  await expect(registre.locator('[data-raid="detail-risques"] tbody tr').first()).toContainText('9');
 }
 
 test('méthodes fournies : risques dans l’onglet RAID des deux méthodes, champs de cadrage dans la Méthode par phases', async () => {

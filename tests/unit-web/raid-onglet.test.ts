@@ -65,16 +65,18 @@ beforeEach(() => {
 });
 
 describe('onglet RAID', () => {
-  it('quatre sections, nombres « affichés sur total », un élément une fois', () => {
+  it('sections, nombres « affichés sur total », un élément une fois ; D3 : plus de section « Actions »', () => {
     state.query.data = { status: 'denied' };
     const h = html();
-    expect([...h.matchAll(/data-raid-section="(\w+)"/g)].map((m) => m[1])).toEqual(['risks', 'assumptions', 'problems', 'dependencies', 'decisions', 'actions']);
+    expect([...h.matchAll(/data-raid-section="(\w+)"/g)].map((m) => m[1])).toEqual(['risks', 'assumptions', 'problems', 'dependencies', 'decisions']);
     expect(h).toContain('Risques <span class="muted small">(3 sur 4)</span>');
     expect(h).toContain('Problèmes <span class="muted small">(2 sur 3)</span>');
     expect(h).toContain('Décisions <span class="muted small">(1 sur 2)</span>');
-    expect(h).toContain('Actions <span class="muted small">(3 sur 4)</span>');
+    expect(h).not.toContain('Actions <span');
+    expect(h).not.toContain('data-item-ref="A-1"');
     expect(h.match(/data-item-ref="RQ-1"/g)).toHaveLength(1);
-    expect(h).toContain('9 éléments affichés');
+    expect(h).toContain('6 éléments affichés');
+    expect(h).toContain('Les actions se suivent dans « Tâches »');
   });
 
   it('D-321 : la section « Décisions » mène au registre unique des décisions (D-317)', () => {
@@ -126,6 +128,45 @@ describe('onglet RAID', () => {
     expect(h).toContain('La matrice et la liste portent sur les mêmes risques');
   });
 
+  it('D3 (audit du 18/12/2026) : liste courte d’abord, plus graves en haut, matrice et cotation repliées, sections vides repliées', () => {
+    const level = (key: string, label: string) => ({ key, label, color: '#ea580c' });
+    const register = { configured: true, issues: [], types: [], typeKey: 'risque', scope: 'all', rows: [], matrix: { probabilities: [], impacts: [], probabilityLabel: 'Probabilité', impactLabel: 'Impact', cells: [], unratedIds: [] }, legend: [], explanations: [], treatmentColumns: [], ownerLabel: null, scoreLabel: 'Criticité' };
+    state.query.data = {
+      status: 'ready',
+      register,
+      rows: new Map(),
+      scoreLabel: 'Criticité',
+      scores: new Map([['id-RQ-1', 9], ['id-RQ-2', 4], ['id-RQ-4', null]]),
+      levels: new Map([['id-RQ-1', level('eleve', 'Élevé')], ['id-RQ-2', level('moyen', 'Moyen')]]),
+    };
+    const h = html();
+    const risks = h.slice(h.indexOf('data-raid-section="risks"'), h.indexOf('</section>', h.indexOf('data-raid-section="risks"')));
+    // Cinq colonnes, dans cet ordre, et la liste avant la matrice.
+    const list = risks.slice(risks.indexOf('data-raid="liste-risques"'), risks.indexOf('</table>', risks.indexOf('data-raid="liste-risques"')));
+    expect([...list.matchAll(/<th scope="col">([^<]+)<\/th>/g)].map((m) => m[1])).toEqual(['Risque', 'Niveau', 'Responsable', 'Échéance', 'État']);
+    expect(risks.indexOf('data-raid="liste-risques"')).toBeLessThan(risks.indexOf('data-raid="matrice-repliee"'));
+    // Par niveau : RQ-1 (9) puis RQ-2 (4), puis RQ-4 sans score (alors que la date mettrait RQ-2 en premier).
+    expect([...list.matchAll(/data-item-ref="([^"]+)"/g)].map((m) => m[1])).toEqual(['RQ-1', 'RQ-2', 'RQ-4']);
+    expect(list).toContain('Retard de livraison');
+    // Matrice et cotation : repliées (pas d'attribut « open »).
+    expect(risks).toMatch(/<details class="raid-fold raid-fold-sub" data-raid="matrice-repliee"><summary>Voir la matrice des risques/);
+    expect(risks).toMatch(/<details class="raid-fold raid-fold-sub" data-raid="cotation-repliee"><summary>Voir la cotation et le traitement/);
+    expect(risks).toContain('data-risk-detail="RQ-1"');
+    expect(risks).not.toContain('Nouvel élément');
+    // Sections : « Hypothèses » vide repliée ; « Problèmes » (2 lignes) dépliée.
+    const fold = (key: string) => h.slice(h.indexOf(`data-raid-section="${key}"`)).match(/<details class="raid-fold"( open="")?>/)?.[1] ?? null;
+    expect(fold('assumptions')).toBeNull();
+    expect(fold('problems')).toBe(' open=""');
+  });
+
+  it('D3 : tri « par date » choisi, l’ordre de la vue est gardé ; registre non lu, pas de colonne « Niveau »', async () => {
+    const { byLevel } = await import('../../src/renderer/features/raid/RaidRiskList');
+    const rows = [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'd' }] as never[];
+    expect(byLevel(rows, new Map([['a', null], ['b', 4], ['c', 9], ['d', 4]])).map((r: { id: string }) => r.id)).toEqual(['c', 'b', 'd', 'a']);
+    state.query.data = { status: 'denied' };
+    expect(html()).not.toContain('>Niveau<');
+  });
+
   it('loadRiskLevels : réponse vide = « denied », sans autre appel', async () => {
     state.allowed = null;
     expect(await loadRiskLevels('p1')).toEqual({ status: 'denied' });
@@ -138,6 +179,8 @@ describe('onglet RAID', () => {
     state.query.data = { status: 'denied' };
     state.create.data = true;
     expect(html()).toContain('Nouvel élément : ');
+    // D3 (D-434) : le risque se crée par le seul bouton bleu de l'en-tête (« + Risque »), jamais par un second bouton ici.
+    expect(html()).not.toContain('Nouvel élément : Risque');
     state.create.data = false;
     expect(html()).not.toContain('Nouvel élément');
     state.create.data = undefined; // droit pas encore lu : pas de bouton

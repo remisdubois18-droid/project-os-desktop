@@ -120,7 +120,8 @@ function Matrix({ register, matrix, rows, shown, ctx }: { register: RiskRegister
       </div>
       <div className="risks-under-matrix">
         <div data-risks="non-cotes">
-          <strong>Non cotés : {unrated.length}</strong>
+          {/* D3 (PAR-07) : « Non cotés » devient une phrase simple. */}
+          <strong>Risques à évaluer (probabilité ou impact manquant) : {unrated.length}</strong>
           {unrated.length > 0 && (
             <ul className="risks-inline-list">
               {unrated.map((id) => {
@@ -141,7 +142,7 @@ function Matrix({ register, matrix, rows, shown, ctx }: { register: RiskRegister
           <ul className="risks-inline-list">
             {register.legend.map((l) => (
               <li key={l.key}>
-                <LevelTag level={l} /> <span className="small muted">(criticité ≥ {l.min})</span>
+                <LevelTag level={l} /> <span className="small muted">(à partir de {l.min})</span>
               </li>
             ))}
           </ul>
@@ -172,12 +173,14 @@ export function RaidRiskMatrix({ register, rows, shownIds, ctx }: { register: Ri
       {/* Audit de simplicité (S3, « rien de vide ») : pas de matrice sans aucun risque affiché. */}
       {register.matrix && shown.size > 0 && <Matrix register={register} matrix={register.matrix} rows={rows} shown={shown} ctx={ctx} />}
       <details className="risks-explain" data-risks="explications">
-        <summary>Comment la cotation et le niveau sont calculés</summary>
+        <summary>Comment le niveau est calculé</summary>
         <ul>
           {/* Les deux premières phrases du registre (cotation, niveau) ; la sélection est celle de la section, dite ici. */}
           {register.explanations.slice(0, 2).map((e, k) => (
             <li key={k}>{e}</li>
           ))}
+          {/* D3 (TRV-13) : le niveau d'une case combine les deux échelles ; un impact très fort mais rare peut donner un niveau moyen. */}
+          <li>Le niveau combine la probabilité et l’impact : un risque à l’impact très fort mais rare peut avoir un niveau moyen.</li>
           <li>La matrice et la liste portent sur les mêmes risques : ceux de la sélection choisie en haut de l’onglet.</li>
         </ul>
       </details>

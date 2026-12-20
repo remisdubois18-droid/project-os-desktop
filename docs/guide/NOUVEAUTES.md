@@ -31,6 +31,19 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   et « ordre du jour » mènent aux réunions ; « planning » ouvre d’abord la page Planning.
 - La recherche trouve les éléments par leur genre et leur état : « risques », « décisions », « actions de Thomas »,
   « en retard », « bloquée ». Quand vous tapez un genre (« risques »), les éléments trouvés passent avant les raccourcis.
+- Page des risques (RAID) : elle s’ouvre sur la liste des risques, les plus graves en haut, en cinq colonnes (risque,
+  niveau, responsable, échéance, état). La matrice de couleurs et le détail de la cotation et du traitement sont repliés
+  dessous (« Voir la matrice des risques », « Voir la cotation et le traitement de chaque risque »). Les sections vides
+  sont repliées, la liste des actions n’y est plus répétée (elle est dans « Tâches »), et seul le bouton bleu « + Risque »
+  crée un risque.
+- Portefeuille, « Priorités par projet » : chaque nombre est sous son titre de colonne, les blocages sont écrits en toutes
+  lettres (« 2 éléments bloqués », « 1 décision en attente »), le texte du tableau est plus grand, et une phrase dit ce
+  qu'est un jalon. Les cases de filtre comptent des projets (« En retard (1 projet) »). Le graphique d'avancement montre
+  le code du projet au lieu d'un nom coupé.
+- « Mes jours de travail » : la partie des jours de l'équipe est alignée sur la première, un seul « En savoir plus »
+  réunit les explications, et chaque partie dit « Changements pas encore enregistrés » près de son propre bouton.
+- Aide : « Pour commencer » montre six gestes de tous les jours (ajouter une tâche, noter un risque, préparer une
+  réunion…), chacun avec un bouton qui y mène, et un champ « Chercher dans l’aide » trouve la bonne explication.
 - Mots plus simples, suite : la rubrique « RAID » s'appelle « Risques et points ouverts », l'onglet « Matrice RACI » s'appelle
   « Qui fait quoi », les dépendances parlent d'« élément attendu » et d'« élément qui attend » au lieu d'« amont » et d'« aval »,
   et les listes disent partout « Statut » (le journal dit « Changement de statut »). Les fenêtres en plusieurs écrans disent

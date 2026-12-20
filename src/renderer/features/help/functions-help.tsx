@@ -79,24 +79,29 @@ export function panelFor(fromKey: string | null | undefined): 'start' | 'fonctio
   return fromKey && FUNCTION_TOPICS.some((t) => t.entry === fromKey) ? 'fonctions' : 'start';
 }
 
-export function FunctionsHelp() {
+/** Un sujet, avec son bouton « Y aller » ; sert aussi aux résultats de la recherche dans l'Aide (PAR-T18). */
+export function FunctionTopicItem({ topic: t }: { topic: FunctionTopic }) {
   const nav = useNavigation();
+  const label = labelOfEntry(t.entry) ?? t.title;
+  return (
+    <li data-topic={t.id}>
+      <h3>{t.title}</h3>
+      <p>{t.text.replace('{rubrique}', label)}</p>
+      <Button size="sm" variant="secondary" aria-label={`Y aller : ${t.title}`} onClick={() => nav.navigate(routeOf(t.entry))}>
+        Y aller
+      </Button>
+    </li>
+  );
+}
+
+export function FunctionsHelp() {
   return (
     <section className="help-fonctions" data-testid="help-fonctions">
       <p className="muted small">Quelques fonctions pour s’y retrouver. Chacune a un bouton qui mène à son écran.</p>
       <ul className="plain-list">
-        {FUNCTION_TOPICS.map((t) => {
-          const label = labelOfEntry(t.entry) ?? t.title;
-          return (
-            <li key={t.id} data-topic={t.id}>
-              <h3>{t.title}</h3>
-              <p>{t.text.replace('{rubrique}', label)}</p>
-              <Button size="sm" variant="secondary" aria-label={`Y aller : ${t.title}`} onClick={() => nav.navigate(routeOf(t.entry))}>
-                Y aller
-              </Button>
-            </li>
-          );
-        })}
+        {FUNCTION_TOPICS.map((t) => (
+          <FunctionTopicItem key={t.id} topic={t} />
+        ))}
       </ul>
     </section>
   );
