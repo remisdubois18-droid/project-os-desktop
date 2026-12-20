@@ -58,6 +58,11 @@ test('éléments ouverts d’une personne, tous projets ; budget du projet et re
   await expect(box).toContainText('Non renseigné');
   await expect(box).toContainText('Champ « Budget envisagé » de la fiche du projet.');
   await box.getByRole('button', { name: 'Saisir le budget du projet' }).click();
+  // Focus au clavier : le champ à l'ouverture, le bouton au retour (Annuler).
+  await expect(box.getByLabel('Budget du projet, en €')).toBeFocused();
+  await box.getByRole('button', { name: 'Annuler' }).click();
+  await expect(box.getByRole('button', { name: 'Saisir le budget du projet' })).toBeFocused();
+  await box.getByRole('button', { name: 'Saisir le budget du projet' }).click();
   await box.getByLabel('Budget du projet, en €').fill('50 000');
   await box.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(box.locator('.finance-kpi-value')).toHaveText(/50\s000\s€/);

@@ -162,6 +162,8 @@ export interface PersonWorkProps {
   /** Liste des personnes (autres écritures du nom) ; `null` : illisible, le nom exact seul. */
   directory: PeopleDirectory | null;
   onClose: () => void;
+  /** Un élément est ouvert dans son projet : la fenêtre qui porte la liste (charge du projet, charge partagée) se ferme aussi. */
+  onLeave?: () => void;
 }
 let personWorkDialog: ComponentType<PersonWorkProps> | null = null;
 const personWorkListeners = new Set<() => void>();

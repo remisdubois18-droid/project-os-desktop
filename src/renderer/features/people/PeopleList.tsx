@@ -182,7 +182,7 @@ function PersonRow({
 export function PeopleListDialog({ onClose }: { onClose: () => void }) {
   return (
     <Modal title={PEOPLE_SECTION_LABEL} onClose={onClose} wide>
-      <PeopleList />
+      <PeopleList onLeave={onClose} />
     </Modal>
   );
 }
@@ -199,7 +199,8 @@ export function PeoplePage() {
   );
 }
 
-export function PeopleList() {
+/** `onLeave` : la liste est dans une fenêtre, à fermer quand un élément d'une personne est ouvert dans son projet (TRV-06). */
+export function PeopleList({ onLeave }: { onLeave?: () => void } = {}) {
   const toast = useToast();
   // I1 (relance 1) : lue seulement avec le droit (`null` : pas le droit — l'écran le dit, aucun refus inscrit au Journal).
   const list = useQuery(() => call('people.list', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
@@ -390,7 +391,7 @@ export function PeopleList() {
           )}
         </>
       )}
-      {showing !== null && PersonWork && <PersonWork name={showing} directory={list.data ? directoryOf(list.data) : null} onClose={() => setShowing(null)} />}
+      {showing !== null && PersonWork && <PersonWork name={showing} directory={list.data ? directoryOf(list.data) : null} onClose={() => setShowing(null)} {...(onLeave ? { onLeave } : {})} />}
       {merging && (
         <MergeDialog
           names={merging}

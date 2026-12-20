@@ -77,12 +77,16 @@ describe('onglet Budget : case « Budget du projet » et phrase du reste (TRV-11
     expect(html).not.toContain('Modifier le budget du projet');
   });
 
-  it('saisie du montant : espaces et virgule acceptés, vide efface, négatif ou texte refusé', () => {
+  it('saisie du montant : chiffres, espaces, virgule ou point et « € » final acceptés ; vide efface ; négatif, texte, hexadécimal ou exposant refusés', () => {
     expect(parseEnvelope('50 000')).toBe(50000);
     expect(parseEnvelope('1 234,5')).toBe(1234.5);
     expect(parseEnvelope('')).toBeNull();
     expect(parseEnvelope('-3')).toBeUndefined();
     expect(parseEnvelope('beaucoup')).toBeUndefined();
+    expect(parseEnvelope('0x1A')).toBeUndefined();
+    expect(parseEnvelope('1e5')).toBeUndefined();
+    expect(parseEnvelope('50 000 €')).toBe(50000);
+    expect(parseEnvelope('12.5')).toBe(12.5);
   });
 });
 

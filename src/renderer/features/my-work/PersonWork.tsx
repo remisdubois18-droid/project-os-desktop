@@ -7,6 +7,7 @@
 import { personResolver, type PeopleDirectory } from '../../../core/people';
 import { useQuery } from '../../api/hooks';
 import { ErrorBanner, Modal, Spinner } from '../../components/ui';
+import type { PersonWorkProps } from '../../components/people-context';
 import { useNavigation } from '../../shell/navigation';
 import { loadMyWork, type MyWork } from './data';
 import { MyWorkFullList } from './MyWorkFullList';
@@ -19,7 +20,7 @@ export function personWork(w: MyWork, name: string, dir: PeopleDirectory | null)
   return { ...w, projects: w.projects.map((p) => ({ ...p, open: (p.open ?? []).filter((e) => isPerson(e.assignee)) })) };
 }
 
-export function PersonWorkDialog({ name, directory, onClose }: { name: string; directory: PeopleDirectory | null; onClose: () => void }) {
+export function PersonWorkDialog({ name, directory, onClose, onLeave }: PersonWorkProps) {
   const { navigate } = useNavigation();
   const q = useQuery(() => loadMyWork(), []);
   const title = `Éléments ouverts de ${name}`;
@@ -34,9 +35,10 @@ export function PersonWorkDialog({ name, directory, onClose }: { name: string; d
       kind="open"
       title={title}
       work={personWork(q.data, name, directory)}
-      note={`Éléments ouverts dont « ${name} » est responsable (sous ce nom ou une autre écriture), dans les projets actifs accessibles à votre compte.`}
+      note={`Actions et autres éléments à échéance, encore ouverts, dont « ${name} » est responsable (sous ce nom ou une autre écriture), dans les projets actifs accessibles à votre compte.`}
       onOpen={(projectId, itemId) => {
         onClose();
+        onLeave?.();
         navigate({ kind: 'project', projectId, itemId });
       }}
       onClose={onClose}

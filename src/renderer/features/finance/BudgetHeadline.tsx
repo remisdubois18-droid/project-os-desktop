@@ -6,7 +6,7 @@
  * comme dans la fiche (`projects.update`, champ seul) : aucune donnée nouvelle. Sans champ d'enveloppe dans la méthode, pas de case.
  * Le bouton « Enregistrer » est un bouton ordinaire (D-434 : le seul bouton bleu de la page reste celui de création).
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { BudgetSummary } from '../../../core/contracts/api/finance';
 import { budgetHeadline } from '../../../core/finance/budget-headline';
 import { resolveFinanceConfig } from '../../../core/finance/config';
@@ -17,12 +17,15 @@ import { HowComputed } from '../../components/MoreHelp';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 
-/** Valeur saisie → montant (vide : champ effacé ; `undefined` : saisie illisible ou négative). */
+/**
+ * Valeur saisie → montant (vide : champ effacé ; `undefined` : saisie illisible). Chiffres seulement, espaces de milliers et symbole
+ * « € » final tolérés, virgule ou point décimal suivi d'au plus deux chiffres : « 0x1A » ou « 1e5 » ne passent pas.
+ */
 export function parseEnvelope(text: string): number | null | undefined {
-  const t = text.replace(/[\s\u00a0\u202f]/g, '').replace(',', '.');
+  const t = text.replace(/[\s\u00a0\u202f]/g, '').replace(/€$/, '');
   if (t === '') return null;
-  const n = Number(t);
-  return Number.isFinite(n) && n >= 0 ? n : undefined;
+  if (!/^\d+(?:[.,]\d{1,2})?$/.test(t)) return undefined;
+  return Number(t.replace(',', '.'));
 }
 
 function EnvelopeBox({ ctx, summary }: { ctx: ProjectContext; summary: BudgetSummary }) {
@@ -31,6 +34,14 @@ function EnvelopeBox({ ctx, summary }: { ctx: ProjectContext; summary: BudgetSum
   const [text, setText] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  // Focus au clavier (hors fenêtre, `data-autofocus` ne joue pas) : le champ à l'ouverture, le bouton au retour.
+  const input = useRef<HTMLInputElement>(null);
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (text !== null && !wasEditing.current) input.current?.focus();
+    if (text === null && wasEditing.current) document.getElementById('finance-envelope-toggle')?.focus();
+    wasEditing.current = text !== null;
+  }, [text]);
   if (!summary.envelope || !field) return null;
   const writable = projectWritable(ctx.project);
   const editing = text !== null;
@@ -56,7 +67,7 @@ function EnvelopeBox({ ctx, summary }: { ctx: ProjectContext; summary: BudgetSum
         <>
           <p className="finance-kpi-value">{value === null ? <span className="muted">Non renseigné</span> : `${formatAmount(value)} ${summary.currency}`}</p>
           {writable && (
-            <Button size="sm" onClick={() => setText(value === null ? '' : String(value))}>
+            <Button id="finance-envelope-toggle" size="sm" onClick={() => setText(value === null ? '' : String(value).replace('.', ','))}>
               {value === null ? 'Saisir le budget du projet' : 'Modifier le budget du projet'}
             </Button>
           )}
@@ -67,22 +78,27 @@ function EnvelopeBox({ ctx, summary }: { ctx: ProjectContext; summary: BudgetSum
             Budget du projet, en {summary.currency}
           </label>
           <input
+            ref={input}
             id="finance-envelope-input"
             inputMode="decimal"
             value={text}
             onChange={(e) => setText(e.target.value)}
             disabled={busy}
             aria-invalid={parsed === undefined ? true : undefined}
-            data-autofocus
           />
           <span aria-hidden="true">{summary.currency}</span>
           <Button size="sm" type="submit" disabled={busy || parsed === undefined}>
             Enregistrer
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => setText(null)} disabled={busy}>
+          <Button size="sm" variant="ghost" onClick={() => {
+              setText(null);
+              setError(null);
+            }}
+            disabled={busy}
+          >
             Annuler
           </Button>
-          {parsed === undefined && <span className="small finance-negative">Saisissez un montant positif, par exemple 50 000.</span>}
+          {parsed === undefined && <span className="small finance-negative">Saisissez un montant en chiffres, par exemple 50 000 ou 1 234,50.</span>}
         </form>
       )}
       <p className="small muted">Champ « {summary.envelope.label} » de la fiche du projet.</p>
