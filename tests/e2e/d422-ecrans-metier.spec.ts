@@ -113,7 +113,7 @@ test('Mon travail « À venir », rappels détaillés, réunion « À clore », 
   // FUN-N23 — avancement du travail seulement, même compte sur la carte du projet.
   await ongletProjet(page, 'Tableau de bord');
   const avancement = page.locator('[data-cockpit="avancement"]');
-  await expect(page.getByTestId('avancement-total')).toContainText('Total : 0 sur 2 terminés');
+  await expect(page.getByTestId('avancement-total')).toContainText('0 sur 2 éléments terminés (0 %)');
   await expect(avancement).not.toContainText('Parties prenantes');
   await expect(avancement).not.toContainText('Décisions');
   await rubrique(page, 'Projets');

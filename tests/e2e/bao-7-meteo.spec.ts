@@ -34,9 +34,11 @@ test('météo du projet : point créé à l’écran, météo au tableau de bord
   await page.getByLabel('Nom du projet').fill('Projet suivi');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
 
-  // Tableau de bord : encart vide, lien vers les points.
+  // Tableau de bord : sans point, l'encart est masqué et nommé sur la ligne « Rien à signaler » (audit du 18/12/2026, D2).
   await expect(card(page)).toContainText('Aucun point d’avancement.');
-  await card(page).getByRole('button', { name: 'Points d’avancement' }).click();
+  await expect(card(page)).toBeHidden();
+  await expect(page.getByTestId('cockpit-rien-a-signaler')).toContainText('Météo du projet');
+  await ongletProjet(page, 'Points d’avancement');
   const tab = page.getByTestId('reports-tab');
   await expect(tab).toBeVisible();
   await tab.getByRole('button', { name: 'Nouveau point' }).click();

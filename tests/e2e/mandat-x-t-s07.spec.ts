@@ -119,7 +119,7 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
     // Écart : « +1 jour de travail » (mercredi fermé non compté), aux Références puis au rapport du point.
     await ecartsLus(page, '+1 jour de travail');
     await ongletProjet(page, 'Tableau de bord');
-    await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
+    await ongletProjet(page, 'Points d’avancement'); // D2 : l'encart Météo vide est masqué
     const tab = page.getByTestId('reports-tab');
     await tab.getByRole('button', { name: 'Nouveau point' }).click();
     const form = page.getByRole('form', { name: 'Enregistrer le point' });

@@ -127,6 +127,9 @@ test('« Imprimer » : tableau de bord puis portefeuille ; zone seule, menu cach
   const projectId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Refonte intranet')!.id;
   for (let i = 1; i <= 12; i++) await api(page, 'items.create', { projectId, typeKey: 'action', title: `Action en retard numéro ${i}`, fields: { echeance: `2001-01-${String(i).padStart(2, '0')}` } });
   await api(page, 'items.create', { projectId, typeKey: 'decision', title: 'Choisir l’hébergeur', fields: {} });
+  // D2 (audit du 18/12/2026) : le tableau de bord est plus court (encarts vides masqués, deux colonnes) ; des décisions aux titres
+  // longs le font encore tenir sur plusieurs pages, pour prouver que rien n'est coupé.
+  for (let i = 1; i <= 5; i++) await api(page, 'items.create', { projectId, typeKey: 'decision', title: `Décision à instruire numéro ${i} : ${'arbitrage du périmètre, du calendrier et du budget du lot concerné, '.repeat(3)}`, fields: {} });
 
   await ongletProjet(page, 'Tableau de bord');
   const print = page.locator('[data-print="dashboard"]');
@@ -171,7 +174,8 @@ test('« Imprimer » : tableau de bord puis portefeuille ; zone seule, menu cach
   console.log(`pages imprimées du tableau de bord : ${pdf.pages}`);
   expect(pdf.pages).toBeGreaterThanOrEqual(2);
   expect(pdf.text).toContain('Dernières modifications');
-  expect(pdf.text).toContain('Action en retard numéro 6 » — création');
+  // « Dernières modifications » : les trois plus récentes (D2), dont la dernière décision créée.
+  expect(pdf.text).toContain('Décision à instruire numéro 5');
   expect(pdf.text).not.toContain('Aucun coffre');
   expect(pdf.text).not.toContain('Rubriques du projet');
   expect(pdf.text).not.toContain('PILOTAGE');
