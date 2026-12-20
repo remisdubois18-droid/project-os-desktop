@@ -256,7 +256,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                 <tr>
                   <th scope="col">Réf.</th>
                   <th scope="col">Objet</th>
-                  <th scope="col">État</th>
+                  <th scope="col">Statut</th>
                   <th scope="col">Catégorie</th>
                   {showYear && <th scope="col">Année</th>}
                   {o?.natureConfigured && <th scope="col">Nature</th>}

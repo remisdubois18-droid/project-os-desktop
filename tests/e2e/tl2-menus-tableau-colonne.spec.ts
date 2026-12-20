@@ -375,7 +375,7 @@ test('historique du projet : « Commentaires uniquement » (filtré avant la bor
   await ongletProjet(page, 'Historique');
   const rows = page.locator('.project-history tbody tr');
   const only = page.getByLabel('Commentaires uniquement');
-  const derog = page.getByLabel('Exceptions justifiées uniquement');
+  const derog = page.getByLabel('Seulement les exceptions justifiées (règle passée outre, avec sa raison)');
   const more = page.getByRole('button', { name: 'Afficher plus' });
   const live = page.getByTestId('history-live');
   await expect(rows).toHaveCount(300);

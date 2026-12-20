@@ -126,7 +126,7 @@ test('Méthode simple : action, risque, partie prenante, mise en production, not
     await espace(page, 'Simple', s.workspaces);
     const p = await nouveauProjet(page, /Méthode simple/, 'Portail des demandes');
     expect([p.methodKey, p.methodVersion]).toEqual(['builtin.simple', '1.13.0']);
-    expect(await onglets(page)).toEqual(expect.arrayContaining(['RAID', 'Parties prenantes', 'Mises en production']));
+    expect(await onglets(page)).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Parties prenantes', 'Mises en production']));
     const dialog = page.getByRole('dialog');
 
     // Élément principal : une action, terminée à l'écran.
@@ -141,7 +141,7 @@ test('Méthode simple : action, risque, partie prenante, mise en production, not
     await expect(dialog).toBeHidden();
 
     // Risque coté au RAID (échelles d'exemple).
-    await ongletProjet(page, 'RAID', { exact: true });
+    await ongletProjet(page, 'Risques et points ouverts', { exact: true });
     await page.locator('.create-group').getByRole('button', { name: /^\+ Risque/ }).click();
     await dialog.getByLabel('Titre').fill('Retard du prestataire');
     await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });
@@ -186,7 +186,7 @@ test('Méthode par phases : livrable, jalon de cadrage, parties prenantes, march
     await espace(page, 'Phases', s.workspaces);
     const p = await nouveauProjet(page, /Méthode par phases/, 'Téléphonie');
     expect([p.methodKey, p.methodVersion]).toEqual(['builtin.phases', '1.11.0']);
-    expect(await onglets(page)).toEqual(expect.arrayContaining(['RAID', 'Parties prenantes', 'Marchés et achats', 'Recette']));
+    expect(await onglets(page)).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Parties prenantes', 'Marchés et achats', 'Recette']));
     const dialog = page.getByRole('dialog');
     const stepper = page.getByRole('list', { name: 'Étapes du projet' });
 

@@ -1,5 +1,6 @@
 /**
- * Entrée « Aide » (chantier U, lot U3 ; R-50 Q4) : repères pour commencer, « Les fonctions principales » (A1), « Comprendre
+ * Entrée « Aide » (chantier U, lot U3 ; R-50 Q4) : repères pour commencer, « Les fonctions principales » (A1), « Les mots du
+ * projet » (audit du 18/12/2026, U4, lus dans `docs/guide/LEXIQUE.md`), « Comprendre
  * les champs » pendant la saisie risque/budget (UI-05) et « État de vérification » des fonctions.
  * L'état est lu dans l'annexe du guide tenue par S (`docs/guide/etats.md`), importée telle quelle à la construction
  * (REP-20261005-1230-U, U-9 (b) ; exception des frontières `979e760`, REP-20261005-1630-U, U-14) : U n'en récrit
@@ -8,7 +9,7 @@
  * Audit du 18/12/2026 (PAR-T18) : « Pour commencer » donne d'abord six gestes de tous les jours, chacun avec un bouton qui y mène
  * (`everyday-gestures.ts`), puis les repères des cinq parties ; un champ « Chercher dans l’aide » trouve gestes et fonctions, sans IA.
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import etats from '../../../../docs/guide/etats.md?raw';
 import nouveautes from '../../../../docs/guide/NOUVEAUTES.md?raw';
 import { buildLine } from '../../../core/domain/app-build';
@@ -23,11 +24,17 @@ import { FieldsHelp } from '../projects/fields-help';
 import { FUNCTION_TOPICS, FunctionTopicItem, FunctionsHelp, panelFor } from './functions-help';
 import { EVERYDAY_GESTURES, gestureButton, gestureRoute, searchHelp, type EverydayGesture } from './everyday-gestures';
 import { useNavigation } from '../../shell/navigation';
+import { PROJECT_WORDS } from './lexicon';
+import './help-mots.css';
 
-type Panel = 'start' | 'fonctions' | 'champs' | 'etats' | 'nouveautes';
+export type HelpPanel = 'start' | 'fonctions' | 'mots' | 'champs' | 'etats' | 'nouveautes';
+type Panel = HelpPanel;
 
-/** `from` : clé de l'entrée du menu d'où l'on vient ; une rubrique qui correspond à une fonction principale ouvre cet onglet. */
-export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: string | null }) {
+/**
+ * `from` : clé de l'entrée du menu d'où l'on vient ; une rubrique qui correspond à une fonction principale ouvre cet onglet.
+ * `word` (audit du 18/12/2026, TRV-14) : repère d'un mot de « Les mots du projet » à montrer à l'arrivée (geste de la recherche).
+ */
+export function HelpPage({ initialPanel, from, word }: { initialPanel?: Panel | undefined; from?: string | null; word?: string | undefined }) {
   const [panel, setPanel] = useState<Panel>(initialPanel ?? panelFor(from));
   const [query, setQuery] = useState('');
   const searchId = useId();
@@ -56,7 +63,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
       <header className="page-header">
         <div>
           <h1>Aide</h1>
-          <p className="muted">Les gestes de tous les jours, où trouver les fonctions principales et ce que veulent dire les champs.</p>
+          <p className="muted">Les gestes de tous les jours, où trouver les fonctions principales, les mots du projet et ce que veulent dire les champs.</p>
         </div>
       </header>
       <div className="help-search" role="search">
@@ -72,6 +79,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
         tabs={[
           { key: 'start', label: 'Pour commencer' },
           { key: 'fonctions', label: 'Les fonctions principales' },
+          { key: 'mots', label: 'Les mots du projet' },
           { key: 'champs', label: 'Comprendre les champs' },
           { key: 'etats', label: 'État de vérification' },
           { key: 'nouveautes', label: 'Nouveautés' },
@@ -98,10 +106,15 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
                 décisions, Réunions et communication, Budget et achats, Documents, Fiche projet) et seul l’espace ouvert montre ses rubriques.
               </li>
               <li>L’onglet « Les fonctions principales » explique en quelques phrases où trouver les fonctions les plus utiles.</li>
+              <li>
+                L’onglet « Les mots du projet » explique en une phrase les mots du métier (jalon, livrable, risque, recette…). Vous pouvez aussi taper « c’est quoi un jalon »
+                dans « Rechercher ou demander ».
+              </li>
             </ul>
           </section>
         )}
         {panel === 'fonctions' && <FunctionsHelp />}
+        {panel === 'mots' && <ProjectWords word={word} />}
         {panel === 'champs' && (
           <section className="help-champs" data-testid="help-champs">
             <FieldsHelp />
@@ -129,6 +142,32 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
         )}
       </OtherActions>
     </div>
+  );
+}
+
+/** Audit du 18/12/2026 (TRV-14) : les mots du métier, une ou deux phrases chacun, lus dans `docs/guide/LEXIQUE.md`. */
+function ProjectWords({ word }: { word?: string | undefined }) {
+  useEffect(() => {
+    if (!word) return;
+    const el = document.getElementById(`mot-${word}`);
+    el?.scrollIntoView?.({ block: 'center' });
+    el?.focus({ preventScroll: true });
+  }, [word]);
+  return (
+    <section className="help-mots" data-testid="help-mots">
+      <p className="muted small">Les mots que l’application emploie pour parler d’un projet, expliqués simplement.</p>
+      <dl className="help-mots-liste">
+        {PROJECT_WORDS.map((w) => (
+          <div key={w.id} id={`mot-${w.id}`} tabIndex={-1} className={w.id === word ? 'help-mot help-mot-choisi' : 'help-mot'} data-mot={w.id}>
+            <dt>
+              <strong>{w.word}</strong>
+              {w.aliases.length > 0 && <span className="muted small"> (on dit aussi : {w.aliases.join(', ')})</span>}
+            </dt>
+            <dd>{w.definition}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 

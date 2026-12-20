@@ -166,7 +166,7 @@ export function AllMeetingsPage() {
                 <th scope="col">Date</th>
                 <th scope="col">Réunion</th>
                 <th scope="col">Projet</th>
-                <th scope="col">État</th>
+                <th scope="col">Statut</th>
                 <th scope="col">Compte rendu</th>
               </tr>
             </thead>
@@ -206,7 +206,7 @@ export function AllMeetingsPage() {
                     <th scope="col">Date</th>
                     <th scope="col">Réunion</th>
                     <th scope="col">Projet</th>
-                    <th scope="col">État</th>
+                    <th scope="col">Statut</th>
                     <th scope="col">Compte rendu</th>
                   </tr>
                 </thead>

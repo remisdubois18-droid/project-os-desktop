@@ -48,14 +48,14 @@ test('U3 : gestes du projet récent hors projet, mots du débutant, recherche pa
     await champ(page).fill('ajouter un risque');
     const premier = dialogue(page).locator('[data-gesture]').first();
     await expect(premier).toContainText('Ajouter un risque');
-    await expect(premier).toContainText('Projet « Refonte de l’intranet » › Risques et décisions › RAID');
+    await expect(premier).toContainText('Projet « Refonte de l’intranet » › Risques et décisions › Risques et points ouverts');
     // TRV-03 : « nouveau risque » est compris de la même façon.
     await champ(page).fill('nouveau risque');
     await expect(dialogue(page).locator('[data-gesture]').first()).toContainText('Ajouter un risque');
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
     await expect(dialogue(page)).toHaveCount(0);
-    await expect(rubriqueProjet(page, 'RAID', { exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(rubriqueProjet(page, 'Risques et points ouverts', { exact: true })).toHaveAttribute('aria-current', 'page');
 
     // GES-03 : « risques » montre les risques du projet, avant les raccourcis.
     await partie(page, 'Ma journée');

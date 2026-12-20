@@ -431,7 +431,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   choisissez **Option A** et **Option B** : Project OS les montre côte à côte, **comme si chacune était approuvée**, avec
   les mêmes calculs que **Aperçu du report** et **Aperçu du report au budget** : éléments et jalons repoussés, fin du
   projet avant et après (en jours de travail de l’équipe), montant, ligne budgétaire nouvelle et enveloppe, **qui
-  approuve** (la lettre « A » de la matrice RACI de la demande) et **ce qui manque pour
+  approuve** (la lettre « A » de le tableau « Qui fait quoi » de la demande) et **ce qui manque pour
   décider** (impact non chiffré, élément concerné à lier, personne qui approuve non désignée…). **Rien n’est écrit** :
   la comparaison ne fait que lire. La décision reste la transition de la demande, sur sa fiche (**Ouvrir C-1 pour
   décider**, puis **Approuver** ou **Rejeter** avec le motif). Une fois une option approuvée, la comparaison dit
@@ -443,15 +443,15 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   un changement d’onglet ou une relance.
 - **Faire apparaître qui approuve** : une méthode fournie ne se modifie pas ; dans **Méthodes**, **Copier** la méthode du
   projet, puis, au Studio, dans la partie des parties prenantes de la copie, **Partir de l’exemple recommandé** (il met
-  les demandes de changement dans les lignes de la matrice RACI, sans poser de lettre) et publiez. Un projet déjà créé
+  les demandes de changement dans les lignes de le tableau « Qui fait quoi », sans poser de lettre) et publiez. Un projet déjà créé
   garde sa méthode : dans sa **Fiche projet**, **Changer pour une copie de cette méthode**, **Examiner le passage à
-  « … »**, puis **Passer à « … »** (voir le guide 03). Enfin, dans la rubrique **Parties prenantes** du projet, **Matrice
-  RACI**, posez la lettre « A » à la personne qui approuve chaque demande. Tant que ces gestes ne sont pas faits, la
-  comparaison dit « La matrice RACI ne couvre pas ce type de demande » (ou « Aucun « A » » si seule la lettre manque).
-  Limite : une méthode dont la matrice RACI est déjà réglée garde ses lignes ; l’exemple recommandé n’y ajoute pas les
+  « … »**, puis **Passer à « … »** (voir le guide 03). Enfin, dans la rubrique **Parties prenantes** du projet, **Qui fait
+  quoi**, posez la lettre « A » à la personne qui approuve chaque demande. Tant que ces gestes ne sont pas faits, la
+  comparaison dit « Le tableau « Qui fait quoi » ne couvre pas ce type de demande » (ou « Aucun « A » » si seule la lettre manque).
+  Limite : une méthode dont le tableau « Qui fait quoi » est déjà réglée garde ses lignes ; l’exemple recommandé n’y ajoute pas les
   demandes de changement.
 - Limites de la comparaison : tant que l’une n’est pas rejetée, les deux options en attente comptent toutes deux dans le
-  cumul « En attente » ; la demande d’origine n’est reliée à aucune option (décrivez-la dans leur justification). Si la matrice RACI ne couvre pas les demandes de changement, la page dit que personne n’est désigné pour approuver.
+  cumul « En attente » ; la demande d’origine n’est reliée à aucune option (décrivez-la dans leur justification). Si le tableau « Qui fait quoi » ne couvre pas les demandes de changement, la page dit que personne n’est désigné pour approuver.
 - **Report au planning** : section **Report au planning** de la même page. Pour une demande **approuvée** dont l’impact
   sur le délai est un nombre entier positif, **Aperçu du report** montre, sans rien écrire, chaque élément concerné
   (non terminé, non annulé, daté) repoussé de ce nombre de **jours de travail** de sa personne en charge (sinon de

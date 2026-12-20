@@ -175,7 +175,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await expect(dialog.locator('fieldset.form-section[data-section="planification"] #item-f-duree')).toContainText('5');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   await page.locator('.create-group').getByRole('button', { name: /^\+ Risque/ }).click();
   await dialog.getByLabel('Titre').fill('Indisponibilité du prestataire');
   await dialog.getByLabel('Probabilité').selectOption({ label: 'Probable' });

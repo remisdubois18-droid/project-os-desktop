@@ -59,6 +59,12 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   et la clôture du projet restent dans la page « Passer un projet », l’onglet « Historique » et la fiche du projet.
   « Automatisations » s’appelle désormais « Boutons et cartes qui se répètent », pour ne plus se confondre avec les
   « Règles automatiques ».
+- Mots plus simples, suite : la rubrique « RAID » s'appelle « Risques et points ouverts », l'onglet « Matrice RACI » s'appelle
+  « Qui fait quoi », les dépendances parlent d'« élément attendu » et d'« élément qui attend » au lieu d'« amont » et d'« aval »,
+  et les listes disent partout « Statut » (le journal dit « Changement de statut »). Les fenêtres en plusieurs écrans disent
+  « Page 1 sur 2 », et un prérequis d'étape dit « Aucun élément sur 2 ne remplit la condition » au lieu de « 0 sur 2 conformes ».
+- Nouvel onglet de l'aide, « Les mots du projet » : jalon, livrable, risque, criticité, recette… expliqués en une ou deux
+  phrases. Tapez « c'est quoi un jalon » ou « aide » dans « Rechercher ou demander » pour y aller directement.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

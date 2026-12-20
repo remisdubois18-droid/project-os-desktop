@@ -87,7 +87,7 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
   await ongletProjet(page, 'Kanban', { exact: true });
   await calme(page);
   await hauteurs('Titre de colonne du Kanban', '.kanban-col-title');
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   await calme(page);
   // D3 : la matrice est repliée sous la liste des risques ; on la déplie pour mesurer ses liens.
   await page.getByText('Voir la matrice des risques').click();

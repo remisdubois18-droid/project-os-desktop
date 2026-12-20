@@ -40,6 +40,11 @@ export interface GestureSources {
   recent?: Pick<CurrentProjectNav, 'projectId' | 'projectName' | 'groups'> | null;
   /** Route d'une rubrique de l'application (celle du menu). */
   routeOf(key: string): Route;
+  /**
+   * Mots du projet de l'Aide (audit du 18/12/2026, TRV-14 ; `PROJECT_WORDS`, lus dans `docs/guide/LEXIQUE.md`) : « c'est quoi
+   * un jalon » mène à leur définition. Absent : aucun geste de mot.
+   */
+  words?: readonly { id: string; word: string; aliases: readonly string[] }[];
 }
 
 type ProjectTabs = CurrentProjectNav['groups'][number]['tabs'];
@@ -116,10 +121,14 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Gérer les mots de passe (coffre)', words: 'coffre mot passe secret identifiant', entry: 'vault' },
   { label: 'Mettre à jour l’application', words: 'mise jour version update nouveaute', entry: 'updates' },
   { label: 'Brancher un connecteur (GLPI, Microsoft 365…)', words: 'connecteur glpi microsoft 365 teams outlook sharepoint planner', entry: 'connectors' },
+  // Audit du 18/12/2026 (TRV-14) : l'Aide se trouve par la recherche (elle reste hors des rubriques proposées).
+  { label: 'Ouvrir l’aide', words: 'aide help comprendre expliquer explication guide mode emploi lexique mot', entry: 'shell:help' },
 ];
 
 /** Mots ignorés dans la saisie : on écrit une phrase, pas des mots clés. */
-const STOP = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'd', 'l', 'a', 'au', 'aux', 'et', 'ou', 'en', 'dans', 'sur', 'pour', 'je', 'veux', 'voudrais', 'comment', 'mon', 'ma', 'mes', 'ce', 'cette', 'faire', 'vers', 'par', 'avec', 'qui', 'que', 'quoi', 'vous']);
+const STOP = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'd', 'l', 'a', 'au', 'aux', 'et', 'ou', 'en', 'dans', 'sur', 'pour', 'je', 'veux', 'voudrais', 'comment', 'mon', 'ma', 'mes', 'ce', 'cette', 'faire', 'vers', 'par', 'avec', 'qui', 'que', 'quoi', 'vous',
+  // « c'est quoi un jalon », « que veut dire RAID », « que signifie criticité » (TRV-14).
+  'c', 'est', 'qu', 'veut', 'dire', 'signifie', 'quel', 'quelle']);
 
 const wordsOf = (text: string) => searchFold(text).split(/[^a-z0-9]+/).filter((w) => w.length > 0);
 const singular = (w: string) => (w.length > 3 && (w.endsWith('s') || w.endsWith('x')) ? w.slice(0, -1) : w);
@@ -165,6 +174,16 @@ function score(words: readonly string[], label: string, extra: string): number {
   return words.length >= 3 && missing === 1 ? 0.5 : 0;
 }
 
+/** Mots qui disent qu'on demande un sens, sans nommer le mot cherché (pliés, au singulier). */
+const QUESTION_WORDS = new Set(['comprendre', 'sens', 'definition', 'signification', 'mot']);
+
+/** La saisie demande le sens d'un mot (« c'est quoi RAID », « que veut dire jalon », « définition de criticité »). */
+export function isWordQuestion(query: string): boolean {
+  const w = wordsOf(query);
+  const has = (a: string, b: string) => w.some((x, i) => x === a && w[i + 1] === b);
+  return has('c', 'est') || has('veut', 'dire') || w.some((x) => x === 'signifie' || x.startsWith('definition') || x === 'comprendre' || x === 'sens');
+}
+
 /** Gestes qui répondent à la saisie, les plus proches d'abord, `max` au plus. */
 export function findGestures(query: string, sources: GestureSources, max = 6): Gesture[] {
   const words = queryWords(query);
@@ -199,7 +218,8 @@ export function findGestures(query: string, sources: GestureSources, max = 6): G
   const addApp = () => {
     const entries = new Map(sources.entries.map((e) => [e.key, e.label]));
     const partOf = (key: string) => spaceDef(spaceOfEntry(key)).label;
-    const appWhere = (key: string) => `${partOf(key)} › ${entries.get(key)}`;
+    // « Aide » n'appartient à aucune partie (D-348) : elle est dite seule.
+    const appWhere = (key: string) => (key === 'shell:help' ? 'Aide' : `${partOf(key)} › ${entries.get(key)}`);
     for (const g of APP_GESTURES) {
       if (!entries.has(g.entry)) continue;
       add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.entry), route: sources.routeOf(g.entry) }, score(words, g.label, g.words));
@@ -217,6 +237,18 @@ export function findGestures(query: string, sources: GestureSources, max = 6): G
   } else {
     addApp();
     addProject();
+  }
+
+  // Mots du projet : « Comprendre « Jalon » », trouvé par le mot ou l'un de ses autres mots (« RAID », « amont »). Les mots de
+  // question (« comprendre », « définition ») ne suffisent pas : il faut un mot cherché. Une question (« c'est quoi »,
+  // « que veut dire ») met la définition en tête ; sinon elle ne prend qu'une place laissée libre par les gestes et les rubriques.
+  const asks = isWordQuestion(query);
+  const asked = words.filter((w) => !QUESTION_WORDS.has(w));
+  if (asked.length > 0) {
+    for (const w of sources.words ?? []) {
+      const found1 = score(asked, w.word, w.aliases.join(' '));
+      add({ id: `mot:${w.id}`, label: `Comprendre « ${w.word} »`, where: 'Aide › Les mots du projet', route: { kind: 'help', panel: 'mots', word: w.id } }, found1 === 0 ? 0 : asks ? found1 + 2 : 0.5);
+    }
   }
 
   return found

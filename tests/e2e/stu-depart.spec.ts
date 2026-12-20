@@ -36,7 +36,7 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
   // Méthode sans éléments de départ : assistant inchangé, deux étapes.
   await rubrique(nav, 'Projets');
   await nouveauProjet(page);
-  await expect(page.getByTestId('wizard-step')).toHaveText('Étape 1 sur 2');
+  await expect(page.getByTestId('wizard-step')).toHaveText('Page 1 sur 2');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   // Studio : Scrum ajouté puis copié ; ses éléments de départ sont éditables ; un élément ajouté.
@@ -67,10 +67,10 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Scrum maison/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
-  await expect(page.getByTestId('wizard-step')).toHaveText('Étape 2 sur 3');
+  await expect(page.getByTestId('wizard-step')).toHaveText('Page 2 sur 3');
   await page.getByLabel('Nom du projet').fill('Portail des familles');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByTestId('wizard-step')).toHaveText('Étape 3 sur 3');
+  await expect(page.getByTestId('wizard-step')).toHaveText('Page 3 sur 3');
   const list = dialog.getByRole('list', { name: 'Éléments de départ' });
   await expect(list.locator('[data-starter]')).toHaveCount(6);
   await expect(list.locator('[data-starter="premier_carnet"] input[type="checkbox"]')).not.toBeChecked();
@@ -86,7 +86,7 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
   const quitter = page.getByRole('dialog', { name: 'Quitter sans créer les éléments de départ ?' });
   await quitter.getByRole('button', { name: 'Rester ici' }).click();
   await expect(quitter).toBeHidden();
-  await expect(page.getByTestId('wizard-step')).toHaveText('Étape 3 sur 3');
+  await expect(page.getByTestId('wizard-step')).toHaveText('Page 3 sur 3');
   await date.fill('2026-11-09');
   await dialog.getByRole('button', { name: 'Créer les éléments cochés' }).click();
   await expect(dialog).toBeHidden();

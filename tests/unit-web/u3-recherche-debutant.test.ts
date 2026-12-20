@@ -20,7 +20,7 @@ const project: CurrentProjectNav = {
     { key: 'tableau', label: 'Tableau de bord', tabs: [{ key: 'cockpit', label: 'Tableau de bord' }, { key: 'tab:reports', label: 'Points d’avancement' }] },
     { key: 'taches', label: 'Tâches', tabs: [{ key: 'view:actions', label: 'Actions' }, { key: 'view:kanban', label: 'Kanban' }] },
     { key: 'planning', label: 'Planning', tabs: [{ key: 'view:planning', label: 'Planning' }, { key: 'phases', label: 'Étapes et jalons' }] },
-    { key: 'risques', label: 'Risques et décisions', tabs: [{ key: 'tab:raid', label: 'RAID' }, { key: 'tab:decisions', label: 'Registre des décisions' }] },
+    { key: 'risques', label: 'Risques et décisions', tabs: [{ key: 'tab:raid', label: 'Risques et points ouverts' }, { key: 'tab:decisions', label: 'Registre des décisions' }] },
     { key: 'reunions', label: 'Réunions et communication', tabs: [{ key: 'tab:meetings', label: 'Réunions' }] },
     { key: 'budget', label: 'Budget et achats', tabs: [{ key: 'tab:finance', label: 'Budget' }] },
     { key: 'documents', label: 'Documents', tabs: [{ key: 'tab:imports', label: 'Imports' }] },
@@ -48,7 +48,7 @@ describe('U3 / TRV-01 — gestes de projet hors d’un projet', () => {
       expect(r[0]!.route, q).toMatchObject({ kind: 'project', projectId: 'p1' });
       expect(r[0]!.where, q).toMatch(/^Projet « Refonte de l’intranet » › /);
     }
-    expect(fromMyWork('ajouter un risque')[0]).toMatchObject({ label: 'Ajouter un risque', where: 'Projet « Refonte de l’intranet » › Risques et décisions › RAID', route: { tab: 'tab:raid' } });
+    expect(fromMyWork('ajouter un risque')[0]).toMatchObject({ label: 'Ajouter un risque', where: 'Projet « Refonte de l’intranet » › Risques et décisions › Risques et points ouverts', route: { tab: 'tab:raid' } });
   });
 
   it('aucun projet récent : aucun geste de projet, les gestes de l’application restent', () => {

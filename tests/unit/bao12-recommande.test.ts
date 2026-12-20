@@ -41,7 +41,7 @@ describe('exemple recommandé des parties prenantes', () => {
       'statuts « Suivi des parties prenantes »',
       'statuts « Suivi du plan de communication »',
       'configuration « Parties prenantes » (registre et carte)',
-      'matrice RACI sur « Actions »',
+      'tableau « Qui fait quoi » sur « Actions »',
       'plan de communication (« Plan de communication »)',
     ]);
   });

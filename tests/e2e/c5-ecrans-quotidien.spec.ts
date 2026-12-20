@@ -169,7 +169,7 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   await expect(ligne).toHaveClass(/just-created/);
   await page.screenshot({ path: join(SORTIE, 'element-cree-1366x768.png') });
 
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   await stable(page);
   await expect(page.locator('.create-group').getByRole('button', { name: /^\+ Risque/ })).toBeVisible();
   await page.locator('.create-group').getByRole('button', { name: /^Autre…|^Créer un autre type/ }).click();

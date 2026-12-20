@@ -34,7 +34,7 @@ export const EVERYDAY_GESTURES: readonly EverydayGesture[] = [
   {
     id: 'risque',
     title: 'Noter un risque',
-    how: 'Ouvrez le projet, espace « Risques et décisions », rubrique « RAID » : ajoutez le risque, puis dites sa probabilité et son impact.',
+    how: 'Ouvrez le projet, espace « Risques et décisions », rubrique « Risques et points ouverts » : ajoutez le risque, puis dites sa probabilité et son impact.',
     words: 'risque menace danger raid probabilite impact criticite probleme',
     target: 'project',
   },

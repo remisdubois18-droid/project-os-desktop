@@ -19,7 +19,7 @@ async function nouveauProjet(page: Page, methode: RegExp, nom: string): Promise<
 }
 
 async function coterUnRisque(page: Page, titre: string): Promise<void> {
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   const registre = page.locator('[data-raid-section="risks"]');
   await expect(registre).toContainText('Aucun risque dans cette sélection');
   const dialog = page.getByRole('dialog');

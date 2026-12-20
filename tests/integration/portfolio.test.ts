@@ -108,7 +108,7 @@ describe('dépendances entre projets', () => {
     expect(e).toMatchObject({ crossProject: true, downstream: { ref: down.ref, projectName: 'Messagerie' }, upstream: { ref: up.ref, projectName: 'Infrastructure' } });
     expect(e.conflicts.map((c) => c.kind)).toEqual(['upstream_after_start']);
     expect(e.conflicts[0]!.message).toBe(
-      `L’échéance de l’amont ${up.ref} « Installer les serveurs » (projet Infrastructure) (20/10/2026) dépasse le début de l’aval ${down.ref} « Basculer la messagerie » (projet Messagerie) (10/10/2026).`,
+      `L’élément attendu ${up.ref} « Installer les serveurs » (projet Infrastructure) finit le 20/10/2026, après le début de l’élément qui l’attend ${down.ref} « Basculer la messagerie » (projet Messagerie) (10/10/2026).`,
     );
     // Le projet amont voit la dépendance entrante.
     expect((await app.call('portfolio.dependencies', { today: TODAY, projectId: simple })).edges.map((x) => x.linkId)).toEqual([e.linkId]);
