@@ -7,7 +7,7 @@
 import type { ErrorCode } from '../../core/contracts/errors';
 
 /** Phrase par défaut d'un échec sans message (remplace l'ancien « Échec inattendu. »). */
-export const UNEXPECTED_FAILURE = 'L’opération n’a pas abouti. Réessayez ; si cela recommence, notez ce message et faites une sauvegarde.';
+export const UNEXPECTED_FAILURE = 'L’opération n’a pas abouti. Réessayez ; si cela recommence, fermez puis rouvrez la page et notez ce message.';
 
 /**
  * Conseil ajouté sous le message, par code. Un code absent : aucun conseil, le message du moteur le dit déjà (les codes
@@ -15,20 +15,17 @@ export const UNEXPECTED_FAILURE = 'L’opération n’a pas abouti. Réessayez ;
  * dit déjà quoi faire, disque plein ou en lecture seule, dans `storageErrorData`).
  */
 export const ERROR_ADVICE: Partial<Record<ErrorCode, string>> = {
-  INTERNAL: 'Fermez puis rouvrez la page. Si cela recommence, notez ce message et faites une sauvegarde.',
+  INTERNAL: 'Réessayez ; si cela recommence, fermez puis rouvrez la page et notez ce message.',
   WORKSPACE_NOT_OPEN: 'Rouvrez votre espace depuis l’accueil, puis réessayez.',
 };
 
+/** Message qui dit déjà quoi faire ou ce qui est arrivé aux données. */
+const SAYS_WHAT_TO_DO = /réessayez|rien n[’']a été|n[’']a (pas )?été (modifié|enregistré)|rouvrez|vérifiez|choisissez/i;
+
 /** Conseil à montrer pour une erreur ; `null` quand le message se suffit. */
 export function errorAdvice(error: { code?: unknown; message: string }): string | null {
-  // Le message porte déjà la phrase par défaut : ne pas la répéter.
-  if (error.message === UNEXPECTED_FAILURE) return null;
+  // Le message porte déjà la phrase par défaut, ou dit déjà quoi faire (« réessayez », « rien n’a été… ») : ne rien ajouter.
+  if (error.message === UNEXPECTED_FAILURE || SAYS_WHAT_TO_DO.test(error.message)) return null;
   const code = typeof error.code === 'string' ? (error.code as ErrorCode) : null;
   return code ? (ERROR_ADVICE[code] ?? null) : null;
-}
-
-/** Message d'une erreur quelconque, ou la phrase par défaut quand elle n'en a pas. */
-export function failureMessage(err: unknown): string {
-  const m = (err as { message?: unknown } | null | undefined)?.message;
-  return typeof m === 'string' && m !== '' ? m : UNEXPECTED_FAILURE;
 }

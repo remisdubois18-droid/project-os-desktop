@@ -26,7 +26,7 @@ d’accès. Filtres : **Projet**, type, **Auteur**, période, texte. **Détail**
   fichier est toujours chiffré. Sans filtre, il contient tout l’historique de l’espace : à ne remettre qu’à une personne de confiance, comme la sauvegarde et l’export JSON
   ([chapitre 2](02-espace-sauvegarde.md)).
 - Le journal ne peut être que complété : un utilisateur ne peut ni modifier ni supprimer une entrée depuis
-  l’application. Le contrôle d’intégrité est affiché (« Journal non modifié depuis sa création ») : il vérifie la numérotation, les
+  l’application. Le contrôle d’intégrité est affiché (« Aucune modification détectée ») : il vérifie la numérotation, les
   protections de la base et le contenu de chaque ligne, grâce à une chaîne de codes de contrôle (chaque ligne porte le code de contrôle
   de la précédente). Une ligne réécrite ou ajoutée hors de l’application est signalée, avec son numéro. Une ligne
   effacée par une suppression définitive garde son code de contrôle d’origine et reste comptée comme conforme.

@@ -97,7 +97,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   // Le journal trace la sauvegarde et la modification (avant/après).
   await rubrique(page, 'Journal');
   await expect(page.getByRole('heading', { name: 'Journal', level: 1 })).toBeVisible();
-  await expect(page.getByText('Journal non modifié depuis sa création')).toBeVisible();
+  await expect(page.getByText('Aucune modification détectée')).toBeVisible();
   const journal = page.locator('.history-audit-table');
   await expect(journal).toContainText('Sauvegarde');
   await app.close();

@@ -58,7 +58,7 @@ export const BEFORE_SESSION_TEXTS = {
   tonePlayed: 'Son d’essai joué. Si vous ne l’avez pas entendu, vérifiez le volume et la sortie son du poste.',
   toneFailed: 'Le son d’essai n’a pas pu être joué : vérifiez la sortie son du poste.',
   rehearse: '« Répéter » et le choix de l’écran de projection sont dans « Documents de la réunion », ci-dessous.',
-  previousRoles: 'Pour reprendre les participants et leurs rôles de la réunion précédente : « Reprendre les participants et leurs rôles », dans « Documents de la réunion », ci-dessous.',
+  previousRoles: 'Pour reprendre les participants de la réunion précédente : « Reprendre les participants et leurs rôles », ci-dessous.',
 } as const;
 
 /** Phrase dite après « Copier le lien » (le presse-papiers est vidé ensuite : le lien peut porter un code de réunion). */

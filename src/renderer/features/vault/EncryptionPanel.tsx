@@ -156,7 +156,7 @@ export function EncryptionPanel() {
             {s.passwordSet && (
               <div data-renew-key>
                 <label className="checkbox" htmlFor="enc-renew">
-                  <input id="enc-renew" type="checkbox" checked={renewKey} onChange={(e) => setRenewKey(e.target.checked)} /> Changer aussi la clé secrète qui chiffre l’espace (plus long)
+                  <input id="enc-renew" type="checkbox" checked={renewKey} onChange={(e) => setRenewKey(e.target.checked)} /> Changer aussi la clé secrète qui chiffre la base (plus long)
                 </label>
                 <MoreHelp>
                 <p>

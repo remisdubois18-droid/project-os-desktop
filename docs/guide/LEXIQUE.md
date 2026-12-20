@@ -23,10 +23,10 @@ complète le glossaire détaillé de l'ergonomie (`docs/ergonomie/GLOSSAIRE.md`)
 | Modèle d'une carte du Kanban | **modèle de carte** | modèle seul (réservé aux modèles de documents et d'interface) | comme « carte », seulement autour du tableau Kanban ; « Garder comme modèle de carte » reste le bouton de la fiche |
 | Total d'un montant (budget, marchés) | **Total « Montant prévu » sur 3 lignes** | « Somme du champ … de … non annulées liées » | une phrase courte ; les lignes annulées ou sans montant sont dites à part (« 1 ligne annulée, non comptée ») |
 | Méthode d'un projet dans l'en-tête | **le nom seul** (« Méthode simple ») | « Méthode simple · v1.13.0 » | le numéro de version se lit dans la bulle d'aide du repère, dans la fiche du projet et dans la page Méthodes |
-| Ce que l'on fait d'un clic (bouton, entrée de menu) | **action**, **choix** ; « étape » pour un bouton automatique du Kanban | geste | « Autres choix » replie les actions rares d'une page ; « 2 raccourcis proposés » dans « Rechercher ou demander » |
+| Ce que l'on fait d'un clic (bouton, entrée de menu) | **action**, **choix** (« Ajouter une action » dans un bouton automatique du Kanban) | geste | « Autres choix » replie les actions rares d'une page ; « 2 raccourcis proposés » dans « Rechercher ou demander » |
 | Code qui permet de vérifier qu'un fichier ou le Journal n'a pas changé | **code de contrôle** | empreinte, hash | « Comparer au code de contrôle noté… » (Journal) |
-| Contrôle du Journal | **Journal non modifié depuis sa création** / **Journal à vérifier** | intégrité vérifiée, anomalie d'intégrité | |
-| Clé secrète qui chiffre l'espace | **clé secrète qui chiffre l'espace** (au long, au moins la première fois) | clé seule | « Changer aussi la clé secrète qui chiffre l'espace » |
+| Contrôle du Journal | **Aucune modification détectée** / **Journal à vérifier** | intégrité vérifiée, anomalie d'intégrité | |
+| Clé secrète qui chiffre la base de l'espace (pas les fichiers, D-368) | **clé secrète qui chiffre la base** (au long, au moins la première fois) | clé seule | « Changer aussi la clé secrète qui chiffre la base » |
 | Rangement des mots de passe des services | **coffre à mots de passe** | coffre applicatif | le fichier « .posvault » se nomme seulement là où on le choisit |
 | Coffre de Windows ou du système pour une clé | **coffre du système** (à écrire à la place de trousseau) | trousseau | reste à appliquer aux messages du moteur (point ouvert) |
 | Bouton qui ouvre la liste d'actions d'un menu | **Actions … ▾** (« Actions du tableau ▾ », « Actions ▾ » d'une colonne), **Créer autre chose… ▾** | Menu ▾, Autre…, Plus ▾ | le nom lu commence par le texte visible |

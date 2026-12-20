@@ -819,7 +819,7 @@ function HeldParticipants({ meetingId, projectId }: { meetingId: string; project
           </li>
         ))}
       </ul>
-      <p className="small muted">Saisis dans l’onglet « Tenue » de la réunion. Le champ « Participants » de la fiche n’est pas modifié.</p>
+      <p className="small muted">Saisis dans l’onglet « Pendant la réunion ». Le champ « Participants » de la fiche n’est pas modifié.</p>
     </section>
   );
 }

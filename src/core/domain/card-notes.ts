@@ -54,7 +54,7 @@ export const CARD_FILE_MAX_PER_ITEM = 20;
 /** Longueur maximale du nom d'une pièce, extension comprise : le chemin du fichier garde une marge sous les 260 caractères de Windows. */
 export const CARD_FILE_NAME_MAX = 80;
 
-export const CARD_FILE_MEETING_MESSAGE = 'Les fichiers d’une réunion se joignent dans l’onglet « Tenue » de la réunion.';
+export const CARD_FILE_MEETING_MESSAGE = 'Les fichiers d’une réunion se joignent dans l’onglet « Pendant la réunion ».';
 export const CARD_FILE_DOCUMENT_MESSAGE = 'Un document garde ses fichiers dans la rubrique « Documents ».';
 export const CARD_FILE_INVALID_MESSAGE = 'Cette carte ou cette pièce jointe n’est pas valide : rien n’a été appliqué.';
 export const CARD_FILE_CARD_DELETED_MESSAGE = 'Cette carte a été supprimée : restaurez-la avant de modifier ses pièces jointes.';
