@@ -16,6 +16,7 @@ import { call, toApiError, type ApiError } from '../../api/client';
 import { HowComputed } from '../../components/MoreHelp';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
+import './budget-headline.css';
 
 /**
  * Valeur saisie → montant (vide : champ effacé ; `undefined` : saisie illisible). Chiffres seulement, espaces de milliers et symbole
