@@ -62,7 +62,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
       await expect(dialog).toBeHidden();
     };
     const linkLivrable = async (ref: string) => {
-      await ongletProjet(page, 'Changements et retards', { exact: true });
+      await ongletProjet(page, 'Retards et impacts', { exact: true });
       const row = page.locator(`tr[data-change-ref="${ref}"]`);
       await row.getByLabel(`Élément concerné par ${ref}`).selectOption({ label: 'L-1 — Paiement en ligne' });
       await row.getByRole('button', { name: `Lier à ${ref}` }).click();
@@ -120,7 +120,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
     await expect(gap).toContainText('15/04/2027');
     await expect(gap).toContainText('29/04/2027');
     await expect(gap).toContainText('+10 jours de travail');
-    await ongletProjet(page, 'Changements et retards', { exact: true });
+    await ongletProjet(page, 'Retards et impacts', { exact: true });
     await expect(page.locator('tr[data-change-ref="C-1"] [data-affected="L-1"]')).toBeVisible();
     await expect(page.locator('tr[data-change-ref="C-2"] [data-affected="L-1"]')).toBeVisible();
     await shot(page, 'mandat-x-t-s03-elements-concernes');

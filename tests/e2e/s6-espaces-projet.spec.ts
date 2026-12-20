@@ -59,7 +59,7 @@ test('S6 : huit espaces, seules les rubriques de l’espace ouvert', async () =>
   // La dernière rubrique ouverte dans un espace est reprise en y revenant.
   await ongletProjet(page, 'Étapes et jalons');
   await ongletProjet(page, 'Registre des décisions');
-  await expect(menu.locator('[data-tab]')).toHaveText(['RAID', 'Registre des décisions', 'Changements et retards', 'Changements']);
+  await expect(menu.locator('[data-tab]')).toHaveText(['RAID', 'Registre des décisions', 'Retards et impacts', 'Changements']);
   await espaceProjet(page, 'Planning').click();
   await expect(rubriqueProjet(page, 'Étapes et jalons')).toHaveAttribute('aria-current', 'page');
 

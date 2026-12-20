@@ -1,6 +1,6 @@
 /**
  * Module d'interface « changes » — responsable : chantier BAO-15 — Changements (UC-19).
- * Onglet de projet « Changements et retards » (l'onglet « Changements » de la fiche ; le nom « Changements » est déjà
+ * Onglet de projet « Retards et impacts » (l'onglet « Changements » de la fiche ; le nom « Changements » est déjà
  * celui de la vue des demandes dans la méthode « par phases »), disponible si la méthode du projet a un type de trait `change` ; emplacement du
  * Studio « Impacts des demandes de changement » (bloc `modules.changes`).
  */
@@ -18,7 +18,7 @@ export const changesFeature: FeatureModule = {
   projectTabs: [
     {
       key: 'changes',
-      label: 'Changements et retards',
+      label: 'Retards et impacts',
       order: 26,
       group: 'pilotage',
       isAvailable: (ctx) => changeTypeKeys(ctx.method.definition).length > 0,

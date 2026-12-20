@@ -1,6 +1,6 @@
 /**
  * BAO-15, étape 4 (UC-19, UC-18) — produit construit : une demande approuvée à la main (transition existante, geste humain) avec un impact sur le coût
- * de 1 000 € ; dans l'onglet « Changements et retards », le coût est montré dans la devise du budget, l'aperçu propose une ligne nouvelle
+ * de 1 000 € ; dans l'onglet « Retards et impacts », le coût est montré dans la devise du budget, l'aperçu propose une ligne nouvelle
  * (« Changement C-1 : … », prévu 1 000 €, aucun autre montant) et l'enveloppe relevée (« Enveloppe : 10 000 € → 11 000 € », relance 1, D-274
  * réponse 14), la personne confirme, « Ligne budgétaire créée : prévu 1 000 € ; enveloppe relevée à 11 000 € » ; l'onglet « Budget » montre la
  * ligne, l'autre ligne inchangée ; un seul « Annuler » met la ligne à la corbeille, retire la trace et remet l'enveloppe à 10 000 € ; une
@@ -75,7 +75,7 @@ test('report d’une demande approuvée au budget : aperçu, ligne créée, budg
   await expect(dialog.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
-  await ongletProjet(page, 'Changements et retards', { exact: true });
+  await ongletProjet(page, 'Retards et impacts', { exact: true });
   // Devise du budget dans l'onglet (demande 4 réglée).
   await expect(page.locator('tr[data-change-ref="C-1"] [data-col="cout"]')).toHaveText('+1 000 €');
   const section = page.locator('[data-changes="budget"]');
@@ -128,7 +128,7 @@ test('report d’une demande approuvée au budget : aperçu, ligne créée, budg
   ({ app, page } = await launch(s));
   try {
     await ouvrirProjet(page, 'Médiathèque');
-    await ongletProjet(page, 'Changements et retards', { exact: true });
+    await ongletProjet(page, 'Retards et impacts', { exact: true });
     const again = page.locator('[data-changes="budget"] [data-budget-report="C-1"]');
     await expect(again.locator('[data-budget-done]')).toContainText('Déjà reportée au budget (B-3)');
     await expect(again.getByRole('button', { name: 'Aperçu du report au budget de C-1' })).toHaveCount(0);

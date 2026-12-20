@@ -1,7 +1,7 @@
 /**
  * BAO-15, étape 1 (UC-19) — produit construit : régler les impacts des demandes de changement dans le Studio
  * (emplacement du module), créer puis approuver une demande à la main (transition existante, geste humain), voir le
- * cumul passer de « en attente » à « approuvées » dans l'onglet « Changements et retards », lier un élément concerné.
+ * cumul passer de « en attente » à « approuvées » dans l'onglet « Retards et impacts », lier un élément concerné.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -75,7 +75,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     await expect(dialog).toBeHidden();
 
     // En attente : compté à part, pas dans le cumul des approuvées.
-    await ongletProjet(page, 'Changements et retards', { exact: true });
+    await ongletProjet(page, 'Retards et impacts', { exact: true });
     const cumul = page.locator('[data-changes="cumul"]');
     await expect(cumul.locator('[data-total="attente-delai"] [data-value]')).toHaveText('+14 jours de travail');
     await expect(cumul.locator('[data-total="approuve-delai"] [data-value]')).toHaveText('0 jour de travail');
@@ -91,7 +91,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     await dialog.getByRole('button', { name: 'Annuler' }).click();
     await expect(changeRow).toContainText('Approuvée');
 
-    await ongletProjet(page, 'Changements et retards', { exact: true });
+    await ongletProjet(page, 'Retards et impacts', { exact: true });
     await expect(cumul.locator('[data-total="approuve-delai"] [data-value]')).toHaveText('+14 jours de travail');
     // Étape 4 : devise du budget (« € » par défaut, demande 4 réglée).
     await expect(cumul.locator('[data-total="approuve-cout"] [data-value]')).toHaveText('+2\u00a0500 €');
