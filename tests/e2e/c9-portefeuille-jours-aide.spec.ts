@@ -96,11 +96,11 @@ test('C9 : tableau du portefeuille, jours de travail en deux parties nettes, Aid
     await expect(page.locator('.workdays-screen .more-help-toggle')).toHaveCount(1);
     await expect(page.locator('.workdays-screen .more-help-toggle')).toHaveText('En savoir plus');
     // Changer la partie de l'équipe : seule elle dit « pas encore enregistré », puis l'enregistrement l'efface.
-    await team.getByLabel('Jour travaillé de l’équipe : samedi').check();
+    await team.getByLabel('Jour travaillé par défaut : samedi').check();
     await expect(team.getByTestId('workdays-team-unsaved')).toBeVisible();
     await expect(mine.getByTestId('workdays-unsaved')).toHaveCount(0);
     await shot(page, 'c9-02-jours-de-travail', { hideNotifications: true });
-    await team.getByRole('button', { name: 'Enregistrer pour l’équipe' }).click();
+    await team.getByRole('button', { name: 'Enregistrer les jours par défaut' }).click();
     await expect(team.getByTestId('workdays-team-saved')).toBeVisible();
     await expect(team.getByTestId('workdays-team-unsaved')).toHaveCount(0);
 

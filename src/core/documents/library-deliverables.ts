@@ -256,7 +256,7 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
     key: 'generique.pv_mep',
     version: 1,
     name: 'Procès-verbal de mise en production (modèle générique)',
-    description: 'Procès-verbal : objet et version mise en production, fenêtre, participants, mises en production et changements, retour arrière prévu, réserves, décision go/no-go à compléter par une personne, visas.',
+    description: 'Procès-verbal : objet et version mise en production, fenêtre, participants, mises en production et changements, retour arrière prévu, réserves, décision de mise en service (oui ou non) à compléter par une personne, visas.',
     blocks: [
       { kind: 'title', text: 'Procès-verbal de mise en production — {{nom}}' },
       { kind: 'field', label: 'Objet', text: '{{objet}}' },
@@ -283,7 +283,7 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
     key: 'generique.dossier_exploitation',
     version: 1,
     name: 'Dossier d’exploitation (modèle générique)',
-    description: 'Dossier remis au support : service remis, contacts, exploitation courante, réserves suivies avec l’action qui les lève, son responsable et son échéance, pièces à remettre. L’accusé du support s’inscrit comme visa reçu daté sur la version remise.',
+    description: 'Dossier remis au support : service remis, contacts, exploitation courante, réserves suivies avec l’action qui les lève, son responsable et son échéance, pièces à remettre. Le support confirme la réception, notée avec sa date sur la version remise.',
     blocks: [
       { kind: 'title', text: 'Dossier d’exploitation — {{nom}}' },
       { kind: 'field', label: 'Code', text: '{{code}}' },
@@ -321,9 +321,9 @@ export const DELIVERABLE_TEMPLATES: readonly LibraryTemplate[] = [
 export const PROJECT_DELIVERABLES: readonly { key: string; label: string; summary: string }[] = [
   { key: 'generique.note_cadrage', label: 'Note de cadrage', summary: 'Contexte, besoin et objectifs, périmètre, parties prenantes, contraintes, risques initiaux, jalons, moyens, décisions attendues, critères de réussite.' },
   { key: 'generique.releve_decisions', label: 'Relevé de décisions', summary: 'Toutes les décisions du projet : référence, intitulé, décideur, date et statut.' },
-  { key: 'generique.pv_mep', label: 'Procès-verbal de mise en production', summary: 'Fenêtre, mises en production et changements, retour arrière, réserves ; décision go/no-go, date et signataires saisis par une personne.' },
+  { key: 'generique.pv_mep', label: 'Procès-verbal de mise en production', summary: 'Créneau, mises en production et changements, retour arrière, réserves ; décision de mise en service (oui ou non), date et signataires saisis par une personne.' },
   // x-e (EXT-E3) : à la fin, les trois premiers inchangés.
-  { key: 'generique.dossier_exploitation', label: 'Dossier d’exploitation', summary: 'Remis au support : service, contacts, exploitation courante, réserves suivies avec l’action qui les lève, son responsable et son échéance, pièces à remettre ; accusé inscrit comme visa reçu daté.' },
+  { key: 'generique.dossier_exploitation', label: 'Dossier d’exploitation', summary: 'Remis au support : service, contacts, exploitation courante, réserves suivies avec l’action qui les lève, son responsable et son échéance, pièces à remettre ; réception confirmée par le support, notée avec sa date.' },
 ];
 
 /** Dossier d'exploitation (x-e) : livrable dont l'accusé du support s'inscrit comme visa reçu daté (D-301) sur la version remise. */

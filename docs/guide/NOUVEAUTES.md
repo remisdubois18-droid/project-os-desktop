@@ -60,7 +60,7 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - En changeant le mot de passe de l'espace, la case « Changer aussi le mot de passe des copies programmées » (cochée
   d'office) protège les copies suivantes par le nouveau mot de passe.
 - Quand Windows indique que le disque de l'espace n'est pas chiffré (BitLocker coupé), une pastille « Disque non
-  chiffré » le rappelle en bas à gauche, et « Chiffrement de l'espace » le dit aussi : les fichiers de l'espace ne sont
+  chiffré » le rappelle en bas à gauche, et « Mot de passe de l'espace » (Paramètres › Mots de passe) le dit aussi : les fichiers de l'espace ne sont
   pas chiffrés par Project OS.
 - L’empreinte de chaque installateur remis est publiée sur la page de sa version, dans GitHub : vous pouvez vérifier
   que le fichier reçu vient bien de son auteur avant de l’installer (guide, chapitre 1). Le script qui réunit les
@@ -94,7 +94,7 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   lettres (« 2 éléments bloqués », « 1 décision en attente »), le texte du tableau est plus grand, et une phrase dit ce
   qu'est un jalon. Les cases de filtre comptent des projets (« En retard (1 projet) »). Le graphique d'avancement montre
   le code du projet au lieu d'un nom coupé.
-- « Mes jours de travail » : la partie des jours de l'équipe est alignée sur la première, un seul « En savoir plus »
+- « Mes jours de travail » : la partie des jours par défaut est alignée sur la première, un seul « En savoir plus »
   réunit les explications, et chaque partie dit « Changements pas encore enregistrés » près de son propre bouton.
 - Aide : « Pour commencer » montre six gestes de tous les jours (ajouter une tâche, noter un risque, préparer une
   réunion…), chacun avec un bouton qui y mène, et un champ « Chercher dans l’aide » trouve la bonne explication.
@@ -128,6 +128,17 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   « Absentes ») ne sont plus montrés.
 - Page Recette vide : un bouton « + Campagne » en haut et des liens pour créer la première campagne et le premier cas de
   test.
+- Paramètres : les réglages rares sont rangés sous « Avancé », replié ; cliquez sur « Avancé » pour les voir. La rubrique
+  « Coffre à mots de passe » s'appelle « Mots de passe » : le mot de passe de l'espace d'abord, puis celui des connexions.
+- Sauvegarde : « Restaurer une sauvegarde… » est visible tout de suite, avec une ligne qui dit si une sauvegarde est
+  programmée (« Programmer… » sinon).
+- Enregistrements : la page s'ouvre sur le choix de la réunion ; une ligne vous invite à choisir combien de temps garder
+  le son et le texte, et « Régler… » ouvre ce réglage.
+- Mes jours de travail : on parle des « jours de travail par défaut », plus de « l'équipe ».
+- Textes plus simples : les services d'IA non encore essayés avec un vrai compte sont marqués « À essayer avec votre
+  compte » ; les versions des logiciels utilisés (Java, LibreOffice) sont rangées sous « Détails techniques » ;
+  « Créer un livrable » commence par une phrase qui dit quoi faire ; la phrase d'envoi du compte rendu se lit sans
+  « {{…}} » (« Modifier la phrase » pour la changer).
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

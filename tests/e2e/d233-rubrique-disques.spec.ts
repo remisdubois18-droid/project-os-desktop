@@ -66,7 +66,7 @@ test('rubrique « Dossiers à autoriser » : s’ouvre depuis « Paramètres »,
     const ecran = page.getByTestId('mounts-page');
     await expect(ecran.getByRole('heading', { name: 'Dossiers à autoriser', level: 1 })).toBeVisible();
     await expect(ecran).toContainText(
-      'Sous Windows, un disque peut être monté dans un dossier sans lettre de lecteur. Project OS ne peut pas vérifier où mène un tel dossier : il refuse de s’en servir quand c’est un dossier qu’il a créé lui-même. Le reste du logiciel continue de fonctionner.',
+      'Quand Project OS refuse un dossier parce qu’il ne peut pas vérifier où il mène, ce dossier apparaît ici : autorisez-le seulement si vous savez où il mène. Le reste du logiciel continue de fonctionner.',
     );
 
     // Les deux listes sont vides : le geste de document n'a rien refusé.

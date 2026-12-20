@@ -14,7 +14,8 @@ const fs = (await import(nodeFs)) as { readFileSync(p: string, e: string): strin
 const repo = cheminDe(new URL('../../', import.meta.url));
 
 /** Tournures refusées (sans tenir compte de la casse). */
-export const INTERDITS = /en équipe|autres postes|autre poste|point de synchronisation/i;
+// Audit du 18/12/2026 (C3, MOT-10) : « mode équipe », « votre rôle » et « pour l’équipe » s'ajoutent aux tournures refusées.
+export const INTERDITS = /en équipe|mode équipe|autres postes|autre poste|point de synchronisation|votre rôle|pour l’équipe/i;
 
 /** Exceptions : fichier (sous src/renderer) → morceau de la ligne admise → raison. */
 const EXCEPTIONS: { fichier: string; ligne: string; raison: string }[] = [
@@ -27,7 +28,6 @@ const EXCEPTIONS: { fichier: string; ligne: string; raison: string }[] = [
   { fichier: 'shell/LockTakeOver.tsx', ligne: 'Espace ouvert sur un autre poste', raison: 'espace dans un dossier ouvert ailleurs' },
   { fichier: 'shell/NetworkShareNotice.tsx', ligne: 'l’ouvrir sur un autre poste', raison: 'espace dans un dossier réseau' },
   { fichier: 'shell/Welcome.tsx', ligne: 'rouvrir l’espace sur un autre poste', raison: 'rouvrir l’espace sur un nouveau PC (mot de passe)' },
-  { fichier: 'features/providers/AdminAssistantPanel.tsx', ligne: 'sur un autre poste', raison: 'réglages d’assistant propres au PC' },
   { fichier: 'features/providers/AssistantConsentChoices.tsx', ligne: 'sur un autre poste, elles sont à régler', raison: 'réglages d’assistant propres au PC' },
   { fichier: 'features/providers/ProviderDialog.tsx', ligne: 'vers un autre poste', raison: 'service d’IA installé sur un autre ordinateur du réseau' },
   { fichier: 'features/connectors/ConnectionForm.tsx', ligne: 'vers un autre poste', raison: 'service installé sur un autre ordinateur du réseau' },

@@ -34,15 +34,21 @@ export const vaultFeature: FeatureModule = {
   sections: [
     {
       key: 'vault',
-      label: 'Coffre à mots de passe',
+      // Audit du 18/12/2026 (C3, PAR-T11) : « Mots de passe » (ex-« Coffre à mots de passe ») ; deux parties nettes, chacune
+      // dans sa carte : le mot de passe de l'espace d'abord, puis le coffre des mots de passe des connexions.
+      label: 'Mots de passe',
       order: 91,
       render: () => (
         // D-375 : une page comme les autres rubriques (marges, titre), plus deux cartes collées en haut à gauche.
         <div className="page vault-page">
-          <h1>Coffre à mots de passe</h1>
+          <h1>Mots de passe</h1>
+          <p className="muted">Le mot de passe qui ouvre cet espace, puis le coffre où sont gardés ceux des connexions.</p>
           {/* Chiffrement de l'espace ouvert (SEC-01, D-315), au-dessus du coffre du poste. */}
           <EncryptionPanel />
-          <VaultPanel />
+          <section className="card" aria-labelledby="vault-connections-title" data-vault-connections>
+            <h2 id="vault-connections-title">Mots de passe des connexions</h2>
+            <VaultPanel />
+          </section>
         </div>
       ),
     },

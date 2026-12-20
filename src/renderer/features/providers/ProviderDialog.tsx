@@ -10,7 +10,7 @@ import { MODEL_CAPABILITY_KEYS, type ModelCapabilityKey } from '../../../core/pr
 import { call, requestVaultSetup, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
-import { badgeText, splitTechnical } from './technical';
+import { splitTechnical, statusText } from './technical';
 import { VerificationPanel } from './VerificationPanel';
 
 export function TestSteps({ test }: { test: ProviderTestResult }) {
@@ -151,7 +151,7 @@ export function ProviderDialog({
     >
       <div className="providers-dialog">
         <p className="muted small">
-          <Badge tone={descriptor.status === 'designed' ? 'neutral' : descriptor.status === 'verified' ? 'success' : 'info'}>{badgeText(descriptor.statusLabel)}</Badge>{' '}
+          <Badge tone={descriptor.status === 'designed' ? 'neutral' : descriptor.status === 'verified' ? 'success' : 'info'}>{statusText(descriptor.status, descriptor.statusLabel)}</Badge>{' '}
           {splitTechnical(descriptor.compatibility).visible}
         </p>
         <ErrorBanner error={error} />

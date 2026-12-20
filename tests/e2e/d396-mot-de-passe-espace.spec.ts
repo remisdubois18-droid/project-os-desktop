@@ -39,7 +39,7 @@ test('mot de passe courant refusé, indicateur, puis clé renouvelée au changem
     if (await page.getByRole('button', { name: 'Choisir « Complet »' }).isVisible()) await page.getByRole('button', { name: 'Choisir « Complet »' }).click();
     const before = readKeyFile(dir)!.keyId;
 
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Mots de passe');
     const panel = page.locator('[data-encryption-panel]');
     await panel.getByLabel('Mot de passe actuel').fill('girafe cartable orage velours');
     await panel.getByLabel('Nouveau mot de passe').fill('marteau citron nuage piano');

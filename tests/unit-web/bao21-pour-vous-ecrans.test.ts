@@ -12,7 +12,6 @@ import { EMPTY_ACTIVITY, type ActivityLoad } from '../../src/renderer/features/r
 import {
   ACTIVITY_HORIZON_NOTE,
   ACTIVITY_PEOPLE_UNREAD,
-  ACTIVITY_SOLO_NOTE,
   ACTIVITY_UNIDENTIFIED,
   activityBadgeCount,
   activityLineMeta,
@@ -67,9 +66,12 @@ describe('section « Pour vous »', () => {
     expect(render(load({ skipped: { projects: 0, failed: 0, list: true } }))).toContain('Liste des projets non lue');
   });
 
-  it('poste seul : la phrase « normalement vide » est dite ; en équipe, non', () => {
-    expect(render(load({ team: false }))).toContain(ACTIVITY_SOLO_NOTE.replace(/’/g, '’'));
-    expect(render(load({ team: true }))).not.toContain('Sur un poste seul');
+  it('poste seul (audit du 18/12/2026, C3) : bloc vide caché, plus de phrase « normalement vide » ; avec des lignes, montré', () => {
+    expect(render(load({ team: false, result: { lines: [], mentionsUnread: false } }))).toBe('');
+    const solo = render(load({ team: false }));
+    expect(solo).toContain('aria-label="Pour vous"');
+    expect(solo).not.toContain('Sur un poste seul');
+    expect(ACTIVITY_HORIZON_NOTE).not.toMatch(/votre compte|derniers changements/);
   });
 
   it('personne de l’écran inconnue : dit, sans ligne', () => {

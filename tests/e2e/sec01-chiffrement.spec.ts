@@ -41,7 +41,7 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   // La base n'a pas l'en-tête d'une base SQLite en clair.
   expect(readFileSync(join(dir, 'workspace.sqlite')).subarray(0, 16).toString('latin1')).not.toBe('SQLite format 3\0');
 
-  await nav(page, 'Coffre à mots de passe');
+  await nav(page, 'Mots de passe');
   const panel = page.locator('[data-encryption-panel]');
   await expect(panel.getByText('Données des projets chiffrées')).toBeVisible();
   // SEC-N03 : ce que le mot de passe protège, et ce qu'il ne protège pas, dit à l'écran.
@@ -77,7 +77,7 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   await expect(prompt.getByLabel('Se souvenir sur ce poste')).not.toBeChecked();
   await prompt.getByRole('button', { name: 'Ouvrir l’espace' }).click();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace chiffré');
-  await nav(page, 'Coffre à mots de passe');
+  await nav(page, 'Mots de passe');
   await expect(page.locator('[data-remember-station]').getByText('Mot de passe à chaque ouverture')).toBeVisible();
   await app.close();
 
@@ -95,7 +95,7 @@ test('espace chiffré : base illisible, mot de passe changé, ouverture sur un a
   // Relance : le poste se souvient, l'espace se rouvre sans rien demander ; puis « Oublier ce poste ».
   ({ app, page } = await launch(autre));
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace chiffré');
-  await nav(page, 'Coffre à mots de passe');
+  await nav(page, 'Mots de passe');
   const station = page.locator('[data-remember-station]');
   await expect(station.getByText('Se souvient de l’espace')).toBeVisible();
   // Oublier exige le mot de passe (vérifie qu'on le connaît encore).

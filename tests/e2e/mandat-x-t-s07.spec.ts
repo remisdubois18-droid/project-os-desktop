@@ -62,10 +62,10 @@ async function fermerLeSite(page: Page, jour = FERME): Promise<void> {
   await rubrique(page, 'Mes jours de travail');
   const team = page.getByTestId('workdays-team');
   await team.getByRole('button', { name: 'Ajouter une fermeture' }).click();
-  await team.getByLabel('Fermeture de l’équipe : début 1').fill(jour);
-  await team.getByLabel('Fermeture de l’équipe : fin 1').fill(jour);
-  await team.getByRole('button', { name: 'Enregistrer pour l’équipe' }).click();
-  await expect(team.getByTestId('workdays-team-saved')).toHaveText('Jours de l’équipe enregistrés.');
+  await team.getByLabel('Fermeture : début 1').fill(jour);
+  await team.getByLabel('Fermeture : fin 1').fill(jour);
+  await team.getByRole('button', { name: 'Enregistrer les jours par défaut' }).click();
+  await expect(team.getByTestId('workdays-team-saved')).toHaveText('Jours par défaut enregistrés.');
 }
 
 async function ouvrirProjet(page: Page): Promise<void> {

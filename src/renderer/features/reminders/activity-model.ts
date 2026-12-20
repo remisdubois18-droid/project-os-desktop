@@ -7,14 +7,13 @@ import { VISA_LABELS } from '../../../core/doc-reviews';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { Route } from '../../shell/navigation';
 import type { ActivityLoad } from './activity-data';
-import { ACTIVITY_DAYS, ACTIVITY_EVENTS_PER_PROJECT } from './activity-data';
+import { ACTIVITY_DAYS } from './activity-data';
 
 export const ACTIVITY_TITLE = 'Pour vous';
 export const ACTIVITY_EMPTY = 'Rien pour vous dans cette période.';
 export const ACTIVITY_MARK_ALL = 'Tout marquer comme vu';
 export const ACTIVITY_NEW = 'Nouveau';
-export const ACTIVITY_HORIZON_NOTE = `Mentions, assignations, commentaires et visas des ${ACTIVITY_DAYS} derniers jours (au plus ${ACTIVITY_EVENTS_PER_PROJECT} derniers changements par projet), calculés depuis l’historique que vous pouvez lire. Rien ne sort du poste ; « vu » est gardé sur ce poste, pour votre compte.`;
-export const ACTIVITY_SOLO_NOTE = 'Sur ce poste, presque tout vient de vous : « Pour vous » reste vide, sauf pour un projet reçu d’une autre personne.';
+export const ACTIVITY_HORIZON_NOTE = `Mentions, tâches confiées, commentaires et visas des ${ACTIVITY_DAYS} derniers jours.`;
 export const ACTIVITY_UNIDENTIFIED = 'Choisissez votre compte pour voir ce qui vous concerne.';
 export const ACTIVITY_PEOPLE_UNREAD = 'Liste des personnes non lue : les mentions ne sont pas comptées.';
 export const ACTIVITY_SEEN_UNREAD = 'Marque « vu » non lue : toutes les lignes sont montrées comme nouvelles.';

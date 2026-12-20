@@ -26,6 +26,7 @@ import {
   forgetMount,
   FORGOTTEN_DONE,
   mountKey,
+  MOUNTS_DETAIL,
   MOUNTS_INTRO,
   MOUNTS_SECTION_LABEL,
   REFRESH_BUTTON,
@@ -109,6 +110,10 @@ export function MountsView({
         <div>
           <h1>{MOUNTS_SECTION_LABEL}</h1>
           <p className="muted">{MOUNTS_INTRO}</p>
+          <details className="mounts-detail small">
+            <summary>En savoir plus</summary>
+            <p>{MOUNTS_DETAIL}</p>
+          </details>
         </div>
       </header>
       <ErrorBanner error={error} />

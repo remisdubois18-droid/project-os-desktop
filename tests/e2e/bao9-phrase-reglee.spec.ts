@@ -11,7 +11,7 @@
  * relance 1 (m4) : une phrase réglée ailleurs pendant une modification garde le brouillon et propose de reprendre la reçue.
  * Envoi en page web (demande D8 : l'export Word n'est pas reproductible d'une seconde à l'autre).
  */
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { readableMessage } from '../../src/core/connectors/send-choice';
@@ -65,6 +65,12 @@ const ESPACE = 'Madame, Monsieur,\n\nLe compte rendu[ de « {{reunion}} »] est 
 const PROJET = 'Bonjour à l’équipe {{projet}},\n\nVoici le compte rendu[ « {{reunion}} »][ ({{version_compte_rendu}})].';
 const SANS_PIECE = 'Bonjour,\n\nLe compte rendu de la réunion « Comité 3 » est disponible dans le projet P-12 — Refonte.\n\nBonne lecture.';
 
+/** Audit du 18/12/2026 (C3, REG-05) : déplie « Modifier la phrase » s'il est replié. */
+async function ouvrirChamp(reglage: Locator): Promise<void> {
+  const bloc = reglage.locator('details.send-mail-phrase-edit');
+  if ((await bloc.getAttribute('open')) === null) await bloc.locator('summary').first().click();
+}
+
 test('phrase réglée par l’espace puis par le projet : refus de la liste fermée, deux panneaux préremplis, envoi, retour à l’espace', async () => {
   const mail = await startSimulatedMail();
   const sim = await startSimulatedM365();
@@ -103,6 +109,8 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     await expect(ws.getByRole('heading', { name: 'Phrase d’envoi du compte rendu (espace)' })).toBeVisible();
     await expect(ws).toContainText('les crochets qui entourent une variable ne sont jamais envoyés');
     await expect(ws.locator('[data-mailsend-phrase-source="product"]')).toBeVisible();
+    // Audit du 18/12/2026 (C3, REG-05) : le champ est replié sous « Modifier la phrase ».
+    await ouvrirChamp(ws);
     const wsField = ws.getByLabel('Phrase', { exact: true });
     await wsField.fill('Retards : {{retards}}');
     await expect(ws.locator('[data-mailsend-phrase-block]')).toHaveText(
@@ -121,6 +129,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     await ongletProjet(page, 'Communications', { exact: true });
     const pj = page.locator('[data-mailsend-phrase="project"]');
     await expect(pj.locator('[data-mailsend-phrase-source="workspace"]')).toBeVisible();
+    await ouvrirChamp(pj);
     await expect(pj.getByLabel('Phrase', { exact: true })).toHaveValue(ESPACE);
     await pj.getByLabel('Phrase', { exact: true }).fill(PROJET);
     await pj.getByRole('button', { name: 'Régler pour ce projet' }).click();
@@ -162,6 +171,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
 
     // 5. « Revenir à la phrase de l'espace » : les deux panneaux reprennent la phrase de l'espace.
     await ongletProjet(page, 'Communications', { exact: true });
+    await ouvrirChamp(pj);
     await pj.getByRole('button', { name: 'Revenir à la phrase de l’espace' }).click();
     await expect(pj.locator('[data-mailsend-phrase-saved]')).toHaveText('Réglage retiré.');
     await expect(pj.locator('[data-mailsend-phrase-source="workspace"]')).toBeVisible();
@@ -174,6 +184,7 @@ test('phrase réglée par l’espace puis par le projet : refus de la liste ferm
     // 6. Relance 1 (m4) : une phrase réglée ailleurs pendant une modification n'efface pas le brouillon ; l'écran le dit et
     //    propose de reprendre la version reçue. (Réglée ici par l'API, hors de ce formulaire, comme une phrase reçue.)
     await ongletProjet(page, 'Communications', { exact: true });
+    await ouvrirChamp(pj);
     const pjField = pj.getByLabel('Phrase', { exact: true });
     await pjField.fill('Mon brouillon : {{reunion}}');
     const current = await api<{ project: { rev: number } }>(page, 'mailsend.phrase', { projectId: project.id });

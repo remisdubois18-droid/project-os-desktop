@@ -3,6 +3,7 @@
  * choisi par le convertisseur facultatif du poste (LibreOffice déjà installé), jamais une nouvelle version. Sans
  * convertisseur, le refus du module est affiché tel quel (« à faire sur ce poste … »).
  */
+import { MoreHelp } from '../../components/MoreHelp';
 import { useState } from 'react';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call } from '../../api/client';
@@ -77,8 +78,14 @@ export function ConverterStatusBlock() {
       {!s && !status.error && <Spinner />}
       {s && (
         <p className="small">
-          <Badge tone={s.state === 'available' ? 'success' : s.state === 'incomplete' ? 'warning' : 'neutral'}>{STATE_LABELS[s.state]}</Badge> {s.detail}
+          <Badge tone={s.state === 'available' ? 'success' : s.state === 'incomplete' ? 'warning' : 'neutral'}>{STATE_LABELS[s.state]}</Badge> {s.state === 'available' ? null : s.detail}
         </p>
+      )}
+      {/* Audit du 18/12/2026 (C3, PAR-T01, MOT-06) : prêt, la version et le chemin du logiciel restent repliés. */}
+      {s && s.state === 'available' && (
+        <MoreHelp label="Détails techniques">
+          <p className="small">{s.detail}</p>
+        </MoreHelp>
       )}
       {s && s.state !== 'available' ? (
         <LibreOfficeSteps recheckLabel="Détecter de nouveau" />

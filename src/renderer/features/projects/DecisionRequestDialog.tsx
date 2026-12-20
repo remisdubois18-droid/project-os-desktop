@@ -65,7 +65,8 @@ export const missingPointsText = (points: readonly { label: string }[]): string 
  * autres manques que l'écran dit déjà (clôture : étapes non passées).
  */
 export function missingTexts(target: Pick<DecisionRequestTarget, 'checks' | 'missingPoints' | 'extraMissing'>): string[] {
-  const out = target.checks.filter((c) => !c.ok).map((c) => (c.detail ? `${c.message} : ${c.detail}` : c.message));
+  // Audit du 18/12/2026 (C3, GES-06) : un message qui finit par un point ne donne plus « validé. : » devant le détail.
+  const out = target.checks.filter((c) => !c.ok).map((c) => (c.detail ? `${c.message.replace(/[\s.]+$/u, '')} : ${c.detail}` : c.message));
   const points = target.missingPoints ?? [];
   if (points.length > 0) out.push(missingPointsText(points));
   out.push(...(target.extraMissing ?? []));

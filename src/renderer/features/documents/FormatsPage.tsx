@@ -84,9 +84,15 @@ export function OneReaderStatusView({ status }: { status: OneReaderStatus }) {
   const absent = status.reason === 'COMPONENT_MISSING' || status.reason === 'UNSUPPORTED_PLATFORM';
   const label = status.available ? 'disponible' : absent ? 'absent' : 'refusé';
   return (
-    <p className="small" data-one-state={label}>
-      <Badge tone={status.available ? 'success' : absent ? 'neutral' : 'warning'}>{label}</Badge> {status.message}
-    </p>
+    <div className="small" data-one-state={label}>
+      <Badge tone={status.available ? 'success' : absent ? 'neutral' : 'warning'}>{label}</Badge> {status.available ? null : status.message}
+      {/* Audit du 18/12/2026 (C3, PAR-T01, MOT-06) : prêt, le détail de la vérification reste replié. */}
+      {status.available && (
+        <MoreHelp label="Détails techniques">
+          <p>{status.message}</p>
+        </MoreHelp>
+      )}
+    </div>
   );
 }
 
