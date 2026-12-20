@@ -554,11 +554,13 @@ export function dossierAttachmentsHtml(attachments: readonly DossierAttachment[]
  */
 export const DOSSIER_WITHHELD_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   meeting_details: ['access_link'],
+  // R1 (D-478) : lien d'accès commun d'une série de réunions, même règle.
+  meeting_series: ['access_link'],
   meeting_minutes: ['speakers'],
   meeting_minutes_drafts: ['speakers'],
 };
 /**
- * Clé de `notCarried` : nombre de liens d'accès retenus (valeurs non vides de `meeting_details.access_link`) ; la liste des
+ * Clé de `notCarried` : nombre de liens d'accès retenus (valeurs non vides de `meeting_details.access_link` et de `meeting_series.access_link`, R1) ; la liste des
  * intervenants, aussi retenue, n'est pas comptée.
  */
 export const WITHHELD_NOT_CARRIED_KEY = 'meeting_access_links';

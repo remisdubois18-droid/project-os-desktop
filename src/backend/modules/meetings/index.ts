@@ -86,7 +86,10 @@ function createMeetingsHandlers(ctx: ModuleContext): Handlers<keyof MeetingsApi 
     'meetings.examples': () => exampleMeetingsConfig(),
     'meetings.list': (p) => m().list(p.projectId),
     'meetings.get': (p) => m().get(p.meetingId),
-    'meetings.schedule': (p) => m().schedule(p),
+    'meetings.schedule': (p) => (p.repeat ? m().scheduleSeries({ ...p, repeat: p.repeat }) : m().schedule(p)),
+    'meetings.series': (p) => m().series(p.seriesId),
+    'meetings.updateSeries': (p) => m().updateSeries(p),
+    'meetings.stopSeries': (p) => m().stopSeries(p),
     'meetings.setMeetingType': (p) => m().setMeetingType(p.meetingId, p.meetingType),
     'meetings.updateNotes': (p) => m().updateNotes(p.meetingId, p.generalNotes),
     'meetings.setAccess': (p) => m().setAccess(p),
@@ -134,12 +137,16 @@ export const meetingsModule: BackendModule = {
    */
   purgeItemData: (session, { itemIds }) => {
     const db = session.db;
+    // R1 (D-478) : séries des séances effacées, relevées avant l'effacement des compléments ; une série sans plus aucune séance part aussi.
+    const m0 = itemIds.map(() => '?').join(', ');
+    const seriesIds = itemIds.length === 0 ? [] : db.all<{ series_id: string }>(`SELECT DISTINCT series_id FROM meeting_details WHERE series_id IS NOT NULL AND meeting_id IN (${m0})`, ...itemIds).map((r) => r.series_id);
     const parts = [
       deleteRowsWhere(db, 'meeting_attachments', 'meeting_id', itemIds, { fileColumns: ['relative_path'], sha256Columns: ['sha256'] }),
       deleteRowsWhere(db, 'meeting_session_log', 'meeting_id', itemIds, { sha256Columns: ['sha256'] }),
       ...['meeting_agenda', 'meeting_participants', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes', 'meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_mark_refusals', 'meeting_private_notes', 'meeting_details'].map((t) => deleteRowsWhere(db, t, 'meeting_id', itemIds)),
     ];
     clearColumnWhere(db, 'meeting_agenda', 'item_id', itemIds);
+    for (const id of seriesIds) db.run('DELETE FROM meeting_series WHERE id = ? AND NOT EXISTS (SELECT 1 FROM meeting_details WHERE series_id = ?)', id, id);
     // Les propositions qui visent, ont produit ou proviennent d'un élément effacé sont retirées par le noyau juste après ce crochet :
     // leurs liaisons de réunion partent d'abord (clé étrangère, sans cascade), y compris celles d'une réunion encore vivante.
     if (itemIds.length > 0) {
@@ -179,7 +186,7 @@ export const meetingsModule: BackendModule = {
    * `meetings.0003`) forment la référence du contenu, `relative_path` son chemin de matérialisation propre au poste.
    */
   replication: {
-    replicatedTables: ['meeting_details', 'meeting_agenda', 'meeting_participants', 'meeting_attachments', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes'],
+    replicatedTables: ['meeting_series', 'meeting_details', 'meeting_agenda', 'meeting_participants', 'meeting_attachments', 'meeting_proposals', 'meeting_minutes_drafts', 'meeting_minutes'],
     managedFiles: [{ table: 'meeting_attachments', pathColumn: 'relative_path', sha256Column: 'sha256', sizeColumn: 'size', projectColumn: 'project_id' }],
     // Réparation propre au poste (REP-20261009-2130) : aucune ligne modifiée ni événement — déclarée pour
     // qu'une écriture future dans ce gestionnaire ne soit jamais captée ni transportée.
@@ -190,6 +197,8 @@ export const meetingsModule: BackendModule = {
     stationTables: ['meeting_minutes_choice', 'meeting_spoken_marks', 'meeting_session_log', 'meeting_session_mark_refusals', 'meeting_private_notes'],
   },
   tableScopes: {
+    // R1 (D-478) : série de réunions, portée par son projet.
+    meeting_series: { kind: 'project', project: { column: 'project_id' } },
     meeting_details: { kind: 'project', project: { column: 'project_id' } },
     meeting_agenda: { kind: 'project', project: viaMeeting('meeting_id') },
     meeting_participants: { kind: 'project', project: viaMeeting('meeting_id') },

@@ -37,6 +37,9 @@ export interface DetailsRow {
   start_time?: string | null;
   end_time?: string | null;
   time_zone?: string | null;
+  /** R1 (`meetings.0012`) : série de la séance et date prévue par le rythme ; NULL : réunion seule. */
+  series_id?: string | null;
+  series_date?: string | null;
 }
 export interface AgendaRow {
   id: string;

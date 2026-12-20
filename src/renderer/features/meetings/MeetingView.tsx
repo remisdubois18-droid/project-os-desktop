@@ -38,6 +38,8 @@ import { PreparationPanel } from './PreparationPanel';
 import { BeforeStart } from './BeforeSession';
 import { OPEN_MEETING_TOOLS_EVENT, rememberTools, toolsFolded } from './meeting-tools';
 import { ReviewPanel } from './ReviewPanel';
+import { SeriesLine } from './Recurrence';
+import { projectWritable } from '../../../core/domain/project-writable';
 import { SessionPanel } from './SessionPanel';
 
 type Step = 'preparation' | 'session' | 'review' | 'minutes';
@@ -213,6 +215,8 @@ export function MeetingContent({
             )}
             {d.minutesVersions.length > 0 && <Badge tone="success">Compte rendu publié v{d.minutesVersions.at(-1)!.version}</Badge>}
           </div>
+          {/* R1 (D-478) : séance d'une réunion qui se répète — place dans la série, rythme, « Gérer la série… ». */}
+          <SeriesLine detail={d} writable={projectWritable(ctx.project)} onChanged={reload} />
         </div>
         <div className="meetings-meeting-actions">
           {types.length > 1 && d.editable.content && (

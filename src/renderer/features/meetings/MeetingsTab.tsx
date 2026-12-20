@@ -38,6 +38,7 @@ import { prefillFromReport, prefillSentence, requestSeanceReport } from './Prepa
 import { RegisterTabs } from '../projects/RegisterTabs';
 import { meetingToClose, PastMeetingClose } from './PastMeetingClose';
 import { CreateButton } from '../../components/page-action';
+import { NO_REPEAT, RepeatFields, repeatOf, type RepeatChoice } from './Recurrence';
 
 /* ------------------------------------------------------------------ Réunion de comité depuis un point (seance-points) */
 
@@ -341,6 +342,8 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const [endTime, setEndTime] = useState('');
   const hoursRefusal = hoursProblem(startTime, endTime);
   const hours = hoursToSend(startTime, endTime);
+  /** R1 (D-478) : réunion qui se répète (réunion libre datée seulement) ; refus dit sous le champ, rien n'est envoyé. */
+  const [repeatChoice, setRepeatChoice] = useState<RepeatChoice>(NO_REPEAT);
   /** Mandat D-288, ti-invitation (TI-0) : invitation lue (titre, date, heure, lien, plateforme), ou refus dit. */
   const [invitation, setInvitation] = useState<MeetingInvitation | null>(null);
   const [invitationRefusal, setInvitationRefusal] = useState<string | null>(null);
@@ -356,6 +359,8 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const dateKey = objectType?.roles?.date;
   const toAsk = starter ? starterFieldsToAsk(def, starter).filter((f) => f.key !== dateKey) : [];
   const types = config.data?.config.meetingTypes ?? [];
+  const repeating = !starter && !!dateKey;
+  const series = repeating ? repeatOf(repeatChoice, date) : { problem: null };
 
   const chooseStarter = (key: string) => {
     const item = planned.find((i) => i.key === key);
@@ -402,9 +407,10 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (sending.current || linkProblem || hoursRefusal) return;
+    if (sending.current || linkProblem || hoursRefusal || series.problem) return;
     if (!starter) {
       sending.current = true;
+      const repeat = 'repeat' in series && series.repeat ? series.repeat : undefined;
       const r = await run(
         () =>
           call('meetings.schedule', {
@@ -416,8 +422,9 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
             ...access,
             ...(hours ? { hours } : {}),
             ...invitationFields,
+            ...(repeat ? { repeat } : {}),
           }),
-        (d) => `Réunion planifiée : ${d.meeting.ref}`,
+        (d) => (d.series ? `Réunion qui se répète planifiée : ${d.series.count} séances, la première est ${d.meeting.ref}` : `Réunion planifiée : ${d.meeting.ref}`),
       );
       sending.current = false;
       if (r) onScheduled(r.meeting.id);
@@ -446,7 +453,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" type="submit" form="meetings-schedule" disabled={busy || !title.trim() || !!linkProblem || !!hoursRefusal}>
+          <Button variant="primary" type="submit" form="meetings-schedule" disabled={busy || !title.trim() || !!linkProblem || !!hoursRefusal || !!series.problem}>
             Planifier
           </Button>
         </>
@@ -501,6 +508,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           </FormField>
         )}
         {!starter && objectType?.roles?.date && <HoursFields idPrefix="meetings-schedule" start={startTime} end={endTime} onStart={setStartTime} onEnd={setEndTime} problem={hoursRefusal} />}
+        {repeating && <RepeatFields value={repeatChoice} onChange={setRepeatChoice} first={date} />}
         <FormField label="Type de réunion" htmlFor="meetings-meeting-type" hint="Détermine les sections du compte rendu.">
           <select id="meetings-meeting-type" value={types[0]?.key === meetingType ? '' : meetingType} disabled={!!starter} onChange={(e) => setMeetingType(e.target.value)}>
             {types.map((t, i) => (
@@ -546,6 +554,7 @@ function MeetingRow({ m, ctx, selected, onSelect, toClose }: { m: MeetingSummary
         <span className="meetings-row-meta small">
           {m.date ? formatDateFr(m.date) : 'Sans date'}
           {m.hours && <span data-meeting-hours>{`, ${hoursText(m.hours)}`}</span>} · {m.meetingTypeLabel}
+          {m.series && <span data-meeting-series-mark title="Séance d’une réunion qui se répète">{` · ↻ ${m.series.position ?? '–'}/${m.series.count}`}</span>}
           {m.pendingProposals > 0 && ` · ${plural(m.pendingProposals, 'proposition en attente', 'propositions en attente')}`}
           {m.minutesVersion !== null && ` · compte rendu v${m.minutesVersion}`}
         </span>

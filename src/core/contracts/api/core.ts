@@ -112,6 +112,7 @@ export const HISTORY_KINDS = [
   'mail_account',
   'mailsend_phrase',
   'meeting',
+  'meeting_series',
   'method',
   'portfolio_criterion',
   'portfolio_request',
