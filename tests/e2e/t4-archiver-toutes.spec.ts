@@ -125,7 +125,7 @@ test('déplacer toutes les cartes au clavier : focus sur le choix, limite dite s
   // Étape, révision et nombres du projet : rien n'a changé.
   const after = await api<{ ref: string; state: string | null; rev: number }[]>(page, 'items.list', { projectId });
   expect(after.map((i) => [i.ref, i.state, i.rev])).toEqual(stateBefore);
-  await expect(page.locator('.project-meta').getByText('5 éléments', { exact: true })).toBeVisible();
+  await expect(page.locator('.project-meta').getByText('5 éléments dans le projet', { exact: true })).toBeVisible();
   // Une colonne vide n'offre ni « Déplacer toutes » ni « Archiver toutes ».
   await colMenu(page, todo).click();
   await expect(page.getByRole('menuitem', { name: 'Déplacer toutes les cartes…' })).toHaveCount(0);
@@ -167,7 +167,7 @@ test('archiver toutes les cartes de la colonne : la confirmation dit le nombre, 
   expect((await api<{ cards: unknown[] }>(page, 'board.getArchive', { projectId, viewKey: 'kanban' })).cards).toHaveLength(3);
   const ev = (await api<{ action: string; data: { summary: string } }[]>(page, 'history.list', { projectId, limit: 100 })).filter((e) => e.action === 'board.cardArchived');
   expect(ev.map((e) => e.data.summary).sort()).toEqual(['C-1 archivée du tableau', 'C-2 archivée du tableau', 'C-3 archivée du tableau']);
-  await expect(page.locator('.project-meta').getByText('5 éléments', { exact: true })).toBeVisible();
+  await expect(page.locator('.project-meta').getByText('5 éléments dans le projet', { exact: true })).toBeVisible();
 
   // « Annuler » : les trois cartes reviennent à leur place d'avant (même colonne, même ordre), le focus revient à la première.
   await bar(page).getByRole('button', { name: /^Annuler l’archivage des 3 cartes/ }).click();

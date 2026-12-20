@@ -72,7 +72,7 @@ test('créer une tâche depuis une branche : tâche créée et branche reliée ;
   await action.locator('summary').click();
   await expect(action).toContainText('en une seule fois : si l’un des deux échoue, rien n’est écrit.');
   const type = page.getByLabel('Type de la tâche');
-  if ((await type.count()) > 0) await type.selectOption({ label: 'Action' });
+  if ((await type.count()) > 0) await type.selectOption({ label: 'Tâche' });
   await page.getByTestId('diagram-task-create').click();
   await expect(announce).toHaveText(/^Tâche [A-Z]+-\d+ créée et reliée à la branche ; version 2 du schéma enregistrée\.$/);
   await expect(editor).toHaveAttribute('data-dirty', 'false');
@@ -95,7 +95,7 @@ test('créer une tâche depuis une branche : tâche créée et branche reliée ;
   await api(page, 'documents.saveDiagramVersion', { documentId: doc.item.id, baseVersion: 2, content: stored.content });
   await plan.locator('[data-plan-node="n3"]').click();
   await page.getByTestId('diagram-task-from-branch').locator('summary').click();
-  if ((await type.count()) > 0) await type.selectOption({ label: 'Action' });
+  if ((await type.count()) > 0) await type.selectOption({ label: 'Tâche' });
   await page.getByTestId('diagram-task-create').click();
   // Un seul lot (D-351) : l'enregistrement refusé annule aussi la création de la tâche ; le schéma rangé (version 3) n'a pas changé.
   await expect(announce).toHaveText(/^Rien n’a été écrit : le schéma n’a pas pu être enregistré avec le lien de la tâche \(Ce schéma a déjà une version 3, plus récente que la version 2 que vous modifiez : .*\)\. La tâche n’a pas été créée ; le schéma n’a pas changé\.$/);

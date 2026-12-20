@@ -238,7 +238,7 @@ test('quatre vues : une carte archivée n’est dans aucune, la mention la compt
   expect(readFileSync(target, 'utf8')).toContain('Carte 2');
 
   // Les nombres du projet ne bougent pas : l'en-tête de la page compte toujours trois éléments.
-  await expect(page.locator('.project-meta').getByText('3 éléments', { exact: true })).toBeVisible();
+  await expect(page.locator('.project-meta').getByText('3 éléments dans le projet', { exact: true })).toBeVisible();
 
   // La restauration la ramène dans les quatre vues.
   await ongletProjet(page, 'Kanban', { exact: true });
