@@ -176,6 +176,8 @@ test('« Imprimer » : tableau de bord puis portefeuille ; zone seule, menu cach
   expect(pdf.text).toContain('Dernières modifications');
   // « Dernières modifications » : les trois plus récentes (D2), dont la dernière décision créée.
   expect(pdf.text).toContain('Décision à instruire numéro 5');
+  // D2 : le détail replié de l'avancement (mesures par type) est imprimé.
+  expect(pdf.text).toContain('Éléments terminés (en nombre)');
   expect(pdf.text).not.toContain('Aucun coffre');
   expect(pdf.text).not.toContain('Rubriques du projet');
   expect(pdf.text).not.toContain('PILOTAGE');

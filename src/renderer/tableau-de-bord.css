@@ -15,3 +15,7 @@ html .cockpit-quiet { margin: 0; }
 html .cockpit-progress-total { margin: 6px 0 0; }
 html .cockpit-progress-more { margin-top: 8px; }
 html .cockpit-progress-more > .cockpit-progress { margin: 8px 0; }
+/* À l'impression, le détail replié de l'avancement est imprimé (mesures, indicateurs du jour pour un comité). */
+@media print {
+  html .cockpit-progress-more::details-content { content-visibility: visible; display: block; }
+}

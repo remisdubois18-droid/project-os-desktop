@@ -465,7 +465,7 @@ function CockpitBody({ ctx, tools }: { ctx: ProjectContext; tools: ReactNode }) 
           <p className="muted small">Aucun élément suivi pour l’instant.</p>
         ) : (
           <>
-            <div className="progress" role="progressbar" aria-label="Avancement du projet" aria-valuemin={0} aria-valuemax={100} aria-valuenow={totalPct ?? 0}>
+            <div className="progress" role="progressbar" aria-label="Avancement du projet" aria-valuemin={0} aria-valuemax={100} {...(totalPct === null ? {} : { 'aria-valuenow': totalPct })}>
               <div className="progress-bar" style={{ width: `${totalPct ?? 0}%` }} />
             </div>
             {/* FUN-N23 (D-422) : un seul total, le même que le portefeuille et la liste des projets ; ce qui compte, au survol. */}
@@ -533,8 +533,8 @@ function CockpitBody({ ctx, tools }: { ctx: ProjectContext; tools: ReactNode }) 
         title="Prochain jalon"
         testId="prochain-jalon"
         tone={milestoneLate ? 'danger' : undefined}
-        empty={!(hasPhases && phases.data) && !cockpit.noMilestoneType && !cockpit.nextMilestone}
-        redundant={!(hasPhases && phases.data) && cockpit.noMilestoneType}
+        empty={!hasPhases && !cockpit.noMilestoneType && !cockpit.nextMilestone}
+        redundant={!hasPhases && cockpit.noMilestoneType}
       >
         {hasPhases && phases.data ? (
           phases.data.current ? (

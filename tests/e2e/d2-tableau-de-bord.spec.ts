@@ -119,17 +119,16 @@ for (const methode of [
     expect(br.y, 'Risques principaux : haut de l’encart dans le premier écran').toBeLessThan(HAUTEUR);
 
     // Aucune carte étirée : chaque encart garde la hauteur de son contenu (pas celle du voisin).
-    const etirees = await page.locator('.cockpit-grid').first().evaluate((g) =>
-      [...g.querySelectorAll<HTMLElement>(':scope > .cockpit-card, :scope > div > .cockpit-card')]
+    const etirees = await page.evaluate<string[]>(`(() => {
+      const g = document.querySelector('.cockpit-grid');
+      return [...g.querySelectorAll(':scope > .cockpit-card, :scope > div > .cockpit-card')]
         .filter((c) => c.offsetParent !== null)
         .filter((c) => {
-          const last = [...c.children].filter((x) => (x as HTMLElement).offsetParent !== null).at(-1) as HTMLElement | undefined;
-          if (!last) return false;
-          const vide = c.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom;
-          return vide > 60;
+          const last = [...c.children].filter((x) => x.offsetParent !== null).at(-1);
+          return !!last && c.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom > 60;
         })
-        .map((c) => c.dataset.cockpit),
-    );
+        .map((c) => c.dataset.cockpit);
+    })()`);
     expect(etirees, 'encarts étirés (plus de 60 px de blanc sous le contenu)').toEqual([]);
 
     // Une seule rangée de commandes : Exporter, Imprimer et Personnaliser sur la même ligne.
