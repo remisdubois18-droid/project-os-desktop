@@ -163,11 +163,11 @@ test('champ qui prend le focus dans une fenêtre déjà ouverte : Échap rend le
     await page.getByLabel('Nom du projet').fill('Projet à cases');
     await page.getByRole('button', { name: 'Créer le projet' }).click();
     const fenetre = page.getByRole('dialog');
-    await page.getByRole('button', { name: '+ Action' }).click();
+    await page.getByRole('button', { name: '+ Tâche' }).click();
     await fenetre.getByLabel('Titre').fill('Préparer la recette');
     await fenetre.getByRole('button', { name: 'Créer' }).click();
     await expect(fenetre).toBeHidden();
-    await ongletProjet(page, 'Actions');
+    await ongletProjet(page, 'Liste des tâches');
     const ouvrir = page.getByRole('button', { name: 'Préparer la recette' });
     await ouvrir.focus();
     await page.keyboard.press('Enter');

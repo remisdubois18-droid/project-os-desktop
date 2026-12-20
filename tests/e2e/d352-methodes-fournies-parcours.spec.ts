@@ -130,11 +130,11 @@ test('Méthode simple : action, risque, partie prenante, mise en production, not
     const dialog = page.getByRole('dialog');
 
     // Élément principal : une action, terminée à l'écran.
-    await page.getByRole('button', { name: '+ Action' }).click();
+    await page.getByRole('button', { name: '+ Tâche' }).click();
     await dialog.getByLabel('Titre').fill('Recenser les demandes');
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();
-    await ongletProjet(page, 'Actions');
+    await ongletProjet(page, 'Liste des tâches');
     await page.locator('tr[data-item-ref="A-1"]').getByRole('button', { name: /Recenser les demandes/ }).click();
     await dialog.getByRole('button', { name: 'Terminée' }).click();
     await page.keyboard.press('Escape');
@@ -262,7 +262,7 @@ test('Méthode vierge et Tableau libre : un élément chacun, puis clôture', as
 
     const v = await nouveauProjet(page, /Méthode vierge/, 'Inventaire');
     expect([v.methodKey, v.methodVersion]).toEqual(['builtin.blank', '1.1.0']);
-    await page.getByRole('button', { name: '+ Action' }).click();
+    await page.getByRole('button', { name: '+ Tâche' }).click();
     await dialog.getByLabel('Titre').fill('Compter les postes');
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();

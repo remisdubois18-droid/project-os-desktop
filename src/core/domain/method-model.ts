@@ -82,6 +82,29 @@ export function formSections(type: ObjectTypeDef): FormSectionView[] {
   return layoutSections(type.fields, type.form);
 }
 
+/** U1 (audit du 18/12/2026) : section repliée de la saisie rapide d'un élément. */
+export const MORE_DETAILS_LABEL = 'Plus de détails';
+
+/**
+ * Saisie rapide d'un élément (audit du 18/12/2026, chantier U1 : TRV-15, GES-08, PAR-12) : « qui fait quoi pour quand » d'abord.
+ * Pour un type **sans mise en page déclarée** (`form`) qui nomme un responsable ou une échéance (`roles`), la fiche montre sous le titre
+ * le responsable, l'échéance, la priorité et le début (dans cet ordre, champs calculés exclus), puis les champs obligatoires ; tout le
+ * reste (description, champs calculés comme la durée, autres champs) va sous « Plus de détails », replié. Rien n'est masqué : la section
+ * se déplie d'un clic. Un type avec sa mise en page (`form`) ou sans ces rôles garde l'ordre de `formSections` (`null`).
+ */
+export function quickEntryLayout(type: ObjectTypeDef): { first: FieldDef[]; more: FieldDef[] } | null {
+  const roles = type.roles ?? {};
+  if (type.form || (!roles.assignee && !roles.due)) return null;
+  const byKey = new Map(type.fields.map((f) => [f.key, f]));
+  const first: FieldDef[] = [];
+  for (const key of [roles.assignee, roles.due, roles.priority, roles.start]) {
+    const f = key ? byKey.get(key) : undefined;
+    if (f && !f.formula && !first.includes(f)) first.push(f);
+  }
+  for (const f of type.fields) if (f.required && !f.formula && !first.includes(f)) first.push(f);
+  return { first, more: type.fields.filter((f) => !first.includes(f)) };
+}
+
 /** Sections de la fiche projet (EC-10) : mêmes règles que `formSections`, sur les champs de projet. */
 export function projectFormSections(def: MethodDefinition): FormSectionView[] {
   return layoutSections(def.projectFields, def.projectForm);

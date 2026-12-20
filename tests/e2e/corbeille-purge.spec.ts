@@ -38,7 +38,7 @@ test('point restauré depuis la corbeille, élément supprimé définitivement, 
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet purge');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByRole('button', { name: '+ Action' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Tâche' })).toBeVisible();
 
   const projectId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Projet purge')!.id;
   const a = await api<{ id: string; rev: number }>(page, 'items.create', { projectId, typeKey: 'action', title: 'Action à effacer' });

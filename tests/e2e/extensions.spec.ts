@@ -139,7 +139,7 @@ test('extension : inspection, installation confirmée, projet, désactivation, d
   await nav(page, 'Projets');
   await page.getByRole('button', { name: /Projet étendu/ }).first().click();
   await expect(page.getByRole('heading', { name: /Projet étendu/ })).toBeVisible();
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await page.getByRole('dialog').getByLabel('Titre').fill('Action après désinstallation');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();

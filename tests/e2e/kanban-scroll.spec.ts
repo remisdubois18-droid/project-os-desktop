@@ -55,7 +55,7 @@ test('glisser une carte vers une colonne hors écran : défilement automatique p
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet large');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Titre').fill('Préparer la bascule');
   await dialog.getByRole('button', { name: 'Créer' }).click();

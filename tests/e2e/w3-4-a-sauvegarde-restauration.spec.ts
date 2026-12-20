@@ -69,8 +69,8 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await ongletProjet(page, 'Actions');
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await ongletProjet(page, 'Liste des tâches');
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Titre').fill('Recenser les besoins');
   await dialog.getByRole('button', { name: 'Créer' }).click();
@@ -163,7 +163,7 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   const verifier = async (): Promise<void> => {
     await nav(page, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
-    await ongletProjet(page, 'Actions');
+    await ongletProjet(page, 'Liste des tâches');
     await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Recenser les besoins des services');
     await expect(page.locator('.view-list tr[data-item-ref="A-2"]')).toContainText('Former les équipes');
     // Relation et document relus (l’API sert à relire, dit plus haut).

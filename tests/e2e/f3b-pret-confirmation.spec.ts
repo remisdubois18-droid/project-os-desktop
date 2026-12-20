@@ -93,7 +93,7 @@ async function openProject(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { name, level: 1 })).toBeVisible();
 }
 async function openItem(page: Page, title: string): Promise<void> {
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: title }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
 }

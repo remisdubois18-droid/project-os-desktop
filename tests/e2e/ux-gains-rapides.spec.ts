@@ -65,14 +65,14 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await expect(start).toBeHidden();
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Préparer la recette');
   await dialog.getByLabel('Échéance').fill(addDays(today, 5));
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
 
   // R1 : retard visible dans la liste, le Kanban et le planning.
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('En retard');
   await expect(page.locator('tr[data-item-ref="A-2"]')).not.toContainText('En retard');
   await expect(page.locator('.view-list .view-toolbar')).toContainText('2 éléments');

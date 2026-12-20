@@ -54,7 +54,7 @@ test('vue et planning exportés en PDF par l’impression intégrée de l’appl
   const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Refonte intranet');
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   const viewPdf = join(s.root, 'actions.pdf');
   await stubSaveDialog(app, viewPdf);
   await page.locator('[data-view-export="actions"]').click();

@@ -37,7 +37,7 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.0.0.')).toBeVisible();
 
   const dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Préparer le marché');
   await dialog.getByLabel('Début').fill(today);
   await dialog.getByLabel('Échéance').fill(addDays(today, 9));
@@ -55,7 +55,7 @@ test('examiner, accepter puis annuler une migration de méthode', async () => {
   await expect(dialog).toBeHidden();
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.2.0.')).toBeVisible();
 
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Préparer le marché' }).click();
   await expect(dialog.locator('#item-f-duree')).toContainText('10');
   await dialog.getByRole('button', { name: 'Annuler' }).click();

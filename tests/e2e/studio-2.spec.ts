@@ -160,7 +160,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await page.getByLabel('Nom du projet').fill('Projet Studio 2');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByTitle('Méthode du projet : Méthode simple — exemple documentaire (copie), version 1.1.0.')).toBeVisible();
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await expect(dialog.locator('fieldset.form-section[data-section="informations_generales"] > legend')).toHaveText('Essentiel');
   await expect(dialog.locator('fieldset.form-section[data-section="planification"]')).toContainText('Échéance');
   await expect(dialog.locator('fieldset.form-section[data-section="_autres"]')).toContainText('Responsable');
@@ -170,7 +170,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   await pickPerson(dialog.getByLabel('Responsable'), 'Claire');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Chiffrer la solution' }).first().click();
   await expect(dialog.locator('fieldset.form-section[data-section="planification"] #item-f-duree')).toContainText('5');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
@@ -190,7 +190,7 @@ test('Studio 2 : sections, bloc Risques, impact documentaire, projet et relance'
   ({ app, page } = await launch(s));
   await ouvrirProjet(page, 'Projet Studio 2');
   await expect(page.getByTitle('Méthode du projet : Méthode simple — exemple documentaire (copie), version 1.1.0.')).toBeVisible();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Chiffrer la solution' }).first().click();
   await expect(page.getByRole('dialog').locator('fieldset.form-section[data-section="planification"] > legend')).toHaveText('Planification');
   await expect(page.getByRole('dialog').locator('#item-f-duree')).toContainText('5');

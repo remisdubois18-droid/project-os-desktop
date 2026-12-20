@@ -253,7 +253,7 @@ test('tableur d’échange : export, modifications des deux côtés, conflit tra
 
   // 6. Vues du projet à jour ; provenance de l'objet créé ; historique lisible.
   await ouvrirProjet(page, 'Refonte intranet');
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator(`.view-list tr[data-item-ref="${a1.ref}"]`)).toContainText('En cours');
   await expect(page.locator(`.view-list tr[data-item-ref="${a1.ref}"]`)).toContainText('15/10/2026');
   await expect(page.locator(`.view-list tr[data-item-ref="${a2.ref}"]`)).toContainText('20/10/2026');

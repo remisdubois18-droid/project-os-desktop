@@ -383,7 +383,8 @@ export function ProjectPage({
           <div className="project-meta">
             <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
             {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
-            <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : readsEach === null ? '' : readItemCountLabel(ctx.items.length, readsEach)}</span>
+            {/* U1 (audit du 18/12/2026, PIL-03) : le nombre de l'en-tête compte tout le projet, pas la rubrique affichée : il le dit. */}
+            <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : readsEach === null ? '' : `${readItemCountLabel(ctx.items.length, readsEach)} dans le projet`}</span>
             {phases.data && <PhaseStepper overview={phases.data} />}
           </div>
         </div>

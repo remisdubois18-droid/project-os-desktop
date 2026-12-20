@@ -188,7 +188,7 @@ test('clavier seul : Ctrl + K, saisie, Tab dans l’ordre, flèches, Entrée ; �
 test('Ctrl + K est pris dans le corps de l’écran, pas dans un commentaire en cours ni quand une autre fenêtre est ouverte ', async () => {
   const { app, page, plan } = await monde();
   await projectLink(page, 'Déménagement des bureaux').click();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Plan de migration' }).click();
   const fiche = page.getByRole('dialog');
   await expect(fiche).toBeVisible();

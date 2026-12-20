@@ -37,7 +37,7 @@ test('personnalisation : Mon travail, réunions, tableau de bord, relance', asyn
   await dialog.getByRole('button', { name: 'Continuer' }).click();
   await dialog.getByLabel('Nom du projet').fill('Projet de démonstration');
   await dialog.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Relancer le fournisseur');
   await dialog.getByLabel('Échéance').fill(addDays(today, -2));
   await dialog.getByRole('button', { name: 'Créer' }).click();

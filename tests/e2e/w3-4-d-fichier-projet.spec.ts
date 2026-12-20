@@ -212,7 +212,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     // ------------------------------------------------------------ 4. Paul reprend le retour
     await reprendre(p, 'Marie', true);
     await ouvrirProjet(p, 'Déménagement');
-    await ongletProjet(p, 'Actions');
+    await ongletProjet(p, 'Liste des tâches');
     await expect(p.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Réserver le camion de 20 m³');
     expect(existsSync(fichierExport)).toBe(true);
   } finally {

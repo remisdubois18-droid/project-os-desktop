@@ -81,7 +81,7 @@ test('remplir un champ avec l’assistant puis annuler, depuis la fiche de l’�
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
-    await ongletProjet(page, 'Actions', { exact: true });
+    await ongletProjet(page, 'Liste des tâches', { exact: true });
     await page.getByRole('button', { name: TITLE }).click();
     const fill = page.locator('[data-assistant-fill]');
     await expect(fill).toBeVisible();
@@ -174,7 +174,7 @@ test('relance 1 — remplir un champ « personne » : aucun nom ne part, le vrai
     const nav = page.getByRole('navigation', { name: 'Navigation de l’espace' });
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
-    await ongletProjet(page, 'Actions', { exact: true });
+    await ongletProjet(page, 'Liste des tâches', { exact: true });
     await page.getByRole('button', { name: TITLE }).click();
     const fill = page.locator('[data-assistant-fill]');
     await fill.getByText('Remplir un champ avec l’assistant').click();

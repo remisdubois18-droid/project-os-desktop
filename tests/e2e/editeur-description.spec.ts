@@ -461,7 +461,7 @@ test('éditeur : description obligatoire dans une section repliée — l’erreu
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet formulaire');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   const dialog = page.getByRole('dialog');
   const details = dialog.locator('details[data-section="details"]');
   await expect(details).not.toHaveAttribute('open', '');

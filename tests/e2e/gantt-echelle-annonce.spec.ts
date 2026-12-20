@@ -131,7 +131,7 @@ test('Gantt : échelle selon la durée, aujourd’hui marqué, annonce d’un ge
   await expect.poll(() => aujourdhuiVisible(page), { message: 'aujourd’hui visible par mois' }).toBe(true);
   expect.soft(Math.round((await page.getByTestId('gantt-chart').boundingBox())!.y), 'haut du diagramme avec la liste « Échelle »').toBeLessThanOrEqual(200);
   await page.screenshot({ path: join(SORTIE, 'gantt-moyen-par-mois-1366x768.png') });
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   await stable(page);
   await ongletProjet(page, 'Planning', { exact: true });
   await stable(page);
@@ -164,7 +164,7 @@ test('Gantt : échelle selon la durée, aujourd’hui marqué, annonce d’un ge
   await expect(page.getByTestId('gantt-undo')).toHaveCount(0);
 
   // Fiche d'un élément (reste de UX-N08) : les aides des sections secondaires sont repliées, les gestes restent visibles.
-  await ongletProjet(page, 'Actions', { exact: true });
+  await ongletProjet(page, 'Liste des tâches', { exact: true });
   await stable(page);
   await page.getByRole('button', { name: 'Tâche 1', exact: true }).click();
   const fiche = page.getByRole('dialog');

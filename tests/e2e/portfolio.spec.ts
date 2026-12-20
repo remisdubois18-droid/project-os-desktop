@@ -28,7 +28,7 @@ async function createProject(page: Page, method: RegExp, name: string): Promise<
 
 async function createAction(page: Page, title: string, fields: { start?: string; due: string; who: string; load: string }): Promise<void> {
   const dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill(title);
   await pickPerson(dialog.getByLabel('Responsable'), fields.who);
   if (fields.start) await dialog.getByLabel('Début').fill(fields.start);
@@ -179,7 +179,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
 
   // F-7 : l'onglet existe aussi pour une méthode sans aucune date ; il le dit, et la dépendance se gère quand même.
   await createProject(page, /Méthode sans dates — essai/, 'Veille');
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await page.getByRole('dialog').getByLabel('Titre').fill('Mettre à jour la veille');
   await page.getByRole('dialog').getByRole('button', { name: 'Créer' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();

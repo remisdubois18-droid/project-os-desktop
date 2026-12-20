@@ -219,7 +219,7 @@ test('ensembles d’éléments réutilisables : créer, exporter, importer dans 
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet cible');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await expect(dialog.locator('fieldset.form-section > legend').filter({ hasText: 'Pilotage interne' })).toBeVisible();
   await expect(dialog.locator('fieldset.form-section[data-section="couts"]')).toContainText('Coût');
   await dialog.getByLabel('Titre').fill('Chiffrer');

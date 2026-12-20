@@ -85,7 +85,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet jalonné au Studio');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Rédiger la note de cadrage');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
@@ -101,7 +101,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await expect(stepper.locator('[aria-current="step"]')).toContainText('Cadrage');
 
   // L'action est terminée : le prérequis est rempli, validation, passage en réalisation.
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Rédiger la note de cadrage' }).click();
   await dialog.getByRole('button', { name: 'Terminée' }).click();
   await dialog.getByRole('button', { name: 'Annuler' }).click();

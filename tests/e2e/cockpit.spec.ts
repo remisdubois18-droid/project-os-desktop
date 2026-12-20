@@ -25,7 +25,7 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
   const dialog = page.getByRole('dialog');
 
   const createAction = async (title: string, due: string) => {
-    await page.getByRole('button', { name: '+ Action' }).click();
+    await page.getByRole('button', { name: '+ Tâche' }).click();
     await dialog.getByLabel('Titre').fill(title);
     await dialog.getByLabel('Échéance').fill(due);
     await dialog.getByRole('button', { name: 'Créer' }).click();
@@ -37,7 +37,7 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
 
   // A-2 passe à « Bloquée » depuis sa fiche.
   await page.locator('[data-cockpit="prochaine-action"]').waitFor();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Valider le budget' }).click();
   await dialog.getByRole('button', { name: 'Bloquée' }).click();
   await expect(dialog.locator('[data-state="bloquee"]')).toBeVisible();

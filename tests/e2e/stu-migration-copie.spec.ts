@@ -32,7 +32,7 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   await page.getByLabel('Nom du projet').fill('Travaux');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.13.0.')).toBeVisible();
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Commander les fournitures');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
@@ -90,7 +90,7 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   await rubrique(page, 'Projets');
   await page.getByRole('button', { name: /Travaux/ }).first().click();
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.13.0.')).toBeVisible();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.getByRole('button', { name: 'Commander les fournitures' })).toBeVisible();
   await app.close();
 });

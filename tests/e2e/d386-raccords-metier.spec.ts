@@ -70,7 +70,7 @@ test('D-386 — dates de la fiche contrôlées, rappel de ce qui reste ouvert à
     await api(page, 'projects.close', { id: projet.id, rev: project.rev, kind: 'approved', comment: 'Bilan fait.' });
     await rubrique(page, 'Projets');
     await page.getByText('Portail usagers', { exact: true }).first().click();
-    await ongletProjet(page, 'Actions');
+    await ongletProjet(page, 'Liste des tâches');
     await page.locator('.view-list tbody').getByRole('button', { name: 'Rédiger le cahier des charges' }).click();
     const editeur = page.getByRole('dialog');
     await expect(editeur.getByTestId('item-read-only')).toContainText('Consultation seule.');

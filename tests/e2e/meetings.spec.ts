@@ -40,7 +40,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
 
   // Action ouverte A-1, échéance aujourd'hui.
   const dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Recenser les besoins');
   await dialog.getByLabel('Échéance', { exact: true }).fill(today);
   await dialog.getByRole('button', { name: 'Créer' }).click();
@@ -147,7 +147,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(r1.getByRole('tab', { name: /Propositions \(2 en attente\)/ })).toBeVisible();
 
   // Rien n'est encore entré au registre : la liste des actions ne contient que A-1.
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('.view-list tbody tr')).toHaveCount(1);
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
@@ -188,7 +188,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await shot(page, 'c04-examen');
 
   // 7. A-2 visible sous la même référence dans Actions, Kanban, Planning, Calendrier, avec provenance.
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   const row = page.locator('.view-list tr[data-item-ref="A-2"]');
   await expect(row).toContainText('Rédiger le cahier des charges');
   await expect(row).toContainText('Alex');
@@ -198,7 +198,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(page.locator('.timeline-row[data-item-ref="A-2"] .timeline-bar')).toBeVisible();
   await ongletProjet(page, 'Calendrier');
   await expect(page.locator(`td[data-date="${today}"] [data-item-ref="A-2"]`)).toContainText('Rédiger le cahier des charges');
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await row.getByRole('button', { name: 'Rédiger le cahier des charges' }).click();
   await expect(dialog).toContainText('validée par Camille Test');
   await expect(dialog).toContainText('modifiée avant validation');

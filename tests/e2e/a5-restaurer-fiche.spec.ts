@@ -64,7 +64,7 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await openProject(page, 'Alpha');
 
   // Supprimer A-1 depuis sa fiche (confirmation dans la fenêtre de l’application, W4-4).
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Première action' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Supprimer' }).click();
@@ -85,7 +85,7 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   // Focus sur le titre de la fiche (jamais sur un bouton qui n'existe plus).
   await expect(dialog.getByLabel('Titre')).toBeFocused();
   await dialog.getByRole('button', { name: 'Annuler' }).click();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Première action');
 
   // Au clavier seul : supprimer de nouveau, rouvrir la fiche, Tab jusqu'à « Restaurer A-1 », Entrée.

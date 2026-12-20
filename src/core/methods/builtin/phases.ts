@@ -19,14 +19,15 @@
  * 1.10.0 : budget générique (lignes, prévu, commandé, payé, aucun seuil), commandes et factures reliées à une ligne (audit du
  *          2026-12-16, chantier C7 : FUN-N17, choix du propriétaire du 2026-12-17).
  * 1.11.0 : mots du menu du projet en huit espaces (Tableau de bord, Tâches, Planning…), sans autre changement (audit de simplicité, S6, D-443).
+ * 1.12.0 : un seul mot pour le travail à faire : le type « Action » devient « Tâche », sa vue « Liste des tâches » (audit du 2026-12-18, U1).
  *
  * Versions 1.1.0 et 1.2.0 : proposées (risques, budget, charge et type « Document » d'exemple) puis RETIRÉES AVANT
  * TOUTE DIFFUSION, en attente d'une décision humaine (registre de décisions). Numéros réservés (contrôlé par
  * tests/unit/builtin-frozen.test.ts) : la version suivante de celle-ci sera au moins 1.4.0.
  *
- * Version courante : 1.11.0 (définition autonome dans `phases-1.11.0.ts`) ; la 1.0.0, la 1.3.0, la 1.4.0, la 1.5.0, la 1.6.0, la 1.7.0,
- * la 1.8.0, la 1.9.0 et la 1.10.0 restent figées dans leurs fichiers.
+ * Version courante : 1.12.0 (définition autonome dans `phases-1.12.0.ts`) ; la 1.0.0, la 1.3.0, la 1.4.0, la 1.5.0, la 1.6.0, la 1.7.0,
+ * la 1.8.0, la 1.9.0, la 1.10.0 et la 1.11.0 restent figées dans leurs fichiers.
  */
-import { phasesMethod_1_11_0 } from './phases-1.11.0';
+import { phasesMethod_1_12_0 } from './phases-1.12.0';
 
-export const phasesMethod = phasesMethod_1_11_0;
+export const phasesMethod = phasesMethod_1_12_0;

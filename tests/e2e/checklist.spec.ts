@@ -22,11 +22,11 @@ test('liste à cocher d’une action : créée, cochée, conservée après relan
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const dialog = page.getByRole('dialog');
 
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Préparer la recette');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Préparer la recette' }).click();
 
   const block = dialog.getByTestId('checklist-block');
@@ -53,7 +53,7 @@ test('liste à cocher d’une action : créée, cochée, conservée après relan
   await app.close();
   ({ app, page } = await launch(s));
   await page.getByRole('link', { name: 'Projet à cases' }).or(page.getByRole('button', { name: 'Projet à cases' })).first().click();
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Préparer la recette' }).click();
   const again = page.getByRole('dialog').getByTestId('checklist-block');
   await expect(page.getByRole('dialog').getByTestId('checklist-counter')).toHaveText('1/2');

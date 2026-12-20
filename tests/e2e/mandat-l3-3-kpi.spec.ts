@@ -70,7 +70,7 @@ test('mandat-l3-3 : quatre mesures distinctes au tableau de bord — 50 % des ac
 
   // Geste : terminer « Cadrer » depuis sa fiche.
   const dialog = page.getByRole('dialog');
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Cadrer' }).click();
   await dialog.getByRole('button', { name: 'Terminée' }).click();
   await dialog.getByRole('button', { name: 'Annuler' }).click();
@@ -108,7 +108,7 @@ test('mandat-l3-3 : quatre mesures distinctes au tableau de bord — 50 % des ac
 
   // Geste : découper « Réaliser » (9 j) depuis sa fiche, section « Découpage », en une sous-action sans charge. La charge du parent
   // reste dans la part (rien n'est perdu) ; la sous-action, couverte par elle, n'est pas dite « sans charge prévue ».
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   await page.getByRole('button', { name: 'Réaliser' }).click();
   const section = dialog.getByTestId('wbs-section');
   await section.getByTestId('wbs-add-title').fill('Préparer le jeu d’essai');

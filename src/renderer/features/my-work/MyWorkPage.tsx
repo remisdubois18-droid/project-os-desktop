@@ -63,6 +63,8 @@ import {
   type ScopeMemory,
 } from './data';
 import { MyWorkFullList } from './MyWorkFullList';
+import { ADD_TASK_LABEL, AddTaskDialog } from './AddTaskDialog';
+import { projectWritable } from '../../../core/domain/project-writable';
 import { LIST_TITLES, UpcomingSection } from './MyWorkUpcoming';
 import { lazyScreen } from '../../components/lazy-screen';
 import './my-work-today.css';
@@ -219,6 +221,7 @@ export function MyWorkPage() {
   const data = useQuery(() => loadMyWork(currentPerson, { stageExits: true, milestones: true }), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
+  const [addingTask, setAddingTask] = useState(false);
   // Liste complète ouverte (UI-09) : catégorie de l'encart tronqué, ou rien.
   const [fullList, setFullList] = useState<MyWorkListKind | null>(null);
   const home = prefs?.home;
@@ -484,6 +487,9 @@ export function MyWorkPage() {
   // compte global masqué (arbitrage REP-20261009-2200, adaptation de la coordination).
   const copies = w ? w.projects.filter((p) => p.project.copy === true).length : 0;
 
+  // U1 : projets où une tâche peut être ajoutée (actifs, ni copie partielle ni copie rendue), dans l'ordre de « Mon travail ».
+  const writableProjects = (loaded ?? w)?.projects.filter((p) => projectWritable(p.project)).map((p) => ({ id: p.project.id, name: p.project.name })) ?? [];
+
   return (
     <div className="page my-work">
       <header className="page-header">
@@ -494,9 +500,15 @@ export function MyWorkPage() {
           </p>
         </div>
         {/* S1 (D-431) : « Nouveau projet » vit dans Portefeuille › Projets (un espace vide garde « Créer mon premier projet ») ;
-            « Personnaliser » n'apparaît qu'avec quelque chose à personnaliser. */}
+            « Personnaliser » n'apparaît qu'avec quelque chose à personnaliser. U1 (audit du 18/12/2026, TRV-15) : « Ajouter une tâche »,
+            seul bouton bleu de la page, ouvre la fiche de création dans le projet choisi. */}
         {w && w.activeCount > 0 && (
           <div className="page-header-actions">
+            {writableProjects.length > 0 && (
+              <Button variant="primary" onClick={() => setAddingTask(true)}>
+                {ADD_TASK_LABEL}
+              </Button>
+            )}
             <Button onClick={() => setCustomizing(!customizing)} aria-expanded={customizing}>
               Personnaliser
             </Button>
@@ -611,6 +623,7 @@ export function MyWorkPage() {
         />
       )}
       <ModulePanels placement="workspace" projectId={null} openItem={openItem} />
+      {addingTask && <AddTaskDialog projects={writableProjects} onClose={() => setAddingTask(false)} />}
       {creating && (
         <NewProjectWizard
           onClose={() => setCreating(false)}

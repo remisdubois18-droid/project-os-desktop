@@ -108,7 +108,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
   await expect(rubriqueProjet(page, 'Réunions', { exact: true })).toHaveAttribute('aria-current', 'page');
 
   // UI-10 : liste filtrée → fiche → fermeture → filtre conservé.
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   const search = page.getByPlaceholder('Rechercher par titre ou référence');
   await search.fill('Alpha');
   await expect(page.locator('.view-list tr[data-item-ref]')).toHaveCount(1);

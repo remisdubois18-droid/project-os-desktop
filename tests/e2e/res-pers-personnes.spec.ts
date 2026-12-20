@@ -163,9 +163,9 @@ test('liste des personnes, choix dans un champ, fusion confirmée, charge du pro
   //    et propose un nom voisin avant d'inscrire une fiche.
   await rubrique(nav, 'Projets');
   await ouvrirProjet(page, 'Chantier');
-  // D-434 (S2) : « + Action » est sur le tableau de bord, pas sur une rubrique qui ne crée rien.
+  // D-434 (S2) : « + Tâche » est sur le tableau de bord, pas sur une rubrique qui ne crée rien.
   await ongletProjet(page, 'Tableau de bord');
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Câblage');
   const responsable = dialog.getByLabel('Responsable', { exact: true });
   expect(await responsable.evaluate((el) => el.tagName)).toBe('SELECT');

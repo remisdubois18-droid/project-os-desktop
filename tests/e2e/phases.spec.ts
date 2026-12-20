@@ -86,9 +86,9 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await shot(page, '12-phases');
 
   // Réalisation : une action ouverte → passage par exception justifiée motivée.
-  // D-434 (S2) : « Étapes et jalons » ne crée rien ; l'action se crée depuis le tableau de bord (« + Action »).
+  // D-434 (S2) : « Étapes et jalons » ne crée rien ; l'action se crée depuis le tableau de bord (« + Tâche »).
   await ongletProjet(page, 'Tableau de bord');
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Migrer les boîtes aux lettres');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
@@ -106,7 +106,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   // Clôture : l'action ouverte bloque ; on la termine puis on clôture avec un bilan.
   await ongletProjet(page, 'Fiche projet');
   const closure = page.locator('.closure-panel');
-  await expect(closure.locator('.check-ko')).toContainText('Aucune action ne reste ouverte.');
+  await expect(closure.locator('.check-ko')).toContainText('Aucune tâche ne reste ouverte.');
   await closure.getByRole('button', { name: /Migrer les boîtes aux lettres/ }).click();
   await dialog.getByRole('button', { name: 'Terminée' }).click();
   await dialog.getByRole('button', { name: 'Annuler' }).click();
@@ -129,9 +129,9 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await page.getByRole('button', { name: 'Rouvrir le projet…' }).click();
   await page.getByRole('dialog').getByLabel('Motif de la réouverture').fill('Réserve budgétaire à lever');
   await page.getByRole('dialog').getByRole('button', { name: 'Rouvrir' }).click();
-  // Projet rouvert : la création revient (D-434 : le bouton « + Action » est sur le tableau de bord, pas sur la fiche).
+  // Projet rouvert : la création revient (D-434 : le bouton « + Tâche » est sur le tableau de bord, pas sur la fiche).
   await ongletProjet(page, 'Tableau de bord');
-  await expect(page.getByRole('button', { name: '+ Action' })).toBeVisible();
+  await expect(page.getByRole('button', { name: '+ Tâche' })).toBeVisible();
   await ongletProjet(page, 'Historique');
   await expect(page.locator('.project-history')).toContainText('Projet rouvert — motif : « Réserve budgétaire à lever »');
   await expect(page.locator('.project-history')).toContainText('passage par exception justifiée');

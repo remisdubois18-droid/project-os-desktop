@@ -40,7 +40,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   const dialog = page.getByRole('dialog');
 
   // Calcul : la durée s'affiche avant même l'enregistrement puis est conservée.
-  await page.getByRole('button', { name: '+ Action' }).click();
+  await page.getByRole('button', { name: '+ Tâche' }).click();
   await dialog.getByLabel('Titre').fill('Rédiger le cahier des charges');
   await dialog.getByLabel('Début').fill(today);
   await dialog.getByLabel('Échéance', { exact: true }).fill(addDays(today, 4));
@@ -49,7 +49,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await expect(dialog).toBeHidden();
 
   // Contrôle bloquant : échéance avant le début.
-  await ongletProjet(page, 'Actions');
+  await ongletProjet(page, 'Liste des tâches');
   // Ce clic ouvre le dialogue d'édition : dispatchEvent évite la course où le fond du dialogue intercepte le clic retenté.
   await page.getByRole('button', { name: 'Rédiger le cahier des charges' }).dispatchEvent('click');
   await expect(dialog.locator('#item-f-duree')).toContainText('5');
