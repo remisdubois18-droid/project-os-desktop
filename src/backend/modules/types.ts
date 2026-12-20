@@ -445,8 +445,8 @@ export interface FilesPort {
    * fichier en lecture seule. `ref.fileName` n'est **jamais** un segment de chemin (K14L-6) : le module choisit
    * `relativePath` (noms portables, `portableFileName`) ; K refuse un segment non portable (`isPortableSegment`) et
    * normalise avant toute décision (`isUnderContentsDir`, K14L-7). Contenu absent du magasin : `NOT_FOUND` — pendant un rejeu, `sync` en fait une réponse
-   * transitoire (`retry`), jamais un échec silencieux. Le fichier posé est une pièce reçue : il porte la marque « venu
-   * d'Internet » de Windows dès son arrivée (FIC-01, audit du 18/12/2026) ; ne pas s'en servir pour un fichier produit ici.
+   * transitoire (`retry`), jamais un échec silencieux. Le fichier posé est traité comme une pièce reçue (D-390) : il
+   * porte la marque « venu d'Internet » de Windows dès son arrivée (FIC-01, D-464), même s'il a été produit ici puis joint.
    */
   materialize(ref: FileRef, relativePath: string, opts?: { readOnly?: boolean }): Promise<void>;
   /**

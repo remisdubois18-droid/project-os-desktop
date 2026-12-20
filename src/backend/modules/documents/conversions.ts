@@ -207,8 +207,10 @@ export async function deriveSlideDeckPdf(
   store: PreviewStore,
   source: { path: string; fileName: string; key: string },
 ): Promise<{ path: string; converter: string; pdfBase64: string; notes?: Array<string | null> }> {
-  // FIC-03 : une pièce jointe de réunion est toujours une pièce reçue (D-390) : jamais à Office en arrière-plan.
-  const { pdf, converter } = await derivePdf(source, 'Diapositives', 'presentation', { received: true });
+  // FIC-03 (D-464) : non appliqué aux diapositives de séance, à dessein : le critère US-040 du propriétaire (« un .pptx joint
+  // s'affiche en séance par PowerPoint, sans LibreOffice », D-341) est gardé ; l'inspection SEC-N07 refuse toujours à Office
+  // une présentation qui va chercher hors du poste. Point ouvert écrit dans D-464.
+  const { pdf, converter } = await derivePdf(source, 'Diapositives', 'presentation');
   return { path: store.write(`diapositives-${source.key}.pdf`, pdf), converter, pdfBase64: pdf.toString('base64'), notes: notesOf(source) };
 }
 

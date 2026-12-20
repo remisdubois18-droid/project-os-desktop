@@ -23,10 +23,15 @@
  * installateur `.appinstaller`, dépanneur `.diagcab`, lanceur Java `.jnlp`, scriptlets `.wsc` et `.sct`. Un script de
  * langage (`.py`…) reste un livrable possible (D-377) : gardé, jamais ouvert ni montré sans marque.
  */
-export const PROGRAM_EXTENSIONS: readonly string[] = [
+/** Liste d'avant D-464 : seule refusée au rejeu d'une pièce reçue d'un autre poste (`isReplayRefusedProgram`). */
+const PROGRAM_EXTENSIONS_BEFORE_D464: readonly string[] = [
   '.exe', '.com', '.msi', '.scr', '.pif', '.cpl', '.dll', '.bat', '.cmd', '.ps1', '.psm1', '.vbs', '.vbe', '.js', '.jse',
   '.wsf', '.wsh', '.hta', '.lnk', '.reg', '.msc', '.jar', '.sh', '.command', '.app', '.desktop', '.appimage',
   '.url', '.msp', '.gadget', '.application', '.appref-ms', '.scf', '.inf', '.ws', '.mjs',
+];
+
+export const PROGRAM_EXTENSIONS: readonly string[] = [
+  ...PROGRAM_EXTENSIONS_BEFORE_D464,
   '.iso', '.img', '.vhd', '.vhdx', '.chm', '.xll', '.xla', '.xlam', '.ppa', '.ppam', '.msix', '.msixbundle', '.appx',
   '.appxbundle', '.rdp', '.settingcontent-ms', '.library-ms', '.search-ms', '.appinstaller', '.diagcab', '.jnlp', '.wsc', '.sct',
 ];
@@ -98,6 +103,16 @@ export function normalizedExtension(path: string): string {
 export function isProgramFile(path: string): boolean {
   const name = path.split(/[\\/]/).pop() ?? '';
   return PROGRAM_EXTENSIONS.includes(normalizedExtension(path)) || PROGRAM_EXTENSIONS.includes(lastExtension(name));
+}
+
+/**
+ * Refus gardé au **rejeu** d'une pièce acceptée ailleurs (D-464) : la liste d'avant l'audit du 18/12/2026. Une pièce `.iso`,
+ * `.chm`… jointe sur un poste plus ancien (ou avant la mise à jour) doit toujours se rejouer : elle est gardée, signalée
+ * comme programme (`isProgramFile`), jamais ouverte. Le geste local, lui, applique la liste entière.
+ */
+export function isReplayRefusedProgram(path: string): boolean {
+  const name = path.split(/[\\/]/).pop() ?? '';
+  return PROGRAM_EXTENSIONS_BEFORE_D464.includes(normalizedExtension(path)) || PROGRAM_EXTENSIONS_BEFORE_D464.includes(lastExtension(name));
 }
 
 /**

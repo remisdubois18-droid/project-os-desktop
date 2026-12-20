@@ -278,7 +278,7 @@ export class DocumentService extends DocumentReuse {
     const undoWorking: (() => void)[] = [];
     const discard: string[] = Buffer.isBuffer(content) ? [] : [content.path];
     if (imported.original) discard.push(imported.original.path);
-    let working: string | null = null;
+    const working: string[] = []; // Copie de travail du document, relevée dans la transaction (FIC-01).
     try {
       const id = this.inOneInstant(() => {
         const project = this.s.projects.get(p.projectId);
@@ -288,7 +288,7 @@ export class DocumentService extends DocumentReuse {
         // Provenance facultative (reprise d'un projet existant, chantier H) : enregistrée sur l'objet par le noyau.
         const item = this.createDocumentItem(project, type, p.title, p.fields, null, extname(p.sourcePath).toLowerCase(), p.origin);
         const details = this.details(item.id)!;
-        working = this.abs(details.working_path);
+        working.push(this.abs(details.working_path));
         const plan = this.planFileVersion(item, details, content, 'imported', text, note, 1);
         this.writeVersion(plan, details, written, extname(p.sourcePath).toLowerCase() === '.one' ? { undo: undoWorking, discard } : undefined);
         noteImportedOrigin(this.s.db, item.id, sourceZone, this.s.now());
@@ -296,7 +296,7 @@ export class DocumentService extends DocumentReuse {
         this.record(project.id, DOCUMENT_ENTITY, item.id, 'imported', `Document importé : ${basename(p.sourcePath)} (version 1)`, { ref: item.ref, fileName: basename(p.sourcePath), ...(anchor ? { original: anchor } : {}) });
         return item.id;
       });
-      markReceivedFiles(sourceZone, [...written, ...(working ? [working] : [])]);
+      markReceivedFiles(sourceZone, [...written, ...working]);
       return this.get(id);
     } catch (e) {
       for (const f of written) removeQuietly(f);
@@ -353,12 +353,12 @@ export class DocumentService extends DocumentReuse {
       // illisible : import refusé.
       const releve = this.prepareReleve(p.documentId, 'refuse');
       if (releve) discard.push(releve.staged.path);
-      let working: string | null = null;
+      const working: string[] = []; // FIC-01.
       this.inOneInstant(() => {
         const c = this.docContext(p.documentId);
         this.assertDocWritable(c);
         if (!c.details) throw new PosError('VALIDATION', 'Ce document n’a pas encore de fichier : générez-le ou importez-le d’abord.');
-        working = this.abs(c.details.working_path);
+        working.push(this.abs(c.details.working_path));
         const current = extname(c.details.working_path).toLowerCase();
         if (current && extname(p.sourcePath).toLowerCase() !== current) {
           throw new PosError('VALIDATION', `Le fichier doit avoir la même extension que le document (${current}).`);
@@ -373,7 +373,7 @@ export class DocumentService extends DocumentReuse {
         if (releve) this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plans[0]!.number}`, { ref: c.item.ref, version: plans[0]!.number });
         this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${next} importée : ${basename(p.sourcePath)}`, { ref: c.item.ref, version: next, ...(anchor ? { original: anchor } : {}) });
       });
-      markReceivedFiles(sourceZone, [...written, ...(working ? [working] : [])]);
+      markReceivedFiles(sourceZone, [...written, ...working]);
       return this.get(p.documentId);
     } catch (e) {
       for (const f of written) removeQuietly(f);

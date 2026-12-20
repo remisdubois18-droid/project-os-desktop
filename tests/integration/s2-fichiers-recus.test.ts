@@ -11,6 +11,7 @@
  * Windows est simulé par un double du disque des flux `Zone.Identifier` (`zoneMarkIo`, remplacé le temps de l'essai) ; Office
  * par le lanceur d'essai (`fake-office.ts`, journal des appels). La pose réelle du flux et le mode protégé : recette Windows.
  */
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -126,7 +127,20 @@ describe('FIC-03 : sans LibreOffice, un document reçu n’est jamais confié à
     expect(officeCalls()).toHaveLength(1);
     db().run('DELETE FROM document_origin_marks WHERE document_id = ?', doc.item.id);
     await expect(app.call('documents.viewVersion', { documentId: doc.item.id })).rejects.toMatchObject({ details: expect.objectContaining({ received: true }) });
+    expect(officeCalls()).toHaveLength(1);
+    // Origine relevée de nouveau sur ce poste (fichier sans marque) : Office comme avant.
     noteImportedOrigin(db(), doc.item.id, 0, new Date().toISOString());
+    await app.call('documents.viewVersion', { documentId: doc.item.id });
+    expect(officeCalls()).toHaveLength(2);
+  });
+
+  it('nouvelle version et modèle d’un ancien format marqué : refusés avant tout lancement d’Office', async () => {
+    const bytes = readFileSync(resolve('tests/fixtures/formats/texte/note.docx'));
+    const doc = await importNote(source('ancien-local.doc', bytes), 'Ancien local');
+    expect(officeCalls()).toHaveLength(1);
+    const recu = source('version-recue.doc', bytes, true);
+    await expect(app.call('documents.importVersion', { documentId: doc.item.id, sourcePath: recu })).rejects.toMatchObject({ code: 'UNSUPPORTED', details: expect.objectContaining({ received: true }) });
+    await expect(app.call('documents.importTemplate', { sourcePath: recu, name: 'Modèle reçu' })).rejects.toMatchObject({ code: 'UNSUPPORTED', details: expect.objectContaining({ received: true }) });
     expect(officeCalls()).toHaveLength(1);
   });
 
@@ -186,5 +200,20 @@ describe('FIC-01 : marque posée dès l’arrivée d’un fichier reçu', () => 
     await expect(app.call('meetings.addAttachment', { meetingId: meeting.id, sourcePath: file })).rejects.toMatchObject({ code: 'VALIDATION', message: PROGRAM_IMPORT_REFUSAL });
     await expect(importNote(file, 'Programme')).rejects.toMatchObject({ code: 'VALIDATION', message: PROGRAM_IMPORT_REFUSAL });
     expect((await app.call('cardfile.list', { itemId: card.id })).files).toEqual([]);
+  });
+
+  it('rejeu d’une pièce de carte acceptée par un poste plus ancien (.iso) : rejouée, gardée, signalée comme programme', async () => {
+    await app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
+    const p = await app.call('projects.create', { name: 'Cartes', code: 'CAR', methodKey: 'exemple.simple_pilotage' });
+    const card = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Carte' });
+    const content = 'image disque reçue';
+    await app.call('cardfile.add', { itemId: card.id, sourcePath: source('depot.txt', content) }); // contenu au magasin
+    const ref = { sha256: createHash('sha256').update(content).digest('hex'), size: Buffer.byteLength(content), fileName: 'ancien.iso' };
+    const list = await app.call('cardfile.add', { itemId: card.id, fileRef: ref, projectId: p.id });
+    const iso = list.files.find((f) => f.fileName === 'ancien.iso')!;
+    expect(iso.program).toBe(true);
+    expect(iso.absolutePath).toBeNull();
+    // La liste d'avant reste refusée au rejeu.
+    await expect(app.call('cardfile.add', { itemId: card.id, fileRef: { ...ref, fileName: 'outil.exe' }, projectId: p.id })).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });

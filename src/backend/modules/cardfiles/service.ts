@@ -31,6 +31,7 @@ import {
   cardFileName,
   cardFileTooBigMessage,
   isAttachable,
+  isReplayAttachable,
 } from '../../../core/domain/card-notes';
 import { PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { UUID_PATTERN } from '../../../core/domain/ids';
@@ -195,7 +196,9 @@ export class CardFileService {
   private async addFromRef(c: { item: Item; project: Project }, ref: FileRef, projectId: string | undefined): Promise<CardFileList> {
     if (projectId !== c.project.id) throw new PosError('VALIDATION', 'Le projet de la référence n’est pas celui de la carte : pièce refusée.');
     const fileName = cardFileName(ref.fileName);
-    if (!isAttachable(ref.fileName) || !isAttachable(fileName)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
+    // Forme transportée (aussi rejouée) : liste d'avant D-464 seulement, pour qu'une pièce acceptée par un poste plus ancien
+    // se rejoue toujours ; le geste local (`addFromSource`) a déjà appliqué la liste entière.
+    if (!isReplayAttachable(ref.fileName) || !isReplayAttachable(fileName)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
     if (this.count(c.item.id) >= CARD_FILE_MAX_PER_ITEM) throw new PosError('VALIDATION', cardFileLimitMessage());
     if (ref.size > CARD_FILE_MAX_BYTES) throw new PosError('VALIDATION', cardFileTooBigMessage());
     // Identifiant créé dans l'opération ; le chemin en découle, déterministe.

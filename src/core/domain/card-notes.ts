@@ -6,7 +6,7 @@
  * restent à ratifier ; les modifier ici suffit, aucun autre fichier n'écrit un chiffre.
  */
 
-import { isProgramFile } from '../documents/program-files';
+import { isProgramFile, isReplayRefusedProgram } from '../documents/program-files';
 
 /** Longueur maximale du texte d'un commentaire (environ une page). */
 export const COMMENT_TEXT_MAX = 2000;
@@ -107,3 +107,6 @@ function cardFileNameOnce(name: string): string {
 
 /** Vrai si le fichier peut être joint : jamais un programme (liste unique de `documents/program-files.ts`, aucune liste propre). */
 export const isAttachable = (name: string): boolean => !isProgramFile(name);
+
+/** Pièce rejouable (forme `fileRef`, D-464) : refus de la liste d'avant l'audit du 18/12/2026 seulement (`isReplayRefusedProgram`). */
+export const isReplayAttachable = (name: string): boolean => !isReplayRefusedProgram(name);
