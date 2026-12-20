@@ -151,7 +151,8 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   au plus mensuelle, échec si la date est dépassée) ; `node scripts/composants-hors-npm.mjs --en-ligne` compare aux
   versions publiées. Relevé du 2026-12-20 : MPXJ 16.12.2, Jackcess 5.0.4, commons-io 2.22.0, commons-collections4 4.6.0,
   commons-codec 1.23.0, log4j-api 2.26.1 et le lecteur OneNote 2.1.1 sont publiés, pas encore livrés ; LibreOffice,
-  Java et SheetJS non comparés (sites bloqués dans la session) ; avis de sécurité non lus.
+  Java et SheetJS non comparés (sites bloqués dans la session) ; avis de sécurité non lus. Revue mensuelle confiée à la
+  session de coordination (choix du propriétaire, 2026-12-20) ; première échéance : 2027-01-15.
 - Version installée lancée avec une option de mise au point (`--remote-debugging-port`, `--remote-debugging-pipe`,
   `--inspect*`) : refus au démarrage avec un message, sauf le paquet de recette (débogueur de Node actif par son fusible ;
   D-464). Vérifié sous Linux sur un vrai moteur Electron (`tests/integration/s3-options-mise-au-point.test.ts`) ; la
