@@ -112,9 +112,10 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
       <td className="portfolio-num">
         <CountLink row={row} k="overdue" one="élément en retard" many="éléments en retard" />
       </td>
-      <td className="portfolio-num">
-        <CountLink row={row} k="blocked" one="élément bloqué" many="éléments bloqués" />
-        {/* Autres signaux de blocage déjà retournés : décisions en attente et dépendances en conflit. */}
+      <td className="portfolio-blocks">
+        {/* Audit du 18/12/2026 (PAR-T12) : chaque signal de blocage est écrit en toutes lettres, l'un sous l'autre et aligné à
+            gauche sous le titre « Blocages » : éléments bloqués, puis décisions en attente et dépendances en conflit. */}
+        <BlockedLine row={row} />
         <div className="portfolio-sub">
           {decisions.length > 0 && (
             <SourceLink
@@ -151,6 +152,24 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
         />
       </td>
     </tr>
+  );
+}
+
+/**
+ * Éléments bloqués d'une ligne de synthèse, en toutes lettres (« 2 éléments bloqués ») : le lien reste vers le projet. Rien à dire
+ * quand il n'y en a pas mais qu'un autre signal suit (décision, dépendance) ; « Aucun » quand la ligne n'a aucun blocage.
+ * Indicateur sans objet : « Sans objet », jamais 0.
+ */
+function BlockedLine({ row }: { row: PortfolioProjectRow }) {
+  if (!row.blocked.applicable) return <NotApplicable reason={row.blocked.reason} />;
+  const n = row.blocked.value.length;
+  const others = signalCount(row.pendingDecisions) > 0 || row.dependencyConflicts > 0;
+  if (n === 0 && others) return null;
+  const text = n === 0 ? 'Aucun' : plural(n, 'élément bloqué', 'éléments bloqués');
+  return (
+    <SourceLink projectId={row.projectId} tab={row.tabs.blocked} label={`${n === 0 ? 'Aucun élément bloqué' : text} — ouvrir le projet ${row.name}`} title={n ? refsTitle(row.blocked.value) : undefined} testId="blocked">
+      <span className={n ? 'portfolio-alert' : 'muted'}>{text}</span>
+    </SourceLink>
   );
 }
 
@@ -398,7 +417,9 @@ export function IndicatorsPanel({
           {offeredFilters.map((f) => (
             <label key={f.key} className="portfolio-filter">
               <input type="checkbox" checked={filters.has(f.key)} onChange={() => toggle(f.key)} data-filter={f.key} />
-              {f.label} <span className="muted">({data.rows.filter(f.active).length})</span>
+              {/* Audit du 18/12/2026 (PAR-T12) : le compteur dit des projets (« 1 projet »), pour ne pas le confondre avec le nombre
+                  de dépendances ou d'éléments écrit sur les lignes. */}
+              {f.label} <span className="muted">({plural(data.rows.filter(f.active).length, 'projet', 'projets')})</span>
             </label>
           ))}
         </fieldset>
@@ -415,6 +436,10 @@ export function IndicatorsPanel({
       <ProgressChart rows={shown} all={data.rows} />
       <section aria-labelledby="portfolio-priorites-title">
         <h2 id="portfolio-priorites-title">Priorités par projet</h2>
+        {/* Audit du 18/12/2026 (PAR-T12) : « jalon » est le mot de toute l'application (tableau de bord du projet, Gantt) ; il est dit en une phrase. */}
+        <p className="muted small" data-portfolio="jalon-explique">
+          Un jalon est une date clé du projet : une étape à valider ou une livraison. La colonne « Prochain jalon » montre le plus proche.
+        </p>
         {data.rows.length === 0 ? (
           <p className="muted">Aucun projet retenu par le filtre.</p>
         ) : shown.length === 0 ? (
@@ -427,7 +452,9 @@ export function IndicatorsPanel({
                 <tr>
                   <th scope="col">Projet</th>
                   <th scope="col">Avancement</th>
-                  <th scope="col">En retard</th>
+                  <th scope="col" className="portfolio-num">
+                    En retard
+                  </th>
                   <th scope="col">Blocages</th>
                   <th scope="col">Prochain jalon</th>
                 </tr>
@@ -456,12 +483,20 @@ export function IndicatorsPanel({
                   <th scope="col">Étape</th>
                   <th scope="col">Prochain jalon</th>
                   <th scope="col">Avancement</th>
-                  <th scope="col">En retard</th>
-                  <th scope="col">Bloqués</th>
-                  <th scope="col">Décisions attendues</th>
+                  <th scope="col" className="portfolio-num">
+                    En retard
+                  </th>
+                  <th scope="col" className="portfolio-num">
+                    Bloqués
+                  </th>
+                  <th scope="col" className="portfolio-num">
+                    Décisions attendues
+                  </th>
                   <th scope="col">Risques</th>
                   <th scope="col">Budget</th>
-                  <th scope="col">Dépendances en conflit</th>
+                  <th scope="col" className="portfolio-num">
+                    Dépendances en conflit
+                  </th>
                   <th scope="col">Dernière activité</th>
                 </tr>
               </thead>
@@ -476,10 +511,10 @@ export function IndicatorsPanel({
       )}
       <details className="portfolio-details-panel portfolio-totals-panel" aria-labelledby="portfolio-totals-title">
         <summary>
-          <h2 id="portfolio-totals-title">Synthèses du portefeuille</h2>
+          <h2 id="portfolio-totals-title">Totaux du portefeuille</h2>
         </summary>
         <p className="muted small" data-portfolio="totaux-perimetre">
-          Calculées sur les {plural(data.rows.length, 'projet retenu', 'projets retenus')} par le filtre du portefeuille (
+          Calculés sur les {plural(data.rows.length, 'projet retenu', 'projets retenus')} par le filtre du portefeuille (
           {data.includeClosed ? 'actifs, clôturés et archivés' : 'actifs'}) ; la recherche et les filtres d’affichage ne modifient pas ces valeurs.
         </p>
         <div className="portfolio-totals">

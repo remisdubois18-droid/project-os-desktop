@@ -120,13 +120,13 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
   await shot(page, 'd348-03-projet-menu', { hideNotifications: true });
 
   // Reprise du dernier écran de chaque partie : RAID du projet, puis Studio, puis retour au projet sur RAID.
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   await expect(page).toHaveTitle(/^Refonte du portail — Cinq parties — Project OS$/);
   await rubrique(page, 'Modèles de documents');
   await expect(partieOuverte(page)).toHaveText('Studio');
   await partie(page, 'Projet');
   await expect(page.getByRole('heading', { name: /Refonte du portail/ })).toBeVisible();
-  await expect(rubriqueProjet(page, 'RAID', { exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(rubriqueProjet(page, 'Risques et points ouverts', { exact: true })).toHaveAttribute('aria-current', 'page');
   await partie(page, 'Studio');
   await expect(page.getByRole('heading', { name: 'Modèles de documents', exact: true })).toBeVisible();
 

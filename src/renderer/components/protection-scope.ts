@@ -12,3 +12,12 @@ export const PROTECTED_SCOPE =
 /** Ce qui ne l'est pas : les fichiers du dossier de l'espace, et ce qu'il faut faire pour eux. */
 export const UNPROTECTED_FILES =
   'Il ne chiffre pas les fichiers : documents et leurs versions, pièces jointes, enregistrements des réunions, fichiers importés, échangés ou exportés restent lisibles dans le dossier de l’espace. Pour eux, activez le chiffrement de l’appareil de Windows (BitLocker) et ne rangez pas l’espace dans un dossier synchronisé.';
+
+/**
+ * Avertissement quand Windows dit que le disque de l'espace n'est pas chiffré (D-466, constat DON-02) : les fichiers de
+ * l'espace se lisent si le PC est perdu ou volé. Le logiciel ne chiffre pas les fichiers (D-368) : il le dit et conseille.
+ */
+export function diskNotEncryptedText(volume: string | null): string {
+  const disk = volume ? `le disque ${volume}, qui garde des fichiers de l’espace,` : 'le disque qui garde des fichiers de l’espace';
+  return `Windows indique que ${disk} n’est pas protégé par le chiffrement (BitLocker coupé ou suspendu). Le mot de passe de l’espace protège les données des projets, pas les fichiers : documents, pièces jointes et enregistrements se lisent si le PC est perdu ou volé. Activez le chiffrement de l’appareil de Windows (BitLocker), ou demandez-le à votre service informatique.`;
+}

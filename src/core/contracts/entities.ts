@@ -459,7 +459,7 @@ export interface TransitionOption {
 export interface CheckResult {
   message: string;
   ok: boolean;
-  /** Explication chiffrée (ex. « 2 sur 3 conformes »). */
+  /** Explication chiffrée (ex. « 2 éléments sur 3 remplissent la condition »). */
   detail: string;
   failing: { id: Id; ref: string; title: string }[];
 }

@@ -59,7 +59,7 @@ export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDepe
               <tr>
                 <th scope="col">Élément qui attend</th>
                 <th scope="col">Élément attendu</th>
-                <th scope="col">État de l’élément attendu</th>
+                <th scope="col">Statut de l’élément attendu</th>
                 <th scope="col">Échéance de l’élément attendu</th>
                 <th scope="col">Bloquante</th>
                 <th scope="col">Alertes</th>

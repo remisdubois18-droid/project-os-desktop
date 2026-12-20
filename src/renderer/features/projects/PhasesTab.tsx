@@ -148,7 +148,7 @@ export function CheckList({ checks, ctx }: { checks: CheckResult[]; ctx: Project
         <li key={i} className={c.ok ? 'check-ok' : 'check-ko'}>
           <span className="check-icon" aria-hidden="true">{c.ok ? '✓' : '✗'}</span>
           <div>
-            <strong>{c.message}</strong> <span className="small muted">{c.ok ? 'Rempli' : 'Non rempli'} — {c.detail}</span>
+            <strong>{c.message}</strong> <span className="small muted">{c.ok ? 'Condition remplie' : 'Condition non remplie'} — {c.detail}</span>
             {c.failing.length > 0 && (
               <ul className="check-failing">
                 {c.failing.map((f) => (

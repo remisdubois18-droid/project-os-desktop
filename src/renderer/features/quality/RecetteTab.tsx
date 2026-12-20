@@ -229,7 +229,7 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
         <thead>
           <tr>
             <th scope="col">Campagne</th>
-            <th scope="col">État</th>
+            <th scope="col">Statut</th>
             <th scope="col">Fin</th>
             <th scope="col">Réussis</th>
             <th scope="col">En échec</th>
@@ -290,7 +290,7 @@ function ReservesTable({ ctx, rows, byId, def }: { ctx: Pick<ProjectContext, 'op
         <thead>
           <tr>
             <th scope="col">Réserve</th>
-            <th scope="col">État</th>
+            <th scope="col">Statut</th>
             <th scope="col">Saisie par</th>
             <th scope="col">Origine</th>
           </tr>

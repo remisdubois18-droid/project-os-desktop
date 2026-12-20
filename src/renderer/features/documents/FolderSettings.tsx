@@ -9,6 +9,7 @@ import type { DocumentsFolderChange, DocumentsFolderRefusal, DocumentsFolderStat
 import { ApiError, call, toApiError } from '../../api/client';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 
 /* ------------------------------------------------------------------ Éléments refusés (D234-CHANGEMENT-DOSSIER) */
 
@@ -240,13 +241,17 @@ export function FolderSettings() {
       )}
       <section>
         <h2>À savoir</h2>
+        {/* Audit du 18/12/2026 (MOT-09) : les mises en garde (sauvegarde, coédition, accès au dossier) restent visibles, le détail est replié. */}
+        <p>Ce dossier n’est pas sauvegardé par Project OS : prévoyez sa sauvegarde à part.</p>
+        <p>Deux personnes qui modifient le même document en même temps peuvent s’écraser : Project OS ne l’empêche pas.</p>
+        <p>Toute personne qui a accès au dossier partagé peut ouvrir ces fichiers, même sans Project OS.</p>
+        <MoreHelp>
         <ul>
-          {/* Audit du 18/12/2026 (C3, PAR-T01, PAR-T04) : ni reste du mode équipe (droits par projet), ni état des essais. */}
-          <li>Un document ouvert ailleurs en même temps n’est pas protégé : Project OS ne bloque pas un fichier qu’un autre logiciel modifie.</li>
+          {/* Audit du 18/12/2026 (C3, PAR-T01, PAR-T04) : ni reste du mode équipe, ni état des essais. */}
           <li>Le dossier est sauvegardé par l’entreprise, pas par Project OS. Restaurer une sauvegarde ne rend pas ces documents.</li>
-          <li>Qui peut lire ces fichiers dépend des droits du dossier, réglés hors de Project OS.</li>
           <li>Chaque poste règle son propre dossier.</li>
         </ul>
+        </MoreHelp>
       </section>
     </div>
   );

@@ -38,7 +38,7 @@ test('poste sans trousseau : aucun coffre, aucun mode « sans coffre » → coff
     await expect(dialog).not.toContainText('sans chiffrement');
 
     // Création d'un coffre applicatif à l'emplacement par défaut.
-    await dialog.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill(PW);
+    await dialog.getByLabel('Mot de passe du coffre (12 caractères au moins)').fill(PW);
     await dialog.getByRole('button', { name: 'Créer le coffre' }).click();
     await expect(dialog).toContainText('Coffre Project OS — déverrouillé');
     await expect(banner).toHaveCount(0);
@@ -103,7 +103,7 @@ test('empaqueté : trousseau du système (DPAPI) en service → coffre applicati
     await expect(dialog).toContainText('Trousseau du système');
 
     // Coffre applicatif par choix : créé à l'emplacement par défaut (réglages du poste isolé).
-    await dialog.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill(PW);
+    await dialog.getByLabel('Mot de passe du coffre (12 caractères au moins)').fill(PW);
     await dialog.getByRole('button', { name: 'Créer le coffre' }).click();
     await expect(dialog).toContainText('Coffre Project OS — déverrouillé');
     await dialog.getByRole('button', { name: 'Fermer le panneau' }).click();

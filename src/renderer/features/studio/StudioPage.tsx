@@ -9,6 +9,7 @@ import { compareSemver } from '../../../core/domain/semver';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 import { useToast } from '../../components/toast';
 import { NavigationContext } from '../../shell/navigation';
 import { useExtensionOrigins } from '../projects/extension-origins';
@@ -412,7 +413,9 @@ export function StudioPage() {
           <h1 ref={titleRef} tabIndex={-1}>
             Méthodes
           </h1>
-          <p className="muted">{GALLERY.lead}</p>
+          <MoreHelp lead={GALLERY.lead}>
+            <p>{GALLERY.leadMore}</p>
+          </MoreHelp>
         </div>
       </header>
       <ErrorBanner error={methods.error} />

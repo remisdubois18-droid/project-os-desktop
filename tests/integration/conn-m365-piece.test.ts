@@ -59,7 +59,12 @@ async function publish(id = meetingId, text?: string, reason?: string) {
 beforeEach(async () => {
   sim.reset();
   env = testEnv();
-  app = env.makeApp({ secrets: new MemorySecretStore() });
+  // ESS-02 (audit du 18/12/2026) : l'accord de l'aperçu vaut pour la minute du calendrier (`minute()` du service). Un aperçu à
+  // hh:mm:59 suivi d'un envoi à hh:mm+1:00 était refusé (« l'aperçu date de plus d'une minute »), surtout sur une machine chargée
+  // (la pièce de 2 Mo est exportée deux fois). L'horloge de l'application est figée pendant chaque essai : aperçu et envoi tombent
+  // dans la même minute. Le comportement réel n'est pas changé.
+  const frozen = new Date();
+  app = env.makeApp({ secrets: new MemorySecretStore(), clock: () => new Date(frozen) });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   projectId = (await app.call('projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' })).id;
   meetingId = (await app.call('meetings.schedule', { projectId, title: 'Comité de pilotage', date: '2026-11-17' })).meeting.id;

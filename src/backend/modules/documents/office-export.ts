@@ -80,7 +80,7 @@ export async function exportOfficeFile(ctx: ModuleContext, d: DocumentService, p
   // Dessin dans son propre format : copie à l'identique par la règle unique `identicalVersionCopy` (D-288, Doc-C), octets relus
   // et comparés à l'empreinte de la version.
   const bytes = converter
-    ? await withOutboundSource(v, `Export ${format.label}`, (src) => convertFile(converter.path, src, format.filter, `Export ${format.label}`))
+    ? await withOutboundSource(v, `Export ${format.label}`, (src) => convertFile(converter.path, src, format.filter, `Export ${format.label}`, { received: d.receivedFromOutside(p.documentId) })) // FIC-03.
     : (await identicalVersionCopy(v, `Export ${format.label}`)).bytes;
   // Ne jamais publier une erreur texte, une archive OOXML renommée ou un binaire d'une autre famille.
   if (format.stream) {

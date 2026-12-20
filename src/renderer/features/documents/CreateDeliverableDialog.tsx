@@ -43,21 +43,17 @@ export function CreateDeliverableDialog({ ctx, onClose, onReady }: { ctx: Projec
 
   return (
     <Modal title="Créer un livrable" onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>
-      {/* Audit du 18/12/2026 (C3, GES-06) : une phrase d'action visible, le fonctionnement replié. */}
-      <p>Choisissez le document à préparer : il est prérempli avec les données du projet, vous le complétez ensuite.</p>
-      <MoreHelp label="En savoir plus">
-      <p className="small">
-        Le document part du modèle rangé dans « Modèles de documents ». Une partie sans information dans le projet reste « à rédiger » et une valeur
-        absente est signalée, jamais inventée. Le document s’ouvre ensuite dans Project OS pour que vous le complétiez et l’enregistriez comme
-        nouvelle version.
+      {/* Audit du 18/12/2026 (MOT-08, MOT-09) : une phrase visible ; le détail, en phrases courtes, replié sous « En savoir plus ». */}
+      <MoreHelp lead="Choisissez un livrable : Project OS le prépare avec les données du projet, puis l’ouvre pour que vous le complétiez.">
+        <p>Le livrable part du modèle fourni, rangé dans « Modèles de documents ».</p>
+        <p>Une section sans donnée reste « à rédiger » dans le document. Une valeur absente y est signalée, jamais inventée.</p>
+        <p>Vous complétez le document dans Project OS, puis vous l’enregistrez comme nouvelle version.</p>
         {typesWithTrait(def, 'deliverable')[0] && (
-          <>
-            {' '}
-            Un élément « {typesWithTrait(def, 'deliverable')[0]!.label} » du même nom est aussi créé (ou retrouvé, s’il est encore ouvert) dans la rubrique «{' '}
-            {typesWithTrait(def, 'deliverable')[0]!.pluralLabel} » et relié au document : passer le document à « terminé » le valide pour le jalon.
-          </>
+          <p>
+            Un élément « {typesWithTrait(def, 'deliverable')[0]!.label} » du même nom est aussi créé dans la rubrique « {typesWithTrait(def, 'deliverable')[0]!.pluralLabel} ».
+            S’il existe déjà et reste ouvert, il est repris. Passer le document à « terminé » le valide pour le jalon.
+          </p>
         )}
-      </p>
       </MoreHelp>
       {docTypes.length > 1 && (
         <FormField label="Type de document" htmlFor="deliverable-doc-type">

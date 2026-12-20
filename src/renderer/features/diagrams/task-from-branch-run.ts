@@ -14,6 +14,7 @@
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { DiagramModel } from '../../../core/diagrams';
 import { setNodeItem, type OpResult } from './model-ops';
+import { UNEXPECTED_FAILURE } from '../../components/error-messages';
 
 export type BranchCall = (method: string, params: unknown) => Promise<unknown>;
 
@@ -46,7 +47,7 @@ export interface TaskFromBranchParams {
 
 function failureOf(stage: BranchFailure['stage'], e: unknown): BranchFailure {
   const err = e as { message?: unknown; code?: unknown } | null;
-  return { stage, message: typeof err?.message === 'string' && err.message !== '' ? err.message : 'Échec inattendu.', code: typeof err?.code === 'string' ? err.code : null };
+  return { stage, message: typeof err?.message === 'string' && err.message !== '' ? err.message : UNEXPECTED_FAILURE, code: typeof err?.code === 'string' ? err.code : null };
 }
 
 /** Types proposés pour la tâche : ceux de la méthode du projet, hors documents et réunions. Aucun type n'est écrit en dur. */

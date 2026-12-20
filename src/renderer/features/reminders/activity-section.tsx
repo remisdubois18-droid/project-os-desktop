@@ -7,6 +7,7 @@
 import type { ActivityLine } from '../../../core/activity';
 import type { ApiError } from '../../api/client';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 import type { Route } from '../../shell/navigation';
 import type { ActivityLoad } from './activity-data';
 import {
@@ -76,7 +77,10 @@ export function ActivitySection({
             </Button>
           )}
           <ErrorBanner error={error} />
-          <p className="muted small reminders-note">{ACTIVITY_HORIZON_NOTE}</p>
+          {/* Audit du 18/12/2026 (MOT-09) : explications repliées sous « En savoir plus ». */}
+          <MoreHelp>
+            <p className="reminders-note">{ACTIVITY_HORIZON_NOTE}</p>
+          </MoreHelp>
         </>
       )}
     </section>

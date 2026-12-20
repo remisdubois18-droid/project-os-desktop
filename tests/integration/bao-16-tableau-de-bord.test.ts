@@ -259,7 +259,7 @@ describe('disposition choisie (relance D-264, étape E1)', () => {
     expect(rows[at + 1]).toEqual(['Date', 'Auteur', 'Action', 'Objet']);
     const body = rows.slice(at + 2).filter((x) => x.length === 4 && /\d{2}\/\d{2}\/\d{4}/.test(x[0]!));
     expect(body.length).toBe(8);
-    expect(body.map((x) => x[2])).toContain('Changement d’état');
+    expect(body.map((x) => x[2])).toContain('Changement de statut');
     expect(body.some((x) => /« (Rédiger le cahier|Ouvrir le projet|Licences|Retard du prestataire) »/.test(x[3]!))).toBe(true);
     expect(JSON.stringify(rows)).not.toContain('Secret ailleurs');
     expect(rows).toContainEqual(['Propositions à valider (0)']);

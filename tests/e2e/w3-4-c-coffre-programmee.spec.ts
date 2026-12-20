@@ -57,7 +57,7 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
   await carte.getByRole('button', { name: 'Enregistrer la programmation' }).click();
   const coffre = page.getByRole('dialog', { name: 'Créer le coffre à mots de passe' });
   await expect(coffre.getByTestId('vault-setup-intro')).toContainText('Pour garder ce mot de passe ou cette clé');
-  await coffre.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill(PW);
+  await coffre.getByLabel('Mot de passe du coffre (12 caractères au moins)').fill(PW);
   await coffre.getByRole('button', { name: 'Créer le coffre' }).click();
   // Le coffre créé, la fenêtre se ferme d'elle-même et la programmation est enregistrée par le rejeu.
   await expect(coffre).toBeHidden();

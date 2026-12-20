@@ -5,7 +5,6 @@
  * le planning, les écarts des références et l'échéance des prêts comptent ces jours de travail ; restent en jours du calendrier les répétitions « tous les N jours, semaines ou
  * mois » (dont celles réglées avant la mise à jour, tant qu'on ne change pas leur façon de compter), phrase affichée : `TEAM_PHRASE` (CAL-l ; la transition est close).
  */
-import { MoreHelp } from '../../components/MoreHelp';
 import { useEffect, useState } from 'react';
 import { toApiError, type ApiError } from '../../api/client';
 import { saveTeamDays, useWorkcal, type WorkcalView } from '../../api/workcal';
@@ -16,7 +15,6 @@ import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { PART_LABELS, WEEKDAY_LABELS, frDate } from './people-workdays-messages';
 import {
   RHYTHM_FROM_LABEL,
-  RHYTHM_HINT,
   RHYTHM_NONE,
   RHYTHM_NONE_READ,
   RHYTHM_PAST_ID,
@@ -40,17 +38,14 @@ import {
 import {
   TEAM_ADD_CLOSED,
   TEAM_ALSACE_LABEL,
-  TEAM_CLOSED_HINT,
   TEAM_CLOSED_TITLE,
   TEAM_COMPLEX_NOTE,
-  TEAM_COPY_NOTE,
   TEAM_DEFAULT_NOTE,
-  TEAM_HOLIDAYS_HINT,
   TEAM_HOLIDAYS_TITLE,
   TEAM_NONE,
-  TEAM_PHRASE,
   TEAM_READ_ONLY,
   TEAM_SAVED,
+  UNSAVED_NOTE,
   TEAM_SAVE_LABEL,
   TEAM_SECTION_ID,
   TEAM_TITLE,
@@ -77,6 +72,8 @@ export interface WorkDaysViewProps {
   error: { message: string } | ApiError | null;
   problem: string | null;
   saved: boolean;
+  /** Brouillon de cette partie modifié et pas encore enregistré (audit du 18/12/2026, PAR-T13). */
+  dirty?: boolean;
   onDraft(next: TeamDraft): void;
   onYear(year: number): void;
   onSave(): void;
@@ -95,11 +92,9 @@ export function WorkDaysView(p: WorkDaysViewProps) {
       <h2 id="workdays-team-h" tabIndex={-1}>
         {TEAM_TITLE}
       </h2>
-      <MoreHelp lead="Les jours travaillés de tout le monde, sauf pour qui a ses propres jours." label="Ce que ces jours changent">
-        <p className="workdays-note" data-testid="workdays-team-phrase">
-          {TEAM_PHRASE}
-        </p>
-      </MoreHelp>
+      {/* Audit du 18/12/2026 (PAR-T13) : le détail (ce que ces jours changent, Journal, rythme, fermetures, fériés) est dans le seul
+          « En savoir plus » de la page, sous son titre ; ici, une phrase. */}
+      <p className="muted small">Les jours travaillés de tout le monde, sauf pour qui a ses propres jours. Cette partie a son propre bouton d’enregistrement, en bas.</p>
       {team.source === 'default' && (
         <p className="muted" data-testid="workdays-team-default">
           {TEAM_DEFAULT_NOTE}
@@ -110,15 +105,10 @@ export function WorkDaysView(p: WorkDaysViewProps) {
           {TEAM_READ_ONLY}
         </p>
       )}
-      <MoreHelp>
-        <p>{TEAM_COPY_NOTE}</p>
-      </MoreHelp>
 
       <section className="workdays-block" aria-labelledby="workdays-team-week-h" data-testid="workdays-team-week">
         <h3 id="workdays-team-week-h">{TEAM_WEEK_TITLE}</h3>
-        <MoreHelp>
-          <p>{TEAM_WEEK_HINT}</p>
-        </MoreHelp>
+        <p className="muted small">{TEAM_WEEK_HINT}</p>
         {draft.weekdays === null && <p className="muted">{TEAM_COMPLEX_NOTE}</p>}
         <div className="workdays-week" role="group" aria-label={TEAM_WEEK_TITLE}>
           {WEEKDAY_LABELS.map((day, i) => (
@@ -140,9 +130,6 @@ export function WorkDaysView(p: WorkDaysViewProps) {
 
       <section className="workdays-block" aria-labelledby="workdays-team-closed-h" data-testid="workdays-team-closed">
         <h3 id="workdays-team-closed-h">{TEAM_CLOSED_TITLE}</h3>
-        <MoreHelp>
-          <p>{TEAM_CLOSED_HINT}</p>
-        </MoreHelp>
         {draft.closed.length === 0 && <p className="muted">{TEAM_NONE}</p>}
         <ul className="workdays-rows">
           {draft.closed.map((s, i) => (
@@ -178,9 +165,7 @@ export function WorkDaysView(p: WorkDaysViewProps) {
 
       <section className="workdays-block" aria-labelledby="workdays-team-holidays-h" data-testid="workdays-team-holidays">
         <h3 id="workdays-team-holidays-h">{TEAM_HOLIDAYS_TITLE}</h3>
-        <MoreHelp lead="Les fériés légaux de métropole sont comptés comme non travaillés.">
-          <p>{TEAM_HOLIDAYS_HINT}</p>
-        </MoreHelp>
+        <p className="muted small">Les fériés légaux de métropole sont comptés comme non travaillés. Décochez un férié pour le travailler cette année-là.</p>
         <div className="workdays-pick">
           <label>
             <span>{TEAM_YEAR_LABEL}</span>{' '}
@@ -233,6 +218,11 @@ export function WorkDaysView(p: WorkDaysViewProps) {
               {TEAM_SAVED}
             </span>
           )}
+          {p.dirty && !p.saved && (
+            <span className="workdays-unsaved" data-testid="workdays-team-unsaved">
+              {UNSAVED_NOTE}
+            </span>
+          )}
         </div>
       )}
     </section>
@@ -249,9 +239,6 @@ function TeamRhythms({ view, draft, today, disabled, onDraft }: { view: WorkcalV
   return (
     <section className="workdays-block" aria-labelledby="workdays-team-dated-h" data-testid={RHYTHM_SECTION_ID}>
       <h3 id="workdays-team-dated-h">{RHYTHM_TITLE}</h3>
-      <MoreHelp>
-        <p>{RHYTHM_HINT}</p>
-      </MoreHelp>
       <label>
         <span>À partir du</span>{' '}
         <input type="date" aria-label={RHYTHM_FROM_LABEL} value={draft.from} disabled={disabled} onChange={(e) => onDraft(withFrom(draft, e.target.value))} />
@@ -320,7 +307,8 @@ export function WorkDaysPage() {
     if (view) setDraft((old) => draftOfTeam(view.state.team, old?.from || today));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stamp]);
-  useDirtyGuard(view && draft ? teamDirty(draft, view.state.team) : false);
+  const dirty = view && draft ? teamDirty(draft, view.state.team) : false;
+  useDirtyGuard(dirty);
 
   if (q.loading && !view) return <Spinner />;
   if (!view || !draft) return <ErrorBanner error={q.error} />;
@@ -354,6 +342,7 @@ export function WorkDaysPage() {
       error={error}
       problem={problem}
       saved={saved}
+      dirty={dirty}
       onDraft={(d) => {
         setDraft(d);
         setSaved(false);

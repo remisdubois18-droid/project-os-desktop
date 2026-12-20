@@ -565,6 +565,7 @@ export const backupModule: BackendModule = {
       // Sauvegarde programmée (P8b) : logique dans `schedule.ts` (`ScheduleRunner`) ; le mot de passe va au coffre seulement.
       'backup.scheduleGet': () => schedule.view(),
       'backup.scheduleSet': (p) => schedule.set(p),
+      'backup.schedulePasswordSet': (p) => schedule.setPassword(p.password),
       'backup.scheduleClear': () => schedule.clear(),
       'backup.scheduleRunNow': () => schedule.runNow(),
       'backup.freshness': () => schedule.freshness(),

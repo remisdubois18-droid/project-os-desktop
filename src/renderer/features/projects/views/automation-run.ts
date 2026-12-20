@@ -47,6 +47,7 @@ import { templateAssigneeOf } from '../../../../core/domain/automation-repeat';
 import { findType } from '../../../../core/domain/method-model';
 import { calendarFor, normalizeName, sameName, type ResolvedCalendar, type WorkcalCalendars } from '../../../../core/domain/workcal-resolve';
 import { runTemplateCard, type CopyCall } from './card-copy-run';
+import { UNEXPECTED_FAILURE } from '../../../components/error-messages';
 
 export type RunCall = CopyCall;
 
@@ -117,7 +118,7 @@ export interface ButtonRunResult {
 
 const errOf = (e: unknown): { message: string; reason: string | null; code: string | null } => {
   const err = e as { message?: unknown; code?: unknown; details?: { reason?: unknown } | null };
-  return { message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
+  return { message: typeof err?.message === 'string' ? err.message : UNEXPECTED_FAILURE, reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
 };
 export const LENT_REASON = 'lent_confirmation_required';
 

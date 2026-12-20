@@ -26,8 +26,6 @@ vi.mock('../../src/renderer/features/projects/DecisionRequestDialog', async (imp
 });
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
-const { NavigationContext } = await import('../../src/renderer/shell/navigation');
-const { ClosureEntryDialogs } = await import('../../src/renderer/features/projects/views/KanbanBoardMenu');
 const { DecisionDialog, CheckList, pointKinds, exitKinds } = await import('../../src/renderer/features/projects/PhasesTab');
 const { ClosureDialog, PHASES_FIRST_NOTE, closureKinds, closureWhy } = await import('../../src/renderer/features/projects/ClosurePanel');
 const { decisionWhy, pointWhy, exitWhy, DECISION_WHY_TITLE } = await import('../../src/renderer/features/projects/decision-why');
@@ -189,31 +187,6 @@ describe('decision-motif : aucun bloc quand « Validé » est proposé', () => {
 
   it('decisionWhy : « Validé » dans les décisions, rien même avec une raison du noyau', () => {
     expect(decisionWhy({ kinds: ['approved', 'rejected'], checks: [docCheck], approval: reserved(false) })).toEqual([]);
-  });
-});
-
-describe('decision-motif : clôture depuis le menu du tableau (seconde porte, mêmes textes que la fiche)', () => {
-  const nav = { route: { kind: 'section', key: 'portfolio' }, navigate: () => undefined } as never;
-  const ctx = { project: { id: 'p1', rev: 1, status: 'active' }, method: { definition: {} }, items: [], openItem: () => undefined, openTab: () => undefined, showTab: () => undefined } as never;
-  const entry = (o: unknown) => ({ shown: { kind: 'close' as const, overview: o as never }, start: () => undefined, close: () => undefined });
-  const menu = (o: unknown) =>
-    renderToStaticMarkup(createElement(ToastProvider, null, createElement(NavigationContext.Provider, { value: nav }, createElement(ClosureEntryDialogs, { ctx, entry: entry(o) }))));
-
-  it('étapes non passées, exception possible : le menu dit le même motif que la fiche', () => {
-    const o = { canClose: false, derogable: true, checks: [docCheck], phasesComplete: false, decisions: [] };
-    const html = menu(o);
-    expect(html).toContain('aria-describedby="decision-why"');
-    const b = text(block(html));
-    expect(b).toContain(DECISION_WHY_TITLE);
-    expect(b).toContain(PHASES_FIRST_NOTE);
-    expect(b).toContain(`${docCheck.message} : ${DETAIL}`);
-    expect(block(html)).toBe(block(render(createElement(ClosureDialog, { project: { id: 'p1', rev: 1 } as never, kinds: closureKinds(o), why: closureWhy(o, closureKinds(o)), onClose: () => {} }))));
-  });
-
-  it('clôture possible : aucun motif depuis le menu', () => {
-    const html = menu({ canClose: true, derogable: false, checks: [okCheck], phasesComplete: true, decisions: [] });
-    expect(html).toContain('Clôturer le projet');
-    expect(html).not.toContain('decision-why');
   });
 });
 

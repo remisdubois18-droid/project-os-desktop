@@ -490,7 +490,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
       overdue: 'cockpit',
       blocked: 'cockpit',
       pendingDecisions: 'cockpit',
-      risks: 'tab:raid', // D-321 : les risques sont dans la rubrique « RAID »
+      risks: 'tab:raid', // D-321 : les risques sont dans la rubrique « Risques et points ouverts »
       budget: 'tab:finance',
       dependencies: 'tab:dependencies',
       lastActivity: 'history',
@@ -604,7 +604,7 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
     key: 'dependencyConflicts',
     label: 'Dépendances en conflit',
     value: String(rows.reduce((a, r) => a + r.dependencyConflicts, 0)),
-    rule: 'Dépendances (« dépend de ») dont l’élément amont est annulé, supprimé ou en retard, ou finit après le début ou l’échéance de l’élément aval ; comptées dans le projet de l’élément aval.',
+    rule: 'Dépendances (« dépend de ») dont l’élément attendu est annulé, supprimé ou en retard, ou finit après le début ou l’échéance de l’élément qui l’attend ; comptées dans le projet de l’élément qui attend.',
     projectIds: deps.map((r) => r.projectId),
   });
   return totals;

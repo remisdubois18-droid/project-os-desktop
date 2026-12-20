@@ -16,6 +16,9 @@ import { plural } from '../../components/text';
 import { NavigationContext } from '../../shell/navigation';
 import { useScheduleAccess } from './common';
 import { creationPasswordFor, dropCreationPassword } from './creation-password';
+import { COPY_PASSWORD_OPENS_ALL, passwordOk } from './password';
+import { PasswordStrength } from '../../components/password-strength';
+import { newPasswordProblem } from '../../../core/domain/workspace-password';
 
 /** Rythme de la copie proposée à la création : chaque semaine, le vendredi à midi (même défaut que l'écran de sauvegarde). */
 export const OFFER_RHYTHM = { kind: 'weekly', day: 5, time: '12:00' } as const;
@@ -149,7 +152,10 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
   const toast = useToast();
   const info = useQuery(() => call('app.info'), []);
   const ws = useQuery(() => call('workspace.current'), []);
-  const held = creationPasswordFor(ws.data?.id);
+  // D-466 : le mot de passe de l'espace tout juste choisi n'est repris que s'il suit la règle des copies (toujours vrai pour
+  // un espace créé depuis D-396) ; sinon un mot de passe de copie est demandé ici.
+  const remembered = creationPasswordFor(ws.data?.id);
+  const held = remembered !== null && newPasswordProblem(remembered, 'file') === null ? remembered : null;
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
   const [typed, setTyped] = useState('');
@@ -157,7 +163,7 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
   const [busy, setBusy] = useState(false);
   const titleId = useId();
   const desktop = info.data?.desktop ?? false;
-  const password = held ?? (pw.length >= 8 && pw === pw2 ? pw : null);
+  const password = held ?? (passwordOk(pw, pw2) ? pw : null);
 
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -202,8 +208,9 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
       </p>
       {held ? (
         <p className="muted small">
-          La copie est protégée par le mot de passe actuel de l’espace, que vous venez de choisir ; il est gardé dans le coffre de ce PC pour les copies. Si vous changez
-          plus tard le mot de passe de l’espace, les copies gardent celui-ci.
+          La copie est protégée par le mot de passe actuel de l’espace, que vous venez de choisir ; il est gardé dans le coffre de ce PC pour les copies. Il suffit à ouvrir
+          toute la copie, documents compris, sur n’importe quel PC. Si vous changez plus tard le mot de passe de l’espace, l’écran du changement propose de changer aussi
+          celui des copies.
         </p>
       ) : (
         <>
@@ -211,12 +218,15 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
             <label htmlFor="backup-offer-pw">Mot de passe de la copie</label>
             <input id="backup-offer-pw" type="password" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} />
           </div>
+          <PasswordStrength value={pw} subject="file" />
           <div className="form-field">
             <label htmlFor="backup-offer-pw2">Confirmer le mot de passe de la copie</label>
             <input id="backup-offer-pw2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
           </div>
           {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-          <p className="muted small">8 caractères minimum, gardé dans le coffre de ce PC pour les copies. Sans lui, la copie est illisible : notez-le en lieu sûr.</p>
+          <p className="muted small" data-copy-password-scope>
+            12 caractères minimum, gardé dans le coffre de ce PC pour les copies. {COPY_PASSWORD_OPENS_ALL} Sans ce mot de passe, la copie est illisible : notez-le en lieu sûr.
+          </p>
         </>
       )}
       <ErrorBanner error={error} title={error ? 'La copie n’a pas été programmée' : undefined} />

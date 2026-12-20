@@ -89,7 +89,10 @@ describe('x-e-rex — vue de l’encart', () => {
     expect(h).not.toContain('(s)');
   });
   it('aucun enseignement, panne de lecture, sans navigation', () => {
-    expect(html({ lessons: [], failed: false })).toContain(LESSONS_NONE);
+    // Audit du 2026-12-18 (C5, GES-05) : sans enseignement, ou pendant la lecture, l'encart n'est pas montré.
+    expect(html({ lessons: [], failed: false })).toBe('');
+    expect(html({ lessons: null, failed: false })).toBe('');
+    expect(html({ lessons: [], failed: false, showEmpty: true })).toContain(LESSONS_NONE);
     expect(html({ lessons: null, failed: true })).toContain(LESSONS_FAILED);
     expect(html({ lessons: [l], failed: false })).not.toContain('Ouvrir');
   });

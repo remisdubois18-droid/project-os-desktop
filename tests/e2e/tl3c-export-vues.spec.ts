@@ -16,6 +16,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { chooseCardMenuEntry } from './helpers/carte-menu';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -262,7 +263,7 @@ test('Kanban : cartes archivées (à la main et colonne archivée) — choix off
   const doing = cols.find((c) => c.label === 'En cours')!.id;
   // C-5 passe dans « En cours », puis la colonne est archivée avec sa carte ; C-4 est archivée à la main.
   await api(page, 'board.placeCard', { itemId: ids[4]!, viewKey: 'kanban', columnId: doing });
-  await page.getByRole('button', { name: 'Archiver la carte C-4 — Rapport sans date', exact: true }).click();
+  await chooseCardMenuEntry(page.locator('.kanban-card[data-item-ref="C-4"]'), 'kanban-card-archive'); // C6 : entrée du menu « ⋯ »
   await expect(page.locator('.kanban-card[data-item-id]')).toHaveCount(4);
   await api(page, 'board.archiveColumn', { projectId, viewKey: 'kanban', id: doing });
   await expect(page.locator('.kanban-col')).toHaveCount(2);

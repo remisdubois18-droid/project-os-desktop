@@ -9,6 +9,7 @@
  */
 import { useId, useState } from 'react';
 import type { ProviderCatalogEntry, ProviderConfig } from '../../../core/contracts/api/providers';
+import { LOCAL_RELAY_NOTE } from '../../../core/providers/endpoint';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
@@ -114,6 +115,7 @@ export function EnableDialog({ config, onClose, onDone }: { config: ProviderConf
       <p>
         Destination des données : <strong>{config.destination}</strong> ({config.providerLabel}, modèle « {config.model} »).
       </p>
+      {!config.embedded && !config.sendsOutside && <p className="small muted" data-local-relay-note>{LOCAL_RELAY_NOTE}</p>}
       <p>Données envoyées, et seulement sur votre demande (chaque envoi est précédé de son aperçu) :</p>
       <ul>
         {dataSent.map((d) => (
@@ -266,7 +268,7 @@ export function ProvidersPage() {
                 <td>
                   <strong>{p.label}</strong>
                 </td>
-                <td>{p.runsLocally ? 'sur ce poste (adresse locale)' : 'hors du poste'}</td>
+                <td>{p.runsLocally ? 'sur ce poste, sauf modèle en ligne' : 'hors du poste'}</td>
                 <td>
                   <StatusBadge status={p.status} label={p.statusLabel} />
                 </td>

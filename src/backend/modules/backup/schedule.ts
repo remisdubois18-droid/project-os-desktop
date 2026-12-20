@@ -1139,6 +1139,25 @@ export class ScheduleRunner {
     return this.view();
   }
 
+  /**
+   * D-466 : change seulement le mot de passe des sauvegardes programmées (proposé au changement du mot de passe de l'espace).
+   * Le réglage (dossier, rythme, conservation, historique) n'est pas touché ; le dossier n'a pas besoin d'être branché.
+   */
+  async setPassword(password: string): Promise<ScheduleView> {
+    const s = this.ctx.requireSession();
+    const entry = this.store().get(s.info.id, s.info.createdAt).entry;
+    if (!entry) throw new PosError('VALIDATION', 'Aucune sauvegarde programmée n’est réglée pour cet espace sur ce poste : il n’y a pas de mot de passe de copie à changer.');
+    const vault = await this.vaultState();
+    if (vault === 'locked') throw vaultLockedError();
+    if (vault !== 'usable') throw new PosError('VALIDATION', STATUS_MESSAGES['vault-unusable'], { vaultRequired: true, vaultMissing: true });
+    // Même condition que `set()` : un compte choisi sur ce poste.
+    if ((await this.accountId()) === null) throw new PosError('FORBIDDEN', 'Choisissez d’abord votre compte sur ce poste pour programmer une sauvegarde.');
+    this.ctx.secrets.set(schedulePasswordKey(s.info.id), password);
+    // Même événement qu'un nouveau réglage (ni dossier ni mot de passe au journal) : rythme et conservation inchangés.
+    this.record(s, 'backup.schedule_set', { rhythm: entry.rhythm, keep: entry.keep, passwordChanged: true });
+    return this.view();
+  }
+
   private storeSettings(
     store: ScheduleStore,
     s: WorkspaceSession,

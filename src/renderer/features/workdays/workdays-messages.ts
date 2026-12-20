@@ -35,6 +35,8 @@ export const TEAM_ALSACE_LABEL = 'Alsace-Moselle (ajoute le Vendredi saint et le
 export const TEAM_YEAR_LABEL = 'Année des jours fériés';
 export const TEAM_SAVE_LABEL = 'Enregistrer les jours par défaut';
 export const TEAM_SAVED = 'Jours par défaut enregistrés.';
+/** Audit du 18/12/2026 (PAR-T13) : chaque partie de la page dit qu'elle a des changements à enregistrer, près de son propre bouton. */
+export const UNSAVED_NOTE = 'Changements pas encore enregistrés dans cette partie.';
 export const TEAM_NONE = 'Aucune.';
 export const TEAM_ADD_CLOSED = 'Ajouter une fermeture';
 export const TEAM_BAD_WEEK = 'Cochez au moins un jour travaillé dans la semaine.';

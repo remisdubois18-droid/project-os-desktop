@@ -51,7 +51,7 @@ async function ouvrirTenue(page: Page): Promise<Locator> {
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await expect(r1.locator('[data-console-current]')).toHaveText('Budget');
   return r1;
 }

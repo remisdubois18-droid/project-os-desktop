@@ -102,8 +102,8 @@ export function DependencyTable({
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr>
-            <th scope="col">Élément aval</th>
-            <th scope="col">dépend de (amont)</th>
+            <th scope="col">Élément qui attend</th>
+            <th scope="col">Élément attendu (doit finir avant)</th>
             <th scope="col">Conflits</th>
             {actions && <th scope="col">Actions</th>}
           </tr>

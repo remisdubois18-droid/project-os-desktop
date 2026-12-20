@@ -215,7 +215,7 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     await expect(r1.locator('.meetings-agenda li', { hasText: 'RS-2' })).toBeVisible();
 
     // ---- Q6 : participants, l'un avec une adresse (facultative), l'autre sans.
-    await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
     await r1.getByLabel('Nom du participant').fill('Marie Martin');
     await r1.getByLabel('Adresse électronique (facultative)').fill('marie.martin@exemple.test');
     await r1.getByRole('button', { name: 'Ajouter le participant' }).click();

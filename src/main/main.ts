@@ -3,6 +3,7 @@
  * Aucune logique métier ici : elle vit dans src/backend et src/core.
  */
 import { app, BrowserWindow, clipboard, dialog, ipcMain, Menu, nativeImage, Notification, safeStorage, screen, session, Tray, type MenuItemConstructorOptions } from 'electron';
+import { url as inspectorUrl } from 'node:inspector';
 import { userInfo } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { BackendClient } from './backend-client';
@@ -22,7 +23,7 @@ import { BackgroundMode, electronLoginItem, LOCKED_REMINDER_TEXT, lockedReminder
 import { ElectronHtmlPrinter } from './print-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
-import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, localFileRequestAllowed, measureIpcBytes, weakeningSwitchesPresent } from './trust';
+import { debugRefusalMessage, devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, localFileRequestAllowed, measureIpcBytes, refusedDebugSwitches, weakeningSwitchesPresent } from './trust';
 import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
 import { redirectDictionaryDownloads, useBundledDictionaries } from './spellcheck';
@@ -70,9 +71,22 @@ if (app.isPackaged) {
   if (ignored.length > 0) console.warn(`[securite] variables de développement ignorées en mode empaqueté : ${ignored.join(', ')}.`);
 }
 
-// Options de lancement qui affaiblissent l'application (SEC-A-8 ; même liste que l'hôte des extensions, complétée
+// Options de mise au point refusées dans la version installée (audit du 18/12/2026, chantier S3) : un autre programme
+// du poste pourrait relancer l'application avec `--remote-debugging-port` et piloter l'écran, donc le pont entier. Le
+// refus a lieu ici, au chargement du processus principal : avant le verrou d'instance unique et avant que Chromium
+// n'ouvre le port de débogage (au démarrage de sa boucle, après ce script). Seul le paquet de recette, dont le fusible
+// garde le débogueur de Node actif, passe (voir refusedDebugSwitches).
+const refusedDebug = refusedDebugSwitches({ packaged: app.isPackaged, hasSwitch: (s) => app.commandLine.hasSwitch(s), nodeInspectorActive: inspectorUrl() !== undefined });
+if (refusedDebug.length > 0) {
+  console.error(`[securite] lancement refusé, option de mise au point : ${refusedDebug.map((s) => `--${s}`).join(', ')}.`);
+  const message = debugRefusalMessage(refusedDebug);
+  dialog.showErrorBox(message.title, message.content);
+  app.exit(1);
+}
+
+// Autres options de lancement qui affaiblissent l'application (SEC-A-8 ; même liste que l'hôte des extensions, complétée
 // du débogage et de webSecurity) : en empaqueté elles n'ont rien à faire, elles sont donc relevées.
-if (app.isPackaged) {
+if (app.isPackaged && refusedDebug.length === 0) {
   const weakening = weakeningSwitchesPresent((s) => app.commandLine.hasSwitch(s));
   if (weakening.length > 0) console.warn(`[securite] options de lancement affaiblissantes détectées : ${weakening.map((s) => `--${s}`).join(', ')}.`);
 }

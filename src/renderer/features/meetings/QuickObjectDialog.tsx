@@ -118,7 +118,7 @@ export function QuickObjectDialog({
       )}
       {created && (
         <div className="banner" role="status">
-          <strong>{created.ref}</strong> est créé dans le registre, mais {progress.current.point ? 'la pièce présentée n’a pas pu être notée sur son point' : 'n’a pas pu être ajouté à l’ordre du jour'}. Réessayez, ou {progress.current.point ? 'notez-la dans la Tenue' : 'ajoutez-le depuis l’étape « Préparation »'}.
+          <strong>{created.ref}</strong> est créé dans le registre, mais {progress.current.point ? 'la pièce présentée n’a pas pu être notée sur son point' : 'n’a pas pu être ajouté à l’ordre du jour'}. Réessayez, ou {progress.current.point ? 'notez-la dans l’onglet « Pendant la réunion »' : 'ajoutez-le depuis l’étape « Préparation »'}.
         </div>
       )}
       <ErrorBanner error={error} />

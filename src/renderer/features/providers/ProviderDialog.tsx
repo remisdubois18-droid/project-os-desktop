@@ -5,6 +5,7 @@
  */
 import { useId, useRef, useState } from 'react';
 import type { ProviderCatalogEntry, ProviderConfig, ProviderModelEntry, ProvidersCatalog, ProviderTestResult } from '../../../core/contracts/api/providers';
+import { modelOptionLabel } from '../../../core/providers/endpoint';
 import { MODEL_CAPABILITY_KEYS, type ModelCapabilityKey } from '../../../core/providers/protocols';
 import { call, requestVaultSetup, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -184,7 +185,7 @@ export function ProviderDialog({
           <datalist id={`${uid}-models`}>
             {models.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.label ?? m.id}
+                {modelOptionLabel(m.label ?? m.id, m.id)}
               </option>
             ))}
           </datalist>

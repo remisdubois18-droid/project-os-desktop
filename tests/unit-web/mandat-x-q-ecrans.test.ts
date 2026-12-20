@@ -105,16 +105,16 @@ const rl = (id: string, fromId: string, toId: string): Link => ({ id, projectId:
 const section = (html: string, key: string) => html.slice(html.indexOf(`data-raid-section="${key}"`), html.indexOf('</section>', html.indexOf(`data-raid-section="${key}"`)));
 
 describe('RAID : colonne « Traitement »', () => {
-  it('liens lus : colonne dans les sections Risques, Problèmes et Actions ; deux sens affichés', () => {
+  it('liens lus : colonne dans les sections Risques et Problèmes ; deux sens affichés (D3 : plus de section Actions dans le RAID)', () => {
     state.treat.data = { links: [rl('l1', 'id-A-1', 'id-RQ-1'), rl('l2', 'id-PB-1', 'id-RQ-1')], create: false, undo: false };
     const h = raid();
-    for (const key of ['risks', 'problems', 'actions']) expect(section(h, key)).toContain('>Traitement<');
+    for (const key of ['risks', 'problems']) expect(section(h, key)).toContain('>Traitement<');
+    expect(h).not.toContain('data-raid-section="actions"');
     expect(section(h, 'decisions')).not.toContain('>Traitement<');
     const risks = section(h, 'risks');
     expect(risks).toContain('A-1 Relancer le fournisseur');
     expect(risks).toContain('PB-1 Matériau non conforme');
     expect(risks).toContain('Aucun traitement relié');
-    expect(section(h, 'actions')).toContain('Traite :');
     expect(section(h, 'problems')).toContain('Risque d’origine :');
   });
 
