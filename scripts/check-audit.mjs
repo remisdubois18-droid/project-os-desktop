@@ -3,15 +3,20 @@
 // docs/exploitation/VULNERABILITES_EXCEPTIONS.md. Une exception que `npm audit` ne signale plus fait aussi échouer le
 // contrôle (à retirer), de même qu'une exception dont la date « À revoir le » est absente, illisible ou dépassée.
 // `--rapport <fichier.json>` lit un rapport `npm audit --json` déjà écrit (essais du script).
+// Composants livrés hors npm (audit du 18/12/2026, chantier S3, FAB-06) : docs/exploitation/COMPOSANTS_HORS_NPM.md doit
+// les lister à la version livrée, avec une revue datée d'au plus un mois (scripts/composants-hors-npm.mjs) ;
+// `--composants <fichier.md>` lit une autre liste (essais).
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ecartsListe, LISTE as LISTE_COMPOSANTS } from './composants-hors-npm.mjs';
 
 const racine = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const LISTE = join(racine, 'docs', 'exploitation', 'VULNERABILITES_EXCEPTIONS.md');
 const iRapport = process.argv.indexOf('--rapport');
 const iListe = process.argv.indexOf('--liste');
+const iComposants = process.argv.indexOf('--composants');
 
 let texte;
 if (iRapport > 0) texte = readFileSync(process.argv[iRapport + 1], 'utf8');
@@ -74,8 +79,11 @@ for (const [id, a] of avis) {
 }
 for (const id of exceptions.keys()) if (!avis.has(id)) ecarts.push(`${id} : plus signalée par npm audit : retirer sa ligne de docs/exploitation/VULNERABILITES_EXCEPTIONS.md`);
 
+const ecartsComposants = ecartsListe(readFileSync(iComposants > 0 ? process.argv[iComposants + 1] : LISTE_COMPOSANTS, 'utf8'));
+for (const e of ecartsComposants) ecarts.push(`composant hors npm — ${e}`);
+
 if (ecarts.length > 0) {
   console.error(`Vulnérabilités connues : ${ecarts.length} écart(s).\n- ${ecarts.join('\n- ')}`);
   process.exit(1);
 }
-console.log(`Vulnérabilités connues : ${avis.size} avis signalé(s), tous dans la liste des exceptions datées ; aucun élevé ni critique.`);
+console.log(`Vulnérabilités connues : ${avis.size} avis signalé(s), tous dans la liste des exceptions datées ; aucun élevé ni critique. Composants hors npm : liste à jour et revue datée.`);

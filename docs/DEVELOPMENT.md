@@ -42,7 +42,8 @@ de secrets par gitleaks dans les commits apportés (une ligne d'essai voulue se 
 Variables utiles :
 - `PROJECT_OS_USER_DATA` : dossier des réglages du poste (isolement des tests, profil portable) ;
 - `PROJECT_OS_WORKSPACES_DIR` : dossier proposé par défaut pour les nouveaux espaces ;
-- `PROJECT_OS_E2E_EXECUTABLE` : exécuter les parcours e2e sur une application empaquetée ou installée ;
+- `PROJECT_OS_E2E_EXECUTABLE` : exécuter les parcours e2e sur une application empaquetée ou installée — seulement un paquet de
+  recette (`POS_DIST_RECETTE=1`) : le paquet remis refuse au démarrage les options de mise au point de Playwright (D-464) ;
 - `PROJECT_OS_DEV_URL` : charger l'interface depuis un serveur Vite de développement.
 
 Sous Linux en `root` (Cloud), Electron exige `--no-sandbox` : les tests l'ajoutent automatiquement.

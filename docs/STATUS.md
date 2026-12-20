@@ -147,15 +147,26 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   empreinte publiée à ce jour). `assembler-installateur.cmd` renvoie à cette page. Le paquet de recette porte un nom
   distinct, `Project-OS-Setup-<version>-recette.exe`, et le découpage en morceaux le refuse. Inchangé (D-338, D-389) :
   installateur non signé, mise à jour en ligne éteinte faute de clé de publication.
-- Moteur (OPS-N03) : Electron **44.13.2** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
+- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169 ; dernier correctif de la branche 44 au 2026-12-20 ;
+  D-464), version 0.9.1 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
-  recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
+  recette Windows ; date butoir proposée par l'audit du 18/12 : mi-février 2027 (à confirmer par le propriétaire). Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
   (Electron, outils, interface, autres) ; celle d'Electron est rouge par construction et sert d'alerte : il se monte
   à la main avec ses sources (D-387) ; les 11
   vulnérabilités modérées de la chaîne de construction (electron-builder 26.18.1, deux avis : glob et semver) attendent une
   version qui les lève : exceptions datées dans `docs/exploitation/VULNERABILITES_EXCEPTIONS.md`, contrôlées par
   `scripts/check-audit.mjs` (D-426).
+- Composants livrés hors npm (LibreOffice, Java, lecteurs MPP, Access, XLSB et OneNote ; audit du 18/12, D-464) : liste
+  datée `docs/exploitation/COMPOSANTS_HORS_NPM.md`, contrôlée par `scripts/check-audit.mjs` (version livrée, revue
+  au plus mensuelle, échec si la date est dépassée) ; `node scripts/composants-hors-npm.mjs --en-ligne` compare aux
+  versions publiées. Relevé du 2026-12-20 : MPXJ 16.12.2, Jackcess 5.0.4, commons-io 2.22.0, commons-collections4 4.6.0,
+  commons-codec 1.23.0, log4j-api 2.26.1 et le lecteur OneNote 2.1.1 sont publiés, pas encore livrés ; LibreOffice,
+  Java et SheetJS non comparés (sites bloqués dans la session) ; avis de sécurité non lus.
+- Version installée lancée avec une option de mise au point (`--remote-debugging-port`, `--remote-debugging-pipe`,
+  `--inspect*`) : refus au démarrage avec un message, sauf le paquet de recette (débogueur de Node actif par son fusible ;
+  D-464). Vérifié sous Linux sur un vrai moteur Electron (`tests/integration/s3-options-mise-au-point.test.ts`) ; la
+  boîte de message de Windows n'est pas éprouvée.
 - Rien n'est encore vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par
   des serveurs simulés dans les essais (aucun compte réel dans les sessions de développement). Pour les IA, la
   vérification complète (D-346, bouton « Vérifier les réponses ») se lance dans l'application avec sa propre clé : elle
