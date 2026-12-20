@@ -19,14 +19,18 @@ Cas d’usage : UC-17, UC-18. [Retour au sommaire](README.md)
 
 ## Risques
 
-Les risques se suivent dans la rubrique **RAID** du projet, section **Risques** (un seul lieu pour les risques) :
+Les risques se suivent dans la rubrique **RAID** du projet, section **Risques** (un seul lieu pour les risques). La page
+s’ouvre sur la liste des risques :
 
-- **Nouvel élément : Risque** : titre, **Probabilité**, **Impact** (listes définies par la méthode), stratégie de
-  traitement ;
-- la **matrice** probabilité × impact et la liste de la section montrent les mêmes risques ; chaque niveau est écrit et
-  coloré ; un clic sur une référence ouvre la fiche ;
-- un risque incomplet apparaît parmi les « non cotés » ;
-- l’explication du calcul (score, seuils) est affichée.
+- **+ Risque** (le bouton bleu en haut de la page) : titre, **Probabilité**, **Impact** (listes définies par la méthode),
+  stratégie de traitement ;
+- la liste a cinq colonnes : le risque (un clic sur son titre ouvre la fiche), son **niveau** écrit et coloré, le
+  responsable, l’échéance et l’état ; les plus graves sont en haut (tri « Par niveau », proposé d’office) ;
+- **Voir la matrice des risques** (replié) : la **matrice** probabilité × impact montre les mêmes risques que la liste ; un
+  risque à qui il manque la probabilité ou l’impact est compté parmi les « risques à évaluer » ; l’explication du calcul
+  (score, seuils) est dessous ;
+- **Voir la cotation et le traitement de chaque risque** (replié) : probabilité, impact, calcul, champs de traitement du
+  registre et colonne **Traitement**.
 
 ![Registre et matrice](images/e01-risques-matrice.webp)
 
@@ -36,18 +40,22 @@ le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou s
 
 ![Niveau de risque dans une liste](images/ec09-liste-niveau.webp)
 
-## RAID : risques, actions, problèmes, décisions
+## RAID : risques, hypothèses, problèmes, dépendances, décisions
 
-La rubrique **RAID** d’un projet (espace « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **problèmes**, les
-**décisions** et les **actions**. Il apparaît si la méthode a un type de risque, d’action ou de décision, ou un réglage
-RAID.
+La rubrique **RAID** d’un projet (espace « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **hypothèses**, les
+**problèmes**, les **dépendances** et les **décisions**. Elle apparaît si la méthode a un type de risque ou de décision,
+ou un réglage RAID. Les actions ne s’y affichent pas : elles se suivent dans l’espace « Tâches » (celles qui traitent un
+risque restent visibles dans la colonne **Traitement** du risque).
 
-- **Sélection** : « Ouverts (à faire et en cours) » par défaut, ou « Tous les états » ; chaque section donne son nombre
+- **Sélection** : « Ouverts (ni terminés ni annulés) » par défaut, ou « Tous les états » ; chaque section donne son nombre
   (par exemple « 3 sur 4 » : trois ouverts sur quatre).
-- **Tri** : par date (les éléments sans date à la fin) ou par référence.
+- **Tri** : par niveau (les risques les plus graves d’abord ; les autres sections par date), par date (les éléments sans
+  date à la fin) ou par référence.
+- Les risques viennent en premier (voir « Risques » ci-dessus). Une section qui n’a rien à montrer est repliée : un clic
+  sur son titre la déplie (et donne son bouton « Nouvel élément », pour une hypothèse ou un problème).
 - Chaque élément n’apparaît qu’une fois : un type de risque reste dans « Risques », même s’il est aussi une action.
-- Colonnes : référence (un clic ouvre la fiche), titre, type, état, personne en charge, date. Pour les risques, s’y
-  ajoutent la **probabilité**, l’**impact**, la **criticité**, le **niveau** et les champs de traitement du registre.
+- Colonnes des hypothèses, problèmes et décisions : référence (un clic ouvre la fiche), titre, type, état, personne en
+  charge, date.
 
 **Traitement.** La colonne **Traitement** relie risques, actions et problèmes : pour un risque, ses actions et ses
 problèmes reliés ; pour une action, le risque qu’elle traite ; pour un problème, le risque d’origine. **Créer une

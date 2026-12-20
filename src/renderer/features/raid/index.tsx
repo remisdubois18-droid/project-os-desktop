@@ -1,7 +1,7 @@
 /**
  * Module d'interface « raid » — responsable : chantier BAO-11 (UC-17, UC-15).
- * Onglet de projet « RAID » (groupe « pilotage ») : disponible si la méthode a un type de trait `risk`, `action` ou
- * `decision`, ou un bloc `modules.raid`. Emplacement du Studio pour régler le bloc et ajouter l'exemple « Problème ».
+ * Onglet de projet « RAID » (groupe « pilotage ») : disponible si la méthode a un type de trait `risk` ou `decision`, ou un bloc
+ * `modules.raid`. Emplacement du Studio pour régler le bloc et ajouter l'exemple « Problème ».
  * Audit US-020 (FUN-10) : l'ancien module « risks » y est fusionné. La section « Risques » porte la matrice probabilité × impact, et
  * l'encart « Risques principaux » du tableau de bord mène ici.
  */
@@ -15,8 +15,12 @@ const RaidTab = lazyScreen(() => import('./RaidTab'), 'RaidTab');
 import './raid.css';
 import { lazyScreen } from '../../components/lazy-screen';
 
+/**
+ * Rubrique présente si la méthode a un risque, une décision ou un bloc `modules.raid`. D3 (audit du 18/12/2026) : la rubrique ne
+ * montre plus les actions (elles se suivent dans « Tâches ») ; une méthode qui n'a que des actions n'a donc plus de RAID vide.
+ */
 export function raidAvailable(def: MethodDefinition): boolean {
-  return def.modules?.raid !== undefined || (['risk', 'action', 'decision'] as const).some((t) => typesWithTrait(def, t).length > 0);
+  return def.modules?.raid !== undefined || (['risk', 'decision'] as const).some((t) => typesWithTrait(def, t).length > 0);
 }
 
 export const raidFeature: FeatureModule = {
