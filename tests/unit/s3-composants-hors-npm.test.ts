@@ -67,11 +67,19 @@ describe('contrôle de la liste (local, sans réseau)', () => {
       'libreoffice : ligne en double.',
     ]));
   });
+  it('seul le tableau sous l’en-tête est lu ; fins de ligne Windows acceptées', () => {
+    const texte = liste(toutes(JOUR, '2027-01-15')) + '\nAutre tableau :\n\n| Outil | Version |\n| --- | --- |\n| zlib | 1.3 |\n';
+    expect(ecartsListe(texte, { jour: JOUR })).toEqual([]);
+    expect(ecartsListe(texte.replace(/\n/g, '\r\n'), { jour: JOUR })).toEqual([]);
+  });
+  it('« Revu le » du lendemain toléré (CI en heure UTC), pas au-delà', () => {
+    expect(ecartsListe(liste(toutes('2026-12-21', '2027-01-15')), { jour: JOUR })).toEqual([]);
+    expect(ecartsListe(liste(toutes('2026-12-22', '2027-01-15')), { jour: JOUR })[0]).toMatch(/« Revu le » dans le futur/);
+  });
   it('dates : dépassée, illisible, revue dans le futur, échéance à plus de 31 jours', () => {
     expect(ecartsListe(liste(toutes('2026-11-01', '2026-12-01')), { jour: JOUR })[0]).toMatch(/date de revue dépassée \(2026-12-01\) : lancer « node scripts\/composants-hors-npm\.mjs --en-ligne »/);
     expect(ecartsListe(liste(toutes(JOUR, '2027-02-30')), { jour: JOUR })[0]).toMatch(/« À revoir le » absente ou illisible/);
     expect(ecartsListe(liste(toutes('', '2027-01-15')), { jour: JOUR })[0]).toMatch(/« Revu le » absente ou illisible/);
-    expect(ecartsListe(liste(toutes('2026-12-21', '2027-01-15')), { jour: JOUR })[0]).toMatch(/« Revu le » dans le futur/);
     expect(ecartsListe(liste(toutes(JOUR, '2027-01-21')), { jour: JOUR })[0]).toMatch(new RegExp(`à plus de ${MAX_JOURS_REVUE} jours`));
     // Échéance du jour même : encore acceptée.
     expect(ecartsListe(liste(toutes('2026-11-19', JOUR)), { jour: JOUR })).toEqual([]);
@@ -99,12 +107,14 @@ describe('comparaison aux versions publiées (réponses fabriquées)', () => {
     const lo = { id: 'libreoffice', version: '26.8.3.1', source: { type: 'libreoffice' } };
     expect(situation(lo, ['26.8.3', '27.2.0'])).toEqual({ etat: 'a-jour', memeSerie: '26.8.3', nouvelleSerie: '27.2.0' });
     expect(situation(lo, ['26.8.4']).etat).toBe('retard');
+    // Série livrée retirée des versions publiées : jamais « à jour » (relecture du chantier S3).
+    expect(situation(lo, ['27.2.1', '27.8.0'])).toEqual({ etat: 'serie-absente', memeSerie: null, nouvelleSerie: '27.8.0' });
     expect(situation(lo, []).etat).toBe('inconnu');
   });
   it('rapport : retard → sortie 1 ; source illisible → 2 sans rien affirmer ; SheetJS revu à la main', async () => {
     const pages: Record<string, string> = {
       'https://repo1.maven.org/maven2/net/sf/mpxj/mpxj/maven-metadata.xml': '<version>16.11.0</version><version>16.12.2</version>',
-      'https://crates.io/api/v1/crates/onenote_parser': JSON.stringify({ crate: { max_stable_version: '2.0.0' } }),
+      'https://crates.io/api/v1/crates/onenote_parser/versions': JSON.stringify({ versions: [{ num: '2.0.0', yanked: false }, { num: '2.0.1', yanked: true }, { num: '3.0.0-rc.1', yanked: false }] }),
     };
     const lireTexte = async (url: string) => {
       if (!(url in pages)) throw new Error('HTTP 503');
@@ -120,5 +130,11 @@ describe('comparaison aux versions publiées (réponses fabriquées)', () => {
     ]);
     const r2 = await revueEnLigne({ suivis: suivis.filter((c) => c.id === 'libreoffice'), lireTexte });
     expect(r2).toEqual({ code: 2, lignes: ['libreoffice 26.8.3.1 : non vérifié (HTTP 503).'] });
+    // Source illisible lue d'abord, retard ensuite : le retard l'emporte (1), quel que soit l'ordre.
+    const r3 = await revueEnLigne({ suivis: suivis.filter((c) => ['libreoffice', 'mpxj'].includes(c.id)), lireTexte });
+    expect(r3.code).toBe(1);
+    // Série livrée plus publiée : sortie 1.
+    const r4 = await revueEnLigne({ suivis: suivis.filter((c) => c.id === 'libreoffice'), lireTexte: async () => '<a href="27.2.1/">' });
+    expect(r4).toEqual({ code: 1, lignes: ['libreoffice 26.8.3.1 : sa série n’est plus publiée (sans doute plus corrigée) ; série plus récente : 27.2.1.'] });
   });
 });

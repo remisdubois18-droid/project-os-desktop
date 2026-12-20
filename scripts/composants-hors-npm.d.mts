@@ -16,6 +16,6 @@ export function comparer(a: string, b: string): number;
 export function versionsMaven(xml: string): string[];
 export function versionsLibreOffice(html: string): string[];
 export function versionsAdoptium(json: { versions?: Array<{ major: number; minor: number; security: number; build: number }> }): string[];
-export function situation(c: ComposantSuivi, publiees: string[]): { etat: 'a-jour' | 'retard' | 'inconnu'; memeSerie?: string | null; nouvelleSerie?: string | null };
+export function situation(c: ComposantSuivi, publiees: string[]): { etat: 'a-jour' | 'retard' | 'serie-absente' | 'inconnu'; memeSerie?: string | null; nouvelleSerie?: string | null };
 export function versionsPubliees(c: ComposantSuivi, lireTexte: (url: string) => Promise<string>): Promise<string[]>;
 export function revueEnLigne(options?: { suivis?: ComposantSuivi[]; lireTexte?: (url: string) => Promise<string> }): Promise<{ lignes: string[]; code: number }>;

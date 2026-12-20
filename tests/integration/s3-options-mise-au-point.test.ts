@@ -31,6 +31,8 @@ const electronBin = (() => {
 })();
 const display = !!process.env.DISPLAY || spawnSync('which', ['xvfb-run']).status === 0;
 const runnable = process.platform === 'linux' && electronBin !== null && display;
+// Vérifications automatiques (Linux, CI=true) : Electron et xvfb sont préparés, l'essai ne doit jamais s'y ignorer en silence.
+if (!runnable && process.platform === 'linux' && process.env.CI) throw new Error('[s3] essai exigé en CI Linux : binaire Electron et écran (DISPLAY ou xvfb-run) introuvables.');
 if (!runnable) console.warn('[s3] essai ignoré : Linux, binaire Electron et écran (DISPLAY ou xvfb-run) exigés.');
 
 let work = '';
@@ -39,7 +41,12 @@ const pkg = { remis: '', recette: '' };
 /** Paquet « installé » : dossier d'Electron en liens durs, exécutable copié sous le nom `project-os`, application dans `resources/app`. */
 function makePackage(name: string, mainJs: string): string {
   const dir = join(work, name);
-  const r = spawnSync('cp', ['-al', dirname(electronBin!), dir]);
+  // Liens durs (rapide) ; copie ordinaire si le dossier temporaire est sur un autre disque que node_modules.
+  let r = spawnSync('cp', ['-al', dirname(electronBin!), dir]);
+  if (r.status !== 0) {
+    rmSync(dir, { recursive: true, force: true });
+    r = spawnSync('cp', ['-a', dirname(electronBin!), dir]);
+  }
   if (r.status !== 0) throw new Error(`copie d'Electron impossible : ${String(r.stderr)}`);
   copyFileSync(electronBin!, join(dir, 'project-os')); // vraie copie : le fusible peut y être retourné sans toucher l'original
   const app = join(dir, 'resources', 'app');

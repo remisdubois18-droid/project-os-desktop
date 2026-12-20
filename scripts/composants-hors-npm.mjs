@@ -8,8 +8,8 @@
 //     docs/exploitation/COMPOSANTS_HORS_NPM.md doit lister chaque composant, à la version réellement livrée, avec une
 //     date « Revu le » et une date « À revoir le » au plus 31 jours après ; une date dépassée fait échouer le contrôle ;
 //   - en ligne (`--en-ligne`, revue mensuelle, au moment choisi par la personne) : compare chaque composant à la
-//     dernière version publiée par son éditeur. Sortie 1 si une version plus récente existe dans la même
-//     série, 2 si une source n'a pas pu être lue (rien n'est alors affirmé pour ce composant).
+//     dernière version publiée par son éditeur. Sortie 1 si une version plus récente existe dans la même série ou si
+//     la série livrée n'est plus publiée ; sinon 2 si une source n'a pas pu être lue (rien n'est affirmé pour elle).
 //
 //   node scripts/composants-hors-npm.mjs [--liste <fichier.md>]
 //   NODE_USE_ENV_PROXY=1 node scripts/composants-hors-npm.mjs --en-ligne
@@ -52,7 +52,7 @@ export function composants() {
     ...maven,
     { id: 'jackcess', version: versionDe('scripts/prepare-access.mjs', /const filename = 'jackcess-([\d.]+)\.jar'/), source: { type: 'maven', chemin: 'com/healthmarketscience/jackcess/jackcess' } },
     { id: 'sheetjs', version: sheetjsVersion(), source: { type: 'manuel' } },
-    { id: 'onenote_parser', version: versionDe('scripts/one/Cargo.lock', /name = "onenote_parser"\nversion = "([^"]+)"/), source: { type: 'crates', nom: 'onenote_parser' } },
+    { id: 'onenote_parser', version: versionDe('scripts/one/Cargo.lock', /name = "onenote_parser"\r?\nversion = "([^"]+)"/), source: { type: 'crates', nom: 'onenote_parser' } },
   ];
 }
 
@@ -74,8 +74,12 @@ export function aujourdhui(d = new Date()) {
  * « Revu le », « À revoir le »).
  */
 export function ecartsListe(texte, { suivis = composants(), jour = aujourdhui(), fichier = 'docs/exploitation/COMPOSANTS_HORS_NPM.md' } = {}) {
-  const lignes = texte.split('\n').filter((l) => l.trim().startsWith('|'));
-  const entete = lignes.find((l) => /\|\s*Composant\s*\|/.test(l) && /À revoir le/.test(l));
+  // Seul le tableau qui suit l'en-tête est lu (jusqu'à la première ligne qui n'en fait pas partie).
+  const toutes = texte.split(/\r?\n/);
+  const debut = toutes.findIndex((l) => l.trim().startsWith('|') && /\|\s*Composant\s*\|/.test(l) && /À revoir le/.test(l));
+  const fin = debut < 0 ? -1 : toutes.findIndex((l, i) => i > debut && !l.trim().startsWith('|'));
+  const lignes = debut < 0 ? [] : toutes.slice(debut, fin < 0 ? undefined : fin);
+  const entete = lignes[0];
   if (!entete) return [`${fichier} : tableau des composants introuvable (en-tête « Composant … À revoir le »).`];
   const noms = cellules(entete);
   const col = (n) => noms.findIndex((c) => c === n);
@@ -85,7 +89,7 @@ export function ecartsListe(texte, { suivis = composants(), jour = aujourdhui(),
   const vus = new Map();
   for (const l of lignes) {
     const c = cellules(l);
-    if (l === entete || /^-+$/.test(c[0] ?? '') || /^:?-{3,}:?$/.test(c[0] ?? '')) continue;
+    if (l === entete || /^:?-{3,}:?$/.test(c[0] ?? '')) continue;
     const id = c[iId];
     const attendu = suivis.find((s) => s.id === id);
     if (!attendu) {
@@ -98,7 +102,8 @@ export function ecartsListe(texte, { suivis = composants(), jour = aujourdhui(),
     const revu = c[iRevu] ?? '';
     const revoir = c[iRevoir] ?? '';
     if (!dateValide(revu)) ecarts.push(`${id} : date « Revu le » absente ou illisible (attendu AAAA-MM-JJ).`);
-    else if (revu > jour) ecarts.push(`${id} : date « Revu le » dans le futur (${revu}).`);
+    // Un jour de marge : la CI compte en heure UTC, une revue datée du jour en France peut la devancer.
+    else if (jours(jour, revu) > 1) ecarts.push(`${id} : date « Revu le » dans le futur (${revu}).`);
     if (!dateValide(revoir)) ecarts.push(`${id} : date « À revoir le » absente ou illisible (attendu AAAA-MM-JJ).`);
     else if (revoir < jour) ecarts.push(`${id} : date de revue dépassée (${revoir}) : lancer « node scripts/composants-hors-npm.mjs --en-ligne », lire les avis de sécurité, puis monter le composant ou repousser la date.`);
     else if (dateValide(revu) && jours(revu, revoir) > MAX_JOURS_REVUE) ecarts.push(`${id} : « À revoir le » (${revoir}) à plus de ${MAX_JOURS_REVUE} jours de « Revu le » (${revu}) : revue au moins mensuelle.`);
@@ -137,7 +142,9 @@ export function versionsAdoptium(json) {
 
 /**
  * Situation d'un composant face aux versions publiées : `a-jour`, `retard` (version plus récente dans la même série :
- * même majeure ; même majeure.mineure pour LibreOffice) ou `inconnu`. `nouvelleSerie` : version d'une série plus récente.
+ * même majeure ; même majeure.mineure pour LibreOffice), `serie-absente` (des versions sont publiées, mais plus aucune de
+ * la série livrée : série retirée de la page des versions maintenues, donc sans doute plus corrigée) ou `inconnu`.
+ * `nouvelleSerie` : version d'une série plus récente.
  */
 export function situation(c, publiees) {
   const serie = (v) => (c.source.type === 'libreoffice' ? v.split('.').slice(0, 2).join('.') : v.split('.')[0]);
@@ -145,7 +152,7 @@ export function situation(c, publiees) {
   const memeSerie = plusHaute(publiees.filter((v) => serie(v) === serie(c.version)));
   const derniere = plusHaute(publiees);
   const base = c.source.type === 'libreoffice' ? c.version.split('.').slice(0, 3).join('.') : c.version;
-  const etat = memeSerie && comparer(memeSerie, base) > 0 ? 'retard' : 'a-jour';
+  const etat = memeSerie === null ? 'serie-absente' : comparer(memeSerie, base) > 0 ? 'retard' : 'a-jour';
   return { etat, memeSerie, nouvelleSerie: derniere && serie(derniere) !== serie(c.version) && comparer(derniere, base) > 0 ? derniere : null };
 }
 
@@ -160,8 +167,9 @@ export async function versionsPubliees(c, lireTexte) {
     case 'adoptium':
       return versionsAdoptium(JSON.parse(await lireTexte(`https://api.adoptium.net/v3/info/release_versions?release_type=ga&version=%5B${c.source.majeure}%2C${c.source.majeure + 1}%29&sort_order=DESC&page_size=20`)));
     case 'crates': {
-      const crate = JSON.parse(await lireTexte(`https://crates.io/api/v1/crates/${c.source.nom}`)).crate;
-      return crate?.max_stable_version ? [crate.max_stable_version] : [];
+      // Toutes les versions non retirées (une 2.0.x corrigée reste visible après la sortie d'une 3.x).
+      const versions = JSON.parse(await lireTexte(`https://crates.io/api/v1/crates/${c.source.nom}/versions`)).versions ?? [];
+      return versions.filter((v) => !v.yanked && /^\d+\.\d+\.\d+$/.test(v.num)).map((v) => v.num);
     }
     default:
       return [];
@@ -183,7 +191,8 @@ async function lireTexteHttps(url) {
 /** Compare chaque composant aux versions publiées ; rend les lignes du rapport et le code de sortie. */
 export async function revueEnLigne({ suivis = composants(), lireTexte = lireTexteHttps } = {}) {
   const lignes = [];
-  let code = 0;
+  let aRevoir = false;
+  let illisible = false;
   for (const c of suivis) {
     if (c.source.type === 'manuel') {
       lignes.push(`${c.id} ${c.version} : aucune source lisible automatiquement, à revoir à la main (voir la liste).`);
@@ -192,15 +201,17 @@ export async function revueEnLigne({ suivis = composants(), lireTexte = lireText
     try {
       const s = situation(c, await versionsPubliees(c, lireTexte));
       if (s.etat === 'inconnu') throw new Error('aucune version publiée lue');
-      if (s.etat === 'retard') code = Math.max(code, 1);
+      if (s.etat !== 'a-jour') aRevoir = true;
       const suite = s.nouvelleSerie ? ` ; série plus récente : ${s.nouvelleSerie}` : '';
-      lignes.push(`${c.id} ${c.version} : ${s.etat === 'retard' ? `version plus récente dans la même série : ${s.memeSerie}` : 'dernière de sa série'}${suite}.`);
+      const constat = { retard: `version plus récente dans la même série : ${s.memeSerie}`, 'serie-absente': 'sa série n’est plus publiée (sans doute plus corrigée)', 'a-jour': 'dernière de sa série' }[s.etat];
+      lignes.push(`${c.id} ${c.version} : ${constat}${suite}.`);
     } catch (e) {
-      code = code === 1 ? 1 : 2;
+      illisible = true;
       lignes.push(`${c.id} ${c.version} : non vérifié (${e instanceof Error ? e.message : String(e)}).`);
     }
   }
-  return { lignes, code };
+  // Priorité au composant à revoir (1), puis à la source illisible (2), quel que soit l'ordre de lecture.
+  return { lignes, code: aRevoir ? 1 : illisible ? 2 : 0 };
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

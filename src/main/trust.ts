@@ -152,9 +152,10 @@ export const DEBUG_SWITCHES = [
   'remote-debugging-pipe',
   'inspect',
   'inspect-brk',
+  'inspect-brk-node',
   'inspect-wait',
   'inspect-port',
-  'inspect-publish-url',
+  'inspect-publish-uid',
 ] as const;
 
 /**
