@@ -1,13 +1,14 @@
 /**
  * Textes de « Exporter la frise en PDF… » (PLAN-PDF, UC-16) : une seule source, en français clair. Chaque phrase est comparée au comportement par un essai
  * (`plan-pdf-textes`, `plan-pdf-api`, l'e2e `plan-pdf-frise`). La frise imprime **ce que l'écran montre** (échelle, regroupement, filtre).
- * Deux boutons PDF cohabitent sur la vue Planning : « Exporter… » (la vue en tableau, avec choix du format) et celui-ci (la frise dessinée) ; leurs libellés le disent.
+ * C1 (audit du 18/12/2026, PIL-07) : un seul bouton « Exporter… » sur la vue Planning ; la frise dessinée y est un format au choix
+ * (`TIMELINE_PRINT_FORMAT`), à côté des classeurs et du PDF en tableau.
  */
 import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_IDS_PER_GROUP, TIMELINE_PRINT_MAX_UNITS, LEVEL_WORDS, type TimelinePrintGroupBy, type TimelinePrintLevel } from '../../../../core/documents/timeline-print';
 import { plural } from '../../../components/text';
 
-export const TIMELINE_PRINT_ENTRY = 'Exporter la frise en PDF…';
-export const TIMELINE_PRINT_ENTRY_HINT = 'Imprime la frise telle que vous la voyez, dans un PDF. Pour exporter la vue en tableau (classeur ou PDF), utilisez « Exporter… ».';
+/** Format proposé dans « Exporter… » de la frise (PIL-07). */
+export const TIMELINE_PRINT_FORMAT = 'La frise dessinée, telle que vous la voyez (.pdf)';
 export const TIMELINE_PRINT_TITLE = 'Exporter la frise en PDF';
 export const TIMELINE_PRINT_INTRO = 'La frise est imprimée dans un PDF A4 en paysage : une ligne par élément, une barre sur les jours, semaines ou mois qu’il couvre selon l’échelle choisie à l’écran. Chaque page porte le titre du projet, la date de production et son numéro.';
 /** Dites avant le clic, vraies (comparées par `plan-pdf-api` et l'e2e). */

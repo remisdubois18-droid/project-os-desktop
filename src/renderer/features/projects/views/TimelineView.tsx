@@ -3,8 +3,10 @@
  * (« Automatique » = la règle d'avant) et regroupement par responsable, étiquette ou colonne ; réglages gardés en session par
  * `view-display-memory.ts`, jamais écrits. Un élément à plusieurs étiquettes est dans chacun de ses groupes ; l'export et le
  * compte « N éléments » le comptent une fois (`shownIds` = ce que le filtre retient).
+ * C1 (audit du 18/12/2026, PIL-07) : réglages repliés sous « Affichage », phrase des jours non travaillés dans une aide repliée, un seul bouton
+ * « Exporter… » qui propose aussi la frise dessinée en PDF (`drawing` de la portée publiée, ouvre `TimelinePrintDialog`).
  */
-import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { dayNumber, formatDateFr, fromDayNumber, toIsoDate } from '../../../../core/domain/dates';
 import { stateCategory, findType } from '../../../../core/domain/method-model';
@@ -13,7 +15,7 @@ import { sortLabels } from '../../../../core/domain/labels';
 import { graduations, monthSegments, planScale, rescaleScroll, scaleAvailable, spansToPixels, TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
 import { barDays, nonWorkingSpans, planningSpan, PLANNING_MAX_DAYS } from '../../../../core/domain/workday-spans';
 import { unitOf } from '../../../../core/documents/timeline-print';
-import { Button } from '../../../components/ui';
+import { MoreHelp } from '../../../components/MoreHelp';
 import { OverdueTag, overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { isCopy } from '../copy-text';
@@ -24,13 +26,13 @@ import { KanbanFilterBar } from './KanbanFilterBar';
 import { FILTER_EMPTY_PLANNING } from './kanban-filter-messages';
 import { makeFilterEnv, peopleIn } from './kanban-filter';
 import { columnsSource, useBoardColumnsView } from './board-columns-view';
-import { TimelineControls } from './TimelineControls';
+import { DisplayToggle, TimelineControls } from './TimelineControls';
 import { MilestoneOffWord } from '../milestones/MilestoneWord';
 import { isPointMilestone, milestoneOffDay, milestoneTimelineName, milestoneTimelineTitle } from '../milestones/milestone-marks';
-import { COLUMNS_UNREAD, DAYS_UNREAD, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, PERSONS_DENIED, PERSONS_FAILED, SCALE_TOO_FINE, announceGroup, announceScale, barOrigin, columnsReason, daysSentence, groupTitle, notDrawn, offList } from './timeline-messages';
+import { COLUMNS_UNREAD, DAYS_HELP, DAYS_UNREAD, LABELS_UNREAD, MANY_LABELS_NOTE, NO_ASSIGNEE, PERSONS_DENIED, PERSONS_FAILED, SCALE_TOO_FINE, announceGroup, announceScale, barOrigin, columnsReason, daysSentence, groupTitle, notDrawn, offList } from './timeline-messages';
 import './timeline-days.css';
 import { TimelinePrintDialog } from './TimelinePrintDialog';
-import { TIMELINE_PRINT_ENTRY, TIMELINE_PRINT_ENTRY_HINT, TIMELINE_PRINT_WAIT, type TimelinePrintSnapshot } from './timeline-print-messages';
+import { TIMELINE_PRINT_FORMAT, TIMELINE_PRINT_WAIT, type TimelinePrintSnapshot } from './timeline-print-messages';
 import { usePlanDays } from './use-plan-days';
 import { useViewFilter } from './use-shared-filter';
 import { TIMELINE_DEFAULT, useDisplay, type TimelineDisplay } from './view-display-memory';
@@ -48,9 +50,17 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const filter = useViewFilter(ctx, view.typeKeys, viewItems);
   const items = [...filter.kept].sort((a, b) => refNumber(a.ref) - refNumber(b.ref));
 
+  // Frise dessinée en PDF (PIL-07) : proposée dans « Exporter… » ; le geste lit l'écran au moment du clic (référence tenue à jour à chaque rendu).
+  const printNow = useRef<() => void>(() => undefined);
   // Ce que l'export peut offrir (TL3C) : tout ce que le filtre retient est affiché (lignes datées et « Non planifiés »), chaque élément une fois.
   const exportScope = useMemo<ViewExportScope>(
-    () => ({ total: viewItems.length, shownIds: filter.kept.map((i) => i.id), filterActive: filter.active, archived: filter.archived }),
+    () => ({
+      total: viewItems.length,
+      shownIds: filter.kept.map((i) => i.id),
+      filterActive: filter.active,
+      archived: filter.archived,
+      drawing: { label: TIMELINE_PRINT_FORMAT, open: () => printNow.current() },
+    }),
     [viewItems.length, filter.kept, filter.active, filter.archived],
   );
 
@@ -70,6 +80,9 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const [display, setDisplay] = useDisplay<TimelineDisplay>('timeline', ctx.project.id, view.key, TIMELINE_DEFAULT);
   const [announcement, setAnnouncement] = useState('');
   const [printing, setPrinting] = useState<TimelinePrintSnapshot | null>(null);
+  // PIL-07 : échelle et regroupement repliés sous « Affichage » (état de l'écran, rien d'enregistré).
+  const [displayOpen, setDisplayOpen] = useState(false);
+  const panelId = useId();
 
   // Période montrée : la règle d'avant T8 (numéros de jour, sans repasser par une date : sûr même pour une date lointaine).
   const first = planned.reduce((m, r) => (r.start < m ? r.start : m), today);
@@ -123,6 +136,8 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   if (!labelsRead) groupReasons.label = LABELS_UNREAD;
   if (!source.ok) groupReasons.column = columnsReason(source.reason);
   else if (!columnsReadable) groupReasons.column = COLUMNS_UNREAD;
+  // PIL-07 : un projet sans tableau pour ces éléments ne se voit pas proposer « Colonne ».
+  const hideColumn = !source.ok && source.reason === 'none';
   const scaleReasons: Partial<Record<TimelineScale, string>> = {};
   for (const s of TIMELINE_SCALES) if (!scaleAvailable(s, days)) scaleReasons[s] = SCALE_TOO_FINE;
   const groupBy: CardGroupBy = display.groupBy !== 'none' && groupReasons[display.groupBy] === undefined ? display.groupBy : 'none';
@@ -209,11 +224,18 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
       units: drawn.length > 0 ? hi - lo + 1 : 0,
     };
   };
+  printNow.current = () => {
+    if (groupsReady) setPrinting(takePrintSnapshot());
+    else setAnnouncement(TIMELINE_PRINT_WAIT);
+  };
 
   return (
     <div className="view timeline" data-view={view.key} data-filter-frame="" {...filter.frameProps}>
       <ExportScopePublisher projectId={ctx.project.id} viewKey={view.key} scope={exportScope} />
-      <KanbanFilterBar {...filter.barProps} />
+      <KanbanFilterBar
+        {...filter.barProps}
+        inline={<DisplayToggle open={displayOpen} panelId={panelId} scale={scale} groupBy={groupBy} onToggle={() => setDisplayOpen((v) => !v)} />}
+      />
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       <TimelineControls
         scale={scale}
@@ -221,6 +243,9 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         scaleReasons={scaleReasons}
         groupReasons={groupReasons}
         announcement={announcement}
+        open={displayOpen}
+        panelId={panelId}
+        hideColumn={hideColumn}
         onScale={(next) => {
           setDisplay({ ...display, scale: next });
           setAnnouncement(announceScale(next));
@@ -242,9 +267,9 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         </p>
       ) : (
         <>
-          <p className="muted small" data-testid="timeline-days-sentence">
-            {daysSentence(planDays.team.origin)}
-          </p>
+          <MoreHelp label={DAYS_HELP} testId="timeline-days-help">
+            <p data-testid="timeline-days-sentence">{daysSentence(planDays.team.origin)}</p>
+          </MoreHelp>
           {(planDays.persons === 'denied' || planDays.persons === 'failed') && (
             <p className="muted small" role="status" data-testid="timeline-persons-note">
               {planDays.persons === 'denied' ? PERSONS_DENIED : PERSONS_FAILED}
@@ -270,12 +295,8 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
       <div className="timeline-scroll" role="region" aria-label="Planning" tabIndex={0} ref={scroller}>
         <div className="timeline-grid" style={{ width: width + 260 }}>
           <div className="timeline-header">
-            {/* Coin vide de l'en-tête (collant à gauche et en haut) : le bouton ne coûte aucune ligne à l'écran (la frise reste visible à 1280×813, essai t8). */}
-            <div className="timeline-label-col">
-              <Button onClick={() => setPrinting(takePrintSnapshot())} disabled={!groupsReady} title={groupsReady ? TIMELINE_PRINT_ENTRY_HINT : TIMELINE_PRINT_WAIT} data-testid="timeline-print-open">
-                {TIMELINE_PRINT_ENTRY}
-              </Button>
-            </div>
+            {/* Coin vide de l'en-tête (collant à gauche et en haut) ; la frise en PDF se demande par « Exporter… » (PIL-07). */}
+            <div className="timeline-label-col" />
             <div className="timeline-scale" style={{ width }}>
               {months.map((m) => (
                 <div key={m.label + m.left} className="timeline-month" style={{ left: m.left, width: m.width }}>

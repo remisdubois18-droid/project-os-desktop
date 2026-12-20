@@ -10,7 +10,7 @@ import { intakeColumnId, withoutArchived } from '../../src/core/domain/board-arc
 import type { Item } from '../../src/core/contracts/entities';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
-import { TimelineControls } from '../../src/renderer/features/projects/views/TimelineControls';
+import { DisplayToggle, TimelineControls } from '../../src/renderer/features/projects/views/TimelineControls';
 import { assembleColumns, columnsSource } from '../../src/renderer/features/projects/views/board-columns-view';
 import { buildColumns, withoutArchivedColumns } from '../../src/renderer/features/projects/views/use-board-state';
 import timelineSource from '../../src/renderer/features/projects/views/TimelineView.tsx?raw';
@@ -18,7 +18,7 @@ import controlsSource from '../../src/renderer/features/projects/views/TimelineC
 
 const noop = () => undefined;
 const render = (over: Partial<Parameters<typeof TimelineControls>[0]> = {}) =>
-  renderToStaticMarkup(createElement(TimelineControls, { scale: 'auto', groupBy: 'none', scaleReasons: {}, groupReasons: {}, onScale: noop, onGroup: noop, announcement: '', ...over }));
+  renderToStaticMarkup(createElement(TimelineControls, { scale: 'auto', groupBy: 'none', scaleReasons: {}, groupReasons: {}, onScale: noop, onGroup: noop, announcement: '', open: true, panelId: 'reglages', hideColumn: false, ...over }));
 
 describe('réglages du Planning', () => {
   it('deux groupes de boutons radio nommés, quatre choix chacun, le choix courant coché', () => {
@@ -43,6 +43,20 @@ describe('réglages du Planning', () => {
   it('tient dans une seule ligne de réglages (une view-toolbar)', () => {
     expect((render().match(/view-toolbar/g) ?? []).length).toBe(1);
     expect(controlsSource).not.toMatch(/\(s\)/);
+  });
+  it('C1 (PIL-07) : repliés par défaut sous « Affichage » (seule l’annonce reste dans la page) ; « Colonne » retiré d’un projet sans tableau', () => {
+    const closed = render({ open: false });
+    expect(closed).not.toContain('type="radio"');
+    expect(closed).toContain('role="status"');
+    const noColumn = render({ hideColumn: true });
+    expect((noColumn.match(/type="radio"/g) ?? []).length).toBe(7);
+    expect(noColumn).not.toContain('Colonne');
+    const toggle = renderToStaticMarkup(createElement(DisplayToggle, { open: false, panelId: 'reglages', scale: 'week', groupBy: 'assignee', onToggle: noop }));
+    expect(toggle).toContain('aria-expanded="false"');
+    expect(toggle).toContain('aria-controls="reglages"');
+    expect(toggle).toContain('Affichage');
+    expect(toggle).toContain('par semaine, par responsable');
+    expect(timelineSource).toContain("hideColumn = !source.ok && source.reason === 'none'");
   });
 });
 

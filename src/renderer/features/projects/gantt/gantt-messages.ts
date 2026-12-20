@@ -27,8 +27,19 @@ export const CALENDAR_UNREAD =
 export const CALENDAR_SENTENCE =
   'Marges et chemin critique comptés en jours de travail de la personne en charge de chaque élément (sinon de l’équipe), dits dans la colonne « Jours comptés » ; jours non travaillés de l’équipe hachurés.';
 export const RULE_SENTENCE =
-  'Le calcul des marges ne déplace aucune date ; « Recalculer le planning… » place les tâches d’après leurs dépendances, après votre accord. Un geste du Gantt qui bouge un élément, ou un lien ajouté ou changé ici, repousse juste assez ses successeurs non terminés et non annulés (jamais avancés) ; un seul « Annuler » remet tout. Éléments annulés : hors du calcul. Éléments terminés : gardés avec leurs dates. Jalons d’étape : en lecture (ils se changent dans la rubrique « Étapes et jalons »).';
-export const CRITICAL_LEGEND = 'Barre à bord épais et marquée « ! » : élément critique (marge nulle ou négative).';
+  'Le calcul des marges ne déplace aucune date ; « Recalculer le planning… » place les tâches d’après leurs dépendances, après votre accord. Un geste du Gantt qui bouge un élément, ou un lien tracé ou changé ici, repousse juste assez ses successeurs non terminés et non annulés (jamais avancés) ; un seul « Annuler » remet tout. Éléments annulés : hors du calcul. Éléments terminés : gardés avec leurs dates. Jalons d’étape : en lecture (ils se changent dans la rubrique « Étapes et jalons »).';
+export const CRITICAL_LEGEND =
+  'Barre rouge : élément en retard (échéance passée sans être terminé), comme partout ailleurs. Avec « Chemin critique seulement » coché, les éléments critiques (marge nulle ou négative) sont entourés d’un trait gris.';
+/** C1 (audit du 18/12/2026, PIL-08) : colonne fixe à gauche du diagramme, référence et titre. */
+export const NAME_COLUMN = 'Tâche';
+/** C1 (PIL-08) : le tableau sous le diagramme s'ouvre sur ses colonnes de base. */
+export const ALL_COLUMNS = 'Toutes les colonnes';
+/** C1 (PIL-09) : un seul formulaire pour lier deux tâches, celui de la rubrique « Dépendances ». */
+export const LINK_TASKS = 'Lier deux tâches';
+export const LINK_TASKS_HINT = 'Ouvre le formulaire de la rubrique « Dépendances ». Vous pouvez aussi tirer un trait d’une barre à l’autre dans le diagramme.';
+export const LATE_WORD = 'en retard';
+/** Ancre du formulaire « Lier deux tâches » de la rubrique « Dépendances », passée par `showTab` (PIL-09). */
+export const LINK_FORM_ANCHOR = 'lier-deux-taches';
 
 export const TABLE_CAPTION = 'Éléments du Gantt';
 export const COL_ITEM = 'Élément';
@@ -52,10 +63,6 @@ export const OTHER_PROJECT_END = 'élément d’un autre projet';
 export const LATE_TITLE = 'Retards sur une dépendance';
 export const EXCLUDED_TITLE = 'Hors du calcul des marges';
 
-export const ADD_LINK_TITLE = 'Ajouter une dépendance';
-export const ADD_LINK_SUCC = 'Élément';
-export const ADD_LINK_PRED = 'Dépend de';
-export const ADD_LINK_SUBMIT = 'Ajouter le lien';
 export const REMOVE_LINK = (ref: string) => `Retirer le lien vers ${ref}`;
 export const CHOOSE = '— choisir —';
 

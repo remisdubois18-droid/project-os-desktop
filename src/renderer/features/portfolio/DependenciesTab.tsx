@@ -1,10 +1,11 @@
 /**
  * Onglet de projet « Dépendances » (UC-21) : ce dont les éléments du projet dépendent et ce à quoi ils sont
  * nécessaires, y compris entre projets ; ajout (cible choisie parmi les objets des projets actifs) et retrait ;
- * conflits expliqués. Les dépendances sont des liens `depends_on` du noyau (`links.create` / `links.delete`).
+ * conflits expliqués. Les dépendances sont des liens `depends_on` du noyau (`links.create` / `links.delete`). Ajout : « Lier deux tâches »
+ * (`LinkTasksForm`, C1 de l'audit du 18/12/2026), le seul formulaire de lien du produit.
  */
-import { useState, type FormEvent } from 'react';
-import type { DependencyEnd, DependencyOverview, DependencyTarget } from '../../../core/contracts/api/portfolio';
+import { useState } from 'react';
+import type { DependencyEnd, DependencyOverview } from '../../../core/contracts/api/portfolio';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
@@ -16,81 +17,7 @@ import { plural } from '../../components/text';
 import { projectWritable, readOnlyNote } from '../../../core/domain/project-writable';
 import { isDefaultTiming, timingShort } from '../../../core/domain/link-timing';
 import { DependencySlipDialog } from './DependencySlipDialog';
-
-function AddDependency({ ctx }: { ctx: ProjectContext }) {
-  const toast = useToast();
-  const sources = ctx.items.filter((i) => !i.deletedAt);
-  const [fromId, setFromId] = useState('');
-  const [query, setQuery] = useState('');
-  const [toId, setToId] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-  const targets = useQuery<DependencyTarget[]>(
-    () => call('portfolio.targets', { projectId: ctx.project.id, ...(fromId ? { fromId } : {}), ...(query.trim() ? { query: query.trim() } : {}), limit: 100 }),
-    [ctx.project.id, fromId, query],
-  );
-  const list = targets.data ?? [];
-  const selected = list.some((t) => t.itemId === toId) ? toId : '';
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!fromId || !selected) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await call('links.create', { projectId: ctx.project.id, fromId, toId: selected, kind: 'depends_on' });
-      const from = sources.find((s) => s.id === fromId);
-      const to = list.find((t) => t.itemId === selected);
-      toast.success(`Dépendance ajoutée : ${from?.ref ?? ''} dépend de ${to?.ref ?? ''}`);
-      setToId('');
-    } catch (err) {
-      setError(toApiError(err));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form className="portfolio-block portfolio-add" onSubmit={submit} aria-labelledby="portfolio-add-title">
-      <h3 id="portfolio-add-title">Ajouter une dépendance</h3>
-      <ErrorBanner error={error} title="Dépendance non ajoutée." />
-      <div className="portfolio-add-grid">
-        <div>
-          <label htmlFor="portfolio-dep-from">Élément du projet (aval)</label>
-          <select id="portfolio-dep-from" value={fromId} onChange={(e) => setFromId(e.target.value)}>
-            <option value="">— Choisir —</option>
-            {sources.map((i) => (
-              <option key={i.id} value={i.id}>
-                {i.ref} — {i.title}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="portfolio-dep-search">Rechercher la cible (référence, titre, projet)</label>
-          <input id="portfolio-dep-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </div>
-        <div>
-          <label htmlFor="portfolio-dep-to">Dépend de (amont)</label>
-          <select id="portfolio-dep-to" value={selected} onChange={(e) => setToId(e.target.value)}>
-            <option value="">{list.length ? '— Choisir —' : 'Aucun élément trouvé'}</option>
-            {list.map((t) => (
-              <option key={t.itemId} value={t.itemId}>
-                {t.projectId === ctx.project.id ? '' : `${t.projectName} — `}
-                {t.ref} {t.title} ({t.typeLabel}
-                {t.stateLabel ? `, ${t.stateLabel}` : ''})
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-      <p className="muted small">Cibles : éléments non supprimés des projets actifs. Une dépendance circulaire est refusée.</p>
-      <Button type="submit" variant="primary" disabled={busy || !fromId || !selected}>
-        Ajouter la dépendance
-      </Button>
-    </form>
-  );
-}
+import { LinkTasksForm } from './LinkTasksForm';
 
 /** La méthode déclare-t-elle des dates lisibles par les dépendances (rôles `start`, `due` ou `date`) ? */
 const declaresDates = (ctx: ProjectContext): boolean =>
@@ -199,7 +126,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
         )}
       </section>
       {slip && <DependencySlipDialog projectId={pid} item={{ itemId: slip.itemId, ref: slip.ref, title: slip.title }} onClose={() => setSlip(null)} />}
-      {writable ? <AddDependency ctx={ctx} /> : <p className="muted">{readOnlyNote(ctx.project) ?? 'Projet clôturé ou archivé : ses dépendances sont consultables mais plus modifiables.'}</p>}
+      {writable ? <LinkTasksForm ctx={ctx} /> : <p className="muted">{readOnlyNote(ctx.project) ?? 'Projet clôturé ou archivé : ses dépendances sont consultables mais plus modifiables.'}</p>}
       <Rules rules={q.data.rules} />
     </div>
   );
