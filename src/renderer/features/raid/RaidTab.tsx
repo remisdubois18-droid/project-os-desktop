@@ -19,56 +19,76 @@ import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { StateBadge } from '../projects/StateBadge';
 import { canWrite, loadDecisionLinks, loadDependencies, loadReviewCalendar, loadRiskLevels, loadTreatments, msUntilMidnight, raidToday, type RiskLevels } from './raid-data';
-import { treatmentColumn, TreatmentsNote } from './RaidTreatments';
+import { TREATMENT_HEAD, treatmentColumn, TreatmentsNote } from './RaidTreatments';
 import { computeTreatments, treatmentTypes } from '../../../core/raid/treatments';
 import { decisionColumns } from './RaidDecisions';
 import { LevelTag, RaidRiskMatrix, RiskTypeChoice } from './RaidRiskMatrix';
 import { RaidReviews } from './RaidReviews';
 import { RaidDependenciesSection } from './RaidDependencies';
+import { RaidColumnsChoice, useRaidColumns, type RaidColumn } from './RaidColumns';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
 
-function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectContext; extra?: { head: string[]; cells: (r: RaidRow) => React.ReactNode[] } }) {
+/** Ordre d'importance des colonnes de base (VIS-08) : référence, titre, état, puis personne, date et type. */
+const BASE_COLS = [
+  { head: 'Réf.', prio: 0 },
+  { head: 'Titre', prio: 1 },
+  { head: 'Type', prio: 7 },
+  { head: 'État', prio: 2 },
+  { head: 'Personne en charge', prio: 5 },
+  { head: 'Date', prio: 6 },
+];
+
+/**
+ * Tableau d'une section. Audit VIS-08 : six colonnes visibles d'office ; les autres restent dans le tableau, masquées (`hidden`),
+ * et s'affichent par « Colonnes… ». `mainHeads` : colonnes ajoutées jugées clés (toutes si absent).
+ */
+function Rows({ section, ctx, extra, mainHeads }: { section: RaidSection; ctx: ProjectContext; extra?: Extra; mainHeads?: string[] }) {
+  const cols: RaidColumn[] = [...BASE_COLS, ...(extra?.head ?? []).map((h) => ({ head: h, prio: !mainHeads || mainHeads.includes(h) ? 3 : 8 }))];
+  const columns = useRaidColumns(section.key, cols);
   if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
+  const hide = (i: number) => !columns.shown.has(i);
+  const n = BASE_COLS.length;
   return (
-    <div className="table-wrap">
-      <table className="table raid-table">
-        <thead>
-          <tr>
-            <th scope="col">Réf.</th>
-            <th scope="col">Titre</th>
-            <th scope="col">Type</th>
-            <th scope="col">État</th>
-            <th scope="col">Personne en charge</th>
-            <th scope="col">Date</th>
-            {extra?.head.map((h) => (
-              <th scope="col" key={h}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {section.rows.map((r) => (
-            <tr key={r.id} data-item-ref={r.ref}>
-              <td className="ref">
-                <button type="button" className="link-button" aria-label={`${r.ref} ${r.title} — ouvrir la fiche`} onClick={() => ctx.openItem(r.id)}>
-                  {r.ref}
-                </button>
-              </td>
-              <td>{r.title}</td>
-              <td>{r.typeLabel}</td>
-              <td>
-                <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} />
-              </td>
-              <td>{r.assignee ?? <span className="muted">—</span>}</td>
-              <td>{r.date ? formatDateFr(r.date) : <span className="muted">—</span>}</td>
-              {extra?.cells(r).map((c, i) => <td key={i}>{c}</td>)}
+    <>
+      <RaidColumnsChoice section={section.key} cols={cols} columns={columns} />
+      <div className="table-wrap">
+        <table className="table raid-table">
+          <thead>
+            <tr>
+              {cols.map((c, i) => (
+                <th scope="col" key={c.head} hidden={hide(i)} className={i === 1 ? 'raid-title' : undefined}>
+                  {c.head}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {section.rows.map((r) => (
+              <tr key={r.id} data-item-ref={r.ref}>
+                <td className="ref">
+                  <button type="button" className="link-button" aria-label={`${r.ref} ${r.title} — ouvrir la fiche`} onClick={() => ctx.openItem(r.id)}>
+                    {r.ref}
+                  </button>
+                </td>
+                <td className="raid-title">{r.title}</td>
+                <td hidden={hide(2)}>{r.typeLabel}</td>
+                <td hidden={hide(3)}>
+                  <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} />
+                </td>
+                <td hidden={hide(4)} className="cell-person">{r.assignee ?? <span className="muted">—</span>}</td>
+                <td hidden={hide(5)}>{r.date ? formatDateFr(r.date) : <span className="muted">—</span>}</td>
+                {extra?.cells(r).map((c, i) => (
+                  <td key={i} hidden={hide(n + i)}>
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
@@ -284,7 +304,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
               section={s}
               ctx={ctx}
               {...(s.key === 'risks'
-                ? { extra: joinExtra(RisksExtra(levels.data), chainColumn('risks')) }
+                ? { extra: joinExtra(RisksExtra(levels.data), chainColumn('risks')), mainHeads: ['Niveau', TREATMENT_HEAD] }
                 : s.key === 'decisions'
                   ? decisions && links.data
                     ? { extra: decisionColumns(ctx, decisions, links.data) }

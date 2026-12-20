@@ -126,6 +126,21 @@ describe('onglet RAID', () => {
     expect(h).toContain('La matrice et la liste portent sur les mêmes risques');
   });
 
+  it('audit du 18/12/2026 (VIS-08) : six colonnes visibles d’office, les autres masquées et proposées par « Colonnes… »', () => {
+    const level = { key: 'eleve', label: 'Élevé', color: '#ea580c' };
+    const row = { id: 'id-RQ-1', ref: 'RQ-1', title: 'Fournisseur en retard', typeKey: 'risque', state: null, stateLabel: null, category: null, probability: { key: 'probable', label: 'Probable', rank: 3 }, impact: { key: 'majeur', label: 'Majeur', rank: 3 }, rated: true, score: 9, level, owner: null, treatment: [{ key: 'mesures', label: 'Mesures', value: 'Relance hebdomadaire' }] };
+    const register = { configured: true, issues: [], types: [], typeKey: 'risque', scope: 'all', rows: [row], matrix: null, legend: [], explanations: [], treatmentColumns: [{ key: 'mesures', label: 'Mesures' }], ownerLabel: null, scoreLabel: 'Criticité' };
+    state.query.data = { status: 'ready', register, rows: new Map([['id-RQ-1', row]]), scoreLabel: 'Criticité', scores: new Map([['id-RQ-1', 9]]), levels: new Map([['id-RQ-1', level]]) };
+    const h = html();
+    const risks = h.slice(h.indexOf('data-raid-section="risks"'), h.indexOf('</section>', h.indexOf('data-raid-section="risks"')));
+    const heads = [...risks.matchAll(/<th scope="col"( hidden="")?[^>]*>([^<]*)<\/th>/g)].map((m) => [m[2], m[1] ? 'masquée' : 'visible']);
+    expect(heads.filter(([, v]) => v === 'visible').map(([t]) => t)).toEqual(['Réf.', 'Titre', 'État', 'Personne en charge', 'Date', 'Niveau']);
+    expect(heads.filter(([, v]) => v === 'masquée').map(([t]) => t)).toEqual(['Type', 'Probabilité', 'Impact', 'Criticité', 'Mesures']);
+    expect(risks).toContain('Colonnes… (5 masquées)');
+    // Les valeurs masquées restent dans la ligne (lecture, impression du texte, essais) : seule leur colonne est cachée.
+    expect(risks).toContain('Relance hebdomadaire');
+  });
+
   it('loadRiskLevels : réponse vide = « denied », sans autre appel', async () => {
     state.allowed = null;
     expect(await loadRiskLevels('p1')).toEqual({ status: 'denied' });

@@ -33,7 +33,7 @@ function CountLink({ row, k, one, many }: { row: PortfolioProjectRow; k: 'overdu
       ind={row[k]}
       render={(items) => (
         <SourceLink projectId={row.projectId} tab={row.tabs[k]} label={`${plural(items.length, one, many)} — ouvrir le projet ${row.name}`} title={items.length ? refsTitle(items) : undefined} testId={k}>
-          <span className={items.length ? 'portfolio-alert' : ''}>{items.length}</span>
+          <span className={items.length ? 'portfolio-alert' : 'portfolio-zero'}>{items.length}</span>
         </SourceLink>
       )}
     />
@@ -427,8 +427,8 @@ export function IndicatorsPanel({
                 <tr>
                   <th scope="col">Projet</th>
                   <th scope="col">Avancement</th>
-                  <th scope="col">En retard</th>
-                  <th scope="col">Blocages</th>
+                  <th scope="col" className="portfolio-num">En retard</th>
+                  <th scope="col" className="portfolio-num">Blocages</th>
                   <th scope="col">Prochain jalon</th>
                 </tr>
               </thead>
@@ -456,9 +456,9 @@ export function IndicatorsPanel({
                   <th scope="col">Étape</th>
                   <th scope="col">Prochain jalon</th>
                   <th scope="col">Avancement</th>
-                  <th scope="col">En retard</th>
-                  <th scope="col">Bloqués</th>
-                  <th scope="col">Décisions attendues</th>
+                  <th scope="col" className="portfolio-num">En retard</th>
+                  <th scope="col" className="portfolio-num">Bloqués</th>
+                  <th scope="col" className="portfolio-num">Décisions attendues</th>
                   <th scope="col">Risques</th>
                   <th scope="col">Budget</th>
                   <th scope="col">Dépendances en conflit</th>

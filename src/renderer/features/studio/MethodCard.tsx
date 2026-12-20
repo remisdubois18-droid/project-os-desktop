@@ -1,5 +1,7 @@
 /**
- * Carte d'une méthode dans la galerie (SM-12, E01) : nom, lignes, actions de la version décrite, « Plus ▾ ». Les textes, les
+ * Carte d'une méthode dans la galerie (SM-12, E01) : nom, lignes, actions de la version décrite, « Plus ▾ ». Audit du 18/12/2026
+ * (VIS-16, chantier C8) : le nom de la méthode est le lien « Ouvrir » (même nom accessible que l'ancien bouton) ; un seul bouton
+ * reste visible sur la carte, le reste est sous « Plus ▾ ». Les textes, les
  * noms accessibles et le choix des actions selon les droits viennent de `core/studio/gallery.ts` : sans droit, un bouton est
  * absent, jamais grisé (REV-ST-3 (b)). Aucun nom court de méthode n'est rendu, ni en texte ni en attribut.
  *
@@ -29,7 +31,8 @@ export function MethodCard({
   const [open, setOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const direct = card.actions.filter((a) => !a.menu);
+  const opener = card.actions.find((a) => a.kind === 'open' || a.kind === 'openDraft');
+  const direct = card.actions.filter((a) => !a.menu && a !== opener);
   const menu = card.actions.filter((a) => a.menu);
 
   useEffect(() => {
@@ -49,7 +52,15 @@ export function MethodCard({
 
   return (
     <li className="studio-gallery-card" data-gallery-card={token} data-gallery-content={card.content}>
-      <h3>{card.name}</h3>
+      <h3>
+        {opener ? (
+          <button type="button" className="link-button studio-gallery-open" aria-label={opener.name} data-gallery-focus={`${opener.kind}:${token}`} onClick={() => onAction(card, opener)}>
+            {card.name}
+          </button>
+        ) : (
+          card.name
+        )}
+      </h3>
       {card.badge && (
         <p>
           <Badge tone="neutral">{card.badge}</Badge>

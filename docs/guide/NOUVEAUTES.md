@@ -8,6 +8,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Risques (RAID) : le tableau ne montre d’office que six colonnes (référence, titre, état, personne, niveau, traitement) ;
+  « Colonnes… » affiche les autres (probabilité, impact, criticité…) et retient votre choix sur ce poste.
+- Portefeuille et Liste des personnes : le nom du projet ou de la personne s’affiche à la taille du texte ; les chiffres
+  « En retard » et « Blocages » sont alignés sous leur titre, et un zéro n’est plus en bleu.
+- Petite fenêtre ou écran de portable : le menu de gauche tient sans sa propre barre de défilement, et « Modifier mon nom »
+  reste visible en bas ; un nom de personne ne se coupe plus sur deux lignes dans les listes.
+- Studio : chaque carte de méthode n’a plus qu’un bouton (« Utiliser ») ; cliquez sur son nom pour l’ouvrir, et
+  « Copier » est rangé sous « Plus ▾ ».
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

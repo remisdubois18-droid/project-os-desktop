@@ -244,7 +244,9 @@ const LABELS: Record<CardActionKind, string> = {
   restore: 'Restaurer',
   add: 'Ajouter à l’espace',
 };
-const MENU_KINDS: ReadonlySet<CardActionKind> = new Set(['newVersion', 'export', 'archive']);
+// Audit du 18/12/2026 (VIS-16, chantier C8) : « Copier » rejoint « Plus ▾ » ; la carte ne garde qu'un bouton (« Utiliser »,
+// « Restaurer » ou « Ajouter à l’espace ») et son nom, qui ouvre la version (« Ouvrir »).
+const MENU_KINDS: ReadonlySet<CardActionKind> = new Set(['copy', 'newVersion', 'export', 'archive']);
 
 const action = (kind: CardActionKind, version: string, who: string): CardAction => ({ kind, label: LABELS[kind], name: NAMES[kind](version, who), menu: MENU_KINDS.has(kind) });
 
