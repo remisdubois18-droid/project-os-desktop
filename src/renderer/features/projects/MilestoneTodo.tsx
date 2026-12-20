@@ -24,9 +24,6 @@ export function todoLead(def: MethodDefinition, phaseKey: string): string {
   return next ? `Pour passer à l’étape « ${next.label} », il reste :` : `Pour terminer l’étape « ${here} », il reste :`;
 }
 
-/** Une ligne de ce qui reste : la condition, et son nombre quand aucun élément précis n'est en cause (« 0 élément pour 1 attendu »). */
-const checkLine = (c: CheckResult): string => (c.failing.length > 0 ? c.message : `${c.message} (${c.detail.replace(/\.$/, '')})`);
-
 export function MilestoneTodo({
   def,
   phaseKey,
@@ -63,7 +60,8 @@ export function MilestoneTodo({
         ))}
         {todo.map((c, i) => (
           <li key={i}>
-            {checkLine(c)}
+            {/* Le nom de la condition seulement : son détail (nombres, documents manquants) est dans la liste dessous. */}
+            {c.message}
             {c.failing.length > 0 && ' : '}
             {c.failing.map((f, k) => (
               <span key={f.id}>

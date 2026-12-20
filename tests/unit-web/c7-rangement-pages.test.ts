@@ -147,7 +147,8 @@ describe('C7 — PIL-05 : « Étapes et jalons » dit ce qu’il reste, sans « 
     expect(html).toContain('décider le point « Revue d’architecture »');
     expect(html).toContain('Cahier des charges validé');
     expect(html).toContain('Cahier des charges (L-1)');
-    expect(html).toContain('Au moins une note de cadrage (0 élément pour 1 attendu)');
+    expect(html).toContain('<li>Au moins une note de cadrage</li>');
+    expect(html).not.toContain('0 élément pour 1 attendu'); // le détail reste dans la liste des conditions
     expect(html).not.toContain('Fiche remplie');
     expect(html).toMatch(/class="btn btn-primary[^"]*">Ouvrir L-1</);
     expect(html).not.toContain('impossible');

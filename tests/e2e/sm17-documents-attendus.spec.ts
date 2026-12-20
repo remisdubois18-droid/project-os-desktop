@@ -102,7 +102,7 @@ test('documents attendus : saisie au clavier, « À fournir », « Créer ce doc
   await expect(documents).toContainText('Obligatoire');
   await expect(documents).toContainText('Pilotage');
   await expect(documents.locator('[data-expected-document="missing"]')).toHaveCount(1);
-  await expect(page.getByText('Documents obligatoires fournis', { exact: true })).toBeVisible(); // C7 (PIL-05) : la condition est aussi citée en tête, sous « il reste »
+  await expect(page.locator('.check-list').getByText('Documents obligatoires fournis')).toBeVisible(); // C7 (PIL-05) : la condition est aussi citée en tête, sous « il reste »
 
   // Le passage ne se valide pas tant que le document n’est pas fourni (l’exception justifiée reste offerte : la sortie de cette méthode la permet).
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
