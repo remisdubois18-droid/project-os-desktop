@@ -88,8 +88,9 @@ describe('D-362 — mots des méthodes fournies', () => {
     expect(phasesMethod.description).toMatch(/huit espaces : Tableau de bord ; Tâches .* ; Planning .* ; Risques et décisions .* ; Réunions et communication .* ; Budget et achats .* ; Documents .* ; Fiche projet /);
     expect(phasesMethod.description).toContain('marchés et achats');
     expect(menu['Tâches']).toEqual(expect.arrayContaining(['Livrables', 'Actions']));
-    expect(menu.Planning).toEqual(expect.arrayContaining(['Planning', 'Étapes et jalons', 'Références']));
-    expect(menu['Risques et décisions']).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Registre des décisions', 'Changements']));
+    expect(menu.Planning).toEqual(expect.arrayContaining(['Planning', 'Étapes et jalons', 'Références', 'Dates réelles de fin']));
+    // Audit du 18/12/2026 (REG-07) : « changements » de la description = la page « Demandes de changement ».
+    expect(menu['Risques et décisions']).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Registre des décisions', 'Demandes de changement']));
     expect(menu['Réunions et communication']).toEqual(expect.arrayContaining(['Réunions', 'Parties prenantes']));
     expect(menu['Budget et achats']).toEqual(expect.arrayContaining(['Budget', 'Marchés et achats']));
     expect(menu.Documents).toEqual(expect.arrayContaining(['Documents', 'Recette', 'Mises en production']));

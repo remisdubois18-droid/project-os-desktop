@@ -11,6 +11,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { pilotagePhasesMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { demandesDeChangement } from './helpers/demandes-changement';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -63,7 +64,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   await expect(budget.locator('tr[data-measure="planned"]')).toContainText(/12\s000/);
 
   // Demande de changement instruite (impact) puis approuvée.
-  await ongletProjet(page, 'Changements');
+  await demandesDeChangement(page, 'liste');
   await page.getByRole('button', { name: '+ Demande de changement' }).click();
   await dialog.getByLabel('Titre').fill('Doubler la capacité');
   await dialog.getByLabel('Justification').fill('Charge en hausse');

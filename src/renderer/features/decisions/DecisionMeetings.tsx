@@ -1,5 +1,6 @@
 /**
- * Colonnes « Pourquoi » et « Réunion » de la section « Décisions » de l'onglet RAID (BAO-11, étape 3). Les liens sont lus
+ * Cellules « Pourquoi » et « Réunion » des décisions saisies comme éléments, dans le registre des décisions du projet (BAO-11, étape 3 ;
+ * rangées dans le registre par l'audit du 18/12/2026, REG-04 : la section « Décisions » du RAID n'est plus qu'un lien). Les liens sont lus
  * par `call` ; « Lier » et « Délier » n'existent que si `links.create` / `links.delete` sont permis (`canWrite`, toujours
  * acquis en V1 sur un projet modifiable). L'écran ne propose que des éléments de trait `meeting` du projet : le serveur, lui, accepte tout élément du
  * projet pour ce genre de lien (limite écrite au journal de BAO-11).
@@ -10,7 +11,7 @@ import { meetingChoices } from '../../../core/raid';
 import { formatDateFr } from '../../../core/domain/dates';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { linkMeeting, unlinkMeeting } from './raid-data';
+import { linkMeeting, unlinkMeeting } from './decision-links';
 
 export interface DecisionRights {
   create: boolean;
@@ -33,10 +34,10 @@ function MeetingCell({ ctx, row, rights }: { ctx: ProjectContext; row: DecisionR
   };
   const choices = meetingChoices(ctx.method.definition, ctx.items, row.meetings.map((m) => m.meetingId));
   return (
-    <div className="raid-meetings" data-raid="reunion">
+    <div className="decision-meetings" data-decision-cell="reunion">
       {row.meetings.length === 0 && <span className="muted small">Aucune réunion liée</span>}
       {row.meetings.map((m) => (
-        <div key={m.linkId} className="raid-meeting">
+        <div key={m.linkId} className="decision-meeting">
           {m.known ? (
             <button type="button" className="link-button" onClick={() => ctx.openItem(m.meetingId)}>
               {m.ref} {m.title}
@@ -56,9 +57,9 @@ function MeetingCell({ ctx, row, rights }: { ctx: ProjectContext; row: DecisionR
       ))}
       {rights.create &&
         (choosing ? (
-          <div className="raid-link-form">
-            <label htmlFor={`raid-meeting-${row.id}`}>Réunion de {row.ref}</label>{' '}
-            <select id={`raid-meeting-${row.id}`} value={choice} onChange={(e) => setChoice(e.target.value)}>
+          <div className="decision-link-form">
+            <label htmlFor={`decision-meeting-${row.id}`}>Réunion de {row.ref}</label>{' '}
+            <select id={`decision-meeting-${row.id}`} value={choice} onChange={(e) => setChoice(e.target.value)}>
               <option value="">— choisir —</option>
               {choices.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -67,7 +68,7 @@ function MeetingCell({ ctx, row, rights }: { ctx: ProjectContext; row: DecisionR
                 </option>
               ))}
             </select>{' '}
-            <Button size="sm" variant="primary" disabled={!choice} onClick={() => void run(() => linkMeeting(ctx.project.id, row.id, choice))}>
+            <Button size="sm" disabled={!choice} onClick={() => void run(() => linkMeeting(ctx.project.id, row.id, choice))}>
               Lier
             </Button>{' '}
             <Button size="sm" onClick={() => setChoosing(false)}>
@@ -86,29 +87,26 @@ function MeetingCell({ ctx, row, rights }: { ctx: ProjectContext; row: DecisionR
   );
 }
 
-/** Colonnes ajoutées aux lignes de la section « Décisions ». */
-export function decisionColumns(ctx: ProjectContext, d: Decisions, rights: DecisionRights): { head: string[]; cells: (r: { id: string }) => ReactNode[] } {
+/**
+ * Cellules propres d'une décision saisie comme élément, pour le registre : « Pourquoi » manquant signalé (sinon le texte du registre) et
+ * réunion liée avec « Lier à une réunion » / « Délier ». `null` : la ligne n'est pas une décision lue ici (jalon, visa…).
+ */
+export function decisionItemCells(ctx: ProjectContext, d: Decisions, rights: DecisionRights): (itemId: string) => { reason?: ReactNode; meetings?: ReactNode } | null {
   const byId = new Map(d.rows.map((r) => [r.id, r]));
-  const head = [...(d.reasonLabel ? [d.reasonLabel] : []), ...(d.linksRead ? ['Réunion'] : [])];
-  return {
-    head,
-    cells: (r) => {
-      const row = byId.get(r.id);
-      if (!row) return head.map(() => null);
-      const out: ReactNode[] = [];
-      if (d.reasonLabel) {
-        out.push(
-          row.missingReason ? (
-            <span className="raid-late" data-raid="pourquoi-manquant">
-              « {row.reasonLabel ?? d.reasonLabel} » manquant
-            </span>
-          ) : (
-            (row.reason ?? <span className="muted">—</span>)
-          ),
-        );
-      }
-      if (d.linksRead) out.push(<MeetingCell ctx={ctx} row={row} rights={rights} />);
-      return out;
-    },
+  return (itemId) => {
+    const row = byId.get(itemId);
+    if (!row) return null;
+    return {
+      ...(row.missingReason
+        ? {
+            reason: (
+              <span className="decision-missing" data-decision-cell="pourquoi-manquant">
+                « {row.reasonLabel ?? d.reasonLabel} » manquant
+              </span>
+            ),
+          }
+        : {}),
+      ...(d.linksRead ? { meetings: <MeetingCell ctx={ctx} row={row} rights={rights} /> } : {}),
+    };
   };
 }

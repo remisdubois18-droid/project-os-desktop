@@ -1,7 +1,10 @@
 /**
- * Onglet « Changements » (BAO-15, UC-19) : chaque demande de changement (état, impacts), le cumul des impacts
- * approuvés et, à part, celui des demandes en attente ; les éléments que chaque demande concerne (lien
- * `changes.affects`) ; les dates réelles de fin des éléments terminés comparées au prévu.
+ * Page « Demandes de changement » (BAO-15, UC-19) : chaque demande de changement (état, impacts), le cumul des impacts
+ * approuvés et, à part, celui des demandes en attente ; les éléments que chaque demande concerne (lien `changes.affects`).
+ *
+ * Audit du 18/12/2026 (REG-07) : une seule page. La liste « Changements » de la méthode y est un onglet (`RegisterTabs`, règle
+ * `registerHolderOf`) ; les effets (comparer deux options, reporter au planning et au budget) sont dessous, repliés ; les dates
+ * réelles de fin ont leur rubrique dans « Planning » (`ActualEndsSection`).
  *
  * L'approbation reste la transition existante de la demande (geste humain) : cet onglet ne la fait jamais. « Approuvée »
  * = état de catégorie `done` (règle unique `core/changes/impacts.ts`). Les impacts sur le délai sont comptés en jours de
@@ -20,7 +23,7 @@ import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { ActualEndsSection } from './ActualEndsSection';
+import { RegisterTabs } from '../projects/RegisterTabs';
 import { BudgetReportSection } from './BudgetReportSection';
 import { OptionsCompareSection, ReportSection } from './ReportSection';
 import { days, signed } from './format';
@@ -28,6 +31,8 @@ import { AFFECTS_LINK, loadAffectsLinks, loadChangeRights } from './load';
 import { budgetReportSetup, money as moneyIn } from './report-budget';
 
 export const UNSET_NOTE = 'Impacts non réglés pour cette méthode : les demandes sont listées, sans cumul. Le réglage se fait dans le Studio (onglet des types d’éléments, « Impacts des demandes de changement »).';
+/** Titre du bloc replié des effets (REG-07) : comparer, reporter au planning, reporter au budget. */
+export const EFFECTS_SUMMARY = 'Effets sur le délai et le coût : comparer deux options, reporter au planning et au budget';
 export const DELAY_UNIT_NOTE = 'Les impacts sur le délai sont comptés en jours de travail.';
 
 function impactText(v: ImpactValue, unit: (n: number) => string): string {
@@ -171,6 +176,7 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
   const writable = projectWritable(ctx.project);
   const r = rights.data ?? { link: false, unlink: false };
   return (
+    <RegisterTabs ctx={ctx} holder="changes" mainLabel="Suivi des demandes" label="Demandes de changement du projet">
     <div className="changes-tab">
       <section className="card" aria-labelledby="changes-title">
         <h2 id="changes-title">Demandes de changement</h2>
@@ -246,10 +252,17 @@ export function ChangesTab({ ctx }: { ctx: ProjectContext }) {
           </div>
         )}
       </section>
-      {state.config && <OptionsCompareSection ctx={ctx} rows={impacts.rows} affects={links.data} />}
-      {state.config && <ReportSection ctx={ctx} rows={impacts.rows} affects={links.data} />}
-      {state.config && <BudgetReportSection ctx={ctx} rows={impacts.rows} />}
-      <ActualEndsSection ctx={ctx} />
+      {state.config && (
+        <details className="changes-effects" data-changes="effets">
+          <summary>{EFFECTS_SUMMARY}</summary>
+          <div className="changes-tab">
+            <OptionsCompareSection ctx={ctx} rows={impacts.rows} affects={links.data} />
+            <ReportSection ctx={ctx} rows={impacts.rows} affects={links.data} />
+            <BudgetReportSection ctx={ctx} rows={impacts.rows} />
+          </div>
+        </details>
+      )}
     </div>
+    </RegisterTabs>
   );
 }

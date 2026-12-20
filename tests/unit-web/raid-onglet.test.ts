@@ -24,7 +24,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
     const src = String(fetcher);
     if (src.includes('loadRiskLevels')) return state.query;
     if (src.includes('items.create')) return state.create;
-    if (src.includes('loadDecisionLinks')) return state.links;
+    if (src.includes('decisions.register')) return state.links;
     return { data: undefined, error: null, loading: true };
   },
 }));
@@ -71,20 +71,28 @@ describe('onglet RAID', () => {
     expect([...h.matchAll(/data-raid-section="(\w+)"/g)].map((m) => m[1])).toEqual(['risks', 'assumptions', 'problems', 'dependencies', 'decisions']);
     expect(h).toContain('Risques <span class="muted small">(3 sur 4)</span>');
     expect(h).toContain('Problèmes <span class="muted small">(2 sur 3)</span>');
-    expect(h).toContain('Décisions <span class="muted small">(1 sur 2)</span>');
+    // REG-04 (audit du 18/12/2026, D-471) : plus de liste ni de nombre d'éléments dans la section « Décisions », seulement le lien.
+    expect(h).toContain('<h2 id="raid-decisions-title">Décisions</h2>');
+    expect(h).not.toContain('data-item-ref="D-1"');
     expect(h).not.toContain('Actions <span');
     expect(h).not.toContain('data-item-ref="A-1"');
     expect(h.match(/data-item-ref="RQ-1"/g)).toHaveLength(1);
-    expect(h).toContain('6 éléments affichés');
+    expect(h).toContain('5 éléments affichés');
+    expect(h).toContain('les décisions sont dans le registre');
     expect(h).toContain('Les actions se suivent dans « Tâches »');
   });
 
-  it('D-321 : la section « Décisions » mène au registre unique des décisions (D-317)', () => {
+  it('D-321, REG-04 : la section « Décisions » n’est qu’un lien « Voir les décisions (N) » vers le registre unique (D-317)', () => {
     state.query.data = { status: 'denied' };
-    const h = html();
+    let h = html();
     expect(h).toContain('data-raid="decisions-registre"');
-    expect(h).toContain('Ouvrir le registre des décisions');
+    expect(h).toContain('>Voir les décisions</button>');
     expect(h.match(/data-raid="decisions-registre"/g)).toHaveLength(1);
+    expect(h).not.toContain('décisions saisies comme éléments');
+    // Nombre lu dans le registre (décisions, jalons et visas), pas celui des seuls éléments.
+    state.links.data = 5;
+    h = html();
+    expect(h).toContain('>Voir les décisions (5)</button>');
   });
 
   it('sans droit de lire le registre : la phrase, ni criticité ni niveau', () => {
@@ -192,14 +200,14 @@ describe('onglet RAID', () => {
     expect(await canWrite('items.create', 'p1')).toBe(true);
   });
 
-  it('décisions sans « Pourquoi » : nombre des lignes affichées, avec sa portée écrite', () => {
+  it('REG-04 : le « pourquoi » manquant et la réunion ne sont plus dans le RAID (ils sont dans le registre)', () => {
     const withReason = raidMethod({ problems: [{ typeKey: 'probleme' }], decisions: [{ typeKey: 'decision', reasonField: 'pourquoi' }] });
     const c = { ...(ctx() as object), method: { key: 'm', version: '1.0.0', definition: withReason } } as never;
     state.query.data = { status: 'denied' };
-    state.links.data = { links: [], create: false, remove: false };
     const h = renderToStaticMarkup(createElement(RaidTab, { ctx: c }));
-    // « Ouverts » : seule D-1 (à instruire, sans motif) est affichée ; D-2 (prise) ne l'est pas.
-    expect(h).toContain('1 décision affichée sans « Pourquoi » (ouvertes et prises ; une décision abandonnée n’est pas signalée).');
+    expect(h).not.toContain('sans « Pourquoi »');
+    expect(h).not.toContain('Lier à une réunion');
+    expect(h).toContain('data-raid="decisions-registre"');
   });
 
   it('date du jour : prochain minuit local (onglet laissé ouvert après minuit)', async () => {

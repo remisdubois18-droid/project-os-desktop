@@ -24,6 +24,12 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   « Voir tout l’historique ». Les encarts sont sur deux colonnes et ne s’étirent plus ; Exporter, Imprimer et
   Personnaliser sont sur une seule ligne.
 - Le bouton sous le tableau de bord dit ce qu’il montre : « Voir les cartes du Kanban par colonne, responsable et étiquette ».
+- Pages mieux rangées. Les décisions n’ont plus qu’une liste, le « Registre des décisions » : la page « Risques et points
+  ouverts » y mène par le bouton « Voir les décisions », et c’est dans le registre qu’on lie une décision à sa réunion.
+  Les demandes de changement ont une seule page, « Demandes de changement » (au lieu de « Retards et impacts » et
+  « Changements »), avec la liste en onglet et les effets (délai, coût, comparaison) repliés dessous ; les « Dates réelles
+  de fin » sont maintenant dans « Planning ». Sur « Étapes et jalons », une phrase dit ce qu’il reste à faire pour passer
+  à l’étape suivante, le bouton bleu ouvre l’élément à reprendre, et les conditions disent « Fait » ou « À faire ».
 - Fichiers reçus plus sûrs : une pièce de carte ou de réunion, et un document importé d’un fichier venu d’Internet ou d’un
   courriel, gardent dans le dossier de l’espace la marque « venu d’Internet » : ouverts depuis l’Explorateur, Windows et
   Office les traitent avec la même prudence que le fichier d’origine. Les images disque (.iso, .vhd…), aides
@@ -43,6 +49,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Boutons au nom plus clair : « Autre… » devient « Créer autre chose… », les menus du tableau Kanban s’appellent
   « Actions du tableau » et « Actions » (colonne), « Autres gestes » et « Autres choix ▾ » deviennent « Autres choix ». Rubriques
   renommées : « Retards et impacts » (au lieu de « Impacts et fins réelles »), « Totaux du portefeuille ». Dans une
+  « Actions du tableau » et « Actions » (colonne), « Autres gestes » et « Plus ▾ » deviennent « Autres choix ». Rubrique
+  renommée : « Totaux du portefeuille ». Dans une
   réunion : « Pendant la réunion », « À valider », « Documents de la réunion », « En salle ou à distance ». Dans une fiche : « Place dans le
   projet » et « Fait partie de ».
 - Mots plus simples dans le Journal (« Aucune modification détectée », « code de contrôle », « Exporter pour
