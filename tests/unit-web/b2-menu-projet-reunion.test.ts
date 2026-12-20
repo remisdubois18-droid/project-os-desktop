@@ -68,7 +68,7 @@ const detail = {
 } as unknown as MeetingDetail;
 
 describe('UX-N02 — les trois temps de la réunion avant les outils', () => {
-  it('onglets et ordre du jour avant les panneaux, rangés dans un bloc repliable (replié sans choix du poste, D4 / D-464)', () => {
+  it('onglets et ordre du jour avant les panneaux, rangés dans un bloc repliable (replié sans choix du poste, D4 / D-474)', () => {
     const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(MeetingContent, { detail, ctx, types: [detail.meetingType], reload: () => undefined })));
     const onglets = html.indexOf('role="tablist"');
     const ordre = html.indexOf('Ordre du jour');

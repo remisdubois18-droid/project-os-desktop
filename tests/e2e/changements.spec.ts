@@ -1,13 +1,13 @@
 /**
  * BAO-15, étape 1 (UC-19) — produit construit : régler les impacts des demandes de changement dans le Studio
  * (emplacement du module), créer puis approuver une demande à la main (transition existante, geste humain), voir le
- * cumul passer de « en attente » à « approuvées » dans l'onglet « Impacts et fins réelles », lier un élément concerné.
+ * cumul passer de « en attente » à « approuvées » dans la page « Demandes de changement », lier un élément concerné.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
-import { ongletProjet } from './helpers/onglets-projet';
+import { demandesDeChangement } from './helpers/demandes-changement';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -60,7 +60,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
 
     // Demande créée à la main dans la vue de la méthode, instruite avec ses impacts.
     const dialog = page.getByRole('dialog');
-    await ongletProjet(page, 'Changements', { exact: true });
+    await demandesDeChangement(page, 'liste');
     await page.getByRole('button', { name: '+ Demande de changement' }).click();
     await dialog.getByLabel('Titre').fill('Ajouter le paiement en ligne');
     await dialog.getByLabel('Justification').fill('Demande du comité des usagers');
@@ -75,14 +75,14 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     await expect(dialog).toBeHidden();
 
     // En attente : compté à part, pas dans le cumul des approuvées.
-    await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+    await demandesDeChangement(page, 'suivi');
     const cumul = page.locator('[data-changes="cumul"]');
     await expect(cumul.locator('[data-total="attente-delai"] [data-value]')).toHaveText('+14 jours de travail');
     await expect(cumul.locator('[data-total="approuve-delai"] [data-value]')).toHaveText('0 jour de travail');
     await expect(page.getByText('Les impacts sur le délai sont comptés en jours de travail.')).toBeAttached(); // D-437 : règle de calcul repliée sous « En savoir plus »
 
     // Approbation : la transition existante, faite par la personne, avec son commentaire.
-    await ongletProjet(page, 'Changements', { exact: true });
+    await demandesDeChangement(page, 'liste');
     await changeRow.getByRole('button', { name: 'Ajouter le paiement en ligne' }).click();
     await dialog.getByRole('button', { name: 'Approuver' }).click();
     await dialog.getByLabel('Commentaire pour « Approuver »').fill('Accord du comité de pilotage');
@@ -91,7 +91,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     await dialog.getByRole('button', { name: 'Annuler' }).click();
     await expect(changeRow).toContainText('Approuvée');
 
-    await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+    await demandesDeChangement(page, 'suivi');
     await expect(cumul.locator('[data-total="approuve-delai"] [data-value]')).toHaveText('+14 jours de travail');
     // Étape 4 : devise du budget (« € » par défaut, demande 4 réglée).
     await expect(cumul.locator('[data-total="approuve-cout"] [data-value]')).toHaveText('+2\u00a0500 €');

@@ -61,12 +61,10 @@ test('Gantt : lien typé au clavier, « Changer… », successeurs repoussés, u
   await expect(row(C).getByTestId('gantt-pred-text')).toHaveText(B.ref);
 
   // Clavier : « B dépend de A », début → début, + 2 jours de travail. Pv = 13 + 2 = 15 ; B commence le 20 : rien à repousser.
-  await view.getByTestId('gantt-link-succ').selectOption(B.id);
-  await view.getByTestId('gantt-link-pred').selectOption(A.id);
-  await view.getByTestId('gantt-link-type').selectOption('ss');
-  await view.getByTestId('gantt-link-lag').fill('2');
-  await view.getByRole('button', { name: 'Ajouter le lien' }).click();
-  await expect(announce).toHaveText(`Lien ajouté : ${B.ref} dépend de ${A.ref} (début → début, + 2 jours).`);
+  // C1 (PIL-09) : le Gantt n'a plus de formulaire d'ajout ; le lien typé est posé par le service (le formulaire « Lier deux tâches » est essayé
+  // dans c1-planning-barres.spec.ts).
+  await expect(view.getByTestId('gantt-link-succ')).toHaveCount(0);
+  await api(page, 'links.create', { projectId, fromId: B.id, toId: A.id, kind: 'depends_on', dependencyType: 'ss', lagDays: 2 });
   await expect.poll(async () => (await links()).find((l) => l.fromId === B.id && l.toId === A.id)).toMatchObject({ dependencyType: 'ss', lagDays: 2 });
   await expect(row(B).getByTestId('gantt-pred-text')).toHaveText(`${A.ref} (début → début, + 2 j)`);
   // La flèche de SVAR prend son type (début → début) : SVAR la dessine d'un début à l'autre.

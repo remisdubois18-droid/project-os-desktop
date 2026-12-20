@@ -52,7 +52,7 @@ export function buildOption(model: ChartModel, colors: ChartColors, { compact = 
   const legend = model.series.length > 1;
   const categoryAxis = {
     type: 'category',
-    data: model.categories,
+    data: model.axisLabels && model.axisLabels.length === model.categories.length ? model.axisLabels : model.categories,
     axisLine: { lineStyle: { color: colors.axis } },
     axisTick: { show: false },
     axisLabel: { color: colors.text, interval: 0, hideOverlap: false, overflow: 'truncate', width: model.horizontal ? CATEGORY_LABEL_WIDTH : undefined },

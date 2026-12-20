@@ -396,6 +396,13 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
   // Garde de l'éditeur natif : celle du bouton, et celle de l'ouverture d'office (Doc-B3).
   // D-288 (Doc-G) : aussi une présentation (.pptx) ou un classeur (.xlsx) reçus, modifiés par réécriture ciblée.
   // L'ouverture d'office (Doc-B3, livrable tout juste généré) reste réservée au document Word (relecture de Doc-G).
+  /**
+   * Audit du 18/12/2026 (PAR-11) : un fichier déposé n'a ni valeurs absentes ni écarts avec les données. La colonne « Absentes », le
+   * bouton « Voir les écarts » et leur encart ne sont montrés que si une version issue d'un modèle les rend possibles (même règle que
+   * `documents.divergences` : dernière génération à ou avant la version lue).
+   */
+  const generatedUpTo = (n: number) => d.versions.some((x) => x.source === 'generated' && x.version <= n);
+  const fromModel = d.versions.some((x) => x.source === 'generated' || !!x.report);
   const nativeAllowed = !!latest?.intact && NATIVE_EDITABLE.test(latest.fileName);
 
   const open = async (versionId?: string) => {
@@ -436,7 +443,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
         </div>
         <div className="documents-actions">
           {d.currentVersion !== null && (
-            <Button variant="primary" disabled={busy} onClick={() => void open()} title={writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined}>
+            <Button disabled={busy} onClick={() => void open()} title={writable && /\.one$/i.test(latest?.fileName ?? '') ? 'Ouvre la copie de travail dans l’application du poste associée aux fichiers OneNote, si elle existe. Project OS ne modifie pas le contenu OneNote : il en lit seulement le texte.' : undefined}>
               {!canOpenDirectly(latest?.fileName ?? '') ? 'Afficher dans le dossier' : writable ? 'Ouvrir pour modifier' : 'Consulter'}
             </Button>
           )}
@@ -555,7 +562,11 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
                   <th scope="col">Origine</th>
                   <th scope="col">Créée</th>
                   <th scope="col">Statut</th>
-                  <th scope="col" title="Valeurs absentes signalées à la génération">Absentes</th>
+                  {fromModel && (
+                    <th scope="col" title="Valeurs absentes signalées à la génération">
+                      Absentes
+                    </th>
+                  )}
                   <th scope="col">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -600,33 +611,46 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
                       </div>
                     </td>
                     <td>{v.stateAtCreation ? (findState(wf, v.stateAtCreation)?.label ?? v.stateAtCreation) : '—'}</td>
-                    <td>
-                      {v.report ? v.report.missing.filter((m) => !isRedactionMissing(m)).length : '—'}
-                      {v.report?.missing.some(isRedactionMissing) && <span className="muted small"> (+{v.report.missing.filter(isRedactionMissing).length} à rédiger)</span>}
-                    </td>
+                    {fromModel && (
+                      <td>
+                        {v.report ? v.report.missing.filter((m) => !isRedactionMissing(m)).length : '—'}
+                        {v.report?.missing.some(isRedactionMissing) && <span className="muted small"> (+{v.report.missing.filter(isRedactionMissing).length} à rédiger)</span>}
+                      </td>
+                    )}
                     <td className="documents-version-actions">
+                      {/* Audit du 18/12/2026 (PAR-11) : « Voir » reste seul sur la ligne ; les autres gestes sont repliés dans « Plus… », et
+                          ceux qui ne s'appliquent pas à ce fichier ne sont pas montrés (plutôt que grisés). */}
                       <Button size="sm" disabled={!v.intact} onClick={() => setViewing({ documentId, versionId: v.id })} aria-label={`Voir la version ${v.version} dans l’application`}>
                         Voir
                       </Button>
-                      <Button size="sm" disabled={busy || !v.intact} onClick={() => void open(v.id)} aria-label={`Consulter la version ${v.version}`}>
-                        Consulter
-                      </Button>
-                      <Button size="sm" disabled={v.id === version?.id} onClick={() => setSelectedVersion(v.id)} aria-label={`Voir les écarts avec les données (version ${v.version})`}>
-                        Voir les écarts avec les données
-                      </Button>
-                      {v.intact && NATIVE_EDITABLE.test(v.fileName) && (
-                        <Button size="sm" onClick={() => setNative({ documentId, versionId: v.id })} aria-label={`Lire la version ${v.version} dans Project OS`}>
-                          Lire dans Project OS
-                        </Button>
-                      )}
-                      {v.intact && v.version > 1 && packageFormatOf(v.fileName) && <VersionChangesAction documentId={documentId} versionId={v.id} version={v.version} />}
-                      {v.original && <ExportOriginalAction documentId={documentId} versionId={v.id} version={v.version} original={v.original} title={d.item.title} runner={runner} />}
-                      {v.intact && <PreviewFileAction documentId={documentId} versionId={v.id} version={v.version} />}
-                      {v.intact && <ExportCopyAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
-                      {v.intact && <ExportOfficeAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
-                      {v.intact && <ExportPdfAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
-                      {v.intact && isPlanningFile(v.fileName) && <ExportProjectXmlAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
-                      {v.intact && isPlanningFile(v.fileName) && <ExportPlanningPdfAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
+                      <details className="documents-version-more" data-testid={`version-more-${v.version}`}>
+                        <summary aria-label={`Plus de gestes pour la version ${v.version}`}>Plus…</summary>
+                        <div className="documents-version-more-body">
+                          {v.intact && (
+                            <Button size="sm" disabled={busy} onClick={() => void open(v.id)} aria-label={`Consulter la version ${v.version}`}>
+                              Consulter
+                            </Button>
+                          )}
+                          {generatedUpTo(v.version) && (
+                            <Button size="sm" disabled={v.id === version?.id} onClick={() => setSelectedVersion(v.id)} aria-label={`Voir les écarts avec les données (version ${v.version})`}>
+                              Voir les écarts avec les données
+                            </Button>
+                          )}
+                          {v.intact && NATIVE_EDITABLE.test(v.fileName) && (
+                            <Button size="sm" onClick={() => setNative({ documentId, versionId: v.id })} aria-label={`Lire la version ${v.version} dans Project OS`}>
+                              Lire dans Project OS
+                            </Button>
+                          )}
+                          {v.intact && v.version > 1 && packageFormatOf(v.fileName) && <VersionChangesAction documentId={documentId} versionId={v.id} version={v.version} />}
+                          {v.original && <ExportOriginalAction documentId={documentId} versionId={v.id} version={v.version} original={v.original} title={d.item.title} runner={runner} />}
+                          {v.intact && <PreviewFileAction documentId={documentId} versionId={v.id} version={v.version} />}
+                          {v.intact && <ExportCopyAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
+                          {v.intact && <ExportOfficeAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
+                          {v.intact && <ExportPdfAction documentId={documentId} versionId={v.id} version={v.version} fileName={v.fileName} title={d.item.title} runner={runner} />}
+                          {v.intact && isPlanningFile(v.fileName) && <ExportProjectXmlAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
+                          {v.intact && isPlanningFile(v.fileName) && <ExportPlanningPdfAction documentId={documentId} versionId={v.id} version={v.version} title={d.item.title} runner={runner} />}
+                        </div>
+                      </details>
                     </td>
                   </tr>
                 ))}
@@ -650,7 +674,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
 
       {version && version.intact && /\.docx$/i.test(version.fileName) && <NativeReviewSection documentId={documentId} versionId={version.id} version={version.version} projectId={ctx.project.id} />}
 
-      <CardComments itemId={d.item.id} projectId={ctx.project.id} deleted={!!d.item.deletedAt} idScope="document" topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
+      <CardComments secondary itemId={d.item.id} projectId={ctx.project.id} deleted={!!d.item.deletedAt} idScope="document" topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
 
       {lastGenerated?.report && (
         <section className="documents-block" aria-labelledby="documents-report-title">
@@ -706,7 +730,7 @@ export function DocumentView({ documentId, ctx, openNative, initialVersionId }: 
         </section>
       )}
 
-      {version && <DivergencesPanel key={version.id} doc={d} version={version} ctx={ctx} />}
+      {version && generatedUpTo(version.version) && <DivergencesPanel key={version.id} doc={d} version={version} ctx={ctx} />}
 
       {regenerate && <GenerateDialog ctx={ctx} documentId={d.item.id} templateId={d.templateId} onClose={() => setRegenerate(false)} onDone={() => setRegenerate(false)} />}
       {importing && <ImportVersionDialog doc={d} onClose={() => setImporting(false)} />}

@@ -75,7 +75,7 @@ test('QA-04 : réunion source choisie dans « Assistants » → notes reprises, 
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-    await r1.getByRole('tab', { name: /^Propositions/ }).click();
+    await r1.getByRole('tab', { name: /^À valider/ }).click();
     await expect(r1.getByRole('region', { name: /Éléments produits par cette réunion/ })).toContainText('Envoyer le compte rendu aux participants');
     // Seul le texte affiché a été envoyé (aucune autre donnée du projet).
     const sent = server.requests.filter((r) => r.path.endsWith('/chat/completions') && !r.body.includes('Test de connexion'));

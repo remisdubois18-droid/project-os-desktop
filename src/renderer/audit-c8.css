@@ -1,0 +1,112 @@
+/*
+ * Audit du 18/12/2026, chantier C8 : tableaux, fenêtre étroite, pavés de texte. Feuille neuve chargée en dernier : les feuilles
+ * antérieures ne changent pas (garde `tests/unit-web/ui-sombre-clair-identique.test.ts`). Règles préfixées par `html` pour passer
+ * devant les feuilles des écrans chargées à la demande. Mesures : `tests/e2e/c8-tableaux-etroit.spec.ts`.
+ */
+
+/* ---------- VIS-08 : tableaux ---------- */
+/* Première colonne d'une ligne (nom d'un projet, d'une personne) : taille et couleur du texte courant, plus jamais 11 px gris. */
+html .table tbody th[scope='row'] {
+  font-size: inherit;
+  letter-spacing: normal;
+  color: var(--text);
+  font-weight: 600;
+}
+/* RAID : le titre prend au moins 30 % de la largeur ; les colonnes masquées (« Colonnes… ») ne prennent aucune place. */
+html .raid-table .raid-title {
+  width: 30%;
+  min-width: 14rem;
+}
+html .raid-table [hidden] {
+  display: none !important;
+}
+html .raid-columns {
+  margin: 0 0 8px;
+}
+html .raid-columns > summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 560;
+  width: max-content;
+}
+html .raid-columns fieldset {
+  border: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+}
+/* Portefeuille : un chiffre et son titre de colonne alignés du même côté ; zéro en couleur neutre, le rouge reste le signal. */
+html .portfolio-num .portfolio-sub {
+  text-align: right;
+  justify-items: end;
+}
+html .portfolio-zero {
+  color: var(--text-2);
+  font-weight: 400;
+}
+
+/* ---------- VIS-14 : fenêtre étroite ou peu haute ---------- */
+/* Un nom de personne ne se coupe pas sur deux lignes (« Camille / Martin »). */
+html .cell-person {
+  white-space: nowrap;
+}
+/*
+ * Menu de gauche : sous 860 px de haut, espacements resserrés pour que le menu tienne sans sa propre barre de défilement ; le bas
+ * (« Vous êtes », « Modifier mon nom », « Changer d’espace ») reste collé en bas et visible même si le menu doit défiler.
+ */
+html .sidebar-footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--sidebar-bg);
+}
+@media (max-height: 860px) {
+  html .sidebar {
+    padding-top: 8px;
+    padding-bottom: 4px;
+  }
+  html .sidebar-ws {
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+  }
+  html .nav-item,
+  html .nav-sub {
+    padding-top: 4px;
+    padding-bottom: 4px;
+  }
+  html .sidebar-group {
+    margin-top: 2px;
+  }
+  html .sidebar-group-label {
+    padding-top: 4px;
+  }
+  html .sidebar-sub {
+    margin-bottom: 4px;
+  }
+  html .sidebar-bottom {
+    margin-top: 4px;
+    padding-top: 4px;
+  }
+  html .sidebar-footer {
+    padding-top: 6px;
+    padding-bottom: 4px;
+    gap: 0;
+  }
+}
+
+/* ---------- VIS-16 : cartes du Studio ---------- */
+/* Le nom de la méthode ouvre la version : il garde l'allure d'un titre, souligné comme un lien. */
+html .studio-gallery-open {
+  font-size: inherit;
+  font-weight: inherit;
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 3px;
+}
+html .studio-gallery-open:hover {
+  color: var(--primary);
+  text-decoration-color: currentColor;
+}

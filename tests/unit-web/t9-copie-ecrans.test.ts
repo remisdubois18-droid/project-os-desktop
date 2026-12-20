@@ -70,16 +70,16 @@ describe('barre d’avancement et phrase finale', () => {
 });
 
 describe('menu du tableau', () => {
-  const base: BoardMenuState = { status: 'active', canColumns: true, copy: false, canLabels: true, canClose: true, canReopen: false };
+  const base: BoardMenuState = { status: 'active', canColumns: true, copy: false, canLabels: true };
   it('les clés neuves ne sont offertes qu’avec leur drapeau ; sans drapeau, les listes actuelles ne changent pas', () => {
-    expect(boardMenuEntries(base)).toEqual(['columns', 'labels', 'history', 'close']);
-    expect(boardMenuEntries({ ...base, canCopyBoard: true, canSaveModel: true })).toEqual(['columns', 'labels', 'copyBoard', 'saveModel', 'history', 'close']);
-    expect(boardMenuEntries({ ...base, canCopyBoard: false })).toEqual(['columns', 'labels', 'history', 'close']);
+    expect(boardMenuEntries(base)).toEqual(['columns', 'labels']);
+    expect(boardMenuEntries({ ...base, canCopyBoard: true, canSaveModel: true })).toEqual(['columns', 'labels', 'copyBoard', 'saveModel']);
+    expect(boardMenuEntries({ ...base, canCopyBoard: false })).toEqual(['columns', 'labels']);
   });
   it('offertes aussi sur un projet clos ou archivé (ce sont des lectures), jamais sur une copie reçue', () => {
-    expect(boardMenuEntries({ ...base, status: 'closed', canClose: false, canReopen: true, canColumns: false, canLabels: false, canCopyBoard: true, canSaveModel: true })).toEqual(['copyBoard', 'saveModel', 'history', 'reopen']);
+    expect(boardMenuEntries({ ...base, status: 'closed', canColumns: false, canLabels: false, canCopyBoard: true, canSaveModel: true })).toEqual(['copyBoard', 'saveModel']);
     expect(boardMenuEntries({ ...base, status: 'archived', canCopyBoard: true })).toContain('copyBoard');
-    expect(boardMenuEntries({ ...base, copy: true, canCopyBoard: true, canSaveModel: true })).toEqual(['history']);
+    expect(boardMenuEntries({ ...base, copy: true, canCopyBoard: true, canSaveModel: true })).toEqual([]);
   });
   it('libellés exacts', () => {
     expect(BOARD_ENTRY.copyBoard).toBe('Copier le tableau…');

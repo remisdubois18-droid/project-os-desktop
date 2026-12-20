@@ -34,7 +34,7 @@ describe('W4-1 — détail du Journal : libellés de la méthode du projet', () 
   });
 
   it('action : état par le workflow de la méthode', () => {
-    expect(changeLabel(ev('item', 'action'), 'state', simple)).toBe('État');
+    expect(changeLabel(ev('item', 'action'), 'state', simple)).toBe('Statut');
     expect(changeValue(ev('item', 'action'), 'state', 'a_faire', simple)).toBe('À faire');
     expect(changeValue(ev('item', 'action'), 'state', 'terminee', simple)).toBe('Terminée');
   });

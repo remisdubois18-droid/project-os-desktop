@@ -14,7 +14,8 @@ import { TEMP_SUFFIX, writeFileAtomic } from '../../util/files';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { adapterFor } from './adapters';
-import { markForOpening, noteGeneratedOrigin } from './origin-mark';
+import { markForOpening, noteGeneratedOrigin, openingZone } from './origin-mark';
+import { isProtectedZone } from '../../util/zone-mark';
 import { whereMissing } from './folder';
 import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES } from './package';
 import { PackageDigestRefusal, packageDigests } from './package';
@@ -534,6 +535,14 @@ export abstract class DocumentVersions extends DocumentRendering {
   /** SEC-N17 (D-377) : marque « venu d'Internet » posée sur le fichier à ouvrir quand l'origine du document la demande. */
   markForOpening(documentId: string, path: string): boolean {
     return markForOpening(this.s.db, documentId, path);
+  }
+
+  /**
+   * FIC-03 (audit du 18/12/2026) : document « venu d'Internet », même règle que l'ouverture (`openingZone` ≥ 3) : jamais
+   * confié à Office piloté en arrière-plan (aperçu fidèle, export), qui le lirait hors de son mode protégé.
+   */
+  receivedFromOutside(documentId: string): boolean {
+    return isProtectedZone(openingZone(this.s.db, documentId));
   }
 
   /* ------------------------------------------------------------ Réplication : déclarer, rejouer */

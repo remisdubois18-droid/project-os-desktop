@@ -19,14 +19,14 @@ stipulation contraire de la licence de Project OS ; la licence de Project OS ne 
 2. Autres logiciels libres
 
 Electron et Chromium : licences et avis dans LICENSES.chromium.html et LICENSE.electron.txt, à la racine du dossier de
-l'application. Code source : https://github.com/electron/electron (version 44.13.2) et https://chromium.googlesource.com
+l'application. Code source : https://github.com/electron/electron (version 44.13.3) et https://chromium.googlesource.com
 (Chromium 152.0.7977.169). Autres composants : avis dans les dossiers de resources.
 
 3. Où trouver le code source
 
 Le code source correspondant du runtime Java, de LibreOffice, de FFmpeg et des dictionnaires est publié en ligne, en
 libre téléchargement, à l'adresse :
-  https://github.com/remisdubois18-droid/project-os-desktop/releases/tag/sources-tierces-c536e71aae68
+  https://github.com/remisdubois18-droid/project-os-desktop/releases/tag/sources-tierces-b842fcf3ae4b
 Téléchargez tous les fichiers dans un même dossier et extrayez-y chaque archive .tar : vous obtenez le dossier
 « sources-tierces » (index : SOURCES-TIERCES.txt ; empreintes : SHA256SUMS). Le même dossier peut aussi être fourni
 avec l'installateur, au même endroit. Les sources de MPXJ et du lecteur OneNote sont dans l'installateur lui-même

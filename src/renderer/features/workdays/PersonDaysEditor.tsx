@@ -3,7 +3,6 @@
  * travaillés, jours travaillés exceptionnels. Aucun motif. Composant d'affichage : le brouillon vient d'en haut, rien n'est écrit ici.
  */
 import { useState } from 'react';
-import { MoreHelp } from '../../components/MoreHelp';
 import { Button } from '../../components/ui';
 import {
   DAY_KIND_LABELS,
@@ -86,7 +85,7 @@ function RhythmRow({ index, r, onChange, onRemove, disabled }: { index: number; 
           <span>À partir du</span> <input type="date" aria-label={`Rythme ${n} : à partir du`} value={r.from} disabled={disabled} onChange={(e) => onChange({ ...r, from: e.target.value })} />
         </label>
         <label>
-          <input type="checkbox" aria-label={`Rythme ${n} : comme l’équipe`} checked={r.sameAsTeam} disabled={disabled} onChange={(e) => onChange({ ...r, sameAsTeam: e.target.checked })} /> <span>Comme l’équipe</span>
+          <input type="checkbox" aria-label={`Rythme ${n} : comme par défaut`} checked={r.sameAsTeam} disabled={disabled} onChange={(e) => onChange({ ...r, sameAsTeam: e.target.checked })} /> <span>Comme par défaut</span>
         </label>
         <Button size="sm" disabled={disabled} aria-label={`Retirer le rythme ${n}`} onClick={onRemove}>
           Retirer
@@ -123,9 +122,8 @@ export function PersonDaysEditor({ draft, onChange, disabled }: { draft: PersonD
         <summary>Rythme de la semaine et jours travaillés quand même</summary>
         <section className="workdays-block" aria-labelledby="workdays-rhythm-h" data-testid="workdays-rhythms">
           <h3 id="workdays-rhythm-h">Rythme de la semaine</h3>
-          <MoreHelp lead="Sans rythme propre, ce sont les jours de l’équipe.">
-            <p>Un nouveau rythme vaut à partir de sa date : le passé garde l’ancien.</p>
-          </MoreHelp>
+          {/* Audit du 18/12/2026 (PAR-T13) : un seul « En savoir plus » sur la page ; ces deux phrases courtes restent visibles. */}
+          <p className="muted small">Sans rythme propre, ce sont les jours par défaut. Un nouveau rythme vaut à partir de sa date : le passé garde l’ancien.</p>
           {draft.rhythms.length === 0 && <p className="muted">Aucun rythme propre.</p>}
           <ul className="workdays-rows">
             {draft.rhythms.map((r, i) => (
@@ -136,7 +134,7 @@ export function PersonDaysEditor({ draft, onChange, disabled }: { draft: PersonD
             Ajouter un rythme
           </Button>
         </section>
-        <SpanRows id="workdays-worked" title="Jours travaillés quand même" hint="Un jour que le rythme ou l’équipe ferme, et que vous travaillez." list={draft.worked} disabled={disabled} onChange={(worked) => onChange({ ...draft, worked })} />
+        <SpanRows id="workdays-worked" title="Jours travaillés quand même" hint="Un jour que le rythme ou une fermeture rend non travaillé, et que vous travaillez." list={draft.worked} disabled={disabled} onChange={(worked) => onChange({ ...draft, worked })} />
       </details>
     </div>
   );

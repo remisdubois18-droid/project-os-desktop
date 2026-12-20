@@ -41,15 +41,15 @@
   --wx-gantt-task-border-color: var(--primary);
   --wx-gantt-task-border: 1px solid var(--primary);
   --wx-gantt-task-font-color: var(--on-accent);
-  --wx-gantt-task-critical-color: var(--danger);
-  --wx-gantt-task-critical-fill-color: var(--danger);
-  --wx-gantt-critical-color: var(--danger);
+  --wx-gantt-task-critical-color: var(--text-2);
+  --wx-gantt-task-critical-fill-color: var(--text-2);
+  --wx-gantt-critical-color: var(--text-2);
   --wx-gantt-milestone-color: var(--warning-accent);
   --wx-gantt-milestone-border-radius: 2px;
   --wx-gantt-link-color: var(--text-2);
   --wx-gantt-link-color-hovered: var(--primary);
-  --wx-gantt-link-critical-color: var(--danger);
-  --wx-gantt-link-critical-color-hovered: var(--danger);
+  --wx-gantt-link-critical-color: var(--text-2);
+  --wx-gantt-link-critical-color-hovered: var(--primary);
   --wx-gantt-link-marker-background: var(--surface);
   --wx-gantt-link-marker-color: var(--primary);
   --wx-gantt-select-color: var(--primary-soft);
@@ -90,7 +90,8 @@
   background-color: color-mix(in srgb, var(--primary) 14%, transparent);
   box-shadow: inset 2px 0 0 var(--primary);
 }
-/* Contenu des barres (`taskTemplate`) : texte lisible, élément critique marqué par un bord épais et « ! » (pas seulement la couleur). */
+/* Contenu des barres (`taskTemplate`) : texte lisible. C1 (PIL-04) : le rouge dit le retard seul (le mot « En retard » est écrit dans la colonne
+   « Tâche ») ; un élément critique est entouré d'un trait gris, seulement quand la case « Chemin critique seulement » est cochée. */
 .pos-gantt .pos-gantt-bar {
   display: block;
   overflow: hidden;
@@ -101,10 +102,13 @@
   font-size: 12px;
   line-height: 24px;
 }
-.pos-gantt .wx-bar:has(.pos-gantt-bar.is-critical) {
-  outline: 3px solid var(--danger);
-  outline-offset: 1px;
+.pos-gantt .wx-bar:has(.pos-gantt-bar.is-late) {
   background: var(--danger);
+  border-color: var(--danger);
+}
+.pos-gantt.shows-critical .wx-bar:has(.pos-gantt-bar.is-critical) {
+  outline: 2px dashed var(--text-2);
+  outline-offset: 2px;
 }
 .pos-gantt .wx-bar:has(.pos-gantt-bar.is-cancelled) {
   background: var(--timeline-cancelled, var(--muted));
@@ -141,10 +145,6 @@
   text-align: left;
   font-weight: 600;
   padding: var(--space-2) 0;
-}
-.gantt-table tr.is-critical th,
-.gantt-table tr.is-critical td {
-  border-left: 3px solid var(--danger);
 }
 .gantt-preds {
   margin: 0;

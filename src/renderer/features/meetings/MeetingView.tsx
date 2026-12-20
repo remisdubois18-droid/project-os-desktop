@@ -8,7 +8,7 @@
  * modules (transcription, sondages, envois…) sont rangés dessous, dans un bloc repliable (`MeetingTools`). Intitulés courts des
  * zones : « Avant », « Pendant », « Après » (une seule ligne d'onglets).
  *
- * Audit du 18/12/2026, chantier D4 (GES-01, PAR-05, TRV-16, D-464) : onglet « Préparation » sans chiffre ; l'onglet de prise de notes
+ * Audit du 18/12/2026, chantier D4 (GES-01, PAR-05, TRV-16, D-474) : onglet « Préparation » sans chiffre ; l'onglet de prise de notes
  * s'appelle « Pendant la réunion » (« Tenue » reste le nom de l'état) ; « Clore la réunion » et « Annuler la réunion » dans l'en-tête dès
  * le jour de la réunion ; aucun bouton bleu dans la réunion (celui de la page est « Planifier une réunion », D-434) ; le bloc des outils
  * est replié par défaut (le choix de la personne reste gardé sur le poste).
@@ -114,7 +114,7 @@ export { MEETING_TOOLS_FOLDED_KEY } from './meeting-tools';
  * B2 de l'audit du 16/12 (UX-N02, D-370) : panneaux des modules de la réunion (pré-câblage P3-3), sous les trois temps de la
  * réunion, dans un bloc repliable ; le choix de la personne est gardé sur le poste. Replié, son contenu reste monté : un
  * enregistrement en cours continue. Sans panneau : la prise de notes manuelle est dite, comme avant.
- * D4 de l'audit du 18/12 (GES-01, D-464) : replié par défaut, pour que la page de la réunion reste courte ; l'onglet « Pendant la
+ * D4 de l'audit du 18/12 (GES-01, D-474) : replié par défaut, pour que la page de la réunion reste courte ; l'onglet « Pendant la
  * réunion » l'ouvre d'un clic (`openMeetingTools`).
  */
 export function MeetingTools({ empty, children }: { empty: boolean; children: ReactNode }) {
@@ -279,7 +279,7 @@ export function MeetingContent({
             key: 'apres',
             label: 'Après',
             tabs: [
-              { key: 'review', label: `Propositions${pending ? ` (${pending} en attente)` : ''}` },
+              { key: 'review', label: `À valider${pending ? ` (${pending} en attente)` : ''}` },
               { key: 'minutes', label: 'Compte rendu' },
             ],
           },

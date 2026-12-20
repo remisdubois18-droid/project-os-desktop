@@ -24,7 +24,7 @@ import { localFirst } from '../../../core/providers/local-first';
 export const ADMIN_ASSISTANT = 'administration' as const;
 export const ADMIN_TASK = 'admin.question' as const;
 export const ADMIN_DEVICE_LIMIT_TEXT =
-  'Réglages et clés par poste : la connexion et sa clé ne sont enregistrées que sur ce poste, elles ne suivent pas le compte sur un autre poste. Fournisseur testé sur serveur simulé, sans essai sur un compte réel.';
+  'Réglages et clés par poste : la connexion et sa clé ne sont enregistrées que sur ce poste. Ce service n’a pas encore été essayé avec un vrai compte.';
 export const ADMIN_SOURCES_NOTE = 'Ici, les sources citées sont des clés de méthode : chacune désigne une méthode publiée de l’espace.';
 /** Ajoutée à l'aperçu si le serveur ne l'a pas déjà dite (les textes de configuration partent tels quels). */
 export const ADMIN_RAW_TEXT_REMINDER = 'Les textes de configuration des méthodes partent tels que saisis : un texte peut nommer un projet.';

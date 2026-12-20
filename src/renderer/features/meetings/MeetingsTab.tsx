@@ -253,7 +253,7 @@ function plannedPhaseLabel(def: MethodDefinition, item: StarterItemDef): string 
 /* ------------------------------------------------------------------ Invitation d'un partenaire (mandat D-288, ti-invitation, TI-0) */
 
 export const INVITATION_TEXTS = {
-  button: 'Importer une invitation (.ics)…',
+  button: 'Importer une invitation de calendrier (.ics)…',
   hint: 'Invitation reçue d’un partenaire (Teams, Zoom, Meet ou autre) : titre, date, heure et lien sont repris ci-dessous, à vérifier avant de planifier. Rien n’est écrit chez le partenaire.',
 } as const;
 

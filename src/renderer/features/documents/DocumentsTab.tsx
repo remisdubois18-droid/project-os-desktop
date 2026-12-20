@@ -5,7 +5,9 @@ import { HANDOVER_DELIVERABLE } from '../../../core/documents/library-deliverabl
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { MenuButton } from '../../components/Menu';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { MoreHelp } from '../../components/MoreHelp';
 import { useToast } from '../../components/toast';
 import { takeRequestedDocument } from '../../shell/menu/document-request';
 import { StateBadge } from '../projects/StateBadge';
@@ -19,6 +21,7 @@ import { DocumentView } from './DocumentView';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
 import { MergeDialog } from './MergeDialog';
+import { ProjectDeliverables } from './ProjectDeliverables';
 
 /**
  * x-e (EXT-E3) : après la génération du dossier d'exploitation, le geste de remise au support. L'accusé est un visa reçu daté (D-301)
@@ -31,9 +34,13 @@ export const HANDOVER_HINT =
 /** Le livrable créé est-il le dossier d'exploitation ? Reconnu par sa clé (relance 1, passage P-2), jamais par son libellé. */
 export const isHandover = (key: string | undefined): boolean => key === HANDOVER_DELIVERABLE;
 
-/** Phrase de l'état vide : exacte sur ce que la visionneuse fait sans LibreOffice (A2-METHODES-DOCUMENT). */
-const EMPTY_TEXT =
-  'Ici, vous rangez les fichiers du projet (PDF, images, Word, Excel, PowerPoint) et vous préparez des documents remplis avec les données du projet. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image ; pour un fichier Word, Excel ou PowerPoint, il faut que LibreOffice soit installé, sinon ouvrez-le dans l’éditeur de votre poste.';
+/**
+ * Phrases de l'état vide : exactes sur ce que la visionneuse fait sans LibreOffice (A2-METHODES-DOCUMENT). Audit du 18/12/2026
+ * (MOT-09) : une phrase visible, le reste replié sous « En savoir plus ».
+ */
+export const EMPTY_LEAD = 'Rangez ici les fichiers du projet, ou créez un document rempli avec ses données.';
+export const EMPTY_MORE =
+  'Fichiers acceptés : PDF, images, Word, Excel, PowerPoint. Chaque nouvelle version est gardée. « Voir » affiche tout de suite un PDF ou une image. Pour un fichier Word, Excel ou PowerPoint, il faut LibreOffice ; sinon, ouvrez-le dans l’éditeur de votre poste.';
 
 function DocumentRow({ d, ctx, selected, onSelect, excerpt }: { d: DocumentSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; excerpt?: string | null }) {
   return (
@@ -137,25 +144,25 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
     <div className="documents">
       <div className="documents-layout">
         <nav className="documents-list" aria-label="Documents du projet">
-          {writable && (
-            <Button variant="primary" onClick={() => setGenerating(true)} className="documents-wide-btn">
-              Générer un document
-            </Button>
-          )}
-          {writable && (
-            <Button onClick={() => setMerging(true)} className="documents-wide-btn">
-              Générer depuis une liste…
-            </Button>
-          )}
+          {/* Audit du 18/12/2026 (REG-13, PAR-02) : ranger un fichier est le geste principal de la page (seul bouton bleu, D-434) ; les
+              trois façons de partir d'un modèle sont regroupées sous un seul bouton blanc. */}
           {canAdd && (
-            <Button onClick={() => setDeliverable({ step: 'choose' })} className="documents-wide-btn">
-              Créer un livrable…
-            </Button>
-          )}
-          {canAdd && (
-            <Button onClick={() => setAdding(true)} className="documents-wide-btn">
+            <Button variant="primary" onClick={() => setAdding(true)} className="documents-wide-btn">
               Ajouter un document…
             </Button>
+          )}
+          {writable && (
+            <div className="documents-from-model">
+              <MenuButton
+                label="Créer à partir d’un modèle…"
+                testId="documents-from-model"
+                entries={[
+                  { key: 'generate', label: 'Générer un document…', onSelect: () => setGenerating(true) },
+                  { key: 'merge', label: 'Générer depuis une liste…', onSelect: () => setMerging(true) },
+                  ...(canAdd ? [{ key: 'deliverable', label: 'Créer un livrable…', onSelect: () => setDeliverable({ step: 'choose' }) }] : []),
+                ]}
+              />
+            </div>
           )}
           <FormField label="Rechercher (titre, statut, texte)" htmlFor="documents-search">
             <input id="documents-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} />
@@ -179,6 +186,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               ))}
             </ul>
           )}
+          {!query.trim() && <ProjectDeliverables ctx={ctx} />}
         </nav>
         <section className="documents-detail" aria-label="Document sélectionné">
           {current ? (
@@ -207,7 +215,9 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           ) : (
             <>
               <EmptyState title={hits.length ? 'Sélectionnez un document' : 'Aucun document pour l’instant'}>
-                {EMPTY_TEXT}
+                <MoreHelp lead={EMPTY_LEAD}>
+                  <p>{EMPTY_MORE}</p>
+                </MoreHelp>
               </EmptyState>
               {writable && (
                 <ExampleModelCard

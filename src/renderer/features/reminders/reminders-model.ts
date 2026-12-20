@@ -10,8 +10,8 @@ import { lineDueLabel } from '../../../core/reminders/due-label';
 export const REMINDERS_EMPTY = 'Rien à signaler aujourd’hui.';
 export const SETTINGS_NOTE = 'Les rappels ne s’affichent que lorsque l’application est ouverte. Rien n’est envoyé hors de ce poste.';
 /** Arrière-plan (EP-14) : libellé de la case et phrase qui la remplace sous les réglages quand elle est cochée. */
-export const BACKGROUND_LABEL = 'Garder Project OS dans la zone de notification et le lancer à l’ouverture de session Windows';
-export const BACKGROUND_NOTE = 'Fermer la fenêtre la range dans la zone de notification : les rappels arrivent même fenêtre fermée. Rien n’est envoyé hors de ce poste.';
+export const BACKGROUND_LABEL = 'Garder Project OS près de l’horloge de Windows (zone de notification) et le lancer à l’ouverture de session';
+export const BACKGROUND_NOTE = 'Fermer la fenêtre la range près de l’horloge : les rappels arrivent même fenêtre fermée. Rien n’est envoyé hors de ce poste.';
 export const STATION_NOTE = 'Ce réglage vaut pour ce poste.';
 export const SETTINGS_UNAVAILABLE = 'Les réglages des notifications de bureau ne sont disponibles que dans l’application de bureau.';
 

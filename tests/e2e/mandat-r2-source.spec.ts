@@ -148,7 +148,7 @@ test('(a) RD-3c : source exacte d’une proposition faite pendant la projection,
     // Avant la transcription : l'instant et la pièce sont dits ; le texte n'est pas encore là.
     // Étape « Propositions » de la barre de la réunion (`MeetingView.tsx`), pas de la barre du projet : exception écrite dans
     // `tests/unit/onglets-projet-garde.test.ts` (relance 2, R4).
-    await r1.getByRole('tab', { name: /Propositions/ }).click();
+    await r1.getByRole('tab', { name: /À valider/ }).click();
     const card = r1.locator('[data-proposal-title="Réviser le budget"]');
     const source = card.locator('[data-proposal-source]');
     const sentence = /Source : proposée à \d\d:\d\d, à 00:00:0\d de l’enregistrement, point « Budget », pendant « COPIL-v2\.pdf », diapositive 2 \(empreinte [0-9a-f]{12}\)\./;

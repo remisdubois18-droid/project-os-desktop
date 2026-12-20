@@ -144,7 +144,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await dialog.getByLabel('Intitulé').fill('Héberger l’intranet en interne');
   await dialog.getByRole('button', { name: 'Enregistrer la proposition' }).click();
   await expect(dialog).toBeHidden();
-  await expect(r1.getByRole('tab', { name: /Propositions \(2 en attente\)/ })).toBeVisible();
+  await expect(r1.getByRole('tab', { name: /À valider \(2 en attente\)/ })).toBeVisible();
 
   // Rien n'est encore entré au registre : la liste des actions ne contient que A-1.
   await ongletProjet(page, 'Actions');
@@ -166,7 +166,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await shot(page, 'c03-compte-rendu-brouillon');
 
   // 6. Examen : accepter l'action en modifiant l'échéance, rejeter la décision avec motif.
-  await r1.getByRole('tab', { name: /^Propositions/ }).click();
+  await r1.getByRole('tab', { name: /^À valider/ }).click();
   const actionCard = r1.locator('li.meetings-proposal[data-proposal-title="Rédiger le cahier des charges"]');
   await expect(actionCard).toContainText('Alex rédige le cahier des charges à partir des besoins recensés.');
   await expect(actionCard).toContainText('depuis le point « A-1 — Recenser les besoins »');
@@ -263,7 +263,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(again.locator('li.meetings-point').nth(2).getByRole('checkbox', { name: /Point incertain/ })).toBeChecked();
   await expect(again.getByLabel('Notes générales', { exact: true })).toHaveValue('Séance constructive.');
   await expect(again.locator('li[data-attachment="support-seance.txt"]')).toBeVisible();
-  await again.getByRole('tab', { name: /^Propositions/ }).click();
+  await again.getByRole('tab', { name: /^À valider/ }).click();
   await expect(again.locator('tr[data-proposal-title="Rédiger le cahier des charges"]')).toContainText('Acceptée A-2');
   await expect(again.locator('tr[data-proposal-title="Héberger l’intranet en interne"]')).toContainText('Rejetée');
   await again.getByRole('tab', { name: 'Compte rendu' }).click();
@@ -319,7 +319,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
     await dialog.getByRole('button', { name: 'Enregistrer la proposition' }).click();
     await expect(dialog).toBeHidden();
   }
-  await r1.getByRole('tab', { name: /^Propositions/ }).click();
+  await r1.getByRole('tab', { name: /^À valider/ }).click();
   const first = r1.locator('li.meetings-proposal[data-proposal-title="Rédiger le cahier des charges"]');
   await expect(first.locator('[data-alert="duplicate_proposal"]')).toContainText(/^Doublon possible avec une autre proposition en attente/);
   await expect(first).toContainText('aucun conflit n’est établi');
@@ -391,7 +391,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await expect(again.locator('[data-meeting-state="cancelled"]')).toContainText('lecture seule');
   await expect(again.getByLabel('Nom du participant')).toHaveCount(0);
   await expect(again.locator('li.meetings-point').first().getByRole('textbox')).toBeDisabled();
-  await again.getByRole('tab', { name: /^Propositions/ }).click();
+  await again.getByRole('tab', { name: /^À valider/ }).click();
   const pending = again.locator('li.meetings-proposal[data-proposal-title="Rédiger un cahier des charges"]');
   await pending.getByRole('button', { name: 'Rejeter' }).click();
   await pending.getByLabel('Motif du rejet').fill('Doublon de A-1');

@@ -12,6 +12,7 @@ import { noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { plusVersion } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -100,6 +101,7 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     await ouvrirProjet(page, 'Projet XLSB fictif', { exact: true });
     await ongletProjet(page, 'Documents', { exact: true });
     await page.locator('.documents-row[data-item-ref="N-1"]').click();
+    await plusVersion(page, 1);
     const exportButton = page.getByRole('button', { name: 'Exporter la version 1 dans un autre format', exact: true });
     const dialog = page.getByRole('dialog', { name: 'Exporter la version 1', exact: true });
     const choose = dialog.getByRole('button', { name: 'Choisir l’emplacement…', exact: true });
@@ -140,6 +142,7 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     // The exact same path/confirmation cannot turn unsupported formulas into a successful value-only export.
     await ongletProjet(page, 'Documents', { exact: true });
     await page.locator('.documents-row[data-item-ref="N-2"]').click();
+    await plusVersion(page, 1);
     const destinationHash = sha256(readFileSync(destination));
     await exportButton.click(); await dialog.getByLabel('Format de destination').selectOption('xlsb');
     await consent.check(); await choose.click();
@@ -157,6 +160,7 @@ test('XLSB: explicit losses, cancellation, real offline export and formula refus
     await dialog.getByRole('button', { name: 'Annuler', exact: true }).click(); await expect(dialog).toBeHidden();
     await ongletProjet(page, 'Documents', { exact: true });
     await page.locator('.documents-row[data-item-ref="N-3"]').click();
+    await plusVersion(page, 1);
     await exportButton.click(); await dialog.getByLabel('Format de destination').selectOption('xlsb');
     before = workDirectories(); await consent.check(); await choose.click();
     await expect(dialog.getByText(/Export XLSB refusé.*(valeur|numérique)/)).toBeVisible({ timeout: 40_000 });

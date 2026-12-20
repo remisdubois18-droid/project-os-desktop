@@ -21,6 +21,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { pathToFileURL } from 'node:url';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { plusVersion } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -137,6 +138,7 @@ test('original d’un .doc gardé et exporté à l’octet ; relevé partie par 
   const exported = join(s.root, 'sortie', 'cadrage original.doc');
   mkdirSync(join(s.root, 'sortie'), { recursive: true });
   await stubSaveDialog(app, exported);
+  await plusVersion(docView, 1);
   await row1.getByTestId('document-export-original').click();
   await expect(page.getByText(/Fichier d’origine « cadrage\.doc » de la version 1 exporté à l’identique/)).toBeVisible({ timeout: 30_000 });
   expect(sha(exported)).toBe(sha(doc1));
@@ -147,6 +149,7 @@ test('original d’un .doc gardé et exporté à l’octet ; relevé partie par 
   await importVersion(page, docView, doc2);
   const row2 = docView.locator('tr[data-version="2"]');
   await expect(row2.getByTestId('version-original')).toContainText('cadrage.doc');
+  await plusVersion(docView, 2);
   await row2.getByTestId('version-changes-open').click();
   const modal = page.getByRole('dialog', { name: 'Version 2 : ce qui a changé depuis la version 1' });
   const table = modal.getByTestId('version-changes-table');
@@ -167,6 +170,7 @@ test('original d’un .doc gardé et exporté à l’octet ; relevé partie par 
   const pView = page.locator(`.documents-document[data-document-ref="${p.item.ref}"]`);
   await importVersion(page, pView, bomb);
   const before = await api<Detail>(page, 'documents.get', { documentId: p.item.id });
+  await plusVersion(pView, 2);
   await pView.locator('tr[data-version="2"]').getByTestId('version-changes-open').click();
   const bad = page.getByRole('dialog', { name: 'Version 2 : ce qui a changé depuis la version 1' });
   await expect(bad.getByTestId('version-changes-reason')).toContainText('Relevé impossible : version 2 : son contenu décompressé dépasse 64 Mio', { timeout: 5_000 });

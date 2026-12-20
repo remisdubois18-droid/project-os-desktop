@@ -11,7 +11,8 @@ import { MAX_DATE, MIN_DATE } from '../../../core/domain/workdays';
 import { WEEKDAY_LABELS, type SpanDraft } from './people-workdays-messages';
 import { pendingRhythm, rhythmEdited } from './team-rhythm-messages';
 
-export const TEAM_TITLE = 'Jours de travail de l’équipe';
+// Audit du 18/12/2026 (C3, PAR-T04, MOT-10) : un seul utilisateur (D-312, D-313) — ces jours sont ceux « par défaut », plus ceux d'une équipe.
+export const TEAM_TITLE = 'Jours de travail par défaut';
 export const TEAM_SECTION_ID = 'workdays-team';
 /**
  * Phrase exigée par D-158 : ce que ces jours changent aujourd'hui. CAL-j (Demande J2) : l'échéance des prêts s'y ajoute ; CAL-l (D-183 (1), D-184 QL-3) : les répétitions
@@ -20,20 +21,22 @@ export const TEAM_SECTION_ID = 'workdays-team';
  */
 export const TEAM_PHRASE =
   'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.';
-export const TEAM_READ_ONLY = 'Seul l’Administrateur change les jours de l’équipe : vous les voyez, vous ne pouvez pas les modifier.';
+export const TEAM_READ_ONLY = 'Vous voyez ces jours, mais vous ne pouvez pas les modifier.';
 export const TEAM_DEFAULT_NOTE = 'Personne n’a encore réglé ces jours : l’application compte du lundi au vendredi, avec les jours fériés de métropole.';
-export const TEAM_COPY_NOTE = 'Chaque changement est inscrit au Journal avec ses dates. Les jours d’une personne (rythme, absences) priment pour elle ; une fermeture de l’équipe vaut pour tous, sauf jour noté travaillé.';
-export const TEAM_COMPLEX_NOTE = 'Le rythme de l’équipe est particulier (demi-journées ou deux semaines) : il est gardé tel quel, les cases ci-dessous ne le changent pas.';
+export const TEAM_COPY_NOTE = 'Chaque changement est inscrit au Journal avec ses dates. Les jours d’une personne (rythme, absences) priment pour elle ; une fermeture vaut pour tous, sauf jour noté travaillé.';
+export const TEAM_COMPLEX_NOTE = 'Le rythme par défaut est particulier (demi-journées ou deux semaines) : il est gardé tel quel, les cases ci-dessous ne le changent pas.';
 export const TEAM_WEEK_TITLE = 'Jours de la semaine';
-export const TEAM_WEEK_HINT = 'Cochez les jours travaillés par l’équipe, toute la journée.';
-export const TEAM_CLOSED_TITLE = 'Fermetures de l’équipe';
-export const TEAM_CLOSED_HINT = 'Une période où l’équipe ne travaille pas (pont, fermeture annuelle). Elle vaut pour tous, sauf pour qui note ce jour travaillé.';
+export const TEAM_WEEK_HINT = 'Cochez les jours travaillés, toute la journée.';
+export const TEAM_CLOSED_TITLE = 'Fermetures';
+export const TEAM_CLOSED_HINT = 'Une période non travaillée (pont, fermeture annuelle). Elle vaut pour tous, sauf pour qui note ce jour travaillé.';
 export const TEAM_HOLIDAYS_TITLE = 'Jours fériés';
 export const TEAM_HOLIDAYS_HINT = 'Les fériés légaux de métropole sont proposés d’office et comptés comme non travaillés. Décochez un férié pour le travailler cette année-là. Les jours fériés d’outre-mer et les jours propres à votre structure se notent comme des fermetures.';
 export const TEAM_ALSACE_LABEL = 'Alsace-Moselle (ajoute le Vendredi saint et le 26 décembre)';
 export const TEAM_YEAR_LABEL = 'Année des jours fériés';
-export const TEAM_SAVE_LABEL = 'Enregistrer pour l’équipe';
-export const TEAM_SAVED = 'Jours de l’équipe enregistrés.';
+export const TEAM_SAVE_LABEL = 'Enregistrer les jours par défaut';
+export const TEAM_SAVED = 'Jours par défaut enregistrés.';
+/** Audit du 18/12/2026 (PAR-T13) : chaque partie de la page dit qu'elle a des changements à enregistrer, près de son propre bouton. */
+export const UNSAVED_NOTE = 'Changements pas encore enregistrés dans cette partie.';
 export const TEAM_NONE = 'Aucune.';
 export const TEAM_ADD_CLOSED = 'Ajouter une fermeture';
 export const TEAM_BAD_WEEK = 'Cochez au moins un jour travaillé dans la semaine.';

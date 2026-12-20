@@ -84,7 +84,7 @@ test('atelier : sondage créé et répondu depuis la réunion, action proposée 
 
     // 4. Acceptée dans l'onglet « Propositions » de la réunion : l'action existe, une seule fois.
     ({ view, panel } = await ouvrirReunion(page, m.meeting.ref));
-    await view.getByRole('tab', { name: /^Propositions/ }).click();
+    await view.getByRole('tab', { name: /^À valider/ }).click();
     const proposalCard = view.locator(`li.meetings-proposal[data-proposal-title="${IDEE}"]`);
     await proposalCard.getByRole('button', { name: 'Accepter', exact: true }).click();
     await expect(view.locator('li.meetings-proposal')).toHaveCount(0);

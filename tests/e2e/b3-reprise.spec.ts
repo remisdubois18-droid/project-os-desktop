@@ -12,6 +12,7 @@ import { repriseMethod } from '../fixtures/reprise/method';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -162,7 +163,7 @@ test('cas 2 — nouveau document à partir d’un autre : champs préremplis vis
   });
   await typeInFile(page, src.document.item.id, 'But saisi dans la source');
   await openDocuments(page);
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByLabel('Auteur').first()).toHaveValue('');
   await dialog.getByLabel('Reprendre depuis').selectOption({ label: 'Un autre document de ce projet' });

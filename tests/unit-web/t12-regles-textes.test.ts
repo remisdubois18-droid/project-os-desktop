@@ -26,7 +26,7 @@ describe('T12a : phrases de la fenêtre', () => {
     expect(m.RULES_HELP.join(' ')).toContain('Copier, coller, restaurer, trier, choisir plusieurs cartes à la fois, ou appuyer sur un bouton ne réveille aucune règle.');
   });
   it('la pause : même pause que les automatisations, les boutons restent utilisables', () => {
-    expect(m.PAUSE_NOTE).toBe('En pause, aucune règle n’agit. C’est la même pause que dans la fenêtre « Automatisations » : elle arrête aussi les cartes qui se répètent. Les boutons restent utilisables.');
+    expect(m.PAUSE_NOTE).toBe('En pause, aucune règle n’agit. C’est la même pause que dans « Boutons et cartes qui se répètent ». Elle arrête aussi les cartes qui se répètent. Les boutons restent utilisables.');
     expect(m.PAUSED_NOW).toBe('Les automatisations sont en pause : aucune règle n’agit.');
   });
   it('le plafond : phrase, bornes dites', () => {

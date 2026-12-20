@@ -54,7 +54,7 @@ async function start(page: Page, workspaces: string): Promise<string> {
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('button', { name: '+ Action' })).toBeVisible();
   const projectId = (await api<Array<{ id: string; name: string }>>(page, 'projects.list')).find((p) => p.name === 'Projet COPIL')!.id;
-  await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
+  await ongletProjet(page, 'Points d’avancement'); // D2 : l'encart Météo vide est masqué
   await newPoint(page, '2026-11-19', 'À surveiller', 'Comité du jeudi');
   await newPoint(page, '2026-12-03', 'En difficulté', 'Hébergeur en retard');
   await expect(page.getByTestId('reports-tab').locator('.report-entry')).toHaveCount(2);

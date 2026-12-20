@@ -1,6 +1,6 @@
 /**
  * Bloc des outils de la réunion (enregistrement, transcription, sondages, envois ; B2 de l'audit du 16/12, D-370) : préférence du poste
- * et ouverture demandée depuis l'onglet « Pendant la réunion » (D4 de l'audit du 18/12, GES-01, D-464). Préférence d'affichage seulement :
+ * et ouverture demandée depuis l'onglet « Pendant la réunion » (D4 de l'audit du 18/12, GES-01, D-474). Préférence d'affichage seulement :
  * rien n'est écrit dans l'espace.
  */
 

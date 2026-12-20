@@ -43,8 +43,10 @@ describe('lot G3 : ouverture d’une pièce', () => {
   it.each(['C:\\espace\\files\\meetings\\page.html', 'C:\\espace\\files\\cards\\archive.7z', '/espace/files/cards/dessin.svg'])('SEC-R01 : %s est montré dans son dossier, jamais ouvert', async (path) => {
     const outcome = await openReceivedFile(path);
     expect(outcome).toBe('shown');
-    expect(methods()).toEqual(['shell.showItemInFolder']);
+    // FIC-01 (audit du 18/12/2026) : marque « venu d'Internet » posée avant de montrer la pièce dans son dossier.
+    expect(methods()).toEqual(['documents.prepareFileOpen', 'shell.showItemInFolder']);
     expect(S.calls[0]!.params).toEqual({ path });
+    expect(S.calls[1]!.params).toEqual({ path });
     expect(receivedOpenNotice(outcome)).toBe(NOT_OPENABLE_SHOWN);
   });
 

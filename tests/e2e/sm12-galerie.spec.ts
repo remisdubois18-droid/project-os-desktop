@@ -94,7 +94,7 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
   await ouvrirMethodes(page);
 
   // Texte d'E01, bandeau, rubriques dans l'ordre.
-  await expect(page.getByText('Une méthode décrit les étapes, les points de validation, les documents et les réunions de vos projets. Une version publiée ne change plus : chaque projet garde la sienne.')).toBeVisible();
+  await expect(page.getByText('Une méthode décrit les étapes, les points de validation, les documents et les réunions de vos projets.')).toBeVisible();
   // Audit de simplicité (S4, D-448) : un seul bouton « Nouvelle méthode… », replié à l'ouverture, qui déplie le bandeau.
   await expect(page.getByRole('heading', { level: 2, name: 'Créer une méthode', exact: true })).toBeHidden();
   await nouvelleMethode(page);
@@ -236,12 +236,12 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   const c = carte(page, 'Méthode Atelier');
   const dialog = page.getByRole('dialog');
   await expect(c).toContainText('Publiée · version 1.0.0');
-  await expect(c.getByRole('button')).toHaveText(['Utiliser', 'Ouvrir', 'Copier', 'Plus ▾']);
+  await expect(c.getByRole('button')).toHaveText(['Méthode Atelier', 'Utiliser', 'Autres choix ▾']);
 
   // Utiliser : la création s'ouvre à l'étape des informations, méthode et version déjà choisies ; « Retour » montre le choix coché.
   await bouton(page, 'Utiliser la version 1.0.0 de « Méthode Atelier »').click();
   await expect(page.getByRole('dialog', { name: 'Nouveau projet — informations' })).toBeVisible();
-  await expect(dialog).toContainText('Méthode : Méthode Atelier v1.0.0');
+  await expect(dialog).toContainText('Méthode : Méthode Atelier.');
   await dialog.getByRole('button', { name: 'Retour' }).click();
   await expect(dialog.getByRole('radio', { name: /Méthode Atelier/ })).toBeChecked();
   await dialog.getByRole('button', { name: 'Continuer' }).click();
@@ -260,7 +260,9 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await expect(bouton(page, 'Ouvrir la version 1.0.0 de « Méthode Atelier »')).toBeFocused();
 
-  // Copier : la fenêtre « Adapter une méthode existante », méthode de départ déjà choisie.
+  // Copier (sous « Autres choix ▾ » depuis l'audit du 18/12/2026, VIS-16) : la fenêtre « Adapter une méthode existante », méthode de
+  // départ déjà choisie.
+  await bouton(page, 'Autres choix pour « Méthode Atelier »').click();
   await bouton(page, 'Copier la version 1.0.0 de « Méthode Atelier »').click();
   await expect(page.getByRole('dialog', { name: 'Adapter une méthode existante' })).toBeVisible();
   await expect(dialog.getByLabel('Partir de').locator('option:checked')).toHaveText('Méthode Atelier — version 1.0.0');
@@ -268,13 +270,13 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await expect(dialog).toBeHidden();
 
-  // Plus ▾ : trois entrées ; Exporter la version… écrit le fichier.
-  const plus = bouton(page, 'Plus d’actions pour « Méthode Atelier »');
+  // Autres choix ▾ : quatre entrées ; Exporter la version… écrit le fichier.
+  const plus = bouton(page, 'Autres choix pour « Méthode Atelier »');
   await expect(plus).toHaveAttribute('aria-expanded', 'false');
   await plus.click();
   await expect(plus).toHaveAttribute('aria-expanded', 'true');
-  const menu = c.getByRole('group', { name: 'Plus d’actions pour « Méthode Atelier »' });
-  await expect(menu.getByRole('button')).toHaveText(['Nouvelle version', 'Exporter la version…', 'Archiver…']);
+  const menu = c.getByRole('group', { name: 'Autres choix pour « Méthode Atelier »' });
+  await expect(menu.getByRole('button')).toHaveText(['Copier', 'Nouvelle version', 'Exporter la version…', 'Archiver…']);
   await bouton(menu, 'Exporter la version 1.0.0 de « Méthode Atelier »').click();
   const cible = join(s.root, 'atelier-export.json');
   await choisirFichier(dialog, cible, 'save');
@@ -295,7 +297,8 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   await expect(rubrique(page, 'archived').locator('[data-gallery-card]')).toBeHidden();
   await rubrique(page, 'archived').locator('summary').click();
   await expect(c).toContainText('Archivée · version 1.0.0');
-  await expect(c.getByRole('button')).toHaveText(['Ouvrir', 'Restaurer']);
+  // Le nom de la méthode est le lien « Ouvrir » ; un seul bouton reste sur la carte.
+  await expect(c.getByRole('button')).toHaveText(['Méthode Atelier', 'Restaurer']);
   await expect(page.getByText(RESTORE_NOTE)).toHaveCount(1);
   await bouton(page, 'Restaurer la version 1.0.0 de « Méthode Atelier »').click();
   await expect(rubrique(page, 'archived').locator('summary')).toHaveText('Archivées (0)');
@@ -324,7 +327,7 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   expect(await nomsDesCartes(rubrique(page, 'provided'))).toEqual(['Méthode simple', 'Méthode par phases', 'Méthode vierge', 'Tableau libre', ...REFERENCES]);
   await expect(bouton(page, 'Ajouter à l’espace la méthode « Cycle en V »')).toHaveCount(0);
   await bouton(page, 'Utiliser la version 1.0.0 de « Cycle en V »').click();
-  await expect(dialog).toContainText('Méthode : Cycle en V v1.0.0');
+  await expect(dialog).toContainText('Méthode : Cycle en V.');
   await creerLeProjet(page, 'Projet en V', true);
   expect((await api<{ name: string; methodKey: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Projet en V')!.methodKey).toBe('pret.cycle_v');
 
@@ -334,7 +337,7 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   await expect(carte(page, 'Méthode vierge')).toHaveCount(1);
   await expect(rubrique(page, 'provided').locator('[data-gallery-card]').filter({ hasText: 'Méthode vierge' })).toHaveCount(1);
   await expect(carte(page, 'Méthode vierge')).toContainText('Archivée · version 1.1.0');
-  await expect(carte(page, 'Méthode vierge').getByRole('button')).toHaveText(['Ouvrir', 'Restaurer']);
+  await expect(carte(page, 'Méthode vierge').getByRole('button')).toHaveText(['Méthode vierge', 'Restaurer']);
   await expect(rubrique(page, 'archived').locator('summary')).toHaveText('Archivées (0)');
   await app.close();
 });
@@ -350,7 +353,7 @@ test('(iv) liste « Versions » : autre version, brouillon en cours, restaurer ;
   await ouvrirMethodes(page);
 
   // Le brouillon en cours d'une méthode publiée s'ouvre depuis la liste « Versions » (deux gestes depuis la carte).
-  await carte(page, 'Méthode Chantiers').getByRole('button', { name: 'Plus d’actions pour « Méthode Chantiers »', exact: true }).click();
+  await carte(page, 'Méthode Chantiers').getByRole('button', { name: 'Autres choix pour « Méthode Chantiers »', exact: true }).click();
   await bouton(page, 'Nouvelle version depuis la version 2.0.0 de « Méthode Chantiers »').click();
   await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode Chantiers v2\.1\.0/ })).toBeVisible();
@@ -420,7 +423,7 @@ test('(vi) noms accessibles de la vue simple : tous distincts, deux méthodes de
       return all.filter((b) => !b.closest('details.studio-more')).map((b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim());
     });
   noms.push(...(await releve()));
-  for (const plus of await page.getByRole('button', { name: /^Plus d’actions pour / }).all()) {
+  for (const plus of await page.getByRole('button', { name: /^Autres choix pour / }).all()) {
     await plus.click();
     const ouverts = (await releve()).filter((n) => !noms.includes(n));
     noms.push(...ouverts);
@@ -490,28 +493,32 @@ test('(vii) clavier seul : chaque sorte d’action de la vue simple, focus rendu
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
   await expect(ouvrir).toBeFocused();
 
-  // « Copier ».
+  // « Copier » (sous « Autres choix ▾ ») : à la fermeture de la fenêtre, le focus revient à « Autres choix ▾ ».
+  await activer(page, bouton(page, 'Autres choix pour « Méthode Clavier »'));
   const copier = bouton(page, 'Copier la version 1.0.0 de « Méthode Clavier »');
-  await activer(page, copier);
+  await expect(copier).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Adapter une méthode existante' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await expect(copier).toBeFocused();
+  await expect(bouton(page, 'Autres choix pour « Méthode Clavier »')).toBeFocused();
 
   // « Plus ▾ » : ouvert, le focus va à sa première entrée ; Échap le ferme et rend le focus à « Plus ▾ ».
-  const plus = bouton(page, 'Plus d’actions pour « Méthode Clavier »');
+  const plus = bouton(page, 'Autres choix pour « Méthode Clavier »');
   const nouvelle = bouton(page, 'Nouvelle version depuis la version 1.0.0 de « Méthode Clavier »');
   const exporter = bouton(page, 'Exporter la version 1.0.0 de « Méthode Clavier »');
   const archiver = bouton(page, 'Archiver la version 1.0.0 de « Méthode Clavier »');
   await activer(page, plus);
   await expect(plus).toHaveAttribute('aria-expanded', 'true');
-  await expect(nouvelle).toBeFocused();
+  await expect(copier).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(plus).toHaveAttribute('aria-expanded', 'false');
   await expect(plus).toBeFocused();
   await expect(nouvelle).toHaveCount(0);
   // Chacune de ses entrées est atteinte par Tab et activée.
   await page.keyboard.press('Enter');
+  await expect(copier).toBeFocused();
+  await page.keyboard.press('Tab');
   await expect(nouvelle).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog', { name: 'Nouvelle version de « Méthode Clavier »' })).toBeVisible();
@@ -519,7 +526,8 @@ test('(vii) clavier seul : chaque sorte d’action de la vue simple, focus rendu
   await expect(dialog).toBeHidden();
   await expect(plus).toBeFocused();
   await page.keyboard.press('Space');
-  await expect(nouvelle).toBeFocused();
+  await expect(copier).toBeFocused();
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(exporter).toBeFocused();
   await page.keyboard.press('Space');
@@ -528,6 +536,7 @@ test('(vii) clavier seul : chaque sorte d’action de la vue simple, focus rendu
   await expect(dialog).toBeHidden();
   await expect(plus).toBeFocused();
   await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   await expect(archiver).toBeFocused();

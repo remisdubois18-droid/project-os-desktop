@@ -100,7 +100,7 @@ test('QA-04 garde parcours 3 : réunion source choisie à l’écran, l’action
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-    await r1.getByRole('tab', { name: /^Propositions/ }).click();
+    await r1.getByRole('tab', { name: /^À valider/ }).click();
     await expect(r1.getByRole('region', { name: /Éléments produits par cette réunion/ })).toContainText('Envoyer le compte rendu aux participants', { timeout: 5_000 });
     await app.close();
   } finally {
@@ -124,7 +124,7 @@ test('témoin QA-04 : envoi par l’API avec la réunion comme source → élém
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-    await r1.getByRole('tab', { name: /^Propositions/ }).click();
+    await r1.getByRole('tab', { name: /^À valider/ }).click();
     await expect(r1.getByRole('region', { name: /Éléments produits par cette réunion/ })).toContainText('Préparer le budget révisé');
     await app.close();
   } finally {

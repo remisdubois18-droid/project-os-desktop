@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CardFile, CardFileList } from '../../../core/contracts/api/cardfiles';
 import { formatBytesFr } from '../../../core/backup/errors';
-import { canOpenDirectly, NOT_OPENABLE_SHOWN, PROGRAM_OPEN_REFUSAL } from '../../../core/documents/program-files';
+import { PROGRAM_OPEN_REFUSAL } from '../../../core/documents/program-files';
 import { ApiError, call, hasBridge, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
@@ -39,7 +39,7 @@ import {
   removeFileAsk,
 } from './card-notes-text';
 import './card-notes.css';
-import { openReceivedFile } from '../../components/open-received';
+import { openReceivedFile, receivedOpenNotice, type ReceivedOpenOutcome } from '../../components/open-received';
 
 export interface CardFilesModel {
   itemId: string;
@@ -76,7 +76,7 @@ export function useCardFiles(itemId: string, projectId: string, cardDeleted: boo
   const readOnlyNote = cardDeleted ? CARD_FILES_CARD_DELETED : !projectActive ? CARD_FILES_PROJECT_CLOSED : null;
   const canWrite = readOnlyNote === null;
 
-  const run = async (fn: () => Promise<unknown>, announce: string): Promise<boolean> => {
+  const run = async (fn: () => Promise<unknown>, announce: string | ((done: unknown) => string)): Promise<boolean> => {
     // `fn` rend `false` quand il n'y a rien eu à faire (choix d'un fichier annulé) : rien n'est annoncé.
     if (inFlight.current) return false;
     inFlight.current = true;
@@ -85,7 +85,7 @@ export function useCardFiles(itemId: string, projectId: string, cardDeleted: boo
     try {
       const done = await fn();
       list.reload();
-      setStatus(done === false ? '' : announce);
+      setStatus(done === false ? '' : typeof announce === 'function' ? announce(done) : announce);
       return true;
     } catch (e) {
       setError(toApiError(e));
@@ -125,10 +125,10 @@ export function useCardFiles(itemId: string, projectId: string, cardDeleted: boo
       },
       open: (f) => {
         if (!f.absolutePath) return;
-        // SEC-N18 (D-377) : un type hors de la liste autorisée est montré dans son dossier, jamais confié au système.
-        if (!canOpenDirectly(f.absolutePath)) void run(() => call('shell.showItemInFolder', { path: f.absolutePath! }), NOT_OPENABLE_SHOWN);
-        // SEC-N17 (lot G3) : marque « venu d'Internet » et avis de contenu actif avant l'ouverture, comme pour un document.
-        else void run(() => openReceivedFile(f.absolutePath!), '');
+        // SEC-N18 (D-377) : un type hors de la liste autorisée est montré dans son dossier, jamais confié au système ; SEC-N17
+        // (lot G3) et FIC-01 (audit du 18/12) : marque « venu d'Internet » posée avant dans les deux cas, avis de contenu actif
+        // avant l'ouverture, comme pour un document.
+        void run(() => openReceivedFile(f.absolutePath!), (outcome) => receivedOpenNotice(outcome as ReceivedOpenOutcome));
       },
       askRemove: (id) => setConfirming(id),
       cancelRemove: () => setConfirming(null),

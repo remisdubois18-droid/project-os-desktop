@@ -16,7 +16,8 @@ export type Route =
   /** Entrées propres au cadre de l'espace (chantier U, lot U3 ; ajouts) : « Mon travail », « Réunions », « Aide ». */
   | { kind: 'my-work' }
   | { kind: 'meetings' }
-  | { kind: 'help' }
+  /** `panel`, `word` (audit du 18/12/2026, TRV-14) : onglet de l'Aide et mot de « Les mots du projet » à montrer à l'arrivée. */
+  | { kind: 'help'; panel?: 'mots' | undefined; word?: string | undefined }
   /** Espace « Projet » sans projet choisi (D-348) : liste des projets actifs à ouvrir. */
   | { kind: 'project-choice' };
 

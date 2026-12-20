@@ -48,7 +48,7 @@ import { CAPABILITY_NOTE, CAPABILITY_STATE_LABELS, hostRequestMessage, MEETING_P
 /* ------------------------------------------------------------------ Textes (essais) */
 
 export const BEFORE_SESSION_TEXTS = {
-  title: 'Horaire, lieu et lien d’accès',
+  title: 'Horaire et accès à la réunion',
   remote: 'La séance se tient dans l’outil du lien ; Project OS capte le micro de ce poste, et aussi le son du poste si vous choisissez « Micro et son du poste ».',
   linkPrivate: 'Le lien n’est jamais repris au compte rendu ni montré à l’écran public.',
   noLink: 'Aucun lien d’accès.',
@@ -95,7 +95,7 @@ export function AccessLine({ modality, accessLink }: { modality: MeetingModality
   return (
     <div className="before-session-access" data-meeting-access={modality ?? 'unset'}>
       <p className="before-session-row">
-        <span>Modalité :</span> <Badge tone={modality ? 'info' : 'neutral'}>{meetingModalityLabel(modality)}</Badge>
+        <span>En salle ou à distance :</span> <Badge tone={modality ? 'info' : 'neutral'}>{meetingModalityLabel(modality)}</Badge>
         {link ? (
           <span className="small" data-access-host>
             Lien d’accès : {link.shown}
@@ -137,7 +137,7 @@ export function accessLinkProblem(raw: string): string | null {
 export function AccessFields({ idPrefix, modality, link, onModality, onLink, problem }: { idPrefix: string; modality: MeetingModality | ''; link: string; onModality: (m: MeetingModality | '') => void; onLink: (l: string) => void; problem: string | null }) {
   return (
     <div className="before-session-fields">
-      <label htmlFor={`${idPrefix}-modality`}>Modalité</label>
+      <label htmlFor={`${idPrefix}-modality`}>En salle ou à distance</label>
       <select id={`${idPrefix}-modality`} value={modality} onChange={(e) => onModality(e.target.value as MeetingModality | '')}>
         <option value="">Non précisé</option>
         {MEETING_MODALITIES.map((m) => (
@@ -178,7 +178,7 @@ function AccessEditor({ detail }: { detail: MeetingDetail }) {
   const save = async (e: FormEvent) => {
     e.preventDefault();
     if (problem) return;
-    const done = await run(() => call('meetings.setAccess', { meetingId: detail.meeting.id, modality: modality || null, accessLink: link.trim() || null }), 'Modalité et lien d’accès enregistrés');
+    const done = await run(() => call('meetings.setAccess', { meetingId: detail.meeting.id, modality: modality || null, accessLink: link.trim() || null }), 'Accès à la réunion enregistré');
     if (done) setEditing(false);
   };
   return (
@@ -447,7 +447,7 @@ export function TestTone({ play = () => playTestTone() }: { play?: () => Promise
 
 /* ------------------------------------------------------------------ Blocs */
 
-/** Résumé lu sur la ligne repliée « Horaire, lieu et lien d'accès » (D4, GES-01) : horaire, puis modalité. */
+/** Résumé lu sur la ligne repliée « Horaire et accès à la réunion » (D4, GES-01) : horaire, puis modalité. */
 export function scheduleSummary(detail: Pick<MeetingDetail, 'hours' | 'modality' | 'accessLink'>): string {
   const hours = detail.hours ? hoursText(detail.hours) : 'journée entière';
   const modality = detail.modality ? meetingModalityLabel(detail.modality) : null;
@@ -455,7 +455,7 @@ export function scheduleSummary(detail: Pick<MeetingDetail, 'hours' | 'modality'
 }
 
 /**
- * Étape « Préparation » (D4 de l'audit du 18/12/2026, GES-01, D-464) : l'horaire, la modalité, le lien d'accès et la plateforme de l'hôte
+ * Étape « Préparation » (D4 de l'audit du 18/12/2026, GES-01, D-474) : l'horaire, la modalité, le lien d'accès et la plateforme de l'hôte
  * sont rangés sur une ligne repliée qui dit déjà leur valeur. Les rôles se lisent dans « Participants » ; le micro, le son, la notice
  * et l'accord sont dans l'onglet « Pendant la réunion » (`BeforeStartView`).
  */
@@ -468,7 +468,7 @@ export function BeforeSessionView({ detail }: { detail: MeetingDetail }) {
       <h4>{HOURS_TEXTS.title}</h4>
       <HoursEditor key={detail.hours ? `${detail.hours.start}|${detail.hours.end}|${detail.hours.timeZone}` : 'all-day'} detail={detail} />
 
-      <h4>Modalité et lien d’accès</h4>
+      <h4>Accès à la réunion</h4>
       <AccessEditor key={`${detail.modality ?? ''}|${detail.accessLink ?? ''}`} detail={detail} />
 
       {(detail.modality === 'remote' || detail.modality === 'hybrid' || !!detail.accessLink) && (
@@ -481,13 +481,13 @@ export function BeforeSessionView({ detail }: { detail: MeetingDetail }) {
   );
 }
 
-/** Bloc replié « Horaire, lieu et lien d'accès » de l'étape Préparation. */
+/** Bloc replié « Horaire et accès à la réunion » de l'étape Préparation. */
 export function BeforeSession({ detail }: { detail: MeetingDetail }) {
   return <BeforeSessionView detail={detail} />;
 }
 
 /**
- * Onglet « Pendant la réunion » (D4, GES-01, D-464) : vérifications d'avant le démarrage, repliées et montrées une seule fois — micro
+ * Onglet « Pendant la réunion » (D4, GES-01, D-474) : vérifications d'avant le démarrage, repliées et montrées une seule fois — micro
  * (encart du module « recordings », `meetingPreparationPanels`), son d'essai, notice et accord, préparation du compte rendu. Le moteur
  * de transcription et le choix « Micro seul / Micro et son du poste » sont dans le bloc des outils, à côté de « Démarrer
  * l'enregistrement » : un bouton l'ouvre. Se lit sans écrire ; seul « Tester le micro » ouvre le micro.

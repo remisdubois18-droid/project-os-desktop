@@ -96,8 +96,8 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expectInside(day.locator('li[data-item-ref="A-1"] [data-overdue="true"]'), day);
 
   // R8 : le menu « Autre… » se ferme avec Échap et par un clic ailleurs.
-  const more = page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' });
-  await expect(more).toContainText('Autre…');
+  const more = page.getByRole('button', { name: 'Créer autre chose…' });
+  await expect(more).toContainText('Créer autre chose…');
   await more.click();
   await expect(page.getByRole('menu')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -129,7 +129,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await shot(page, 'u1-r2-decision-prise', { hideNotifications: true });
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
-  // R3 : compte rendu publié → « Marquer la réunion comme tenue » ; participants de la tenue dans la fiche. D-464 : la suggestion sert
+  // R3 : compte rendu publié → « Marquer la réunion comme tenue » ; participants de la tenue dans la fiche. D-474 : la suggestion sert
   // aux réunions à venir (dès le jour même, « Clore la réunion » est dans l'en-tête) : réunion datée de demain.
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();

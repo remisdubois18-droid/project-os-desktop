@@ -169,7 +169,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(dialog(page)).toBeHidden();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await expect(r1).toBeVisible();
-    // D-464 : les éléments du projet à reprendre sont repliés sous « Reprendre depuis le dossier ».
+    // D-474 : les éléments du projet à reprendre sont repliés sous « Reprendre depuis le dossier ».
     await r1.locator('details[data-prep-dossier] > summary').click();
     await r1.getByRole('button', { name: 'Ajouter à l’ordre du jour : A-1' }).click();
     // Entrée ne soumet rien tant que le bouton d'ajout est désactivé (ajout de A-1 en cours, plus long sous Windows).
@@ -237,7 +237,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect.poll(() => app.windows().length).toBe(1);
 
     // 4. Accord d’enregistrement et capture (faux périphérique de Chromium) : la notice d’abord, l’accord au premier geste.
-    // D-464 : le bloc d’enregistrement est replié tant que la personne ne l’a pas ouvert (le choix est ensuite gardé sur le poste).
+    // D-474 : le bloc d’enregistrement est replié tant que la personne ne l’a pas ouvert (le choix est ensuite gardé sur le poste).
     await r1.locator('details[data-before-start] > summary').click();
     await r1.getByRole('button', { name: 'Ouvrir l’enregistrement et la transcription' }).click();
     await expect(r1.locator('details[data-meeting-tools]')).toHaveAttribute('open', '');
@@ -352,10 +352,10 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await shot(page, 'w3-3-05-contradiction');
     await dialog(page).getByRole('button', { name: 'Enregistrer la proposition' }).click();
     await expect(dialog(page)).toBeHidden();
-    await expect(r1b.getByRole('tab', { name: /Propositions \(3 en attente\)/ })).toBeVisible();
+    await expect(r1b.getByRole('tab', { name: /À valider \(3 en attente\)/ })).toBeVisible();
 
     // 8. Examen : doublon rejeté avec motif, action modifiée puis acceptée, contradiction acceptée après vérification.
-    await r1b.getByRole('tab', { name: /^Propositions/ }).click();
+    await r1b.getByRole('tab', { name: /^À valider/ }).click();
     const doublon = r1b.locator('li.meetings-proposal[data-proposal-title="Recenser les besoins"]');
     await expect(doublon).toContainText('Doublon possible');
     await expect(doublon).toContainText('depuis le point « A-1 — Recenser les besoins »');

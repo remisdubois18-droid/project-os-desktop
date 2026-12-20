@@ -215,6 +215,6 @@ export function officeStatusFrom(path: string, stdout: string): ConverterStatus 
     version,
     path,
     families,
-    detail: `Convertisseur : ${name} du poste (${apps}) ; les dessins, diagrammes et publications restent à faire sans LibreOffice${missing.length ? ` ; ${missing.join(', ')} absent${missing.length > 1 ? 's' : ''} : ces conversions sont à faire` : ''}.`,
+    detail: `Convertisseur : ${name} du poste (${apps}) ; les dessins, diagrammes et publications restent à faire sans LibreOffice${missing.length ? ` ; ${missing.join(', ')} absent${missing.length > 1 ? 's' : ''} : ces conversions sont à faire` : ''}. Un document venu de l’extérieur (Internet, courriel) ne leur est pas confié : seul son texte est montré ; installez LibreOffice pour le voir tel quel.`,
   };
 }

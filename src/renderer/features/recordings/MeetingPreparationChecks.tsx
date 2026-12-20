@@ -1,6 +1,6 @@
 /**
  * Encart du module « recordings » dans le bloc « Avant de démarrer » de l'onglet « Pendant la réunion » (D4 de l'audit du 18/12/2026,
- * GES-01, D-464 ; anciennement bloc « Avant la séance » de la préparation) (mandat D-288, tranche r3-avant ;
+ * GES-01, D-474 ; anciennement bloc « Avant la séance » de la préparation) (mandat D-288, tranche r3-avant ;
  * RD-1b ; point d'extension `meetingPreparationPanels`, relance 1, R0) : **Tester le micro** (`MicrophoneTest` tel quel, D-304), état
  * du moteur de transcription (`EngineStatusView`, `engineView` : même vue que le panneau Transcription), notice et accord
  * d'enregistrement prêts ou non (`meetingRecordingRead`). La raison « test du micro indisponible » et les droits sont ceux du panneau

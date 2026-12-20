@@ -490,8 +490,9 @@ export function CreateItemGroup({
       </Button>
       {creatable.length > 1 && (
         <MenuButton
-          // ACC-R01 (lot G4) : le nom lu commence par le texte visible « Autre… » (WCAG 2.5.3), le complément est lu seulement.
-          label={<>Autre…<span className="sr-only"> : créer un autre type d’élément</span> <span aria-hidden="true">▾</span></>}
+          // ACC-R01 (lot G4) : le nom lu est le texte visible (WCAG 2.5.3). Audit du 18/12/2026 (MOT-13) : « Autre… » disait mal
+          // ce que le menu contient ; « Créer autre chose… » le dit sans complément lu seulement.
+          label={<>Créer autre chose… <span aria-hidden="true">▾</span></>}
           testId="create-other"
           // UX-N07 (C5) : types rangés par famille, séparées d'un trait.
           entries={groupedCreateTypes(creatable).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) }))}

@@ -83,12 +83,12 @@ describe('message de résultat', () => {
 });
 
 describe('entrée de menu « Automatisations… »', () => {
-  const base: BoardMenuState = { status: 'active', canColumns: true, copy: false, canLabels: true, canClose: true, canReopen: false };
+  const base: BoardMenuState = { status: 'active', canColumns: true, copy: false, canLabels: true };
   it('une entrée de plus, après les modèles de carte, avant les éléments archivés', () => {
     const keys = boardMenuEntries({ ...base, canTemplates: true, canArchive: true, canAutomations: true });
     expect(keys.indexOf('automations')).toBe(keys.indexOf('templates') + 1);
     expect(keys.indexOf('automations')).toBeLessThan(keys.indexOf('archive'));
-    expect(BOARD_ENTRY.automations).toBe('Automatisations…');
+    expect(BOARD_ENTRY.automations).toBe('Boutons et cartes qui se répètent…');
   });
   it('absente sans le droit de lire les boutons, ou sur une copie reçue ; présente en lecture seule (projet clos)', () => {
     expect(boardMenuEntries({ ...base }).includes('automations')).toBe(false);
@@ -96,7 +96,7 @@ describe('entrée de menu « Automatisations… »', () => {
     expect(boardMenuEntries({ ...base, status: 'closed', canAutomations: true }).includes('automations')).toBe(true);
   });
   it('les menus existants ne changent pas sans le nouveau droit', () => {
-    expect(boardMenuEntries({ ...base, canTemplates: true })).toEqual(['columns', 'labels', 'templates', 'history', 'close']);
+    expect(boardMenuEntries({ ...base, canTemplates: true })).toEqual(['columns', 'labels', 'templates']);
   });
 });
 

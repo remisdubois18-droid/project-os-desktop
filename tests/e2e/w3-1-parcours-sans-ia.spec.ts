@@ -178,7 +178,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await dialog().getByLabel('Échéance').fill(today);
   await dialog().getByRole('button', { name: 'Enregistrer la proposition' }).click();
   await expect(dialog()).toBeHidden();
-  await r1.getByRole('tab', { name: /^Propositions/ }).click();
+  await r1.getByRole('tab', { name: /^À valider/ }).click();
   await controlerEcran(page, 'Propositions de la réunion');
   const carteDecision = r1.locator('li.meetings-proposal[data-proposal-title="Basculer le 15 décembre"]');
   await carteDecision.getByRole('button', { name: /^Accepter/ }).first().click();
@@ -228,7 +228,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(page.locator('.documents-row')).toHaveCount(1);
 
   // Balayage des onglets du projet et des rubriques du menu, à 1366 × 768 : mots, débordement, focus visible.
-  for (const nom of ['Tableau de bord', 'Livrables', 'Changements', 'Références', 'Dépendances', 'Fiche projet', 'Historique', 'Éléments supprimés', 'Imports', 'Communications']) {
+  for (const nom of ['Tableau de bord', 'Livrables', 'Demandes de changement', 'Dates réelles de fin', 'Références', 'Dépendances', 'Fiche projet', 'Historique', 'Éléments supprimés', 'Imports', 'Communications']) {
     await ongletProjet(page, nom, { exact: true });
     await expect(rubriqueProjet(page, nom, { exact: true })).toHaveAttribute('aria-current', 'page');
     await controlerEcran(page, `Onglet « ${nom} »`);

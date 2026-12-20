@@ -78,7 +78,7 @@ test('dépendance fin → début : même retard au Gantt et aux onglets « Dépe
   await shot(page, 'mandat-l1-gantt-retard');
 
   // Onglet « Dépendances » du projet : le même conflit, le même jour de retard.
-  const message = `L’aval ${B.ref} « Basculer » commence le ${formatDateFr(mardi)}, jour où finit l’amont ${A.ref} « Préparer » (${formatDateFr(mardi)}) : les dates étant comprises, il ne peut commencer que le premier jour de travail suivant (1 jour de travail de retard).`;
+  const message = `${B.ref} « Basculer » commence le ${formatDateFr(mardi)}, jour où finit l’élément qu’il attend ${A.ref} « Préparer » (${formatDateFr(mardi)}) : les dates étant comprises, il ne peut commencer que le premier jour de travail suivant (1 jour de travail de retard).`;
   await ongletProjet(page, 'Dépendances');
   const row = page.locator(`[data-portfolio="depend-de"] tr[data-dependency="${B.ref}->${A.ref}"]`);
   await expect(row).toContainText('⚠ Conflit');

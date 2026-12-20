@@ -9,7 +9,7 @@
  * - zone « Notes privées » (RD-2g) : libellé sans ambiguïté, sans « Proposer… » ; indisponible en espace d'équipe ;
  * - aucun « (s) », « Project OS » en deux mots.
  *
- * D4 de l'audit du 18/12/2026 (GES-01, D-464) : le bloc est partagé en deux — « Horaire, lieu et lien d'accès » (replié, étape
+ * D4 de l'audit du 18/12/2026 (GES-01, D-474) : le bloc est partagé en deux — « Horaire et accès à la réunion » (replié, étape
  * Préparation) et « Avant de démarrer : micro, son, notice et accord » (replié, onglet « Pendant la réunion ») ; les rôles se lisent dans
  * « Participants », le moteur de transcription n'est plus répété (il est montré dans le panneau Transcription).
  */
@@ -70,7 +70,7 @@ const detail = (over: Record<string, unknown> = {}) =>
 const source = (chosenMode: string | null, effectiveMode = 'notes') => ({ chosenMode, effectiveMode }) as never;
 const ready = { notice: { purpose: 'x' }, recordingConsent: { decision: 'granted' }, captures: [] } as never;
 /**
- * Les deux blocs composés comme à l'écran (D4) : « Horaire, lieu et lien d'accès » (Préparation), puis « Avant de démarrer » avec
+ * Les deux blocs composés comme à l'écran (D4) : « Horaire et accès à la réunion » (Préparation), puis « Avant de démarrer » avec
  * l'encart du module « recordings » (point d'extension, relance 1, R0).
  */
 const view = (over: Record<string, unknown> = {}, data: Record<string, unknown> = {}, closed = false) => {
@@ -97,7 +97,7 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
     // Deux blocs repliés : la page de la réunion reste courte.
     expect(html.match(/<details class="meetings-block before-session"/g)).toHaveLength(2);
     expect(html).not.toMatch(/<details[^>]*before-session[^>]*open/);
-    expect(text).toContain('Modalité : À distance');
+    expect(text).toContain('En salle ou à distance : À distance');
     expect(text).toContain('Lien d’accès : teams.example.invalid');
     expect(html).toMatch(/<button[^>]*data-access-open[^>]*>Ouvrir le lien<\/button>/);
     expect(html).toMatch(/<button[^>]*data-access-copy[^>]*>Copier le lien<\/button>/);
@@ -108,7 +108,7 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
 
   it('réunion existante : « Non précisé », ni lien ni bouton d’ouverture', () => {
     const html = view({ modality: null, accessLink: null });
-    expect(strip(html)).toContain('Modalité : Non précisé');
+    expect(strip(html)).toContain('En salle ou à distance : Non précisé');
     expect(html).not.toContain('Ouvrir le lien');
     expect(html).toContain('data-meeting-access="unset"');
   });
@@ -263,9 +263,9 @@ describe('r3-avant — lien saisi et console de la Tenue (RD-1a)', () => {
     const render = (access: unknown) => renderToStaticMarkup(h(SessionConsole, { points: [point] as never, meetingId: 'm1', projectId: 'p1', editable: false, access: access as never, children: () => null }));
     const html = render({ modality: 'remote', accessLink: LINK });
     expect(html).toContain('data-console-access');
-    expect(strip(html)).toContain('Modalité : À distance');
+    expect(strip(html)).toContain('En salle ou à distance : À distance');
     expect(html).toMatch(/<button[^>]*>Ouvrir le lien<\/button>/);
-    expect(strip(render({ modality: null, accessLink: null }))).toContain('Modalité : Non précisé');
+    expect(strip(render({ modality: null, accessLink: null }))).toContain('En salle ou à distance : Non précisé');
   });
 });
 

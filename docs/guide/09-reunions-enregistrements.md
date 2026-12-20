@@ -62,16 +62,16 @@ transition n’est forcée.
 
 1. Ouvrez le projet, rubrique **Réunions**, puis **Planifier une réunion**.
 2. Donnez un **Objet** (par exemple « Comité de suivi ») ; la **Date de la réunion** est proposée à aujourd’hui.
-   Facultatif : la **Modalité** (En salle, À distance, Hybride) et le **Lien d’accès** (lien Teams, Zoom ou Meet collé).
+   Facultatif : le choix **En salle ou à distance** (En salle, À distance, En salle et à distance) et le **Lien d’accès** (lien Teams, Zoom ou Meet collé).
    Seules les adresses `https://` et `http://` sont acceptées ; un autre lien est refusé avant l’envoi et **Planifier**
    reste grisé. **Planifier** : la réunion reçoit une référence (R-1). Une réunion planifiée sans modalité dit « Non
    précisé ».
    Vous pouvez donner une **heure de début** et une **heure de fin** à la réunion (facultatives : sans elles, la réunion
    dure la journée entière). Une fin qui n’est pas après le début est refusée. L’heure se change ensuite dans la ligne repliée
-   **Horaire, lieu et lien d’accès** de la Préparation, et apparaît dans la liste des réunions. Une réunion ne peut pas passer minuit : l’heure de fin
+   **Horaire et accès à la réunion** de la Préparation, et apparaît dans la liste des réunions. Une réunion ne peut pas passer minuit : l’heure de fin
    est celle du même jour, après l’heure de début. Pour une séance qui se prolonge au-delà de minuit, planifiez deux réunions.
    **Invitation d’un partenaire.** Si vous avez reçu l’invitation d’un partenaire (Teams, Zoom, Meet ou autre),
-   enregistrez-la depuis votre messagerie (fichier `.ics`), puis **Importer une invitation (.ics)…** : l’objet, la date, la
+   enregistrez-la depuis votre messagerie (fichier `.ics`), puis **Importer une invitation de calendrier (.ics)…** : l’objet, la date, la
    modalité « À distance » et le lien d’accès sont repris dans le dialogue, avec la plateforme reconnue d’après le lien
    (« Plateforme reconnue d’après le lien : Microsoft Teams. »). Vérifiez, puis **Planifier**. L’heure de l’invitation est
    reprise dans la description de la réunion (« Heure de l’invitation : 14:00 (fuseau …). ») ; une heure écrite en temps
@@ -87,7 +87,7 @@ transition n’est forcée.
    précédente. Le bouton **Ajouter à l’ordre du jour**, en face d’un élément (par exemple A-1), le reprend.
 4. Ajoutez vos propres points avec **Nouveau point** puis **Ajouter le point** ; réordonnez-les avec les boutons
    **↑** et **↓**.
-5. **Pièces jointes et dossier de séance** : choisissez un **point d’avancement** pour ajouter ses décisions attendues à l’ordre du jour et
+5. **Documents de la réunion** : choisissez un **point d’avancement** pour ajouter ses décisions attendues à l’ordre du jour et
    **Joindre le diaporama du point** ; **Reprendre les participants et leurs rôles** de la réunion précédente ; joignez une
    **version** choisie d’un document du projet (**Joindre cette version** : le fichier « v2-… » tel quel, l’original reste
    dans Documents). **Répéter** ouvre chaque pièce projetable comme en séance (diapositives, notes, effets non restitués,
@@ -99,22 +99,22 @@ proposée ; sinon, la prochaine réunion ouverte à venir (une réunion terminé
 **Nouvelle réunion**, dont vous réglez l’objet, la
 date et le type. **Préparer la réunion** ajoute les décisions attendues du point à l’ordre du jour et joint ses pièces au
 dossier de séance, chacune à sa version du jour du point ; d’un document diffusé plusieurs fois, seule la dernière édition
-diffusée est jointe. Une pièce altérée, sans version ou déjà jointe est dite et laissée de côté. La réunion s’ouvre, le point déjà choisi dans son Dossier de séance
-(**Joindre le diaporama du point** reste un geste de votre part). Pendant la réunion, la liste **Présentation** propose aussi les
+diffusée est jointe. Une pièce altérée, sans version ou déjà jointe est dite et laissée de côté. La réunion s’ouvre, le point déjà choisi dans ses Documents de la réunion
+(**Joindre le diaporama du point** reste un geste de votre part). Dans l’onglet **Pendant la réunion**, la liste **Présentation** propose aussi les
 **Schémas du projet** (version enregistrée, projetée comme une image). Quand vous **Saisissez un élément…** pendant la
 projection d’une pièce de la réunion, la pièce et la diapositive affichées à l’ouverture du formulaire sont notées sur le point
 de l’élément (« Saisi pendant « v2-… », diapositive n. ») ; le nom d’une version jointe depuis Documents porte son numéro
 (« v2-… »), celui du diaporama du point n’en porte pas ; comme toute note de point, cette
-phrase est reprise par le compte rendu, et vous pouvez la modifier ou l’effacer dans l’onglet « Pendant la réunion ». Rien n’est noté pendant la
+phrase est reprise par le compte rendu, et vous pouvez la modifier ou l’effacer dans l’onglet **Pendant la réunion**. Rien n’est noté pendant la
 projection d’un document ou d’un schéma du projet : seules les pièces de la réunion le sont.
 
-### Horaire, lieu et lien d’accès
+### Horaire et accès à la réunion
 
-Dans la **Préparation**, la ligne repliée **Horaire, lieu et lien d’accès** dit déjà l’horaire et la modalité ; un clic
+Dans la **Préparation**, la ligne repliée **Horaire et accès à la réunion** dit déjà l’horaire et la modalité ; un clic
 l’ouvre. L’ouvrir n’enregistre rien.
 
 - **Horaire** : **Modifier l’horaire**, heure de début et de fin (facultatives).
-- **Modalité et lien d’accès** : la modalité (« Non précisé » si elle n’a pas été donnée) et l’hôte du lien.
+- **Accès à la réunion** : en salle ou à distance (« Non précisé » si rien n’a été choisi) et l’hôte du lien.
   **Ouvrir le lien** demande d’abord votre confirmation (Project OS montre l’adresse exacte) ; **Copier le lien** le
   copie, puis vide le presse-papiers au bout d’une minute (le lien peut porter le code de la réunion) : collez-le
   aussitôt. **Modifier la modalité et le lien** puis **Enregistrer**. À distance ou en hybride : « La séance se tient dans
@@ -130,7 +130,7 @@ l’ouvre. L’ouvrir n’enregistre rien.
   source orale : … établi d’après les notes prises pendant la séance. »
 
 Les rôles des participants se lisent dans **Participants** ; pour reprendre ceux de la réunion précédente, utilisez
-**Reprendre les participants et leurs rôles** dans les Pièces jointes et dossier de séance, où se trouvent aussi
+**Reprendre les participants et leurs rôles** dans les Documents de la réunion, où se trouvent aussi
 **Répéter** et le choix de l’écran de projection.
 
 ### Avant de démarrer : micro, son, notice et accord
@@ -190,7 +190,7 @@ note non enregistrée d’un autre point n’est pas perdue. Le **minuteur** (**
 l’écran.
 
 **Journal de séance.** Pendant la réunion, Project OS note sur ce poste, avec l’heure, chaque passage à un point (et le point
-en cours à l’ouverture de l’onglet « Pendant la réunion »), chaque diapositive affichée et la fermeture des diapositives ; pour une pièce de la
+en cours à l’ouverture de l’onglet **Pendant la réunion**), chaque diapositive affichée et la fermeture des diapositives ; pour une pièce de la
 réunion, il note aussi son nom et son empreinte. Rien d’autre : ni note, ni titre, ni image, ni son. Ce journal reste sur
 ce poste avec la réunion (5 000 lignes au plus par réunion ; au-delà, plus rien n’est noté) ; il ne voyage pas avec le
 fichier du projet. Il sert à poser les repères de séance du texte parlé (voir « Choisir comment préparer le compte
@@ -260,7 +260,7 @@ existant, une alerte de doublon s’affiche (sans bloquer). **Enregistrer la pro
 
 ![Dialogue de proposition](images/c02-proposition.webp)
 
-**Rien n’entre dans le projet à ce stade** : l’onglet de la réunion affiche « Propositions (2 en attente) » et la liste
+**Rien n’entre dans le projet à ce stade** : l’onglet de la réunion affiche « À valider (2 en attente) » et la liste
 des actions du projet est inchangée.
 
 ## Rédiger et publier le compte rendu
@@ -443,7 +443,7 @@ sinon celle du produit ; sans pièce jointe, la phrase du produit sans pièce jo
 
 ## Examiner les propositions
 
-Onglet **Propositions** de la réunion. Chaque carte montre l’extrait source et le point d’origine. Pour chaque
+Onglet **À valider** de la réunion. Chaque carte montre l’extrait source et le point d’origine. Pour chaque
 proposition :
 
 - **Accepter** : l’élément est créé dans le projet (par exemple A-2) ;
@@ -465,7 +465,7 @@ texte retenu ; sinon « passage non retrouvé ».
 
 Un assistant reste facultatif : sans lui, tout ce qui précède se fait à la main. Avec lui (rubrique **Assistant IA** du projet,
 **Réunion source** choisie, ou extraction depuis la transcription), le compte rendu envoyé revient sous forme de propositions de
-quatre natures : **action**, **décision**, **réserve** et **question**. Elles apparaissent dans l’onglet **Propositions** de la
+quatre natures : **action**, **décision**, **réserve** et **question**. Elles apparaissent dans l’onglet **À valider** de la
 réunion, section **Propositions de l’assistant, point par point**, rangées sous le point de l’ordre du jour d’où elles viennent
 (ou **Hors ordre du jour**). Chacune garde son extrait.
 

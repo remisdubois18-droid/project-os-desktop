@@ -93,7 +93,7 @@ export interface LaunchOptions {
 
 /**
  * Script du harnais (texte : le projet TypeScript des essais n'a pas la bibliothèque DOM) : ouvre une fois chaque
- * `details` de classe `sidebar-more` ou `welcome-more` qui apparaît. D4 de l'audit du 18/12/2026 (D-464) : aussi les blocs repliés de la
+ * `details` de classe `sidebar-more` ou `welcome-more` qui apparaît. D4 de l'audit du 18/12/2026 (D-474) : aussi les blocs repliés de la
  * page d'une réunion (« Reprendre depuis le dossier », horaire et « Avant de démarrer » ; les outils par la préférence du poste, posée
  * à « ouvert » par `launch` si elle est absente) ; leur repli par défaut est vérifié
  * sans ce dépliage par `d4-page-reunion.spec.ts`.
@@ -257,7 +257,7 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
     if (m.type() === 'error') console.error('[renderer console]', m.text());
   });
   await page.waitForLoadState('domcontentloaded');
-  // D-464 : outils de la réunion ouverts par la préférence du poste (posée une fois, si elle manque), pas par le dépliage : un repli
+  // D-474 : outils de la réunion ouverts par la préférence du poste (posée une fois, si elle manque), pas par le dépliage : un repli
   // choisi pendant le parcours reste respecté d'une réunion à l'autre (essai B2). Posée après le chargement : écrite par un script de
   // début de page, elle faisait perdre au stockage local les écritures suivantes lors d'un arrêt brutal (mandat-b1, reprise de séance).
   if (opts.depliages !== false) {
@@ -364,9 +364,9 @@ export async function arretBrutal(app: ElectronApplication): Promise<void> {
     const deadline = Date.now() + 30_000;
     while (Date.now() < deadline && !(existsSync(localState) && readFileSync(localState, 'utf8').includes('encrypted_key'))) await new Promise((r) => setTimeout(r, 250));
   }
-  // D-464 : le stockage local du poste (position de séance, préférences d'affichage) est écrit sur disque par Chromium par lots,
+  // D-474 : le stockage local du poste (position de séance, préférences d'affichage) est écrit sur disque par Chromium par lots,
   // quelques secondes plus tard, d'autant plus tard qu'il a déjà écrit peu avant. Les parcours d'arrêt brutal éprouvent la reprise de
-  // l'application, pas ce délai : il est vidé d'abord (limite écrite dans docs/decisions/D-464.md).
+  // l'application, pas ce délai : il est vidé d'abord (limite écrite dans docs/decisions/D-474.md).
   await app.evaluate(({ session }) => session.defaultSession.flushStorageData()).catch(() => undefined);
   await new Promise((r) => setTimeout(r, 300));
   const child = app.process();
@@ -403,7 +403,7 @@ export async function autoriserExtensionsNonSignees(page: Page): Promise<void> {
 }
 
 /**
- * S1 (D-431) : ouvre « Changer l’emplacement ou votre nom » de la création d'un espace s'il est replié (essais lancés avec
+ * S1 (D-431) : ouvre « Changer l’emplacement » de la création d'un espace s'il est replié (essais lancés avec
  * `depliages: false`, où le harnais ne déplie rien) ; sans effet s'il est déjà ouvert.
  */
 export async function optionsCreation(page: Page): Promise<void> {

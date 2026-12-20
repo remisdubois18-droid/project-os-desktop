@@ -20,6 +20,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { motsInterdits } from './helpers/w4-3-mots';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { autresGestes } from './helpers/autres-gestes';
+import { plusVersion } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -115,10 +116,12 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
   await expect(sheetView.getByTestId('document-native')).toBeVisible();
   await expect(sheetView.getByRole('button', { name: 'Modifier dans Project OS' })).toBeVisible();
   // « Diffuser » : le bouton nommé par la case est sur la ligne de la version du classeur.
+  await plusVersion(sheetView, 1);
   await expect(sheetView.getByTestId('document-export-copy')).toHaveText('Exporter une copie (.xlsx)…');
   await page.locator(`.documents-row[data-item-ref="${courrier.item.ref}"]`).click();
   const wordView = page.locator(`.documents-document[data-document-ref="${courrier.item.ref}"]`);
   await expect(wordView.getByRole('button', { name: 'Modifier dans Project OS' })).toBeVisible();
+  await plusVersion(wordView, 1);
   await expect(wordView.getByTestId('document-export-copy')).toHaveText('Exporter une copie (.docx)…');
   await app.close();
 });

@@ -20,6 +20,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { chooseCardMenuEntry } from './helpers/carte-menu';
 import { methodeL36 } from '../fixtures/mandat-l3-6/methode';
 import { rubrique } from './helpers/espaces';
 
@@ -216,7 +217,7 @@ test('archivage : Claire choisit une autre carte avant le retour ; la voisine de
   test.setTimeout(180_000);
   const { app, page, t1 } = await prepare(sandbox());
   const release = await hold(app, 'board.archiveCards');
-  await page.locator('.kanban-card[data-item-ref="T-2"] [data-testid="kanban-card-archive"]').click();
+  await chooseCardMenuEntry(page.locator('.kanban-card[data-item-ref="T-2"]'), 'kanban-card-archive');
   await card(page, 'T-4').focus();
   await release();
   await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-1', 'T-3', 'T-4']);
@@ -231,7 +232,7 @@ test('archivage : Claire choisit une autre carte avant le retour ; la voisine de
 test('archivage sans autre choix : la voisine reçoit toujours le focus', async () => {
   test.setTimeout(180_000);
   const { app, page } = await prepare(sandbox());
-  await page.locator('.kanban-card[data-item-ref="T-2"] [data-testid="kanban-card-archive"]').click();
+  await chooseCardMenuEntry(page.locator('.kanban-card[data-item-ref="T-2"]'), 'kanban-card-archive');
   await expect.poll(() => cardsIn(page, 'À faire')).toEqual(['T-1', 'T-3', 'T-4']);
   await expect(card(page, 'T-3')).toBeFocused();
   await app.close();

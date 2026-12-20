@@ -126,7 +126,7 @@ test('r4-propositions : propositions par point, refus d’une réponse mal form�
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.locator('.meetings-row[data-item-ref="R-1"]').click();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-    await r1.getByRole('tab', { name: /^Propositions/ }).click();
+    await r1.getByRole('tab', { name: /^À valider/ }).click();
     const section = r1.locator('[data-assistant-proposals]');
     await expect(section.getByRole('heading', { name: /Propositions de l’assistant, point par point \(5\)/ })).toBeVisible();
     await expect(section.locator('[data-assistant-point]')).toHaveCount(3);

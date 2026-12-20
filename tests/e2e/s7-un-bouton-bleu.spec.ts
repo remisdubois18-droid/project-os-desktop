@@ -9,7 +9,7 @@
  */
 import { expect, test, type Page } from '@playwright/test';
 import { launch, sandbox } from './app';
-import { ouvrirProjet, partie } from './helpers/espaces';
+import { deplierGroupes, ouvrirProjet, partie } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
 import { fenetre } from './helpers/sm29-releves';
@@ -72,9 +72,12 @@ test('C1 : au plus un bouton bleu sur chaque page', async () => {
   for (const p of ['Ma journée', 'Portefeuille', 'Studio', 'Paramètres'] as const) {
     await partie(page, p);
     await mesurer(page, `${p} (arrivée)`);
-    const noms = (await page.locator('[data-space-menu] button').allInnerTexts()).map((x) => x.trim()).filter(Boolean);
+    // Audit du 18/12/2026 (C3) : « Avancé » déplié d'abord ; seules les rubriques comptent, pas le bouton du groupe.
+    await deplierGroupes(page);
+    const noms = (await page.locator('[data-space-menu] button.nav-item').allInnerTexts()).map((x) => x.trim()).filter(Boolean);
     for (const nom of noms) {
       await partie(page, p);
+      await deplierGroupes(page);
       await page.locator('[data-space-menu]').getByRole('button', { name: nom, exact: true }).first().click({ timeout: 5000 });
       await mesurer(page, `${p} / ${nom}`);
       const garde = page.getByRole('dialog', { name: /sans enregistrer/ });

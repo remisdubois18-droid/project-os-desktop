@@ -1,5 +1,5 @@
 /**
- * Chantier D4 de l'audit du 18/12/2026 (GES-01, PAR-05, TRV-16, REG-09, D-464) — page d'une réunion, rendu statique :
+ * Chantier D4 de l'audit du 18/12/2026 (GES-01, PAR-05, TRV-16, REG-09, D-474) — page d'une réunion, rendu statique :
  * - « Préparation » sans chiffre, « Pendant la réunion » (le mot « Tenue » reste celui de l'état) ;
  * - « Clore la réunion » dans l'en-tête dès le jour de la réunion, pas avant ;
  * - aucun bouton bleu dans la réunion (celui de la page Réunions est « Planifier une réunion », D-434) ;

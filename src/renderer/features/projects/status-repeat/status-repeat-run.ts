@@ -20,6 +20,7 @@ import { isDoneStatus, isStatusType, nextActionFields, NOT_AT_DONE_STATE, planNe
 import type { ButtonContext } from '../views/automation-run';
 import { planCopyPlacements, runCardCopy, type CopyCall, type CopyRights } from '../views/card-copy-run';
 import { STATUS_NO_RIGHT, STATUS_UNDO_CHANGED, STATUS_UNDO_GONE, STATUS_UNDO_NEWER, STATUS_UNDO_KEPT, STATUS_UNDO_NO_RIGHT } from './status-repeat-messages';
+import { UNEXPECTED_FAILURE } from '../../../components/error-messages';
 
 export type StatusCall = CopyCall;
 
@@ -68,7 +69,7 @@ export interface StatusRepeatArgs {
 
 const errOf = (e: unknown): { message: string; reason: string | null } => {
   const err = e as { message?: unknown; details?: { reason?: unknown } | null };
-  return { message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', reason: typeof err?.details?.reason === 'string' ? err.details.reason : null };
+  return { message: typeof err?.message === 'string' ? err.message : UNEXPECTED_FAILURE, reason: typeof err?.details?.reason === 'string' ? err.details.reason : null };
 };
 
 const empty = (refusal: string | null): StatusRepeatResult => ({ started: false, refusal, run: null, status: null, next: null, nextRev: null, nextDue: null, skipped: 0, parentDropped: false, failures: [], effects: { cards: [] } });

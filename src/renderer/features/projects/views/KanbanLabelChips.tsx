@@ -1,13 +1,12 @@
 /**
- * Pastilles d'étiquette d'une carte du tableau et bouton qui ouvre la fenêtre « Étiquettes » (D2a, UC-37). Le nom de
+ * Pastilles d'étiquette d'une carte du tableau (D2a, UC-37 ; la fenêtre « Étiquettes » s'ouvre par le menu de la carte, C6). Le nom de
  * l'étiquette est toujours écrit sur la pastille ; la couleur (`data-label-color`, clé de la palette) ne porte jamais le sens
  * seule. Une clé inconnue s'affiche en gris.
  */
 import type { LabelRecord } from '../../../../core/contracts/api/labels';
 import { displayColor } from '../../../../core/domain/labels';
-import { Button } from '../../../components/ui';
 import './kanban-labels.css';
-import { LABELS_BUTTON, LABELS_BUTTON_EDIT, chipsGroupName, labelsButtonName } from './kanban-labels-messages';
+import { chipsGroupName } from './kanban-labels-messages';
 
 /** Une pastille : le nom écrit, la couleur par sa clé. */
 export function KanbanLabelChip({ label }: { label: Pick<LabelRecord, 'name' | 'color'> }) {
@@ -30,10 +29,3 @@ export function KanbanLabelChips({ labels }: { labels: readonly LabelRecord[] })
   );
 }
 
-export function KanbanLabelsButton({ itemRef, hasLabels, onClick }: { itemRef: string; hasLabels: boolean; onClick: () => void }) {
-  return (
-    <Button size="sm" variant="ghost" className="kanban-labels-open" aria-label={labelsButtonName(itemRef, hasLabels)} data-testid="kanban-labels-open" onClick={onClick}>
-      {hasLabels ? LABELS_BUTTON_EDIT : LABELS_BUTTON}
-    </Button>
-  );
-}

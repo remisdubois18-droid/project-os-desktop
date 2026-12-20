@@ -1,5 +1,5 @@
 /**
- * Chantier D4 de l'audit du 18/12/2026 (GES-01, PAR-05, TRV-09, TRV-16, REG-09 ; D-464) sur le produit assemblé, harnais sans dépliage
+ * Chantier D4 de l'audit du 18/12/2026 (GES-01, PAR-05, TRV-09, TRV-16, REG-09 ; D-474) sur le produit assemblé, harnais sans dépliage
  * automatique (`depliages: false`) pour voir les replis par défaut :
  * - tableau de bord : « Prochaine réunion » ouvre la page de la réunion, onglet « Préparation » (TRV-09) ;
  * - page Réunions : la prochaine réunion est montrée d'office ; un seul bouton bleu ; la réunion d'hier « À clore » sans pastille

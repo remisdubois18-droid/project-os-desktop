@@ -9,6 +9,7 @@ import { MOTIF_LECTEUR_ONE, lecteurOnePret } from '../helpers/exigence-composant
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { plusVersion } from './helpers/documents-gestes';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(async ([method, params]) => {
@@ -59,6 +60,7 @@ test('ONE réel : import de dossier, refus, pages et pertes visibles, original e
     await page.locator('.documents-row[data-item-ref="N-1"]').click();
     const document = page.locator('.documents-document[data-document-ref="N-1"]');
     await expect(document).toContainText('Original entier conservé');
+    await plusVersion(document, 1);
     await document.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu du texte' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Page 1', exact: true })).toBeVisible();

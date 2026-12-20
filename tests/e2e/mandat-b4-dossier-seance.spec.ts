@@ -248,7 +248,7 @@ test('mandat-b4 : dossier de séance depuis le point d’avancement et la réuni
   const pubClosed = pub.waitForEvent('close');
   await r2.locator('[data-public-stop]').click();
   await pubClosed;
-  await r2.getByRole('tab', { name: /Propositions/ }).click();
+  await r2.getByRole('tab', { name: /À valider/ }).click();
   const provenance = r2.locator('[data-presented-provenance]');
   await expect(provenance).toContainText('« Faire le test hors ligne » (point « ');
   await expect(provenance).toContainText(`proposé pendant la projection de « ${v2Name} », diapositive 2`);

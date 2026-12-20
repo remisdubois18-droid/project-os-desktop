@@ -1,5 +1,5 @@
 /**
- * Section « Dates réelles de fin » de l'onglet « Changements » (BAO-15, étape 2) : pour chaque élément terminé que le
+ * Rubrique « Dates réelles de fin » de l'espace « Planning » (BAO-15, étape 2 ; rangée là par l'audit du 18/12/2026, REG-07 et REG-14) : pour chaque élément terminé que le
  * compte lit, la date réelle (règle pure `core/changes/actual-ends.ts`, sur `history.list` lu par élément avec le droit
  * lu sans trace), l'échéance prévue à la dernière référence et l'échéance actuelle, avec les écarts en jours de travail
  * (`workdayGap`, aucune seconde règle). Sans le droit `history.list` : pas de colonne « Fin réelle », aucun refus inscrit.
@@ -63,7 +63,7 @@ export function ActualEndsSection({ ctx }: { ctx: ProjectContext }) {
           {unread === 'partial' ? PARTIAL_HISTORY_NOTE : NO_HISTORY_NOTE}
         </p>
       )}
-      {comparison.data === null && <p className="small muted">Aucune référence lue : la colonne « Prévu (référence) » reste vide.</p>}
+      {comparison.data === null && <p className="small muted">Aucune référence enregistrée pour ce projet (une référence est une photo des dates prévues, prise pour comparer plus tard) : la colonne « Prévu (référence) » reste vide.</p>}
       {rows.length === 0 ? (
         <p className="muted">Aucun élément terminé.</p>
       ) : (

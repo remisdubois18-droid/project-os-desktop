@@ -27,7 +27,8 @@ export function ReportsCockpitCard({ ctx }: { ctx: ProjectContext }) {
   const data = q.data;
   const text = !data ? null : weatherCardText(data.read ? (data.latest?.report ?? null) : 'unread');
   return (
-    <DashboardCard title="Météo du projet" testId="meteo">
+    // D2 (PIL-02) : sans aucun point d’avancement, l’encart est masqué et nommé dans « Rien à signaler ».
+    <DashboardCard title="Météo du projet" testId="meteo" empty={text?.kind === 'empty'}>
       {!text ? (
         q.error ? <ErrorBanner error={q.error} /> : <Spinner />
       ) : text.kind !== 'point' ? (

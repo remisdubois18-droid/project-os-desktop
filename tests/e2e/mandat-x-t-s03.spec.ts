@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { demandesDeChangement } from './helpers/demandes-changement';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -54,7 +55,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
 
     // Demande C-1, puis élément concerné.
     const createChange = async (title: string) => {
-      await ongletProjet(page, 'Changements', { exact: true });
+      await demandesDeChangement(page, 'liste');
       await page.getByRole('button', { name: '+ Demande de changement' }).click();
       await dialog.getByLabel('Titre').fill(title);
       await dialog.getByLabel('Justification').fill('Demande du service des finances');
@@ -62,7 +63,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
       await expect(dialog).toBeHidden();
     };
     const linkLivrable = async (ref: string) => {
-      await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+      await demandesDeChangement(page, 'suivi');
       const row = page.locator(`tr[data-change-ref="${ref}"]`);
       await row.getByLabel(`Élément concerné par ${ref}`).selectOption({ label: 'L-1 — Paiement en ligne' });
       await row.getByRole('button', { name: `Lier à ${ref}` }).click();
@@ -72,7 +73,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
     await linkLivrable('C-1');
 
     // Refus motivé : le commentaire est exigé.
-    await ongletProjet(page, 'Changements', { exact: true });
+    await demandesDeChangement(page, 'liste');
     const c1 = page.locator('tr[data-item-ref="C-1"]');
     await c1.getByRole('button', { name: 'Ajouter le prélèvement' }).click();
     await dialog.getByRole('button', { name: 'Rejeter' }).click();
@@ -90,7 +91,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
     // Reprise : C-2 ; panne : « Approuver » refusé sans impact décrit, rien d'écrit.
     await createChange('Ajouter le prélèvement (reprise de C-1)');
     await linkLivrable('C-2');
-    await ongletProjet(page, 'Changements', { exact: true });
+    await demandesDeChangement(page, 'liste');
     const c2 = page.locator('tr[data-item-ref="C-2"]');
     await c2.getByRole('button', { name: /reprise de C-1/ }).click();
     await dialog.getByRole('button', { name: 'Instruire' }).click();
@@ -120,7 +121,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
     await expect(gap).toContainText('15/04/2027');
     await expect(gap).toContainText('29/04/2027');
     await expect(gap).toContainText('+10 jours de travail');
-    await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+    await demandesDeChangement(page, 'suivi');
     await expect(page.locator('tr[data-change-ref="C-1"] [data-affected="L-1"]')).toBeVisible();
     await expect(page.locator('tr[data-change-ref="C-2"] [data-affected="L-1"]')).toBeVisible();
     await shot(page, 'mandat-x-t-s03-elements-concernes');

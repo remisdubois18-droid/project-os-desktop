@@ -106,9 +106,9 @@ Function posLibreOfficePage
   ${If} $0 == error
     Abort
   ${EndIf}
-  ${NSD_CreateLabel} 0 0 100% 96u "Project OS emploie LibreOffice pour afficher fidèlement les documents Word, Excel et PowerPoint, les exporter en PDF et projeter les diapositives en séance. Sans LibreOffice, Word, Excel et PowerPoint du poste prennent le relais s'ils sont installés.$\r$\n$\r$\nLibreOffice ${POS_LO_VERSION} est fourni avec cette installation. Il s'installe pour votre compte seulement, sans droits d'administrateur (environ 1,5 Go sur le disque, quelques minutes). La désinstallation de Project OS le retire."
+  ${NSD_CreateLabel} 0 0 100% 104u "Project OS emploie LibreOffice pour afficher fidèlement les documents Word, Excel et PowerPoint, les exporter en PDF et projeter les diapositives en séance. Sans LibreOffice, Word, Excel et PowerPoint du poste prennent le relais s'ils sont installés, sauf pour les documents venus d'Internet ou d'un courriel, dont seul le texte est alors montré.$\r$\n$\r$\nLibreOffice ${POS_LO_VERSION} est fourni avec cette installation. Il s'installe pour votre compte seulement, sans droits d'administrateur (environ 1,5 Go sur le disque, quelques minutes). La désinstallation de Project OS le retire."
   Pop $0
-  ${NSD_CreateCheckbox} 0 104u 100% 12u "Installer LibreOffice ${POS_LO_VERSION}"
+  ${NSD_CreateCheckbox} 0 110u 100% 12u "Installer LibreOffice ${POS_LO_VERSION}"
   Pop $posLoCheckbox
   ${If} $posLoChoice == "1"
     ${NSD_Check} $posLoCheckbox
@@ -194,7 +194,7 @@ Function posLibreOfficeInstall
   StrCpy $R0 "$INSTDIR\resources\libreoffice\LibreOffice.msi"
   ${If} $installMode == "all"
     StrCpy $posLoChoice "0"
-    DetailPrint "Installation pour tous les utilisateurs : LibreOffice n'est pas installé (il s'installe pour un compte)."
+    DetailPrint "Installation pour tous les utilisateurs : LibreOffice n'est pas installé (il s'installe pour un compte). Sans lui, les documents venus d'Internet ou d'un courriel ne sont montrés qu'en texte : chaque compte peut installer LibreOffice lui-même."
   ${ElseIf} $posLoChoice == "1"
     Call posLibreOfficeInstalledVersion
     Pop $0

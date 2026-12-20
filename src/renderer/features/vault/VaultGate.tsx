@@ -128,7 +128,7 @@ export function VaultGate() {
         <div className="banner banner-warning vault-banner" role="note" data-vault={s}>
           {s === 'app-vault-locked' && (
             <>
-              <strong>Coffre applicatif verrouillé.</strong> Les secrets du poste sont gardés dans « {status.vaultPath} » : les
+              <strong>Coffre verrouillé.</strong> Les mots de passe des connexions sont gardés dans « {status.vaultPath} » : les
               opérations qui en ont besoin demanderont son mot de passe.{' '}
               <Button
                 size="sm"
@@ -172,7 +172,7 @@ export function VaultGate() {
         <Modal title="Déverrouiller le coffre" onClose={() => finishUnlock(false)}>
           <form onSubmit={unlock}>
             <p className="muted">
-              Le coffre applicatif{status?.vaultPath ? ` « ${status.vaultPath} »` : ''} est verrouillé : l’opération demandée en a
+              Le coffre à mots de passe{status?.vaultPath ? ` « ${status.vaultPath} »` : ''} est verrouillé : l’opération demandée en a
               besoin. Saisissez son mot de passe ; l’opération sera ensuite rejouée.
             </p>
             {failure && (
