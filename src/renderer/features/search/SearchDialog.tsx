@@ -13,7 +13,7 @@ import { useNavigation, type Route } from '../../shell/navigation';
 import { routeOf } from '../../shell/menu/model';
 import { requestAssistantQuestion } from '../../shell/menu/assistant-request';
 import { currentProjectNav, subscribeProjectNav } from '../projects/current-project-nav';
-import { findGestures, type Gesture } from './gestures';
+import { findGestures, type Gesture, type GestureSources } from './gestures';
 import { SearchResults } from './SearchResults';
 import {
   SEARCH_ARCHIVED_LABEL,
@@ -52,7 +52,17 @@ export function SearchButton({ onOpen }: { onOpen(): void }) {
   );
 }
 
-export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** Rubriques de l'application présentes (S8). */ entries?: readonly { key: string; label: string }[] }) {
+export function SearchDialog({
+  onClose,
+  entries = [],
+  words,
+}: {
+  onClose(): void;
+  /** Rubriques de l'application présentes (S8). */
+  entries?: readonly { key: string; label: string }[];
+  /** Mots du projet de l'Aide (TRV-14), passés par le cadre : un module d'interface n'importe pas l'Aide. */
+  words?: GestureSources['words'];
+}) {
   const { state, controller } = useSearch();
   const { navigate } = useNavigation();
   const listId = useId();
@@ -62,7 +72,7 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   const hits = groupedHits(state.hits);
   // S8 (D-444) : gestes et pages trouvés sans IA, en tête de la liste ; les éléments viennent ensuite (indices décalés).
   const shownProject = useSyncExternalStore(subscribeProjectNav, currentProjectNav);
-  const gestures = useMemo(() => findGestures(state.query, { entries, project: shownProject, routeOf }), [state.query, entries, shownProject]);
+  const gestures = useMemo(() => findGestures(state.query, { entries, project: shownProject, routeOf, words }), [state.query, entries, shownProject]);
   const total = gestures.length + hits.length;
   const activeIndex = Math.min(active, total - 1);
   const question = state.query.trim();

@@ -62,8 +62,8 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
   await ongletProjet(page, 'Dépendances');
-  await page.getByLabel('Élément du projet (aval)').selectOption({ label: 'A-1 — Déployer' });
-  await page.getByLabel('Dépend de (amont)').selectOption({ index: 1 });
+  await page.getByLabel('Élément du projet qui attend').selectOption({ label: 'A-1 — Déployer' });
+  await page.getByLabel('Élément attendu (doit finir avant)').selectOption({ index: 1 });
   await page.getByRole('button', { name: 'Ajouter la dépendance' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Dépendance ajoutée' })).toBeVisible();
 

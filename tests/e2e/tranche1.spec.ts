@@ -210,7 +210,7 @@ test('méthode vierge : projet utilisable sans configuration (UC-04)', async () 
     { famille: 'Tableau de bord', onglets: ['Tableau de bord', 'Points d’avancement'] },
     { famille: 'Tâches', onglets: ['Liste', 'Kanban', 'Calendrier'] },
     { famille: 'Planning', onglets: ['Dépendances'] },
-    { famille: 'Risques et décisions', onglets: ['RAID', 'Registre des décisions'] },
+    { famille: 'Risques et décisions', onglets: ['Risques et points ouverts', 'Registre des décisions'] },
     { famille: 'Réunions et communication', onglets: ['Communications', 'Sondages'] },
     { famille: 'Documents', onglets: ['Documents', 'Schémas', 'Imports'] },
     { famille: 'Fiche projet', onglets: ['Fiche projet', 'Historique', 'Éléments supprimés'] },

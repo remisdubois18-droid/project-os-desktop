@@ -672,9 +672,9 @@ export function NewProjectWizard({
         )
       }
     >
-      {/* UI-07 : étape annoncée à l'écran (« Étape 1 sur 2 », « Étape 2 sur 2 »). */}
+      {/* UI-07 : page annoncée à l'écran (« Page 1 sur 2 ») ; « étape » est réservé à Cadrage, Réalisation… (audit du 18/12/2026, MOT-03). */}
       <p className="muted small" data-testid="wizard-step">
-        Étape {step} sur {totalSteps}
+        Page {step} sur {totalSteps}
       </p>
       {methods.loading && !methods.data && <Spinner />}
       <ErrorBanner error={methods.error} />

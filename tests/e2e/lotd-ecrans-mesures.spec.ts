@@ -87,7 +87,7 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
   await ongletProjet(page, 'Kanban', { exact: true });
   await calme(page);
   await hauteurs('Titre de colonne du Kanban', '.kanban-col-title');
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   await calme(page);
   await hauteurs('Lien de la matrice des risques', '.risks-cell-refs .link-button', 3);
   expect(petites, 'commandes de moins de 24 px de haut').toEqual([]);

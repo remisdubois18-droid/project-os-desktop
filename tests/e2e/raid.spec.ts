@@ -53,7 +53,7 @@ test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Chantier');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   const problems = page.locator('[data-raid-section="problems"]');
   await expect(problems).toContainText('Aucun élément dans cette sélection.');
   await problems.getByRole('button', { name: 'Nouvel élément : Problème' }).click();

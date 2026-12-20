@@ -151,7 +151,7 @@ recherche, ligne de « Mon travail »…), bascule dans la partie **Projet**. Le
 ![Un projet ouvert et son menu (capture d’avant les huit espaces, à refaire)](images/d348-03-projet-menu.webp)
 
 **Retour au dernier écran.** Chaque partie garde, pendant la session, le dernier écran que vous y avez ouvert : passer de la
-rubrique **RAID** d’un projet au **Studio**, puis revenir dans **Projet**, vous ramène sur **RAID**. Après une fermeture
+rubrique **Risques et points ouverts** d’un projet au **Studio**, puis revenir dans **Projet**, vous ramène sur **Risques et points ouverts**. Après une fermeture
 complète de l’application, vous arrivez de nouveau sur **Mon travail**.
 
 **Le reste de la barre de gauche.** En haut, le nom de l’espace. Le bouton **Rechercher ou demander** est dans la barre du
@@ -204,7 +204,7 @@ Le bouton **Rechercher ou demander**, dans la barre du haut, ouvre une petite fe
 
 - **Aller à.** En tête de la liste, les gestes qui répondent à ce que vous avez écrit, trouvés sans IA : « ajouter un
   risque », « exporter vers MS Project », « clôturer le projet », « faire une sauvegarde », « brancher l’assistant »…
-  Chaque ligne dit où elle mène (« Projet « … » › Risques et décisions › RAID ») ; un clic ou **Entrée** y va. Dans un projet
+  Chaque ligne dit où elle mène (« Projet « … » › Risques et décisions › Risques et points ouverts ») ; un clic ou **Entrée** y va. Dans un projet
   ouvert, les gestes du projet viennent d’abord ; ailleurs, les pages de l’application.
 - **Demander à l’assistant.** Quand l’assistant IA est branché, le bouton **Demander à l’assistant : « … »** recopie ce
   que vous avez écrit dans la rubrique **Assistant IA** : vous relisez la question et voyez ce qui part avant de l’envoyer.

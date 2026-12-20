@@ -639,6 +639,11 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .my-work-customize-actions { display: flex; gap: 8px; margin-top: 8px; }
 /* Aide › État de vérification (U-14) : la référence du cas d'usage n'est jamais coupée. */
 .help-etats td:first-child { white-space: nowrap; }
+/* Audit du 18/12/2026 (TRV-14) : « Les mots du projet », une ligne aérée par mot ; le mot choisi depuis la recherche est souligné. */
+.help-mots-liste { margin: 0; display: grid; gap: 12px; max-width: 72ch; }
+.help-mot { padding: 4px 8px; border-radius: 6px; }
+.help-mot dd { margin: 2px 0 0; }
+.help-mot-choisi { outline: 2px solid var(--focus); outline-offset: 2px; }
 .all-sections-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .all-sections-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; }
 .all-sections-actions { display: flex; gap: 6px; flex: none; }

@@ -46,6 +46,7 @@ import { LentConfirmGate } from '../features/sharing/LentConfirmGate';
 import { RelayEndNotices } from '../features/sharing/RelayEndNotices';
 import { SearchButton, SearchDialog } from '../features/search/SearchDialog';
 import { otherDialogOpen, shortcutOpensSearch } from '../features/search/use-search';
+import { PROJECT_WORDS } from '../features/help/lexicon';
 import { lazyScreen, preloadLazyScreens, preloadScreen } from '../components/lazy-screen';
 
 export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
@@ -448,7 +449,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           <DeepFolderNotice directory={workspace.directory} />
           <ReminderCenter />
           <RelayEndNotices />
-          {searchOpen && <SearchDialog entries={available} onClose={() => setSearchOpen(false)} />}
+          {searchOpen && <SearchDialog entries={available} words={PROJECT_WORDS} onClose={() => setSearchOpen(false)} />}
           <LentConfirmGate />
           {/* Liste des personnes : écrans des projets, de « Mon travail » et des réunions seulement ; les rubriques (Studio
               compris) ne la reçoivent pas (D-PIL-13). */}
@@ -462,7 +463,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </PeopleListProvider>
           </PeopleContext.Provider>
           {route.kind === 'project-choice' && <ProjectChoicePage projects={projects.data} error={projects.error} onOpen={(projectId) => go({ kind: 'project', projectId })} onAll={() => go({ kind: 'projects' })} />}
-          {route.kind === 'help' && <HelpPage from={lastEntryBeforeHelp.current} />}
+          {route.kind === 'help' && <HelpPage key={`${route.panel ?? ''}|${route.word ?? ''}`} from={lastEntryBeforeHelp.current} initialPanel={route.panel} word={route.word} />}
           {route.kind === 'section' && current && current.render()}
         </main>
       </div>

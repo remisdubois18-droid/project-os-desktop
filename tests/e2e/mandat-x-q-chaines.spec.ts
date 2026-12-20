@@ -65,7 +65,7 @@ test('(a) RAID : risque → action de traitement → risque réalisé, applicati
   });
 
   await ouvrirProjet(page, 'Chantier fictif');
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   const risks = page.locator('[data-raid-section="risks"]');
   await expect(risks.getByRole('columnheader', { name: 'Traitement', exact: true })).toBeVisible();
   const row = risks.locator(`tr[data-item-ref="${risk.ref}"]`);
@@ -128,7 +128,7 @@ test('(a) RAID : risque → action de traitement → risque réalisé, applicati
   await app.close();
   ({ app, page } = await launch(s));
   await ouvrirProjet(page, 'Chantier fictif');
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   const again = page.locator(`[data-raid-section="risks"] tr[data-item-ref="${risk.ref}"] [data-raid="traitement"]`);
   await expect(again).toContainText(`${action.ref} ${action.title}`);
   await expect(again).toContainText(`${problem.ref} ${problem.title}`);
@@ -287,7 +287,7 @@ test('(c) projet clôturé ou archivé : aucun bouton de chaîne', async () => {
 
   // RAID : boutons présents tant que le projet est actif, absents une fois clôturé, puis archivé.
   await ouvrirProjet(page, 'Chantier clos');
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   const cell = page.locator(`[data-raid-section="risks"] tr[data-item-ref="${risk.ref}"] [data-raid="traitement"]`);
   await expect(cell.getByRole('button', { name: `Créer une action de traitement pour ${risk.ref}` })).toBeVisible();
   await api(page, 'projects.close', { id: raidId, rev: await rev(raidId), kind: 'approved', comment: 'Terminé' });

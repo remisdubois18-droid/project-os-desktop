@@ -26,7 +26,7 @@ Il n’a plus de barre d’onglets : son **menu de gauche**, sous le nom du proj
 | **Tableau de bord** | Voir ce qui demande votre attention. | **Tableau de bord**, **Points d’avancement**, **Analyses**, **Propositions** (quand des propositions attendent) |
 | **Tâches** | Suivre le travail à faire. | Les vues de travail de la méthode (**Actions**, **Livrables**, **Kanban**, **Calendrier**…), **Suivi des sprints**, **Temps** |
 | **Planning** | Voir et ajuster les dates. | Les vues de planning de la méthode (**Planning** : frise et Gantt), **Étapes et jalons** (si la méthode a des étapes), **Références**, **Dépendances**, **Charge**, **Ressources**, **Lissage** |
-| **Risques et décisions** | Suivre les risques, les décisions et les changements. | **RAID**, **Registre des décisions**, **Impacts et fins réelles**, **Changements** |
+| **Risques et décisions** | Suivre les risques, les décisions et les changements. | **Risques et points ouverts** (ancien nom : RAID), **Registre des décisions**, **Impacts et fins réelles**, **Changements** |
 | **Réunions et communication** | Préparer les réunions et informer. | **Réunions** (la liste des réunions de la méthode, **Registre des réunions**, y est un onglet), **Parties prenantes**, **Communications**, **Sondages** |
 | **Budget et achats** | Suivre l’argent prévu, commandé et payé. | **Budget**, **Marchés et achats** |
 | **Documents** | Ranger et produire les documents, recetter, mettre en production. | **Documents** et les vues de documents, **Schémas**, **Recette**, **Imports**, **Mises en production** |

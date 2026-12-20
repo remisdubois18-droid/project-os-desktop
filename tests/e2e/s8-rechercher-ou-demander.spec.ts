@@ -62,14 +62,14 @@ test('S8 : rechercher ou demander, gestes trouvés sans IA et question passée �
     await page.keyboard.press('Enter');
     await expect(dialogue(page)).toHaveCount(0);
     await expect(espaceProjet(page, 'Risques et décisions')).toHaveAttribute('aria-current', 'true');
-    await expect(rubriqueProjet(page, 'RAID', { exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(rubriqueProjet(page, 'Risques et points ouverts', { exact: true })).toHaveAttribute('aria-current', 'page');
     // Même geste après être passé ailleurs dans le projet : la rubrique s'ouvre encore (la route nomme déjà RAID).
     await espaceProjet(page, 'Planning').click();
     await expect(espaceProjet(page, 'Planning')).toHaveAttribute('aria-current', 'true');
     await page.keyboard.press('Control+K');
     await champ(page).fill('ajouter un risque');
     await dialogue(page).locator('[data-gesture]').first().click();
-    await expect(rubriqueProjet(page, 'RAID', { exact: true })).toHaveAttribute('aria-current', 'page');
+    await expect(rubriqueProjet(page, 'Risques et points ouverts', { exact: true })).toHaveAttribute('aria-current', 'page');
 
     // Hors projet : « sauvegarde » mène à la page de sauvegarde, sans IA.
     await partie(page, 'Ma journée');

@@ -8,7 +8,7 @@ Cas d’usage : UC-17, UC-18. [Retour au sommaire](README.md)
 | Budget, achats, charge et capacité — UC-18 | Vérifié sous Linux ; budget sur méthode configurée, marchés et achats dans la Méthode par phases fournie (e2e `finance.spec.ts`, `finance-capacity-unit.spec.ts`) |
 | Encarts Risques et Budget au tableau de bord | Vérifié sous Linux (e2e `risks.spec.ts`) |
 
-> **Les risques sont actifs dans les deux méthodes fournies** (Méthode simple et Méthode par phases : rubrique **RAID**,
+> **Les risques sont actifs dans les deux méthodes fournies** (Méthode simple et Méthode par phases : rubrique **Risques et points ouverts**,
 > D-352), **le budget aussi** depuis la Méthode simple 1.12.0 et la Méthode par phases 1.10.0 (D-393) : rubrique
 > **Budget** dans l’espace « Budget et achats », lignes budgétaires (catégorie, montants prévu, commandé et payé), encart **Budget** au tableau de
 > bord et colonne Budget du portefeuille ; l’enveloppe est le **Budget envisagé** de la fiche. Dans la Méthode par phases,
@@ -19,7 +19,7 @@ Cas d’usage : UC-17, UC-18. [Retour au sommaire](README.md)
 
 ## Risques
 
-Les risques se suivent dans la rubrique **RAID** du projet, section **Risques** (un seul lieu pour les risques) :
+Les risques se suivent dans la rubrique **Risques et points ouverts** du projet, section **Risques** (un seul lieu pour les risques) :
 
 - **Nouvel élément : Risque** : titre, **Probabilité**, **Impact** (listes définies par la méthode), stratégie de
   traitement ;
@@ -36,11 +36,11 @@ le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou s
 
 ![Niveau de risque dans une liste](images/ec09-liste-niveau.webp)
 
-## RAID : risques, actions, problèmes, décisions
+## Risques et points ouverts (ancien nom : RAID)
 
-La rubrique **RAID** d’un projet (espace « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **problèmes**, les
-**décisions** et les **actions**. Il apparaît si la méthode a un type de risque, d’action ou de décision, ou un réglage
-RAID.
+La rubrique **Risques et points ouverts** d’un projet (espace « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **problèmes**, les
+**décisions** et les **actions**. Elle apparaît si la méthode a un type de risque, d’action ou de décision, ou un réglage
+RAID (ancien nom de la rubrique).
 
 - **Sélection** : « Ouverts (à faire et en cours) » par défaut, ou « Tous les états » ; chaque section donne son nombre
   (par exemple « 3 sur 4 » : trois ouverts sur quatre).
@@ -58,7 +58,7 @@ avec le titre, la description et les mesures du risque ; le risque garde son ét
 ; si le lien n’a pas pu être posé, **Relier à nouveau** le pose sans recréer l’élément. Ces boutons n’apparaissent pas sur un projet clôturé ou archivé.
 
 **Problèmes.** Une méthode n’a pas de type « problème » d’office. Dans le Studio, onglet **Types d’éléments**, le cadre
-**Module RAID** permet :
+**Rubrique « Risques et points ouverts » (RAID)** permet :
 
 - de cocher les types qui sont des **problèmes** (un type de risque ou de décision ne peut pas l’être) ;
 - d’**Ajouter un registre des problèmes (exemple à valider)** : un type « Problème » (description, personne en charge,
@@ -71,7 +71,7 @@ configuré dans le module Risques : champ de la **prochaine revue** (date), de l
 **probabilité et impact résiduels** (listes avec les mêmes options, dans le même ordre, que la probabilité et l’impact ;
 sinon un message le dit) et un **écart proposé** en jours pour la prochaine revue, que la personne peut toujours changer.
 
-Dans l’onglet RAID, sous les risques, **Revues des risques** donne le nombre de revues en retard, à faire et à
+Dans la rubrique « Risques et points ouverts », sous les risques, **Revues des risques** donne le nombre de revues en retard, à faire et à
 planifier :
 
 - **En retard** : la date de la prochaine revue est passée ;
@@ -89,19 +89,19 @@ seule modification de l’élément visible dans son historique, la date du jour
 dans le groupe **Échéances des modules**, placé après les autres groupes (« Revue du risque : » suivi du titre du
 risque). Elles sont comptées avec les mêmes jours de travail que les autres rappels. Un risque déjà rappelé dans un
 autre groupe (par exemple « Échéances proches » pour son échéance de traitement) n’y est pas répété ; une revue à
-planifier (sans date) reste seulement dans l’onglet RAID. La notification de bureau compte aussi ce groupe, par un
+planifier (sans date) reste seulement dans la rubrique « Risques et points ouverts ». La notification de bureau compte aussi ce groupe, par un
 nombre seulement (par exemple « 2 échéances de modules »), jamais par le titre d’un risque.
 
 **Décisions.** Dans le même cadre du Studio, **Décisions : champ du « pourquoi »** désigne, pour un type de décision,
-le champ texte qui en donne la raison. L’onglet RAID affiche alors ce champ et signale une décision sans « pourquoi »
+le champ texte qui en donne la raison. La rubrique « Risques et points ouverts » affiche alors ce champ et signale une décision sans « pourquoi »
 (« « Pourquoi » manquant ») quand elle est **ouverte ou prise** ; une décision **abandonnée** n’est pas signalée. Le
 nombre annoncé en tête de section ne compte que les décisions affichées (choisissez « Tous les états » pour voir les
 autres). La colonne **Réunion** montre la réunion où la décision a été prise : le lien est posé d’office quand une
 décision naît d’une réunion ; **Lier à une réunion** propose les réunions du projet, **Délier** retire le lien. Chaque
 lien posé ou retiré figure au Journal (« décision prise en réunion »).
 
-Un réglage invalide est signalé dans ce cadre et empêche la publication, comme pour les risques. Sans réglage, l’onglet
-RAID fonctionne sans section « Problèmes » et le dit. Les méthodes fournies n’ont pas encore ce réglage (exemple en
+Un réglage invalide est signalé dans ce cadre et empêche la publication, comme pour les risques. Sans réglage, la rubrique
+« Risques et points ouverts » fonctionne sans section « Problèmes » et le dit. Les méthodes fournies n’ont pas encore ce réglage (exemple en
 attente de validation).
 
 ## Budget

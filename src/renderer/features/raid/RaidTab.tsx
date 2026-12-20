@@ -38,7 +38,7 @@ function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectConte
             <th scope="col">Réf.</th>
             <th scope="col">Titre</th>
             <th scope="col">Type</th>
-            <th scope="col">État</th>
+            <th scope="col">Statut</th>
             <th scope="col">Personne en charge</th>
             <th scope="col">Date</th>
             {extra?.head.map((h) => (
@@ -201,11 +201,16 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
 
   return (
     <div className="raid" data-raid="vue">
+      {/* Audit du 18/12/2026 (REG-03) : le mot de spécialiste expliqué en une phrase ; les méthodes déjà publiées citent encore « RAID ». */}
+      <p className="small muted" data-raid="intro">
+        Ce qui pourrait mal tourner (risques), ce que l’on suppose sans l’avoir vérifié (hypothèses), ce qui pose déjà problème et ce dont le projet dépend.
+        Ancien nom de la rubrique : « RAID ».
+      </p>
       <div className="raid-toolbar">
         <FormField label="Sélection" htmlFor="raid-scope">
           <select id="raid-scope" value={scope} onChange={(e) => setScope(e.target.value as RaidScope)}>
             <option value="open">Ouverts (à faire et en cours)</option>
-            <option value="all">Tous les états (y compris terminés et annulés)</option>
+            <option value="all">Tous les statuts (y compris terminés et annulés)</option>
           </select>
         </FormField>
         <FormField label="Tri" htmlFor="raid-sort">
