@@ -15,7 +15,8 @@ import { openCfb } from '../../../core/documents/cfb';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { readPdfText } from '../../util/pdf-text';
 import type { ModuleContext } from '../types';
-import { convertFile, converterFamilyOf, requireConverter } from './converter';
+import { convertFile, converterFamilyOf, requireConverter, type ConversionOrigin } from './converter';
+import { isProtectedZone, readZoneId } from '../../util/zone-mark';
 import { isOfficeConverter } from './office-converter';
 import { readerFor } from './readers';
 import { isToolCapacityError, previewTooLarge, READ_TOOL_MAX_BYTES, textTooLargeNote } from './package';
@@ -104,7 +105,8 @@ export async function exportPdf(ctx: ModuleContext, d: DocumentService, p: ApiPa
   const family = converterFamilyOf(v.fileName);
   if (!family) throw unsupportedPdfFormat(WHAT, v.fileName);
   const converter = await requireConverter(family, WHAT);
-  const pdf = await withOutboundSource(v, WHAT, (src) => convertFile(converter.path, src, 'pdf', WHAT));
+  const received = d.receivedFromOutside(p.documentId); // FIC-03 : jamais à Office en arrière-plan.
+  const pdf = await withOutboundSource(v, WHAT, (src) => convertFile(converter.path, src, 'pdf', WHAT, { received }));
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${WHAT} : le convertisseur a produit un fichier qui n’est pas un PDF ; il n’a pas été gardé.`);
   // Un fichier apparu depuis le contrôle n'est jamais remplacé sans confirmation (`writeExportFile`, R-7).
   const w = writeExportFile(target, pdf, 'Le fichier PDF n’a pas pu être écrit à cet emplacement.');
@@ -121,9 +123,10 @@ export async function previewPdf(d: DocumentService, store: PreviewStore, p: Api
   // tout lancement du convertisseur.
   if ((regularFileSize(v.path) ?? 0) > READ_TOOL_MAX_BYTES) throw previewTooLarge(v.fileName);
   const converter = await requireConverter(family, what);
+  const received = d.receivedFromOutside(p.documentId); // FIC-03 : jamais à Office en arrière-plan.
   let pdf: Buffer;
   try {
-    pdf = await withOutboundSource(v, what, (src) => convertFile(converter.path, src, 'pdf', what));
+    pdf = await withOutboundSource(v, what, (src) => convertFile(converter.path, src, 'pdf', what, { received }));
   } catch (e) {
     if (isToolCapacityError(e)) throw previewTooLarge(v.fileName);
     throw e;
@@ -150,7 +153,7 @@ export interface DerivedPdf {
 /** Nom de l'outil dans les phrases d'échec : Microsoft Office du poste (D-341) ou LibreOffice. */
 const engineName = (path: string): string => (isOfficeConverter(path) ? 'Microsoft Office' : 'LibreOffice');
 
-export async function derivePdf(source: { path: string; fileName: string }, what: string, only?: ConverterFamily): Promise<DerivedPdf> {
+export async function derivePdf(source: { path: string; fileName: string }, what: string, only?: ConverterFamily, origin: ConversionOrigin = {}): Promise<DerivedPdf> {
   const family = converterFamilyOf(source.fileName);
   if (!family || (only && family !== only)) {
     throw new PosError('UNSUPPORTED', `${what} : « ${source.fileName} » n’est pas un fichier que le convertisseur sait rendre en PDF${only === 'presentation' ? ' (présentation attendue)' : ''}.`, { fileName: source.fileName });
@@ -168,7 +171,7 @@ export async function derivePdf(source: { path: string; fileName: string }, what
   }
   let pdf: Buffer;
   try {
-    pdf = await withOutboundSource(source, what, (src) => convertFile(converter.path, src, 'pdf', what));
+    pdf = await withOutboundSource(source, what, (src) => convertFile(converter.path, src, 'pdf', what, origin));
   } catch (e) {
     if (isToolCapacityError(e)) throw previewTooLarge(source.fileName);
     // Phrase pour la personne (le message d'origine, technique, reste dans `details.cause`) ; le code d'origine est gardé.
@@ -204,7 +207,8 @@ export async function deriveSlideDeckPdf(
   store: PreviewStore,
   source: { path: string; fileName: string; key: string },
 ): Promise<{ path: string; converter: string; pdfBase64: string; notes?: Array<string | null> }> {
-  const { pdf, converter } = await derivePdf(source, 'Diapositives', 'presentation');
+  // FIC-03 : une pièce jointe de réunion est toujours une pièce reçue (D-390) : jamais à Office en arrière-plan.
+  const { pdf, converter } = await derivePdf(source, 'Diapositives', 'presentation', { received: true });
   return { path: store.write(`diapositives-${source.key}.pdf`, pdf), converter, pdfBase64: pdf.toString('base64'), notes: notesOf(source) };
 }
 
@@ -230,6 +234,14 @@ export const LEGACY_FORMATS: Record<string, { ext: 'docx' | 'xlsx' | 'pptx'; fil
   '.pps': { ext: 'pptx', filter: 'pptx:Impress MS PowerPoint 2007 XML' },
 };
 
+/**
+ * Origine d'un fichier choisi sur ce poste (FIC-03) : « venu d'Internet » si Windows y a posé la marque d'une zone 3 ou 4.
+ * Sans marque (fichier créé ici, clé USB), Windows lui-même l'ouvrirait hors du mode protégé : Office reste possible.
+ */
+export function receivedOrigin(chosenPath: string): ConversionOrigin {
+  return { received: isProtectedZone(readZoneId(chosenPath)) };
+}
+
 /** Conversion d'un fichier binaire ancien, décrite pour la trace (description du modèle, note de version). */
 export interface LegacyConversion {
   from: string;
@@ -244,15 +256,17 @@ export function conversionNote(c: LegacyConversion): string {
 /**
  * Si `sourcePath` est un format binaire ancien, le convertit (copie isolée) en un fichier temporaire du format OOXML de
  * la même famille, portant le même nom de base, puis appelle `fn` avec ce fichier ; sinon appelle `fn` avec le fichier
- * d'origine. Le fichier temporaire est toujours supprimé ; l'original n'est jamais modifié.
+ * d'origine. Le fichier temporaire est toujours supprimé ; l'original n'est jamais modifié. `origin` (obligatoire, FIC-03) :
+ * fichier choisi « venu d'Internet » (`receivedOrigin`, relevé sur l'original, jamais sur une copie) : jamais confié à
+ * Office en arrière-plan.
  */
-export async function withImportableSource<T>(sourcePath: string, fn: (path: string, conversion: LegacyConversion | null) => T | Promise<T>): Promise<T> {
+export async function withImportableSource<T>(sourcePath: string, fn: (path: string, conversion: LegacyConversion | null) => T | Promise<T>, origin: ConversionOrigin): Promise<T> {
   const legacy = LEGACY_FORMATS[extname(sourcePath).toLowerCase()];
   if (!legacy) return fn(sourcePath, null);
   const from = basename(sourcePath);
   const what = `Import de « ${from} » (format binaire ancien, par conversion)`;
   const converter = await requireConverter(converterFamilyOf(sourcePath)!, what);
-  const data = await convertFile(converter.path, sourcePath, legacy.filter, what);
+  const data = await convertFile(converter.path, sourcePath, legacy.filter, what, origin);
   const dir = mkdtempSync(join(tmpdir(), 'project-os-converti-'));
   try {
     const converted = join(dir, `${basename(from, extname(from))}.${legacy.ext}`);

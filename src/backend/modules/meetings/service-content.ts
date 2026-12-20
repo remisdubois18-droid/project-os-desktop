@@ -1,6 +1,7 @@
 /**
  * Réunions — contenu d'une réunion : planification, notes, accès, ordre du jour, participants, pièces jointes et propositions (US-053).
  */
+import { isProgramFile, PROGRAM_IMPORT_REFUSAL } from '../../../core/documents/program-files';
 import { existsSync, statSync, unlinkSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
@@ -554,6 +555,10 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       if (!deps) {
         throw new PosError('UNSUPPORTED', 'Le magasin des contenus de l’espace n’est pas branché : pièce jointe impossible.');
       }
+      // FIC-01 (audit du 18/12/2026) : un programme, ou un fichier qui lance du code ou monte un disque, est refusé à l'ajout,
+      // comme pour une pièce de carte ou un document ; rien n'est lu ni déposé. Geste local seulement : une pièce rejouée
+      // d'un autre poste n'est jamais refusée ici (elle reste gardée, jamais ouverte).
+      if (isProgramFile(p.sourcePath)) throw new PosError('VALIDATION', PROGRAM_IMPORT_REFUSAL);
       let size: number;
       try {
         const st = statSync(p.sourcePath);

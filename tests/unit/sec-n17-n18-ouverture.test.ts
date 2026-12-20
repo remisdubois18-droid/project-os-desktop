@@ -48,13 +48,18 @@ describe('SEC-N18 : liste de types ouverts directement', () => {
   it.each(['a.pdf.exe', 'a.pdf:Zone.Identifier', 'a.pdf::$DATA', 'a:b.chm', 'LISEZMOI', 'a.docx.py', ''])('%s est refusé (nom piégé ou sans type)', (name) => {
     expect(canOpenDirectly(name)).toBe(false);
   });
-  it.each(['a.chm', 'a.xll', 'a.msix', 'a.py', 'a.rdp', 'a.iso', 'a.html'])('shell.openPath refuse %s (FORBIDDEN) sans appeler le système, et dit comment le retrouver', async (name) => {
+  it.each(['a.py', 'a.html', 'a.7z', 'a.svg'])('shell.openPath refuse %s (FORBIDDEN) sans appeler le système, et dit comment le retrouver', async (name) => {
     await expect(handlers()['shell.openPath']!({ path: file(name) } as never)).rejects.toMatchObject({ code: 'FORBIDDEN', message: NOT_OPENABLE_REFUSAL });
     expect(NOT_OPENABLE_REFUSAL).toMatch(/Afficher dans le dossier/);
     expect(openPath).not.toHaveBeenCalled();
   });
   it('un programme garde son refus d’origine', async () => {
     await expect(handlers()['shell.openPath']!({ path: file('a.exe') } as never)).rejects.toMatchObject({ code: 'FORBIDDEN', message: PROGRAM_OPEN_REFUSAL });
+  });
+  // FIC-01 (audit du 18/12/2026) : ces types lancent du code ou montent un disque : rangés avec les programmes.
+  it.each(['a.chm', 'a.xll', 'a.msix', 'a.rdp', 'a.iso', 'a.xlam'])('shell.openPath refuse %s comme un programme', async (name) => {
+    await expect(handlers()['shell.openPath']!({ path: file(name) } as never)).rejects.toMatchObject({ code: 'FORBIDDEN', message: PROGRAM_OPEN_REFUSAL });
+    expect(openPath).not.toHaveBeenCalled();
   });
   it.each(['a.pdf', 'a.docx', 'a.png'])('shell.openPath ouvre %s comme avant', async (name) => {
     await handlers()['shell.openPath']!({ path: file(name) } as never);

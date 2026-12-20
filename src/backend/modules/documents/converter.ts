@@ -366,8 +366,11 @@ export async function requireConverter(family: ConverterFamily, what: string): P
  * de l'aperçu PDF n'ont pas de champ d'avertissement) ; un refus d'origine garde son code et ses détails, suivi de
  * l'avertissement.
  */
-export async function convertFile(exe: string, source: string, target: string, what: string): Promise<Buffer> {
-  if (isOfficeConverter(exe)) return convertWithOffice(exe, source, target, what);
+export async function convertFile(exe: string, source: string, target: string, what: string, opts: ConversionOrigin = {}): Promise<Buffer> {
+  if (isOfficeConverter(exe)) {
+    if (opts.received) return convertReceivedWithoutOffice(source, target, what);
+    return convertWithOffice(exe, source, target, what);
+  }
   const { value, leftover } = await runInWorkDirectory(
     mkdtempSync(join(tmpdir(), WORK_PREFIX)),
     async (root) => {
@@ -392,6 +395,28 @@ export async function convertFile(exe: string, source: string, target: string, w
   );
   if (leftover) console.warn(`[documents:nettoyage] ${what} : ${leftover}`);
   return value;
+}
+
+/** Origine du fichier à convertir : `received`, fichier « venu d'Internet » (zone 3 ou 4 relevée, ou pièce reçue). */
+export interface ConversionOrigin {
+  received?: boolean;
+}
+
+/** Phrase du refus d'Office pour un fichier reçu (FIC-03), sans le nom de l'opération. */
+export const RECEIVED_NOT_TO_OFFICE =
+  'ce fichier vient de l’extérieur (Internet, courriel) : Project OS ne le confie pas à Word, Excel ou PowerPoint en arrière-plan, qui le liraient sans leur mode protégé. Installez LibreOffice (proposé par l’installateur de Project OS) pour le voir ou le convertir ici';
+
+/**
+ * FIC-03 (audit du 18/12/2026, chantier S2 ; suite de SEC-N07, D-377) : Office piloté en arrière-plan lit le fichier hors de
+ * son mode protégé (une copie marquée ferait échouer l'automation, D-373). Un fichier reçu ne lui est donc **jamais** confié,
+ * quel que soit son contenu (l'ancien format binaire n'est pas inspectable) : LibreOffice s'il est sur le poste (profil
+ * jetable, macros et liens coupés), sinon refus `UNSUPPORTED` (`details.received`) ; l'écran montre alors l'aperçu du texte
+ * et propose d'ouvrir le fichier dans l'éditeur du poste, qui l'ouvre en mode protégé (marque posée à l'ouverture).
+ */
+async function convertReceivedWithoutOffice(source: string, target: string, what: string): Promise<Buffer> {
+  const libreOffice = locateLibreOffice();
+  if (libreOffice) return convertFile(libreOffice, source, target, what);
+  throw new PosError('UNSUPPORTED', `${what} : ${RECEIVED_NOT_TO_OFFICE}.`, { converter: 'absent', family: converterFamilyOf(source), refusedForSafety: true, received: true });
 }
 
 /**
