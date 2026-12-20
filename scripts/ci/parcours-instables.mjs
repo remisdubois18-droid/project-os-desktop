@@ -88,7 +88,13 @@ function principal() {
   }
   const { journal, resume } = rapport(instables(releve, dossier));
   for (const l of journal) console.log(l);
-  if (resume && process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, resume);
+  if (resume && process.env.GITHUB_STEP_SUMMARY) {
+    try {
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, resume);
+    } catch (e) {
+      console.log(`Parcours instables : résumé du passage non écrit (${e instanceof Error ? e.message : String(e)}).`);
+    }
+  }
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) principal();
