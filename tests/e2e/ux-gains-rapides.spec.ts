@@ -129,10 +129,12 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await shot(page, 'u1-r2-decision-prise', { hideNotifications: true });
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
-  // R3 : compte rendu publié → « Marquer la réunion comme tenue » ; participants de la tenue dans la fiche.
+  // R3 : compte rendu publié → « Marquer la réunion comme tenue » ; participants de la tenue dans la fiche. D-464 : la suggestion sert
+  // aux réunions à venir (dès le jour même, « Clore la réunion » est dans l'en-tête) : réunion datée de demain.
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
+  await dialog.getByLabel('Date de la réunion').fill(addDays(today, 1));
   await dialog.getByRole('button', { name: 'Planifier' }).click();
   await expect(dialog).toBeHidden();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
@@ -143,6 +145,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
   await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
   await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+  await expect(r1.getByTestId('meeting-close-gestures')).toHaveCount(0);
   const markHeld = r1.getByTestId('mark-held');
   await expect(markHeld).toContainText('Le compte rendu est publié');
   await markHeld.scrollIntoViewIfNeeded();

@@ -50,7 +50,6 @@ import { projectReadOnlyReason, projectWritable } from '../../../core/domain/pro
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
 import { typesWithTrait } from '../../../core/domain/method-model';
-import { requestMeeting } from '../../shell/menu/meeting-request';
 
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
  *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
@@ -219,10 +218,9 @@ export function ProjectPage({
     const found = items.data.find((i) => i.id === id);
     const meetingTypes = typesWithTrait(detail.data.method.definition, 'meeting');
     if (found && !isCopy(project) && meetingTypes.some((t) => t.key === found.typeKey) && projectTabs().some((t) => t.key === 'meetings')) {
-      return afterLeaveGuards(() => {
-        requestMeeting(project.id, id);
-        goTab('tab:meetings');
-      });
+      // Une fiche ouverte depuis Mon travail y ramène à sa fermeture : pas « Fiche et statut » ouverte ensuite depuis la réunion.
+      returnOf.current = { ...returnOf.current, itemId: null };
+      return afterLeaveGuards(() => goTab('tab:meetings', { meetingId: id }));
     }
     if (found) return open();
     const unavailable = () =>

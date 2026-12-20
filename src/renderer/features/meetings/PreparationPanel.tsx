@@ -705,7 +705,7 @@ export function PreparationPanel({ detail, ctx }: { detail: MeetingDetail; ctx: 
         <details className="meetings-prep-dossier" data-prep-dossier>
           <summary>
             Reprendre depuis le dossier
-            {prep.data && <span className="small muted"> — {plural(toPropose(prep.data), 'élément à proposer', 'éléments à proposer', 'rien de nouveau à proposer')}</span>}
+            {prep.data && editable && <span className="small muted"> — {plural(toPropose(prep.data), 'élément à proposer', 'éléments à proposer', 'rien de nouveau à proposer')}</span>}
           </summary>
           {prep.error && <ErrorBanner error={prep.error} />}
           {!prep.data ? (

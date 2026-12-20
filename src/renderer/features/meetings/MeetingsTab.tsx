@@ -568,7 +568,7 @@ export function MeetingsTab({ ctx }: { ctx: ProjectContext }) {
 function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const list = useQuery(() => call('meetings.list', { projectId: ctx.project.id }), [ctx.project.id], concernsProject(ctx.project.id));
   // Réunion demandée par la rubrique « Réunions » (lot U5), une seule fois.
-  const [selected, setSelected] = useState<string | null>(() => takeRequestedMeeting(ctx.project.id));
+  const [selected, setSelected] = useState<string | null>(() => ctx.opening?.meetingId ?? takeRequestedMeeting(ctx.project.id));
   const [scheduling, setScheduling] = useState(false);
   // Tranche seance-points : point remis par « Préparer la réunion de comité… » (l'onglet est remonté à chaque ouverture).
   const [preparing, setPreparing] = useState<string | null>(ctx.opening?.reportId ?? null);

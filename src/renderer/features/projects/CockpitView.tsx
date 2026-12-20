@@ -35,7 +35,6 @@ import { cockpitCards, projectTabs } from '../registry';
 import { applyOverlay, composedCardIds, type AppliedOverlay } from '../../../core/ui/dashboard';
 import { uiScopeSchema, type DashboardOverlay } from '../../../core/ui/layout';
 import { usePrefs, type Preferences } from '../../shell/menu/usePreferences';
-import { requestMeeting } from '../../shell/menu/meeting-request';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
@@ -505,10 +504,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
             <EntryLine
               e={cockpit.nextMeeting}
               ctx={ctx}
-              open={() => {
-                requestMeeting(ctx.project.id, cockpit.nextMeeting!.id);
-                ctx.showTab('meetings');
-              }}
+              open={() => ctx.showTab('meetings', { meetingId: cockpit.nextMeeting!.id })}
             />
           </ul>
         ) : (

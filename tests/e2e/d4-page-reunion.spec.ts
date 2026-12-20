@@ -63,6 +63,8 @@ test('page d’une réunion : préparation courte, outils repliés, clôture dan
     await app.close();
     ({ app, page } = await launch(s, { depliages: false }));
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Lot D4');
+    // Préférence « outils ouverts » posée par le harnais au premier lancement : retirée, pour voir le défaut d'une personne.
+    await page.evaluate(`localStorage.removeItem('project-os.reunion.outils-replies')`);
     await fenetre(app, 1366, 768, 1);
 
     // TRV-09 : « Prochaine réunion » du tableau de bord → page de la réunion, onglet « Préparation ».
@@ -93,7 +95,7 @@ test('page d’une réunion : préparation courte, outils repliés, clôture dan
     await expect(r.getByRole('button', { name: 'Tester le micro' })).toBeHidden();
     await expect(r.locator('[data-engine-action]').first()).toBeHidden();
     const hauteur = await page.locator('.meetings-detail').evaluate((e) => e.scrollHeight);
-    const ecran = await page.evaluate(() => window.innerHeight);
+    const ecran = await page.evaluate(() => (globalThis as unknown as { innerHeight: number }).innerHeight);
     test.info().annotations.push({ type: 'mesure', description: `Préparation : ${(hauteur / ecran).toFixed(1)} écrans de haut (${hauteur} px pour ${ecran})` });
     expect(hauteur / ecran).toBeLessThan(3);
     await shot(page, 'd4-01-preparation');

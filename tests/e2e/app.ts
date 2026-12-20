@@ -94,13 +94,17 @@ export interface LaunchOptions {
 /**
  * Script du harnais (texte : le projet TypeScript des essais n'a pas la bibliothèque DOM) : ouvre une fois chaque
  * `details` de classe `sidebar-more` ou `welcome-more` qui apparaît. D4 de l'audit du 18/12/2026 (D-464) : aussi les blocs repliés de la
- * page d'une réunion (outils, « Reprendre depuis le dossier », horaire et « Avant de démarrer ») ; leur repli par défaut est vérifié
+ * page d'une réunion (« Reprendre depuis le dossier », horaire et « Avant de démarrer » ; les outils par la préférence du poste, posée
+ * à « ouvert » par `launch` si elle est absente) ; leur repli par défaut est vérifié
  * sans ce dépliage par `d4-page-reunion.spec.ts`.
  */
+/** Préférence du poste « outils de la réunion repliés » (`src/renderer/features/meetings/meeting-tools.ts`). */
+const MEETING_TOOLS_PREF = 'project-os.reunion.outils-replies';
+
 const DEPLIER_LES_REPLIABLES = `(() => {
   const vus = new WeakSet();
   const ouvrir = () => {
-    for (const d of Array.from(document.querySelectorAll('details.sidebar-more, details.welcome-more, details.studio-more, details.studio-reglages, details.templates-new, details.portfolio-details-panel, details.sharing-give, details.sharing-more, details.workdays-more, details.meetings-tools, details.meetings-prep-dossier, details.before-session'))) {
+    for (const d of Array.from(document.querySelectorAll('details.sidebar-more, details.welcome-more, details.studio-more, details.studio-reglages, details.templates-new, details.portfolio-details-panel, details.sharing-give, details.sharing-more, details.workdays-more, details.meetings-prep-dossier, details.before-session'))) {
       if (vus.has(d)) continue;
       vus.add(d);
       d.open = true;
@@ -253,6 +257,12 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
     if (m.type() === 'error') console.error('[renderer console]', m.text());
   });
   await page.waitForLoadState('domcontentloaded');
+  // D-464 : outils de la réunion ouverts par la préférence du poste (posée une fois, si elle manque), pas par le dépliage : un repli
+  // choisi pendant le parcours reste respecté d'une réunion à l'autre (essai B2). Posée après le chargement : écrite par un script de
+  // début de page, elle faisait perdre au stockage local les écritures suivantes lors d'un arrêt brutal (mandat-b1, reprise de séance).
+  if (opts.depliages !== false) {
+    await page.evaluate(`(() => { try { if (localStorage.getItem('${MEETING_TOOLS_PREF}') === null) localStorage.setItem('${MEETING_TOOLS_PREF}', '0'); } catch { /* stockage indisponible */ } })()`);
+  }
   APPS.set(page, app);
   if (executablePath && opts.cheminsLibres !== false) await choisirRacinesEssaiEmpaquete(app);
   if (process.env.POS_E2E_CAPTURE_FERMETURE === '1') captureALaFermeture(app, page);
@@ -354,6 +364,11 @@ export async function arretBrutal(app: ElectronApplication): Promise<void> {
     const deadline = Date.now() + 30_000;
     while (Date.now() < deadline && !(existsSync(localState) && readFileSync(localState, 'utf8').includes('encrypted_key'))) await new Promise((r) => setTimeout(r, 250));
   }
+  // D-464 : le stockage local du poste (position de séance, préférences d'affichage) est écrit sur disque par Chromium par lots,
+  // quelques secondes plus tard, d'autant plus tard qu'il a déjà écrit peu avant. Les parcours d'arrêt brutal éprouvent la reprise de
+  // l'application, pas ce délai : il est vidé d'abord (limite écrite dans docs/decisions/D-464.md).
+  await app.evaluate(({ session }) => session.defaultSession.flushStorageData()).catch(() => undefined);
+  await new Promise((r) => setTimeout(r, 300));
   const child = app.process();
   if (process.platform === 'win32' && child.pid !== undefined) spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
   else child.kill('SIGKILL');
