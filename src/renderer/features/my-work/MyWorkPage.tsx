@@ -505,7 +505,8 @@ export function MyWorkPage() {
         {w && w.activeCount > 0 && (
           <div className="page-header-actions">
             {writableProjects.length > 0 && (
-              <Button variant="primary" onClick={() => setAddingTask(true)}>
+              // D-434 : pendant « Personnaliser », le bouton bleu est celui du panneau (« Enregistrer la disposition »).
+              <Button variant={customizing ? 'secondary' : 'primary'} onClick={() => setAddingTask(true)}>
                 {ADD_TASK_LABEL}
               </Button>
             )}

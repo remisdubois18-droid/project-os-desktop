@@ -8,6 +8,13 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Un seul mot pour le travail à faire : « Tâche ». Dans un projet neuf, le bouton dit « + Tâche » et la liste s'appelle
+  « Liste des tâches » (un projet déjà créé garde « Action » tant que vous ne passez pas sa méthode à la nouvelle version).
+  « Tâches » s'ouvre toujours sur la liste des tâches, même dans la méthode par phases (les livrables viennent après).
+- La fiche d'une nouvelle tâche montre d'abord Responsable, Échéance, Priorité et Début ; l'étape et la description sont
+  sous « Plus de détails ». Une personne ajoutée à la liste n'est plus perdue si l'on remplit l'échéance aussitôt après.
+- « Mon travail » a un bouton « Ajouter une tâche » : choisissez le projet, la fiche s'ouvre.
+- L'en-tête d'un projet dit « 14 éléments dans le projet » : ce nombre compte tout le projet, pas la liste affichée.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

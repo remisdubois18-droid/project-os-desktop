@@ -55,10 +55,13 @@ l’application reprend la dernière rubrique ouverte et les options de la vue e
 masqués, tri). Ces repères sont gardés **en mémoire seulement** : ils sont effacés au changement de projet ou de
 compte, et ne sont **pas** retrouvés après une fermeture complète de l’application.
 
-## Créer et modifier des actions
+## Créer et modifier des tâches
 
-Onglet **Actions**, **+ Action** : **Titre**, **Responsable**, **Début**, **Échéance**, **Priorité**, puis **Créer**.
-L’action reçoit une référence (A-1). Les autres types (décision, réunion, livrable…) se créent par le bouton **Autre… ▾** placé à côté (Échap ferme le menu).
+Espace **Tâches** (il s’ouvre sur la **Liste des tâches**), **+ Tâche** : **Titre**, puis **Responsable**, **Échéance**,
+**Priorité** et **Début**, juste dessous, et **Créer**. L’étape et la description sont sous **Plus de détails**, replié.
+La tâche reçoit une référence (A-1). Depuis **Mon travail**, **Ajouter une tâche** demande le projet, puis ouvre la même
+fiche. Un projet créé avant la version 0.9.1 dit encore « Action » tant que sa méthode n’est pas passée à la nouvelle
+version. Les autres types (décision, réunion, livrable…) se créent par le bouton **Autre… ▾** placé à côté (Échap ferme le menu).
 
 ![Liste des actions](images/03-liste.webp)
 

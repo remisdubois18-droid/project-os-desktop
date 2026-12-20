@@ -287,6 +287,10 @@ export function ItemEditor({
     for (const f of type?.fields ?? []) if (f.defaultValue !== undefined) defaults[f.key] = f.defaultValue as FieldValue;
     return { ...defaults, ...(preset as Record<string, FieldValue>) };
   }, [item, type, target]);
+  // Dernières valeurs de départ (élément relu, préremplissage) : une saisie qui arrive après coup (personne ajoutée à la liste) ne
+  // repart jamais d'une copie prise avant la relecture.
+  const initialRef = useRef(initialValues);
+  initialRef.current = initialValues;
   const currentTitle = title ?? item?.title ?? (target.mode === 'create' ? target.preset?.title ?? '' : '');
   // Aperçu immédiat des champs calculés et des contrôles (le backend reste l'autorité).
   const currentValues = useMemo(
@@ -399,6 +403,8 @@ export function ItemEditor({
     } catch (err) {
       const apiErr = toApiError(err);
       setError(apiErr);
+      // U1 : une section « Plus de détails » repliée à la main se rouvre si l'erreur y est.
+      setMoreOpen(null);
       if (apiErr.code === 'CONFLICT') existing.reload();
       // Saisie conservée après l'échec ; focus sur le premier champ invalide une fois la section dépliée.
       requestAnimationFrame(() => focusField(issueTargetId(apiErr.issues[0]?.path, { title: 'item-title' }, 'item-f-')));
@@ -499,7 +505,7 @@ export function ItemEditor({
     (quick?.more ?? []).some((f) => issues.has(`fields.${f.key}`));
   // PAR-01 : chaque saisie part de l'état à jour du formulaire, jamais d'une copie prise à un rendu antérieur : un responsable ajouté
   // à la liste pendant qu'on remplit l'échéance n'est plus effacé (ni l'échéance par le responsable).
-  const setField = (key: string, v: FieldValue) => setValues((prev) => ({ ...(prev ?? initialValues), [key]: v }));
+  const setField = (key: string, v: FieldValue) => setValues((prev) => ({ ...(prev ?? initialRef.current), [key]: v }));
   const phaseBlock =
     method.definition.phases.length > 0 ? (
       <>

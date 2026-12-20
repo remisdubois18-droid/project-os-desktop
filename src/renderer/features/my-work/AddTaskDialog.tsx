@@ -6,7 +6,7 @@
  * Type créé : le premier type de la méthode du projet qui porte le trait « action » (« Tâche » dans les méthodes fournies). Un projet dont
  * la méthode n'en a pas n'est pas proposé une fois lu : l'écran le dit.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Item, MethodVersionRecord } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { call, toApiError } from '../../api/client';
@@ -33,9 +33,12 @@ export function AddTaskDialog({ projects, onClose }: { projects: readonly { id: 
   const [opened, setOpened] = useState<Opened | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Lecture en cours (garde immédiate : l'effet d'arrivée peut être rejoué en mode strict). */
+  const reading = useRef(false);
 
   const open = async (id: string) => {
-    if (!id || busy) return;
+    if (!id || reading.current) return;
+    reading.current = true;
     setBusy(true);
     setNote(null);
     try {
@@ -47,6 +50,7 @@ export function AddTaskDialog({ projects, onClose }: { projects: readonly { id: 
     } catch (e) {
       setNote(toApiError(e).message);
     } finally {
+      reading.current = false;
       setBusy(false);
     }
   };

@@ -72,7 +72,7 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Ajouter une dépendance', words: 'dependance lien predecesseur successeur', tab: hasTab('tab:dependencies') },
   { label: 'Voir la charge des personnes', words: 'charge surcharge disponibilite capacite ressource personne', tab: firstOf('tab:workload', 'tab:resources') },
   // U1 (audit du 18/12/2026, TRV-04) : l'espace « Tâches » commence par la liste des tâches (`projectNavGroups`), jamais par les livrables.
-  { label: 'Ajouter une tâche', words: 'tache action faire travail', tab: firstIn('taches') },
+  { label: 'Ajouter une tâche', words: 'tache action faire travail nouvelle creer', tab: firstIn('taches') },
   { label: 'Déplacer une carte du Kanban', words: 'kanban carte colonne tableau', tab: (groups) => groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban') || searchFold(t.label).includes('tableau'))?.key },
   { label: 'Préparer un point d’avancement', words: 'point avancement rapport meteo statut reporting flash', tab: hasTab('tab:reports') },
   { label: 'Ajouter une ligne budgétaire', words: 'budget cout depense montant argent euros enveloppe', tab: hasTab('tab:finance') },
@@ -105,7 +105,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Voir toutes les réunions', words: 'reunions toutes agenda calendrier', entry: 'shell:meetings' },
   { label: 'Voir mon travail du jour', words: 'mon travail jour aujourd hui taches retard', entry: 'shell:my-work' },
   // U1 : hors d'un projet, « Mon travail » porte « Ajouter une tâche » (le projet se choisit dans la fenêtre).
-  { label: 'Ajouter une tâche à un projet', words: 'ajouter tache action nouvelle', entry: 'shell:my-work' },
+  { label: 'Ajouter une tâche depuis Mon travail', words: 'ajouter tache action nouvelle creer', entry: 'shell:my-work' },
   { label: 'Voir le portefeuille de projets', words: 'portefeuille projets synthese vue ensemble meteo', entry: 'portfolio' },
   { label: 'Gérer les mots de passe (coffre)', words: 'coffre mot passe secret identifiant', entry: 'vault' },
   { label: 'Mettre à jour l’application', words: 'mise jour version update nouveaute', entry: 'updates' },
