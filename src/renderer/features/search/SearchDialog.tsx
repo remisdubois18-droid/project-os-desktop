@@ -72,7 +72,7 @@ export function SearchDialog({
   const hits = groupedHits(state.hits);
   // S8 (D-444) : gestes et pages trouvés sans IA, en tête de la liste ; les éléments viennent ensuite (indices décalés).
   const shownProject = useSyncExternalStore(subscribeProjectNav, currentProjectNav);
-  const gestures = useMemo(() => findGestures(state.query, { entries, project: shownProject, routeOf, words }), [state.query, entries, shownProject]);
+  const gestures = useMemo(() => findGestures(state.query, { entries, project: shownProject, routeOf, words }), [state.query, entries, shownProject, words]);
   const total = gestures.length + hits.length;
   const activeIndex = Math.min(active, total - 1);
   const question = state.query.trim();

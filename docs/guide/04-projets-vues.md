@@ -1158,7 +1158,7 @@ alors le retard).
 **Limites des liens typés.** Un type ou un décalage ne se donne qu'à une dépendance entre deux éléments du **même
 projet** : une dépendance vers un autre projet reste « fin → début, 0 jour ». La rubrique « Dépendances » et le
 portefeuille ne comparent pas les dates d'un lien typé (« dates contrôlées dans le Gantt du projet ») ; ils signalent
-toujours un amont supprimé, annulé ou en retard. La fiche d'un élément ne montre pas le type d'un lien. Les « types »
+toujours un élément attendu supprimé, annulé ou en retard. La fiche d'un élément ne montre pas le type d'un lien. Les « types »
 et « décalages » des liens d'un fichier MS Project importé restent des colonnes de texte : ils ne deviennent pas des
 liens typés. Deux liens de types différents entre les deux mêmes éléments sont impossibles. Un fichier du projet fait
 par une version plus ancienne du logiciel est refusé (« version plus ancienne ») : demandez à son auteur de mettre son

@@ -20,6 +20,7 @@ import { Markdown } from './markdown';
 import { FieldsHelp } from '../projects/fields-help';
 import { FunctionsHelp, panelFor } from './functions-help';
 import { PROJECT_WORDS } from './lexicon';
+import './help-mots.css';
 
 export type HelpPanel = 'start' | 'fonctions' | 'mots' | 'champs' | 'etats' | 'nouveautes';
 type Panel = HelpPanel;
