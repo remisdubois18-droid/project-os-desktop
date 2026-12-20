@@ -30,15 +30,20 @@ const box = async (page: Page, selector: string) => {
   if (!b) throw new Error(`invisible : ${selector}`);
   return b;
 };
+/** Fenêtre du navigateur, réduite à ce que l'essai lit (les essais se compilent sans les types du navigateur). */
+type Fenetre = {
+  document: { createRange(): { selectNodeContents(n: unknown): void; getBoundingClientRect(): { left: number; right: number } } };
+  getComputedStyle(n: unknown): { fontSize: string };
+};
 /** Rectangle du texte d'un élément (sans ses marges intérieures). */
 const textBox = (page: Page, selector: string) =>
   page.locator(selector).first().evaluate((el) => {
-    const range = document.createRange();
+    const range = (globalThis as unknown as Fenetre).document.createRange();
     range.selectNodeContents(el);
     const r = range.getBoundingClientRect();
     return { left: r.left, right: r.right };
   });
-const fontPx = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+const fontPx = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => parseFloat((globalThis as unknown as Fenetre).getComputedStyle(el).fontSize));
 
 test('C9 : tableau du portefeuille, jours de travail en deux parties nettes, Aide par gestes', async () => {
   test.setTimeout(180_000);

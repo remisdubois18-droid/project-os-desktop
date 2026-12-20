@@ -8,6 +8,7 @@ const MyWorkDaysPage = lazyScreen(() => import('./MyWorkDaysPage'), 'MyWorkDaysP
 const WorkDaysPage = lazyScreen(() => import('./WorkDaysPage'), 'WorkDaysPage');
 import { MY_DAYS_SECTION, MY_DAYS_TITLE } from './people-workdays-messages';
 import './workdays.css';
+import './workdays-parties.css';
 import { lazyScreen } from '../../components/lazy-screen';
 
 export const workdaysFeature: FeatureModule = {

@@ -53,10 +53,3 @@
 .portfolio-details-panel > summary { cursor: pointer; font-weight: 560; }
 .portfolio-details-panel > p { margin: 8px 0 10px; }
 @media (max-width: 1100px) { .portfolio-add-grid { grid-template-columns: 1fr; } }
-/* Audit du 18/12/2026 (PAR-T12) : texte des tableaux du portefeuille à 13 px au moins (racine à 14 px : 0.93rem ≈ 13 px) ; titres de
-   colonnes et noms de projets compris, qui suivaient sinon les 0.78rem (≈ 11 px) des en-têtes de `apparence.css`. Les signaux de
-   « Blocages » sont alignés à gauche sous leur titre ; les colonnes chiffrées alignent titre et nombre à droite. */
-html .table.portfolio-table th, html .table.portfolio-table td { font-size: 0.93rem; }
-html .table.portfolio-table th[scope='row'] { font-size: 1rem; color: var(--text); letter-spacing: normal; font-weight: 600; }
-html .table.portfolio-table .small, html .table.portfolio-table .portfolio-sub, html .table.portfolio-table .portfolio-flag, html .table.portfolio-table .portfolio-na { font-size: 0.93rem; }
-.portfolio-blocks { text-align: left; }
