@@ -69,7 +69,21 @@ export function EncryptionPanel() {
     const renewing = renewKey && !!s?.passwordSet;
     const copies = scheduled && alsoCopies;
     const password = next;
-    void call('workspace.setPassword', { ...(s?.passwordSet ? { current } : {}), password, ...(renewing ? { renewKey: true } : {}) })
+    // Relecture du réglage juste avant : si le coffre ne peut pas recevoir le mot de passe des copies, rien n'est changé (pas
+    // de changement à moitié qui laisserait les copies suivantes sous l'ancien mot de passe).
+    const ready = copies
+      ? call('backup.scheduleGet').then((v) => {
+          if (v.settings && v.vault !== 'usable') {
+            throw new Error(
+              v.vault === 'locked'
+                ? 'Le coffre de ce PC est verrouillé : le mot de passe des copies programmées ne pourrait pas y être changé. Déverrouillez le coffre (plus bas sur cette page), puis recommencez, ou décochez « Changer aussi le mot de passe des copies programmées ».'
+                : 'Le coffre de ce PC ne peut pas garder le mot de passe des copies programmées. Réglez le coffre (plus bas sur cette page), ou décochez « Changer aussi le mot de passe des copies programmées ».',
+            );
+          }
+        })
+      : Promise.resolve();
+    void ready
+      .then(() => call('workspace.setPassword', { ...(s?.passwordSet ? { current } : {}), password, ...(renewing ? { renewKey: true } : {}) }))
       .then(async () => {
         setCurrent('');
         setNext('');
@@ -203,7 +217,7 @@ export function EncryptionPanel() {
                 </label>
                 <p className="muted small">
                   {alsoCopies
-                    ? 'Les prochaines copies programmées seront protégées par ce nouveau mot de passe. Les copies déjà écrites gardent l’ancien : si l’ancien a pu être vu, rangez-les à l’abri ou effacez-les.'
+                    ? 'Les prochaines copies programmées seront protégées par ce nouveau mot de passe, le même que celui de l’espace, même si elles avaient un mot de passe à elles. Les copies déjà écrites gardent l’ancien : si l’ancien a pu être vu, rangez-les à l’abri ou effacez-les.'
                     : 'Les copies programmées resteront protégées par leur mot de passe actuel. Si l’ancien mot de passe de l’espace a pu être vu et qu’il protège aussi les copies, cochez la case.'}
                 </p>
               </div>

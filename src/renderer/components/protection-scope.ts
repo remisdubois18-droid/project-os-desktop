@@ -18,6 +18,6 @@ export const UNPROTECTED_FILES =
  * l'espace se lisent si le PC est perdu ou volé. Le logiciel ne chiffre pas les fichiers (D-368) : il le dit et conseille.
  */
 export function diskNotEncryptedText(volume: string | null): string {
-  const disk = volume ? `le disque ${volume}, où se trouve l’espace,` : 'le disque où se trouve l’espace';
-  return `Windows indique que ${disk} n’est pas chiffré. Le mot de passe de l’espace protège les données des projets, pas les fichiers : documents, pièces jointes et enregistrements se lisent si le PC est perdu ou volé. Activez le chiffrement de l’appareil de Windows (BitLocker), ou demandez-le à votre service informatique.`;
+  const disk = volume ? `le disque ${volume}, qui garde des fichiers de l’espace,` : 'le disque qui garde des fichiers de l’espace';
+  return `Windows indique que ${disk} n’est pas protégé par le chiffrement (BitLocker coupé ou suspendu). Le mot de passe de l’espace protège les données des projets, pas les fichiers : documents, pièces jointes et enregistrements se lisent si le PC est perdu ou volé. Activez le chiffrement de l’appareil de Windows (BitLocker), ou demandez-le à votre service informatique.`;
 }

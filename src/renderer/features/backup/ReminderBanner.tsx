@@ -225,7 +225,7 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
           </div>
           {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
           <p className="muted small" data-copy-password-scope>
-            12 caractères minimum, gardé dans le coffre de ce PC pour les copies. {COPY_PASSWORD_OPENS_ALL} Sans lui, la copie est illisible : notez-le en lieu sûr.
+            12 caractères minimum, gardé dans le coffre de ce PC pour les copies. {COPY_PASSWORD_OPENS_ALL} Sans ce mot de passe, la copie est illisible : notez-le en lieu sûr.
           </p>
         </>
       )}

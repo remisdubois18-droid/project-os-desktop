@@ -230,7 +230,7 @@ export function JournalPage() {
               Les deux mots de passe ne correspondent pas.
             </p>
           )}
-          <p className="hint">Le CSV est toujours chiffré ; 12 caractères minimum. Ce mot de passe suffit à lire le fichier sur n’importe quel PC ; sans lui le fichier est illisible, aucune récupération possible.</p>
+          <p className="hint">Le CSV est toujours chiffré ; 12 caractères minimum. Ce mot de passe suffit à lire le fichier sur n’importe quel PC ; sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
         </form>
       )}
 

@@ -10,7 +10,8 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
-import { VaultManager } from '../../src/backend/app/vault';
+import { AppVaultSecretStore, VaultManager } from '../../src/backend/app/vault';
+import { schedulePasswordKey } from '../../src/backend/modules/backup/schedule-store';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const OLD = 'girafe cartable orage velours';
@@ -21,7 +22,7 @@ const WEAK = ['password', '12345678', 'projet2026', 'Motdepasse2024!', 'azertyui
 let env: TestEnv;
 afterEach(() => env?.cleanup());
 
-async function setup(vault: 'os' | 'none' = 'os'): Promise<{ app: BackendApp; dest: string; workspaceDir: string }> {
+async function setup(vault: 'os' | 'none' = 'os'): Promise<{ app: BackendApp; dest: string; workspaceDir: string; os: MemorySecretStore }> {
   env = testEnv();
   const os = new MemorySecretStore(vault === 'os');
   const app = env.makeApp({ vault: new VaultManager({ settingsDir: env.settingsDir, osStore: os }), desktop: false });
@@ -29,7 +30,7 @@ async function setup(vault: 'os' | 'none' = 'os'): Promise<{ app: BackendApp; de
   await app.call('workspace.create', { directory: workspaceDir, name: 'Espace de test' });
   const dest = join(env.root, 'cle-usb');
   mkdirSync(dest, { recursive: true });
-  return { app, dest, workspaceDir };
+  return { app, dest, workspaceDir, os };
 }
 
 const programmed = (dir: string) => readdirSync(dir).filter((n) => n.endsWith('.posbackup'));
@@ -37,20 +38,50 @@ const programmed = (dir: string) => readdirSync(dir).filter((n) => n.endsWith('.
 describe('règle des nouveaux mots de passe de fichiers chiffrés', () => {
   it('refuse les mots de passe faibles pour une copie, un export, un dossier, le Journal, la programmation et le coffre', async () => {
     const { app, dest } = await setup('none');
+    for (const password of WEAK) await expect(app.call('vault.create', { password })).rejects.toMatchObject({ code: 'VALIDATION', details: [{ path: 'password' }] });
+    // Coffre utilisable et programmation réglée : seuls les mots de passe peuvent expliquer un refus.
+    await app.call('vault.create', { password: 'coffre-de-test-solide-1' });
+    await app.call('backup.scheduleSet', { destination: dest, rhythm: DAILY, keep: null, password: OLD });
+    const refused = { code: 'VALIDATION', details: [{ path: 'password' }] };
     for (const password of WEAK) {
-      await expect(app.call('backup.create', { destination: join(dest, 'a.posbackup'), password })).rejects.toMatchObject({ code: 'VALIDATION' });
-      await expect(app.call('backup.exportData', { destination: join(dest, 'a.posexport'), password } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
-      await expect(app.call('backup.scheduleSet', { destination: dest, rhythm: DAILY, keep: null, password })).rejects.toMatchObject({ code: 'VALIDATION' });
-      await expect(app.call('backup.auditExportCsv', { destination: join(dest, 'j.csv.posenc'), password })).rejects.toMatchObject({ code: 'VALIDATION' });
-      await expect(app.call('backup.schedulePasswordSet', { password })).rejects.toMatchObject({ code: 'VALIDATION' });
-      await expect(app.call('vault.create', { password })).rejects.toMatchObject({ code: 'VALIDATION' });
+      await expect(app.call('backup.create', { destination: join(dest, 'a.posbackup'), password })).rejects.toMatchObject(refused);
+      await expect(app.call('backup.exportData', { destination: join(dest, 'a.posexport'), password } as never)).rejects.toMatchObject(refused);
+      await expect(app.call('backup.scheduleSet', { destination: dest, rhythm: DAILY, keep: null, password })).rejects.toMatchObject(refused);
+      await expect(app.call('backup.auditExportCsv', { destination: join(dest, 'j.csv.posenc'), password })).rejects.toMatchObject(refused);
+      await expect(app.call('backup.schedulePasswordSet', { password })).rejects.toMatchObject(refused);
     }
+    // Le réglage d'origine n'a pas bougé : les copies suivantes gardent leur mot de passe.
+    await app.call('backup.scheduleRunNow');
     // Le message dit la règle en français simple.
     await expect(app.call('backup.create', { destination: join(dest, 'a.posbackup'), password: 'court1' })).rejects.toMatchObject({
       code: 'VALIDATION',
       details: [{ path: 'password', message: expect.stringContaining('12 caractères') }],
     });
-    expect(programmed(dest)).toEqual([]);
+    const [copy] = programmed(dest);
+    expect((await app.call('backup.inspect', { path: join(dest, copy!), password: OLD })).valid).toBe(true);
+  });
+
+  it('un ancien mot de passe court de programmation et un ancien coffre court servent toujours', async () => {
+    const { app, dest, os } = await setup();
+    await app.call('backup.scheduleSet', { destination: dest, rhythm: DAILY, keep: null, password: OLD });
+    // Réglage fait avant D-464 avec 8 caractères : le mot de passe est au coffre, tel quel.
+    const id = (await app.call('workspace.current'))!.id;
+    os.set(schedulePasswordKey(id), '12345678');
+    const run = await app.call('backup.scheduleRunNow');
+    expect(run.lastError).toBeNull();
+    const path = join(dest, run.lastFileName!);
+    expect((await app.call('backup.inspect', { path, password: '12345678' })).valid).toBe(true);
+    // Coffre applicatif créé avant D-464 avec 8 caractères : il se déclare et se déverrouille.
+    const first = env;
+    const file = join(first.root, 'ancien.posvault');
+    new AppVaultSecretStore(file).create('12345678');
+    try {
+      const fresh = await setup('none');
+      await fresh.app.call('vault.declare', { path: file });
+      expect((await fresh.app.call('vault.unlock', { password: '12345678' })).status).toBe('app-vault-unlocked');
+    } finally {
+      first.cleanup();
+    }
   });
 
   it('accepte une phrase de quatre mots, et une copie protégée par un ancien mot de passe court s’ouvre toujours', async () => {

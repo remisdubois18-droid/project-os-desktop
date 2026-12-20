@@ -1150,6 +1150,8 @@ export class ScheduleRunner {
     const vault = await this.vaultState();
     if (vault === 'locked') throw vaultLockedError();
     if (vault !== 'usable') throw new PosError('VALIDATION', STATUS_MESSAGES['vault-unusable'], { vaultRequired: true, vaultMissing: true });
+    // Même condition que `set()` : un compte choisi sur ce poste.
+    if ((await this.accountId()) === null) throw new PosError('FORBIDDEN', 'Choisissez d’abord votre compte sur ce poste pour programmer une sauvegarde.');
     this.ctx.secrets.set(schedulePasswordKey(s.info.id), password);
     // Même événement qu'un nouveau réglage (ni dossier ni mot de passe au journal) : rythme et conservation inchangés.
     this.record(s, 'backup.schedule_set', { rhythm: entry.rhythm, keep: entry.keep, passwordChanged: true });

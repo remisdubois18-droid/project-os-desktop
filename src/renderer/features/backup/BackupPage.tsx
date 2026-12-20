@@ -274,8 +274,8 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
         </div>
         {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
         <p className="muted small" data-copy-password-scope>
-          12 caractères minimum, gardé dans le coffre de ce PC (jamais dans le réglage). {COPY_PASSWORD_OPENS_ALL} Sans lui les fichiers sont illisibles : aucune récupération
-          possible. Notez-le ailleurs.
+          12 caractères minimum, gardé dans le coffre de ce PC (jamais dans le réglage). {COPY_PASSWORD_OPENS_ALL} Sans ce mot de passe les fichiers sont illisibles :
+          aucune récupération possible. Notez-le ailleurs.
         </p>
         <div className="input-row">
           {/* S2 (audit de simplicité) : le bouton bleu de la page est celui de la création d'une sauvegarde. */}
@@ -613,7 +613,7 @@ export function BackupPage() {
             </div>
             {createPw2.length > 0 && createPw !== createPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
             <p className="muted small" data-copy-password-scope>
-              12 caractères minimum. {COPY_PASSWORD_OPENS_ALL} Sans lui le fichier est illisible, aucune récupération possible.
+              12 caractères minimum. {COPY_PASSWORD_OPENS_ALL} Sans ce mot de passe le fichier est illisible, aucune récupération possible.
             </p>
             <Button variant="primary" disabled={running || !passwordOk(createPw, createPw2)} onClick={() => void create()}>
               Créer une sauvegarde…
@@ -699,7 +699,7 @@ export function BackupPage() {
                   <input id="backup-export-pw2" type="password" autoComplete="off" value={exportPw2} onChange={(e) => setExportPw2(e.target.value)} />
                 </div>
                 {exportPw2.length > 0 && exportPw !== exportPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-                <p className="muted small">12 caractères minimum. Ce mot de passe suffit à lire toutes les données de l’export sur n’importe quel PC ; sans lui le fichier est illisible, aucune récupération possible.</p>
+                <p className="muted small">12 caractères minimum. Ce mot de passe suffit à lire toutes les données de l’export sur n’importe quel PC ; sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
                 <Button disabled={running || !passwordOk(exportPw, exportPw2)} onClick={() => void exportData(false)}>
                   Exporter les données (chiffré)…
                 </Button>

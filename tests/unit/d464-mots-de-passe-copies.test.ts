@@ -7,7 +7,7 @@ import { backupParams } from '../../src/core/contracts/api/backup';
 import { vaultParams } from '../../src/core/contracts/api/vault';
 import { newPasswordProblem, workspacePasswordProblem } from '../../src/core/domain/workspace-password';
 import { passwordOk } from '../../src/renderer/features/backup/password';
-import { bitLockerState, diskEncryptionOf } from '../../src/backend/util/disk-encryption';
+import { bitLockerState, diskEncryptionOf, workspaceDiskEncryption } from '../../src/backend/util/disk-encryption';
 import { diskNotEncryptedText } from '../../src/renderer/components/protection-scope';
 
 const WEAK = ['password', '12345678', 'projet2026', 'Motdepasse2024!', 'azerty-123456', 'P@ssw0rd1234', 'aaaaaaaaaaaa'];
@@ -76,18 +76,27 @@ describe('chiffrement du disque', () => {
     expect(asked).toBe(0);
   });
 
-  it('sous Windows, lit la lettre du volume ; échec de lecture : inconnu', async () => {
-    // `volumeDriveLetter` résout le chemin : sous Linux, un chemin « C:\… » n'a pas de lettre ; l'essai vaut sous Windows.
-    if (process.platform !== 'win32') return;
+  // `volumeDriveLetter` résout le chemin : sous Linux, un chemin « C:\… » n'a pas de lettre ; l'essai vaut sous Windows.
+  it.skipIf(process.platform !== 'win32')('sous Windows, lit la lettre du volume ; échec de lecture : inconnu', async () => {
     expect(await diskEncryptionOf('C:\\Users\\x\\Espace', { platform: 'win32', read: async () => '2' })).toEqual({ state: 'not-encrypted', volume: 'C:' });
     expect(await diskEncryptionOf('D:\\Espace', { platform: 'win32', read: async () => '1' })).toEqual({ state: 'encrypted', volume: 'D:' });
     expect(await diskEncryptionOf('D:\\Espace', { platform: 'win32', read: async () => null })).toEqual({ state: 'unknown', volume: 'D:' });
     expect(await diskEncryptionOf('D:\\Espace', { platform: 'win32', read: () => Promise.reject(new Error('x')) })).toEqual({ state: 'unknown', volume: 'D:' });
   });
 
+  it('dossier des documents sur un autre disque : le disque non chiffré l’emporte', async () => {
+    if (process.platform !== 'win32') {
+      expect(await workspaceDiskEncryption(['/a', '/b'])).toEqual({ state: 'unknown', volume: null });
+      return;
+    }
+    const read = async (v: string) => (v === 'D:' ? '2' : '1');
+    expect(await workspaceDiskEncryption(['C:\\Espace', 'D:\\Documents'], { platform: 'win32', read })).toEqual({ state: 'not-encrypted', volume: 'D:' });
+    expect(await workspaceDiskEncryption(['C:\\Espace'], { platform: 'win32', read })).toEqual({ state: 'encrypted', volume: 'C:' });
+  });
+
   it('dit le disque concerné et ne promet aucun chiffrement des fichiers par le logiciel', () => {
     expect(diskNotEncryptedText('C:')).toContain('le disque C:');
-    expect(diskNotEncryptedText(null)).toContain('le disque où se trouve l’espace');
+    expect(diskNotEncryptedText(null)).toContain('le disque qui garde des fichiers de l’espace');
     expect(diskNotEncryptedText('C:')).toContain('pas les fichiers');
     expect(diskNotEncryptedText('C:')).toContain('BitLocker');
   });

@@ -96,6 +96,11 @@ test('changement du mot de passe de l’espace : les copies programmées suivant
     await panel.getByLabel('Mot de passe actuel').fill(WS_PW);
     await panel.getByLabel('Nouveau mot de passe').fill(NEW_PW);
     await panel.getByLabel('Confirmer le mot de passe').fill(NEW_PW);
+    // Coffre verrouillé : rien n'est changé (pas de changement à moitié), l'écran dit quoi faire.
+    await api(page, 'vault.lock');
+    await panel.getByRole('button', { name: 'Changer le mot de passe' }).click();
+    await expect(panel.getByRole('alert')).toContainText('Le coffre de ce PC est verrouillé');
+    await ensureTestVault(page);
     await shot(page, 'd464-changer-aussi-les-copies');
     await panel.getByRole('button', { name: 'Changer le mot de passe' }).click();
     await expect(page.getByText('Les prochaines copies programmées utiliseront aussi ce mot de passe.')).toBeVisible();
@@ -120,7 +125,7 @@ test('disque non chiffré : pastille sur chaque écran, bandeau du chiffrement, 
     const chip = page.locator('[data-disk-encryption="not-encrypted"]');
     await expect(chip).toBeVisible();
     await chip.locator('summary').click();
-    await expect(chip).toContainText('Windows indique que le disque C:, où se trouve l’espace, n’est pas chiffré');
+    await expect(chip).toContainText('Windows indique que le disque C:, qui garde des fichiers de l’espace, n’est pas protégé par le chiffrement');
     await expect(chip).toContainText('BitLocker');
     await shot(page, 'd464-disque-non-chiffre');
     await rubrique(page, 'Coffre à mots de passe');

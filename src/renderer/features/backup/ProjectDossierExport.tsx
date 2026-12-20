@@ -180,7 +180,7 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
             <input id="backup-dossier-pw2" type="password" autoComplete="off" value={pw2} onChange={(e) => setPw2(e.target.value)} disabled={active} />
           </div>
           {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-          <p className="muted small">12 caractères minimum. Ce mot de passe suffit à ouvrir tout le dossier, documents compris, sur n’importe quel PC ; sans lui le dossier est illisible, aucune récupération possible.</p>
+          <p className="muted small">12 caractères minimum. Ce mot de passe suffit à ouvrir tout le dossier, documents compris, sur n’importe quel PC ; sans ce mot de passe le dossier est illisible, aucune récupération possible.</p>
           {/* S2 (audit de simplicité) : le bouton bleu de la page Sauvegarde est « Créer une sauvegarde… ». */}
           <Button disabled={!dossierCanExport({ projectId, plain, pw, pw2, busy: active })} onClick={() => void run(false)}>
             Exporter le dossier…
