@@ -12,6 +12,7 @@ import { pilotagePhasesMethod } from '../fixtures/example-methods';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -82,7 +83,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   // Demande BAO-8-D22 (coordination) : attendre la fin de la transition (boîte du commentaire fermée) avant de fermer la fenêtre ;
   // sinon deux boutons « Annuler » coexistent, selon le rythme de la machine.
   await expect(dialog.getByLabel('Commentaire pour « Approuver »')).toBeHidden();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(changeRow).toContainText('Approuvée');
 
   // Le coût monte à 14 000 (modification à l'écran).

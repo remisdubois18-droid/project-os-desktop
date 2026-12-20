@@ -174,7 +174,7 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await CONFIRM(page).getByRole('button', { name: 'Abandonner les modifications' }).click();
   await page.getByRole('button', { name: 'Tâche renommée' }).click();
   await expect(page.getByRole('dialog', { name: /— Tâche renommée/ }).getByLabel('Titre')).toHaveValue('Tâche renommée');
-  await page.getByRole('dialog', { name: /— Tâche renommée/ }).getByRole('button', { name: 'Fermer', exact: true }).click();
+  await page.getByRole('dialog', { name: /— Tâche renommée/ }).getByTestId('item-close').click();
 
   // ---------------------------------------------------------------- Fiche projet : changement de contexte
   await ongletProjet(page, 'Fiche projet');

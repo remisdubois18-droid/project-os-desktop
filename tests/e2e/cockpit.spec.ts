@@ -5,6 +5,7 @@ import { addDays } from '../../src/core/domain/dates';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 test('tableau de bord : retards, blocages, prochaine action, décisions attendues, prochaine réunion', async () => {
   const s = sandbox();
@@ -41,7 +42,7 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
   await page.getByRole('button', { name: 'Valider le budget' }).click();
   await dialog.getByRole('button', { name: 'Bloquée' }).click();
   await expect(dialog.locator('[data-state="bloquee"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   // Une décision à instruire et une réunion à venir.
   await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
@@ -70,7 +71,7 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
   // Terminer A-1 : il quitte les retards et l'avancement progresse.
   await page.locator('[data-cockpit="retards"]').getByRole('button', { name: /Relancer le fournisseur/ }).click();
   await dialog.getByRole('button', { name: 'Terminée' }).click();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(page.locator('[data-cockpit="retards"]')).toContainText('Aucun élément en retard.');
   await expect(page.locator('[data-cockpit="avancement"]')).toContainText('1 terminé sur 3');
   await expect(page.locator('[data-cockpit="prochaine-action"]')).toContainText('A-3');

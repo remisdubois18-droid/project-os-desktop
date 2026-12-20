@@ -4,7 +4,7 @@
 .list-state-cell .btn:hover, .list-state-cell .btn[aria-expanded='true'] { border-color: var(--border); background: var(--surface-2); }
 .list-state-caret { color: var(--muted); font-size: 0.8rem; }
 /* VIS-11 : boutons de statut en ligne, intertitres de la colonne espacés de 16 px, repli « Plus d'options ». */
-.transitions.transitions-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.transitions-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .transition-refused { margin-top: 8px; }
 .transition-refused-title { margin: 0; }
 .editor-side > * + *:not(:empty) { margin-top: 16px; }

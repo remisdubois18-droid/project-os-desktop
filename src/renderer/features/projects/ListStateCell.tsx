@@ -21,7 +21,8 @@ export const LIST_STATE_LOADING = 'Lecture des statuts possibles…';
 export const LIST_STATE_NONE = 'Aucun autre statut possible.';
 export const LIST_STATE_OPEN = 'Ouvrir la fiche';
 export const LIST_STATE_BUSY = 'Enregistrement du statut en cours.';
-export const listStateLabel = (ref: string, state: string): string => `Changer le statut de ${ref} (actuellement : ${state})`;
+/** Nom du bouton : il commence par le texte visible (le statut), règle d'accessibilité « label-content-name-mismatch ». */
+export const listStateLabel = (ref: string, state: string): string => `${state} : changer le statut de ${ref}`;
 
 /** Entrées du menu (fonction pure, essais) : un passage par statut, la raison d'un refus, puis « Ouvrir la fiche ». */
 export function listStateEntries(options: readonly TransitionOption[] | null, failed: string | null, run: (t: TransitionOption) => void, open: () => void, busy = false): MenuEntry[] {

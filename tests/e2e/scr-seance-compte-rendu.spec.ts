@@ -18,6 +18,7 @@ import { readPart } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 /** Méthode d'essai : « Simple » + type « Réserve » (3 états) + type de réunion dont une section liste les réserves. */
 async function publishSeanceMethod(page: Page): Promise<void> {
@@ -169,7 +170,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   await expect.soft(dialog, 'refus lisible de la clôture').toContainText('Sam');
   await shot(page, 'e3-03-cloture-refusee');
   await expect(dialog.locator('[data-state="tenue"]')).toHaveCount(0);
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(r1.locator('[data-meeting-state="held"]')).toHaveCount(0);
 
   // 5. Présence qualifiée, clôture acceptée.
@@ -178,7 +179,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   await r1.getByRole('button', { name: 'Fiche et statut' }).click();
   await dialog.getByRole('button', { name: 'Tenue', exact: true }).click();
   await expect(dialog.locator('[data-state="tenue"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(r1.locator('[data-meeting-state="held"]')).toBeVisible();
 
   // 6. Le brouillon est déjà là après la clôture, sans « Générer » ni autre ouverture.

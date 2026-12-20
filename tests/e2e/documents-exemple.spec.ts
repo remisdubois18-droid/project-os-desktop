@@ -81,7 +81,7 @@ test('méthode d’exemple documentaire : modèle, génération et statut d’un
   await doc.getByRole('button', { name: 'Fiche et statut' }).click();
   await dialog.getByRole('button', { name: 'À valider' }).click();
   await expect(dialog.locator('.badge[data-state="a_valider"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.getByRole('button', { name: 'Fermer', exact: true }).first().click();
   await expect(doc.locator('.documents-header .badge[data-state="a_valider"]')).toBeVisible();
   await app.close();
 

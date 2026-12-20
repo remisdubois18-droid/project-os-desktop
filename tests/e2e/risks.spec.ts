@@ -12,6 +12,7 @@ import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function publishTestMethod(page: Page): Promise<void> {
   const draft = await page.evaluate(async () => {
@@ -103,7 +104,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await expect(history).toContainText('Impact');
   await expect(history).toContainText('Fort');
   await expect(history).toContainText('Critique');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
 
   // Sélection « tous » : un risque clos reste visible dans les deux présentations.
   await register.locator('.raid-table').getByRole('button', { name: 'Départ d’un expert' }).click();
@@ -115,7 +116,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await dialog.getByLabel(/Commentaire pour « Clore »/).fill('Binôme formé');
   await dialog.getByRole('button', { name: 'Confirmer' }).click();
   await expect(dialog.locator('[data-state="clos"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await expect(register.locator('tr[data-item-ref="RQ-2"]')).toHaveCount(0);
   await expect(cell('rare', 'critique')).toHaveAttribute('data-count', '0');
   await page.getByLabel('Sélection').selectOption('all');

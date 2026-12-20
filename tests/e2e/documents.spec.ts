@@ -185,7 +185,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await doc.getByRole('button', { name: 'Fiche et statut' }).click();
   await dialog.getByRole('button', { name: 'Soumettre à validation' }).click();
   await expect(dialog.locator('.badge[data-state="a_valider"]')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await dialog.getByRole('button', { name: 'Fermer', exact: true }).first().click();
   await expect(doc.locator('.documents-header .badge[data-state="a_valider"]')).toBeVisible();
   await page.getByLabel('Rechercher (titre, statut, texte)').fill('simplifier');
   await expect(page.locator('.documents-row[data-item-ref="N-1"]')).toContainText('Moderniser et simplifier');

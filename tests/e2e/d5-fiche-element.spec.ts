@@ -62,7 +62,7 @@ test('fiche d’un élément resserrée et statut changé depuis la liste', asyn
   await ongletProjet(page, 'Actions');
   const row = page.locator(`tr[data-item-ref="${action!.ref}"]`);
   const pastille = row.getByTestId('list-state-button');
-  await expect(pastille).toHaveAccessibleName(`Changer le statut de ${action!.ref} (actuellement : À faire)`);
+  await expect(pastille).toHaveAccessibleName(`À faire : changer le statut de ${action!.ref}`);
   await pastille.click();
   await page.getByRole('menuitem', { name: 'En cours', exact: true }).click();
   await expect.poll(async () => (await appelPont<Item>(page, 'items.get', { id: action!.id })).state).toBe('en_cours');

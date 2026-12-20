@@ -10,7 +10,7 @@ import { launch, sandbox, shot } from './app';
 import { ouvrirProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { api } from './helpers/tl2-menus';
-import { plusDOptions } from './helpers/fiche';
+import { fermerFiche, plusDOptions } from './helpers/fiche';
 
 type ItemLite = { id: string; ref: string; rev: number; state: string | null; typeKey: string; title: string; fields: Record<string, unknown> };
 
@@ -58,7 +58,7 @@ test('(a) RAID : hypothèse invalidée transformée en risque ; dépendance bloq
   await dialog.locator('#transition-comment').fill('Mesure du 12 janvier : débit insuffisant.');
   await dialog.locator('.comment-box').getByRole('button').first().click();
   await expect.poll(async () => (await api<ItemLite>(page, 'items.get', { id: hyp.id })).state).toBe('invalidee');
-  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
 
   const transform = row.getByRole('button', { name: `Transformer ${hyp.ref} en risque` });

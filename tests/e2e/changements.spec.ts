@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -88,7 +89,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     await dialog.getByLabel('Commentaire pour « Approuver »').fill('Accord du comité de pilotage');
     await dialog.getByRole('button', { name: 'Confirmer' }).click();
     await expect(dialog.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
     await expect(changeRow).toContainText('Approuvée');
 
     await ongletProjet(page, 'Impacts et fins réelles', { exact: true });

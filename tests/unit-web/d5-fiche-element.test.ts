@@ -98,6 +98,6 @@ describe('D5 — statut cliquable dans la Liste (PAR-06)', () => {
     const a = { ...item('a1', 'A-1', 'action'), state: wf.initial } as Item;
     const label = wf.states.find((s) => s.key === wf.initial)!.label;
     expect(renderToStaticMarkup(createElement(ListStateCell, { item: a, workflow: wf, readOnly: true, onOpen: () => undefined }))).not.toContain('<button');
-    expect(listStateLabel('A-1', label)).toBe(`Changer le statut de A-1 (actuellement : ${label})`);
+    expect(listStateLabel('A-1', label)).toBe(`${label} : changer le statut de A-1`);
   });
 });

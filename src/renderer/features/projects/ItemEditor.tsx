@@ -661,9 +661,9 @@ export function ItemEditor({
                   </p>
                 )}
                 {!item.deletedAt && !readOnly && (
-                  <>
+                  <div className="transitions">
                     {/* VIS-11 (audit du 18/12/2026) : boutons de statut sur une ligne, raisons des passages refusés en dessous. */}
-                    <div className="transitions transitions-row" role="group" aria-label="Changer le statut">
+                    <div className="transitions-row" role="group" aria-label="Changer le statut">
                       {transitions.data?.map((t) => (
                         <Button
                           key={t.to}
@@ -697,7 +697,7 @@ export function ItemEditor({
                           )}
                         </div>
                       ))}
-                  </>
+                  </div>
                 )}
                 {pendingTransition && (
                   <div className="comment-box">

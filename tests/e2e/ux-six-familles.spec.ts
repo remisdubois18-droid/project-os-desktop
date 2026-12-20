@@ -12,6 +12,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -113,7 +114,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
   await search.fill('Alpha');
   await expect(page.locator('.view-list tr[data-item-ref]')).toHaveCount(1);
   await page.getByRole('button', { name: 'Alpha tâche' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(page.getByRole('dialog'));
   await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
   await expect(search).toHaveValue('Alpha');
   await expect(page.locator('.view-list tr[data-item-ref]')).toHaveCount(1);

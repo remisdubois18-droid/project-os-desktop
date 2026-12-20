@@ -12,7 +12,14 @@ export async function plusDOptions(scope: Page | Locator): Promise<void> {
   await expect(details).toHaveAttribute('open', '');
 }
 
-/** Ferme une fiche sans modification : « Fermer » du pied (la croix de la fenêtre porte aussi le nom « Fermer »). */
+/**
+ * Geste qui était « Annuler » au pied d'une fenêtre : sur une fiche enregistrée, c'est désormais « Fermer » (la croix de la fenêtre porte
+ * aussi ce nom) ; sur une fiche en cours de saisie ou une autre fenêtre, « Annuler » reste.
+ */
 export async function fermerFiche(scope: Page | Locator): Promise<void> {
-  await scope.getByTestId('item-close').click();
+  const fermer = scope.getByTestId('item-close');
+  const annuler = scope.getByRole('button', { name: 'Annuler', exact: true });
+  await expect(fermer.or(annuler).first()).toBeVisible();
+  if ((await fermer.count()) > 0) await fermer.click();
+  else await annuler.last().click();
 }

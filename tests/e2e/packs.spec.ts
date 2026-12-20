@@ -11,6 +11,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { launch, sandbox, shot, choisirFichier } from './app';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 import { autresGestes } from './helpers/autres-gestes';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -231,7 +232,7 @@ test('ensembles d’éléments réutilisables : créer, exporter, importer dans 
   await expect(dialog.locator('#item-f-cout')).toContainText(/1\s?000/);
   await expect(dialog.getByText('Indiquez un responsable.')).toBeVisible();
   await shot(page, 'packs-04-projet');
-  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await fermerFiche(dialog);
   await app.close();
 
   // 7. Relance : la bibliothèque de l'espace est conservée.

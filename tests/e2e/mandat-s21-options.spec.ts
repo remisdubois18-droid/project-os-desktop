@@ -19,6 +19,7 @@ import { withRecommendedStakeholders } from '../../src/core/stakeholders/recomme
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { fermerFiche } from './helpers/fiche';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -135,7 +136,7 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     await dialog.getByLabel('Commentaire pour « Approuver »').fill('Option A retenue en comité');
     await dialog.getByRole('button', { name: 'Confirmer' }).click();
     await expect(dialog.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
     await expect(view.locator('[data-options-decision="retained"]')).toContainText(
       'C-1 est approuvée ; C-2 reste « En instruction ». Si C-2 était une autre option de la même demande, rejetez-la sur sa fiche',
     );
@@ -146,7 +147,7 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     await dialog.getByLabel('Commentaire pour « Rejeter »').fill('Option B non retenue : coût');
     await dialog.getByRole('button', { name: 'Confirmer' }).click();
     await expect(dialog.getByRole('button', { name: 'Rejeter' })).toHaveCount(0);
-    await dialog.getByRole('button', { name: 'Annuler' }).click();
+    await fermerFiche(dialog);
     await expect(view.locator('[data-options-decision="retained"]')).toHaveText('C-1 retenue ; C-2 non retenue (trace : son statut « Rejetée »).');
     await expect(cell('decision', 'C-2')).toHaveText('Non retenue (« Rejetée »).');
     expect((await api<It>(page, 'items.get', { id: b.id })).state).toBe('rejetee');
