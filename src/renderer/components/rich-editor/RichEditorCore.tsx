@@ -23,6 +23,7 @@ import { RichLinkButton } from './RichLinkButton';
 import { $applyLink, $linkDraft, $removeLink, $selectedLink, linkTextAllowed } from './link-edit';
 import { RICH_EDITOR_NODES, RICH_FORMATS, RICH_HEADING_TAG, bindMarks, type MarksBinding } from './marks-lexical';
 import './rich-editor.css';
+import './rich-editor-icons.css';
 
 export interface RichEditorProps {
   id: string;

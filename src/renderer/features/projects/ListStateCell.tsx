@@ -6,15 +6,16 @@
  * Projet en lecture (clos, archivé, copie) ou élément sans statut : la pastille reste un simple texte.
  */
 import { useState } from 'react';
-import type { Item, TransitionOption } from '../../../../core/contracts/entities';
-import type { WorkflowDef } from '../../../../core/contracts/method';
-import { findState } from '../../../../core/domain/method-model';
-import { call, toApiError } from '../../../api/client';
-import { MenuButton, type MenuEntry } from '../../../components/Menu';
-import { useToast } from '../../../components/toast';
-import { StateBadge } from '../StateBadge';
-import { publishStatusReached } from '../status-repeat/status-events';
-import { KanbanTransitionDialog } from './KanbanTransitionDialog';
+import type { Item, TransitionOption } from '../../../core/contracts/entities';
+import type { WorkflowDef } from '../../../core/contracts/method';
+import { findState } from '../../../core/domain/method-model';
+import { call, toApiError } from '../../api/client';
+import { MenuButton, type MenuEntry } from '../../components/Menu';
+import { useToast } from '../../components/toast';
+import { StateBadge } from './StateBadge';
+import { publishStatusReached } from './status-repeat/status-events';
+import { KanbanTransitionDialog } from './views/KanbanTransitionDialog';
+import './item-sheet.css';
 
 export const LIST_STATE_LOADING = 'Lecture des statuts possibles…';
 export const LIST_STATE_NONE = 'Aucun autre statut possible.';
@@ -41,14 +42,17 @@ export function listStateEntries(options: readonly TransitionOption[] | null, fa
 }
 
 export function ListStateCell({ item, workflow, readOnly, onOpen }: { item: Item; workflow: WorkflowDef | undefined; readOnly: boolean; onOpen: () => void }) {
+  const state = findState(workflow, item.state);
+  if (!workflow || !state || readOnly || item.deletedAt || item.copy) return <StateBadge workflow={workflow} state={item.state} />;
+  return <ListStateMenu item={item} workflow={workflow} stateLabel={state.label} onOpen={onOpen} />;
+}
+
+function ListStateMenu({ item, workflow, stateLabel, onOpen }: { item: Item; workflow: WorkflowDef; stateLabel: string; onOpen: () => void }) {
   const toast = useToast();
   const [loaded, setLoaded] = useState<{ rev: number; options: TransitionOption[] | null; failed: string | null } | null>(null);
   const [comment, setComment] = useState<TransitionOption | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const state = findState(workflow, item.state);
-  if (!workflow || !state || readOnly || item.deletedAt || item.copy) return <StateBadge workflow={workflow} state={item.state} />;
-
   const current = loaded !== null && loaded.rev === item.rev ? loaded : null;
   const load = () => {
     if (current !== null) return;
@@ -88,7 +92,7 @@ export function ListStateCell({ item, workflow, readOnly, onOpen }: { item: Item
         size="sm"
         floating
         testId="list-state-button"
-        ariaLabel={listStateLabel(item.ref, state.label)}
+        ariaLabel={listStateLabel(item.ref, stateLabel)}
         label={
           <>
             <StateBadge workflow={workflow} state={item.state} />
@@ -103,7 +107,7 @@ export function ListStateCell({ item, workflow, readOnly, onOpen }: { item: Item
         <KanbanTransitionDialog
           kind="comment"
           cardRef={item.ref}
-          fromLabel={state.label}
+          fromLabel={stateLabel}
           toLabel={to}
           optionLabel={comment.label}
           columnLabel=""

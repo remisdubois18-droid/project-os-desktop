@@ -25,6 +25,7 @@ import { useToast } from '../../components/toast';
 import { describeItemEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { CopyItemView } from './copy';
 import './item-read-only.css';
+import './item-sheet.css';
 import { FormSections } from './FormSections';
 import { StateBadge } from './StateBadge';
 import { ATTENDANCE_LABELS } from '../../components/attendance';

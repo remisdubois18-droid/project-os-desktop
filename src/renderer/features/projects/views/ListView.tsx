@@ -19,7 +19,7 @@ import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../
 import { readItemCountLabel, useReadsEachItem } from '../reads-each-item';
 import { useViewTableOptions } from '../projectNavAdapter';
 import { projectWritable } from '../../../../core/domain/project-writable';
-import { ListStateCell } from './ListStateCell';
+import { ListStateCell } from '../ListStateCell';
 import { typesOf } from './common';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { ArchiveMention } from './KanbanArchivePanel';

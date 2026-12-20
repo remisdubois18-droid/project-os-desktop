@@ -24,6 +24,8 @@ vi.mock('../../src/renderer/features/projects/views/use-shared-filter', () => ({
   useViewFilter: (_ctx: unknown, _types: unknown, rows: unknown[]) => ({ kept: rows, active: false, archived: 0, labels: { limited: false, state: null }, frameProps: {}, barProps: {} }),
 }));
 vi.mock('../../src/renderer/features/projects/views/module-columns', () => ({ useModuleColumnValues: () => ({ data: undefined, error: null }), ModuleCellView: () => null }));
+// Statut cliquable (PAR-06, chantier D5) : essayé à part (`d5-fiche-element.test.ts`).
+vi.mock('../../src/renderer/features/projects/ListStateCell', () => ({ ListStateCell: () => null }));
 vi.mock('../../src/renderer/features/projects/views/view-actions', () => ({ ViewActions: () => null }));
 vi.mock('../../src/renderer/features/projects/views/export-scope-publisher', () => ({ ExportScopePublisher: () => null }));
 // F1 (D-384) : la barre du filtre porte la recherche et le compte de la Liste (prop `inline`) ; la maquette les rend.
