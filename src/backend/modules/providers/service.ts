@@ -18,7 +18,7 @@ import type { FieldValues, Proposal } from '../../../core/contracts/entities';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { findType } from '../../../core/domain/method-model';
-import { ASK_ASSISTANTS, ASSISTANTS, AssistantError, assistantConsentKinds, checkConsent, checkPreviewConsent, CONSENT_ASSISTANTS, DATA_KIND_LABELS, DATA_KINDS, LEGACY_CONSENT_ASSISTANT, MODEL_CAPABILITY_LABELS, PROVIDER_CATALOG, PROVIDER_STATUS_LABELS, buildChatRequest, buildModelsRequest, checkEndpoint, destinationLabel, findProvider, meetingActionsRequest, assistantHeader, natureTypes, pointOf, codedWarningText, GENERIC_WARNING, keptWarningTexts, mergeActions, padWarningCodes, splitForAssistant, TRANSCRIPTION_MAX_UPLOAD_BYTES, LOCAL_STT_DESTINATION, LOCAL_STT_MAX_WAV_BYTES, LOCAL_STT_MODEL_ID, LOCAL_STT_MODEL_LABEL, LOCAL_STT_PROTOCOL, LOCAL_TESTED_LABEL, buildTranscriptionRequest, parseTranscriptionResponse, notActivatableReason, parseChatResponse, parseMeetingActions, parseModelsResponse, redactHeaders, scrubSecrets, bindSecret, originOf, rawSecret, readBoundSecret, SECRET_OTHER_ADDRESS, withAssistantNote, type BoundSecret, type CodedWarning, type HttpRequestSpec, type StoredConsent, type AssistantDefinition, type AssistantErrorKind, type AssistantKind, type AssistantUsage, type TranscriptionResult, type ModelInfo, type ProviderDescriptor } from '../../../core/providers';
+import { ASK_ASSISTANTS, ASSISTANTS, AssistantError, assistantConsentKinds, checkConsent, checkPreviewConsent, CONSENT_ASSISTANTS, DATA_KIND_LABELS, DATA_KINDS, LEGACY_CONSENT_ASSISTANT, MODEL_CAPABILITY_LABELS, PROVIDER_CATALOG, PROVIDER_STATUS_LABELS, buildChatRequest, buildModelsRequest, checkEndpoint, computesOnStation, destinationLabel, findProvider, meetingActionsRequest, assistantHeader, natureTypes, pointOf, codedWarningText, GENERIC_WARNING, keptWarningTexts, mergeActions, padWarningCodes, splitForAssistant, TRANSCRIPTION_MAX_UPLOAD_BYTES, LOCAL_STT_DESTINATION, LOCAL_STT_MAX_WAV_BYTES, LOCAL_STT_MODEL_ID, LOCAL_STT_MODEL_LABEL, LOCAL_STT_PROTOCOL, LOCAL_TESTED_LABEL, buildTranscriptionRequest, parseTranscriptionResponse, notActivatableReason, parseChatResponse, parseMeetingActions, parseModelsResponse, redactHeaders, scrubSecrets, bindSecret, originOf, rawSecret, readBoundSecret, SECRET_OTHER_ADDRESS, withAssistantNote, type BoundSecret, type CodedWarning, type HttpRequestSpec, type StoredConsent, type AssistantDefinition, type AssistantErrorKind, type AssistantKind, type AssistantUsage, type TranscriptionResult, type ModelInfo, type ProviderDescriptor } from '../../../core/providers';
 import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
@@ -61,6 +61,19 @@ function fixedBaseUrlOf(d: ProviderDescriptor): string | null {
   if (d.protocol === 'claude-code') return d.defaultBaseUrl;
   return null;
 }
+
+/**
+ * Accord donné pour « ce poste » alors que la connexion envoie maintenant hors du poste (audit du 18/12/2026, RES-02) :
+ * avant cette correction, un modèle en ligne d'Ollama (nom contenant « cloud ») derrière localhost était annoncé « ce
+ * poste ». Un tel accord ne vaut pas pour un envoi en ligne : la connexion est tenue pour désactivée et tout envoi est
+ * refusé jusqu'à un nouvel accord (qui enregistre la destination actuelle).
+ */
+function consentGivenForStation(consentJson: string | null, sendsOutside: boolean): boolean {
+  if (!sendsOutside || !consentJson) return false;
+  const consent = parseJson<StoredConsent | null>(consentJson, null);
+  return typeof consent?.destination === 'string' && consent.destination.startsWith('ce poste');
+}
+const STALE_STATION_CONSENT = 'Votre accord a été donné quand cette connexion était annoncée « sur ce poste » ; son modèle tourne en ligne : redonnez votre accord dans « Services d’IA » avant tout envoi.';
 
 function assertFixedAddress(r: { base_url: string | null }, d: ProviderDescriptor): void {
   const fixed = fixedBaseUrlOf(d);
@@ -220,6 +233,9 @@ export class ProviderService {
     // Vérification complète réussie sur le réglage courant (D-346) : la connexion est « vérifiée sur un compte réel ».
     const verification = lastVerification(this.s, r.id, scopeOf(r, o));
     const verified = !!verification?.ok && verification.current;
+    // Hors du poste dès que l'adresse ou le modèle l'est (modèle en ligne servi par Ollama, RES-02).
+    const sendsOutside = embedded ? false : d.protocol === 'claude-code' ? true : endpoint ? !computesOnStation(endpoint, r.model) : true;
+    const staleConsent = consentGivenForStation(r.consent, sendsOutside);
     return {
       id: r.id,
       providerId: d.id,
@@ -231,15 +247,15 @@ export class ProviderService {
       baseUrl: r.base_url,
       model: r.model,
       options: o,
-      destination: embedded ? LOCAL_STT_DESTINATION : endpoint ? destinationLabel(endpoint) : 'adresse à saisir',
-      sendsOutside: embedded ? false : d.protocol === 'claude-code' ? true : endpoint ? !endpoint.loopback : true,
+      destination: embedded ? LOCAL_STT_DESTINATION : endpoint ? destinationLabel(endpoint, r.model) : 'adresse à saisir',
+      sendsOutside,
       embedded,
       hasKey: key.state === 'ok',
       keyToReEnter: key.state === 'other-address',
       vaultAvailable: this.#secrets.available(),
       ...(d.auth === 'account' ? { account: { name: this.#chatgpt.accountOf(r.id, originOf(r.base_url)), pending: this.#chatgpt.pendingOf(r.id), lastError: this.#chatgpt.lastErrorOf(r.id) } } : {}),
-      enabled: r.enabled === 1,
-      consent: parseJson(r.consent ?? 'null', null),
+      enabled: r.enabled === 1 && !staleConsent,
+      consent: staleConsent ? null : parseJson(r.consent ?? 'null', null),
       lastTest,
       verification,
       activationBlockers: this.blockers(r, d, o, lastTest, key),
@@ -494,7 +510,7 @@ export class ProviderService {
         if (!listProtocol) throw new AssistantError('bad_request', `« ${d.label} » n’a pas encore d’adaptateur.`);
         if (!r.base_url) throw new AssistantError('bad_request', 'Saisissez l’adresse du point d’accès.');
         const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
-        steps.push({ label: 'Adresse', ok: endpoint.ok, detail: endpoint.ok ? destinationLabel(endpoint) : endpoint.problems.join(' ') });
+        steps.push({ label: 'Adresse', ok: endpoint.ok, detail: endpoint.ok ? destinationLabel(endpoint, r.model) : endpoint.problems.join(' ') });
         if (!endpoint.ok) throw new AssistantError('bad_request', endpoint.problems.join(' '));
         let secret: string | null = null;
         try {
@@ -610,10 +626,10 @@ export class ProviderService {
         providerId: d.id,
         label: r.label,
         model: r.model,
-        destination: endpoint ? destinationLabel(endpoint) : 'adresse à saisir',
+        destination: endpoint ? destinationLabel(endpoint, r.model) : 'adresse à saisir',
         scope,
         maxTokens: o.maxTokens ?? DEFAULT_MAX_TOKENS,
-        onStation: endpoint?.loopback ?? false,
+        onStation: endpoint ? computesOnStation(endpoint, r.model) : false,
       },
       test: async () => {
         const t = await this.test(id);
@@ -822,8 +838,10 @@ export class ProviderService {
     const endpoint = checkEndpoint(r.base_url, o.allowInsecure ?? false);
     if (!endpoint.ok) throw new PosError('VALIDATION', 'Adresse du point d’accès refusée.', endpoint.problems.map((message) => ({ message })));
     assertFixedAddress(r, d);
-    // Claude Code envoie toujours chez Anthropic, quelle que soit l'adresse affichée : masquage et aperçu en tiennent compte.
-    const sendsOutside = d.protocol === 'claude-code' || !endpoint.loopback;
+    // Claude Code envoie toujours chez Anthropic, quelle que soit l'adresse affichée ; un modèle en ligne servi par un
+    // programme du poste (Ollama, RES-02) sort aussi : masquage et aperçu en tiennent compte.
+    const sendsOutside = d.protocol === 'claude-code' || !computesOnStation(endpoint, r.model);
+    if (consentGivenForStation(r.consent, sendsOutside)) throw new PosError('VALIDATION', STALE_STATION_CONSENT);
     return { r, d, o, endpoint, protocol: d.protocol, baseUrl: r.base_url, model: r.model, sendsOutside };
   }
 
@@ -881,7 +899,7 @@ export class ProviderService {
     const bodies = specs.map((x) => x.body ?? '');
     const fingerprint = checksumOf({ config: [r.id, Number(r.rev)], url: spec.url, bodies, projectId: project.id, target: type.key, source: p.sourceItemId ?? null });
     const preview: AssistantPreview = {
-      config: { id: r.id, label: r.label, providerLabel: d.label, model, destination: destinationLabel(endpoint), sendsOutside },
+      config: { id: r.id, label: r.label, providerLabel: d.label, model, destination: destinationLabel(endpoint, model), sendsOutside },
       assistant,
       target: { key: type.key, label: type.label },
       // Mentions d'IA-ANON (étiquettes posées, paramètre transmis sur la conservation) : seulement pour une connexion hors du poste.
@@ -1229,7 +1247,7 @@ export class ProviderService {
       const spec = buildTranscriptionRequest({ baseUrl: endpoint.url!, model: r.model }, secret, bytes, audio);
       const res = await sendHttp(spec, (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000);
       const result = parseTranscriptionResponse(res.status, res.text, r.model);
-      return { result, configLabel: r.label, providerLabel: d.label, model: result.model, destination: destinationLabel(endpoint) };
+      return { result, configLabel: r.label, providerLabel: d.label, model: result.model, destination: destinationLabel(endpoint, r.model) };
     } catch (e) {
       const err = e instanceof AssistantError ? e : new AssistantError('invalid_response', errorMessages(e).join(' '));
       // Le module `recordings` inscrit le message de cette erreur à l'historique : il ne porte que le texte gardé, sans
@@ -1380,7 +1398,7 @@ export class ProviderService {
           providerLabel: d.label,
           model,
           baseUrl,
-          destination: destinationLabel(endpoint),
+          destination: destinationLabel(endpoint, model),
           sendsOutside,
           timeoutMs: (o.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) * 1000,
           maxTokens: o.maxTokens ?? DEFAULT_MAX_TOKENS,

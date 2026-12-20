@@ -11,6 +11,11 @@
  * Correspondance : mots de la saisie pliés (casse, accents : `searchFold`), mots vides retirés ; chaque mot doit commencer un
  * mot du geste (nom, espace, mots voisins), au singulier comme au pluriel. Les gestes dont le nom contient les mots passent
  * avant ceux trouvés par un mot voisin.
+ *
+ * Chantier U3 de l'audit du 18/12/2026 : hors d'un projet, les gestes du projet récent sont proposés, son nom dans le chemin
+ * (TRV-01) ; les mots du débutant sont compris (« créer », « nouveau » pour « ajouter », « tâche » pour « action » : `SAME_AS`) ;
+ * une page dont le nom est exactement ce qui est tapé passe en tête (« planning ») ; à partir de trois mots, un geste qui en
+ * a tous sauf un est proposé après les autres (TRV-03).
  */
 import { searchFold } from '../../../core/domain/search-text';
 import { spaceDef, spaceOfEntry } from '../../../core/ui/spaces';
@@ -31,6 +36,8 @@ export interface GestureSources {
   entries: readonly { key: string; label: string }[];
   /** Projet affiché et ses espaces ; `null` hors d'un projet. */
   project: CurrentProjectNav | null;
+  /** U3 (TRV-01) : hors d'un projet, projet récent dont les gestes sont proposés ; absent ou `null` : aucun. */
+  recent?: Pick<CurrentProjectNav, 'projectId' | 'projectName' | 'groups'> | null;
   /** Route d'une rubrique de l'application (celle du menu). */
   routeOf(key: string): Route;
   /**
@@ -68,7 +75,9 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Signaler un problème ou une hypothèse', words: 'probleme incident blocage hypothese raid', tab: hasTab('tab:raid') },
   { label: 'Enregistrer une décision', words: 'decision decider arbitrage arbitrer registre', tab: firstOf('tab:decisions', 'view:decisions') },
   { label: 'Demander un changement', words: 'changement demande impact derive avenant', tab: firstOf('view:changements', 'tab:changes') },
-  { label: 'Planifier une réunion', words: 'reunion comite copil ordre jour convoquer compte rendu proces verbal', tab: hasTab('tab:meetings') },
+  { label: 'Planifier une réunion', words: 'reunion comite copil convoquer convocation date', tab: hasTab('tab:meetings') },
+  { label: 'Préparer une réunion et son ordre du jour', words: 'ordre jour preparer convoquer convocation comite copil', tab: hasTab('tab:meetings') },
+  { label: 'Rédiger le compte rendu d’une réunion', words: 'compte rendu proces verbal pv cr reunion passee tenue', tab: hasTab('tab:meetings') },
   { label: 'Exporter vers MS Project', words: 'ms microsoft project mpp mpx xml exporter planning', tab: viewIn('planning') },
   { label: 'Voir le Gantt et ajuster les dates', words: 'gantt diagramme planning dates frise decaler retard', tab: viewIn('planning') },
   { label: 'Recalculer le planning, chemin critique', words: 'recalculer chemin critique marge planning', tab: viewIn('planning') },
@@ -91,13 +100,13 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Clôturer le projet', words: 'cloturer cloture fermer terminer fin projet bilan', tab: hasTab('sheet') },
   { label: 'Voir l’historique du projet', words: 'historique journal modifie qui quand trace', tab: hasTab('history') },
   { label: 'Restaurer un élément supprimé', words: 'restaurer supprime corbeille efface recuperer', tab: hasTab('tab:trash') },
-  { label: 'Importer dans ce projet', words: 'importer import excel csv tableur fichier', tab: hasTab('tab:imports') },
+  { label: 'Importer dans le projet', words: 'importer import excel csv tableur fichier', tab: hasTab('tab:imports') },
 ];
 
 /** Gestes nommés de l'application. */
 export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Créer un projet', words: 'creer nouveau projet demarrer', entry: 'shell:projects' },
-  { label: 'Faire ou restaurer une sauvegarde', words: 'sauvegarde sauvegarder copie restaurer backup perdre', entry: 'backup' },
+  { label: 'Faire ou restaurer une sauvegarde', words: 'sauvegarde sauvegarder copie securite restaurer backup perdre', entry: 'backup' },
   { label: 'Brancher l’assistant IA', words: 'ia assistant claude chatgpt openai ollama cle brancher intelligence artificielle', entry: 'providers' },
   { label: 'Poser une question à l’assistant', words: 'assistant ia question demander claude chatgpt', entry: 'assistant-ia' },
   { label: 'Changer l’apparence (clair, sombre)', words: 'apparence theme sombre clair couleur police taille', entry: 'apparence' },
@@ -117,7 +126,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
 ];
 
 /** Mots ignorés dans la saisie : on écrit une phrase, pas des mots clés. */
-const STOP = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'd', 'l', 'a', 'au', 'aux', 'et', 'ou', 'en', 'dans', 'sur', 'pour', 'je', 'veux', 'voudrais', 'comment', 'mon', 'ma', 'mes', 'ce', 'cette', 'faire', 'vers', 'par', 'avec', 'qui', 'que', 'quoi',
+const STOP = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'd', 'l', 'a', 'au', 'aux', 'et', 'ou', 'en', 'dans', 'sur', 'pour', 'je', 'veux', 'voudrais', 'comment', 'mon', 'ma', 'mes', 'ce', 'cette', 'faire', 'vers', 'par', 'avec', 'qui', 'que', 'quoi', 'vous',
   // « c'est quoi un jalon », « que veut dire RAID », « que signifie criticité » (TRV-14).
   'c', 'est', 'qu', 'veut', 'dire', 'signifie', 'quel', 'quelle']);
 
@@ -131,14 +140,38 @@ export function queryWords(query: string): string[] {
     .map(singular);
 }
 
-/** 2 : tous les mots dans le nom ; 1 : tous trouvés (nom, espace ou mots voisins) ; 0 : non retenu. */
+/**
+ * U3 (TRV-03) : mots du débutant lus comme ceux des gestes, dans les deux sens au sein d'un groupe (pliés, au singulier).
+ * « Créer un risque », « nouveau risque » et « noter un risque » trouvent « Ajouter un risque » ; « ajouter une décision » trouve
+ * « Enregistrer une décision » ; « nouvelle tâche » trouve « Ajouter une action ».
+ */
+export const SAME_AS: readonly (readonly string[])[] = [
+  ['ajouter', 'creer', 'nouveau', 'nouvel', 'nouvelle', 'noter', 'saisir', 'inscrire', 'enregistrer'],
+  ['action', 'tache'],
+  ['probleme', 'souci'],
+  ['reunion', 'rendez'],
+];
+
+/** Formes d'un mot tapé : lui-même et les mots de son groupe (`SAME_AS`). */
+function formsOf(word: string): readonly string[] {
+  const group = SAME_AS.find((g) => g.includes(word));
+  return group ? group : [word];
+}
+
+/**
+ * 3 : le nom est exactement ce qui est tapé (« planning » → « Ouvrir « Planning » ») ; 2 : tous les mots dans le nom ; 1 : tous
+ * trouvés (nom, espace ou mots voisins) ; 0,5 : trois mots ou plus, tous trouvés sauf un ; 0 : non retenu.
+ */
 function score(words: readonly string[], label: string, extra: string): number {
   if (words.length === 0) return 0;
-  const inLabel = wordsOf(label).map(singular);
+  const inLabel = wordsOf(label).filter((w) => !STOP.has(w)).map(singular);
   const all = [...inLabel, ...wordsOf(extra).map(singular)];
-  const hit = (pool: readonly string[]) => words.every((w) => pool.some((p) => p.startsWith(w)));
-  if (hit(inLabel)) return 2;
-  return hit(all) ? 1 : 0;
+  const found = (w: string, pool: readonly string[]) => formsOf(w).some((f) => pool.some((p) => p.startsWith(f)));
+  if (inLabel.length === words.length && words.every((w) => inLabel.includes(w))) return 3;
+  if (words.every((w) => found(w, inLabel))) return 2;
+  const missing = words.filter((w) => !found(w, all)).length;
+  if (missing === 0) return 1;
+  return words.length >= 3 && missing === 1 ? 0.5 : 0;
 }
 
 /** Mots qui disent qu'on demande un sens, sans nommer le mot cherché (pliés, au singulier). */
@@ -164,8 +197,10 @@ export function findGestures(query: string, sources: GestureSources, max = 6): G
     found.push({ ...g, score: s, rank: found.length });
   };
 
-  const project = sources.project;
-  if (project) {
+  // Projet affiché, sinon projet récent (U3, TRV-01) : même règle, son nom dans le chemin.
+  const project = sources.project ?? sources.recent ?? null;
+  const addProject = () => {
+    if (!project) return;
     const tabSpace = new Map(project.groups.flatMap((g) => g.tabs.map((t) => [t.key, { space: g.label, tab: t.label }] as const)));
     const projectRoute = (tab: string): Route => ({ kind: 'project', projectId: project.projectId, tab });
     const whereOf = (tab: string) => {
@@ -178,16 +213,32 @@ export function findGestures(query: string, sources: GestureSources, max = 6): G
     }
     for (const group of project.groups)
       for (const t of group.tabs) add({ id: `rubrique:${t.key}`, label: `Ouvrir « ${t.label} »`, where: whereOf(t.key), route: projectRoute(t.key) }, score(words, t.label, group.label));
+  };
+
+  const addApp = () => {
+    const entries = new Map(sources.entries.map((e) => [e.key, e.label]));
+    const partOf = (key: string) => spaceDef(spaceOfEntry(key)).label;
+    // « Aide » n'appartient à aucune partie (D-348) : elle est dite seule.
+    const appWhere = (key: string) => (key === 'shell:help' ? 'Aide' : `${partOf(key)} › ${entries.get(key)}`);
+    for (const g of APP_GESTURES) {
+      if (!entries.has(g.entry)) continue;
+      add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.entry), route: sources.routeOf(g.entry) }, score(words, g.label, g.words));
+    }
+    for (const e of sources.entries) {
+      if (e.key === 'shell:help') continue;
+      add({ id: `section:${e.key}`, label: `Ouvrir « ${e.label} »`, where: partOf(e.key), route: sources.routeOf(e.key) }, score(words, e.label, partOf(e.key)));
+    }
+  };
+
+  // Dans un projet, ses gestes d'abord ; hors d'un projet, à score égal, ceux de l'application passent avant ceux du projet récent.
+  if (sources.project) {
+    addProject();
+    addApp();
+  } else {
+    addApp();
+    addProject();
   }
 
-  const entries = new Map(sources.entries.map((e) => [e.key, e.label]));
-  const partOf = (key: string) => spaceDef(spaceOfEntry(key)).label;
-  // « Aide » n'appartient à aucune partie (D-348) : elle est dite seule.
-  const appWhere = (key: string) => (key === 'shell:help' ? 'Aide' : `${partOf(key)} › ${entries.get(key)}`);
-  for (const g of APP_GESTURES) {
-    if (!entries.has(g.entry)) continue;
-    add({ id: `appli:${g.label}`, label: g.label, where: appWhere(g.entry), route: sources.routeOf(g.entry) }, score(words, g.label, g.words));
-  }
   // Mots du projet : « Comprendre « Jalon » », trouvé par le mot ou l'un de ses autres mots (« RAID », « amont »). Les mots de
   // question (« comprendre », « définition ») ne suffisent pas : il faut un mot cherché. Une question (« c'est quoi »,
   // « que veut dire ») met la définition en tête ; sinon elle ne prend qu'une place laissée libre par les gestes et les rubriques.
@@ -199,13 +250,21 @@ export function findGestures(query: string, sources: GestureSources, max = 6): G
       add({ id: `mot:${w.id}`, label: `Comprendre « ${w.word} »`, where: 'Aide › Les mots du projet', route: { kind: 'help', panel: 'mots', word: w.id } }, found1 === 0 ? 0 : asks ? found1 + 2 : 0.5);
     }
   }
-  for (const e of sources.entries) {
-    if (e.key === 'shell:help') continue;
-    add({ id: `section:${e.key}`, label: `Ouvrir « ${e.label} »`, where: partOf(e.key), route: sources.routeOf(e.key) }, score(words, e.label, partOf(e.key)));
-  }
 
   return found
     .sort((a, b) => b.score - a.score || a.rank - b.rank)
     .slice(0, max)
     .map(({ id, label, where, route }) => ({ id, label, where, route }));
+}
+
+/**
+ * U3 (GES-03) : la saisie ne nomme qu'un genre d'élément trouvé (« risques », « décision », « réunions en retard » n'en est pas
+ * un : « retard » n'est pas un genre) ? Alors les éléments passent avant les gestes. `typeLabels` : genres des éléments et réunions
+ * trouvés (jamais le libellé d'une pièce jointe ou d'une version de document).
+ */
+export function asksForGenre(query: string, typeLabels: readonly string[]): boolean {
+  const words = queryWords(query);
+  if (words.length === 0) return false;
+  const genres = new Set(typeLabels.flatMap((l) => wordsOf(l).map(singular)));
+  return words.every((w) => formsOf(w).some((f) => genres.has(f)));
 }

@@ -39,6 +39,7 @@ trouvée par « Rechercher ou demander » (« c'est quoi un jalon ») : la modif
 | Probabilité × impact d'un risque | **criticité** | — | U4 ; mot gardé, défini ; « gravité » (proposé par l'audit) n'est pas retenu : il se confond avec l'impact |
 | Photo des dates prévues prise pour comparer | **référence** | baseline, base de référence | U4 |
 | Méthode d'un projet dans l'en-tête | **le nom seul** (« Méthode simple ») | « Méthode simple · v1.13.0 » | le numéro de version se lit dans la bulle d'aide du repère, dans la fiche du projet et dans la page Méthodes |
+| Méthode proposée dans « Nouveau projet » | **le nom seul et une phrase courte** (« Méthode simple — Pour démarrer vite… ») | « Méthode simple v1.13.0 », liste des rubriques | la version se choisit dans « Paramètres avancés » de l'étape 2 ; le contenu se lit sous « Que contient-elle ? » (audit du 18/12, C5) |
 
 ## Façon d'écrire
 

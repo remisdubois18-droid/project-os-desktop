@@ -53,7 +53,8 @@ jobs:
       # Toutes les dépendances sont en devDependencies (l'application est regroupée par esbuild) : l'audit porte sur tout.
       # SEC-N13 (D-426) : aucune haute ni critique ; une modérée seulement si elle est dans la liste datée
       # docs/exploitation/VULNERABILITES_EXCEPTIONS.md ; une exception devenue inutile fait échouer l'étape.
-      - name: Vulnérabilités connues (aucune haute ni critique, exceptions datées)
+      # Composants livrés hors npm (D-464) : docs/exploitation/COMPOSANTS_HORS_NPM.md, version livrée et revue datée.
+      - name: Vulnérabilités connues (aucune haute ni critique, exceptions datées, composants hors npm revus)
         run: node scripts/check-audit.mjs
       - name: Types (déclarations inutilisées comprises)
         run: npm run typecheck

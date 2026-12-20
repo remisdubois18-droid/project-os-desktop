@@ -3,7 +3,7 @@
  * permissions, IPC), borne de charge utile et relevé des options de lancement affaiblissantes. Logique pure,
  * sans Electron (`src/main/trust.ts`).
  */
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,12 +11,15 @@ import { describe, expect, it } from 'vitest';
 import { LOCAL_STT_MAX_WAV_BYTES } from '../../src/core/providers/localStt';
 import {
   APP_WEAKENING_SWITCHES,
+  DEBUG_SWITCHES,
+  debugRefusalMessage,
   devUrlOk,
   IPC_PARAMS_MAX_BYTES,
   isAppFileUrl,
   isTrustedSender,
   localFileRequestAllowed,
   measureIpcBytes,
+  refusedDebugSwitches,
   weakeningSwitchesPresent,
 } from '../../src/main/trust';
 
@@ -148,6 +151,45 @@ describe('options de lancement affaiblissantes (SEC-A-8)', () => {
       expect(APP_WEAKENING_SWITCHES).toContain(s);
     }
     expect(weakeningSwitchesPresent(() => false)).toEqual([]);
+  });
+});
+
+describe('options de mise au point refusées dans la version installée (audit du 18/12/2026, chantier S3)', () => {
+  const only = (...names: string[]) => (s: string) => names.includes(s);
+  it('version installée sans débogueur de Node actif : débogage à distance et débogueur refusés', () => {
+    for (const sw of DEBUG_SWITCHES) {
+      expect(refusedDebugSwitches({ packaged: true, hasSwitch: only(sw), nodeInspectorActive: false }), sw).toEqual([sw]);
+    }
+    // Lancement de Playwright (`--inspect=0 --remote-debugging-port=0`) sur le paquet remis : fusible coupé, débogueur inactif.
+    expect(refusedDebugSwitches({ packaged: true, hasSwitch: only('inspect', 'remote-debugging-port'), nodeInspectorActive: false })).toEqual(['remote-debugging-port', 'inspect']);
+  });
+  it('lancement ordinaire, autres options et développement : admis', () => {
+    expect(refusedDebugSwitches({ packaged: true, hasSwitch: () => false, nodeInspectorActive: false })).toEqual([]);
+    // `--no-sandbox` et `--disable-web-security` restent seulement relevés (SEC-A-8), pas refusés ici.
+    expect(refusedDebugSwitches({ packaged: true, hasSwitch: only('no-sandbox', 'disable-web-security'), nodeInspectorActive: false })).toEqual([]);
+    expect(refusedDebugSwitches({ packaged: false, hasSwitch: only(...DEBUG_SWITCHES), nodeInspectorActive: false })).toEqual([]);
+  });
+  it('paquet de recette : débogueur de Node réellement actif (fusible gardé) → admis', () => {
+    expect(refusedDebugSwitches({ packaged: true, hasSwitch: only('inspect', 'remote-debugging-port'), nodeInspectorActive: true })).toEqual([]);
+  });
+  it('toutes les options de mise au point sont aussi relevées par SEC-A-8', () => {
+    for (const sw of DEBUG_SWITCHES) expect(APP_WEAKENING_SWITCHES).toContain(sw);
+  });
+  it('message en français simple : ce qui se passe, quoi faire, option nommée à la fin', () => {
+    const m = debugRefusalMessage(['remote-debugging-port']);
+    expect(m.title).toBe('Project OS ne peut pas démarrer');
+    expect(m.content).toContain('option de mise au point');
+    expect(m.content).toContain('Relancez-le depuis son raccourci habituel');
+    expect(m.content.endsWith('Option refusée : --remote-debugging-port')).toBe(true);
+  });
+  it('processus principal : refus au chargement, avant le verrou d’instance unique et toute fenêtre', () => {
+    const main = readFileSync(join(__dirname, '..', '..', 'src', 'main', 'main.ts'), 'utf8');
+    const refusal = main.indexOf('refusedDebugSwitches({ packaged: app.isPackaged');
+    expect(refusal).toBeGreaterThan(0);
+    expect(main).toContain('nodeInspectorActive: inspectorUrl() !== undefined');
+    expect(main.indexOf('app.exit(1);', refusal)).toBeGreaterThan(refusal);
+    expect(refusal).toBeLessThan(main.indexOf('app.requestSingleInstanceLock()'));
+    expect(refusal).toBeLessThan(main.indexOf('new BrowserWindow('));
   });
 });
 

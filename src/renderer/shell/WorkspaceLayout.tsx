@@ -15,7 +15,7 @@ import { MenuIcon } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
 import { DeepFolderNotice } from './DeepFolderNotice';
 import { useToast } from '../components/toast';
-import { PeopleContext, peopleFrom } from '../components/people-context';
+import { PeopleContext, peopleFrom, registerPersonWork } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
 import { FEATURES, workspaceSections } from '../features/registry';
 import { PanelBoundary } from '../features/projects/module-panel-list';
@@ -25,6 +25,8 @@ const ProjectsPage = lazyScreen(() => import('../features/projects/ProjectsPage'
 const AllMeetingsPage = lazyScreen(() => import('../features/meetings/AllMeetingsPage'), 'AllMeetingsPage');
 import { loadRemindersShared, localToday } from '../features/reminders/data';
 const MyWorkPage = lazyScreen(() => import('../features/my-work/MyWorkPage'), 'MyWorkPage');
+// Audit du 18/12/2026 (TRV-06) : la « Liste des personnes » ouvre les éléments d'une personne par l'emplacement commun (`people-context`).
+registerPersonWork(lazyScreen(() => import('../features/my-work/PersonWork'), 'PersonWorkDialog'));
 const HelpPage = lazyScreen(() => import('../features/help/HelpPage'), 'HelpPage');
 // Écran d'arrivée par défaut (`DEFAULT_LANDING`, « Mon travail ») et pages des projets : lus avec le cadre, sans attendre leur
 // premier affichage ni la lecture en tâche de fond (ouvrir un projet est le geste le plus courant).

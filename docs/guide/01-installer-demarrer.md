@@ -29,10 +29,14 @@ la taille de l’installateur) avec un script `assembler-installateur.cmd`.
 **Pourquoi Windows affiche une alerte.** Windows avertit pour tout programme qui n’est pas signé par un éditeur
 reconnu : l’installateur porte le nom, la version et l’icône de Project OS, mais aucune signature tant que la diffusion
 et son certificat ne sont pas décidés. L’alerte ne dit donc rien du contenu du fichier. Pour vérifier vous-même que
-l’installateur est bien celui qui vous a été remis, comparez son empreinte : `assembler-installateur.cmd` l’affiche
+l’installateur vient bien de son auteur, comparez son empreinte avec celle **publiée sur la page de la version** :
+`https://github.com/remisdubois18-droid/project-os-desktop/releases/tag/v<version>` (remplacez `<version>` par le
+numéro de l’installateur, par exemple `v0.9.2`). Tapez cette adresse vous-même : ne suivez pas un lien reçu avec le
+fichier, qui a pu être remplacé avec lui. `assembler-installateur.cmd` affiche l’empreinte du fichier reconstitué
 (« Empreinte SHA-256 ») ; si vous avez reçu l’installateur d’un seul tenant, tapez dans PowerShell
-`Get-FileHash .\Project-OS-Setup-<version>.exe -Algorithm SHA256` et comparez la valeur avec celle donnée par la
-personne qui vous l’a remis. Une seule lettre différente : n’installez pas.
+`Get-FileHash .\Project-OS-Setup-<version>.exe -Algorithm SHA256`. Une seule lettre différente, ou aucune empreinte
+publiée pour ce fichier : n’installez pas, et demandez à la personne qui vous l’a remis. Un fichier dont le nom finit par
+`-recette.exe` est un paquet d’essai : il n’est jamais remis, ne l’installez pas.
 
 > Ces étapes sont celles de la recette humaine Windows (étapes H1 de `VERIFICATION_WINDOWS.md` (archivé)),
 > **pas encore faite**. L’installation silencieuse (ancienne « option B ») a été exécutée une fois par le propriétaire
