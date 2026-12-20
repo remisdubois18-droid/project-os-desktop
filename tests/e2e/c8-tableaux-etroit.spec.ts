@@ -1,8 +1,9 @@
 /**
  * Audit du 18/12/2026, chantier C8 — mesuré sur l'application assemblée.
  *
- * VIS-08 — RAID : au plus six colonnes visibles, sans défilement horizontal à 1366 px ; « Colonnes… » montre les autres.
- *          Portefeuille : titres des colonnes chiffrées alignés comme leurs chiffres ; nom du projet (et de la personne, dans la
+ * VIS-08 — Risques et points ouverts : liste des risques sans défilement horizontal à 1366 px ; autres sections à six colonnes
+ *          visibles au plus, « Colonnes… » montre les autres.
+ *          Portefeuille : « En retard » aligné comme ses chiffres (« Blocages », en toutes lettres, suit C9) ; nom du projet (et de la personne, dans la
  *          Liste des personnes) à 14 px, couleur du texte.
  * VIS-14 — à 1024×700 (menu du projet ouvert sur « Tâches ») et dans les Paramètres à 1024×700 et 1366×768 : le menu de gauche
  *          n'a pas sa propre barre de défilement et « Modifier mon nom » se voit en entier ; un nom de personne tient sur une ligne.
@@ -63,6 +64,7 @@ test('C8 : tableaux lisibles, menu sans barre propre en petite fenêtre, cartes 
   for (const t of ['Les services ne libèrent pas de temps', 'Départ d’un agent']) {
     await appelPont(page, 'items.create', { projectId: projet.id, typeKey: 'risque', title: t, fields: { probabilite: 'probable', impact: 'fort', proprietaire: 'Camille Martin', strategie: 'reduire', echeance_traitement: '2027-01-15' } });
   }
+  await appelPont(page, 'items.create', { projectId: projet.id, typeKey: 'probleme', title: 'Matériau livré non conforme', fields: { pilote: 'Camille Martin' } });
   await ouvrirProjet(page, 'Projet C8');
 
   // ---------- VIS-14 : fenêtre étroite ----------
@@ -74,28 +76,29 @@ test('C8 : tableaux lisibles, menu sans barre propre en petite fenêtre, cartes 
   expect((await style(page, 'td.cell-person', ['white-space']))['white-space']).toBe('nowrap');
   await shot(page, 'c8-etroit-1024-actions');
 
-  // ---------- VIS-08 : RAID ----------
-  await ongletProjet(page, 'RAID');
-  const risques = page.locator('[data-raid-section="risks"]');
-  const titres = risques.locator('.raid-table thead th');
-  await expect(risques.locator('.raid-table tbody tr')).toHaveCount(2);
-  const visibles = async () => (await titres.evaluateAll((ths) => ths.filter((t) => (t as unknown as { offsetParent: unknown }).offsetParent !== null).map((t) => (t.textContent ?? '').trim())));
-  await expect.poll(visibles).toEqual(['Réf.', 'Titre', 'État', 'Personne en charge', 'Niveau', 'Traitement']);
+  // ---------- VIS-08 : Risques et points ouverts ----------
+  // La liste des risques est celle du chantier D3 (cinq colonnes) : elle ne déborde pas à 1366 px. Les autres sections gardent
+  // six colonnes visibles d'office, les autres derrière « Colonnes… ».
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
+  const liste = page.locator('[data-raid="liste-risques"]');
+  await expect(liste.locator('tbody tr')).toHaveCount(2);
   await fenetre(app, 1366, 768);
-  const debord = await risques.locator('.table-wrap:has(.raid-table)').evaluate((w) => (w as unknown as { scrollWidth: number; clientWidth: number }).scrollWidth - (w as unknown as { clientWidth: number }).clientWidth);
-  expect(debord, 'le tableau des risques défile en largeur à 1366 px').toBeLessThanOrEqual(1);
-  const part = await risques.locator('.raid-table').evaluate((t) => {
-    const titre = t.querySelector('thead th.raid-title')!.getBoundingClientRect().width;
-    return titre / t.getBoundingClientRect().width;
-  });
+  const debord = await page.locator('.table-wrap:has([data-raid="liste-risques"])').evaluate((w) => (w as unknown as { scrollWidth: number; clientWidth: number }).scrollWidth - (w as unknown as { clientWidth: number }).clientWidth);
+  expect(debord, 'la liste des risques défile en largeur à 1366 px').toBeLessThanOrEqual(1);
+  const problemes = page.locator('[data-raid-section="problems"]');
+  const titres = problemes.locator('.raid-table thead th');
+  await expect(problemes.locator('.raid-table tbody tr')).toHaveCount(1);
+  const visibles = async () => (await titres.evaluateAll((ths) => ths.filter((t) => (t as unknown as { offsetParent: unknown }).offsetParent !== null).map((t) => (t.textContent ?? '').trim())));
+  await expect.poll(async () => (await visibles()).length).toBeLessThanOrEqual(6);
+  expect(await visibles()).not.toContain('Type');
+  const part = await problemes.locator('.raid-table').evaluate((t) => t.querySelector('thead th.raid-title')!.getBoundingClientRect().width / t.getBoundingClientRect().width);
   expect(part, 'la colonne du titre fait moins de 30 % du tableau').toBeGreaterThanOrEqual(0.29);
   await shot(page, 'c8-raid-1366');
-  // « Colonnes… » : la criticité s'affiche quand on la coche, puis le réglage de départ revient.
-  await risques.locator('summary', { hasText: /^Colonnes…/ }).click();
-  await risques.getByRole('checkbox', { name: 'Criticité' }).check();
-  await expect.poll(visibles).toContain('Criticité');
-  await risques.getByRole('button', { name: 'Revenir aux colonnes de départ' }).click();
-  await expect.poll(visibles).not.toContain('Criticité');
+  await problemes.locator('summary', { hasText: /^Colonnes…/ }).click();
+  await problemes.getByRole('checkbox', { name: 'Type' }).check();
+  await expect.poll(visibles).toContain('Type');
+  await problemes.getByRole('button', { name: 'Revenir aux colonnes de départ' }).click();
+  await expect.poll(visibles).not.toContain('Type');
 
   // ---------- VIS-14 : Paramètres à 1366×768 et 1024×700 ----------
   await partie(page, 'Paramètres');
@@ -109,7 +112,7 @@ test('C8 : tableaux lisibles, menu sans barre propre en petite fenêtre, cartes 
   await rubrique(page, 'Portefeuille');
   const priorites = page.locator('[data-portfolio="priorites"]');
   await expect(priorites.locator('tbody th[scope="row"]')).toContainText('Projet C8');
-  for (const nom of ['En retard', 'Blocages']) {
+  for (const nom of ['En retard']) {
     const align = await priorites.getByRole('columnheader', { name: nom, exact: true }).evaluate((e) => (globalThis as unknown as { getComputedStyle(x: unknown): { textAlign: string } }).getComputedStyle(e).textAlign);
     expect(align, `titre « ${nom} »`).toBe('right');
   }

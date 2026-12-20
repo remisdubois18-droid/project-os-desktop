@@ -375,8 +375,8 @@ export const MISSING_TEXT: Record<OptionMissing, string> = {
   cost_unset: 'impact sur le coût non réglé pour ce type',
   cost_unrated: 'impact sur le coût non chiffré',
   no_line_type: 'le budget de la méthode ne suit pas le prévu',
-  approver: 'personne qui approuve non désignée (« A » de la matrice RACI)',
-  approver_unread: 'matrice RACI non lue pour votre compte : qui approuve n’est pas connu',
+  approver: 'personne qui approuve non désignée (« A » du tableau « Qui fait quoi »)',
+  approver_unread: 'tableau « Qui fait quoi » non lu : qui approuve n’est pas connu',
 };
 export const BUDGET_NOT_PLANNED = 'le budget de la méthode ne suit pas le prévu, rien ne serait reporté.';
 export const COMPARE_REPORTED = (refs: readonly string[]) => `Déjà reportée au planning (${refs.join(', ')}) : la comparaison ne recalcule pas ce report.`;
@@ -387,10 +387,10 @@ export const NOTHING_MISSING = 'Rien : l’option peut être décidée.';
 export const NOTHING_MISSING_READONLY = 'Rien ne manque.';
 
 export function approverText(a: OptionApprover): string {
-  if (a.kind === 'named') return `${a.names.join(', ')} (« A » de la matrice RACI)`;
-  if (a.kind === 'none') return 'Aucun « A » à la matrice RACI pour cette demande.';
-  if (a.kind === 'unread') return 'Matrice RACI non lue pour votre compte.';
-  return 'La matrice RACI ne couvre pas ce type de demande : personne n’est désigné pour approuver.';
+  if (a.kind === 'named') return `${a.names.join(', ')} (« A » du tableau « Qui fait quoi »)`;
+  if (a.kind === 'none') return 'Aucun « A » dans le tableau « Qui fait quoi » pour cette demande.';
+  if (a.kind === 'unread') return 'Tableau « Qui fait quoi » non lu.';
+  return 'Le tableau « Qui fait quoi » ne couvre pas ce type de demande : personne n’est désigné pour approuver.';
 }
 
 export function endText(e: OptionEnd): string {

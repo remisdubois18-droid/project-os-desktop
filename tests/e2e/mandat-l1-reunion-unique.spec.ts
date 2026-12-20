@@ -107,7 +107,7 @@ test('réunion de lancement : panne simulée, « Réessayer », réouverture —
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Portail fictif');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByTestId('wizard-step')).toHaveText('Étape 3 sur 3');
+  await expect(page.getByTestId('wizard-step')).toHaveText('Page 3 sur 3');
   const list = dialog.getByRole('list', { name: 'Éléments de départ' });
   const lancement = list.locator('[data-starter="lancement"]');
   await expect(lancement).toContainText('étape « Réalisation »');

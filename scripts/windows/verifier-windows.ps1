@@ -274,7 +274,8 @@ if (-not $SansInstallateur) {
   $script:exe = $null
   Etape 'Installation silencieuse (profil utilisateur)' {
     $version = (Get-Content -Raw (Join-Path $racine 'package.json') | ConvertFrom-Json).version
-    $setup = Get-Item (Join-Path $racine "release\Project-OS-Setup-$version.exe")
+    # Nom distinct du paquet de recette (audit du 18/12/2026, chantier S6) : jamais confondu avec l'installateur remis.
+    $setup = Get-Item (Join-Path $racine "release\Project-OS-Setup-$version-recette.exe")
     if ($setup.LastWriteTime -lt $debutConstruction) { throw 'Installateur antérieur à cette construction : refus de valider un ancien artefact.' }
     Ecrire "SHA-256 installateur : $((Get-FileHash $setup.FullName -Algorithm SHA256).Hash)"
     if (-not $setup) { throw 'installateur introuvable dans release\' }

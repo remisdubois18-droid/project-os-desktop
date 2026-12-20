@@ -89,9 +89,9 @@ describe('synthèse « Priorités par projet » en premier', () => {
   it('cinq colonnes de synthèse ; détails (méthode, phase, décisions, risques, budget, dépendances, activité) dans un repli', () => {
     const html = render(overview([row('Alpha'), row('Beta')]));
     const table = html.slice(html.indexOf('data-portfolio="priorites"'));
-    for (const h of ['Projet', 'Avancement', 'Prochain jalon']) expect(table).toContain(`<th scope="col">${h}</th>`);
-    // Audit du 18/12/2026 (VIS-08) : les titres des colonnes chiffrées sont alignés comme leurs chiffres.
-    for (const h of ['En retard', 'Blocages']) expect(table).toContain(`<th scope="col" class="portfolio-num">${h}</th>`);
+    for (const h of ['Projet', 'Avancement', 'Blocages', 'Prochain jalon']) expect(table).toContain(`<th scope="col">${h}</th>`);
+    // Audit du 18/12/2026 (PAR-T12) : colonne chiffrée, titre aligné comme ses nombres.
+    expect(table).toContain('<th scope="col" class="portfolio-num">En retard</th>');
     // Le tableau détaillé reste, replié à la demande (« ou » du cahier : second niveau dans un repli ouvert).
     expect(html).toContain('<summary>Détails par projet — méthode, étape, décisions, risques, budget, dépendances, activité</summary>');
     expect(html).toContain('data-portfolio="projets"');
@@ -173,7 +173,9 @@ describe('recherche par nom ou code et filtres sur les indicateurs retournés', 
     expect(html).toContain('Filtrer par indicateur');
     // Effectifs par critère, lus sur les lignes retournées (rien de recalculé).
     expect(html).toContain('En retard');
-    expect(html).toContain('(1)');
+    // Audit du 18/12/2026 (PAR-T12) : le compteur dit des projets, pour ne pas le confondre avec les nombres des lignes.
+    expect(html).toContain('(1 projet)');
+    expect(html).not.toContain('(1)');
   });
 
   it('recherche initiale : seules les lignes correspondantes, compteur ramené, état sans résultat distingué', () => {

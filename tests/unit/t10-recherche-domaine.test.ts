@@ -43,6 +43,10 @@ describe('t10 — pliage et correspondance', () => {
     expect(parseQuery('a')).toEqual({ words: [], problem: 'short' });
     expect(parseQuery('   ')).toEqual({ words: [], problem: 'empty' });
     expect(parseQuery('a pc').words).toEqual(['pc']);
+    // U3 (audit du 18/12/2026) : petits mots de liaison ignorés à côté d'autres mots ; seuls, cherchés tels quels.
+    expect(parseQuery('tâches de Thomas').words).toEqual(['taches', 'thomas']);
+    expect(parseQuery('en retard').words).toEqual(['retard']);
+    expect(parseQuery('de la').words).toEqual(['de', 'la']);
     expect(SEARCH_TOO_SHORT).toBe('Tapez au moins deux lettres.');
   });
   it('signes ordinaires : % _ * " \\ NUL ne sont ni jokers ni expressions', () => {

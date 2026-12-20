@@ -29,10 +29,14 @@ la taille de l’installateur) avec un script `assembler-installateur.cmd`.
 **Pourquoi Windows affiche une alerte.** Windows avertit pour tout programme qui n’est pas signé par un éditeur
 reconnu : l’installateur porte le nom, la version et l’icône de Project OS, mais aucune signature tant que la diffusion
 et son certificat ne sont pas décidés. L’alerte ne dit donc rien du contenu du fichier. Pour vérifier vous-même que
-l’installateur est bien celui qui vous a été remis, comparez son empreinte : `assembler-installateur.cmd` l’affiche
+l’installateur vient bien de son auteur, comparez son empreinte avec celle **publiée sur la page de la version** :
+`https://github.com/remisdubois18-droid/project-os-desktop/releases/tag/v<version>` (remplacez `<version>` par le
+numéro de l’installateur, par exemple `v0.9.2`). Tapez cette adresse vous-même : ne suivez pas un lien reçu avec le
+fichier, qui a pu être remplacé avec lui. `assembler-installateur.cmd` affiche l’empreinte du fichier reconstitué
 (« Empreinte SHA-256 ») ; si vous avez reçu l’installateur d’un seul tenant, tapez dans PowerShell
-`Get-FileHash .\Project-OS-Setup-<version>.exe -Algorithm SHA256` et comparez la valeur avec celle donnée par la
-personne qui vous l’a remis. Une seule lettre différente : n’installez pas.
+`Get-FileHash .\Project-OS-Setup-<version>.exe -Algorithm SHA256`. Une seule lettre différente, ou aucune empreinte
+publiée pour ce fichier : n’installez pas, et demandez à la personne qui vous l’a remis. Un fichier dont le nom finit par
+`-recette.exe` est un paquet d’essai : il n’est jamais remis, ne l’installez pas.
 
 > Ces étapes sont celles de la recette humaine Windows (étapes H1 de `VERIFICATION_WINDOWS.md` (archivé)),
 > **pas encore faite**. L’installation silencieuse (ancienne « option B ») a été exécutée une fois par le propriétaire
@@ -69,7 +73,10 @@ de passe, l’ouverture impose une attente qui s’allonge à chaque nouvel éch
 actions, décisions, notes, journal). Il **ne chiffre pas les fichiers** rangés dans le dossier de l’espace : documents
 importés et leurs versions, enregistrements des réunions, fichiers échangés ou exportés restent lisibles par qui ouvre ce
 dossier. Pour eux, activez le chiffrement du disque de Windows (BitLocker) et ne rangez pas l’espace dans un dossier
-synchronisé. Un espace créé avant que Project OS ne protège les espaces n’est protégé qu’avec votre accord : à son
+synchronisé. Quand Windows indique que le disque de l’espace n’est pas chiffré, une pastille **Disque non chiffré** le
+rappelle en bas à gauche de chaque écran (« Ne plus afficher » la retire pour ce dossier) et **Chiffrement de l’espace**
+le dit aussi. Si vous changez le mot de passe de l’espace alors qu’une sauvegarde programmée est réglée, **Changer aussi
+le mot de passe des copies programmées** (cochée d’office) applique le nouveau aux copies suivantes. Un espace créé avant que Project OS ne protège les espaces n’est protégé qu’avec votre accord : à son
 ouverture, l’accueil demande de lui choisir un mot de passe. Une base de données sans mot de passe trouvée dans un espace
 déjà protégé est refusée (elle a pu être remplacée) : restaurez alors une sauvegarde. Le nom de l’espace apparaît
 en haut de la barre de gauche et l’application s’ouvre dans la partie **Ma journée**, sur l’écran **Mon travail** (voir
@@ -151,7 +158,7 @@ recherche, ligne de « Mon travail »…), bascule dans la partie **Projet**. Le
 ![Un projet ouvert et son menu (capture d’avant les huit espaces, à refaire)](images/d348-03-projet-menu.webp)
 
 **Retour au dernier écran.** Chaque partie garde, pendant la session, le dernier écran que vous y avez ouvert : passer de la
-rubrique **RAID** d’un projet au **Studio**, puis revenir dans **Projet**, vous ramène sur **RAID**. Après une fermeture
+rubrique **Risques et points ouverts** d’un projet au **Studio**, puis revenir dans **Projet**, vous ramène sur **Risques et points ouverts**. Après une fermeture
 complète de l’application, vous arrivez de nouveau sur **Mon travail**.
 
 **Le reste de la barre de gauche.** En haut, le nom de l’espace. Le bouton **Rechercher ou demander** est dans la barre du
@@ -204,7 +211,7 @@ Le bouton **Rechercher ou demander**, dans la barre du haut, ouvre une petite fe
 
 - **Aller à.** En tête de la liste, les gestes qui répondent à ce que vous avez écrit, trouvés sans IA : « ajouter un
   risque », « exporter vers MS Project », « clôturer le projet », « faire une sauvegarde », « brancher l’assistant »…
-  Chaque ligne dit où elle mène (« Projet « … » › Risques et décisions › RAID ») ; un clic ou **Entrée** y va. Dans un projet
+  Chaque ligne dit où elle mène (« Projet « … » › Risques et décisions › Risques et points ouverts ») ; un clic ou **Entrée** y va. Dans un projet
   ouvert, les gestes du projet viennent d’abord ; ailleurs, les pages de l’application.
 - **Demander à l’assistant.** Quand l’assistant IA est branché, le bouton **Demander à l’assistant : « … »** recopie ce
   que vous avez écrit dans la rubrique **Assistant IA** : vous relisez la question et voyez ce qui part avant de l’envoyer.

@@ -162,7 +162,7 @@ export function crossCheckStakeholdersConfig(config: StakeholdersConfig, def: Me
     const p = `${PREFIX}.raci.activityTypes.${i}`;
     const type = typeOf(def, key);
     if (!type) issues.push({ path: p, message: `Type d’élément inconnu : ${key}.` });
-    else if (stakeholderTypes.has(key)) issues.push({ path: p, message: `Le type « ${type.label} » est un type de partie prenante : il ne peut pas être une ligne de la matrice RACI.` });
+    else if (stakeholderTypes.has(key)) issues.push({ path: p, message: `Le type « ${type.label} » est un type de partie prenante : il ne peut pas être une ligne du tableau « Qui fait quoi » (RACI).` });
   });
   if (config.plan) {
     const p = `${PREFIX}.plan`;

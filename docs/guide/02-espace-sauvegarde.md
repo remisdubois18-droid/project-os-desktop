@@ -97,11 +97,13 @@ fonctionne sans réseau.
 
 La partie **Paramètres** s’ouvre sur la rubrique **Sauvegarde et restauration** : en tête, seule, la carte **Sauvegarder cet
 espace** ; les autres gestes (vérifier, restaurer, exporter, sauvegarde programmée, sauvegardes automatiques) sont sous
-**Autres gestes**, qui les déplie. Choisissez un **mot de passe de la sauvegarde** (8 caractères minimum,
-confirmé), **Créer une sauvegarde…**, puis l’emplacement (hors du dossier de l’espace). L’application vérifie la
+**Autres gestes**, qui les déplie. Choisissez un **mot de passe de la sauvegarde** (12 caractères minimum, mots de passe
+trop courants refusés, comme pour l’espace ; une phrase de quatre mots convient bien), confirmé, **Créer une sauvegarde…**, puis l’emplacement (hors du dossier de l’espace). L’application vérifie la
 sauvegarde aussitôt : « Sauvegarde créée et vérifiée ». La sauvegarde est **toujours chiffrée** (format POSENC,
 `docs/formats/POSENC.md`) : sans ce mot de passe le fichier est illisible et **aucune récupération n’est
-possible** — il n’est gardé ni affiché nulle part.
+possible** — il n’est gardé ni affiché nulle part. Ce mot de passe **suffit à ouvrir toute la copie, documents compris,
+sur n’importe quel PC**, sans le mot de passe de l’espace : choisissez-le aussi solide que celui de l’espace. Une
+sauvegarde déjà faite avec un mot de passe plus court s’ouvre toujours.
 
 ![Sauvegarde créée et vérifiée](images/a-01-sauvegarde.webp)
 
@@ -145,8 +147,9 @@ lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
 3. **Anciennes sauvegardes** : **Tout garder (rien n’est jamais effacé)**, ou **Garder seulement les … dernières**
    (de 1 à 99). Seules les sauvegardes écrites par cette programmation peuvent être retirées. Vos sauvegardes
    manuelles et les autres fichiers du dossier ne sont jamais touchés.
-4. **Mot de passe de la programmation** (8 caractères minimum, confirmé), puis **Enregistrer la programmation**. Le mot
-   de passe est gardé dans le coffre de ce PC. Sans lui, les fichiers sont illisibles : aucune récupération n’est
+4. **Mot de passe de la programmation** (12 caractères minimum, mots de passe trop courants refusés, confirmé), puis
+   **Enregistrer la programmation**. Il suffit à ouvrir chaque copie sur n’importe quel PC. Le mot de passe est gardé
+   dans le coffre de ce PC. Sans lui, les fichiers sont illisibles : aucune récupération n’est
    possible. Notez-le ailleurs.
 
 Le réglage et le mot de passe restent sur ce PC : ils ne figurent ni dans les sauvegardes, ni dans les exports. Si le dossier est synchronisé par un service en ligne, l’écran le signale : le fichier chiffré
@@ -198,7 +201,8 @@ cet espace ?** s’affiche en haut de l’écran. **Choisir le dossier de la cop
 disque externe, lecteur réseau) suffisent : une sauvegarde programmée est réglée chaque vendredi à 12 h 00. Si vous avez
 coché **Se souvenir sur ce poste**, elle est protégée par le mot de passe de l’espace que vous venez de choisir (gardé
 dans le coffre de ce PC, comme tout mot de passe de programmation) ; si vous changez plus tard le mot de passe de
-l’espace, les copies gardent l’ancien. Sinon, ou si l’application a été relancée entre-temps, le cadre demande un mot de
+l’espace, l’écran du changement propose **Changer aussi le mot de passe des copies programmées** (case cochée d’office) :
+les copies suivantes prennent le nouveau, celles déjà écrites gardent l’ancien. Sinon, ou si l’application a été relancée entre-temps, le cadre demande un mot de
 passe pour la copie. Le rythme
 et le dossier se changent ensuite dans **Sauvegarde et restauration**. **Plus tard** retire le cadre. Il ne bloque rien
 et disparaît aussi de lui-même dès qu’une sauvegarde chiffrée est faite à la main, ou 7 jours après la création.
@@ -280,7 +284,7 @@ complète. À ne pas confondre avec la sauvegarde `.posbackup`, toujours complè
 toujours chiffrée, qui sert à restaurer l’espace. Deux formes au choix (**Forme de l’export**) :
 
 - **Chiffré par un mot de passe (recommandé, choisi au départ)** : choisissez un **mot de passe de l’export**
-  (8 caractères minimum, confirmé), puis **Exporter les données (chiffré)…**. Le fichier `.posexport` (enveloppe
+  (12 caractères minimum, mots de passe trop courants refusés, confirmé), puis **Exporter les données (chiffré)…**. Le fichier `.posexport` (enveloppe
   POSENC) est illisible sans son mot de passe : aucune récupération possible.
 - **En clair, lisible par un autre logiciel** : **Exporter les données en clair…**, puis confirmez l’avertissement
   « Exporter en clair ? » avec **Exporter en clair**. Le fichier `.json` est lisible par quiconque l’obtient : aucun
@@ -450,7 +454,7 @@ projet, près de « Clôturer », **Exporter le dossier du projet…** ouvre la 
    exporté, l’index le dit).
 2. **Forme du dossier** :
    - **Dossier chiffré par un mot de passe (recommandé, choisi au départ)** : saisissez le **mot de passe du dossier**
-     et confirmez-le (8 caractères minimum), puis **Exporter le dossier…**. Le fichier `.posdossier` est illisible sans
+     et confirmez-le (12 caractères minimum, mots de passe trop courants refusés), puis **Exporter le dossier…**. Le fichier `.posdossier` est illisible sans
      ce mot de passe : aucune récupération possible. Le mot de passe n’est jamais gardé.
    - **Dossier en clair, lisible sans Project OS** : **Exporter le dossier en clair…**, puis lisez l’avertissement
      « Toute personne qui obtient le fichier lit tout le dossier, documents compris. » et confirmez par **Exporter en

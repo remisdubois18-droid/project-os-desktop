@@ -7,7 +7,7 @@
 export const ACTION_LABELS: Record<string, string> = {
   created: 'Création',
   updated: 'Modification',
-  transitioned: 'Changement d’état',
+  transitioned: 'Changement de statut',
   reordered: 'Changement de place',
   deleted: 'Suppression',
   restored: 'Restauration',

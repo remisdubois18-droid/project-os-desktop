@@ -8,6 +8,10 @@ name: Parcours d'écran
 #   un passage vert sur le commit remis (OPS-R01, D-387) : le lancer sur main avant chaque remise.
 # - Aucun artefact déposé (quota de stockage atteint le 2026-12-13) : un parcours rouge imprime son error-context.md de
 #   Playwright dans le journal de la tâche.
+# - ESS-02 (audit du 2026-12-18, chantier S5) : un parcours rouge est relancé une fois, et une seule (`--retries=1`, ici
+#   seulement : jamais en local). Vert à la relance, il est « instable » : le passage reste vert, mais un avertissement et le
+#   résumé du passage le nomment (scripts/ci/parcours-instables.mjs), pour distinguer un aléa d'un défaut et le rendre stable.
+#   Rouge aux deux essais : le passage reste rouge.
 on:
   pull_request:
     branches: [main]
@@ -59,7 +63,13 @@ jobs:
       - name: Parcours d'écran, part ${{ matrix.part }}/8
         # run-e2e.mjs : dossier temporaire propre au passage et xvfb-run (écran virtuel 1440x900).
         # Traces coupées : elles coûtent du temps de calcul et ne seraient pas conservées (pas d'artefact).
-        run: node scripts/run-e2e.mjs --shard=${{ matrix.part }}/8 --trace off
+        # Une seule relance d'un parcours rouge (ESS-02) ; relevé JSON lu par l'étape suivante.
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ github.workspace }}/test-results/parcours.json
+        run: node scripts/run-e2e.mjs --shard=${{ matrix.part }}/8 --trace off --retries=1 --reporter=list,json
+      - name: Parcours instables (rouges puis verts à la relance)
+        if: ${{ always() }}
+        run: node scripts/ci/parcours-instables.mjs "$GITHUB_WORKSPACE/test-results/parcours.json"
       - name: Contexte des parcours rouges
         if: ${{ failure() }}
         run: |

@@ -11,15 +11,15 @@ const INCOMPLETE = ' Vérification incomplète : votre compte ne lit pas tous le
 
 describe('V2-2 : accord des contrôles de passage', () => {
   it('« conforme » : 1 puis plusieurs', () => {
-    expect(partialCheckDetail(all(['a'], ['a']), new Set(['a']))).toBe(`1 sur 1 conforme.${INCOMPLETE}`);
-    expect(partialCheckDetail(all(['a', 'b'], ['a']), new Set(['a', 'b']))).toBe(`1 sur 2 conformes.${INCOMPLETE}`);
+    expect(partialCheckDetail(all(['a'], ['a']), new Set(['a']))).toBe(`1 élément sur 1 remplit la condition.${INCOMPLETE}`);
+    expect(partialCheckDetail(all(['a', 'b'], ['a']), new Set(['a', 'b']))).toBe(`1 élément sur 2 remplit la condition.${INCOMPLETE}`);
   });
   it('« attendu » et « élément » : 1 puis plusieurs', () => {
     expect(partialCheckDetail(min(['a'], ['a'], 1), new Set(['a']))).toBe(`1 élément pour 1 attendu.${INCOMPLETE}`);
     expect(partialCheckDetail(min(['a', 'b'], ['a', 'b'], 2), new Set(['a', 'b']))).toBe(`2 éléments pour 2 attendus.${INCOMPLETE}`);
   });
   it('les formes nouvelles et anciennes sont reconnues', () => {
-    for (const d of ['1 sur 1 conforme.', '2 sur 3 conformes.', '1 élément pour 1 attendu.', '2 éléments pour 3 attendus.', '1 sur 1 conforme(s).', '2 élément(s) pour 1 attendu(s).', 'Aucun élément concerné.']) {
+    for (const d of ['1 sur 1 conforme.', '2 sur 3 conformes.', '1 élément pour 1 attendu.', '2 éléments pour 3 attendus.', '1 sur 1 conforme(s).', '2 élément(s) pour 1 attendu(s).', 'Aucun élément concerné.', '1 élément sur 3 remplit la condition.', '2 éléments sur 3 remplissent la condition.', 'Aucun élément sur 2 ne remplit la condition.']) {
       expect(isItemCheckDetail(d), d).toBe(true);
     }
     expect(isItemCheckDetail('2 sur 3 conformes de trop.')).toBe(false);
