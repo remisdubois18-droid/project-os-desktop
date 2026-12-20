@@ -755,6 +755,8 @@ export function NewProjectWizard({
           <ErrorBanner error={error} />
           <p className="muted">
             Méthode : <strong>{record.data?.name}</strong>
+            {/* Audit C5 : le numéro de version n'est dit que pour une version qui n'est pas la plus récente. */}
+            {selectedVersion && versions[0] && selectedVersion !== versions[0].version && <span data-testid="np-old-version"> (version {selectedVersion}, pas la plus récente)</span>}
             {requiredFieldsSentence(record.data) ? `. ${requiredFieldsSentence(record.data)}` : '.'}
           </p>
           <FormField label="Nom du projet" htmlFor="np-name" required error={fieldIssues.get('name')} hint={name.trim() ? undefined : 'Donnez un nom au projet pour pouvoir le créer.'}>

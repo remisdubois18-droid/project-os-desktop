@@ -62,6 +62,13 @@ test('« Nouveau projet » : une phrase par méthode, la Méthode simple conseil
     await dialog.getByRole('button', { name: 'Continuer', exact: true }).click();
     const infos = page.getByRole('dialog', { name: 'Nouveau projet — informations' });
     await expect(infos).toContainText('Méthode : Méthode simple. Seul le nom du projet est obligatoire.');
+    await expect(infos.getByTestId('np-old-version')).toHaveCount(0);
+    // Une version plus ancienne choisie dans « Paramètres avancés » est dite, elle seule.
+    await infos.getByRole('button', { name: /Paramètres avancés/ }).click();
+    const select = infos.getByLabel('Version de la méthode');
+    const plusAncienne = (await select.locator('option').allTextContents())[1]!;
+    await select.selectOption(plusAncienne);
+    await expect(infos.getByTestId('np-old-version')).toHaveText(` (version ${plusAncienne}, pas la plus récente)`);
   } finally {
     await app.close();
   }
