@@ -27,7 +27,7 @@ export function ProjectDeliverables({ ctx }: { ctx: Pick<ProjectContext, 'items'
       <h3 id="documents-deliverables-title" className="small">
         Livrables du projet ({items.length})
       </h3>
-      <p className="muted small">Ils sont suivis dans Tâches › Livrables. Ouvrez-en un pour voir sa fiche et le document qui lui est relié.</p>
+      <p className="muted small">Ce sont des éléments du projet, suivis à part des fichiers. Ouvrez-en un pour voir sa fiche et le document qui lui est relié.</p>
       <ul className="documents-deliverables-list">
         {items.map((i) => (
           <li key={i.id}>

@@ -210,8 +210,8 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   };
 }
 
-/** Bloc « Commentaires » de la fiche d'une carte (chargé). */
 /**
+ * Bloc « Commentaires » de la fiche d'une carte (chargé).
  * `secondary` (audit du 18/12/2026, PAR-11 ; D-434) : « Publier » en bouton blanc, pour un fil posé dans une page qui a déjà son
  * bouton bleu (page d'un document) ; dans la fiche (fenêtre), il reste bleu.
  */
