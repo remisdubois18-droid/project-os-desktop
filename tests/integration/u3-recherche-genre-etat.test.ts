@@ -46,7 +46,7 @@ describe('U3 — recherche par genre', () => {
       expect(r.hits.every((h) => h.kind === 'card' && h.typeLabel === 'Risque' && h.snippet === ''), q).toBe(true);
     }
     expect(titles(await run(app, 'décision'))).toEqual(['Choix de l’hébergeur']);
-    expect(titles(await run(app, 'actions de Thomas'))).toEqual(['Former les agents', 'Rédiger la charte']);
+    expect(titles(await run(app, 'tâches de Thomas'))).toEqual(['Former les agents', 'Rédiger la charte']);
   });
 
   it('le genre ne fait pas disparaître l’extrait d’une description trouvée', async () => {
@@ -67,7 +67,7 @@ describe('U3 — recherche par état', () => {
   it('« en retard » : éléments ouverts dont l’échéance est passée, jamais ceux terminés ni à venir', async () => {
     const { app } = await monde();
     expect(titles(await run(app, 'en retard'))).toEqual(['Former les agents']);
-    expect(titles(await run(app, 'actions en retard'))).toEqual(['Former les agents']);
+    expect(titles(await run(app, 'tâches en retard'))).toEqual(['Former les agents']);
     expect(titles(await run(app, 'retard'))).toEqual(['Former les agents']);
   });
 

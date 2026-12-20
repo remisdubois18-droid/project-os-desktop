@@ -118,8 +118,6 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Partager un projet par fichier', words: 'partager envoyer echanger fichier poste copie', entry: 'sharing' },
   { label: 'Voir toutes les réunions', words: 'reunions toutes agenda calendrier', entry: 'shell:meetings' },
   { label: 'Voir mon travail du jour', words: 'mon travail jour aujourd hui taches retard', entry: 'shell:my-work' },
-  // U1 : hors d'un projet, « Mon travail » porte « Ajouter une tâche » (le projet se choisit dans la fenêtre).
-  { label: 'Ajouter une tâche depuis Mon travail', words: 'ajouter tache action nouvelle creer', entry: 'shell:my-work' },
   { label: 'Voir le portefeuille de projets', words: 'portefeuille projets synthese vue ensemble meteo', entry: 'portfolio' },
   { label: 'Changer le mot de passe de l’espace ou gérer le coffre', words: 'coffre mot passe secret identifiant changer espace chiffrement', entry: 'vault' },
   { label: 'Mettre à jour l’application', words: 'mise jour version update nouveaute', entry: 'updates' },

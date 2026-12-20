@@ -1,7 +1,7 @@
 /**
  * Audit du 18/12/2026, chantier U1 — « La tâche, geste numéro un » (TRV-04, PIL-03, TRV-15, GES-08, PAR-12, PAR-01) :
  * - l'espace « Tâches » s'ouvre sur la liste des tâches dans toutes les méthodes, jamais sur les livrables ;
- * - le geste « Ajouter une tâche » mène à cette liste (dans un projet) ou à « Mon travail » (hors d'un projet) ;
+ * - le geste « Ajouter une tâche » mène à cette liste (projet affiché, ou dernier projet ouvert depuis « Mon travail ») ;
  * - un seul mot à l'écran dans les méthodes fournies courantes : « Tâche » ;
  * - la fiche de création montre responsable, échéance, priorité et début d'abord ; le reste sous « Plus de détails » ;
  * - « Ajouter une tâche » de « Mon travail » crée le type « action » de la méthode du projet.
@@ -65,9 +65,10 @@ describe('U1 — geste « Ajouter une tâche » (TRV-04)', () => {
     }
   });
 
-  it('hors d’un projet, il mène à « Mon travail », qui porte « Ajouter une tâche »', () => {
-    const [g] = findGestures('ajouter une tâche', { entries, project: null, routeOf });
-    expect(g).toMatchObject({ label: 'Ajouter une tâche depuis Mon travail', route: { kind: 'section', key: 'shell:my-work' } });
+  it('hors d’un projet, le geste du dernier projet ouvert mène à sa liste des tâches (U3)', () => {
+    const recent = { projectId: 'p1', projectName: 'Refonte', groups: groupsOf(phasesMethod) };
+    const [g] = findGestures('ajouter une tâche', { entries, project: null, recent, routeOf });
+    expect(g).toMatchObject({ label: 'Ajouter une tâche', route: { kind: 'project', projectId: 'p1', tab: 'view:actions' } });
   });
 });
 
