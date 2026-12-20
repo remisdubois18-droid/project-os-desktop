@@ -8,7 +8,10 @@ export interface EndpointCheck {
   /** Adresse normalisée (sans barre finale), `null` si invalide. */
   url: string | null;
   host: string | null;
-  /** Vrai si l'adresse désigne le poste lui-même (boucle locale) : aucune donnée ne quitte le poste. */
+  /**
+   * Vrai si l'adresse désigne le poste lui-même (boucle locale). Ne suffit pas à dire que rien ne sort : voir
+   * `computesOnStation` (modèle en ligne servi par un programme du poste, RES-02).
+   */
   loopback: boolean;
   /** Vrai si la liaison n'est pas chiffrée (http). */
   insecure: boolean;
@@ -51,9 +54,41 @@ export function checkEndpoint(raw: string, allowInsecure = false): EndpointCheck
   return { ok: problems.length === 0, url, host: u.host, loopback, insecure, problems };
 }
 
-/** Destination lisible d'un envoi. */
-export function destinationLabel(check: EndpointCheck): string {
+/**
+ * Modèle « en ligne » servi par un programme de ce poste (audit du 18/12/2026, RES-02) : connecté à un compte, Ollama
+ * liste dans son serveur local des modèles qu'il fait calculer par un service en ligne et y relaie la demande. Leur nom
+ * porte « cloud » (`gpt-oss:120b-cloud`, `gemma4:cloud`). Règle prudente : tout nom qui contient « cloud », quelle que
+ * soit la casse ou la place, est tenu pour en ligne ; une fausse alerte ne fait que masquer davantage.
+ */
+export function isOnlineModel(model: string | null | undefined): boolean {
+  return !!model && /cloud/i.test(model);
+}
+
+/**
+ * Le calcul se fait-il sur ce poste ? Seulement pour une adresse de ce poste et un modèle qui n'est pas en ligne. Le
+ * nom du modèle ne prouve rien d'autre : un programme du poste qui renvoie lui-même vers Internet reste invisible ici
+ * (l'écran le dit pour toute connexion de ce poste).
+ */
+export function computesOnStation(check: Pick<EndpointCheck, 'loopback'>, model: string | null | undefined): boolean {
+  return check.loopback && !isOnlineModel(model);
+}
+
+/**
+ * Mention montrée avec l'accord pour toute connexion de ce poste (audit du 18/12/2026, extension de RES-02) : l'adresse
+ * locale ne garde les données sur le poste que si le programme qui y répond fait lui-même le calcul.
+ */
+export const LOCAL_RELAY_NOTE =
+  'Adresse de ce poste : les données y restent si le programme qui répond fait lui-même le calcul. S’il les renvoie vers un service en ligne, elles sortent sans masquage : dans ce cas, n’utilisez pas cette connexion.';
+
+/** Libellé d'un modèle dans une liste à choisir : un modèle en ligne le dit (RES-02). */
+export function modelOptionLabel(label: string, id: string): string {
+  return isOnlineModel(id) ? `${label} — en ligne, les données quittent le poste` : label;
+}
+
+/** Destination lisible d'un envoi ; avec le modèle, un modèle en ligne derrière une adresse de ce poste est dit hors du poste. */
+export function destinationLabel(check: EndpointCheck, model?: string | null): string {
   if (!check.host) return 'adresse invalide';
+  if (check.loopback && isOnlineModel(model)) return `hors du poste : modèle en ligne, transmis par le programme de ce poste (${check.host})`;
   return check.loopback ? `ce poste (${check.host})` : `hors du poste : ${check.host}${check.insecure ? ' (liaison non chiffrée)' : ''}`;
 }
 

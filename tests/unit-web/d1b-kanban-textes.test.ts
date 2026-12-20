@@ -70,9 +70,9 @@ describe('D1B : textes du tableau', () => {
 
   describe('ligne du tableau (K-LIBRE : un seul texte, plus de mode fixe)', () => {
     it('ligne et « Pourquoi ? » : le tableau range, il ne change ni l’étape ni l’avancement', () => {
-      expect(T.MODE_LINE).toBe('Vos colonnes : à votre idée.');
+      expect(T.MODE_LINE).toBe('Déplacer une carte la range, sans changer son statut');
       expect(T.WHY_BUTTON).toBe('Pourquoi ?');
-      expect(T.MODE_STEPS_WHY).toContain('Le tableau est un outil de rangement : déplacer une carte ne change ni son statut, ni l’avancement du projet, ni le tableau de bord, ni les rappels.');
+      expect(T.MODE_STEPS_WHY).toContain('Ici, le tableau sert à ranger : déplacer une carte ne change ni son statut, ni l’avancement du projet, ni le tableau de bord, ni les rappels.');
       expect(T.MODE_STEPS_WHY).toContain('ouvrez-la et utilisez le volet « Statut »');
     });
     it('étape en texte, position de colonne, mélangé et repli en lecture seule', () => {

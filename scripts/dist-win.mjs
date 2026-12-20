@@ -3,7 +3,7 @@
 // nécessaire pour générer le désinstalleur NSIS — voir scripts/cloud/install-wine.sh.
 // La séquence (`distWin`) reçoit ses effets en paramètres : son ordre est tenu par un test sans construction
 // (`tests/unit/dist-dossier-perime.test.ts`, MC26-COORD-P-13, PKG-1). Elle ne s'exécute que si ce fichier est le point d'entrée.
-// L'installateur de la version courante (release/Project-OS-Setup-<version>.exe et son .blockmap) est retiré avant
+// L'installateur de la version courante (release/Project-OS-Setup-<version>.exe, « -complet » ou « -recette », et son .blockmap) est retiré avant
 // electron-builder, puis à toute sortie non nulle après son début (échec, exception ou paquet refusé) : une fois
 // electron-builder lancé, il ne reste que s'il a été inspecté et accepté (PKG-1). Échec fermé (issue #8, portage à la
 // main de la PR #14) : une exception d'un effet, un résultat sans statut 0 franc (erreur, signal) ou une version de
@@ -79,7 +79,10 @@ export function distWin({ run, probe, rm, readFile, error, platform, env: baseEn
   if (!passed(r)) return failureCode(r);
 
   // Installateur complet (D-334, `POS_DIST_COMPLET=1`) : nom distinct, pour ne jamais le confondre avec le léger.
-  const variant = isCompleteBuild(baseEnv) ? '-complet' : '';
+  // Paquet de recette (`POS_DIST_RECETTE=1`, débogueur de Node actif, jamais remis) : nom distinct lui aussi, « -recette »
+  // (audit du 18/12/2026, chantier S6) — il portait le nom de l'installateur à remettre, une confusion suffisait à livrer
+  // une version moins protégée.
+  const variant = `${isCompleteBuild(baseEnv) ? '-complet' : ''}${isRecetteBuild(baseEnv) ? '-recette' : ''}`;
   const installer = [`release/Project-OS-Setup-${version}${variant}.exe`, `release/Project-OS-Setup-${version}${variant}.exe.blockmap`];
   // Chaque fichier est tenté, même si le précédent résiste (un .exe verrouillé ne doit pas empêcher de retirer son
   // .blockmap) ; chaque refus est signalé avec son exception. Rend `true` si les deux retraits ont réussi (issue #8).
@@ -119,7 +122,7 @@ export function distWin({ run, probe, rm, readFile, error, platform, env: baseEn
   // Paquet de recette (SEC-02, `POS_DIST_RECETTE=1`, jamais diffusé) : débogueur de Node gardé pour Playwright
   // (parcours sur l'application installée) ; RunAsNode reste coupé. L'inspection attend alors ce seul écart.
   if (isRecetteBuild(env)) args.push('-c.electronFuses.enableNodeCliInspectArguments=true');
-  if (variant) args.push('-c.nsis.artifactName=Project-OS-Setup-${version}-complet.${ext}');
+  if (variant) args.push(`-c.nsis.artifactName=Project-OS-Setup-\${version}${variant}.\${ext}`);
   if (platform !== 'win32') {
     let wine;
     try {

@@ -26,7 +26,7 @@
 | `npm run verify` | `check` + e2e — **à passer avant toute demande d'intégration** |
 | `npm run licenses` | Inventaire des licences ; échoue si un composant distribué n'est pas permissif |
 | `npm run dist:linux` | Application empaquetée Linux (`release/linux-unpacked`) |
-| `npm run dist:win` | Installateur Windows `release/Project-OS-Setup-<version>.exe` ; refuse une version sans entrée dans `docs/guide/NOUVEAUTES.md` ou déjà étiquetée sur un autre commit, puis pose l'étiquette locale `v<version>` (à publier par `git push origin v<version>` quand l'installateur est remis). Le paquet de recette (`POS_DIST_RECETTE=1`) n'est ni contrôlé ni étiqueté |
+| `npm run dist:win` | Installateur Windows `release/Project-OS-Setup-<version>.exe` ; refuse une version sans entrée dans `docs/guide/NOUVEAUTES.md` ou déjà étiquetée sur un autre commit, et (en ligne) un commit hors de main, dont les vérifications automatiques ou la sécurité du code ne sont pas vertes, ou dont la recette Windows est en échec ; pose et publie l'étiquette `v<version>`, puis publie l'empreinte SHA-256 dans la page `v<version>` des publications GitHub (`scripts/empreinte-remise.mjs`, jeton du propriétaire). Le paquet de recette (`POS_DIST_RECETTE=1`) s'appelle `Project-OS-Setup-<version>-recette.exe` ; il n'est ni contrôlé, ni étiqueté, ni publié |
 | `node scripts/split-installer.mjs` | Découpe l'installateur en morceaux < 30 Mo + script Windows de réassemblage vérifié |
 
 Vérifications automatiques (D-325) : `.github/workflows/verifications.yml` passe sous Linux, à chaque PR vers `main` et à chaque
@@ -42,7 +42,8 @@ de secrets par gitleaks dans les commits apportés (une ligne d'essai voulue se 
 Variables utiles :
 - `PROJECT_OS_USER_DATA` : dossier des réglages du poste (isolement des tests, profil portable) ;
 - `PROJECT_OS_WORKSPACES_DIR` : dossier proposé par défaut pour les nouveaux espaces ;
-- `PROJECT_OS_E2E_EXECUTABLE` : exécuter les parcours e2e sur une application empaquetée ou installée ;
+- `PROJECT_OS_E2E_EXECUTABLE` : exécuter les parcours e2e sur une application empaquetée ou installée — seulement un paquet de
+  recette (`POS_DIST_RECETTE=1`) : le paquet remis refuse au démarrage les options de mise au point de Playwright (D-464) ;
 - `PROJECT_OS_DEV_URL` : charger l'interface depuis un serveur Vite de développement.
 
 Sous Linux en `root` (Cloud), Electron exige `--no-sandbox` : les tests l'ajoutent automatiquement.

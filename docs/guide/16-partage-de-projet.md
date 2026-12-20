@@ -233,7 +233,7 @@ partagé.
 
 ## Exporter un projet dans un fichier
 
-Deux entrées font la même chose : **« Exporter le projet… »** dans le menu d'un tableau (Kanban), et la rubrique **« Exporter un projet dans un fichier »** de cette page, qui s'applique à **tout** projet (pas seulement à un tableau). Vous choisissez l'emplacement du fichier sur votre ordinateur ; le nom proposé est celui du projet, avec l'extension « .posprojet ».
+La rubrique **« Exporter un projet dans un fichier »** de cette page s'applique à **tout** projet (le menu du tableau Kanban ne la propose plus : elle concerne tout le projet). Vous choisissez l'emplacement du fichier sur votre ordinateur ; le nom proposé est celui du projet, avec l'extension « .posprojet ».
 
 C'est **le même fichier du projet** que celui du dossier partagé, rien d'autre : pas de second format. Il est **signé par votre poste**. **Il est en clair** : la fenêtre le dit avant le clic, « toute personne qui ouvre ce fichier peut lire tout le projet », y compris les éléments supprimés et les anciens textes. **Les documents et les pièces jointes ne sont pas dans ce fichier** ; le résultat le redit et indique, en mots, ce qui n'est pas repris (liens vers d'autres projets, messagerie…). Pour remettre les documents et toutes leurs versions à une personne qui n’a pas Project OS, utilisez plutôt « Exporter le dossier d’un projet » (Sauvegarde et restauration) : voir le [chapitre 2](02-espace-sauvegarde.md#exporter-le-dossier-dun-projet).
 

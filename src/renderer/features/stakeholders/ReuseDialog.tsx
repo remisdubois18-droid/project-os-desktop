@@ -219,7 +219,7 @@ export function ReuseDialog({ ctx, config, onClose }: { ctx: ProjectContext; con
                 <strong>Repris :</strong> le titre{taken.length > 0 ? `, ${taken.map((f) => f.label.toLowerCase()).join(', ')}` : ''}.
               </p>
               <p>
-                <strong>Non repris :</strong> {[...left.map((f) => f.label.toLowerCase()), 'le statut', 'les lettres de la matrice RACI', 'les lignes du plan de communication'].join(', ')}.
+                <strong>Non repris :</strong> {[...left.map((f) => f.label.toLowerCase()), 'le statut', 'les lettres du tableau « Qui fait quoi »', 'les lignes du plan de communication'].join(', ')}.
               </p>
               {notReusable.length > 0 && (
                 <>

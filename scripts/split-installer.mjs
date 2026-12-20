@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
+import { SOURCES_REPO } from './publier-sources-tierces.mjs';
 
 const PART_SIZE = 28 * 1024 * 1024;
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
@@ -15,6 +16,13 @@ if (!existsSync(source)) {
   process.exit(1);
 }
 const exe = basename(source);
+// Paquet de recette (débogueur de Node actif, audit du 18/12/2026, chantier S6) : jamais découpé pour une remise.
+if (/-recette\.exe$/i.test(exe)) {
+  console.error(`${exe} est un paquet de recette : il n’est jamais remis. Construisez l’installateur avec « npm run dist:win » (sans POS_DIST_RECETTE).`);
+  process.exit(1);
+}
+// Page où le propriétaire publie l'empreinte (scripts/empreinte-remise.mjs) : la référence ne voyage pas que dans le paquet.
+const page = `https://github.com/${SOURCES_REPO}/releases/tag/v${/^Project-OS-Setup-(\d+\.\d+\.\d+)/.exec(exe)?.[1] ?? version}`;
 const data = readFileSync(source);
 const hash = createHash('sha256').update(data).digest('hex').toUpperCase();
 const out = join('release', 'parts');
@@ -45,7 +53,14 @@ const cmd = [
   'echo.',
   'echo Installateur reconstitue et verifie : %OUT%',
   'echo Empreinte SHA-256 : %ATTENDU%',
-  'echo Vous pouvez maintenant lancer %OUT%.',
+  'echo.',
+  'echo Ce controle dit seulement que les morceaux sont complets. Pour savoir si le fichier',
+  'echo vient bien de son auteur, comparez cette empreinte avec celle publiee sur la page :',
+  `echo ${page}`,
+  'echo Tapez cette adresse vous-meme ou prenez-la dans le guide, pas dans un message recu',
+  'echo avec les morceaux. Une seule lettre differente : n installez pas.',
+  'echo.',
+  'echo Si elles sont identiques, vous pouvez lancer %OUT%.',
   'echo.',
   'pause',
   'exit /b 0',

@@ -73,7 +73,7 @@ test('reprise de parties prenantes d’un autre projet : titre et personne par d
   for (const nom of ['Influence', 'Intérêt', 'Attentes']) await expect(dialog.getByRole('checkbox', { name: new RegExp(`^${nom}`) })).not.toBeChecked();
   const resume = dialog.locator('[data-stk="reprise-resume"]');
   await expect(resume).toContainText('Repris : le titre, personne.');
-  await expect(resume).toContainText('Non repris : influence, intérêt, attentes, façon de l’associer, le statut, les lettres de la matrice RACI, les lignes du plan de communication.');
+  await expect(resume).toContainText('Non repris : influence, intérêt, attentes, façon de l’associer, le statut, les lettres du tableau « Qui fait quoi », les lignes du plan de communication.');
   // La fenêtre ne montre aucune appréciation du projet d'origine.
   await expect(dialog).not.toContainText('Valider chaque jalon');
   await expect(dialog.locator('[data-stk="reprise-appreciations"]')).toHaveCount(0);

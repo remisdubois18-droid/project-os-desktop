@@ -114,8 +114,8 @@ export function SlipOutcomeView({ outcome }: { outcome: SlipOutcome }) {
             <caption>Liens suivis depuis les éléments qui glissent, et leur source</caption>
             <thead>
               <tr>
-                <th scope="col">Amont</th>
-                <th scope="col">Aval (dépend de l’amont)</th>
+                <th scope="col">Élément attendu</th>
+                <th scope="col">Élément qui attend</th>
                 <th scope="col">Source du lien</th>
                 <th scope="col">Effet</th>
               </tr>

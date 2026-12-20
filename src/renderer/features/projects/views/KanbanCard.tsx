@@ -13,11 +13,11 @@ import { displayValue } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
 import { OverdueTag } from '../../../components/overdue';
 import { dateOf, roleOf } from './common';
-import { KanbanArchiveButton } from './KanbanArchivePanel';
 import { KanbanCardBadges } from './KanbanCardBadges';
 import { KanbanCardChoice } from './KanbanCardChoice';
 import { DoneMark, KanbanDoneBox, type DoneBoxHandlers } from './KanbanDoneBox';
-import { KanbanLabelChips, KanbanLabelsButton } from './KanbanLabelChips';
+import { KanbanCardMenu } from './KanbanCardMenu';
+import { KanbanLabelChips } from './KanbanLabelChips';
 import { ModuleCellView } from './module-columns';
 import { stepMention } from './use-board-state';
 import type { CardCount } from './use-card-counts';
@@ -51,7 +51,7 @@ export interface KanbanCardProps {
    * ou quand le compte ne lit pas les marques. `box: null` : lecture seule, le mot sans la case.
    */
   done?: { isDone: boolean; doneAt: string | null; box: DoneBoxHandlers | null } | undefined;
-  /** Archiver (T4a) : le bouton « Archiver », après « Étiquettes » dans l'ordre de tabulation ; absent sans le droit ou en lecture seule. */
+  /** Archiver (T4a) : l'entrée « Archiver la carte » du menu de la carte (C6) ; absent sans le droit ou en lecture seule. */
   archive?: { busy: boolean; onArchive: () => void } | undefined;
   /** Mode « Choisir des cartes » (T5a) : la case de choix, juste après le bouton d'ouverture ; le glisser est désactivé tant que le mode est ouvert. */
   choice?: { checked: boolean; onChange: () => void } | undefined;
@@ -124,16 +124,12 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, dateP
           <ModuleCellView key={key} cell={computed?.[key]?.[i.id]} column={key} />
         ))}
         <KanbanCardBadges itemRef={i.ref} counts={counts} hasDescription={hasDescription} hideLate={done?.isDone === true} />
+        {/* C6 : un seul menu « ⋯ » porte « Étiquettes… » et « Archiver la carte », en fin de ligne, jamais sur le titre (D-392). */}
+        <KanbanCardMenu itemRef={i.ref} title={i.title} labels={onLabels ? { hasLabels: labels.length > 0, onOpen: onLabels } : undefined} archive={archive} />
       </div>
-      {(labels.length > 0 || onLabels || archive) && (
+      {labels.length > 0 && (
         <div className="kanban-card-labels">
           <KanbanLabelChips labels={labels} />
-          {(onLabels || archive) && (
-            <div className="kanban-card-actions">
-              {onLabels && <KanbanLabelsButton itemRef={i.ref} hasLabels={labels.length > 0} onClick={onLabels} />}
-              {archive && <KanbanArchiveButton itemRef={i.ref} title={i.title} busy={archive.busy} onClick={archive.onArchive} />}
-            </div>
-          )}
         </div>
       )}
     </li>
