@@ -40,7 +40,8 @@ describe('phrases des menus', () => {
     expect(messages.columnMenuName('x'.repeat(60))).toContain('x'.repeat(60));
   });
   it('les entrées nomment les menus réels', () => {
-    expect(messages.BOARD_ENTRY.history).toBe('Historique du projet');
+    expect(messages.BOARD_ENTRY.columns).toBe('Colonnes…');
+    expect(messages.BOARD_ENTRY.statusFollow).toBe('Choisir si déplacer une carte change son statut…');
     expect(messages.COLUMN_ENTRY.addTop).toBe('Ajouter une carte en haut');
   });
 });

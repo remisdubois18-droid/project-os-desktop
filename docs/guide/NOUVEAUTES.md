@@ -8,6 +8,12 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Tableau en colonnes (Kanban) plus léger : chaque carte n’a plus qu’un petit bouton « ⋯ » qui ouvre « Étiquettes… » et
+  « Archiver la carte » ; la ligne au-dessus du tableau dit en une phrase si déplacer une carte change son statut, et
+  ce réglage se change dans « Menu du tableau ». Ce menu ne garde que ce qui concerne le tableau : l’export, l’historique
+  et la clôture du projet restent dans la page « Passer un projet », l’onglet « Historique » et la fiche du projet.
+  « Automatisations » s’appelle désormais « Boutons et cartes qui se répètent », pour ne plus se confondre avec les
+  « Règles automatiques ».
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

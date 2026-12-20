@@ -152,7 +152,9 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   const carte = page.locator('[data-project-panel] .kanban-card').first();
   await carte.locator('.kanban-card-open').focus();
   await page.keyboard.press('Tab');
-  await expect(carte.locator('.kanban-card-actions')).toHaveCSS('opacity', '1');
+  // C6 : un seul menu « ⋯ » visible (jamais caché jusqu'au survol, D-392), atteint au clavier juste après le titre.
+  await expect(carte.getByTestId('kanban-card-menu')).toBeFocused();
+  await expect(carte.getByTestId('kanban-card-menu')).toHaveCSS('opacity', '1');
 
   // --- Création montrée (UX-N05) et bouton principal (UX-N07) ---
   await ongletProjet(page, 'Actions', { exact: true });

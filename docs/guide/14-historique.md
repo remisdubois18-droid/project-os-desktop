@@ -12,8 +12,7 @@ Cas d’usage : UC-37. [Retour au sommaire](README.md)
 Onglet **Historique** du projet : chaque création, modification, changement d’état, décision de jalon, exception justifiée,
 ou import, avec son auteur et sa date. Un filtre isole les exceptions justifiées ; une case voisine, **Commentaires uniquement**, n’affiche que les
 commentaires (cocher l’une décoche l’autre). Le bouton **Afficher plus** lit les événements plus anciens quand la
-liste est pleine ; il annonce combien d’événements ont été ajoutés. Depuis le tableau, l’entrée **Historique du projet** du Menu du tableau ouvre cet
-onglet.
+liste est pleine ; il annonce combien d’événements ont été ajoutés.
 
 ## Le journal de l’espace
 
