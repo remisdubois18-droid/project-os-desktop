@@ -2,6 +2,7 @@
 import { cloneElement, isValidElement, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import type { ApiError } from '../api/client';
 import { StatusIcon } from './icons';
+import { useDeclareQuiet } from './dashboard-quiet';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -514,6 +515,7 @@ export function DashboardCard({
   children,
   testId,
   empty = false,
+  redundant = false,
 }: {
   title: string;
   count?: number | undefined;
@@ -525,9 +527,16 @@ export function DashboardCard({
    * page (`hidden`), à sa place : l'export du tableau de bord reprend toujours les mêmes encarts, dans le même ordre (BAO-16).
    */
   empty?: boolean;
+  /**
+   * Audit du 18/12/2026 (D2, PIL-02) : encart masqué parce qu'il répète ce qu'un autre encart montre déjà (« Prochaine action »
+   * déjà listée dans « En retard »). Gardé dans la page comme `empty`, mais absent de la ligne « Rien à signaler ».
+   */
+  redundant?: boolean;
 }) {
+  // D2 (VIS-03) : un encart vide est nommé sur la ligne « Rien à signaler » du tableau de bord.
+  useDeclareQuiet(testId, title, empty && !redundant);
   return (
-    <section className={`card cockpit-card ${tone ? `cockpit-${tone}` : ''}`} aria-labelledby={`${testId}-title`} data-cockpit={testId} hidden={empty || undefined}>
+    <section className={`card cockpit-card ${tone ? `cockpit-${tone}` : ''}`} aria-labelledby={`${testId}-title`} data-cockpit={testId} hidden={empty || redundant || undefined}>
       <h2 id={`${testId}-title`}>
         {title}
         {count !== undefined && <span className="cockpit-count">{count}</span>}

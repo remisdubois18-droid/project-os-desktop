@@ -1,0 +1,17 @@
+/*
+ * Audit du 18/12/2026, chantier D2 (PIL-02, VIS-03) : tableau de bord du projet. Feuille neuve, chargée après simplicite-s4.css
+ * (une feuille antérieure à 990da057 ne change pas de valeur, essai ui-sombre-clair-identique).
+ */
+/* Deux colonnes ; chaque encart garde sa hauteur (aucune carte étirée à moitié vide). */
+html .cockpit-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+@media (max-width: 1100px) {
+  html .cockpit-grid { grid-template-columns: 1fr; }
+}
+/* Une seule rangée de commandes : Exporter, Imprimer, Personnaliser. */
+html .cockpit-personal-bar { flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+/* Encarts sans rien à montrer, nommés sur une ligne. */
+html .cockpit-quiet { margin: 0; }
+/* Avancement : une barre, une phrase, le détail replié. */
+html .cockpit-progress-total { margin: 6px 0 0; }
+html .cockpit-progress-more { margin-top: 8px; }
+html .cockpit-progress-more > .cockpit-progress { margin: 8px 0; }

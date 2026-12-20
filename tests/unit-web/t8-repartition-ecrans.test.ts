@@ -136,7 +136,8 @@ describe('câblage', () => {
   it('classes propres : ni cockpit-card ni cockpit-grid ; l’enveloppe monte la section après le corps, sans toucher un encart', () => {
     expect(sectionSource + cssSource).not.toMatch(/cockpit-card|cockpit-grid/);
     expect(cockpitSource).toContain('function CockpitBody(');
-    expect(cockpitSource).toMatch(/<CockpitBody ctx=\{ctx\} \/>\s*<BoardSpreadSection ctx=\{ctx\} \/>/);
+    // D2 (audit du 18/12/2026) : le corps reçoit les commandes Exporter et Imprimer (une seule rangée) ; la section suit toujours.
+    expect(cockpitSource).toMatch(/<CockpitBody\s+ctx=\{ctx\}[\s\S]*?\/>\s*<BoardSpreadSection ctx=\{ctx\} \/>/);
   });
   it('aucune lecture ne part pendant un changement de compte ou de droits : les lectures du bloc sont montées seulement quand tout est calme', () => {
     expect(sectionSource).toContain('function useQuietRights()');

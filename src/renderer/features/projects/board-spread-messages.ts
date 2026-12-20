@@ -1,8 +1,9 @@
 /** Textes de la section « Répartition des cartes du tableau » du tableau de bord (T8, UC-15). Mots simples, accord au nombre. */
 import { plural } from '../../components/text';
 
-export const SPREAD_TOGGLE_OPEN = 'Replier la répartition des cartes';
-export const SPREAD_TOGGLE_CLOSED = 'Afficher la répartition des cartes du tableau';
+// Audit du 18/12/2026 (D2, point ajouté) : le bouton nomme le Kanban et dit ce qu'il montre (lexique : « carte » seulement autour du Kanban).
+export const SPREAD_TOGGLE_OPEN = 'Replier la répartition du Kanban';
+export const SPREAD_TOGGLE_CLOSED = 'Voir les cartes du Kanban par colonne, responsable et étiquette';
 
 export const spreadTitle = (viewLabel: string): string => `Répartition des cartes du tableau « ${viewLabel} »`;
 export const NO_EFFECT_NOTE = 'Ces nombres sont propres au tableau : ils ne changent ni l’avancement, ni les rappels, ni les nombres du projet.';

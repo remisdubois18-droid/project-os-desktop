@@ -146,7 +146,7 @@ test('la section dit les bons nombres, suit archiver, restaurer, déplacer, supp
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await expect(toggle).toBeFocused();
   await expect(block).toBeHidden();
-  await expect(toggle).toHaveText('Afficher la répartition des cartes du tableau');
+  await expect(toggle).toHaveText('Voir les cartes du Kanban par colonne, responsable et étiquette');
   // Replié : gardé en changeant de vue, remis à zéro en changeant de projet.
   await ongletProjet(page, 'Kanban', { exact: true });
   await ongletProjet(page, 'Tableau de bord', { exact: true });

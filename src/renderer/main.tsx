@@ -13,6 +13,8 @@ import './ecrans.css';
 // Audit de simplicité (17/12/2026) : gestes rares repliés, après relecture.css.
 import './simplicite.css';
 import './simplicite-s4.css';
+// Audit du 18/12/2026, chantier D2 : tableau de bord du projet, après simplicite-s4.css.
+import './tableau-de-bord.css';
 import { installTheme } from './shell/theme';
 
 installTheme();
