@@ -42,7 +42,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
 
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   const list = dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' });
-  await expect(list.locator('[data-library]')).toHaveCount(46); // huit 1.0.0, six 2.0.0 (SM-31, SM-32), AgilePM et SAFe (SM-36), dix versions « Registre des documents » (D-265), dix versions « mots du budget » (D-271, METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS) et dix versions « Réserve » (D-294) : les assertions par clé visent la carte de la 1.0.0
+  await expect(list.locator('[data-library]')).toHaveCount(51); // cinq versions « Tâche » (U1, D-477) en plus ; huit 1.0.0, six 2.0.0 (SM-31, SM-32), AgilePM et SAFe (SM-36), dix versions « Registre des documents » (D-265), dix versions « mots du budget » (D-271, METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS) et dix versions « Réserve » (D-294) : les assertions par clé visent la carte de la 1.0.0
   await expect(carte(list, 'pret.services', '1.0.0')).toContainText('Services et changements (inspirée d’ITIL®)');
   await expect(carte(list, 'pret.etapes', '1.0.0')).toContainText('Étapes contrôlées (inspirée de PRINCE2®)');
   await expect(carte(list, 'pret.etapes', '1.0.0')).toContainText('Pas encore dans l’espace');
