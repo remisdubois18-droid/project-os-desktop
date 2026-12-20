@@ -10,12 +10,12 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 - Fichiers reçus plus sûrs : une pièce de carte ou de réunion, et un document importé d’un fichier venu d’Internet ou d’un
   courriel, gardent dans le dossier de l’espace la marque « venu d’Internet » : ouverts depuis l’Explorateur, Windows et
-  Office les traitent avec la même prudence que le fichier d’origine. Les images disque (`.iso`, `.vhd`…), aides
-  compilées (`.chm`), compléments Office (`.xlam`, `.xll`…), paquets d’application (`.msix`…) et connexions à distance
-  (`.rdp`) sont refusés à l’ajout, comme les programmes.
+  Office les traitent avec la même prudence que le fichier d’origine. Les images disque (.iso, .vhd…), aides
+  compilées (.chm), compléments Office (.xlam, .xll…), paquets d’application (.msix…) et connexions à distance
+  (.rdp) sont refusés à l’ajout, comme les programmes.
 - Sans LibreOffice, un document venu d’Internet ou d’un courriel n’est plus confié à Word, Excel ou PowerPoint en
   arrière-plan : « Voir » montre son texte seul, avec « Ouvrir dans l’éditeur du poste » (en mode protégé) ; installez
-  LibreOffice pour le voir tel quel, l’exporter en PDF ou importer un ancien format (`.doc`, `.xls`, `.ppt`) reçu.
+  LibreOffice pour le voir tel quel, l’exporter en PDF ou importer un ancien format (.doc, .xls, .ppt) reçu.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
