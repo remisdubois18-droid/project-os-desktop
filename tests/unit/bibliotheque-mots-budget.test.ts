@@ -97,11 +97,11 @@ describe('METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS (D-271) : dix versions nouvel
     ]);
   });
 
-  it('chaque clé a exactement une version nouvelle de ce lot ; 46 entrées en tout (D-294 : dix de plus), les dix de ce lot avant les dix de D-294', () => {
+  it('chaque clé a exactement une version nouvelle de ce lot ; 51 entrées en tout (D-294 : dix de plus, U1 : cinq de plus), les dix de ce lot avant les dix de D-294', () => {
     const toutes = [...new Set(METHOD_LIBRARY.map((e) => e.definition.key))].sort();
     expect(toutes).toEqual(PAIRES.map((p) => p[0]).sort());
-    expect(METHOD_LIBRARY).toHaveLength(46);
-    expect(METHOD_LIBRARY.slice(-20, -10).map((e) => `${e.definition.key}@${e.definition.version}`)).toEqual(PAIRES.map(([k, , v]) => `${k}@${v}`));
+    expect(METHOD_LIBRARY).toHaveLength(51);
+    expect(METHOD_LIBRARY.slice(-25, -15).map((e) => `${e.definition.key}@${e.definition.version}`)).toEqual(PAIRES.map(([k, , v]) => `${k}@${v}`));
   });
 
   for (const [key, vSource, vNouvelle, expSource, expNouvelle] of PAIRES) {

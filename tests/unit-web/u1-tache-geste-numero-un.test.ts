@@ -85,6 +85,15 @@ describe('U1 — un seul mot : « Tâche » dans les méthodes fournies courante
     }
   });
 
+  it('méthodes de la bibliothèque : leur dernière version ne dit plus « Action » (mot confirmé le 20/12/2026)', () => {
+    const latest = new Map<string, MethodDefinition>();
+    for (const { definition: d } of METHOD_LIBRARY) latest.set(d.key, d);
+    for (const def of latest.values()) {
+      const shown = [...def.objectTypes.flatMap((t) => [t.label, t.pluralLabel ?? '']), ...def.views.map((v) => v.label), ...def.workflows.map((w) => w.label)];
+      expect(shown.filter((x) => /\baction/i.test(x)), `${def.key}@${def.version}`).toEqual([]);
+    }
+  });
+
   it('les projets existants gardent leur version (et leur mot) : les versions précédentes sont toujours fournies', () => {
     expect(typeOf(simpleMethod_1_13_0, 'action').label).toBe('Action');
     expect(typeOf(phasesMethod_1_11_0, 'action').label).toBe('Action');

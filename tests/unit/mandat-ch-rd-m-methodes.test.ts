@@ -170,7 +170,8 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
 
   it('les dix de la bibliothèque sont à la fin, dans l’ordre, avec l’idée de leur source ; jamais installées d’office (Q-STU-6)', () => {
     const dix = ONZE.filter(([k]) => k.startsWith('pret.'));
-    expect(METHOD_LIBRARY.slice(-10).map((e) => id(e.definition))).toEqual(dix.map(([k, , , , v]) => `${k}@${v}`));
+    // Les cinq versions « Tâche » d’U1 (2.4.0, hybride 1.4.0) sont venues après : les dix de D-294 les précèdent.
+    expect(METHOD_LIBRARY.slice(-15, -5).map((e) => id(e.definition))).toEqual(dix.map(([k, , , , v]) => `${k}@${v}`));
     for (const [k, , , vSrc, vNouv] of dix) {
       const s = METHOD_LIBRARY.find((e) => id(e.definition) === `${k}@${vSrc}`)!;
       const n = METHOD_LIBRARY.find((e) => id(e.definition) === `${k}@${vNouv}`)!;
@@ -195,8 +196,10 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
   });
 
   it('aucune version plus ancienne n’est éligible : le motif est l’absence de type réserve', () => {
+    // Les cinq versions « Tâche » d’U1 (etapes, cinq_temps, cycle_v, services 2.4.0 et hybride 1.4.0) reprennent aussi le type « Réserve » de leur source.
+    const U1 = new Set(['pret.etapes@2.4.0', 'pret.cinq_temps@2.4.0', 'pret.cycle_v@2.4.0', 'pret.services@2.4.0', 'pret.hybride@1.4.0']);
     // builtin.phases 1.5.0, 1.6.0, 1.7.0, 1.8.0, 1.9.0, 1.10.0, 1.11.0 et 1.12.0 (audit du 2026-12-11, D-362, D-386, D-393, D-443, U1) reprennent le type « Réserve » de la 1.4.0 : ni anciennes, ni de ce lot.
-    const anciennes = [...METHOD_LIBRARY.map((e) => e.definition), ...BUILTIN_METHODS].filter((d) => !NOUVEAUX.has(id(d)) && id(d) !== 'builtin.phases@1.5.0' && id(d) !== 'builtin.phases@1.6.0' && id(d) !== 'builtin.phases@1.7.0' && id(d) !== 'builtin.phases@1.8.0' && id(d) !== 'builtin.phases@1.9.0' && id(d) !== 'builtin.phases@1.10.0' && id(d) !== 'builtin.phases@1.11.0' && id(d) !== 'builtin.phases@1.12.0');
+    const anciennes = [...METHOD_LIBRARY.map((e) => e.definition), ...BUILTIN_METHODS].filter((d) => !NOUVEAUX.has(id(d)) && !U1.has(id(d)) && id(d) !== 'builtin.phases@1.5.0' && id(d) !== 'builtin.phases@1.6.0' && id(d) !== 'builtin.phases@1.7.0' && id(d) !== 'builtin.phases@1.8.0' && id(d) !== 'builtin.phases@1.9.0' && id(d) !== 'builtin.phases@1.10.0' && id(d) !== 'builtin.phases@1.11.0' && id(d) !== 'builtin.phases@1.12.0');
     expect(anciennes.length).toBeGreaterThan(40);
     for (const d of anciennes) {
       const t = followTypes(d);

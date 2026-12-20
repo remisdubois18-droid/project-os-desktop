@@ -123,8 +123,8 @@ describe('j2b (a) — Studio : réglage gardé au niveau « visas » seulement ;
       const { modules, ...rest } = e.definition as MethodDefinition & { modules?: Record<string, unknown> };
       const { quality, ...others } = modules ?? {};
       expect(JSON.stringify({ ...rest, modules: others }), e.definition.key).not.toContain('"reserves"');
-      // Tranche atelier-exigence (2026-12-10) : Cycle en V 2.3.0 et AgilePM 1.3.0 déclarent aussi le rôle « Exigences ».
-      const exigences = ['pret.cycle_v@2.3.0', 'pret.agilepm@1.3.0'].includes(`${e.definition.key}@${e.definition.version}`);
+      // Tranche atelier-exigence (2026-12-10) : Cycle en V 2.3.0 et 2.4.0 (U1) et AgilePM 1.3.0 déclarent aussi le rôle « Exigences ».
+      const exigences = ['pret.cycle_v@2.3.0', 'pret.cycle_v@2.4.0', 'pret.agilepm@1.3.0'].includes(`${e.definition.key}@${e.definition.version}`);
       if (quality !== undefined) expect(quality, e.definition.key).toEqual(exigences ? { requirements: { typeKey: 'exigence' }, reserves: { typeKey: 'reserve' } } : { reserves: { typeKey: 'reserve' } });
     }
   });
