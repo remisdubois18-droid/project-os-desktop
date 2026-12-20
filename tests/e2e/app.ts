@@ -93,12 +93,14 @@ export interface LaunchOptions {
 
 /**
  * Script du harnais (texte : le projet TypeScript des essais n'a pas la bibliothèque DOM) : ouvre une fois chaque
- * `details` de classe `sidebar-more` ou `welcome-more` qui apparaît.
+ * `details` de classe `sidebar-more` ou `welcome-more` qui apparaît. D4 de l'audit du 18/12/2026 (D-464) : aussi les blocs repliés de la
+ * page d'une réunion (outils, « Reprendre depuis le dossier », horaire et « Avant de démarrer ») ; leur repli par défaut est vérifié
+ * sans ce dépliage par `d4-page-reunion.spec.ts`.
  */
 const DEPLIER_LES_REPLIABLES = `(() => {
   const vus = new WeakSet();
   const ouvrir = () => {
-    for (const d of Array.from(document.querySelectorAll('details.sidebar-more, details.welcome-more, details.studio-more, details.studio-reglages, details.templates-new, details.portfolio-details-panel, details.sharing-give, details.sharing-more, details.workdays-more'))) {
+    for (const d of Array.from(document.querySelectorAll('details.sidebar-more, details.welcome-more, details.studio-more, details.studio-reglages, details.templates-new, details.portfolio-details-panel, details.sharing-give, details.sharing-more, details.workdays-more, details.meetings-tools, details.meetings-prep-dossier, details.before-session'))) {
       if (vus.has(d)) continue;
       vus.add(d);
       d.open = true;

@@ -75,7 +75,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await shot(page, 'c01-preparation');
 
   // 3. Tenue : participants, notes, point incertain, pièce jointe.
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByLabel('Nom du participant').fill('Alex');
   await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
   await expect(r1.locator('tr[data-participant="Alex"]')).toBeVisible();
@@ -154,7 +154,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
 
   // 5. Compte rendu : sections attendues du type par défaut.
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
   await expect(r1.getByLabel('Participants', { exact: true })).toHaveValue('Présents : Alex\nExcusés : Dominique\nAbsents : Sam');
   await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Alex rédige le cahier des charges/);
   await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Notes générales\n\s+Séance constructive\./);
@@ -244,7 +244,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await expect(again.locator('.meetings-agenda > li')).toHaveText([/A-1 — Recenser les besoins/, /Hébergement/, /Planning de déploiement/]);
-  await again.getByRole('tab', { name: 'Tenue' }).click();
+  await again.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await expect(again.getByLabel('Présence de Dominique')).toHaveValue('excused');
   const againNext = again.getByRole('button', { name: 'Suivant', exact: true });
   const againPrevious = again.getByRole('button', { name: 'Précédent', exact: true });
@@ -305,7 +305,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await r1.getByRole('button', { name: 'Ajouter le point' }).click();
 
   // Pièce jointe introuvable : message explicite, rien n'est joint.
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByLabel('Chemin du fichier à joindre').fill(join(s.root, 'absent.pdf'));
   await r1.getByRole('button', { name: 'Joindre' }).click();
   await expect(r1.getByRole('alert').filter({ hasText: 'Fichier introuvable ou illisible.' })).toBeVisible();
@@ -333,7 +333,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
 
   // Compte rendu publié puis corrigé : nouvelle version motivée, version 1 intacte.
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
   await expect(r1.locator('[data-publish-info]')).toContainText('Première publication');
   await r1.getByRole('button', { name: 'Publier la version 1' }).click();
   await expect(r1.locator('details[data-version="1"]')).toBeVisible();
@@ -344,7 +344,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await expect(r1.locator('[data-publish-info]')).toContainText('Sections qui changeront : Faits et échanges (modifiée)');
 
   // Saisie de notes non enregistrée, puis fermeture au milieu du brouillon.
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await point.getByRole('textbox').fill('Note tapée juste avant la fermeture');
   await app.close();
 
@@ -364,7 +364,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await expect(again.locator('details[data-version="2"]')).toContainText('correction : Erratum sur le périmètre');
   await again.locator('details[data-version="1"] summary').click();
   await expect(again.locator('details[data-version="1"]')).not.toContainText('Erratum');
-  await again.getByRole('tab', { name: 'Tenue' }).click();
+  await again.getByRole('tab', { name: 'Pendant la réunion' }).click();
   const pointAgain = again.locator('li.meetings-point').first();
   await expect(pointAgain.getByRole('textbox')).toHaveValue('');
   await pointAgain.getByRole('button', { name: 'Reprendre la saisie' }).click();
@@ -381,7 +381,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await expect(again.locator('[data-meeting-state="held"]')).toContainText('L’ordre du jour est figé');
   await again.getByRole('tab', { name: /^Préparation/ }).click();
   await expect(again.getByLabel('Nouveau point')).toHaveCount(0);
-  await again.getByRole('tab', { name: 'Tenue' }).click();
+  await again.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await expect(again.getByLabel('Nom du participant')).toBeEditable();
 
   // Réunion annulée : contenu en lecture seule, examen des propositions toujours possible.
@@ -437,7 +437,7 @@ test('réunion : pièce jointe supprimée du dossier est signalée, rétablie, e
   await dialog.getByLabel('Objet').fill('Séance pièces');
   await dialog.getByRole('button', { name: 'Planifier' }).click();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByLabel('Chemin du fichier à joindre').fill(one);
   await r1.getByRole('button', { name: 'Joindre' }).click();
   await expect(r1.locator('li[data-attachment="piece-une.txt"]')).toBeVisible();
@@ -458,7 +458,7 @@ test('réunion : pièce jointe supprimée du dossier est signalée, rétablie, e
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-  await again.getByRole('tab', { name: 'Tenue' }).click();
+  await again.getByRole('tab', { name: 'Pendant la réunion' }).click();
 
   const missing = again.locator('li[data-attachment="piece-une.txt"]');
   await expect(missing).toHaveAttribute('data-file-state', 'missing');

@@ -12,7 +12,7 @@
  * montre d'office la prochaine réunion ouverte à venir ; une réunion tenue passe dans « Passées » dès qu'elle est tenue, même le jour
  * même ; une réunion « À clore » ne porte plus en plus la pastille de son état (« Planifiée »).
  */
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { MeetingModality, MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
@@ -577,8 +577,13 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const today = toIsoDate(new Date());
   const meetings = list.data ?? [];
   const { upcoming, past } = splitMeetings(meetings, today);
-  // D4 (REG-09) : sans réunion choisie, la prochaine réunion ouverte à venir est montrée d'office (rien n'est écrit).
-  const current = (meetings.find((m) => m.item.id === selected) ? selected : null) ?? openUpcoming(meetings, today)[0]?.item.id ?? null;
+  // D4 (REG-09) : sans réunion choisie, la prochaine réunion ouverte à venir est montrée d'office (rien n'est écrit). Elle devient le
+  // choix courant : la clore ne fait pas passer la page à la réunion suivante.
+  const fallback = openUpcoming(meetings, today)[0]?.item.id ?? null;
+  useEffect(() => {
+    if (selected === null && fallback !== null) setSelected(fallback);
+  }, [selected, fallback]);
+  const current = (meetings.find((m) => m.item.id === selected) ? selected : null) ?? fallback;
   const writable = projectWritable(ctx.project);
 
   return (

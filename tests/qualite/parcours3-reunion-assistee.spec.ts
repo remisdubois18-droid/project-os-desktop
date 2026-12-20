@@ -30,7 +30,7 @@ async function preparer(
   await dialog.getByRole('button', { name: 'Planifier' }).click();
   await expect(dialog).toBeHidden();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByLabel('Notes générales', { exact: true }).fill(NOTES);
   await r1.getByRole('button', { name: 'Enregistrer les notes générales' }).click();
 

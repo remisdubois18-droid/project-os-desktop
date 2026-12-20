@@ -128,7 +128,7 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
     await spoken.getByRole('button', { name: 'Un point commence ici' }).nth(1).click();
     await spoken.getByRole('button', { name: '2. Budget' }).click();
     await expect(spoken.locator('[data-marks-summary]')).toContainText('2 points sur 2 ont un repère.');
-    await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
     const faits = r1.getByLabel('Faits et échanges');
     await expect(faits).toHaveValue(/1\. Ouverture\n\s+Texte parlé :\n\s+Marie Martin : Bonjour à tous, nous ouvrons le COPIL du partenaire\./);
     await expect(faits).toHaveValue(/2\. Budget\n\s+Texte parlé :\n\s+Paul Durand : Le budget révisé est prêt\. Je l’enverrai avant vendredi\./);

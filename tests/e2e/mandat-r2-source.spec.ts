@@ -97,7 +97,7 @@ async function decor(page: Page, s: Sandbox) {
 async function record(page: Page, meetingId: string, during?: () => Promise<void>) {
   const caps = () => api<Cap[]>(page, 'recordings.captures', { meetingId });
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   const panel = page.locator(`[data-recording-panel="${meetingId}"]`);
   await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
   await expect.poll(async () => (await caps())[0]?.bytes ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);

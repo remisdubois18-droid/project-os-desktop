@@ -480,7 +480,7 @@ export function SessionConsole({
           <Button size="sm" disabled={index === 0} onClick={() => go(index - 1)}>
             Précédent
           </Button>
-          <Button size="sm" variant="primary" disabled={!next} onClick={() => go(index + 1)}>
+          <Button size="sm" disabled={!next} onClick={() => go(index + 1)}>
             Suivant
           </Button>
         </div>
