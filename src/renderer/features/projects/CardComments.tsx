@@ -346,7 +346,8 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
             onKeyDown={onCtrlEnter(actions.publish)}
           />
           <div className="card-comment-form-actions">
-            <Button size="sm" variant="primary" type="submit" disabled={model.busy || !model.draft.trim()}>
+            {/* GES-02 (audit du 18/12/2026) : « Publier » en gris ; le seul bouton bleu de la fiche est « Enregistrer » (D-434). */}
+            <Button size="sm" type="submit" disabled={model.busy || !model.draft.trim()}>
               {COMMENT_PUBLISH}
             </Button>
             <span id={`${fieldId}-hint`} className="small muted">

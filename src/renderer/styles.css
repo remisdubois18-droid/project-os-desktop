@@ -439,6 +439,21 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .editor-side h3:first-child { margin-top: 0; }
 .transitions { display: grid; gap: 6px; margin-top: 10px; }
 .transition .reasons { margin: 4px 0 0; padding-left: 18px; color: var(--warning); font-size: 0.86rem; }
+/* PAR-06 (audit du 18/12/2026) : pastille de statut cliquable dans la Liste. */
+.list-state-cell .btn { padding: 0 4px; min-height: 0; background: transparent; border-color: transparent; display: inline-flex; align-items: center; gap: 4px; }
+.list-state-cell .btn:hover, .list-state-cell .btn[aria-expanded='true'] { border-color: var(--border); background: var(--surface-2); }
+.list-state-caret { color: var(--muted); font-size: 0.8rem; }
+/* VIS-11 (audit du 18/12/2026) : boutons de statut en ligne, intertitres de la colonne espacés de 16 px, repli « Plus d'options ». */
+.transitions.transitions-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.transition-refused { margin-top: 8px; }
+.transition-refused-title { margin: 0; }
+.editor-side > * + *:not(:empty) { margin-top: 16px; }
+.editor-side h3 { margin: 0 0 6px; }
+.item-more-options { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 10px; }
+.item-more-options > summary { cursor: pointer; padding: 4px 0; }
+.item-more-options-title { font-weight: 600; }
+.item-more-options-body > * + *:not(:empty) { margin-top: 16px; }
+.item-more-options-body { margin-top: 8px; }
 .comment-box { margin-top: 10px; padding: 10px; background: var(--surface-2); border-radius: 6px; }
 .history-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; max-height: 260px; overflow-y: auto; }
 .history-list li { display: grid; border-left: 2px solid var(--border); padding-left: 8px; }

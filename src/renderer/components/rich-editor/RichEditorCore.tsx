@@ -2,7 +2,7 @@
  * Éditeur riche (EDITEUR, E2) : Lexical branché sur une zone de saisie, barre en français, gardes de sécurité. Chargé à la demande
  * (`RichEditor.tsx`). La valeur est le texte avec ses marques de T7c : l'éditeur n'est qu'une façon de l'écrire.
  */
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { MoreHelp } from '../MoreHelp';
 import {
   $createParagraphNode, $getRoot, $getSelection, $isRangeSelection, COMMAND_PRIORITY_HIGH, FORMAT_TEXT_COMMAND, KEY_DOWN_COMMAND, createEditor, mergeRegister,
@@ -79,6 +79,39 @@ interface BarItem {
   run: () => void;
 }
 
+const svg = (path: ReactNode) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true" focusable="false">
+    {path}
+  </svg>
+);
+/**
+ * Petites icônes de la barre (audit du 18/12/2026, VIS-11) : le nom du geste reste le nom accessible du bouton et sa bulle d'aide
+ * (`aria-label`, `title`), les lettres suivent l'usage des traitements de texte en français (G gras, I italique, S souligné).
+ */
+const BAR_ICONS: Record<string, ReactNode> = {
+  bold: <b className="rich-icon-letter">G</b>,
+  italic: <i className="rich-icon-letter">I</i>,
+  underline: <u className="rich-icon-letter">S</u>,
+  heading: <b className="rich-icon-letter rich-icon-heading">T</b>,
+  bullets: svg(
+    <>
+      <circle cx="3" cy="4" r="0.9" fill="currentColor" />
+      <circle cx="3" cy="8" r="0.9" fill="currentColor" />
+      <circle cx="3" cy="12" r="0.9" fill="currentColor" />
+      <path d="M6.5 4h7M6.5 8h7M6.5 12h7" />
+    </>,
+  ),
+  numbers: svg(
+    <>
+      <path d="M2.5 2.8l1-.6v3.4M2.3 9.2c.3-.6 1.9-.8 1.9.3 0 .8-1.9 1.4-1.9 2h2M6.5 4h7M6.5 8h7M6.5 12h7" />
+    </>,
+  ),
+  link: svg(<path d="M6.8 9.2a2.6 2.6 0 0 0 3.7 0l2.2-2.2a2.6 2.6 0 0 0-3.7-3.7l-.9.9M9.2 6.8a2.6 2.6 0 0 0-3.7 0L3.3 9a2.6 2.6 0 0 0 3.7 3.7l.9-.9" />),
+  marks: <span className="rich-icon-letter">¶</span>,
+};
+/** Groupes de la barre : un petit écart les sépare (mise en forme, titre et listes, lien, signes). */
+const BAR_GROUP_START = new Set(['heading', 'link', 'marks']);
+
 /** Barre d'outils : un seul arrêt de tabulation, flèches pour passer d'un bouton à l'autre. */
 export function RichEditorBar({ label, items }: { label: string; items: readonly BarItem[] }) {
   const [current, setCurrent] = useState(0);
@@ -100,13 +133,16 @@ export function RichEditorBar({ label, items }: { label: string; items: readonly
           type="button"
           tabIndex={i === current ? 0 : -1}
           aria-pressed={item.pressed}
+          aria-label={BAR_ICONS[item.key] ? item.label : undefined}
+          title={item.label}
+          className={['rich-icon-button', BAR_GROUP_START.has(item.key) && i > 0 ? 'rich-group-start' : ''].join(' ').trim()}
           data-rich-action={item.key}
           // La sélection de la zone de saisie reste en place quand on clique un bouton à la souris.
           onMouseDown={(e) => e.preventDefault()}
           onFocus={() => setCurrent(i)}
           onClick={item.run}
         >
-          {item.label}
+          {BAR_ICONS[item.key] ?? item.label}
         </Button>
       ))}
     </div>

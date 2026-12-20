@@ -1,0 +1,121 @@
+/**
+ * Statut cliquable dans la Liste (audit du 18/12/2026, PAR-06) : la pastille du statut ouvre un petit menu des statuts possibles, comme le
+ * glisser du Kanban, sans ouvrir la fiche. Les passages viennent du noyau (`items.availableTransitions`, lus quand la souris ou le clavier
+ * arrive sur la pastille) : un passage refusé est grisé avec ses raisons ; un passage qui demande un commentaire ouvre la petite fenêtre du
+ * Kanban (mêmes libellés que la fiche) ; une exception justifiée se fait dans la fiche (« Ouvrir la fiche », en bas du menu).
+ * Projet en lecture (clos, archivé, copie) ou élément sans statut : la pastille reste un simple texte.
+ */
+import { useState } from 'react';
+import type { Item, TransitionOption } from '../../../../core/contracts/entities';
+import type { WorkflowDef } from '../../../../core/contracts/method';
+import { findState } from '../../../../core/domain/method-model';
+import { call, toApiError } from '../../../api/client';
+import { MenuButton, type MenuEntry } from '../../../components/Menu';
+import { useToast } from '../../../components/toast';
+import { StateBadge } from '../StateBadge';
+import { publishStatusReached } from '../status-repeat/status-events';
+import { KanbanTransitionDialog } from './KanbanTransitionDialog';
+
+export const LIST_STATE_LOADING = 'Lecture des statuts possibles…';
+export const LIST_STATE_NONE = 'Aucun autre statut possible.';
+export const LIST_STATE_OPEN = 'Ouvrir la fiche';
+export const listStateLabel = (ref: string, state: string): string => `Changer le statut de ${ref} (actuellement : ${state})`;
+
+/** Entrées du menu (fonction pure, essais) : un passage par statut, la raison d'un refus, puis « Ouvrir la fiche ». */
+export function listStateEntries(options: readonly TransitionOption[] | null, failed: string | null, run: (t: TransitionOption) => void, open: () => void): MenuEntry[] {
+  const entries: MenuEntry[] = [];
+  if (failed !== null) entries.push({ key: 'failed', label: failed, disabled: 'Ouvrez la fiche pour changer le statut.', onSelect: () => undefined });
+  else if (options === null) entries.push({ key: 'loading', label: LIST_STATE_LOADING, disabled: 'Patientez un instant.', onSelect: () => undefined });
+  else if (options.length === 0) entries.push({ key: 'none', label: LIST_STATE_NONE, disabled: 'La méthode du projet ne prévoit pas d’autre statut à partir de celui-ci.', onSelect: () => undefined });
+  for (const t of options ?? []) {
+    entries.push({
+      key: t.to,
+      label: t.label,
+      testId: `list-state-to-${t.to}`,
+      ...(t.allowed ? {} : { disabled: t.reasons.join(' ') || 'Ce passage n’est pas possible.' }),
+      onSelect: () => run(t),
+    });
+  }
+  entries.push({ key: 'open', label: LIST_STATE_OPEN, separatorBefore: true, testId: 'list-state-open', onSelect: open });
+  return entries;
+}
+
+export function ListStateCell({ item, workflow, readOnly, onOpen }: { item: Item; workflow: WorkflowDef | undefined; readOnly: boolean; onOpen: () => void }) {
+  const toast = useToast();
+  const [loaded, setLoaded] = useState<{ rev: number; options: TransitionOption[] | null; failed: string | null } | null>(null);
+  const [comment, setComment] = useState<TransitionOption | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const state = findState(workflow, item.state);
+  if (!workflow || !state || readOnly || item.deletedAt || item.copy) return <StateBadge workflow={workflow} state={item.state} />;
+
+  const current = loaded !== null && loaded.rev === item.rev ? loaded : null;
+  const load = () => {
+    if (current !== null) return;
+    setLoaded({ rev: item.rev, options: null, failed: null });
+    call('items.availableTransitions', { id: item.id }).then(
+      (options) => setLoaded({ rev: item.rev, options, failed: null }),
+      (e) => setLoaded({ rev: item.rev, options: null, failed: toApiError(e).message }),
+    );
+  };
+  const write = async (t: TransitionOption, text?: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await call('items.transition', { id: item.id, rev: item.rev, to: t.to, ...(text ? { comment: text } : {}) });
+      toast.success(`${r.ref} : ${findState(workflow, r.state)?.label ?? r.state}`);
+      publishStatusReached({ projectId: r.projectId, itemId: r.id, state: r.state });
+      setComment(null);
+    } catch (e) {
+      const message = toApiError(e).message;
+      if (comment) setError(message);
+      else toast.error(`« ${t.label} » n’a pas été enregistré`, [message]);
+    } finally {
+      setBusy(false);
+      setLoaded(null);
+    }
+  };
+  const run = (t: TransitionOption) => {
+    if (t.commentRequired) {
+      setError(null);
+      setComment(t);
+    } else void write(t);
+  };
+  const to = comment ? findState(workflow, comment.to)?.label ?? comment.to : '';
+  return (
+    <span className="list-state-cell" onPointerEnter={load} onFocus={load}>
+      <MenuButton
+        size="sm"
+        floating
+        testId="list-state-button"
+        ariaLabel={listStateLabel(item.ref, state.label)}
+        label={
+          <>
+            <StateBadge workflow={workflow} state={item.state} />
+            <span aria-hidden="true" className="list-state-caret">
+              ▾
+            </span>
+          </>
+        }
+        entries={listStateEntries(current?.options ?? null, current?.failed ?? null, run, onOpen)}
+      />
+      {comment && (
+        <KanbanTransitionDialog
+          kind="comment"
+          cardRef={item.ref}
+          fromLabel={state.label}
+          toLabel={to}
+          optionLabel={comment.label}
+          columnLabel=""
+          reasons={[]}
+          derogable={false}
+          busy={busy}
+          error={error}
+          onSubmit={(text) => void write(comment, text)}
+          onDerogate={() => undefined}
+          onClose={() => setComment(null)}
+        />
+      )}
+    </span>
+  );
+}
