@@ -8,6 +8,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- L’empreinte de chaque installateur remis est publiée sur la page de sa version, dans GitHub : vous pouvez vérifier
+  que le fichier reçu vient bien de son auteur avant de l’installer (guide, chapitre 1). Le script qui réunit les
+  morceaux rappelle cette adresse.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

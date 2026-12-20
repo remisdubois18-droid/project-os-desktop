@@ -136,6 +136,16 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   d'écran » sur ce commit, il demande confirmation (`POS_REMISE_SANS_PARCOURS=1` pour passer outre). Avant une remise :
   lancer « Parcours d'écran » sur main (Actions, « Run workflow ») ; le badge du README montre ce passage. L'étiquette
   `v<version>` est publiée et relue après la construction.
+  Audit du 18/12/2026, chantier S6 : la remise refuse aussi un commit dont les « Vérifications automatiques » ou la
+  « Sécurité du code » (passages de la fusion sur main) ne sont pas vertes, sans contournement, et un commit dont la
+  « Recette Windows » est en échec (dernier passage de chaque tâche jouée, lu tâche par tâche) ; sans passage vert de sa
+  tâche « installateur » (recette absente, non autorisée, de portée « tests » seule), confirmation demandée
+  (`POS_REMISE_SANS_RECETTE=1` pour passer outre). Après l'étiquette, `scripts/empreinte-remise.mjs` écrit `release/<installateur>.sha256` et publie
+  l'empreinte SHA-256 dans la page `v<version>` des publications GitHub du dépôt (jeton d'écriture du propriétaire :
+  `GH_TOKEN`, `GITHUB_TOKEN` ou `gh auth login` ; sans jeton, code d'échec et consigne de ne pas remettre ; aucune
+  empreinte publiée à ce jour). `assembler-installateur.cmd` renvoie à cette page. Le paquet de recette porte un nom
+  distinct, `Project-OS-Setup-<version>-recette.exe`, et le découpage en morceaux le refuse. Inchangé (D-338, D-389) :
+  installateur non signé, mise à jour en ligne éteinte faute de clé de publication.
 - Moteur (OPS-N03) : Electron **44.13.2** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
