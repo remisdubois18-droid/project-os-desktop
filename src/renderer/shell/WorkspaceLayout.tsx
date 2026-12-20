@@ -14,6 +14,7 @@ import { answerClose, dirtyGuards, registerGeneralClosePresenter } from '../comp
 import { MenuIcon } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
 import { DeepFolderNotice } from './DeepFolderNotice';
+import { DiskEncryptionNotice } from './DiskEncryptionNotice';
 import { useToast } from '../components/toast';
 import { PeopleContext, peopleFrom, registerPersonWork } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
@@ -447,7 +448,11 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             </div>
           )}
           {workspace.networkShare && <NetworkShareNotice />}
-          <DeepFolderNotice directory={workspace.directory} />
+          {/* D-455, D-466 : pastilles d'avertissement flottantes, empilées en bas à gauche. */}
+          <div className="notice-chips">
+            <DeepFolderNotice directory={workspace.directory} />
+            <DiskEncryptionNotice directory={workspace.directory} />
+          </div>
           <ReminderCenter />
           <RelayEndNotices />
           {searchOpen && <SearchDialog entries={available} onClose={() => setSearchOpen(false)} />}

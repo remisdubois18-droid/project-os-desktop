@@ -15,7 +15,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 |---|---|---|---|
 | UC-01 | Installer et lancer | vérifié (Linux) | `tranche1.spec.ts` |
 | UC-02 | Espace local | vérifié (Linux) ; ouverture malgré un fichier conservé abîmé (D-372) | `d372-fichiers-a-verifier.spec.ts`, `documents-dossier-accueil.spec.ts`, `documents-dossier-poste-neuf.spec.ts`, `documents-dossier-partage.spec.ts` |
-| UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un espace, rappel « jamais sauvegardé » sans programmation (D-371) | `w3-4-a-sauvegarde-restauration.spec.ts` (sauvegarde puis restauration complète), `documents-dossier-poste-neuf.spec.ts`, `sauvegarde-programmee.spec.ts`, `resilience.spec.ts`, `d371-rappel-sauvegarde.spec.ts` |
+| UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un espace, rappel « jamais sauvegardé » sans programmation (D-371) ; mots de passe des copies, exports et coffre à 12 caractères, mots courants refusés, copies programmées suivant le changement du mot de passe de l’espace (D-466) | `w3-4-a-sauvegarde-restauration.spec.ts` (sauvegarde puis restauration complète), `documents-dossier-poste-neuf.spec.ts`, `sauvegarde-programmee.spec.ts`, `resilience.spec.ts`, `d371-rappel-sauvegarde.spec.ts`, `d466-mots-de-passe-copies.spec.ts` |
 | UC-04 | Choisir une méthode | vérifié (Linux) ; méthodes prêtes à l’emploi proposées dans « Nouveau projet » (D-356) ; une phrase par méthode, sans numéro de version, Méthode simple conseillée en tête, détail replié (audit du 18/12, C5) | `tranche1.spec.ts`, `d356-methodes-nouveau-projet.spec.ts`, `c5-nouveau-projet-methodes.spec.ts` |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | `ux-six-familles.spec.ts`, `tranche1.spec.ts` |
 | UC-06 | Importer un projet | vérifié (Linux) pour CSV et XLSX ; `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés ; `.mpp` binaire non pris en charge, dit clairement (pièce et assistant d’import, vérifié Linux) | `fin-d-mpp-non-pris-en-charge.spec.ts`, `imports-profils.spec.ts`, `documents-one.spec.ts` |
@@ -193,7 +193,10 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 - Espace protégé (D-368) : le mot de passe chiffre les données des projets, **pas les fichiers** du dossier de l'espace
   (documents et versions, pièces jointes, enregistrements, imports et exports) : l'écran le dit et conseille BitLocker ;
   chiffrer ces fichiers reste à décider (option C9 de l'audit du 16/12). Une base en clair est refusée dans un espace
-  connu comme protégé ; un poste qui n'a jamais ouvert l'espace demande l'accord, avec un avertissement.
+  connu comme protégé ; un poste qui n'a jamais ouvert l'espace demande l'accord, avec un avertissement. Depuis D-466,
+  un avertissement « Disque non chiffré » paraît quand Windows dit que le disque de l'espace n'est pas chiffré (lecture
+  de BitLocker sans droits d'administrateur, signification des valeurs à vérifier sous Windows) ; les noms des fichiers
+  des documents gardent leur titre (proposition DON-02 laissée au propriétaire).
 - Partie locale séparée (D-331) : processus séparé et clé du poste (DPAPI) non encore éprouvés sur un vrai poste Windows.
 - Recette Windows sur machine GitHub (16/12/2026, Windows Server 2022, compte administrateur, sans Office, antivirus ni
   micro) : suite Vitest verte (6 parts) ; parcours sur les sources : 882 verts et 26 rouges à la première passe, les 26

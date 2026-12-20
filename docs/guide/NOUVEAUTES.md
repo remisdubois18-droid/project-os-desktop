@@ -8,6 +8,15 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Le mot de passe d'une sauvegarde, d'une sauvegarde programmée, d'un export chiffré, du dossier d'un projet, de l'export
+  du Journal ou d'un nouveau coffre suit la même règle que celui de l'espace : 12 caractères au moins, mots de passe trop
+  courants refusés, avec l'indicateur de robustesse. L'écran rappelle qu'il suffit à ouvrir toute la copie, documents
+  compris, sur n'importe quel PC. Une sauvegarde déjà faite avec un mot de passe plus court s'ouvre toujours.
+- En changeant le mot de passe de l'espace, la case « Changer aussi le mot de passe des copies programmées » (cochée
+  d'office) protège les copies suivantes par le nouveau mot de passe.
+- Quand Windows indique que le disque de l'espace n'est pas chiffré (BitLocker coupé), une pastille « Disque non
+  chiffré » le rappelle en bas à gauche, et « Chiffrement de l'espace » le dit aussi : les fichiers de l'espace ne sont
+  pas chiffrés par Project OS.
 - L’empreinte de chaque installateur remis est publiée sur la page de sa version, dans GitHub : vous pouvez vérifier
   que le fichier reçu vient bien de son auteur avant de l’installer (guide, chapitre 1). Le script qui réunit les
   morceaux rappelle cette adresse.
