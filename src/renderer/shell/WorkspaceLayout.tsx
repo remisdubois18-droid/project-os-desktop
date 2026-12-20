@@ -15,7 +15,7 @@ import { MenuIcon } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
 import { DeepFolderNotice } from './DeepFolderNotice';
 import { useToast } from '../components/toast';
-import { MyNameContext, notifyPeopleChanged, PeopleContext, peopleFrom } from '../components/people-context';
+import { MyNameContext, notifyPeopleChanged, PeopleContext, peopleFrom, usePeopleChanged } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
 import { FEATURES, workspaceSections } from '../features/registry';
 import { PanelBoundary } from '../features/projects/module-panel-list';
@@ -149,6 +149,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     [projectSlot],
   );
   const profile = useQuery(() => call('profile.get'), []);
+  // U2 : un nom changé ailleurs (rubrique Partage de projets) se relit ici aussi (« Vous êtes », « Moi (…) »).
+  usePeopleChanged(profile.reload);
   // Projets actifs, relus à chaque changement de projet ou d'espace.
   const projects = useQuery(
     () => call('projects.list', { status: ['active'] }),

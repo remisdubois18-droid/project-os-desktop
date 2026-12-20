@@ -136,8 +136,10 @@ export interface ProjectWork {
   /**
    * Ce qui me concerne (PIL-M) : éléments désignés et réunions où je suis participant, parmi ce qui est lu ; absent = rien.
    * `decidingIds` (X-F1, EXT-F-2b) : décisions ouvertes dont la personne est le décideur (affichage seulement, hors `itemIds`).
+   * `openMeetingIds` (U2, TRV-07) : réunions comptées « à moi » parce qu'aucun participant n'y est inscrit (comprises dans `meetingIds`) ;
+   * affichées en « Ce qui me concerne », mais elles ne décident pas du mode d'arrivée (`hasMine`).
    */
-  mine?: { itemIds: string[]; meetingIds: string[]; meetingsUnread?: boolean; decidingIds?: string[] };
+  mine?: { itemIds: string[]; meetingIds: string[]; meetingsUnread?: boolean; decidingIds?: string[]; openMeetingIds?: string[] };
   /** Fin de l'étape courante à décider (X-F1) : au plus une ligne ; absent = étapes non demandées par l'appelant. */
   exits?: StageExit[];
   /** Étapes non lues pour un projet à étapes : droit absent (`rights`) ou lecture en échec (`error`) ; absent = lues ou sans objet. */
@@ -208,13 +210,15 @@ export function scopeWork(w: MyWork, scope: MyWorkScope): MyWork {
  */
 export function hasMine(w: MyWork, encarts: readonly string[] = myWorkEncarts()): boolean {
   const shown = new Set(encarts);
+  // U2 : une réunion « à moi » faute de participant (et ses propositions) ne fait pas arriver sur « Ce qui me concerne ».
+  const open = new Set(w.projects.flatMap((p) => p.mine?.openMeetingIds ?? []));
   return scopeWork(w, 'mine').projects.some(
     (p) =>
       (shown.has('overdue') && p.overdue.length > 0) ||
       (shown.has('decisions') && p.decisions.length > 0) ||
       (shown.has(MY_WORK_WEEK) && (p.week ?? []).length > 0) ||
-      (shown.has('meetings-week') && p.meetings.length > 0) ||
-      (shown.has('proposals') && p.proposals.length > 0),
+      (shown.has('meetings-week') && p.meetings.some((m) => !open.has(m.item.id))) ||
+      (shown.has('proposals') && p.proposals.some((x) => !(x.sourceId && open.has(x.sourceId)))),
   );
 }
 
@@ -608,6 +612,7 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
   const itemIds = me && def ? items.filter((i) => designatedOn({ typeKey: i.typeKey, subject: { fields: i.fields } }, me.name, def) || responsibleOn(def, i, me.name)).map((i) => i.id) : [];
   const toCheck = [...new Set([...week.map((m) => m.item.id), ...proposals.filter((x) => x.sourceKind === 'meeting' && x.sourceId).map((x) => x.sourceId!)])];
   const meetingIds: string[] = [];
+  const openMeetingIds: string[] = [];
   const meetingsUnread = !!me && toCheck.length > 0 && !can('meetings.get');
   if (me && toCheck.length > 0 && can('meetings.get')) {
     for (const meetingId of toCheck) {
@@ -616,8 +621,12 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
         const detail = await call('meetings.get', { meetingId });
         const isMe = (p: { accountId: string | null; name: string }) => (me.accountId ? p.accountId === me.accountId : p.name === me.name);
         // U2 (TRV-07) : une réunion sans aucun participant inscrit n'appartient à personne d'autre ; sur ce poste à une seule
-        // personne (D-312), elle est à préparer par elle.
-        if (detail.participants.length === 0 || detail.participants.some(isMe)) meetingIds.push(meetingId);
+        // personne (D-312, identité sans compte), elle est à préparer par elle.
+        if (detail.participants.some(isMe)) meetingIds.push(meetingId);
+        else if (detail.participants.length === 0 && !me.accountId) {
+          meetingIds.push(meetingId);
+          openMeetingIds.push(meetingId);
+        }
       } catch (e) {
         if (e instanceof SupersededLoadError) throw e;
       }
@@ -658,7 +667,7 @@ async function loadProject(project: ProjectSummary, rights: ProjectRights, today
     proposals,
     skipped,
     failed,
-    mine: { itemIds, meetingIds, meetingsUnread, decidingIds },
+    mine: { itemIds, meetingIds, meetingsUnread, decidingIds, ...(openMeetingIds.length > 0 ? { openMeetingIds } : {}) },
     ...(exits ? { exits } : {}),
     ...(exitsUnread ? { exitsUnread } : {}),
     ...(watchCtx ? { watch: watched?.lines ?? [] } : {}),

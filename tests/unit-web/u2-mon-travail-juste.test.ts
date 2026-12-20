@@ -22,7 +22,7 @@ vi.mock('../../src/renderer/api/client', async () => ({
   },
 }));
 
-const { currentPerson, filterWorkRows, hiddenOverdue, loadMyWork, refLabel, responsibleOn, scopeWork, workRows } = await import('../../src/renderer/features/my-work/data');
+const { currentPerson, defaultScope, filterWorkRows, hasMine, hiddenOverdue, loadMyWork, myWorkEncarts, refLabel, responsibleOn, scopeWork, workRows } = await import('../../src/renderer/features/my-work/data');
 
 const today = toIsoDate(new Date());
 const item = (id: string, typeKey: string, state: string, fields: Record<string, unknown>, extra: Partial<Item> = {}): Item =>
@@ -69,6 +69,17 @@ describe('U2 — TRV-07 : ce qui me concerne n’oublie ni livrable ni réunion'
     const w = await loadMyWork(currentPerson);
     expect(scopeWork(w, 'mine').projects[0]!.meetings.map((m) => m.item.id)).toEqual(['m1']);
     expect(scopeWork(w, 'all').projects[0]!.meetings.map((m) => m.item.id)).toEqual(['m1', 'm2']);
+  });
+
+  it('réunion sans participant : montrée, mais ne fait pas arriver sur « Ce qui me concerne » ; avec un compte, pas « à moi »', async () => {
+    handlers['items.list'] = () => [];
+    const w = await loadMyWork(currentPerson);
+    expect(w.projects[0]!.mine?.openMeetingIds).toEqual(['m1']);
+    expect(scopeWork(w, 'mine').projects[0]!.meetings.map((m) => m.item.id)).toEqual(['m1']);
+    expect(hasMine(w)).toBe(false);
+    expect(defaultScope(w, myWorkEncarts())).toBe('all');
+    const team = await loadMyWork(async () => ({ name: 'Camille Martin', accountId: 'acc-camille' }));
+    expect(team.projects[0]!.mine?.meetingIds).toEqual([]);
   });
 
   it('responsibleOn : nom exact, liste de noms, élément supprimé, type sans échéance', () => {

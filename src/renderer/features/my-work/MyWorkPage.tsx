@@ -75,7 +75,7 @@ const ENCART_LABELS: Record<string, string> = {
   'meetings-week': 'Réunions de la semaine',
   decisions: 'Décisions à prendre',
   proposals: 'Propositions à valider',
-  [MY_WORK_WEEK]: 'À faire cette semaine : échéances de la semaine',
+  [MY_WORK_WEEK]: 'À faire cette semaine : échéances',
   [MY_WORK_MILESTONES]: 'Jalons à surveiller',
 };
 
@@ -284,7 +284,7 @@ export function MyWorkPage() {
             </p>
           )}
           {lines.length === 0 ? (
-            lateElsewhere > 0 ? (
+            lateElsewhere > 0 || !encarts.includes('overdue') ? (
               <p className="muted small">Rien à faire cette semaine{mineTail}.</p>
             ) : (
               <p className="muted small">Aucun élément en retard ni à faire cette semaine{mineTail}.</p>
@@ -450,7 +450,7 @@ export function MyWorkPage() {
               {rows.map(({ p, l }) => (
                 <li key={`${p.project.id}:${l.itemId ?? `exit:${l.phaseKey}`}`} className="cockpit-entry" {...(l.ref ? { 'data-milestone-ref': l.ref } : { 'data-milestone-exit': l.phaseKey ?? '' })}>
                   <button type="button" className="link-button" onClick={() => (l.itemId === null ? navigate({ kind: 'project', projectId: l.projectId, tab: 'phases' }) : openItem(l.projectId, l.itemId))}>
-                    {l.ref && <span className="ref">{l.ref}</span>} {l.title}
+                    {l.ref && <span className="ref">{refLabel(w, p, l.ref)}</span>} {l.title}
                   </button>
                   <span className="small muted">{watchMeta(l)}</span>
                   {/* Échéance à part (suites-v2, EXT-F-3) : jours de travail de la personne responsable, sinon de l'équipe ; non lus, jours du calendrier. */}
@@ -612,9 +612,11 @@ export function MyWorkPage() {
           {/* U2 (PAR-04) : « aucun retard » n'est jamais écrit quand des retards existent dans les projets, hors de ce qui concerne la personne. */}
           Rien ne demande votre attention{mineTail} :{' '}
           {lateElsewhere > 0
-            ? `aucun retard à votre nom (${plural(lateElsewhere, 'retard', 'retards')} dans vos projets, voir « Tous mes projets »)`
-            : 'aucun retard'}
-          , rien à faire cette semaine, aucune réunion, décision, jalon ni proposition en attente.
+            ? `aucun retard à votre nom (${plural(lateElsewhere, 'retard', 'retards')} dans vos projets, voir « Tous mes projets »), `
+            : encarts.includes('overdue')
+              ? 'aucun retard, '
+              : ''}
+          rien à faire cette semaine, aucune réunion, décision, jalon ni proposition en attente.
         </p>
       )}
       {w && w.activeCount > 0 && shown.length > 0 && !shown.includes(TODAY) && lateElsewhere > 0 && (
