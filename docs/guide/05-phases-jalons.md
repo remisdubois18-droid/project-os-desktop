@@ -212,7 +212,7 @@ décision, et les prérequis. **Décider le point « … »…** (le nom du poin
 précédentes restent dans l’historique). Quand « Validé » n’est pas proposé, la fenêtre de décision dit pourquoi, sous
 « Décision » : documents ou visa manquants, prérequis non remplis, points obligatoires non décidés, étapes non passées (clôture),
 ou décision réservée à un autre rôle. Il en va de même pour **Décider le jalon…**, et pour **Clôturer le projet…** depuis la fiche
-du projet comme depuis le menu du tableau. Une décision de point ne fait pas avancer l’étape. Tant qu’un point obligatoire n’est pas
+du projet. Une décision de point ne fait pas avancer l’étape. Tant qu’un point obligatoire n’est pas
 décidé, le jalon de sortie ne peut ni être validé ni passé par exception justifiée ; il peut seulement être refusé. L’exception
 justifiée du jalon de sortie ne couvre que ses propres prérequis.
 

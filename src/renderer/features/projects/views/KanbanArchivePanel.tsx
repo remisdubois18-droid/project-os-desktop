@@ -37,7 +37,6 @@ import {
   PANEL_UNREADABLE,
   RESTORE_BUTTON,
   UNKNOWN_CARD,
-  archiveButtonName,
   archiveItemName,
   archiveFailed,
   archivedBy,
@@ -77,19 +76,6 @@ export function ArchiveUndoBar({ itemRef, title, busy, onUndo, onClose, many }: 
       </Button>
       <Button size="sm" onClick={onClose} aria-label={CARD_ARCHIVED_BAR_CLOSE} data-testid="kanban-archive-bar-close">
         ×
-      </Button>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------------------------- Bouton de la carte
-
-/** Bouton « Archiver » de la carte : texte visible, nom accessible qui cite la référence et le titre entiers. */
-export function KanbanArchiveButton({ itemRef, title, busy, onClick }: { itemRef: string; title: string; busy: boolean; onClick: () => void }) {
-  return (
-    <div className="kanban-card-archive">
-      <Button size="sm" onClick={onClick} aria-label={archiveButtonName(itemRef, title)} {...(busy ? { 'aria-busy': true } : {})} data-testid="kanban-card-archive">
-        {ARCHIVE_BUTTON}
       </Button>
     </div>
   );

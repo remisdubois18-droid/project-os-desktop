@@ -1,5 +1,5 @@
 /**
- * Fenêtre « Changer… » du choix (tranche l3-6, D-293 Q28), ouverte depuis la ligne du tableau : les deux réponses, chacune avec son
+ * Fenêtre du choix (tranche l3-6, D-293 Q28), ouverte par l’entrée « Choisir si déplacer une carte change son statut… » du menu du tableau (C6) : les deux réponses, chacune avec son
  * aperçu (cartes qui changeraient de colonne), et ce que les gestes groupés font. Le focus revient au bouton à la fermeture (`Modal`).
  */
 import { useId, useState } from 'react';
