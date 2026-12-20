@@ -3,7 +3,6 @@
  * hauteur du diagramme, tableau sur ses colonnes de base (PIL-08) ; frise repliée et un seul « Exporter… » (PIL-07) ; un seul formulaire
  * « Lier deux tâches » (PIL-09) ; échéance un jour non travaillé signalée à la saisie (PIL-04).
  */
-import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { ScheduledTask } from '../../src/core/domain/critical-path';
 import { createWorkCalendar } from '../../src/core/domain/workdays';
@@ -18,7 +17,9 @@ import exportSource from '../../src/renderer/features/documents/ExportViewAction
 import depsSource from '../../src/renderer/features/portfolio/DependenciesTab.tsx?raw';
 import editorSource from '../../src/renderer/features/projects/ItemEditor.tsx?raw';
 
-const css = fs.readFileSync('src/renderer/features/projects/gantt/gantt.css', 'utf8');
+// Feuille lue telle quelle (un import `?raw` d'une feuille CSS rend une chaîne vide sous Vitest) ; import dynamique : convention du dépôt.
+const nodeFs = 'node:fs';
+const css = ((await import(nodeFs)) as { readFileSync(p: string, e: string): string }).readFileSync('src/renderer/features/projects/gantt/gantt.css', 'utf8');
 const row = (id: string, over: Record<string, unknown> = {}) => ({ id, ref: id.toUpperCase(), title: `Titre ${id}`, start: '2031-10-13', end: '2031-10-14', milestone: false, phase: false, category: 'todo', assignee: null, ...over });
 const sched = (id: string, critical: boolean) => [id, { id, critical } as unknown as ScheduledTask] as const;
 

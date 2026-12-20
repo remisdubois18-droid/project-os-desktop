@@ -59,6 +59,7 @@ export function LinkTasksForm({ ctx }: { ctx: ProjectContext }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [gapError, setGapError] = useState<string | null>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const first = useRef<HTMLSelectElement>(null);
   const form = useRef<HTMLFormElement>(null);
   const targets = useQuery<DependencyTarget[]>(
@@ -81,8 +82,13 @@ export function LinkTasksForm({ ctx }: { ctx: ProjectContext }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!fromId || !selected) return;
-    const gap = parseGap(gapText);
-    if (gap === null) return setGapError(GAP_INVALID);
+    // L'écart ne compte que vers une tâche du même projet ; faux, il est dit hors du bloc replié (alerte) et le bloc s'ouvre.
+    const gap = otherProject ? 0 : parseGap(gapText);
+    if (gap === null) {
+      setGapError(GAP_INVALID);
+      setAdvancedOpen(true);
+      return;
+    }
     setGapError(null);
     const timed = !otherProject && (type !== 'fs' || gap !== 0);
     setBusy(true);
@@ -133,7 +139,7 @@ export function LinkTasksForm({ ctx }: { ctx: ProjectContext }) {
           <input id="portfolio-dep-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
         </div>
       </div>
-      <details className="link-tasks-advanced" data-testid="link-tasks-advanced">
+      <details className="link-tasks-advanced" data-testid="link-tasks-advanced" open={advancedOpen} onToggle={(e) => setAdvancedOpen(e.currentTarget.open)}>
         <summary>{ADVANCED}</summary>
         {otherProject ? (
           <p className="muted small">{OTHER_PROJECT_ONLY}</p>
@@ -163,12 +169,17 @@ export function LinkTasksForm({ ctx }: { ctx: ProjectContext }) {
                 data-testid="link-tasks-gap"
               />
               <p id="portfolio-dep-gap-hint" className="muted small">
-                {gapError ?? GAP_HINT}
+                {GAP_HINT}
               </p>
             </div>
           </div>
         )}
       </details>
+      {gapError && !otherProject && (
+        <p className="small" role="alert" data-testid="link-tasks-gap-error">
+          {gapError}
+        </p>
+      )}
       <p className="muted small">Une tâche ne peut pas attendre une tâche qui l’attend déjà. Les dates ne bougent pas : un lien qui les contredit est signalé ici, et le Gantt propose de recalculer le planning.</p>
       <Button type="submit" variant="primary" disabled={busy || !fromId || !selected}>
         {LINK_SUBMIT}

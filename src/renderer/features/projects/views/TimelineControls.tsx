@@ -85,7 +85,8 @@ export function DisplayToggle({ open, panelId, scale, groupBy, onToggle }: { ope
 export function TimelineControls(p: TimelineControlsProps) {
   const groups = p.hideColumn ? GROUPS.filter((g) => g !== 'column') : GROUPS;
   return (
-    <div className="view-toolbar timeline-controls" id={p.panelId} data-testid="timeline-controls">
+    // Replié : aucune bande vide (seule la zone d'annonce reste, invisible).
+    <div className={p.open ? 'view-toolbar timeline-controls' : 'timeline-controls'} id={p.panelId} data-testid="timeline-controls">
       {p.open && (
         <>
       <Radios

@@ -475,6 +475,15 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   // D-440 : choix de la personne, « Automatique » si le niveau choisi est trop fin pour la durée montrée.
   const scaleChoice: TimelineScale = ganttScaleAvailable(display.scale, days) ? display.scale : 'auto';
   const scalePlan = useMemo(() => ganttScalePlan(days, scaleChoice), [days, scaleChoice]);
+  // C1 (PIL-08) : la colonne « Tâche » prend de la largeur ; un changement d'échelle revient sur aujourd'hui (sinon la position en pixels de
+  // l'échelle d'avant peut le laisser hors de l'écran).
+  const firstLevel = useRef(scalePlan.level);
+  useEffect(() => {
+    if (firstLevel.current === scalePlan.level) return;
+    firstLevel.current = scalePlan.level;
+    const api = ganttApi.current;
+    if (api) setTimeout(() => scrollToToday(api), 0);
+  }, [scalePlan.level]);
   const highlightTime = useCallback(
     (date: Date, unit: string): string => {
       // Seule la ligne du bas (jours, semaines ou mois) marque aujourd'hui ; la ligne du haut de l'échelle reste neutre.
@@ -1084,9 +1093,12 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 
         {can.linkCreate && linkable.length > 1 && (
           <p className="small gantt-link-tasks">
-            <button type="button" className="btn btn-link btn-sm" onClick={() => ctx.showTab('dependencies', { anchor: M.LINK_FORM_ANCHOR })} title={M.LINK_TASKS_HINT} data-testid="gantt-link-tasks">
+            <button type="button" className="btn btn-link btn-sm" onClick={() => ctx.showTab('dependencies', { anchor: M.LINK_FORM_ANCHOR })} aria-describedby={`gantt-link-hint-${view.key}`} data-testid="gantt-link-tasks">
               {M.LINK_TASKS}
-            </button>
+            </button>{' '}
+            <span className="muted" id={`gantt-link-hint-${view.key}`}>
+              {M.LINK_TASKS_HINT}
+            </span>
           </p>
         )}
         {can.linkUpdate && (

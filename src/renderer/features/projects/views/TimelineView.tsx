@@ -82,6 +82,8 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   const [printing, setPrinting] = useState<TimelinePrintSnapshot | null>(null);
   // PIL-07 : échelle et regroupement repliés sous « Affichage » (état de l'écran, rien d'enregistré).
   const [displayOpen, setDisplayOpen] = useState(false);
+  // Frise demandée pendant que le regroupement se charge : dit à l'écran (pas seulement aux lecteurs d'écran), effacé dès qu'il est prêt.
+  const [printWait, setPrintWait] = useState(false);
   const panelId = useId();
 
   // Période montrée : la règle d'avant T8 (numéros de jour, sans repasser par une date : sûr même pour une date lointaine).
@@ -226,7 +228,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
   };
   printNow.current = () => {
     if (groupsReady) setPrinting(takePrintSnapshot());
-    else setAnnouncement(TIMELINE_PRINT_WAIT);
+    else setPrintWait(true);
   };
 
   return (
@@ -255,6 +257,11 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           setAnnouncement(announceGroup(next));
         }}
       />
+      {printWait && !groupsReady && (
+        <p className="muted small" role="status" data-testid="timeline-print-wait">
+          {TIMELINE_PRINT_WAIT}
+        </p>
+      )}
       {printing && <TimelinePrintDialog project={ctx.project} view={view} snapshot={printing} onClose={() => setPrinting(null)} />}
       {groupBy === 'label' && (
         <p className="muted small" data-testid="timeline-many-labels">
