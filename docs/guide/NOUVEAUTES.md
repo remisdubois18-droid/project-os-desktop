@@ -16,6 +16,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   reste visible en bas ; un nom de personne ne se coupe plus sur deux lignes dans les listes.
 - Studio : chaque carte de méthode n’a plus qu’un bouton (« Utiliser ») ; cliquez sur son nom pour l’ouvrir, et
   « Copier » est rangé sous « Autres choix ▾ ».
+- Tableau de bord du projet plus court et sans case vide : un encart qui n’a rien à montrer (budget, marchés, documents
+  à examiner, météo, blocages…) disparaît et son nom s’affiche sur une seule ligne « Rien à signaler ». « Risques
+  principaux » vient juste après les retards et les décisions ; l’avancement tient en une barre et une phrase
+  (« 1 sur 9 éléments terminés (11 %) », le même pourcentage que le Portefeuille), le détail est replié dessous ;
+  « Prochaine action » ne répète plus une action déjà en retard ; « Dernières modifications » montre trois lignes et
+  « Voir tout l’historique ». Les encarts sont sur deux colonnes et ne s’étirent plus ; Exporter, Imprimer et
+  Personnaliser sont sur une seule ligne.
+- Le bouton sous le tableau de bord dit ce qu’il montre : « Voir les cartes du Kanban par colonne, responsable et étiquette ».
 - Fichiers reçus plus sûrs : une pièce de carte ou de réunion, et un document importé d’un fichier venu d’Internet ou d’un
   courriel, gardent dans le dossier de l’espace la marque « venu d’Internet » : ouverts depuis l’Explorateur, Windows et
   Office les traitent avec la même prudence que le fichier d’origine. Les images disque (.iso, .vhd…), aides

@@ -100,6 +100,9 @@ async function portfolio(page: Page) {
 async function dashboardCounts(page: Page): Promise<{ done: number; open: number }> {
   await ongletProjet(page, 'Tableau de bord');
   const lines = page.locator('[data-cockpit="avancement"] .cockpit-progress-head .small.muted');
+  // D2 (audit du 18/12/2026) : le détail par type est replié sous la barre et la phrase.
+  const detail = page.locator('[data-cockpit="avancement"] [data-testid="avancement-detail"]');
+  if ((await detail.getAttribute('open')) === null) await detail.locator('summary').first().click();
   await expect(lines.first()).toBeVisible();
   let done = 0;
   let total = 0;

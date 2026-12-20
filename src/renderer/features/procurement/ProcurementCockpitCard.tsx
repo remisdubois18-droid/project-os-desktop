@@ -33,7 +33,8 @@ export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
   const f = procurementCockpitFigures(s);
   const alerts = f.alerts;
   return (
-    <DashboardCard title={TITLE} count={f.alertCount || undefined} tone={f.tone ?? undefined} testId="marches">
+    // D2 (PIL-02) : aucun marché ni alerte : encart masqué, nommé dans « Rien à signaler ».
+    <DashboardCard title={TITLE} count={f.alertCount || undefined} tone={f.tone ?? undefined} testId="marches" empty={s.contracts.length === 0 && alerts.length === 0}>
       <dl className="cockpit-figures">
         <div>
           <dt>Marchés ouverts</dt>

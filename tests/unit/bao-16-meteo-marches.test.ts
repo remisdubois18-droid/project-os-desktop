@@ -97,10 +97,11 @@ describe('étape E3 : « Météo du projet »', () => {
     expect(JSON.stringify(rows)).not.toContain(WEATHER_CARD_EMPTY);
   });
 
-  it('place de l’encart : celle de la disposition (premier encart de module, rang 5)', () => {
+  it('place de l’encart : celle de la disposition (rang 5, après « Prochaine réunion » ; « Risques principaux » remonté après les décisions, D2)', () => {
     const h = doc(base).tables.map((t) => t.heading);
-    expect(h.indexOf('Météo du projet')).toBe(7);
-    expect(h[8]?.startsWith('Risques principaux')).toBe(true);
+    expect(h[4]?.startsWith('Risques principaux')).toBe(true);
+    expect(h.indexOf('Météo du projet')).toBe(8);
+    expect(h[7]).toBe('Prochaine réunion');
   });
 });
 
