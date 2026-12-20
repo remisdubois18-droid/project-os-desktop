@@ -61,10 +61,9 @@ describe('BAO-4 : grille de la semaine (modèle d’écran)', () => {
     for (const permission of ['no', 'partial'] as const) {
       const r = entryAccess({ projectWritable: true, permission });
       expect(r.editable, permission).toBe(false);
-      expect(r.reason, permission).toContain('se consultent ici, ils ne se saisissent pas') // sans « votre rôle » (audit du 18/12/2026, C3);
-      // D-261 : la saisie tient à un droit nommé, qu'un Valideur porte sans modifier les éléments ; la raison nomme ce droit.
-      expect(r.reason, permission).toContain('« Saisir ses propres temps passés »');
-      expect(r.reason, permission).not.toContain('modifier les éléments');
+      // Audit du 18/12/2026 (C3, MOT-10) : un seul utilisateur, sans rôle (D-312, D-313) ; la raison ne nomme plus ni rôle ni droit.
+      expect(r.reason, permission).toContain('se consultent ici, ils ne se saisissent pas');
+      expect(r.reason, permission).not.toMatch(/rôle|droit|modifier les éléments/);
     }
     // Projet clôturé, archivé ou prêté : lecture seule pour tous, raison sur le projet (elle passe avant celle du droit).
     for (const permission of ['yes', 'no'] as const) {
