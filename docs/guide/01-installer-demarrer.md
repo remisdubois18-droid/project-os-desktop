@@ -69,7 +69,10 @@ de passe, l’ouverture impose une attente qui s’allonge à chaque nouvel éch
 actions, décisions, notes, journal). Il **ne chiffre pas les fichiers** rangés dans le dossier de l’espace : documents
 importés et leurs versions, enregistrements des réunions, fichiers échangés ou exportés restent lisibles par qui ouvre ce
 dossier. Pour eux, activez le chiffrement du disque de Windows (BitLocker) et ne rangez pas l’espace dans un dossier
-synchronisé. Un espace créé avant que Project OS ne protège les espaces n’est protégé qu’avec votre accord : à son
+synchronisé. Quand Windows indique que le disque de l’espace n’est pas chiffré, une pastille **Disque non chiffré** le
+rappelle en bas à gauche de chaque écran (« Ne plus afficher » la retire pour ce dossier) et **Chiffrement de l’espace**
+le dit aussi. Si vous changez le mot de passe de l’espace alors qu’une sauvegarde programmée est réglée, **Changer aussi
+le mot de passe des copies programmées** (cochée d’office) applique le nouveau aux copies suivantes. Un espace créé avant que Project OS ne protège les espaces n’est protégé qu’avec votre accord : à son
 ouverture, l’accueil demande de lui choisir un mot de passe. Une base de données sans mot de passe trouvée dans un espace
 déjà protégé est refusée (elle a pu être remplacée) : restaurez alors une sauvegarde. Le nom de l’espace apparaît
 en haut de la barre de gauche et l’application s’ouvre dans la partie **Ma journée**, sur l’écran **Mon travail** (voir

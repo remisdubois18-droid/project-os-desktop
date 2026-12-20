@@ -8,6 +8,16 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Le mot de passe d'une sauvegarde, d'une sauvegarde programmée, d'un export chiffré, du dossier d'un projet, de l'export
+  du Journal ou d'un nouveau coffre suit la même règle que celui de l'espace : 12 caractères au moins, mots de passe trop
+  courants refusés, avec l'indicateur de robustesse. L'écran rappelle qu'il suffit à ouvrir toute la copie, documents
+  compris, sur n'importe quel PC. Une sauvegarde déjà faite avec un mot de passe plus court s'ouvre toujours.
+- En changeant le mot de passe de l'espace, la case « Changer aussi le mot de passe des copies programmées » (cochée
+  d'office) protège les copies suivantes par le nouveau mot de passe.
+- Quand Windows indique que le disque de l'espace n'est pas chiffré (BitLocker coupé), une pastille « Disque non
+  chiffré » le rappelle en bas à gauche, et « Chiffrement de l'espace » le dit aussi : les fichiers de l'espace ne sont
+  pas chiffrés par Project OS.
+
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
