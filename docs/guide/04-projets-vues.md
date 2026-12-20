@@ -58,7 +58,7 @@ compte, et ne sont **pas** retrouvés après une fermeture complète de l’appl
 ## Créer et modifier des actions
 
 Onglet **Actions**, **+ Action** : **Titre**, **Responsable**, **Début**, **Échéance**, **Priorité**, puis **Créer**.
-L’action reçoit une référence (A-1). Les autres types (décision, réunion, livrable…) se créent par le bouton **Autre… ▾** placé à côté (Échap ferme le menu).
+L’action reçoit une référence (A-1). Les autres types (décision, réunion, livrable…) se créent par le bouton **Créer autre chose… ▾** placé à côté (Échap ferme le menu).
 
 ![Liste des actions](images/03-liste.webp)
 
@@ -100,7 +100,7 @@ Chaque déplacement est annoncé, avec un bouton **Annuler** atteignable au clav
 temps, l'annulation ne force rien et dit pourquoi. Pour changer l'ordre de deux frères, utilisez l'ordre des cartes du
 Kanban : c'est **le même ordre** (monter une carte dans le Kanban la monte aussi dans l'arbre).
 
-**Dans la fiche**, la section **Découpage** donne le parent (à choisir parmi les éléments du projet, ou « aucun »), la
+**Dans la fiche**, la section **Place dans le projet** donne le champ **Fait partie de** (à choisir parmi les éléments du projet, ou « (aucun) »), la
 liste des sous-éléments, et **Ajouter un sous-élément** : saisissez un titre, l'élément est créé sous celui-ci et sa
 fiche s'ouvre.
 
@@ -190,7 +190,7 @@ Le tableau Kanban est un **outil de rangement, facultatif**. Sur tous les projet
 personnes qui y travaillent. Sur un tableau dont les cartes ont des statuts, **les colonnes qui portent le nom d’un statut
 suivent ce statut** (paragraphe suivant) ; une colonne que vous ajoutez ne fait que ranger : une carte déposée dans une colonne
 libre ne change ni son statut, ni l’avancement du projet. Au-dessus des colonnes, une ligne « Vos colonnes : à votre idée. » le
-rappelle, avec un bouton **Pourquoi ?** et le **Menu du tableau** (voir « Menus du tableau et de la colonne »).
+rappelle, avec un bouton **Pourquoi ?** et les **Actions du tableau** (voir « Menus du tableau et de la colonne »).
 
 **Le statut suit la colonne, sauf si le chef de projet choisit « Non ».** Dès la création du projet, déposer une carte
 dans la colonne « Terminée » la passe au statut « Terminé » : l’avancement, le tableau de bord et les rappels suivent.
@@ -226,7 +226,7 @@ fichier de projet fabriqué par cette version, que le projet porte ce choix ou n
 permis, les raisons d’un refus, **Exception justifiée…** quand la méthode le permet. En « Non » ou sans réponse, la carte garde sa colonne et sa place (en « Oui », elle rejoint la colonne de son nouveau statut) ; son statut
 est écrit en texte sur la carte (« Statut « En cours » »), pour que la colonne ne soit pas prise pour le statut.
 
-**Régler les colonnes.** L’entrée **Colonnes…** du **Menu du tableau** ouvre une fenêtre : **Renommer**, **Monter**, **Descendre** (boutons, sans
+**Régler les colonnes.** L’entrée **Colonnes…** des **Actions du tableau** ouvre une fenêtre : **Renommer**, **Monter**, **Descendre** (boutons, sans
 glisser) et **Archiver la colonne** ; **+ Ajouter une colonne** est au bout du tableau. Un nom compte 60 signes au plus, sans saut de ligne
 ni caractère de contrôle ; deux colonnes peuvent porter le même nom (un lecteur d’écran dit alors « 2 sur 5 »). Un tableau
 compte 30 colonnes au plus, **colonnes archivées comprises**. La colonne qui reçoit les cartes nouvelles créées hors du tableau
@@ -268,7 +268,7 @@ Le tableau a deux menus, atteignables au clavier (Tab jusqu’au bouton, Entrée
 circuler, Échap pour fermer, le focus revient au bouton) et à la souris. **« Filtrer » et « Exporter » ne sont pas
 dans ces menus** : ils restent dans la barre du tableau et celle de la vue.
 
-- **Menu de la colonne** (bouton **Menu ▾** dans l’en-tête de chaque colonne) : **Renommer la colonne** (vous pouvez aussi cliquer
+- **Actions de la colonne** (bouton **Actions ▾** dans l’en-tête de chaque colonne) : **Renommer la colonne** (vous pouvez aussi cliquer
   sur le nom : Entrée enregistre, Échap annule, quitter le champ enregistre si le nom est valide), **Ajouter une carte en haut**
   (même formulaire que l’ajout en bas : titre, type, fiche complète si un champ est obligatoire, confirmation si la colonne est
   à sa limite ; la carte est d’abord créée, puis mise en tête de la colonne — si la seconde étape échoue, elle reste en bas et
@@ -280,7 +280,7 @@ dans ces menus** : ils restent dans la barre du tableau et celle de la vue.
   colonne des cartes nouvelles »). Une entrée n’est offerte que si elle a un sens : pas de « tout déplacer » ni de « tout archiver » dans
   une colonne vide, pas d’« Archiver la colonne » pour la colonne des cartes nouvelles ni pour la dernière colonne visible. La colonne
   provisoire « Cartes » n’a pas de menu.
-- **Menu du tableau** (ligne « Vos colonnes : à votre idée. ») : **Colonnes…**, **Tout replier sauf la première** et **Tout déplier** (voir « Replier, insérer, déplacer et glisser une colonne » ;
+- **Actions du tableau** (ligne « Vos colonnes : à votre idée. ») : **Colonnes…**, **Tout replier sauf la première** et **Tout déplier** (voir « Replier, insérer, déplacer et glisser une colonne » ;
   ces deux entrées restent offertes même quand le projet est clos, archivé ou une copie reçue : elles n’écrivent rien), **Étiquettes…** (créer, renommer, recolorer et
   retirer les étiquettes du projet sans passer par une carte ; pour en poser une, ouvrez les étiquettes depuis une carte),
   **Choisir des cartes** (voir « Copier une carte, choisir plusieurs cartes » ; absent d’un projet clôturé ou archivé et d’une copie reçue), **Modèles de carte…** (voir « Coller des lignes, modèles de carte » ; absente d’un projet clôturé ou archivé
@@ -476,7 +476,7 @@ supprime pas l’octet** : le contenu reste dans le stockage de l’espace, **sa
 retire un fichier sensible doit donc savoir que son contenu reste dans le dossier de l’espace de ce poste. **Un programme n’est jamais ajouté ni ouvert** (fichiers .exe, .bat, scripts,
 raccourcis…). Mais un fichier **à macros** (.docm, .xlsm, .pptm) joint à une carte **s’ouvre sans l’avertissement** que
 l’application donne pour une version de document : « jamais un programme ouvert » ne dit pas « pièce inoffensive ». Une réunion et
-un document n’ont pas de pièces jointes de carte : la réunion garde les siennes dans l’onglet « Tenue », le document ses versions
+un document n’ont pas de pièces jointes de carte : la réunion garde les siennes dans l’onglet « Pendant la réunion », le document ses versions
 dans la rubrique « Documents ». Un fichier modifié sur votre poste depuis son ajout le dit. Il n’y a pas de « Voir » dans l’application pour une pièce de carte (prévu plus tard) : seulement « Ouvrir ».
 
 **Ce que ces deux blocs ne font pas.** Les compteurs ne se voient **que sur le tableau** (ni la Liste, ni le Planning, ni le
@@ -660,7 +660,7 @@ d’écran, de grands tableaux (centaines de cartes).
 
 ### Archiver une colonne, tout archiver, tout déplacer, la colonne des cartes nouvelles
 
-Quatre gestes du **menu de la colonne** (bouton **Menu ▾**), tous au clavier comme à la souris. Ils rangent ; **aucun ne change une
+Quatre gestes des **actions de la colonne** (bouton **Actions ▾**), tous au clavier comme à la souris. Ils rangent ; **aucun ne change une
 étape, l’avancement du projet, le tableau de bord, les rappels du projet ni la clôture**, et ils n’écrivent rien dans les cartes
 (ni révision, ni date de modification). Une colonne archivée, comme une carte archivée, **reste dans le projet** : ses cartes comptent encore
 dans « N éléments », le cockpit et le portefeuille. Les mots sont toujours accompagnés de l’objet : « Archiver la colonne », « Archiver toutes
@@ -730,10 +730,10 @@ besoin. » Pour un type à étapes, elle ajoute : « Le nouvel élément commenc
   et datée dans le passé crée une carte non terminée en retard. Changez les dates si vous ne voulez pas de retard. Aucun autre nombre ne bouge, et
   la carte d’origine reste identique.
 
-**Choisir des cartes.** Menu du tableau, **Choisir des cartes**. Chaque carte reçoit une **case** (« Choisir C-12 : titre ») ; Tab l’atteint juste après le
+**Choisir des cartes.** Actions du tableau, **Choisir des cartes**. Chaque carte reçoit une **case** (« Choisir C-12 : titre ») ; Tab l’atteint juste après le
 bouton d’ouverture de la carte, **Espace** la coche, la souris la clique. Une **barre** s’affiche au-dessus du tableau : « 3 cartes choisies » (annoncé), et les
 actions **Déplacer vers…**, **Étiqueter…**, **Archiver**, **Copier**, **Tout désélectionner** et **Terminer**. **Échap** (ou Terminer) quitte le mode et le focus
-revient à « Menu du tableau ». Pendant le mode, le glisser à la souris est désactivé (Alt + flèches reste disponible). L’entrée **Choisir toutes les cartes de cette colonne**
+revient à « Actions du tableau ». Pendant le mode, le glisser à la souris est désactivé (Alt + flèches reste disponible). L’entrée **Choisir toutes les cartes de cette colonne**
 du menu de la colonne (dans le mode seulement) coche les cartes **affichées** de la colonne. Pas de choix « du premier au dernier » avec Maj.
 
 - **Choisir des cartes, puis une action.** « Déplacer, Étiqueter et Archiver s’appliquent à toutes les cartes choisies ou à aucune. Copier crée les cartes une par une. »
@@ -790,11 +790,11 @@ n’est pas gardée. Jusqu’à 50 cartes à la fois. »
   modèle reprend l’état **enregistré** de la carte (le bouton est inactif tant que la fiche a des modifications non
   enregistrées). Les champs calculés ne sont pas repris ; les commentaires, pièces jointes et la marque « Terminé » non
   plus.
-- **Créer une carte depuis un modèle.** Menu de la colonne, **Ajouter une carte depuis un modèle…** (offerte seulement s’il existe un modèle utilisable dont le type est dans ce tableau, et à qui peut créer et ranger une carte) :
+- **Créer une carte depuis un modèle.** Actions de la colonne, **Ajouter une carte depuis un modèle…** (offerte seulement s’il existe un modèle utilisable dont le type est dans ce tableau, et à qui peut créer et ranger une carte) :
   un choix du modèle (type, nombre de cases, étiquettes) et un **titre prérempli et modifiable**. La carte arrive **en bas de la colonne**, à l’étape de départ de son type ; **les champs du modèle sont repris, dates comprises**
   (une carte créée avec une échéance passée compte donc comme en retard, comme pour une copie : changez la date dans la fiche si besoin). Les cases arrivent dans l’ordre, décochées. Chaque étiquette est retrouvée par son **nom exact** :
   une étiquette renommée ou retirée depuis n’est **pas posée** et la phrase la nomme (« Cette étiquette n’existe plus et n’a pas été posée : « Urgent ». »). La limite de la colonne est dite dans la fenêtre, jamais un refus.
-- **La liste.** Menu du tableau, **Modèles de carte…** : les modèles du projet, **Archiver**, puis la section **Modèles archivés** avec **Restaurer**. Un modèle **ne se modifie pas** : « Un modèle de carte ne se modifie pas : enregistrez-en un nouveau,
+- **La liste.** Actions du tableau, **Modèles de carte…** : les modèles du projet, **Archiver**, puis la section **Modèles archivés** avec **Restaurer**. Un modèle **ne se modifie pas** : « Un modèle de carte ne se modifie pas : enregistrez-en un nouveau,
   puis archivez l’ancien. » Il n’existe **aucune suppression définitive**. Un modèle archivé n’est plus proposé pour créer une carte. Un modèle illisible est signalé et ne peut pas servir.
 - **Les bornes.** 50 modèles actifs par projet, un titre de 500 signes, 200 cases de 500 signes, 10 étiquettes de 40 signes ; un dépassement refuse l’enregistrement en entier et le dit.
 - **Le Journal.** Une ligne par modèle enregistré, archivé ou restauré (« Modèle de carte enregistré »), **sans nom, sans titre, sans nombre**.
@@ -808,7 +808,7 @@ le collage n’a pas été essayé avec le vrai presse-papiers du système (l’
 
 ### Copier un tableau et garder des modèles de tableau
 
-Le menu du tableau (« Menu du tableau ▾ ») offre, pour un **tableau libre** (un projet de la méthode « Tableau libre »), deux entrées :
+Le menu des actions du tableau (« Actions du tableau ▾ ») offre, pour un **tableau libre** (un projet de la méthode « Tableau libre »), deux entrées :
 « Copier le tableau… » et « Garder comme modèle de tableau… ». Un projet clos ou archivé se copie aussi (c’est une lecture : le projet d’origine n’est pas modifié). Un projet qui suit
 une méthode (avec des étapes, des risques, un budget…) ne se copie pas de cette façon.
 
@@ -1740,8 +1740,8 @@ calendrier. La préparation de réunion et les durées d’étape restent en jou
 Dans le même panneau, **Réglages des rappels** : la case **Notification de bureau** (l’interrupteur), deux choix,
 **Une fois par jour à 9 h** (par défaut ; l’heure se règle dans la liste, de 0 h à 23 h : une notification par jour et
 par espace, dès que l’heure est atteinte ; si l’application est lancée plus tard, aussitôt) et **Au lancement de
-l’application** (une notification à chaque lancement), puis la case **Garder Project OS dans la zone de notification et le
-lancer à l’ouverture de session Windows** (cochée par défaut). « Ce réglage vaut pour ce poste. » Hors de l’application de
+l’application** (une notification à chaque lancement), puis la case **Garder Project OS près de l’horloge de Windows (zone de notification) et le
+lancer à l’ouverture de session** (cochée par défaut). « Ce réglage vaut pour ce poste. » Hors de l’application de
 bureau, ces réglages sont grisés.
 
 À savoir :

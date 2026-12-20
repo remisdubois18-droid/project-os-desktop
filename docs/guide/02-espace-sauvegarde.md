@@ -77,7 +77,7 @@ fonctionne sans réseau.
   `fichiers-mis-de-cote` de l’espace (un sous-dossier par date et heure), et le journal dit combien. Seuls sont concernés les pièces jointes des cartes et
   des réunions, les versions et originaux des documents et les versions des modèles ; vos propres fichiers posés dans
   le dossier d’un document, les enregistrements, les fichiers importés et les connecteurs ne sont jamais touchés. Quand
-  il y en a, la page **Sauvegarde**, sous **Autres gestes**, montre **Fichiers mis de côté** (combien, quelle taille) et
+  il y en a, la page **Sauvegarde**, sous **Autres choix**, montre **Fichiers mis de côté** (combien, quelle taille) et
   **Vider…** : après une confirmation, ces fichiers sont supprimés **définitivement** (ils ne sont dans aucune
   sauvegarde) et le journal le dit ; l’application ne le fait jamais d’elle-même (D-461). Un fichier de version resté
   sans sa version après un arrêt brutal, qui empêchait d’enregistrer la version suivante, est mis de côté tout de suite
@@ -97,7 +97,7 @@ fonctionne sans réseau.
 
 La partie **Paramètres** s’ouvre sur la rubrique **Sauvegarde et restauration** : en tête, seule, la carte **Sauvegarder cet
 espace** ; les autres gestes (vérifier, restaurer, exporter, sauvegarde programmée, sauvegardes automatiques) sont sous
-**Autres gestes**, qui les déplie. Choisissez un **mot de passe de la sauvegarde** (8 caractères minimum,
+**Autres choix**, qui les déplie. Choisissez un **mot de passe de la sauvegarde** (8 caractères minimum,
 confirmé), **Créer une sauvegarde…**, puis l’emplacement (hors du dossier de l’espace). L’application vérifie la
 sauvegarde aussitôt : « Sauvegarde créée et vérifiée ». La sauvegarde est **toujours chiffrée** (format POSENC,
 `docs/formats/POSENC.md`) : sans ce mot de passe le fichier est illisible et **aucune récupération n’est

@@ -96,7 +96,7 @@ describe('D-397 : chaîne d’empreintes du Journal', () => {
     expect(r.ok).toBe(true);
     expect(r.chain!.purged).toBeGreaterThan(0);
     expect(r.chain).toMatchObject({ altered: 0, unchained: 0 });
-    expect(r.messages.join(' ')).toMatch(/par une suppression définitive, empreinte d’origine gardée/);
+    expect(r.messages.join(' ')).toMatch(/par une suppression définitive, code de contrôle d’origine gardé/);
     expect(db().get('SELECT 1 AS x FROM sqlite_master WHERE name = ?', 'events_no_update')).toBeTruthy();
   });
 

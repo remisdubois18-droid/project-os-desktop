@@ -8,6 +8,19 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Boutons au nom plus clair : « Autre… » devient « Créer autre chose… », les menus du tableau Kanban s’appellent
+  « Actions du tableau » et « Actions » (colonne), « Autres gestes » et « Plus ▾ » deviennent « Autres choix ». Rubriques
+  renommées : « Changements et retards » (au lieu de « Impacts et fins réelles »), « Totaux du portefeuille ». Dans une
+  réunion : « Pendant la réunion », « À valider », « Documents de la réunion », « Lieu ». Dans une fiche : « Place dans le
+  projet » et « Fait partie de ».
+- Mots plus simples dans le Journal (« Journal non modifié depuis sa création », « code de contrôle », « Exporter pour
+  Excel »), le coffre (« coffre à mots de passe ») et les exports (« Exporter le schéma pour Visio », « Importer une
+  invitation de calendrier »).
+- Les aides longues tiennent en une phrase ; le reste s’ouvre avec « En savoir plus » (Documents, Schémas, Références,
+  Marchés et achats, Rappels, « Créer un livrable », dossier des documents, page Méthodes).
+- Un message d’erreur imprévue dit maintenant quoi faire : fermer puis rouvrir la page, et, si cela recommence, noter le
+  message et faire une sauvegarde.
+
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

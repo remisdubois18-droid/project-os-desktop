@@ -11,7 +11,7 @@ export const SWITCH_GANTT = 'Gantt';
 
 export const GANTT_REGION = 'Diagramme de Gantt';
 export const GANTT_CHART_HINT =
-  'Glissez une barre pour la déplacer, tirez son bord droit pour l’allonger (la dépose tombe sur un jour de travail de la personne en charge) ; tirez d’un rond au bout d’une barre vers un bout d’une autre pour créer un lien (fin → début, début → début, fin → fin ou début → fin, selon les bouts choisis). Un élément qui bouge repousse ses successeurs non terminés. Au clavier, utilisez la liste sous le diagramme.';
+  'Glissez une barre pour la déplacer ; tirez son bord droit pour l’allonger. La barre tombe sur un jour de travail de la personne en charge. Pour créer un lien, tirez d’un rond au bout d’une barre vers un bout d’une autre barre. Le genre de lien dépend des bouts choisis (fin → début, début → début, fin → fin ou début → fin). Un élément qui bouge repousse ses successeurs non terminés. Au clavier, utilisez la liste sous le diagramme.';
 export const KEYBOARD_HINT =
   'Au clavier : placez-vous sur un élément de la liste, puis Alt + flèche droite ou gauche pour le déplacer d’un jour de travail de la personne en charge, Alt + Maj + flèche droite ou gauche pour l’allonger ou le raccourcir d’un jour de travail.';
 export const KEYSHORTCUTS = 'Alt+ArrowRight Alt+ArrowLeft Alt+Shift+ArrowRight Alt+Shift+ArrowLeft';
@@ -169,7 +169,7 @@ export const ACCOUNT_UNREAD = 'Le compte de cet écran n’a pas pu être lu : j
 /* -------------------------------------------------------------------------------------------------- Arbre (FINITIONS-D280 F2) */
 
 export const TREE_SENTENCE =
-  'Sous-éléments en retrait sous leur parent. La barre d’un parent est calculée à partir de ses sous-éléments (début le plus tôt, fin la plus tardive, annulés exclus) : elle ne se déplace pas et ne s’allonge pas ; changez les dates des sous-éléments, ou les dates propres du parent dans sa fiche.';
+  'Sous-éléments en retrait sous leur parent. La barre d’un parent va du début le plus tôt à la fin la plus tardive de ses sous-éléments (annulés exclus). Elle ne se déplace pas et ne s’allonge pas. Changez les dates des sous-éléments, ou les dates propres du parent dans sa fiche.';
 export const PARENT_FIXED = 'Barre d’un parent : elle ne se déplace pas ici. Changez les dates des sous-éléments, ou les dates propres du parent dans sa fiche.';
 export const PARENT_COMPUTED = 'dates calculées des sous-éléments';
 export const OWN_OUTSIDE = 'dates propres plus courtes';

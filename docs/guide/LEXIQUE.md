@@ -23,9 +23,23 @@ complète le glossaire détaillé de l'ergonomie (`docs/ergonomie/GLOSSAIRE.md`)
 | Modèle d'une carte du Kanban | **modèle de carte** | modèle seul (réservé aux modèles de documents et d'interface) | comme « carte », seulement autour du tableau Kanban ; « Garder comme modèle de carte » reste le bouton de la fiche |
 | Total d'un montant (budget, marchés) | **Total « Montant prévu » sur 3 lignes** | « Somme du champ … de … non annulées liées » | une phrase courte ; les lignes annulées ou sans montant sont dites à part (« 1 ligne annulée, non comptée ») |
 | Méthode d'un projet dans l'en-tête | **le nom seul** (« Méthode simple ») | « Méthode simple · v1.13.0 » | le numéro de version se lit dans la bulle d'aide du repère, dans la fiche du projet et dans la page Méthodes |
+| Ce que l'on fait d'un clic (bouton, entrée de menu) | **action**, **choix** ; « étape » pour un bouton automatique du Kanban | geste | « Autres choix » replie les actions rares d'une page ; « 2 raccourcis proposés » dans « Rechercher ou demander » |
+| Code qui permet de vérifier qu'un fichier ou le Journal n'a pas changé | **code de contrôle** | empreinte, hash | « Comparer au code de contrôle noté… » (Journal) |
+| Contrôle du Journal | **Journal non modifié depuis sa création** / **Journal à vérifier** | intégrité vérifiée, anomalie d'intégrité | |
+| Clé secrète qui chiffre l'espace | **clé secrète qui chiffre l'espace** (au long, au moins la première fois) | clé seule | « Changer aussi la clé secrète qui chiffre l'espace » |
+| Rangement des mots de passe des services | **coffre à mots de passe** | coffre applicatif | le fichier « .posvault » se nomme seulement là où on le choisit |
+| Coffre de Windows ou du système pour une clé | **coffre du système** (à écrire à la place de trousseau) | trousseau | reste à appliquer aux messages du moteur (point ouvert) |
+| Bouton qui ouvre la liste d'actions d'un menu | **Actions … ▾** (« Actions du tableau ▾ », « Actions ▾ » d'une colonne), **Créer autre chose… ▾** | Menu ▾, Autre…, Plus ▾ | le nom lu commence par le texte visible |
+| Format d'un fichier | le nom du logiciel d'abord, l'extension entre parenthèses à la fin | « Exporter en CSV », « (.vsdx) » seul | « Exporter pour Excel (CSV)… », « Exporter le schéma pour Visio (.vsdx)… », « Importer une invitation de calendrier (.ics)… » |
 
 ## Façon d'écrire
 
+- **Phrases courtes : 20 mots au plus par phrase affichée** (MOT-08, audit du 18/12/2026). Commencer par ce que la personne
+  doit faire. Une aide tient en une phrase visible ; le reste se replie sous « En savoir plus » (composant `MoreHelp`). L'essai
+  `tests/unit-web/mot-08-longueur-phrases.test.ts` compte les mots des fichiers de phrases (`*-messages.ts`, `*-text.ts`) ; les
+  phrases plus longues d'avant la règle y sont tolérées fichier par fichier, avec un plafond qui ne peut que baisser.
+- Un message d'erreur dit quoi faire. L'encadré d'erreur commun ajoute une conduite à tenir pour une erreur imprévue
+  (`src/renderer/components/error-messages.ts`) ; « Échec inattendu. » n'est plus employé.
 - Dire ce que la personne peut faire, pas comment le logiciel fonctionne : « Les montants ne sont pas comparés au budget »
   plutôt que « champ non désigné ».
 - Les détails techniques (numéros de format, contrôles de la base, identifiants) vont derrière un bouton « Détails ».
@@ -43,6 +57,11 @@ complète le glossaire détaillé de l'ergonomie (`docs/ergonomie/GLOSSAIRE.md`)
   une case, rappels « Cartes du tableau ») ; partout ailleurs, la fiche et les listes disent « élément ».
 
 ## Reste à relire (points ouverts)
+
+- Audit du 18/12/2026 (chantier C4) : « Références » du planning garde son nom (son écran dit « référence » partout) ; une
+  phrase dit maintenant ce que c'est. Renommer la rubrique et ses écrans ensemble reste à décider.
+- Le mot « geste » reste dans des aides et messages moins vus (schémas, budget, enregistrements) ; « trousseau » reste dans
+  les messages du coffre et du moteur ; « empreinte » reste dans les messages des extensions et des imports.
 
 - Les textes techniques d'historique déjà enregistrés (ancien « Pack d'éléments … créé ») gardent leur ancien libellé : ils ne
   sont pas réécrits.

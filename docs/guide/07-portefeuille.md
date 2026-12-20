@@ -106,7 +106,7 @@ charge ne change, dans ce projet comme dans les autres ; les liens entre projets
 
 ### Exporter le graphe des dépendances
 
-Le bouton **Exporter le graphe (.vsdx)…**, dans la rubrique **Dépendances** d’un projet et dans le **Portefeuille**,
+Le bouton **Exporter le schéma pour Visio (.vsdx)…**, dans la rubrique **Dépendances** d’un projet et dans le **Portefeuille**,
 enregistre un fichier `.vsdx` : une forme par élément, une flèche de l’amont vers l’aval, les conflits comptés. Le
 fichier n’est jamais écrit dans le dossier de l’espace, et un fichier existant n’est remplacé qu’après confirmation.
 Son ouverture dans Visio ou LibreOffice Draw n’est pas encore vérifiée.
