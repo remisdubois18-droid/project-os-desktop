@@ -104,6 +104,8 @@ test('C9 : tableau du portefeuille, jours de travail en deux parties nettes, Aid
     await rubrique(page, 'Aide');
     await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' }).locator('[aria-current="true"]')).toHaveText('Studio');
+    // Depuis le Studio, l'Aide s'ouvre sur « Les fonctions principales » (rubrique « Méthodes ») ; la recherche couvre tout.
+    await page.getByRole('tab', { name: 'Pour commencer' }).click();
     await expect(page.getByTestId('help-gestures').locator('[data-gesture]')).toHaveCount(6);
     await page.getByTestId('help-search').fill('Comment je note un risque ?');
     const results = page.getByTestId('help-search-results');
