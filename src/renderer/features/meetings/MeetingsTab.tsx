@@ -10,7 +10,7 @@
  *
  * Audit du 18/12/2026, chantier D4 (REG-09 et point ajouté sur la réunion tenue) : sans réunion demandée ni choisie, la partie droite
  * montre d'office la prochaine réunion ouverte à venir ; une réunion tenue passe dans « Passées » dès qu'elle est tenue, même le jour
- * même ; une réunion « À clore » ne porte plus en plus la pastille de son état (« Planifiée »).
+ * même ; une réunion « À clore » ne répète plus la pastille de son état (« Planifiée »).
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { MeetingModality, MeetingSummary } from '../../../core/contracts/api/meetings';
