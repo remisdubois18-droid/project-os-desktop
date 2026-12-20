@@ -17,6 +17,17 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   recalcul sont rangés sous « Autres commandes ».
 - « Marquer tenue », « Démarrer l’enregistrement », « Générer le brouillon » et « Publier » (commentaire) deviennent
   des boutons blancs : il ne reste qu’un bouton bleu par page et par fenêtre.
+- Page d’une réunion plus courte : l’onglet « Préparation » ne garde que les participants, l’ordre du jour (les éléments du
+  projet à reprendre sont repliés sous « Reprendre depuis le dossier ») et les documents de la réunion ; l’horaire et
+  l’accès à la réunion tiennent sur une ligne repliée. Le test du micro, le son d’essai, la notice et l’accord sont dans l’onglet
+  « Pendant la réunion » (l’ancien onglet « Tenue »), repliés ; le bloc d’enregistrement et de transcription est replié
+  tant que vous ne l’ouvrez pas.
+- « Clore la réunion » et « Annuler la réunion » sont dans l’en-tête d’une réunion dès le jour de la réunion ; une réunion
+  tenue passe aussitôt dans « Passées ».
+- Onglet « Compte rendu » : « Rédiger le compte rendu » ouvre les sections à écrire et pose le curseur dans la première
+  (au lieu de « Générer le brouillon »).
+- La page Réunions ouvre d’office la prochaine réunion ; l’encart « Prochaine réunion » du tableau de bord et Mon travail
+  ouvrent la page de la réunion au lieu de sa fiche ; un seul bouton bleu sur la page (« Planifier une réunion »).
 - Risques et points ouverts : les tableaux des hypothèses, problèmes, décisions et actions ne montrent d’office que six
   colonnes ; « Colonnes… » affiche les autres et retient votre choix sur ce poste.
 - Portefeuille et Liste des personnes : le nom du projet ou de la personne s’affiche à la taille du texte ; les chiffres

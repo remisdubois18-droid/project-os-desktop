@@ -144,8 +144,9 @@ describe('UI-13 — zones avant / pendant / après de la réunion', () => {
     expect(html).toMatch(/data-group="avant"[^>]*>Avant</);
     expect(html).toMatch(/data-group="pendant"[^>]*>Pendant</);
     expect(html).toMatch(/data-group="apres"[^>]*>Après</);
-    // Onglets rangés : Préparation, Pendant la réunion, puis À valider et Compte rendu (noms de l'audit du 18/12, MOT-16).
-    const order = ['Préparation (2)', 'Pendant la réunion', 'À valider (1 en attente)', 'Compte rendu'];
+    // Onglets rangés : Préparation, Pendant la réunion, puis À valider et Compte rendu (noms de l'audit du 18/12, MOT-16). D4 :
+    // « Préparation » sans chiffre, « Tenue » réservé à l'état de la réunion.
+    const order = ['Préparation', 'Pendant la réunion', 'À valider (1 en attente)', 'Compte rendu'];
     const at = order.map((t) => html.indexOf(`>${t}<`));
     for (const i of at) expect(i).toBeGreaterThanOrEqual(0);
     expect([...at].sort((a, b) => a - b)).toEqual(at);

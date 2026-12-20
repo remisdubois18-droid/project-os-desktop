@@ -5,7 +5,7 @@
  * - RD-1a : Claire planifie le COPIL « À distance » avec un lien fictif (copié par le processus principal, relance 1) ; un lien `javascript:` est refusé avant tout envoi
  *   (panne : donnée refusée) ; la console de la Tenue dit « À distance » ; **Ouvrir le lien** demande confirmation (refusée,
  *   puis acceptée) ; une réunion existante dit « Non précisé » ;
- * - RD-1b : Préparation → « Avant la séance » : Tester le micro (le bouton de l'autre panneau devient indisponible), son d'essai,
+ * - RD-1b (D4 du 18/12/2026 : bloc « Avant de démarrer » de l'onglet « Pendant la réunion ») : Tester le micro (le bouton de l'autre panneau devient indisponible), son d'essai,
  *   moteur de transcription ;
  * - RD-2g (D-299) : note privée tapée en Tenue (point et générale) ; brouillon généré, publié, exporté : note absente (écran,
  *   fichier HTML, Journal) ; relance de l'application : note relue.
@@ -125,8 +125,11 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
     await expect(before.locator('[data-access-copied]')).toContainText(/Lien copié\. Le presse-papiers sera vidé dans \d+ secondes? : le lien peut porter le code de la réunion\./);
     expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(LINK);
 
+    // D4 (audit du 18/12/2026, D-474) : micro, son, notice et accord sont dans l'onglet « Pendant la réunion », bloc « Avant de démarrer ».
+    await m.getByRole('tab', { name: 'Pendant la réunion' }).click();
+    const start = m.locator('[data-before-start]');
     // Tester le micro dans le bloc : le panneau Transcription dit que « Démarrer l'enregistrement » attend la fin du test.
-    const mic = before.locator('[data-before-mic]');
+    const mic = start.locator('[data-before-mic]');
     await mic.getByRole('button', { name: 'Tester le micro' }).click();
     await expect(mic.locator('[data-mic-test="running"]')).toContainText('Micro ouvert pour un test — rien n’est enregistré');
     const panel = page.locator(`[data-recording-panel="${copil.id}"]`);
@@ -139,12 +142,13 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
     await expect(panel.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeEnabled();
     await panel.getByLabel('Les participants ont reçu l’information ci-dessus').uncheck();
     // Son d'essai joué.
-    await before.getByRole('button', { name: 'Jouer un son d’essai' }).click();
-    await expect(before.locator('[data-test-tone]')).toHaveAttribute('data-test-tone', 'played', { timeout: 10_000 });
-    // Moteur de transcription : même vue que le panneau Transcription.
+    await start.getByRole('button', { name: 'Jouer un son d’essai' }).click();
+    await expect(start.locator('[data-test-tone]')).toHaveAttribute('data-test-tone', 'played', { timeout: 10_000 });
+    // Moteur de transcription : montré une seule fois (D4), dans le panneau Transcription.
     // D-373 : application installée avec le moteur mais sans le modèle (téléchargé au premier usage) : le titre dit
     // « Transcription sur ce poste : modèle à installer » ; tout état du moteur convient ici.
-    await expect(before.locator('[data-before-engine] [data-engine-action]')).toContainText(/Moteur de transcription|Transcription sur ce poste/);
+    await expect(start.locator('[data-engine-action]')).toHaveCount(0);
+    await expect(m.locator('[data-engine-action]').first()).toContainText(/Moteur de transcription|Transcription sur ce poste/);
     // Rien n'a été écrit par la lecture du bloc ni par le test : aucun accord, aucune capture.
     const st = await api<{ recordingConsent: unknown; captures: unknown[] }>(page, 'recordings.meeting', { meetingId: copil.id });
     expect(st.recordingConsent).toBeNull();

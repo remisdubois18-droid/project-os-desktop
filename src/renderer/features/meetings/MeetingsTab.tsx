@@ -7,8 +7,12 @@
  * d'ouverture `{ reportId }`), l'onglet propose la prochaine réunion ouverte à venir (de comité d'abord, `proposedMeeting`), ou une nouvelle, puis préremplit son
  * dossier de séance par les règles de B-4 (`prefillFromReport`) et l'ouvre, son Dossier de séance positionné sur ce point. La personne
  * choisit la réunion et confirme : rien n'est créé sans son clic.
+ *
+ * Audit du 18/12/2026, chantier D4 (REG-09 et point ajouté sur la réunion tenue) : sans réunion demandée ni choisie, la partie droite
+ * montre d'office la prochaine réunion ouverte à venir ; une réunion tenue passe dans « Passées » dès qu'elle est tenue, même le jour
+ * même ; une réunion « À clore » ne répète plus la pastille de son état (« Planifiée »).
  */
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { MeetingModality, MeetingSummary } from '../../../core/contracts/api/meetings';
 import type { FieldValue } from '../../../core/contracts/entities';
 import type { MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
@@ -518,6 +522,20 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   );
 }
 
+/**
+ * D4 (point ajouté de l'audit du 18/12) : « Passées » réunit les réunions datées d'avant aujourd'hui et les réunions tenues (même datées
+ * d'aujourd'hui ou plus tard), les plus récentes d'abord ; « À venir » garde les autres, dans l'ordre de la liste.
+ */
+export function splitMeetings<M extends Pick<MeetingSummary, 'date' | 'category'>>(meetings: readonly M[], today: string): { upcoming: M[]; past: M[] } {
+  const isPast = (m: M) => (!!m.date && m.date < today) || m.category === 'done';
+  const past = meetings
+    .map((m, i) => ({ m, i }))
+    .filter(({ m }) => isPast(m))
+    .sort((a, b) => (b.m.date ?? '').localeCompare(a.m.date ?? '') || b.i - a.i)
+    .map(({ m }) => m);
+  return { upcoming: meetings.filter((m) => !isPast(m)), past };
+}
+
 function MeetingRow({ m, ctx, selected, onSelect, toClose }: { m: MeetingSummary; ctx: ProjectContext; selected: boolean; onSelect: () => void; toClose?: { writable: boolean } }) {
   return (
     <li>
@@ -531,7 +549,8 @@ function MeetingRow({ m, ctx, selected, onSelect, toClose }: { m: MeetingSummary
           {m.pendingProposals > 0 && ` · ${plural(m.pendingProposals, 'proposition en attente', 'propositions en attente')}`}
           {m.minutesVersion !== null && ` · compte rendu v${m.minutesVersion}`}
         </span>
-        <StateBadge workflow={findWorkflow(ctx.method.definition, m.item.typeKey)} state={m.item.state} />
+        {/* D4 (REG-09) : « À clore » dit déjà l'état ; la pastille « Planifiée » n'est pas répétée. */}
+        {!toClose && <StateBadge workflow={findWorkflow(ctx.method.definition, m.item.typeKey)} state={m.item.state} />}
       </button>
       {toClose && <PastMeetingClose m={m} ctx={ctx} writable={toClose.writable} />}
     </li>
@@ -550,7 +569,7 @@ export function MeetingsTab({ ctx }: { ctx: ProjectContext }) {
 function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const list = useQuery(() => call('meetings.list', { projectId: ctx.project.id }), [ctx.project.id], concernsProject(ctx.project.id));
   // Réunion demandée par la rubrique « Réunions » (lot U5), une seule fois.
-  const [selected, setSelected] = useState<string | null>(() => takeRequestedMeeting(ctx.project.id));
+  const [selected, setSelected] = useState<string | null>(() => ctx.opening?.meetingId ?? takeRequestedMeeting(ctx.project.id));
   const [scheduling, setScheduling] = useState(false);
   // Tranche seance-points : point remis par « Préparer la réunion de comité… » (l'onglet est remonté à chaque ouverture).
   const [preparing, setPreparing] = useState<string | null>(ctx.opening?.reportId ?? null);
@@ -558,9 +577,14 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const [prepared, setPrepared] = useState(0);
   const today = toIsoDate(new Date());
   const meetings = list.data ?? [];
-  const upcoming = meetings.filter((m) => !m.date || m.date >= today);
-  const past = meetings.filter((m) => m.date && m.date < today).reverse();
-  const current = meetings.find((m) => m.item.id === selected) ? selected : null;
+  const { upcoming, past } = splitMeetings(meetings, today);
+  // D4 (REG-09) : sans réunion choisie, la prochaine réunion ouverte à venir est montrée d'office (rien n'est écrit). Elle devient le
+  // choix courant : la clore ne fait pas passer la page à la réunion suivante.
+  const fallback = openUpcoming(meetings, today)[0]?.item.id ?? null;
+  useEffect(() => {
+    if (selected === null && fallback !== null) setSelected(fallback);
+  }, [selected, fallback]);
+  const current = (meetings.find((m) => m.item.id === selected) ? selected : null) ?? fallback;
   const writable = projectWritable(ctx.project);
 
   return (

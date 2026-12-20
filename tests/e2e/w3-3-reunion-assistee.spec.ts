@@ -169,6 +169,8 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(dialog(page)).toBeHidden();
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await expect(r1).toBeVisible();
+    // D-474 : les éléments du projet à reprendre sont repliés sous « Reprendre depuis le dossier ».
+    await r1.locator('details[data-prep-dossier] > summary').click();
     await r1.getByRole('button', { name: 'Ajouter à l’ordre du jour : A-1' }).click();
     // Entrée ne soumet rien tant que le bouton d'ajout est désactivé (ajout de A-1 en cours, plus long sous Windows).
     await expect(r1.locator('.meetings-agenda > li')).toHaveCount(1);
@@ -235,6 +237,10 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect.poll(() => app.windows().length).toBe(1);
 
     // 4. Accord d’enregistrement et capture (faux périphérique de Chromium) : la notice d’abord, l’accord au premier geste.
+    // D-474 : le bloc d’enregistrement est replié tant que la personne ne l’a pas ouvert (le choix est ensuite gardé sur le poste).
+    await r1.locator('details[data-before-start] > summary').click();
+    await r1.getByRole('button', { name: 'Ouvrir l’enregistrement et la transcription' }).click();
+    await expect(r1.locator('details[data-meeting-tools]')).toHaveAttribute('open', '');
     const meetingId = (await r1.locator('[data-recording-panel]').first().getAttribute('data-recording-panel'))!;
     const panneau = page.locator(`[data-recording-panel="${meetingId}"]`);
     await panneau.scrollIntoViewIfNeeded();

@@ -2,14 +2,14 @@
  * Mandat D-288, tranche rd-0e (RD-0e ; RD-2b en partie ; suites de r1-panne) — son du poste pendant une visio tenue dans
  * l'outil d'un autre, dans l'application assemblée, source audio simulée de Chromium (aucun micro réel).
  *
- * Limite connue : sous Linux, Electron ne capte pas le son du système (Windows seulement ; macOS à vérifier). Ce
+ * Limite connue : sous Linux, Electron ne capte pas le son du système (Windows seulement ; macOS non essayé). Ce
  * parcours prouve la garde (demande d'écran refusée hors capture armée avec le son du poste, jamais l'écran), le choix de
  * la source avant la séance, le refus du son du poste, et le mélange avec un **flux simulé** donné à la place de la
  * demande d'écran ; la preuve réelle reste Q12 (poste Windows).
  *
  * (a) garde : demande d'écran refusée sans capture, et pendant une capture du micro seul ; accordée pendant une capture
  *     avec le son du poste, sans jamais l'image de l'écran ;
- * (b) Claire choisit « Micro et son du poste » dans « Avant la séance », projette, démarre : le son du poste (simulé) est
+ * (b) Claire choisit « Micro et son du poste » à côté de « Démarrer l'enregistrement », projette, démarre : le son du poste (simulé) est
  *     mêlé au micro, l'image simulée est arrêtée aussitôt ; pause puis panne du micro : la salle lit « interrompu » ;
  * (c) son du poste refusé : message clair, capture abandonnée, rien n'est enregistré ; « Micro seul » enregistre.
  */
@@ -209,16 +209,17 @@ test('rd-0e (b) : « Micro et son du poste » choisi avant la séance ; mélange
     const meetingId = await preparer(page, s);
     const caps = () => api<Cap[]>(page, 'recordings.captures', { meetingId });
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-    // Avant la séance : choix de la source.
-    const before = r1.locator('[data-before-source]');
-    await expect(before.getByLabel('Micro seul')).toBeChecked();
-    await before.getByLabel('Micro et son du poste').check();
-    await expect(before).toContainText('Windows (macOS à vérifier)');
-    await shot(page, 'mandat-rd-0e-avant-la-seance');
-    await simulerSonDuPoste(page);
-
+    // Choix de la source, avant le démarrage : D4 (audit du 18/12/2026) le montre une seule fois, à côté de « Démarrer l'enregistrement ».
     await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
     const panel = page.locator(`[data-recording-panel="${meetingId}"]`);
+    const before = panel.locator('[data-capture-source]');
+    await expect(before).toHaveCount(1);
+    await expect(before.getByLabel('Micro seul')).toBeChecked();
+    await before.getByLabel('Micro et son du poste').check();
+    await expect(before).toContainText('Possible sous Windows');
+    await expect(before).not.toContainText('à vérifier');
+    await shot(page, 'mandat-rd-0e-avant-la-seance');
+    await simulerSonDuPoste(page);
     await expect(panel.getByLabel('Micro et son du poste')).toBeChecked();
     const pub = await projeter(app, r1);
     await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();

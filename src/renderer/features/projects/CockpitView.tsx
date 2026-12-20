@@ -55,10 +55,10 @@ const PROGRESS_CARD_ID = 'builtin:avancement';
 /** D2 (PIL-02) : lignes de « Dernières modifications » montrées avant « Voir tout l’historique ». */
 const RECENT_LINES = 3;
 
-function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string }) {
+function EntryLine({ e, ctx, dateLabel, open }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string; open?: () => void }) {
   return (
     <li className="cockpit-entry" data-item-ref={e.ref}>
-      <button type="button" className="link-button" onClick={() => ctx.openItem(e.id)}>
+      <button type="button" className="link-button" onClick={open ?? (() => ctx.openItem(e.id))}>
         <span className="ref">{e.ref}</span> {e.title}
       </button>
       <span className="small muted">
@@ -519,7 +519,12 @@ function CockpitBody({ ctx, tools }: { ctx: ProjectContext; tools: ReactNode }) 
           <p className="muted small">La méthode du projet ne prévoit pas de réunions.</p>
         ) : cockpit.nextMeeting ? (
           <ul className="cockpit-list">
-            <EntryLine e={cockpit.nextMeeting} ctx={ctx} />
+            {/* D4 de l'audit du 18/12/2026 (TRV-09) : la page de la réunion, onglet « Préparation », comme la recherche. */}
+            <EntryLine
+              e={cockpit.nextMeeting}
+              ctx={ctx}
+              open={() => ctx.showTab('meetings', { meetingId: cockpit.nextMeeting!.id })}
+            />
           </ul>
         ) : (
           <p className="muted small">Aucune réunion à venir.</p>

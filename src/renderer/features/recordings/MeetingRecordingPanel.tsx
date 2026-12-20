@@ -46,7 +46,7 @@ interface Live {
  */
 export function CaptureSourceChoice({ meetingId, disabled }: { meetingId: string; disabled: boolean }) {
   const source = useCaptureSource(meetingId);
-  // Un nom de groupe par emplacement : le même choix est montré deux fois (« Avant la séance » et le panneau).
+  // Un nom de groupe par emplacement (le choix n'est plus montré qu'à un endroit depuis D4, mais le nom reste propre à chacun).
   const group = useId();
   return (
     <fieldset className="capture-source" data-capture-source={meetingId} disabled={disabled}>
@@ -58,7 +58,7 @@ export function CaptureSourceChoice({ meetingId, disabled }: { meetingId: string
       ))}
       <span className="small muted">
         {' '}
-        « Micro et son du poste » : pour une visio tenue dans l’outil d’un autre, les voix entendues dans votre casque sont mêlées à votre micro. Windows (macOS à vérifier) ; un casque évite l’écho. Aucune image n’est enregistrée.
+        « Micro et son du poste » : pour une visio tenue dans l’outil d’un autre, les voix entendues dans votre casque sont mêlées à votre micro. Possible sous Windows ; un casque évite l’écho. Aucune image n’est enregistrée.
       </span>
     </fieldset>
   );
