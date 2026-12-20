@@ -117,6 +117,7 @@ test('fiche d’un élément resserrée et statut changé depuis la liste', asyn
   await expect(dialog.getByTestId('item-state-now')).toBeVisible();
   await plusDOptions(dialog);
   await expect(dialog.getByTestId('item-more-options')).toContainText('Historique');
+  // Copie d'une réunion retirée (confirmé par le propriétaire le 20/12/2026).
   for (const absent of ['wbs-section', 'item-progress', 'card-reuse', 'item-phase-more']) await expect(dialog.getByTestId(absent)).toHaveCount(0);
   await page.screenshot({ path: join(SORTIE, 'fiche-reunion.png') });
   await fermerFiche(dialog);
