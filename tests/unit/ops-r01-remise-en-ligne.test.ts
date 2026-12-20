@@ -45,6 +45,7 @@ type Json = Record<string, unknown>;
 /** API GitHub simulée : publication des sources et passages des flux, réglables. */
 function api(opts: { release?: Json | null | 'panne'; runs?: Record<string, Json[]> } = {}) {
   const calls: string[] = [];
+  const ids = new Map<Json, number>();
   const release = opts.release === undefined ? { draft: false, assets: (assetNames() as string[]).map((name) => ({ name, state: 'uploaded' })) } : opts.release;
   const fetchJson = async (url: string) => {
     calls.push(url);
@@ -53,7 +54,18 @@ function api(opts: { release?: Json | null | 'panne'; runs?: Record<string, Json
       return release ? { ok: true, status: 200, json: release } : { ok: false, status: 404 };
     }
     const wf = /\/actions\/workflows\/([^/]+)\/runs\?head_sha=([0-9a-f]+)/.exec(url);
-    if (wf) return { ok: true, status: 200, json: { workflow_runs: (opts.runs?.[wf[1]!] ?? []).map((r: Json) => ({ head_sha: wf[2], status: 'completed', event: 'push', html_url: `https://exemple/${wf[1]}`, ...r })) } };
+    if (wf)
+      return {
+        ok: true,
+        status: 200,
+        json: { workflow_runs: (opts.runs?.[wf[1]!] ?? []).map((r: Json, i: number) => ({ id: ids.get(r) ?? ids.set(r, ids.size + 1).get(r), head_sha: wf[2], status: 'completed', event: 'push', html_url: `https://exemple/${wf[1]}`, created_at: `2026-12-18T10:0${9 - i}:00Z`, ...r })) },
+      };
+    // Tâches d'un passage (recette Windows) : celles données avec le passage.
+    const jobs = /\/actions\/runs\/(\d+)\/jobs/.exec(url);
+    if (jobs) {
+      const run = [...ids].find(([, id]) => id === Number(jobs[1]))?.[0];
+      return { ok: true, status: 200, json: { jobs: ((run?.jobs as Json[] | undefined) ?? []).map((j) => ({ status: 'completed', ...j })) } };
+    }
     return { ok: false, status: 404 };
   };
   return { fetchJson, calls };
@@ -61,7 +73,14 @@ function api(opts: { release?: Json | null | 'panne'; runs?: Record<string, Json
 
 /** Vérifications automatiques et sécurité du code vertes (exigées sans contournement, audit du 18/12/2026, S6). */
 const essais = { [VERIFICATIONS]: [{ conclusion: 'success' }], [SECURITE]: [{ conclusion: 'success' }] };
-const vert = { ...essais, [PARCOURS]: [{ conclusion: 'success' }], [RECETTE_WINDOWS]: [{ conclusion: 'success', event: 'workflow_dispatch' }] };
+/** Tâches d'un passage de la recette Windows (noms de recette-windows.yml). */
+const DEMANDE = { name: 'Demande de recette', conclusion: 'success' };
+const INSTALLATEUR = "Installateur, installation silencieuse et parcours sur l'application installée";
+const TESTS = (part: number, conclusion: string) => ({ name: `Contrôles et tests unitaires et d'intégration (part ${part}/2)`, conclusion });
+/** Passage de recette (les plus récents en premier dans les listes données à `api`). */
+const passage = (conclusion: string, jobs: Json[]) => ({ conclusion, event: 'workflow_dispatch', jobs: [DEMANDE, ...jobs] });
+const recetteVerte = () => passage('success', [{ name: INSTALLATEUR, conclusion: 'success' }]);
+const vert = { ...essais, [PARCOURS]: [{ conclusion: 'success' }], [RECETTE_WINDOWS]: [recetteVerte()] };
 
 describe('contrôles en ligne de la remise (OPS-R01)', () => {
   it('tout est en ordre : aucun problème, sources, essais, sécurité, parcours et recette Windows annoncés', async () => {
@@ -72,7 +91,7 @@ describe('contrôles en ligne de la remise (OPS-R01)', () => {
     expect(r.aConfirmer).toBeNull();
     expect(r.infos.join('\n')).toContain(`Sources des logiciels libres en ligne : ${releaseTag()}.`);
     expect(r.infos.join('\n')).toContain(`Parcours d'écran sur ${commit().slice(0, 9)} : vert`);
-    expect(r.infos.join('\n')).toContain(`Recette Windows sur ${commit().slice(0, 9)} : vert`);
+    expect(r.infos.join('\n')).toContain(`Recette Windows sur ${commit().slice(0, 9)} : installateur essayé, vert`);
     expect(r.infos.join('\n')).toContain(`Vérifications automatiques sur ${commit().slice(0, 9)} : vert`);
     expect(r.infos.join('\n')).toContain(`Sécurité du code sur ${commit().slice(0, 9)} : vert`);
     expect(calls).toContain(`https://api.github.com/repos/${SOURCES_REPO}/releases/tags/${releaseTag()}`);
@@ -123,7 +142,7 @@ describe('contrôles en ligne de la remise (OPS-R01)', () => {
   it('parcours d’écran absents ou rouges : confirmation demandée ; POS_REMISE_SANS_PARCOURS=1 la remplace par un avertissement', async () => {
     const { d, g } = setup();
     const read = (p: string) => readFileSync(join(d, p), 'utf8');
-    const recette = { [RECETTE_WINDOWS]: [{ conclusion: 'success' }] };
+    const recette = { [RECETTE_WINDOWS]: [recetteVerte()] };
     const sans = await verifierEnLigne({ git: g, readFile: read, env: {}, fetchJson: api({ runs: { ...essais, ...recette } }).fetchJson });
     expect(sans.problems).toEqual([]);
     expect(sans.aConfirmer).toMatch(/^Parcours d'écran sur [0-9a-f]{9} : aucun passage ; lancez « Parcours d’écran » sur main .* Remettre quand même cet installateur \?$/);
@@ -167,24 +186,36 @@ describe('contrôles en ligne de la remise (OPS-R01)', () => {
     expect(panne.problems.join('\n')).toContain('état illisible (getaddrinfo ENOTFOUND api.github.com)');
   });
 
-  it('recette Windows : en échec, refus ; absente ou non concluante, confirmation ; POS_REMISE_SANS_RECETTE=1 la remplace par un avertissement (S6)', async () => {
+  it('recette Windows : en échec, refus ; installateur vert, annoncée ; sinon confirmation ; POS_REMISE_SANS_RECETTE=1 la remplace par un avertissement (S6)', async () => {
     const { d, g } = setup();
     const read = (p: string) => readFileSync(join(d, p), 'utf8');
     const avec = (runs: Json[], env: Record<string, string> = {}) =>
       verifierEnLigne({ git: g, readFile: read, env, fetchJson: api({ runs: { ...vert, [RECETTE_WINDOWS]: runs } }).fetchJson });
-    for (const conclusion of ['failure', 'timed_out', 'startup_failure']) {
-      const r = await avec([{ conclusion }], { POS_REMISE_SANS_RECETTE: '1' });
-      expect(r.problems.join('\n')).toMatch(new RegExp(`^Recette Windows sur [0-9a-f]{9} : ${conclusion} .*n’est pas remise`));
+    // Échec d'une tâche jouée (une part de matrice suffit), même avec le contournement posé : refus.
+    for (const conclusion of ['failure', 'timed_out']) {
+      const r = await avec([passage('failure', [TESTS(1, 'success'), TESTS(2, conclusion), { name: INSTALLATEUR, conclusion: 'success' }])], { POS_REMISE_SANS_RECETTE: '1' });
+      expect(r.problems.join('\n')).toMatch(new RegExp(`^Recette Windows sur [0-9a-f]{9} : en échec \\(Contrôles et tests unitaires et d'intégration : ${conclusion} .*n’est pas remise`));
     }
-    const sans = await avec([]);
-    expect(sans.problems).toEqual([]);
-    expect(sans.aConfirmer).toMatch(/^Recette Windows sur [0-9a-f]{9} : aucun passage ; la version n’a pas été essayée sur l’application installée ; .* Remettre quand même cet installateur \?$/);
-    const annulee = await avec([{ conclusion: 'cancelled' }]);
-    expect(annulee.problems).toEqual([]);
-    expect(annulee.aConfirmer).toContain('cancelled (https://exemple/recette-windows.yml)');
-    const relancee = await avec([{ conclusion: 'failure' }, { conclusion: 'success' }]);
+    // Un passage vert plus récent d'une autre portée ne cache pas l'échec de l'installateur.
+    const cache = await avec([passage('success', [TESTS(1, 'success')]), passage('failure', [{ name: INSTALLATEUR, conclusion: 'failure' }])]);
+    expect(cache.problems.join('\n')).toContain('en échec (Installateur, installation silencieuse');
+    // Relancée sur la même tâche et verte : l'échec ancien est dépassé.
+    const relancee = await avec([recetteVerte(), passage('failure', [{ name: INSTALLATEUR, conclusion: 'failure' }])]);
     expect(relancee.problems).toEqual([]);
     expect(relancee.aConfirmer).toBeNull();
+    // Demande non autorisée : le passage finit « success » sans rien jouer ; il ne vaut pas recette.
+    const vide = await avec([passage('success', [{ name: INSTALLATEUR, conclusion: 'skipped' }])]);
+    expect(vide.problems).toEqual([]);
+    expect(vide.aConfirmer).toMatch(/^Recette Windows sur [0-9a-f]{9} : aucun passage qui ait joué un essai ; la version n’a pas été essayée sur l’application installée ; .* Remettre quand même cet installateur \?$/);
+    // Portée « tests » seule, verte : l'application installée n'a pas été essayée.
+    const tests = await avec([passage('success', [TESTS(1, 'success'), TESTS(2, 'success')])]);
+    expect(tests.problems).toEqual([]);
+    expect(tests.aConfirmer).toContain('aucun passage n’a essayé l’installateur');
+    // Installateur annulé : non concluant.
+    expect((await avec([passage('cancelled', [{ name: INSTALLATEUR, conclusion: 'cancelled' }])])).aConfirmer).toContain('aucun passage n’a essayé l’installateur');
+    const sans = await avec([]);
+    expect(sans.problems).toEqual([]);
+    expect(sans.aConfirmer).toContain('aucun passage qui ait joué un essai');
     const force = await avec([], { POS_REMISE_SANS_RECETTE: '1' });
     expect(force.aConfirmer).toBeNull();
     expect(force.warnings.join('\n')).toContain('Remise acceptée sans recette Windows concluante (POS_REMISE_SANS_RECETTE=1)');

@@ -34,10 +34,16 @@ export const lineOf = (file, hash) => `${hash.toUpperCase()}  ${file}`;
 
 const LINE = /^([0-9A-Fa-f]{64}) {2}(\S+)$/gm;
 
-/** Empreintes déjà publiées dans un texte : nom de fichier → empreinte (majuscules). */
+/**
+ * Empreintes publiées dans un texte : nom de fichier → empreinte (majuscules). Un nom écrit avec deux empreintes
+ * différentes (texte retouché à la main) vaut `null` : il n'a plus de valeur de référence sûre.
+ */
 export function publishedHashes(body) {
   const out = new Map();
-  for (const m of String(body ?? '').matchAll(LINE)) out.set(m[2], m[1].toUpperCase());
+  for (const m of String(body ?? '').matchAll(LINE)) {
+    const h = m[1].toUpperCase();
+    out.set(m[2], out.has(m[2]) && out.get(m[2]) !== h ? null : h);
+  }
   return out;
 }
 
@@ -61,13 +67,19 @@ export function newBody(version, file, hash) {
  * est déjà) ou `{ conflict }` (une autre empreinte est déjà publiée sous ce nom).
  */
 export function addLine(body, file, hash) {
-  const known = publishedHashes(body).get(file);
-  if (known === hash.toUpperCase()) return { body: null };
-  if (known) return { conflict: known };
+  const hashes = publishedHashes(body);
+  if (hashes.has(file)) {
+    const known = hashes.get(file);
+    if (known === hash.toUpperCase()) return { body: null };
+    return { conflict: known ?? 'plusieurs empreintes différentes' };
+  }
   const text = String(body ?? '');
-  const fence = text.lastIndexOf('\n```');
-  // Ligne ajoutée dans le bloc existant (avant sa clôture) ; sinon un bloc neuf en fin de texte.
-  if (fence >= 0 && publishedHashes(text).size > 0) return { body: `${text.slice(0, fence)}\n${lineOf(file, hash)}${text.slice(fence)}` };
+  // Ligne ajoutée juste après la dernière empreinte déjà publiée (dans son bloc) ; sinon un bloc neuf en fin de texte.
+  const last = [...text.matchAll(LINE)].at(-1);
+  if (last) {
+    const at = last.index + last[0].length;
+    return { body: `${text.slice(0, at)}\n${lineOf(file, hash)}${text.slice(at)}` };
+  }
   return { body: `${text.trimEnd()}\n\n\`\`\`\n${lineOf(file, hash)}\n\`\`\`\n` };
 }
 

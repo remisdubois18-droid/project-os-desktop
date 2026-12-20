@@ -190,6 +190,42 @@ async function lastRun(fx, workflow, commit, { event } = {}) {
   return { conclusion: chosen.conclusion, url: chosen.html_url };
 }
 
+/** Tâche de la recette qui essaie l'application installée (recette-windows.yml, job « installateur »). */
+const INSTALLATEUR = /^Installateur\b/;
+
+/**
+ * Recette Windows d'un commit, lue tâche par tâche (relecture du 20/12/2026, chantier S6) : un passage refusé par la
+ * demande (exécution non autorisée, révision différente) finit « success » sans rien jouer, et chaque recette est un
+ * passage distinct (portées « tests », « installateur »…). On garde donc, pour chaque tâche jouée (parts d'une matrice
+ * réunies), le résultat de son passage le plus récent. Rend `{ echecs, installateur, joues, enCours }` ou `{ erreur }` :
+ * `echecs` nomme les tâches dont le dernier passage joué est en échec ; `installateur` est l'adresse du dernier passage
+ * vert de la tâche « installateur » s'il n'est pas suivi d'un échec de celle-ci.
+ */
+async function recetteWindows(fx, commit) {
+  const base = `https://api.github.com/repos/${SOURCES_REPO}/actions`;
+  const r = await fx.fetchJson(`${base}/workflows/${RECETTE_WINDOWS}/runs?head_sha=${commit}&per_page=30`);
+  if (!r.ok) return { erreur: r.erreur ?? `réponse ${r.status}` };
+  const all = (r.json?.workflow_runs ?? []).filter((x) => x.head_sha === commit);
+  const runs = all.filter((x) => x.status === 'completed').sort((a, b) => String(b.created_at ?? '').localeCompare(String(a.created_at ?? '')) || (b.id ?? 0) - (a.id ?? 0));
+  const dernier = new Map(); // tâche → { conclusion, url }, passage le plus récent qui l'a jouée
+  for (const run of runs) {
+    const j = await fx.fetchJson(`${base}/runs/${run.id}/jobs?per_page=100`);
+    if (!j.ok) return { erreur: j.erreur ?? `réponse ${j.status}` };
+    const parRun = new Map();
+    for (const job of j.json?.jobs ?? []) {
+      if (job.status !== 'completed' || job.conclusion === 'skipped' || /^Demande de recette/.test(job.name ?? '')) continue;
+      const nom = String(job.name ?? '').replace(/\s*\(part [^)]*\)\s*$/, '');
+      const prev = parRun.get(nom);
+      // Parts d'une matrice : un échec l'emporte, puis tout ce qui n'est pas vert.
+      if (!prev || ECHECS.has(job.conclusion) || (prev === 'success' && job.conclusion !== 'success')) parRun.set(nom, ECHECS.has(prev) ? prev : job.conclusion);
+    }
+    for (const [nom, conclusion] of parRun) if (!dernier.has(nom)) dernier.set(nom, { conclusion, url: run.html_url });
+  }
+  const echecs = [...dernier].filter(([, v]) => ECHECS.has(v.conclusion)).map(([nom, v]) => `${nom} : ${v.conclusion} (${v.url})`);
+  const inst = [...dernier].find(([nom]) => INSTALLATEUR.test(nom))?.[1];
+  return { echecs, installateur: inst?.conclusion === 'success' ? inst.url : null, joues: dernier.size, enCours: all.length - runs.length };
+}
+
 /** État lisible d'un passage rendu par `lastRun`. */
 const etatDe = (run) =>
   run === null ? 'aucun passage' : run.erreur ? `état illisible (${run.erreur})` : run.enCours ? 'passage en cours, pas encore terminé' : `${run.conclusion} (${run.url})`;
@@ -240,7 +276,7 @@ export async function verifierEnLigne(fx) {
     else
       out.problems.push(
         `${nom} sur ${short} : ${etatDe(run)}. Un installateur remis se construit sur un commit dont « ${nom} » est vert : ` +
-          (run?.enCours ? 'attendez la fin du passage.' : run?.conclusion ? 'corrigez le défaut sur main, ou relancez le passage s’il s’agit d’un aléa (Actions, « Re-run jobs »).' : 'attendez ou relancez son passage sur main (Actions).'),
+          (run?.enCours ? 'attendez la fin du passage.' : run?.conclusion ? 'corrigez le défaut sur main, ou relancez le passage s’il s’agit d’un aléa (Actions, « Re-run jobs »).' : 'attendez la fin de son passage, ou construisez depuis la pointe de main (un commit intermédiaire d’une fusion n’a pas de passage à lui).'),
       );
   }
   // 5. Parcours d'écran joués et verts sur ce commit (confirmation sinon).
@@ -253,16 +289,19 @@ export async function verifierEnLigne(fx) {
     if (fx.env.POS_REMISE_SANS_PARCOURS === '1') out.warnings.push(`${quoi} : ${etatDe(parcours)}. Remise acceptée sans passage vert (POS_REMISE_SANS_PARCOURS=1).`);
     else aConfirmer.push(`${quoi} : ${etatDe(parcours)} ; ${comment}`);
   }
-  // 6. Recette Windows (audit du 18/12/2026, S6) : en échec, refus ; verte, annoncée ; absente ou non concluante, confirmation.
-  const recette = await lastRun(fx, RECETTE_WINDOWS, commit);
+  // 6. Recette Windows (audit du 18/12/2026, S6) : en échec, refus ; installateur essayé avec succès, annoncée ; sinon
+  // (absente, non autorisée, portée sans l'installateur, annulée), confirmation.
+  const recette = await recetteWindows(fx, commit);
   const quoiR = `Recette Windows sur ${short}`;
-  if (recette?.conclusion === 'success') out.infos.push(`${quoiR} : vert (${recette.url}).`);
-  else if (recette?.conclusion && ECHECS.has(recette.conclusion))
-    out.problems.push(`${quoiR} : ${etatDe(recette)}. Une version en échec sur Windows n’est pas remise : corrigez le défaut, ou relancez la recette s’il s’agit d’un aléa.`);
-  else {
-    const comment = 'la version n’a pas été essayée sur l’application installée ; lancez « Recette Windows (diagnostic manuel) » sur ce commit (Actions, « Run workflow », exécution facturable)';
-    if (fx.env.POS_REMISE_SANS_RECETTE === '1') out.warnings.push(`${quoiR} : ${etatDe(recette)}. Remise acceptée sans recette Windows concluante (POS_REMISE_SANS_RECETTE=1).`);
-    else aConfirmer.push(`${quoiR} : ${etatDe(recette)} ; ${comment}`);
+  if (recette.erreur) aConfirmer.push(`${quoiR} : état illisible (${recette.erreur})`);
+  else if (recette.echecs.length)
+    out.problems.push(`${quoiR} : en échec (${recette.echecs.join(' ; ')}). Une version en échec sur Windows n’est pas remise : corrigez le défaut, ou relancez la partie en échec s’il s’agit d’un aléa.`);
+  else if (recette.installateur) out.infos.push(`${quoiR} : installateur essayé, vert (${recette.installateur}).`);
+  if (!recette.erreur && !recette.echecs.length && !recette.installateur) {
+    const etat = recette.enCours ? 'passage en cours, pas encore terminé' : recette.joues ? 'aucun passage n’a essayé l’installateur' : 'aucun passage qui ait joué un essai';
+    const comment = 'la version n’a pas été essayée sur l’application installée ; lancez « Recette Windows (diagnostic manuel) » sur ce commit, portée « installateur » ou « tout », exécution facturable autorisée (Actions, « Run workflow »)';
+    if (fx.env.POS_REMISE_SANS_RECETTE === '1') out.warnings.push(`${quoiR} : ${etat}. Remise acceptée sans recette Windows concluante (POS_REMISE_SANS_RECETTE=1).`);
+    else aConfirmer.push(`${quoiR} : ${etat} ; ${comment}`);
   }
   if (aConfirmer.length) out.aConfirmer = `${aConfirmer.join('. ')}. Remettre quand même cet installateur ?`;
   return out;

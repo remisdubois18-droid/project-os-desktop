@@ -4,7 +4,7 @@ type ApiResult = { ok: boolean; status?: number; json?: any; erreur?: string };
 export declare function installerName(version: string, edition?: 'leger' | 'complet'): string;
 export declare function pageOf(version: string): string;
 export declare function lineOf(file: string, hash: string): string;
-export declare function publishedHashes(body: string | null | undefined): Map<string, string>;
+export declare function publishedHashes(body: string | null | undefined): Map<string, string | null>;
 export declare function newBody(version: string, file: string, hash: string): string;
 export declare function addLine(body: string | null | undefined, file: string, hash: string): { body: string | null; conflict?: undefined } | { conflict: string; body?: undefined };
 export declare function publierEmpreinte(fx: {

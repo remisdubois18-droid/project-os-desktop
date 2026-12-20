@@ -42,6 +42,15 @@ describe('texte de la publication des empreintes', () => {
     expect(added.body!.trimEnd().endsWith('```')).toBe(true);
     expect(addLine(body, 'Project-OS-Setup-0.9.2.exe', H1.toLowerCase())).toEqual({ body: null });
     expect(addLine(body, 'Project-OS-Setup-0.9.2.exe', H2)).toEqual({ conflict: H1 });
+    // Même nom écrit deux fois avec deux empreintes (retouche à la main) : conflit, même si la bonne vient en dernier.
+    const double = `${body}\n\`\`\`\n${H2.toUpperCase()}  Project-OS-Setup-0.9.2.exe\n${H1}  Project-OS-Setup-0.9.2.exe\n\`\`\`\n`;
+    expect(publishedHashes(double).get('Project-OS-Setup-0.9.2.exe')).toBeNull();
+    expect(addLine(double, 'Project-OS-Setup-0.9.2.exe', H1)).toEqual({ conflict: 'plusieurs empreintes différentes' });
+    // Un autre bloc ajouté après celui des empreintes : la ligne va dans le bloc des empreintes.
+    const autre = `${body}\nExemple :\n\`\`\`\nGet-FileHash x\n\`\`\`\n`;
+    const ajout = addLine(autre, 'Project-OS-Setup-0.9.2-complet.exe', H2).body!;
+    expect(ajout).toContain(`${H1}  Project-OS-Setup-0.9.2.exe\n${H2.toUpperCase()}  Project-OS-Setup-0.9.2-complet.exe\n\`\`\``);
+    expect(ajout.endsWith('Get-FileHash x\n```\n')).toBe(true);
     // Texte écrit à la main sans bloc : un bloc neuf est ajouté à la fin.
     const free = addLine('Notes du propriétaire.', 'Project-OS-Setup-0.9.2.exe', H1);
     expect(free.body).toBe(`Notes du propriétaire.\n\n\`\`\`\n${H1}  Project-OS-Setup-0.9.2.exe\n\`\`\`\n`);

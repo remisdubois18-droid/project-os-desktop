@@ -138,8 +138,9 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   `v<version>` est publiée et relue après la construction.
   Audit du 18/12/2026, chantier S6 : la remise refuse aussi un commit dont les « Vérifications automatiques » ou la
   « Sécurité du code » (passages de la fusion sur main) ne sont pas vertes, sans contournement, et un commit dont la
-  « Recette Windows » est en échec ; sans recette concluante, confirmation demandée (`POS_REMISE_SANS_RECETTE=1` pour
-  passer outre). Après l'étiquette, `scripts/empreinte-remise.mjs` écrit `release/<installateur>.sha256` et publie
+  « Recette Windows » est en échec (dernier passage de chaque tâche jouée, lu tâche par tâche) ; sans passage vert de sa
+  tâche « installateur » (recette absente, non autorisée, de portée « tests » seule), confirmation demandée
+  (`POS_REMISE_SANS_RECETTE=1` pour passer outre). Après l'étiquette, `scripts/empreinte-remise.mjs` écrit `release/<installateur>.sha256` et publie
   l'empreinte SHA-256 dans la page `v<version>` des publications GitHub du dépôt (jeton d'écriture du propriétaire :
   `GH_TOKEN`, `GITHUB_TOKEN` ou `gh auth login` ; sans jeton, code d'échec et consigne de ne pas remettre ; aucune
   empreinte publiée à ce jour). `assembler-installateur.cmd` renvoie à cette page. Le paquet de recette porte un nom
