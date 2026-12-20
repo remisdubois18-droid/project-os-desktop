@@ -77,9 +77,26 @@ même aide est accessible depuis l’entrée **Aide** du menu, onglet **Comprend
 
 ![Formulaire en sections](images/16-formulaire-sections.webp)
 
+## La fiche d'un élément
+
+À droite de la fiche, le **statut** vient en premier : un clic sur un bouton de statut l'enregistre aussitôt. Suivent les
+**commentaires**, les **pièces jointes** et les éléments reliés. Le reste est rangé sous **Plus d'options** : liste à cocher,
+découpage (parent et sous-éléments), avancement réel, échéance qui se répète, copie de la carte, provenance et historique.
+Une fois ouvert, ce bloc reste ouvert pour les fiches suivantes, jusqu'à la fermeture du logiciel. La fiche d'une réunion ne
+montre ni découpage, ni avancement réel, ni copie.
+
+En bas de la fiche, **Fermer** suffit quand tout est enregistré. Dès que vous changez un champ (titre, description,
+responsable…), **Annuler** et **Enregistrer** apparaissent : Enregistrer garde vos changements ; Annuler demande si vous
+voulez les abandonner, les enregistrer ou continuer (un statut déjà changé reste changé).
+
+Dans une **liste**, la pastille du statut s'ouvre d'un clic sur les statuts possibles : choisir « En cours » l'enregistre
+sans ouvrir la fiche. Un statut impossible est grisé avec sa raison ; **Ouvrir la fiche** reste en bas du petit menu.
+
 ## Sous-éléments et découpage du projet
 
-Un élément peut avoir un **parent** dans le même projet : un lot et ses tâches, une tâche et ses sous-tâches. Le découpage
+Un élément peut avoir un **parent** dans le même projet : un lot et ses tâches, une tâche et ses sous-tâches. Dans la
+fiche, la liste « Parent » ne propose que des éléments qui vont avec : une action sous une action ou un livrable, une
+réunion sous une réunion, un risque sous un risque. Le découpage
 compte **10 niveaux au plus**, et une boucle (un élément placé sous l'un de ses propres sous-éléments) est refusée avec une
 phrase qui le dit. C'est le même élément partout : il garde sa référence, ses champs et sa place dans le Kanban.
 
