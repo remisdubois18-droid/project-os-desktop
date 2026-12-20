@@ -12,6 +12,7 @@ import { noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { writeFakeConverter } from '../fixtures/formats/fake-converter';
 import { launch, sandbox } from './app';
+import { plusVersion } from './helpers/documents-gestes';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 
@@ -68,12 +69,12 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
     const target = join(out, 'Note de cadrage v1.pdf');
     await stubSaveDialog(app, target);
     const doc = page.locator('.documents-document[data-document-ref="N-1"]');
-    await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en PDF…' }).click();
+    await (await plusVersion(doc, 1)).getByRole('button', { name: 'Exporter en PDF…' }).click();
     await expect(page.getByText(/Version 1 exportée en PDF par LibreOffice 24\.8\.0\.1/)).toBeVisible();
     expect(readFileSync(target).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     // Fichier existant choisi dans la fenêtre d'enregistrement : remplacement confirmé (R-41), transmis au module (MC18-L-3).
     writeFileSync(target, 'ancien contenu');
-    await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en PDF…' }).click();
+    await (await plusVersion(doc, 1)).getByRole('button', { name: 'Exporter en PDF…' }).click();
     await expect(page.getByText(/Version 1 exportée en PDF par LibreOffice 24\.8\.0\.1 \(fichier existant remplacé\)/)).toBeVisible();
     expect(readFileSync(target).subarray(0, 5).toString('latin1')).toBe('%PDF-');
     // Fichier dérivé : toujours une seule version.
@@ -84,7 +85,7 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
         (globalThis as unknown as { opened?: string }).opened = p;
       };
     });
-    await doc.locator('tr[data-version="1"]').getByRole('button', { name: 'Aperçu fidèle (PDF)' }).click();
+    await (await plusVersion(doc, 1)).getByRole('button', { name: 'Aperçu fidèle (PDF)' }).click();
     await expect(page.getByText(/Aperçu fidèle de la version 1 prêt/)).toBeVisible();
     const opened = await app.evaluate(() => (globalThis as unknown as { opened?: string }).opened);
     expect(opened).toMatch(/project-os-apercus-[^\\/]+[\\/].+-v1\.pdf$/);
@@ -108,7 +109,7 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
     const refused = join(out, 'refus.pdf');
     await stubSaveDialog(second.app, refused);
     const doc2 = second.page.locator('.documents-document[data-document-ref="N-1"]');
-    await doc2.locator('tr[data-version="1"]').getByRole('button', { name: 'Exporter en PDF…' }).click();
+    await (await plusVersion(doc2, 1)).getByRole('button', { name: 'Exporter en PDF…' }).click();
     await expect(doc2.getByText(/Export PDF : à faire sur ce poste, faute de convertisseur pour les textes/)).toBeVisible();
     expect(existsSync(refused)).toBe(false);
     await rubrique(second.page, 'Types de fichiers lus');

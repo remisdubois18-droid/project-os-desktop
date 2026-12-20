@@ -24,6 +24,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - « Créer un livrable » : on choisit le livrable dans la liste, puis un seul bouton « Créer ce livrable ».
 - Planning en Gantt : une seule ligne d’outils ; l’export vers MS Project, l’enregistrement d’une référence et le
   recalcul sont rangés sous « Autres commandes ».
+- Planning en Gantt : quand on change d’échelle (jour, semaine, mois), le diagramme revient toujours sur aujourd’hui ;
+  il restait parfois calé tout à droite, aujourd’hui hors de vue.
 - « Marquer tenue », « Démarrer l’enregistrement », « Générer le brouillon » et « Publier » (commentaire) deviennent
   des boutons blancs : il ne reste qu’un bouton bleu par page et par fenêtre.
 - La fiche d'une tâche est plus courte : en haut, le statut, les commentaires et les pièces jointes ; la liste à cocher,

@@ -34,11 +34,11 @@ test('mes jours de travail : enregistrer sans changement ne laisse aucune fausse
   const off = page.getByTestId('workdays-off');
   await off.getByRole('button', { name: 'Ajouter une ligne' }).click();
   await off.getByLabel('Jours non travaillés : début 1').fill(addDays(isoToday(), 3));
-  await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
+  await page.getByRole('button', { name: 'Enregistrer les jours', exact: true }).click();
   await expect(page.getByTestId('workdays-saved')).toHaveText('Jours enregistrés.');
   // Une ligne vide ajoutée puis enregistrée : rien n'est envoyé de neuf, le serveur ne change rien.
   await off.getByRole('button', { name: 'Ajouter une ligne' }).click();
-  await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
+  await page.getByRole('button', { name: 'Enregistrer les jours', exact: true }).click();
   await expect(page.getByTestId('workdays-saved')).toHaveText('Jours enregistrés.');
   await rubrique(page, 'Projets');
   await expect(page.getByRole('heading', { name: 'Mes jours de travail', exact: true })).toHaveCount(0);

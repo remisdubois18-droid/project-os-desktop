@@ -56,7 +56,7 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   await page.getByLabel('Semaine : mercredi (rythme 1)').focus();
   await page.getByLabel('Semaine : mercredi (rythme 1)').selectOption({ label: 'Ne travaille pas' });
   await shot(page, 'cal-c-01-jours-personne');
-  await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
+  await page.getByRole('button', { name: 'Enregistrer les jours', exact: true }).click();
   await expect(page.getByTestId('workdays-saved')).toHaveText('Jours enregistrés.');
 
   // Persistant : relu du serveur, et au retour sur l'écran.
@@ -71,18 +71,18 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
 
   // Retirer : gardé « retiré », rétabli d'un geste, jamais supprimé (D-64).
   await page.getByRole('button', { name: 'Jours non travaillés : retirer la ligne 1' }).click();
-  await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
+  await page.getByRole('button', { name: 'Enregistrer les jours', exact: true }).click();
   await expect(page.getByTestId('workdays-saved')).toBeVisible();
   const withdrawn = page.getByTestId('workdays-withdrawn');
   await expect(withdrawn).toContainText('— retiré');
   await withdrawn.getByRole('button', { name: /^Rétablir/ }).click();
   await expect(page.getByLabel('Jours non travaillés : début 1')).toHaveValue(from);
-  await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
+  await page.getByRole('button', { name: 'Enregistrer les jours', exact: true }).click();
   await expect(withdrawn).toHaveCount(0);
 
   // Refus avant tout appel : une date de fin avant le début.
   await page.getByLabel('Jours non travaillés : fin 1').fill(addDays(today, 1));
-  await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
+  await page.getByRole('button', { name: 'Enregistrer les jours', exact: true }).click();
   await expect(page.getByTestId('workdays-problem')).toContainText('finit avant de commencer');
   await page.getByLabel('Jours non travaillés : fin 1').fill(to);
 
@@ -91,7 +91,7 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   await page.getByLabel('Nom de la personne sans compte').fill('Claire');
   await off.getByRole('button', { name: 'Ajouter une ligne' }).click();
   await off.getByLabel('Jours non travaillés : début 1').fill(addDays(today, 20));
-  await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
+  await page.getByRole('button', { name: 'Enregistrer les jours', exact: true }).click();
   await expect(page.getByTestId('workdays-saved')).toBeVisible();
   const after = await bridgeCall<{ people: { name: string }[] }>(page, 'workcal.get');
   expect(after.people.map((p) => p.name).sort()).toHaveLength(2);
@@ -118,7 +118,7 @@ test('espace individuel : mes jours de travail — rythme, demi-journée, retrai
   await expect(garde).toBeHidden();
   expect(natives, 'aucune boîte du système').toEqual([]);
   await expect(page.getByLabel('Nom de la personne sans compte')).toHaveValue('Daniel');
-  await page.getByRole('button', { name: 'Enregistrer les jours' }).click();
+  await page.getByRole('button', { name: 'Enregistrer les jours', exact: true }).click();
   await expect(page.getByTestId('workdays-saved')).toBeVisible();
   await expect(page.getByLabel('Personne', { exact: true }).locator('option:checked')).toHaveText('Daniel');
   await app.close();
