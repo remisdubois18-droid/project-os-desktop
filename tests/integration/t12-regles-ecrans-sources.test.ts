@@ -18,7 +18,8 @@ describe('T12a : écran « Règles automatiques » (sources)', () => {
     const rules = onEntry.indexOf("key === 'rules'");
     const closure = onEntry.indexOf('closure.start(key)');
     expect(rules).toBeGreaterThan(0);
-    expect(rules).toBeLessThan(closure);
+    // C6 a retiré la clôture du menu du tableau : sans clôture, aucune ouverture à craindre.
+    if (closure !== -1) expect(rules).toBeLessThan(closure);
     expect(onEntry.slice(rules, rules + 60)).toContain('setRulesOpen(true)');
   });
   it('aucun bouton ajouté au tableau : la fenêtre n’est montée que par l’entrée du menu', () => {

@@ -122,6 +122,8 @@ test('micro simulé (fichier WAV) : capture, pause, reprise, arrêt, fichier Web
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 Comité de pilotage/ }).click();
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
+    // D-474 : le bloc d’enregistrement est replié tant que la personne ne l’a pas ouvert.
+    await page.locator('.meetings-meeting details[data-meeting-tools] > summary').click();
     await expect(panel).toContainText('Enregistrement accordé le');
 
     const caps = async () => api<Cap[]>(page, 'recordings.captures', { meetingId: meeting.id });

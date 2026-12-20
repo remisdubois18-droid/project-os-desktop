@@ -9,12 +9,13 @@
  */
 import { useId, useState } from 'react';
 import type { ProviderCatalogEntry, ProviderConfig } from '../../../core/contracts/api/providers';
+import { LOCAL_RELAY_NOTE } from '../../../core/providers/endpoint';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { connectorFamilyText, groupConnectorsByFamily } from './connector-families';
 import { ProviderDialog, TestSteps } from './ProviderDialog';
-import { badgeText, splitTechnical } from './technical';
+import { splitTechnical, statusDetail, statusText } from './technical';
 import { AssistantConsentModify, AssistantConsentRenewal, AssistantEnableDialog, usesAssistantChoices } from './AssistantConsentChoices';
 import { AdminAssistantPanel, adminConnections } from './AdminAssistantPanel';
 import { DataSettingsPanel } from './DataSettingsPanel';
@@ -24,8 +25,8 @@ import { OtherActions } from '../../components/OtherActions';
 export function StatusBadge({ status, label }: { status: string; label: string }) {
   const tone = status === 'designed' ? 'neutral' : status === 'verified' ? 'success' : 'info';
   return (
-    <Badge tone={tone} title={status === 'simulated' ? 'Exercé par un test automatisé contre un serveur simulé ; compatibilité réelle à vérifier.' : undefined}>
-      {badgeText(label)}
+    <Badge tone={tone} title={statusDetail(status, label)}>
+      {statusText(status, label)}
     </Badge>
   );
 }
@@ -114,6 +115,7 @@ export function EnableDialog({ config, onClose, onDone }: { config: ProviderConf
       <p>
         Destination des données : <strong>{config.destination}</strong> ({config.providerLabel}, modèle « {config.model} »).
       </p>
+      {!config.embedded && !config.sendsOutside && <p className="small muted" data-local-relay-note>{LOCAL_RELAY_NOTE}</p>}
       <p>Données envoyées, et seulement sur votre demande (chaque envoi est précédé de son aperçu) :</p>
       <ul>
         {dataSent.map((d) => (
@@ -162,8 +164,8 @@ export function ProvidersPage() {
           <details className="providers-details small">
             <summary>En savoir plus</summary>
             <p>Assistants, transcription et connecteurs d’outils sont facultatifs.</p>
-            <p>Un fournisseur « Conçu » n’est jamais activable.</p>
-            <p>« Testé sur serveur simulé » : un test automatisé l’exerce sans compte réel. Sa compatibilité avec le service réel reste à vérifier.</p>
+            <p>Un fournisseur « Pas encore disponible » ne peut pas être activé.</p>
+            <p>« À essayer avec votre compte » : le service n’a pas encore été essayé avec un vrai compte ; l’essai de la connexion le fait avec le vôtre.</p>
           </details>
         </div>
       </header>
@@ -266,7 +268,7 @@ export function ProvidersPage() {
                 <td>
                   <strong>{p.label}</strong>
                 </td>
-                <td>{p.runsLocally ? 'sur ce poste (adresse locale)' : 'hors du poste'}</td>
+                <td>{p.runsLocally ? 'sur ce poste, sauf modèle en ligne' : 'hors du poste'}</td>
                 <td>
                   <StatusBadge status={p.status} label={p.statusLabel} />
                 </td>

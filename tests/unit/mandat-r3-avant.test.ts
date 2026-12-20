@@ -28,7 +28,7 @@ describe('lien d’accès d’une réunion (RD-1a)', () => {
 
   it('modalités et libellés ; réunion sans modalité : « Non précisé »', () => {
     expect(MEETING_MODALITIES).toEqual(['room', 'remote', 'hybrid']);
-    expect(MEETING_MODALITY_LABELS).toEqual({ room: 'En salle', remote: 'À distance', hybrid: 'Hybride' });
+    expect(MEETING_MODALITY_LABELS).toEqual({ room: 'En salle', remote: 'À distance', hybrid: 'En salle et à distance' });
     expect(MEETING_MODALITY_UNSET).toBe('Non précisé');
     expect(meetingModalityLabel(null)).toBe('Non précisé');
     expect(meetingModalityLabel(undefined)).toBe('Non précisé');

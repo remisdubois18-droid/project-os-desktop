@@ -87,7 +87,7 @@ export function CopyItemsTable({ ctx }: { ctx: ProjectContext }) {
                 <th scope="col">Référence</th>
                 <th scope="col">Titre</th>
                 <th scope="col">Type d’élément</th>
-                <th scope="col">État</th>
+                <th scope="col">Statut</th>
                 <th scope="col">Modifié le</th>
               </tr>
             </thead>

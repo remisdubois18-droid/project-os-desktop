@@ -308,6 +308,13 @@ export const coreParams = {
    * système), `none` (aucune). `canRemember` faux : la case « Se souvenir sur ce poste » est refusée sur ce poste.
    */
   'workspace.stationProtection': noParams,
+  /**
+   * Chiffrement du disque qui porte l'espace ouvert (D-466, constat DON-02 de l'audit du 18/12/2026) : demandé à Windows sans
+   * droits d'administrateur (BitLocker ou chiffrement de l'appareil). `unknown` hors de Windows, pour un chemin réseau ou si
+   * Windows ne répond pas ; aucun espace ouvert : `unknown`. Sert à l'avertissement « disque non chiffré » : le mot de passe
+   * de l'espace ne chiffre pas les fichiers (D-368).
+   */
+  'workspace.diskEncryption': noParams,
   'workspace.close': noParams,
   /**
    * Annule l'ouverture en cours pendant la sauvegarde de sécurité qui précède une mise à jour de l'espace (EC-25) :
@@ -733,6 +740,7 @@ export interface CoreResults {
   'workspace.rememberOnStation': { passwordSet: boolean; remembered: boolean; protection: 'os' | 'none' };
   'workspace.setPassword': { passwordSet: true; remembered: boolean; protection: 'os' | 'none' };
   'workspace.stationProtection': { protection: 'os' | 'none'; canRemember: boolean };
+  'workspace.diskEncryption': { state: 'encrypted' | 'not-encrypted' | 'unknown'; volume: string | null };
   'workspace.close': null;
   'workspace.cancelOpening': { cancelled: boolean };
   'workspace.forgetRecent': RecentWorkspace[];

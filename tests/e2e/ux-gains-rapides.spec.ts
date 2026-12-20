@@ -97,8 +97,8 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expectInside(day.locator('li[data-item-ref="A-1"] [data-overdue="true"]'), day);
 
   // R8 : le menu « Autre… » se ferme avec Échap et par un clic ailleurs.
-  const more = page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' });
-  await expect(more).toContainText('Autre…');
+  const more = page.getByRole('button', { name: 'Créer autre chose…' });
+  await expect(more).toContainText('Créer autre chose…');
   await more.click();
   await expect(page.getByRole('menu')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -130,20 +130,23 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await shot(page, 'u1-r2-decision-prise', { hideNotifications: true });
   await fermerFiche(dialog);
 
-  // R3 : compte rendu publié → « Marquer la réunion comme tenue » ; participants de la tenue dans la fiche.
+  // R3 : compte rendu publié → « Marquer la réunion comme tenue » ; participants de la tenue dans la fiche. D-474 : la suggestion sert
+  // aux réunions à venir (dès le jour même, « Clore la réunion » est dans l'en-tête) : réunion datée de demain.
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.getByRole('button', { name: 'Planifier une réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
+  await dialog.getByLabel('Date de la réunion').fill(addDays(today, 1));
   await dialog.getByRole('button', { name: 'Planifier' }).click();
   await expect(dialog).toBeHidden();
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByLabel('Nom du participant').fill('Alex Durand');
   await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
   await expect(r1.locator('tr[data-participant="Alex Durand"]')).toBeVisible();
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
   await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+  await expect(r1.getByTestId('meeting-close-gestures')).toHaveCount(0);
   const markHeld = r1.getByTestId('mark-held');
   await expect(markHeld).toContainText('Le compte rendu est publié');
   await markHeld.scrollIntoViewIfNeeded();

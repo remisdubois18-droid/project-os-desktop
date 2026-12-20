@@ -66,6 +66,11 @@ export interface TabOpening {
   anchor?: string;
   /** D-363 : vue liste de la méthode reprise par l'écran du module (« Registre des réunions »…), à montrer à l'arrivée. */
   view?: string;
+  /**
+   * D-474 (audit du 18/12, TRV-09) : réunion à ouvrir dans l'onglet « Réunions » (tableau de bord, lien vers une réunion). Passée en
+   * paramètre d'ouverture, elle remonte l'onglet même déjà affiché, et rien ne reste en attente si la garde de sortie annule.
+   */
+  meetingId?: string;
 }
 
 /** D-274 (demande 5 de BAO-14) : demande d'ouverture de la fenêtre de génération (modèle choisi d'avance, listes restreintes). */
@@ -162,6 +167,11 @@ export interface ViewExportScope {
   archived: number;
   /** Calendrier seulement : éléments affichés (retenus par le filtre) qui n'ont pas de date, absents de la grille mais présents dans le fichier. */
   undated?: number;
+  /**
+   * Frise seulement (C1, PIL-07) : le dessin de la vue, proposé comme un format de plus dans « Exporter… » ; `open` ferme la fenêtre d'export et
+   * ouvre celle de la vue (rien n'est écrit sans le geste de la personne).
+   */
+  drawing?: { label: string; open: () => void };
 }
 
 /** Action ajoutée par un module à la barre d'une vue de la méthode (ex. « Exporter »). */

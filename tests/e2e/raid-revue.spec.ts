@@ -52,7 +52,7 @@ test('revue des risques : en retard, « Marquer revu », historique, relance', a
   ]);
 
   await ouvrirProjet(page, 'Projet revues');
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   const reviews = page.locator('[data-raid="revues"]');
   await expect(reviews.locator('[data-raid="revues-nombres"]')).toHaveText('En retard : 1 · À faire : 0 · À planifier : 0');
   const row = reviews.locator('tr[data-review-ref="RQ-1"]');
@@ -82,7 +82,7 @@ test('revue des risques : en retard, « Marquer revu », historique, relance', a
   await app.close();
   ({ app, page } = await launch(s));
   await ouvrirProjet(page, 'Projet revues');
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   await expect(page.locator('[data-raid="revues"] tr[data-review-ref="RQ-1"]')).toHaveAttribute('data-review-status', 'later');
   await app.close();
 });

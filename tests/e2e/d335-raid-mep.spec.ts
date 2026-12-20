@@ -38,7 +38,7 @@ test('(a) RAID : hypothèse invalidée transformée en risque ; dépendance bloq
   await api(page, 'links.create', { projectId, fromId: attend.id, toId: attendue.id, kind: 'depends_on' });
 
   await ouvrirProjet(page, 'Bascule messagerie');
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   const assumptions = page.locator('[data-raid-section="assumptions"]');
   const row = assumptions.locator(`tr[data-item-ref="${hyp.ref}"]`);
   await expect(row).toContainText('Le débit réseau suffit');
@@ -69,14 +69,14 @@ test('(a) RAID : hypothèse invalidée transformée en risque ; dépendance bloq
   expect(risk.title).toBe('Le débit réseau suffit');
   expect(String(risk.fields.description)).toContain(`Hypothèse invalidée : ${hyp.ref} « Le débit réseau suffit ».`);
   await expect(row).toContainText(`${risk.ref}`);
-  await expect(page.locator(`[data-raid-section="risks"] tr[data-item-ref="${risk.ref}"]`)).toContainText(`Hypothèse d’origine : ${hyp.ref}`);
+  await expect(page.locator(`[data-raid-section="risks"] tr[data-risk-detail="${risk.ref}"]`)).toContainText(`Hypothèse d’origine : ${hyp.ref}`);
   await expect(row.getByRole('button', { name: `Transformer ${hyp.ref} en risque` })).toHaveCount(0);
   await shot(page, 'd335-01-raid');
 
   // L'élément attendu terminé : la dépendance n'est plus bloquante (sélection « ouverts » : elle disparaît).
   await api(page, 'items.transition', { id: attendue.id, rev: attendue.rev, to: 'terminee' });
   await ongletProjet(page, 'Fiche projet');
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   await expect(deps).toContainText('0 dépendance bloquante');
   await expect(deps.locator(`tr[data-dependency="${attend.ref}>${attendue.ref}"]`)).toHaveCount(0);
   await app.close();

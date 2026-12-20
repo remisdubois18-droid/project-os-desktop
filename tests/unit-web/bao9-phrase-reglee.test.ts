@@ -169,3 +169,16 @@ describe('valeurs de la phrase : libellés des communications, jeton exact', () 
     expect(insertToken('A XX B', 'date', 2, 4).text).toBe('A {{date}} B');
   });
 });
+
+describe('audit du 18/12/2026 (C3, REG-05) : phrase lue en clair', () => {
+  it('crochets retirés, chaque valeur nommée par son libellé ; le champ et la règle d’écriture repliés', async () => {
+    const { readablePhraseParts } = await import('../../src/renderer/components/send-by-mail/PhraseSettings');
+    const parts = readablePhraseParts('Compte rendu[ « {{reunion}} »][ ({{version_compte_rendu}})][, projet {{projet}}].');
+    expect(parts.map((p) => ('label' in p ? `<${p.label}>` : p.text)).join('')).toBe('Compte rendu « <Réunion> » (<Version du compte rendu>), projet <Projet>.');
+    const html = unescape(renderToStaticMarkup(createElement(PhraseSettingsForm, { level: 'project', phrases: phrases(null, ESPACE), canSet: true, busy: false, error: null, notice: null, onSave: () => undefined })));
+    const preview = /data-mailsend-phrase-preview="true">([\s\S]*?)<\/p>/.exec(html)?.[1] ?? '';
+    expect(preview).not.toMatch(/\{\{|\}\}/);
+    expect(html).toMatch(/<details class="send-mail-phrase-edit"><summary>Modifier la phrase<\/summary>/);
+    expect(html).toMatch(/<summary>Règles d’écriture<\/summary>/);
+  });
+});

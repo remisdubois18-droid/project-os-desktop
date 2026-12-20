@@ -115,7 +115,7 @@ test('sondage nominatif d’une réunion : présents proposés, réponses, clôt
   await expect(card.locator('[data-survey="sans-brouillon"]')).toBeVisible();
   await expect(card.getByRole('button', { name: 'Ajouter la synthèse au compte rendu' })).toHaveCount(0);
   await view.getByRole('tab', { name: 'Compte rendu' }).click();
-  await view.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await view.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
   await expect(view.getByLabel('Participants', { exact: true })).toHaveValue(/Présents : Ana Présente, Bo Présent/);
   await expect(view.getByLabel('Sondages', { exact: true })).toHaveCount(0);
 

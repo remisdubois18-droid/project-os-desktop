@@ -157,7 +157,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await r1.getByRole('button', { name: 'Ajouter le point' }).click();
   await controlerEcran(page, 'Réunion préparée');
   await shot(page, 'w3-1-09-reunion-preparee');
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByLabel('Nom du participant').fill('Alex');
   await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
   await expect(r1.locator('tr[data-participant="Alex"]')).toBeVisible();
@@ -179,7 +179,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await dialog().getByLabel('Échéance').fill(today);
   await dialog().getByRole('button', { name: 'Enregistrer la proposition' }).click();
   await expect(dialog()).toBeHidden();
-  await r1.getByRole('tab', { name: /^Propositions/ }).click();
+  await r1.getByRole('tab', { name: /^À valider/ }).click();
   await controlerEcran(page, 'Propositions de la réunion');
   const carteDecision = r1.locator('li.meetings-proposal[data-proposal-title="Basculer le 15 décembre"]');
   await carteDecision.getByRole('button', { name: /^Accepter/ }).first().click();
@@ -188,7 +188,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(r1.locator('.meetings-produced li[data-item-ref="D-1"]')).toContainText('Basculer le 15 décembre');
   await expect(r1.locator('.meetings-produced li[data-item-ref="A-3"]')).toContainText('Vérifier les 12 boîtes restantes');
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
   await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/120 boîtes/);
   await controlerEcran(page, 'Compte rendu (brouillon)');
   await r1.getByRole('button', { name: 'Publier la version 1' }).click();
@@ -229,7 +229,7 @@ test('W3-1 parcours 1 : de l’espace neuf à l’archivage', async () => {
   await expect(page.locator('.documents-row')).toHaveCount(1);
 
   // Balayage des onglets du projet et des rubriques du menu, à 1366 × 768 : mots, débordement, focus visible.
-  for (const nom of ['Tableau de bord', 'Livrables', 'Changements', 'Références', 'Dépendances', 'Fiche projet', 'Historique', 'Éléments supprimés', 'Imports', 'Communications']) {
+  for (const nom of ['Tableau de bord', 'Livrables', 'Demandes de changement', 'Dates réelles de fin', 'Références', 'Dépendances', 'Fiche projet', 'Historique', 'Éléments supprimés', 'Imports', 'Communications']) {
     await ongletProjet(page, nom, { exact: true });
     await expect(rubriqueProjet(page, nom, { exact: true })).toHaveAttribute('aria-current', 'page');
     await controlerEcran(page, `Onglet « ${nom} »`);

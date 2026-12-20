@@ -8,6 +8,10 @@
  * - console de la Tenue : modalité et lien dans l'en-tête ;
  * - zone « Notes privées » (RD-2g) : libellé sans ambiguïté, sans « Proposer… » ; indisponible en espace d'équipe ;
  * - aucun « (s) », « Project OS » en deux mots.
+ *
+ * D4 de l'audit du 18/12/2026 (GES-01, D-474) : le bloc est partagé en deux — « Horaire et accès à la réunion » (replié, étape
+ * Préparation) et « Avant de démarrer : micro, son, notice et accord » (replié, onglet « Pendant la réunion ») ; les rôles se lisent dans
+ * « Participants », le moteur de transcription n'est plus répété (il est montré dans le panneau Transcription).
  */
 import { createElement as h } from 'react';
 import { renderToStaticMarkup as renderBare } from 'react-dom/server';
@@ -38,7 +42,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const renderToStaticMarkup = (el: ReactElement) => renderBare(h(ToastProvider, null, el));
-const { BeforeSessionView, BEFORE_SESSION_TEXTS, TestTone, accessLinkProblem, copiedSentence, playTestTone } = await import('../../src/renderer/features/meetings/BeforeSession');
+const { BeforeSessionView, BeforeStartView, BEFORE_SESSION_TEXTS, BEFORE_START_TEXTS, TestTone, accessLinkProblem, copiedSentence, playTestTone, scheduleSummary } = await import('../../src/renderer/features/meetings/BeforeSession');
 const { MeetingPreparationChecksView } = await import('../../src/renderer/features/recordings/MeetingPreparationChecks');
 const { micTestUnavailableReason } = await import('../../src/renderer/features/recordings/TranscriptionPanel');
 const { PrivateNoteField, PRIVATE_NOTES_TEXTS } = await import('../../src/renderer/features/meetings/PrivateNotes');
@@ -65,14 +69,16 @@ const detail = (over: Record<string, unknown> = {}) =>
   }) as never;
 const source = (chosenMode: string | null, effectiveMode = 'notes') => ({ chosenMode, effectiveMode }) as never;
 const ready = { notice: { purpose: 'x' }, recordingConsent: { decision: 'granted' }, captures: [] } as never;
-const engineReady = { state: 'ready', detail: null } as never;
-/** Bloc composé comme à l'écran : la vue du bloc et l'encart du module « recordings » (point d'extension, relance 1, R0). */
+/**
+ * Les deux blocs composés comme à l'écran (D4) : « Horaire et accès à la réunion » (Préparation), puis « Avant de démarrer » avec
+ * l'encart du module « recordings » (point d'extension, relance 1, R0).
+ */
 const view = (over: Record<string, unknown> = {}, data: Record<string, unknown> = {}, closed = false) => {
   const d = detail(over) as unknown as { meeting: { id: string }; editable: { content: boolean } };
   const { source: src = source('notes'), ...rest } = data;
   const panelCtx = { project: { project: { id: 'p1', status: closed ? 'closed' : 'active' } }, meetingId: d.meeting.id, category: null, editable: d.editable.content };
-  const panels = h(MeetingPreparationChecksView, { ctx: panelCtx as never, data: { recording: ready, engine: engineReady, canPrepareEngine: true, canTestMic: true, ...rest } as never });
-  return renderToStaticMarkup(h(BeforeSessionView, { detail: d as never, source: src as never, panels }));
+  const panels = h(MeetingPreparationChecksView, { ctx: panelCtx as never, data: { recording: ready, canTestMic: true, ...rest } as never });
+  return renderToStaticMarkup(h('div', null, h(BeforeSessionView, { detail: d as never }), h(BeforeStartView, { source: src as never, panels, onOpenTools: () => undefined })));
 };
 
 beforeEach(() => {
@@ -86,8 +92,12 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
   it('à distance avec un lien : modalité dite, hôte du lien, Ouvrir et Copier ; phrase de la séance dans l’outil du lien', () => {
     const html = view();
     const text = strip(html);
-    expect(text).toContain('Avant la séance');
-    expect(text).toContain('Modalité : À distance');
+    expect(text).toContain(BEFORE_SESSION_TEXTS.title);
+    expect(text).toContain(BEFORE_START_TEXTS.title);
+    // Deux blocs repliés : la page de la réunion reste courte.
+    expect(html.match(/<details class="meetings-block before-session"/g)).toHaveLength(2);
+    expect(html).not.toMatch(/<details[^>]*before-session[^>]*open/);
+    expect(text).toContain('En salle ou à distance : À distance');
     expect(text).toContain('Lien d’accès : teams.example.invalid');
     expect(html).toMatch(/<button[^>]*data-access-open[^>]*>Ouvrir le lien<\/button>/);
     expect(html).toMatch(/<button[^>]*data-access-copy[^>]*>Copier le lien<\/button>/);
@@ -98,42 +108,42 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
 
   it('réunion existante : « Non précisé », ni lien ni bouton d’ouverture', () => {
     const html = view({ modality: null, accessLink: null });
-    expect(strip(html)).toContain('Modalité : Non précisé');
+    expect(strip(html)).toContain('En salle ou à distance : Non précisé');
     expect(html).not.toContain('Ouvrir le lien');
     expect(html).toContain('data-meeting-access="unset"');
   });
 
-  it('rôles, test du micro (composant de r3-micro), son d’essai, moteur prêt, accord, notice, mode, Répéter', () => {
+  it('test du micro (composant de r3-micro), son d’essai, accord, notice, mode ; ni rôles ni moteur répétés (D4)', () => {
     const html = view();
     const text = strip(html);
-    expect(text).toContain('2 participants inscrits, dont 1 avec un rôle.');
-    expect(text).toContain('Marie Martin — Présidente');
-    expect(text).toContain('Reprendre les participants et leurs rôles');
+    // D4 (GES-01) : les rôles se lisent dans « Participants » ; le moteur et le choix du son, dans le panneau Transcription.
+    expect(text).not.toContain('avec un rôle');
+    expect(text).not.toContain('Moteur de transcription');
+    expect(html).not.toContain('data-capture-source');
+    expect(html).toMatch(/<button[^>]*data-open-meeting-tools[^>]*>Ouvrir l’enregistrement et la transcription<\/button>/);
     const mic = html.slice(html.indexOf('data-before-mic'));
     expect(mic).toMatch(/<button[^>]*>Tester le micro<\/button>/);
     expect(mic).not.toMatch(/<button[^>]*disabled=""[^>]*>Tester le micro/);
     expect(text).toContain('Rien n’est enregistré');
     expect(html).toMatch(/<button[^>]*data-test-tone-play[^>]*>Jouer un son d’essai<\/button>/);
-    expect(text).toContain('Moteur de transcription : prêt');
     expect(html).toMatch(/data-before-ready="notice" data-ready="oui"/);
     expect(html).toMatch(/data-before-ready="consent" data-ready="oui"/);
     expect(html).toMatch(/data-before-ready="minutes-mode" data-ready="oui"/);
     expect(text).toContain('choisie : « Mes notes »');
-    expect(text).toContain(BEFORE_SESSION_TEXTS.rehearse);
+    expect(text).toContain(`journée entière · À distance · lien d’accès enregistré`);
     expect(text).not.toContain('(s)');
     expect(text).not.toMatch(/ProjectOS|Project-OS/);
   });
 
-  it('à préparer : moteur « à préparer », notice et accord à faire, mode pas encore choisi ; illisible : « Inconnu »', () => {
-    const html = view({}, { recording: { notice: null, recordingConsent: null, captures: [] }, engine: { state: 'to_prepare', detail: 'x' }, source: source(null, 'notes') });
+  it('à préparer : notice et accord à faire, mode pas encore choisi ; illisible : « Inconnu »', () => {
+    const html = view({}, { recording: { notice: null, recordingConsent: null, captures: [] }, source: source(null, 'notes') });
     const text = strip(html);
-    expect(text).toContain('Moteur de transcription : à préparer');
     expect(html).toMatch(/data-before-ready="notice" data-ready="non"/);
     expect(html).toMatch(/data-before-ready="consent" data-ready="non"/);
     expect(text).toContain('pas encore choisie pour cette réunion');
-    const unknown = view({}, { recording: null, engine: null, source: null });
+    const unknown = view({}, { recording: null, source: null });
     expect(unknown).toMatch(/data-before-ready="notice" data-ready="inconnu"/);
-    expect(strip(unknown)).toContain('Moteur de transcription : état inconnu');
+    expect(scheduleSummary({ hours: null, modality: null, accessLink: null })).toBe('journée entière');
   });
 
   it('test du micro indisponible, raison dite : capture en cours, projet clôturé, réunion annulée, compte sans droit', () => {
@@ -253,9 +263,9 @@ describe('r3-avant — lien saisi et console de la Tenue (RD-1a)', () => {
     const render = (access: unknown) => renderToStaticMarkup(h(SessionConsole, { points: [point] as never, meetingId: 'm1', projectId: 'p1', editable: false, access: access as never, children: () => null }));
     const html = render({ modality: 'remote', accessLink: LINK });
     expect(html).toContain('data-console-access');
-    expect(strip(html)).toContain('Modalité : À distance');
+    expect(strip(html)).toContain('En salle ou à distance : À distance');
     expect(html).toMatch(/<button[^>]*>Ouvrir le lien<\/button>/);
-    expect(strip(render({ modality: null, accessLink: null }))).toContain('Modalité : Non précisé');
+    expect(strip(render({ modality: null, accessLink: null }))).toContain('En salle ou à distance : Non précisé');
   });
 });
 

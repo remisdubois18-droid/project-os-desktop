@@ -107,7 +107,7 @@ test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigen
   expect(proposal!.sourceExcerpt).not.toContain('Marie Martin');
 
   // 5. Acceptée par un geste humain, dans l'onglet « Propositions » de la réunion : l'exigence existe, sans lien « décidé en ».
-  await view.getByRole('tab', { name: /^Propositions/ }).click();
+  await view.getByRole('tab', { name: /^À valider/ }).click();
   const proposalCard = view.locator('li.meetings-proposal[data-proposal-title="Exporter le registre en CSV"]');
   await expect(proposalCard).toContainText(REPERE);
   await proposalCard.getByRole('button', { name: 'Accepter', exact: true }).click();

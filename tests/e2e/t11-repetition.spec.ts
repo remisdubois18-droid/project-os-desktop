@@ -112,7 +112,7 @@ test('fenêtre « Automatisations » : créer une répétition (clic puis attend
   const { app, page, projectId } = await setupFree(s, 'Panneau', 1);
   await api(page, 'board.saveTemplate', { projectId, typeKey: 'carte', title: 'Rapport du mois', fields: {}, labelNames: [], entries: [] });
   await page.getByTestId('kanban-board-menu').click();
-  await page.getByRole('menuitem', { name: 'Automatisations…' }).click();
+  await page.getByRole('menuitem', { name: 'Boutons et cartes qui se répètent…' }).click();
   const dialog = page.getByTestId('automations-dialog');
   await expect(dialog).toBeVisible();
   const panel = dialog.getByTestId('repeats-panel');

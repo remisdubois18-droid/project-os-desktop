@@ -72,7 +72,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await expect(page.locator('[data-cockpit="alertes"]')).toContainText('A-1');
 
   // Dérogation : décision prise sans décideur ni date, avec justification.
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Créer autre chose…' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();
   await dialog.getByLabel('Titre').fill('Lancer la consultation');
   await dialog.getByRole('button', { name: 'Créer' }).click();
@@ -86,7 +86,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await expect(dialog.locator('[data-state="prise"]')).toBeVisible();
   await fermerFiche(dialog);
   await ongletProjet(page, 'Historique');
-  await page.getByLabel('Exceptions justifiées uniquement').check();
+  await page.getByLabel('Seulement les exceptions justifiées (règle passée outre, avec sa raison)').check();
   const rows = page.locator('.project-history tbody tr');
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText('EXCEPTION JUSTIFIÉE : « Urgence : délai légal, décideur confirmé en comité »');

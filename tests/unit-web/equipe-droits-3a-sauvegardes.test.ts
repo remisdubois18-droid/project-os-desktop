@@ -47,6 +47,17 @@ describe('cartes des sauvegardes (SAV-8)', () => {
   });
 });
 
+describe('audit du 18/12/2026 (C3, GES-11) : restaurer sans déplier « Autres gestes »', () => {
+  it('« Restaurer une sauvegarde… » vient avant la partie repliée, sous « Sauvegarder cet espace »', () => {
+    const html = page();
+    const folded = html.indexOf('data-testid="backup-other-actions"');
+    expect(folded).toBeGreaterThan(0);
+    expect(html.indexOf(SAVE)).toBeLessThan(html.indexOf(RESTORE));
+    expect(html.indexOf(RESTORE)).toBeLessThan(folded);
+    expect(html.indexOf('data-testid="backup-quick"')).toBeLessThan(folded);
+  });
+});
+
 describe('« Restaurer cette sauvegarde… » après une vérification (l. 427)', () => {
   const inspected = { kind: 'inspected', info: { path: '/clé/s.posbackup', workspace: { name: 'Équipe' }, createdAt: '2026-11-20T10:00:00.000Z', createdBy: null, appVersion: '1.0.0', checks: ['Empreintes'], summary: { projects: 1, items: 1, links: 0, proposals: 0, methods: 1, events: 1, files: 0 } } } as never;
   const render = (canRestore: boolean) => renderToStaticMarkup(createElement(BackupResult, { result: inspected, canRestore, onRestore: () => undefined }));

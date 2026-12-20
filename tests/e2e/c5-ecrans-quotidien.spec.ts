@@ -153,7 +153,9 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   const carte = page.locator('[data-project-panel] .kanban-card').first();
   await carte.locator('.kanban-card-open').focus();
   await page.keyboard.press('Tab');
-  await expect(carte.locator('.kanban-card-actions')).toHaveCSS('opacity', '1');
+  // C6 : un seul menu « ⋯ » visible (jamais caché jusqu'au survol, D-392), atteint au clavier juste après le titre.
+  await expect(carte.getByTestId('kanban-card-menu')).toBeFocused();
+  await expect(carte.getByTestId('kanban-card-menu')).toHaveCSS('opacity', '1');
 
   // --- Création montrée (UX-N05) et bouton principal (UX-N07) ---
   await ongletProjet(page, 'Actions', { exact: true });
@@ -168,13 +170,13 @@ test('écrans du quotidien : accueil, tableau de bord, planning, Kanban, créati
   await expect(ligne).toHaveClass(/just-created/);
   await page.screenshot({ path: join(SORTIE, 'element-cree-1366x768.png') });
 
-  await ongletProjet(page, 'RAID', { exact: true });
+  await ongletProjet(page, 'Risques et points ouverts', { exact: true });
   await stable(page);
   await expect(page.locator('.create-group').getByRole('button', { name: /^\+ Risque/ })).toBeVisible();
-  await page.locator('.create-group').getByRole('button', { name: /^Autre…|^Créer un autre type/ }).click();
+  await page.locator('.create-group').getByRole('button', { name: /^Créer autre chose…/ }).click();
   const menu = page.getByRole('menu');
   const bm = (await menu.boundingBox())!;
-  expect.soft(bm.y + bm.height, 'Menu « Autre… » dans la fenêtre').toBeLessThanOrEqual(HAUTEUR);
+  expect.soft(bm.y + bm.height, 'Menu « Créer autre chose… » dans la fenêtre').toBeLessThanOrEqual(HAUTEUR);
   await expect(menu.getByRole('separator').first()).toBeAttached();
   await page.keyboard.press('Escape');
 

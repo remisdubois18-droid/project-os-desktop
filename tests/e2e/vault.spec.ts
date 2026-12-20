@@ -38,19 +38,19 @@ test('poste sans trousseau : aucun coffre, aucun mode « sans coffre » → coff
     await expect(dialog).not.toContainText('sans chiffrement');
 
     // Création d'un coffre applicatif à l'emplacement par défaut.
-    await dialog.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill(PW);
+    await dialog.getByLabel('Mot de passe du coffre (12 caractères au moins)').fill(PW);
     await dialog.getByRole('button', { name: 'Créer le coffre' }).click();
-    await expect(dialog).toContainText('Coffre applicatif — déverrouillé');
+    await expect(dialog).toContainText('Coffre Project OS — déverrouillé');
     await expect(banner).toHaveCount(0);
     await dialog.getByRole('button', { name: 'Fermer le panneau' }).click();
 
     // Verrouillage : la bannière le dit ; le déverrouillage se fait là, au mot de passe.
     await page.locator('.vault-welcome').getByRole('button', { name: 'Coffre à mots de passe…' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Verrouiller', exact: true }).click();
-    await expect(page.getByRole('dialog')).toContainText('Coffre applicatif — verrouillé');
+    await expect(page.getByRole('dialog')).toContainText('Coffre Project OS — verrouillé');
     await page.getByRole('dialog').getByRole('button', { name: 'Fermer le panneau' }).click();
     await expect(banner).toBeVisible();
-    await expect(banner).toContainText('Coffre applicatif verrouillé');
+    await expect(banner).toContainText('Coffre verrouillé');
     await banner.getByRole('button', { name: 'Déverrouiller…' }).click();
     const unlockDialog = page.getByRole('dialog');
     await unlockDialog.getByLabel('Mot de passe du coffre').fill('faux-mot-de-passe');
@@ -73,8 +73,8 @@ test('poste sans trousseau : aucun coffre, aucun mode « sans coffre » → coff
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-    await nav(page, 'Coffre à mots de passe');
-    await expect(page.getByText('Coffre applicatif — déverrouillé')).toBeVisible();
+    await nav(page, 'Mots de passe');
+    await expect(page.getByText('Coffre Project OS — déverrouillé')).toBeVisible();
   } finally {
     await app.close();
   }
@@ -103,9 +103,9 @@ test('empaqueté : trousseau du système (DPAPI) en service → coffre applicati
     await expect(dialog).toContainText('Trousseau du système');
 
     // Coffre applicatif par choix : créé à l'emplacement par défaut (réglages du poste isolé).
-    await dialog.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill(PW);
+    await dialog.getByLabel('Mot de passe du coffre (12 caractères au moins)').fill(PW);
     await dialog.getByRole('button', { name: 'Créer le coffre' }).click();
-    await expect(dialog).toContainText('Coffre applicatif — déverrouillé');
+    await expect(dialog).toContainText('Coffre Project OS — déverrouillé');
     await dialog.getByRole('button', { name: 'Fermer le panneau' }).click();
     await expect(banner).toHaveCount(0);
 
@@ -121,10 +121,10 @@ test('empaqueté : trousseau du système (DPAPI) en service → coffre applicati
     // Verrouillage : la bannière persistante le dit ; déverrouillage au mot de passe (faux puis bon).
     await page.locator('.vault-welcome').getByRole('button', { name: 'Coffre à mots de passe…' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Verrouiller', exact: true }).click();
-    await expect(page.getByRole('dialog')).toContainText('Coffre applicatif — verrouillé');
+    await expect(page.getByRole('dialog')).toContainText('Coffre Project OS — verrouillé');
     await page.getByRole('dialog').getByRole('button', { name: 'Fermer le panneau' }).click();
     await expect(banner).toBeVisible();
-    await expect(banner).toContainText('Coffre applicatif verrouillé');
+    await expect(banner).toContainText('Coffre verrouillé');
     await banner.getByRole('button', { name: 'Déverrouiller…' }).click();
     const unlockDialog = page.getByRole('dialog');
     const retryButton = unlockDialog.getByRole('button', { name: 'Déverrouiller et réessayer' });
@@ -156,8 +156,8 @@ test('empaqueté : trousseau du système (DPAPI) en service → coffre applicati
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
-    await nav(page, 'Coffre à mots de passe');
-    await expect(page.getByText('Coffre applicatif — déverrouillé')).toBeVisible();
+    await nav(page, 'Mots de passe');
+    await expect(page.getByText('Coffre Project OS — déverrouillé')).toBeVisible();
   } finally {
     await app.close();
   }

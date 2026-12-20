@@ -72,7 +72,7 @@ export function CarriedOverItems({ ctx, phaseKey, canReport }: { ctx: ProjectCon
       {canReport && next && open.length > 0 && (
         <p data-phases="report-open">
           <Button onClick={() => void report()}>{reportLabel(open.length, next.label)}</Button>{' '}
-          <span className="small muted">Pour décider le jalon sans ces éléments : ils restent ouverts et suivent dans l’étape « {next.label} ».</span>
+          <span className="small muted">Ils restent ouverts et suivent dans l’étape « {next.label} ».</span>
         </p>
       )}
     </>

@@ -18,6 +18,7 @@ const FormatsPage = lazyScreen(() => import('./FormatsPage'), 'FormatsPage');
 import { GenerateDialog } from './GenerateDialog';
 const TemplatesPage = lazyScreen(() => import('./TemplatesPage'), 'TemplatesPage');
 import './documents.css';
+import './documents-gestes.css';
 import { lazyScreen } from '../../components/lazy-screen';
 import { call, withBatch, type Atomic } from '../../api/client';
 import { createDeliverable, deliverableRights } from './create-deliverable-steps';

@@ -176,7 +176,7 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
   flushRef.current = flush;
   useEffect(() => () => [...targets.current.keys()].forEach((key) => flushRef.current(key)), []);
 
-  if (q.error) return <ErrorBanner error={q.error} title="Impossible de lire la matrice RACI." />;
+  if (q.error) return <ErrorBanner error={q.error} title="Impossible de lire le tableau « Qui fait quoi »." />;
   if (!q.data) return <Spinner />;
   const { links } = q.data;
   const activityLabels = (config.raci?.activityTypes ?? []).map((k) => def.objectTypes.find((t) => t.key === k)?.pluralLabel ?? k).join(', ');
@@ -188,7 +188,7 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
 
   return (
     <section className="stk-block" aria-labelledby="stk-raci-title" data-stk="raci">
-      <h2 id="stk-raci-title">Matrice RACI</h2>
+      <h2 id="stk-raci-title">Qui fait quoi</h2>
       <div className="stk-toolbar">
         <FormField label="Activités" htmlFor="stk-raci-scope" hint={matrix.hiddenClosed > 0 ? `${plural(matrix.hiddenClosed, 'activité terminée ou annulée', 'activités terminées ou annulées')} non montrée${matrix.hiddenClosed > 1 ? 's' : ''}.` : undefined}>
           <select id="stk-raci-scope" value={scope} onChange={(e) => setScope(e.target.value as RaciScope)}>
@@ -198,7 +198,8 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
         </FormField>
       </div>
       <p className="small" data-stk="raci-legende">
-        {RACI_LETTERS.map((l) => `${l} = ${RACI_LABELS[l]}`).join(' ; ')}. Une lettre par case. Lignes : {activityLabels}.
+        {/* Audit du 18/12/2026 (REG-03) : « Matrice RACI » devient « Qui fait quoi » ; le nom d'usage reste dit une fois. */}
+        Une lettre par personne et par activité (méthode dite « RACI ») : {RACI_LETTERS.map((l) => `${l} = ${RACI_LABELS[l]}`).join(' ; ')}. Lignes : {activityLabels}.
       </p>
       {notice === 'read-only' ? (
         <p className="small muted" role="status" data-stk="raci-lecture">
@@ -253,7 +254,7 @@ export function RaciMatrixView({ ctx, config }: { ctx: ProjectContext; config: S
       ) : (
         <div className="table-wrap">
           <table className="table stk-raci">
-            <caption className="sr-only">Matrice RACI : une ligne par activité, une colonne par partie prenante, une lettre R, A, C ou I par case.</caption>
+            <caption className="sr-only">Qui fait quoi : une ligne par activité, une colonne par partie prenante, une lettre R, A, C ou I par case.</caption>
             <thead>
               <tr>
                 <th scope="col">Activité</th>

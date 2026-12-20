@@ -74,7 +74,7 @@ test('bouton de tableau : aperçu « Appliquer / Ne rien faire », pause du proj
   const before = await col(page, todo).boundingBox();
   console.log(`[e2e T11a] colonne ${Math.round(before!.width)} px, fenêtre ${JSON.stringify(page.viewportSize())}`);
   await expect(page.locator('.kanban-card [data-testid^="card-automation"]')).toHaveCount(0);
-  await openBoardMenuEntry(page, 'Automatisations…');
+  await openBoardMenuEntry(page, 'Boutons et cartes qui se répètent…');
   const dialog = page.getByTestId('automations-dialog');
   await expect(dialog).toBeVisible();
   await dialog.getByTestId('automation-new-board').click();

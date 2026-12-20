@@ -99,22 +99,33 @@ export function viewRows(def: MethodDefinition, view: ViewDef, items: readonly I
     const byItem = cells?.[key] ?? {};
     return [...list].sort((a, b) => compareCells(byItem[a.id], byItem[b.id]) * dir || refNumber(a.ref) - refNumber(b.ref));
   }
-  const value = (i: Item): string | number => {
+  const value = (i: Item): string | number | null => {
     if (key === 'ref') return refNumber(i.ref) + view.typeKeys.indexOf(i.typeKey) * 1e6;
-    if (key === 'title') return i.title.toLowerCase();
+    if (key === 'title') return i.title;
     if (key === 'phase') return def.phases.findIndex((p) => p.key === i.phase);
     if (key === 'state') {
       const wf = findWorkflow(def, i.typeKey);
       return wf?.states.findIndex((s) => s.key === i.state) ?? -1;
     }
     const v = i.fields[key];
-    return v === undefined || v === null ? '￿' : Array.isArray(v) ? v.join(',') : typeof v === 'number' ? v : String(v).toLowerCase();
+    return v === undefined || v === null ? null : Array.isArray(v) ? v.join(',') : typeof v === 'number' ? v : String(v);
   };
-  return [...list].sort((a, b) => {
-    const va = value(a);
-    const vb = value(b);
-    return (va < vb ? -1 : va > vb ? 1 : 0) * dir;
-  });
+  return [...list].sort((a, b) => compareSortValues(value(a), value(b)) * dir);
+}
+
+/** Ordre alphabétique français (audit du 18/12/2026, TRV-06) : accents et majuscules ignorés, nombres dans le texte comparés en nombres. */
+const FRENCH = new Intl.Collator('fr', { sensitivity: 'base', numeric: true });
+
+/**
+ * Tri d'une colonne de vue : nombres entre eux ; textes dans l'ordre alphabétique français (« Élodie » avant « Thomas ») ; valeur absente
+ * après toutes les autres (en tête en ordre décroissant, comme avant).
+ */
+export function compareSortValues(a: string | number | null, b: string | number | null): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  if (typeof a === 'number' && typeof b === 'number') return a - b;
+  return FRENCH.compare(String(a), String(b));
 }
 
 /** Texte d'une cellule, tel qu'affiché (statut et phase par leur libellé, champ par sa valeur affichée). */

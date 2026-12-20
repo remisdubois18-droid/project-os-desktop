@@ -44,7 +44,7 @@ for (const unavailable of [false, true]) test(unavailable ? 'ODB refuses when th
       await shot(page, 'odb-bwrap-required');
       return;
     }
-    await expect(page.getByText(/Lecteur ODB disponible/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText('Bases LibreOffice : lisibles.')).toBeVisible({ timeout: 30_000 });
     const retry = page.getByRole('button', { name: /(?:Réessayer le|Vérification du) lecteur ODB/ });
     await retry.click();
     await expect(retry).toBeDisabled();

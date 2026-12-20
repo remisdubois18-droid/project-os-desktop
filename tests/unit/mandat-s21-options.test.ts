@@ -190,7 +190,7 @@ describe('relance 1 (R1) : l’exemple recommandé des parties prenantes couvre 
     const { withRecommendedStakeholders, recommendedStakeholderAdditions, resolveStakeholdersConfig } = await import('../../src/core/stakeholders');
     const after = withRecommendedStakeholders(phasesMethod);
     expect(resolveStakeholdersConfig(after).config!.raci).toEqual({ activityTypes: ['livrable', 'action', 'changement'] });
-    expect(recommendedStakeholderAdditions(phasesMethod)).toContain('matrice RACI sur « Livrables », « Actions », « Demandes de changement »');
+    expect(recommendedStakeholderAdditions(phasesMethod)).toContain('tableau « Qui fait quoi » sur « Livrables », « Actions », « Demandes de changement »');
     // L'exemple ne règle que les lignes : sur un projet qui suit la méthode, la matrice réelle a une ligne pour la demande, sans aucune lettre,
     // et la comparaison dit « Aucun « A » » plutôt qu'un approbateur inventé.
     const { computeRaciMatrix } = await import('../../src/core/stakeholders');

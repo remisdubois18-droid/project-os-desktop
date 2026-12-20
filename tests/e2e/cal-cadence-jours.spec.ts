@@ -84,7 +84,7 @@ const historySeq = async (page: Page): Promise<number> => (await api<{ seq: numb
 
 async function openAutomations(page: Page): Promise<Locator> {
   await page.getByTestId('kanban-board-menu').click();
-  await page.getByRole('menuitem', { name: 'Automatisations…' }).click();
+  await page.getByRole('menuitem', { name: 'Boutons et cartes qui se répètent…' }).click();
   const dialog = page.getByTestId('automations-dialog');
   await expect(dialog).toBeVisible();
   return dialog;

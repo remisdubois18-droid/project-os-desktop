@@ -75,7 +75,7 @@ describe('mise en route : 12 mois proposés, choix de la personne gardé', () =>
     let s = await app.call('recordings.settings');
     expect(s.retention.audio).toMatchObject({ days: null, setAt: null, auto: null });
     expect(s.retention.transcript).toMatchObject({ days: null, setAt: null, auto: null });
-    expect(s.notes.join(' ')).toMatch(/durée de conservation de 12 mois est proposée/);
+    expect(s.notes.join(' ')).toMatch(/12 mois sont proposés/) // rappel réécrit (audit du 18/12/2026, C3);
     // Rien n'est effacé tant que la personne n'a pas validé : la liste ne porte aucune échéance.
     const { rec } = await importBoth();
     expect(rec.audioRetention ?? null).toBeNull();

@@ -18,6 +18,7 @@ import { editZip } from '../fixtures/formats/odf-builder';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -68,7 +69,7 @@ test('UC-28 .pptx : écart relu avec provenance, report confirmé, relance ; rep
 
   // Génération par l'écran.
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await creerDepuisModele(page, 'Générer un document…');
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');

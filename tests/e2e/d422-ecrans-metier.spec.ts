@@ -88,7 +88,7 @@ test('Mon travail « À venir », rappels détaillés, réunion « À clore », 
   // FUN-N20 — depuis le point d'ordre du jour qui traite D-1, en Tenue.
   await page.locator('.meetings-list').getByRole('button', { name: /Comité de pilotage/ }).click();
   const r1 = page.locator(`.meetings-meeting[data-meeting-ref="${reunion.meeting.ref}"]`);
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   await r1.getByRole('button', { name: /Enregistrer la décision prise en séance/ }).click();
   const decide = page.getByRole('dialog', { name: 'Enregistrer la décision prise en séance' });
   await expect(decide.getByLabel('Date de décision')).toHaveValue(yesterday);
@@ -113,7 +113,7 @@ test('Mon travail « À venir », rappels détaillés, réunion « À clore », 
   // FUN-N23 — avancement du travail seulement, même compte sur la carte du projet.
   await ongletProjet(page, 'Tableau de bord');
   const avancement = page.locator('[data-cockpit="avancement"]');
-  await expect(page.getByTestId('avancement-total')).toContainText('Total : 0 sur 2 terminés');
+  await expect(page.getByTestId('avancement-total')).toContainText('0 sur 2 éléments terminés (0 %)');
   await expect(avancement).not.toContainText('Parties prenantes');
   await expect(avancement).not.toContainText('Décisions');
   await rubrique(page, 'Projets');

@@ -51,6 +51,7 @@ import { itemFieldMarks } from '../registry';
 import { MoreHelp } from '../../components/MoreHelp';
 import { MoreOptions, moreOptionsSummary, sideParts } from './item-more-options';
 import { isEmptyProgress, progressOf } from '../../../core/domain/actual-progress';
+import { OffDayNote } from './OffDayNote';
 
 /* ------------------------------------------------------------------ Éléments reliés (tranche suites-libelles) */
 
@@ -634,6 +635,10 @@ export function ItemEditor({
                     />
                   )}
                 </FormField>
+                {/* C1 (PIL-04) : début ou échéance posé un jour non travaillé de l'équipe, signalé sans bloquer. */}
+                {f.type === 'date' && (type.roles?.due === f.key || type.roles?.start === f.key || type.roles?.date === f.key) && (
+                  <OffDayNote projectId={projectId} value={currentValues[f.key]} id={`item-f-${f.key}-off`} />
+                )}
                 {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
                 {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
               </div>
@@ -731,7 +736,7 @@ export function ItemEditor({
             {type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
             {/* GES-02 (audit du 18/12/2026) : l'usage de tous les jours en haut (statut, commentaires, pièces jointes, éléments reliés) ;
                 le reste sous « Plus d'options », replié. Une réunion n'a ni découpage, ni avancement réel, ni modèle de carte. */}
-            <CardComments itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
+            <CardComments secondary itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />
             {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} />}
             <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
             {/* Chantier IA-ANON : encarts des modules (champs remplis par l'assistant, « Annuler »). */}
@@ -860,7 +865,7 @@ function HeldParticipants({ meetingId, projectId }: { meetingId: string; project
           </li>
         ))}
       </ul>
-      <p className="small muted">Saisis dans l’onglet « Tenue » de la réunion. Le champ « Participants » de la fiche n’est pas modifié.</p>
+      <p className="small muted">Saisis dans l’onglet « Pendant la réunion ». Le champ « Participants » de la fiche n’est pas modifié.</p>
     </section>
   );
 }

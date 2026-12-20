@@ -23,6 +23,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { HomeLayout } from '../../../core/ui/layout';
 import { formatDateFr } from '../../../core/domain/dates';
 import { useQuery } from '../../api/hooks';
+import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
 import { Button, DashboardCard, EmptyState, Spinner } from '../../components/ui';
@@ -42,6 +43,7 @@ import {
   hasDeciding,
   hasMine,
   hasWatching,
+  hiddenOverdue,
   loadMyWork,
   mineCoverage,
   myWorkEncarts,
@@ -49,6 +51,7 @@ import {
   MY_WORK_WEEK,
   nextScopeMemory,
   personKeyOf,
+  refLabel,
   rowMeta,
   scopeOf,
   scopeWork,
@@ -68,11 +71,11 @@ import { lazyScreen } from '../../components/lazy-screen';
 import './my-work-today.css';
 
 const ENCART_LABELS: Record<string, string> = {
-  overdue: 'À faire aujourd’hui : en retard',
+  overdue: 'À faire cette semaine : en retard',
   'meetings-week': 'Réunions de la semaine',
   decisions: 'Décisions à prendre',
   proposals: 'Propositions à valider',
-  [MY_WORK_WEEK]: 'À faire aujourd’hui : cette semaine',
+  [MY_WORK_WEEK]: 'À faire cette semaine : échéances',
   [MY_WORK_MILESTONES]: 'Jalons à surveiller',
 };
 
@@ -217,6 +220,9 @@ export function MyWorkPage() {
   // Relu seulement quand ce qu'il montre peut changer : projets, éléments, réunions, propositions, droits, espace
   // (MC73-UB-7) ; jamais pour une préférence d'interface.
   const data = useQuery(() => loadMyWork(currentPerson, { stageExits: true, milestones: true }), [], (n) => n.some((x) => RELOAD_KINDS.test(x.entityKind)));
+  // U2 (PAR-04) : le nom de la personne (profil ou liste des personnes) décide de « Ce qui me concerne » ; son changement n'écrit aucun
+  // événement : l'écran qui l'écrit prévient (`notifyPeopleChanged`) et la page se relit aussitôt.
+  usePeopleChanged(data.reload);
   const [creating, setCreating] = useState(false);
   const [customizing, setCustomizing] = useState(false);
   // Liste complète ouverte (UI-09) : catégorie de l'encart tronqué, ou rien.
@@ -243,6 +249,9 @@ export function MyWorkPage() {
   const w: MyWork | undefined = loaded ? scopeWork(loaded, scope) : undefined;
   const otherExist = (w?.otherCount ?? 0) > 0;
   const mineTail = scope === 'mine' ? ' qui vous concerne' : '';
+  // U2 (PAR-04) : retards des projets qui ne sont pas à la personne, quand « Ce qui me concerne » est affiché et la liste visible.
+  const lateElsewhere = encarts.includes('overdue') ? hiddenOverdue(loaded, scope) : 0;
+  const lateElsewhereText = `Aucun retard à votre nom ; ${plural(lateElsewhere, 'retard', 'retards')} dans vos projets, voir « Tous mes projets ».`;
 
   const render: Record<string, () => ReactNode> = {
     // D-454 (audit de simplicité, « Ma journée ») : une liste unique « À faire aujourd’hui » remplace les encarts « En retard » et
@@ -255,44 +264,72 @@ export function MyWorkPage() {
       const shownLines = lines.slice(0, 12);
       const shownOverdue = shownLines.filter((l) => l.kind === 'overdue').length;
       const shownWeek = shownLines.length - shownOverdue;
+      // U2 (TRV-08) : deux intertitres — en retard ou à échéance aujourd’hui, puis le reste de la semaine (sept jours, comme les réunions).
+      const today = w?.today ?? '';
+      const groups = [
+        { key: 'now', title: 'En retard ou pour aujourd’hui', lines: shownLines.filter((l) => l.kind === 'overdue' || (l.r.e.date ?? '') <= today) },
+        { key: 'later', title: 'Plus tard dans la semaine', lines: shownLines.filter((l) => l.kind === 'week' && (l.r.e.date ?? '') > today) },
+      ].filter((g) => g.lines.length > 0);
+      const more = overdue.length > shownOverdue || week.length > shownWeek;
       return (
         <section className="my-work-today" aria-labelledby="my-work-today-title" data-cockpit="my-work-today">
           <h2 id="my-work-today-title">
-            À faire aujourd’hui
+            À faire cette semaine
             <span className="cockpit-count">{lines.length}</span>
           </h2>
+          {/* U2 (PAR-04) : aucun retard à son nom, mais des retards dans ses projets : dit avec leur nombre, jamais « aucun retard ». */}
+          {lateElsewhere > 0 && overdue.length === 0 && (
+            <p className="muted small" role="status" data-testid="my-work-late-elsewhere">
+              {lateElsewhereText}
+            </p>
+          )}
           {lines.length === 0 ? (
-            <p className="muted small">Aucun élément en retard ni à faire cette semaine{mineTail}.</p>
+            lateElsewhere > 0 || !encarts.includes('overdue') ? (
+              <p className="muted small">Rien à faire cette semaine{mineTail}.</p>
+            ) : (
+              <p className="muted small">Aucun élément en retard ni à faire cette semaine{mineTail}.</p>
+            )
           ) : (
-            <ul className="cockpit-list my-work-today-list">
-              {shownLines.map(({ kind, r: { p, e } }) => (
-                <li key={e.id} className="cockpit-entry" data-item-ref={e.ref} data-today={kind}>
-                  <button type="button" className="link-button" onClick={() => openItem(p.project.id, e.id)}>
-                    <span className="ref">{e.ref}</span> {e.title}
-                  </button>
-                  <span className="small muted">
-                    {kind === 'overdue' && <strong className="my-work-late">En retard · </strong>}
-                    {rowMeta(kind, { p, e })}
-                  </span>
-                </li>
+            <div className="my-work-today-list">
+              {groups.map((g) => (
+                <div key={g.key} data-today-group={g.key}>
+                  <h3 className="my-work-today-sub">{g.title}</h3>
+                  <ul className="cockpit-list">
+                    {g.lines.map(({ kind, r: { p, e } }) => (
+                      <li key={e.id} className="cockpit-entry" data-item-ref={e.ref} data-today={kind}>
+                        <button type="button" className="link-button" onClick={() => openItem(p.project.id, e.id)}>
+                          <span className="ref">{refLabel(w, p, e.ref)}</span> {e.title}
+                        </button>
+                        <span className="small muted">
+                          {kind === 'overdue' && <strong className="my-work-late">En retard · </strong>}
+                          {rowMeta(kind, { p, e })}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ))}
-              {overdue.length > shownOverdue && (
-                <li className="cockpit-entry">
-                  <Button variant="ghost" size="sm" onClick={() => setFullList('overdue')}>
-                    Voir les {overdue.length} éléments
-                    <span className="sr-only"> en retard</span>
-                  </Button>
-                </li>
+              {more && (
+                <ul className="cockpit-list">
+                  {overdue.length > shownOverdue && (
+                    <li className="cockpit-entry">
+                      <Button variant="ghost" size="sm" onClick={() => setFullList('overdue')}>
+                        Voir les {overdue.length} éléments
+                        <span className="sr-only"> en retard</span>
+                      </Button>
+                    </li>
+                  )}
+                  {week.length > shownWeek && (
+                    <li className="cockpit-entry">
+                      <Button variant="ghost" size="sm" onClick={() => setFullList('week')}>
+                        Voir les {week.length} éléments
+                        <span className="sr-only"> à faire cette semaine</span>
+                      </Button>
+                    </li>
+                  )}
+                </ul>
               )}
-              {week.length > shownWeek && (
-                <li className="cockpit-entry">
-                  <Button variant="ghost" size="sm" onClick={() => setFullList('week')}>
-                    Voir les {week.length} éléments
-                    <span className="sr-only"> à faire cette semaine</span>
-                  </Button>
-                </li>
-              )}
-            </ul>
+            </div>
           )}
           {encarts.includes(MY_WORK_WEEK) && (
             <UpcomingSection w={w} mine={scope === 'mine'} onOpen={openItem} onAll={() => setFullList('open')} onFull={() => setFullList('upcoming')} />
@@ -322,7 +359,7 @@ export function MyWorkPage() {
                       navigate({ kind: 'project', projectId: p.project.id, tab: 'tab:meetings' });
                     }}
                   >
-                    <span className="ref">{m.item.ref}</span> {m.item.title}
+                    <span className="ref">{refLabel(w, p, m.item.ref)}</span> {m.item.title}
                   </button>
                   <span className="small muted">
                     {p.project.name} · {formatDateFr(m.date!)}
@@ -361,7 +398,7 @@ export function MyWorkPage() {
               {rows.slice(0, 12).map(({ p, e }) => (
                 <li key={e.id} className="cockpit-entry" data-item-ref={e.ref}>
                   <button type="button" className="link-button" onClick={() => openItem(p.project.id, e.id)}>
-                    <span className="ref">{e.ref}</span> {e.title}
+                    <span className="ref">{refLabel(w, p, e.ref)}</span> {e.title}
                   </button>
                   <span className="small muted">{rowMeta('decisions', { p, e })}</span>
                 </li>
@@ -413,7 +450,7 @@ export function MyWorkPage() {
               {rows.map(({ p, l }) => (
                 <li key={`${p.project.id}:${l.itemId ?? `exit:${l.phaseKey}`}`} className="cockpit-entry" {...(l.ref ? { 'data-milestone-ref': l.ref } : { 'data-milestone-exit': l.phaseKey ?? '' })}>
                   <button type="button" className="link-button" onClick={() => (l.itemId === null ? navigate({ kind: 'project', projectId: l.projectId, tab: 'phases' }) : openItem(l.projectId, l.itemId))}>
-                    {l.ref && <span className="ref">{l.ref}</span>} {l.title}
+                    {l.ref && <span className="ref">{refLabel(w, p, l.ref)}</span>} {l.title}
                   </button>
                   <span className="small muted">{watchMeta(l)}</span>
                   {/* Échéance à part (suites-v2, EXT-F-3) : jours de travail de la personne responsable, sinon de l'équipe ; non lus, jours du calendrier. */}
@@ -572,7 +609,19 @@ export function MyWorkPage() {
       )}
       {w && w.activeCount > 0 && shown.length === 0 && (
         <p className="muted" role="status" data-testid="my-work-all-clear">
-          Rien ne demande votre attention{mineTail} : aucun retard, rien à faire cette semaine, aucune réunion, décision, jalon ni proposition en attente.
+          {/* U2 (PAR-04) : « aucun retard » n'est jamais écrit quand des retards existent dans les projets, hors de ce qui concerne la personne. */}
+          Rien ne demande votre attention{mineTail} :{' '}
+          {lateElsewhere > 0
+            ? `aucun retard à votre nom (${plural(lateElsewhere, 'retard', 'retards')} dans vos projets, voir « Tous mes projets »), `
+            : encarts.includes('overdue')
+              ? 'aucun retard, '
+              : ''}
+          rien à faire cette semaine, aucune réunion, décision, jalon ni proposition en attente.
+        </p>
+      )}
+      {w && w.activeCount > 0 && shown.length > 0 && !shown.includes(TODAY) && lateElsewhere > 0 && (
+        <p className="muted small" role="status" data-testid="my-work-late-elsewhere">
+          {lateElsewhereText}
         </p>
       )}
       {w && w.activeCount > 0 && shown.length > 0 && (

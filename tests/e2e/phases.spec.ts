@@ -19,6 +19,7 @@ test('phases, jalons (refus, réserves, dérogation), clôture en lecture seule 
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode par phases/ }).check();
+  await page.getByTestId('method-details').locator('summary').click(); // détail replié (audit C5)
   await expect(page.getByText('Étapes : Cadrage → Réalisation → Clôture')).toBeVisible();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Déploiement messagerie');

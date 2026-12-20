@@ -26,6 +26,7 @@ import type { CopyList } from '../../../../core/domain/card-copy';
 import {
   isLentToHere, planProjectCopy, sourceRefusal, SOURCE_NO_CREATE, SOURCE_UNREAD, type DateChoice, type ProjectCopyInput, type ProjectCopyPlan, type PlanSkipped,
 } from '../../../../core/domain/project-copy';
+import { UNEXPECTED_FAILURE } from '../../../components/error-messages';
 
 export type CopyCall = (method: string, params?: unknown) => Promise<unknown>;
 
@@ -87,7 +88,7 @@ const FORBIDDEN_TEXT = 'Votre compte n’a pas le droit de faire cette étape su
 
 function failureOf(stage: ProjectCopyStage, e: unknown): ProjectCopyFailure {
   const err = e as { message?: unknown; code?: unknown };
-  return { stage, message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.', code: typeof err?.code === 'string' ? err.code : null };
+  return { stage, message: typeof err?.message === 'string' ? err.message : UNEXPECTED_FAILURE, code: typeof err?.code === 'string' ? err.code : null };
 }
 
 /** Copie un plan vers un projet neuf. Ne lève jamais. */

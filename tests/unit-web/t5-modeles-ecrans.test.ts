@@ -134,7 +134,7 @@ describe('fiche : « Garder comme modèle de carte »', () => {
 });
 
 describe('entrées de menu (modèle pur)', () => {
-  const board: BoardMenuState = { status: 'active', canColumns: false, copy: false, canLabels: false, canClose: false, canReopen: false };
+  const board: BoardMenuState = { status: 'active', canColumns: false, copy: false, canLabels: false };
   const column: ColumnMenuState = { provisional: false, locked: false, canRename: false, canAddTop: false, canLimit: false };
   it('« Modèles de carte… » : projet actif, hors copie reçue, droit de lecture acquis ; absente sinon', () => {
     expect(boardMenuEntries({ ...board, canTemplates: true })).toContain('templates');

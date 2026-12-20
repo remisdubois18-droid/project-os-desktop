@@ -27,9 +27,14 @@ export interface DecisionRegisterProps {
   onOpenProject?(projectId: string): void;
   /** Boutons au-dessus de la table (création d'une décision). */
   actions?: ReactNode;
+  /**
+   * Onglet du projet (REG-04) : cellules propres d'une décision saisie comme élément — « Pourquoi » manquant, réunion liée avec ses
+   * gestes. `null` ou cellule absente : le texte du registre.
+   */
+  itemCells?: (itemId: string) => { reason?: ReactNode; meetings?: ReactNode } | null;
 }
 
-export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProject, actions }: DecisionRegisterProps) {
+export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProject, actions, itemCells }: DecisionRegisterProps) {
   const [text, setText] = useState('');
   const [source, setSource] = useState('');
   const [outcome, setOutcome] = useState<DecisionOutcome | ''>('');
@@ -154,7 +159,9 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
               </tr>
             </thead>
             <tbody>
-              {shown.map((e) => (
+              {shown.map((e) => {
+                const own = e.target?.kind === 'item' ? (itemCells?.(e.target.itemId) ?? null) : null;
+                return (
                 <tr key={e.key} data-decision={e.key} data-decision-source={e.source} data-item-ref={e.ref ?? undefined}>
                   <td>{e.date ? formatDateFr(e.date) : <span className="muted">Non datée</span>}</td>
                   {workspace && (
@@ -198,16 +205,17 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
                   </td>
                   <td>{e.decidedBy ?? <span className="muted">—</span>}</td>
                   <td className="decision-register-why">
-                    {e.reason ?? (e.reserves ? null : <span className="muted">—</span>)}
+                    {own?.reason ?? e.reason ?? (e.reserves ? null : <span className="muted">—</span>)}
                     {e.reserves && (
                       <div className="small">
                         <strong>Réserves :</strong> {e.reserves}
                       </div>
                     )}
                   </td>
-                  <td>{e.meetings.length === 0 ? <span className="muted">—</span> : e.meetings.map((m) => `${m.ref} ${m.title}`).join(', ')}</td>
+                  <td>{own?.meetings ?? (e.meetings.length === 0 ? <span className="muted">—</span> : e.meetings.map((m) => `${m.ref} ${m.title}`).join(', '))}</td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

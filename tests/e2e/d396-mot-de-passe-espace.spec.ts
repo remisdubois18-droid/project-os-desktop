@@ -39,13 +39,13 @@ test('mot de passe courant refusé, indicateur, puis clé renouvelée au changem
     if (await page.getByRole('button', { name: 'Choisir « Complet »' }).isVisible()) await page.getByRole('button', { name: 'Choisir « Complet »' }).click();
     const before = readKeyFile(dir)!.keyId;
 
-    await rubrique(page, 'Coffre à mots de passe');
+    await rubrique(page, 'Mots de passe');
     const panel = page.locator('[data-encryption-panel]');
     await panel.getByLabel('Mot de passe actuel').fill('girafe cartable orage velours');
     await panel.getByLabel('Nouveau mot de passe').fill('marteau citron nuage piano');
     await panel.getByLabel('Confirmer le mot de passe').fill('marteau citron nuage piano');
     await expect(panel.locator('[data-renew-key]')).toContainText('une copie ancienne du fichier de clé ouvre encore');
-    await panel.getByLabel('Renouveler aussi la clé (plus long)').check();
+    await panel.getByLabel('Changer aussi la clé secrète qui chiffre la base (plus long)').check();
     await expect(panel.locator('[data-renew-key]')).toContainText('Une ancienne sauvegarde ou une ancienne copie du dossier reste ouvrable avec l’ancien mot de passe');
     await shot(page, 'd396-renouveler-cle');
     await panel.getByRole('button', { name: 'Changer le mot de passe' }).click();

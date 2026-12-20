@@ -57,7 +57,7 @@ test('séance : .pptx joint rendu en diapositives par PowerPoint du poste, sans 
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     await r1.getByLabel('Nouveau point').fill('Hébergement');
     await r1.getByRole('button', { name: 'Ajouter le point' }).click();
-    await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
     // PowerPoint réel (application installée) : présentation écrite par python-pptx à partir de son modèle issu de PowerPoint
     // (comite-powerpoint.pptx, deux diapositives). Le .pptx minimal fait à la main était refusé à l'ouverture (« HRESULT
     // E_FAIL », recette du PC du 18/12, déjà vu le 16/12 : D-373) ; le faux Office des sources n'en lit pas le contenu.

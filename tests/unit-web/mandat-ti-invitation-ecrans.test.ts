@@ -42,7 +42,7 @@ const detail = (over: Record<string, unknown> = {}) =>
     accessLink: TEAMS,
     ...over,
   }) as never;
-const view = (over: Record<string, unknown> = {}) => render(h(BeforeSessionView, { detail: detail(over), source: null, panels: null }));
+const view = (over: Record<string, unknown> = {}) => render(h(BeforeSessionView, { detail: detail(over) }));
 const file = (text: string, size = new TextEncoder().encode(text).length) => ({ size, text: async () => text });
 
 describe('« Avant la séance » : plateforme et compte rendu de l’hôte (TI-Autre, TI-5)', () => {

@@ -7,7 +7,7 @@
 import { useId, useState, type ReactNode } from 'react';
 
 export function OtherActions({
-  label = 'Autres gestes',
+  label = 'Autres choix',
   openWhen = false,
   children,
   testId,

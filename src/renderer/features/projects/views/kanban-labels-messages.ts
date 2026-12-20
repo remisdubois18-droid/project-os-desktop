@@ -7,8 +7,6 @@ import { plural } from '../../../components/text';
 /* ------------------------------------------------------------------------------------------------ Carte */
 export const LABELS_BUTTON = 'Étiquettes';
 export const LABELS_BUTTON_EDIT = 'Modifier les étiquettes';
-/** Nom accessible du bouton : cite la carte. */
-export const labelsButtonName = (ref: string, hasLabels: boolean): string => (hasLabels ? `${LABELS_BUTTON_EDIT} de ${ref}` : `${LABELS_BUTTON} de ${ref}`);
 /** Groupe de pastilles annoncé aux technologies d'assistance. */
 export const chipsGroupName = (names: readonly string[]): string => `Étiquettes : ${names.join(', ')}`;
 

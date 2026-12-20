@@ -80,6 +80,8 @@ test('Planning : marges dessinées, chemin critique seul, référence comparée,
   await view.getByTestId('gantt-ref-save').click();
   await expect(view.getByTestId('gantt-announce')).toHaveText('Référence n° 1 « Planning validé » enregistrée ; le Gantt la montre sous les barres.');
   await expect(view.getByTestId('gantt-ref-select')).toHaveValue(/.+/);
+  await expect(row(B).getByTestId('gantt-ref-gap')).toBeVisible(); // C1 (PIL-08) : l'écart reste en colonne de base
+  await view.getByTestId('gantt-all-columns').check();
   await expect(row(B).getByTestId('gantt-ref-end')).toHaveText('21/10/2031');
   await expect(row(B).getByTestId('gantt-ref-gap')).toHaveText('à l’heure');
   await expect(bar(B).getByTestId('gantt-ref-bar')).toHaveAttribute('style', /left: 0px; width: 64px/);

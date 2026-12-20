@@ -88,7 +88,7 @@ export function RoadmapBody({ state, onOpen, onConflicts }: { state: RoadmapStat
   if (state.kind === 'refused')
     return (
       <p className="muted" data-roadmap="refus">
-        Votre rôle ne permet pas de lire la feuille de route du portefeuille.
+        La feuille de route du portefeuille ne peut pas être lue.
       </p>
     );
   const d = state.data;

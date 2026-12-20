@@ -5,11 +5,12 @@
  */
 import { useId, useRef, useState } from 'react';
 import type { ProviderCatalogEntry, ProviderConfig, ProviderModelEntry, ProvidersCatalog, ProviderTestResult } from '../../../core/contracts/api/providers';
+import { modelOptionLabel } from '../../../core/providers/endpoint';
 import { MODEL_CAPABILITY_KEYS, type ModelCapabilityKey } from '../../../core/providers/protocols';
 import { call, requestVaultSetup, toApiError, type ApiError } from '../../api/client';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
-import { badgeText, splitTechnical } from './technical';
+import { splitTechnical, statusText } from './technical';
 import { VerificationPanel } from './VerificationPanel';
 
 export function TestSteps({ test }: { test: ProviderTestResult }) {
@@ -150,7 +151,7 @@ export function ProviderDialog({
     >
       <div className="providers-dialog">
         <p className="muted small">
-          <Badge tone={descriptor.status === 'designed' ? 'neutral' : descriptor.status === 'verified' ? 'success' : 'info'}>{badgeText(descriptor.statusLabel)}</Badge>{' '}
+          <Badge tone={descriptor.status === 'designed' ? 'neutral' : descriptor.status === 'verified' ? 'success' : 'info'}>{statusText(descriptor.status, descriptor.statusLabel)}</Badge>{' '}
           {splitTechnical(descriptor.compatibility).visible}
         </p>
         <ErrorBanner error={error} />
@@ -184,7 +185,7 @@ export function ProviderDialog({
           <datalist id={`${uid}-models`}>
             {models.map((m) => (
               <option key={m.id} value={m.id}>
-                {m.label ?? m.id}
+                {modelOptionLabel(m.label ?? m.id, m.id)}
               </option>
             ))}
           </datalist>

@@ -258,7 +258,7 @@ export function recommendedStakeholderAdditions(def: MethodDefinition): string[]
   const now = validateStakeholdersConfig(after.modules?.[STAKEHOLDERS_MODULE_ID]).config;
   if (now?.raci && !before?.raci) {
     const labels = now.raci.activityTypes.map((k) => `« ${after.objectTypes.find((t) => t.key === k)?.pluralLabel ?? k} »`).join(', ');
-    out.push(`matrice RACI sur ${labels}`);
+    out.push(`tableau « Qui fait quoi » sur ${labels}`);
   }
   if (now?.plan && !before?.plan) out.push(`plan de communication (« ${after.objectTypes.find((t) => t.key === now.plan!.typeKey)?.pluralLabel ?? now.plan.typeKey} »)`);
   return out;

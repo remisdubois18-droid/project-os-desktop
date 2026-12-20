@@ -9,7 +9,7 @@
 import { formatDateFr } from '../../../core/domain/dates';
 import { Button } from '../../components/ui';
 import './my-work-upcoming.css';
-import { rowMeta, UPCOMING_DAYS, workRows, type MyWork, type MyWorkListKind, type MyWorkScope } from './data';
+import { refLabel, rowMeta, UPCOMING_DAYS, workRows, type MyWork, type MyWorkListKind, type MyWorkScope } from './data';
 
 /** Titres des listes complètes propres à ce module ; « Tous mes éléments ouverts » suit l'étendue de l'écran. */
 export const LIST_TITLES: Partial<Record<MyWorkListKind, (scope: MyWorkScope) => string>> = {
@@ -53,7 +53,7 @@ export function UpcomingSection({
             {rows.slice(0, SHOWN).map(({ p, e }) => (
               <li key={e.id} className="cockpit-entry" data-item-ref={e.ref}>
                 <button type="button" className="link-button" onClick={() => onOpen(p.project.id, e.id)}>
-                  <span className="ref">{e.ref}</span> {e.title}
+                  <span className="ref">{refLabel(w, p, e.ref)}</span> {e.title}
                 </button>
                 <span className="small muted">{rowMeta('upcoming', { p, e })}</span>
               </li>

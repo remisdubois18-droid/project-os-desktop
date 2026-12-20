@@ -257,12 +257,12 @@ describe('noms accessibles', () => {
     expect(c.actions.map((a) => [a.kind, a.label, a.name, a.menu])).toEqual([
       ['use', 'Utiliser', 'Utiliser la version 1.0.0 de « Méthode Atelier »', false],
       ['open', 'Ouvrir', 'Ouvrir la version 1.0.0 de « Méthode Atelier »', false],
-      ['copy', 'Copier', 'Copier la version 1.0.0 de « Méthode Atelier »', false],
+      ['copy', 'Copier', 'Copier la version 1.0.0 de « Méthode Atelier »', true],
       ['newVersion', 'Nouvelle version', 'Nouvelle version depuis la version 1.0.0 de « Méthode Atelier »', true],
       ['export', 'Exporter la version…', 'Exporter la version 1.0.0 de « Méthode Atelier »', true],
       ['archive', 'Archiver…', 'Archiver la version 1.0.0 de « Méthode Atelier »', true],
     ]);
-    expect(c.moreName).toBe('Plus d’actions pour « Méthode Atelier »');
+    expect(c.moreName).toBe('Autres choix pour « Méthode Atelier »');
     expect(card(g, 'Vieille').actions.map((a) => a.name)).toEqual(['Ouvrir la version 1.0.0 de « Vieille »', 'Restaurer la version 1.0.0 de « Vieille »']);
   });
   it('aucun nom de la galerie ne commence comme un nom du tableau', () => {
@@ -287,9 +287,9 @@ describe('noms accessibles', () => {
       'Ouvrir la version 1.0.0 de « Méthode Atelier », méthode importée',
     ]);
     const simples = twins.sections.flatMap((s) => s.cards).filter((c) => c.name === 'Méthode simple');
-    expect(simples.map((c) => c.moreName)).toEqual(['Plus d’actions pour « Méthode simple », méthode fournie', 'Plus d’actions pour « Méthode simple », méthode de l’espace']);
+    expect(simples.map((c) => c.moreName)).toEqual(['Autres choix pour « Méthode simple », méthode fournie', 'Autres choix pour « Méthode simple », méthode de l’espace']);
     // Une méthode seule de son nom ne reçoit aucun complément.
-    expect(card(twins, 'Tableau libre').moreName).toBe('Plus d’actions pour « Tableau libre »');
+    expect(card(twins, 'Tableau libre').moreName).toBe('Autres choix pour « Tableau libre »');
   });
 });
 

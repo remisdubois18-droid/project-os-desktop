@@ -24,7 +24,7 @@ describe('textes de la répartition', () => {
     expect(m.moreLines(3)).toBe('Voir les 3 autres lignes');
     expect(m.moreLines(1)).toBe('Voir l’autre ligne');
     expect(m.VISIBLE_LINES).toBe(10);
-    expect([m.SPREAD_TOGGLE_OPEN, m.SPREAD_TOGGLE_CLOSED]).toEqual(['Replier la répartition des cartes', 'Afficher la répartition des cartes du tableau']);
+    expect([m.SPREAD_TOGGLE_OPEN, m.SPREAD_TOGGLE_CLOSED]).toEqual(['Replier la répartition du Kanban', 'Voir les cartes du Kanban par colonne, responsable et étiquette']);
   });
   it('aucun « (s) », aucun mot interdit (la liste de m1-mots-ecrans), jamais « couloir »', () => {
     const text = (messagesSource + sectionSource).replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');

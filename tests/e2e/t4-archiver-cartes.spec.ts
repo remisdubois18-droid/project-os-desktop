@@ -13,6 +13,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { isoToday, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
+import { cardMenuEntry, chooseCardMenuEntry } from './helpers/carte-menu';
 import { nouveauProjet } from './helpers/espaces';
 import { plusDOptions } from './helpers/fiche';
 
@@ -68,7 +69,9 @@ async function setup(s: Sandbox, projectName: string, count: number, method: Reg
 
 const card = (page: Page, ref: string) => page.locator(`.kanban-card[data-item-ref="${ref}"]`);
 const openBtn = (page: Page, ref: string) => card(page, ref).locator('.kanban-card-open');
-const archiveBtn = (page: Page, ref: string, title: string) => page.getByRole('button', { name: `Archiver la carte ${ref} — ${title}`, exact: true });
+// C6 : « Archiver la carte » est une entrée du menu « ⋯ » de la carte (nom lu du bouton : « Autres choix pour la carte … »).
+const cardMenu = (page: Page, ref: string, title: string) => page.getByRole('button', { name: `Autres choix pour la carte ${ref} — ${title}`, exact: true });
+const archiveCard = (page: Page, ref: string) => chooseCardMenuEntry(card(page, ref), 'kanban-card-archive');
 const bar = (page: Page) => page.getByTestId('kanban-archive-bar');
 const columnRefs = (page: Page, columnId: string) => page.locator(`.kanban-col[data-column-id="${columnId}"] .kanban-card .ref`).allTextContents();
 const colId = async (page: Page, projectId: string, label: string) => (await api<{ columns: { id: string; label: string }[] }>(page, 'board.get', { projectId, viewKey: 'kanban' })).columns.find((c) => c.label === label)!.id;
@@ -100,13 +103,14 @@ test('archiver une carte : elle quitte le tableau, le focus passe à un contrôl
   await expect(header(page, todo)).toHaveText(/5 cartes sur 5/);
   await shot(page, 't4-carte-avec-bouton');
 
-  // Le bouton « Archiver » est un texte visible, après « Étiquettes » dans l'ordre de tabulation.
-  await expect(archiveBtn(page, 'C-2', 'Carte 2')).toHaveText('Archiver');
+  // C6 : le menu « ⋯ » est le dernier contrôle de la carte ; « Archiver la carte » est un texte visible dans ce menu.
+  await expect(cardMenu(page, 'C-2', 'Carte 2')).toHaveText('⋯');
   const order = await card(page, 'C-2').locator('button, input').evaluateAll((els) => els.map((e) => (e as unknown as { textContent: string; getAttribute(n: string): string | null }).getAttribute('aria-label') ?? (e as unknown as { textContent: string }).textContent));
-  expect(order.at(-1)).toBe('Archiver la carte C-2 — Carte 2');
+  expect(order.at(-1)).toBe('Autres choix pour la carte C-2 — Carte 2');
+  await expect(await cardMenuEntry(card(page, 'C-2'), 'kanban-card-archive')).toHaveText('Archiver la carte');
 
   // 1. À la souris : la carte quitte le tableau, « 5 sur 5 » ne la compte plus, le message est une région d'état, le focus va à la carte suivante.
-  await archiveBtn(page, 'C-2', 'Carte 2').click();
+  await archiveCard(page, 'C-2');
   await expect(card(page, 'C-2')).toHaveCount(0);
   await expect(bar(page)).toContainText('Carte archivée');
   await expect(bar(page)).toHaveAttribute('role', 'status');
@@ -127,14 +131,14 @@ test('archiver une carte : elle quitte le tableau, le focus passe à un contrôl
   await expect(header(page, todo)).toHaveText(/5 cartes sur 5/);
 
   // 3. Archiver la dernière carte : le focus va à la précédente ; archiver toutes les cartes : le focus va au « Menu » de la colonne.
-  await archiveBtn(page, 'C-5', 'Carte 5').click();
+  await archiveCard(page, 'C-5');
   await expect(card(page, 'C-5')).toHaveCount(0);
   await expect(openBtn(page, 'C-4')).toBeFocused();
-  for (const [ref, n] of [['C-4', 4], ['C-3', 3], ['C-2', 2]] as const) {
-    await archiveBtn(page, ref, `Carte ${n}`).click();
+  for (const ref of ['C-4', 'C-3', 'C-2'] as const) {
+    await archiveCard(page, ref);
     await expect(card(page, ref)).toHaveCount(0);
   }
-  await archiveBtn(page, 'C-1', 'Carte 1').click();
+  await archiveCard(page, 'C-1');
   await expect(page.locator('.kanban-card')).toHaveCount(0);
   await expect(page.locator(`.kanban-col[data-column-id="${todo}"]`).getByTestId('kanban-col-menu')).toBeFocused();
   expect((await archiveRows(page, projectId)).length).toBe(5);
@@ -172,9 +176,9 @@ test('panneau « Éléments archivés » : personne et date, « Restaurer » ram
   await expect(dialog).toBeHidden();
   await expect(page.getByTestId('kanban-board-menu')).toBeFocused();
 
-  await archiveBtn(page, 'C-2', 'Carte 2').click();
+  await archiveCard(page, 'C-2');
   await expect(card(page, 'C-2')).toHaveCount(0);
-  await archiveBtn(page, 'C-3', 'Carte 3').click();
+  await archiveCard(page, 'C-3');
   await expect(card(page, 'C-3')).toHaveCount(0);
 
   dialog = await openPanel(page, 2);
@@ -209,7 +213,7 @@ test('quatre vues : une carte archivée n’est dans aucune, la mention la compt
   test.setTimeout(240_000);
   const s = sandbox();
   const { app, page, projectId } = await freeBoard(s, 'Vues et archives', 3);
-  await archiveBtn(page, 'C-2', 'Carte 2').click();
+  await archiveCard(page, 'C-2');
   await expect(card(page, 'C-2')).toHaveCount(0);
 
   await ongletProjet(page, 'Liste', { exact: true });
@@ -307,7 +311,7 @@ test('archiver depuis la fiche ; supprimée puis restaurée de la corbeille, la 
   // T4b (D-87) : « Retirer » n'existe plus ; la colonne d'une carte archivée s'archive à son tour. La carte reste archivée à part ; restaurée,
   // elle revient dans la colonne qui reçoit les cartes nouvelles et l'écran le dit.
   await api(page, 'board.placeCard', { itemId: c3.id, viewKey: 'kanban', columnId: doing });
-  await archiveBtn(page, 'C-3', 'Carte 3').click();
+  await archiveCard(page, 'C-3');
   await expect(card(page, 'C-3')).toHaveCount(0);
   await api(page, 'board.archiveColumn', { projectId, viewKey: 'kanban', id: doing });
   await expect(page.locator('.kanban-col')).toHaveCount(2);
@@ -325,7 +329,7 @@ test('instance réutilisée : le panneau ouvert sur un tableau est fermé sur l�
   const s = sandbox();
   const { app, page, projectId } = await setup(s, 'Deux tableaux', 2, /Essai essai\.deux/, 'action', (p) => publishTwoBoards(p, 'essai.deux'));
   await api(page, 'items.create', { projectId, typeKey: 'idee', title: 'Idée 1', fields: {} });
-  await archiveBtn(page, 'A-1', 'Carte 1').click();
+  await archiveCard(page, 'A-1');
   await expect(card(page, 'A-1')).toHaveCount(0);
   await openPanel(page, 1);
   await page.keyboard.press('Escape');
@@ -334,7 +338,7 @@ test('instance réutilisée : le panneau ouvert sur un tableau est fermé sur l�
   await expect(page.getByRole('dialog', { name: 'Éléments archivés' })).toBeVisible();
   await page.keyboard.press('Escape');
   // Un message « Carte archivée » du premier tableau ne reste pas sur le second.
-  await archiveBtn(page, 'A-2', 'Carte 2').click();
+  await archiveCard(page, 'A-2');
   await expect(bar(page)).toBeVisible();
   await ongletProjet(page, 'Idées', { exact: true });
   await expect(page.locator('.kanban-card')).toHaveCount(1);

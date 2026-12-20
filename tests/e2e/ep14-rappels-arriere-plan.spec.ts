@@ -147,7 +147,7 @@ test('la croix cache la fenêtre (message une fois), « Quitter » quitte ; case
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Rappels', { timeout: 30_000 });
   await page.getByTestId('reminders-button').click();
   const settings = page.getByTestId('reminders-settings');
-  const box = settings.getByLabel('Garder Project OS dans la zone de notification et le lancer à l’ouverture de session Windows');
+  const box = settings.getByLabel('Garder Project OS près de l’horloge de Windows (zone de notification) et le lancer à l’ouverture de session');
   await expect(box).toBeChecked();
   await expect(settings.getByLabel('Heure du rappel quotidien')).toHaveValue('9');
   await box.uncheck();

@@ -53,17 +53,17 @@ test('fournisseur local simulé : test, activation consentie, assistant, proposi
     await expect(page.getByRole('heading', { name: 'Services d’IA', exact: true })).toBeVisible();
     // Badges courts (guide du ton, règle 6 ; demande U-4). Moteur local (R-34) : implémenté, « Testé (tests
     // automatisés du dépôt) », configurable — son parcours complet est dans `local-stt.spec.ts` (moteur factice).
-    await expect(page.locator('[data-provider="transcription-local"] .badge')).toHaveText('Testé (tests automatisés du dépôt)');
+    await expect(page.locator('[data-provider="transcription-local"] .badge')).toHaveText('Disponible');
     await expect(page.locator('[data-provider="transcription-local"]').getByRole('button', { name: 'Configurer…' })).toBeVisible();
-    await expect(page.locator('tr[data-provider="openai"] .badge')).toHaveText('Testé sur serveur simulé');
-    await expect(page.locator('tr[data-connector-catalog="webdav"] .badge')).toHaveText('Testé sur serveur simulé');
-    await expect(page.locator('tr[data-connector-catalog="caldav"] .badge')).toHaveText('Testé sur serveur simulé');
+    await expect(page.locator('tr[data-provider="openai"] .badge')).toHaveText('À essayer avec votre compte');
+    await expect(page.locator('tr[data-connector-catalog="webdav"] .badge')).toHaveText('À essayer avec votre compte');
+    await expect(page.locator('tr[data-connector-catalog="caldav"] .badge')).toHaveText('À essayer avec votre compte');
     // Témoin sans entrée nommée (tranche CF0) : toute entrée non activable du catalogue a le badge « Conçu » ; il reste
     // vrai quand une tranche rend une entrée activable. Connecteurs regroupés par famille principale (un groupe chacune).
     const catalog = await api<{ id: string; family: string; activatable: boolean }[]>(page, 'connectors.catalog', {});
     const designed = catalog.filter((c) => !c.activatable);
     expect(designed.length).toBeGreaterThan(0);
-    for (const c of designed) await expect(page.locator(`tr[data-connector-catalog="${c.id}"] .badge`), c.id).toHaveText('Conçu');
+    for (const c of designed) await expect(page.locator(`tr[data-connector-catalog="${c.id}"] .badge`), c.id).toHaveText('Pas encore disponible');
     for (const c of catalog) await expect(page.locator(`tbody[data-connector-family="${c.family}"] tr[data-connector-catalog="${c.id}"]`), c.id).toHaveCount(1);
     await expect(page.locator('section[aria-labelledby="providers-connectors"] tbody[data-connector-family]')).toHaveCount(new Set(catalog.map((c) => c.family)).size);
     // Protocole et références de décision (« R-31 ») seulement dans « Détails techniques », replié.
