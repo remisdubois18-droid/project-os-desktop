@@ -14,3 +14,9 @@ html .deliverable-option.is-chosen { border-color: var(--primary); background: v
 html .deliverable-option input { margin-top: 3px; }
 html .deliverable-option-title { display: block; font-weight: 600; }
 html .deliverable-option-text { display: block; }
+
+/* Kanban (D1, VIS-09) : les phrases du tableau dans l'aide repliée, sous la ligne d'outils. */
+html .kanban-mode-help { display: grid; gap: 4px; justify-items: start; margin: 4px 0 8px; }
+html .kanban-mode-help p { margin: 0; }
+/* Gantt (D1, VIS-09) : la fin du planning sous la ligne d'outils. */
+html .gantt-plan-finish { margin: 0 0 8px; }

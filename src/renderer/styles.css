@@ -105,7 +105,7 @@
   --space-5: 24px;
   --space-6: 32px;
   /* Tailles de texte (chantier D1, audit du 18/12/2026, VIS-02) : cinq tailles seulement, aucune sous 13 px. Toute déclaration
-     font-size des feuilles du rendu emploie un de ces jetons (essai tests/unit-web/d1-gabarit-tailles.test.ts). */
+     font-size des feuilles du rendu emploie un de ces jetons (essai tests/unit-web/d1-gabarit.test.ts). */
   --fs-info: 13px; /* lignes d'information, aides, en-têtes de tableaux, pastilles */
   --fs-texte: 14px; /* texte courant */
   --fs-carte: 16px; /* titres de carte et de section */

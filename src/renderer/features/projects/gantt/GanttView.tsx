@@ -64,6 +64,7 @@ import { capturePlanReference, loadPlanReferences, loadReferenceSpans } from '..
 import { exportPlanToMsProject } from '../views/plan-ms-project';
 import './gantt.css';
 import './gantt-stage.css';
+import { MenuButton } from '../../../components/Menu';
 
 // Unité « semaine » au lundi, déclarée une fois avant tout diagramme (UX-N10).
 registerMondayWeek();
@@ -281,7 +282,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   // Recalcul du planning (D-323) : proposé d'abord, écrit en un seul lot sur « Appliquer », un seul « Annuler ».
   const [recalc, setRecalc] = useState<{ mode: RescheduleMode; late: boolean; proposal: RescheduleProposal; changed?: boolean } | null>(null);
   const recalcTitle = useRef<HTMLHeadingElement>(null);
-  const recalcOpen = useRef<HTMLButtonElement>(null);
+  // D1 (VIS-09) : « Recalculer le planning… » est rangé dans « Autres commandes » ; le focus revient sur ce bouton.
+  const recalcOpen = useRef<HTMLSpanElement>(null);
   /** F1 (UX-R01) : aide du planning repliée par défaut. */
   const [helpOpen, setHelpOpen] = useState(false);
   const sideSlot = useContext(PlanningSideSlot);
@@ -291,7 +293,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   // Accessibilité : le focus va au titre du panneau à l'ouverture, et revient au bouton à la fermeture.
   useEffect(() => {
     if (recalc !== null && !recalcWasOpen.current) recalcTitle.current?.focus();
-    if (recalc === null && recalcWasOpen.current) recalcOpen.current?.focus();
+    if (recalc === null && recalcWasOpen.current) recalcOpen.current?.querySelector('button')?.focus();
     recalcWasOpen.current = recalc !== null;
   }, [recalc]);
   // D-337 : « travail en retard » reporté après le jour du poste, au choix de la personne (décoché par défaut, comme Microsoft Project).
@@ -575,17 +577,13 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 
   return (
     <div className="view gantt" data-view={view.key} data-testid="gantt-view" data-filter-frame="" {...filter.frameProps}>
-      {/* F1 (UI-R01) : fin du planning, chemin critique, échanges et recalcul sur la ligne du bouton « Filtrer ». */}
+      {/* F1 (UI-R01), puis D1 (VIS-09, audit du 18/12/2026) : une seule ligne d'outils — Filtrer, chemin critique, référence montrée,
+          Aujourd'hui, aide, échelle ; l'export vers MS Project, l'enregistrement d'une référence et le recalcul sont rangés dans
+          « Autres commandes ». La phrase de fin du planning passe sous la ligne. */}
       <KanbanFilterBar
         {...filter.barProps}
         inline={
           <div className="gantt-plan-bar" data-testid="gantt-plan-bar">
-            {calendar !== null && planFinish && (
-              <p className="small" data-testid="gantt-plan-finish">
-                {M.planFinishText(planFinish, cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id)).length)}{' '}
-                {refShown && refMap && <span data-testid="gantt-ref-finish">{M.refFinishText(refShown.number, refFinish, refFinishGap)}</span>}
-              </p>
-            )}
             <label className="small">
               <input type="checkbox" checked={criticalOnly} onChange={(e) => setCriticalOnly(e.target.checked)} disabled={calendar === null} data-testid="gantt-critical-only" /> {M.CRITICAL_ONLY}
             </label>
@@ -602,19 +600,6 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                 </select>
               </label>
             )}
-            <button type="button" className="btn btn-link btn-sm" onClick={() => void exportMsp()} disabled={busy} title={M.EXPORT_MSP_HINT} data-testid="gantt-export-msp">
-              {M.EXPORT_MSP}
-            </button>
-            {!copy && writableProject && references.data !== null && capture === null && (
-              <button type="button" className="btn btn-link btn-sm" onClick={() => setCapture(M.refDefaultName(toIsoDate(new Date())))} disabled={busy} data-testid="gantt-ref-capture">
-                {M.REF_CAPTURE}
-              </button>
-            )}
-            {!readonly && calendar !== null && recalc === null && (
-              <button type="button" ref={recalcOpen} className="btn btn-secondary btn-sm" onClick={() => openRecalc('push')} disabled={busy} data-testid="gantt-recalc-open">
-                {M.RESCHEDULE_BUTTON}
-              </button>
-            )}
             <button type="button" className="btn btn-link btn-sm" onClick={() => ganttApi.current && scrollToToday(ganttApi.current)} disabled={shownRows.length === 0} data-testid="gantt-today">
               {M.TODAY_BUTTON}
             </button>
@@ -622,9 +607,31 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
               {M.HELP_TOGGLE}
             </button>
             {sideSlot === null && scaleSelect}
+            <span ref={recalcOpen} className="gantt-more">
+              <MenuButton
+                size="sm"
+                label={<>{M.MORE_COMMANDS} <span aria-hidden="true">▾</span></>}
+                testId="gantt-more"
+                entries={[
+                  { key: 'msp', label: M.EXPORT_MSP, testId: 'gantt-export-msp', onSelect: () => void exportMsp(), ...(busy ? { disabled: M.BUSY_REASON } : {}) },
+                  ...(!copy && writableProject && references.data !== null && capture === null
+                    ? [{ key: 'ref', label: M.REF_CAPTURE, testId: 'gantt-ref-capture', onSelect: () => setCapture(M.refDefaultName(toIsoDate(new Date()))), ...(busy ? { disabled: M.BUSY_REASON } : {}) }]
+                    : []),
+                  ...(!readonly && calendar !== null && recalc === null
+                    ? [{ key: 'recalc', label: M.RESCHEDULE_BUTTON, testId: 'gantt-recalc-open', onSelect: () => openRecalc('push'), ...(busy ? { disabled: M.BUSY_REASON } : {}) }]
+                    : []),
+                ]}
+              />
+            </span>
           </div>
         }
       />
+      {calendar !== null && planFinish && (
+        <p className="small gantt-plan-finish" data-testid="gantt-plan-finish">
+          {M.planFinishText(planFinish, cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id)).length)}{' '}
+          {refShown && refMap && <span data-testid="gantt-ref-finish">{M.refFinishText(refShown.number, refFinish, refFinishGap)}</span>}
+        </p>
+      )}
       {sideSlot !== null && createPortal(scaleSelect, sideSlot)}
       {rights.data && readonly && (
         <p className="muted small" role="note" data-testid="gantt-readonly">
@@ -657,6 +664,10 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         {team.data && <p data-testid="gantt-calendar-sentence">{M.CALENDAR_SENTENCE}</p>}
         <p data-testid="gantt-rule">
           {M.RULE_SENTENCE} {M.CRITICAL_LEGEND}
+        </p>
+        {/* D1 (VIS-09) : l'explication de l'export, quand il est rangé dans « Autres commandes ». */}
+        <p data-testid="gantt-export-msp-hint">
+          « {M.EXPORT_MSP} » : {M.EXPORT_MSP_HINT}
         </p>
         {isTree && <p data-testid="gantt-tree-sentence">{M.TREE_SENTENCE}</p>}
         <p id={`gantt-hint-${view.key}`}>

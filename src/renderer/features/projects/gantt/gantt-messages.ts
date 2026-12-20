@@ -294,6 +294,9 @@ export function exportMspDone(r: { tasks: number; unplanned: number; links: numb
 
 /** F1 (UX-R01) : l'aide du planning (calcul des marges, gestes du Gantt, légendes) reste repliée derrière ce bouton. */
 export const HELP_TOGGLE = 'Comment lire le planning ?';
+/** D1 (VIS-09) : menu de la ligne d'outils qui range l'export vers MS Project, l'enregistrement d'une référence et le recalcul. */
+export const MORE_COMMANDS = 'Autres commandes';
+export const BUSY_REASON = 'Une opération est en cours.';
 export const TODAY_BUTTON = 'Aujourd’hui';
 /** D-440 : choix de l'échelle du diagramme (mêmes mots que la Frise). */
 export const SCALE_LABEL = 'Échelle du diagramme';

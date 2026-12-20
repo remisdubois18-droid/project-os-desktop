@@ -122,7 +122,8 @@ test('Planning : avancement réel saisi, écart au réel, recalcul aligné sur l
   await shot(page, 'planning-avancement-reel-gantt');
 
   // Recalcul « dès que possible » : A est alignée sur son réel (fin le 15), B avance au jeudi 16 → vendredi 17, le jalon suit au 17.
-  await view.getByRole('button', { name: 'Recalculer le planning…' }).click();
+  await view.getByTestId('gantt-more').click(); // D1 : rangé dans « Autres commandes »
+  await view.getByRole('menuitem', { name: 'Recalculer le planning…' }).click();
   const panel = view.getByTestId('gantt-recalc-panel');
   await panel.getByTestId('gantt-recalc-asap').check();
   const lines = panel.getByTestId('gantt-recalc-table').locator('tbody tr');

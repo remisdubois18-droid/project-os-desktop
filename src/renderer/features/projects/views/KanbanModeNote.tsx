@@ -7,6 +7,10 @@
  * l3-6 (D-293 Q28) : pour un tableau à statuts communs, une ligne de plus dit le choix du chef de projet (« Déplacer une carte change son
  * statut » ou non) avec « Changer… » pour qui peut le régler ; en « Oui », le « Pourquoi ? » prend un texte neuf. `data-board-mode`
  * reste `free` (lu par des essais) ; `data-status-follow` dit le mode.
+ *
+ * D1 (VIS-09, audit du 18/12/2026) : une seule ligne d'outils. Les phrases passent dans l'aide repliée (« Pourquoi ? ») : « Vos colonnes :
+ * à votre idée. », le choix du chef de projet et « Changer… ». Seul reste sur la ligne, quand il vaut « Oui », l'avertissement
+ * « Déplacer une carte change son statut » : il dit une conséquence du geste, et n'est plus voisin de la phrase qui semblait le contredire.
  */
 import { useId, useState, type ReactNode } from 'react';
 import { Button } from '../../../components/ui';
@@ -43,34 +47,32 @@ export interface KanbanModeNoteProps {
 export function KanbanModeNote({ steps, methodName, limited, menu, defaultWhyOpen = false, follow }: KanbanModeNoteProps) {
   const [open, setOpen] = useState(defaultWhyOpen);
   const whyId = useId();
+  const followShown = follow !== undefined && !follow.noStatusColumn;
   return (
     <div className="kanban-mode" data-board-mode="free" {...(follow ? { 'data-status-follow': follow.mode } : {})}>
       <div className="kanban-mode-row">
-        <span className="kanban-mode-line small" data-testid="kanban-mode-line">
-          {MODE_LINE}
-        </span>
+        {followShown && follow.mode === 'oui' && <FollowLine follow={follow} />}
         <Button size="sm" variant="ghost" aria-expanded={open} aria-controls={whyId} data-testid="kanban-why" onClick={() => setOpen((v) => !v)}>
           {WHY_BUTTON}
         </Button>
         {menu}
       </div>
-      {follow && !follow.noStatusColumn && (
-        <div className="kanban-status-follow">
-          <span className="small" data-testid="kanban-status-line">
-            {follow.mode === 'oui' ? FOLLOW_LINE_YES : FOLLOW_LINE_NO}
-          </span>
-          {follow.canChange && (
+      {open && (
+        <div id={whyId} className="kanban-mode-help">
+          <p className="kanban-mode-line small" data-testid="kanban-mode-line">
+            {MODE_LINE}
+          </p>
+          {followShown && follow.mode !== 'oui' && <FollowLine follow={follow} />}
+          {followShown && follow.canChange && (
             <Button size="sm" variant="ghost" data-testid="kanban-status-change" onClick={follow.onChange}>
               {CHANGE_BUTTON}
             </Button>
           )}
+          <p className="kanban-mode-why small muted" data-testid="kanban-mode-why">
+            {follow?.mode === 'oui' && !follow.noStatusColumn ? MODE_FOLLOW_WHY : steps ? MODE_STEPS_WHY : modeFreeWhy(methodName)}
+            {follow?.noStatusColumn && follow.canChange ? ` ${NO_STATUS_COLUMN_WHY}` : null}
+          </p>
         </div>
-      )}
-      {open && (
-        <p id={whyId} className="kanban-mode-why small muted" data-testid="kanban-mode-why">
-          {follow?.mode === 'oui' && !follow.noStatusColumn ? MODE_FOLLOW_WHY : steps ? MODE_STEPS_WHY : modeFreeWhy(methodName)}
-          {follow?.noStatusColumn && follow.canChange ? ` ${NO_STATUS_COLUMN_WHY}` : null}
-        </p>
       )}
       {limited && (
         <p className="kanban-mode-limited small muted" data-testid="kanban-limited">
@@ -78,5 +80,14 @@ export function KanbanModeNote({ steps, methodName, limited, menu, defaultWhyOpe
         </p>
       )}
     </div>
+  );
+}
+
+/** l3-6 : phrase du choix du chef de projet (« Déplacer une carte change son statut » ou non). */
+function FollowLine({ follow }: { follow: KanbanFollowInfo }) {
+  return (
+    <span className="kanban-status-follow small" data-testid="kanban-status-line">
+      {follow.mode === 'oui' ? FOLLOW_LINE_YES : FOLLOW_LINE_NO}
+    </span>
   );
 }

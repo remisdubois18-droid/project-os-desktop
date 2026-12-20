@@ -209,6 +209,7 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   await refusal(page).getByRole('button', { name: 'Fermer' }).click();
 
   // (f) Retour à « Non » : l'aperçu, puis un dépôt ne fait plus que ranger (D-66).
+  if ((await page.getByTestId('kanban-status-change').count()) === 0) await page.getByTestId('kanban-why').click(); // D1 : « Changer… » est dans l'aide repliée
   await page.getByTestId('kanban-status-change').click();
   const choice = page.getByRole('dialog', { name: 'Déplacer une carte change-t-il son statut ?' });
   await choice.getByTestId('kanban-status-choice-no').check();
