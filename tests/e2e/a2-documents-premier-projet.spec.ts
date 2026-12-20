@@ -310,6 +310,9 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   await expect(plus.getByRole('button', { name: 'Consulter la version 1' })).toBeVisible();
   await expect(plus.locator('[data-export-pdf], [data-preview-pdf]')).toHaveCount(0);
   await expect(plus.getByRole('button', { name: /Voir les écarts/ })).toHaveCount(0);
+  // Le tableau des versions ne défile plus de côté, même « Plus… » ouvert.
+  const largeurs = await doc.locator('.table-wrap').first().evaluate((e) => ({ vue: e.clientWidth, contenu: e.scrollWidth }));
+  expect(largeurs.contenu).toBeLessThanOrEqual(largeurs.vue);
   await expect(doc).not.toContainText('pas pris en charge');
   await expect(doc.getByRole('heading', { name: /Écarts avec les données/ })).toHaveCount(0);
   await expect(page.locator('.documents .btn-primary')).toHaveCount(1);
