@@ -68,7 +68,7 @@ test('(a) RAID : hypothèse invalidée transformée en risque ; dépendance bloq
   expect(risk.title).toBe('Le débit réseau suffit');
   expect(String(risk.fields.description)).toContain(`Hypothèse invalidée : ${hyp.ref} « Le débit réseau suffit ».`);
   await expect(row).toContainText(`${risk.ref}`);
-  await expect(page.locator(`[data-raid-section="risks"] tr[data-item-ref="${risk.ref}"]`)).toContainText(`Hypothèse d’origine : ${hyp.ref}`);
+  await expect(page.locator(`[data-raid-section="risks"] tr[data-risk-detail="${risk.ref}"]`)).toContainText(`Hypothèse d’origine : ${hyp.ref}`);
   await expect(row.getByRole('button', { name: `Transformer ${hyp.ref} en risque` })).toHaveCount(0);
   await shot(page, 'd335-01-raid');
 

@@ -11,6 +11,8 @@ import { savePersonDays, useWorkcal, type WorkcalView } from '../../api/workcal'
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { PersonDaysEditor } from './PersonDaysEditor';
+import { RHYTHM_HINT } from './team-rhythm-messages';
+import { TEAM_CLOSED_HINT, TEAM_COPY_NOTE, TEAM_HOLIDAYS_HINT, TEAM_PHRASE, TEAM_TITLE, UNSAVED_NOTE } from './workdays-messages';
 import {
   MY_DAYS_LEAD,
   MY_DAYS_TITLE,
@@ -48,6 +50,8 @@ export interface MyWorkDaysViewProps {
   error: { message: string } | ApiError | null;
   problem: string | null;
   saved: boolean;
+  /** Brouillon de cette partie modifié et pas encore enregistré (audit du 18/12/2026, PAR-T13). */
+  dirty?: boolean;
   onPick(value: string): void;
   onOtherName(name: string): void;
   onDraft(next: PersonDraft): void;
@@ -66,13 +70,22 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
   const withdrawn = target ? withdrawnOf(view.state.withdrawn, target) : [];
   const writable = target !== null;
   return (
-    <div className="page workdays-page" data-testid="workdays-page">
+    <div className="workdays-page workdays-mine" data-testid="workdays-page">
       <h1 tabIndex={-1}>{MY_DAYS_TITLE}</h1>
-      {/* Audit de simplicité (S3) : une phrase sous le titre, le détail replié. */}
-      <MoreHelp lead={MY_DAYS_LEAD} label="Ce que ces jours changent">
+      {/* Audit de simplicité (S3) : une phrase sous le titre, le détail replié. Audit du 18/12/2026 (PAR-T13) : c'est le seul
+          « En savoir plus » de la page ; il réunit les explications des deux parties (vos jours, puis ceux de l'équipe). */}
+      <MoreHelp lead={MY_DAYS_LEAD} testId="workdays-more-help">
         <p className="workdays-note" data-testid="workdays-only-recorded">
           {ONLY_RECORDED_NOTE}
         </p>
+        <p>
+          <strong>{TEAM_TITLE}</strong>
+        </p>
+        <p data-testid="workdays-team-phrase">{TEAM_PHRASE}</p>
+        <p>{TEAM_COPY_NOTE}</p>
+        <p>{RHYTHM_HINT}</p>
+        <p>{TEAM_CLOSED_HINT}</p>
+        <p>{TEAM_HOLIDAYS_HINT}</p>
       </MoreHelp>
       <div className="workdays-pick" data-testid="workdays-pick">
         <label>
@@ -109,14 +122,17 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
             {SAVED_MESSAGE}
           </span>
         )}
+        {p.dirty && !p.saved && (
+          <span className="workdays-unsaved" data-testid="workdays-unsaved">
+            {UNSAVED_NOTE}
+          </span>
+        )}
       </div>
       {/* Rien de vide affiché (S4, D-450) : la liste des jours retirés n'apparaît que s'il y en a. */}
       {withdrawn.length > 0 && (
         <section className="workdays-block" aria-labelledby="workdays-withdrawn-h" data-testid="workdays-withdrawn">
           <h2 id="workdays-withdrawn-h">{WITHDRAWN_TITLE}</h2>
-          <MoreHelp>
-            <p>{WITHDRAWN_NOTE}</p>
-          </MoreHelp>
+          <p className="muted small">{WITHDRAWN_NOTE}</p>
           <ul className="workdays-rows">
             {withdrawn.map((w, i) => (
               <li key={`${w.kind}-${w.from}-${w.to}-${w.part}-${i}`} className="workdays-row">
@@ -224,6 +240,7 @@ export function MyWorkDaysPage() {
       error={error}
       problem={problem}
       saved={saved}
+      dirty={dirty}
       onPick={(v) => {
         const apply = () => {
           setPicked(v);

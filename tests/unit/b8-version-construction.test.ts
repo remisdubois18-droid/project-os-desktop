@@ -146,12 +146,16 @@ describe('état du dépôt', () => {
     expect(hasChangelogEntry(readFileSync(resolve(CHANGELOG), 'utf8'), pkg.version)).toBe(true);
     expect(DISTRIBUTED_VERSIONS).not.toContain(pkg.version);
   });
-  it('dist:win et dist:win:complet : contrôle avant, étiquette après une construction acceptée', () => {
-    for (const s of ['dist:win', 'dist:win:complet']) {
+  it('dist:win et dist:win:complet : contrôle avant, étiquette puis empreinte publiée après une construction acceptée (S6)', () => {
+    for (const [s, empreinte] of [
+      ['dist:win', 'node scripts/empreinte-remise.mjs'],
+      ['dist:win:complet', 'node scripts/empreinte-remise.mjs complet'],
+    ] as const) {
       const steps = (pkg.scripts[s] ?? '').split(' && ');
       expect(steps[0]).toBe('node scripts/version-remise.mjs verifier');
-      expect(steps.at(-1)).toBe('node scripts/version-remise.mjs etiqueter');
-      expect(steps).toHaveLength(3);
+      expect(steps.at(-2)).toBe('node scripts/version-remise.mjs etiqueter');
+      expect(steps.at(-1)).toBe(empreinte);
+      expect(steps).toHaveLength(4);
     }
   });
 });

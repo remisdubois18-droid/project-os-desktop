@@ -17,7 +17,42 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Quand Windows indique que le disque de l'espace n'est pas chiffré (BitLocker coupé), une pastille « Disque non
   chiffré » le rappelle en bas à gauche, et « Chiffrement de l'espace » le dit aussi : les fichiers de l'espace ne sont
   pas chiffrés par Project OS.
+- L’empreinte de chaque installateur remis est publiée sur la page de sa version, dans GitHub : vous pouvez vérifier
+  que le fichier reçu vient bien de son auteur avant de l’installer (guide, chapitre 1). Le script qui réunit les
+  morceaux rappelle cette adresse.
 
+- IA installée sur ce poste : un modèle d’Ollama dont le nom contient « cloud » tourne en ligne, pas sur le poste.
+  Project OS le dit maintenant dans la liste des modèles et avant votre accord, et le traite comme une IA en ligne :
+  les noms, montants et coordonnées sont masqués avant l’envoi. Un modèle téléchargé reste sur le poste comme avant.
+- « Nouveau projet » : chaque méthode est présentée en une phrase simple, sans numéro de version ; la Méthode simple vient
+  en premier avec l’étiquette « Conseillée si vous débutez » ; son contenu se lit en ouvrant « Que contient-elle ? ».
+  L’encart des enseignements des projets clos n’apparaît que s’il y en a.
+- « Liste des personnes » : cliquer sur un nom montre ses éléments ouverts dans tous les projets (recherche et filtre
+  par projet compris) ; un clic sur un élément l'ouvre dans son projet.
+- Page Budget : en tête, une phrase dit ce qu'il reste (« Prévu 30 000 €, déjà commandé 12 000 € : il reste… »), et une
+  case « Budget du projet » se remplit directement sur la page (c'est le « Budget envisagé » de la fiche du projet). Sans
+  ligne, la page explique que le prévu est la somme des lignes budgétaires.
+- Les listes triées par une colonne (par exemple les actions par responsable) suivent l'ordre alphabétique français :
+  « Élodie » vient avant « Thomas ».
+- « Rechercher ou demander » comprend mieux vos mots : depuis « Mon travail », « ajouter un risque », « budget » ou
+  « planning » proposent les gestes du dernier projet ouvert (son nom est écrit dans le chemin) ; « créer », « nouveau »
+  ou « noter » valent « ajouter », « tâche » vaut « action », « copie de sécurité » trouve la sauvegarde, « compte rendu »
+  et « ordre du jour » mènent aux réunions ; « planning » ouvre d’abord la page Planning.
+- La recherche trouve les éléments par leur genre et leur état : « risques », « décisions », « actions de Thomas »,
+  « en retard », « bloquée ». Quand vous tapez un genre (« risques »), les éléments trouvés passent avant les raccourcis.
+- Page des risques (RAID) : elle s’ouvre sur la liste des risques, les plus graves en haut, en cinq colonnes (risque,
+  niveau, responsable, échéance, état). La matrice de couleurs et le détail de la cotation et du traitement sont repliés
+  dessous (« Voir la matrice des risques », « Voir la cotation et le traitement de chaque risque »). Les sections vides
+  sont repliées, la liste des actions n’y est plus répétée (elle est dans « Tâches »), et seul le bouton bleu « + Risque »
+  crée un risque.
+- Portefeuille, « Priorités par projet » : chaque nombre est sous son titre de colonne, les blocages sont écrits en toutes
+  lettres (« 2 éléments bloqués », « 1 décision en attente »), le texte du tableau est plus grand, et une phrase dit ce
+  qu'est un jalon. Les cases de filtre comptent des projets (« En retard (1 projet) »). Le graphique d'avancement montre
+  le code du projet au lieu d'un nom coupé.
+- « Mes jours de travail » : la partie des jours de l'équipe est alignée sur la première, un seul « En savoir plus »
+  réunit les explications, et chaque partie dit « Changements pas encore enregistrés » près de son propre bouton.
+- Aide : « Pour commencer » montre six gestes de tous les jours (ajouter une tâche, noter un risque, préparer une
+  réunion…), chacun avec un bouton qui y mène, et un champ « Chercher dans l’aide » trouve la bonne explication.
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le
@@ -141,8 +176,11 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Plus d'informations dès le premier coup d'œil sur un portable : l'en-tête du projet est plus compact (les étapes sont
   sur la ligne de la méthode), chaque vue n'a plus qu'une ligne d'outils (« Filtrer », recherche, « Exporter… »), et les
   longues explications (planning, création de l'espace, fiche, sauvegarde) se déplient à la demande.
-- Moteur d'affichage mis à jour (Electron 44.13.2) : trois nouveaux correctifs de sécurité dans la lecture des vidéos
-  (FFmpeg). Composants de l'interface mis à jour (Gantt, éditeur de texte, icônes, lecteur PDF).
+- Moteur d'affichage mis à jour (Electron 44.13.3) : quatre nouveaux correctifs de sécurité dans la lecture des vidéos
+  et du son (FFmpeg) et un dans le moteur JavaScript. Composants de l'interface mis à jour (Gantt, éditeur de texte,
+  icônes, lecteur PDF).
+- Par sécurité, Project OS refuse de démarrer s'il est lancé avec une option de mise au point, qui permettrait à un autre
+  programme de l'ordinateur de le piloter : un message le dit et invite à le relancer depuis son raccourci habituel.
 - Le journal technique (« Exporter le journal technique ») dit maintenant quelle version tournait et note les arrêts
   inattendus d'une fenêtre ou d'une partie de l'application, pour faciliter le dépannage. Il ne contient toujours ni nom,
   ni texte, ni chemin de fichier.

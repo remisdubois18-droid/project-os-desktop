@@ -1,0 +1,6 @@
+/* Audit du 2026-12-18 (C5) : étiquette « Conseillée » et détail replié « Que contient-elle ? » sous la méthode choisie. */
+.method-choice-item { display: grid; gap: 4px; }
+.method-recommended { margin-left: 8px; font-weight: 500; vertical-align: 1px; }
+.method-details { margin: 0 0 0 40px; font-size: 0.92rem; }
+.method-details summary { cursor: pointer; color: var(--text-2); }
+.method-details[open] summary { margin-bottom: 4px; }

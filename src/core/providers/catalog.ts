@@ -48,7 +48,10 @@ export interface ProviderDescriptor {
   /** Point d'accès proposé (modifiable) ; `null` : à saisir (ressource Azure, point générique). */
   defaultBaseUrl: string | null;
   auth: ProviderAuth;
-  /** Le fournisseur s'exécute sur le poste avec son point d'accès proposé (la destination réelle se déduit de l'adresse). */
+  /**
+   * Le fournisseur s'exécute sur le poste avec son point d'accès proposé. La destination réelle se déduit de l'adresse
+   * et du modèle (`computesOnStation` : un modèle en ligne servi par Ollama sort du poste, RES-02).
+   */
   runsLocally: boolean;
   /** Liste des modèles lue auprès du fournisseur (`listed`) ou saisie (`manual`). */
   models: 'listed' | 'manual';
@@ -216,7 +219,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     runsLocally: true,
     models: 'listed',
     requires: [],
-    compatibility: `Point d’accès compatible OpenAI déclaré par Ollama ; aucune donnée ne quitte le poste tant que l’adresse reste locale. ${TO_VERIFY}`,
+    compatibility: `Point d’accès compatible OpenAI déclaré par Ollama. Aucune donnée ne quitte le poste si le modèle tourne sur ce poste ; certains modèles d’Ollama passent par Internet (nom contenant « cloud ») : Project OS les traite comme une IA en ligne : noms, montants et coordonnées masqués avant l’envoi. ${TO_VERIFY}`,
     docsUrl: 'https://docs.ollama.com/api/openai-compatibility',
     status: 'simulated',
     evidence: SIMULATED,
@@ -231,7 +234,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     runsLocally: true,
     models: 'listed',
     requires: [],
-    compatibility: `Point d’accès compatible OpenAI déclaré par LM Studio ; aucune donnée ne quitte le poste tant que l’adresse reste locale. ${TO_VERIFY}`,
+    compatibility: `Point d’accès compatible OpenAI déclaré par LM Studio. Aucune donnée ne quitte le poste si le modèle tourne sur ce poste ; un modèle dont le nom contient « cloud » est traité comme une IA en ligne : noms, montants et coordonnées masqués avant l’envoi. ${TO_VERIFY}`,
     docsUrl: 'https://lmstudio.ai/docs/developer/openai-compat',
     status: 'simulated',
     evidence: SIMULATED,
@@ -246,7 +249,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
     runsLocally: false,
     models: 'listed',
     requires: [],
-    compatibility: 'Tout service qui déclare une API compatible OpenAI ; la compatibilité se constate par le test de connexion.',
+    compatibility: 'Tout service qui déclare une API compatible OpenAI ; la compatibilité se constate par le test de connexion. Une adresse de ce poste (localhost) ne garde les données sur le poste que si le programme qui y répond fait lui-même le calcul : s’il les renvoie vers un service en ligne, elles sortent sans masquage.',
     docsUrl: null,
     status: 'simulated',
     evidence: SIMULATED,
