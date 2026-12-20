@@ -13,6 +13,7 @@ import { deplierGroupes, ouvrirProjet, partie } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
 import { fenetre } from './helpers/sm29-releves';
+import { creerDepuisModele } from './helpers/documents-gestes';
 
 function jour(delta: number): string {
   const d = new Date();
@@ -143,7 +144,7 @@ test('C1 : au plus un bouton bleu sur chaque page', async () => {
   }
   // Fenêtre « Créer un livrable » (une ligne par modèle, un seul « Créer ce livrable »).
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
+  await creerDepuisModele(page, 'Créer un livrable…'); // C2 : rangé sous « Créer à partir d’un modèle… »
   await expect(page.getByRole('dialog', { name: 'Créer un livrable' })).toBeVisible();
   await mesurer(page, 'Projet / Documents / fenêtre « Créer un livrable »');
   await page.keyboard.press('Escape');
