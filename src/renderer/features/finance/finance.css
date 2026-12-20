@@ -33,3 +33,10 @@
 .finance-ignored p { margin: 0 0 4px; }
 .finance-ignored ul { margin: 0; padding-left: 20px; }
 @media (max-width: 1100px) { .finance-grid { grid-template-columns: 1fr; } }
+/* Audit du 18/12/2026 (TRV-11, chantier U5) — en-tête de l’onglet Budget : phrase du reste et case « Budget du projet ». */
+.finance-headline { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.finance-headline-text { flex: 1 1 320px; }
+.finance-headline-sentence { font-size: 1.05rem; font-weight: 600; margin: 4px 0; }
+.finance-envelope { flex: 0 1 280px; }
+.finance-envelope-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.finance-envelope-form input { width: 9em; }

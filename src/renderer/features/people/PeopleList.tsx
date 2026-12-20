@@ -3,6 +3,7 @@
  * inscrites), leurs autres écritures, les fusions proposées et confirmées.
  * Rubrique « Personnes » du menu (D-328), et fenêtre ouverte depuis la charge du projet et la charge partagée (`PeopleListDialog`).
  * D-328 : la capacité de chaque personne (une seule, commune à tous les projets et au portefeuille) se lit et se modifie ici aussi.
+ * Audit du 18/12/2026 (TRV-06, chantier U5) : chaque nom ouvre les éléments ouverts de la personne, tous projets (emplacement `usePersonWorkDialog`).
  * Minimisation : un nom et les autres écritures ; rien d'autre. Chaque écriture relit la liste et prévient les
  * champs « personne » et la charge (`notifyPeopleChanged`), le module n'écrivant aucun événement.
  */
@@ -17,7 +18,7 @@ import { directoryOf, mergeProposals, PERSON_NAME_MAX, type MergeProposal } from
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
-import { notifyPeopleChanged, usePeopleChanged } from '../../components/people-context';
+import { notifyPeopleChanged, usePeopleChanged, usePersonWorkDialog } from '../../components/people-context';
 import { MergeDialog, useCanMerge, usePeopleRight } from './merge-dialog';
 import { NoRightNote } from '../../components/pilot-rights';
 import { useToast } from '../../components/toast';
@@ -48,8 +49,11 @@ function PersonRow({
   busy,
   run,
   capacities,
+  onShowWork,
 }: {
   p: PersonRecord;
+  /** TRV-06 : ouvre les éléments ouverts de la personne, tous projets ; `null` : aucune fenêtre inscrite, le nom reste du texte. */
+  onShowWork: (() => void) | null;
   /** D-328 : capacités de la personne ; `null` : illisibles. */
   capacities: readonly PersonCapacity[] | null;
   canEdit: boolean;
@@ -88,7 +92,14 @@ function PersonRow({
       <th scope="row">
         {renaming === null ? (
           <>
-            {p.name}
+            {onShowWork ? (
+              <button type="button" className="link-button" onClick={onShowWork} title="Voir ses éléments ouverts, tous projets" data-people="voir-elements">
+                {p.name}
+                <span className="sr-only"> : voir ses éléments ouverts</span>
+              </button>
+            ) : (
+              p.name
+            )}
             {p.me && (
               <>
                 {' '}
@@ -207,6 +218,8 @@ export function PeopleList() {
   const [keep, setKeep] = useState('');
   const [absorb, setAbsorb] = useState('');
   const [merging, setMerging] = useState<readonly [string, string] | null>(null);
+  const [showing, setShowing] = useState<string | null>(null);
+  const PersonWork = usePersonWorkDialog();
 
   const people = list.data?.people ?? [];
   const known = useMemo(() => people.map((p) => p.name), [people]);
@@ -245,7 +258,7 @@ export function PeopleList() {
   return (
     <div className="people-page" data-people="page">
       {/* Audit de simplicité (S3) : une phrase, le détail replié. */}
-      <MoreHelp lead="Les personnes que l’on choisit dans les champs « personne » des projets.">
+      <MoreHelp lead={`Les personnes que l’on choisit dans les champs « personne » des projets.${PersonWork ? ' Un nom montre ses éléments ouverts, dans tous les projets.' : ''}`}>
         <p>{PEOPLE_INTRO}</p>
         <p data-people="moi-note">{ME_NOTE}</p>
         <p className="people-note" role="note" data-people="poste">
@@ -295,6 +308,7 @@ export function PeopleList() {
                         busy={busy}
                         run={run}
                         capacities={caps.data ? caps.data.filter((c) => c.personId === p.id) : null}
+                        onShowWork={PersonWork ? () => setShowing(p.name) : null}
                       />
                     ))}
                   </tbody>
@@ -376,6 +390,7 @@ export function PeopleList() {
           )}
         </>
       )}
+      {showing !== null && PersonWork && <PersonWork name={showing} directory={list.data ? directoryOf(list.data) : null} onClose={() => setShowing(null)} />}
       {merging && (
         <MergeDialog
           names={merging}
