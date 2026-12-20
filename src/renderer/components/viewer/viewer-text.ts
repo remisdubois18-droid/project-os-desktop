@@ -33,5 +33,5 @@ export const savedVersionNote = (version: number): string =>
 /** FIC-03 (audit du 18/12/2026) : document reçu, sans LibreOffice : l'aperçu simple (texte seul) remplace l'aperçu fidèle. */
 export const RECEIVED_SIMPLE_TITLE = 'Document venu de l’extérieur : aperçu simple (texte seul)';
 export const RECEIVED_SIMPLE_WHY =
-  'Ce document vient d’Internet ou d’un courriel. Sans LibreOffice, Project OS ne le confie pas à Word, Excel ou PowerPoint en arrière-plan : ils le liraient sans leur mode protégé. Pour le voir tel quel, ouvrez-le dans l’éditeur du poste : il s’y ouvre en mode protégé.';
+  'Ce document vient d’Internet ou d’un courriel. Sans LibreOffice, Project OS ne le confie pas à Word, Excel ou PowerPoint en arrière-plan. Ils le liraient sans leur mode protégé. Pour le voir tel quel, ouvrez-le dans l’éditeur du poste : il s’y ouvre en mode protégé.';
 export const RECEIVED_SIMPLE_EMPTY = 'Ce document ne contient pas de texte lisible.';
