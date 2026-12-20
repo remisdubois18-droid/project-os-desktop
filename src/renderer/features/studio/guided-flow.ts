@@ -97,7 +97,7 @@ export function positionLabel(a: GuidedAnswers, pos: WizardPosition): string {
   // Tant que rien n'est coché, le total est celui d'un parcours courant (une chose à suivre) : il ne saute pas à la page 2.
   const pages = wizardPages(a.genres.length === 0 ? { ...a, genres: ['action'] } : a);
   const index = pages.indexOf(normalizePosition(a, pos).page);
-  return `Étape ${Math.max(index, 0) + 1} sur ${pages.length}`;
+  return `Page ${Math.max(index, 0) + 1} sur ${pages.length}`;
 }
 
 /** Pourquoi « Suivant » est désactivé : la première raison des réponses de cette page, sinon `null`. */

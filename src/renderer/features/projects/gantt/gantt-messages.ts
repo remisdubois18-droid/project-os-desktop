@@ -198,7 +198,7 @@ export const RESCHEDULE_FIXED_RULE =
 export const RESCHEDULE_CHANGED = 'Le planning a changé depuis l’ouverture de cette fenêtre : voici la proposition à jour. Rien n’a été écrit ; vérifiez puis appliquez.';
 export const RESCHEDULE_APPLY = 'Appliquer';
 export const RESCHEDULE_CLOSE = 'Fermer';
-export const RESCHEDULE_NOTHING = 'Le planning est déjà à jour : aucune tâche à déplacer.';
+export const RESCHEDULE_NOTHING = 'Le planning est déjà à jour : aucun élément à déplacer.';
 export const RESCHEDULE_NO_CALENDAR = 'Jours de l’équipe non lus : le planning ne peut pas être recalculé.';
 export const RESCHEDULE_NO_RIGHTS = 'Votre compte ne peut pas changer les dates de ce projet : le recalcul est seulement montré.';
 export const rescheduleCycle = (refs: readonly string[]) => `Dépendances en boucle entre ${refs.join(', ')} : rien n’est calculé. Retirez un lien de la boucle, puis recommencez.`;

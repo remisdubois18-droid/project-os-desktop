@@ -6,6 +6,9 @@
  * Le mot de passe n'est envoyé qu'au backend, une fois ; il n'est jamais gardé.
  * D-396 : règle et indicateur de robustesse du nouveau mot de passe (SEC-N08), option « renouveler aussi la clé »
  * (SEC-N09), et « Se souvenir sur ce poste » refusé sur un poste qui ne sait pas protéger la clé (SEC-N10).
+ * D-466 (audit du 18/12/2026) : avec une sauvegarde programmée réglée sur ce poste, « Changer aussi le mot de passe des copies
+ * programmées » (cochée d'office) applique le nouveau mot de passe aux copies suivantes (`backup.schedulePasswordSet`) ;
+ * avertissement durable quand Windows dit que le disque de l'espace n'est pas chiffré (`DiskEncryptionWarning`).
  */
 import { MoreHelp } from '../../components/MoreHelp';
 import { useState, type FormEvent } from 'react';
@@ -13,14 +16,20 @@ import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { PROTECTED_SCOPE, UNPROTECTED_FILES } from '../../components/protection-scope';
+import { PROTECTED_SCOPE, UNPROTECTED_FILES, diskNotEncryptedText } from '../../components/protection-scope';
 import { PasswordStrength } from '../../components/password-strength';
 import { WORKSPACE_PASSWORD_MIN as PASSWORD_MIN, workspacePasswordProblem } from '../../../core/domain/workspace-password';
 
 export function EncryptionPanel() {
   const status = useQuery(() => call('workspace.keyStatus'), []);
   const station = useQuery(() => call('workspace.stationProtection'), []);
+  const disk = useQuery(() => call('workspace.diskEncryption').catch(() => null), []);
   const [renewKey, setRenewKey] = useState(false);
+  // Sauvegarde programmée réglée sur ce poste (lecture refusée ou impossible : rien n'est proposé).
+  const schedule = useQuery(() => call('backup.scheduleGet').catch(() => null), []);
+  const scheduled = !!schedule.data?.settings;
+  const [alsoCopies, setAlsoCopies] = useState(true);
+  const [copiesFailure, setCopiesFailure] = useState<string | null>(null);
   const toast = useToast();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
@@ -52,19 +61,47 @@ export function EncryptionPanel() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setFailure(null);
+    setCopiesFailure(null);
     const problem = workspacePasswordProblem(next);
     if (problem) return setFailure(problem);
     if (next !== next2) return setFailure('Les deux saisies du nouveau mot de passe ne sont pas identiques.');
     setBusy(true);
     const renewing = renewKey && !!s?.passwordSet;
-    void call('workspace.setPassword', { ...(s?.passwordSet ? { current } : {}), password: next, ...(renewing ? { renewKey: true } : {}) })
-      .then(() => {
+    const copies = scheduled && alsoCopies;
+    const password = next;
+    // Relecture du réglage juste avant : si le coffre ne peut pas recevoir le mot de passe des copies, rien n'est changé (pas
+    // de changement à moitié qui laisserait les copies suivantes sous l'ancien mot de passe).
+    const ready = copies
+      ? call('backup.scheduleGet').then((v) => {
+          if (v.settings && v.vault !== 'usable') {
+            throw new Error(
+              v.vault === 'locked'
+                ? 'Le coffre de ce PC est verrouillé : le mot de passe des copies programmées ne pourrait pas y être changé. Déverrouillez le coffre (plus bas sur cette page), puis recommencez, ou décochez « Changer aussi le mot de passe des copies programmées ».'
+                : 'Le coffre de ce PC ne peut pas garder le mot de passe des copies programmées. Réglez le coffre (plus bas sur cette page), ou décochez « Changer aussi le mot de passe des copies programmées ».',
+            );
+          }
+        })
+      : Promise.resolve();
+    void ready
+      .then(() => call('workspace.setPassword', { ...(s?.passwordSet ? { current } : {}), password, ...(renewing ? { renewKey: true } : {}) }))
+      .then(async () => {
         setCurrent('');
         setNext('');
         setNext2('');
         setRenewKey(false);
         toast.success(renewing ? 'Mot de passe de l’espace changé et clé renouvelée.' : s?.passwordSet ? 'Mot de passe de l’espace changé.' : 'Mot de passe de l’espace choisi.');
         status.reload();
+        if (!copies) return;
+        try {
+          await call('backup.schedulePasswordSet', { password });
+          toast.success('Les prochaines copies programmées utiliseront aussi ce mot de passe.');
+        } catch (err) {
+          setCopiesFailure(
+            `Le mot de passe de l’espace est changé, mais pas celui des copies programmées : ${toApiError(err).message} Changez-le ensuite dans « Sauvegarde et restauration ».`,
+          );
+        } finally {
+          schedule.reload();
+        }
       })
       .catch((err: unknown) => setFailure(toApiError(err).message))
       .finally(() => setBusy(false));
@@ -81,6 +118,11 @@ export function EncryptionPanel() {
             {s.passwordSet ? <Badge tone="ok">Mot de passe choisi</Badge> : <Badge tone="warn">Sans mot de passe</Badge>}{' '}
             <Badge tone="warn">Fichiers non chiffrés</Badge>
           </p>
+          {disk.data?.state === 'not-encrypted' && (
+            <p className="banner banner-warning" role="status" data-disk-encryption-warning>
+              {diskNotEncryptedText(disk.data.volume)}
+            </p>
+          )}
           {/* Audit de simplicité (S3) : le détail déjà lu à la création de l'espace est replié ici. */}
           <MoreHelp label="Ce que protège ce mot de passe">
             <p data-protection-scope>
@@ -167,11 +209,29 @@ export function EncryptionPanel() {
                 </MoreHelp>
               </div>
             )}
+            {scheduled && (
+              <div data-also-copies>
+                <label className="checkbox" htmlFor="enc-also-copies">
+                  <input id="enc-also-copies" type="checkbox" checked={alsoCopies} onChange={(e) => setAlsoCopies(e.target.checked)} /> Changer aussi le mot de passe des
+                  copies programmées
+                </label>
+                <p className="muted small">
+                  {alsoCopies
+                    ? 'Les prochaines copies programmées seront protégées par ce nouveau mot de passe, le même que celui de l’espace, même si elles avaient un mot de passe à elles. Les copies déjà écrites gardent l’ancien : si l’ancien a pu être vu, rangez-les à l’abri ou effacez-les.'
+                    : 'Les copies programmées resteront protégées par leur mot de passe actuel. Si l’ancien mot de passe de l’espace a pu être vu et qu’il protège aussi les copies, cochez la case.'}
+                </p>
+              </div>
+            )}
             {/* S2 (audit de simplicité) : changer un mot de passe déjà choisi est un geste rare, pas l'action de la page. */}
             <Button variant={s.passwordSet ? 'secondary' : 'primary'} type="submit" disabled={busy || !next || !next2 || (s.passwordSet && !current)}>
               {s.passwordSet ? 'Changer le mot de passe' : 'Choisir ce mot de passe'}
             </Button>
           </form>
+          {copiesFailure && (
+            <p className="banner banner-warning" role="alert" data-copies-failure>
+              {copiesFailure}
+            </p>
+          )}
         </>
       )}
     </section>

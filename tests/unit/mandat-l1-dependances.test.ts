@@ -84,7 +84,7 @@ describe('cas du mandat : A du 7 au 8 décembre 2026, B du 8 au 9, fin → débu
     const [edge] = portfolio([a, b], [dep('b', 'a')]);
     expect(edge!.conflicts.map((c) => c.kind)).toEqual(['upstream_after_start']);
     expect(edge!.conflicts[0]!.message).toBe(
-      'L’aval R-b « Tâche b » commence le 08/12/2026, jour où finit l’amont R-a « Tâche a » (08/12/2026) : les dates étant comprises, il ne peut commencer que le premier jour de travail suivant (1 jour de travail de retard).',
+      'R-b « Tâche b » commence le 08/12/2026, jour où finit l’élément qu’il attend R-a « Tâche a » (08/12/2026) : les dates étant comprises, il ne peut commencer que le premier jour de travail suivant (1 jour de travail de retard).',
     );
   });
 
@@ -129,7 +129,7 @@ describe('jours chômés', () => {
     const tot = tache('b', '2026-12-09', '2026-12-15'); // mercredi 9, A finit vendredi 11 : 3 jours (9, 10, 11)
     expect(ganttLate([a, tot], [dep('b', 'a')])).toEqual([['b', 'a', 3]]);
     const [edge] = portfolio([a, tot], [dep('b', 'a')]);
-    expect(edge!.conflicts.map((c) => c.message)).toEqual(['L’échéance de l’amont R-a « Tâche a » (11/12/2026) dépasse le début de l’aval R-b « Tâche b » (09/12/2026).']);
+    expect(edge!.conflicts.map((c) => c.message)).toEqual(['L’élément attendu R-a « Tâche a » finit le 11/12/2026, après le début de l’élément qui l’attend R-b « Tâche b » (09/12/2026).']);
   });
 
   it('amont noté sans échéance qui finit après le début de l’aval : texte qui ne parle pas d’échéance', () => {
@@ -137,7 +137,7 @@ describe('jours chômés', () => {
     const b = tache('b', '2026-12-09', '2026-12-15');
     expect(ganttLate([debutSeul, b], [dep('b', 'a')])).toEqual([['b', 'a', 3]]);
     expect(portfolio([debutSeul, b], [dep('b', 'a')])[0]!.conflicts.map((c) => c.message)).toEqual([
-      'L’amont R-a « Tâche a » finit le 11/12/2026, après le début de l’aval R-b « Tâche b » (09/12/2026) : 3 jours de travail de retard.',
+      'L’élément attendu R-a « Tâche a » finit le 11/12/2026, après le début de l’élément qui l’attend R-b « Tâche b » (09/12/2026) : 3 jours de travail de retard.',
     ]);
   });
 });
@@ -268,9 +268,9 @@ describe('texte affiché : quels jours comptent pour un lecteur aux droits parti
   // un projet tenu par un prêt compte sur les jours portés. La règle affichée et le guide le disent.
   it('règle sous la vue des dépendances et guide « Portefeuille »', () => {
     const rule = DEPENDENCY_RULES.find((r) => r.startsWith('Conflit signalé'))!;
-    expect(rule).toContain('sur les jours de travail du responsable de l’amont si votre compte peut lire ses jours, sinon ceux de son équipe ; pour un projet tenu par un prêt, ceux que porte le prêt ;');
+    expect(rule).toContain('sur les jours de travail du responsable de l’élément attendu si votre compte peut lire ses jours, sinon ceux de son équipe ; pour un projet tenu par un prêt, ceux que porte le prêt ;');
     const guide = readFileSync(join(__dirname, '../../docs/guide/07-portefeuille.md'), 'utf8').replace(/\s+/g, ' ');
     // Guide d’une application locale (D-313) : plus de « si votre compte peut lire ses jours ».
-    expect(guide).toContain('en jours de travail du responsable de l’amont (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt)');
+    expect(guide).toContain('en jours de travail du responsable de l’élément attendu (sinon en jours de l’équipe ; pour un projet tenu par un prêt, en jours portés par le prêt)');
   });
 });

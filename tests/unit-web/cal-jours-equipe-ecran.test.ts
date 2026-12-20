@@ -40,7 +40,9 @@ describe('CAL-d : écran des jours de l’équipe', () => {
       'Les règles d’échéance du tableau, les rappels, les messages, les boutons d’échéance, les répétitions « tous les N jours de travail », la charge, le planning, les écarts des références et l’échéance des prêts comptent ces jours ; les répétitions « tous les N jours », « toutes les N semaines » ou « tous les N mois », dont toutes celles réglées avant cette mise à jour tant qu’on ne change pas leur façon de compter, restent comptées en jours du calendrier.',
     );
     expect(TEAM_PHRASE).not.toContain('suivront');
-    expect(html(props(view(baseTeam, true)))).toContain(TEAM_PHRASE);
+    // Audit du 18/12/2026 (PAR-T13) : la phrase est dans le seul « En savoir plus » de la page, en tête de la rubrique
+    // (`MyWorkDaysView`, essayé dans `c9-portefeuille-jours-aide.test.ts`) ; la partie de l'équipe ne la répète pas.
+    expect(html(props(view(baseTeam, true)))).not.toContain('Ce que ces jours changent');
   });
   it('CAL-h, à l’intégration : le guide 13 recopie la phrase de l’équipe et sa « Limite actuelle » dit que le planning compte ces jours', () => {
     expect(guide13).toContain(`**${TEAM_PHRASE}**`);

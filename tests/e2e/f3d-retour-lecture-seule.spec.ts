@@ -132,7 +132,7 @@ test('après « Rendre », la copie de Marie se lit mais ne se modifie plus ; un
     await expect(m.getByRole('button', { name: '+ Ajouter une carte' })).toHaveCount(0);
     await expect(m.getByRole('button', { name: /^Archiver la carte/ })).toHaveCount(0);
     await m.getByTestId('kanban-board-menu').click();
-    await expect(m.getByRole('menuitem', { name: 'Exporter le projet…' })).toBeVisible();
+    await expect(m.getByRole('menuitem').first()).toBeVisible(); // C6 : le menu ne porte plus « Exporter le projet… »
     await m.keyboard.press('Escape');
 
     /* Paul reprend le retour, reprête ; Marie reprend : l'écriture revient. */

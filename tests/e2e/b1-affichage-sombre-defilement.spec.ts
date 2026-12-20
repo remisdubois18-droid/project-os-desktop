@@ -166,7 +166,7 @@ test('B1 : menus et calendrier lisibles en sombre ; la page ne défile jamais, s
 
   const ECRANS: [string, () => Promise<void>][] = [
     ['Portefeuille', async () => { await partie(page, 'Portefeuille'); await rubrique(page, 'Portefeuille'); }],
-    ['RAID', async () => { await ouvrirProjet(page, 'Projet B1'); await ongletProjet(page, 'RAID', { exact: true }); }],
+    ['Risques et points ouverts', async () => { await ouvrirProjet(page, 'Projet B1'); await ongletProjet(page, 'Risques et points ouverts', { exact: true }); }],
     ['Réunion ouverte', async () => {
       await ongletProjet(page, 'Réunions', { exact: true });
       const reunion = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');

@@ -79,6 +79,9 @@ describe('branchement (lecture des sources)', () => {
   it('les touches restent coupées tant que le réglage n’est pas lu', () => {
     expect(src('use-shared-filter.ts')).toMatch(/useState<\{ enabled: boolean; readable: boolean \}>\(\{ enabled: false, readable: false \}\)/);
   });
+  it('le cadre dit quand les touches agissent (`data-filter-keys`, attendu par les parcours d’écran, ESS-02)', () => {
+    expect(src('use-shared-filter.ts')).toMatch(/'data-filter-keys': setting\.enabled \? 'on' : 'off'/);
+  });
 });
 
 describe('annonces', () => {

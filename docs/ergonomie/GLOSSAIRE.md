@@ -1,5 +1,10 @@
 # Glossaire de l'interface — un mot par notion
 
+> **Historique, remplacé par [`docs/guide/LEXIQUE.md`](../guide/LEXIQUE.md)** (audit du 18/12/2026, chantier U4, MOT-15).
+> Ce fichier n'est plus tenu à jour : plusieurs lignes ne décrivent plus l'application (« étape » pour À faire / En cours, « compte »,
+> « point de synchronisation », « onglet » sous l'en-tête du projet). Seul le tableau « Mots remplacés à l'écran » reste lu par
+> l'essai `tests/unit-web/a1-glossaire.test.ts`. Pour écrire un texte, suivre le LEXIQUE.
+
 - Chantier U — Ergonomie, version 2, 2026-10-05 (corrections MC69-UA-15, UA-16).
 - Statut : **proposition** de libellés de référence pour l'interface (R-50 Q6, constats 23 et 34 de l'audit). U
   l'applique dans ses fichiers ; les autres écrans changent par demande à leur responsable ; les libellés des méthodes

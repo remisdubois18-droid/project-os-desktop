@@ -16,7 +16,7 @@ const project: CurrentProjectNav = {
     { key: 'tableau', label: 'Tableau de bord', tabs: [{ key: 'cockpit', label: 'Tableau de bord' }, { key: 'tab:reports', label: 'Points d’avancement' }] },
     { key: 'taches', label: 'Tâches', tabs: [{ key: 'view:actions', label: 'Actions' }, { key: 'view:kanban', label: 'Kanban' }] },
     { key: 'planning', label: 'Planning', tabs: [{ key: 'view:planning', label: 'Planning' }, { key: 'phases', label: 'Étapes et jalons' }, { key: 'baselines', label: 'Références' }] },
-    { key: 'risques', label: 'Risques et décisions', tabs: [{ key: 'tab:raid', label: 'RAID' }, { key: 'tab:decisions', label: 'Registre des décisions' }] },
+    { key: 'risques', label: 'Risques et décisions', tabs: [{ key: 'tab:raid', label: 'Risques et points ouverts' }, { key: 'tab:decisions', label: 'Registre des décisions' }] },
     { key: 'fiche', label: 'Fiche projet', tabs: [{ key: 'sheet', label: 'Fiche projet' }, { key: 'history', label: 'Historique' }] },
   ],
 };
@@ -35,7 +35,7 @@ describe('S8 — gestes trouvés sans IA', () => {
   it('une phrase mène au geste et à sa page dans le projet affiché', () => {
     const [risque] = find('ajouter un risque');
     expect(risque).toMatchObject({ label: 'Ajouter un risque', route: { kind: 'project', projectId: 'p1', tab: 'tab:raid' } });
-    expect(risque!.where).toBe('Projet « Refonte de l’intranet » › Risques et décisions › RAID');
+    expect(risque!.where).toBe('Projet « Refonte de l’intranet » › Risques et décisions › Risques et points ouverts');
     expect(find('exporter vers MS Project')[0]).toMatchObject({ label: 'Exporter vers MS Project', route: { tab: 'view:planning' } });
     expect(find('Clôturer le projet')[0]).toMatchObject({ label: 'Clôturer le projet', route: { tab: 'sheet' } });
     expect(find('gantt')[0]!.route).toEqual({ kind: 'project', projectId: 'p1', tab: 'view:planning' });

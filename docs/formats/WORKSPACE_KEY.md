@@ -164,7 +164,9 @@ de données ») le fait.
   `project-os-dbkey.json` : la clé de données elle-même, protégée par le chiffrement de la sauvegarde. Elle se restaure
   ainsi sur n'importe quel poste avec le seul mot de passe de la sauvegarde. Cette entrée n'est jamais écrite sur le disque
   à la restauration : la clé est tenue en mémoire pour l'ouverture qui suit (oubliée si un autre espace est ouvert ou créé
-  avant), et écrite sur le poste seulement si l'espace n'a pas de mot de passe.
+  avant), et écrite sur le poste seulement si l'espace n'a pas de mot de passe. Le mot de passe d'une sauvegarde ouvre
+  donc tout l'espace : depuis D-466, un nouveau mot de passe de sauvegarde suit la même règle que celui de l'espace
+  (12 caractères, mots de passe courants refusés) ; une sauvegarde plus ancienne s'ouvre avec son mot de passe d'origine.
 - Une sauvegarde non chiffrée (zip) ne contient pas la clé : sa restauration ailleurs demande le mot de passe de l'espace.
 
 ## Limites (D-315)

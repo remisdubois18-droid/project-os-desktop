@@ -13,6 +13,7 @@ import { applyHostedDisplay, dragCardToPosition, START_COLUMN } from './helpers/
 import { tabUntilFocused } from './helpers/keyboard';
 import { boardMenuEntries } from './helpers/tl2-menus';
 import { ongletProjet } from './helpers/onglets-projet';
+import { chooseCardMenuEntry } from './helpers/carte-menu';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -251,7 +252,7 @@ test('filtre : la pose d’une étiquette qui fait sortir la carte rend le focus
   await expect(dlg.getByTestId('kanban-filter-no-label')).toBeChecked();
   await dlg.locator('.modal-footer').getByRole('button', { name: 'Fermer' }).click();
   await expect.poll(() => shown(page)).toEqual(['A-2', 'A-3']);
-  await page.locator('.kanban-card[data-item-ref="A-2"]').getByTestId('kanban-labels-open').click();
+  await chooseCardMenuEntry(page.locator('.kanban-card[data-item-ref="A-2"]'), 'kanban-labels-open');
   const labelsDlg = page.getByRole('dialog', { name: 'A-2 — Étiquettes' });
   const row = labelsDlg.locator('[data-label-row="Urgent"] input[type="checkbox"]');
   await row.click();

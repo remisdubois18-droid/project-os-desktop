@@ -277,7 +277,7 @@ describe('BAO-8 — document du budget (un seul pour le PDF et le classeur)', ()
       'Par année',
       'Par nature',
       'Par catégorie',
-      'Par état',
+      'Par statut',
       'Lignes',
       'Comment ces résultats sont calculés',
     ]);
@@ -354,7 +354,7 @@ describe('BAO-8 — document du budget (un seul pour le PDF et le classeur)', ()
     const { doc, typed } = budgetExportDocument({ ...input, risks: [register()] });
     const last = doc.tables[doc.tables.length - 1]!;
     expect(last.heading).toBe('Risques — Risque (1)');
-    expect(last.columns).toEqual(['Réf.', 'Titre', 'Niveau', 'Criticité', 'Responsable', 'État', 'Plan']);
+    expect(last.columns).toEqual(['Réf.', 'Titre', 'Niveau', 'Criticité', 'Responsable', 'Statut', 'Plan']);
     expect(last.rows[0]).toEqual(['R-1', 'Retard =1+1', 'Élevé', '9', 'Alex', 'Ouvert', 'Relancer']);
     expect(typed.tables[doc.tables.length - 1]![0]).toEqual([null, null, null, { kind: 'number', value: 9 }, null, null, null]);
   });
@@ -375,7 +375,7 @@ describe('BAO-8 — document du budget (un seul pour le PDF et le classeur)', ()
 
   it('chaque cellule garde son type (m2, D-267) : nombre de lignes et année en nombres, « Sans année » en texte', () => {
     const { doc, typed } = budgetExportDocument(input);
-    for (const h of [/^Par année/, /^Par nature/, /^Par catégorie/, /^Par état/]) {
+    for (const h of [/^Par année/, /^Par nature/, /^Par catégorie/, /^Par statut/]) {
       const { i, t } = tableOf(doc, h);
       const c = t.columns.indexOf('Lignes');
       t.rows.forEach((r, ri) => expect(typed.tables[i]![ri]![c], `${t.heading} ${ri}`).toEqual({ kind: 'number', value: Number(r[c]) }));

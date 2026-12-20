@@ -24,7 +24,8 @@ export const raidFeature: FeatureModule = {
   projectTabs: [
     {
       key: 'raid',
-      label: 'RAID',
+      // Audit du 18/12/2026 (REG-03, MOT-01) : « RAID » devient « Risques et points ouverts » ; la page rappelle l'ancien nom.
+      label: 'Risques et points ouverts',
       order: 22,
       group: 'pilotage',
       isAvailable: (ctx) => raidAvailable(ctx.method.definition),

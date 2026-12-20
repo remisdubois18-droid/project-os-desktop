@@ -61,7 +61,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
       <ExportDependenciesAction today={today} projectId={pid} fileName={`Dépendances ${ctx.project.name}`} disabled={q.data.edges.length === 0} />
       {declaresDates(ctx) ? null : (
         <p className="muted small" data-portfolio="sans-dates">
-          La méthode de ce projet ne déclare pas de dates (début, échéance) : seuls les conflits d’état (amont supprimé ou
+          La méthode de ce projet ne déclare pas de dates (début, échéance) : seuls les conflits de statut (élément attendu supprimé ou
           annulé) sont détectés. Une nouvelle version de la méthode peut ajouter ces dates dans le Studio.
         </p>
       )}
@@ -121,7 +121,7 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
                 ) : null
               }
             />
-            <p className="muted small">Ces dépendances appartiennent au projet de l’élément aval : elles se retirent depuis ce projet.</p>
+            <p className="muted small">Ces dépendances appartiennent au projet de l’élément qui attend : elles se retirent depuis ce projet.</p>
           </>
         )}
       </section>

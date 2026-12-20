@@ -10,6 +10,11 @@ import type { ChartModel } from '../../components/chart/model';
 import { useOpenProject } from './shared';
 
 const projectLabel = (r: PortfolioProjectRow) => `${r.code ? `${r.code} — ` : ''}${r.name}`;
+/**
+ * Audit du 18/12/2026 (PAR-T12) : sur l'axe du dessin, le code seul quand le projet en a un (« MSG ») — « code — nom » y était coupé
+ * (« MSG — Migration de la m… ») ; le nom entier sinon. La description lue et le tableau des données gardent « code — nom ».
+ */
+export const axisLabel = (r: PortfolioProjectRow) => r.code?.trim() || r.name;
 
 export function progressChartModel(rows: readonly PortfolioProjectRow[]): ChartModel {
   return {
@@ -17,6 +22,7 @@ export function progressChartModel(rows: readonly PortfolioProjectRow[]): ChartM
     categoryHeader: 'Projet',
     categoryNoun: ['projet', 'projets'],
     categories: rows.map(projectLabel),
+    axisLabels: rows.map(axisLabel),
     series: [{ key: 'progress', label: 'Part terminée', tone: 'progress', values: rows.map((r) => (r.progress.applicable && r.progress.value.ratio !== null ? r.progress.value.ratio * 100 : null)) }],
     unit: { kind: 'percent' },
     horizontal: true,

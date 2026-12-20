@@ -83,7 +83,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
   const row = page.locator('[data-portfolio="depend-de"] tr[data-dependency="A-1->A-1"]');
   await expect(row).toContainText('Projet Infrastructure');
   await expect(row).toContainText('⚠ Conflit');
-  await expect(row).toContainText(`L’échéance de l’amont A-1 « Installer les serveurs » (projet Infrastructure) (${formatDateFr(upDue)}) dépasse le début de l’aval A-1 « Basculer la messagerie » (projet Messagerie) (${formatDateFr(downStart)}).`);
+  await expect(row).toContainText(`L’élément attendu A-1 « Installer les serveurs » (projet Infrastructure) finit le ${formatDateFr(upDue)}, après le début de l’élément qui l’attend A-1 « Basculer la messagerie » (projet Messagerie) (${formatDateFr(downStart)}).`);
   await expect(page.locator('[data-portfolio="conflits-projet"]')).toContainText('1 dépendance de ce projet, dont 1 en conflit');
   await shot(page, 'f01-dependances-projet');
 
@@ -118,7 +118,7 @@ test('portefeuille : dépendance entre projets en conflit, indicateurs, remonté
 
   await vuePortefeuille(page, 'Dépendances');
   await expect(page.locator('[data-portfolio="conflits"]')).toContainText('1 dépendance, dont 1 en conflit');
-  await expect(page.locator('[data-portfolio="dependances"]')).toContainText('dépasse le début de l’aval');
+  await expect(page.locator('[data-portfolio="dependances"]')).toContainText('après le début de l’élément qui l’attend');
 
   // Charge partagée : Claire, 3 j + 4 j sur deux projets.
   await vuePortefeuille(page, 'Charge partagée');
