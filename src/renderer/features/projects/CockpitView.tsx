@@ -35,6 +35,7 @@ import { cockpitCards, projectTabs } from '../registry';
 import { applyOverlay, composedCardIds, type AppliedOverlay } from '../../../core/ui/dashboard';
 import { uiScopeSchema, type DashboardOverlay } from '../../../core/ui/layout';
 import { usePrefs, type Preferences } from '../../shell/menu/usePreferences';
+import { requestMeeting } from '../../shell/menu/meeting-request';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 import { describeProjectEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
@@ -52,10 +53,10 @@ import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
 /** Identifiant de l'encart « Avancement » (composition et surcouche personnelle). */
 const PROGRESS_CARD_ID = 'builtin:avancement';
 
-function EntryLine({ e, ctx, dateLabel }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string }) {
+function EntryLine({ e, ctx, dateLabel, open }: { e: CockpitEntry; ctx: ProjectContext; dateLabel?: string; open?: () => void }) {
   return (
     <li className="cockpit-entry" data-item-ref={e.ref}>
-      <button type="button" className="link-button" onClick={() => ctx.openItem(e.id)}>
+      <button type="button" className="link-button" onClick={open ?? (() => ctx.openItem(e.id))}>
         <span className="ref">{e.ref}</span> {e.title}
       </button>
       <span className="small muted">
@@ -500,7 +501,15 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
           <p className="muted small">La méthode du projet ne prévoit pas de réunions.</p>
         ) : cockpit.nextMeeting ? (
           <ul className="cockpit-list">
-            <EntryLine e={cockpit.nextMeeting} ctx={ctx} />
+            {/* D4 de l'audit du 18/12/2026 (TRV-09) : la page de la réunion, onglet « Préparation », comme la recherche. */}
+            <EntryLine
+              e={cockpit.nextMeeting}
+              ctx={ctx}
+              open={() => {
+                requestMeeting(ctx.project.id, cockpit.nextMeeting!.id);
+                ctx.showTab('meetings');
+              }}
+            />
           </ul>
         ) : (
           <p className="muted small">Aucune réunion à venir.</p>

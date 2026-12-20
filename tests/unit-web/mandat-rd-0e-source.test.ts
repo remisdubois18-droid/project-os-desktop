@@ -168,7 +168,9 @@ describe('choix de la source avant la séance', () => {
     expect(html).toContain('data-capture-source="m1"');
     expect(html).toContain('Micro seul');
     expect(html).toContain('Micro et son du poste');
-    expect(html).toContain('Windows (macOS à vérifier)');
+    // D4 de l'audit du 18/12/2026 (GES-01) : plus de texte de développement à l'écran.
+    expect(html).toContain('Possible sous Windows');
+    expect(html).not.toContain('à vérifier');
     expect(html).toMatch(/casque/);
     expect(html).not.toContain('(s)');
     expect(html).not.toMatch(/disabled=""/);

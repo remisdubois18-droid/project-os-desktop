@@ -8,7 +8,7 @@ import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import { changedSections } from '../../../core/meetings/minutes';
 import { ApiError, call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { Badge, Button, EmptyState, ErrorBanner, FormField, formatDateTime, restoreFocus } from '../../components/ui';
+import { Badge, Button, ErrorBanner, FormField, formatDateTime, restoreFocus } from '../../components/ui';
 import { clearLocalCopy, readLocalCopy, useRunner, writeLocalCopy, type LocalCopy } from './common';
 import { RecoveredBanner } from './RecoveredBanner';
 import { MinutesMode } from './MinutesMode';
@@ -68,6 +68,12 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
   const toast = useToast();
   const { run, error, busy } = useRunner();
   const editable = detail.editable.content;
+  // D4 (TRV-16) : brouillon créé par « Rédiger le compte rendu » : le curseur va dans la première section.
+  useEffect(() => {
+    if (!focusAfterWrite.delete(meetingId)) return;
+    const first = draft.sections[0];
+    if (first) document.getElementById(`meetings-min-${first.key}`)?.focus();
+  }, [meetingId, draft.sections]);
   const body = (key: string) => bodies[key] ?? draft.sections.find((s) => s.key === key)?.body ?? '';
   const changed = draft.sections.filter((s) => bodies[s.key] !== undefined && bodies[s.key] !== s.body);
   const last = detail.minutesVersions.at(-1);
@@ -261,7 +267,7 @@ function DraftEditor({ detail, draft, reason, setReason }: { detail: MeetingDeta
                 <input id="meetings-min-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={2000} />
               </FormField>
             )}
-            <Button variant="primary" disabled={busy || nothingToPublish || draft.sourceChanged === true || (isCorrection && !reason.trim())} onClick={() => void publish()}>
+            <Button disabled={busy || nothingToPublish || draft.sourceChanged === true || (isCorrection && !reason.trim())} onClick={() => void publish()}>
               Publier la version {nextVersion}
             </Button>
           </div>
@@ -417,6 +423,16 @@ function VersionExport({ detail, version }: { detail: MeetingDetail; version: Mi
   );
 }
 
+/** D4 de l'audit du 18/12/2026 (TRV-16) : textes de l'onglet « Compte rendu » sans brouillon. */
+export const MINUTES_START_TEXTS = {
+  intro: 'Aucun texte pour l’instant. « Rédiger le compte rendu » ouvre les sections à remplir, préremplies avec ce que la réunion contient déjà :',
+  write: 'Rédiger le compte rendu',
+  readOnly: 'Le compte rendu ne peut plus être rédigé : la réunion est en lecture seule.',
+} as const;
+
+/** Réunions dont le brouillon vient d'être demandé par « Rédiger le compte rendu » : leur éditeur prend le curseur à son montage. */
+const focusAfterWrite = new Set<string>();
+
 export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
   const { run, error, busy } = useRunner();
   const [reason, setReason] = useState('');
@@ -429,8 +445,8 @@ export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
     stamp > 0 && freshDraft && loaded.minutesDraft && freshDraft.rev === loaded.minutesDraft.rev ? { ...loaded, minutesDraft: { ...loaded.minutesDraft, sourceChanged: freshDraft.sourceChanged } } : loaded;
   const draft = detail.minutesDraft;
   const versions = [...detail.minutesVersions].reverse();
-  // Le brouillon est généré à la clôture par le crochet du module (SCR-A2b) ; en cas d'échec, le bouton « Générer le
-  // brouillon » ci-dessous relance.
+  // Le brouillon est généré à la clôture par le crochet du module (SCR-A2b) ; sinon (ou en cas d'échec), « Rédiger le compte
+  // rendu » ci-dessous le crée et pose le curseur dans sa première section (D4, TRV-16).
   return (
     <div className="meetings-minutes">
       {/* Mandat D-288, r2-source (RD-3a, D-300) : suivi de la transcription et du brouillon après la clôture. */}
@@ -439,19 +455,35 @@ export function MinutesPanel({ detail: loaded }: { detail: MeetingDetail }) {
       {draft ? (
         <DraftEditor key={`${draft.rev}`} detail={detail} draft={draft} reason={reason} setReason={setReason} />
       ) : (
-        <EmptyState
-          title="Aucun brouillon de compte rendu"
-          action={
-            detail.editable.content && (
-              <Button variant="primary" disabled={busy} onClick={() => void run(() => call('meetings.generateMinutes', { meetingId: detail.meeting.id }), 'Brouillon généré')}>
-                Générer le brouillon
-              </Button>
-            )
-          }
-        >
-          Le brouillon reprend, selon le type « {detail.meetingType.label} », les sections : {detail.meetingType.sections.map((s) => s.title).join(', ')}.
+        <section className="meetings-block" aria-labelledby="meetings-minutes-start-h" data-minutes-start>
+          <h3 id="meetings-minutes-start-h">Compte rendu</h3>
+          <p>
+            {MINUTES_START_TEXTS.intro} {detail.meetingType.sections.map((s) => s.title).join(', ')}.
+          </p>
+          {detail.editable.content ? (
+            <Button
+              disabled={busy}
+              data-minutes-write
+              onClick={() =>
+                void run(async () => {
+                  // D4 (TRV-16) : le brouillon est créé, puis le curseur posé dans sa première section (`DraftEditor`).
+                  focusAfterWrite.add(detail.meeting.id);
+                  try {
+                    return await call('meetings.generateMinutes', { meetingId: detail.meeting.id });
+                  } catch (e) {
+                    focusAfterWrite.delete(detail.meeting.id);
+                    throw e;
+                  }
+                })
+              }
+            >
+              {MINUTES_START_TEXTS.write}
+            </Button>
+          ) : (
+            <p className="small muted">{MINUTES_START_TEXTS.readOnly}</p>
+          )}
           <ErrorBanner error={error} />
-        </EmptyState>
+        </section>
       )}
       <section className="meetings-block" aria-labelledby="meetings-versions-h">
         <h3 id="meetings-versions-h">Versions publiées ({versions.length})</h3>

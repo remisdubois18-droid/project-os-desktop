@@ -7,12 +7,17 @@
  * B2 de l'audit du 16/12 (UX-N02, D-370) : les trois temps viennent juste après l'en-tête et ses bandeaux d'état ; les panneaux des
  * modules (transcription, sondages, envois…) sont rangés dessous, dans un bloc repliable (`MeetingTools`). Intitulés courts des
  * zones : « Avant », « Pendant », « Après » (une seule ligne d'onglets).
+ *
+ * Audit du 18/12/2026, chantier D4 (GES-01, PAR-05, TRV-16, D-464) : onglet « Préparation » sans chiffre ; l'onglet de prise de notes
+ * s'appelle « Pendant la réunion » (« Tenue » reste le nom de l'état) ; « Clore la réunion » et « Annuler la réunion » dans l'en-tête dès
+ * le jour de la réunion ; aucun bouton bleu dans la réunion (celui de la page est « Planifier une réunion », D-434) ; le bloc des outils
+ * est replié par défaut (le choix de la personne reste gardé sur le poste).
  */
-import { Fragment, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import './meeting-tools.css';
 import type { MeetingDetail, MeetingTypeConfig } from '../../../core/contracts/api/meetings';
 import type { Item } from '../../../core/contracts/entities';
-import { formatDateFr } from '../../../core/domain/dates';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -28,7 +33,10 @@ import type { PassageRange } from '../../../core/meetings/proposal-source';
 import { MinutesPanel } from './MinutesPanel';
 import { ClosurePrompt } from './MinutesProcessing';
 import { requestPassage } from './SpokenText';
+import { MeetingCloseGestures, meetingClosableToday } from './PastMeetingClose';
 import { PreparationPanel } from './PreparationPanel';
+import { BeforeStart } from './BeforeSession';
+import { OPEN_MEETING_TOOLS_EVENT, rememberTools, toolsFolded } from './meeting-tools';
 import { ReviewPanel } from './ReviewPanel';
 import { SessionPanel } from './SessionPanel';
 
@@ -82,7 +90,6 @@ function MarkHeldSuggestion({ meeting: m, ctx }: { meeting: Item; ctx: ProjectCo
       {direct ? (
         <Button
           size="sm"
-          variant="primary"
           disabled={busy}
           onClick={() => void run(() => call('items.transition', { id: m.id, rev: m.rev, to: direct.to }), `${m.ref} : ${target}`)}
         >
@@ -101,24 +108,26 @@ function MarkHeldSuggestion({ meeting: m, ctx }: { meeting: Item; ctx: ProjectCo
   );
 }
 
-/** Clé de la préférence du poste : « 1 » quand la personne a replié les outils de la réunion (B2, UX-N02). */
-export const MEETING_TOOLS_FOLDED_KEY = 'project-os.reunion.outils-replies';
-
-function toolsFolded(): boolean {
-  try {
-    return window.localStorage.getItem(MEETING_TOOLS_FOLDED_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
+export { MEETING_TOOLS_FOLDED_KEY } from './meeting-tools';
 
 /**
  * B2 de l'audit du 16/12 (UX-N02, D-370) : panneaux des modules de la réunion (pré-câblage P3-3), sous les trois temps de la
- * réunion, dans un bloc repliable. Ouvert par défaut ; le repli choisi est gardé sur le poste. Replié, son contenu reste monté :
- * un enregistrement en cours continue. Sans panneau : la prise de notes manuelle est dite, comme avant.
+ * réunion, dans un bloc repliable ; le choix de la personne est gardé sur le poste. Replié, son contenu reste monté : un
+ * enregistrement en cours continue. Sans panneau : la prise de notes manuelle est dite, comme avant.
+ * D4 de l'audit du 18/12 (GES-01, D-464) : replié par défaut, pour que la page de la réunion reste courte ; l'onglet « Pendant la
+ * réunion » l'ouvre d'un clic (`openMeetingTools`).
  */
 export function MeetingTools({ empty, children }: { empty: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(() => !toolsFolded());
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    const onOpen = () => {
+      setOpen(true);
+      ref.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+    };
+    window.addEventListener(OPEN_MEETING_TOOLS_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_MEETING_TOOLS_EVENT, onOpen);
+  }, []);
   if (empty)
     return (
       <p className="meetings-no-audio small" role="note">
@@ -127,17 +136,15 @@ export function MeetingTools({ empty, children }: { empty: boolean; children: Re
     );
   return (
     <details
+      ref={ref}
       className="meetings-tools"
       open={open}
+      data-meeting-tools
       onToggle={(e) => {
         const next = e.currentTarget.open;
         if (next === open) return;
         setOpen(next);
-        try {
-          window.localStorage.setItem(MEETING_TOOLS_FOLDED_KEY, next ? '0' : '1');
-        } catch {
-          // Préférence d'affichage seulement.
-        }
+        rememberTools(next);
       }}
     >
       <summary>Enregistrement, transcription, sondages et envois</summary>
@@ -174,7 +181,10 @@ export function MeetingContent({
   // sur une réunion non modifiable ou sans type proposable (chaque panneau cache son geste si aucune de ses natures n'est offerte).
   const [proposing, setProposing] = useState<MeetingProposalSource | null>(null);
   const propose = meetingProposeOffered({ permission: 'yes', editable: d.editable.content, def: ctx.method.definition }) ? setProposing : undefined;
-  const suggestHeld = d.minutesVersions.length > 0 && (d.category === 'todo' || d.category === 'active' || d.category === null) && d.editable.content;
+  // D4 (PAR-05) : réunion du jour ou passée, encore ouverte : « Clore la réunion » dans l'en-tête ; la suggestion après publication
+  // du compte rendu (D-386) ne sert plus qu'aux réunions à venir ou sans date.
+  const closable = d.editable.content && meetingClosableToday({ date: d.date, category: d.category }, toIsoDate(new Date()));
+  const suggestHeld = !closable && d.minutesVersions.length > 0 && (d.category === 'todo' || d.category === 'active' || d.category === null) && d.editable.content;
   // Mandat D-288, r2-source (RD-3c) : « Lire le passage » d'une proposition ouvre le texte parlé au passage, onglet « Compte rendu ».
   const readPassage = (recordingId: string, range: PassageRange) => {
     requestPassage(meetingId, recordingId, range);
@@ -220,6 +230,7 @@ export function MeetingContent({
               </select>
             </FormField>
           )}
+          {closable && <MeetingCloseGestures item={m} ctx={ctx} />}
           <Button onClick={() => ctx.openItem(m.id)} title="Champs, statut (planifiée, tenue…) et historique de la réunion">
             Fiche et statut
           </Button>
@@ -238,8 +249,8 @@ export function MeetingContent({
       {suggestHeld && step !== 'minutes' && <MarkHeldSuggestion meeting={m} ctx={ctx} />}
       {d.category === 'done' && (
         <div className="banner meetings-banner-info meetings-state" role="status" data-meeting-state="held">
-          <strong>Réunion tenue.</strong> L’ordre du jour est figé. Participants, notes, pièces jointes, propositions et compte rendu restent
-          modifiables ; les propositions attendent toujours une validation explicite.
+          <strong>Réunion tenue.</strong> L’ordre du jour est figé. Vous pouvez encore compléter les participants, les notes, les pièces jointes
+          et le compte rendu. Les propositions ne deviennent des éléments du projet que si vous les acceptez.
         </div>
       )}
       {/* Mandat D-288, r2-source (RD-3a, D-300) : réunion tenue et enregistrée, un clic propose la transcription et le brouillon ;
@@ -260,8 +271,10 @@ export function MeetingContent({
         active={step}
         onChange={setStep}
         groups={[
-          { key: 'avant', label: 'Avant', tabs: [{ key: 'preparation', label: `Préparation (${d.agenda.length})` }] },
-          { key: 'pendant', label: 'Pendant', tabs: [{ key: 'session', label: 'Tenue' }] },
+          // D4 (GES-01) : sans chiffre — le nombre de points se lit dans l'ordre du jour.
+          { key: 'avant', label: 'Avant', tabs: [{ key: 'preparation', label: 'Préparation' }] },
+          // D4 (PAR-05) : « Tenue » reste le nom de l'état de la réunion, pas celui d'un onglet.
+          { key: 'pendant', label: 'Pendant', tabs: [{ key: 'session', label: 'Pendant la réunion' }] },
           {
             key: 'apres',
             label: 'Après',
@@ -273,7 +286,12 @@ export function MeetingContent({
         ]}
       >
         {step === 'preparation' && <PreparationPanel detail={d} ctx={ctx} />}
-        {step === 'session' && <SessionPanel detail={d} ctx={ctx} onRefresh={reload} />}
+        {step === 'session' && (
+          <>
+            <BeforeStart detail={d} ctx={ctx} hasTools={panels.length > 0} />
+            <SessionPanel detail={d} ctx={ctx} onRefresh={reload} />
+          </>
+        )}
         {step === 'review' && (
           <>
             <ReviewPanel detail={d} ctx={ctx} onReadPassage={readPassage} />

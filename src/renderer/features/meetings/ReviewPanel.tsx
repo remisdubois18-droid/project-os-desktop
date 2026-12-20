@@ -290,7 +290,6 @@ function PendingCard({ mp, detail, ctx, source, onReadPassage }: { mp: MeetingPr
       {writable && !rejecting && !confirming && (
         <div className="meetings-proposal-tools">
           <Button
-            variant="primary"
             size="sm"
             disabled={busy}
             onClick={() => (mp.alerts.length > 0 ? setConfirming(true) : void run(() => call('meetings.acceptProposal', { id: p.id }), (r) => `Proposition acceptée : ${r.item.ref}`))}
@@ -434,7 +433,7 @@ export function AssistantCard({ p, ctx, pending }: { p: Proposal; ctx: ProjectCo
       <ErrorBanner error={error} />
       {writable && p.status === 'pending' && !rejecting && !confirming && (
         <div className="meetings-proposal-tools">
-          <Button variant="primary" size="sm" disabled={busy} onClick={() => (reason || alerts.length > 0 ? setConfirming(true) : void accept())}>
+          <Button size="sm" disabled={busy} onClick={() => (reason || alerts.length > 0 ? setConfirming(true) : void accept())}>
             Accepter
           </Button>
           <Button size="sm" disabled={busy} onClick={() => setEditing(true)}>
