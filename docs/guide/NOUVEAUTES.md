@@ -131,8 +131,11 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Plus d'informations dès le premier coup d'œil sur un portable : l'en-tête du projet est plus compact (les étapes sont
   sur la ligne de la méthode), chaque vue n'a plus qu'une ligne d'outils (« Filtrer », recherche, « Exporter… »), et les
   longues explications (planning, création de l'espace, fiche, sauvegarde) se déplient à la demande.
-- Moteur d'affichage mis à jour (Electron 44.13.2) : trois nouveaux correctifs de sécurité dans la lecture des vidéos
-  (FFmpeg). Composants de l'interface mis à jour (Gantt, éditeur de texte, icônes, lecteur PDF).
+- Moteur d'affichage mis à jour (Electron 44.13.3) : quatre nouveaux correctifs de sécurité dans la lecture des vidéos
+  et du son (FFmpeg) et un dans le moteur JavaScript. Composants de l'interface mis à jour (Gantt, éditeur de texte,
+  icônes, lecteur PDF).
+- Par sécurité, Project OS refuse de démarrer s'il est lancé avec une option de mise au point, qui permettrait à un autre
+  programme de l'ordinateur de le piloter : un message le dit et invite à le relancer depuis son raccourci habituel.
 - Le journal technique (« Exporter le journal technique ») dit maintenant quelle version tournait et note les arrêts
   inattendus d'une fenêtre ou d'une partie de l'application, pour faciliter le dépannage. Il ne contient toujours ni nom,
   ni texte, ni chemin de fichier.
