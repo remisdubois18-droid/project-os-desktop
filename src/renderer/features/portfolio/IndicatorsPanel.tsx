@@ -33,7 +33,7 @@ function CountLink({ row, k, one, many }: { row: PortfolioProjectRow; k: 'overdu
       ind={row[k]}
       render={(items) => (
         <SourceLink projectId={row.projectId} tab={row.tabs[k]} label={`${plural(items.length, one, many)} — ouvrir le projet ${row.name}`} title={items.length ? refsTitle(items) : undefined} testId={k}>
-          <span className={items.length ? 'portfolio-alert' : ''}>{items.length}</span>
+          <span className={items.length ? 'portfolio-alert' : 'portfolio-zero'}>{items.length}</span>
         </SourceLink>
       )}
     />

@@ -30,50 +30,72 @@ import { RaidRiskMatrix, RiskTypeChoice } from './RaidRiskMatrix';
 import { byLevel, RiskDetail, RiskList, type Extra } from './RaidRiskList';
 import { RaidReviews } from './RaidReviews';
 import { RaidDependenciesSection } from './RaidDependencies';
+import { RaidColumnsChoice, useRaidColumns, type RaidColumn } from './RaidColumns';
 import { resolveRisksConfig } from '../../../core/risks/config';
 import type { ProjectContext } from '../types';
 
+/** Ordre d'importance des colonnes de base (audit du 18/12/2026, VIS-08) : référence, titre, statut, puis personne, date et type. */
+const BASE_COLS: RaidColumn[] = [
+  { head: 'Réf.', prio: 0 },
+  { head: 'Titre', prio: 1 },
+  { head: 'Type', prio: 7 },
+  { head: 'Statut', prio: 2 },
+  { head: 'Personne en charge', prio: 5 },
+  { head: 'Date', prio: 6 },
+];
+
+/**
+ * Tableau d'une section (hypothèses, problèmes, décisions, actions). VIS-08 : six colonnes visibles d'office ; les autres
+ * restent dans le tableau, masquées (`hidden`), et s'affichent par « Colonnes… ».
+ */
 function Rows({ section, ctx, extra }: { section: RaidSection; ctx: ProjectContext; extra?: Extra | undefined }) {
+  const cols: RaidColumn[] = [...BASE_COLS, ...(extra?.head ?? []).map((h) => ({ head: h, prio: 3 }))];
+  const columns = useRaidColumns(section.key, cols);
   if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
+  const hide = (i: number) => !columns.shown.has(i);
+  const n = BASE_COLS.length;
   return (
-    <div className="table-wrap">
-      <table className="table raid-table">
-        <thead>
-          <tr>
-            <th scope="col">Réf.</th>
-            <th scope="col">Titre</th>
-            <th scope="col">Type</th>
-            <th scope="col">Statut</th>
-            <th scope="col">Personne en charge</th>
-            <th scope="col">Date</th>
-            {extra?.head.map((h) => (
-              <th scope="col" key={h}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {section.rows.map((r) => (
-            <tr key={r.id} data-item-ref={r.ref}>
-              <td className="ref">
-                <button type="button" className="link-button" aria-label={`${r.ref} ${r.title} — ouvrir la fiche`} onClick={() => ctx.openItem(r.id)}>
-                  {r.ref}
-                </button>
-              </td>
-              <td>{r.title}</td>
-              <td>{r.typeLabel}</td>
-              <td>
-                <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} />
-              </td>
-              <td>{r.assignee ?? <span className="muted">—</span>}</td>
-              <td>{r.date ? formatDateFr(r.date) : <span className="muted">—</span>}</td>
-              {extra?.cells(r).map((c, i) => <td key={i}>{c}</td>)}
+    <>
+      <RaidColumnsChoice section={section.key} cols={cols} columns={columns} />
+      <div className="table-wrap">
+        <table className="table raid-table">
+          <thead>
+            <tr>
+              {cols.map((c, i) => (
+                <th scope="col" key={c.head} hidden={hide(i)} className={i === 1 ? 'raid-title' : undefined}>
+                  {c.head}
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {section.rows.map((r) => (
+              <tr key={r.id} data-item-ref={r.ref}>
+                <td className="ref">
+                  <button type="button" className="link-button" aria-label={`${r.ref} ${r.title} — ouvrir la fiche`} onClick={() => ctx.openItem(r.id)}>
+                    {r.ref}
+                  </button>
+                </td>
+                <td className="raid-title">{r.title}</td>
+                <td hidden={hide(2)}>{r.typeLabel}</td>
+                <td hidden={hide(3)}>
+                  <StateBadge workflow={findWorkflow(ctx.method.definition, r.typeKey)} state={r.state} />
+                </td>
+                <td hidden={hide(4)} className="cell-person">
+                  {r.assignee ?? <span className="muted">—</span>}
+                </td>
+                <td hidden={hide(5)}>{r.date ? formatDateFr(r.date) : <span className="muted">—</span>}</td>
+                {extra?.cells(r).map((c, i) => (
+                  <td key={i} hidden={hide(n + i)}>
+                    {c}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 

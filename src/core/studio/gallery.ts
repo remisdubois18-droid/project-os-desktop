@@ -127,7 +127,7 @@ export interface CardAction {
   label: string;
   /** Nom accessible : avec la version et le nom de la méthode. */
   name: string;
-  /** Rangée sous « Plus ▾ ». */
+  /** Rangée sous « Autres choix ▾ ». */
   menu: boolean;
 }
 export interface GalleryCard {
@@ -145,7 +145,7 @@ export interface GalleryCard {
   /** Lignes de la carte, la première dit l'état et la version. */
   lines: string[];
   actions: CardAction[];
-  /** Nom accessible de « Plus ▾ ». */
+  /** Nom accessible de « Autres choix ▾ ». */
   moreName: string;
 }
 export interface GallerySection {
@@ -246,7 +246,9 @@ const LABELS: Record<CardActionKind, string> = {
   restore: 'Restaurer',
   add: 'Ajouter à l’espace',
 };
-const MENU_KINDS: ReadonlySet<CardActionKind> = new Set(['newVersion', 'export', 'archive']);
+// Audit du 18/12/2026 (VIS-16, chantier C8) : « Copier » rejoint « Autres choix ▾ » ; la carte ne garde qu'un bouton (« Utiliser »,
+// « Restaurer » ou « Ajouter à l’espace ») et son nom, qui ouvre la version (« Ouvrir »).
+const MENU_KINDS: ReadonlySet<CardActionKind> = new Set(['copy', 'newVersion', 'export', 'archive']);
 
 const action = (kind: CardActionKind, version: string, who: string): CardAction => ({ kind, label: LABELS[kind], name: NAMES[kind](version, who), menu: MENU_KINDS.has(kind) });
 

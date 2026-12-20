@@ -8,6 +8,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Risques et points ouverts : les tableaux des hypothèses, problèmes, décisions et actions ne montrent d’office que six
+  colonnes ; « Colonnes… » affiche les autres et retient votre choix sur ce poste.
+- Portefeuille et Liste des personnes : le nom du projet ou de la personne s’affiche à la taille du texte ; les chiffres
+  « En retard » est aligné sous son titre, et un zéro n’est plus en bleu.
+- Petite fenêtre ou écran de portable : le menu de gauche tient sans sa propre barre de défilement, et « Modifier mon nom »
+  reste visible en bas ; un nom de personne ne se coupe plus sur deux lignes dans les listes.
+- Studio : chaque carte de méthode n’a plus qu’un bouton (« Utiliser ») ; cliquez sur son nom pour l’ouvrir, et
+  « Copier » est rangé sous « Autres choix ▾ ».
 - Fichiers reçus plus sûrs : une pièce de carte ou de réunion, et un document importé d’un fichier venu d’Internet ou d’un
   courriel, gardent dans le dossier de l’espace la marque « venu d’Internet » : ouverts depuis l’Explorateur, Windows et
   Office les traitent avec la même prudence que le fichier d’origine. Les images disque (.iso, .vhd…), aides
@@ -25,7 +33,7 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - À la création d’un espace, « Votre nom » est demandé directement (plus replié) et l’écran dit qu’il sert à trouver ce qui
   vous concerne ; la fenêtre « Modifier mon nom » le rappelle aussi.
 - Boutons au nom plus clair : « Autre… » devient « Créer autre chose… », les menus du tableau Kanban s’appellent
-  « Actions du tableau » et « Actions » (colonne), « Autres gestes » et « Plus ▾ » deviennent « Autres choix ». Rubriques
+  « Actions du tableau » et « Actions » (colonne), « Autres gestes » et « Autres choix ▾ » deviennent « Autres choix ». Rubriques
   renommées : « Retards et impacts » (au lieu de « Impacts et fins réelles »), « Totaux du portefeuille ». Dans une
   réunion : « Pendant la réunion », « À valider », « Documents de la réunion », « En salle ou à distance ». Dans une fiche : « Place dans le
   projet » et « Fait partie de ».

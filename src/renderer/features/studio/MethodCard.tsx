@@ -1,10 +1,12 @@
 /**
- * Carte d'une méthode dans la galerie (SM-12, E01) : nom, lignes, actions de la version décrite, « Plus ▾ ». Les textes, les
+ * Carte d'une méthode dans la galerie (SM-12, E01) : nom, lignes, actions de la version décrite, « Autres choix ▾ ». Audit du 18/12/2026
+ * (VIS-16, chantier C8) : le nom de la méthode est le lien « Ouvrir » (même nom accessible que l'ancien bouton) ; un seul bouton
+ * reste visible sur la carte, le reste est sous « Autres choix ▾ ». Les textes, les
  * noms accessibles et le choix des actions selon les droits viennent de `core/studio/gallery.ts` : sans droit, un bouton est
  * absent, jamais grisé (REV-ST-3 (b)). Aucun nom court de méthode n'est rendu, ni en texte ni en attribut.
  *
- * Clavier : « Plus ▾ » s'ouvre à Entrée ou Espace et pose le focus sur sa première entrée ; Échap le ferme et rend le focus à
- * « Plus ▾ » ; une entrée activée rend d'abord le focus à « Plus ▾ », pour qu'une fenêtre refermée l'y ramène.
+ * Clavier : « Autres choix ▾ » s'ouvre à Entrée ou Espace et pose le focus sur sa première entrée ; Échap le ferme et rend le focus à
+ * « Autres choix ▾ » ; une entrée activée rend d'abord le focus à « Autres choix ▾ », pour qu'une fenêtre refermée l'y ramène.
  */
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { GALLERY, type CardAction, type GalleryCard } from '../../../core/studio/gallery';
@@ -29,7 +31,8 @@ export function MethodCard({
   const [open, setOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const direct = card.actions.filter((a) => !a.menu);
+  const opener = card.actions.find((a) => a.kind === 'open' || a.kind === 'openDraft');
+  const direct = card.actions.filter((a) => !a.menu && a !== opener);
   const menu = card.actions.filter((a) => a.menu);
 
   useEffect(() => {
@@ -49,7 +52,16 @@ export function MethodCard({
 
   return (
     <li className="studio-gallery-card" data-gallery-card={token} data-gallery-content={card.content}>
-      <h3>{card.name}</h3>
+      {/* Le titre garde le nom de la méthode comme nom accessible ; le lien qu'il porte se nomme « Ouvrir la version … ». */}
+      <h3 aria-label={opener ? card.name : undefined}>
+        {opener ? (
+          <button type="button" className="link-button studio-gallery-open" aria-label={opener.name} data-gallery-focus={`${opener.kind}:${token}`} onClick={() => onAction(card, opener)}>
+            {card.name}
+          </button>
+        ) : (
+          card.name
+        )}
+      </h3>
       {card.badge && (
         <p>
           <Badge tone="neutral">{card.badge}</Badge>
