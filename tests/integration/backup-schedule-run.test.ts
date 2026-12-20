@@ -102,7 +102,7 @@ describe('réglage', () => {
 
   it('refuse sans coffre utilisable, avec la marche à suivre', async () => {
     const c = await setup({ vault: 'none' });
-    await expect(set(c)).rejects.toMatchObject({ code: 'VALIDATION', details: { vaultRequired: true }, message: expect.stringContaining('« Mots de passe » (Paramètres)') });
+    await expect(set(c)).rejects.toMatchObject({ code: 'VALIDATION', details: { vaultRequired: true }, message: expect.stringContaining('« Paramètres › Mots de passe »') });
     expect(existsSync(c.settingsFile)).toBe(false);
   });
 

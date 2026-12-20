@@ -26,26 +26,26 @@ async function setup(os: boolean) {
 const reglage = (dest: string) => ({ destination: dest, rhythm: { kind: 'daily', time: '12:00' } as const, keep: null, password: 'mot-de-passe-programme-42' });
 
 describe('sauvegarde : renvoi vers la rubrique du coffre', () => {
-  it('sans coffre utilisable, le refus du réglage nomme « Mots de passe » (Paramètres)', async () => {
+  it('sans coffre utilisable, le refus du réglage nomme « Paramètres › Mots de passe »', async () => {
     const { app, dest } = await setup(false);
     const refus = await app.call('backup.scheduleSet', reglage(dest)).catch((e: Error) => e.message);
-    expect(refus).toContain('« Mots de passe » (Paramètres)');
+    expect(refus).toContain('« Paramètres › Mots de passe »');
     expect(refus).not.toContain('Coffre et secrets');
   });
 
-  it('coffre verrouillé, l’état de la programmation nomme « Mots de passe » (Paramètres)', async () => {
+  it('coffre verrouillé, l’état de la programmation nomme « Paramètres › Mots de passe »', async () => {
     const { app, dest } = await setup(false);
     await app.call('vault.create', { password: 'coffre-de-test-solide-1' });
     await app.call('backup.scheduleSet', reglage(dest));
     await app.call('vault.lock');
     const etat = await app.call('backup.scheduleGet');
-    expect(etat.statusMessage).toContain('« Mots de passe » (Paramètres)');
+    expect(etat.statusMessage).toContain('« Paramètres › Mots de passe »');
     expect(etat.statusMessage).not.toContain('Coffre et secrets');
   });
 
-  it('la sauvegarde de sécurité sans coffre renvoie aussi vers « Mots de passe » (Paramètres) (texte du module)', () => {
+  it('la sauvegarde de sécurité sans coffre renvoie aussi vers « Paramètres › Mots de passe » (texte du module)', () => {
     const source = readFileSync(join(__dirname, '../../src/backend/modules/backup/index.ts'), 'utf8');
     expect(source).not.toContain('Coffre et secrets');
-    expect(source).toContain('Ouvrez « Mots de passe » (Paramètres)');
+    expect(source).toContain('Ouvrez « Paramètres › Mots de passe »');
   });
 });

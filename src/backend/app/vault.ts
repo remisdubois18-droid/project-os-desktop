@@ -536,7 +536,7 @@ export const refusedSecrets = (): SecretStore => ({
   set: () => {
     throw new PosError(
       'UNSUPPORTED',
-      'Aucun coffre chiffré n’est en service sur ce poste : créez un coffre protégé par mot de passe, ou rouvrez un coffre existant, dans « Mots de passe » (Paramètres). Rien n’a été enregistré.',
+      'Aucun coffre chiffré n’est en service sur ce poste : créez un coffre protégé par mot de passe, ou rouvrez un coffre existant, dans « Paramètres › Mots de passe ». Rien n’a été enregistré.',
       // US-045 (D-340) : l'interface propose alors de créer le coffre, puis rejoue l'appel (aucune bannière d'avance).
       { vaultMissing: true },
     );

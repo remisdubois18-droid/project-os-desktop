@@ -8,6 +8,17 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- Paramètres : les réglages rares sont rangés sous « Avancé », replié ; cliquez sur « Avancé » pour les voir. La rubrique
+  « Coffre à mots de passe » s'appelle « Mots de passe » : le mot de passe de l'espace d'abord, puis celui des connexions.
+- Sauvegarde : « Restaurer une sauvegarde… » est visible tout de suite, avec une ligne qui dit si une sauvegarde est
+  programmée (« Programmer… » sinon).
+- Enregistrements : la page s'ouvre sur le choix de la réunion ; une ligne vous invite à choisir combien de temps garder
+  le son et le texte, et « Régler… » ouvre ce réglage.
+- Mes jours de travail : on parle des « jours de travail par défaut », plus de « l'équipe ».
+- Textes plus simples : les services d'IA non encore essayés avec un vrai compte sont marqués « À essayer avec votre
+  compte » ; les versions des logiciels utilisés (Java, LibreOffice) sont rangées sous « Détails techniques » ;
+  « Créer un livrable » commence par une phrase qui dit quoi faire ; la phrase d'envoi du compte rendu se lit sans
+  « {{…}} » (« Modifier la phrase » pour la changer).
 - Quand Word, Excel ou PowerPoint n’arrivent pas à convertir un fichier pour l’aperçu, LibreOffice installé avec Project OS
   prend le relais au lieu d’afficher une erreur.
 - « Générer un document » : le titre proposé par le modèle ne vient plus se coller devant ce que vous tapez quand le

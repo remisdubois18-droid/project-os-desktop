@@ -55,7 +55,7 @@ test('conservation : 12 mois proposés, choix validé, date d’effacement, sauv
     // Audit du 18/12/2026 (C3, PAR-T05) : réglages repliés ; une ligne invite à choisir la durée, « Régler… » les ouvre.
     await expect(first).toBeHidden();
     const invite = page.getByTestId('recordings-retention-pending');
-    await expect(invite).toContainText('Avant le premier enregistrement, choisissez combien de temps garder');
+    await expect(invite).toContainText('Choisissez combien de temps garder le son et le texte des réunions');
     await expect(page.locator('.recordings-notes').first()).not.toContainText('mode équipe');
     await invite.getByRole('button', { name: 'Régler…' }).click();
     await expect(invite).toHaveCount(0);

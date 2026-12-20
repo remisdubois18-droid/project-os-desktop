@@ -75,7 +75,7 @@ test('coffre verrouillé puis déverrouillé : sauvegarde programmée honnête, 
   await nav(page, 'Sauvegarde et restauration');
   await autresGestes(page);
   const verrouille = page.getByTestId('backup-schedule');
-  await expect(verrouille).toContainText('Le coffre du poste est verrouillé : déverrouillez-le (« Mots de passe » (Paramètres)).');
+  await expect(verrouille).toContainText('Le coffre du poste est verrouillé : déverrouillez-le (« Paramètres › Mots de passe »).');
   await expect(verrouille).toContainText('Aucune sauvegarde programmée n’est faite tant qu’il l’est ; elle reprend dès son déverrouillage.');
   await expect(verrouille.getByRole('button', { name: 'Sauvegarder maintenant' })).toBeDisabled();
   // La rubrique citée existe bien dans le menu, sous ce nom.

@@ -707,7 +707,7 @@ export function RecordingsPage() {
           l'emporte sur l'ouverture d'office de D-421) ; une ligne le dit, et « Régler… » l'ouvre. */}
       {settings.data && retentionChoicePending(settings.data.retention) && !settingsAsked && (
         <p className="banner banner-info recordings-retention-pending" role="status" data-testid="recordings-retention-pending">
-          Avant le premier enregistrement, choisissez combien de temps garder le son et le texte des réunions (12 mois proposés).{' '}
+          Choisissez combien de temps garder le son et le texte des réunions (12 mois proposés).{' '}
           <Button size="sm" onClick={() => setSettingsAsked(true)}>
             Régler…
           </Button>

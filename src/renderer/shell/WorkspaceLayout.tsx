@@ -128,8 +128,14 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const routeSpace = spaceOfRoute(route);
   if (routeSpace) lastRouteOf.current.set(routeSpace, routeToRemember(route));
   const menuGroups = spaceMenu(space, available);
-  // Groupes repliables ouverts à la main pendant la session (« Avancé » des Paramètres).
+  // Groupes repliables ouverts pendant la session (« Avancé » des Paramètres) : au clic, ou d'eux-mêmes quand l'écran affiché
+  // est l'une de leurs rubriques ; ils restent alors ouverts jusqu'à ce que la personne les replie.
   const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
+  const activeRouteKey = keyOfRoute(route);
+  const groupOfActive = menuGroups.find((g) => g.collapsed && g.entries.some((e) => e.key === activeRouteKey))?.key;
+  useEffect(() => {
+    if (groupOfActive) setOpenGroups((prev) => (prev.has(groupOfActive) ? prev : new Set(prev).add(groupOfActive)));
+  }, [groupOfActive, activeRouteKey]);
   const help = available.find((e) => e.key === SHELL_KEYS.help);
   const openSpace = (target: SpaceKey) => {
     const remembered = lastRouteOf.current.get(target);
@@ -360,7 +366,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               {menuGroups.map((g) => {
                 // Groupe replié par défaut (« Avancé », audit du 18/12/2026, PAR-T02) : ouvert au clic, ou de lui-même quand
                 // l'écran affiché est l'une de ses rubriques.
-                const folded = g.collapsed === true && !openGroups.has(g.key) && !g.entries.some((e) => e.key === activeKey);
+                const folded = g.collapsed === true && !openGroups.has(g.key);
                 return (
                 <li key={g.key} className="sidebar-group" data-menu-group={g.key}>
                   {g.label && g.collapsed ? (

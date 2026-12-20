@@ -157,11 +157,14 @@ export function PhraseSettingsForm(props: {
   // `null` : texte non touché, il montre la phrase réglée à ce niveau, sinon la phrase de repli (point de départ). Une phrase
   // reçue d'ailleurs ne remplace jamais un brouillon (m4).
   const [edit, setEdit] = useState<PhraseDraft | null>(props.initialDraft ?? null);
+  // « Modifier la phrase » : ouvert à la main, ou dès qu'une modification commence ; la personne peut toujours le replier.
+  const [editOpen, setEditOpen] = useState(props.initialDraft != null);
   const draft = edit?.text ?? null;
-  const setDraft = (text: string) => setEdit((e) => ({ text, rev: e?.rev ?? view.rev }));
+  const setDraft = (text: string) => {
+    setEdit((e) => ({ text, rev: e?.rev ?? view.rev }));
+    setEditOpen(true);
+  };
   const newer = newerArrived(edit, view);
-  // « Modifier la phrase » : ouvert à la main, ou tant qu'une modification est en cours.
-  const [editOpen, setEditOpen] = useState(false);
   const save = async (body: string | null) => {
     if ((await props.onSave(body, view.rev)) === true) setEdit(null);
   };
@@ -186,7 +189,7 @@ export function PhraseSettingsForm(props: {
         <ReadablePhrase body={shown} />
       </p>
       {props.canSet ? (
-        <details className="send-mail-phrase-edit" open={editOpen || draft !== null} onToggle={(e) => setEditOpen(e.currentTarget.open)}>
+        <details className="send-mail-phrase-edit" open={editOpen} onToggle={(e) => setEditOpen(e.currentTarget.open)}>
           <summary>Modifier la phrase</summary>
           <FormField label="Phrase" htmlFor={`${uid}-body`}>
             <textarea id={`${uid}-body`} ref={bodyRef} rows={5} value={shown} onChange={(e) => setDraft(e.target.value)} />

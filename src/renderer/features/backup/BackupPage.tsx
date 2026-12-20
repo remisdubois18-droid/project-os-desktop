@@ -380,6 +380,15 @@ function ScheduleState({ data }: { data: ScheduleView }) {
 function ScheduleSummary({ onOpen }: { onOpen: () => void }) {
   const view = useQuery(() => call('backup.scheduleGet'), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   const settings = view.data?.settings ?? null;
+  if (view.error)
+    return (
+      <div className="backup-quick-row" data-testid="backup-schedule-summary">
+        <p>
+          <strong>Sauvegarde programmée :</strong> état illisible pour le moment.
+        </p>
+        <Button onClick={onOpen}>Voir la programmation…</Button>
+      </div>
+    );
   if (!view.data) return null;
   return (
     <div className="backup-quick-row" data-testid="backup-schedule-summary">
