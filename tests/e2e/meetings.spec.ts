@@ -154,7 +154,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
 
   // 5. Compte rendu : sections attendues du type par défaut.
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
   await expect(r1.getByLabel('Participants', { exact: true })).toHaveValue('Présents : Alex\nExcusés : Dominique\nAbsents : Sam');
   await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Alex rédige le cahier des charges/);
   await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Notes générales\n\s+Séance constructive\./);
@@ -333,7 +333,7 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
 
   // Compte rendu publié puis corrigé : nouvelle version motivée, version 1 intacte.
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
   await expect(r1.locator('[data-publish-info]')).toContainText('Première publication');
   await r1.getByRole('button', { name: 'Publier la version 1' }).click();
   await expect(r1.locator('details[data-version="1"]')).toBeVisible();

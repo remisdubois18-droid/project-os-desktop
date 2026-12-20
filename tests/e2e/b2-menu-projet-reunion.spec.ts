@@ -112,7 +112,8 @@ test('B2 : rubriques du quotidien visibles sans défiler, réunion ouverte sur s
   expect.soft(hauteurOnglets, 'onglets de la réunion sur une ligne').toBeLessThan(hauteurOnglet * 1.6);
   await shot(page, 'b2-reunion-1366x768');
 
-  // Outils sous les trois temps, ouverts par défaut.
+  // Outils sous les trois temps ; ouverts ici par la préférence que pose le harnais (D-474 : repliés par défaut pour la personne,
+  // vérifié par d4-page-reunion.spec.ts).
   const outils = reunion.locator('details.meetings-tools');
   await expect(outils).toHaveAttribute('open', '');
   const yOnglets = await onglets.evaluate((e) => e.getBoundingClientRect().top);

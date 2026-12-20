@@ -1,3 +1,6 @@
 /* D-422 (UX-N12) : réunion passée « À clore » dans la liste « Passées ». Feuille neuve (garde UI-SOMBRE) ; variables de thème seules. */
 .meetings-to-close { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 2px 0 8px 8px; }
 .meetings-to-close-badge { font-size: 0.85em; font-weight: 600; padding: 0 6px; border-radius: var(--radius); border: 1px solid var(--warning-border); background: var(--warning-soft); color: var(--warning-text); }
+/* D-474 (PAR-05) : « Clore la réunion » et « Annuler la réunion » côte à côte dans l'en-tête de la réunion, à gauche de « Fiche et statut ». */
+.meetings-close-gestures { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; white-space: nowrap; }
+.meetings-meeting-actions:has(.meetings-close-gestures) { flex-wrap: wrap; justify-content: flex-end; align-items: center; }

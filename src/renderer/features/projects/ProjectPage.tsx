@@ -49,6 +49,7 @@ import { useRecordRecent } from './use-record-recent';
 import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
+import { typesWithTrait } from '../../../core/domain/method-model';
 
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
  *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
@@ -212,7 +213,16 @@ export function ProjectPage({
         setEditor({ mode: 'edit', itemId: id });
       });
     };
-    if (items.data.some((i) => i.id === id)) return open();
+    // D4 de l'audit du 18/12/2026 (TRV-09) : une réunion demandée par un lien (Mon travail, Portefeuille…) s'ouvre sur sa page, onglet
+    // « Préparation », comme depuis la recherche ; « Fiche et statut » reste dans l'en-tête de la réunion.
+    const found = items.data.find((i) => i.id === id);
+    const meetingTypes = typesWithTrait(detail.data.method.definition, 'meeting');
+    if (found && !isCopy(project) && meetingTypes.some((t) => t.key === found.typeKey) && projectTabs().some((t) => t.key === 'meetings')) {
+      // Une fiche ouverte depuis Mon travail y ramène à sa fermeture : pas « Fiche et statut » ouverte ensuite depuis la réunion.
+      returnOf.current = { ...returnOf.current, itemId: null };
+      return afterLeaveGuards(() => goTab('tab:meetings', { meetingId: id }));
+    }
+    if (found) return open();
     const unavailable = () =>
       setItemNotice(
         isCopy(project)

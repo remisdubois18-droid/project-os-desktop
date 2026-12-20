@@ -366,7 +366,7 @@ export function MinutesProcessingView({ view, onPrimary, onCancel, busy, heading
       {(view.primary || view.cancel) && (
         <p className="minutes-processing-tools">
           {view.primary && (
-            <Button variant="primary" disabled={busy} onClick={onPrimary} data-closure-action={view.primary.action}>
+            <Button disabled={busy} onClick={onPrimary} data-closure-action={view.primary.action}>
               {view.primary.label}
             </Button>
           )}
@@ -538,7 +538,6 @@ export function ClosurePrompt({ detail, onFollow }: { detail: MeetingDetail; onF
       <strong>Réunion enregistrée.</strong> {view.note}{' '}
       <Button
         size="sm"
-        variant="primary"
         onClick={() => {
           void startClosure(detail, built.recording, false);
           focusFollow.add(detail.meeting.id);

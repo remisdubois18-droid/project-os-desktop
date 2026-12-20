@@ -142,7 +142,7 @@ test('compte rendu au choix : texte parlé classé par point, correction, public
     await shot(page, 'c1-02-texte-parle-repere-correction');
 
     // 7. Brouillon : le texte repéré figure sous le point.
-    await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
     await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/1\. Budget\n\s+Texte parlé :\n\s+transcription locale corrigée à la main/);
     await expect(r1.getByLabel('Faits et échanges')).not.toHaveValue(/Texte parlé non classé/);
     await expect(mode).toContainText('Le brouillon actuel a été préparé à partir du texte parlé.');
@@ -209,7 +209,7 @@ test('résumé par une IA (assistant simulé) : accord par assistant, aperçu ex
     await mode.getByLabel('Un résumé rédigé par une IA').click();
     await expect(mode.getByLabel('Un résumé rédigé par une IA')).toBeChecked();
     await expect(mode.getByLabel('Utiliser ce choix pour mes prochaines réunions')).toBeDisabled();
-    await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
     await expect(r1.getByLabel('Résumé proposé par une IA', { exact: true })).toHaveValue('');
 
     // Aperçu exact, puis envoi : rien n'est parti avant ce geste.

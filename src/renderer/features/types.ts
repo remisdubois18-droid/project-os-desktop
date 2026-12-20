@@ -66,6 +66,11 @@ export interface TabOpening {
   anchor?: string;
   /** D-363 : vue liste de la méthode reprise par l'écran du module (« Registre des réunions »…), à montrer à l'arrivée. */
   view?: string;
+  /**
+   * D-474 (audit du 18/12, TRV-09) : réunion à ouvrir dans l'onglet « Réunions » (tableau de bord, lien vers une réunion). Passée en
+   * paramètre d'ouverture, elle remonte l'onglet même déjà affiché, et rien ne reste en attente si la garde de sortie annule.
+   */
+  meetingId?: string;
 }
 
 /** D-274 (demande 5 de BAO-14) : demande d'ouverture de la fenêtre de génération (modèle choisi d'avance, listes restreintes). */

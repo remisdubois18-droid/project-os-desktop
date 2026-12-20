@@ -96,7 +96,7 @@ test('transcription Teams en Word : importée, intervenants repris, brouillon pa
     await expect(spoken).toContainText('Enregistrement retenu : COPIL du partenaire.docx.');
     await spoken.getByRole('button', { name: 'Un point commence ici' }).nth(1).click();
     await spoken.getByRole('button', { name: '1. Ouverture' }).click();
-    await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
     await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Marie Martin : Bonjour à tous, nous ouvrons le COPIL du partenaire\./);
     await shot(page, 'us041-02-brouillon');
   } finally {

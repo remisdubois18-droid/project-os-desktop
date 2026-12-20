@@ -82,7 +82,7 @@ est inscrite à l’historique du projet et au détail de la connexion.
 du projet sont écrites dans un fichier `.ics` que votre agenda peut lire (sens unique : du projet vers le fichier).
 
 **Heures des réunions.** Une réunion qui a une heure de début et de fin (dialogue **Planifier une réunion**, ou bloc
-**Horaire** d’**Avant la séance**) est écrite de son début à sa fin, dans le fuseau horaire du poste où les heures ont été
+**Horaire** de la ligne « Horaire et accès à la réunion » de la Préparation) est écrite de son début à sa fin, dans le fuseau horaire du poste où les heures ont été
 posées (par exemple Europe/Paris) ; une réunion sans heures, une échéance et un jalon restent en **journée entière**. Quand
 vous déplacez une réunion (autre jour ou autres heures), le prochain export garde le même événement et en monte le numéro
 de révision : l’agenda qui relit le fichier, ou la collection CalDAV, remplace l’ancienne entrée, sans doublon. Vérifié sous

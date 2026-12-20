@@ -187,7 +187,7 @@ test('(a)(b) Tenue enregistrée et projetée : repères posés par la séance, r
     await expect(spoken2).not.toContainText('2. Budget — commence');
 
     // Brouillon : la pause dite par la règle unique, au point concerné (le texte de « Budget » est revenu à « Accueil »).
-    await r1b.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1b.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
     const faits = r1b.getByLabel('Faits et échanges');
     // La phrase est sous « 1. Accueil », sans titre de point entre les deux.
     await expect(faits).toHaveValue(/1\. Accueil\n\s+Texte parlé :\n(?:(?!\n\d+\. )[\s\S])*Propos non recueillis de \d\d:\d\d à \d\d:\d\d \(pause\)(?:(?!\n\d+\. )[\s\S])*\n3\. Divers\n\s+Texte parlé :/);
@@ -269,7 +269,7 @@ test('(c) VTT d’un COPIL Teams : aucun repère de séance pour un enregistreme
     await spoken.getByRole('button', { name: 'Un point commence ici' }).nth(1).click();
     await spoken.getByRole('button', { name: '2. Budget' }).click();
     await expect(spoken.locator('[data-marks-summary]')).toHaveText('2 points sur 2 ont un repère.');
-    await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1.getByRole('button', { name: 'Rédiger le compte rendu' }).click();
     const faits = r1.getByLabel('Faits et échanges');
     await expect(faits).toHaveValue(/1\. Ouverture\n\s+Texte parlé :\n\s+Marie Martin : Bonjour à tous, nous ouvrons le COPIL du partenaire\./);
     await expect(faits).toHaveValue(/2\. Budget\n\s+Texte parlé :\n\s+Paul Durand : Le budget révisé est prêt\. Je l’enverrai avant vendredi\./);
