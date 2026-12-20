@@ -45,7 +45,7 @@ test('mot de passe courant refusé, indicateur, puis clé renouvelée au changem
     await panel.getByLabel('Nouveau mot de passe').fill('marteau citron nuage piano');
     await panel.getByLabel('Confirmer le mot de passe').fill('marteau citron nuage piano');
     await expect(panel.locator('[data-renew-key]')).toContainText('une copie ancienne du fichier de clé ouvre encore');
-    await panel.getByLabel('Renouveler aussi la clé (plus long)').check();
+    await panel.getByLabel('Changer aussi la clé secrète qui chiffre l’espace (plus long)').check();
     await expect(panel.locator('[data-renew-key]')).toContainText('Une ancienne sauvegarde ou une ancienne copie du dossier reste ouvrable avec l’ancien mot de passe');
     await shot(page, 'd396-renouveler-cle');
     await panel.getByRole('button', { name: 'Changer le mot de passe' }).click();

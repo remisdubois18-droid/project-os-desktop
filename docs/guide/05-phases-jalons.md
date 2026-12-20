@@ -411,7 +411,7 @@ jamais un verdict de recette, ne lève jamais une réserve et ne signe jamais un
   porte l’**impact sur le délai** et celui qui porte l’**impact sur le coût**, puis **Appliquer au brouillon**,
   **Enregistrer le brouillon** et publiez. Aucune méthode fournie n’est réglée d’avance. L’impact sur le délai est
   compté en **jours de travail**.
-- Onglet **Impacts et fins réelles** du projet : chaque demande avec son statut et ses impacts, le **cumul des demandes
+- Onglet **Changements et retards** du projet : chaque demande avec son statut et ses impacts, le **cumul des demandes
   approuvées** et, à part, celui des demandes **en attente**. Une demande compte « approuvée » quand son statut est de
   catégorie « terminé » ; refusées et annulées ne comptent pas. Un impact vide est dit **non chiffré** et nommé ; un
   impact négatif (économie, gain de délai) est montré à part et n’est jamais reporté. Sans réglage, la page dit

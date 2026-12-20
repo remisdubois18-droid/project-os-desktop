@@ -307,7 +307,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
 
     // 4. Tenue : participants (référents), note privée, PV projeté sur le second écran, noir et reprise.
     await deuxEcrans(app);
-    await m1.getByRole('tab', { name: 'Tenue' }).click();
+    await m1.getByRole('tab', { name: 'Pendant la réunion' }).click();
     for (const name of ['Marie Martin', 'Paul Durand']) {
       await m1.getByLabel('Nom du participant').fill(name);
       await m1.getByRole('button', { name: 'Ajouter le participant' }).click();
@@ -422,7 +422,7 @@ test('recette Tablettes sur un poste : deux comités d’un trait, support daté
     await r2.getByRole('button', { name: 'Ajouter à l’ordre du jour : RS-1' }).first().click();
     await expect(r2.locator('.meetings-agenda li', { hasText: 'RS-1' })).toBeVisible();
     await shot(page, 'mandat-l2bis-tablettes-05-reserve-suivie', { hideNotifications: true });
-    await r2.getByRole('tab', { name: 'Tenue' }).click();
+    await r2.getByRole('tab', { name: 'Pendant la réunion' }).click();
     await r2.getByLabel('Nom du participant').fill('Directrice générale des services');
     await r2.getByRole('button', { name: 'Ajouter le participant' }).click();
     await expect(r2.locator('tr[data-participant="Directrice générale des services"]')).toBeVisible();

@@ -1,7 +1,7 @@
 /**
  * Mandat D-288, tranche s21-options (S21 ; UC-15, UC-16) — produit construit, situation 21, données fictives écrites à la main.
  * Une demande urgente arrive ; Claire décrit deux options : A « Décaler la recette de deux semaines » (+10 jours de travail, recette liée, jalon
- * « Mise en service » à la suite) et B « Renfort externe » (+8 000 €). Dans « Impacts et fins réelles », « Comparer deux options » les montre côte
+ * « Mise en service » à la suite) et B « Renfort externe » (+8 000 €). Dans « Changements et retards », « Comparer deux options » les montre côte
  * à côte (planning, jalon, fin du projet, budget, enveloppe, Marie Martin qui approuve, ce qui manque) ; rien n'est écrit (relu par l'API).
  * Panne : une option C « à chiffrer » (aucun impact, personne qui approuve) : les manques sont dits. Décision : A approuvée sur sa fiche
  * (ouverte au clavier depuis la comparaison), B rejetée avec son motif ; la comparaison dit « C-1 retenue ; C-2 non retenue » ; le report
@@ -85,7 +85,7 @@ test('situation 21 : deux options côte à côte, rien écrit avant la décision
     const raci = page.locator('[data-stk="raci"]');
     for (const titre of ['Décaler la recette de deux semaines', 'Renfort externe']) await raci.getByRole('combobox', { name: `${titre} — Marie Martin` }).selectOption('A');
     await expect.poll(async () => (await api<{ kind: string; fromId: string }[]>(page, 'links.list', { projectId, kind: 'stakeholders.raci_a' })).filter((l) => l.fromId === marie.id).length).toBe(2);
-    await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+    await ongletProjet(page, 'Changements et retards', { exact: true });
 
     // État du projet avant la comparaison (relu à la fin : rien n'est écrit).
     const snapshot = async () => ({

@@ -71,7 +71,7 @@ test('durée calculée, contrôle bloquant, alerte au tableau de bord, dérogati
   await expect(page.locator('[data-cockpit="alertes"]')).toContainText('A-1');
 
   // Dérogation : décision prise sans décideur ni date, avec justification.
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Créer autre chose…' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();
   await dialog.getByLabel('Titre').fill('Lancer la consultation');
   await dialog.getByRole('button', { name: 'Créer' }).click();

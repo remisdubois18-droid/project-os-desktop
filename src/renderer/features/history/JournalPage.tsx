@@ -198,7 +198,7 @@ export function JournalPage() {
           <p className="muted">Tous les événements de l’espace : qui a changé quoi, quand, avec les valeurs avant et après. Lecture seule.</p>
         </div>
         <Button onClick={() => setExportForm((v) => !v)} aria-expanded={exportForm}>
-          Exporter en CSV…
+          Exporter pour Excel (CSV)…
         </Button>
       </header>
 
@@ -234,19 +234,19 @@ export function JournalPage() {
       {integrity.data && (
         // Audit de simplicité (S3) : l'intégrité en une pastille ; son détail et sa portée (DATA-N12, D-397) repliés.
         <div className="history-audit-integrity" role="status">
-          <Badge tone={integrity.data.ok ? 'success' : 'warning'}>{integrity.data.ok ? 'Intégrité vérifiée' : 'Anomalie d’intégrité'}</Badge>
+          <Badge tone={integrity.data.ok ? 'success' : 'warning'}>{integrity.data.ok ? 'Journal non modifié depuis sa création' : 'Journal à vérifier'}</Badge>
           <MoreHelp lead={integrity.data.ok ? undefined : integrity.data.messages.join(' ')}>
             {integrity.data.ok && <p>{integrity.data.messages.join(' ')}</p>}
             {/* DATA-N12, D-397 : portée du contrôle dite telle quelle ; la chaîne d'empreintes voit une ligne réécrite, mais qui détient
                 la clé de la base peut recalculer toute la chaîne : l'empreinte de fin, notée ailleurs, le révèle. */}
             <p data-testid="history-audit-scope">
               {integrity.data.chain
-                ? 'Ce contrôle vérifie la numérotation des lignes, les protections de la base et le contenu de chaque ligne, par une chaîne d’empreintes. Une personne qui détient la clé de la base pourrait recalculer toute la chaîne : notez l’empreinte de fin ailleurs (avec une sauvegarde, par exemple) pour comparer plus tard.'
+                ? 'Ce contrôle vérifie la numérotation des lignes, les protections de la base et le contenu de chaque ligne, par une chaîne de codes de contrôle. Une personne qui détient la clé de la base pourrait recalculer toute la chaîne : notez son code de contrôle ailleurs (avec une sauvegarde, par exemple) pour comparer plus tard.'
                 : 'Ce contrôle vérifie la numérotation des lignes et les protections de la base, pas leur contenu : une personne qui détient la clé de la base et dispose d’un outil extérieur pourrait réécrire une ligne sans qu’il le voie.'}
               {integrity.data.chain?.head && (
                 <>
                   {' '}
-                  Empreinte du Journal à la ligne n° {integrity.data.chain.headSeq} :{' '}
+                  Code de contrôle du Journal à la ligne n° {integrity.data.chain.headSeq} :{' '}
                   <code data-testid="history-audit-head">{integrity.data.chain.head.slice(0, 16)}</code>.
                 </>
               )}
@@ -256,10 +256,10 @@ export function JournalPage() {
       )}
       {integrity.data?.chain && (
         <details className="history-audit-compare">
-          <summary>Comparer à une empreinte notée…</summary>
+          <summary>Comparer au code de contrôle noté…</summary>
           <form
             className="history-audit-filters"
-            aria-label="Comparer à une empreinte notée"
+            aria-label="Comparer au code de contrôle noté"
             onSubmit={(e) => {
               e.preventDefault();
               setCompareAt({ seq: Number(compareSeq), head: compareHead.trim() });
@@ -270,7 +270,7 @@ export function JournalPage() {
               <input id="journal-compare-seq" inputMode="numeric" value={compareSeq} onChange={(e) => setCompareSeq(e.target.value.replace(/\D/g, ''))} required />
             </div>
             <div className="form-field">
-              <label htmlFor="journal-compare-head">Empreinte notée</label>
+              <label htmlFor="journal-compare-head">Code de contrôle noté</label>
               <input id="journal-compare-head" autoComplete="off" spellCheck={false} value={compareHead} onChange={(e) => setCompareHead(e.target.value)} required />
             </div>
             <Button size="sm" type="submit" disabled={!/^[1-9]\d*$/.test(compareSeq) || !/^[0-9a-fA-F]{16,64}$/.test(compareHead.trim())}>

@@ -9,6 +9,7 @@ import type { RunRecord } from '../../../../core/contracts/api/automations';
 import { dueKeyOf } from '../../../../core/domain/automation-dates';
 import type { RunEffects } from '../../../../core/domain/automation-steps';
 import { columnOf, readButtonContext, LENT_REASON, type ButtonContext, type RunCall, type RunRights } from './automation-run';
+import { UNEXPECTED_FAILURE } from '../../../components/error-messages';
 
 export interface UndoResult {
   /** Cartes revenues entièrement en arrière. */
@@ -22,7 +23,7 @@ export interface UndoResult {
   failure: string | null;
 }
 
-const msg = (e: unknown): string => (typeof (e as { message?: unknown })?.message === 'string' ? (e as { message: string }).message : 'Échec inattendu.');
+const msg = (e: unknown): string => (typeof (e as { message?: unknown })?.message === 'string' ? (e as { message: string }).message : UNEXPECTED_FAILURE);
 
 export async function undoRun(call: RunCall, a: { ctx: ButtonContext; runId: string; effects: RunEffects; rights: RunRights; read: { labels: boolean; done: boolean; templates: boolean } }): Promise<UndoResult> {
   const out: UndoResult = { restored: 0, kept: [], commentsLeft: 0, status: 'undone', run: null, failure: null };

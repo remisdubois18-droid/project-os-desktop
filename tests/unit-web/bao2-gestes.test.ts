@@ -132,14 +132,14 @@ describe('BAO-2 — section « Découpage »', () => {
   it('avec les droits : liste de choix, sous-éléments, bouton d’ajout ; sans : texte seul, aucun geste', () => {
     const h = view(true, true);
     expect(h).toContain('<h3');
-    expect(h).toContain('Découpage');
+    expect(h).toContain('Place dans le projet');
     expect(h).toContain('data-testid="wbs-parent"');
     expect(h).toContain('A-2 « Enfant »');
     expect(h).toContain('Ajouter un sous-élément');
     const r = view(false, false, e);
     expect(r).not.toContain('<select');
     expect(r).not.toContain('Ajouter un sous-élément');
-    expect(r).toContain('Parent : A-1 « Parent »');
+    expect(r).toContain('Fait partie de : A-1 « Parent »');
     expect(r).toContain('A-3 « Petit »');
   });
 

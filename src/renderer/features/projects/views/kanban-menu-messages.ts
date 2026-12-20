@@ -21,8 +21,9 @@ import { EXPORT_ENTRY } from '../../../components/export-project-messages';
 import type { BoardMenuKey, ColumnMenuKey } from '../../../../core/domain/board-menu';
 
 // ---- Menu du tableau
-export const BOARD_MENU_BUTTON = 'Menu du tableau ▾';
-export const BOARD_MENU_NAME = 'Menu du tableau';
+// Audit du 18/12/2026 (MOT-13) : « Menu » ne disait pas ce que le bouton contient ; « Actions du tableau » le dit.
+export const BOARD_MENU_BUTTON = 'Actions du tableau ▾';
+export const BOARD_MENU_NAME = 'Actions du tableau';
 
 export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
   columns: 'Colonnes…',
@@ -46,9 +47,9 @@ export const BOARD_ENTRY: Record<BoardMenuKey, string> = {
 export const BOARD_ARCHIVED_NOTE = 'Ce projet est archivé : il ne peut plus être clôturé ni rouvert.';
 
 // ---- Menu de la colonne
-export const COLUMN_MENU_BUTTON = 'Menu ▾';
-/** Le nom de la colonne est cité en entier si possible ; coupé par `cutColumnName` sinon (idempotent). */
-export const columnMenuName = (column: string): string => `Menu de la colonne « ${cutColumnName(column)} »`;
+export const COLUMN_MENU_BUTTON = 'Actions ▾';
+/** Le nom lu commence par le texte visible (WCAG 2.5.3) ; la colonne est citée en entier si possible, coupée par `cutColumnName` sinon. */
+export const columnMenuName = (column: string): string => `Actions de la colonne « ${cutColumnName(column)} »`;
 
 export const COLUMN_ENTRY: Record<ColumnMenuKey, string> = {
   rename: 'Renommer la colonne',

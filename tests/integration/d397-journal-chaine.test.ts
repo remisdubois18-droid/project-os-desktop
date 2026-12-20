@@ -46,7 +46,7 @@ describe('D-397 : chaîne d’empreintes du Journal', () => {
     expect(r.ok).toBe(true);
     expect(r.chain).toMatchObject({ altered: 0, unchained: 0, purged: 0 });
     expect(r.chain!.head).toMatch(/^[0-9a-f]{64}$/);
-    expect(r.messages.join(' ')).toContain('Contenu vérifié : chaque ligne correspond à son empreinte.');
+    expect(r.messages.join(' ')).toContain('Contenu vérifié : chaque ligne correspond à son code de contrôle.');
   });
 
   it('une ligne réécrite, protections remises à l’identique : vue et datée (le contrôle d’avant disait « ok »)', async () => {
@@ -59,7 +59,7 @@ describe('D-397 : chaîne d’empreintes du Journal', () => {
     expect(r.missing).toBe(0);
     expect(r.ok).toBe(false);
     expect(r.chain).toMatchObject({ altered: 1, unchained: 0 });
-    expect(r.messages.join(' ')).toContain(`1 ligne ne correspond plus à son empreinte (réécrite hors du logiciel : ligne n° ${target.seq})`);
+    expect(r.messages.join(' ')).toContain(`1 ligne ne correspond plus à son code de contrôle (réécrite hors du logiciel : ligne n° ${target.seq})`);
   });
 
   it('un contenu réécrit (changements d’une ligne) est vu, une seule ligne comptée', async () => {
@@ -83,7 +83,7 @@ describe('D-397 : chaîne d’empreintes du Journal', () => {
     const r = await integrity(app);
     expect(r.ok).toBe(false);
     expect(r.chain).toMatchObject({ altered: 0, unchained: 1 });
-    expect(r.messages.join(' ')).toContain('1 ligne est hors de la chaîne d’empreintes');
+    expect(r.messages.join(' ')).toContain('1 ligne est hors de la chaîne des codes de contrôle');
   });
 
   it('suppression définitive : contenu remplacé par un jeton, empreinte d’origine gardée, contrôle vert', async () => {
@@ -149,7 +149,7 @@ describe('D-397 : chaîne d’empreintes du Journal', () => {
     const diff = await app.call('backup.auditIntegrity', { compareAt: noted });
     expect(diff.compared).toEqual({ seq: noted.seq, found: true, same: false });
     expect(diff.ok).toBe(false);
-    expect(diff.messages.join(' ')).toContain('diffère de celle que vous avez notée');
+    expect(diff.messages.join(' ')).toContain('diffère de celui que vous avez noté');
   });
 
   it('mise à jour d’un espace d’avant : toutes les lignes existantes chaînées, gardes posées après relecture', async () => {

@@ -20,6 +20,7 @@ import type { FieldValues, Item, Project } from '../../../../core/contracts/enti
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import type { BoardCopyPlan, SourceInput } from '../../../../core/domain/board-copy';
 import type { CopyList } from '../../../../core/domain/card-copy';
+import { UNEXPECTED_FAILURE } from '../../../components/error-messages';
 
 export type BoardCopyCall = (method: string, params: unknown) => Promise<unknown>;
 
@@ -90,7 +91,7 @@ function failureOf(stage: BoardCopyStage, e: unknown): BoardCopyFailure {
   const err = e as { message?: unknown; code?: unknown; details?: { reason?: unknown } | null };
   return {
     stage,
-    message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.',
+    message: typeof err?.message === 'string' ? err.message : UNEXPECTED_FAILURE,
     code: typeof err?.code === 'string' ? err.code : null,
     reason: typeof err?.details?.reason === 'string' ? err.details.reason : null,
   };

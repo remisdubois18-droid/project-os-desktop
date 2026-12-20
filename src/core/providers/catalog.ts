@@ -238,7 +238,7 @@ export const PROVIDER_CATALOG: readonly ProviderDescriptor[] = [
   },
   {
     id: 'generic',
-    label: 'Point d’accès compatible OpenAI (générique)',
+    label: 'Autre service d’IA (qui suit le format d’OpenAI)',
     capability: 'assistant',
     protocol: 'openai',
     defaultBaseUrl: null,

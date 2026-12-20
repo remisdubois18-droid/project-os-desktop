@@ -13,7 +13,7 @@ export const SEARCH_BUTTON = 'Rechercher ou demander';
 export const SEARCH_TITLE = 'Rechercher ou demander';
 export const SEARCH_INTRO = 'Écrivez ce que vous voulez faire (« ajouter un risque », « exporter vers MS Project ») ou ce que vous cherchez.';
 export const GESTURES_HEAD = 'Aller à';
-export const gesturesCountText = (n: number): string => `${plural(n, 'geste proposé', 'gestes proposés')}, aucun élément trouvé.`;
+export const gesturesCountText = (n: number): string => `${plural(n, 'raccourci proposé', 'raccourcis proposés')}, aucun élément trouvé.`;
 export const ELEMENTS_HEAD = 'Éléments trouvés';
 export const ASK_ASSISTANT = 'Demander à l’assistant';
 export const ASK_ASSISTANT_NOTE = 'La question est recopiée dans l’assistant : vous la relisez et voyez ce qui part avant de l’envoyer.';

@@ -10,7 +10,7 @@ import type { UndoResult } from './automation-undo';
 export const AUTOMATIONS_ENTRY = 'Automatisations…';
 export const AUTOMATIONS_TITLE = 'Automatisations';
 export const AUTOMATIONS_CLOSE = 'Fermer';
-export const AUTOMATIONS_HELP = 'Un bouton enchaîne quelques gestes que vous feriez à la main. Il ne change jamais le statut d’une carte ni l’avancement du projet, et il agit seulement quand vous l’appuyez, sur ce poste. Les gestes portent votre nom. Rien ne se fait application fermée.';
+export const AUTOMATIONS_HELP = 'Un bouton enchaîne quelques actions que vous feriez à la main. Il ne change jamais le statut d’une carte ni l’avancement du projet, et il agit seulement quand vous l’appuyez, sur ce poste. Les gestes portent votre nom. Rien ne se fait application fermée.';
 export const AUTOMATIONS_LOADING = 'Chargement des boutons…';
 export const AUTOMATIONS_FAILED = 'Les boutons n’ont pas pu être lus. Rouvrez la fenêtre.';
 export const AUTOMATIONS_READ_ONLY = 'Ce projet ne se modifie pas : les boutons se lisent, ils ne s’appuient pas.';
@@ -62,13 +62,13 @@ export const EDITOR_AIM_DONE = 'Les cartes terminées d’une colonne';
 export const EDITOR_AIM_NEW = 'Une carte neuve faite d’un modèle de carte';
 export const EDITOR_COLUMN = 'Colonne';
 export const EDITOR_TEMPLATE = 'Modèle de carte';
-export const EDITOR_STEPS = 'Gestes (dans l’ordre)';
-export const EDITOR_ADD_STEP = 'Ajouter un geste';
-export const EDITOR_REMOVE_STEP = 'Retirer ce geste';
+export const EDITOR_STEPS = 'Étapes (dans l’ordre)';
+export const EDITOR_ADD_STEP = 'Ajouter une étape';
+export const EDITOR_REMOVE_STEP = 'Retirer cette étape';
 export const EDITOR_SAVE = 'Enregistrer';
 export const EDITOR_CANCEL = 'Annuler';
-export const EDITOR_NO_STEP = 'Aucun geste pour l’instant. Choisissez-en un dans le menu.';
-export const EDITOR_HELP = 'Un geste se choisit dans un menu : aucun texte ne s’exécute. Un bouton ne change jamais le statut d’une carte.';
+export const EDITOR_NO_STEP = 'Aucune étape pour l’instant. Choisissez-en une dans le menu.';
+export const EDITOR_HELP = 'Une étape se choisit dans un menu. Un bouton ne change jamais le statut d’une carte.';
 export const STEP_NAMES = {
   move: 'Déplacer dans une colonne',
   done: 'Cocher « Terminé » ou décocher',

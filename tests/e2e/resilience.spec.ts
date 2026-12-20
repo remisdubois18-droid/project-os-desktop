@@ -97,7 +97,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   // Le journal trace la sauvegarde et la modification (avant/après).
   await rubrique(page, 'Journal');
   await expect(page.getByRole('heading', { name: 'Journal', level: 1 })).toBeVisible();
-  await expect(page.getByText('Intégrité vérifiée')).toBeVisible();
+  await expect(page.getByText('Journal non modifié depuis sa création')).toBeVisible();
   const journal = page.locator('.history-audit-table');
   await expect(journal).toContainText('Sauvegarde');
   await app.close();
@@ -177,7 +177,7 @@ test('sauvegarde, restauration sur une nouvelle installation et journal filtré'
   // Export CSV du journal filtré (dialogue simulé).
   const csv = join(poste2.root, 'journal2.csv');
   await stubDialogs(app, { save: csv });
-  await page.getByRole('button', { name: 'Exporter en CSV…' }).click();
+  await page.getByRole('button', { name: 'Exporter pour Excel (CSV)…' }).click();
   // Export CSV toujours chiffré (SEC-01) : mot de passe + confirmation demandés avant l'écriture.
   await page.getByLabel('Mot de passe de l’export', { exact: true }).fill(PW);
   await page.getByLabel('Confirmation', { exact: true }).fill(PW);

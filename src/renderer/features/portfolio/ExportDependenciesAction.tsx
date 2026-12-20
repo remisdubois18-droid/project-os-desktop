@@ -48,7 +48,7 @@ export function ExportDependenciesAction({ today, projectId, includeClosed, file
         data-portfolio="export-vsdx"
         title={disabled ? 'Aucune dépendance à exporter' : 'Diagramme Visio (.vsdx) des dépendances affichées, écrit par Project OS : une forme par élément, une flèche de l’amont vers l’aval'}
       >
-        Exporter le graphe (.vsdx)…
+        Exporter le schéma pour Visio (.vsdx)…
       </Button>
     </div>
   );

@@ -1,6 +1,6 @@
 /**
  * BAO-15, étape 3 (UC-19, UC-16) — produit construit : une demande approuvée à la main (transition existante, geste humain) avec un impact de 3 jours
- * de travail, liée à un élément qui a un successeur ; dans l'onglet « Impacts et fins réelles », aperçu du report (concerné puis successeur), la
+ * de travail, liée à un élément qui a un successeur ; dans l'onglet « Changements et retards », aperçu du report (concerné puis successeur), la
  * personne confirme, « 2 éléments repoussés » ; un seul « Annuler » remet les dates et retire la trace ; reporté de nouveau, la trace survit à la
  * relance et le second report est refusé. Le cas du compte « Planificateur » sans `links.delete` a été retiré avec le travail en équipe (D-313). Le réglage des impacts dans le Studio est couvert par `changements.spec.ts` (ici : par l'API).
  *
@@ -65,7 +65,7 @@ test('report d’une demande approuvée au planning : aperçu, confirmation, ann
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   // Élément concerné, puis aperçu du report.
-  await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+  await ongletProjet(page, 'Changements et retards', { exact: true });
   const row = page.locator('tr[data-change-ref="C-1"]');
   await row.getByLabel('Élément concerné par C-1').selectOption({ label: 'A-1 — Terrasser' });
   await row.getByRole('button', { name: 'Lier à C-1' }).click();
@@ -111,7 +111,7 @@ test('report d’une demande approuvée au planning : aperçu, confirmation, ann
   ({ app, page } = await launch(s));
   try {
     await ouvrirProjet(page, 'Gymnase');
-    await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+    await ongletProjet(page, 'Changements et retards', { exact: true });
     const again = page.locator('[data-changes="report"] [data-report="C-1"]');
     await expect(again.locator('[data-report-done]')).toContainText('Déjà reportée (A-1, A-2)');
     await expect(again.getByRole('button', { name: 'Aperçu du report de C-1' })).toHaveCount(0);

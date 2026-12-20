@@ -379,7 +379,7 @@ export interface Preparation {
 /** Modalité d'une réunion : en salle, à distance (dans l'outil du lien), hybride. `null` : non précisée (réunions existantes). */
 export const MEETING_MODALITIES = ['room', 'remote', 'hybrid'] as const;
 export type MeetingModality = (typeof MEETING_MODALITIES)[number];
-export const MEETING_MODALITY_LABELS: Readonly<Record<MeetingModality, string>> = { room: 'En salle', remote: 'À distance', hybrid: 'Hybride' };
+export const MEETING_MODALITY_LABELS: Readonly<Record<MeetingModality, string>> = { room: 'En salle', remote: 'À distance', hybrid: 'En salle et à distance' };
 /** Ce que l'écran dit d'une réunion sans modalité (toute réunion planifiée avant r3-avant). */
 export const MEETING_MODALITY_UNSET = 'Non précisé';
 export const meetingModalityLabel = (m: MeetingModality | null | undefined): string => (m ? MEETING_MODALITY_LABELS[m] : MEETING_MODALITY_UNSET);

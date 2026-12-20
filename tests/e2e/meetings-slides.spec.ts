@@ -73,7 +73,7 @@ async function tenue(page: Page, s: Sandbox): Promise<Locator> {
     await r1.getByRole('button', { name: 'Ajouter le point' }).click();
   }
   await expect(r1.locator('.meetings-agenda li')).toHaveCount(2);
-  await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await r1.getByRole('tab', { name: 'Pendant la réunion' }).click();
   // Notes de l'orateur de la diapositive 2, rangées dans notesSlide1.xml (numéro de fichier ≠ numéro de diapositive).
   const deck = writePptx(join(s.root, 'comite.pptx'), { notesSlide: { slide: 2, file: 1 } });
   await r1.getByLabel('Chemin du fichier à joindre').fill(deck);

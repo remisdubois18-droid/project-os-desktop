@@ -19,6 +19,7 @@ import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
 import { copyRecipe, planCopyRanks, type CopyList } from '../../../../core/domain/card-copy';
 import { compareItemsByRank } from '../../../../core/domain/rank';
+import { UNEXPECTED_FAILURE } from '../../../components/error-messages';
 
 /** Appel d'une méthode de l'API (le `call` du renderer, ou celui d'un poste d'essai). */
 export type CopyCall = (method: string, params: unknown) => Promise<unknown>;
@@ -88,7 +89,7 @@ function failureOf(stage: CopyStage, e: unknown): CopyFailure {
   const err = e as { message?: unknown; code?: unknown; details?: { reason?: unknown } | null };
   return {
     stage,
-    message: typeof err?.message === 'string' ? err.message : 'Échec inattendu.',
+    message: typeof err?.message === 'string' ? err.message : UNEXPECTED_FAILURE,
     code: typeof err?.code === 'string' ? err.code : null,
     reason: typeof err?.details?.reason === 'string' ? err.details.reason : null,
   };
