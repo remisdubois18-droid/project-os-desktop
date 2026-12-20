@@ -113,12 +113,12 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByRole('heading', { name: /Méthode simple \(copie\) v1\.0\.0/ })).toBeVisible();
-  await expect(page.getByRole('article', { name: 'Statuts Suivi des tâches' })).toContainText('En cours → En validation : Responsable est renseigné');
+  await expect(page.getByRole('article', { name: 'Statuts Suivi des actions' })).toContainText('En cours → En validation : Responsable est renseigné');
   // Les propriétés UC-11 et UC-15 de la méthode copiée (formule, contrôles, blocage) sont conservées.
   const actionType = page.getByRole('article', { name: 'Type Action' });
   await expect(actionType).toContainText('calculé : (jours entre Début et Échéance + 1)');
   await expect(actionType).toContainText('L’échéance ne peut pas précéder la date de début.');
-  await expect(page.getByRole('article', { name: 'Statuts Suivi des tâches' })).toContainText('signale un blocage');
+  await expect(page.getByRole('article', { name: 'Statuts Suivi des actions' })).toContainText('signale un blocage');
   await shot(page, 'studio-05-publiee');
 
   // 8. Créer un projet avec cette méthode, puis une action avec une charge.
@@ -130,12 +130,13 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByTitle('Méthode du projet : Méthode simple (copie), version 1.0.0.')).toBeVisible();
   await kanbanSansStatut(page, { name: 'Projet personnalisé' }); // le parcours vérifie le rangement libre du tableau (K-LIBRE)
-  await page.getByRole('button', { name: '+ Tâche' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Chiffrer la solution');
+  await dialog.locator('details[data-section="more-details"] > summary').click();
   await dialog.getByLabel('Charge (j)').fill('2.5');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await ongletProjet(page, 'Liste des tâches');
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Chiffrer la solution');
 
   // 9. Kanban : la colonne « En validation » existe ; K-LIBRE (D-66) : le tableau range les cartes, il ne passe aucune règle de la
@@ -313,13 +314,14 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet chiffré');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('button', { name: '+ Tâche' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Développer le connecteur');
+  await dialog.locator('details[data-section="more-details"] > summary').click();
   await dialog.getByLabel('Charge (j)', { exact: true }).fill('2.5');
   await dialog.getByLabel('Taux journalier', { exact: true }).fill('450');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await ongletProjet(page, 'Liste des tâches');
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('1125');
   await app.close();
 
@@ -327,7 +329,7 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
   ({ app, page } = await launch(s));
   dialog = page.getByRole('dialog');
   await rubrique(page, 'Projet chiffré');
-  await ongletProjet(page, 'Liste des tâches');
+  await ongletProjet(page, 'Actions');
   const row = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(row).toContainText('1125');
   await row.getByRole('button', { name: 'Développer le connecteur' }).click();

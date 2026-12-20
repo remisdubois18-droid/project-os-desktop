@@ -70,11 +70,11 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet relu');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('button', { name: '+ Tâche' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Rédiger le rapport');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await ongletProjet(page, 'Liste des tâches');
+  await ongletProjet(page, 'Actions');
   const row = page.locator('.view-list tr[data-item-ref="A-1"]');
   await expect(row).toContainText('Rédiger le rapport');
   await expect(row).toContainText('Premier jet');

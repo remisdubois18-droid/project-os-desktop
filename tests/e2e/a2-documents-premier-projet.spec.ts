@@ -393,7 +393,7 @@ test('projet resté en 1.3.0 : pas d’onglet « Documents » ; la migration de 
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).not.toContain('Documents');
 
   const dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: '+ Tâche' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Préparer le marché');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
@@ -407,7 +407,7 @@ test('projet resté en 1.3.0 : pas d’onglet « Documents » ; la migration de 
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.6.0.')).toBeVisible();
   await shot(page, 'a2-11-fiche-projet-migre');
   await expect.poll(async () => (await ongletsProjet(page)).flatMap((f) => f.onglets)).toContain('Documents');
-  await ongletProjet(page, 'Liste des tâches', { exact: true });
+  await ongletProjet(page, 'Actions', { exact: true });
   await expect(page.getByRole('button', { name: 'Préparer le marché' })).toBeVisible();
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByRole('button', { name: 'Ajouter un document…' })).toBeVisible();

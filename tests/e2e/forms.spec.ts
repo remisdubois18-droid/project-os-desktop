@@ -54,7 +54,7 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
   await page.getByLabel('Nom du projet').fill('Projet formulaires');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
 
-  await page.getByRole('button', { name: '+ Tâche' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
   const dialog = page.getByRole('dialog');
   const pilotage = dialog.getByRole('group', { name: 'Pilotage' });
   await expect(pilotage.getByLabel('Responsable', { exact: true })).toBeVisible();
@@ -76,7 +76,7 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
   await dialog.getByTestId('rich-editor-input').fill('Ordre du jour et participants.');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await ongletProjet(page, 'Liste des tâches');
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('tr[data-item-ref="A-1"]')).toContainText('Préparer le comité');
   await app.close();
 });

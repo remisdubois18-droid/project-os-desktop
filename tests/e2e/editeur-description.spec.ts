@@ -61,6 +61,10 @@ const FOREIGN = 'a, img, table, script, style, iframe, object, embed, b, i, u, s
 async function open(page: Page, ref: string) {
   await card(page, ref).locator('.kanban-card-open').click();
   const dialog = page.getByRole('dialog');
+  // La description est sous « Plus de détails » (repliée tant qu'elle est vide) : on la déplie pour atteindre l'éditeur.
+  const plus = dialog.locator('details[data-section="more-details"]');
+  await expect(plus).toHaveCount(1);
+  if ((await plus.getAttribute('open')) === null) await plus.locator('> summary').click();
   await expect(editorOf(dialog)).toBeVisible();
   return dialog;
 }
@@ -461,7 +465,7 @@ test('éditeur : description obligatoire dans une section repliée — l’erreu
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet formulaire');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await page.getByRole('button', { name: '+ Tâche' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
   const dialog = page.getByRole('dialog');
   const details = dialog.locator('details[data-section="details"]');
   await expect(details).not.toHaveAttribute('open', '');

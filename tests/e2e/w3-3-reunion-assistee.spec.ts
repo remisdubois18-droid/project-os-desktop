@@ -436,7 +436,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await r1b.getByRole('tab', { name: 'Compte rendu' }).click();
     await expect(r1b.getByLabel('Participants', { exact: true })).toHaveValue('Présents : Alex\nExcusés : Dominique\nAbsents : Sam');
     await expect(r1b.getByLabel('Faits et échanges')).toHaveValue(/Alex rédige le cahier des charges/);
-    await expect(r1b.getByLabel('Décisions et actions validées')).toHaveValue(/A-2 \[Action\] Rédiger le cahier des charges/);
+    await expect(r1b.getByLabel('Décisions et actions validées')).toHaveValue(/A-2 \[Tâche\] Rédiger le cahier des charges/);
     await expect(r1b.getByLabel('Décisions et actions validées')).toHaveValue(/D-2 \[Décision\] Héberger l’intranet chez un prestataire/);
     await expect(r1b.getByLabel('Propositions en attente')).toHaveValue('Aucun élément.');
     await ecran(page, 'compte rendu : brouillon');
@@ -470,7 +470,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await r1c.getByRole('button', { name: 'Publier la version 1' }).click();
     const v1 = r1c.locator('details[data-version="1"]');
     await expect(v1).toContainText('Figée');
-    await expect(v1).toContainText('A-2 [Action] Rédiger le cahier des charges');
+    await expect(v1).toContainText('A-2 [Tâche] Rédiger le cahier des charges');
     await expect(r1c.getByRole('button', { name: 'Publier la version 2' })).toBeDisabled();
     await ecran(page, 'compte rendu publié');
     await shot(page, 'w3-3-10-publie', { hideNotifications: true });

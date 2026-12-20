@@ -260,7 +260,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   expect((await releveContraste(page)).pires, 'tableau de bord, thème clair').toEqual([]);
 
   await createProject(page, HOSTILE);
-  await page.getByRole('button', { name: '+ Tâche' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Première action');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();

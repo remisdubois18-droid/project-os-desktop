@@ -192,7 +192,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     await api(m, 'documents.setFolder', { folderPath: partage });
     await reprendre(m, 'Paul');
     await ouvrirProjet(m, 'Déménagement');
-    await ongletProjet(m, 'Actions');
+    await ongletProjet(m, 'Liste des tâches');
     await m.locator('.view-list tr[data-item-ref="A-1"]').getByRole('button', { name: 'Réserver le camion' }).click();
     const dialogue = m.getByRole('dialog');
     await dialogue.getByLabel('Titre').fill('Réserver le camion de 20 m³');

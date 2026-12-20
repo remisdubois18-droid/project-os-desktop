@@ -59,7 +59,7 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   const started = await api<{ id: string; rev: number }>(page, 'items.transition', { id: done.id, rev: done.rev, to: 'en_cours' });
   await api(page, 'items.transition', { id: started.id, rev: started.rev, to: 'terminee' });
 
-  await ongletProjet(page, 'Liste des tâches', { exact: true });
+  await ongletProjet(page, 'Actions', { exact: true });
   await expect(page.locator('tbody tr')).toHaveCount(3);
   // Options de l'écran : éléments terminés masqués.
   await page.getByLabel('Masquer les éléments terminés ou annulés').check();
@@ -105,7 +105,7 @@ test('vue Liste : « Exporter… » en .csv puis .xlsx, avec la recherche et le 
   await page.getByRole('dialog').getByRole('button', { name: 'Choisir l’emplacement et exporter' }).click();
   await expect(page.getByText(/1 cellule raccourcie à 32 767 caractères/)).toBeVisible();
   expect(existsSync(long)).toBe(true);
-  await ongletProjet(page, 'Liste des tâches', { exact: true });
+  await ongletProjet(page, 'Actions', { exact: true });
 
   // 4. Fichier existant choisi dans la fenêtre d'enregistrement : remplacement confirmé par la fenêtre commune
   // (`shell.chooseSaveTarget`, décision R-41, MC17-L-2) : remplacé et signalé.

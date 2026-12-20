@@ -112,7 +112,7 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   await shot(page, 'ec11-02-decision');
   await dialog.getByRole('button', { name: 'Annuler', exact: true }).click();
 
-  await page.getByRole('button', { name: '+ Tâche' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Préparer le serveur');
   await pickPerson(dialog.getByLabel('Responsable'), 'Alice');
   await dialog.getByRole('button', { name: 'Créer' }).click();

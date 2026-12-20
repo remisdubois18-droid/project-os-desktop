@@ -129,11 +129,12 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
 
   // Charge : deux actions d'Alice dans la même semaine.
   const createAction = async (title: string, start: string | null, due: string, load: string) => {
-    await page.getByRole('button', { name: '+ Tâche' }).click();
+    await page.getByRole('button', { name: '+ Action' }).click();
     await dialog.getByLabel('Titre').fill(title);
     await pickPerson(dialog.getByLabel('Responsable'), 'Alice');
     if (start) await dialog.getByLabel('Début').fill(start);
     await dialog.getByLabel('Échéance').fill(due);
+    await dialog.locator('details[data-section="more-details"] > summary').click();
     await dialog.getByLabel('Charge (j)').fill(load);
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();
@@ -190,10 +191,11 @@ test('capacité : deux ressources dont les noms ne diffèrent que par un accent 
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   const dialog = page.getByRole('dialog');
   for (const who of ['Chloé', 'Chloë']) {
-    await page.getByRole('button', { name: '+ Tâche' }).click();
+    await page.getByRole('button', { name: '+ Action' }).click();
     await dialog.getByLabel('Titre').fill(`Travail de ${who}`);
     await pickPerson(dialog.getByLabel('Responsable'), who);
     await dialog.getByLabel('Échéance').fill(W.fri);
+    await dialog.locator('details[data-section="more-details"] > summary').click();
     await dialog.getByLabel('Charge (j)').fill('3');
     await dialog.getByRole('button', { name: 'Créer' }).click();
     await expect(dialog).toBeHidden();

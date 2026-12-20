@@ -191,7 +191,7 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await espaceProjet(page, 'Tâches').click();
   await fenetre('Quitter sans enregistrer');
   expect(seen).toHaveLength(2);
-  await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
+  await expect(rubriqueProjet(page, 'Liste des tâches')).toHaveAttribute('aria-current', 'page');
   // La saisie n'a pas été enregistrée au passage (jamais d'enregistrement automatique).
   await ongletProjet(page, 'Fiche projet');
   await expect(page.getByLabel('Nom du projet')).toHaveValue('Projet garde');
@@ -200,7 +200,7 @@ test('saisie non enregistrée : dialogue de sortie dans les formulaires du proje
   await page.getByRole('button', { name: 'Enregistrer la fiche' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   await ongletProjet(page, 'Liste des tâches');
-  await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
+  await expect(rubriqueProjet(page, 'Liste des tâches')).toHaveAttribute('aria-current', 'page');
   await expect(CONFIRM(page)).toHaveCount(0);
   expect(seen).toHaveLength(2);
 

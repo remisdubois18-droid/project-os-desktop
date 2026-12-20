@@ -89,7 +89,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
     // Outils offerts à tout projet depuis D-259 (intégration D-260) ; « Analyses » selon la méthode depuis D-264 (BAO-22 R-1).
     // D-393 (FUN-N17) : budget générique de la Méthode simple (depuis la 1.12.0).
     { famille: 'Tableau de bord', onglets: ['Tableau de bord', 'Points d’avancement'] },
-    { famille: 'Tâches', onglets: ['Actions', 'Kanban', 'Calendrier'] },
+    { famille: 'Tâches', onglets: ['Liste des tâches', 'Kanban', 'Calendrier'] },
     { famille: 'Planning', onglets: ['Planning', 'Dépendances'] },
     // D-317 : la vue « Décisions » de la méthode est remplacée par le registre.
     { famille: 'Risques et décisions', onglets: ['RAID', 'Registre des décisions'] },
@@ -114,7 +114,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
   await expect(page.locator('.view-list tr[data-item-ref]')).toHaveCount(1);
   await page.getByRole('button', { name: 'Alpha tâche' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler' }).click();
-  await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
+  await expect(rubriqueProjet(page, 'Liste des tâches')).toHaveAttribute('aria-current', 'page');
   await expect(search).toHaveValue('Alpha');
   await expect(page.locator('.view-list tr[data-item-ref]')).toHaveCount(1);
 
@@ -122,7 +122,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
   await rubrique(page, 'Projets');
   await page.getByRole('button', { name: /Projet famille/ }).first().click();
   await expect(page.getByRole('heading', { name: /Projet famille/ })).toBeVisible();
-  await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
+  await expect(rubriqueProjet(page, 'Liste des tâches')).toHaveAttribute('aria-current', 'page');
   await expect(page.getByPlaceholder('Rechercher par titre ou référence')).toHaveValue('Alpha');
   await app.close();
 });

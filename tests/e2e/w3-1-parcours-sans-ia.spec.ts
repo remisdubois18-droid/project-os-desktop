@@ -462,7 +462,7 @@ test('W3-1 clavier : chaque contrôle atteint par Tab a un focus visible (écran
     }
     expect(sans, `${libelle} : contrôles sans focus visible`).toEqual([]);
   };
-  for (const onglet of ['Actions', 'Kanban', 'Calendrier', 'Étapes et jalons', 'Réunions', 'Documents', 'Fiche projet']) {
+  for (const onglet of ['Liste des tâches', 'Kanban', 'Calendrier', 'Étapes et jalons', 'Réunions', 'Documents', 'Fiche projet']) {
     await ongletProjet(page, onglet, { exact: true });
     await parcourir(`Onglet « ${onglet} »`);
   }

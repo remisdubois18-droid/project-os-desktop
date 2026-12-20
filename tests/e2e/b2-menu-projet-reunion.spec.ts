@@ -2,7 +2,7 @@
  * Chantier B2 de l'audit du 16/12/2026 (D-370), sur l'application assemblée, fenêtre 1366×768.
  *
  * UX-N01 (repris par S6, D-443) — à l'ouverture d'un projet « Méthode par phases », les huit espaces du menu du projet sont
- * visibles sans faire défiler le menu ; les rubriques d'un espace (Planning, RAID, Réunions, Actions, Kanban, Calendrier,
+ * visibles sans faire défiler le menu ; les rubriques d'un espace (Planning, RAID, Réunions, Liste des tâches, Kanban, Calendrier,
  * Documents) apparaissent quand on l'ouvre, elles aussi sans défilement.
  *
  * UX-N02 — dans une réunion ouverte, les onglets de la réunion et le titre « Ordre du jour » sont dans la fenêtre sans
@@ -81,7 +81,7 @@ test('B2 : rubriques du quotidien visibles sans défiler, réunion ouverte sur s
   const espaces = ['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet'];
   for (const nom of espaces) expect.soft(await visibleSansDefiler(espaceProjet(page, nom)), `espace « ${nom} » visible sans faire défiler à 1366×768`).toBe(true);
   await shot(page, 'b2-menu-projet-1366x768');
-  for (const nom of ['Planning', 'RAID', 'Réunions', 'Actions', 'Kanban', 'Calendrier', 'Documents']) {
+  for (const nom of ['Planning', 'RAID', 'Réunions', 'Liste des tâches', 'Kanban', 'Calendrier', 'Documents']) {
     await ongletProjet(page, nom, { exact: true });
     const entree = rubriqueProjet(page, nom, { exact: true });
     await expect(entree, `rubrique « ${nom} »`).toHaveCount(1);

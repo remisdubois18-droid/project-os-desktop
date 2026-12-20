@@ -147,7 +147,7 @@ test('import d’un projet déjà commencé : correspondances, aperçu avec erre
   await expect(lot).toContainText('4 créés, 0 mis à jour, 0 inchangé, 0 ignoré, 1 en erreur');
   await expect(lot).toContainText('par Camille Test');
   await ongletProjet(page, 'Historique');
-  await expect(page.locator('.project-history')).toContainText('Import de « suivi-projet.csv » (Action) : 4 créés');
+  await expect(page.locator('.project-history')).toContainText('Import de « suivi-projet.csv » (Tâche) : 4 créés');
 
   // 7. Fermer, relancer : tout est conservé.
   await app.close();
@@ -213,7 +213,7 @@ test('projet existant : mise à jour rapprochée, annulation du lot, import de d
   await dialog.getByRole('button', { name: 'Annuler le lot' }).click();
   await expect(dialog).toBeHidden();
   await expect(lot).toContainText('motif : « Mauvaise version du fichier »');
-  await ongletProjet(page, 'Liste des tâches');
+  await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tbody tr')).toHaveCount(1);
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('30/09/2026');
   await shot(page, 'h06-annulation');

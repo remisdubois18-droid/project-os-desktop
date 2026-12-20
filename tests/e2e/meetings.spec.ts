@@ -160,7 +160,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Notes générales\n\s+Séance constructive\./);
   await expect(r1.getByLabel('Faits et échanges')).not.toHaveValue(/mars/);
   await expect(r1.getByLabel('Décisions et actions validées')).toHaveValue('Aucun élément.');
-  await expect(r1.getByLabel('Propositions en attente')).toHaveValue(/\[Action\] Rédiger le cahier des charges \(Responsable : Alex, Échéance : 15\/01\/2099\)/);
+  await expect(r1.getByLabel('Propositions en attente')).toHaveValue(/\[Tâche\] Rédiger le cahier des charges \(Responsable : Alex, Échéance : 15\/01\/2099\)/);
   await expect(r1.getByLabel('Propositions en attente')).toHaveValue(/\[Décision\] Héberger l’intranet en interne/);
   await expect(r1.getByLabel('Points incertains')).toHaveValue(/Planning de déploiement\n\s+Déploiement en mars/);
   await shot(page, 'c03-compte-rendu-brouillon');
@@ -215,12 +215,12 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(r1.getByText('Corrections non enregistrées')).toBeHidden();
   await r1.getByRole('button', { name: 'Régénérer à partir de la réunion' }).click();
   await r1.getByRole('button', { name: 'Confirmer la régénération' }).click();
-  await expect(r1.getByLabel('Décisions et actions validées')).toHaveValue(/A-2 \[Action\] Rédiger le cahier des charges .* — validation : Camille Test/);
+  await expect(r1.getByLabel('Décisions et actions validées')).toHaveValue(/A-2 \[Tâche\] Rédiger le cahier des charges .* — validation : Camille Test/);
   await expect(r1.getByLabel('Propositions en attente')).toHaveValue('Aucun élément.');
   await r1.getByRole('button', { name: 'Publier la version 1' }).click();
   const v1 = r1.locator('details[data-version="1"]');
   await expect(v1).toContainText('Figée');
-  await expect(v1).toContainText('A-2 [Action] Rédiger le cahier des charges');
+  await expect(v1).toContainText('A-2 [Tâche] Rédiger le cahier des charges');
   await expect(r1.getByRole('button', { name: 'Publier la version 2' })).toBeDisabled();
   await shot(page, 'c05-compte-rendu-publie', { hideNotifications: true });
 
@@ -267,7 +267,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(again.locator('tr[data-proposal-title="Rédiger le cahier des charges"]')).toContainText('Acceptée A-2');
   await expect(again.locator('tr[data-proposal-title="Héberger l’intranet en interne"]')).toContainText('Rejetée');
   await again.getByRole('tab', { name: 'Compte rendu' }).click();
-  await expect(again.locator('details[data-version="1"]')).toContainText('A-2 [Action] Rédiger le cahier des charges');
+  await expect(again.locator('details[data-version="1"]')).toContainText('A-2 [Tâche] Rédiger le cahier des charges');
   await ongletProjet(page, 'Calendrier');
   await expect(page.locator(`td[data-date="${today}"] [data-item-ref="A-2"]`)).toBeVisible();
   await app.close();

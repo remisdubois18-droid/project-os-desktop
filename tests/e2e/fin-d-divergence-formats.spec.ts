@@ -71,7 +71,7 @@ async function generated(c: Case) {
   const project = (await api<{ id: string; rev: number }[]>(page, 'projects.list', undefined))[0]!;
   await api(page, 'projects.update', { id: project.id, rev: project.rev, fields: { objectif: 'Moderniser l’intranet' } });
   const dialog = page.getByRole('dialog');
-  await page.getByRole('button', { name: '+ Tâche' }).click();
+  await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Recenser les besoins');
   await dialog.getByLabel('Échéance').fill(today);
   await dialog.getByRole('button', { name: 'Créer' }).click();

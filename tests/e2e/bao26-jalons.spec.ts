@@ -76,7 +76,7 @@ test('type Jalon : aide du Studio, publication, prochain jalon au tableau de bor
   await expect(insert).toContainText('il ne figure ni parmi les échéances proches');
   await expect(insert.getByRole('checkbox', { name: 'Planning' })).toBeChecked();
   await expect(insert.getByRole('checkbox', { name: 'Calendrier' })).toBeChecked();
-  await expect(insert.getByRole('checkbox', { name: 'Actions' })).not.toBeChecked();
+  await expect(insert.getByRole('checkbox', { name: 'Tâches' })).not.toBeChecked();
   await shot(page, 'bao26-06-jalon-studio');
   await insert.getByRole('button', { name: 'Ajouter le type Jalon au brouillon' }).click();
   await expect(insert.getByRole('status')).toContainText('Type « Jalon » ajouté au brouillon.');
