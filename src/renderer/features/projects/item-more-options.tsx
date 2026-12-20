@@ -5,7 +5,8 @@
  * archiver). Le repli est fermé à l'ouverture de l'application ; une fois ouvert, il reste ouvert pour les fiches suivantes de la session.
  *
  * Les sections sans objet pour un type ne sont pas montrées (`sideParts`) : une réunion n'a ni découpage, ni avancement réel, ni modèle de
- * carte. Ce qui est replié reste dans la page : rien n'est perdu, les données et les gestes sont les mêmes qu'avant.
+ * carte, sauf si l'élément porte déjà un parent, des sous-éléments ou un avancement (la section reste alors montrée). Ce qui est replié
+ * reste dans la page ; seule la copie d'une réunion (« Réutiliser ») n'est plus proposée, comme le demande l'audit (GES-02, PAR-05).
  */
 import { useState, type ReactNode } from 'react';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
@@ -26,12 +27,20 @@ export interface SideParts {
   reuse: boolean;
 }
 
-export function sideParts(type: ObjectTypeDef, def: MethodDefinition): SideParts {
+/** Données déjà portées par l'élément : une section qui en porte reste montrée, même sans objet pour le type (rien n'est caché). */
+export interface SideData {
+  /** Un parent ou au moins un sous-élément. */
+  breakdown: boolean;
+  /** Un avancement réel déjà saisi. */
+  progress: boolean;
+}
+
+export function sideParts(type: ObjectTypeDef, def: MethodDefinition, data: SideData = { breakdown: false, progress: false }): SideParts {
   const meeting = type.traits.includes('meeting');
   return {
     checklist: type.traits.includes('action') || checklistTemplateOf(def, type.key) !== null,
-    breakdown: !meeting,
-    progress: !meeting,
+    breakdown: !meeting || data.breakdown,
+    progress: !meeting || data.progress,
     reuse: !meeting,
   };
 }
@@ -42,12 +51,10 @@ export function moreOptionsSummary(parts: SideParts, childCount: number): string
     parts.checklist ? 'liste à cocher' : null,
     parts.breakdown ? (childCount > 0 ? `découpage (${plural(childCount, 'sous-élément', 'sous-éléments')})` : 'découpage') : null,
     parts.progress ? 'avancement réel' : null,
-    'répétition',
-    parts.reuse ? 'copie' : null,
     'provenance',
     'historique',
   ].filter((x): x is string => x !== null);
-  return names.join(', ');
+  return `${names.join(', ')} et autres gestes`;
 }
 
 /** Choix de la session : le repli ouvert une fois le reste pour les fiches suivantes (rien n'est écrit sur le disque). */

@@ -18,14 +18,16 @@ D-395, sans revenir sur leurs règles (statut en tête, aides secondaires repli�
   puis ouvert pour la session dès qu'on l'a ouvert une fois : liste à cocher, découpage, avancement réel, échéance qui se répète,
   boutons de carte, réutiliser, provenance, historique, terminé, archiver. Le texte du repli dit ce qu'il contient et le nombre de
   sous-éléments. Rien n'est retiré : mêmes données, mêmes gestes.
-- Sections par type (`sideParts`) : une réunion n'a ni découpage, ni avancement réel, ni « Réutiliser » ; l'aide de l'étape
-  (renommée « À quoi sert l'étape ? ») n'est pas montrée pour une réunion.
+- Sections par type (`sideParts`) : une réunion n'a ni découpage, ni avancement réel, ni « Réutiliser » ; une réunion qui porte déjà un
+  parent, des sous-éléments ou un avancement garde ces sections. L'aide de l'étape (renommée « À quoi sert l'étape ? ») n'est pas
+  montrée pour une réunion.
 - Pied : une fiche enregistrée n'affiche que « Fermer » à côté de « Toutes les modifications sont enregistrées » ; « Annuler » et le
   bouton bleu « Enregistrer » paraissent dès qu'un champ change (`footerSaves`). Le statut s'enregistre toujours au clic
   (« Un clic sur un statut l'enregistre aussitôt. ») ; une saisie en cours est enregistrée d'abord, comme avant (R2).
 - « Publier » (commentaire) en gris (D-434) ; le seul bouton bleu de la fiche est « Enregistrer » ou « Créer ».
-- Parent proposé (`parentTypeFits`, `src/core/domain/wbs-tree.ts`) : même type, ou deux types de travail (traits action ou
-  livrable : une action sous un livrable, une tâche sous un élément du carnet). Règle d'écran seulement : le service garde la règle du
+- Parent proposé (`parentTypeFits`, `src/core/domain/wbs-tree.ts`) : même type, ou deux types de travail. Est du travail tout type
+  sans trait réunion, risque, décision, document ni coût : actions, livrables, et types sans trait (lot, histoire de SAFe, exigence et
+  cas de test du cycle en V, types créés au Studio). Règle d'écran seulement : le service garde la règle du
   cycle et de la profondeur, un découpage importé n'est pas refusé, un parent déjà posé reste affiché.
 - Liste : la pastille du statut ouvre un menu des passages du noyau (`src/renderer/features/projects/ListStateCell.tsx`) ; un passage
   refusé est grisé avec ses raisons, un commentaire obligatoire ouvre la fenêtre du Kanban, « Ouvrir la fiche » en bas du menu.
@@ -39,7 +41,10 @@ ouverte ; fiche d'action enregistrée sans bouton bleu, hauteur à défiler 722 
 `tests/unit-web/d5-fiche-element.test.ts`. Parcours voisins adaptés (repli à ouvrir, « Fermer » au lieu d'« Annuler » sur une fiche
 enregistrée) et relancés verts.
 
-**[Limites]** La barre de mise en forme reste visible hors saisie (la montrer seulement pendant la saisie est demandé aussi par
+**[Point ouvert]** La copie d'une réunion depuis sa fiche (« Réutiliser ») n'est plus proposée, comme le demandent GES-02 et PAR-05 :
+à confirmer par le propriétaire.
+
+**[Limites]** La règle des parents est symétrique entre types de travail (un livrable peut être proposé sous une action) ; La barre de mise en forme reste visible hors saisie (la montrer seulement pendant la saisie est demandé aussi par
 GES-08/PAR-12, chantier U1) ; l'arbre du découpage (Alt + Maj + flèches) n'applique pas la règle des types ; le libellé
 « Modifier avec les signes de mise en forme » est inchangé (bulle d'aide du bouton ¶) ; la fiche d'une réunion ne montre pas encore
 participants ni ordre du jour (chantier D4) ; les autres boutons bleus des sections repliées (« Ajouter » d'une case, « Créer » d'une

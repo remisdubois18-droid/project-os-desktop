@@ -12,7 +12,7 @@ import { parentTypeFits } from '../../src/core/domain/wbs-tree';
 import { hybride_1_3_0 as def } from '../../src/core/methods/library/hybride-1.3.0';
 import { footerSaves, PHASE_HELP_TOGGLE, SAVE_RULE } from '../../src/renderer/features/projects/ItemEditor';
 import { MoreOptions, MORE_OPTIONS_LABEL, moreOptionsSummary, sideParts } from '../../src/renderer/features/projects/item-more-options';
-import { LIST_STATE_LOADING, LIST_STATE_OPEN, ListStateCell, listStateEntries, listStateLabel } from '../../src/renderer/features/projects/ListStateCell';
+import { LIST_STATE_BUSY, LIST_STATE_LOADING, LIST_STATE_OPEN, ListStateCell, listStateEntries, listStateLabel } from '../../src/renderer/features/projects/ListStateCell';
 import { parentChoices } from '../../src/renderer/features/projects/wbs/WbsSection';
 
 const item = (id: string, ref: string, typeKey: string): Item => ({ id, ref, typeKey, title: id, deletedAt: null, rev: 1, state: null, fields: {} }) as unknown as Item;
@@ -25,6 +25,10 @@ describe('D5 — parent proposé dans la fiche (GES-02)', () => {
     expect(parentTypeFits(t('action'), t('histoire'))).toBe(true); // action sous un livrable
     expect(parentTypeFits(t('tache'), t('histoire'))).toBe(true);
     for (const other of ['reunion', 'risque', 'decision', 'document', 'ligne_budgetaire']) expect(parentTypeFits(t('action'), t(other))).toBe(false);
+    // Types sans trait (élément de méthode, type créé au Studio) : du travail, découpables avec une action.
+    expect(parentTypeFits({ typeKey: 'tache', traits: [] }, { typeKey: 'lot', traits: [] })).toBe(true);
+    expect(parentTypeFits({ typeKey: 'histoire', traits: [] }, { typeKey: 'fonctionnalite', traits: ['deliverable'] })).toBe(true);
+    expect(parentTypeFits({ typeKey: 'lot', traits: [] }, { typeKey: 'reunion', traits: ['meeting'] })).toBe(false);
     expect(parentTypeFits(t('reunion'), t('reunion'))).toBe(true);
     expect(parentTypeFits(t('risque'), t('action'))).toBe(false);
   });
@@ -38,11 +42,10 @@ describe('D5 — parent proposé dans la fiche (GES-02)', () => {
 });
 
 describe('D5 — une seule façon de valider la fiche (GES-02, PAR-06)', () => {
-  it('fiche enregistrée : « Fermer » seul ; saisie en cours ou création : « Annuler » et le bouton bleu', () => {
-    expect(footerSaves('edit', false, false)).toBe(false);
-    expect(footerSaves('edit', true, false)).toBe(true);
-    expect(footerSaves('edit', false, true)).toBe(true);
-    expect(footerSaves('create', false, false)).toBe(true);
+  it('fiche enregistrée (même pendant un changement de statut) : « Fermer » seul ; saisie en cours ou création : « Annuler » et le bouton bleu', () => {
+    expect(footerSaves('edit', false)).toBe(false);
+    expect(footerSaves('edit', true)).toBe(true);
+    expect(footerSaves('create', false)).toBe(true);
   });
   it('phrases simples : règle du statut, aide de l’étape', () => {
     expect(SAVE_RULE).toBe('Un clic sur un statut l’enregistre aussitôt.');
@@ -53,11 +56,13 @@ describe('D5 — une seule façon de valider la fiche (GES-02, PAR-06)', () => {
 describe('D5 — sections de la fiche par type (GES-02)', () => {
   it('une réunion : ni découpage, ni avancement réel, ni copie ; une action : tout, liste à cocher comprise', () => {
     expect(sideParts(type('reunion'), def)).toEqual({ checklist: false, breakdown: false, progress: false, reuse: false });
+    // Une réunion qui porte déjà un parent, des sous-éléments ou un avancement les montre toujours (rien n'est caché).
+    expect(sideParts(type('reunion'), def, { breakdown: true, progress: true })).toEqual({ checklist: false, breakdown: true, progress: true, reuse: false });
     expect(sideParts(type('action'), def)).toEqual({ checklist: true, breakdown: true, progress: true, reuse: true });
   });
   it('le repli dit ce qu’il contient et le nombre de sous-éléments', () => {
-    expect(moreOptionsSummary(sideParts(type('action'), def), 3)).toBe('liste à cocher, découpage (3 sous-éléments), avancement réel, répétition, copie, provenance, historique');
-    expect(moreOptionsSummary(sideParts(type('reunion'), def), 0)).toBe('répétition, provenance, historique');
+    expect(moreOptionsSummary(sideParts(type('action'), def), 3)).toBe('liste à cocher, découpage (3 sous-éléments), avancement réel, provenance, historique et autres gestes');
+    expect(moreOptionsSummary(sideParts(type('reunion'), def), 0)).toBe('provenance, historique et autres gestes');
   });
   it('« Plus d’options » est replié à l’ouverture et garde son contenu dans la page', () => {
     const html = renderToStaticMarkup(createElement(MoreOptions, { summary: 'historique', children: createElement('p', null, 'contenu') }));
@@ -79,6 +84,8 @@ describe('D5 — statut cliquable dans la Liste (PAR-06)', () => {
       ['open', null],
     ]);
     expect(entries.at(-1)?.separatorBefore).toBe(true);
+    // Pendant un envoi, aucun second choix n'est possible.
+    expect(listStateEntries([opt('en_cours', true)], null, none, none, true)[0]?.disabled).toBe(LIST_STATE_BUSY);
   });
   it('un choix permis appelle le passage ; « Ouvrir la fiche » ouvre la fiche', () => {
     const ran: string[] = [];

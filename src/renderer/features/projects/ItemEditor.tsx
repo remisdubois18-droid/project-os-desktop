@@ -50,6 +50,7 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
 import { MoreHelp } from '../../components/MoreHelp';
 import { MoreOptions, moreOptionsSummary, sideParts } from './item-more-options';
+import { isEmptyProgress, progressOf } from '../../../core/domain/actual-progress';
 
 /* ------------------------------------------------------------------ Éléments reliés (tranche suites-libelles) */
 
@@ -225,10 +226,11 @@ export type EditorTarget = { mode: 'create'; typeKey: string; preset?: { title?:
  */
 /**
  * Pied de la fiche (audit du 18/12/2026, GES-02) : « Annuler » et « Enregistrer » (ou « Créer ») pour une création ou une saisie en cours ;
- * une fiche enregistrée n'offre que « Fermer », sans bouton bleu à côté de « Toutes les modifications sont enregistrées ».
+ * une fiche enregistrée n'offre que « Fermer », sans bouton bleu à côté de « Toutes les modifications sont enregistrées ». Un changement de
+ * statut en cours (`busy`) ne fait pas paraître « Enregistrer » : seule une saisie le fait (`dirty` reste vrai pendant son enregistrement).
  */
-export function footerSaves(mode: 'create' | 'edit', dirty: boolean, busy: boolean): boolean {
-  return mode === 'create' || dirty || busy;
+export function footerSaves(mode: 'create' | 'edit', dirty: boolean): boolean {
+  return mode === 'create' || dirty;
 }
 
 export function saveBeforeTransition(dirty: boolean, right: Permission | undefined): boolean {
@@ -498,6 +500,8 @@ export function ItemEditor({
     }
   };
 
+  const childCount = item ? items.filter((i) => i.parentId === item.id && !i.deletedAt).length : 0;
+  const parts = sideParts(type, method.definition, { breakdown: !!item?.parentId || childCount > 0, progress: !!item && !isEmptyProgress(progressOf(item)) });
   const heading = target.mode === 'create' ? `${type.label} — création` : item ? `${item.ref} — ${item.title}` : type.label;
 
   // Sortie protégée (UI-02) : croix, Échap, fond et « Annuler » passent par `requestClose` ; fermeture directe si
@@ -525,7 +529,7 @@ export function ItemEditor({
               </span>
               {/* Audit du 18/12/2026 (GES-02, PAR-06) : une fiche déjà enregistrée n'offre que « Fermer » ; « Annuler » et « Enregistrer »
                   paraissent dès qu'un champ change, jamais à côté de « Toutes les modifications sont enregistrées ». */}
-              {footerSaves(target.mode, dirty, busy) ? (
+              {footerSaves(target.mode, dirty) ? (
                 <>
                   <Button onClick={requestClose}>Annuler</Button>
                   <Button variant="primary" type="submit" form="item-form" disabled={busy || !currentTitle.trim() || (target.mode === 'edit' && !item)}>
@@ -732,18 +736,19 @@ export function ItemEditor({
             <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
             {/* Chantier IA-ANON : encarts des modules (champs remplis par l'assistant, « Annuler »). */}
             {item && type && itemFieldMarks().map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty })}</div>)}
-            <MoreOptions summary={moreOptionsSummary(sideParts(type, method.definition), items.filter((i) => i.parentId === item.id && !i.deletedAt).length)}>
-              {sideParts(type, method.definition).checklist && (
+            {/* `parts` : sections secondaires du type, gardées quand l'élément porte déjà des données (GES-02). */}
+            <MoreOptions summary={moreOptionsSummary(parts, childCount)}>
+              {parts.checklist && (
                 <fieldset className="item-read-only-frame" disabled={!!readOnly}>
                   <ChecklistPanel key={item.id} itemId={item.id} projectId={projectId} deleted={!!item.deletedAt} template={checklistTemplateOf(method.definition, type.key)} convert={{ item, def: method.definition, items, onOpenItem }} />
                 </fieldset>
               )}
-              {sideParts(type, method.definition).breakdown && <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />}
+              {parts.breakdown && <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />}
               <fieldset className="item-read-only-frame" disabled={!!readOnly}>
-                {sideParts(type, method.definition).progress && <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />}
+                {parts.progress && <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />}
                 <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
                 <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
-                {sideParts(type, method.definition).reuse && <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />}
+                {parts.reuse && <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />}
               </fieldset>
               <section>
                 <h3>Provenance</h3>

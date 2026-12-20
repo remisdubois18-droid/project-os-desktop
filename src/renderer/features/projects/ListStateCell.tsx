@@ -5,7 +5,7 @@
  * Kanban (mêmes libellés que la fiche) ; une exception justifiée se fait dans la fiche (« Ouvrir la fiche », en bas du menu).
  * Projet en lecture (clos, archivé, copie) ou élément sans statut : la pastille reste un simple texte.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Item, TransitionOption } from '../../../core/contracts/entities';
 import type { WorkflowDef } from '../../../core/contracts/method';
 import { findState } from '../../../core/domain/method-model';
@@ -20,10 +20,11 @@ import './item-sheet.css';
 export const LIST_STATE_LOADING = 'Lecture des statuts possibles…';
 export const LIST_STATE_NONE = 'Aucun autre statut possible.';
 export const LIST_STATE_OPEN = 'Ouvrir la fiche';
+export const LIST_STATE_BUSY = 'Enregistrement du statut en cours.';
 export const listStateLabel = (ref: string, state: string): string => `Changer le statut de ${ref} (actuellement : ${state})`;
 
 /** Entrées du menu (fonction pure, essais) : un passage par statut, la raison d'un refus, puis « Ouvrir la fiche ». */
-export function listStateEntries(options: readonly TransitionOption[] | null, failed: string | null, run: (t: TransitionOption) => void, open: () => void): MenuEntry[] {
+export function listStateEntries(options: readonly TransitionOption[] | null, failed: string | null, run: (t: TransitionOption) => void, open: () => void, busy = false): MenuEntry[] {
   const entries: MenuEntry[] = [];
   if (failed !== null) entries.push({ key: 'failed', label: failed, disabled: 'Ouvrez la fiche pour changer le statut.', onSelect: () => undefined });
   else if (options === null) entries.push({ key: 'loading', label: LIST_STATE_LOADING, disabled: 'Patientez un instant.', onSelect: () => undefined });
@@ -33,7 +34,7 @@ export function listStateEntries(options: readonly TransitionOption[] | null, fa
       key: t.to,
       label: t.label,
       testId: `list-state-to-${t.to}`,
-      ...(t.allowed ? {} : { disabled: t.reasons.join(' ') || 'Ce passage n’est pas possible.' }),
+      ...(busy ? { disabled: LIST_STATE_BUSY } : t.allowed ? {} : { disabled: t.reasons.join(' ') || 'Ce passage n’est pas possible.' }),
       onSelect: () => run(t),
     });
   }
@@ -53,13 +54,28 @@ function ListStateMenu({ item, workflow, stateLabel, onOpen }: { item: Item; wor
   const [comment, setComment] = useState<TransitionOption | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const cell = useRef<HTMLSpanElement>(null);
   const current = loaded !== null && loaded.rev === item.rev ? loaded : null;
+  /** Le focus était sur l'entrée « Lecture… », remplacée à l'arrivée des statuts : il passe à la première entrée du menu. */
+  const refocus = () =>
+    window.requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (!active || active === document.body || !active.isConnected) cell.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    });
+  // Lecture au survol, à l'arrivée du focus, au clic et aux touches du bouton (ouverture du menu, même après un changement de statut).
   const load = () => {
     if (current !== null) return;
-    setLoaded({ rev: item.rev, options: null, failed: null });
+    const rev = item.rev;
+    setLoaded({ rev, options: null, failed: null });
     call('items.availableTransitions', { id: item.id }).then(
-      (options) => setLoaded({ rev: item.rev, options, failed: null }),
-      (e) => setLoaded({ rev: item.rev, options: null, failed: toApiError(e).message }),
+      (options) => {
+        setLoaded({ rev, options, failed: null });
+        refocus();
+      },
+      (e) => {
+        setLoaded({ rev, options: null, failed: toApiError(e).message });
+        refocus();
+      },
     );
   };
   const write = async (t: TransitionOption, text?: string) => {
@@ -80,6 +96,7 @@ function ListStateMenu({ item, workflow, stateLabel, onOpen }: { item: Item; wor
     }
   };
   const run = (t: TransitionOption) => {
+    if (busy) return;
     if (t.commentRequired) {
       setError(null);
       setComment(t);
@@ -87,7 +104,7 @@ function ListStateMenu({ item, workflow, stateLabel, onOpen }: { item: Item; wor
   };
   const to = comment ? findState(workflow, comment.to)?.label ?? comment.to : '';
   return (
-    <span className="list-state-cell" onPointerEnter={load} onFocus={load}>
+    <span className="list-state-cell" ref={cell} onPointerEnter={load} onFocus={load} onPointerDownCapture={load} onKeyDownCapture={load}>
       <MenuButton
         size="sm"
         floating
@@ -101,7 +118,7 @@ function ListStateMenu({ item, workflow, stateLabel, onOpen }: { item: Item; wor
             </span>
           </>
         }
-        entries={listStateEntries(current?.options ?? null, current?.failed ?? null, run, onOpen)}
+        entries={listStateEntries(current?.options ?? null, current?.failed ?? null, run, onOpen, busy)}
       />
       {comment && (
         <KanbanTransitionDialog
