@@ -39,7 +39,9 @@ D-395, sans revenir sur leurs règles (statut en tête, aides secondaires repli�
 ouverte ; fiche d'action enregistrée sans bouton bleu, hauteur à défiler 722 px (3,44 écrans dans l'audit), colonne de droite
 690 px ; « Parent » d'une action sans risque, réunion ni décision ; fiche d'une réunion sans découpage, avancement ni copie.
 `tests/unit-web/d5-fiche-element.test.ts`. Parcours voisins adaptés (repli à ouvrir, « Fermer » au lieu d'« Annuler » sur une fiche
-enregistrée) et relancés verts.
+enregistrée) et relancés verts. Suite complète du 20/12/2026 sur l'état final : vitest 24 370 essais réussis (l'unique échec du passage,
+sur `d5-fiche-element.test.ts` modifié pendant ce passage, est vert relancé) ; Playwright 952 réussis, 10 sautés, 1 échec intermittent
+sans lien avec la fiche (`mandat-l3-2-migration.spec.ts` : lecture de fond `backup.progress` vue par l'espion, vert relancé seul).
 
 **[Point ouvert]** La copie d'une réunion depuis sa fiche (« Réutiliser ») n'est plus proposée, comme le demandent GES-02 et PAR-05 :
 à confirmer par le propriétaire.
