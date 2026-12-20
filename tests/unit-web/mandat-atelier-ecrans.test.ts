@@ -1,9 +1,9 @@
 /**
- * Mandat D-288, tranche atelier (vague 9, ligne S16) — « Proposer une action » depuis la synthèse d'un sondage de réunion.
+ * Mandat D-288, tranche atelier (vague 9, ligne S16) — « Proposer une tâche » depuis la synthèse d'un sondage de réunion.
  * Rendu statique (les effets ne s'exécutent pas), aides pures de l'écran et gardes de source ; le parcours réel est dans
  * `tests/e2e/mandat-atelier.spec.ts`.
  *
- * - la synthèse montre un bouton « Proposer une action » par réponse ou conclusion, seulement quand l'écran le demande ;
+ * - la synthèse montre un bouton « Proposer une tâche » par réponse ou conclusion, seulement quand l'écran le demande ;
  * - l'extrait porte le sondage, la question et la réponse choisie (point d'origine), sans recopie à la main, et jamais un nom ;
  * - la carte d'un sondage clos montre le geste seulement si l'hôte (l'écran de la réunion) l'offre : sans droit de créer, rien ;
  * - la fenêtre est celle des réunions (`ProposalDialog`), restreinte aux actions, avec le libellé de l'extrait de la synthèse.
@@ -51,18 +51,18 @@ const summary: SurveySummary = {
 describe('atelier — synthèse : un bouton par réponse ou conclusion, seulement sur demande', () => {
   it('sans `onPropose` (onglet « Sondages ») : aucun bouton, rendu inchangé', () => {
     const html = renderToStaticMarkup(createElement(view.SummaryView, { summary }));
-    expect(html).not.toContain('Proposer une action');
+    expect(html).not.toContain('Proposer une tâche');
     expect(html).not.toContain('data-survey-propose');
   });
 
   it('avec `onPropose` : option, statistiques, date et texte ont chacun leur bouton ; rien pour une question retenue sous le seuil', () => {
     const html = renderToStaticMarkup(createElement(view.SummaryView, { summary, onPropose: noop }));
     expect((html.match(/data-survey-propose=/g) ?? []).length).toBe(2 + 1 + 1 + 2);
-    expect(html).toContain('Proposer une action');
+    expect(html).toContain('Proposer une tâche');
     const withheld = html.slice(html.indexOf('data-survey-result="duree"'), html.indexOf('data-survey-result="avis"'));
     expect(withheld).not.toContain('data-survey-propose');
     // Le nom accessible dit d'où part la proposition.
-    expect(html).toContain('aria-label="Proposer une action depuis « Atelier en mars »"');
+    expect(html).toContain('aria-label="Proposer une tâche depuis « Atelier en mars »"');
     // Options et dates : boutons hors des cellules du tableau (en-têtes de ligne inchangés).
     expect(html).toMatch(/<th scope="row">Atelier en mars<span class="badge badge-info survey-top-badge">le plus choisi<\/span><\/th>/);
     expect(html).toContain('<th scope="row">12/03/2027</th>');
@@ -172,9 +172,9 @@ describe('atelier — carte d’un sondage de la réunion', () => {
   });
 
   it('le bouton n’apparaît que si la carte reçoit `onPropose`', () => {
-    expect(card({ onPropose: noop })).toContain('Proposer une action depuis la synthèse');
+    expect(card({ onPropose: noop })).toContain('Proposer une tâche depuis la synthèse');
     expect(card({ onPropose: noop })).toContain('data-survey-propose-from="s1"');
-    expect(card({})).not.toContain('Proposer une action');
+    expect(card({})).not.toContain('Proposer une tâche');
     // Garde existante tenue : jamais « Proposer comme décision ».
     expect(card({ onPropose: noop })).not.toMatch(/Proposer comme décision|décision/i);
   });

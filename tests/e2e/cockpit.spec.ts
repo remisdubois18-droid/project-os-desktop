@@ -62,7 +62,7 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
   await expect(page.locator('[data-cockpit="retards"]')).not.toContainText('A-3');
   await expect(page.locator('[data-cockpit="blocages"]')).toContainText('A-2');
   await expect(page.locator('[data-cockpit="prochaine-action"]')).toContainText('A-1');
-  // Audit du 18/12/2026 (D2, PIL-02) : A-1 est déjà dans « En retard » : « Prochaine action » ne le répète pas ; un jalon absent
+  // Audit du 18/12/2026 (D2, PIL-02) : A-1 est déjà dans « En retard » : « Prochaine tâche » ne le répète pas ; un jalon absent
   // (méthode simple) non plus. Les encarts vides sont nommés sur une ligne ; l'avancement est dit une fois.
   await expect(page.locator('[data-cockpit="prochaine-action"]')).toBeHidden();
   await expect(page.locator('[data-cockpit="prochain-jalon"]')).toBeHidden();

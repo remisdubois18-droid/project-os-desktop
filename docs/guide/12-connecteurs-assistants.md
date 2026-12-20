@@ -31,7 +31,7 @@ Cas d’usage : UC-39, UC-40, UC-41. [Retour au sommaire](README.md)
    un **Nom de la connexion**.
 2. **Nouveau fichier…** (ou **Fichier existant…**) : fichier d’échange CSV ou Excel `.xlsx`. Pour un classeur, choisissez
    la **Feuille synchronisée**.
-3. Choisissez le **Type d’objet synchronisé** (par exemple les actions), les champs à synchroniser et, pour chacun,
+3. Choisissez le **Type d’objet synchronisé** (par exemple les tâches), les champs à synchroniser et, pour chacun,
    **qui fait foi** (colonne **Système maître**) : le projet ou le fichier.
 
 ![Nouvelle connexion](images/j01-connexion.webp)

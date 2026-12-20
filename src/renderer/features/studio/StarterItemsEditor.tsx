@@ -183,7 +183,7 @@ export function StarterItemsEditor({
         {raw === undefined ? <Badge tone="neutral">Aucun</Badge> : issues.length > 0 ? <Badge tone="warning">À corriger</Badge> : <Badge tone="success">Valides</Badge>}
       </h3>
       <p className="muted">
-        Éléments proposés, décochables, à la création d’un projet de cette méthode (actions, documents, réunions…). Ce sont des exemples : un
+        Éléments proposés, décochables, à la création d’un projet de cette méthode (tâches, documents, réunions…). Ce sont des exemples : un
         élément de départ ne nomme aucune personne et ne fixe aucune date ; une personne ou une date obligatoire est demandée à la création.
       </p>
       {issues.length > 0 && (

@@ -356,7 +356,7 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
       })}
       <p className="small muted">
         {plural(sections.reduce((n, s) => n + (s.key === 'decisions' ? 0 : s.rows.length), 0), 'élément affiché', 'éléments affichés')} ; chaque élément n’apparaît qu’une
-        fois (ordre : risque, hypothèse, problème ; les décisions sont dans le registre). Les actions se suivent dans « Tâches » ; celles qui traitent un risque se lisent aussi dans « Voir la cotation et le traitement ».
+        fois (ordre : risque, hypothèse, problème ; les décisions sont dans le registre). Les tâches se suivent dans « Tâches » ; celles qui traitent un risque se lisent aussi dans « Voir la cotation et le traitement ».
       </p>
     </div>
   );

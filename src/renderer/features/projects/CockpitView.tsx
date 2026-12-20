@@ -147,7 +147,7 @@ function ProgressMeasuresList({ m, timesLoading, indicators }: { m: ProgressMeas
         {m.unit !== null && (
           <>
             <div>
-              <dt>Part de la charge prévue portée par les {m.scope === 'actions' ? 'actions terminées' : 'éléments terminés'}</dt>
+              <dt>Part de la charge prévue portée par les {m.scope === 'actions' ? 'tâches terminées' : 'éléments terminés'}</dt>
               <dd data-measure="part-charge">
                 {m.loadShare.status === 'ok' ? (
                   <>
@@ -238,7 +238,7 @@ function cockpitTabAvailable(ctx: ProjectContext, key: string): boolean {
 
 const BUILTIN_LABELS: Record<DashboardBuiltinCard, string> = {
   avancement: 'Avancement',
-  'prochaine-action': 'Prochaine action',
+  'prochaine-action': 'Prochaine tâche',
   'prochaine-reunion': 'Prochaine réunion',
   'prochain-jalon': 'Prochain jalon',
   retards: 'En retard',
@@ -497,7 +497,7 @@ function CockpitBody({ ctx, tools }: { ctx: ProjectContext; tools: ReactNode }) 
     ),
     'prochaine-action': () => (
       <DashboardCard
-        title="Prochaine action"
+        title="Prochaine tâche"
         testId="prochaine-action"
         empty={!cockpit.nextAction}
         redundant={shown.retards && !!cockpit.nextAction && cockpit.overdue.slice(0, 6).some((e) => e.id === cockpit.nextAction!.id)}
@@ -507,7 +507,7 @@ function CockpitBody({ ctx, tools }: { ctx: ProjectContext; tools: ReactNode }) 
             <EntryLine e={cockpit.nextAction} ctx={ctx} dateLabel="échéance" />
           </ul>
         ) : (
-          <p className="muted small">Aucune action ouverte.</p>
+          <p className="muted small">Aucune tâche ouverte.</p>
         )}
       </DashboardCard>
     ),

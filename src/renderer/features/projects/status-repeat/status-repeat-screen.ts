@@ -71,7 +71,7 @@ export async function advanceStatus(cur: { projectId: string; def: MethodDefinit
 export async function undoStatus(projectId: string, info: StatusUndoInfo): Promise<string> {
   try {
     const r = await readStatusRights(projectId);
-    if (!r.list || !r.board) return statusRefused('votre compte ne lit pas les répétitions ou les actions du tableau.');
+    if (!r.list || !r.board) return statusRefused('votre compte ne lit pas les répétitions ou les tâches du tableau.');
     const state = (await call('automation.list', { projectId })) as AutomationState;
     const out = await undoStatusRepeat(screenCall, { projectId, run: info.run, nextId: info.nextId, nextRev: info.nextRev, state, rights: { trash: r.trash, press: r.run.press } });
     return out.ok ? STATUS_UNDONE : (out.why ?? STATUS_UNDONE);

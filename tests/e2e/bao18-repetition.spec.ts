@@ -33,7 +33,7 @@ const openFiche = async (page: Page, ref: string) => {
   return { dialog, section };
 };
 
-test('action à statuts : régler, passer à « Fait », action suivante créée et annulée ; terminée ailleurs : « Créer l’action suivante » au clavier', async () => {
+test('action à statuts : régler, passer à « Fait », action suivante créée et annulée ; terminée ailleurs : « Créer la tâche suivante » au clavier', async () => {
   test.setTimeout(420_000);
   const s = sandbox();
   const { page, projectId } = await setupFree(s, 'Actions répétées', 1, false, /Méthode vierge/, 'action');
@@ -53,9 +53,9 @@ test('action à statuts : régler, passer à « Fait », action suivante créée
   // 2. Passer l'action à « Fait » dans le volet « Statut » : l'action suivante est créée par cet écran.
   await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Fait', exact: true }).click();
   const message = section.getByTestId('automation-message-text');
-  await expect(message).toContainText('Action suivante créée');
+  await expect(message).toContainText('Tâche suivante créée');
   await expect(message).toContainText('au statut de départ');
-  await expect(message).toContainText('L’action terminée reste telle quelle.');
+  await expect(message).toContainText('La tâche terminée reste telle quelle.');
   await expect(section.getByRole('status')).toBeFocused();
   const after = await items(page, projectId);
   expect(after).toHaveLength(2);
@@ -87,10 +87,10 @@ test('action à statuts : régler, passer à « Fait », action suivante créée
   ({ dialog, section } = await openFiche(page, o.ref));
   expect((await items(page, projectId)).length).toBe(count);
   const create = section.getByTestId('status-repeat-create');
-  await expect(create).toHaveText('Créer l’action suivante');
+  await expect(create).toHaveText('Créer la tâche suivante');
   await create.focus();
   await page.keyboard.press('Enter');
-  await expect(section.getByTestId('automation-message-text')).toContainText('Action suivante créée');
+  await expect(section.getByTestId('automation-message-text')).toContainText('Tâche suivante créée');
   await expect(section.getByRole('status')).toBeFocused();
   await expect(section.getByTestId('status-repeat-create')).toHaveCount(0);
   expect((await items(page, projectId)).filter((i) => i.title === 'Point mensuel' && !i.deletedAt)).toHaveLength(2);
@@ -107,7 +107,7 @@ test('relance 1 : « Annuler » depuis la fenêtre « Automatisations… » met 
   await api(page, 'automation.setDueRepeat', { projectId, itemId: first.id, rule: { unit: 'month', every: 1, anchorDay: 15 } });
   const { dialog, section } = await openFiche(page, first.ref);
   await dialog.locator('aside[aria-label="Statut et historique"]').getByRole('button', { name: 'Fait', exact: true }).click();
-  await expect(section.getByTestId('automation-message-text')).toContainText('Action suivante créée');
+  await expect(section.getByTestId('automation-message-text')).toContainText('Tâche suivante créée');
   const next = (await items(page, projectId)).find((i) => i.id !== first.id)!;
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();

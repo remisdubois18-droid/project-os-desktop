@@ -217,10 +217,10 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   await ongletProjet(page, 'Tableau de bord');
   await expect(open).toBeVisible();
 
-  // Personnaliser à la souris : « Prochaine action » masquée, « Décisions attendues » montée au-dessus de « Blocages ».
+  // Personnaliser à la souris : « Prochaine tâche » masquée, « Décisions attendues » montée au-dessus de « Blocages ».
   await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
   const customize = page.getByTestId('dashboard-customize');
-  await customize.getByRole('checkbox', { name: 'Prochaine action' }).uncheck();
+  await customize.getByRole('checkbox', { name: 'Prochaine tâche' }).uncheck();
   // Disposition par défaut (UX-N06, C5) : En retard, Blocages, Prochain jalon, Décisions attendues… : deux montées.
   await customize.getByRole('button', { name: 'Monter « Décisions attendues »' }).click();
   await customize.getByRole('button', { name: 'Monter « Décisions attendues »' }).click();
@@ -233,13 +233,13 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   // La boîte nomme les encarts repris, dans l'ordre de l'écran, sans l'encart masqué.
   await open.click();
   const intro = (await dialog.locator('p.muted').first().textContent()) ?? '';
-  expect(intro).not.toContain('Prochaine action');
+  expect(intro).not.toContain('Prochaine tâche');
   expect(intro.indexOf('Décisions attendues')).toBeLessThan(intro.indexOf('Blocages'));
   await shot(page, 'bao16-e1-01-exporter-disposition');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
 
   const rows = await exportXlsx('disposition.xlsx');
-  expect(rows).not.toContain('Prochaine action');
+  expect(rows).not.toContain('Prochaine tâche');
   const at = (heading: string) => rows.findIndex((r) => r.startsWith(heading));
   expect(at('Décisions attendues (1)')).toBeGreaterThan(0);
   expect(at('Décisions attendues')).toBeLessThan(at('Blocages'));

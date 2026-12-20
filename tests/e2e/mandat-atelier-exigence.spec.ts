@@ -66,7 +66,7 @@ test('atelier-exigence : depuis la synthèse d’un sondage, proposer une exigen
   await expect(card).toHaveAttribute('data-survey-state', 'closed');
 
   // 1. Le geste nomme les deux natures offertes par la méthode.
-  await expect(card.getByRole('button', { name: 'Proposer une action depuis la synthèse', exact: true })).toHaveCount(0);
+  await expect(card.getByRole('button', { name: 'Proposer une tâche depuis la synthèse', exact: true })).toHaveCount(0);
   const choose = async () => {
     await card.getByRole('button', { name: 'Proposer une action ou une exigence depuis la synthèse' }).click();
     const summary = page.getByRole('dialog', { name: 'Proposer une action ou une exigence depuis « Besoins exprimés »' });

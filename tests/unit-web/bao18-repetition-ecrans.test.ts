@@ -73,10 +73,10 @@ describe('section « Échéance qui se répète » d’une action à statuts', (
     expect(project).toContain(M.STATUS_PROJECT_PAUSED_NOTE);
     expect(project).not.toContain('status-repeat-create');
   });
-  it('action terminée ailleurs, échéance pas encore avancée : « Créer l’action suivante » proposé ; déjà avancée : non', () => {
+  it('action terminée ailleurs, échéance pas encore avancée : « Créer la tâche suivante » proposé ; déjà avancée : non', () => {
     const offered = render({ item: item('fait'), ui: ui({ dueRepeats: [repeat()] }) });
     expect(offered).toContain(M.STATUS_OFFER);
-    expect(offered).toContain('>Créer l’action suivante<');
+    expect(offered).toContain('>Créer la tâche suivante<');
     const done = render({ item: item('fait'), ui: ui({ dueRepeats: [repeat()], dueOccurrences: [{ id: 'r', series: S, cardId: I, nextCardId: 'n', dueOn: '2026-03-10', undone: true, doneAt: '2026-03-10T10:00:00.000Z' }] }) });
     expect(done).not.toContain('status-repeat-create');
     expect(render({ item: item('a_faire'), ui: ui({ dueRepeats: [repeat()] }) })).not.toContain('status-repeat-create');
@@ -93,7 +93,7 @@ describe('section « Échéance qui se répète » d’une action à statuts', (
   it('message annoncé (role="status") avec « Annuler » quand l’action suivante peut se retirer', () => {
     const out = render({ note: { text: M.statusCreated('A-5', '2026-04-10', 0), undo: { run: { id: 'r' } as never, nextId: 'n', nextRev: 3 } } });
     expect(out).toContain('role="status"');
-    expect(out).toContain('Action suivante créée : A-5, échéance le 10/04/2026, au statut de départ. L’action terminée reste telle quelle.');
+    expect(out).toContain('Tâche suivante créée : A-5, échéance le 10/04/2026, au statut de départ. La tâche terminée reste telle quelle.');
     expect(out).toContain('>Annuler<');
   });
   it('titre piégé : rendu comme du texte', () => {
@@ -135,12 +135,12 @@ describe('phrases', () => {
     for (const [k, v] of all) expect(v, k).not.toMatch(/\b(workflow|template|clone|règles?|déclencheurs?|scripts?|identifiants?)\b/i);
   });
   it('promesses vraies : l’action terminée reste telle quelle ; l’action suivante compte ; rien sans geste ; corbeille restaurable', () => {
-    expect(M.STATUS_HELP).toContain('L’action terminée reste telle quelle');
-    expect(M.STATUS_HELP).toContain('compte comme une action du projet');
+    expect(M.STATUS_HELP).toContain('La tâche terminée reste telle quelle');
+    expect(M.STATUS_HELP).toContain('compte comme une tâche du projet');
     expect(M.STATUS_HELP).toContain('Rien n’est créé sans votre geste');
     expect(M.STATUS_UNDONE).toContain('corbeille');
     expect(M.STATUS_UNDONE).toContain('restaurer');
-    expect(M.statusCreated('A-5', '2026-06-10', 2)).toContain('2 périodes passées ont été sautées (l’action était en retard)');
-    expect(M.statusPartial(null, 'Refusé.')).toBe('L’action suivante n’a pas été créée (Refusé). L’action terminée reste telle quelle.');
+    expect(M.statusCreated('A-5', '2026-06-10', 2)).toContain('2 périodes passées ont été sautées (la tâche était en retard)');
+    expect(M.statusPartial(null, 'Refusé.')).toBe('La tâche suivante n’a pas été créée (Refusé). La tâche terminée reste telle quelle.');
   });
 });

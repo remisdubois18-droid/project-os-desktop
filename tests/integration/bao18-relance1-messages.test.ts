@@ -29,13 +29,13 @@ const begin = (app: BackendApp, projectId: string, series: string, cardId: strin
 describe('BAO-18 relance 1 : les refus disent « action » pour une action à statuts', () => {
   it('échéance changée', async () => {
     const { app, projectId, actionId, series } = await setup();
-    await expect(begin(app, projectId, series, actionId, '2026-03-11')).rejects.toMatchObject({ code: 'CONFLICT', message: 'L’échéance de l’action a changé : rien n’a avancé.' });
+    await expect(begin(app, projectId, series, actionId, '2026-03-11')).rejects.toMatchObject({ code: 'CONFLICT', message: 'L’échéance de la tâche a changé : rien n’a avancé.' });
   });
 
   it('action qui ne porte plus la répétition', async () => {
     const { app, projectId, actionId, series } = await setup();
     const other = await app.call('items.create', { projectId, typeKey: 'action', title: 'Autre', fields: { echeance: '2026-03-10' } });
-    await expect(begin(app, projectId, series, other.id)).rejects.toMatchObject({ code: 'CONFLICT', message: 'Cette action ne porte plus la répétition : rien n’a avancé.' });
+    await expect(begin(app, projectId, series, other.id)).rejects.toMatchObject({ code: 'CONFLICT', message: 'Cette tâche ne porte plus la répétition : rien n’a avancé.' });
     expect(actionId).not.toBe(other.id);
   });
 
@@ -43,7 +43,7 @@ describe('BAO-18 relance 1 : les refus disent « action » pour une action à st
     const { app, projectId, actionId, series } = await setup();
     const it1 = await app.call('items.get', { id: actionId });
     await app.call('items.delete', { id: actionId, rev: it1.rev });
-    await expect(begin(app, projectId, series, actionId)).rejects.toMatchObject({ code: 'IMMUTABLE', message: 'Cette action est supprimée : restaurez-la avant de la passer à un statut terminé.' });
+    await expect(begin(app, projectId, series, actionId)).rejects.toMatchObject({ code: 'IMMUTABLE', message: 'Cette tâche est supprimée : restaurez-la avant de la passer à un statut terminé.' });
   });
 
   it('type absent de la méthode : le refus ne parle plus de « carte à statuts »', () => {

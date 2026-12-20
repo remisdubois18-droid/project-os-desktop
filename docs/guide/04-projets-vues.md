@@ -37,7 +37,7 @@ planning. Cliquer un autre espace l’ouvre sur la dernière rubrique qu’on y 
 sinon). Un espace d’une seule rubrique (par exemple **Budget et achats** dans un projet de la **Méthode simple**) s’ouvre
 directement, sans sous-liste. Un espace vide n’est pas affiché, et une rubrique n’apparaît que si la méthode du projet la
 prévoit. Le nom des vues (**Actions**, **Kanban**…) vient de la méthode ; la rubrique **Actions** du texte ci-dessous est la
-vue qui liste les actions. Une rubrique ajoutée par une extension rejoint l’espace qui correspond à ce qu’elle déclare :
+vue qui liste les tâches. Une rubrique ajoutée par une extension rejoint l’espace qui correspond à ce qu’elle déclare :
 jamais un neuvième espace. L’espace **Planning** n’a pas de bouton de création dans l’en-tête : on y ajuste les dates.
 
 Ces espaces remplacent les familles **Piloter**, **Gouverner**, **Produire** et le bouton **Plus** de D-348 et D-370.
@@ -63,7 +63,7 @@ La tâche reçoit une référence (A-1). Depuis **Mon travail**, **Ajouter une t
 fiche. Un projet créé avant la version 0.9.1 dit encore « Action » tant que sa méthode n’est pas passée à la nouvelle
 version. Les autres types (décision, réunion, livrable…) se créent par le bouton **Créer autre chose… ▾** placé à côté (Échap ferme le menu).
 
-![Liste des actions](images/03-liste.webp)
+![Liste des tâches](images/03-liste.webp)
 
 Cliquez sur un titre pour ouvrir la fiche, modifier, puis **Enregistrer**. Les champs calculés (par exemple une durée)
 s’affichent en lecture seule. Si un champ obligatoire d’une section repliée manque, la section s’ouvre.
@@ -98,7 +98,7 @@ sans ouvrir la fiche. Un statut impossible est grisé avec sa raison ; **Ouvrir 
 ## Sous-éléments et découpage du projet
 
 Un élément peut avoir un **parent** dans le même projet : un lot et ses tâches, une tâche et ses sous-tâches. Dans la
-fiche, la liste « Parent » ne propose que des éléments qui vont avec : une action sous une action ou un livrable, une
+fiche, la liste « Parent » ne propose que des éléments qui vont avec : une tâche sous une tâche ou un livrable, une
 réunion sous une réunion, un risque sous un risque. Le découpage
 compte **10 niveaux au plus**, et une boucle (un élément placé sous l'un de ses propres sous-éléments) est refusée avec une
 phrase qui le dit. C'est le même élément partout : il garde sa référence, ses champs et sa place dans le Kanban.
@@ -253,7 +253,7 @@ glisser) et **Archiver la colonne** ; **+ Ajouter une colonne** est au bout du t
 ni caractère de contrôle ; deux colonnes peuvent porter le même nom (un lecteur d’écran dit alors « 2 sur 5 »). Un tableau
 compte 30 colonnes au plus, **colonnes archivées comprises**. La colonne qui reçoit les cartes nouvelles créées hors du tableau
 (fiche, import, réunion, connecteur, proposition) est, sans réglage, la **première colonne** ; vous pouvez en choisir une autre
-(voir « Archiver une colonne… ») ; elle ne s’archive pas, quelle que soit l’étape de la carte. Une action née d’une réserve apparaît dans la colonne de son statut, ou dans la colonne des cartes nouvelles si le projet a choisi « Non ». **Il n’y a plus de « Retirer »** :
+(voir « Archiver une colonne… ») ; elle ne s’archive pas, quelle que soit l’étape de la carte. Une tâche née d’une réserve apparaît dans la colonne de son statut, ou dans la colonne des cartes nouvelles si le projet a choisi « Non ». **Il n’y a plus de « Retirer »** :
 « Archiver la colonne » range la colonne **avec ses cartes**, sans rien perdre — son nom, sa place et sa limite de cartes
 restent — et on peut toujours la **restaurer** ; aucune suppression définitive.
 
@@ -886,20 +886,20 @@ Une carte dont l'échéance **revient** (une réunion mensuelle, un rapport hebd
 - **Ce qui n'avance rien** (la carte reste cochée « Terminé » comme d'habitude, le message dit pourquoi) : le projet ou la répétition est en **pause** ; la répétition est mise de côté ; la carte n'a plus d'échéance valide ; le projet est prêté sans confirmation, clos ou archivé, ou reçu en lecture seule.
 - **Limites.** L'avance se fait quand on coche « Terminé » **depuis le tableau** (pas depuis la Liste, le Calendrier ou le Planning) ; rien ne se fait application fermée ; pas de « tous les lundis et jeudis », pas d'heure. Un type de carte qui a une échéance de tâche (rôle « échéance ») reste lu par les rappels du projet : l'occurrence rangée y compte comme avant, la carte propre est une carte de plus. L'avance ne change jamais l'étape d'une carte ni l'avancement du projet. Les répétitions ne sont pas reprises par une copie de tableau ou de projet.
 
-### L'échéance qui se répète sur une action à statuts
+### L'échéance qui se répète sur une tâche à statuts
 
 *Chantier BAO-18, étape A (« intégré (Linux) » au mieux, jamais « vérifié » : rien vu par une personne, rien sous Windows). Le fonctionnement décrit ici suit la réponse du propriétaire (D-259) : l'action suivante est une vraie action du projet, l'action terminée reste visible avec son historique, rien n'est créé sans le geste d'une personne. Le reste (le bouton « Créer l'action suivante », « Annuler » vers la corbeille) est une proposition du chantier, réversible, non confirmée.*
 
-La section précédente dit que la carte doit être sans étapes ; **une action qui suit des statuts** (« À faire », « Fait »…) a désormais, elle aussi, une section « Échéance qui se répète » dans sa **fiche**, à condition que son type soit dans un tableau et ait au moins un statut **terminé**. Le réglage est le même que pour une carte : « Répéter l'échéance », tous les N jours, jours de travail, semaines ou mois, pause, « Changer la façon de compter… ». Un type sans statut terminé est refusé : « Ce type n'a pas de statut terminé : son échéance ne se répète pas. »
+La section précédente dit que la carte doit être sans étapes ; **une tâche qui suit des statuts** (« À faire », « Fait »…) a désormais, elle aussi, une section « Échéance qui se répète » dans sa **fiche**, à condition que son type soit dans un tableau et ait au moins un statut **terminé**. Le réglage est le même que pour une carte : « Répéter l'échéance », tous les N jours, jours de travail, semaines ou mois, pause, « Changer la façon de compter… ». Un type sans statut terminé est refusé : « Ce type n'a pas de statut terminé : son échéance ne se répète pas. »
 
-- **Ce qui se passe quand vous passez l'action à un statut terminé** depuis sa fiche (volet « Statut », sur ce poste, application ouverte) : **l'action suivante est créée** par votre écran. Elle a le même titre, les mêmes informations, les mêmes étiquettes et la même liste à cocher (cases décochées), **l'échéance suivante** (calculée comme pour une carte, à partir de l'ancienne échéance), **aucun commentaire**, et le **statut de départ** de la méthode. Elle se range juste sous l'action terminée dans le tableau. Un message dit « Action suivante créée : A-5, échéance le 10/04/2026, au statut de départ. L’action terminée reste telle quelle. » avec **« Annuler »**.
-- **Une sous-tâche garde son élément parent** : l'action suivante a le même parent que l'action terminée (vue Arbre). Si ce parent a été supprimé entre-temps, l'action suivante est créée sans parent, à la racine, et le message le dit. *(FINITIONS-D280, demande BAO-18-D4.)*
-- **Ce que l'action suivante ne reprend pas** : l'**étape** (elle prend l'étape courante du projet, comme toute action créée), les **pièces jointes**, les **dépendances** et les **commentaires**. Ajoutez-les à la main si vous en avez besoin.
-- **L'action terminée reste telle quelle** : son statut, ses commentaires, ses cases cochées, son historique. Elle n'est **ni archivée ni changée**, et compte comme terminée dans l'avancement. **L'action suivante compte comme une action du projet** : avancement, retards, rappels, tableau de bord, portefeuille. Le logiciel ne change le statut d'aucune action.
-- **Une action terminée ailleurs que dans la fiche (tableau de réunion, proposition acceptée…)**, ou par un import, ne crée rien toute seule : à l'ouverture de sa fiche, la section propose **« Créer l'action suivante »**, tant que cette échéance n'a pas avancé ni été réclamée par une création interrompue (voir « Boutons et cartes qui se répètent… »).
-- **« Annuler »** juste après la création remet la répétition sur l'action terminée et met l'action suivante **à la corbeille du projet** (restaurable), **seulement si elle n'a pas été modifiée depuis sa création** (titre, informations ou statut ; un commentaire, une étiquette, une case cochée ou un déplacement sur le tableau ne comptent pas comme une modification) ; sinon elle reste en place et le message le dit. Après une annulation, la même échéance n'avance plus : changez l'échéance de l'action terminée pour en créer une autre.
+- **Ce qui se passe quand vous passez la tâche à un statut terminé** depuis sa fiche (volet « Statut », sur ce poste, application ouverte) : **la tâche suivante est créée** par votre écran. Elle a le même titre, les mêmes informations, les mêmes étiquettes et la même liste à cocher (cases décochées), **l'échéance suivante** (calculée comme pour une carte, à partir de l'ancienne échéance), **aucun commentaire**, et le **statut de départ** de la méthode. Elle se range juste sous la tâche terminée dans le tableau. Un message dit « Action suivante créée : A-5, échéance le 10/04/2026, au statut de départ. La tâche terminée reste telle quelle. » avec **« Annuler »**.
+- **Une sous-tâche garde son élément parent** : la tâche suivante a le même parent que la tâche terminée (vue Arbre). Si ce parent a été supprimé entre-temps, la tâche suivante est créée sans parent, à la racine, et le message le dit. *(FINITIONS-D280, demande BAO-18-D4.)*
+- **Ce que la tâche suivante ne reprend pas** : l'**étape** (elle prend l'étape courante du projet, comme toute tâche créée), les **pièces jointes**, les **dépendances** et les **commentaires**. Ajoutez-les à la main si vous en avez besoin.
+- **La tâche terminée reste telle quelle** : son statut, ses commentaires, ses cases cochées, son historique. Elle n'est **ni archivée ni changée**, et compte comme terminée dans l'avancement. **La tâche suivante compte comme une tâche du projet** : avancement, retards, rappels, tableau de bord, portefeuille. Le logiciel ne change le statut d'aucune tâche.
+- **Une tâche terminée ailleurs que dans la fiche (tableau de réunion, proposition acceptée…)**, ou par un import, ne crée rien toute seule : à l'ouverture de sa fiche, la section propose **« Créer la tâche suivante »**, tant que cette échéance n'a pas avancé ni été réclamée par une création interrompue (voir « Boutons et cartes qui se répètent… »).
+- **« Annuler »** juste après la création remet la répétition sur la tâche terminée et met la tâche suivante **à la corbeille du projet** (restaurable), **seulement si elle n'a pas été modifiée depuis sa création** (titre, informations ou statut ; un commentaire, une étiquette, une case cochée ou un déplacement sur le tableau ne comptent pas comme une modification) ; sinon elle reste en place et le message le dit. Après une annulation, la même échéance n'avance plus : changez l'échéance de la tâche terminée pour en créer une autre.
 - **La même échéance n'avance qu'une fois**. Ce qui ne crée rien, et le message le dit : pause du projet ou de la répétition, répétition mise de côté, échéance vide, projet prêté sans confirmation, clos, archivé, copie reçue (la section se lit seulement).
-- **Limites.** Rien ne se fait application fermée ni en arrière-plan. Un changement de statut fait ailleurs que dans la fiche (tableau de réunion, proposition acceptée…) ne crée rien tout de suite : ouvrez la fiche. « Annuler » se trouve aussi dans « Boutons et cartes qui se répètent… » (exécutions récentes) : pour une action à statuts, il fait la même chose que dans la fiche (corbeille, jamais les archives). Un type à statuts absent de tout tableau ne se répète pas. Les répétitions ne sont pas reprises par une copie de tableau ou de projet.
+- **Limites.** Rien ne se fait application fermée ni en arrière-plan. Un changement de statut fait ailleurs que dans la fiche (tableau de réunion, proposition acceptée…) ne crée rien tout de suite : ouvrez la fiche. « Annuler » se trouve aussi dans « Boutons et cartes qui se répètent… » (exécutions récentes) : pour une tâche à statuts, il fait la même chose que dans la fiche (corbeille, jamais les archives). Un type à statuts absent de tout tableau ne se répète pas. Les répétitions ne sont pas reprises par une copie de tableau ou de projet.
 
 ### Cartes qui se répètent
 
@@ -985,7 +985,7 @@ nombre, retard ou alerte du tableau de bord, ni les rappels et la notification d
 portefeuille, ni l'agenda exporté**. Le tableau reste un outil facultatif : ses cartes ont **leurs propres rappels**, à part, décrits
 dans « Rappels des cartes du tableau » (le groupe « Cartes du tableau » du bouton « Rappels » et une notification par jour).
 **Ce qui montre ces dates sans les compter :** l'encart « Cartes » du tableau de bord (il écrit la date et le responsable de chaque
-carte et les range par date), l'encart « Prochaine action » (il écrit le responsable) et, sur votre geste et après votre accord,
+carte et les range par date), l'encart « Prochaine tâche » (il écrit le responsable) et, sur votre geste et après votre accord,
 l'envoi du contexte à un assistant IA, qui peut citer ces dates. **Dépendances** et **Références de planning** lisent aussi ces dates,
 mais seulement si vous employez ces fonctions.
 
@@ -1096,7 +1096,7 @@ projet, et aucun nombre des encarts n'est modifié. Les cartes archivées ne son
 rien tant qu'elle l'est : le bouton « Afficher la répartition des cartes du tableau » la déplie, « Replier la
 répartition des cartes » la replie.
 
-**Ce que compte l'avancement.** Quand la méthode a des actions, des livrables, des jalons ou des documents, l'avancement ne compte qu'eux (terminés parmi les non annulés) : parties prenantes, marchés et pièces d'achat, décisions, réunions, cas de test… n'y entrent pas. L'encart « Avancement » donne un **Total**, le même que le Portefeuille et la carte du projet dans « Projets » ; le survol dit ce qui est compté.
+**Ce que compte l'avancement.** Quand la méthode a des tâches, des livrables, des jalons ou des documents, l'avancement ne compte qu'eux (terminés parmi les non annulés) : parties prenantes, marchés et pièces d'achat, décisions, réunions, cas de test… n'y entrent pas. L'encart « Avancement » donne un **Total**, le même que le Portefeuille et la carte du projet dans « Projets » ; le survol dit ce qui est compté.
 
 **Tableau de bord : quatre mesures de l'encart « Avancement ».** Quand la méthode suit la charge, l'encart donne sous quatre libellés distincts les **éléments terminés (en nombre)**, la **part de la charge prévue portée par les actions terminées** (deux actions prévues à 1 j et 9 j, la première terminée : 50 % des actions, 10 % de la charge ; ce n'est pas la valeur acquise en euros du budget ; une action découpée compte pour ses sous-actions chargées, ou pour sa propre charge si aucune ne l'est), la **charge réalisée** (somme des temps saisis dans la rubrique « Temps », qui ne fait jamais avancer le projet) et le **reste à faire** ; un élément sans charge prévue, un reste inconnu, un temps d'une autre unité ou une méthode qui ne suit pas la charge sont dits par une phrase, jamais comptés comme un zéro ; une phrase dit aussi quand la part ne se compte pas sur le même prévu que la rubrique « Temps », d'où vient le reste à faire. Vérifié sous Linux seulement (e2e `mandat-l3-3-kpi.spec.ts`) ; **Windows non vérifié**.
 
@@ -1789,10 +1789,10 @@ bureau, ces réglages sont grisés.
 Dans le panneau du bouton **Rappels**, après les rappels du jour, la section **Pour vous** liste ce qui vous concerne directement :
 
 - les **commentaires qui vous mentionnent** (« Paul vous a mentionné ») ;
-- les **actions qu’une autre personne vous a assignées** : à la création, ou quand un champ « personne » d’une action (par exemple
+- les **tâches qu’une autre personne vous a assignées** : à la création, ou quand un champ « personne » d’une tâche (par exemple
   « Responsable ») prend exactement votre nom (« Paul vous a désigné ») ; si le champ passe ensuite à un autre nom, la ligne
   disparaît ;
-- les **commentaires d’une autre personne sur une action qui vous désigne** (« Paul a commenté un élément qui vous désigne »).
+- les **commentaires d’une autre personne sur une tâche qui vous désigne** (« Paul a commenté un élément qui vous désigne »).
 
 Vos propres gestes n’y figurent jamais. Un commentaire supprimé, ou une mention retirée en modifiant le commentaire, ne vous
 concerne plus. Chaque ligne ouvre l’élément. Les lignes que vous n’avez pas encore vues sont marquées **« Nouveau »** et comptées à
@@ -1807,7 +1807,7 @@ côté du bouton (« Pour vous 2 ») ; **Tout marquer comme vu** les marque vues
 - **Sur un poste seul, « Pour vous » est normalement vide** : tous les gestes y sont les vôtres (sauf un projet reçu d’une
   autre personne).
 - Si la liste des personnes ne peut pas être lue, les mentions ne sont pas comptées, et le panneau le dit.
-- Une action dont la création est plus ancienne que la période lue n’est reconnue comme vous désignant que si un changement de
+- Une tâche dont la création est plus ancienne que la période lue n’est reconnue comme vous désignant que si un changement de
   son champ « personne » a été lu dans la période : rien n’est deviné.
 - Si la marque « vu » ne peut pas être lue, toutes les lignes sont montrées comme nouvelles, et le panneau le dit.
 - **Visas d’un document** : « Pour vous » montre aussi une ligne quand une autre personne vous **demande votre visa** (vous

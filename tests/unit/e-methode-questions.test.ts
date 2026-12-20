@@ -69,7 +69,7 @@ describe('validateAnswers : un refus par règle, en français clair', () => {
     expect(messages(answers({ genres: ['autre'], otherNames: ['A', 'B', 'C', 'D'] }))).toContain('« Autre chose » accepte trois noms au plus.');
     expect(messages(answers({ genres: ['autre'], otherNames: ['Client', ' '] }))).toContain('Un des noms de « autre chose » est vide.');
     expect(messages(answers({ genres: ['autre'], otherNames: ['Café', 'cafe'] }))).toContain('Deux éléments portent le même nom : « cafe ».');
-    expect(messages(answers({ genres: ['action', 'autre'], otherNames: ['action'] }))).toContain('Deux éléments portent le même nom : « action ».');
+    expect(messages(answers({ genres: ['action', 'autre'], otherNames: ['tâche'] }))).toContain('Deux éléments portent le même nom : « tâche ».');
     expect(messages(answers({ genres: ['risque', 'autre'], otherNames: ['Risque'] }))).toContain('Deux éléments portent le même nom : « Risque ».');
   });
   it('documents : noms non vides et distincts', () => {
@@ -79,9 +79,9 @@ describe('validateAnswers : un refus par règle, en français clair', () => {
   });
   it('information sans nom, en double, liste de choix incomplète, document « obligatoire »', () => {
     const extra = (e: Partial<ExtraInfo>): ExtraInfo => ({ name: 'Budget', kind: 'number', required: false, choices: [], ...e });
-    expect(messages(answers({ kinds: { action: { extra: [extra({ name: ' ' })] } } }))).toContain('Une information de « Action » n’a pas de nom.');
-    expect(messages(answers({ kinds: { action: { extra: [extra({}), extra({ name: 'budget' })] } } }))).toContain('Deux informations de « Action » portent le même nom : « budget ».');
-    expect(messages(answers({ kinds: { action: { extra: [extra({ name: 'Description' })] } } }))).toContain('Deux informations de « Action » portent le même nom : « Description ».');
+    expect(messages(answers({ kinds: { action: { extra: [extra({ name: ' ' })] } } }))).toContain('Une information de « Tâche » n’a pas de nom.');
+    expect(messages(answers({ kinds: { action: { extra: [extra({}), extra({ name: 'budget' })] } } }))).toContain('Deux informations de « Tâche » portent le même nom : « budget ».');
+    expect(messages(answers({ kinds: { action: { extra: [extra({ name: 'Description' })] } } }))).toContain('Deux informations de « Tâche » portent le même nom : « Description ».');
     expect(messages(answers({ kinds: { action: { extra: [extra({ name: 'Choix', kind: 'enum', choices: ['Un'] })] } } }))).toContain(
       'La liste de choix « Choix » demande au moins deux choix.',
     );
@@ -106,10 +106,10 @@ describe('validateAnswers : un refus par règle, en français clair', () => {
   });
   it('tableau libre : réservé aux actions et à « autre chose » ; ni calendrier ni planning', () => {
     expect(messages(answers({ genres: ['decision'], views: ['list'], kinds: { decision: { stages: FREE } } }))).toContain(
-      'Un tableau libre n’est possible que pour des actions ou « autre chose ».',
+      'Un tableau libre n’est possible que pour des tâches ou « autre chose ».',
     );
     expect(messages(answers({ genres: ['action', 'reunion'], views: ['list'], kinds: { action: { stages: model('simple') }, reunion: { stages: FREE } } }))).toContain(
-      'Un tableau libre n’est possible que pour des actions ou « autre chose ».',
+      'Un tableau libre n’est possible que pour des tâches ou « autre chose ».',
     );
     expect(messages(answers({ views: ['kanban', 'calendar'], kinds: { action: { stages: FREE } } }))).toContain(
       'Un tableau libre n’a pas d’échéance : le calendrier et le planning n’auraient rien à montrer.',
@@ -120,7 +120,7 @@ describe('validateAnswers : un refus par règle, en français clair', () => {
     expect(validateAnswers(answers({ views: ['kanban'], kinds: { action: { stages: FREE } } }))).toEqual([]);
   });
   it('au moins une façon de voir quand il y a un genre principal', () => {
-    expect(messages(answers({ views: [] }))).toContain('Choisissez au moins une façon de voir vos actions.');
+    expect(messages(answers({ views: [] }))).toContain('Choisissez au moins une façon de voir vos tâches.');
     expect(validateAnswers(answers({ genres: ['reunion'], views: [] }))).toEqual([]);
   });
 });
@@ -318,7 +318,7 @@ describe('construction', () => {
     expect(def.objectTypes[0]!.roles?.due).toBe('echeance');
     expect(def.objectTypes[0]!.fields.some((f) => f.key === 'echeance' && f.type === 'date')).toBe(true);
     expect(problems(def)).toEqual([]);
-    expect(describeAnswers(a).join('\n')).toContain('Une information « Échéance » est ajoutée à vos actions pour que le calendrier puisse les placer.');
+    expect(describeAnswers(a).join('\n')).toContain('Une information « Échéance » est ajoutée à vos tâches pour que le calendrier puisse les placer.');
     const kept = answers({ views: ['calendar'], kinds: { action: { infos: ['echeance'] } } });
     expect(describeAnswers(kept).join('\n')).not.toContain('est ajoutée');
   });

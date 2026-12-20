@@ -37,9 +37,9 @@ export function RaidStudioInsert({ draft, apply: applyToStudio }: StudioDraftCon
 
   return (
     <section className="raid-studio" aria-labelledby="raid-studio-title" data-raid="studio">
-      <h3 id="raid-studio-title">Rubrique « Risques et points ouverts » (RAID) : risques, hypothèses, problèmes, dépendances, décisions, actions</h3>
+      <h3 id="raid-studio-title">Rubrique « Risques et points ouverts » (RAID) : risques, hypothèses, problèmes, dépendances, décisions, tâches</h3>
       <p className="small muted">
-        Réglages du bloc « modules.raid ». Sans bloc, la rubrique « Risques et points ouverts » d’un projet montre les risques, les dépendances, les décisions et les actions, sans
+        Réglages du bloc « modules.raid ». Sans bloc, la rubrique « Risques et points ouverts » d’un projet montre les risques, les dépendances, les décisions et les tâches, sans
         sections « Hypothèses » ni « Problèmes ».
       </p>
       <fieldset className="raid-studio-problems">
@@ -57,7 +57,7 @@ export function RaidStudioInsert({ draft, apply: applyToStudio }: StudioDraftCon
       <fieldset className="raid-studio-assumptions">
         <legend>Types d’hypothèse</legend>
         {assumptionCandidates.length === 0 ? (
-          <p className="small muted">Aucun type ne peut être une hypothèse (un type de risque, de décision, d’action ou de problème ne le peut pas).</p>
+          <p className="small muted">Aucun type ne peut être une hypothèse (un type de risque, de décision, de tâche ou de problème ne le peut pas).</p>
         ) : (
           assumptionCandidates.map((t) => {
             const cfg = assumptions.find((a) => a.typeKey === t.key);

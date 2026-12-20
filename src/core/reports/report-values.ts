@@ -389,7 +389,7 @@ export function committeeIndicators(p: CommitteeIndicatorsInput): CommitteeIndic
     if (m.loadShare.status === 'na') notes.push(m.loadShare.reason);
   } else {
     const unit = m.unit;
-    const loadWhat = m.scope === 'actions' ? 'actions terminées' : 'éléments terminés';
+    const loadWhat = m.scope === 'actions' ? 'tâches terminées' : 'éléments terminés';
     indicators.push(
       {
         key: 'part-charge',

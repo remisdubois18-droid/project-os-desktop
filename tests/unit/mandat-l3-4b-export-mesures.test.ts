@@ -52,11 +52,11 @@ describe('mandat-l3-4b — quatre mesures dans l’export du tableau de bord (no
     expect(table.rows).toEqual(set.indicators.map(committeeIndicatorCells));
     const value = (label: string) => table.rows.find((r) => r[0] === label)![1];
     expect(value('Actions : éléments terminés')).toBe('50 % (1 sur 2)');
-    expect(value('Part de la charge prévue portée par les actions terminées')).toBe('10 % (1 j sur 10 j prévus)');
+    expect(value('Part de la charge prévue portée par les tâches terminées')).toBe('10 % (1 j sur 10 j prévus)');
     expect(value('Charge réalisée (temps saisis)')).toBe('2 j');
     expect(value('Reste à faire')).toBe('7 j');
     for (const r of table.rows) expect(r[3]).toBe('14/01/2027');
-    expect(table.rows.find((r) => r[0] === 'Part de la charge prévue portée par les actions terminées')![5]).toBe('charge prévue des éléments du projet');
+    expect(table.rows.find((r) => r[0] === 'Part de la charge prévue portée par les tâches terminées')![5]).toBe('charge prévue des éléments du projet');
     expect(remarks.heading).toBeUndefined();
     expect(remarks.columns).toEqual([DASHBOARD_REMARKS_COLUMN]);
     expect(remarks.rows.at(-1)).toEqual([MEASURE_DISTINCT_TEXT]);

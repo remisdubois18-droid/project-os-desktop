@@ -55,7 +55,7 @@ const times = (items: Item[], entries: TimeEntry[] = [], estimates: RemainingEst
 const recette = (): Item[] => [item('1', 'terminee', { charge: 1 }), item('2', 'a_faire', { charge: 9 })];
 
 describe('mandat-l3-3 — quatre mesures distinctes (L3.7-a, L3.7-c)', () => {
-  it('recette 1 j et 9 j, seule la première terminée : 50 % des actions, 10 % de la charge prévue portée par les actions terminées', () => {
+  it('recette 1 j et 9 j, seule la première terminée : 50 % des actions, 10 % de la charge prévue portée par les tâches terminées', () => {
     const items = recette();
     const m = computeProgressMeasures(withLoad, items, times(items));
     expect(m.done).toEqual([{ typeKey: 'action', label: 'Actions', total: 2, done: 1, cancelled: 0, open: 1, ratio: 0.5 }]);

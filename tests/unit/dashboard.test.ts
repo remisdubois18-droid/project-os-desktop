@@ -53,7 +53,7 @@ describe('composition du tableau de bord', () => {
       'Prochain jalon',
       'Décisions attendues',
       'Avancement',
-      'Prochaine action',
+      'Prochaine tâche',
       'Prochaine réunion',
       // BAO-7 (D12) : météo du projet, encart possible pour toute méthode (`anyMethod`).
       'Météo du projet',

@@ -26,7 +26,7 @@ export const RAID_SECTION_LABELS: Record<RaidSectionKey, string> = {
   assumptions: 'Hypothèses',
   problems: 'Problèmes',
   decisions: 'Décisions',
-  actions: 'Actions',
+  actions: 'Tâches',
 };
 
 /** `open` : états « à faire » et « en cours » (et éléments sans état connu) ; `all` : tous les états. */

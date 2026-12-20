@@ -36,8 +36,8 @@ const render = (rights: { press: boolean; create: boolean }) =>
   );
 
 describe('BAO-18 relance 1 : écrans et textes', () => {
-  it('« Créer l’action suivante » seulement avec les droits press et create ; sinon la phrase le dit', () => {
-    expect(render({ press: true, create: true })).toContain('>Créer l’action suivante<');
+  it('« Créer la tâche suivante » seulement avec les droits press et create ; sinon la phrase le dit', () => {
+    expect(render({ press: true, create: true })).toContain('>Créer la tâche suivante<');
     for (const r of [{ press: false, create: true }, { press: true, create: false }, { press: false, create: false }]) {
       const out = render(r);
       expect(out).not.toContain('status-repeat-create');
@@ -54,7 +54,7 @@ describe('BAO-18 relance 1 : écrans et textes', () => {
 
   it('le message dit quand le parent n’a pas pu être repris (FINITIONS-D280 F3)', () => {
     expect(M.statusCreated('A-5', '2026-04-10', 0)).not.toContain(M.STATUS_PARENT_DROPPED);
-    expect(M.statusCreated('A-5', '2026-04-10', 0, true)).toBe(`Action suivante créée : A-5, échéance le 10/04/2026, au statut de départ. ${M.STATUS_PARENT_DROPPED} L’action terminée reste telle quelle.`);
+    expect(M.statusCreated('A-5', '2026-04-10', 0, true)).toBe(`Tâche suivante créée : A-5, échéance le 10/04/2026, au statut de départ. ${M.STATUS_PARENT_DROPPED} La tâche terminée reste telle quelle.`);
   });
 
 });

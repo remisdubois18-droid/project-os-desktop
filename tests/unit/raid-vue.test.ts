@@ -57,7 +57,7 @@ describe('vue RAID', () => {
     const d = raidMethod({ problems: [{ typeKey: 'action' }] });
     const v = computeRaidOverview(d, resolveRaidConfig(d), raidItems());
     expect(refs(v).problems).toEqual(['A-1', 'A-2', 'A-10']);
-    expect(sec(v, 'actions')).toMatchObject({ configured: false, rows: [], note: 'La méthode de ce projet n’a aucun type « actions ».' });
+    expect(sec(v, 'actions')).toMatchObject({ configured: false, rows: [], note: 'La méthode de ce projet n’a aucun type « tâches ».' });
   });
 
   it('bloc invalide : problèmes rendus, section « Problèmes » non configurée', () => {

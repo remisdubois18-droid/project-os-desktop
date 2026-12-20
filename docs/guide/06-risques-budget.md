@@ -45,7 +45,7 @@ le montre. Le niveau de risque peut aussi figurer en colonne dans une liste ou s
 La rubrique **Risques et points ouverts** d’un projet (espace « Risques et décisions » du menu du projet) montre en un seul endroit les **risques**, les **hypothèses**, les
 **problèmes** et les **dépendances**. Les **décisions** n’ont qu’une liste, le **Registre des décisions** : la section « Décisions »
 de la rubrique n’est plus qu’un bouton **Voir les décisions (N)** qui y mène. Elle apparaît si la méthode a un type de risque, d’action ou de
-décision, ou un réglage RAID (ancien nom de la rubrique). Les actions ne s’y affichent pas : elles se suivent dans l’espace « Tâches » (celles qui traitent un
+décision, ou un réglage RAID (ancien nom de la rubrique). Les tâches ne s’y affichent pas : elles se suivent dans l’espace « Tâches » (celles qui traitent un
 risque restent visibles dans la colonne **Traitement** du risque).
 
 - **Sélection** : « Ouverts (ni terminés ni annulés) » par défaut, ou « Tous les états » ; chaque section donne son nombre
@@ -54,7 +54,7 @@ risque restent visibles dans la colonne **Traitement** du risque).
   date à la fin) ou par référence.
 - Les risques viennent en premier (voir « Risques » ci-dessus). Une section qui n’a rien à montrer est repliée : un clic
   sur son titre la déplie (et donne son bouton « Nouvel élément », pour une hypothèse ou un problème).
-- Chaque élément n’apparaît qu’une fois : un type de risque reste dans « Risques », même s’il est aussi une action.
+- Chaque élément n’apparaît qu’une fois : un type de risque reste dans « Risques », même s’il est aussi une tâche.
 - Colonnes des hypothèses, problèmes et décisions : référence (un clic ouvre la fiche), titre, type, état, personne en
   charge, date.
 
@@ -586,7 +586,7 @@ projet et de la charge partagée du portefeuille) garde les personnes proposées
 D-328), qui vaut pour tous les projets et le portefeuille. Dans un champ « personne », choisissez le nom dans la liste
 proposée : **la saisie libre n’est plus possible** (D-319, ci-dessous).
 
-**Une personne, une fiche (D-319).** Chaque champ « personne » (responsable d’une action, propriétaire d’un risque, champs « personne » du projet) est
+**Une personne, une fiche (D-319).** Chaque champ « personne » (responsable d’une tâche, propriétaire d’un risque, champs « personne » du projet) est
 une liste : « — », les personnes de la liste, puis « Ajouter une personne… », qui inscrit la personne dans la liste et la choisit. Un nom très proche
 d’une personne déjà inscrite (« camille auditrice » face à « Camille Auditrice ») est refusé : la fenêtre propose la personne de la liste. Une valeur
 ancienne qui n’est pas dans la liste reste affichée « (hors liste) » jusqu’au prochain choix. Renommer une personne ou fusionner deux personnes met le
@@ -611,7 +611,7 @@ peut revenir. Ce choix n’empêche pas de fusionner plus tard ces deux noms, vo
 Il vaut pour ces deux noms **écrits ainsi** : si l’un est renommé, ou fusionné sous un autre nom, une proposition nouvelle peut apparaître. Le signalement
 « Homonymie possible » du portefeuille (un même nom dans plusieurs projets) n’en dépend pas.
 
-Limites : retirer une personne, comme toute écriture de la liste, ne laisse aucune trace au Journal ; « Mon travail » et la désignation d’une action lisent encore le nom exact, pas les autres écritures ; « deux personnes différentes » ne vaut que pour les deux noms écrits ainsi ; deux homonymes restent une seule ressource (signalé au portefeuille) ; la liste et les « personnes distinctes » sont **gardées sur ce poste**.
+Limites : retirer une personne, comme toute écriture de la liste, ne laisse aucune trace au Journal ; « Mon travail » et la désignation d’une tâche lisent encore le nom exact, pas les autres écritures ; « deux personnes différentes » ne vaut que pour les deux noms écrits ainsi ; deux homonymes restent une seule ressource (signalé au portefeuille) ; la liste et les « personnes distinctes » sont **gardées sur ce poste**.
 
 La liste est **commune à l’espace**, pas à un projet. **Retirer** une personne efface aussi ses autres écritures, avec le
 nom de qui avait confirmé chaque fusion et la date : **rien n’en garde la trace** (aucune ligne au Journal, aucun

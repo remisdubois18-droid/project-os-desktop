@@ -19,15 +19,15 @@ import { findType, findWorkflow } from './method-model';
 /** Refus de `automation.setDueRepeat` pour un type à statuts sans statut terminé (texte de la fiche BAO-18). */
 export const NO_DONE_STATE = 'Ce type n’a pas de statut terminé : son échéance ne se répète pas.';
 /** Refus de `automation.beginRun` (`sourceKind: 'due'`) pour une action à statuts qui n'est pas à un statut terminé. */
-export const NOT_AT_DONE_STATE = 'L’action n’est pas à un statut terminé : l’échéance n’avance pas.';
+export const NOT_AT_DONE_STATE = 'La tâche n’est pas à un statut terminé : l’échéance n’avance pas.';
 /** Refus de `automation.setDueRepeat` pour un élément dont le type n'est pas dans la méthode du projet (BAO-18, relance 1). */
 export const UNKNOWN_TYPE = 'Le type de cet élément n’est pas dans la méthode du projet : son échéance ne se répète pas.';
 /** Refus de `automation.beginRun` (`sourceKind: 'due'`) dits « action » pour une action à statuts (une carte sans statuts garde ceux de T11b). */
-export const ACTION_NOT_CARRIER = 'Cette action ne porte plus la répétition : rien n’a avancé.';
-export const ACTION_DELETED = 'Cette action est supprimée : restaurez-la avant de la passer à un statut terminé.';
-export const ACTION_DUE_CHANGED = 'L’échéance de l’action a changé : rien n’a avancé.';
-export const STATUS_NOT_ON_BOARD = 'Ce type d’action n’est dans aucun tableau : son échéance ne se répète pas.';
-export const STATUS_NO_DATE = 'L’échéance de l’action est vide ou invalide : l’échéance n’avance pas.';
+export const ACTION_NOT_CARRIER = 'Cette tâche ne porte plus la répétition : rien n’a avancé.';
+export const ACTION_DELETED = 'Cette tâche est supprimée : restaurez-la avant de la passer à un statut terminé.';
+export const ACTION_DUE_CHANGED = 'L’échéance de la tâche a changé : rien n’a avancé.';
+export const STATUS_NOT_ON_BOARD = 'Ce type de tâche n’est dans aucun tableau : son échéance ne se répète pas.';
+export const STATUS_NO_DATE = 'L’échéance de la tâche est vide ou invalide : l’échéance n’avance pas.';
 
 /** Clés des statuts de catégorie « terminé » du type (vide : type sans statuts, ou sans statut terminé). */
 export function doneStatesOf(def: MethodDefinition, typeKey: string): string[] {

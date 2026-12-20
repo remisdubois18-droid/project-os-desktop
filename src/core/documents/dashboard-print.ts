@@ -313,7 +313,7 @@ function builtinTables(key: DashboardBuiltinCard, input: DashboardPrintInput): P
         ...indicatorTables(input.indicators),
       ];
     case 'prochaine-action':
-      return [entries('Prochaine action', c.nextAction ? [c.nextAction] : [], 'Échéance')];
+      return [entries('Prochaine tâche', c.nextAction ? [c.nextAction] : [], 'Échéance')];
     case 'prochaine-reunion':
       return [c.noMeetingType ? note('Prochaine réunion', 'La méthode du projet ne prévoit pas de réunions.') : entries('Prochaine réunion', c.nextMeeting ? [c.nextMeeting] : [], 'Date')];
     case 'prochain-jalon':

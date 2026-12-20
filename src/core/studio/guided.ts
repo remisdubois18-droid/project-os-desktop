@@ -107,12 +107,12 @@ export function mainKind(a: GuidedAnswers): KindId | null {
 
 export function kindLabel(a: GuidedAnswers, kind: KindId): string {
   if (isOther(kind)) return (a.otherNames[Number(kind.slice(6))] ?? '').trim();
-  return { action: 'Action', decision: 'Décision', reunion: 'Réunion', document: 'Document', risque: 'Risque' }[kind] ?? kind;
+  return { action: 'Tâche', decision: 'Décision', reunion: 'Réunion', document: 'Document', risque: 'Risque' }[kind] ?? kind;
 }
 
 export function kindPluralLabel(a: GuidedAnswers, kind: KindId): string {
   if (isOther(kind)) return kindLabel(a, kind);
-  return { action: 'Actions', decision: 'Décisions', reunion: 'Réunions', document: 'Documents', risque: 'Risques' }[kind] ?? kind;
+  return { action: 'Tâches', decision: 'Décisions', reunion: 'Réunions', document: 'Documents', risque: 'Risques' }[kind] ?? kind;
 }
 
 /** Cases proposées à la page 4 pour une sorte d'élément. */
@@ -218,7 +218,7 @@ function typeNames(a: GuidedAnswers): { raw: string; path: string }[] {
 function checkStages(kind: KindId, plan: StagePlan, a: GuidedAnswers, out: Issue[]): void {
   const path = `kinds.${kind}.stages`;
   if (plan.kind === 'free') {
-    if (kind !== mainKind(a) || !(kind === 'action' || isOther(kind))) out.push({ path, message: 'Un tableau libre n’est possible que pour des actions ou « autre chose ».' });
+    if (kind !== mainKind(a) || !(kind === 'action' || isOther(kind))) out.push({ path, message: 'Un tableau libre n’est possible que pour des tâches ou « autre chose ».' });
     return;
   }
   if (plan.kind === 'model') {
@@ -310,7 +310,7 @@ export function validateAnswers(a: GuidedAnswers): Issue[] {
   }
   // Un genre qui n'est pas coché ne peut pas porter un tableau libre.
   for (const [kind, choices] of Object.entries(a.kinds)) {
-    if (choices.stages?.kind === 'free' && !kindList(a).includes(kind)) out.push({ path: `kinds.${kind}.stages`, message: 'Un tableau libre n’est possible que pour des actions ou « autre chose ».' });
+    if (choices.stages?.kind === 'free' && !kindList(a).includes(kind)) out.push({ path: `kinds.${kind}.stages`, message: 'Un tableau libre n’est possible que pour des tâches ou « autre chose ».' });
   }
   if (main !== null) {
     if (isFreeBoard(a, main)) {

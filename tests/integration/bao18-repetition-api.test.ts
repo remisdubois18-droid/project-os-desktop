@@ -55,7 +55,7 @@ describe('BAO-18 A : échéance qui se répète d’une action à statuts, côt�
   it('beginRun exige un statut terminé, puis n’avance qu’une fois la même échéance', async () => {
     const { app, projectId, actionId } = await setup();
     const series = (await app.call('automation.setDueRepeat', { projectId, itemId: actionId, rule: RULE })).dueRepeats[0]!.series;
-    await expect(begin(app, projectId, series, actionId)).rejects.toMatchObject({ code: 'IMMUTABLE', message: 'L’action n’est pas à un statut terminé : l’échéance n’avance pas.' });
+    await expect(begin(app, projectId, series, actionId)).rejects.toMatchObject({ code: 'IMMUTABLE', message: 'La tâche n’est pas à un statut terminé : l’échéance n’avance pas.' });
     // La marque « Terminé » du tableau ne compte pas pour une action à statuts : seul le statut compte (et la case est refusée sur un type à statuts).
     await toDone(app, actionId);
     const run = await begin(app, projectId, series, actionId);
@@ -67,7 +67,7 @@ describe('BAO-18 A : échéance qui se répète d’une action à statuts, côt�
     const { app, projectId, actionId } = await setup();
     const series = (await app.call('automation.setDueRepeat', { projectId, itemId: actionId, rule: RULE })).dueRepeats[0]!.series;
     await toDone(app, actionId);
-    await expect(begin(app, projectId, series, actionId, '2026-03-11')).rejects.toMatchObject({ code: 'CONFLICT', message: 'L’échéance de l’action a changé : rien n’a avancé.' });
+    await expect(begin(app, projectId, series, actionId, '2026-03-11')).rejects.toMatchObject({ code: 'CONFLICT', message: 'L’échéance de la tâche a changé : rien n’a avancé.' });
     await app.call('automation.setDueRepeat', { projectId, itemId: actionId, rule: RULE, paused: true });
     await expect(begin(app, projectId, series, actionId)).rejects.toMatchObject({ code: 'IMMUTABLE', message: 'Cette répétition est en pause : l’échéance n’avance pas.' });
   });

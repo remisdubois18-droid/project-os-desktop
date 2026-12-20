@@ -11,6 +11,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Une réunion peut se répéter : dans « Planifier une réunion », choisissez « Se répète » (chaque semaine, toutes les deux
   semaines, chaque mois) et le nombre de séances ou la date de la dernière. Toutes les séances sont créées d'un coup ; chacune
   se modifie seule. « Gérer la série… », sur la page d'une séance, change l'horaire de toutes les séances à venir ou arrête la série.
+- Les textes de l'application disent « tâche » pour le travail à faire : « Prochaine tâche » sur le tableau de bord,
+  l'échéance qui se répète (« Créer la tâche suivante »), l'assistant de création d'une méthode (« Des tâches »), la page des
+  risques, « Proposer une tâche » dans les sondages et les courriels, l'aide et le guide. « Action » reste pour un geste
+  (bouton, menu, automatisme) et pour l'action de traitement d'un risque.
 - Un seul mot pour le travail à faire : « Tâche ». Dans un projet neuf, le bouton dit « + Tâche » et la liste s'appelle
   « Liste des tâches » (un projet déjà créé garde « Action » tant que vous ne passez pas sa méthode à la nouvelle version).
   « Tâches » s'ouvre toujours sur la liste des tâches, même dans la méthode par phases (les livrables viennent après).

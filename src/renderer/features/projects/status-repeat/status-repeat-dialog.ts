@@ -25,7 +25,7 @@ export async function undoStatusInDialog(a: { projectId: string; def: MethodDefi
     const nextId = createdNextOf(a.run);
     if (!nextId) return said(false, STATUS_UNDO_NOTHING);
     const r = await readStatusRights(a.projectId);
-    if (!r.list || !r.board) return said(false, statusRefused('votre compte ne lit pas les répétitions ou les actions du tableau.'));
+    if (!r.list || !r.board) return said(false, statusRefused('votre compte ne lit pas les répétitions ou les tâches du tableau.'));
     const pinned = screenCall;
     const state = (await pinned('automation.list', { projectId: a.projectId })) as AutomationState;
     const out = await undoStatusRepeat(pinned, { projectId: a.projectId, run: a.run, nextId, nextRev: CREATED_REV, state, rights: { trash: r.trash, press: r.run.press } });

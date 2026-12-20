@@ -34,7 +34,7 @@ describe('U4 — les mots du projet, lus dans le LEXIQUE', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const w of PROJECT_WORDS) expect(w.definition.length, w.word).toBeGreaterThan(20);
     const names = PROJECT_WORDS.map((w) => w.word);
-    for (const m of ['Jalon', 'Livrable', 'Risques et points ouverts', 'Criticité', 'Étape', 'Partie prenante', 'Qui fait quoi', 'Recette', 'Statut', 'Action']) expect(names).toContain(m);
+    for (const m of ['Jalon', 'Livrable', 'Risques et points ouverts', 'Criticité', 'Étape', 'Partie prenante', 'Qui fait quoi', 'Recette', 'Statut', 'Tâche']) expect(names).toContain(m);
     expect(PROJECT_WORDS.find((w) => w.id === 'risques-et-points-ouverts')!.aliases).toContain('RAID');
   });
 
