@@ -362,7 +362,7 @@ test('projet clôturé : la ligne du tableau reste, aucune commande de colonne, 
   expect(await boardMenuEntries(page)).not.toContain('Colonnes…'); // projet clos : l'entrée est absente
   await expect(page.getByTestId('kanban-add-column')).toHaveCount(0);
   await expect(page.locator('.kanban-add')).toHaveCount(0);
-  await expect(page.locator('.kanban-mode-line')).toHaveText('Déplacer une carte la range, sans changer son statut');
+  await expect(page.locator('.kanban-mode-line')).toHaveText('Déplacer une carte ne change pas son statut (choix du chef de projet)'); // C6 : tableau réglé sur « Non »
   await expect(page.locator('.kanban-card[draggable="true"]')).toHaveCount(0);
   await expect(page.locator('input[type="checkbox"]')).toHaveCount(0);
   await app.close();

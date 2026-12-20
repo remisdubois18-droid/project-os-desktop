@@ -313,7 +313,7 @@ test('menu du tableau : étiquettes sans carte, focus rendu ; C6 : ni historique
   await expect(menu).toHaveText('Menu du tableau ▾');
   await tabUntilFocused(page, menu);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Tout replier sauf la première', 'Étiquettes…', 'Choisir des cartes', 'Modèles de carte…', 'Boutons et cartes qui se répètent…', 'Règles automatiques…', 'Éléments archivés (0)…', 'Imprimer en colonnes…']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Choisir si déplacer une carte change son statut…', 'Tout replier sauf la première', 'Étiquettes…', 'Choisir des cartes', 'Modèles de carte…', 'Boutons et cartes qui se répètent…', 'Règles automatiques…', 'Éléments archivés (0)…', 'Imprimer en colonnes…']);
   await page.keyboard.press('Escape');
   await expect(menu).toBeFocused();
 
@@ -355,7 +355,7 @@ test('menu du tableau : étiquettes sans carte, focus rendu ; C6 : ni historique
   await api(page, 'projects.reopen', { id: projectId, rev: closed.project.rev, reason: 'Reprise du travail' });
   await expect(page.getByTestId('kanban-col-menu').first()).toBeVisible();
   await menu.click();
-  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Tout replier sauf la première', 'Étiquettes…', 'Choisir des cartes', 'Modèles de carte…', 'Boutons et cartes qui se répètent…', 'Règles automatiques…', 'Éléments archivés (0)…', 'Imprimer en colonnes…']);
+  await expect(page.getByRole('menu').getByRole('menuitem')).toHaveText(['Colonnes…', 'Choisir si déplacer une carte change son statut…', 'Tout replier sauf la première', 'Étiquettes…', 'Choisir des cartes', 'Modèles de carte…', 'Boutons et cartes qui se répètent…', 'Règles automatiques…', 'Éléments archivés (0)…', 'Imprimer en colonnes…']);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('kanban-col-menu')).toHaveCount(5);
   await app.close();
