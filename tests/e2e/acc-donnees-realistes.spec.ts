@@ -17,6 +17,7 @@ import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, partie, rubrique } from './helpers/espaces';
 import { appelPont } from './helpers/pont';
 import { vuePortefeuille } from './helpers/vues-portefeuille';
+import { ouvrirLivrables } from './helpers/livrable';
 
 interface Item { id: string; ref: string; rev: number }
 
@@ -143,8 +144,7 @@ test('espace peuplé : aucune violation axe grave ou critique, menus et fenêtre
   }
 
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await ouvrirLivrables(page);
   await mesurer(page, 'Fenêtre « Créer un livrable »', releve);
   await page.keyboard.press('Escape');
 

@@ -56,6 +56,9 @@ export const ACTION_LABELS: Record<string, string> = {
   'backup.scheduled_created': 'Sauvegarde programmée',
   'backup.schedule_failed': 'Sauvegarde programmée en échec',
   'backup.pruned': 'Anciennes sauvegardes programmées retirées',
+  // Audit du 21/12/2026 (RCD-09, FSE-11) : sauvegardes de sécurité d'avant mise à jour, les 3 plus récentes gardées.
+  'backup.auto_pruned': 'Anciennes sauvegardes de sécurité retirées',
+  'backup.auto_deleted': 'Sauvegarde de sécurité supprimée',
   'data.exported': 'Export des données',
   // Mandat D-288, s36a1 : dossier complet d'un projet (événement d'espace ; forme, projet et nom du fichier dans les données).
   'dossier.exported': 'Export du dossier d’un projet',

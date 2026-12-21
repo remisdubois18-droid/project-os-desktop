@@ -32,7 +32,7 @@ describe('D-344 — rappel mesuré sur le corpus de référence', () => {
   });
 
   it('chaque genre est représenté', () => {
-    expect(Object.keys(dans.parGenre).sort()).toEqual(['IBAN', 'adresse', 'courriel', 'identifiant', 'montant', 'personne', 'téléphone']);
+    expect(Object.keys(dans.parGenre).sort()).toEqual(['IBAN', 'adresse', 'courriel', 'identifiant', 'montant', 'personne', 'santé', 'secret', 'téléphone']);
   });
 
   it('aucune étiquette dans les textes neutres', () => {

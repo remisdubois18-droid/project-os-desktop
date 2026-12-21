@@ -3,6 +3,8 @@
  * capacités du modèle (déclarée ou mesurée, jamais supposée), clé dans le coffre du poste, test de connexion, coûts et
  * limites saisis. Aucun appel réseau sans clic sur « Tester la connexion ».
  */
+import { checkEndpoint } from '../../../core/providers/endpoint';
+import { ProcessingPlace } from './ProcessingPlace';
 import { useId, useRef, useState } from 'react';
 import type { ProviderCatalogEntry, ProviderConfig, ProviderModelEntry, ProvidersCatalog, ProviderTestResult } from '../../../core/contracts/api/providers';
 import { MODEL_CAPABILITY_KEYS, type ModelCapabilityKey } from '../../../core/providers/protocols';
@@ -164,6 +166,8 @@ export function ProviderDialog({
             <input id={`${uid}-url`} value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://…" />
           </FormField>
         )}
+        {/* FDP-07 : lieu du traitement selon l'adresse saisie (sur ce poste, Union européenne, hors UE…). */}
+        {!embedded && <ProcessingPlace provider={descriptor.id} sendsOutside={!checkEndpoint(baseUrl.trim(), true).loopback} baseUrl={baseUrl.trim() || null} />}
         {!embedded && (insecure || allowInsecure) && (
           <label className="providers-check">
             <input type="checkbox" checked={allowInsecure} onChange={(e) => setAllowInsecure(e.target.checked)} /> Liaison non chiffrée (http) vers un autre poste acceptée : les données et la clé y circulent en clair.

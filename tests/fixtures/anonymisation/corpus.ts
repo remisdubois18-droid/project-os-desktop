@@ -16,7 +16,7 @@
  */
 import type { KnownData } from '../../../src/core/providers/anonymize';
 
-export type Genre = 'personne' | 'courriel' | 'téléphone' | 'IBAN' | 'montant' | 'adresse' | 'identifiant';
+export type Genre = 'personne' | 'courriel' | 'téléphone' | 'IBAN' | 'montant' | 'adresse' | 'identifiant' | 'santé' | 'secret';
 
 export interface CasCorpus {
   id: string;
@@ -373,7 +373,29 @@ const identifiants: CasCorpus[] = [
   { id: 'id-naissance-3', texte: 'DDN 03/07/1979 (à vérifier).', connus: LISTE, attendus: [['identifiant', '03/07/1979']] },
 ];
 
-export const CORPUS: readonly CasCorpus[] = [...noms, ...courriels, ...telephones, ...ibans, ...montants, ...adresses, ...civilites, ...reprises, ...comptesRendus, ...libres, ...identifiants];
+/**
+ * Mentions de santé et mots de passe ou clés (constat FDP-06, audit du 21/12/2026) : phrases de l'audit, puis formes écrites à
+ * la main (sans accent, capitales, pluriels, valeurs entre guillemets). Écrites par la session qui a écrit le masquage : même
+ * limite que le reste du corpus (formes connues seulement).
+ */
+const santeSecrets: CasCorpus[] = [
+  { id: 'fdp06-audit-sante', texte: 'arrêt maladie de trois semaines pour l’agent du service (dépression).', connus: LISTE, attendus: [['santé', 'arrêt maladie'], ['santé', 'dépression']] },
+  { id: 'fdp06-audit-secret', texte: 'Accès à la console : mot de passe Admin2026! à changer.', connus: LISTE, attendus: [['secret', 'Admin2026']] },
+  { id: 'sante-1', texte: 'ARRET DE TRAVAIL prolongé ; reprise en mi-temps thérapeutique le mois prochain.', connus: LISTE, attendus: [['santé', 'ARRET DE TRAVAIL'], ['santé', 'mi-temps thérapeutique']] },
+  { id: 'sante-2', texte: 'Absente pour raisons de santé, puis congés de longue maladie.', connus: LISTE, attendus: [['santé', 'raisons de santé'], ['santé', 'congés de longue maladie']] },
+  { id: 'sante-3', texte: 'Poste aménagé : RQTH obtenue, situation de handicap reconnue, grossesse annoncée.', connus: LISTE, attendus: [['santé', 'RQTH'], ['santé', 'situation de handicap'], ['santé', 'grossesse']] },
+  { id: 'sante-4', texte: 'Accident du travail le 3 mars, hospitalisé deux jours, puis burn-out.', connus: LISTE, attendus: [['santé', 'Accident du travail'], ['santé', 'hospitalisé'], ['santé', 'burn-out']] },
+  { id: 'sante-5', texte: 'Certificat medical reçu ; suivi psychologique proposé ; inaptitude à confirmer.', connus: LISTE, attendus: [['santé', 'Certificat medical'], ['santé', 'suivi psychologique'], ['santé', 'inaptitude']] },
+  { id: 'sante-6', texte: 'Agente handicapée, hospitalisée la semaine dernière ; elle est enceinte.', connus: LISTE, attendus: [['santé', 'handicapée'], ['santé', 'hospitalisée'], ['santé', 'est enceinte']] },
+  { id: 'secret-6', texte: 'Mot de passe du compte admin :\nXy12-Admin', connus: LISTE, attendus: [['secret', 'Xy12-Admin']] },
+  { id: 'secret-1', texte: 'Compte de recette : identifiant recette, mdp : Recette#2027.', connus: LISTE, attendus: [['secret', 'Recette#2027']] },
+  { id: 'secret-2', texte: 'Le code d’accès est « 4512-AB » pour la salle serveur.', connus: LISTE, attendus: [['secret', '4512-AB']] },
+  { id: 'secret-3', texte: 'Clé API : abcd-efgh-ijkl-mnop (à révoquer).', connus: LISTE, attendus: [['secret', 'abcd-efgh-ijkl-mnop']] },
+  { id: 'secret-4', texte: 'Le jeton ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 a fuité dans le ticket.', connus: LISTE, attendus: [['secret', 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789']] },
+  { id: 'secret-5', texte: 'password=Soleil2026 dans le fichier de configuration.', connus: LISTE, attendus: [['secret', 'Soleil2026']] },
+];
+
+export const CORPUS: readonly CasCorpus[] = [...noms, ...courriels, ...telephones, ...ibans, ...montants, ...adresses, ...civilites, ...reprises, ...comptesRendus, ...libres, ...identifiants, ...santeSecrets];
 
 /** Hors de portée des motifs : mesuré et publié, sans seuil (un modèle de reconnaissance des noms le traiterait). */
 export const HORS_PORTEE: readonly CasCorpus[] = [
@@ -406,6 +428,12 @@ export const NEUTRES: readonly string[] = [
   'Le marché 2026-045 couvre 12 postes et 3 licences ; référence AB-12-CD du devis.',
   'Commande 1234567890 passée le 2026-11-02, facture 2025-118.',
   'Le poste 2025 est budgété ; le poste budgétaire 6064 reste ouvert, version 1.12.2026 livrée.',
+  // FDP-06 : mots voisins des mentions de santé et des mots de passe, sans donnée sensible.
+  'Le service santé au travail organise la visite des locaux.',
+  'Mot de passe oublié ? La procédure de réinitialisation est dans le guide.',
+  'Le secret professionnel s’applique aux échanges ; le jeton de présence est versé.',
+  'Prévoir la maintenance des postes ; le plan de mobilité est validé.',
+  'Installer les enceintes de la salle du conseil ; dans l’enceinte de la mairie.',
 ];
 
 /**
