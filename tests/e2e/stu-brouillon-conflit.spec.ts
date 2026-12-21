@@ -11,6 +11,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { rubrique } from './helpers/espaces';
+import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 /** Appel de l'API interne par le pont : simule une autre fenêtre qui enregistre le même brouillon. */
 const invoke = <T = unknown>(page: Page, method: string, params?: unknown): Promise<T> =>
@@ -40,6 +41,9 @@ test('brouillon modifié ailleurs : rien d’écrasé ; copier, garder, prendre 
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByLabel('Nom de la méthode').fill('Méthode Mairie');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  // La description de la méthode est dans les réglages avancés, partie « Général ».
+  await ouvrirReglagesDetailles(page);
+  await page.getByRole('tab', { name: 'Général', exact: true }).click();
   const description = page.getByLabel('Description');
   await expect(description).toBeVisible();
 
@@ -92,6 +96,8 @@ test('brouillon modifié ailleurs : rien d’écrasé ; copier, garder, prendre 
   ({ app, page } = await launch(s));
   await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: 'Modifier « Méthode Mairie » v1.1.0' }).click();
+  await ouvrirReglagesDetailles(page);
+  await page.getByRole('tab', { name: 'Général', exact: true }).click();
   await expect(page.getByLabel('Description')).toHaveValue('Ma version');
   expect((await invoke<Draft>(page, 'methods.get', { key: current.key, version: '1.0.0' })).definition.description).toBe('Troisième version');
   await app.close();

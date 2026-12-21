@@ -190,7 +190,8 @@ test('ensembles d’éléments réutilisables : créer, exporter, importer dans 
   await expect(plan).toContainText('Section « Coûts » ajoutée (3 champs).');
   await shot(page, 'packs-03-insertion-formulaire');
   await page.getByRole('button', { name: 'Insérer le formulaire dans le brouillon' }).click();
-  // La copie est librement modifiable : la section « Pilotage » est renommée.
+  // La copie est librement modifiable : la section « Pilotage » est renommée (volet « Formulaire » du type).
+  await page.getByRole('region', { name: 'Type Action' }).getByRole('tab', { name: 'Formulaire', exact: true }).click();
   const pilotage = page.getByRole('group', { name: 'Section Pilotage' });
   await pilotage.getByLabel('Intitulé de la section').fill('Pilotage interne');
   await expect(page.getByRole('group', { name: 'Section Pilotage interne' })).toBeVisible();

@@ -29,6 +29,7 @@ test('fiche projet en sections : Studio, publication, projet, relance', async ()
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Champs du projet' }).click();
+  await page.getByRole('tab', { name: 'Mise en page de la fiche' }).click(); // volet « Mise en page de la fiche » (les champs sont dans l'autre volet)
   const layout = page.getByRole('region', { name: 'Mise en page de la fiche projet' });
   await layout.getByRole('button', { name: 'Organiser en sections' }).click();
   await layout.getByLabel('Intitulé de la nouvelle section').fill('Calendrier');

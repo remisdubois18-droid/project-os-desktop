@@ -20,7 +20,7 @@ import { INTERVENTION_RESEAU_KEY } from '../fixtures/methods/intervention-reseau
 import { launch, sandbox, choisirFichier } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
-import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
+import { ouvrirVueSimple } from './helpers/studio-reglages';
 
 type Json = Record<string, any>;
 
@@ -180,8 +180,7 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     await expect(dialog.getByLabel('Version')).toHaveValue('1.1.0');
     await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
     await expect(page.getByRole('heading', { name: /Intervention réseau v1\.1\.0/ })).toBeVisible();
-    await ouvrirReglagesSiEditeur(page);
-    await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
+    await ouvrirVueSimple(page); // la frise et le panneau de l’étape sont dans la vue simple
     await frise(page).getByRole('button', { name: /^2\. Intervention/ }).click();
     const etape = page.getByRole('region', { name: 'Étape Intervention' });
     const obligation = etape.getByLabel('Obligation du document « Procès-verbal de réception »');

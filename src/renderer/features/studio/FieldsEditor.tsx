@@ -126,7 +126,7 @@ function FieldCard({
           {field.formula ? ' · calculé' : field.required ? ' · obligatoire' : ' · facultatif'}
           {criticality?.active ? ' · criticité du projet' : ''}
         </span>
-        <Button size="sm" aria-expanded={open} aria-controls={detailsId} aria-label={`${open ? 'Replier' : 'Modifier'} le champ ${field.label}`} onClick={onToggle}>
+        <Button size="sm" aria-expanded={open} aria-controls={open ? detailsId : undefined} aria-label={`${open ? 'Replier' : 'Modifier'} le champ ${field.label}`} onClick={onToggle}>
           {open ? 'Replier' : 'Modifier'}
         </Button>
         <Button size="sm" variant="ghost" aria-label={`Monter le champ ${field.label}`} disabled={index === 0} onClick={() => onMove(-1)}>

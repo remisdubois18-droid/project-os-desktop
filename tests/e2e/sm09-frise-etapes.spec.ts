@@ -213,7 +213,18 @@ test('les 10 parties restent atteignables d’un clic sur « Réglages avancés 
 
 /* ------------------------------------------------------------------ Relance 1 (D-158) : essais rouges d'abord */
 
-const cles = (page: Page) => page.locator('#studio-phases code.studio-key').allTextContents();
+// Partie « Étapes » : une seule fiche est rendue ; on ouvre chaque étape de la liste, l'une après l'autre, pour lire sa clé.
+const cles = async (page: Page) => {
+  const boutons = page.getByRole('navigation', { name: 'Étapes et réglages communs' }).locator('ol.studio-phases button');
+  const n = await boutons.count();
+  const lues: string[] = [];
+  for (let i = 0; i < n; i++) {
+    await boutons.nth(i).click();
+    await expect(boutons.nth(i)).toHaveAttribute('aria-current', 'true');
+    lues.push((await page.locator('#studio-phases code.studio-key').textContent()) ?? '');
+  }
+  return lues;
+};
 const actif = (page: Page) =>
   page.evaluate(() => {
     const d = (globalThis as unknown as { document: { activeElement: { tagName: string; textContent: string | null; closest(s: string): unknown } | null } }).document;

@@ -32,7 +32,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { rubrique, nouveauProjet } from './helpers/espaces';
-import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
+import { ouvrirReglagesDetailles, ouvrirReglagesSiEditeur, ouvrirVueSimple } from './helpers/studio-reglages';
 
 type Json = Record<string, any>;
 
@@ -225,6 +225,8 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     // Le pluriel est proposé par le Studio (Demande D3 de s05) : il se lit, il resterait modifiable.
     await expect(type.getByLabel('Libellé au pluriel')).toHaveValue('Contributions');
     await expect(type.getByLabel('Libellé au pluriel')).toBeEditable();
+    // Un type neuf s'ouvre sur « Identité et usages » : les champs sont dans le volet « Champs ».
+    await type.getByRole('tab', { name: /^Champs/ }).click();
     const champs = page.getByRole('form', { name: /Ajouter un champ/ });
     for (const [libelle, genre] of [['Canal', 'Liste (un choix)'], ['Date', 'Date'], ['Avis', 'Texte long']] as const) {
       await champs.getByLabel('Libellé du nouveau champ').fill(libelle);
@@ -232,6 +234,8 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
       await champs.getByRole('button', { name: 'Ajouter le champ' }).click();
       await expect(page.getByRole('group', { name: `Champ ${libelle}`, exact: true })).toBeVisible();
     }
+    // Un seul champ est déplié à la fois (le dernier ajouté) : « Canal » se déplie pour recevoir ses options.
+    await page.getByRole('button', { name: 'Modifier le champ Canal' }).click();
     await remplirOptions(page, 'Canal', ['Réunion publique', 'Courrier', 'Registre en mairie']);
 
     await ouvrirReglagesSiEditeur(page);
@@ -253,8 +257,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
   });
 
   test('3b — l’étape « Consultation » après le Cadrage, sa « Réunion publique » facultative ; les rôles « Responsable du budget » et « Suppléant »', async () => {
-    await ouvrirReglagesSiEditeur(page);
-    await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
+    await ouvrirVueSimple(page);
     await frise(page).getByRole('button', { name: 'Ajouter une étape' }).click();
     await page.getByLabel('Nom de l’étape').fill('Consultation');
     for (let i = 0; i < 3; i++) await frise(page).getByRole('button', { name: 'Déplacer l’étape plus tôt' }).click();
@@ -271,6 +274,10 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await consultation.getByLabel(/^Nom de la réunion « Réunion \d+ »$/).fill('Réunion publique');
     await expect(consultation.getByLabel('Obligation de la réunion « Réunion publique »')).toHaveValue('optional');
 
+    // Les rôles de projet sont une fiche de la partie « Étapes » des réglages avancés.
+    await ouvrirReglagesDetailles(page);
+    await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Étapes et réglages communs' }).getByRole('button', { name: 'Rôles de projet' }).click();
     for (const role of ['Responsable du budget', 'Suppléant']) {
       await page.getByLabel('Libellé du nouveau rôle de projet').fill(role);
       await page.getByRole('button', { name: 'Ajouter le rôle' }).click();
@@ -288,6 +295,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     expect(suivi.states.map((x: Json) => [x.label, x.category])).toEqual([['À faire', 'todo'], ['En cours', 'active'], ['Terminé', 'done']]);
   });
   test('3c — Cadrage : le point « Arbitrage budgétaire », approbation réservée au « Responsable du budget », délégataire « Suppléant » ; panne : sans décideur, pas de réservation', async () => {
+    await ouvrirVueSimple(page);
     await frise(page).getByRole('button', { name: /^1\. Cadrage/ }).click();
     const cadrage = page.getByRole('region', { name: 'Étape Cadrage' });
     await cadrage.getByRole('button', { name: 'Ajouter un point de validation' }).click();
