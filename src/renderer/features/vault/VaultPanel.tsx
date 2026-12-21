@@ -11,20 +11,13 @@ import { call, toApiError } from '../../api/client';
 import { Badge, Button, FormField } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { useVaultStatus, vaultMutate } from './vault-state';
-import { WORKSPACE_PASSWORD_MIN, secretPasswordProblem } from '../../../core/domain/workspace-password';
+import { WORKSPACE_PASSWORD_MIN, newPasswordBlocker as ruleBlocker } from '../../../core/domain/workspace-password';
 
 /** Rappel de la règle d'un nouveau mot de passe du coffre (SAP-05) : celle de l'espace. */
 const VAULT_PASSWORD_RULE = `${WORKSPACE_PASSWORD_MIN} caractères au moins, comme le mot de passe de l’espace ; les mots de passe courants sont refusés (une phrase de quatre mots convient bien).`;
 
 /** Pourquoi le bouton qui choisit un nouveau mot de passe du coffre est grisé ; `null` s'il est prêt. */
-function newPasswordBlocker(pw: string, pw2: string): string | null {
-  if (pw.length === 0) return 'Saisissez et confirmez le nouveau mot de passe pour activer ce bouton.';
-  const problem = secretPasswordProblem(pw, 'coffre');
-  if (problem) return problem;
-  if (pw2.length === 0) return 'Confirmez le mot de passe pour activer ce bouton.';
-  if (pw !== pw2) return 'Les deux mots de passe ne correspondent pas.';
-  return null;
-}
+const newPasswordBlocker = (pw: string, pw2: string): string | null => ruleBlocker(pw, pw2, 'coffre');
 
 const STATUS_LABEL: Record<VaultStatus, string> = {
   'os-keyring': 'Trousseau du système',

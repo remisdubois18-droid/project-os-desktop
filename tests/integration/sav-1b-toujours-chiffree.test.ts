@@ -36,7 +36,8 @@ async function openApp(desktop: boolean, name = 'Camille'): Promise<{ app: Backe
   env = testEnv();
   const root = env.root;
   const app = env.makeApp({ desktop, secrets: new MemorySecretStore(), settingsDir: join(root, `reglages-${name}`), defaultWorkspacesDir: join(root, 'espaces'), defaultUserName: name });
-  await app.call('workspace.create', { directory: join(root, 'espaces', name), name: 'Espace' });
+  // SAP-07 (audit du 21/12/2026) : l'application de bureau exige le mot de passe d'un nouvel espace.
+  await app.call('workspace.create', { directory: join(root, 'espaces', name), name: 'Espace', ...(desktop ? { password: 'essai-chiffrement' } : {}) });
   const out = join(root, 'sorties');
   mkdirSync(out, { recursive: true });
   return { app, root, out };

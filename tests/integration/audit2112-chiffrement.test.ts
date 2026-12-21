@@ -161,6 +161,14 @@ describe('SAP-05 : mot de passe du coffre', () => {
     const bytes = readFileSync(file);
     await expect(app.call('vault.changePassword', { password: 'pas-le-bon-mot', newPassword: 'autre phrase de passe solide' })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect(readFileSync(file).equals(bytes)).toBe(true);
+    // Même attente qu'un déverrouillage manqué : l'essai suivant, même juste, est refusé tant que la fenêtre court.
+    await expect(app.call('vault.changePassword', { password: COPY_PW, newPassword: 'autre phrase de passe solide' })).rejects.toMatchObject({
+      code: 'VALIDATION',
+      details: expect.objectContaining({ retryAfterMs: expect.any(Number) }),
+    });
+    expect(readFileSync(file).equals(bytes)).toBe(true);
+    // Le coffre reste déverrouillé sous le mot de passe en vigueur.
+    expect((await app.call('vault.status')).status).toBe('app-vault-unlocked');
   });
 });
 

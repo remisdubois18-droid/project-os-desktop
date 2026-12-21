@@ -274,7 +274,8 @@ export class AppVaultSecretStore implements SecretStore {
    */
   changePassword(current: string, next: string): void {
     this.unlock(current);
-    const payload = this.readPayload(current);
+    // Contenu tenu par le déverrouillage, servi seulement si l'empreinte du fichier n'a pas changé (sinon relu) : une seule dérivation de plus.
+    const payload = this.currentPayload(current);
     this.writePayload(payload, next);
     this.password = next;
   }

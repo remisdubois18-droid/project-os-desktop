@@ -520,6 +520,9 @@ describe('outils de publication', () => {
     expect(run(['--out', keyFile, '--role', 'autre'], { PROJECT_OS_UPDATE_KEY_PASSPHRASE: long }).stderr).toContain('Rôle « autre » refusé');
     expect(run(['--out', keyFile, '--expires', '2020-01-01'], { PROJECT_OS_UPDATE_KEY_PASSPHRASE: long }).stderr).toContain('dans le futur');
     expect(run(['--out', keyFile, '--expires', '01/01/2030'], { PROJECT_OS_UPDATE_KEY_PASSPHRASE: long }).stderr).toContain('Date de fin refusée');
+    // Un jour qui n'existe pas au calendrier (que les postes tiendraient pour périmé) : refusé.
+    expect(run(['--out', keyFile, '--expires', '2030-02-30'], { PROJECT_OS_UPDATE_KEY_PASSPHRASE: long }).stderr).toContain('un jour qui existe au calendrier');
+    expect(run(['--out', keyFile, '--expires', '2031-02-29'], { PROJECT_OS_UPDATE_KEY_PASSPHRASE: long }).stderr).toContain('un jour qui existe au calendrier');
     expect(existsSync(keyFile)).toBe(false);
     const secours = run(['--out', keyFile, '--role', 'secours', '--expires', '2031-06-30'], { PROJECT_OS_UPDATE_KEY_PASSPHRASE: long });
     expect(secours.status).toBe(0);

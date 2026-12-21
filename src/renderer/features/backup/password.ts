@@ -5,7 +5,7 @@
  * restauration », du dossier d'un projet, de la proposition de copie et de l'export du journal. Un fichier déjà écrit avec
  * un mot de passe plus court s'ouvre toujours : la règle ne vaut que pour un nouveau fichier.
  */
-import { WORKSPACE_PASSWORD_MIN, secretPasswordProblem } from '../../../core/domain/workspace-password';
+import { WORKSPACE_PASSWORD_MIN, newPasswordBlocker, secretPasswordProblem } from '../../../core/domain/workspace-password';
 
 export const passwordOk = (pw: string, pw2: string): boolean => secretPasswordProblem(pw, 'fichier') === null && pw === pw2;
 
@@ -17,9 +17,5 @@ export const FILE_PASSWORD_RULE = `${WORKSPACE_PASSWORD_MIN} caractères au moin
  * quand le mot de passe est prêt, ou quand l'écart des deux saisies est déjà dit sous les champs.
  */
 export function passwordBlocker(pw: string, pw2: string): string | null {
-  if (pw.length === 0) return 'Saisissez et confirmez le mot de passe pour activer ce bouton.';
-  const problem = secretPasswordProblem(pw, 'fichier');
-  if (problem) return problem;
-  if (pw2.length === 0) return 'Confirmez le mot de passe pour activer ce bouton.';
-  return null;
+  return newPasswordBlocker(pw, pw2, 'fichier', true);
 }

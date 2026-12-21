@@ -40,11 +40,25 @@ if (!ROLES.includes(role)) fail(`Rôle « ${role} » refusé : principale ou sec
 const defaultName = role === 'secours' ? 'update-signing-key-secours.pem' : 'update-signing-key.pem';
 const out = resolve(opt('--out') ?? resolve(homedir(), '.project-os-publication', defaultName));
 
+/** Date AAAA-MM-JJ qui existe au calendrier (le 30 février est refusé), à l'heure locale ; `null` sinon. Même règle que les postes. */
+function calendarDay(text) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (!m) return null;
+  const [year, month, day] = [Number(m[1]), Number(m[2]) - 1, Number(m[3])];
+  const d = new Date(year, month, day);
+  return d.getFullYear() === year && d.getMonth() === month && d.getDate() === day ? d : null;
+}
+const pad = (n) => String(n).padStart(2, '0');
+
 const today = new Date();
-const expires = opt('--expires') ?? `${today.getUTCFullYear() + 3}-${String(today.getUTCMonth() + 1).padStart(2, '0')}-${String(today.getUTCDate()).padStart(2, '0')}`;
-if (!/^\d{4}-\d{2}-\d{2}$/.test(expires) || Number.isNaN(Date.parse(`${expires}T00:00:00Z`))) fail('Date de fin refusée (AAAA-MM-JJ).');
-if (Date.parse(`${expires}T23:59:59Z`) <= today.getTime()) fail('La date de fin doit être dans le futur.');
-if (Date.parse(`${expires}T00:00:00Z`) - today.getTime() > 10 * 366 * 86_400_000) fail('Date de fin refusée : dix ans au plus.');
+// Par défaut, trois ans ; le 29 février devient le 28 (jour qui existe l'année de fin).
+const defaultEnd = new Date(today.getFullYear() + 3, today.getMonth(), today.getDate());
+if (defaultEnd.getDate() !== today.getDate()) defaultEnd.setDate(0);
+const expires = opt('--expires') ?? `${defaultEnd.getFullYear()}-${pad(defaultEnd.getMonth() + 1)}-${pad(defaultEnd.getDate())}`;
+const lastDay = calendarDay(expires);
+if (!lastDay) fail('Date de fin refusée : AAAA-MM-JJ, un jour qui existe au calendrier.');
+if (new Date(lastDay.getFullYear(), lastDay.getMonth(), lastDay.getDate() + 1).getTime() <= today.getTime()) fail('La date de fin doit être dans le futur.');
+if (lastDay.getTime() - today.getTime() > 10 * 366 * 86_400_000) fail('Date de fin refusée : dix ans au plus.');
 
 if (existsSync(out)) {
   fail(`Une clé existe déjà : ${out}\nRien n'est écrasé. Supprimez-la vous-même seulement si vous voulez vraiment en changer.`);
