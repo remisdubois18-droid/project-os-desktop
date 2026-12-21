@@ -11,6 +11,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { deplierPlusOptions } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -152,6 +153,7 @@ test('listes à cocher : deux listes, cinq cases, « Cases 2/5 », renommer, dé
 
   // Copier la carte : les deux listes sont reprises avec leur titre, toutes les cases décochées.
   await card(page, 'A-1').locator('.kanban-card-open').click();
+  await deplierPlusOptions(dialog); // NOV-17 (audit du 21/12) : copier sous « Plus d’options »
   await dialog.getByTestId('card-reuse-copy').click();
   await expect(page.getByTestId('card-reuse-status')).toContainText('Élément copié : A-3');
   await dialog.getByRole('button', { name: 'Annuler' }).click();
