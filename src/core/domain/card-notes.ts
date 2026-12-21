@@ -107,3 +107,17 @@ function cardFileNameOnce(name: string): string {
 
 /** Vrai si le fichier peut être joint : jamais un programme (liste unique de `documents/program-files.ts`, aucune liste propre). */
 export const isAttachable = (name: string): boolean => !isProgramFile(name);
+
+/**
+ * ATQ-03 (audit du 21/12/2026) : caractères invisibles qui changent l'ordre d'affichage des lettres (forçages et isolements de
+ * direction). « Compte-rendu‮fdp.chm » s'affiche « Compte-rendumhc.pdf » : un fichier d'aide compilée se fait passer pour un PDF,
+ * dans l'application comme dans l'explorateur de fichiers. Aucun nom de fichier ordinaire n'en a besoin.
+ */
+const DIRECTION_CONTROLS = /[\u202A-\u202E\u2066-\u2069]/u;
+
+/** Vrai si le nom porte un caractère qui inverse ou isole l'ordre d'affichage (une nouvelle pièce est alors refusée). */
+export const hasDirectionControl = (name: string): boolean => DIRECTION_CONTROLS.test(name);
+
+/** Phrase du refus d'une pièce dont le nom porte un tel caractère (rien n'est déposé). */
+export const DIRECTION_CONTROL_REFUSAL =
+  'Le nom de ce fichier contient des caractères invisibles qui inversent l’ordre de ses lettres à l’écran : il peut cacher son vrai type. Renommez-le avant de le joindre.';
