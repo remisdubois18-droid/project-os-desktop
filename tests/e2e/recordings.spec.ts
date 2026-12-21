@@ -206,7 +206,7 @@ test('capture du micro depuis l’écran de la réunion (source audio simulée) 
     await expect(live).toHaveAttribute('data-capture', 'pause');
     await panel.getByRole('button', { name: 'Reprendre' }).click();
     await expect(live).toHaveAttribute('data-capture', 'en-cours');
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(1500); // attente voulue : un peu de son enregistré après la reprise
     await panel.getByRole('button', { name: 'Arrêter et conserver' }).click();
     await expect(panel.locator('[data-capture]')).toHaveCount(0);
     const card = panel.locator('[data-recording^="capture-"]');

@@ -61,7 +61,7 @@ test('retard au lancement : une seule notification, nombres seulement, une fois 
   // Rechargement de l'interface (même lancement) : la garde du processus principal empêche une seconde notification.
   await page.reload();
   await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible({ timeout: 15_000 });
-  await page.waitForTimeout(6_000);
+  await page.waitForTimeout(6_000); // attente voulue : vérification négative : aucune seconde notification
   expect(lines(file)).toHaveLength(1);
   await app.close();
 });
@@ -77,7 +77,7 @@ test('réglage « Rappels de bureau » coupé : aucune notification, ancien rég
   const file = join(s.root, 'notifications.jsonl');
   const { app, page } = await launchWithFake(s, file);
   await expect(page.getByRole('navigation', { name: 'Navigation de l’espace' })).toBeVisible({ timeout: 20_000 });
-  await page.waitForTimeout(6_000);
+  await page.waitForTimeout(6_000); // attente voulue : vérification négative : aucune notification
   expect(lines(file)).toEqual([]);
   await app.close();
   expect(JSON.parse(readFileSync(settingsFile, 'utf8')).desktopReminders).toBe(false);
