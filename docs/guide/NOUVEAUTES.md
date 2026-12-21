@@ -255,6 +255,8 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Création de l'espace : « Votre nom » est visible ; écrivez-y votre prénom et votre nom (ils apparaissent dans
   l'historique et dans les fichiers échangés) ; dans les listes de personnes, « Moi (votre nom) » vient en premier. Sur un
   poste neuf, « Restaurer une sauvegarde… » est visible sous la carte, et reprend l'espace sous son nom d'origine.
+- Création de l'espace : un mot de passe refusé n'est plus expliqué deux fois. Garder un dossier synchronisé (OneDrive,
+  Dropbox…) demande de cocher une case qui rappelle le risque.
 - Réouverture : la case « Afficher le mot de passe » montre ce que vous tapez ; après un mot de passe refusé, « Mot de
   passe oublié ? » explique ce qu'il est possible de faire.
 - « Nouveau projet » plus court : une phrase par méthode (le détail sous « Voir le détail »), plus de numéros de version ;

@@ -157,3 +157,17 @@ describe('FSE-15 — restauration sur un poste neuf', () => {
     expect(defaultRestoreAsCopy(info(2), false)).toBe(false);
   });
 });
+
+describe('ERG-17 — raison du refus du mot de passe dite une seule fois', () => {
+  it('l’indicateur tait la raison quand le champ l’affiche déjà, et la dit sinon', async () => {
+    const { createElement } = await import('react');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { PasswordStrength } = await import('../../src/renderer/components/password-strength');
+    const alone = renderToStaticMarkup(createElement(PasswordStrength, { value: 'court' }));
+    const withField = renderToStaticMarkup(createElement(PasswordStrength, { value: 'court', problemShown: true }));
+    expect(alone).toContain('fait au moins 12 caractères');
+    expect(withField).not.toContain('fait au moins 12 caractères');
+    expect(withField).not.toContain('phrase de quatre mots');
+    expect(withField).toContain('Refusé');
+  });
+});

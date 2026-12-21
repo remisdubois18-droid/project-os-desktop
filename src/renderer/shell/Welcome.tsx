@@ -43,6 +43,11 @@ function keyNeeded(e: { code: string; details?: unknown } | null | undefined): {
 const ABSOLUTE_PATH = /^([a-zA-Z]:[\\/]|\\\\|\/)/;
 export const FULL_PATH_NEEDED = 'Indiquez le chemin complet du dossier, depuis la racine du disque (ou utilisez « Parcourir… »).';
 
+/** FSE-07 : confirmation pour garder un dossier synchronisé par un service de nuage. */
+export const SYNCED_CONFIRM_LABEL =
+  'Je garde ce dossier quand même : je sais qu’il est copié dans le nuage et qu’un espace ouvert sur deux postes à la fois peut s’abîmer.';
+export const SYNCED_CONFIRM_NEEDED = 'Ce dossier est synchronisé : choisissez un dossier du PC, ou cochez la case pour le garder quand même.';
+
 /** NOV-23 : au cinquième essai refusé, l'aide en cas d'oubli s'ouvre d'elle-même. */
 const FORGOTTEN_OPEN_AFTER = 5;
 
@@ -79,7 +84,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   /** Case « Se souvenir sur ce poste » (D-315) : décochée par défaut, rien n'est gardé sur un poste prêté. */
   const [wsRemember, setWsRemember] = useState(false);
   /** UX-N04 (C5) : erreurs de la création rattachées à leur champ, en français, effacées dès que la saisie change. */
-  const [fieldErrors, setFieldErrors] = useState<Partial<Record<'ws-dir' | 'ws-password' | 'ws-password2', string>>>({});
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<'ws-dir' | 'ws-password' | 'ws-password2' | 'ws-synced-ok', string>>>({});
   /** « Afficher le mot de passe » (UX-N04) : les deux saisies en clair, à la demande. */
   const [showPassword, setShowPassword] = useState(false);
   /** S1 (D-431) : options de la création (dossier, « Se souvenir », votre nom), repliées ; rouvertes par une erreur sur le dossier. */
@@ -87,10 +92,12 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   /** Saisie d'un champ de la création : efface son erreur et le bandeau périmé (UX-N04). */
   const edited = (field: 'ws-name' | 'ws-dir' | 'ws-password' | 'ws-password2') => {
     setError(null);
+    // Un autre dossier rend périmée l'erreur de la confirmation du dossier synchronisé (FSE-07).
+    const stale = field === 'ws-dir' ? ['ws-dir', 'ws-synced-ok'] : [field];
     setFieldErrors((f) => {
-      if (!(field in f)) return f;
+      if (!stale.some((k) => k in f)) return f;
       const next = { ...f };
-      delete next[field as keyof typeof next];
+      for (const k of stale) delete next[k as keyof typeof next];
       return next;
     });
   };
@@ -115,6 +122,16 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
   }, [startupError, startupDirectory]);
   /** Dossier synchronisé par un service de nuage (SAV-6b) : dit sous le champ, avec un dossier du PC proposé. */
   const synced = useSyncedFolderCheck(directory);
+  /**
+   * FSE-07 (audit du 21/12/2026) : créer l'espace dans un dossier synchronisé demande une confirmation explicite, valable pour ce
+   * dossier seulement (changer de dossier la retire).
+   */
+  const [syncedConfirmedFor, setSyncedConfirmedFor] = useState<string | null>(null);
+  const syncedUnconfirmed = !!synced?.synced && syncedConfirmedFor !== directory.trim();
+  // Un autre dossier retire la confirmation : revenir au premier la redemande.
+  useEffect(() => {
+    setSyncedConfirmedFor((c) => (c === directory.trim() ? c : null));
+  }, [directory]);
 
   /** Nom de session confirmé au premier partage de projet (F2) : il ne se change plus ici, mais par la rubrique « Partage de projets » (une seule fois). */
   const [nameConfirmed, setNameConfirmed] = useState(false);
@@ -162,15 +179,24 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
 
   const create = (e: FormEvent) => {
     e.preventDefault();
+    void createChecked();
+  };
+  const createChecked = async () => {
     // UX-N04 (C5) : contrôles de l'application, chacun sous son champ (plus de bulles du système ni de bandeau général) ;
     // le premier champ en défaut reçoit le curseur.
     const found: typeof fieldErrors = {};
-    if (!ABSOLUTE_PATH.test(directory.trim())) found['ws-dir'] = FULL_PATH_NEEDED;
+    const target = directory.trim();
+    if (!ABSOLUTE_PATH.test(target)) found['ws-dir'] = FULL_PATH_NEEDED;
     const passwordProblem = workspacePasswordProblem(wsPassword);
     if (passwordProblem) found['ws-password'] = passwordProblem;
     else if (wsPassword !== wsPassword2) found['ws-password2'] = 'Les deux saisies du mot de passe de l’espace ne sont pas identiques.';
+    // FSE-07 : vérification du dossier pas encore revenue (saisie ou collage suivi aussitôt d'Entrée) : elle est faite ici,
+    // avant de créer ; une vérification impossible ne bloque pas (jamais un refus).
+    let syncedNow = synced;
+    if (!syncedNow && !found['ws-dir']) syncedNow = await call('backup.checkDirectory', { path: target }).catch(() => null);
+    if (syncedNow?.synced && syncedConfirmedFor !== target) found['ws-synced-ok'] = SYNCED_CONFIRM_NEEDED;
     setFieldErrors(found);
-    const first = (['ws-dir', 'ws-password', 'ws-password2'] as const).find((k) => found[k]);
+    const first = (['ws-dir', 'ws-password', 'ws-password2', 'ws-synced-ok'] as const).find((k) => found[k]);
     if (first) {
       setError(null);
       if (first === 'ws-dir') setOptionsOpen(true);
@@ -463,7 +489,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               required
               minLength={WORKSPACE_PASSWORD_MIN}
             />
-            <PasswordStrength value={wsPassword} id="ws-password-strength" />
+            <PasswordStrength value={wsPassword} id="ws-password-strength" problemShown={!!fieldErrors['ws-password']} />
           </div>
         </FormField>
         {/* F1 (UX-R01) : l'essentiel reste sous le champ (SEC-N03 en une phrase) ; le détail de ce qu'il protège est déplié à la demande. */}
@@ -499,8 +525,38 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
           onUse={(d) => {
             setDirectory(d);
             setDirEdited(true);
+            edited('ws-dir');
           }}
         />
+        {/* FSE-07 (audit du 21/12/2026) : garder ce dossier demande de cocher cette case, pour ce dossier-là. */}
+        {/* Affichée aussi quand la vérification faite au clic a trouvé le dossier synchronisé avant l'avis. */}
+        {(synced?.synced || fieldErrors['ws-synced-ok']) && (
+          <div className="field" data-synced-confirm>
+            <label className="checkbox" htmlFor="ws-synced-ok">
+              <input
+                id="ws-synced-ok"
+                type="checkbox"
+                checked={!syncedUnconfirmed}
+                aria-invalid={fieldErrors['ws-synced-ok'] ? true : undefined}
+                aria-describedby={fieldErrors['ws-synced-ok'] ? 'ws-synced-ok-error' : undefined}
+                onChange={(e) => {
+                  setSyncedConfirmedFor(e.target.checked ? directory.trim() : null);
+                  setFieldErrors((f) => {
+                    const next = { ...f };
+                    delete next['ws-synced-ok'];
+                    return next;
+                  });
+                }}
+              />{' '}
+              {SYNCED_CONFIRM_LABEL}
+            </label>
+            {fieldErrors['ws-synced-ok'] && (
+              <p id="ws-synced-ok-error" className="field-error" role="alert">
+                {fieldErrors['ws-synced-ok']}
+              </p>
+            )}
+          </div>
+        )}
         {/* S1 (D-431) : le dossier est proposé d'office, « Se souvenir » reste décoché ; tout se change ici, replié. Une erreur
             sur le dossier rouvre ce bloc. « Votre nom » est sorti du bloc (NOV-10, choix du propriétaire du 21/12/2026). */}
         <details className="welcome-more welcome-options" data-create-options open={optionsOpen} onToggle={(e) => setOptionsOpen((e.currentTarget as HTMLDetailsElement).open)}>
