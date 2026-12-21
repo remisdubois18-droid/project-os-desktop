@@ -248,8 +248,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   la même fenêtre ; il prévient d’abord si des rubriques de la fiche projet qu’elle reprend sont vides et ouvre la fiche, la
   section « Cadrage » dépliée. « Générer un document » sans modèle prêt propose « Créer une note de cadrage ».
 - Méthode simple 1.14.0 : la fiche d’un document a deux sections repliées, « Procès-verbal de mise en production » et
-  « Dossier d’exploitation » ; ce que vous y saisissez remplit ces deux modèles fournis. Un projet en 1.13.0 y passe sans
-  rien perdre.
+  « Dossier d’exploitation » ; ce que vous y saisissez remplit ces deux modèles fournis (proposé aussi à la génération). Un
+  projet en 1.13.0 y passe sans rien perdre. Une copie de ces modèles déjà préparée avant garde ses liens : pour qu’elle
+  reprenne ces champs, préparez-en une nouvelle version dans « Modèles de documents ».
 - Méthodes : « Préciser davantage » dans l’assistant crée le brouillon avec toutes vos réponses et l’ouvre dans l’éditeur
   (avant, les étapes, validations et documents saisis étaient perdus) ; s’il ne peut pas encore être créé, une question
   dit ce qui serait perdu.
