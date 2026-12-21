@@ -49,7 +49,9 @@ test('« Nouveau projet » : une méthode prête à l’emploi choisie est ajout
     await dialog.getByRole('radio', { name: /Cycle en V/ }).check();
     await expect(groupe).toContainText('Étapes :');
     await dialog.getByRole('button', { name: 'Ajouter la méthode et continuer' }).click();
-    await expect(dialog).toContainText('Méthode : Cycle en V v2.3.0');
+    // NOV-09 (audit du 21/12/2026) : la version n'est plus dans la phrase, elle reste dans « Paramètres avancés ».
+    await expect(dialog).toContainText('Méthode : Cycle en V.');
+    await expect(dialog.locator('#np-version')).toHaveValue('2.3.0');
     await dialog.getByLabel('Nom du projet').fill('Refonte du portail');
     await dialog.getByRole('button', { name: 'Créer le projet' }).click();
     // Éléments de départ éventuels de la méthode : étape passée, le sujet est la méthode.

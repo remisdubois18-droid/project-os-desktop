@@ -1,74 +1,49 @@
 # 1. Installer et démarrer
 
-Cas d’usage : UC-01, UC-04, UC-05. [Retour au sommaire](README.md)
-
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
-|---|---|
-| Installateur Windows (version de recette 0.8.0) | Construit, non signé ; **Windows non vérifié** (recettes complètes par un agent faites le 2026-10-04 et le 2026-10-05, voir le [sommaire](README.md) ; Word, Excel, micro réel et dialogues natifs restent au propriétaire) |
-| Premier lancement sans serveur, sans compte, sans IA — UC-01 | Vérifié sous Linux (sources et application empaquetée) |
-| Choisir une méthode fournie ou vierge — UC-04 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
-| Créer un projet, avec paramètres avancés facultatifs — UC-05 | Vérifié sous Linux (e2e `tranche1.spec.ts`) ; aide contextuelle minimale |
-| Gains rapides du lot U1 (ergonomie) | Vérifié sous Linux (e2e `ux-gains-rapides.spec.ts` et essais unitaires) ; **Windows non vérifié** |
-| Cinq parties de l’application (Ma journée, Portefeuille, Projet, Studio, Paramètres), menu de gauche propre à chaque partie, menu du projet en huit espaces (D-443), rubrique **Apparence** (D-348, remplace les menus personnalisables) | Vérifié sous Linux (e2e `d348-cinq-parties.spec.ts`, essais unitaires `spaces`) ; aucun test avec de vraies personnes ; **Windows non vérifié** |
-| Charte appliquée : barre latérale sombre, bleu sobre, une icône par entrée du menu | Intégrée au moment C MC86 : une icône par entrée principale du menu, dans les états vides, les bandeaux et les notifications ; la présentation a été reprise par le nouveau design clair et aéré (D-374, voir la rubrique **Apparence**) ; **Windows non vérifié** |
+[Retour au sommaire](README.md)
 
 Project OS Desktop s’utilise **sur votre PC, sans serveur, sans abonnement et sans IA**.
 
-## Installer sous Windows — Windows non vérifié
+## Installer sous Windows
 
-La version de recette est livrée en morceaux (`Project-OS-Setup-<version>.exe.part1` à `.partN` ; leur nombre dépend de
-la taille de l’installateur) avec un script `assembler-installateur.cmd`.
-
-1. Placez les fichiers dans un même dossier et double-cliquez `assembler-installateur.cmd` : le script vérifie
-   qu’il ne manque aucun morceau, reconstitue l’installateur et vérifie son empreinte.
-2. Lancez `Project-OS-Setup-<version>.exe`. L’installateur **n’est pas signé** : si Windows affiche « Windows a protégé
-   votre ordinateur », cliquez **Informations complémentaires**, puis **Exécuter quand même**. L’installation se fait
-   dans votre profil, sans droits d’administrateur.
+1. Double-cliquez sur le fichier d’installation que l’on vous a remis (`Project-OS-Setup-<version>.exe`). S’il vous a été
+   remis en plusieurs morceaux (`.part1`, `.part2`…) avec un fichier `assembler-installateur.cmd`, placez-les tous dans
+   un même dossier et double-cliquez `assembler-installateur.cmd` : il vérifie qu’aucun morceau ne manque, reconstitue
+   l’installateur et contrôle qu’il est intact.
+2. L’installateur **n’est pas signé** : si Windows affiche « Windows a protégé votre ordinateur », cliquez
+   **Informations complémentaires**, puis **Exécuter quand même**. L’installation se fait dans votre profil, sans
+   droits d’administrateur.
 3. Lancez « Project OS » depuis le menu Démarrer.
 
 **Pourquoi Windows affiche une alerte.** Windows avertit pour tout programme qui n’est pas signé par un éditeur
-reconnu : l’installateur porte le nom, la version et l’icône de Project OS, mais aucune signature tant que la diffusion
-et son certificat ne sont pas décidés. L’alerte ne dit donc rien du contenu du fichier. Pour vérifier vous-même que
-l’installateur est bien celui qui vous a été remis, comparez son empreinte : `assembler-installateur.cmd` l’affiche
-(« Empreinte SHA-256 ») ; si vous avez reçu l’installateur d’un seul tenant, tapez dans PowerShell
-`Get-FileHash .\Project-OS-Setup-<version>.exe -Algorithm SHA256` et comparez la valeur avec celle donnée par la
-personne qui vous l’a remis. Une seule lettre différente : n’installez pas.
+reconnu. L’alerte ne dit donc rien du contenu du fichier. Installez seulement un fichier que vous a remis une personne
+de confiance.
 
-> Ces étapes sont celles de la recette humaine Windows (étapes H1 de `VERIFICATION_WINDOWS.md` (archivé)),
-> **pas encore faite**. L’installation silencieuse (ancienne « option B ») a été exécutée une fois par le propriétaire
-> (Windows 10, 2026-09-30 ; voir le [sommaire](README.md)).
-> La recette Windows de la version 0.8.0 est décrite dans `RECETTE_WINDOWS_AGENT.md` (archivé) :
-> elle est exécutée par un agent sur le PC du propriétaire, qui constate et signale ; rien n’est validé par lui. Elle a
-> été faite le 2026-10-04, puis de nouveau le 2026-10-05 (installation silencieuse réussie les deux fois ; résultats
-> résumés dans le [sommaire](README.md)).
-> Si vous avez un espace créé avec une version précédente, lisez d’abord le point 4 de la préparation (§3) de
-> `VERIFICATION_WINDOWS.md` (archivé) : au démarrage, la nouvelle version rouvre seule le dernier
-> espace utilisé et le met à jour, et un espace mis à jour ne s’ouvre plus avec l’ancienne version.
-
-**Fiches d'exploitation** : [installer](../exploitation/INSTALLER.md), [mettre à jour](../exploitation/METTRE_A_JOUR.md),
-[déplacer un espace ou changer de poste](../exploitation/DEPLACER.md), [désinstaller](../exploitation/DESINSTALLER.md)
-(la désinstallation propose une case, décochée, pour effacer aussi les réglages du poste, sauf pour une installation
-« pour tous les utilisateurs » ; vos espaces et vos sauvegardes ne sont jamais touchés).
+La désinstallation propose une case, décochée, pour effacer aussi les réglages du poste ; vos espaces et vos
+sauvegardes ne sont jamais touchés. Au démarrage, la nouvelle version rouvre seule le dernier espace utilisé et le met
+à jour si besoin : un espace mis à jour ne s’ouvre plus avec l’ancienne version.
 
 ## Premier lancement : créer un espace
 
-Au premier lancement, l’écran **Créer un espace de travail** s’affiche. Aucune connexion n’est demandée.
+Au premier lancement, l’écran d’accueil s’affiche avec le bouton **Créer mon espace**. Aucune connexion n’est demandée.
 
 ![Écran d’accueil](images/01-accueil.webp)
 
-Renseignez **Nom de l’espace**, **Dossier de l’espace** (un dossier est proposé) et, si vous le souhaitez, **Votre
-nom** (il signe l’historique ; modifiable plus tard par « Modifier mon nom »). Choisissez aussi le **Mot de passe de l’espace** et retapez-le dans **Confirmer le
-mot de passe** (sans lui, aucune récupération n’est possible ; la case **Se souvenir sur ce poste** est
-décochée par défaut), puis cliquez **Créer l’espace**. Le mot de passe fait au moins **12 caractères** ; un mot de passe
+Renseignez **Nom de l’espace** et **Votre nom** : écrivez votre prénom et votre nom tels que vos collègues les
+connaissent ; ils disent qui a fait quoi dans l’historique et dans les fichiers que vous échangez (modifiable plus tard par
+« Modifier mon nom »). Choisissez aussi le **Mot de passe de l’espace** et retapez-le dans **Confirmer le mot de passe**
+(sans lui, aucune récupération n’est possible), puis cliquez **Créer l’espace**. Un dossier est proposé d’office pour
+ranger l’espace ; pour le changer, ouvrez **Changer l’emplacement** (replié), qui montre **Dossier de l’espace** et la
+case **Se souvenir sur ce poste**, décochée par défaut. Vous changez de poste et vous avez une sauvegarde ? Le lien
+**Restaurer une sauvegarde…**, sous la carte, reprend vos projets. Le mot de passe fait au moins **12 caractères** ; un mot de passe
 trop courant (« motdepasse2024 », « azertyuiop12 », une suite du clavier) est refusé, et un indicateur dit sa
 robustesse : une **phrase de quatre mots** sans lien entre eux (« girafe cartable orage velours ») est la plus simple à
 retenir et la plus difficile à deviner. À côté de la case **Se souvenir sur ce poste**, l’écran dit comment la clé de
-l’espace serait gardée (protégée par votre compte Windows) ; sur un poste qui ne sait pas la protéger (Linux sans
-trousseau), la case est désactivée et le mot de passe est demandé à chaque ouverture. Après trois essais manqués du mot
+l’espace serait gardée (protégée par votre compte Windows) ; sur un poste qui ne sait pas la protéger, la case est désactivée et le mot de passe est demandé à chaque ouverture. Après trois essais manqués du mot
 de passe, l’ouverture impose une attente qui s’allonge à chaque nouvel échec. Ce mot de passe chiffre les données de vos projets (projets,
 actions, décisions, notes, journal). Il **ne chiffre pas les fichiers** rangés dans le dossier de l’espace : documents
 importés et leurs versions, enregistrements des réunions, fichiers échangés ou exportés restent lisibles par qui ouvre ce
-dossier. Pour eux, activez le chiffrement du disque de Windows (BitLocker) et ne rangez pas l’espace dans un dossier
+dossier. Pour eux, activez le chiffrement du disque de Windows et ne rangez pas l’espace dans un dossier
 synchronisé. Un espace créé avant que Project OS ne protège les espaces n’est protégé qu’avec votre accord : à son
 ouverture, l’accueil demande de lui choisir un mot de passe. Une base de données sans mot de passe trouvée dans un espace
 déjà protégé est refusée (elle a pu être remplacée) : restaurez alors une sauvegarde. Le nom de l’espace apparaît
@@ -76,9 +51,18 @@ en haut de la barre de gauche et l’application s’ouvre dans la partie **Ma j
 ci-dessous). L’espace
 est détaillé au [chapitre 2](02-espace-sauvegarde.md).
 
-L’accueil propose aussi **Autres façons de commencer**, une ligne **repliée** que l’on ouvre d’un clic (« Régler les
-accès enregistrés sur ce poste, ouvrir un dossier exporté. ») : on y trouve l’accès au coffre à mots de passe de ce poste et
-l’ouverture d’un dossier exporté. Une personne seule n’a pas besoin de l’ouvrir pour commencer.
+Au premier lancement, le lien **J’ai déjà un espace**, **replié**, sert à ouvrir un espace existant (**Choisir le dossier
+d’un espace…** ou son chemin, puis **Ouvrir**). Une personne qui commence n’a pas besoin de l’ouvrir. Une fois un espace
+créé, le même lien s’appelle **Ouvrir un autre espace ou en créer un**.
+
+## Rouvrir son espace
+
+Aux lancements suivants, l’accueil montre **Mes espaces** : un clic sur votre espace l’ouvre. Son mot de passe est
+demandé, sauf si vous avez coché **Se souvenir sur ce poste**. La case **Afficher le mot de passe** montre ce que vous
+tapez. Après un mot de passe refusé, **Mot de passe oublié ?** explique quoi faire : personne ne peut retrouver ce mot de
+passe, ni l’application ni le service informatique ; vérifiez les majuscules et la langue du clavier, ou restaurez une
+sauvegarde dont vous connaissez le mot de passe (**Restaurer une sauvegarde…**). Au cinquième essai refusé, cette aide
+s’ouvre d’elle-même.
 
 Les messages de l’application s’affichent en notifications, en bas à droite. Une erreur reste ouverte jusqu’à ce que
 vous la fermiez ; les trois plus récentes sont affichées, les plus anciennes sont comptées. Les autres messages
@@ -148,7 +132,7 @@ portefeuille. Ouvrir un projet, d’où que ce soit (**Projets en cours** de « 
 recherche, ligne de « Mon travail »…), bascule dans la partie **Projet**. Le haut du menu rappelle le projet ouvert ;
 **Changer de projet** revient au choix d’un projet. Le menu du projet est décrit au [chapitre 4](04-projets-vues.md#le-menu-du-projet).
 
-![Un projet ouvert et son menu (capture d’avant les huit espaces, à refaire)](images/d348-03-projet-menu.webp)
+![Un projet ouvert et son menu](images/d348-03-projet-menu.webp)
 
 **Retour au dernier écran.** Chaque partie garde, pendant la session, le dernier écran que vous y avez ouvert : passer de la
 rubrique **RAID** d’un projet au **Studio**, puis revenir dans **Projet**, vous ramène sur **RAID**. Après une fermeture
@@ -166,8 +150,7 @@ clic sur le voile grisé le replie. Les tableaux larges défilent dans leur cadr
 
 **Aide** ouvre ses pages sans changer de partie : **Pour commencer** (les cinq parties et le menu du projet, en quelques
 lignes), **Les fonctions principales** (où trouver les fonctions les plus utiles, avec un bouton **Y aller** ; c’est la page
-ouverte quand vous venez d’une rubrique qui y correspond), **Comprendre les champs** et **État de vérification**, qui affiche
-tel quel l’[annexe des états de ce guide](etats.md).
+ouverte quand vous venez d’une rubrique qui y correspond), **Comprendre les champs** et **Nouveautés** (ce qui a changé d’une version à l’autre).
 
 ![Aide, ouverte sur « Les fonctions principales »](images/s-02-aide-pour-commencer.webp)
 
@@ -202,10 +185,12 @@ s’applique (le fond de la fenêtre native est fixe).
 Le bouton **Rechercher ou demander**, dans la barre du haut, ouvre une petite fenêtre ; la combinaison
 **Ctrl + K** (**Cmd + K** sur Mac) fait de même. Écrivez ce que vous voulez **faire** ou ce que vous **cherchez**.
 
-- **Aller à.** En tête de la liste, les gestes qui répondent à ce que vous avez écrit, trouvés sans IA : « ajouter un
-  risque », « exporter vers MS Project », « clôturer le projet », « faire une sauvegarde », « brancher l’assistant »…
+- **Aller à.** En tête de la liste, les gestes qui répondent à ce que vous avez écrit, trouvés sans IA : « ajouter une
+  tâche », « budget », « note de cadrage », « faire une sauvegarde », « brancher l’assistant »…
   Chaque ligne dit où elle mène (« Projet « … » › Risques et décisions › RAID ») ; un clic ou **Entrée** y va. Dans un projet
   ouvert, les gestes du projet viennent d’abord ; ailleurs, les pages de l’application.
+- **Aide.** Les fiches « Comment faire… » de l’Aide qui répondent sont proposées aussi, sous la forme « Aide : Ajouter
+  une tâche (une action) » : un clic ouvre l’Aide sur cette fiche. Écrire « aide » mène à l’Aide.
 - **Demander à l’assistant.** Quand l’assistant IA est branché, le bouton **Demander à l’assistant : « … »** recopie ce
   que vous avez écrit dans la rubrique **Assistant IA** : vous relisez la question et voyez ce qui part avant de l’envoyer.
   Rien n’est envoyé tout seul.
@@ -224,8 +209,8 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
   description d’un même élément), sans tenir compte des majuscules, des accents ni de l’apostrophe ; un morceau de mot suffit
   (« réuni » trouve « réunion »). Il faut au moins deux lettres : un mot d’une seule lettre est laissé de côté, et si rien
   d’autre n’est tapé la fenêtre dit « Tapez au moins deux lettres. »
-- **Archivées et corbeille.** Par défaut on cherche ce qui est en cours. Les deux cases **Chercher aussi dans les cartes
-  archivées** et **Chercher aussi dans la corbeille** (décochées au départ) ajoutent ces éléments ; une ligne qui en vient
+- **Archivées et corbeille.** Par défaut on cherche ce qui est en cours. Sous **Plus de critères**, après les résultats, les
+  deux cases **Chercher aussi dans les éléments archivés** et **Chercher aussi dans la corbeille** (décochées au départ) ajoutent ces éléments ; une ligne qui en vient
   porte le mot **Archivée** ou **Dans la corbeille**. La première case ajoute aussi les versions d’un document archivé, la seconde
   celles d’un document supprimé. Cliquer un résultat de la corbeille ou des archivées ouvre l’élément sans rien restaurer ni désarchiver : la restauration reste le geste de la rubrique **Éléments supprimés** ou de la liste des projets supprimés. Rien
   n’est jamais effacé pour de bon.
@@ -250,7 +235,8 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
 
 1. **Nouveau projet** (en haut de « Mon travail », ou de la rubrique **Projets** de la partie **Portefeuille** ; ou **Créer mon
    premier projet** tant qu’aucun projet n’existe).
-2. Choisissez une méthode (**Méthode simple** est présélectionnée). Le contenu de chaque méthode est résumé (types d’éléments, étapes). Méthodes fournies :
+2. Choisissez une méthode (**Méthode simple** est présélectionnée). Chaque méthode est présentée en une phrase ; **Voir le
+   détail**, sous la méthode choisie, dit ce qu’elle contient (types d’éléments, vues, étapes). Méthodes fournies :
    - **Méthode simple** : actions, décisions, réunions, sans étape imposée ;
    - **Méthode par phases** : étapes Cadrage → Réalisation → Clôture, livrables et jalons ;
    - **Méthode vierge** : aucune étape imposée, à compléter ;
@@ -261,9 +247,10 @@ Les éléments trouvés apparaissent ensuite, rangés par famille —
 ![Choix de la méthode](images/02-choix-methode.webp)
 
 3. **Continuer**, puis **Nom du projet** : le nom seul suffit.
-4. Facultatif : **Description** et les champs de la fiche du projet prévus par la méthode (par exemple objectif,
-   responsable, dates), affichés directement ; **Paramètres avancés** ne garde que le **Code du projet** et la
-   **Version de la méthode**.
+4. Facultatif : le responsable et la date de fin, affichés directement. La **Description** et les autres champs de la
+   fiche du projet (objectif, contexte…) sont sous **Compléter le cadrage maintenant (facultatif)** : vous pouvez aussi les
+   remplir plus tard dans la **Fiche projet**. **Paramètres avancés** garde le **Code du projet** et la **Version de la
+   méthode**.
 5. **Créer le projet**. Le projet s’ouvre sur son **Tableau de bord** ; un badge rappelle la méthode et sa version (par
    exemple « Méthode simple · v1.10.0 »). Le projet reste sur cette version tant que vous n’acceptez pas une migration.
    Tant que le projet est vide, le tableau de bord propose **Commencez par** : ajouter un premier élément, planifier

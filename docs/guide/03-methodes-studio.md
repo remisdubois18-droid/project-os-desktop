@@ -1,41 +1,12 @@
 # 3. Méthodes et Studio
 
-Cas d’usage : UC-07 à UC-14. [Retour au sommaire](README.md)
-
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) ; lignes des tranches STU : réponses de la coordination citées dans la cellule |
-|---|---|
-| Catalogue des méthodes, copie, nouvelle méthode | Vérifié sous Linux (e2e `studio.spec.ts`) |
-| Types d’objets, champs, relations — UC-07 | Vérifié sous Linux (e2e `studio.spec.ts`) |
-| Sections de formulaire, fiche projet, vues, tableau de bord — UC-08 | Vérifié sous Linux (e2e `studio-2.spec.ts`, `forms.spec.ts`, `project-form.spec.ts`, `dashboard.spec.ts`) |
-| États et transitions, modèles de workflow, transitions limitées à certains types — UC-10 | Vérifié sous Linux (e2e `studio.spec.ts`, `workflow-models.spec.ts`, `transition-scope.spec.ts`) |
-| Formules, contrôles, dérogations — UC-11 | Vérifié sous Linux (e2e `studio.spec.ts`, `rules.spec.ts`) |
-| Simulation — UC-12 | Vérifié sous Linux (e2e `studio.spec.ts`) |
-| Publication, versions (archiver, restaurer), fichiers de méthode — UC-13 | Vérifié sous Linux (e2e `studio.spec.ts`, `sm11-versions.spec.ts`, `method-deprecation.spec.ts`) |
-| Éléments réutilisables (workflows, formulaires) — UC-13 | Vérifié sous Linux (e2e `packs.spec.ts`, UC-13 dans `STATUS.md`) ; **limite** : aucun parcours automatique n’installe une vraie extension qui apporte des éléments réutilisables |
-| Blocs de modules Risques, Budget, Réunions | Vérifié sous Linux (e2e `studio-2.spec.ts`) ; conditions « objets liés » et sections « liste d’objets » : décrites d’après le code de l’écran, parcours non rejoué à l’écran pour ce texte |
-| Migration d’un projet vers une nouvelle version — UC-14 | Vérifié sous Linux (e2e `migration.spec.ts`) |
-| Passage d’un projet à une copie de sa méthode — UC-14 (stu-T4) | Intégré le 2026-10-25, non fini (REP-20261025-POINT-0534 : modèles de documents de l’ancienne méthode, STU-5 b ) ; e2e `stu-migration-copie.spec.ts` sous Linux ; reprise du tableau de bord personnel (stu-T4-c) : branche STU, non intégrée |
-| Brouillon modifié ailleurs : jamais écrasé en silence, choix proposé (stu-T5a, sur un poste) | Intégré le 2026-10-25 (REP-20261025-POINT-0534) ; e2e `stu-brouillon-conflit.spec.ts` sous Linux (l’écriture « ailleurs » y est simulée : sur un poste, aucun parcours ne modifie aujourd’hui un brouillon ouvert) |
-| Garde de sortie du Studio (brouillon modifié : confirmation avant de quitter, nouveau clic sur **Méthodes** = retour à la galerie des méthodes) | Vérifié sous Linux avec le Studio (UC-07, `studio.spec.ts`) |
-
-> **Mots.** Les écrans de « Méthodes » (l’assistant, l’essai, la publication **et l’éditeur habituel**) disent « étape » (pour une grande étape de la méthode), « statut » (pour l’état d’une carte),
-> « éléments », « nom court », « usage », « exception justifiée », « code de contrôle » et « valeur 1 », « valeur 2 » (au lieu
-> de « workflow », « objet », « clé technique », « trait », « dérogation », « empreinte » et « opérande »). Les raisons de
-> refus d’un passage rendues par le moteur partagé, les écrans des éléments réutilisables, la fiche d’un élément, l’historique et les
-> décisions de jalon les disent aussi. **Ce ne sont pas encore tous les mots** : l’aide, les méthodes fournies, les écrans de
-> documents et les écrans d’administration (connecteurs, extensions, portefeuille, import de fichiers)
-> gardent les leurs (« objet », « workflow »…). Ces mots sont des choix de
-> l’équipe de conception, que le propriétaire n’a pas relus et que personne n’a encore essayés à l’écran. La liste des mots
-> employés, leur statut et leurs limites sont dans [le glossaire des méthodes](../ergonomie/GLOSSAIRE_METHODES.md).
+[Retour au sommaire](README.md)
 
 Une **méthode** décrit ce que contient un projet : types d’éléments (actions, décisions, risques…), champs,
 formulaires, états et transitions, étapes, vues, tableau de bord et modules. Le **Studio** permet de la modifier
 **sans programmer**.
 
 ## La galerie des méthodes
-
-> Chantier SM-12 : essais automatiques sous Linux (`sm12-galerie`, e2e `sm12-galerie.spec.ts`) ; **jamais regardé par une
-> personne ni essayé sous Windows**. L’image ci-dessous montre l’ancien écran (un tableau) : elle est à refaire.
 
 Rubrique **Méthodes** (partie **Studio**). Chaque méthode a **une carte**, rangée dans une rubrique :
 
@@ -51,7 +22,7 @@ Une carte dit l’état et la version (« Publiée · version 1.0.0 », avec « 
 documents et les réunions attendus n’y figurent pas encore. Si le contenu d’une méthode ne peut pas être lu, sa carte le dit
 (« Le contenu de cette méthode n’a pas pu être lu. ») et garde ses boutons.
 
-![Catalogue des méthodes (ancien écran, image à refaire)](images/studio-01-catalogue.webp)
+![Catalogue des méthodes](images/studio-01-catalogue.webp)
 
 Les boutons d’une carte agissent sur la version qu’elle décrit :
 
@@ -86,13 +57,11 @@ nom court d’une méthode.
 
 Tant que le brouillon a des modifications non enregistrées, l’éditeur l’indique (« Modifications non enregistrées ») ;
 quitter l’écran — autre rubrique, projet, ou **Changer d’espace** — demande alors une confirmation. Un nouveau clic
-sur **Méthodes** revient à la galerie (non vérifié sous Windows).
+sur **Méthodes** revient à la galerie.
 
 La zone « Validation de la méthode » signale les erreurs en continu ; cliquer sur une erreur amène au champ en cause.
 
 ## Créer ma méthode en sept pages
-
-> Chantier SM-25 (guide ajouté par SM-29) : essais automatiques sous Linux ; **jamais essayé par une personne**, ni sous Windows.
 
 **Créer ma méthode** ouvre une fenêtre en sept pages. Le fil dit où vous en êtes (« Page 2 sur 7 », avec le titre de la page) :
 **Nom de la méthode**, **Les étapes**, **Les validations**, **Les documents attendus**, **Les réunions attendues**,
@@ -101,10 +70,6 @@ validation, ses documents et ses réunions : l’écran le dit. **Préciser dava
 plus bas. **Créer et essayer ma méthode** crée le brouillon et ouvre directement **Essayer ma méthode** ; rien n’est publié.
 
 ## Créer ma méthode par questions
-
-> Chantier E1-METHODE-GUIDEE : intégré sur la branche du chantier, essais automatiques sous Linux
-> (`e-methode-questions`, `e-methode-assistant`, e2e `e-methode-assistant.spec.ts`) ; **jamais essayé par une personne** :
-> la simplicité des questions et des mots est un jugement de lecture, pas une mesure. Pas encore vérifié sous Windows.
 
 **Créer avec un assistant** (deuxième chemin du bandeau « Créer une méthode ») ouvre la fenêtre « Créer ma méthode », qui pose quelques questions, une page à la fois, puis crée un
 **brouillon ordinaire**. Rien n’est publié. « Retour » ne perd aucune réponse ; « Annuler » demande une confirmation si
@@ -150,9 +115,6 @@ brouillon fait à la main.
 
 ## Méthodes prêtes à l’emploi
 
-> Chantier STU, tranches stu-T3a et stu-T3b : intégrées (2026-10-24 et 2026-10-25). Essais automatiques sous Linux
-> (`stu-bibliotheque`) ; jamais essayé par une personne ni sous Windows.
-
 **Méthodes prêtes à l’emploi…** (rubrique « Méthodes prêtes à l’emploi : à ajouter si vous le souhaitez » de la galerie) présente des méthodes complètes, inspirées des approches les plus
 utilisées : **Étapes contrôlées (inspirée de PRINCE2®)**, **Scrum : itérations courtes**, **Kanban : flux continu**,
 **Cycle en V**, **Services et changements (inspirée d’ITIL®)**, **Agile itératif**, **Agile à échéance fixe**, **Équipes d’équipes agiles**, **Management de projet (inspirée du
@@ -160,9 +122,9 @@ PMBOK® Guide)** et **Hybride : jalons et itérations**. Chacune apporte actions
 budget, charge, étapes et jalons, et quelques éléments de départ proposés à la création d’un projet (voir plus bas). Aucune n’est installée
 d’office : cliquez sur **Ajouter à l’espace** ; l’ajout est définitif (une version ajoutée peut être archivée, puis restaurée). Dans le tableau « Toutes les versions », son origine est **Prête à l’emploi**.
 
-**Versions nouvelles « Registre des documents »** (D-264, D-265). Chacune de ces méthodes a des versions nouvelles (2.1.0 pour Étapes contrôlées, Management de projet, Scrum, Kanban, Cycle en V et Services et changements ; 1.1.0 pour Agile itératif, Agile à échéance fixe, Équipes d’équipes agiles et Hybride) : elles portent la vue « Registre des documents » à la place de la vue « Documents ». Des versions plus récentes encore (2.2.0 pour les six premières, 1.2.0 pour les quatre autres ; D-271) gardent cette vue et nomment les montants d’une dépense du budget « Montant commandé » et « Montant payé » (au lieu de « Montant engagé » et « Montant réalisé ») ; les clés des champs ne changent pas. Les versions les plus récentes (2.3.0 pour les six premières, 1.3.0 pour les quatre autres ; D-294) ajoutent un type d’élément **Réserve** (statuts Ouverte, Bloquante, Levée ; un champ de description) et le rôle « réserves » de « Recette et qualité » (Cycle en V 2.3.0 et Agile à échéance fixe 1.3.0 déclarent en plus le rôle « exigences », pour qu’une réunion puisse proposer une exigence) : après un « Validé avec réserves », la fenêtre **Suivre ces réserves ?** s’ouvre sans passer par le Studio (voir le [chapitre 5](05-phases-jalons.md)). Elles ne sont pas installées d’office non plus : ajoutez-les par **Méthodes prêtes à l’emploi…**. Les anciennes versions restent proposées, sans changement ; un projet existant garde sa version jusqu’à ce qu’une personne la change par la migration de version, qui conserve ses éléments et ses vues.
+**Versions nouvelles « Registre des documents »**. Chacune de ces méthodes a des versions nouvelles (2.1.0 pour Étapes contrôlées, Management de projet, Scrum, Kanban, Cycle en V et Services et changements ; 1.1.0 pour Agile itératif, Agile à échéance fixe, Équipes d’équipes agiles et Hybride) : elles portent la vue « Registre des documents » à la place de la vue « Documents ». Des versions plus récentes encore (2.2.0 pour les six premières, 1.2.0 pour les quatre autres) gardent cette vue et nomment les montants d’une dépense du budget « Montant commandé » et « Montant payé » (au lieu de « Montant engagé » et « Montant réalisé ») ; les clés des champs ne changent pas. Les versions les plus récentes (2.3.0 pour les six premières, 1.3.0 pour les quatre autres ) ajoutent un type d’élément **Réserve** (statuts Ouverte, Bloquante, Levée ; un champ de description) et le rôle « réserves » de « Recette et qualité » (Cycle en V 2.3.0 et Agile à échéance fixe 1.3.0 déclarent en plus le rôle « exigences », pour qu’une réunion puisse proposer une exigence) : après un « Validé avec réserves », la fenêtre **Suivre ces réserves ?** s’ouvre sans passer par le Studio (voir le [chapitre 5](05-phases-jalons.md)). Elles ne sont pas installées d’office non plus : ajoutez-les par **Méthodes prêtes à l’emploi…**. Les anciennes versions restent proposées, sans changement ; un projet existant garde sa version jusqu’à ce qu’une personne la change par la migration de version, qui conserve ses éléments et ses vues.
 
-**Méthodes de référence dans la galerie** (SM-12). Six de ces méthodes ont d’office une carte dans « Fournies avec Project
+**Méthodes de référence dans la galerie**. Six de ces méthodes ont d’office une carte dans « Fournies avec Project
 OS », dans cet ordre : Étapes contrôlées (inspirée de PRINCE2®), Management de projet (inspirée du PMBOK® Guide), Scrum :
 itérations courtes, Kanban : flux continu, Cycle en V, Services et changements (inspirée d’ITIL®). Aucune n’est imposée : la
 « Méthode simple » reste proposée par défaut à chaque nouveau projet. **Limites** : la carte se **voit** d’office, mais la
@@ -177,9 +139,6 @@ méthodes. ITIL®, PRINCE2® (PeopleCert) et PMBOK® (Project Management Institu
 texte et ne sont ni affiliées ni approuvées.
 
 ## Éléments de départ
-
-> Chantier STU, tranche stu-T7 : intégrée le 2026-10-25. Essais automatiques sous Linux (`stu-depart`) ;
-> jamais essayé par une personne ni sous Windows.
 
 Une méthode peut proposer des **éléments de départ** : documents à rédiger, premières actions, première réunion… À la création
 d’un projet, une **étape 3 « Éléments de départ »** les liste, cochés sauf ceux que la méthode propose décochés : décochez ceux
@@ -334,24 +293,24 @@ Pour chaque document attendu, la liste **Preuve exigée au jalon** choisit ce qu
 défaut : un statut « fait » suffit, comme avant), **Pièce obligatoire**, **Version identifiée** ou **Visas nominatifs** ; pour les visas,
 cochez les **rôles du projet** qui doivent viser et la **version visée** (la version courante ou la version validée). Une pièce ne se
 dépose que sur une sorte de document ; des visas sans rôle, ou un rôle absent de la méthode, bloquent la publication. Le réglage ne
-vaut que pour la version que vous publiez (mandat D-288, lot 2).
+vaut que pour la version que vous publiez.
 
 Sous les rôles et la version visée, la case **Un visa « Favorable avec réserves » ne suffit pas** demande un visa favorable sans
 réserve : non cochée (par défaut, comme avant), un visa avec réserves fait preuve ; cochée, il ne la fait pas, et le chef de projet
 voit le manque et l’endroit où agir. Un visa « Défavorable » ne fait jamais preuve. La case n’existe qu’au niveau **Visas nominatifs** ;
 une méthode qui porterait ce réglage à un autre niveau est refusée à la vérification. Les méthodes fournies ne le portent pas
-(mandat D-288, tranche j2b ; décision D-291, Q14). Un poste équipé d’une version plus ancienne de Project OS refuse une version de
+Un poste équipé d’une version plus ancienne de Project OS refuse une version de
 méthode qui porte ce réglage.
 
 Dès qu’un jalon a un rôle décideur (sortie d’étape dans l’onglet **Étapes** des réglages, point de validation ou clôture sous
 **Décideurs attendus**), l’**Approbation** se choisit : **Rôle indicatif** (par défaut, comme avant) ou **Approbation réservée au rôle**,
 avec les cases **Délégataires prévus** ; une approbation réservée sans décideur, ou un délégataire inconnu, en double ou égal au
-décideur, bloque la publication, et retirer le décideur retire aussi ce réglage (mandat D-288, tranche J3).
+décideur, bloque la publication, et retirer le décideur retire aussi ce réglage.
 Les délégataires prévus d’un jalon réservé valent aussi pour le visa exigé du rôle décideur sur un document contrôlé à ce jalon :
 pendant une absence déclarée du titulaire, le visa du délégataire nommé dans l’absence compte à sa place (chapitre 5, « Visa par
 délégation au jalon »). Un jalon indicatif, ou un rôle de visa qui ne décide pas ce jalon, n’a aucun délégataire de visa.
 Un jalon réservé sans aucun délégataire prévu est signalé « à vérifier » par l’essai de la méthode (« si le titulaire est absent,
-personne ne pourra décider ») ; ce signalement ne bloque jamais la publication (mandat D-288, tranche jalons-suites).
+personne ne pourra décider ») ; ce signalement ne bloque jamais la publication.
 
 La **couleur de l’étape** se choisit dans une liste de huit couleurs nommées (Bleu, Vert, Orange, Rouge, Violet, Gris, Turquoise,
 Rose) ou « Aucune » ; le nom est toujours écrit à côté de l’échantillon, jamais l’échantillon seul. Une couleur que la liste ne
@@ -361,10 +320,6 @@ Poser un point ou une couleur n’oblige à rien : une méthode qui n’en a auc
 changent pas. La décision des points, côté projet, est décrite au chapitre 5 (Étapes et jalons).
 
 ## Règles de la méthode : comparer un nombre ou une date
-
-> Mandat D-288, tranche studio-suites : livrée sur sa branche, pas encore intégrée. Vérifiée sous Linux (essais automatiques
-> `mandat-studio-suites`, e2e `mandat-s05-methode-adaptable`), sur des données fictives ; non qualifiée sous Windows, jamais essayée
-> par une personne.
 
 Les règles de la méthode « Si… alors… » sont décrites au chapitre 5 (« Règles de la méthode »). Dans la ligne **Si**, la liste
 **Comparaison** dépend du type de la question choisie :
@@ -423,9 +378,6 @@ Les constatations de gravité « Information » (par exemple « Tableau libre »
 
 ### Essayer ma méthode
 
-> Chantier E1-METHODE-GUIDEE : intégré, essais automatiques sous Linux (`e-methode-essai`, `e-methode-essai-parite`, e2e
-> `e-methode-essai.spec.ts`) ; jamais essayé par une personne ni sous Windows.
-
 **Essayer ma méthode** (en haut de l’éditeur d’un brouillon) ouvre un **projet d’essai** : il n’existe qu’à l’écran, rien
 n’est enregistré, aucun projet n’est créé, et fermer la fenêtre fait tout disparaître. Il travaille sur la définition
 affichée, enregistrée ou non. Vous y ajoutez des cartes, vous les faites passer d’un
@@ -435,7 +387,7 @@ colonne) et, pour un tableau libre, vous créez des colonnes et vous y placez le
 est compté).
 
 L’essai joue **les mêmes règles que le logiciel pour les passages, les champs, les contrôles du type et les colonnes
-libres** : un essai automatique rejoue le même scénario dans l’essai et dans le vrai moteur, sur quatre méthodes. **Il ne montre
+libres** : **il ne montre
 pas** : les étapes et jalons, les modules, les liens entre éléments et les conditions sur les éléments liés (l’écran dit « n’est pas essayée ici »), les rappels, les actions automatiques à la clôture, les vues Planning et Calendrier ; son tableau est
 simplifié (pas de glisser, pas d’ordre manuel ; il range les cartes par statut pour montrer les passages, alors que dans un vrai
 projet les colonnes sont libres et ne changent jamais le statut). Les raisons de refus d’un passage
@@ -446,8 +398,7 @@ Dans l’onglet **Scénarios**, chaque point de validation dit aussi le **rôle 
 n’y en a pas), et la section **Indicateurs de ce projet** dit, pour chaque indicateur du portefeuille, s’il sera calculable ou
 « non applicable » avec la raison (le projet est alors exclu des totaux, jamais compté comme zéro) ; pour chaque encart du tableau
 de bord, s’il sera calculable ou s’il restera affiché vide ou à 0, car le tableau de bord du projet montre toujours ses encarts.
-Ils dépendent de la méthode et non des réponses (mandat D-288, tranche l3-2 : essais automatiques sous Linux, jamais essayé par
-une personne ni sous Windows).
+Ils dépendent de la méthode et non des réponses.
 
 ## Publier et versionner
 
@@ -461,18 +412,13 @@ l’essai, et il ne bloque jamais la publication.
 
 ### Vérifier et publier
 
-> Chantier SM-10 : essais automatiques sous Linux (`sm10-*`, `sm10-problemes-publication`) ; jamais regardé par une personne
-> ni essayé sous Windows. Les contrôles des documents, des points de validation et des réunions (lot SM-24) sont dans la
-> même liste ; chaque ligne mène à l’élément concerné (lot SM-29).
-
 En haut de l’éditeur, la zone **Validation de la méthode** donne une seule liste, avec un seul comptage : « **6 problèmes
 détectés : 1 bloquant, 5 à vérifier** » (« 1 problème détecté » au singulier). Chaque ligne commence par ⛔ **Bloquant** ou
 ⚠ **À vérifier** (l’icône n’est pas lue par un lecteur d’écran : le mot dit la même chose), puis la phrase, puis un bouton qui
 mène à l’élément : **Aller à l’étape**, **Aller au document**, **Aller à l’élément**. Un clic met cet élément au point
 (clavier : Tab jusqu’au bouton, Entrée). Quand il y a des problèmes, le bouton **Vérifier la méthode (6 problèmes)** de l’en-tête de l’éditeur mène à cette liste et lui donne le focus. L’onglet **Simulation** emploie les mêmes mots (**Bloquant**, **À vérifier**, **Information**). Aucun chemin technique n’est affiché, et les messages de validation sont en
 français (ceux de l’enregistrement refusé aussi). Limite : certains messages du noyau citent encore une clé interne, par
-exemple « Colonne inconnue : responsable. » ou « Le contrôle « r1 » utilise un champ inconnu : charge_test. » ; ils attendent
-une Demande au propriétaire de la validation. Dans la zone de validation de l’éditeur, la phrase « Validation : aucune erreur bloquante. » n’apparaît que sans aucun
+exemple « Colonne inconnue : responsable. » ou « Le contrôle « r1 » utilise un champ inconnu : charge_test. ». Dans la zone de validation de l’éditeur, la phrase « Validation : aucune erreur bloquante. » n’apparaît que sans aucun
 problème (la fenêtre de publication, elle, la montre dès qu’aucun problème n’est bloquant, au-dessus des points à vérifier) ; avec des points à vérifier, seule la phrase de comptage (« 1 problème détecté : 0 bloquant, 1 à vérifier ») est
 affichée. Quand deux problèmes ont le même texte, une précision les distingue : « (étape 2) », « (type 2, champ 1) », sinon
 « (1 sur 2) » ; la même précision se lit dans l’onglet Simulation, l’onglet Modules et la fenêtre de publication.
@@ -494,7 +440,7 @@ ouvre un dialogue à trois choix : **Enregistrer** (la fenêtre se ferme seuleme
 enregistré reste tel qu’il était) ou **Annuler** (on reste) ; pendant l’enregistrement, les trois boutons sont grisés et Échap, la croix ou un clic à côté ne ferment pas le dialogue. Après **Annuler** ou Échap, le focus revient au champ que vous aviez quitté. Rien n’est jamais enregistré automatiquement. Sans modification,
 la fenêtre se ferme directement. Les autres formulaires gardés (les fiches, l’assistant « Nouveau projet »…) posent la même question à la fermeture de la fenêtre, dans un autre dialogue, « Quitter sans enregistrer ? », avec
 d’autres boutons : **Continuer la saisie**, **Abandonner les modifications** et, si chaque saisie sait s’enregistrer, **Enregistrer et fermer**. Les libellés
-diffèrent donc de ceux du Studio (Enregistrer, Quitter sans enregistrer, Annuler). Limite : ce parcours n’a pas été essayé sous Windows.
+diffèrent donc de ceux du Studio (Enregistrer, Quitter sans enregistrer, Annuler).
 
 **Archiver un brouillon** : un seul geste, un seul libellé : **Archiver** dans le tableau « Toutes les versions » (sous « Plus d’options » ; après une confirmation : « Archiver le
 brouillon « … » v1.0.0 ? Il quitte la liste des méthodes ; rien n’est effacé : vous pourrez le restaurer depuis « Brouillons
@@ -518,13 +464,11 @@ nouveaux projets, ou ceux que vous migrez.
 
 ### Versions : archiver et restaurer
 
-> Chantier SM-11 : essais automatiques sous Linux (`sm11-*`) ; jamais regardé par une personne ni essayé sous Windows.
-
 - **Archiver une version** : sur la page d’une version publiée, **Archiver la version 1.0.0…** demande un **motif** obligatoire. La version n’est plus proposée pour les nouveaux projets ni comme
   cible d’un changement de version ; son contenu ne change pas, et les projets qui l’utilisent continuent. La page montre
   « Archivée le … par … : motif ». **Restaurer** la rend de nouveau proposée.
 - **Version actuelle · Brouillon** : la page d’une version rappelle la dernière version publiée et le brouillon en cours.
-- **Liste « Versions »** (SM-12) : quand la méthode a plusieurs versions, la page les liste — les brouillons d’abord
+- **Liste « Versions »** : quand la méthode a plusieurs versions, la page les liste — les brouillons d’abord
   (« 2.2.0 · Brouillon », **Ouvrir le brouillon**), puis les versions de la plus récente à la plus ancienne (« 2.1.0 · Publiée »,
   « 1.0.0 · Archivée le … par … : motif ») — avec **Ouvrir** pour les autres versions et **Restaurer** pour une autre version
   archivée. C’est par elle qu’on rejoint le brouillon d’une méthode déjà publiée.
@@ -543,7 +487,7 @@ nouveaux projets, ou ceux que vous migrez.
   copie faite avant, au prix du travail fait depuis), et un fichier du projet fabriqué par un poste à jour est refusé par un
   poste plus ancien (« version plus récente de Project OS que la vôtre »).
 
-![Version archivée (image de l’ancien écran « dépréciée », à refaire)](images/studio-04-depreciation.webp)
+![Version archivée](images/studio-04-depreciation.webp)
 
 ## Partager une méthode ou des éléments
 
@@ -583,9 +527,6 @@ tant que le projet n’a pas été modifié depuis.
 
 ### Passer à une copie de sa méthode
 
-> Chantier STU, tranche stu-T4 : intégrée le 2026-10-25 ; reprise du tableau de bord (stu-T4-c) sur la branche du chantier. Essais automatiques sous Linux
-> (`stu-migration-copie`) ; jamais essayé par une personne ni sous Windows.
-
 Un projet peut passer à une **copie** de sa méthode faite dans l’espace (par exemple une copie de la Méthode simple
 retouchée pour votre organisation). Dans **Fiche projet**, la section **Changer pour une copie de cette méthode** liste
 les copies qui en descendent, même par copies successives ; **Examiner le passage à « … »** montre le même impact
@@ -599,9 +540,6 @@ vers la méthode d’origine autrement que par cette annulation. Limites : les m
 ne servent plus au projet (l’écran le dit) ; une copie importée d’un autre espace n’est pas proposée.
 
 ### Estimation à trois points et type Jalon
-
-> Chantier BAO-26, étape 1 (estimation à trois points) : intégrée et vérifiée sur le produit assemblé (Linux, vérification complète du 2026-11-20) ; Windows non vérifié.
-> Essais automatiques sous Linux (`bao26-trois-points`) ; jamais essayée par une personne.
 
 Dans un brouillon de méthode, onglet **Types d’éléments**, l’encart **Estimation à trois points** ajoute à un type de
 votre choix :
@@ -625,11 +563,8 @@ fois : l’encart le dit et le bouton reste grisé.
 
 Tout reste dans la méthode : les champs, la formule et les contrôles se modifient ensuite comme les autres, et rien n’est
 enregistré avant **Enregistrer le brouillon**. Les méthodes fournies ne contiennent pas l’estimation : appliquez l’encart à
-votre copie (question ouverte au propriétaire). Limite : la fiche affiche l’écart type avec un point décimal (« 1.7 »),
+votre copie. Limite : la fiche affiche l’écart type avec un point décimal (« 1.7 »),
 comme tout champ calculé aujourd’hui.
-
-> Chantier BAO-26, étape 2 (type Jalon) : intégrée et vérifiée sur le produit assemblé (Linux, vérification complète du 2026-11-20) ; Windows non vérifié. Essais
-> automatiques sous Linux (`bao26-jalon`, `bao26-jalons`) ; jamais essayée par une personne.
 
 Dans le même onglet, l’encart **Type Jalon** ajoute un type « Jalon » : un point de repère daté du projet, avec un titre,
 un champ **Date**, un **Responsable** facultatif et ses propres statuts, **Prévu** (à faire) et **Atteint** (terminé).
@@ -653,10 +588,6 @@ l’export PDF de la frise dessine encore un jalon comme une barre d’un jour ;
 son infobulle donnent l’échéance : pour un jalon, ne renseignez que la date.
 
 ## Exemple : un jalon budgétaire et une consultation
-
-> Mandat D-288, tranches s05 et studio-suites : studio-suites pas encore intégrée (la règle sur le nombre, le bouton du type
-> « Réunion » et le pluriel proposé en viennent). Essais automatiques sous Linux (`mandat-s05-methode-adaptable`), sur des données
-> fictives ; jamais essayé par une personne ni sous Windows.
 
 Claire, cheffe de projet, est aussi l’autrice de la méthode « Aménagement de quartier » 1.0.0 (quatre étapes : Cadrage, Études,
 Travaux, Réception). Deux projets la suivent : « Square des Tilleuls » et « Rue des Écoles ». Elle prépare une version 1.1.0, sans
@@ -698,7 +629,7 @@ manquant sur la version 1 » et sa décision ne propose que « Refusé ». Dans 
 visa, inscrit le visa reçu de Marie Martin avec sa source, puis valide le point. Sur un poste seul, la personne du poste décide ;
 l’historique garde la décision.
 
-Limites constatées :
+Limites :
 
 - une règle de la méthode ne vise qu’un point d’étape, jamais une sortie d’étape ni la clôture : le jalon budgétaire est donc un
   point d’étape ;
