@@ -113,6 +113,25 @@ demande en brouillon, compte rendu), poser les questions de décision au propri�
 simple. Navigation : fiche d'une action et tableau de bord après la tranche 1 de Fiabilité. Fiabilité : livrer cette
 tranche 1 en premier.
 
+## Passation et intégration
+
+Le 21/12/2026 à 16 h 21 (heure universelle), à la demande du propriétaire, la coordination passe de la conversation
+session_01FeHsbkhsVWLNg2SX4A1jYb (presque pleine) à la conversation session_01FeHsbhvM1UtUXypNUfimCm, même modèle
+(Opus 5.5), même effort, mêmes règles. Les chantiers encore ouverts envoient leurs comptes rendus à la nouvelle
+conversation ; aucun n'a été relancé ni doublé. Les chantiers suivent le niveau de leur consigne (tableau ci-dessus).
+
+Intégration dans `main` (fusion d'une demande toute verte ; les demandes sans conflit de fichiers sont assemblées
+ensemble sur une branche d'intégration, vérifiée par GitHub avant fusion) :
+
+| Demande | Chantier | État | Décisions reportées |
+|---|---|---|---|
+| n° 156 | Fiabilité, tranche 1 | Fusionnée le 21/12 (8d0f9fb) | — |
+| n° 151, 153, 155, 157 | Qualité du code 1, Fichiers reçus, Durcissement, Premiers pas | Assemblées ensemble (branche `claude/project-thread-tfd6k0`) | D-464 (types refusés), D-465 (SAP-03, FDP-04, SAP-11), D-466 (accueil, aide) |
+| n° 150, 152, 154, 158, 159 | Chiffrement, Essais et fabrication, Installation, Studio assistant, Données personnelles | Après leurs vérifications vertes | À reporter à leur intégration |
+| n° 149, 160, 161 | Studio éditeur, Navigation, Fiabilité suite | Chantiers en cours | À reporter à leur intégration |
+
+Numéros de décision : D-463 est pris (repli sur LibreOffice, demande 143) ; l'audit du 21/12 commence à D-464.
+
 ## Suivi de la coordination
 
 Demandes en brouillon rendues (relecture de la coordination et intégration à faire) :
