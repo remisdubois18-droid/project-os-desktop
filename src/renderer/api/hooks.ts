@@ -3,11 +3,25 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChangeNotice } from '../../core/contracts/entities';
 import { onAppEvent, toApiError, type ApiError } from './client';
 
+/**
+ * État d'une lecture (RCI-03, audit du 21/12/2026) : `loading` tant que rien n'est encore lu, `error` quand la dernière lecture a
+ * échoué (même si une donnée plus ancienne reste en place), `ready` sinon. Une lecture en échec n'est jamais un état vide : voir
+ * `components/query-state.tsx`.
+ */
+export type QueryStatus = 'loading' | 'error' | 'ready';
+
 export interface QueryState<T> {
   data: T | undefined;
   error: ApiError | null;
   loading: boolean;
+  status: QueryStatus;
   reload: () => void;
+}
+
+/** État d'une lecture d'après ses champs ; aussi pour un état construit à la main (essais, lectures composées). */
+export function queryStatus(q: Pick<QueryState<unknown>, 'data' | 'error' | 'loading'>): QueryStatus {
+  if (q.error) return 'error';
+  return q.loading && q.data === undefined ? 'loading' : 'ready';
 }
 
 /**
@@ -56,5 +70,5 @@ export function useQuery<T>(
     [reload],
   );
 
-  return { data, error, loading, reload };
+  return { data, error, loading, status: queryStatus({ data, error, loading }), reload };
 }
