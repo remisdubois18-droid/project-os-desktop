@@ -38,11 +38,15 @@ function methode(): MethodDefinition {
 const noop = () => undefined;
 const panel = (stepKey: string, canEdit: boolean, onChangeDef?: (d: MethodDefinition) => void) =>
   renderToStaticMarkup(createElement(StepPanel, { def: methode(), stepKey, canEdit, onRename: noop, onOpenSettings: noop, ...(onChangeDef ? { onChangeDef } : {}) }));
-/** Le bloc seul : de son marqueur au titre « Réunions » qui le suit dans le panneau. */
+/**
+ * Le bloc seul : de son marqueur au titre qui le suit dans le panneau. STU-18 (audit du 21/12/2026) : l'ancien titre « Réunions »
+ * placé après les décideurs a disparu (les réunions de départ sont dites dans le bloc des réunions, plus haut) ; « Activités » le suit.
+ */
 const block = (html: string) => {
   const start = html.indexOf('data-step-deciders');
   expect(start).toBeGreaterThan(-1);
-  const end = html.indexOf('<h3>Réunions', start);
+  const end = html.indexOf('<h3>Activités', start);
+  expect(end, 'titre « Activités » après le bloc des décideurs').toBeGreaterThan(start);
   return html.slice(start, end < 0 ? undefined : end);
 };
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();

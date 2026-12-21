@@ -144,7 +144,7 @@ function FieldCard({
           {refusal.text}{' '}
           {refusal.onGo && (
             <button type="button" className="link-button" onClick={refusal.onGo}>
-              Aller à la règle
+              Aller à la règle de la méthode
             </button>
           )}
         </p>

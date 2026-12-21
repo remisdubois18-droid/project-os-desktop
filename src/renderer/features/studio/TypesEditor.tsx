@@ -328,6 +328,8 @@ export function TypesEditor({
     const type = newObjectType(def, label, wf?.key);
     onChange({ ...def, workflows: wf ? [...def.workflows, wf] : def.workflows, objectTypes: [...def.objectTypes, type] });
     onSelect(def.objectTypes.length);
+    // Un type neuf s'ouvre sur son identité : le pluriel proposé et le préfixe des références se relisent d'abord.
+    (onSection ?? setOwnSection)('identity');
     setLabel('');
   };
   return (

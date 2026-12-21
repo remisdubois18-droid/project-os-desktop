@@ -44,12 +44,12 @@ interface Mesure {
 
 /** Hauteur de la zone de travail en hauteurs d'écran, et nombre de champs de saisie visibles. */
 async function mesurer(page: Page, vue: string): Promise<Mesure> {
-  const m = await page.evaluate(() => {
-    const content = document.querySelector('.content') as HTMLElement;
-    const visible = (el: Element) => (el as HTMLElement).offsetParent !== null;
-    const champs = Array.from(document.querySelectorAll('.studio-editor input, .studio-editor select, .studio-editor textarea')).filter(visible).length;
+  // Texte évalué dans la page : le projet TypeScript des essais n'a pas la bibliothèque du navigateur.
+  const m = (await page.evaluate(`(() => {
+    const content = document.querySelector('.content');
+    const champs = Array.from(document.querySelectorAll('.studio-editor input, .studio-editor select, .studio-editor textarea')).filter((el) => el.offsetParent !== null).length;
     return { ecrans: Math.round((content.scrollHeight / content.clientHeight) * 10) / 10, champs };
-  });
+  })()`)) as { ecrans: number; champs: number };
   return { vue, ...m };
 }
 
@@ -120,10 +120,10 @@ test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche ti
 
   // ERG-10 : en bas d'une longue page, la barre de l'éditeur est toujours à l'écran.
   await parties.getByRole('tab', { name: 'Statuts', exact: true }).click();
-  await page.evaluate(() => {
-    const content = document.querySelector('.content') as HTMLElement;
+  await page.evaluate(`(() => {
+    const content = document.querySelector('.content');
     content.scrollTop = content.scrollHeight;
-  });
+  })()`);
   for (const nom of ['Essayer ma méthode', 'Publier…', 'Enregistrer le brouillon']) await expect(page.getByRole('button', { name: nom, exact: true })).toBeInViewport();
 
   // Retour à la vue simple : la frise revient, les parties se retirent.

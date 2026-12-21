@@ -53,7 +53,7 @@ export interface PathTarget {
 }
 
 const TYPE_SECTIONS: Record<string, TypeSection> = { fields: 'fields', form: 'form', rules: 'rules' };
-const asIndex = (s: string | undefined): number | undefined => (s !== undefined && /^\d+$/.test(s) ? Number(s) : undefined);
+const asIndex = (segment: string | undefined): number | undefined => (segment !== undefined && /^\d+$/.test(segment) ? Number(segment) : undefined);
 
 export function targetOf(path: string | undefined): PathTarget {
   const seg = pathSegments(path);

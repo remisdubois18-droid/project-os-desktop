@@ -32,6 +32,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 type Json = Record<string, any>;
 
@@ -171,6 +172,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     etat.cle = (await api<Json[]>(page, 'methods.list', { includeDrafts: true })).find((m) => m.name === NOM)!.key;
 
     // La fiche du projet : « Montant estimé » (nombre), que lira la règle de la 1.1.0.
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Champs du projet', exact: true }).click();
     const champs = page.getByRole('form', { name: /Ajouter un champ/ });
     await champs.getByLabel('Libellé du nouveau champ').fill('Montant estimé');
@@ -214,6 +216,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
     await expect(page.getByRole('heading', { name: /Aménagement de quartier v1\.1\.0/ })).toBeVisible();
 
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Types d’éléments', exact: true }).click();
     await page.getByLabel('Nouveau type d’élément').fill('Contribution');
     await page.getByRole('button', { name: 'Ajouter le type' }).click();
@@ -231,6 +234,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     }
     await remplirOptions(page, 'Canal', ['Réunion publique', 'Courrier', 'Registre en mairie']);
 
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Vues', exact: true }).click();
     await page.getByLabel('Libellé de la nouvelle vue').fill('Contributions');
     await page.getByRole('button', { name: 'Ajouter la vue' }).click();
@@ -249,6 +253,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
   });
 
   test('3b — l’étape « Consultation » après le Cadrage, sa « Réunion publique » facultative ; les rôles « Responsable du budget » et « Suppléant »', async () => {
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
     await frise(page).getByRole('button', { name: 'Ajouter une étape' }).click();
     await page.getByLabel('Nom de l’étape').fill('Consultation');
@@ -332,6 +337,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
   });
 
   test('3e — la règle « Petit montant » (le point et le document sont retirés) et l’encart « Contributions » du tableau de bord ; brouillon enregistré', async () => {
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Règles de la méthode', exact: true }).click();
     const regles = page.getByRole('region', { name: 'Règles de la méthode' });
     await regles.getByRole('button', { name: 'Ajouter une règle de la méthode' }).click();
@@ -349,6 +355,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await expect(regles).toContainText('Sans réponse à « Montant estimé », la comparaison « est inférieur à » est fausse.');
 
     // Onglet « Tableau de bord » du Studio, au clavier depuis « Vues ».
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Vues', exact: true }).click();
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');

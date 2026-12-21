@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués à un projet', async () => {
   const s = sandbox();
@@ -28,6 +29,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByLabel('Nom de la méthode').fill('Méthode à jalons');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Étapes' }).click();
   await expect(page.locator('#studio-phases')).not.toContainText('ne se modifient pas encore ici');
   for (const label of ['Cadrage', 'Réalisation']) {
@@ -58,12 +60,15 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   const validation = page.getByRole('region', { name: 'Validation de la méthode' });
   await expect(validation).toContainText(': 1 bloquant,');
   await expect(validation).not.toContainText('aucune erreur bloquante');
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Simulation' }).click();
   await expect(page.locator('.studio-finding-warning')).toContainText('« Aucune décision ne reste à instruire. » (jalon de clôture) ne peut jamais être rempli');
   await expect(page.locator('.studio-finding-warning')).toContainText('aucun statut de catégorie « En cours »');
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Étapes' }).click();
   await closure.getByLabel('Opérateur de la condition 1').selectOption('neq');
   await closure.getByLabel('Valeur de la condition 1').selectOption({ label: 'À faire' });
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Simulation' }).click();
   await expect(page.locator('.studio-finding-warning')).toHaveCount(0);
 
