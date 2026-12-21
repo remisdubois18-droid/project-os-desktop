@@ -161,7 +161,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
   }, [p, mappings]);
   const typeLabel = (key: string | null) => (key === null ? 'Fiche projet' : p?.types.find((t) => t.typeKey === key)?.label ?? key);
   /** STU-04 : libellé d'un champ retiré, lu dans les changements du plan (libellé de l'ancienne version) ; « Statut » pour l'état. */
-  const fieldLabel = (key: string) => (key === 'state' ? 'Statut' : (p?.fields.find((f) => f.fieldKey === key)?.label ?? key));
+  const fieldLabel = (key: string) => (key === 'state' ? 'Statut' : key === 'phase' ? 'Étape' : (p?.fields.find((f) => f.fieldKey === key)?.label ?? key));
   /** STU-04 : un statut qui disparaît sans choix fait attendre la migration. */
   const unchosen = (p?.stateMappings ?? []).some((sm) => !effective[sm.typeKey]?.[sm.fromState]);
 

@@ -218,7 +218,8 @@ la rubrique, et la fenêtre **Générer un document** propose **Créer une note 
 la **Fiche projet** reprises par le document sont vides, la fenêtre les nomme : **Remplir la fiche projet** ouvre la fiche, la
 section concernée (par exemple « Cadrage ») dépliée ; **Générer quand même** les laisse signalées à compléter dans le document.
 La fenêtre **Générer un document** ne s’ouvre que si la génération vous demande une saisie (signataires d’un procès-verbal à
-vérifier, champ obligatoire du document) (audit du 21/12/2026, NOV-01). Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
+vérifier, champ obligatoire du document, champs du document que le modèle reprend, comme ceux du dossier d’exploitation de la
+Méthode simple) (audit du 21/12/2026, NOV-01). Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
 la méthode du projet ; sinon **Créer ce livrable** s’arrête, sans rien écrire, et dit quoi faire dans **Modèles de documents**.
 
 *Paragraphe du mandat D-288, tranche Doc-B3 (L2.3-a, L2.3-l) : livré sur sa branche et vérifié sous Linux ; pas encore
