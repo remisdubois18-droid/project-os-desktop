@@ -11,6 +11,7 @@
  * depuis ce poste, sans contenu, aux mêmes colonnes que celui de l'onglet Assistants ; il est relu après chaque envoi.
  * Lecture par `call`.
  */
+import { ProcessingPlace } from './ProcessingPlace';
 import { useId, useRef, useState } from 'react';
 import type { FormulaPreview, FormulaRun } from '../../../core/contracts/api/assistantFill';
 import type { ProviderConfig } from '../../../core/contracts/api/providers';
@@ -282,6 +283,7 @@ export function FormulaByAssistant({ draft, apply }: StudioDraftContext) {
             Destination : <strong>{preview.config.destination}</strong> — {preview.config.providerLabel}, modèle « {preview.config.model} ».{' '}
             {preview.config.sendsOutside ? 'Les données quittent ce poste.' : 'Les données restent sur ce poste.'}
           </p>
+          <ProcessingPlace provider={preview.config.providerLabel} sendsOutside={preview.config.sendsOutside} destination={preview.config.destination} />
           <strong className="small">{preview.config.sendsOutside ? MASKED_TITLE : LOCAL_TITLE}</strong>
           <SentText text={sentTextOf(preview.request.body) ?? preview.request.body} outside={preview.config.sendsOutside} />
           <ul className="small muted">

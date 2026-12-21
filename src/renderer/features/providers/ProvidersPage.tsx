@@ -20,6 +20,7 @@ import { AdminAssistantPanel, adminConnections } from './AdminAssistantPanel';
 import { DataSettingsPanel } from './DataSettingsPanel';
 import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
+import { ProcessingPlace, ProcessingPlaceShort } from './ProcessingPlace';
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {
   const tone = status === 'designed' ? 'neutral' : status === 'verified' ? 'success' : 'info';
@@ -114,6 +115,7 @@ export function EnableDialog({ config, onClose, onDone }: { config: ProviderConf
       <p>
         Destination des données : <strong>{config.destination}</strong> ({config.providerLabel}, modèle « {config.model} »).
       </p>
+      <ProcessingPlace provider={config.providerId} sendsOutside={config.sendsOutside} baseUrl={config.baseUrl} destination={config.destination} />
       <p>Données envoyées, et seulement sur votre demande (chaque envoi est précédé de son aperçu) :</p>
       <ul>
         {dataSent.map((d) => (
@@ -179,6 +181,7 @@ export function ProvidersPage() {
               <tr>
                 <th>Connexion</th>
                 <th>Destination</th>
+                <th>Lieu du traitement</th>
                 <th>Modèle</th>
                 <th>Clé</th>
                 <th>État</th>
@@ -195,6 +198,9 @@ export function ProvidersPage() {
                     </div>
                   </td>
                   <td>{c.destination}</td>
+                  <td>
+                    <ProcessingPlaceShort provider={c.providerId} sendsOutside={c.sendsOutside} baseUrl={c.baseUrl} destination={c.destination} />
+                  </td>
                   <td>{c.model ?? <span className="muted">à choisir</span>}</td>
                   <td>{c.hasKey ? 'dans le coffre du poste' : c.keyToReEnter ? 'à ressaisir (autre adresse)' : 'aucune'}</td>
                   <td>
@@ -256,6 +262,7 @@ export function ProvidersPage() {
             <tr>
               <th>Fournisseur</th>
               <th>Exécution</th>
+              <th>Lieu du traitement</th>
               <th>État</th>
               <th />
             </tr>
@@ -267,6 +274,9 @@ export function ProvidersPage() {
                   <strong>{p.label}</strong>
                 </td>
                 <td>{p.runsLocally ? 'sur ce poste (adresse locale)' : 'hors du poste'}</td>
+                <td>
+                  <ProcessingPlaceShort provider={p.id} sendsOutside={!p.runsLocally} />
+                </td>
                 <td>
                   <StatusBadge status={p.status} label={p.statusLabel} />
                 </td>

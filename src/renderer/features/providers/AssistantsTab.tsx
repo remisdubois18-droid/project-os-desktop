@@ -4,6 +4,7 @@
  * destination, confirme l'envoi ; l'assistant ne crée que des **propositions**, validées ou rejetées ici par un humain
  * (`proposals.accept` / `proposals.reject` du noyau, D-08). Rien n'est créé sans validation.
  */
+import { ProcessingPlace } from './ProcessingPlace';
 import { useId, useState } from 'react';
 import type { ProposalAlert } from '../../../core/contracts/api/meetings';
 import type { AssistantPreview, AssistantRunResult } from '../../../core/contracts/api/providers';
@@ -326,6 +327,7 @@ export function AssistantsTab({ ctx }: { ctx: ProjectContext }) {
                 <p>
                   Destination : <strong>{preview.config.destination}</strong> — {preview.config.providerLabel}, modèle « {preview.config.model} ».
                 </p>
+                <ProcessingPlace provider={preview.config.providerLabel} sendsOutside={preview.config.sendsOutside} destination={preview.config.destination} />
                 <ul className="small">
                   {preview.dataSent.map((d) => (
                     <li key={d}>{d}</li>
