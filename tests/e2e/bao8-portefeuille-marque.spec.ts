@@ -58,7 +58,7 @@ test('portefeuille : « Dépassement du commandé » (facultative) et « Dépass
   for (const p of [alpha, beta]) await api(page, 'items.create', { projectId: p.id, typeKey: 'ligne_budgetaire', title: 'Licences', fields: LICENCES });
 
   await page.reload();
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   const cell = (name: string) => page.locator(`tr[data-project="${name}"] [data-portfolio-link="budget"]`);
   const flags = (name: string) => cell(name).locator('.portfolio-flag');
@@ -82,7 +82,7 @@ test('portefeuille : « Dépassement du commandé » (facultative) et « Dépass
   await page.locator('[data-finance="lignes"] tbody tr', { hasText: 'Licences' }).getByRole('button', { name: 'Marquer vu' }).click();
   await expect(page.locator('[data-finance="lignes"] tbody tr', { hasText: 'Licences' }).locator('[data-finance="depassement-etat"]')).toHaveText('Dépassement vu');
 
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(flags('Bêta')).toHaveText(['Dépassement à expliquer']);
   await expect(flags('Alpha')).toHaveCount(0);
   await expect(cell('Alpha')).toHaveAttribute('aria-label', /payé 6\s500\s€ — ouvrir le budget du projet Alpha$/);

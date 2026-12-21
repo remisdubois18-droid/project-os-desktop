@@ -19,6 +19,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 
 import { autresGestes } from './helpers/autres-gestes';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
 
@@ -77,6 +78,7 @@ test('(a)(b)(d)(f) transcription d’un tiers importée avec sa provenance, repr
     await api(page, 'meetings.addAgendaPoint', { meetingId: meeting.id, title: 'Budget' });
     await api(page, 'recordings.setNotice', { notice: NOTICE });
     await openMeeting(page, 'Partenariat', 'R-1');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     // Accord donné au premier geste (case d'information cochée) : le refus d'un fichier mal formé ne doit pas bloquer le geste suivant.
     await expect(panel).toContainText('Aucun accord d’enregistrement en vigueur');

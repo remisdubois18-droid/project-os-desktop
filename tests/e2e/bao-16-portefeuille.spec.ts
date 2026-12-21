@@ -75,7 +75,7 @@ test('portefeuille : « Exporter… » des projets affichés en PDF réel et en 
   await api(page, 'items.create', { projectId: usd, typeKey: 'ligne_budgetaire', title: 'Serveurs', fields: { montant_prevu: 200 } });
   const seq = (await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0;
 
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   const open = page.locator('[data-export="portfolio"]');
   await expect(open).toHaveText('Exporter…');

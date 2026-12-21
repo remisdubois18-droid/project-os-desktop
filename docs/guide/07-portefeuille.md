@@ -14,7 +14,7 @@ Cas d’usage : UC-21. [Retour au sommaire](README.md)
 
 ## Indicateurs
 
-Rubrique **Portefeuille** (partie **Portefeuille**) : la page s’ouvre sur **Projets à surveiller**, sa seule vue d’arrivée. Les six
+Rubrique **Vue d’ensemble** (partie **Portefeuille**, en tête du menu : la partie s’ouvre sur elle) : la page s’ouvre sur **Projets à surveiller**, sa seule vue d’arrivée. Les six
 autres vues — **Dépendances**, **Charge partagée**, **Feuille de route**, **Priorités**, **Programmes**, **Arbitrages** — se
 choisissent sous **Autres vues**, à droite ; **← Projets à surveiller** y ramène (audit de simplicité, D-447). La synthèse
 **Priorités par projet** vient en premier — une ligne

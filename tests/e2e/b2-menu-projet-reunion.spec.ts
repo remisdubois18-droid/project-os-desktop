@@ -112,9 +112,14 @@ test('B2 : rubriques du quotidien visibles sans défiler, réunion ouverte sur s
   expect.soft(hauteurOnglets, 'onglets de la réunion sur une ligne').toBeLessThan(hauteurOnglet * 1.6);
   await shot(page, 'b2-reunion-1366x768');
 
-  // Outils sous les trois temps, ouverts par défaut.
+  // Outils sous les trois temps : repliés dans « Préparation », ouverts dans « Tenue » tant que rien n'est choisi (NOV-06, audit
+  // du 21/12, choix du propriétaire).
   const outils = reunion.locator('details.meetings-tools');
+  await expect(outils).not.toHaveAttribute('open', '');
+  await reunion.getByRole('tab', { name: 'Tenue' }).click();
   await expect(outils).toHaveAttribute('open', '');
+  await reunion.getByRole('tab', { name: /^Préparation/ }).click();
+  await expect(outils).not.toHaveAttribute('open', '');
   const yOnglets = await onglets.evaluate((e) => e.getBoundingClientRect().top);
   const yOutils = await outils.evaluate((e) => e.getBoundingClientRect().top);
   expect(yOutils).toBeGreaterThan(yOnglets);
@@ -126,13 +131,15 @@ test('B2 : rubriques du quotidien visibles sans défiler, réunion ouverte sur s
   await page.waitForTimeout(200);
   expect.soft(await visibleSansDefiler(liste.getByRole('button', { name: /Point d’équipe/ })), 'liste des réunions en vue une fois descendu').toBe(true);
 
-  // Repli gardé : replié ici, il l'est encore à l'ouverture d'une autre réunion.
+  // Choix gardé : déplié ici, il l'est encore à l'ouverture d'une autre réunion ; replié ensuite, il le reste, même en Tenue.
   await outils.locator(':scope > summary').click();
-  await expect(outils).not.toHaveAttribute('open', '');
+  await expect(outils).toHaveAttribute('open', '');
   await liste.getByRole('button', { name: /Point d’équipe/ }).click();
   await expect(page.locator('.meetings-meeting')).toContainText('Point d’équipe');
-  await expect(page.locator('.meetings-meeting details.meetings-tools')).not.toHaveAttribute('open', '');
-  await page.locator('.meetings-meeting details.meetings-tools > summary').click();
   await expect(page.locator('.meetings-meeting details.meetings-tools')).toHaveAttribute('open', '');
+  await page.locator('.meetings-meeting details.meetings-tools > summary').click();
+  await expect(page.locator('.meetings-meeting details.meetings-tools')).not.toHaveAttribute('open', '');
+  await page.locator('.meetings-meeting').getByRole('tab', { name: 'Tenue' }).click();
+  await expect(page.locator('.meetings-meeting details.meetings-tools')).not.toHaveAttribute('open', '');
   await app.close();
 });
