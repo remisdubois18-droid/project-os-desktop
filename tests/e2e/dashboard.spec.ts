@@ -9,6 +9,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -39,6 +40,7 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await rubrique(nav, 'Méthodes');
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Tableau de bord' }).click();
   await expect(page.getByText(/Par défaut : En retard, Blocages, Prochain jalon, Décisions attendues, Avancement/)).toBeVisible(); // UX-N06 (C5, D-392)
   await page.getByRole('button', { name: 'Composer le tableau de bord' }).click();

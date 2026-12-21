@@ -17,35 +17,63 @@ const CHAMPS: FieldDef[] = [
   niveau(),
   { key: 'zones', label: 'Zones', type: 'multienum', options: [{ key: 'z1', label: 'Nord' }] } as FieldDef,
 ];
-const fields = (criticality?: { fieldKey: string | null; onChange: (k: string | null) => void }, champs: FieldDef[] = CHAMPS) =>
-  renderToStaticMarkup(createElement(FieldsEditor, { fields: champs, idBase: ['projectFields'], types: [], scopeLabel: 'fiche projet', onChange: () => undefined, ...(criticality ? { criticality } : {}) }));
+/**
+ * ERG-01 (audit du 21/12/2026) : chaque champ est replié sur une ligne ; ses réglages (dont la case et le bloc de criticité) ne sont
+ * rendus que déplié. `open` : rang du champ déplié (comme le fait l'éditeur, par `reveal`) ; absent : tous repliés.
+ */
+const fields = (criticality?: { fieldKey: string | null; onChange: (k: string | null) => void }, champs: FieldDef[] = CHAMPS, open?: number) =>
+  renderToStaticMarkup(
+    createElement(FieldsEditor, {
+      fields: champs,
+      idBase: ['projectFields'],
+      types: [],
+      scopeLabel: 'fiche projet',
+      onChange: () => undefined,
+      ...(criticality ? { criticality } : {}),
+      ...(open !== undefined ? { reveal: { index: open, n: 1 } } : {}),
+    }),
+  );
+/** Chaque champ déplié tour à tour : le rendu de chacun. */
+const chaqueChampOuvert = (criticality?: { fieldKey: string | null; onChange: (k: string | null) => void }, champs: FieldDef[] = CHAMPS) => champs.map((_, i) => fields(criticality, champs, i));
 const CASE = />Criticité du projet<\/label>/g;
 
 describe('SM-15 (1) : sans criticité, aucun écran de criticité', () => {
   it('sans la prop (champs d’un type d’élément) : aucun texte de criticité', () => {
     expect(fields()).not.toMatch(/Criticité/);
+    for (const html of chaqueChampOuvert()) expect(html).not.toMatch(/Criticité/);
   });
   it('avec la prop, rien de choisi : une case sur la seule liste à choix unique, aucun bloc', () => {
-    const html = fields({ fieldKey: null, onChange: vi.fn() });
-    expect(html.match(CASE)).toHaveLength(1);
-    expect(html).not.toMatch(/du plus bas au plus haut/);
-    expect(html).not.toMatch(/Ne plus utiliser/);
+    const cases = chaqueChampOuvert({ fieldKey: null, onChange: vi.fn() }).map((html) => {
+      expect(html).not.toMatch(/du plus bas au plus haut/);
+      expect(html).not.toMatch(/Ne plus utiliser/);
+      return (html.match(CASE) ?? []).length;
+    });
+    // Texte, liste à choix unique, liste à choix multiples : la case n'est que sur la deuxième.
+    expect(cases).toEqual([0, 1, 0]);
+    expect(fields({ fieldKey: null, onChange: vi.fn() })).not.toMatch(/criticité du projet/i);
   });
   it('aucune liste à choix unique : aucune case', () => {
-    const html = fields({ fieldKey: null, onChange: vi.fn() }, [CHAMPS[0]!, CHAMPS[2]!]);
-    expect(html).not.toMatch(/Criticité/);
+    for (const html of chaqueChampOuvert({ fieldKey: null, onChange: vi.fn() }, [CHAMPS[0]!, CHAMPS[2]!])) expect(html).not.toMatch(/Criticité/);
   });
 });
 
 describe('SM-15 : la question désignée montre ses niveaux, du plus bas au plus haut', () => {
   it('case cochée sur la bonne carte seulement, bloc montré', () => {
-    const html = fields({ fieldKey: 'niveau', onChange: vi.fn() });
+    // Replié : la ligne de la question désignée le dit, et elle seule.
+    const replie = fields({ fieldKey: 'niveau', onChange: vi.fn() });
+    expect(replie.match(/· criticité du projet/g)).toHaveLength(1);
+    const autres = [0, 2].map((i) => fields({ fieldKey: 'niveau', onChange: vi.fn() }, CHAMPS, i));
+    for (const html of autres) {
+      expect(html).not.toMatch(CASE);
+      expect(html).not.toMatch(/du plus bas au plus haut/);
+    }
+    const html = fields({ fieldKey: 'niveau', onChange: vi.fn() }, CHAMPS, 1);
     expect(html.match(CASE)).toHaveLength(1);
     expect(html.match(/type="checkbox"[^>]*checked=""[^>]*\/>Criticité du projet/g) ?? html.match(/checked=""[^>]*\/>Criticité du projet/g)).not.toBeNull();
     expect(html).toMatch(/du plus bas au plus haut/);
   });
   it('désignation sur une question qui n’existe plus : aucun bloc (rien à montrer)', () => {
-    expect(fields({ fieldKey: 'absente', onChange: vi.fn() })).not.toMatch(/du plus bas au plus haut/);
+    for (const html of chaqueChampOuvert({ fieldKey: 'absente', onChange: vi.fn() })) expect(html).not.toMatch(/du plus bas au plus haut/);
   });
 });
 

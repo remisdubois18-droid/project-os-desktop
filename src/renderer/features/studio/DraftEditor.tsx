@@ -174,6 +174,12 @@ export function DraftEditor({
   const [fieldReveal, setFieldReveal] = useState<{ index: number; n: number } | null>(null);
   // Chemin à montrer aux lignes repliées plus profondes (prérequis d'un jalon) : voir `reveal-context.ts`.
   const [reveal, setReveal] = useState<RevealRequest | null>(null);
+  // Numéro de la demande, toujours croissant ; la demande est effacée une fois servie (une liste montée plus tard ne la rejoue pas).
+  const revealSeq = useRef(0);
+  const clearReveal = () => {
+    setFieldReveal(null);
+    setReveal(null);
+  };
   // Brouillon modifié : définition affichée différente de la dernière enregistrée. Seul critère de la confirmation de
   // sortie, pour « Retour aux méthodes » comme pour la garde de sortie.
   const dirty = def !== null && canonicalJson(def) !== saved;
@@ -288,7 +294,10 @@ export function DraftEditor({
     if (pendingFocus.current) {
       const ids = pendingFocus.current;
       pendingFocus.current = null;
-      requestAnimationFrame(() => focusFirst(ids));
+      requestAnimationFrame(() => {
+        focusFirst(ids);
+        clearReveal();
+      });
     }
   });
 
@@ -355,11 +364,9 @@ export function DraftEditor({
       ...(t.typeSection ? { typeSection: t.typeSection } : {}),
       ...(t.projectSection ? { projectSection: t.projectSection } : {}),
     }));
-    if (t.fieldIndex !== undefined) {
-      const index = t.fieldIndex;
-      setFieldReveal((r) => ({ index, n: (r?.n ?? 0) + 1 }));
-    }
-    setReveal((r) => ({ segments: pathSegments(path), n: (r?.n ?? 0) + 1 }));
+    const n = ++revealSeq.current;
+    setFieldReveal(t.fieldIndex !== undefined ? { index: t.fieldIndex, n } : null);
+    setReveal({ segments: pathSegments(path), n });
     const ids = [...t.ids, `studio-tab-${t.tab}`];
     pendingFocus.current = ids;
     // Rien ne change à l'écran (même partie, même fiche déjà ouverte) : aucun rendu ne viendra, la mise au point se fait ici.
@@ -367,10 +374,11 @@ export function DraftEditor({
       if (pendingFocus.current !== ids) return;
       pendingFocus.current = null;
       focusFirst(ids);
+      clearReveal();
     });
   };
 
-  /** Un problème mène à son élément : l'étape dans la frise, sinon l'onglet et le champ des réglages détaillés. */
+  /** Un problème mène à son élément : l'étape dans la frise, sinon la partie, la fiche et le champ des réglages avancés. */
   const goToProblem = (problem: Problem) => {
     const index = stepIndexOf(problem.path);
     const phase = index === null ? undefined : def.phases[index];
@@ -738,7 +746,7 @@ export function DraftEditor({
           </button>
         ))}
         <span className="muted small studio-mode-hint">
-          {mode === 'simple' ? 'Les étapes de la méthode, une par une.' : 'Champs, types, statuts, vues, règles : tout ce que la méthode contient.'}
+          {mode === 'simple' ? 'Les étapes du projet, une par une.' : 'Champs, types, statuts, vues, règles de la méthode : tout ce qu’elle contient.'}
         </span>
       </div>
 

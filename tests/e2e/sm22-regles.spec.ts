@@ -12,6 +12,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 type Json = Record<string, any>;
 
@@ -69,6 +70,7 @@ test('règles de la méthode : composées sans syntaxe, enregistrées, publiées
   await page.locator(`tr[data-method="${key}@1.0.0"]`).getByRole('button', { name: /Modifier/ }).click();
   await expect(page.getByRole('heading', { name: /Méthode à règles v1\.0\.0/ })).toBeVisible();
   // SM-29 (Demande D2 de SM-22) : les règles de la méthode ont leur onglet.
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Règles de la méthode', exact: true }).click();
   const regles = page.getByRole('region', { name: 'Règles de la méthode' });
   await expect(regles).toContainText('Aucune règle de la méthode');
@@ -104,11 +106,13 @@ test('règles de la méthode : composées sans syntaxe, enregistrées, publiées
   await expect(regles.locator('[data-rule]')).toHaveCount(2);
 
   // Retirer une question lue par une règle de la méthode : refusé à l'écran (sous « Champs du projet »), la question reste (§40).
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Champs du projet', exact: true }).click();
   await page.getByRole('button', { name: 'Retirer le champ Le projet contient des données personnelles' }).click();
   await expect(page.getByRole('alert').filter({ hasText: 'Cette question est lue par la règle de la méthode « Données personnelles » : modifiez-la d’abord.' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Retirer le champ Le projet contient des données personnelles' })).toBeVisible();
 
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Règles de la méthode', exact: true }).click();
   // Aucune clé technique, aucun « règle » seul, aucun défilement horizontal.
   const texte = await regles.innerText();

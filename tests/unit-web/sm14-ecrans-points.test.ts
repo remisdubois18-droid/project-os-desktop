@@ -66,6 +66,7 @@ const fake = vi.hoisted(() => {
       f.effects.push(() => void run());
     },
     useContext: () => null,
+    useId: () => 'id-essai',
     unmount() {
       f.slots = [];
       f.effects = [];
@@ -76,15 +77,15 @@ const fake = vi.hoisted(() => {
 
 vi.mock('react', async (orig) => {
   const real = await orig<typeof import('react')>();
-  const either = (name: 'useState' | 'useRef' | 'useMemo' | 'useCallback' | 'useEffect' | 'useContext') => {
+  const either = (name: 'useState' | 'useRef' | 'useMemo' | 'useCallback' | 'useEffect' | 'useContext' | 'useId') => {
     const theirs = real[name] as unknown as (...a: unknown[]) => unknown;
     const mine = fake[name] as unknown as (...a: unknown[]) => unknown;
     return (...a: unknown[]) => (fake.on ? mine(...a) : theirs(...a));
   };
-  return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useCallback: either('useCallback'), useEffect: either('useEffect'), useContext: either('useContext') };
+  return { ...real, useState: either('useState'), useRef: either('useRef'), useMemo: either('useMemo'), useCallback: either('useCallback'), useEffect: either('useEffect'), useContext: either('useContext'), useId: either('useId') };
 });
 
-const { StepPoints } = await import('../../src/renderer/features/studio/StepPoints');
+const { StepColor, StepPoints } = await import('../../src/renderer/features/studio/StepPoints');
 const { MilestoneEditor } = await import('../../src/renderer/features/studio/MilestoneEditor');
 const { Button } = await import('../../src/renderer/components/ui');
 
@@ -194,38 +195,86 @@ describe('SM-14 (4) — « pour information » refusé quand un document obligat
   });
 });
 
+// ERG-20 (audit du 21/12/2026) : la couleur est sortie de `StepPoints` dans `StepColor` (rendu par `StepPanel` sous le nom de l'étape).
+// En édition, le nom de la couleur est l'option choisie de la liste (plus de `.studio-color-name` à côté) ; en lecture seule, il est
+// écrit dans `.studio-color-name`. L'échantillon n'existe que si une couleur est choisie, toujours caché aux lecteurs d'écran.
 describe('SM-14 (5) — la couleur n’est jamais seule', () => {
   const avecCouleur = (value: string | undefined): MethodDefinition => {
     const d: Souple = v2();
     if (value) d.phases[0].color = value;
     return d;
   };
-  const nomAffiche = (tree: El) => texte(findAll(tree, (e) => String(e.props.className ?? '').includes('studio-color-name'))[0]);
+  const couleur = (def: MethodDefinition, canEdit = true, onChange: (d: MethodDefinition) => void = () => undefined) => rendre(StepColor, { def, stepKey: 'cadrage', canEdit, onChange });
+  /** Nom écrit : en édition, le texte de l'option choisie (une seule option porte la valeur) ; en lecture seule, `.studio-color-name`. */
+  const nomAffiche = (tree: El): string => {
+    const liste = findAll(tree, (e) => e.type === 'select')[0];
+    if (liste) {
+      const choisie = findAll(liste, (e) => e.type === 'option' && e.props.value === liste.props.value);
+      expect(choisie, 'une option porte la valeur de la liste').toHaveLength(1);
+      return texte(choisie[0]!.props.children);
+    }
+    return texte(findAll(tree, (e) => String(e.props.className ?? '').includes('studio-color-name'))[0]);
+  };
+  const echantillons = (tree: El) => findAll(tree, (e) => String(e.props.className ?? '').includes('studio-swatch'));
 
   it('chaque couleur de la liste est écrite avec son nom, à côté d’un échantillon caché aux lecteurs d’écran', () => {
     expect(STEP_COLORS).toHaveLength(8);
     for (const c of STEP_COLORS) {
-      const tree = monte(avecCouleur(c.value));
-      expect(nomAffiche(tree)).toBe(c.name);
-      const echantillon = findAll(tree, (e) => String(e.props.className ?? '').includes('studio-swatch'))[0];
-      expect(echantillon?.props['aria-hidden']).toBe(true);
+      for (const canEdit of [true, false]) {
+        fake.unmount();
+        const tree = couleur(avecCouleur(c.value), canEdit);
+        expect(nomAffiche(tree), `${c.name} (${canEdit ? 'édition' : 'lecture'})`).toBe(c.name);
+        const echantillon = echantillons(tree);
+        expect(echantillon).toHaveLength(1);
+        expect(echantillon[0]!.props['aria-hidden']).toBe(true);
+      }
+    }
+    // En édition, la liste est nommée par son libellé visible.
+    fake.unmount();
+    const tree = couleur(avecCouleur(STEP_COLORS[0]!.value));
+    const libelle = findAll(tree, (e) => e.type === 'label')[0]!;
+    expect(texte(libelle.props.children)).toBe('Couleur de l’étape');
+    expect(libelle.props.htmlFor).toBe(findAll(tree, (e) => e.type === 'select')[0]!.props.id);
+  });
+
+  it('une couleur de la liste écrite avec une autre casse (méthode reçue) garde son nom, en édition comme en lecture', () => {
+    const c = STEP_COLORS.find((x) => x.value !== x.value.toUpperCase()) ?? STEP_COLORS[0]!;
+    const autreCasse = c.value === c.value.toUpperCase() ? c.value.toLowerCase() : c.value.toUpperCase();
+    for (const canEdit of [true, false]) {
+      fake.unmount();
+      const tree = couleur(avecCouleur(autreCasse), canEdit);
+      expect(nomAffiche(tree), canEdit ? 'édition' : 'lecture').toBe(c.name);
+      expect(echantillons(tree)).toHaveLength(1);
     }
   });
 
   it('sans couleur : « Aucune » ; couleur inconnue : « Couleur personnalisée ‹valeur› »', () => {
-    expect(nomAffiche(monte(avecCouleur(undefined)))).toBe('Aucune');
-    expect(nomAffiche(monte(avecCouleur('#123456')))).toBe('Couleur personnalisée #123456');
+    for (const canEdit of [true, false]) {
+      fake.unmount();
+      const sans = couleur(avecCouleur(undefined), canEdit);
+      expect(nomAffiche(sans)).toBe('Aucune');
+      expect(echantillons(sans), 'aucun échantillon sans couleur').toHaveLength(0);
+      fake.unmount();
+      expect(nomAffiche(couleur(avecCouleur('#123456'), canEdit))).toBe('Couleur personnalisée #123456');
+    }
   });
 
   it('choisir une couleur pose sa valeur sur l’étape ; « Aucune » la retire ; en lecture seule le nom reste écrit', () => {
     const recu: MethodDefinition[] = [];
-    const tree = monte(avecCouleur(undefined), true, (d) => recu.push(d));
-    const liste = findAll(tree, (e) => e.type === 'select' && String(e.props['aria-label']).startsWith('Couleur'))[0]!;
+    const tree = couleur(avecCouleur(undefined), true, (d) => recu.push(d));
+    const liste = findAll(tree, (e) => e.type === 'select')[0]!;
     (liste.props.onChange as (e: unknown) => void)({ target: { value: STEP_COLORS[1]!.value } });
     expect(recu.at(-1)!.phases[0]!.color).toBe(STEP_COLORS[1]!.value);
     (liste.props.onChange as (e: unknown) => void)({ target: { value: '' } });
     expect(recu.at(-1)!.phases[0]).not.toHaveProperty('color');
-    expect(nomAffiche(monte(avecCouleur(STEP_COLORS[3]!.value), false))).toBe(STEP_COLORS[3]!.name);
+    fake.unmount();
+    const lecture = couleur(avecCouleur(STEP_COLORS[3]!.value), false);
+    expect(findAll(lecture, (e) => e.type === 'select')).toHaveLength(0);
+    expect(nomAffiche(lecture)).toBe(STEP_COLORS[3]!.name);
+  });
+
+  it('la couleur n’est plus dans `StepPoints` (une seule liste de couleurs dans le panneau)', () => {
+    expect(findAll(monte(avecCouleur(STEP_COLORS[0]!.value)), (e) => e.type === 'select' && String(e.props['aria-label'] ?? '').startsWith('Couleur'))).toHaveLength(0);
   });
 });
 

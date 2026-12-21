@@ -9,6 +9,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 async function titles(page: Page, projectName: string): Promise<string[]> {
   return page.evaluate(async (name) => {
@@ -49,6 +50,7 @@ test('éléments de départ : édités au Studio, proposés et décochables à l
   await expect(dialog.getByLabel('Nom de la méthode')).toHaveValue('Scrum : itérations courtes (copie)');
   await dialog.getByLabel('Nom de la méthode').fill('Scrum maison');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Modules' }).click();
   const starters = page.getByRole('list', { name: 'Éléments de départ de la méthode' });
   await expect(starters.locator('[data-starter-item]')).toHaveCount(5);

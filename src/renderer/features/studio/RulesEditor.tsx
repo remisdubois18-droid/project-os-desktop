@@ -115,7 +115,7 @@ export function RulesEditor({ def, canEdit, onChange }: RulesEditorProps) {
  * Le retrait d'une question sous « Champs du projet » (SM-22, §40) passe par ici ; l'éditeur des règles a son onglet (SM-29, Demande D2 de SM-22). Une question lue (ou visée)
  * par une règle de la méthode ne se retire pas : le refus nomme la règle de la méthode et reste écrit à l'écran, rien n'est retiré.
  * STU-03 : le refus est rendu à la liste des questions, qui l'affiche sous la question concernée (plus en bas de la liste, hors de
- * l'écran) avec un lien « Aller à la règle ». `children` reçoit le retrait à brancher et le refus à montrer.
+ * l'écran) avec un lien « Aller à la règle de la méthode ». `children` reçoit le retrait à brancher et le refus à montrer.
  */
 export function ProjectFieldsRules({
   def,

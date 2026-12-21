@@ -14,6 +14,7 @@ import { IPC_INVOKE_CHANNEL, type ProjectOsBridge } from '../../src/core/contrac
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 type Json = Record<string, any>;
 
@@ -214,6 +215,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await essaiOuvert.locator('button.btn', { hasText: /^Fermer$/ }).click();
     await expect(essaiOuvert).toBeHidden();
     // L'éditeur : « Champs du projet » ; deux questions Oui / Non, puis deux règles composées par listes.
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Champs du projet', exact: true }).click();
     const champs = page.getByRole('form', { name: /Ajouter un champ/ });
     for (const question of ['Le projet contient des données personnelles', 'Fournisseur externe']) {
@@ -237,6 +239,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     }
 
     // Intégration g41 (SM-22 D2, fait par SM-29) : les règles de la méthode ont leur onglet.
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Règles de la méthode', exact: true }).click();
     const regles = page.getByRole('region', { name: 'Règles de la méthode' });
     const composer = async (nom: string, question: string, valeur: string, cible: string, effet: string) => {
@@ -355,6 +358,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
 
   test('étape 8 (fin) — l’erreur se corrige dans le panneau de l’étape « Réalisation » : « Demandé pour » = « Recette prononcée »', async () => {
     const problemes = page.getByRole('region', { name: 'Problèmes de la méthode' });
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
     await frise(page).getByRole('button', { name: /^3\. Réalisation/ }).click();
     const panneau = page.getByRole('region', { name: 'Étape Réalisation' });
@@ -444,6 +448,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await expect(dialog.getByLabel('Version')).toHaveValue('1.1.0');
     await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
     await expect(page.getByRole('heading', { name: /Méthode Atelier v1\.1\.0/ })).toBeVisible();
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
 
     // Étude : « Fiche de risques » (facultative) et exception justifiée permise à la « Validation de l’étude » ; Bilan : « Guide utilisateur ».
@@ -461,6 +466,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await expect(bilan.getByLabel('Obligation du document « Guide utilisateur »')).toHaveValue('optional');
 
     // Règles : « Criticité élevée » vise maintenant la fiche de risques (la réunion de bilan est retirée ensuite) ; deux règles gagnent une condition.
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Règles de la méthode', exact: true }).click(); // intégration g41 : onglet des règles (SM-22 D2, SM-29)
     const regles = page.getByRole('region', { name: 'Règles de la méthode' });
     const ce = 'de la règle de la méthode « Criticité élevée »';
@@ -477,6 +483,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await regles.getByLabel(`Valeur de la condition 2 ${lf}`).selectOption({ label: 'Élevée' });
     await expect(regles.getByLabel(`Lier les conditions ${lf}`)).toHaveValue('all');
 
+    await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Étapes', exact: true }).click();
     await frise(page).getByRole('button', { name: /^4\. Bilan/ }).click();
     await bilan.getByRole('button', { name: 'Retirer la réunion « Réunion de bilan »' }).click();

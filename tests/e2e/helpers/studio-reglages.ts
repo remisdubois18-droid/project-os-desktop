@@ -24,3 +24,14 @@ export async function ouvrirReglagesDetailles(page: Page): Promise<void> {
 export async function ouvrirVueSimple(page: Page): Promise<void> {
   await ouvrirVue(page, 'simple');
 }
+
+/**
+ * Avant un clic sur une partie de la méthode (« Types d’éléments », « Étapes », « Vues »…) dans un parcours écrit avant la
+ * bascule : si l'éditeur de brouillon est à l'écran, ouvre ses réglages avancés ; ailleurs (onglets d'un projet, qui portent
+ * parfois les mêmes noms), ne fait rien. Attend d'abord que l'écran porte la bascule ou des onglets : la galerie reste
+ * affichée un instant après « Créer le brouillon » (D-360).
+ */
+export async function ouvrirReglagesSiEditeur(page: Page): Promise<void> {
+  await page.locator('#studio-mode-advanced, [role="tab"]').first().waitFor();
+  if ((await page.locator('#studio-mode-advanced').count()) > 0) await ouvrirVue(page, 'advanced');
+}

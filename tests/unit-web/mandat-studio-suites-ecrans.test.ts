@@ -306,7 +306,8 @@ describe('D3 — le pluriel proposé, affiché et modifiable', () => {
     const liste = rendre(TypesEditor, { ...props, def: apres, selected: apres.objectTypes.length - 1 });
     const panneau = findAll(liste, (e) => typeof e.type === 'function' && e.props.ti === apres.objectTypes.length - 1)[0]!;
     fake.unmount();
-    const detail = rendre(panneau.type as (p: unknown) => unknown, panneau.props);
+    // ERG-01 (audit du 21/12/2026) : la fiche du type a quatre volets ; le pluriel est dans « Identité et usages ».
+    const detail = rendre(panneau.type as (p: unknown) => unknown, { ...panneau.props, section: 'identity' });
     const pluriel = findAll(detail, (e) => e.type === 'input' && String(e.props.id).endsWith('pluralLabel'))[0]!;
     expect(pluriel.props.value).toBe('Contributions');
     change(pluriel, 'Contributions publiques');

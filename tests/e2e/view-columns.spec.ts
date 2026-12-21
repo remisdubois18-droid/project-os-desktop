@@ -11,6 +11,7 @@ import { withRecommendedRisks } from '../../src/core/risks/recommended';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 
 async function publishTestMethod(page: Page): Promise<string> {
   const draft = await page.evaluate(async () => {
@@ -113,6 +114,7 @@ test('niveau de risque dans une vue Liste et sur les cartes Kanban : mis à jour
   await dialog.getByLabel('Nom de la méthode').fill('Méthode colonnes bis');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode colonnes bis/ })).toBeVisible();
+  await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Vues' }).click();
   await expect(page.getByRole('group', { name: 'Colonnes de la vue Registre', exact: true })).toContainText('Niveau de risque (calculée par le module)');
   await expect(page.getByLabel('Colonne à ajouter à la vue Actions', { exact: true }).locator('option', { hasText: 'Niveau de risque' })).toHaveCount(0);
