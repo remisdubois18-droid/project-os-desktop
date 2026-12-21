@@ -600,7 +600,7 @@ export const backupModule: BackendModule = {
           throw new PosError('CONFLICT', 'Une sauvegarde, une vérification, une restauration ou un export est en cours : attendez sa fin pour supprimer cette sauvegarde de sécurité. Rien n’a été supprimé.');
         }
         if (s.db.inTransaction) throw new PosError('CONFLICT', 'Une sauvegarde de sécurité ne se supprime pas au milieu d’un autre geste : rien n’a été supprimé.');
-        const r = deleteBeforeUpdateCopy(s.info.directory, p.fileName);
+        const r = deleteBeforeUpdateCopy(s.info.directory, p.copyName);
         // La copie est effacée : un Journal qui refuse l'écriture ne transforme pas la réussite en échec (retracé seulement).
         try {
           s.tx(() =>
