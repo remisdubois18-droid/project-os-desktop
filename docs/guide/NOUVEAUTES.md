@@ -244,6 +244,9 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Créer un livrable avec son modèle, remplacer un brouillon de modèle, diffuser une édition dans un nouveau document,
   ajouter une personne avec sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours
   de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
+- Note de cadrage : dans « Documents », le bouton bleu « Créer un livrable (note de cadrage…) » la prépare et la génère dans
+  la même fenêtre ; il prévient d’abord si des rubriques de la fiche projet qu’elle reprend sont vides et ouvre la fiche, la
+  section « Cadrage » dépliée. « Générer un document » sans modèle prêt propose « Créer une note de cadrage ».
 
 ## 0.9.0
 
