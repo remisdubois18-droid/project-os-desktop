@@ -411,17 +411,17 @@ export function hostOfDestination(destination: string): string | null {
 /** Phrase du lieu du traitement, en français simple. */
 export const PROCESSING_ZONE_TEXTS: Readonly<Record<ProcessingZone, string>> = {
   station: 'Traitement sur ce poste : rien ne part.',
-  eu: 'Traitement dans l’Union européenne : pas de transfert hors de l’Union.',
+  eu: 'Hébergement annoncé dans l’Union européenne par le fournisseur (ses propres sous-traitants peuvent être ailleurs : à vérifier dans son accord de traitement).',
   us: 'Traitement aux États-Unis : transfert hors de l’Union européenne. Il n’est couvert par la décision d’adéquation du 10 juillet 2023 que si le fournisseur est inscrit au cadre UE–États-Unis (à vérifier sur la liste officielle) ; sinon, il faut des clauses contractuelles types.',
   china: 'Traitement en Chine : transfert hors de l’Union européenne vers un pays sans décision d’adéquation. N’envoyez des données personnelles qu’avec l’accord écrit de votre collectivité (délégué à la protection des données).',
-  region: 'Lieu du traitement : la région choisie pour la ressource à sa création (une région de l’Union européenne est possible) ; fournisseur établi aux États-Unis.',
+  region: 'Lieu du traitement : selon la ressource et le type de déploiement choisis à sa création. Un déploiement « Global » peut traiter les données dans n’importe quelle région ; seul un déploiement régional ou « Data Zone EU » le limite à l’Union européenne. Fournisseur établi aux États-Unis.',
   depends: 'Lieu du traitement : selon l’adresse saisie, inconnu de ce poste. À vérifier avant d’envoyer des données personnelles.',
 };
 
 /** Phrase du cadre contractuel, en français simple. */
 export const PROCESSING_CONTRACT_TEXTS: Readonly<Record<ProcessingContract, string>> = {
-  business: 'Contrat de sous-traitance : le fournisseur publie un accord de traitement des données pour son offre professionnelle, à accepter par votre collectivité.',
-  personal: 'Contrat de sous-traitance : aucun. Un compte personnel (abonnement) relève des conditions grand public du fournisseur, pas d’un contrat avec votre collectivité.',
+  business: 'Contrat de sous-traitance : le fournisseur publie un accord de traitement des données pour son offre payante ou professionnelle, à accepter par votre collectivité. Une clé d’une offre gratuite ou d’essai n’en relève pas, et les données peuvent alors servir à entraîner ses modèles.',
+  personal: 'Contrat de sous-traitance : aucun avec un abonnement individuel (Plus, Pro, Max…), qui relève des conditions grand public du fournisseur. Seul un compte d’entreprise souscrit par la collectivité (offres Business, Team ou Enterprise) peut en comporter un : à vérifier.',
   unknown: 'Contrat de sous-traitance : aucun accord connu de cette version ; à vérifier auprès du fournisseur.',
   none: '',
 };
@@ -438,17 +438,17 @@ export function processingLines(info: ProcessingInfo): string[] {
 /** Libellé court du lieu (tableaux). */
 export const PROCESSING_ZONE_SHORT: Readonly<Record<ProcessingZone, string>> = {
   station: 'Sur ce poste',
-  eu: 'Union européenne',
+  eu: 'Union européenne (hébergement annoncé)',
   us: 'États-Unis (hors UE)',
   china: 'Chine (hors UE, sans décision d’adéquation)',
-  region: 'Région de la ressource (UE possible)',
+  region: 'Selon le déploiement (UE possible)',
   depends: 'Selon l’adresse saisie',
 };
 
 /** Libellé court du cadre contractuel (tableaux). */
 export const PROCESSING_CONTRACT_SHORT: Readonly<Record<ProcessingContract, string>> = {
-  business: 'accord de traitement publié par le fournisseur',
-  personal: 'compte personnel, sans contrat avec la collectivité',
+  business: 'accord de traitement publié (offre payante)',
+  personal: 'abonnement individuel, sans contrat avec la collectivité',
   unknown: 'aucun accord connu',
   none: '',
 };

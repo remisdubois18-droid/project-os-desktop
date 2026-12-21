@@ -31,12 +31,17 @@ describe('mentions de santé (FDP-06)', () => {
   });
 
   it('situations courantes : handicap, RQTH, grossesse, burn-out, accident du travail, raisons de santé', () => {
-    const t = 'Agent en situation de handicap (RQTH), enceinte, sorti d’un burn-out après un accident du travail ; absent pour raisons de santé.';
-    expect(kinds(t).map(([, o]) => o)).toEqual(['situation de handicap', 'RQTH', 'enceinte', 'burn-out', 'accident du travail', 'raisons de santé']);
+    const t = 'Agent en situation de handicap (RQTH), qui est enceinte, sorti d’un burn-out après un accident du travail ; absent pour raisons de santé.';
+    expect(kinds(t).map(([, o]) => o)).toEqual(['situation de handicap', 'RQTH', 'est enceinte', 'burn-out', 'accident du travail', 'raisons de santé']);
   });
 
   it('mots voisins ordinaires : rien n’est masqué', () => {
-    for (const t of ['Le service santé au travail organise une réunion.', 'La maintenance du serveur est prévue.', 'Le plan de mobilité est validé.', 'L’hôpital de jour ouvre une salle.']) expect(mask(t).spans, t).toEqual([]);
+    for (const t of ['Le service santé au travail organise une réunion.', 'La maintenance du serveur est prévue.', 'Le plan de mobilité est validé.', 'L’hôpital de jour ouvre une salle.', 'Installer les enceintes de la salle du conseil.', 'Dans l’enceinte de la mairie.']) expect(mask(t).spans, t).toEqual([]);
+  });
+
+  it('au féminin (relecture indépendante) : hospitalisée, handicapée, malade', () => {
+    expect(mask('Mme Durand est hospitalisée depuis lundi.', ).text).toBe('Mme Personne 1 est Santé 1 depuis lundi.');
+    expect(kinds('Agent handicapée ; travailleuse handicapée ; elles sont malades.').map(([, o]) => o)).toEqual(['handicapée', 'handicapée', 'malades']);
   });
 
   it('retraduite sur le poste telle qu’elle était écrite', () => {
@@ -63,6 +68,16 @@ describe('mots de passe et clés (FDP-06)', () => {
     for (const t of ['Mot de passe oublié ?', 'Le mot de passe est changé chaque mois.', 'Le secret professionnel s’applique.', 'Le jeton de présence est versé.', 'Tokens de session expirés.']) expect(mask(t).spans, t).toEqual([]);
     expect(mask('le mot de passe est Ete2026').text).toBe('le mot de passe est Secret 1');
     expect(mask('le jeton tmpXyZ reste valable').text).toBe('le jeton Secret 1 reste valable');
+  });
+
+  it('formes courantes relevées par la relecture : mots entre l’annonce et la valeur, tabulation, valeur à la ligne', () => {
+    expect(mask('Mot de passe administrateur : azerty').text).toBe('Mot de passe administrateur : Secret 1');
+    expect(mask('mot de passe root: toor').text).toBe('mot de passe root: Secret 1');
+    expect(mask('mot de passe du compte admin : Xy12').text).toBe('mot de passe du compte admin : Secret 1');
+    expect(mask('Mot de passe Wi-Fi invité : bienvenue').text).toBe('Mot de passe Wi-Fi invité : Secret 1');
+    expect(mask('mdp:\tazerty').text).toBe('mdp:\tSecret 1');
+    expect(mask('Mot de passe :\nAzerty12').text).toBe('Mot de passe :\nSecret 1');
+    expect(mask('Le mot de passe du serveur est Azer12').text).toBe('Le mot de passe du serveur est Secret 1');
   });
 
   it('formes connues de clés reconnues sans annonce', () => {
@@ -98,7 +113,7 @@ describe('durée proportionnelle à la taille (SEC-N19) avec les nouveaux motifs
   it('200 000 signes hostiles masqués en moins d’une seconde chacun', () => {
     const N = 200_000;
     const fill = (unit: string) => unit.repeat(Math.ceil(N / unit.length)).slice(0, N);
-    for (const hostile of [fill('mot de passe '), fill('mdp:'), fill('-----BEGIN RSA PRIVATE KEY-----\n'), fill('arret maladie '), fill('sk-'), fill('a'.repeat(50) + ' '), fill('« ')]) {
+    for (const hostile of ['mdp' + ' '.repeat(N), 'mot de passe' + '\u00A0'.repeat(N) + '\n', 'mdp ' + 'a'.repeat(N), 'mot de passe ' + 'x '.repeat(N / 2), fill('mot de passe '), fill('mdp:'), fill('-----BEGIN RSA PRIVATE KEY-----\n'), fill('arret maladie '), fill('sk-'), fill('a'.repeat(50) + ' '), fill('« ')]) {
       const t0 = performance.now();
       mask(hostile);
       expect(performance.now() - t0, hostile.slice(0, 20)).toBeLessThan(1000);

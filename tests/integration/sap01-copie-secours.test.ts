@@ -143,6 +143,13 @@ describe('copie de secours d’une saisie de réunion (SAP-01)', () => {
     expect(await call('meetings.recovery', { key: `general:${meetingId}` })).toBeNull();
   });
 
+  it('point retiré de l’ordre du jour : sa copie, sans objet, est effacée à la lecture', async () => {
+    await saveCopies();
+    await call('meetings.removeAgendaPoint', { id: pointId });
+    expect(await call('meetings.recovery', { key: `notes:${pointId}` })).toBeNull();
+    expect(db().all<{ copy_key: string }>('SELECT copy_key FROM meeting_unsaved_copies ORDER BY copy_key').map((r) => r.copy_key)).toEqual([`general:${meetingId}`, `minutes:${meetingId}`]);
+  });
+
   it('effacée avec sa réunion (suppression définitive, D-326)', async () => {
     await saveCopies();
     await call('items.delete', { id: meetingId, rev: (await call('items.get', { id: meetingId })).rev });

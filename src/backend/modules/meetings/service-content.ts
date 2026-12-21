@@ -314,10 +314,14 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     });
   }
 
-  /** Constat SAP-01 : lecture d'une copie de secours de ce poste ; nulle sans copie ou pour un point qui n'existe plus. */
+  /** Constat SAP-01 : lecture d'une copie de secours de ce poste ; nulle sans copie, ou pour un point qui n'existe plus (copie effacée). */
   recovery(key: string): MeetingRecoveryCopy | null {
     const meetingId = this.recoveryMeeting(key);
-    if (meetingId === null) return null;
+    if (meetingId === null) {
+      // Point retiré de l'ordre du jour : sa copie, devenue sans objet, est effacée (relecture indépendante).
+      this.s.tx(() => this.s.db.run('DELETE FROM meeting_unsaved_copies WHERE copy_key = ?', key));
+      return null;
+    }
     this.context(meetingId);
     const row = this.s.db.get<{ value: string; updated_at: string }>('SELECT value, updated_at FROM meeting_unsaved_copies WHERE copy_key = ? AND meeting_id = ?', key, meetingId);
     return row ? { value: row.value, at: row.updated_at } : null;

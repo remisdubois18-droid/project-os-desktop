@@ -386,6 +386,8 @@ const santeSecrets: CasCorpus[] = [
   { id: 'sante-3', texte: 'Poste aménagé : RQTH obtenue, situation de handicap reconnue, grossesse annoncée.', connus: LISTE, attendus: [['santé', 'RQTH'], ['santé', 'situation de handicap'], ['santé', 'grossesse']] },
   { id: 'sante-4', texte: 'Accident du travail le 3 mars, hospitalisé deux jours, puis burn-out.', connus: LISTE, attendus: [['santé', 'Accident du travail'], ['santé', 'hospitalisé'], ['santé', 'burn-out']] },
   { id: 'sante-5', texte: 'Certificat medical reçu ; suivi psychologique proposé ; inaptitude à confirmer.', connus: LISTE, attendus: [['santé', 'Certificat medical'], ['santé', 'suivi psychologique'], ['santé', 'inaptitude']] },
+  { id: 'sante-6', texte: 'Agente handicapée, hospitalisée la semaine dernière ; elle est enceinte.', connus: LISTE, attendus: [['santé', 'handicapée'], ['santé', 'hospitalisée'], ['santé', 'est enceinte']] },
+  { id: 'secret-6', texte: 'Mot de passe du compte admin :\nXy12-Admin', connus: LISTE, attendus: [['secret', 'Xy12-Admin']] },
   { id: 'secret-1', texte: 'Compte de recette : identifiant recette, mdp : Recette#2027.', connus: LISTE, attendus: [['secret', 'Recette#2027']] },
   { id: 'secret-2', texte: 'Le code d’accès est « 4512-AB » pour la salle serveur.', connus: LISTE, attendus: [['secret', '4512-AB']] },
   { id: 'secret-3', texte: 'Clé API : abcd-efgh-ijkl-mnop (à révoquer).', connus: LISTE, attendus: [['secret', 'abcd-efgh-ijkl-mnop']] },
@@ -431,6 +433,7 @@ export const NEUTRES: readonly string[] = [
   'Mot de passe oublié ? La procédure de réinitialisation est dans le guide.',
   'Le secret professionnel s’applique aux échanges ; le jeton de présence est versé.',
   'Prévoir la maintenance des postes ; le plan de mobilité est validé.',
+  'Installer les enceintes de la salle du conseil ; dans l’enceinte de la mairie.',
 ];
 
 /**

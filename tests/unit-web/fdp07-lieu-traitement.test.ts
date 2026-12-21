@@ -53,7 +53,7 @@ describe('lieu d’une connexion selon son adresse (FDP-07)', () => {
   it('phrases : transfert hors UE et décision d’adéquation dits en clair', () => {
     expect(processingLines({ zone: 'china', country: 'Chine', contract: 'unknown' }).join(' ')).toMatch(/hors de l’Union européenne vers un pays sans décision d’adéquation/);
     expect(processingLines({ zone: 'us', country: 'États-Unis', contract: 'business' }).join(' ')).toMatch(/décision d’adéquation du 10 juillet 2023/);
-    expect(processingLines({ zone: 'eu', country: 'France', contract: 'business' })[0]).toBe('Traitement dans l’Union européenne : pas de transfert hors de l’Union. Fournisseur établi en France.');
+    expect(processingLines({ zone: 'eu', country: 'France', contract: 'business' })[0]).toBe('Hébergement annoncé dans l’Union européenne par le fournisseur (ses propres sous-traitants peuvent être ailleurs : à vérifier dans son accord de traitement). Fournisseur établi en France.');
   });
 });
 
@@ -67,7 +67,11 @@ describe('écran (FDP-07)', () => {
   });
 
   it('libellé court des tableaux ; colonne « Lieu du traitement » dans la liste des services', () => {
-    expect(withoutTags(renderToStaticMarkup(createElement(ProcessingPlaceShort, { provider: 'mistral', sendsOutside: true })))).toBe('Union européenne · accord de traitement publié par le fournisseur');
+    expect(withoutTags(renderToStaticMarkup(createElement(ProcessingPlaceShort, { provider: 'mistral', sendsOutside: true })))).toBe('Union européenne (hébergement annoncé) · accord de traitement publié (offre payante)');
+    // Relecture indépendante : affirmations nuancées (offre gratuite, abonnement individuel, déploiement « Global » d'Azure).
+    expect(processingLines({ zone: 'region', country: 'États-Unis', contract: 'business' }).join(' ')).toMatch(/« Global ».*« Data Zone EU »/);
+    expect(processingLines({ zone: 'us', country: 'États-Unis', contract: 'personal' }).join(' ')).toMatch(/Business, Team ou Enterprise/);
+    expect(processingLines({ zone: 'us', country: 'États-Unis', contract: 'business' }).join(' ')).toMatch(/offre gratuite ou d’essai/);
     expect(providersPage.match(/<th>Lieu du traitement<\/th>/g)).toHaveLength(2);
   });
 });

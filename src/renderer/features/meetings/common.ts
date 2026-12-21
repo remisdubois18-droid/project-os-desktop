@@ -159,34 +159,78 @@ function removeLegacyCopy(key: string): void {
   }
 }
 
+/** Clés des copies laissées en clair par une version précédente (stockage du navigateur). */
+function legacyKeys(): string[] {
+  try {
+    const store = window.localStorage;
+    const out: string[] = [];
+    for (let i = 0; i < store.length; i += 1) {
+      const k = store.key(i);
+      if (k?.startsWith(LEGACY_LOCAL_PREFIX)) out.push(k.slice(LEGACY_LOCAL_PREFIX.length));
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
 /**
- * Copie de secours de cette saisie, ou `null`. Une copie laissée en clair par une version précédente (stockage du navigateur) est
- * reprise : la plus récente des deux est gardée dans la base chiffrée, puis l'ancienne est effacée — seulement une fois la copie
- * écrite dans la base (aucune saisie perdue si l'écriture est refusée).
+ * Lit la copie de la base ; une copie laissée en clair est reprise : la plus récente des deux est gardée dans la base
+ * chiffrée, puis l'ancienne est effacée — seulement une fois la copie écrite dans la base (aucune saisie perdue si
+ * l'écriture est refusée : projet clôturé, réunion annulée, autre espace).
  */
+async function readAndAdopt(key: string): Promise<LocalCopy | null> {
+  const legacy = readLegacyCopy(key);
+  let stored: LocalCopy | null;
+  try {
+    stored = await call('meetings.recovery', { key });
+  } catch {
+    return legacy;
+  }
+  if (!legacy) return stored;
+  if (stored && stored.at >= legacy.at) {
+    removeLegacyCopy(key);
+    return stored;
+  }
+  try {
+    const written = await call('meetings.saveRecovery', { key, value: legacy.value });
+    removeLegacyCopy(key);
+    return written ? { value: written.value, at: legacy.at } : legacy;
+  } catch {
+    return legacy;
+  }
+}
+
+/** Anciennes copies déjà essayées dans cette session de l'écran (une copie d'un autre espace n'est pas relue à chaque fois). */
+const legacyTried = new Set<string>();
+
+/**
+ * Reprend dans la base chiffrée **toutes** les anciennes copies en clair qui appartiennent à l'espace ouvert (la base refuse
+ * celles d'un autre espace, qui restent pour lui), dès qu'une saisie de réunion est affichée.
+ */
+function adoptLegacyCopies(except: string): void {
+  for (const key of legacyKeys()) {
+    if (key === except || legacyTried.has(key)) continue;
+    legacyTried.add(key);
+    void inOrder(key, () => readAndAdopt(key)).catch(() => undefined);
+  }
+}
+
+/** Copie de secours de cette saisie, ou `null` ; reprend au passage les anciennes copies en clair de l'espace ouvert. */
 export function readRecoveryCopy(key: string): Promise<LocalCopy | null> {
   flushRecoveryCopy(key);
-  return inOrder(key, async () => {
-    const legacy = readLegacyCopy(key);
-    let stored: LocalCopy | null;
-    try {
-      stored = await call('meetings.recovery', { key });
-    } catch {
-      return legacy;
-    }
-    if (!legacy) return stored;
-    if (stored && stored.at >= legacy.at) {
-      removeLegacyCopy(key);
-      return stored;
-    }
-    try {
-      const written = await call('meetings.saveRecovery', { key, value: legacy.value });
-      removeLegacyCopy(key);
-      return written ? { value: written.value, at: legacy.at } : legacy;
-    } catch {
-      return legacy;
-    }
-  });
+  const read = inOrder(key, () => readAndAdopt(key));
+  adoptLegacyCopies(key);
+  return read;
+}
+
+/**
+ * Retire la copie gardée (lue identique à la valeur enregistrée), sans toucher à une frappe en attente : une saisie tapée
+ * pendant la lecture est écrite après ce retrait (relecture indépendante, course au montage).
+ */
+export function dropStoredCopy(key: string): void {
+  removeLegacyCopy(key);
+  void save(key, null);
 }
 
 /** Texte modifiable adossé à une valeur enregistrée, avec copie de secours (base chiffrée de l'espace) et reprise. */
@@ -199,7 +243,7 @@ export function useRecoverableText(key: string, saved: string) {
     let live = true;
     void readRecoveryCopy(key).then((copy) => {
       if (!live || !copy) return;
-      if (copy.value === savedAtMount.current) void clearRecoveryCopy(key);
+      if (copy.value === savedAtMount.current) dropStoredCopy(key);
       else setRecovered(copy);
     });
     return () => {
