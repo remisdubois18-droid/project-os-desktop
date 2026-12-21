@@ -258,6 +258,13 @@ export const refFinishText = (number: number, finish: string | null, gap: number
 
 /* D-333 : avancement réel (pourcentage achevé, début réel, fin réelle), comme le suivi de Microsoft Project. */
 export const COL_PERCENT = '% achevé';
+/** D6 (audit du 18/12/2026, PIL-01, D-479) : version simple du Planning. */
+export const ADVANCED_PLANNING = 'Planification avancée';
+export const COL_ASSIGNEE = 'Responsable';
+export const planFinishSimple = (finish: string | null): string => (finish === null ? '' : `Fin prévue du planning : ${formatDateFr(finish)}.`);
+/** Les jours comptés de l'équipe, dits une fois au-dessus du tableau ; chaque ligne qui les suit dit « ceux de l'équipe ». */
+export const daysOnce = (team: string): string => `Jours comptés : ${team}, sauf quand une ligne nomme ceux d’une personne.`;
+export const TEAM_DAYS_SHORT = 'ceux de l’équipe';
 export const COL_ACTUAL_START = 'Début réel';
 export const COL_ACTUAL_END = 'Fin réelle';
 export const percentText = (p: number | null): string => (p === null ? '—' : `${p} %`);

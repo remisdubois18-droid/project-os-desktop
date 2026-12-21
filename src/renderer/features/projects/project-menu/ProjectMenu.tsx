@@ -13,6 +13,7 @@
  * (`data-rubriques`, JSON `[{ key, label }]`) ; chaque bouton qui ouvre une rubrique porte sa clé (`data-tab`) et son nom
  * (`data-rubrique`).
  */
+import type { ReactNode } from 'react';
 import './project-menu.css';
 
 export interface ProjectMenuGroup<K extends string> {
@@ -31,11 +32,14 @@ export function ProjectMenu<K extends string>({
   active,
   onChange,
   onSpace,
+  footer,
 }: {
   groups: ProjectMenuGroup<K>[];
   active: K;
   onChange: (key: K) => void;
   onSpace: (group: ProjectMenuGroup<K>) => void;
+  /** D6 (D-479) : sous les espaces, la case « Afficher les outils avancés » quand la méthode range des rubriques. */
+  footer?: ReactNode;
 }) {
   return (
     <nav className="project-menu project-spaces" aria-label={PROJECT_MENU_LABEL}>
@@ -84,6 +88,7 @@ export function ProjectMenu<K extends string>({
             );
           })}
       </ul>
+      {footer}
     </nav>
   );
 }

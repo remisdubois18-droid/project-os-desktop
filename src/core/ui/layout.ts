@@ -16,7 +16,7 @@ const keys = z.array(key).max(200);
 const METHOD_KEY_SOURCE = METHOD_KEY_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '');
 /** Portée d'une préférence : `menu`, `home` ou `dashboard:<clé de méthode>` (ADR-U1 §10, MC71-UC-13). */
 export const DASHBOARD_SCOPE_PATTERN = new RegExp(`^dashboard:(${METHOD_KEY_SOURCE})$`);
-export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
+export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.literal('tools'), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
 export type UiScope = z.infer<typeof uiScopeSchema>;
 
 /** Modèles fournis (dans le code) ; un modèle d'équipe s'écrit `team:<id>`. */
@@ -98,7 +98,19 @@ export const AnalysesViewSchema = z.strictObject({
 });
 export type AnalysesView = z.infer<typeof AnalysesViewSchema>;
 
-export const UiDocumentSchema = z.discriminatedUnion('format', [MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema, AnalysesViewSchema]);
+/**
+ * Chantier D6 (audit du 18/12/2026, D-479) : réglage « Afficher les outils avancés » de la personne (portée `tools`), éteint par défaut.
+ * Une méthode qui range des rubriques (`modules.menu`) les montre quand il est allumé. Présentation seulement : aucun droit, aucune
+ * donnée de projet. Document strict : clé inconnue refusée.
+ */
+export const ToolsPreferenceSchema = z.strictObject({
+  format: z.literal('project-os/ui-tools'),
+  version: z.literal(1),
+  advanced: z.boolean(),
+});
+export type ToolsPreference = z.infer<typeof ToolsPreferenceSchema>;
+
+export const UiDocumentSchema = z.discriminatedUnion('format', [MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema, AnalysesViewSchema, ToolsPreferenceSchema]);
 export type UiDocument = z.infer<typeof UiDocumentSchema>;
 
 /** Taille maximale d'un document enregistré (64 Kio). */
@@ -110,6 +122,7 @@ export function documentFitsScope(scope: string, doc: UiDocument): boolean {
   if (scope === 'home') return doc.format === 'project-os/ui-home';
   if (scope === 'projects') return doc.format === 'project-os/ui-projects';
   if (scope === 'analyses') return doc.format === 'project-os/ui-analyses';
+  if (scope === 'tools') return doc.format === 'project-os/ui-tools';
   const m = DASHBOARD_SCOPE_PATTERN.exec(scope);
   return !!m && doc.format === 'project-os/ui-dashboard' && doc.methodKey === m[1];
 }

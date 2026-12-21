@@ -18,6 +18,10 @@
  * « Chemin critique seulement » est cochée (PIL-04) ; colonne « Tâche » fixe à gauche, diagramme à la hauteur de ses lignes, tableau sur ses
  * colonnes de base (PIL-08) ; un lien s'ajoute au clavier par le seul formulaire de la rubrique « Dépendances » (PIL-09), la souris trace toujours
  * un lien dans le diagramme (successeurs repoussés), « Changer… » et « × » restent dans le tableau.
+ * D6 (audit du 18/12/2026, PIL-01, D-479) : une méthode qui montre le Planning en version simple (Méthode simple 1.15.0, `modules.menu`),
+ * outils avancés éteints, n'affiche que la frise et la liste Début · Fin · Responsable · Avancement ; chemin critique, référence,
+ * export vers MS Project, recalcul, durée, prédécesseurs et colonnes savantes sont sous le repli « Planification avancée ». La colonne
+ * « Jours comptés » ne répète plus les jours de l'équipe sur chaque ligne : ils sont dits une fois au-dessus du tableau.
  */
 import { MoreHelp } from '../../../components/MoreHelp';
 import { Gantt, type IApi, type ITask } from '@svar-ui/react-gantt';
@@ -54,6 +58,7 @@ import { TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/tim
 import { SCALE_LABELS, SCALE_TOO_FINE } from '../views/timeline-messages';
 import { GanttFold } from './GanttFold';
 import { PlanningSideSlot } from './planning-side-slot';
+import { useSimpleScreen } from '../advanced-tools';
 import { createPortal } from 'react-dom';
 import { buildGanttModel, isPhaseRow, planMove, planResizeEnd, planResizeStart, type DatePlan, type GanttRow } from './gantt-model';
 import { ALWAYS_YES, ganttRights, isReadonly, NO_RIGHTS, readOnlySentence as readOnlyOf, type GanttRights } from './gantt-rights';
@@ -144,11 +149,16 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const [progressEdit, setProgressEdit] = useState<string | null>(null);
   // « Chemin critique seulement » (D-329) : état de l'écran, rien d'enregistré ; le calcul reste fait sur tout le planning.
   const [criticalOnly, setCriticalOnly] = useState(false);
+  // D6 (PIL-01, D-479) : version simple du Planning ; « Planification avancée » rouvre tout (état de l'écran, rien d'enregistré).
+  const simple = useSimpleScreen('planning');
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const expert = !simple || advancedOpen;
   const shownRows = useMemo(() => (criticalOnly ? model.rows.filter((r) => scheduled.get(r.id)?.critical === true) : model.rows), [criticalOnly, model.rows, scheduled]);
   // Planning de référence (D-329, UC-19) : la plus récente par défaut, ou celle choisie (`null` : aucune) ; jamais lue sur une copie partielle.
   const references = useQuery(() => (copy ? Promise.resolve(null) : loadPlanReferences(projectId)), [projectId, copy], concerns);
   const [refChoice, setRefChoice] = useState<string | null | undefined>(undefined);
-  const refId = refChoice === undefined ? (references.data?.[0]?.id ?? null) : refChoice;
+  // D6 : en version simple (planification avancée repliée), aucune référence n'est montrée.
+  const refId = !expert ? null : refChoice === undefined ? (references.data?.[0]?.id ?? null) : refChoice;
   const refShown = references.data?.find((x) => x.id === refId) ?? null;
   const refSpans = useQuery(() => (refShown ? loadReferenceSpans(def, projectId, refShown.id, ctx.items) : Promise.resolve(null)), [refShown?.id, def, projectId, ctx.items], concerns);
   // Pendant une lecture, la réponse précédente (autre référence) n'est jamais montrée (relecture D-329).
@@ -162,6 +172,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
   const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
   // PIL-08 : tableau sous le diagramme sur ses colonnes de base ; les autres à la demande (état de l'écran).
   const [allColumns, setAllColumns] = useState(false);
+  // D6 (PIL-01, D-479) : version simple du Planning ; « Planification avancée » rouvre tout (état de l'écran, rien d'enregistré).
+  const teamDays = team.data ? rowDaysOf(null, null, { calendar: team.data.calendar, origin: team.data.origin }).origin : '';
   const refOf = (id: string): string => itemById.get(id)?.ref ?? M.OTHER_PROJECT_END;
 
   const [message, setMessage] = useState<{ text: string; undo: GanttUndo | null }>({ text: '', undo: null });
@@ -290,6 +302,15 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 
   // Recalcul du planning (D-323) : proposé d'abord, écrit en un seul lot sur « Appliquer », un seul « Annuler ».
   const [recalc, setRecalc] = useState<{ mode: RescheduleMode; late: boolean; proposal: RescheduleProposal; changed?: boolean } | null>(null);
+  // D6 (relecture) : revenu à la version simple (repli refermé, ou outils avancés éteints depuis le menu), les options savantes sont
+  // remises à zéro et les panneaux de la planification avancée fermés : rien de caché ne reste actif.
+  useEffect(() => {
+    if (expert) return;
+    setCriticalOnly(false);
+    setAllColumns(false);
+    setCapture(null);
+    setRecalc(null);
+  }, [expert]);
   const recalcTitle = useRef<HTMLHeadingElement>(null);
   // D1 (VIS-09) : « Recalculer le planning… » est rangé dans « Autres commandes » ; le focus revient sur ce bouton.
   const recalcOpen = useRef<HTMLSpanElement>(null);
@@ -595,10 +616,25 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         {...filter.barProps}
         inline={
           <div className="gantt-plan-bar" data-testid="gantt-plan-bar">
+            {simple && (
+              <button
+                type="button"
+                className="btn btn-link btn-sm"
+                aria-expanded={advancedOpen}
+                onClick={() => {
+                  setAdvancedOpen((v) => !v);
+                }}
+                data-testid="gantt-advanced-toggle"
+              >
+                {M.ADVANCED_PLANNING} <span aria-hidden="true">{advancedOpen ? '▾' : '▸'}</span>
+              </button>
+            )}
+            {expert && (
             <label className="small">
               <input type="checkbox" checked={criticalOnly} onChange={(e) => setCriticalOnly(e.target.checked)} disabled={calendar === null} data-testid="gantt-critical-only" /> {M.CRITICAL_ONLY}
             </label>
-            {references.data && references.data.length > 0 && (
+            )}
+            {expert && references.data && references.data.length > 0 && (
               <label className="small">
                 {M.REF_LABEL}{' '}
                 <select value={refId ?? ''} onChange={(e) => setRefChoice(e.target.value || null)} data-testid="gantt-ref-select">
@@ -618,6 +654,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
               {M.HELP_TOGGLE}
             </button>
             {sideSlot === null && scaleSelect}
+            {expert && (
             <span ref={recalcOpen} className="gantt-more">
               <MenuButton
                 size="sm"
@@ -634,12 +671,13 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                 ]}
               />
             </span>
+            )}
           </div>
         }
       />
       {calendar !== null && planFinish && (
         <p className="small gantt-plan-finish" data-testid="gantt-plan-finish">
-          {M.planFinishText(planFinish, cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id)).length)}{' '}
+          {expert ? M.planFinishText(planFinish, cpm.tasks.filter((t) => t.critical && !model.parentIds.has(t.id)).length) : M.planFinishSimple(planFinish)}{' '}
           {refShown && refMap && <span data-testid="gantt-ref-finish">{M.refFinishText(refShown.number, refFinish, refFinishGap)}</span>}
         </p>
       )}
@@ -672,17 +710,22 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 
       {/* F1 (UX-R01) : l'aide du planning, repliée ; ouverte par « Comment lire le planning ? » de la ligne d'outils. */}
       <div id={`gantt-help-${view.key}`} className="gantt-help muted small" hidden={!helpOpen} data-testid="gantt-help">
-        {team.data && <p data-testid="gantt-calendar-sentence">{M.CALENDAR_SENTENCE}</p>}
-        <p data-testid="gantt-rule">
-          {M.RULE_SENTENCE} {M.CRITICAL_LEGEND}
-        </p>
+        {/* D6 (PIL-01) : en version simple, l'aide ne parle ni de marges, ni de chemin critique, ni d'export. */}
+        {expert && team.data && <p data-testid="gantt-calendar-sentence">{M.CALENDAR_SENTENCE}</p>}
+        {expert && (
+          <p data-testid="gantt-rule">
+            {M.RULE_SENTENCE} {M.CRITICAL_LEGEND}
+          </p>
+        )}
         {/* D1 (VIS-09) : l'explication de l'export, quand il est rangé dans « Autres commandes ». */}
-        <p data-testid="gantt-export-msp-hint">
-          « {M.EXPORT_MSP} » : {M.EXPORT_MSP_HINT}
-        </p>
+        {expert && (
+          <p data-testid="gantt-export-msp-hint">
+            « {M.EXPORT_MSP} » : {M.EXPORT_MSP_HINT}
+          </p>
+        )}
         {isTree && <p data-testid="gantt-tree-sentence">{M.TREE_SENTENCE}</p>}
         <p id={`gantt-hint-${view.key}`}>
-          {readonly ? readOnlySentence : M.GANTT_CHART_HINT} {M.REF_LEGEND} {M.PROGRESS_LEGEND}
+          {readonly ? readOnlySentence : M.GANTT_CHART_HINT} {expert ? M.REF_LEGEND : ''} {M.PROGRESS_LEGEND}
         </p>
       </div>
       {capture !== null && (
@@ -828,7 +871,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
 
       {shownRows.length > 0 && (
         <div
-          className={`pos-gantt is-fitted${criticalOnly ? ' shows-critical' : ''}`}
+          className={`pos-gantt is-fitted${criticalOnly ? ' shows-critical' : ''}${expert ? '' : ' is-simple'}`}
           role="region"
           aria-label={M.GANTT_REGION}
           aria-describedby={`gantt-hint-${view.key}`}
@@ -860,9 +903,17 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
         <MoreHelp label="Raccourcis clavier">
           <p id={`gantt-keys-${view.key}`}>{M.KEYBOARD_HINT}</p>
         </MoreHelp>
+        {expert && (
         <label className="small gantt-all-columns">
           <input type="checkbox" checked={allColumns} onChange={(e) => setAllColumns(e.target.checked)} data-testid="gantt-all-columns" /> {M.ALL_COLUMNS}
         </label>
+        )}
+        {/* D6 (PIL-01) : les jours comptés de l'équipe, dits une fois ; une ligne ne dit que les jours d'une personne ou une mention. */}
+        {expert && allColumns && teamDays && (
+          <p className="muted small" data-testid="gantt-days-once">
+            {M.daysOnce(teamDays)}
+          </p>
+        )}
         <table className="table gantt-table" data-testid="gantt-table">
           <caption id={`gantt-caption-${view.key}`}>{M.TABLE_CAPTION}</caption>
           <thead>
@@ -870,7 +921,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
               <th scope="col">{M.COL_ITEM}</th>
               <th scope="col">{M.COL_START}</th>
               <th scope="col">{M.COL_END}</th>
-              <th scope="col">{M.COL_DURATION}</th>
+              {simple && <th scope="col">{M.COL_ASSIGNEE}</th>}
+              {expert && <th scope="col">{M.COL_DURATION}</th>}
               {allColumns && (
                 <>
                   <th scope="col">{M.COL_TOTAL}</th>
@@ -878,9 +930,9 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                   <th scope="col">{M.COL_CRITICAL}</th>
                 </>
               )}
-              <th scope="col">{M.COL_PREDECESSORS}</th>
+              {expert && <th scope="col">{M.COL_PREDECESSORS}</th>}
               {allColumns && <th scope="col">{M.COL_DAYS}</th>}
-              <th scope="col">{M.COL_PERCENT}</th>
+              <th scope="col">{simple ? M.PROGRESS_EDIT : M.COL_PERCENT}</th>
               {allColumns && (
                 <>
                   <th scope="col">{M.COL_ACTUAL_START}</th>
@@ -952,7 +1004,8 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                       </span>
                     )}
                   </td>
-                  <td>{r.phase || model.cancelled.has(r.id) || !s ? '—' : String(s.duration)}</td>
+                  {simple && <td className="cell-person" data-testid="gantt-assignee">{r.phase || !r.assignee ? <span className="muted">—</span> : r.assignee}</td>}
+                  {expert && <td>{r.phase || model.cancelled.has(r.id) || !s ? '—' : String(s.duration)}</td>}
                   {allColumns && (
                     <>
                       <td data-testid="gantt-total-float">{marginOf(r, s, 'totalFloat')}</td>
@@ -960,6 +1013,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                       <td data-testid="gantt-critical">{s?.critical ? <strong>{M.YES}</strong> : M.NO}</td>
                     </>
                   )}
+                  {expert && (
                   <td>
                     {preds.length === 0 && externals.length === 0 ? (
                       M.NONE
@@ -1034,13 +1088,14 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
                       </ul>
                     )}
                   </td>
+                  )}
                   {allColumns && (
                     <td data-testid="gantt-days">
                       {r.phase || model.cancelled.has(r.id) || calendar === null ? (
                         '—'
                       ) : (
                         <>
-                          {rowDays.get(r.id)?.origin ?? ''}
+                          {(rowDays.get(r.id)?.origin ?? '') === teamDays ? M.TEAM_DAYS_SHORT : (rowDays.get(r.id)?.origin ?? '')}
                           {rowDays.get(r.id)?.mention && (
                             <span className="muted" data-testid="gantt-days-mention">
                               {' '}
@@ -1115,7 +1170,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
             </span>
           </p>
         )}
-        {can.linkUpdate && (
+        {can.linkUpdate && expert && (
           <p className="muted small" id={`gantt-lag-hint-${view.key}`}>
             {M.LAG_HINT}
           </p>

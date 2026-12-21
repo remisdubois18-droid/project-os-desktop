@@ -332,7 +332,8 @@ test('analyses selon la méthode : absent sur la méthode simple, présent sur l
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await page.locator('[data-cockpit="retards"]').waitFor();
   await expect.poll(async () => (await tabLabels(page)).includes('Analyses')).toBe(false);
-  await expect.poll(async () => (await tabLabels(page)).includes('Risques et points ouverts')).toBe(true);
+  // D6 (D-479) : en Méthode simple 1.15.0, outils avancés éteints, la page des risques s'appelle « Risques ».
+  await expect.poll(async () => (await tabLabels(page)).includes('Risques')).toBe(true);
 
   // Méthode de la bibliothèque (règle 1 b) : onglet présent, sans version nouvelle de la méthode.
   await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });

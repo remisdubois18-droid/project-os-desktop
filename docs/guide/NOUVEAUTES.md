@@ -8,6 +8,16 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 
 ## 0.9.1 — en préparation
 
+- La Méthode simple est plus simple : dans un projet neuf, le menu ne montre que l'essentiel (Risques, Décisions, Réunions,
+  Budget, Documents, Fiche). Parties prenantes, Communications, Sondages, Schémas, Imports et Mises en production restent là :
+  cochez « Afficher les outils avancés », en bas du menu du projet. Une rubrique déjà utilisée dans un projet reste toujours visible.
+- En Méthode simple, la page « Risques » montre la liste des risques seule, et le Planning la frise avec Début, Fin, Responsable et
+  Avancement ; chemin critique, référence, export vers MS Project et recalcul sont sous « Planification avancée ».
+- La fiche d'un projet dit simplement « Méthode simple v1.15.0 · à jour ». Un bouton n'apparaît que si une nouvelle version de la
+  méthode existe ; les anciennes versions sont sous « Détails et autres versions ». « Enregistrer la fiche » n'apparaît qu'après
+  une modification.
+- Le Planning ne répète plus « Jours comptés » sur chaque ligne, et la page « Dépendances » dit « Ce que ce projet attend » et
+  « Doit être fini avant ».
 - Une réunion peut se répéter : dans « Planifier une réunion », choisissez « Se répète » (chaque semaine, toutes les deux
   semaines, chaque mois) et le nombre de séances ou la date de la dernière. Toutes les séances sont créées d'un coup ; chacune
   se modifie seule. « Gérer la série… », sur la page d'une séance, change l'horaire de toutes les séances à venir ou arrête la série.

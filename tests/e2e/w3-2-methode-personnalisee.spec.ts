@@ -355,11 +355,11 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await essai.getByLabel('Titre', { exact: true }).fill('Carte d’essai');
     await essai.getByRole('button', { name: 'Ajouter la carte' }).click();
     const carteEssai = essai.locator('article[data-card]').filter({ hasText: 'Carte d’essai' });
-    await expect(carteEssai).toContainText('Action — À faire');
+    await expect(carteEssai).toContainText('Tâche — À faire');
     await carteEssai.locator('button[data-passage]').filter({ hasText: /^En cours$/ }).click();
-    await expect(carteEssai).toContainText('Action — En cours');
+    await expect(carteEssai).toContainText('Tâche — En cours');
     await carteEssai.locator('button[data-passage]').filter({ hasText: /^Terminé$/ }).click();
-    await expect(carteEssai).toContainText('Action — Terminé');
+    await expect(carteEssai).toContainText('Tâche — Terminé');
     await ecran(page, 'essai, onglet Cartes');
     await page.keyboard.press('Escape');
     await expect(essai).toBeHidden();

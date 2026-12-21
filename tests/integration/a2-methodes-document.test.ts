@@ -26,7 +26,7 @@ beforeEach(async () => {
 afterEach(() => env.cleanup());
 
 const CASES = [
-  { key: 'builtin.simple', from: '1.3.0', to: '1.8.0', current: '1.14.0' },
+  { key: 'builtin.simple', from: '1.3.0', to: '1.8.0', current: '1.15.0' },
   // ch-rd-m (D-294) : la dernière version de la méthode par phases est la 1.4.0 (type « Réserve ») ; la 1.3.0 reste installée
   // (`methods.test`) ; passage de la coordination, CH-342.
   // Audit FUN-04 (D-312) : la 1.5.0 renomme « objectif » et « responsable » (champs de la note de cadrage) ; son passage, qui

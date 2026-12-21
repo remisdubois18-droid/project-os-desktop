@@ -11,6 +11,9 @@
  * - `rubriqueProjet(page, nom)` : la rubrique (bouton) du menu, pour une assertion (`aria-current`, visibilité) — seules les
  *   rubriques de l'espace ouvert (ou un espace à rubrique unique) sont dans la page ;
  * - `espaceProjet(page, nom)` : le bouton d'un espace du menu.
+ *
+ * D6 (D-479) : une méthode peut ranger des rubriques derrière « Afficher les outils avancés » (Méthode simple 1.15.0). Une rubrique
+ * cherchée et absente du menu fait cocher cette case d'abord, comme la personne le ferait ; le réglage reste alors coché.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 
@@ -95,7 +98,14 @@ export async function ongletProjet(page: Page, nom: string, options: { exact?: b
         definitive = new ErreurDefinitive(`${cherche} : nom ambigu, ${trouves.length} rubriques du projet y répondent (${noms}) ; préciser le nom ou passer { exact: true }.`);
         return;
       }
-      if (trouves.length === 0) throw new Error(`${cherche} : la rubrique n’est pas (encore) dans le menu du projet.`);
+      if (trouves.length === 0) {
+        const outils = page.getByTestId('advanced-tools-toggle');
+        if ((await outils.count()) > 0 && !(await outils.isChecked())) {
+          await outils.check({ timeout: CLIC_MS });
+          throw new Error(`${cherche} : outils avancés affichés, rubrique pas encore montrée.`);
+        }
+        throw new Error(`${cherche} : la rubrique n’est pas (encore) dans le menu du projet.`);
+      }
       const cible = trouves[0]!;
       cle = cible.key;
       const bouton = menu(page).locator(`[data-tab="${attr(cible.key)}"]`);

@@ -53,6 +53,8 @@ function createSurveyHandlers(ctx: ModuleContext): Handlers<keyof SurveysApi & s
 
 export const surveysModule: BackendModule = {
   id: 'surveys',
+  // D6 (D-479) : la rubrique reste au menu d'un projet qui a des sondages, même outils avancés éteints.
+  hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM survey_defs WHERE project_id = ? LIMIT 1', projectId),
   migrations: surveysMigrations,
   createHandlers: createSurveyHandlers,
   // Corbeille commune (DATA-03, D-326) : sondages retirés, restaurés ou supprimés définitivement par le module `trash`.

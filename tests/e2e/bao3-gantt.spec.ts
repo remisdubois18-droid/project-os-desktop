@@ -273,7 +273,9 @@ test('Gantt : marges et gestes aux jours de la personne en charge (vendredi chô
   await expect(row(P).getByTestId('gantt-total-float')).toHaveText('1 jour');
   await expect(row(P).getByTestId('gantt-days')).toHaveText('jours de Paule');
   await expect(row(U).getByTestId('gantt-total-float')).toHaveText('2 jours');
-  await expect(row(U).getByTestId('gantt-days')).toContainText('jours de départ');
+  // D6 (PIL-01, D-479) : les jours de l'équipe sont dits une fois au-dessus du tableau ; la ligne dit « ceux de l'équipe ».
+  await expect(row(U).getByTestId('gantt-days')).toHaveText('ceux de l’équipe');
+  await expect(page.getByTestId('gantt-days-once')).toContainText('jours de départ');
   await expect(row(U).getByTestId('gantt-days-mention')).toHaveCount(0);
   await expect(row(X).getByTestId('gantt-critical')).toHaveText('oui');
   await shot(page, 'bao3-gantt-personne');

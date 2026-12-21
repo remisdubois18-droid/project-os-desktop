@@ -65,6 +65,8 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   await ouvrirProjet(page, 'Migration');
   await ongletProjet(page, 'Planning');
   await page.getByRole('radiogroup', { name: 'Affichage du planning' }).getByRole('radio', { name: 'Gantt' }).check();
+  // D6 (PIL-01, D-479) : Méthode simple 1.15.0 — chemin critique, colonnes et « Autres commandes » sous « Planification avancée ».
+  await page.getByTestId('gantt-advanced-toggle').click();
   const view = page.getByTestId('gantt-view');
   const row = (it: ItemLite) => view.locator(`tr[data-row-id="${it.id}"]`);
   await expect(row(A).getByTestId('gantt-percent')).toContainText('0 %');

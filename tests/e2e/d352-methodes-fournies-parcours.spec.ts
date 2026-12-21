@@ -126,8 +126,11 @@ test('Méthode simple : action, risque, partie prenante, mise en production, not
   try {
     await espace(page, 'Simple', s.workspaces);
     const p = await nouveauProjet(page, /Méthode simple/, 'Portail des demandes');
-    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.simple', '1.14.0']);
-    expect(await onglets(page)).toEqual(expect.arrayContaining(['Risques et points ouverts', 'Parties prenantes', 'Mises en production']));
+    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.simple', '1.15.0']);
+    // D6 (D-479) : outils avancés éteints, la Méthode simple montre l'essentiel ; « Parties prenantes » et « Mises en production » sont
+    // rangées (l'aide `ongletProjet` coche « Afficher les outils avancés » quand une rubrique rangée est demandée plus bas).
+    expect(await onglets(page)).toEqual(expect.arrayContaining(['Risques', 'Registre des décisions']));
+    expect(await onglets(page)).not.toContain('Parties prenantes');
     const dialog = page.getByRole('dialog');
 
     // Élément principal : une action, terminée à l'écran.

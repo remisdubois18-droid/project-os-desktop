@@ -111,17 +111,21 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
           </div>
         )}
       />
+      {/* D6 (audit du 18/12/2026, REG-06, MOT-17) : sans « révision N » (numéro interne) ; le bouton « Enregistrer la fiche » n'apparaît
+          que s'il y a quelque chose à enregistrer — jamais à côté de « Toutes les modifications sont enregistrées ». */}
       <p className="muted small">
-        Méthode : {method.name}, version {project.methodVersion} · créé par {project.createdBy} le {formatDateTime(project.createdAt)} · révision {project.rev}
+        Méthode : {method.name}, version {project.methodVersion} · créé par {project.createdBy} le {formatDateTime(project.createdAt)}
       </p>
       {!readOnly && (
         <>
           <span className="muted small" role="status" data-testid="sheet-save-state">
             {busy ? 'Enregistrement en cours…' : dirty ? 'Modifications non enregistrées' : 'Toutes les modifications sont enregistrées'}
           </span>{' '}
-          <Button variant="primary" type="submit" disabled={busy}>
-            {busy ? 'Enregistrement…' : 'Enregistrer la fiche'}
-          </Button>
+          {(dirty || busy) && (
+            <Button variant="primary" type="submit" disabled={busy}>
+              {busy ? 'Enregistrement…' : 'Enregistrer la fiche'}
+            </Button>
+          )}
         </>
       )}
     </form>

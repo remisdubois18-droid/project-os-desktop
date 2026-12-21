@@ -25,6 +25,7 @@ import { registerHolderOf } from '../../../core/ui/register-views';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
+import { resolveMenuBlock } from '../../../core/methods/menu-block';
 import { DEFAULT_VIEW_TABLE_OPTIONS, type ViewTableOptions } from '../../../core/domain/view-table';
 import type { ProjectTab } from '../types';
 import { EMPTY_FILTER, normalizeFilter, type KanbanFilter } from './views/kanban-filter';
@@ -159,13 +160,68 @@ export interface ProjectNavInput {
   proposals: boolean;
   /** Réception partielle (`project.copy`) : seules les vues honnêtes, la fiche et l'historique. */
   copy: boolean;
+  /**
+   * D6 (D-479) : réglage « Afficher les outils avancés » (éteint si absent), rubrique demandée (gardée au menu même rangée : un lien
+   * n'aboutit jamais à une autre page) et modules qui ont des données pour le projet (`ProjectContext.moduleData`).
+   */
+  advanced?: { on: boolean; keep?: string | null; moduleData?: Readonly<Record<string, boolean>> };
 }
 
 /**
  * Espaces du menu du projet, dans l'ordre et sans espace vide. La même fonction sert l'écran et les essais : règle unique de
  * rangement, aucun autre calcul ailleurs.
+ *
+ * D6 (audit du 18/12/2026, REG-01, D-479) : une méthode qui range des rubriques (`modules.menu`, Méthode simple 1.15.0) ne les montre
+ * que si « Afficher les outils avancés » est allumé — sauf la rubrique demandée et celle qui porte déjà des données du projet (rien ne
+ * disparaît d'un projet qui s'en sert). Tant que le réglage est éteint, une rubrique peut porter un nom plus simple (`simpleLabels`).
  */
 export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
+  return arrangeAdvanced(input, allNavGroups(input)).groups;
+}
+
+/** D6 : rubriques rangées par la méthode et cachées en ce moment (nombre dit sous la case « Afficher les outils avancés »). */
+export function hiddenAdvancedTabs(input: ProjectNavInput): NavTab[] {
+  return arrangeAdvanced(input, allNavGroups(input)).hidden;
+}
+
+/** D6 : vrai si la méthode range des rubriques ou montre des écrans simples (la case « Afficher les outils avancés » est alors utile). */
+export function methodHasAdvancedTools(def: MethodDefinition): boolean {
+  const block = resolveMenuBlock(def);
+  return block !== null && (block.advanced.size > 0 || block.simpleScreens.size > 0);
+}
+
+function arrangeAdvanced(input: ProjectNavInput, groups: NavGroup[]): { groups: NavGroup[]; hidden: NavTab[] } {
+  const block = resolveMenuBlock(input.def);
+  if (!block || input.advanced?.on === true) return { groups, hidden: [] };
+  const keep = input.advanced?.keep ?? null;
+  const moduleData = input.advanced?.moduleData ?? {};
+  const present = new Set(input.items.filter((i) => !i.deletedAt).map((i) => i.typeKey));
+  const holdsData = (key: string, types: readonly string[]): boolean => {
+    if (types.some((t) => present.has(t))) return true;
+    if (key.startsWith('view:')) return input.def.views.find((v) => `view:${v.key}` === key)?.typeKeys.some((t) => present.has(t)) === true;
+    return moduleData[key.slice('tab:'.length)] === true;
+  };
+  const hidden: NavTab[] = [];
+  const out = groups
+    .map((g) => ({
+      ...g,
+      tabs: g.tabs
+        .filter((t) => {
+          const types = block.advanced.get(t.key);
+          if (types === undefined || t.key === keep || holdsData(t.key, types)) return true;
+          hidden.push(t);
+          return false;
+        })
+        .map((t) => {
+          const label = block.simpleLabels.get(t.key);
+          return label ? { ...t, label } : t;
+        }),
+    }))
+    .filter((g) => g.tabs.length > 0);
+  return { groups: out, hidden };
+}
+
+function allNavGroups(input: ProjectNavInput): NavGroup[] {
   const { def, copy } = input;
   const buckets = new Map<ProjectSpace, NavTab[]>();
   const push = (space: ProjectSpace, tab: NavTab) => {

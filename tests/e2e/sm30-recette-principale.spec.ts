@@ -542,6 +542,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     const avant = await instantane(page, a.id);
     await ouvrirProjet('Projet A');
     await ongletProjet(page, 'Fiche projet');
+    await page.getByText('Détails et autres versions').click(); // D6 : replié sous la ligne d'état
     await page.getByRole('button', { name: 'Comparer avec un autre projet…' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.getByLabel(/Comparer « Projet A » avec/).selectOption({ label: 'Projet B' });

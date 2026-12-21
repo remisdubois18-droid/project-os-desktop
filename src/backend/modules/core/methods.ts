@@ -24,6 +24,7 @@ import { draftReservedKeyIssues, methodBoundIssues, validateMethodDefinition, va
 import { bumpMinor, compareSemver, maxSemver } from '../../../core/domain/semver';
 import { slugify } from '../../../core/domain/text';
 import { BUILTIN_METHODS } from '../../../core/methods/builtin';
+import { MENU_MODULE_ID, menuBlockIssues } from '../../../core/methods/menu-block';
 import { copyName, isLibraryKey, libraryEntry, matchesLibrary } from '../../../core/studio/library';
 import { isBarringMilestonePath } from '../../../core/studio/issue-text';
 import { simulateMethod } from '../../../core/studio/simulation';
@@ -300,9 +301,10 @@ export class MethodService {
    * éléments d'une version plus récente ignorés (`starterPublicationIssues`) ; à la publication, jamais au rejeu (`publish`).
    */
   moduleBlockIssues(def: MethodDefinition): Issue[] {
-    const issues: Issue[] = starterPublicationIssues(def);
+    // D6 (D-479) : le bloc `modules.menu` (rubriques rangées derrière « Afficher les outils avancés ») est contrôlé par le noyau.
+    const issues: Issue[] = [...starterPublicationIssues(def), ...menuBlockIssues(def)];
     for (const [id, block] of Object.entries(def.modules ?? {})) {
-      if (id === STARTER_MODULE_ID) continue; // contrôlé ci-dessus ; aucun module ne porte cet identifiant (garde de stu-C1)
+      if (id === STARTER_MODULE_ID || id === MENU_MODULE_ID) continue; // contrôlés ci-dessus ; aucun module ne porte ces identifiants
       const validate = this.s.methodBlockValidators.get(id);
       if (!validate) continue;
       for (const issue of validate(block, def)) {

@@ -47,6 +47,8 @@ function groupsOf(def: MethodDefinition, over: Partial<Parameters<typeof project
     baselines: false,
     proposals: false,
     copy: false,
+    // D6 (D-479) : ces essais portent sur le rangement complet ; les outils avancés rangés sont essayés dans d6-methode-simple.test.ts.
+    advanced: { on: true },
     ...over,
   });
 }

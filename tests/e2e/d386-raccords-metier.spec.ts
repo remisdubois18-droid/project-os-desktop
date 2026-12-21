@@ -1,7 +1,7 @@
 /**
  * D-386 (audit du 17/12/2026, chantier F3) — raccords métier sur l'application assemblée (Electron réel, Linux), données fictives.
  *
- * Méthode simple courante (1.14.0) : une date de fin avant la date de début est signalée dès la saisie dans la fiche et refusée à
+ * Méthode simple courante (1.15.0) : une date de fin avant la date de début est signalée dès la saisie dans la fiche et refusée à
  * l'enregistrement (FUN-N27) ; « Clôturer le projet… » rappelle l'action restée ouverte et en retard (FUN-N29) ; le projet clôturé
  * ouvre la fiche d'une action en « Consultation seule », sans « Supprimer » (FUN-N28). L'API ne sert qu'à préparer et à clôturer.
  */
@@ -38,7 +38,7 @@ test('D-386 — dates de la fiche contrôlées, rappel de ce qui reste ouvert à
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(nav(page)).toBeVisible();
     const projet = await api<{ id: string; methodVersion: string }>(page, 'projects.create', { name: 'Portail usagers', methodKey: 'builtin.simple' });
-    expect(projet.methodVersion).toBe('1.14.0');
+    expect(projet.methodVersion).toBe('1.15.0');
     await api(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Rédiger le cahier des charges', fields: { echeance: '2026-01-05' } });
 
     await rubrique(page, 'Projets');

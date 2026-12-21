@@ -220,7 +220,7 @@ export const DEPENDENCY_RULES = [
   '« A dépend de B » : B (l’élément attendu) doit finir avant que A (l’élément qui attend) puisse avancer. Le lien appartient au projet de A ; B peut appartenir à un autre projet.',
   'Conflit signalé seulement si l’élément qui attend est encore ouvert : élément attendu supprimé ou annulé ; élément attendu non terminé dont l’échéance est dépassée ; élément qui attend placé avant le premier jour de travail qui suit la fin de l’élément attendu (dates comprises : commencer le jour où l’élément attendu finit, c’est 1 jour de retard), compté comme au Gantt, sur les jours de travail du responsable de l’élément attendu si votre compte peut lire ses jours, sinon ceux de son équipe ; pour un projet tenu par un prêt, ceux que porte le prêt ; jours illisibles : dates non comparées.',
   'Dates lues par les rôles de la méthode de chaque projet : début (rôle « start »), échéance (rôle « due », à défaut « date »).',
-  'Dépendances circulaires refusées à la création (noyau).',
+  'Une tâche ne peut pas attendre une tâche qui l’attend déjà, directement ou par d’autres tâches : un tel lien est refusé.',
   'Lien début → début, fin → fin, début → fin ou avec décalage : dates contrôlées dans le Gantt du projet.',
   'Un élément non consultable ici (absent de la copie détenue, ou élément d’un autre projet que votre compte ne lit pas) est montré par sa référence, son titre et son état — jamais son projet ; il n’est pas ouvrable et les conflits sont calculés sur ces seules données.',
 ];

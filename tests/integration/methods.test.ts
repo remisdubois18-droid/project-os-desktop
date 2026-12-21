@@ -40,6 +40,7 @@ describe('méthodes fournies et choix de méthode (UC-04)', () => {
       'builtin.simple@1.12.0:published',
       'builtin.simple@1.13.0:published',
       'builtin.simple@1.14.0:published',
+      'builtin.simple@1.15.0:published',
       'builtin.simple@1.2.0:published',
       'builtin.simple@1.3.0:published',
       'builtin.simple@1.6.0:published',

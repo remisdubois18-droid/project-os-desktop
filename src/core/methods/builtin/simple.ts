@@ -19,6 +19,8 @@
  *          2026-12-16, chantier C7 : FUN-N17, choix du propriétaire du 2026-12-17).
  * 1.13.0 : mots du menu du projet en huit espaces (Tableau de bord, Tâches, Planning…), sans autre changement (audit de simplicité, S6, D-443).
  * 1.14.0 : un seul mot pour le travail à faire : le type « Action » devient « Tâche », sa vue « Liste des tâches » (audit du 2026-12-18, U1).
+ * 1.15.0 : une méthode simple vraiment simple : menu court, outils avancés rangés derrière un réglage, risques et planning en version
+ *          simple (bloc `modules.menu` ; audit du 2026-12-18, D6, D-479).
  *
  * Versions 1.4.0 et 1.5.0 : proposées (risques, budget et charge avec échelles et seuils d'exemple ; type
  * « Document » d'exemple) puis RETIRÉES AVANT TOUTE DIFFUSION, en attente d'une décision humaine (registre de
@@ -26,9 +28,9 @@
  * celle-ci sera au moins 1.7.0. Les configurations proposées restent applicables explicitement :
  * `src/core/risks/recommended.ts`, `src/core/finance/recommended.ts`, `src/core/documents/recommended.ts`.
  *
- * Version courante : 1.14.0 (définition autonome dans `simple-1.14.0.ts`) ; la 1.3.0, la 1.6.0, la 1.7.0, la 1.8.0, la 1.9.0, la
- * 1.10.0, la 1.11.0, la 1.12.0 et la 1.13.0 restent figées dans leurs fichiers.
+ * Version courante : 1.15.0 (définition autonome dans `simple-1.15.0.ts`) ; la 1.3.0, la 1.6.0, la 1.7.0, la 1.8.0, la 1.9.0, la
+ * 1.10.0, la 1.11.0, la 1.12.0, la 1.13.0 et la 1.14.0 restent figées dans leurs fichiers.
  */
-import { simpleMethod_1_14_0 } from './simple-1.14.0';
+import { simpleMethod_1_15_0 } from './simple-1.15.0';
 
-export const simpleMethod = simpleMethod_1_14_0;
+export const simpleMethod = simpleMethod_1_15_0;

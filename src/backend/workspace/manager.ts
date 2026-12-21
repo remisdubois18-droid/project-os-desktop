@@ -218,7 +218,10 @@ export class WorkspaceManager {
       appVersion: this.opts.appVersion,
       lock,
       methodBlockValidators: new Map(this.opts.modules.flatMap((m) => (m.validateMethodBlock ? [[m.id, m.validateMethodBlock.bind(m)] as const] : []))),
-      projectDataProbes: new Map(this.opts.modules.flatMap((m) => (m.hasProjectData ? [[m.id, m.hasProjectData.bind(m)] as const] : []))),
+      projectDataProbes: new Map([
+        ...this.opts.modules.flatMap((m) => (m.hasProjectData ? [[m.id, m.hasProjectData.bind(m)] as const] : [])),
+        ...this.opts.modules.flatMap((m) => Object.entries(m.extraProjectDataProbes ?? {})),
+      ]),
       viewColumnProviders: new Map(this.opts.modules.flatMap((m) => (m.viewColumnValues ? [[m.id, m.viewColumnValues.bind(m)] as const] : []))),
       lentWriteGate: (() => {
         const provider = this.opts.modules.find((m) => m.lentWriteGate);

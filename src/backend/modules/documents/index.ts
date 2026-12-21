@@ -38,6 +38,7 @@ import { exportBoard } from './export-board';
 import { exportTimeline } from './timeline-pdf';
 // SCHEMAS (ajout) : lecture et exports d'un schéma (fichiers `diagram-*.ts` du chantier).
 import { listDiagrams, readDiagram } from './diagram-store';
+import { DIAGRAM_FILE_EXTENSION } from '../../../core/diagrams';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
 import { exportDashboard } from './bao16-dashboard';
 import { exportPortfolio } from './bao16-portfolio';
@@ -480,6 +481,10 @@ export const documentsModule: BackendModule = {
   afterItemTransition: (session, e) => validateLinkedDeliverables(session, e.item, e.from),
   // Documents gérés du projet, même si le type a perdu le trait `document` (EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM document_details WHERE project_id = ? LIMIT 1', projectId),
+  // D6 (D-479) : la rubrique « Schémas » reste au menu d'un projet qui a des schémas, même outils avancés éteints.
+  extraProjectDataProbes: {
+    diagrams: (session, projectId) => !!session.db.get('SELECT 1 FROM document_details WHERE project_id = ? AND lower(working_path) LIKE ? LIMIT 1', projectId, `%${DIAGRAM_FILE_EXTENSION}`),
+  },
   // Colonne « À examiner » des vues génériques (EC-16) : même signal que l'encart du tableau de bord.
   viewColumnValues: (session, project, _definition, column) => {
     if (column !== DOCUMENT_REVIEW_COLUMN) return {};
