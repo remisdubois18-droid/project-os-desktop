@@ -13,6 +13,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet as ouvrirNouveauProjet } from './helpers/espaces';
+import { creerLivrable } from './helpers/livrable';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -71,16 +72,12 @@ async function remplirFiche(page: Page, p: Projet): Promise<void> {
   await api(page, 'projects.update', { id: p.id, rev: cur.rev, fields });
 }
 
-/** Onglet Documents → « Créer un livrable… » → note de cadrage → « Générer » : aucune valeur absente, rien à rédiger. */
+/** Onglet Documents → « Créer un livrable (note de cadrage…) » → note de cadrage → « Générer » : aucune valeur absente, rien à rédiger. */
 async function noteDeCadrage(page: Page): Promise<void> {
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
-  const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
-  await choix.getByRole('button', { name: 'Créer ce livrable : Note de cadrage' }).click();
-  await expect(choix).toBeHidden();
-  const gen = page.getByRole('dialog', { name: 'Générer un document' });
-  await gen.getByRole('button', { name: 'Générer', exact: true }).click();
-  await expect(gen).toBeHidden();
+  // NOV-01 : fiche remplie, aucune saisie demandée : généré dans la même fenêtre, sans « Générer un document ».
+  expect(await creerLivrable(page, 'Note de cadrage')).toBe(false);
+  await expect(page.getByRole('dialog', { name: /Avant de générer/ })).toHaveCount(0);
   const lu = page.getByTestId('native-editor').getByTestId('native-read');
   await expect(lu).toContainText('Outil de demandes vieillissant');
   await expect(lu).toContainText('Critères de réussite');
