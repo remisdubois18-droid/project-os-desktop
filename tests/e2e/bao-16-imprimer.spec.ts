@@ -182,7 +182,7 @@ test('« Imprimer » : tableau de bord puis portefeuille ; zone seule, menu cach
 
   // Portefeuille : même bouton commun, zone « portfolio ».
   await chooseTheme(page, 'clair');
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   const printPf = page.locator('[data-print="portfolio"]');
   await expect(printPf).toHaveText('Imprimer');

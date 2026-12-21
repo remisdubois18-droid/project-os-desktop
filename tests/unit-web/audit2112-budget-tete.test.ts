@@ -44,8 +44,10 @@ describe('NOV-12 — phrase de tête du budget', () => {
     expect(budgetHeadline(s).envelopeMissing).toBe(true);
     expect(budgetHeadline(s).parts.map((p) => p.key)).toEqual(['planned', 'committed', 'actual']);
     const html = renderToStaticMarkup(createElement(BudgetHeadlineLine, { summary: s, onEnterEnvelope: () => undefined }));
-    expect(strip(html)).toContain('non saisie.');
+    expect(strip(html)).toContain('« Enveloppe budgétaire » est vide.');
     expect(html).toMatch(/<button[^>]*>Saisir l’enveloppe \(Fiche projet\)<\/button>/);
+    const where = renderToStaticMarkup(createElement(BudgetHeadlineLine, { summary: s, onEnterEnvelope: () => undefined, where: 'Fiche projet › Cadrage' }));
+    expect(where).toMatch(/<button[^>]*>Saisir l’enveloppe \(Fiche projet › Cadrage\)<\/button>/);
     expect(renderToStaticMarkup(createElement(BudgetHeadlineLine, { summary: s }))).not.toContain('Saisir l’enveloppe');
   });
 

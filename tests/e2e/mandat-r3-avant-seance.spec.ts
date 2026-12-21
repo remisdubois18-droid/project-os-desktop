@@ -17,7 +17,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
-import { deplier } from './helpers/blocs-replies';
+import { deplier, deplierOutilsReunion } from './helpers/blocs-replies';
 
 const NOTICE = { purpose: 'Rédiger le compte rendu du comité', controller: 'Direction de projet', recipients: 'Membres du comité', contact: 'projet@exemple.invalid', other: '' };
 const LINK = 'https://teams.example.invalid/l/meetup-join/19%3Acopil?pwd=CodeFictif42';
@@ -133,6 +133,7 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
     const mic = recording.locator('[data-before-mic]');
     await mic.getByRole('button', { name: 'Tester le micro' }).click();
     await expect(mic.locator('[data-mic-test="running"]')).toContainText('Micro ouvert pour un test — rien n’est enregistré');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${copil.id}"]`);
     await panel.getByLabel('Les participants ont reçu l’information ci-dessus').check();
     await expect(panel.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeDisabled();

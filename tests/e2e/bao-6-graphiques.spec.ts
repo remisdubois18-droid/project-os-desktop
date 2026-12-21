@@ -279,7 +279,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
     for (const to of ['en_cours', 'terminee']) await call('items.transition', { id: item.id, rev: (await call<{ rev: number }>('items.get', { id: item.id })).rev, to });
   }, HOSTILE);
 
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   const progress = page.locator('[data-chart="avancement"]');
   await ready(progress);

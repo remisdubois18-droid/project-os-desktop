@@ -2,7 +2,8 @@
  * Cinq espaces de l'application (D-348, choix de rémis du 2026-12-15) : on range chaque écran selon ce à quoi il s'applique.
  *
  * - « Ma journée » : ce que je fais aujourd'hui (Mon travail, conversation avec l'assistant IA) ;
- * - « Portefeuille » : ce qui relie tous les projets (liste des projets, demandes, vue d'ensemble, décisions, personnes, réunions) ;
+ * - « Portefeuille » : ce qui relie tous les projets (vue d'ensemble en premier, liste des projets, demandes, décisions, personnes,
+ *   réunions) ;
  * - « Projet » : le projet choisi, avec tous les éléments de sa méthode (menu propre au projet, rangé par `projectNavGroups`) ;
  * - « Studio » : la façon de gérer les projets (méthodes, statuts, packs, modèles de documents) ;
  * - « Paramètres » : l'application et ce qu'on y branche (sauvegarde, apparence, coffre, services d'IA, connecteurs ; rubriques
@@ -39,7 +40,8 @@ export const SPACES: readonly SpaceDef[] = [
     key: 'portefeuille',
     label: 'Portefeuille',
     groups: [
-      { key: 'projets', label: 'Projets', entries: [SHELL_KEYS.projects, 'requests', 'portfolio', 'decisions', 'people'] },
+      // Audit du 21/12/2026 (NOV-13, choix du propriétaire du 21/12) : la partie s'ouvre sur la synthèse, « Vue d'ensemble ».
+      { key: 'projets', label: 'Projets', entries: ['portfolio', SHELL_KEYS.projects, 'requests', 'decisions', 'people'] },
       { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings, 'recordings'] },
     ],
   },

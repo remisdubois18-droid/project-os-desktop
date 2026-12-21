@@ -42,7 +42,8 @@ describe('D-348 : cinq parties', () => {
   it('rangement choisi : journée, portefeuille, studio, paramètres', () => {
     const keys = (space: Parameters<typeof spaceMenu>[0]) => spaceMenu(space, available()).flatMap((g) => g.entries.map((e) => e.key));
     expect(keys('journee')).toEqual([SHELL_KEYS.myWork, 'assistant-ia']);
-    expect(keys('portefeuille')).toEqual([SHELL_KEYS.projects, 'requests', 'portfolio', 'decisions', 'people', SHELL_KEYS.meetings, 'recordings']);
+    // NOV-13 (audit du 21/12, choix du propriétaire) : la partie s'ouvre sur la synthèse, « Vue d'ensemble ».
+    expect(keys('portefeuille')).toEqual(['portfolio', SHELL_KEYS.projects, 'requests', 'decisions', 'people', SHELL_KEYS.meetings, 'recordings']);
     expect(keys('studio')).toEqual(['studio', 'documents']);
     expect(keys('parametres')).toEqual(expect.arrayContaining(['providers', 'connectors', 'imports', 'vault', 'backup', 'journal', 'workdays', 'extensions', 'sharing']));
     expect(spaceMenu('projet', available())).toEqual([]);

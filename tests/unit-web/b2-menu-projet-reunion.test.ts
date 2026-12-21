@@ -20,7 +20,7 @@ vi.mock('../../src/renderer/features/registry', () => ({
 (globalThis as unknown as { window: object }).window = {};
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
-const { MeetingContent } = await import('../../src/renderer/features/meetings/MeetingView');
+const { MeetingContent, MeetingTools } = await import('../../src/renderer/features/meetings/MeetingView');
 
 const meeting: Item = {
   id: 'm1',
@@ -68,7 +68,7 @@ const detail = {
 } as unknown as MeetingDetail;
 
 describe('UX-N02 — les trois temps de la réunion avant les outils', () => {
-  it('onglets et ordre du jour avant les panneaux, rangés dans un bloc repliable ouvert', () => {
+  it('onglets et ordre du jour avant les panneaux, rangés dans un bloc repliable — replié hors de la Tenue (NOV-06, audit du 21/12)', () => {
     const html = renderToStaticMarkup(createElement(ToastProvider, null, createElement(MeetingContent, { detail, ctx, types: [detail.meetingType], reload: () => undefined })));
     const onglets = html.indexOf('role="tablist"');
     const ordre = html.indexOf('Ordre du jour');
@@ -76,6 +76,12 @@ describe('UX-N02 — les trois temps de la réunion avant les outils', () => {
     expect(onglets).toBeGreaterThan(0);
     expect(ordre).toBeGreaterThan(onglets);
     expect(panneau).toBeGreaterThan(ordre);
-    expect(html).toMatch(/<details class="meetings-tools" open="">\s*<summary>Enregistrement, transcription, sondages et envois<\/summary>/);
+    expect(html).toMatch(/<details class="meetings-tools">\s*<summary>Enregistrement, transcription, sondages et envois<\/summary>/);
+  });
+  it('NOV-06 : ouvert dans l’onglet « Tenue » tant que la personne n’a rien choisi', () => {
+    const open = renderToStaticMarkup(createElement(MeetingTools, { empty: false, inSession: true, children: 'X' }));
+    expect(open).toMatch(/<details class="meetings-tools" open="">/);
+    const folded = renderToStaticMarkup(createElement(MeetingTools, { empty: false, children: 'X' }));
+    expect(folded).toMatch(/<details class="meetings-tools">/);
   });
 });

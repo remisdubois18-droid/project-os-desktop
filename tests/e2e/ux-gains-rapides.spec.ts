@@ -164,7 +164,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
 
   // Portefeuille (MC73-UB-10) : la Méthode simple (1.7.0 et suivantes) a le registre des risques (FUN-01, D-312), son projet n'est donc
   // plus exclu de la synthèse des risques (l'exclusion elle-même reste éprouvée par les essais du portefeuille).
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(page.locator('.portfolio-total .portfolio-exclusion', { hasText: '1 projet est exclu' })).toHaveCount(0);
 
   // R12 et garde du Studio (U-11 fait par la coordination ; U11-3, U11-1) : dialogue explicite, jamais le refus implicite

@@ -21,6 +21,7 @@ import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 const FIX = resolve('tests/fixtures/mandat-r1-sources');
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
@@ -109,6 +110,7 @@ test('(a)(b) Tenue enregistrée et projetée : repères posés par la séance, r
     await expect(r1.locator('[data-console-current]')).toHaveText('Accueil');
 
     // Démarrer l'enregistrement, projeter « COPIL-v2.pdf », Suivant, diapositive suivante, pause, reprise, Suivant.
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
     await expect.poll(async () => (await caps())[0]?.bytes ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);

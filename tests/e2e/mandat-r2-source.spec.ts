@@ -22,6 +22,7 @@ import { makePdf } from '../fixtures/visionneuse/pdf-builder';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 const NOTICE = { purpose: 'Rédiger le compte rendu.', controller: 'Direction de projet', recipients: 'Équipe projet', contact: 'Claire', other: '' };
 
@@ -98,6 +99,7 @@ async function record(page: Page, meetingId: string, during?: () => Promise<void
   const caps = () => api<Cap[]>(page, 'recordings.captures', { meetingId });
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await r1.getByRole('tab', { name: 'Tenue' }).click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   const panel = page.locator(`[data-recording-panel="${meetingId}"]`);
   await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
   await expect.poll(async () => (await caps())[0]?.bytes ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);

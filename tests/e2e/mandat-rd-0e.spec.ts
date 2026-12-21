@@ -19,7 +19,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
-import { deplier } from './helpers/blocs-replies';
+import { deplier, deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -220,6 +220,7 @@ test('rd-0e (b) : « Micro et son du poste » choisi avant la séance ; mélange
     await simulerSonDuPoste(page);
 
     await r1.getByRole('tab', { name: 'Tenue' }).click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meetingId}"]`);
     await expect(panel.getByLabel('Micro et son du poste')).toBeChecked();
     const pub = await projeter(app, r1);

@@ -13,7 +13,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
-import { deplier } from './helpers/blocs-replies';
+import { deplier, deplierOutilsReunion } from './helpers/blocs-replies';
 
 /** Onglet du module (les onglets de module suivent les vues de la méthode, dont la liste « Réunions »). */
 
@@ -58,6 +58,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await expect(r1).toBeVisible();
   // Panneau « Enregistrement » du module recordings (chantier M, P3-3) : sans accord, rien n'est capté (R-31).
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   await expect(r1.locator('[data-recording-panel]')).toContainText('Aucun accord d’enregistrement en vigueur');
   await expect(r1.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeDisabled();
 

@@ -338,11 +338,10 @@ export function ProjectPage({
   const activeModuleTab = active?.startsWith('tab:') ? moduleTabs.find((t) => `tab:${t.key}` === active) : undefined;
   const creatable = def.objectTypes;
   // S2 (audit de simplicité) : le tableau de bord propose une action ; une rubrique sans type déclaré n'a pas de bouton dans l'en-tête.
-  // S6 (D-443) : la frise et le Gantt servent à ajuster les dates — pas de bouton de création dans l'espace « Planning ».
-  const primaryType = primaryCreateType(
-    creatable,
-    active === 'cockpit' ? [] : activeView ? (activeView.kind === 'timeline' ? undefined : activeView.typeKeys) : activeModuleTab?.createTypes?.(ctx),
-  );
+  // S6 (D-443) puis audit du 21/12/2026 (ERG-06, choix du propriétaire du 21/12) : la frise et le Gantt proposent le seul bouton du
+  // type de la vue (« + Action »), sans menu « Autre… » : on y crée ce qui se planifie.
+  const planningView = activeView?.kind === 'timeline';
+  const primaryType = primaryCreateType(creatable, active === 'cockpit' ? [] : activeView ? activeView.typeKeys : activeModuleTab?.createTypes?.(ctx));
   const editingItem = editor?.mode === 'edit' ? ctx.items.find((i) => i.id === editor.itemId) : undefined;
   const projectMenu = (
     <ProjectMenu
@@ -387,7 +386,7 @@ export function ProjectPage({
             {phases.data && <PhaseStepper overview={phases.data} />}
           </div>
         </div>
-        {!copy && projectWritable(project) && primaryType && <CreateItemGroup projectId={project.id} primaryType={primaryType} creatable={creatable} onCreate={ctx.createItem} />}
+        {!copy && projectWritable(project) && primaryType && <CreateItemGroup projectId={project.id} primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={ctx.createItem} />}
       </header>
       {copy && <CopyBanner projectName={project.name} />}
       {itemNotice && (

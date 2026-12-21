@@ -46,6 +46,7 @@ import {
 } from './BudgetOutlookSection';
 import type { ProjectContext } from '../types';
 import { projectWritable } from '../../../core/domain/project-writable';
+import './budget-tete.css';
 
 export function NotConfigured({ what, text, issues, testId }: { what: string; text: string; issues: Issue[]; testId: string }) {
   return (
@@ -129,6 +130,10 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const writable = projectWritable(ctx.project);
   const overrunDeps = { def, cfgs: resolveFinanceConfig(def).config?.budget?.types ?? [] };
+  // NOV-12 : où se saisit l'enveloppe — la section de la fiche projet qui porte son champ (« Fiche projet › Cadrage »).
+  const envelopeField = resolveFinanceConfig(def).config?.budget?.envelopeField;
+  const envelopeSection = envelopeField ? def.projectForm?.sections.find((x) => x.fields.includes(envelopeField)) : undefined;
+  const envelopeWhere = envelopeSection ? `Fiche projet › ${envelopeSection.label}` : 'Fiche projet';
   const canWriteOverrun = writable;
   const explanation = (key: string) => s.explanations.find((e) => e.key === key);
   const kpis = [
@@ -185,7 +190,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
 
       {/* Audit du 21/12/2026 (NOV-12) : une phrase en tête (enveloppe, montants, reste disponible), puis les alertes et les lignes ;
           les indicateurs, la prévision, les graphiques et les ventilations sont rangés sous « Détail des calculs », replié. */}
-      <BudgetHeadlineLine summary={s} onEnterEnvelope={writable ? () => ctx.showTab('sheet') : undefined} />
+      <BudgetHeadlineLine summary={s} onEnterEnvelope={writable ? () => ctx.showTab('sheet') : undefined} where={envelopeWhere} />
 
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="finance-alerts-title" data-finance="alertes">
         <h2 id="finance-alerts-title">Alertes ({s.alerts.length})</h2>
@@ -237,7 +242,11 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                       {c.label}
                     </th>
                   ))}
-                  {o && <th scope="col">Origine du coût final estimé</th>}
+                  {o && (
+                    <th scope="col" className="finance-origin-col">
+                      Origine du coût final estimé
+                    </th>
+                  )}
                   <th scope="col">Alerte</th>
                 </tr>
               </thead>

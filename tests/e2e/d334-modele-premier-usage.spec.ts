@@ -25,6 +25,7 @@ import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 const BUILT = join(process.cwd(), 'build', 'engine');
 const MODEL = join(BUILT, 'models', 'whisper-small');
@@ -113,6 +114,7 @@ test('installateur allégé : modèle copié depuis un dossier au premier usage,
     await page.getByRole('button', { name: 'Méthode simple' }).first().click();
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${m}"]`);
     const status = panel.locator('[data-engine-action="install_model"]').first();
     await expect(status).toContainText('modèle à installer');

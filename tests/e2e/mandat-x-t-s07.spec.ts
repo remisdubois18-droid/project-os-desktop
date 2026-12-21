@@ -112,7 +112,7 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
     await sw.getByRole('radio', { name: 'Frise' }).check();
 
     // Feuille de route du portefeuille : le même jalon, la même date.
-    await rubrique(page, 'Portefeuille');
+    await rubrique(page, 'Vue d’ensemble');
     await vuePortefeuille(page, 'Feuille de route');
     await expect(page.locator('[data-roadmap-row="Équipement des écoles"] [data-roadmap-milestone="J-1"]')).toHaveAttribute('title', 'J-1 Livraison du fournisseur : 03/03/2027');
 

@@ -16,7 +16,8 @@ import { lazyScreen } from '../../components/lazy-screen';
 export const portfolioFeature: FeatureModule = {
   id: 'portfolio',
   sections: [
-    { key: 'portfolio', label: 'Portefeuille', order: 5, render: () => <PortfolioPage /> },
+    // Audit du 21/12/2026 (NOV-13, choix du propriétaire du 21/12) : la synthèse s'appelle « Vue d'ensemble » et ouvre la partie.
+    { key: 'portfolio', label: 'Vue d’ensemble', order: 5, render: () => <PortfolioPage /> },
     // Audit du 2026-12-11 (FUN-02) : demandes reçues avant tout projet.
     { key: 'requests', label: 'Demandes', order: 4, render: () => <RequestsPage /> },
   ],

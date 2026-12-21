@@ -89,11 +89,11 @@ test('Studio : garde de sortie d’un brouillon modifié (autre rubrique, nouvea
   await ouvrirReglagesDetailles(page);
   await name.fill('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await fenetre('Quitter sans enregistrer');
   // D-348 : la garde retient le changement de partie ; acceptée, la partie « Portefeuille » s'ouvre sur son premier écran.
   await expect(heading(page, 'Projets')).toBeVisible();
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(heading(page, 'Portefeuille')).toBeVisible();
   expect(seen).toHaveLength(4);
   await rubrique(page, 'Méthodes');

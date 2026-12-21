@@ -7,7 +7,7 @@ import { expect, type Locator, type Page } from '@playwright/test';
 
 export async function deplier(bloc: Locator): Promise<void> {
   await expect(bloc).toHaveCount(1);
-  if (!(await bloc.evaluate((e) => (e as HTMLDetailsElement).open))) await bloc.locator(':scope > summary').click();
+  if (!(await bloc.evaluate((e) => (e as unknown as { open: boolean }).open))) await bloc.locator(':scope > summary').click();
   await expect(bloc).toHaveAttribute('open', '');
 }
 
@@ -17,3 +17,9 @@ export const blocEnregistrer = (reunion: Locator): Locator => reunion.locator('[
 export const blocDossierSeance = (reunion: Locator): Locator => reunion.locator('[data-seance-dossier]');
 /** Budget (NOV-12) : déplie « Détail des calculs » (indicateurs, prévision, graphiques, ventilations). */
 export const deplierDetailBudget = (page: Page): Promise<void> => deplier(page.locator('[data-finance="detail-calculs"]'));
+/**
+ * Réunion (NOV-06, choix du propriétaire du 21/12) : le bloc « Enregistrement, transcription, sondages et envois » est replié hors
+ * de l'onglet « Tenue ». Le déplier une fois garde ce choix sur le poste : les parcours qui se servent des panneaux (transcription,
+ * sondages, envois) l'appellent dès qu'une réunion est affichée.
+ */
+export const deplierOutilsReunion = (page: Page): Promise<void> => deplier(page.locator('.meetings-meeting details.meetings-tools').first());
