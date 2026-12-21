@@ -36,7 +36,7 @@ Les boutons d’une carte agissent sur la version qu’elle décrit :
 
 ### Créer une méthode : quatre chemins
 
-Le bouton **Nouvelle méthode…**, en haut, déplie le bandeau **Créer une méthode**, qui propose :
+Le bouton **Nouvelle méthode ▾**, en haut, déplie le bandeau **Créer une méthode**, qui propose :
 
 - **Adapter une méthode existante (recommandé)** : choisissez la méthode de départ dans **Partir de**, donnez un **Nom de
   la méthode**, puis **Créer le brouillon** ;

@@ -280,6 +280,7 @@ export interface MigrationPlan {
     fromLabel: string;
     itemCount: number;
     candidates: { key: string; label: string }[];
+    /** Statut proposé ; `''` : aucun ne s'impose, la personne choisit (STU-04). */
     suggested: string;
   }[];
   /** Objets qui ne respecteraient pas un contrôle bloquant de la nouvelle version. */
