@@ -6,7 +6,7 @@
  * restent à ratifier ; les modifier ici suffit, aucun autre fichier n'écrit un chiffre.
  */
 
-import { isProgramFile } from '../documents/program-files';
+import { isProgramFile, normalizedExtension } from '../documents/program-files';
 
 /** Longueur maximale du texte d'un commentaire (environ une page). */
 export const COMMENT_TEXT_MAX = 2000;
@@ -107,6 +107,25 @@ function cardFileNameOnce(name: string): string {
 
 /** Vrai si le fichier peut être joint : jamais un programme (liste unique de `documents/program-files.ts`, aucune liste propre). */
 export const isAttachable = (name: string): boolean => !isProgramFile(name);
+
+/**
+ * ATQ-03 (audit du 21/12/2026, décision du propriétaire du 21/12/2026, complément proposé à D-377) : types refusés à l'AJOUT
+ * d'une pièce sur une carte, en plus des programmes. Ils lancent du code ou une connexion d'un double-clic dans l'explorateur
+ * (aide compilée, image disque montée, complément Excel, connexion à distance, paquet d'installation), et l'application ne
+ * s'en sert jamais ni ne les ouvre (D-377). Les pièces déjà jointes restent gardées et lisibles (`isAttachable` inchangé).
+ * L'import d'un document et les pièces de réunion gardent leur règle (D-377 : la liste d'interdits de l'import n'est pas étendue).
+ */
+export const REFUSED_CARD_FILE_EXTENSIONS: readonly string[] = ['.chm', '.iso', '.img', '.vhd', '.vhdx', '.xll', '.rdp', '.msix', '.appx'];
+
+/** Vrai si une nouvelle pièce de carte de ce nom est refusée pour son type (normalisation de `program-files.ts`, `:` compris). */
+export function isRefusedCardFileType(name: string): boolean {
+  const base = name.split(/[\\/]/).pop() ?? '';
+  return [normalizedExtension(base), normalizedExtension(base.replace(/:/g, '_'))].some((ext) => REFUSED_CARD_FILE_EXTENSIONS.includes(ext));
+}
+
+/** Phrase du refus (rien n'est ajouté). */
+export const CARD_FILE_TYPE_REFUSAL =
+  'Ce type de fichier ne peut pas être joint à une carte : en double-cliquant dessus, il peut lancer un programme ou se connecter à un autre ordinateur (aide compilée, image disque, complément Excel, connexion à distance, paquet d’installation). Rien n’a été ajouté.';
 
 /**
  * ATQ-03 (audit du 21/12/2026) : caractères invisibles qui changent l'ordre d'affichage des lettres (forçages et isolements de
