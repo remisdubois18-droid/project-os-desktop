@@ -475,6 +475,27 @@ export interface MeetingPrivateNotes {
   points: { agendaId: string; text: string }[];
 }
 
+/* ------------------------------------------------------------------ Copie de secours d'une saisie (constat SAP-01, audit du 21/12/2026) */
+
+/**
+ * Clé d'une copie de secours : notes générales (`general:<réunion>`), notes d'un point (`notes:<point>`) ou corrections du
+ * brouillon du compte rendu (`minutes:<réunion>`, valeur JSON `{ clé de section: texte }`).
+ */
+export const RECOVERY_KEY_PATTERN = /^(general|minutes|notes):([^\s:]{1,64})$/u;
+/** Longueur maximale d'une copie de secours : toutes les sections d'un brouillon de compte rendu, avec la marge du JSON. */
+export const RECOVERY_COPY_MAX = 12_000_000;
+
+/**
+ * Copie de secours d'une saisie pas encore enregistrée, gardée dans la base chiffrée de l'espace, **propre à ce poste** (table
+ * `meeting_unsaved_copies`) : jamais dans `meetings.get`, le Journal, la réplication, le fichier ou le dossier du projet, les
+ * exports, la recherche ni une demande à l'IA. Remplace la copie que l'écran gardait en clair dans le stockage du navigateur.
+ */
+export interface MeetingRecoveryCopy {
+  value: string;
+  /** Moment de la dernière écriture de la copie (ISO). */
+  at: string;
+}
+
 /** Comment préparer le compte rendu : `notes` (gabarit actuel), `transcription` (texte parlé classé par point), `ia` (gabarit et résumé d'une IA, vide jusqu'à un geste). */
 export const MINUTES_MODES = ['notes', 'transcription', 'ia'] as const;
 export type MinutesMode = (typeof MINUTES_MODES)[number];
@@ -640,6 +661,14 @@ export const meetingsParams = {
   'meetings.savePrivateNotes': z.strictObject({ meetingId: idSchema, agendaId: idSchema.nullable(), text: z.string().max(PRIVATE_NOTE_MAX) }),
   /** Mandat D-288, r3-avant (RD-2g), ajout : lecture à part des notes privées de ce poste (vide en espace d'équipe). */
   'meetings.privateNotes': z.strictObject({ meetingId: idSchema }),
+  /**
+   * Constat SAP-01 (audit du 21/12/2026), ajout : copie de secours d'une saisie pas encore enregistrée (`value` nul : copie
+   * retirée). Propre au poste, **non captée**, aucun événement du Journal. Écriture refusée dans un projet clôturé, archivé ou
+   * supprimé et pour une réunion annulée ; le retrait est toujours permis. Point inconnu de l'espace : `NOT_FOUND`.
+   */
+  'meetings.saveRecovery': z.strictObject({ key: z.string().regex(RECOVERY_KEY_PATTERN), value: z.string().max(RECOVERY_COPY_MAX).nullable() }),
+  /** Constat SAP-01, ajout : lecture de la copie de secours d'une saisie (nulle sans copie, ou si le point n'existe plus). */
+  'meetings.recovery': z.strictObject({ key: z.string().regex(RECOVERY_KEY_PATTERN) }),
 
   'meetings.preparation': z.strictObject({ meetingId: idSchema }),
   'meetings.addAgendaPoint': z.strictObject({
@@ -864,6 +893,8 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.setAccess': MeetingAccess;
   'meetings.savePrivateNotes': MeetingPrivateNotes;
   'meetings.privateNotes': MeetingPrivateNotes;
+  'meetings.saveRecovery': MeetingRecoveryCopy | null;
+  'meetings.recovery': MeetingRecoveryCopy | null;
   'meetings.preparation': Preparation;
   'meetings.addAgendaPoint': AgendaPoint;
   'meetings.updateAgendaPoint': AgendaPoint;
