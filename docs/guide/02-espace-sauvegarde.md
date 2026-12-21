@@ -90,6 +90,10 @@ fonctionne sans réseau.
 - Quand une nouvelle version de l’application doit **mettre à jour** un espace ancien, elle crée d’abord une
   **sauvegarde de sécurité** en affichant la progression (fenêtre « Mise à jour de l’espace »). Vous pouvez **Annuler
   l’ouverture** : rien n’est modifié.
+- **Revenir à la version précédente** : un espace mis à jour ne se rouvre plus avec une version plus ancienne. Pour revenir
+  en arrière, réinstallez la version précédente, puis, avec elle, **Restaurer une sauvegarde** dans un dossier vide en
+  choisissant la sauvegarde de sécurité « avant-migration-… » (dossier `files/backup/auto/` de l’espace mis à jour) ou
+  votre dernière sauvegarde faite avant la mise à jour. Ce qui a été saisi depuis la mise à jour n’y est pas.
 
 ![Mise à jour d’un espace ancien](images/ec25-mise-a-jour-espace.webp)
 

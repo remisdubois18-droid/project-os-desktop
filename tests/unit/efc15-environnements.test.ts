@@ -30,6 +30,9 @@ describe('environnement des essais (EFC-15)', () => {
   it('CodeQL : requêtes de sécurité étendues', () => {
     expect(readFileSync(join(FLUX, 'securite.yml'), 'utf8')).toMatch(/codeql-action\/init@[0-9a-f]{40}[^\n]*\n(?: {8,}.*\n)*? {10}queries: security-extended\n/);
   });
+  it('EFC-14 : un `test.only` oublié fait échouer les parcours d’écran sur GitHub', () => {
+    expect(readFileSync('playwright.config.ts', 'utf8')).toContain('forbidOnly: !!process.env.CI,');
+  });
   it('EFC-03 : vérifications et sécurité lancées aussi par une file de fusion', () => {
     for (const f of ['verifications.yml', 'securite.yml']) expect(readFileSync(join(FLUX, f), 'utf8'), f).toMatch(/^on:\n(?: {2}.*\n|\s{4}.*\n)*? {2}merge_group:\n/m);
   });

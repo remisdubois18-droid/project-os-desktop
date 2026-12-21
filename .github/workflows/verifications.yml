@@ -7,11 +7,15 @@ name: Vérifications automatiques
 #   de main exige ces statuts (réglage GitHub du propriétaire, QA-N01).
 # - Parcours d'écran (e2e) : workflow « Parcours d'écran », à la demande ; Windows : workflow « Recette Windows », à la
 #   demande. Aucun passage programmé (choix du propriétaire, 16/12/2026).
+# - Audit du 21/12/2026 : construction reproductible (EFC-01), lecteur .mpp exigé et essais ignorés plafonnés (EFC-04), Node
+#   des essais = Node d'Electron (EFC-15) ; `merge_group` (EFC-03) : prêt pour une file de fusion, si le propriétaire en
+#   règle une sur main (réglage GitHub).
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
+  merge_group:
   workflow_dispatch:
     inputs:
       complete:
@@ -29,7 +33,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  NODE_VERSION: '24.21.0'
+  # EFC-15 : même Node que celui d'Electron livré (process.versions.node), contrôlé par tests/unit/efc15-environnements.test.ts.
+  NODE_VERSION: '24.24.0'
   RUST_TOOLCHAIN: '1.90.0'
 
 jobs:
@@ -70,14 +75,23 @@ jobs:
         run: node docs/guide/verifier-guide.mjs
       - name: Documents de référence (tailles, index des décisions, renvois)
         run: npm run lint:docs
-      - name: Préparer Electron, Bubblewrap et le lecteur OneNote
+      - name: Préparer Electron, Bubblewrap et les lecteurs OneNote et .mpp
         run: ./scripts/ci/preparer-linux.sh
+      # EFC-01 : trois constructions de suite, fichiers identiques à l'octet (date du commit, morceaux stables).
+      - name: Construction reproductible (trois constructions identiques)
+        run: node scripts/ci/construction-reproductible.mjs
       - name: Tests unitaires
         env:
           # Lecteurs OneNote construits par la préparation : un lecteur absent ou cassé fait échouer les essais (US-025, D-330).
           PROJECT_OS_REQUIRE_ONE: '1'
           PROJECT_OS_REQUIRE_ONE_WASM: '1'
-        run: xvfb-run -a npx vitest run tests/unit tests/unit-web
+          # EFC-04 : lecteur .mpp (livré dans l'installateur) préparé ci-dessus : absent, ses essais échouent.
+          PROJECT_OS_REQUIRE_MPP: '1'
+        run: xvfb-run -a npx vitest run tests/unit tests/unit-web --reporter=default --reporter=json --outputFile.json=vitest-rapport.json
+      # EFC-04 : tableau des essais ignorés par composant (résumé du passage) ; un fichier au-delà de son plafond échoue.
+      - name: Essais ignorés (tableau et plafond)
+        if: ${{ !cancelled() }}
+        run: node scripts/ci/essais-ignores.mjs vitest-rapport.json
 
   complet:
     name: suite Vitest complète (part ${{ matrix.part }}/4)
@@ -99,7 +113,7 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Préparer Electron, Bubblewrap et le lecteur OneNote
+      - name: Préparer Electron, Bubblewrap et les lecteurs OneNote et .mpp
         run: ./scripts/ci/preparer-linux.sh
       # tests/integration/b1-visionneuse-api.test.ts (f) exige LibreOffice (il échoue sans, ne s'ignore pas) : paquets
       # d'Ubuntu 24.04 (LibreOffice 24.2, même version que les sessions Cloud où la suite complète est passée) ; python3-uno :
@@ -113,4 +127,10 @@ jobs:
           PROJECT_OS_REQUIRE_ONE_WASM: '1'
           # LibreOffice installé ci-dessus : un essai qui ne le trouverait pas échoue, jamais ignoré (D-228).
           PROJECT_OS_REQUIRE_LIBREOFFICE: '1'
-        run: xvfb-run -a npx vitest run --shard=${{ matrix.part }}/4
+          # EFC-04 : lecteur .mpp (livré dans l'installateur) préparé ci-dessus : absent, ses essais échouent.
+          PROJECT_OS_REQUIRE_MPP: '1'
+        run: xvfb-run -a npx vitest run --shard=${{ matrix.part }}/4 --reporter=default --reporter=json --outputFile.json=vitest-rapport.json
+      # EFC-04 : plafond par fichier, indépendant de la part où tourne le fichier.
+      - name: Essais ignorés (tableau et plafond)
+        if: ${{ !cancelled() }}
+        run: node scripts/ci/essais-ignores.mjs vitest-rapport.json
