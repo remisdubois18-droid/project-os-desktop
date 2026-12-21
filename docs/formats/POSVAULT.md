@@ -50,6 +50,13 @@ passe). Le contenu déchiffré est un document JSON :
 - **déverrouillé** → `app-vault-unlocked` : le mot de passe vit en mémoire seule (jamais sur disque,
   dans les réglages, les journaux ni l'espace) ; `vault.lock` ou l'arrêt de l'application le retire.
 
+Mot de passe (audit du 21/12/2026, SAP-05) : un **nouveau** mot de passe (`vault.create`, `vault.changePassword`) suit
+la règle de l'espace — 12 caractères au moins, mots de passe courants refusés (`secretPasswordProblem`). Un coffre créé
+avant avec 8 caractères s'ouvre toujours ; déverrouillé, `vault.status` rend `weakPassword: true` et l'écran propose d'en
+changer. `vault.changePassword` vérifie l'actuel comme un déverrouillage (même temporisation), relit le contenu du
+fichier et le réécrit d'un bloc sous le nouveau mot de passe (écriture durable) ; les secrets ne changent pas, l'événement
+`security.vault.password_changed` est inscrit au journal de l'espace ouvert.
+
 Mot de passe faux, falsification ou troncature : **une seule erreur normalisée POSENC** (« Mot de
 passe incorrect ou fichier modifié/endommagé ») — pas d'oracle. Depuis `641c5bed` (décision 4C, scrypt
 N = 2^17 : environ 1 s par dérivation sous Electron), le **contenu déchiffré est gardé en mémoire tant que le

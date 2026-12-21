@@ -244,6 +244,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Créer un livrable avec son modèle, remplacer un brouillon de modèle, diffuser une édition dans un nouveau document,
   ajouter une personne avec sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours
   de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
+- Mots de passe des copies de sécurité, des exports, du dossier d'un projet, de l'export du journal et du coffre des
+  secrets : même règle que celui de l'espace, 12 caractères au moins et mots de passe courants refusés (une phrase de
+  quatre mots convient bien). Les copies et coffres déjà protégés par un mot de passe plus court s'ouvrent toujours.
+- Un bouton grisé faute de mot de passe dit maintenant pourquoi, juste en dessous (« Saisissez et confirmez le mot de
+  passe… », ou la règle qui n'est pas respectée).
+- Coffre des secrets : « Changer le mot de passe du coffre… » ; si le mot de passe actuel est plus court ou plus simple que
+  celui de l'espace, l'écran propose d'en choisir un plus solide (les secrets gardés ne changent pas). La création d'un
+  coffre demande le mot de passe deux fois.
 
 ## 0.9.0
 
