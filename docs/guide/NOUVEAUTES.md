@@ -244,6 +244,11 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Créer un livrable avec son modèle, remplacer un brouillon de modèle, diffuser une édition dans un nouveau document,
   ajouter une personne avec sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours
   de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
+- Les sauvegardes de sécurité faites avant une mise à jour de l’espace ne s’accumulent plus : les 3 plus récentes sont
+  gardées, et « Supprimer… » en retire une dans « Sauvegarde et restauration ».
+- Quand une sauvegarde programmée a été manquée (application fermée à l’heure prévue), un cadre le dit en haut de
+  l’écran avec l’âge de la dernière sauvegarde, puis un message confirme le rattrapage.
+- Quand le dossier Documents est synchronisé (OneDrive), l’accueil propose d’emblée un dossier du PC pour un nouvel espace.
 
 ## 0.9.0
 
