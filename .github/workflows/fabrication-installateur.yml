@@ -44,6 +44,10 @@ jobs:
         with:
           node-version: '24.24.0'
           check-latest: false
+      # Le contrôle lit les règles de scripts/version-remise.mjs, qui importent des paquets du dépôt (esbuild…).
+      - name: Dépendances exactes (sans scripts d'installation)
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Étiquette conforme à package.json, aux nouveautés et à main
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -79,7 +83,8 @@ jobs:
     name: Installateur Windows
     needs: composant-one
     runs-on: windows-2022
-    timeout-minutes: 120
+    # Plafonds des étapes : 12 + 45 + 30 + 60 = 147 min, plus l'installation et le dépôt de l'artefact.
+    timeout-minutes: 180
     # Aucun droit d'attestation ici : ce travail lance `npm ci` (scripts d'installation des dépendances) et toute la
     # construction ; le jeton qui signe l'attestation n'existe que dans le travail « attester », qui ne lance aucun code du dépôt.
     permissions:
@@ -139,8 +144,8 @@ jobs:
         run: |
           node scripts/windows/verifier-composant-one.mjs build/one/win32-x64 $env:ONE_WASM_MANIFEST_SHA256 $env:ONE_WASM_MODULE_SHA256
           exit $LASTEXITCODE
-      # Construction et contrôle du paquet (scripts/dist-win.mjs), sans les contrôles de remise ni l'étiquette de
-      # `npm run dist:win` : ce flux fabrique pour prouver, il ne remet rien.
+      # Construction et contrôle du paquet (scripts/dist-win.mjs, dist-win-complet.mjs), sans les contrôles en ligne ni
+      # l'étiquette de `npm run dist:win` : ils ont été faits sur le poste par `npm run remise:github` avant l'étiquette.
       - name: Construire les deux installateurs NSIS, léger puis complet (jamais signés)
         timeout-minutes: 60
         shell: pwsh

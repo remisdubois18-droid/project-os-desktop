@@ -76,6 +76,16 @@ jobs:
         run: node docs/guide/verifier-guide.mjs
       - name: Documents de référence (tailles, index des décisions, renvois)
         run: npm run lint:docs
+      # Fichiers Maven et MPXJ des lecteurs Access et .mpp gardés d'un passage à l'autre (empreintes revérifiées par les
+      # scripts de préparation) : quatorze machines qui téléchargent en même temps se font refuser par Maven Central (429).
+      - name: Fichiers téléchargés des lecteurs Access et .mpp (cache)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0, même révision que cache/save et cache/restore
+        with:
+          path: |
+            build/access
+            build/mpp
+            build/mpp-echantillons
+          key: lecteurs-java-${{ hashFiles('scripts/prepare-access.mjs', 'scripts/prepare-mpp.mjs') }}
       - name: Préparer Electron, Bubblewrap et les lecteurs OneNote et .mpp
         run: ./scripts/ci/preparer-linux.sh
       # EFC-01 : trois constructions de suite, fichiers identiques à l'octet (date du commit, morceaux stables).
@@ -142,12 +152,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les workflows Windows
         with:
           persist-credentials: false
-          fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les workflows Windows
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      # Fichiers Maven et MPXJ des lecteurs Access et .mpp gardés d'un passage à l'autre (empreintes revérifiées par les
+      # scripts de préparation) : quatorze machines qui téléchargent en même temps se font refuser par Maven Central (429).
+      - name: Fichiers téléchargés des lecteurs Access et .mpp (cache)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0, même révision que cache/save et cache/restore
+        with:
+          path: |
+            build/access
+            build/mpp
+            build/mpp-echantillons
+          key: lecteurs-java-${{ hashFiles('scripts/prepare-access.mjs', 'scripts/prepare-mpp.mjs') }}
       - name: Préparer Electron, Bubblewrap et les lecteurs OneNote et .mpp
         run: ./scripts/ci/preparer-linux.sh
       - name: Essais unitaires avec mesure de couverture
@@ -157,6 +176,8 @@ jobs:
           "--coverage.include=src/**/*.{ts,tsx}"
           || echo "Des essais échouent ici : voir la tâche « contrôles et tests unitaires »."
       - name: Couverture par dossier (résumé du passage)
+        # Relevé seulement : un résumé absent (mesure interrompue) ne rend pas la tâche rouge.
+        continue-on-error: true
         run: node scripts/ci/couverture.mjs coverage/coverage-summary.json
 
   complet:
@@ -179,6 +200,16 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
+      # Fichiers Maven et MPXJ des lecteurs Access et .mpp gardés d'un passage à l'autre (empreintes revérifiées par les
+      # scripts de préparation) : quatorze machines qui téléchargent en même temps se font refuser par Maven Central (429).
+      - name: Fichiers téléchargés des lecteurs Access et .mpp (cache)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0, même révision que cache/save et cache/restore
+        with:
+          path: |
+            build/access
+            build/mpp
+            build/mpp-echantillons
+          key: lecteurs-java-${{ hashFiles('scripts/prepare-access.mjs', 'scripts/prepare-mpp.mjs') }}
       - name: Préparer Electron, Bubblewrap et les lecteurs OneNote et .mpp
         run: ./scripts/ci/preparer-linux.sh
       # tests/integration/b1-visionneuse-api.test.ts (f) exige LibreOffice (il échoue sans, ne s'ignore pas) : paquets

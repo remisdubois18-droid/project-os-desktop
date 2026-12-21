@@ -32,8 +32,20 @@ describe('flux de fabrication de l’installateur (EFC-01)', () => {
     expect(wf).toContain('node scripts/dist-win.mjs');
     expect(wf).toContain('node scripts/dist-win-complet.mjs');
     expect(code).not.toMatch(/npm(\.cmd)? run dist:win|version-remise|git (tag|push)|gh release|contents: write/);
-    // Aucune expression de l'événement dans un script : l'étiquette passe par une variable d'environnement.
-    expect(code).not.toMatch(/run: .*\$\{\{ *github\.(ref_name|ref|event)/);
+    // Le contrôle importe les règles de version-remise.mjs (qui importent esbuild) : dépendances installées avant lui.
+    expect(controle.indexOf('run: npm ci --ignore-scripts')).toBeGreaterThan(0);
+    expect(controle.indexOf('run: npm ci --ignore-scripts')).toBeLessThan(controle.indexOf('controle-etiquette.mjs'));
+    // Aucune expression `${{ … }}` dans un script (ligne seule ou bloc `run: |`) : l'étiquette passe par une variable.
+    const scripts: string[] = [];
+    const lignes = wf.split('\n');
+    lignes.forEach((l, i) => {
+      const m = /^(\s*)(?:- )?run: (.*)$/.exec(l);
+      if (!m) return;
+      if (!/^[|>]-?$/.test(m[2]!.trim())) return void scripts.push(m[2]!);
+      for (let k = i + 1; k < lignes.length && (lignes[k]!.trim() === '' || lignes[k]!.search(/\S/) > m[1]!.length); k++) scripts.push(lignes[k]!);
+    });
+    expect(scripts.length).toBeGreaterThan(10);
+    expect(scripts.filter((l) => l.includes('${{'))).toEqual([]);
   });
   it('attestation dans un travail à part, seul à tenir le jeton, qui ne lance aucun code du dépôt', () => {
     const droits = (nom: string) => (/\n {4}permissions:\n((?: {6}.*\n)+)/.exec(bloc(nom))?.[1] ?? '').split('\n').filter((l) => /^ {6}[a-z-]+:/.test(l)).map((l) => l.trim());

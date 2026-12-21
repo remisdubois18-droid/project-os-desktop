@@ -46,6 +46,16 @@ jobs:
           cache: npm
       - name: Dépendances exactes (sans scripts d'installation)
         run: npm ci --ignore-scripts --no-audit --no-fund
+      # Fichiers Maven et MPXJ des lecteurs Access et .mpp gardés d'un passage à l'autre (empreintes revérifiées par les
+      # scripts de préparation) : quatorze machines qui téléchargent en même temps se font refuser par Maven Central (429).
+      - name: Fichiers téléchargés des lecteurs Access et .mpp (cache)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0, même révision que cache/save et cache/restore
+        with:
+          path: |
+            build/access
+            build/mpp
+            build/mpp-echantillons
+          key: lecteurs-java-${{ hashFiles('scripts/prepare-access.mjs', 'scripts/prepare-mpp.mjs') }}
       - name: Préparer Electron, Bubblewrap et le lecteur OneNote
         run: ./scripts/ci/preparer-linux.sh
       - name: Polices de l'interface (Inter, proche de Segoe UI de Windows)

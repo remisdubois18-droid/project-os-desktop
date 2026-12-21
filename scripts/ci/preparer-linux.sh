@@ -39,5 +39,11 @@ fi
 
 # Lecteur .mpp (EFC-04, audit du 21/12/2026) : livré dans l'installateur, exigé par les essais (PROJECT_OS_REQUIRE_MPP=1 dans
 # verifications.yml). Compilé avec le JDK 21 du runner, plus les fichiers d'essai .mpp de MPXJ (révision épinglée, jamais
-# livrés). Un échec (Maven Central ou GitHub injoignables) arrête la préparation : sans lui, les essais .mpp ne prouvent rien.
-PROJECT_OS_BUILD_JAVA="${JAVA_HOME_21_X64:+$JAVA_HOME_21_X64/bin/}java" node scripts/prepare-mpp.mjs --echantillons
+# livrés).
+# Trois essais espacés : Maven Central refuse parfois en rafale (HTTP 429, demande 152 du 21/12/2026). Toujours en échec :
+# la préparation continue, et ce sont les essais exigés (PROJECT_OS_REQUIRE_MPP=1) qui échouent, avec leur motif.
+for essai in 1 2 3; do
+  if PROJECT_OS_BUILD_JAVA="${JAVA_HOME_21_X64:+$JAVA_HOME_21_X64/bin/}java" node scripts/prepare-mpp.mjs --echantillons; then break; fi
+  if [ "$essai" = 3 ]; then echo "Lecteur .mpp non préparé après trois essais : ses essais exigés échoueront."; break; fi
+  sleep $((30 * essai))
+done

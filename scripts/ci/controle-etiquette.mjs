@@ -32,8 +32,14 @@ const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(process.ar
 if (isMain) {
   const tag = process.argv[2] ?? '';
   const git = (args) => spawnSync('git', args, { encoding: 'utf8' });
-  const fetched = git(['fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
-  const inMain = fetched.status === 0 && git(['merge-base', '--is-ancestor', 'HEAD', 'refs/remotes/origin/main']).status === 0;
+  // main relu ; à défaut, celui que le checkout complet (fetch-depth: 0) a déjà rapporté. Ni l'un ni l'autre : refus dit
+  // comme tel, jamais un faux « hors de main ».
+  git(['fetch', '--quiet', 'origin', '+refs/heads/main:refs/remotes/origin/main']);
+  if (git(['rev-parse', '--verify', '--quiet', 'refs/remotes/origin/main']).status !== 0) {
+    console.error('Fabrication refusée : la branche main du dépôt est illisible ici (git fetch origin main) ; relancez le passage.');
+    process.exit(1);
+  }
+  const inMain = git(['merge-base', '--is-ancestor', 'HEAD', 'refs/remotes/origin/main']).status === 0;
   const problemes = problemesEtiquette({
     tag,
     version: JSON.parse(readFileSync('package.json', 'utf8')).version,

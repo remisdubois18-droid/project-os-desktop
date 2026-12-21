@@ -128,14 +128,16 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 - Volume visé (D-398, choix du propriétaire du 17/12) : 60 projets de 500 objets. Au-delà de ce volume, la charge
   partagée recalculée après une modification dépasse 200 ms (292 ms mesurés) : elle est recalculée en entier, projet par projet.
 - **Dernier résultat des vérifications automatiques** (D-365) : badges en tête du README, ou onglet Actions de GitHub
-  (« Vérifications automatiques » sur chaque PR ; « Parcours d'écran » et « Recette Windows » à la demande, aucun passage
-  programmé par choix du propriétaire). Ces vérifications ne bloquent une fusion qu'une fois les statuts exigés dans la
+  (« Vérifications automatiques » sur chaque PR, dont un court lot de « parcours de fumée » (P1, 21/12/2026) ; le lot complet
+  « Parcours d'écran » et « Recette Windows » à la demande, aucun passage programmé par choix du propriétaire). Ces vérifications ne bloquent une fusion qu'une fois les statuts exigés dans la
   règle de protection de `main` (réglage GitHub du propriétaire, QA-N01).
-- Remise d'un installateur (OPS-R01, D-387) : `npm run dist:win` refuse un commit qui n'est pas dans main, une étiquette
-  publiée sur un autre commit et des sources des logiciels libres absentes en ligne ; sans passage vert des « Parcours
-  d'écran » sur ce commit, il demande confirmation (`POS_REMISE_SANS_PARCOURS=1` pour passer outre). Avant une remise :
-  lancer « Parcours d'écran » sur main (Actions, « Run workflow ») ; le badge du README montre ce passage. L'étiquette
-  `v<version>` est publiée et relue après la construction.
+- Remise d'un installateur (P2, décision du propriétaire du 21/12/2026 ; OPS-R01, D-387) : `npm run remise:github` refuse
+  un commit qui n'est pas dans main, une étiquette publiée sur un autre commit et des sources des logiciels libres absentes
+  en ligne ; sans passage vert des « Parcours d'écran » sur ce commit, il demande confirmation (`POS_REMISE_SANS_PARCOURS=1`
+  pour passer outre). Il publie ensuite l'étiquette `v<version>`, qui lance la fabrication des deux installateurs sur
+  GitHub, avec attestation d'origine (flux « Fabrication de l'installateur »). `npm run dist:win` sur le poste reste la voie
+  de secours (mêmes contrôles). Procédure : `docs/exploitation/REMISE_INSTALLATEUR.md`. Flux de fabrication pas encore
+  essayé sur GitHub : un essai (« Run workflow » sur main) avant la première remise.
 - Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.9.1 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la

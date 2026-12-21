@@ -2,7 +2,8 @@
 # « Vérifications automatiques » (tâche « parcours de fumée »), 10 minutes au plus. Un fichier par ligne ; les lignes qui
 # commencent par # sont ignorées. Choisis pour couvrir l'essentiel sans durée : démarrage et espace, cinq parties, écrans
 # du quotidien, sauvegarde et restauration, mise à jour d'un espace, verrou, diffusion d'un point. Le lot complet reste
-# dans le flux « Parcours d'écran ». Un parcours instable n'entre pas ici (tests/e2e/PARCOURS_INSTABLES.md).
+# dans le flux « Parcours d'écran ». Un parcours en quarantaine (tests/e2e/PARCOURS_INSTABLES.md) n'entre pas ici ; un
+# parcours corrigé, comme mandat-b3-notes le 21/12, peut y entrer.
 tests/e2e/tranche1.spec.ts
 tests/e2e/d348-cinq-parties.spec.ts
 tests/e2e/c5-ecrans-quotidien.spec.ts
