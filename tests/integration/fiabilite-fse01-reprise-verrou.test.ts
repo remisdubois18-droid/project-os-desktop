@@ -14,7 +14,7 @@
  */
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { hostname } from 'node:os';
+import { hostname, userInfo } from 'node:os';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -84,7 +84,7 @@ describe('FSE-01 — reprise d’un espace verrouillé par un autre poste', () =
     await b.call('workspace.open', { directory: dir, takeOverLock: shown, password: PW });
     expect(lockTokens(dir)).not.toEqual(tokenA);
     const journal = await b.call('history.list', { limit: 20 });
-    expect(journal.find((e) => e.action === 'lock_taken_over')).toMatchObject({ data: { previousHost: 'poste-bureau-2', previousUser: 'Camille' } });
+    expect(journal.find((e) => e.action === 'lock_taken_over')).toMatchObject({ data: { previousUser: userInfo().username } });
 
     // RCD-02 : A ne peut plus écrire (message clair), lit encore, et peut fermer sans toucher au verrou de B.
     await expect(a.call('projects.create', { name: 'Écrit par A après la reprise', methodKey: 'builtin.simple' })).rejects.toMatchObject({
@@ -144,4 +144,23 @@ describe('FSE-01 — reprise d’un espace verrouillé par un autre poste', () =
     await a.call('projects.create', { name: 'Écrit pendant la coupure', methodKey: 'builtin.simple' });
     renameSync(`${lockDir(dir)}-cache`, lockDir(dir));
   });
+
+  it('FDP-15 : verrou au nouvel identifiant de poste ; après un arrêt brutal sur ce poste, reprise sans question (D-379 gardée)', async () => {
+    const r = root();
+    const dir = join(r, 'espaces', 'arret');
+    const a = makeApp(r, 'a');
+    await a.call('workspace.create', { directory: dir, name: 'Espace' });
+    const [token] = lockTokens(dir);
+    const info = JSON.parse(readFileSync(join(lockDir(dir), token!), 'utf8')) as { host: string; pid: number; user: string };
+    expect(info.host).not.toBe(hostname());
+    expect(info.user).toBe(userInfo().username);
+    a.dispose();
+    // Arrêt brutal simulé : le verrou reste, au numéro d'un programme terminé.
+    mkdirSync(lockDir(dir), { recursive: true });
+    writeFileSync(join(lockDir(dir), token!), JSON.stringify({ ...info, pid: 2 ** 22 + 4321, procStart: undefined }));
+    const again = makeApp(r, 'a');
+    await again.call('workspace.open', { directory: dir });
+    expect(lockTokens(dir)).not.toEqual([token]);
+  });
 });
+

@@ -4,7 +4,7 @@
  */
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
-import { hostname } from 'node:os';
+import { userInfo } from 'node:os';
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, WorkspaceInfo } from '../../core/contracts/entities';
 import { newId } from '../../core/domain/ids';
@@ -137,6 +137,11 @@ export const openingCancelledError = () =>
 
 export interface ManagerOptions {
   appVersion: string;
+  /**
+   * FDP-15 (audit du 21/12/2026, choix du propriétaire) : identifiant de ce poste, tiré au hasard et gardé sur le poste, écrit dans le
+   * verrou de l'espace à la place du nom de l'ordinateur. Absent (essais) : le nom de l'ordinateur, comme avant.
+   */
+  stationId?: string;
   /** Clés des espaces gardées sur ce poste (D-315) : chaque espace est chiffré, sa clé y est rangée à la création. */
   keys: StationKeyStore;
   modules: BackendModule[];
@@ -306,7 +311,7 @@ export class WorkspaceManager {
     let keyId: string | null = null;
     try {
       const now = this.now();
-      lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, now, { user: actor.name });
+      lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, now, this.lockIdentity(actor));
       filesCreated = mkdirSync(paths.files, { recursive: true, mode: 0o700 });
       // Chiffrement au repos (D-315) : clé tirée au hasard, gardée sur ce poste et, chiffrée par le mot de passe de
       // l'espace, dans son dossier ; la base est chiffrée dès sa première page.
@@ -384,6 +389,20 @@ export class WorkspaceManager {
   }
 
   /**
+   * Qui tient le verrou (FDP-15, choix du propriétaire du 21/12/2026) : le nom du compte du système (session Windows) et
+   * l'identifiant de ce poste ; jamais le nom de l'ordinateur. Compte illisible : le nom du profil, comme avant.
+   */
+  private lockIdentity(actor: Actor): { user: string; station?: string } {
+    let account = '';
+    try {
+      account = userInfo().username.trim();
+    } catch {
+      /* compte du système illisible (rare) : nom du profil */
+    }
+    return { user: account || actor.name, ...(this.opts.stationId ? { station: this.opts.stationId } : {}) };
+  }
+
+  /**
    * Inscrit l'espace comme chiffré sur ce poste (SEC-N02). Jamais bloquant : une liste illisible ou impossible à écrire
    * n'empêche ni d'ouvrir ni de créer un espace ; elle fait refuser par prudence toute base en clair (`knownProtected`).
    */
@@ -417,7 +436,7 @@ export class WorkspaceManager {
       // un mot de passe manquant ou faux est demandé sans que l'autre poste perde son verrou (lecture seule, rien n'est écrit).
       if (opts.takeOverLock) precheckWorkspaceKey(directory, paths.db, this.opts.keys, opts.password);
       lock = WorkspaceLock.acquire(paths.lock, this.opts.appVersion, this.now(), {
-        user: actor.name,
+        ...this.lockIdentity(actor),
         ...(opts.takeOverLock ? { takeOver: opts.takeOverLock } : {}),
       });
     } catch (e) {
@@ -790,13 +809,13 @@ export class WorkspaceManager {
             entityKind: 'workspace',
             entityId: session.info.id,
             action: 'lock_taken_over',
+            // FDP-15 : le poste n'est plus nommé (identifiant interne, ni écrit ni montré) ; le compte qui tenait l'espace l'est.
             data: {
-              previousHost: previous.host,
               previousUser: previous.user ?? null,
               previousSince: previous.since,
-              summary: previous.host === hostname()
-                ? `Espace repris après confirmation : il semblait encore ouvert sur ce poste${previous.user ? ` par « ${previous.user} »` : ''} (verrou resté après un arrêt brutal ou autre fenêtre du logiciel)`
-                : `Espace repris sur ce poste après confirmation : il était ouvert sur le poste « ${previous.host} »${previous.user ? ` par « ${previous.user} »` : ''}`,
+              summary: lock.takenOverSameStation
+                ? `Espace repris après confirmation : il semblait encore ouvert sur ce poste${previous.user ? ` par le compte « ${previous.user} »` : ''} (verrou resté après un arrêt brutal ou autre fenêtre du logiciel)`
+                : `Espace repris sur ce poste après confirmation : il était ouvert sur un autre poste${previous.user ? ` par le compte « ${previous.user} »` : ''}`,
             },
           }),
         );

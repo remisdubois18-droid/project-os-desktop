@@ -4,7 +4,8 @@
  * n'est pas signalé comme rangé dans un dossier réseau.
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { hostname } from 'node:os';
+import { hostname, userInfo } from 'node:os';
+import { STATION_ID_FILE } from '../../src/backend/workspace/lock';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -54,16 +55,20 @@ describe('reprise d’un espace ouvert sur un autre poste (EC-24)', () => {
 
     const info = await app.call('workspace.open', { directory: wsDir, takeOverLock: { host: foreign.host, since: foreign.since } });
     expect(info).toMatchObject({ name: 'Espace partagé', networkShare: false });
-    expect(readOwner()).toMatchObject({ host: hostname(), user: 'Testeur' });
+    // FDP-15 : le verrou porte l'identifiant de ce poste (gardé dans les réglages du poste) et le compte du système, jamais le
+    // nom de l'ordinateur.
+    const owner = readOwner();
+    expect(owner.host).toBe(JSON.parse(readFileSync(join(env.settingsDir, STATION_ID_FILE), 'utf8')).id);
+    expect(owner.host).not.toBe(hostname());
+    expect(owner.user).toBe(userInfo().username);
     const events = await app.call('history.list', { limit: 50 });
     const takeOver = events.find((e) => e.action === 'lock_taken_over');
     expect(takeOver).toMatchObject({
       entityKind: 'workspace',
       data: {
-        previousHost: 'poste-bureau-2',
         previousUser: 'Camille',
         previousSince: foreign.since,
-        summary: 'Espace repris sur ce poste après confirmation : il était ouvert sur le poste « poste-bureau-2 » par « Camille »',
+        summary: 'Espace repris sur ce poste après confirmation : il était ouvert sur un autre poste par le compte « Camille »',
       },
     });
   });
