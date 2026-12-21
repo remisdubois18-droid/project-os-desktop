@@ -46,7 +46,8 @@ export interface CreatedWizardMethod {
 export function detailLoss(a: WizardAnswers): string | null {
   const parts: string[] = [];
   const steps = wizardSteps(a).length;
-  const validations = Object.keys(a.validations).length;
+  // Seules les validations d'étapes encore écrites comptent (effacer des étapes laisse leurs anciennes positions).
+  const validations = Object.keys(a.validations).filter((k) => Number(k) < steps).length;
   if (steps) parts.push(plural(steps, 'étape', 'étapes'));
   if (validations) parts.push(plural(validations, 'validation', 'validations'));
   if (a.documents.length) parts.push(plural(a.documents.length, 'document', 'documents'));
@@ -334,8 +335,8 @@ export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => v
     setAnswers(next);
   };
   // Un seul brouillon, même au double clic : le verrou est posé avant le premier appel.
-  const create = async (tryNow = true) => {
-    if (lock.current || cannotTry !== null) return;
+  const create = async (tryNow = true, checked = false) => {
+    if (lock.current || (!checked && cannotTry !== null)) return;
     lock.current = true;
     setBusy(true);
     setError(null);
@@ -358,8 +359,9 @@ export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => v
    */
   const detail = async () => {
     if (busy) return;
-    if (page >= 1 && cannotTry === null) {
-      await create(false);
+    // Relecture : revenu en page 1 avec des réponses complètes, le brouillon se crée aussi (la règle de création est celle de la page 2).
+    if (tryProblem(answers, Math.max(page, 1)) === null) {
+      await create(false, true);
       return;
     }
     const loss = detailLoss(answers);
@@ -383,7 +385,7 @@ export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => v
           <Button
             disabled={busy}
             onClick={() => void detail()}
-            title={page >= 1 && cannotTry === null ? 'Crée le brouillon avec toutes vos réponses et l’ouvre dans l’éditeur, pour tout préciser.' : 'Ouvre l’assistant détaillé (il reprend le nom).'}
+            title={tryProblem(answers, Math.max(page, 1)) === null ? 'Crée le brouillon avec toutes vos réponses et l’ouvre dans l’éditeur, pour tout préciser.' : 'Ouvre l’assistant détaillé (il reprend le nom).'}
           >
             Préciser davantage
           </Button>

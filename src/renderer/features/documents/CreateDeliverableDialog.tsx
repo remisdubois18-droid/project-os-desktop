@@ -9,13 +9,14 @@
  * « Générer un document » : d'abord, si des rubriques de la fiche projet reprises par le document sont vides, la fenêtre les nomme
  * et propose de les remplir (ouverture de la fiche, section dépliée) ou de générer quand même ; puis le document est généré avec
  * le nom du livrable pour titre. La fenêtre « Générer un document » ne s'ouvre plus que lorsque la génération demande une saisie
- * (champ obligatoire du type Document, ou signataires d'un procès-verbal à vérifier) : `onReady`, comme avant. `start` (facultatif) :
+ * (champ obligatoire du type Document, signataires d'un procès-verbal à vérifier, ou champs du document que le modèle reprend) :
+ * `onReady`, comme avant. `start` (facultatif) :
  * livrable à préparer dès l'ouverture (bouton « Créer une note de cadrage » de la fenêtre « Générer un document » sans modèle).
  */
 import { useEffect, useRef, useState } from 'react';
 import type { DocumentsResults, TemplateDetail } from '../../../core/contracts/api/documents';
 import { PROJECT_DELIVERABLES } from '../../../core/documents/library-deliverables';
-import { checkGenerationValues, generationStartValues } from '../../../core/documents/generation-fields';
+import { checkGenerationValues, generationStartValues, usedDocFieldKeys } from '../../../core/documents/generation-fields';
 import { isRedactionMissing } from '../../../core/documents/sources';
 import { findType, typesWithTrait } from '../../../core/domain/method-model';
 import { signatairesWarning } from '../../../core/quality/proces-verbal';
@@ -71,7 +72,10 @@ export function CreateDeliverableDialog({
     const fields = docType?.fields ?? [];
     const checked = checkGenerationValues(fields, generationStartValues(fields));
     const signataires = docType && published ? signatairesWarning(def, docType.key, published.bindings) : null;
-    if (checked.issues.length > 0 || signataires) {
+    // Relecture : le modèle reprend des champs du document (procès-verbal, dossier d'exploitation de la Méthode simple 1.14.0, STU-08) :
+    // la fenêtre « Générer un document » les propose à la saisie, au lieu de les laisser « valeur absente ».
+    const asksDocFields = usedDocFieldKeys(published?.bindings ?? []).length > 0;
+    if (checked.issues.length > 0 || signataires || asksDocFields) {
       onReady(templateId, label, key);
       return;
     }

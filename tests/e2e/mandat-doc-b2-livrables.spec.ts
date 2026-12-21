@@ -79,7 +79,7 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   const choix0 = await ouvrirLivrables(page);
   await choix0.getByRole('button', { name: 'Créer ce livrable : Note de cadrage' }).click();
   const avant0 = page.getByRole('dialog', { name: 'Avant de générer : Note de cadrage' });
-  await expect(avant0).toContainText('Une rubrique de la fiche projet reprise par « Note de cadrage » est vide : les remplir maintenant ?');
+  await expect(avant0).toContainText('Une rubrique de la fiche projet reprise par « Note de cadrage » est vide : la remplir maintenant ?');
   await expect(avant0.getByRole('listitem')).toHaveText(['Enveloppe budgétaire']);
   await shot(page, 'doc-b2-cadrage-preparee');
   await page.keyboard.press('Escape');

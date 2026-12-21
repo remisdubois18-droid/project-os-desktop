@@ -234,7 +234,7 @@ export function GenerateDialog({
       {templates.loading && !templates.data && <Spinner />}
       {none && (
         <div className="banner banner-warning" role="status" data-generate-none>
-          <p>{MOTS.aucunModele}</p>
+          <p>{onPrepare ? MOTS.aucunModele : MOTS.aucunModeleAilleurs}</p>
           {onPrepare && (
             <p>
               <Button variant="primary" onClick={() => onPrepare('generique.note_cadrage')}>
@@ -243,7 +243,7 @@ export function GenerateDialog({
               <Button onClick={() => onPrepare()}>{MOTS.autreLivrable}</Button>
             </p>
           )}
-          <p className="small">{MOTS.aucunModeleSuite}</p>
+          {onPrepare && <p className="small">{MOTS.aucunModeleSuite}</p>}
         </div>
       )}
       {/* NOV-01 : sans modèle prêt, ni liste vide ni titre grisé : seulement le chemin qui aboutit. */}

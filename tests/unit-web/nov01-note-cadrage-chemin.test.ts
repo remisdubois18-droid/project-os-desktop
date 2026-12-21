@@ -68,7 +68,7 @@ describe('sheetGaps', () => {
   });
 
   it('phrase de l’avertissement, au singulier et au pluriel', () => {
-    expect(MOTS.rubriquesVides(1, 'Note de cadrage')).toBe('Une rubrique de la fiche projet reprise par « Note de cadrage » est vide : les remplir maintenant ?');
+    expect(MOTS.rubriquesVides(1, 'Note de cadrage')).toBe('Une rubrique de la fiche projet reprise par « Note de cadrage » est vide : la remplir maintenant ?');
     expect(MOTS.rubriquesVides(12, 'Note de cadrage')).toBe('12 rubriques de la fiche projet reprises par « Note de cadrage » sont vides : les remplir maintenant ?');
   });
 });
@@ -88,5 +88,17 @@ describe('fenêtre « Générer un document » sans modèle prêt', async () => 
     expect(MOTS.aucunModele).toContain('note de cadrage');
     expect(MOTS.creerNoteCadrage).toBe('Créer une note de cadrage');
     expect(MOTS.creerLivrable).toBe('Créer un livrable (note de cadrage…)');
+  });
+});
+
+describe('copie prête pour une version plus récente que celle du projet (relecture)', async () => {
+  const { otherVersionMessage } = await import('../../src/renderer/features/documents/create-deliverable-steps');
+  it('propose de faire passer le projet à la version du modèle, pas de refaire le modèle', () => {
+    const m = otherVersionMessage('PV (copie)', '1.14.0', '1.13.0', ['Champ absent.']);
+    expect(m).toContain('Ce projet est encore en version 1.13.0 de sa méthode : faites-le passer à la version 1.14.0');
+    expect(m).not.toContain('Nouvelle version');
+  });
+  it('modèle prêt pour une version plus ancienne : nouvelle version du modèle, comme avant', () => {
+    expect(otherVersionMessage('PV (copie)', '1.12.0', '1.13.0', ['Champ absent.'])).toContain('« Nouvelle version »');
   });
 });

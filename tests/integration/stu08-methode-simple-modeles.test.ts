@@ -104,7 +104,7 @@ describe('STU-08 — « Créer ce livrable » sur la Méthode simple 1.14.0', ()
 
   const call: StepCall = (method, params) => app.call(method as never, params as never) as never;
 
-  it('procès-verbal de mise en production : les rubriques saisies sur le document sont reprises, seule « Réserves » reste à compléter', async () => {
+  it('procès-verbal de mise en production : les rubriques saisies sur le document sont reprises, aucune n’est signalée absente', async () => {
     const p = await app.call('projects.create', { name: 'Portail', code: 'POR', methodKey: 'builtin.simple', fields: { chef_projet: 'Camille Exemple' } });
     const r = await createDeliverable(call, { libraryKey: 'generique.pv_mep', def: simpleMethod, docTypeKey: 'document' });
     expect(r.ok).toBe(true);
