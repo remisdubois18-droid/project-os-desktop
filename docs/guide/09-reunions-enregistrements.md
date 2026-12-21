@@ -547,8 +547,8 @@ seule ou modifiées) sont comptées à part : à effacer à la main ; celles d�
 (clé débranchée, dossier absent) aussi, sans date : elles y sont peut-être encore. Les sauvegardes de sécurité faites
 avant une mise à jour de l’espace (sous-dossier « files/backup/auto ») : les 3 plus récentes sont gardées, les plus
 anciennes sont effacées après chaque mise à jour réussie de l’espace ; « Supprimer… » (page Sauvegarde) en retire une. Les copies faites à la
-main restent telles quelles. Project OS ne modifie ni n’efface aucune de ces sauvegardes : à vous de les effacer à la main
-si une personne demande l’effacement de sa voix.
+main restent telles quelles. Project OS ne modifie aucune de ces sauvegardes et n’en efface que selon les règles ci-dessus :
+à vous de les effacer à la main si une personne demande l’effacement de sa voix.
 
 ### Prévenir les participants, donner l’accord, importer un fichier audio
 
