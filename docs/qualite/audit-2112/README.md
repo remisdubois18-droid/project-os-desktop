@@ -122,7 +122,7 @@ Demandes en brouillon rendues (relecture de la coordination et intégration à f
 | `essais-fabrication` | n° 152 | 16 vérifications sur 16 vertes au dernier passage ; Electron 44.13.3. Décisions tranchées (voir plus bas) ; à compléter par le chantier : lot de parcours « de fumée », procédure de remise par GitHub, composant de mesure de la couverture. |
 | `qualite-code-1` | n° 151 | — |
 | `fichiers-recus` | n° 153 | Nouvelle table propre au poste `documents.0007_marque_origine_modeles` (créée vide). ATQ-03 point 1 tranché : refus à l'ajout des types qui lancent un programme, à coder ; complément de D-377. |
-| `installation` | n° 154 | Questions tranchées : « garder les 10 dernières » par défaut pour un nouveau réglage, à coder ; pas de réglages imposés par la DSI. |
+| `installation` | n° 154 | Complète (commit 34707eb) : « garder les 10 dernières » proposé pour un nouveau réglage, règle dite à l'écran ; pas de réglages imposés par la DSI. À reporter : le nouveau défaut change D-30, REV-DE-1 et la copie proposée par D-371 pour les nouveaux réglages. FSE-07 déjà traité par Premiers pas. |
 | `fiabilite` | n° 156 (tranche 1) | Navigation part du commit 796a0eb. Tranches 2 et 3 : seconde branche `claude/audit2112-fiabilite-suite` accordée par le propriétaire, demande séparée à intégrer après la n° 156. FDP-15, RCD-19 et arrondi tranchés (voir plus bas). |
 | `premiers-pas` | n° 157 | ERG-17 (message en double) et FSE-07 (confirmation du dossier synchronisé) ajoutés à la demande de la coordination. NOV-10 point 4 passé à Navigation. « Votre nom » reste facultatif. |
 | `studio-assistant` | n° 158 | Méthode simple 1.14.0 (1.13.0 figée). |
