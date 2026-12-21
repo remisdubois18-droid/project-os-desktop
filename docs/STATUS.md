@@ -187,6 +187,10 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 
 ## Mesures à la demande
 
+Couverture des essais (EFC-14, audit du 21/12/2026) : part du code exercée par les essais unitaires, publiée par dossier
+dans le résumé de chaque passage « Vérifications automatiques » (tâche « couverture des essais »), sans seuil pour
+commencer. Un `test.only` oublié fait échouer les parcours d'écran sur GitHub (`forbidOnly`).
+
 `npm run mesures` (PERF-N01, D-426) : build, puis banc du Studio et parcours de qualité de `tests/qualite/` (17 essais,
 environ 2 min). Lancé à la demande, avant une remise par exemple ; aucun passage programmé ni récurrent (choix du
 propriétaire). Aucun budget n'échoue : les chiffres se comparent d'une fois à l'autre. Référence du 2026-12-17, session
