@@ -100,7 +100,12 @@ branche `claude/inspiring-gates-gb69ps` ; code parti de `main` à `e1751fd7b2b27
 | `donnees-personnelles` | session_01FeHsbhxawk41rWZKB5p7bg | `claude/audit2112-donnees-personnelles` | Opus, élevé |
 | `qualite-code-1` | session_01FeHsbioH82karcYqD3K4ou | `claude/audit2112-qualite-code-1` | Opus, moyen |
 
-Message de lancement (le même pour tous, au nom et au niveau près) : lire `CLAUDE.md` et la consigne à la révision
+Lancement suivant, le 21/12/2026 à 16 h 13 (heure universelle) : étude `etude-espace-projets`, session
+session_01FeHsbkR2ifXaKahadbRVTD, branche `claude/etude-espace-projets`, Fable, effort élevé (niveau 3, cas c et b),
+consigne lue à la révision da26082. Créée mais pas démarrée : limite de sessions simultanées atteinte ; elle démarre
+quand de la place se libère.
+
+Message de lancement des douze chantiers (le même pour tous, au nom et au niveau près) : lire `CLAUDE.md` et la consigne à la révision
 ci-dessus, partir de `main`, ne pas fusionner la branche de la coordination, pousser sur la branche du chantier, suivre
 la consigne (constats, ordre, fichiers, décisions à ne pas trancher, essais, relecture par un sous-agent Opus distinct,
 demande en brouillon, compte rendu), poser les questions de décision au propriétaire dans la conversation, en français
