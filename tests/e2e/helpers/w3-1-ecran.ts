@@ -86,7 +86,7 @@ export async function fenetreOuverteVisible(page: Page, libelle: string): Promis
 
 /** Le contrôle qui a le focus est visible : contour ou ombre portée distincts (pas de focus invisible). */
 export async function focusVisible(page: Page, libelle: string): Promise<void> {
-  await page.waitForTimeout(150); // contours dessinés en fondu (`transition: all`)
+  await page.waitForTimeout(150); // attente voulue : contours dessinés en fondu (`transition: all`) avant la mesure
   const m = (await page.evaluate(`(() => {
     const e = document.activeElement;
     if (!e || e === document.body) return { aucun: true };

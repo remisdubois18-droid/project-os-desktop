@@ -1,0 +1,42 @@
+# Registre des parcours d'écran instables (EFC-02)
+
+Un parcours **instable** échoue au hasard : sur un commit, il passe chez l'un et casse chez l'autre, sans changement du
+code qu'il essaie. Il fait perdre confiance dans le flux « Parcours d'écran » et masque les vraies pannes. Ce registre
+dit lesquels l'ont été, pourquoi, et ce qui a été fait.
+
+## Règle
+
+1. Un rouge au hasard (le même parcours repasse sans changement) s'inscrit ici, avec le passage GitHub qui le montre.
+2. On cherche la cause : presque toujours une attente fixe (`waitForTimeout`) ou une action lancée avant que l'écran ait
+   fini ce qu'il faisait. On corrige en **attendant un état** (élément visible ou caché, valeur affichée, valeur lue par
+   l'API avec `expect.poll`) ; jamais en allongeant une attente fixe.
+3. Pas de correction possible tout de suite : le parcours est mis en quarantaine par `test.fixme(...)` avec un renvoi
+   vers sa ligne ici (« quarantaine »). Il en sort quand la cause est corrigée.
+4. Objectif : aucun rouge au hasard sur 5 passages complets de suite du flux « Parcours d'écran ».
+5. Une attente fixe qui reste doit dire pourquoi le temps doit vraiment passer : commentaire `// attente voulue : …`.
+   L'essai `tests/unit/efc02-attentes-fixes.test.ts` refuse une nouvelle attente fixe sans ce commentaire.
+
+## Relevé des 54 derniers passages (du 16/12 au 18/12/2026)
+
+20 verts, 24 rouges, 10 annulés. Relevé fait le 21/12/2026 à partir des journaux GitHub (`gh api …/parcours-ecran.yml/runs`).
+La plupart des rouges sont des pannes réelles de branches en cours, corrigées avant fusion (par exemple les 7 parcours
+rouges ensemble sur six commits du 18/12 entre 00:23 et 01:20, réparés par 74bb2d7). Restent ceux qui ont échoué sur
+des commits sans rapport entre eux :
+
+| Parcours | Rouges (commits distincts) | Dernier rouge | Cause | État |
+|---|---|---|---|---|
+| `mandat-b3-notes.spec.ts:70` (diaporama d'un point) | 1 (main e1751fd) | 50353799076 | « Diffuser… » cliqué pendant que « Fermer » enregistrait encore les choix du diaporama : second enregistrement sur la même révision, refusé (`CONFLICT`), la fenêtre ne s'ouvrait pas | **Corrigé** (21/12, EFC-02) : on attend la fermeture du panneau |
+| `tl3-filtres-complets.spec.ts:390` (touches f et x) | 1 (main e1751fd) | 50353799076 | Chaque vue relit au montage le réglage « touches f et x » ; un f tapé avant la fin de cette lecture ne fait rien | **Corrigé** (21/12, EFC-02) : f retapé jusqu'à l'ouverture de la fenêtre ; contrôle « focus hors de la vue » fait après |
+| `extensions-host.spec.ts:307` (hôte isolé) | 5 (dont main 9024d56) | 50283981386 | La requête de la fenêtre isolée partait après la fin de l'exécution sur une machine chargée | Corrigé le 18/12 (exécution de 6 s dans `tests/fixtures/extensions/host-harness/main.ts`) ; à surveiller |
+| `bao-6-graphiques.spec.ts:106` | 3 | 50191917042 | Changement de rubrique avant l'enregistrement de la fiche | Corrigé le 18/12 (6b26f18) ; à surveiller |
+| `bao12-registre-carte.spec.ts:29` | 3 | 50197271049 | Gestes du projet chargés après l'ouverture de la fenêtre « Rechercher ou demander » | Corrigé le 18/12 (74bb2d7) ; à surveiller |
+| `d422-ecrans-metier.spec.ts:31` | 3 | 50197872220 | Recalage sur la barre « Rechercher ou demander » | Corrigé le 18/12 (72e75c6) ; à surveiller |
+| `mandat-kanban-focus.spec.ts:160` | 3 | 50162700532 | Recalage sur le lot D | Corrigé le 17/12 (2e78258) ; à surveiller |
+
+Aucun parcours en quarantaine au 21/12/2026.
+
+## Défaut de l'application relevé en passant
+
+`mandat-b3-notes` : un double geste rapide « Fermer » puis « Diffuser… » sur un point d'avancement peut afficher un refus
+« modifié entre-temps » au lieu d'ouvrir la fenêtre (`ReportsTab.tsx`, `persistDeck` lancé deux fois sur la même
+révision). Gêne réelle mais rare ; à corriger dans l'écran (hors de ce chantier, qui ne touche pas `src/`).

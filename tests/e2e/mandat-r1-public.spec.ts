@@ -178,7 +178,7 @@ test('r1-public (d) : aucune capture → aucun bandeau ; la page publique ne mon
     await preparer(page, s, false);
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     const pub = await projeter(app, r1);
-    await pub.waitForTimeout(600);
+    await pub.waitForTimeout(600); // attente voulue : vérification négative : aucun bandeau n'apparaît
     await expect(bandeau(pub)).toBeHidden();
     await expect(r1.locator('[data-public-collecte]')).toHaveCount(0);
     const texte = (await pub.locator('body').innerText()).trim();

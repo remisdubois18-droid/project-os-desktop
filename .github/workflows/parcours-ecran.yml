@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  NODE_VERSION: '24.21.0'
+  NODE_VERSION: '24.24.0'
   RUST_TOOLCHAIN: '1.90.0'
 
 jobs:

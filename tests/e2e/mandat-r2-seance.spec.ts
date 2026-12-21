@@ -116,21 +116,21 @@ test('(a)(b) Tenue enregistrée et projetée : repères posés par la séance, r
     await slides.getByLabel('Présentation').selectOption({ label: 'COPIL-v2.pdf' });
     await slides.locator('[data-slides-open]').click();
     await expect(slides.locator('[data-slide-number]')).toHaveText('Diapositive 1 sur 3', { timeout: 30_000 });
-    await page.waitForTimeout(2_000);
+    await page.waitForTimeout(2_000); // attente voulue : temps d'enregistrement entre deux repères de séance
     await r1.getByRole('button', { name: 'Suivant', exact: true }).click();
     await expect(r1.locator('[data-console-current]')).toHaveText('Budget');
     await r1.getByRole('button', { name: 'Diapositive suivante' }).click();
     await expect(slides.locator('[data-slide-number]')).toHaveText('Diapositive 2 sur 3');
-    await page.waitForTimeout(2_000);
+    await page.waitForTimeout(2_000); // attente voulue : temps d'enregistrement entre deux repères de séance
     await panel.getByRole('button', { name: 'Pause', exact: true }).click();
     await expect.poll(async () => (await caps())[0]?.status, { timeout: 10_000 }).toBe('paused');
-    await page.waitForTimeout(2_000);
+    await page.waitForTimeout(2_000); // attente voulue : durée de la pause dans l'enregistrement
     await panel.getByRole('button', { name: 'Reprendre' }).click();
     await expect.poll(async () => (await caps())[0]?.status, { timeout: 10_000 }).toBe('active');
-    await page.waitForTimeout(1_000);
+    await page.waitForTimeout(1_000); // attente voulue : temps d'enregistrement après la reprise
     await r1.getByRole('button', { name: 'Suivant', exact: true }).click();
     await expect(r1.locator('[data-console-current]')).toHaveText('Divers');
-    await page.waitForTimeout(3_000);
+    await page.waitForTimeout(3_000); // attente voulue : temps d'enregistrement avant l'arrêt
     await panel.getByRole('button', { name: 'Arrêter et conserver' }).click();
     await expect.poll(async () => (await caps())[0]?.status, { timeout: 15_000 }).toBe('finished');
 
@@ -213,12 +213,12 @@ test('(a)(b) Tenue enregistrée et projetée : repères posés par la séance, r
     await expect(r1b.locator('[data-console-current]')).toBeVisible();
     const p = await api<{ project: { rev: number } }>(page, 'projects.get', { id: project.id });
     await api(page, 'projects.close', { id: project.id, rev: p.project.rev, kind: 'approved', comment: 'Fin de l’essai' });
-    await page.waitForTimeout(1_000);
+    await page.waitForTimeout(1_000); // attente voulue : écritures en cours et clôture reçues avant le relevé (aucun signe visible sûr)
     const before = (await api<MinutesSourceInfo>(page, 'meetings.minutesSource', { meetingId: meeting.id })).session!.entries.length;
     const current = (await r1b.locator('[data-console-current]').textContent())!;
     await r1b.getByRole('button', { name: current === 'Clôture' ? 'Précédent' : 'Suivant', exact: true }).click();
     await expect(r1b.locator('[data-console-current]')).not.toHaveText(current);
-    await page.waitForTimeout(1_000);
+    await page.waitForTimeout(1_000); // attente voulue : vérification négative : la console n'écrit rien
     expect((await api<MinutesSourceInfo>(page, 'meetings.minutesSource', { meetingId: meeting.id })).session!.entries.length).toBe(before);
     await expect(page.locator('.banner-error, [role="alert"]')).toHaveCount(0);
   } finally {

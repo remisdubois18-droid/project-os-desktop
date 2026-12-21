@@ -67,7 +67,7 @@ for (const paused of [false, true]) for (const keep of [true, false]) {
       await expect(panel.getByRole('button', { name: 'Abandonner', exact: true })).toBeEnabled();
       await expect.poll(async () => (await caps())[0]?.status).toBe('paused');
       const before = (await caps())[0]!;
-      await page.waitForTimeout(1100);
+      await page.waitForTimeout(1100); // attente voulue : vérification négative : la durée n'avance plus pendant 1,1 s
       expect((await caps())[0]!.seconds).toBe(before.seconds);
       await shot(page, `audit-audio-interruption-${paused ? 'pause' : 'active'}-${keep ? 'garder' : 'abandonner'}`);
       await panel.getByRole('button', { name: keep ? 'Arrêter et conserver' : 'Abandonner', exact: true }).click();

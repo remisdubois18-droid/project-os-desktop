@@ -61,7 +61,7 @@ test('poste sans trousseau : aucun coffre, aucun mode « sans coffre » → coff
     await unlockDialog.getByLabel('Mot de passe du coffre').fill(PW);
     await unlockDialog.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
     await expect(unlockDialog.getByRole('alert')).toContainText('patientez');
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(800); // attente voulue : fin de la temporisation anti-force-brute (CH-95)
     await unlockDialog.getByRole('button', { name: 'Déverrouiller et réessayer' }).click();
     await expect(banner).toHaveCount(0);
 
@@ -143,7 +143,7 @@ test('empaqueté : trousseau du système (DPAPI) en service → coffre applicati
       .catch(() => false);
     if (throttled) {
       const seconds = Number(/(\d+)/.exec((await unlockDialog.getByRole('alert').textContent()) ?? '')?.[1] ?? 1);
-      await page.waitForTimeout(seconds * 1000 + 300);
+      await page.waitForTimeout(seconds * 1000 + 300); // attente voulue : délai annoncé par la temporisation, plus une marge
       await retryButton.click();
     }
     await expect(banner).toHaveCount(0);

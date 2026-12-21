@@ -91,7 +91,7 @@ test('lancement à l’ouverture de session : fenêtre cachée, espace rouvert, 
   expect(settingsOf(s)).toMatchObject({ reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true });
   await page.clock.pauseAt(new Date(y, m - 1, d, 8, 59, 0));
   await page.clock.runFor(30_000);
-  await page.waitForTimeout(2_000);
+  await page.waitForTimeout(2_000); // attente voulue : vérification négative : rien à 8 h 59
   expect(lines(notifications)).toEqual([]); // 8 h 59 : rien
 
   await page.clock.runFor(60_000); // 9 h 00
@@ -101,7 +101,7 @@ test('lancement à l’ouverture de session : fenêtre cachée, espace rouvert, 
 
   // Une seule fois par jour : les minutes suivantes n'en émettent pas d'autre.
   await page.clock.runFor(5 * 60_000);
-  await page.waitForTimeout(2_000);
+  await page.waitForTimeout(2_000); // attente voulue : vérification négative : une seule notification par jour
   expect(lines(notifications)).toHaveLength(1);
   await app.close();
 });
@@ -131,7 +131,7 @@ test('la croix cache la fenêtre (message une fois), « Quitter » quitte ; case
   // Cachée une seconde fois : plus de message.
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.close());
   await expect.poll(() => visible(app)).toBe(false);
-  await page.waitForTimeout(1_000);
+  await page.waitForTimeout(1_000); // attente voulue : vérification négative : pas de second message
   expect(lines(notifications)).toHaveLength(1);
 
   // « Fichier > Quitter » : la fenêtre est montrée puis fermée, l'application s'arrête.

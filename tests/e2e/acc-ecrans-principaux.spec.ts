@@ -21,9 +21,9 @@ import { partie, rubrique, nouveauProjet } from './helpers/espaces';
 
 /** Mesure l'écran en clair puis en sombre ; les violations graves échouent en fin d'essai (toutes relevées d'abord). */
 async function mesurer(page: Page, ecran: string, releve: Record<string, Mesure>): Promise<void> {
-  // Rendu stable : plus d'indicateur « Chargement… » dans la zone principale, puis un court délai pour les rendus qui suivent.
+  // Rendu stable : plus d'indicateur « Chargement… » dans la zone principale.
   await expect(page.locator('.spinner')).toHaveCount(0, { timeout: 15_000 });
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(300); // attente voulue : rendus qui suivent le chargement, sans signe commun aux écrans
   for (const theme of ['light', 'dark'] as const) {
     await page.evaluate(`document.documentElement.setAttribute('data-theme', '${theme}')`);
     const nom = `${ecran} (${theme === 'light' ? 'clair' : 'sombre'})`;
