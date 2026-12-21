@@ -12,6 +12,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { ouvrirReglagesDetailles } from './helpers/studio-reglages';
 
 /** L'élément est visible et entièrement dans son conteneur (pas coupé par une ellipse). */
 async function expectInside(inner: Locator, outer: Locator): Promise<void> {
@@ -55,7 +56,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await shot(page, 'u1-r11-tableau-de-bord-vide');
   await start.getByRole('button', { name: 'compléter la fiche du projet' }).click();
   await expect(rubriqueProjet(page, 'Fiche projet')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText(/Méthode : Méthode simple, version 1\.13\.0/)).toBeVisible();
+  await expect(page.getByText(/Méthode : Méthode simple, version 1\.14\.0/)).toBeVisible();
   await expect(page.getByText('Méthode Méthode')).toHaveCount(0);
   await ongletProjet(page, 'Tableau de bord');
   await start.getByRole('button', { name: /ajouter un élément « Action »/ }).click();
@@ -177,8 +178,8 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
     void d.dismiss();
   });
   const dialogs: string[] = [];
-  const garde = page.getByRole('dialog', { name: 'Quitter l’éditeur sans enregistrer ?' });
-  const repondre = async (bouton: 'Continuer à modifier' | 'Quitter sans enregistrer') => {
+  const garde = page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' });
+  const repondre = async (bouton: 'Continuer la saisie' | 'Quitter sans enregistrer') => {
     await expect(garde).toBeVisible();
     dialogs.push(await garde.getByRole('paragraph').innerText());
     await garde.getByRole('button', { name: bouton }).click();
@@ -188,15 +189,16 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await page.getByRole('button', { name: 'Copier « Méthode simple » v1.3.0' }).click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode simple \(copie\)/ })).toBeVisible();
+  await ouvrirReglagesDetailles(page); // « Nom de la méthode » : réglages avancés, partie « Général » (ouverte d'office)
   await page.getByLabel('Nom de la méthode').fill('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   await rubrique(page, 'Méthodes');
-  await repondre('Continuer à modifier');
+  await repondre('Continuer la saisie');
   expect(dialogs).toHaveLength(1);
   await expect(page.getByLabel('Nom de la méthode')).toHaveValue('Méthode de démonstration');
   await expect(page.getByText('Modifications non enregistrées')).toBeVisible();
   await page.getByRole('button', { name: 'Changer d’espace' }).click();
-  await repondre('Continuer à modifier');
+  await repondre('Continuer la saisie');
   expect(dialogs).toHaveLength(2);
   expect(dialogs[1]).toBe(dialogs[0]);
   await expect(page.getByLabel('Nom de la méthode')).toHaveValue('Méthode de démonstration');

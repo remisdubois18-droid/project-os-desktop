@@ -254,7 +254,19 @@ export function newFlatCondition(def: MethodDefinition): FlatCondition | null {
 
 /* ------------------------------------------------------------------ Problèmes d'une règle */
 
-/** Ce qui empêcherait d'évaluer la règle, ou de s'en servir : écrit sous la phrase. */
+/** Phrase d'une valeur de comparaison laissée vide, selon le type de la question. */
+function emptyValueText(f: FieldDef): string {
+  if (f.type === 'date') return `« ${f.label} » : choisissez une date.`;
+  if (f.type === 'number') return `« ${f.label} » : la valeur à comparer est vide, saisissez un nombre.`;
+  if (f.type === 'boolean') return `« ${f.label} » : la valeur à comparer est vide, choisissez Oui ou Non.`;
+  if (f.type === 'enum') return `« ${f.label} » : la valeur à comparer est vide, choisissez un des choix de la liste.`;
+  return `« ${f.label} » : la valeur à comparer est vide, saisissez le texte attendu.`;
+}
+
+/**
+ * Ce qui empêcherait d'évaluer la règle, ou de s'en servir : écrit sous la phrase. Une valeur de comparaison vide en fait partie : la
+ * règle ne vaudrait jamais comme voulu. Non bloquant à l'enregistrement : la liste est dite à l'écran.
+ */
 export function ruleProblems(def: MethodDefinition, rule: ConditionalRule): string[] {
   const out: string[] = [];
   const reads = conditionReads(rule.when);
@@ -299,6 +311,11 @@ export function ruleProblems(def: MethodDefinition, rule: ConditionalRule): stri
       out.push(`« ${f.label} » : choisissez une date.`);
       continue;
     }
+    // Une valeur de comparaison vide (« est « » ») : la condition ne compare rien. 0 et « Non » sont des valeurs, pas un vide.
+    if (typeof l.value === 'string' && l.value.trim() === '') {
+      out.push(emptyValueText(f));
+      continue;
+    }
     const v = coerceAnswer(f, l.value);
     if (f.type === 'number' && typeof v !== 'number') out.push(`« ${f.label} » est un nombre : la valeur « ${String(l.value)} » n’en est pas un.`);
     else if (f.type === 'boolean' && typeof v !== 'boolean') out.push(`« ${f.label} » est une case à cocher : la valeur « ${String(l.value)} » n’est ni Oui ni Non.`);
@@ -311,7 +328,10 @@ export function ruleProblems(def: MethodDefinition, rule: ConditionalRule): stri
   return out;
 }
 
-/** Ce qu'il faut savoir d'une comparaison (non bloquant) : sans réponse à la question, elle est fausse. Écrit sous la phrase. */
+/**
+ * Ce qu'il faut savoir d'une règle (non bloquant), écrit sous la phrase : sans réponse à la question, une comparaison est fausse ; une
+ * question à la fois lue et visée par la règle.
+ */
 export function ruleNotes(def: MethodDefinition, rule: ConditionalRule): string[] {
   const out: string[] = [];
   const walk = (c: MethodRuleCondition): void => {
@@ -323,6 +343,14 @@ export function ruleNotes(def: MethodDefinition, rule: ConditionalRule): string[
     }
   };
   walk(rule.when);
+  // Une question lue par la condition et rendue obligatoire ou facultative par la même règle : permis (« si elle n'est pas renseignée,
+  // elle devient obligatoire »), mais souvent une erreur de choix.
+  const read = new Set(conditionReads(rule.when).fields);
+  for (const e of rule.then) {
+    if (e.target.kind !== 'projectField' || !read.has(e.target.id)) continue;
+    const f = def.projectFields.find((x) => x.key === e.target.id);
+    if (f) out.push(`« ${f.label} » est à la fois lue par la condition et visée par cette règle de la méthode : vérifiez que c’est voulu.`);
+  }
   return [...new Set(out)];
 }
 

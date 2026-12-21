@@ -136,7 +136,7 @@ modifiez le champ n’efface pas votre modification : l’écran le dit et propo
 
 La rubrique **Parties prenantes** d’un projet (espace « Réunions et communication » du menu du projet) n’apparaît que si la **méthode du projet est configurée**
 pour cela. Aucune méthode installée d’office ne l’est : c’est voulu. Pour la configurer : **Méthodes** → ouvrir un brouillon →
-**Réglages détaillés** → **Types d’éléments** → bloc **Parties prenantes** → **Partir de l’exemple recommandé**. L’exemple
+**Réglages avancés** → **Types d’éléments** → bloc **Parties prenantes** → **Partir de l’exemple recommandé**. L’exemple
 ajoute seulement ce qui manque (le type « Partie prenante », ses statuts, le champ « Personne », la configuration) et ne
 remplace rien : une méthode « Management de projet » de la bibliothèque garde son type tel quel. C’est une proposition à
 adapter, pas une règle.
