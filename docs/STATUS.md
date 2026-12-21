@@ -143,8 +143,9 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
   recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
   (Electron, outils, interface, autres) ; celle d'Electron est rouge par construction et sert d'alerte : il se monte
-  à la main avec ses sources (D-387) ; les 11
-  vulnérabilités modérées de la chaîne de construction (electron-builder 26.18.1, deux avis : glob et semver) attendent une
+  à la main avec ses sources (D-387) ; les 5
+  vulnérabilités modérées de la chaîne de construction (electron-builder 26.18.1, un avis : semver ; celui de glob n'est
+  plus signalé par `npm audit` depuis le 21/12/2026 et sa ligne est retirée) attendent une
   version qui les lève : exceptions datées dans `docs/exploitation/VULNERABILITES_EXCEPTIONS.md`, contrôlées par
   `scripts/check-audit.mjs` (D-426).
 - Rien n'est encore vérifié sur un service réel : fournisseurs d'IA, transcription, courriel et connecteurs passent par
