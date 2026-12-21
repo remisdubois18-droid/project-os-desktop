@@ -25,6 +25,7 @@ import { appendToFile } from '../helpers/remplacer-fichier';
 import { execFileSync } from 'node:child_process';
 import { exigerLibreOffice } from '../helpers/exigence-composants.mjs';
 import { nouveauProjet } from './helpers/espaces';
+import { deplier } from './helpers/reunion-blocs';
 
 /**
  * LibreOffice du poste (`soffice` du PATH), même garde que `fmt-pptx2-export-pdf.spec.ts` : la répétition convertit la
@@ -143,6 +144,7 @@ test('mandat-b4 : dossier de séance depuis le point d’avancement et la réuni
   const { doc, deckPath } = await preparer(page, s);
   const r2 = await planifier(page);
   const dossier = r2.locator('[data-seance-dossier]');
+  await deplier(dossier);
   await expect(dossier).toBeVisible();
 
   // Point d'avancement → décisions attendues à l'ordre du jour.
@@ -270,6 +272,7 @@ test('mandat-b4 : panne — fichier d’une pièce disparu (la répétition le d
   const { doc } = await preparer(page, s);
   const r2 = await planifier(page);
   const dossier = r2.locator('[data-seance-dossier]');
+  await deplier(dossier);
   // V1 jointe, puis son fichier de pièce supprimé sur le disque.
   await dossier.locator('[data-seance-document]').selectOption(doc.item.id);
   const v1 = doc.versions.find((v) => v.version === 1)!;

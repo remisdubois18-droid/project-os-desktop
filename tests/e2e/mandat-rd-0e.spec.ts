@@ -19,6 +19,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { deplier } from './helpers/reunion-blocs';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -210,6 +211,7 @@ test('rd-0e (b) : « Micro et son du poste » choisi avant la séance ; mélange
     const caps = () => api<Cap[]>(page, 'recordings.captures', { meetingId });
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     // Avant la séance : choix de la source.
+    await deplier(r1.locator('[data-before-recording]'));
     const before = r1.locator('[data-before-source]');
     await expect(before.getByLabel('Micro seul')).toBeChecked();
     await before.getByLabel('Micro et son du poste').check();

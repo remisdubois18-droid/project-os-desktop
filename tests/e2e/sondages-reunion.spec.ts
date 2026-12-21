@@ -115,7 +115,7 @@ test('sondage nominatif d’une réunion : présents proposés, réponses, clôt
   await expect(card.locator('[data-survey="sans-brouillon"]')).toBeVisible();
   await expect(card.getByRole('button', { name: 'Ajouter la synthèse au compte rendu' })).toHaveCount(0);
   await view.getByRole('tab', { name: 'Compte rendu' }).click();
-  await view.getByRole('button', { name: 'Générer le brouillon' }).click();
+  await view.getByRole('button', { name: 'Commencer le compte rendu' }).click();
   await expect(view.getByLabel('Participants', { exact: true })).toHaveValue(/Présents : Ana Présente, Bo Présent/);
   await expect(view.getByLabel('Sondages', { exact: true })).toHaveCount(0);
 
@@ -140,7 +140,7 @@ test('sondage nominatif d’une réunion : présents proposés, réponses, clôt
   await expect(field).toHaveValue(`${preview}\n\nRelu en séance.`);
 
   // 7. Publication, puis export HTML lu.
-  await view.getByRole('button', { name: 'Publier la version 1' }).click();
+  await view.getByRole('button', { name: 'Valider le compte rendu' }).click();
   await expect(view.locator('details[data-version="1"]')).toContainText('TEXTE-ANA-4471');
   const out = join(s.workspaces, '..', 'sorties-sondages-reunion');
   mkdirSync(out, { recursive: true });
@@ -232,7 +232,7 @@ test('sondage anonyme d’une réunion : aucun nom dans le panneau ; sous le seu
   await expect(field).toHaveValue(`${lowText}\n\n${highText}`);
 
   // 5. Publié, exporté : la phrase pour le premier, les textes sans nom pour le second ; le repère sous le seuil nulle part.
-  await view.getByRole('button', { name: 'Publier la version 1' }).click();
+  await view.getByRole('button', { name: 'Valider le compte rendu' }).click();
   await expect(view.locator('details[data-version="1"]')).toContainText('REPERE-HAUT-77');
   const out = join(s.workspaces, '..', 'sorties-sondages-reunion');
   mkdirSync(out, { recursive: true });

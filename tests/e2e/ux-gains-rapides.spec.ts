@@ -141,8 +141,8 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
   await expect(r1.locator('tr[data-participant="Alex Durand"]')).toBeVisible();
   await r1.getByRole('tab', { name: 'Compte rendu' }).click();
-  await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
-  await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+  await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
+  await r1.getByRole('button', { name: 'Valider le compte rendu' }).click();
   const markHeld = r1.getByTestId('mark-held');
   await expect(markHeld).toContainText('Le compte rendu est publié');
   await markHeld.scrollIntoViewIfNeeded();

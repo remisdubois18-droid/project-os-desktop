@@ -142,9 +142,9 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
     await spoken.getByRole('button', { name: 'Un point commence ici' }).nth(1).click();
     await spoken.getByRole('button', { name: '2. Budget' }).click();
     await expect(spoken.locator('[data-marks-summary]')).toHaveText('2 points sur 2 ont un repère.');
-    await r1.getByRole('button', { name: 'Générer le brouillon' }).click();
+    await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
     await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Paul Durand : Le budget révisé est prêt\./);
-    await r1.getByRole('button', { name: 'Publier la version 1' }).click();
+    await r1.getByRole('button', { name: 'Valider le compte rendu' }).click();
     await expect(r1.locator('[data-publish-info]')).toContainText('La version 1 est publiée');
 
     // Conservation des transcriptions : règle d'un jour.

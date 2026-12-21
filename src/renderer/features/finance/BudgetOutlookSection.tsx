@@ -58,6 +58,57 @@ export function budgetYearChartModel(summary: BudgetSummary): ChartModel {
   };
 }
 
+/**
+ * Audit du 21/12/2026 (NOV-12) : phrase de tête du budget, en mots — enveloppe, montants suivis (commandé, payé…) et reste
+ * disponible. Pure (essais). Le reste disponible est l'enveloppe moins le plus grand des montants engagés suivis (commandé, payé) :
+ * une soustraction d'affichage, les totaux venant du serveur. Sans enveloppe déclarée par la méthode : les montants seuls ;
+ * enveloppe déclarée mais vide : `envelopeMissing` (l'écran propose de la saisir dans la fiche projet).
+ */
+export interface BudgetHeadline {
+  parts: { key: string; label: string; value: number }[];
+  envelopeLabel: string | null;
+  envelopeMissing: boolean;
+}
+export function budgetHeadline(summary: BudgetSummary): BudgetHeadline {
+  const tracked = summary.measures.filter((m) => m.available);
+  const amounts = tracked.map((m) => ({ key: m.key, label: m.label, value: summary.totals[m.key] }));
+  const env = summary.envelope;
+  if (!env || env.value === null) return { parts: amounts, envelopeLabel: env?.label ?? null, envelopeMissing: !!env };
+  const spent = tracked.filter((m) => m.key !== 'planned').map((m) => summary.totals[m.key]);
+  const remaining = Math.round((env.value - Math.max(0, ...spent)) * 100) / 100;
+  return {
+    parts: [{ key: 'envelope', label: env.label, value: env.value }, ...amounts, { key: 'remaining', label: 'Reste disponible', value: remaining }],
+    envelopeLabel: env.label,
+    envelopeMissing: false,
+  };
+}
+
+/** Phrase de tête (NOV-12) : « Enveloppe 30 000 € · Prévu 24 000 € · Commandé 0 € · Payé 0 € · Reste disponible 30 000 € ». */
+export function BudgetHeadlineLine({ summary, onEnterEnvelope }: { summary: BudgetSummary; onEnterEnvelope?: (() => void) | undefined }) {
+  const h = budgetHeadline(summary);
+  return (
+    <p className="finance-headline" data-finance="resume">
+      {h.parts.map((p, i) => (
+        <span key={p.key} data-finance-resume={p.key}>
+          {i > 0 && <span aria-hidden="true"> · </span>}
+          {p.label} <strong><OutlookAmount value={p.value} currency={summary.currency} /></strong>
+        </span>
+      ))}
+      {h.envelopeMissing && (
+        <span className="small muted" data-finance-resume="envelope-missing">
+          {' '}
+          — « {h.envelopeLabel} » non saisie.{' '}
+          {onEnterEnvelope && (
+            <button type="button" className="link-button" onClick={onEnterEnvelope}>
+              Saisir l’enveloppe (Fiche projet)
+            </button>
+          )}
+        </span>
+      )}
+    </p>
+  );
+}
+
 // Règle unique des colonnes de prévision, partagée avec l'export du budget (`core/finance/budget-export.ts`).
 export { BUDGET_NOT_TRACKED, budgetAlertLabel, estimateSourceLabel, hasLineDates, lineMeasures, outlookColumns, paidOverrunLabel } from '../../../core/finance/budget-export';
 
@@ -218,7 +269,8 @@ export function BudgetOutlookYears({ summary }: { summary: BudgetSummary }) {
   const model = budgetYearChartModel(summary);
   return (
     <>
-      {model.series.length > 0 && model.categories.length > 0 && (
+      {/* NOV-12 : pas de graphique d'une seule barre « Sans année » (aucune ligne datée) ; le tableau par année reste. */}
+      {model.series.length > 0 && model.categories.length > 0 && !(o.byYear.length === 1 && o.byYear[0]!.label === 'Sans année') && (
         <section
           className="finance-block"
           aria-labelledby="finance-year-chart-title"
