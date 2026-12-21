@@ -21,7 +21,7 @@ import { isEmpty } from '../../../core/domain/fields';
 import { foldText } from '../../../core/domain/text';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { findStarterMeeting, isStarterMeeting, plannedStarterMeetings, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
-import { call } from '../../api/client';
+import { call, toApiError } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
@@ -38,7 +38,8 @@ import { prefillFromReport, prefillSentence, requestSeanceReport } from './Prepa
 import { RegisterTabs } from '../projects/RegisterTabs';
 import { meetingToClose, PastMeetingClose } from './PastMeetingClose';
 import { CreateButton } from '../../components/page-action';
-import { NO_REPEAT, RepeatFields, repeatOf, type RepeatChoice } from './Recurrence';
+import { rhythmLabel } from '../../../core/meetings/recurrence';
+import { choiceOfInvitation, NO_REPEAT, RepeatFields, repeatOf, type RepeatChoice } from './Recurrence';
 
 /* ------------------------------------------------------------------ Réunion de comité depuis un point (seance-points) */
 
@@ -263,7 +264,10 @@ export const INVITATION_TEXTS = {
 export function invitationSummary(inv: MeetingInvitation): string {
   const when = [formatDateFr(inv.date), inv.time ? `à ${inv.time}${inv.fromUtc ? ' (heure du poste)' : inv.timeZone ? ` (fuseau ${inv.timeZone})` : ''}` : 'journée entière'].join(' ');
   const where = inv.platform ? `plateforme : ${MEETING_PLATFORM_LABELS[inv.platform]}` : 'aucun lien d’accès';
-  return `Invitation lue : « ${inv.title || 'sans titre'} », le ${when} ; ${where}. Vérifiez puis cliquez sur « Planifier ».`;
+  // R2 (D-480) : une invitation qui se répète remplit « Se répète ».
+  const end = inv.repeat?.end;
+  const repeat = !inv.repeat || !end ? '' : ` ; se répète ${rhythmLabel(inv.repeat.rhythm, inv.date)}, ${end.kind === 'count' ? `${end.count} séances` : end.kind === 'until' ? `jusqu’au ${formatDateFr(end.until)}` : 'sans fin'}`;
+  return `Invitation lue : « ${inv.title || 'sans titre'} », le ${when}${repeat} ; ${where}. Vérifiez puis cliquez sur « Planifier ».`;
 }
 
 /**
@@ -360,7 +364,8 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const toAsk = starter ? starterFieldsToAsk(def, starter).filter((f) => f.key !== dateKey) : [];
   const types = config.data?.config.meetingTypes ?? [];
   const repeating = !starter && !!dateKey;
-  const series = repeating ? repeatOf(repeatChoice, date) : { problem: null };
+  const fromInvitation = invitation?.repeat ? { repeat: invitation.repeat, date: invitation.date } : null;
+  const series = repeating ? repeatOf(repeatChoice, date, { invitation: fromInvitation }) : { problem: null };
 
   const chooseStarter = (key: string) => {
     const item = planned.find((i) => i.key === key);
@@ -396,6 +401,8 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
     chooseStarter('');
     setTitle(inv.title);
     setDate(inv.date);
+    // R2 (D-480) : une invitation qui se répète remplit « Se répète » (rythme et fin) ; une invitation seule le remet à « Non ».
+    setRepeatChoice(inv.repeat ? choiceOfInvitation(inv.repeat) : NO_REPEAT);
     // Sans lien permis, ni lien ni modalité d'une invitation précédente ne restent.
     setModality(inv.accessLink ? 'remote' : '');
     setAccessLink(inv.accessLink ?? '');
@@ -424,7 +431,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
             ...invitationFields,
             ...(repeat ? { repeat } : {}),
           }),
-        (d) => (d.series ? `Réunion qui se répète planifiée : ${d.series.count} séances, la première est ${d.meeting.ref}` : `Réunion planifiée : ${d.meeting.ref}`),
+        (d) => (d.series ? `Réunion qui se répète planifiée : ${d.series.count} séances${d.series.endless ? ' pour commencer (sans fin)' : ''}, la première est ${d.meeting.ref}` : `Réunion planifiée : ${d.meeting.ref}`),
       );
       sending.current = false;
       if (r) onScheduled(r.meeting.id);
@@ -508,7 +515,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           </FormField>
         )}
         {!starter && objectType?.roles?.date && <HoursFields idPrefix="meetings-schedule" start={startTime} end={endTime} onStart={setStartTime} onEnd={setEndTime} problem={hoursRefusal} />}
-        {repeating && <RepeatFields value={repeatChoice} onChange={setRepeatChoice} first={date} />}
+        {repeating && <RepeatFields value={repeatChoice} onChange={setRepeatChoice} first={date} invitation={fromInvitation} />}
         <FormField label="Type de réunion" htmlFor="meetings-meeting-type" hint="Détermine les sections du compte rendu.">
           <select id="meetings-meeting-type" value={types[0]?.key === meetingType ? '' : meetingType} disabled={!!starter} onChange={(e) => setMeetingType(e.target.value)}>
             {types.map((t, i) => (
@@ -554,7 +561,7 @@ function MeetingRow({ m, ctx, selected, onSelect, toClose }: { m: MeetingSummary
         <span className="meetings-row-meta small">
           {m.date ? formatDateFr(m.date) : 'Sans date'}
           {m.hours && <span data-meeting-hours>{`, ${hoursText(m.hours)}`}</span>} · {m.meetingTypeLabel}
-          {m.series && <span data-meeting-series-mark title="Séance d’une réunion qui se répète">{` · ↻ ${m.series.position ?? '–'}/${m.series.count}`}</span>}
+          {m.series && <span data-meeting-series-mark title="Séance d’une réunion qui se répète">{m.series.endless ? ` · ↻ ${m.series.position ?? '–'}` : ` · ↻ ${m.series.position ?? '–'}/${m.series.count}`}</span>}
           {m.pendingProposals > 0 && ` · ${plural(m.pendingProposals, 'proposition en attente', 'propositions en attente')}`}
           {m.minutesVersion !== null && ` · compte rendu v${m.minutesVersion}`}
         </span>
@@ -595,6 +602,24 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   }, [selected, fallback]);
   const current = (meetings.find((m) => m.item.id === selected) ? selected : null) ?? fallback;
   const writable = projectWritable(ctx.project);
+  // R2 (D-480) : à l'ouverture de l'espace des réunions, les séries sans fin sont complétées jusqu'à trois mois devant (par tranches).
+  const [extendError, setExtendError] = useState<unknown>(null);
+  const reloadList = list.reload;
+  useEffect(() => {
+    if (!writable) return;
+    let gone = false;
+    call('meetings.extendSeries', { projectId: ctx.project.id, from: toIsoDate(new Date()) }).then(
+      (r) => {
+        if (!gone && r.added > 0) reloadList();
+      },
+      (e: unknown) => {
+        if (!gone) setExtendError(e);
+      },
+    );
+    return () => {
+      gone = true;
+    };
+  }, [ctx.project.id, writable, reloadList]);
 
   return (
     <div className="meetings">
@@ -603,6 +628,7 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
           {/* D1 (VIS-01) : bouton bleu « + Réunion » dans l'en-tête de la page, plus en pleine largeur de la colonne. */}
           {writable && <CreateButton thing="Réunion" title="Planifier une réunion" onClick={() => setScheduling(true)} />}
           <ErrorBanner error={list.error} />
+          <ErrorBanner error={extendError ? toApiError(extendError) : null} />
           {list.loading && !list.data && <Spinner />}
           <h3>À venir</h3>
           {upcoming.length === 0 ? (

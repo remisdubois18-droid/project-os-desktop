@@ -8,6 +8,8 @@
  *   tout reste « à qualifier » pour une plateforme reconnue, « sans source » pour une autre.
  * - **Invitation lue** (`readInvitation`) : un fichier `.ics` d'une seule réunion → titre, date, heure, fuseau, lien d'accès jugé,
  *   plateforme. Fichier trop gros, illisible, sans réunion, à plusieurs réunions ou d'annulation : refus nommé, rien n'est repris.
+ *   R2 (D-480) : une invitation qui se répète devient une série (`invitation-series.ts`) ; une répétition que l'outil ne sait pas
+ *   reprendre est refusée en le disant.
  *   Un lien refusé (`javascript:`, `file:`…) est écarté sans être recopié. Rien n'est jamais écrit chez le tiers (D-289 Q4).
  * - **Message à copier** (`hostRequestMessage`) pour demander à l'hôte son compte rendu ou sa transcription (Q7 : pas d'envoi
  *   direct en V1). Il ne reprend jamais le lien, qui peut porter un code de réunion (D-308).
@@ -15,6 +17,7 @@
 import { ICS_MAX_LINE, parseIcs, type ParsedEvent } from '../connectors/ics';
 import { meetingAccessLink } from '../contracts/api/meetings';
 import { formatDateFr } from '../domain/dates';
+import { INVITATION_SERIES_TEXTS, invitationRepeat, type InvitationRepeat } from './invitation-series';
 
 /* ------------------------------------------------------------------ Plateforme */
 
@@ -100,7 +103,6 @@ export const INVITATION_REFUSALS = {
   several: (n: number) => `Ce fichier contient ${n} réunions : importez l’invitation d’une seule réunion. Rien n’est repris.`,
   linkDropped: 'Un lien de l’invitation a été écarté : seules les adresses https:// et http:// sont gardées.',
   titleCut: `Titre de l’invitation raccourci à ${INVITATION_TITLE_MAX} caractères.`,
-  recurring: 'Réunion récurrente : seule la première date est reprise.',
 } as const;
 
 export interface MeetingInvitation {
@@ -116,7 +118,12 @@ export interface MeetingInvitation {
   /** Lien d'accès gardé (forme normalisée de la règle unique), `null` sans lien permis. */
   accessLink: string | null;
   platform: MeetingPlatform | null;
-  /** Remarques non bloquantes (lien écarté, titre raccourci, récurrence). */
+  /**
+   * R2 (D-480) : invitation qui se répète, reprise comme une série (rythme, fin, séances retirées ou déplacées) ; `null` : une seule
+   * réunion. Une répétition que l'outil ne sait pas reprendre fait refuser l'invitation (`InvitationRead` en échec).
+   */
+  repeat: InvitationRepeat | null;
+  /** Remarques non bloquantes (lien écarté, titre raccourci, séance d'une série modifiée seule). */
   problems: string[];
 }
 
@@ -192,12 +199,21 @@ export function readInvitation(text: string, byteLength?: number, options: { tim
   }
   const accessLink = accepted.find(recognized) ?? accepted[0] ?? null;
   if (dropped && !accessLink) problems.push(INVITATION_REFUSALS.linkDropped);
-  if (e.recurring) problems.push(INVITATION_REFUSALS.recurring);
   const fromUtc = e.timeZone === 'UTC' && e.time !== null;
   const when = fromUtc ? utcToLocal(e.date, e.time!, options.timeZone) : { date: e.date, time: e.time ? e.time.slice(0, 5) : null };
+  // R2 (D-480) : une invitation qui se répète devient une série, ou elle est refusée en le disant.
+  let series: ReturnType<typeof invitationRepeat>;
+  try {
+    series = e.recurring ? invitationRepeat(e, when, options.timeZone) : { ok: true as const, repeat: null, problems: [] };
+  } catch {
+    // Valeur que le poste ne sait pas lire (fuseau, date) : refus dit, jamais un geste qui ne fait rien.
+    series = { ok: false, refusal: INVITATION_SERIES_TEXTS.refused('date ou fuseau illisible sur ce poste') };
+  }
+  if (!series.ok) return { ok: false, refusal: series.refusal };
+  problems.push(...series.problems);
   return {
     ok: true,
-    invitation: { title, date: when.date, time: when.time, timeZone: fromUtc ? null : e.timeZone, fromUtc, accessLink, platform: meetingPlatform(accessLink), problems },
+    invitation: { title, date: when.date, time: when.time, timeZone: fromUtc ? null : e.timeZone, fromUtc, accessLink, platform: meetingPlatform(accessLink), repeat: series.repeat, problems },
   };
 }
 

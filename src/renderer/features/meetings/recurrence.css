@@ -8,3 +8,9 @@
 .meetings-series-sessions li[aria-current='true'] { background: var(--surface-2); font-weight: 600; }
 .meetings-series-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .meetings-series-actions > :first-child { margin-right: auto; }
+.meetings-repeat-carry { display: flex; gap: 6px; align-items: flex-start; margin: 6px 0; }
+/* R2 (D-480) : changer le rythme d'une série en cours, avec l'aperçu de ce qui change. */
+.meetings-series-rhythm { border: 1px solid var(--border); border-radius: 6px; padding: 8px 12px; margin: 12px 0; }
+.meetings-series-rhythm legend { font-weight: 600; padding: 0 4px; }
+.meetings-series-rhythm-fields { display: flex; flex-wrap: wrap; gap: 12px; }
+.meetings-series-rhythm [data-series-rhythm-plan] p { margin: 4px 0; }

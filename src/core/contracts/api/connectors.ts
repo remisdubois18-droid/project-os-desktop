@@ -103,6 +103,12 @@ export const outgoingCalendarConfigSchema = z.strictObject({
     /** Dates des objets de trait `meeting` (rôle `date`, sinon `start`). */
     meetings: z.boolean(),
   }),
+  /**
+   * R2 (D-480, ajout facultatif) : réunions qui se répètent. `sessions` (défaut, comme avant) : chaque séance est un rendez-vous à
+   * part ; `rule` : la série est un seul rendez-vous qui se répète (règle de répétition), ses séances déplacées ou modifiées seules
+   * et ses dates retirées y sont écrites.
+   */
+  meetingSeries: z.enum(['sessions', 'rule']).optional(),
 });
 export type OutgoingCalendarConfig = z.infer<typeof outgoingCalendarConfigSchema>;
 

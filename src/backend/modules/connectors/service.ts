@@ -339,6 +339,8 @@ export class ConnectorService extends ConnectorSettings {
               return h ? [[r.meeting_id, h]] : [];
             }),
         ),
+        // R2 (D-480) : séries des réunions, lues seulement si elles s'écrivent comme une règle de répétition (même lecture SQL).
+        ...(config.meetingSeries === 'rule' ? { meetingSeries: this.meetingSeriesOf(project.id) } : {}),
       });
       const warnings: string[] = [];
       const changedOutside = !!(bytes && (lastApplied ? lastApplied.file_after !== fileSha : true));

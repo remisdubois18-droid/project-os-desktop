@@ -40,6 +40,8 @@ export interface DetailsRow {
   /** R1 (`meetings.0012`) : série de la séance et date prévue par le rythme ; NULL : réunion seule. */
   series_id?: string | null;
   series_date?: string | null;
+  /** R2 (`meetings.0013`) : empreinte des participants et de l'ordre du jour reçus à la création ou de la séance précédente. */
+  carry_sig?: string | null;
 }
 export interface AgendaRow {
   id: string;

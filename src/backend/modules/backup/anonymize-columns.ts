@@ -179,7 +179,9 @@ export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   timesheets_visas: new Set(['reason']),
   // Mandat D-288, r3-avant (RD-1a) : lien d'accès d'une réunion à distance ; il peut porter un code de réunion (passage de la
   // coordination). La modalité (« À distance »…) est technique et reste.
-  meeting_details: new Set(['access_link']),
+  // R2 (D-480) : `carry_sig`, empreinte des participants (noms, adresses) et de l'ordre du jour reçus par une séance de série :
+  // retrouvable par essais sur des noms, comme `name_key`.
+  meeting_details: new Set(['access_link', 'carry_sig']),
   // R1 (D-478) : lien d'accès commun d'une série de réunions (même règle que celui de chaque séance).
   meeting_series: new Set(['access_link']),
   // D-358 : lien pour rejoindre une réunion Teams (donne accès à la réunion) : jamais dans l'export anonymisé.

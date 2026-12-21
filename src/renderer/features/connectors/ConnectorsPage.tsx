@@ -237,7 +237,7 @@ export function ConnectorsPage() {
           {selected.calendar && selected.calendar.direction !== 'incoming' && (
             <p>
               Agenda « {selected.calendar.calendarName} » :{' '}
-              {[selected.calendar.include.actions && 'échéances des actions', selected.calendar.include.milestones && 'jalons d’étape', selected.calendar.include.meetings && 'réunions']
+              {[selected.calendar.include.actions && 'échéances des actions', selected.calendar.include.milestones && 'jalons d’étape', selected.calendar.include.meetings && (selected.calendar.meetingSeries === 'rule' ? 'réunions (une série comme un rendez-vous qui se répète)' : 'réunions')]
                 .filter(Boolean)
                 .join(', ')}{' '}
               (Project OS maître).

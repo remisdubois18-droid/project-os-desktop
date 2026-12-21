@@ -20,7 +20,7 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import { CONNECTOR_MAX_BYTES, type RemoteConfig } from '../../../core/contracts/api/connectors';
-import { ICS_MAX_EVENTS, parseIcs, type ParsedEvent } from '../../../core/connectors/ics';
+import { ICS_MAX_EVENTS, parseIcs, seriesStateOf, type ParsedEvent } from '../../../core/connectors/ics';
 import { hostOf } from '../../../core/providers/endpoint';
 import type { RemoteSnapshot } from './remote';
 import { plural } from '../../../core/domain/text';
@@ -108,7 +108,7 @@ function singleEventIcs(headerLines: string[], eventLines: string[]): string {
   return [...headerLines, ...eventLines, 'END:VCALENDAR'].join('\r\n') + '\r\n';
 }
 
-/** Découpe d'un agenda écrit par `buildIcs` : en-tête et blocs VEVENT (lignes physiques, repli conservé). */
+/** Découpe d'un agenda écrit par `buildIcs` : en-tête et blocs VEVENT par UID (lignes physiques, repli conservé). */
 export function splitEvents(ics: string): { header: string[]; events: Map<string, string[]> } {
   const lines = ics.split('\r\n').filter((l) => l !== '');
   const header: string[] = [];
@@ -120,7 +120,8 @@ export function splitEvents(ics: string): { header: string[]; events: Map<string
       cur.push(l);
       if (l === 'END:VEVENT') {
         const uid = cur.find((x) => x.startsWith('UID:'))?.slice(4) ?? '';
-        events.set(uid, cur);
+        // R2 (D-480) : une série et ses séances modifiées seules partagent l'UID ; elles voyagent dans la même ressource.
+        events.set(uid, [...(events.get(uid) ?? []), ...cur]);
         cur = null;
       }
     } else if (l !== 'END:VCALENDAR') header.push(l);
@@ -215,7 +216,7 @@ export async function caldavPut(remote: RemoteConfig, send: DavSend, problem: Da
   const wanted = parseIcs(decoder.decode(content)).events;
   const current = new Map(parseIcs(decoder.decode(assemble([...byUid.values()]) ?? new Uint8Array())).events.map((e) => [e.uid, e]));
   // Mandat D-288, heures : l'horaire et le fuseau comptent (début et fin) ; une réunion déplacée d'une heure est réécrite.
-  type Compared = Pick<ParsedEvent, 'date' | 'time' | 'timeZone' | 'endDate' | 'endTime' | 'endTimeZone' | 'summary' | 'description' | 'categories' | 'sequence'>;
+  type Compared = Pick<ParsedEvent, 'date' | 'time' | 'timeZone' | 'endDate' | 'endTime' | 'endTimeZone' | 'summary' | 'description' | 'categories' | 'sequence' | 'rrules' | 'exdates' | 'overrides'>;
   const same = (a: Compared | undefined, b: Compared | undefined) =>
     !!a &&
     !!b &&
@@ -228,7 +229,8 @@ export async function caldavPut(remote: RemoteConfig, send: DavSend, problem: Da
     a.summary === b.summary &&
     a.description === b.description &&
     a.sequence === b.sequence &&
-    a.categories.join('\u0000') === b.categories.join('\u0000');
+    a.categories.join('\u0000') === b.categories.join('\u0000') &&
+    JSON.stringify(seriesStateOf(a)) === JSON.stringify(seriesStateOf(b));
   const ops: Op[] = [];
   try {
     for (const e of wanted) {

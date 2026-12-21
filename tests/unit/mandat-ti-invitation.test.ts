@@ -23,6 +23,7 @@ import {
   platformCapabilities,
   readInvitation,
 } from '../../src/core/meetings/invitation';
+import { INVITATION_SERIES_TEXTS } from '../../src/core/meetings/invitation-series';
 import { buildMinutes, NO_SPOKEN_SOURCE_KEY, NO_SPOKEN_SOURCE_MENTION, type MinutesInput } from '../../src/core/meetings/minutes';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 
@@ -141,11 +142,12 @@ describe('invitation lue (TI-0, partie .ics)', () => {
     expect(readInvitation('BEGIN:VCALENDAR\r\nMETHOD:CANCEL\r\nBEGIN:VEVENT\r\nUID:a\r\nSUMMARY:COPIL\r\nDTSTART:20270112T140000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n')).toEqual({ ok: false, refusal: INVITATION_REFUSALS.cancelled });
   });
 
-  it('titre borné à 500 caractères, caractères de contrôle retirés ; récurrence dite', () => {
+  it('titre borné à 500 caractères, caractères de contrôle retirés ; répétition reprise comme une série (R2, D-480)', () => {
     const long = 'A'.repeat(600);
-    const r = readInvitation(`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:r\r\nSUMMARY:${long}\r\nDTSTART:20270112T140000Z\r\nRRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`);
+    const r = readInvitation(`BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:r\r\nSUMMARY:${long}\r\nDTSTART:20270112T140000Z\r\nRRULE:FREQ=WEEKLY\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`, undefined, PARIS);
     expect(r.ok && r.invitation.title.length).toBe(500);
-    expect(r.ok && r.invitation.problems).toEqual([INVITATION_REFUSALS.titleCut, INVITATION_REFUSALS.recurring]);
+    expect(r.ok && r.invitation.problems).toEqual([INVITATION_REFUSALS.titleCut]);
+    expect(r.ok && r.invitation.repeat).toEqual({ rhythm: 'weekly', end: { kind: 'endless' }, skip: [], moves: [] });
     const c = readInvitation('BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:c\r\nSUMMARY:CO\u0007PIL\\n suite\r\nDTSTART:20270112T140000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n');
     expect(c.ok && c.invitation.title).toBe('COPIL suite');
   });
@@ -163,10 +165,11 @@ describe('relance 1 : heure UTC, exceptions de récurrence, liens dans DESCRIPTI
     expect(t.ok && [t.invitation.date, t.invitation.time, t.invitation.fromUtc]).toEqual(['2027-01-12', '14:00', false]);
   });
 
-  it('série avec une exception (même UID, RECURRENCE-ID écrit avant) : l’événement principal est repris', () => {
+  it('série avec une exception (même UID, RECURRENCE-ID écrit avant) : l’événement principal est repris, l’exception devient une séance déplacée (R2)', () => {
     const r = readInvitation(fixture('serie-exception.ics'), undefined, PARIS);
     expect(r.ok && [r.invitation.title, r.invitation.date, r.invitation.time, r.invitation.platform]).toEqual(['Point hebdomadaire', '2027-02-02', '10:00', 'teams']);
-    expect(r.ok && r.invitation.problems).toEqual([INVITATION_REFUSALS.recurring]);
+    expect(r.ok && r.invitation.repeat).toEqual({ rhythm: 'weekly', end: { kind: 'count', count: 10 }, skip: [], moves: [{ date: '2027-02-09', to: '2027-02-10' }] });
+    expect(r.ok && r.invitation.problems).toEqual([INVITATION_SERIES_TEXTS.otherTime('2027-02-09', '15:00'), INVITATION_SERIES_TEXTS.otherTitle('2027-02-09', 'Point hebdomadaire (déplacé)')]);
     const parsed = parseIcs(fixture('serie-exception.ics')).events;
     expect(parsed.map((e) => [e.summary, e.recurrenceId ?? null])).toEqual([['Point hebdomadaire', null]]);
   });

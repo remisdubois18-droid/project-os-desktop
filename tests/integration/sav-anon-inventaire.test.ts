@@ -415,6 +415,11 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     time_zone: technique('fuseau horaire des heures communes, nom IANA'),
     modality: technique('modalité commune : en salle, à distance ou hybride'),
     stopped_at: DATE,
+    // R2 (D-480) : série sans fin, reprise d'une séance à la suivante, première séance du rythme en cours. `meeting_details.carry_sig`
+    // (empreinte des participants reçus) est retirée de l'export anonymisé (`WITHHELD_COLUMNS`), sans entrée ici.
+    endless: technique('série sans fin (0 ou 1)'),
+    carry_over: technique('participants et ordre du jour repris d’une séance à la suivante (0 ou 1)'),
+    anchor_date: DATE,
     created_at: DATE,
     updated_at: DATE,
   },

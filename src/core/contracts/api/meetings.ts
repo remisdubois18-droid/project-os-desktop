@@ -359,6 +359,8 @@ export interface MeetingSeriesRef {
   position: number | null;
   count: number;
   stopped: boolean;
+  /** R2 (D-480, ajout) : série sans fin (ses séances sont créées par tranches) ; `count` est alors le nombre de séances déjà créées. */
+  endless?: boolean;
 }
 
 export interface MeetingSeriesSession {
@@ -388,6 +390,30 @@ export interface MeetingSeries {
   /** Moment où la série a été arrêtée ; `null` : série en cours. */
   stoppedAt: string | null;
   sessions: MeetingSeriesSession[];
+  /** R2 (D-480, ajout) : série sans fin ; `untilDate` est alors la dernière séance déjà créée. */
+  endless?: boolean;
+  /** R2 (D-480, ajout) : participants et ordre du jour repris d'une séance à la suivante. */
+  carryOver?: boolean;
+  /** R2 (D-480, ajout) : première séance du rythme en cours (après un changement de rythme) ; égale à `firstDate` sinon. */
+  anchorDate?: string;
+}
+
+/**
+ * R2 (D-480) : ce que changerait un nouveau rythme (`meetings.planSeriesRhythm`), montré avant de valider. `kept` : séances
+ * à venir gardées telles quelles (déjà à une date du nouveau rythme, ou modifiées à la main) ; `removed` : séances à venir non
+ * modifiées qui vont à la corbeille ; `added` : dates des séances créées ; `skipped` : dates du nouveau rythme non recréées parce
+ * qu'une séance de la série retirée seule à cette date est à la corbeille.
+ */
+export interface MeetingSeriesRhythmPlan {
+  rhythm: MeetingRhythm;
+  rhythmLabel: string;
+  start: string;
+  untilDate: string;
+  kept: MeetingSeriesSession[];
+  changedByHand: MeetingSeriesSession[];
+  removed: MeetingSeriesSession[];
+  added: string[];
+  skipped: string[];
 }
 
 /** Ce qu'une modification de la série a fait : séances à venir modifiées, ajoutées (fin repoussée), mises à la corbeille. */
@@ -682,8 +708,22 @@ export const meetingsParams = {
         rhythm: z.enum(MEETING_RHYTHMS),
         until: isoDate.optional(),
         count: z.number().int().min(2).max(SERIES_MAX_SESSIONS).optional(),
+        /**
+         * R2 (D-480, ajout facultatif) : série sans fin, à la place de `until` ou `count`. Les séances sont créées par tranches,
+         * jusqu'à `SERIES_HORIZON_DAYS` jours devant la date du jour, puis complétées à l'ouverture de l'espace des réunions
+         * (`meetings.extendSeries`).
+         */
+        endless: z.literal(true).optional(),
+        /** R2 (D-480, ajout facultatif) : participants et ordre du jour repris d'une séance à la suivante. */
+        carryOver: z.boolean().optional(),
+        /**
+         * R2 (D-480, ajout facultatif ; invitation récurrente) : dates prévues par le rythme dont la séance n'est pas créée
+         * (`skip`), ou créée à une autre date (`moves`). Chaque date doit être une séance prévue de la série (`VALIDATION` sinon).
+         */
+        skip: z.array(isoDate).max(SERIES_MAX_SESSIONS).optional(),
+        moves: z.array(z.strictObject({ date: isoDate, to: isoDate })).max(SERIES_MAX_SESSIONS).optional(),
       })
-      .refine((r) => (r.until === undefined) !== (r.count === undefined), { message: 'Donnez la date de la dernière séance, ou le nombre de séances.', path: ['until'] })
+      .refine((r) => [r.until, r.count, r.endless].filter((x) => x !== undefined).length === 1, { message: 'Donnez la date de la dernière séance, le nombre de séances, ou « sans fin ».', path: ['until'] })
       .optional(),
   }),
   /** R1 (D-478) : une série et ses séances non supprimées. */
@@ -702,7 +742,30 @@ export const meetingsParams = {
     modality: z.enum(MEETING_MODALITIES).nullable().optional(),
     accessLink: z.string().trim().max(RICH_LINK_MAX).nullable().optional(),
     until: isoDate.optional(),
+    /**
+     * R2 (D-480, ajout facultatif) : rend la série sans fin (séances créées par tranches, à la place d'une dernière date). Pour finir
+     * une série sans fin, donner `until`. Les deux ensemble : `VALIDATION`, rien d'écrit.
+     */
+    endless: z.literal(true).optional(),
+    /** R2 (D-480, ajout facultatif) : reprendre (ou non) les participants et l'ordre du jour d'une séance à la suivante. */
+    carryOver: z.boolean().optional(),
   }),
+  /**
+   * R2 (D-480) : complète les séries sans fin du projet jusqu'à `SERIES_HORIZON_DAYS` jours devant `from` (la date du jour à
+   * l'écran), à l'ouverture de l'espace des réunions. Rien d'écrit s'il n'y a rien à créer, ni pour un projet en lecture seule.
+   */
+  'meetings.extendSeries': z.strictObject({ projectId: idSchema, from: isoDate }),
+  /**
+   * R2 (D-480) : ce que changerait un nouveau rythme (lecture seule, montré avant de valider). `start` : première séance au nouveau
+   * rythme (elle donne le jour), au plus tôt la date du jour.
+   */
+  'meetings.planSeriesRhythm': z.strictObject({ seriesId: idSchema, from: isoDate, rhythm: z.enum(MEETING_RHYTHMS), start: isoDate }),
+  /**
+   * R2 (D-480) : change le rythme d'une série en cours. Les séances passées et celles modifiées à la main restent ; les séances à
+   * venir non modifiées sont recalculées (gardées si elles tombent à une date du nouveau rythme, sinon mises à la corbeille), les
+   * dates manquantes sont créées. Même calcul que `meetings.planSeriesRhythm`.
+   */
+  'meetings.changeSeriesRhythm': z.strictObject({ seriesId: idSchema, from: isoDate, rhythm: z.enum(MEETING_RHYTHMS), start: isoDate }),
   /**
    * R1 (D-478) : arrête la série. Les séances ouvertes datées **après** `from` vont à la corbeille (on peut les y reprendre) ; les
    * séances passées, du jour, tenues ou annulées restent. La série ne crée plus de séance.
@@ -956,6 +1019,9 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.series': MeetingSeries;
   'meetings.updateSeries': MeetingSeries & { outcome: MeetingSeriesOutcome };
   'meetings.stopSeries': MeetingSeries & { outcome: MeetingSeriesOutcome };
+  'meetings.extendSeries': { added: number };
+  'meetings.planSeriesRhythm': MeetingSeriesRhythmPlan;
+  'meetings.changeSeriesRhythm': MeetingSeries & { outcome: MeetingSeriesOutcome };
   'meetings.setMeetingType': MeetingDetail;
   'meetings.updateNotes': MeetingDetail;
   'meetings.setAccess': MeetingAccess;
