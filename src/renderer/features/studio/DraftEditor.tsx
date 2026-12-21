@@ -58,7 +58,7 @@ const PROJECT_SECTIONS: { key: ProjectSection; label: string }[] = [
   { key: 'layout', label: 'Mise en page de la fiche' },
 ];
 
-/** Champ de saisie qui a le focus (texte, nombre, date, zone de texte), ou `null` : sert à regrouper une frappe en une seule entrée de « Défaire ». */
+/** Champ de saisie qui a le focus (texte, nombre, date, zone de texte), ou `null` : sert à regrouper une frappe en une seule entrée de « Annuler ». */
 function typingSource(): Element | null {
   if (typeof document === 'undefined') return null;
   const el = document.activeElement;
@@ -108,7 +108,7 @@ export function DraftEditor({
   const toast = useToast();
   const record = useQuery(() => call('methods.get', { key: methodKey, version }), [methodKey, version], () => false);
   const [def, setDefState] = useState<MethodDefinition | null>(null);
-  // « Défaire / Refaire » (STU-09) : états d'avant chaque modification du brouillon, pour tout retrait comme pour toute saisie.
+  // « Annuler / Rétablir » (STU-09 ; mots choisis par le propriétaire le 21/12/2026, comme le menu Édition) : états d'avant chaque modification du brouillon, pour tout retrait comme pour toute saisie.
   const history = useRef<History<MethodDefinition>>(emptyHistory());
   const undoRef = useRef<() => void>(() => undefined);
   const redoRef = useRef<() => void>(() => undefined);
@@ -213,7 +213,7 @@ export function DraftEditor({
     publish();
   }, []);
 
-  // Ctrl+Z défait, Ctrl+Y (ou Ctrl+Maj+Z) refait. Dans un champ de saisie, le raccourci reste celui du champ (il défait la
+  // Ctrl+Z annule la dernière modification, Ctrl+Y (ou Ctrl+Maj+Z) la rétablit. Dans un champ de saisie, le raccourci reste celui du champ (il défait la
   // frappe) ; quand une fenêtre est ouverte (publication, essai, confirmation), il ne fait rien ici.
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -344,7 +344,7 @@ export function DraftEditor({
     );
   }
 
-  /** Toute modification du brouillon passe par ici : l'état d'avant est gardé pour « Défaire » (STU-09). */
+  /** Toute modification du brouillon passe par ici : l'état d'avant est gardé pour « Annuler » (STU-09). */
   const setDef = (next: MethodDefinition) => {
     if (next === def) return;
     // Le champ « Nom de l'étape » est le même pour toutes les étapes : une frappe dans une autre étape ouvre une nouvelle entrée.
@@ -359,9 +359,9 @@ export function DraftEditor({
     if (!r) return;
     history.current = r.history;
     setDefState(r.state);
-    // Le bandeau « Annuler le retrait » d'une étape ne vaut plus quand l'étape est revenue par « Défaire » ; sinon il reste.
+    // Le bandeau « Annuler le retrait » d'une étape ne vaut plus quand l'étape est revenue par « Annuler » ; sinon il reste.
     if (undo && r.state.phases.some((p) => p.key === undo.removed.step.key)) setUndo(null);
-    setHistoryNote(direction === 'undo' ? 'Dernière modification défaite.' : 'Modification refaite.');
+    setHistoryNote(direction === 'undo' ? 'Dernière modification annulée.' : 'Modification rétablie.');
   };
   undoRef.current = () => stepBack('undo');
   redoRef.current = () => stepBack('redo');
@@ -723,11 +723,11 @@ export function DraftEditor({
               {reviewButtonLabel(problems)}
             </Button>
           )}
-          <Button disabled={busy || !canUndo(history.current)} aria-label="Défaire la dernière modification" title="Défaire la dernière modification (Ctrl+Z)" onClick={() => stepBack('undo')}>
-            ↶ Défaire
+          <Button disabled={busy || !canUndo(history.current)} aria-label="Annuler la dernière modification" title="Annuler la dernière modification (Ctrl+Z)" onClick={() => stepBack('undo')}>
+            ↶ Annuler
           </Button>
-          <Button disabled={busy || !canRedo(history.current)} aria-label="Refaire la modification défaite" title="Refaire la modification défaite (Ctrl+Y)" onClick={() => stepBack('redo')}>
-            ↷ Refaire
+          <Button disabled={busy || !canRedo(history.current)} aria-label="Rétablir la modification annulée" title="Rétablir la modification annulée (Ctrl+Y)" onClick={() => stepBack('redo')}>
+            ↷ Rétablir
           </Button>
           <span className="sr-only" role="status" data-history-note>
             {historyNote}
