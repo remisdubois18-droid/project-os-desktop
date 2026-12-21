@@ -1,7 +1,7 @@
 /**
  * Captures du guide (chantier S) : écrans du menu que les autres parcours ne photographient pas —
  * l'entrée « Réunions » de tous les projets lisibles (R-50 Q8, lot U3 du chantier U) et « Aide › Pour
- * commencer » (« Aide › État de vérification » est déjà capturée : `u3-07-aide-etat-verification`,
+ * commencer » (« Aide › Comment faire… » est déjà capturée : `u3-07-aide-comment-faire`,
  * ux-personnalisation.spec.ts). Images : `test-results/screens/s-*.png`, citées par `docs/guide` et
  * réduites par `docs/guide/reduire-captures.mjs` comme les autres captures du guide.
  */

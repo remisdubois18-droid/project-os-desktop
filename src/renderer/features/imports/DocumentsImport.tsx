@@ -506,7 +506,7 @@ export function DocumentsImport({ ctx, onFinished }: { ctx: ProjectContext; onFi
 
   const browse = async () => {
     try {
-      const dir = await call('shell.chooseDirectory', { title: 'Dossier des documents existants' });
+      const dir = await call('shell.chooseDirectory', { title: 'Dossier des documents existants', purpose: 'importDocuments' });
       if (!dir) return;
       setDirectory(dir);
       await analyse(dir, typeKey);

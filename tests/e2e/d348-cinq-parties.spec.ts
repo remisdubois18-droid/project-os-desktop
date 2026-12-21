@@ -46,9 +46,9 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
   let { app, page } = await launch(s, { depliages: false });
 
   // Accueil : « Autres façons de commencer » est fermé, avec sa ligne d'explication ; ouvert au clic.
-  // S1 (D-431) : elles sont rangées sous « J’ai déjà un espace ou une sauvegarde », replié lui aussi.
+  // S1 (D-431) : elles sont rangées sous « J’ai déjà un espace » (« ou une sauvegarde » avant FSE-15), replié lui aussi.
   await expect(page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeHidden();
-  await page.getByText('J’ai déjà un espace ou une sauvegarde').click();
+  await page.getByText('J’ai déjà un espace', { exact: true }).click();
   const accueil = page.locator('details[data-welcome-actions]');
   await expect(page.getByRole('heading', { name: 'Autres façons de commencer' })).toBeVisible();
   await expect(accueil).not.toHaveAttribute('open', /.*/);

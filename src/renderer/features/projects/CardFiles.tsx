@@ -126,7 +126,8 @@ export function useCardFiles(itemId: string, projectId: string, cardDeleted: boo
       open: (f) => {
         if (!f.absolutePath) return;
         // SEC-N18 (D-377) : un type hors de la liste autorisée est montré dans son dossier, jamais confié au système.
-        if (!canOpenDirectly(f.absolutePath)) void run(() => call('shell.showItemInFolder', { path: f.absolutePath! }), NOT_OPENABLE_SHOWN);
+        // ATQ-03 : marque posée avant de montrer le fichier (`openReceivedFile`), avis visible ci-dessous.
+        if (!canOpenDirectly(f.absolutePath)) void run(() => openReceivedFile(f.absolutePath!), NOT_OPENABLE_SHOWN);
         // SEC-N17 (lot G3) : marque « venu d'Internet » et avis de contenu actif avant l'ouverture, comme pour un document.
         else void run(() => openReceivedFile(f.absolutePath!), '');
       },
@@ -229,7 +230,8 @@ export function CardFilesPanel({ model }: { model: CardFilesModel }) {
           </p>
         </div>
       )}
-      <p className="sr-only" role="status" aria-live="polite" data-testid="files-status">
+      {/* ATQ-03 : un fichier montré dans son dossier (type qui peut lancer un programme) est dit à l'écran, pas seulement lu. */}
+      <p className={model.status === NOT_OPENABLE_SHOWN ? 'banner banner-warning small' : 'sr-only'} role="status" aria-live="polite" data-testid="files-status">
         {model.status}
       </p>
     </section>

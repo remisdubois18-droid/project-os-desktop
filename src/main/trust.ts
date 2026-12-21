@@ -5,7 +5,9 @@
  * tout fichier local et toute origine-suffixe ; elles sont remplacées par des origines exactes parsées et par un
  * `file:` confiné au dossier applicatif.
  */
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOCAL_STT_MAX_WAV_BYTES } from '../core/providers/localStt';
 import { WEAKENING_SWITCHES } from './extension-host/probe';
@@ -73,6 +75,55 @@ export function localFileRequestAllowed(raw: string, appDir: string): boolean | 
   }
   if (url.protocol !== 'file:') return null;
   return isAppFileUrl(raw, appDir);
+}
+
+/**
+ * Contrôle d'un module natif livré hors de l'archive avant son chargement (SAP-09, EFC-08 de l'audit du 21/12/2026) :
+ * l'installation par compte le range dans un dossier que la session peut modifier, et le module SQLite reçoit la clé de
+ * l'espace. Son empreinte SHA-256 doit être celle fixée à la construction (`pins`, par nom de fichier). Rend le motif d'un
+ * refus (à montrer avant de quitter), ou `null`.
+ */
+export function nativeModuleProblem(path: string, pins: Readonly<Record<string, string | null>> | undefined): string | null {
+  const name = basename(path);
+  const expected = pins?.[name];
+  const what = `Le module de base de données livré avec Project OS (resources/sqlite/${name})`;
+  if (!expected) return `${what} n’a pas d’empreinte de référence dans cette construction : il n’est pas chargé. Réinstallez Project OS.`;
+  let actual: string;
+  try {
+    actual = createHash('sha256').update(readFileSync(path)).digest('hex');
+  } catch {
+    return `${what} est illisible ou absent. Réinstallez Project OS.`;
+  }
+  return actual === expected ? null : `${what} a été modifié depuis l’installation : il n’est pas chargé. Réinstallez Project OS pour le remettre en état.`;
+}
+
+/** Schémas que la fenêtre principale peut demander hors des fichiers de l'interface : outils de développement, contenus en mémoire. */
+const PAGE_LOCAL_SCHEMES = new Set(['devtools:', 'chrome-devtools:', 'data:', 'blob:']);
+
+/**
+ * Filtre des requêtes de la session de la fenêtre principale (SEC-N01, SAP-10 de l'audit du 21/12/2026) : `true` pour
+ * refuser. La page n'a besoin d'aucun réseau : un fichier hors du dossier de l'interface est refusé (comme avant), et, pour
+ * une requête venue d'une page ou d'un de ses travailleurs (`fromPage` : cadre ou origine d'émission connus), toute adresse
+ * réseau ou d'un autre schéma aussi, sauf l'origine exacte du serveur de développement (hôte et port, http et ws). Une
+ * requête lancée par le processus principal lui-même (pile réseau de Chromium, recherche des mises à jour) n'a ni cadre ni
+ * origine : elle garde ses propres règles.
+ */
+export function pageRequestRefused(raw: string, fromPage: boolean, ctx: TrustContext): boolean {
+  const file = localFileRequestAllowed(raw, ctx.appDir);
+  if (file !== null) return !file;
+  if (!fromPage) return false;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return true;
+  }
+  if (PAGE_LOCAL_SCHEMES.has(url.protocol)) return false;
+  if (ctx.devOrigin !== null && ['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol)) {
+    const dev = new URL(ctx.devOrigin);
+    if (url.host === dev.host && (url.protocol === dev.protocol || url.protocol === (dev.protocol === 'https:' ? 'wss:' : 'ws:'))) return false;
+  }
+  return true;
 }
 
 /** Contexte de confiance : origine exacte du serveur de développement (`null` en empaqueté) et dossier applicatif. */
@@ -154,9 +205,43 @@ export const APP_WEAKENING_SWITCHES = [
   'inspect',
   'inspect-brk',
   'inspect-publish-url',
+  // SAP-04, relecture : options qui ouvrent le débogage, retirent des contrôles de contenu ou de certificats, ou font lancer
+  // les processus de la page par un autre programme.
+  'remote-allow-origins',
+  'js-flags',
+  // (`--allow-file-access-from-files` n'y est pas : Electron le pose lui-même au lancement d'une interface servie par `file:`.)
+  'ignore-certificate-errors',
+  'renderer-cmd-prefix',
+  'utility-cmd-prefix',
+  'gpu-launcher',
 ] as const;
 
 /** Options affaiblissantes présentes à la ligne de commande (`hasSwitch` = `app.commandLine.hasSwitch`). */
 export function weakeningSwitchesPresent(hasSwitch: (name: string) => boolean): string[] {
   return APP_WEAKENING_SWITCHES.filter((s) => hasSwitch(s));
+}
+
+/**
+ * Options de débogage gardées par le seul paquet de recette (`POS_DIST_RECETTE=1`, jamais diffusé) : Playwright lance
+ * l'application avec `--inspect=0` et `--remote-debugging-port=0`. Les options du bac à sable et `--disable-web-security`
+ * restent refusées même là.
+ */
+export const RECETTE_DEBUG_SWITCHES: readonly string[] = ['inspect', 'inspect-brk', 'inspect-publish-url', 'remote-debugging-port', 'remote-debugging-pipe'];
+
+/**
+ * Refus du lancement de l'application installée avec des options affaiblissantes (SAP-04, audit du 21/12/2026). Le débogage
+ * distant de Chromium (`--remote-debugging-port`) n'est coupé ni par le fusible de Node ni par `devTools: false` : tout
+ * programme du poste pourrait piloter la page et son pont. Rend le message à montrer avant de quitter, ou `null` (lancement
+ * permis). `recette` : vrai seulement dans le paquet de recette, fixé à la construction (jamais lu de l'environnement).
+ */
+export function packagedLaunchRefusal(present: readonly string[], recette: boolean): string | null {
+  const refused = recette ? present.filter((s) => !RECETTE_DEBUG_SWITCHES.includes(s)) : [...present];
+  if (refused.length === 0) return null;
+  return (
+    `Project OS a été lancé avec des options qui retirent ses protections : ${refused.map((s) => `--${s}`).join(', ')}.\n\n` +
+    'Ces options servent seulement au développement : elles laisseraient un autre programme du poste lire ou piloter vos données. ' +
+    'Project OS ne démarre donc pas ; rien n’a été ouvert ni modifié.\n\n' +
+    'Relancez Project OS depuis son raccourci habituel. Si ce message revient, un programme ou un raccourci modifié lance Project OS avec ces options : ' +
+    'signalez-le à la personne qui gère votre poste.'
+  );
 }

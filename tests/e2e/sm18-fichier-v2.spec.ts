@@ -85,6 +85,9 @@ test('fichier de méthode v2 : texte d’export, aperçu « Ce qui change », im
   await expect(bloc).toContainText('+ 1 nouveau document');
   await expect(dialog).toContainText('sur ce poste seulement');
   expect((await api<unknown[]>(page, 'methods.list', {})).filter((m) => (m as { key: string }).key === 'user.atelier_ext')).toHaveLength(1);
+  // STU-01 : fichier non signé qui ajoute une version à une méthode existante : la saisie du nom est exigée.
+  await expect(dialog.getByRole('button', { name: 'Importer', exact: true })).toBeDisabled();
+  await dialog.getByLabel('Pour confirmer, écrivez le nom de la méthode : Atelier importé').fill('Atelier importé');
   await dialog.getByRole('button', { name: 'Importer', exact: true }).click();
   await expect(dialog).toBeHidden();
   expect((await api<unknown[]>(page, 'methods.list', {})).filter((m) => (m as { key: string }).key === 'user.atelier_ext')).toHaveLength(2);

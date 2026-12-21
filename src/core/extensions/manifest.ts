@@ -34,7 +34,7 @@ import { ELEMENT_PACK_FORMAT, ELEMENT_PACK_FORMAT_VERSION } from '../packs/forma
 import { isSafeArchivePath } from '../domain/archive-paths';
 import { templateExtensions } from '../formats/matrix';
 import { checkEndpoint, originOf } from '../providers/endpoint';
-import { APPLY_NETWORK_WARNING, EXTENSION_CODE_API_VERSION, permissionDef } from './permissions';
+import { APPLY_NETWORK_WARNING, EXTENSION_CODE_API_VERSION, permissionDef, readNetworkWarning } from './permissions';
 import { EXTENSION_SIGNATURE_FILE } from './signature';
 
 export const EXTENSION_FORMAT = 'project-os/extension' as const;
@@ -228,6 +228,11 @@ export function parseManifest(text: string): ParsedManifest {
   // obtenu par le réseau exige une acceptation humaine consignée ; la combinaison est REFUSÉE (constat bloquant).
   if (permissions.includes('data.apply') && permissions.includes('network.hosts')) {
     findings.push(blocking('apply_network', APPLY_NETWORK_WARNING));
+  }
+  // FDP-12 : lire les données et joindre le réseau → avertissement fort, adresses nommées (les envois ne sont ni masqués
+  // ni montrés avant de partir).
+  if (permissions.includes('data.read') && permissions.includes('network.hosts')) {
+    findings.push({ severity: 'warning', code: 'read_network', message: readNetworkWarning((network?.hosts ?? []).map((h) => h.origin)) });
   }
   for (const p of permissions) {
     if (m.execution === undefined) {

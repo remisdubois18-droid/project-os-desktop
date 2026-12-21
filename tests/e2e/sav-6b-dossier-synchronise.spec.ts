@@ -66,13 +66,33 @@ test('accueil : dossier sous ~/Dropbox signalé, « Utiliser <dossier du PC> » 
     await expect(dossier).toHaveValue(local);
     await expect(avis(page)).toHaveCount(0);
 
-    // Jamais un refus : le dossier synchronisé reste permis (choix de la personne).
+    // Jamais un refus : le dossier synchronisé reste permis (choix de la personne), après une confirmation explicite (FSE-07,
+    // audit du 21/12/2026) : « Créer l'espace » sans la case la demande, sans rien créer.
     await dossier.fill(join(poste.profile, 'Dropbox', 'Espace gardé'));
     await expect(avis(page)).toBeVisible();
+    const garder = page.getByLabel(/Je garde ce dossier quand même/);
+    await expect(garder).not.toBeChecked();
     await page.getByLabel('Votre nom').fill('Camille Test');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
+    await page.getByRole('button', { name: 'Créer l’espace' }).click();
+    const refus = page.getByText('Ce dossier est synchronisé : choisissez un dossier du PC, ou cochez la case pour le garder quand même.');
+    await expect(refus).toBeVisible();
+    await expect(garder).toBeFocused();
+    await expect(page.locator('.sidebar-ws-name')).toHaveCount(0);
+    // Autre dossier synchronisé collé puis Entrée aussitôt, avant la vérification différée de l'avis : la création la fait
+    // elle-même et redemande la case (revue du chantier, FSE-07).
+    await garder.check();
+    await dossier.fill(join(poste.profile, 'Dropbox', 'Autre espace'));
+    await expect(refus).toHaveCount(0);
+    await dossier.press('Enter');
+    await expect(refus).toBeVisible();
+    await expect(page.locator('.sidebar-ws-name')).toHaveCount(0);
+    await expect(garder).not.toBeChecked();
+    await dossier.fill(join(poste.profile, 'Dropbox', 'Espace gardé'));
+    await expect(avis(page)).toBeVisible();
+    await garder.check();
     await page.getByRole('button', { name: 'Créer l’espace' }).click();
     await expect(page.locator('.sidebar-ws-name')).toHaveText('Mon espace');
   } finally {

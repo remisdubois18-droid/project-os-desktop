@@ -1,17 +1,6 @@
 # 2. Espace de travail et sauvegarde
 
-Cas d’usage : UC-02, UC-03. [Retour au sommaire](README.md)
-
-| Fonction | État (source : `STATUS.md`, copie du 2026-12-17) |
-|---|---|
-| Espace local, réouverture automatique, changement d’espace — UC-02 | Vérifié sous Linux (e2e `tranche1.spec.ts`) |
-| Espace ouvert sur un autre poste : reprise confirmée — UC-02 | Vérifié sous Linux (e2e `workspace-lock.spec.ts`) |
-| Espace resté « déjà ouvert » sur ce poste : reprise confirmée — UC-02 | Vérifié sous Linux (e2e `d379-verrou-meme-poste.spec.ts`) |
-| Mise à jour d’un ancien espace avec sauvegarde de sécurité — UC-03 | Vérifié sous Linux (e2e `opening-progress.spec.ts`) |
-| Sauvegarder, vérifier, restaurer à l’identique ou comme copie — UC-03 | Vérifié sous Linux (e2e `resilience.spec.ts`) |
-| Sauvegarde programmée : réglage, passage, fichier chiffré relisible, rappel de sauvegarde ancienne — UC-03 | Vérifié sous Linux selon `STATUS.md` (e2e `sauvegarde-programmee.spec.ts`) ; **Windows non vérifié** (clé USB, OneDrive, antivirus, coffre du système) |
-| Export des données chiffré ou en clair — UC-03 | Essai e2e écrit (`export-au-choix.spec.ts`), non rejoué pour cette mise à jour du guide ; texte relu sur le code de l’écran ; **Windows non vérifié** |
-| Nom de fichier réservé par Windows dans une sauvegarde | Refus expliqué sous Windows : **Windows non vérifié** |
+[Retour au sommaire](README.md)
 
 ## L’espace de travail
 
@@ -40,14 +29,13 @@ fonctionne sans réseau.
   dossier : le service copie les fichiers pendant que le logiciel les modifie, ce qui peut créer des conflits ou abîmer
   l’espace. Le bouton **Utiliser …** remplace le dossier par un dossier du PC (`Project OS` dans votre dossier
   personnel). Ce n’est jamais un refus : vous pouvez garder votre choix. Pour garder une copie hors du PC, faites plutôt
-  une sauvegarde chiffrée. Un service non reconnu n’est pas signalé. Vérifié sous Linux avec un dossier Dropbox simulé
-  (e2e `sav-6b-dossier-synchronise.spec.ts`) ; **Windows et OneDrive réels non vérifiés**.
+  une sauvegarde chiffrée. Un service non reconnu n’est pas signalé.
 - **Dossier profond (Windows).** Si le chemin du dossier de l’espace dépasse 90 signes, l’écran de création, de
   restauration et l’espace ouvert le signalent : Word et l’Explorateur refusent les chemins de plus de 260 signes, et
   certaines pièces rangées dessous pourraient ne pas s’ouvrir. Ce n’est jamais un refus ; un dossier proche de la racine
   du disque (par exemple `C:\ProjectOS`) l’évite. Les nouveaux documents reçoivent un nom de fichier de 60 signes au plus
-  (les documents existants gardent le leur). D-420.
-- **Dossier du système refusé** (D-461). Un espace ne peut être créé ni restauré, et le dossier des documents ne peut
+  (les documents existants gardent le leur).
+- **Dossier du système refusé.** Un espace ne peut être créé ni restauré, et le dossier des documents ne peut
   pas être réglé, dans un dossier du système (Windows, Program Files, ProgramData ; `/etc`, `/usr`…) ou dans un dossier
   qui contient votre dossier personnel (`C:\`, `C:\Users`, votre dossier personnel lui-même) ; un espace ne peut pas
   non plus être à la racine d’un disque (`D:\`). Un message le dit et rien n’est créé. Choisissez un dossier à vous,
@@ -65,13 +53,13 @@ fonctionne sans réseau.
   sauvegarde…** (choisir un fichier `.posbackup` et son mot de passe ; seule cette pièce en est extraite) ou **Remplacer
   par un fichier…** (une copie du fichier d’origine). Le remplacement n’est accepté que si l’empreinte est exactement
   celle enregistrée ; sinon rien ne change. Chaque remplacement est inscrit au journal. Tant qu’une pièce est signalée,
-  la sauvegarde de l’espace est refusée (une pièce abîmée n’est jamais enregistrée comme bonne). Décision D-372.
-- **Ouverture rapide, quel que soit le volume** (D-379). À l’ouverture, l’application regarde seulement si chaque
+  la sauvegarde de l’espace est refusée (une pièce abîmée n’est jamais enregistrée comme bonne).
+- **Ouverture rapide, quel que soit le volume.** À l’ouverture, l’application regarde seulement si chaque
   fichier est là et a la bonne taille ; leur contenu est relu **ensuite, en arrière-plan** (une ligne discrète
   « Vérification des fichiers conservés en arrière-plan » en tête de l’écran), sauf pour les fichiers que ce poste a
   déjà vérifiés et qui n’ont pas changé depuis. Un écart trouvé ainsi s’ajoute à « Fichiers à vérifier ». Une
   sauvegarde relit toujours tout. Sur la page **Sauvegarde**, **Vérifier les fichiers** relit tout sur demande.
-- **Fichiers sans propriétaire** (D-420). Un arrêt brutal pendant une copie (import de plusieurs documents, PC
+- **Fichiers sans propriétaire.** Un arrêt brutal pendant une copie (import de plusieurs documents, PC
   éteint) peut laisser dans le dossier de l’espace un fichier que plus rien ne cite. Ces fichiers ne partent plus dans
   les sauvegardes. À une ouverture, ceux qui ont plus de 24 heures sont **déplacés, jamais effacés**, dans le dossier
   `fichiers-mis-de-cote` de l’espace (un sous-dossier par date et heure), et le journal dit combien. Seuls sont concernés les pièces jointes des cartes et
@@ -79,7 +67,7 @@ fonctionne sans réseau.
   le dossier d’un document, les enregistrements, les fichiers importés et les connecteurs ne sont jamais touchés. Quand
   il y en a, la page **Sauvegarde**, sous **Autres gestes**, montre **Fichiers mis de côté** (combien, quelle taille) et
   **Vider…** : après une confirmation, ces fichiers sont supprimés **définitivement** (ils ne sont dans aucune
-  sauvegarde) et le journal le dit ; l’application ne le fait jamais d’elle-même (D-461). Un fichier de version resté
+  sauvegarde) et le journal le dit ; l’application ne le fait jamais d’elle-même. Un fichier de version resté
   sans sa version après un arrêt brutal, qui empêchait d’enregistrer la version suivante, est mis de côté tout de suite
   à l’enregistrement suivant, dès qu’il est prouvé que plus rien ne le cite.
 - Si l’espace range ses documents dans un **dossier partagé** non réglé sur ce poste, l’accueil demande ce dossier ;
@@ -103,8 +91,7 @@ La partie **Paramètres** s’ouvre sur la rubrique **Sauvegarde et restauration
 espace** ; les autres gestes (vérifier, restaurer, exporter, sauvegarde programmée, sauvegardes automatiques) sont sous
 **Autres gestes**, qui les déplie. Choisissez un **mot de passe de la sauvegarde** (8 caractères minimum,
 confirmé), **Créer une sauvegarde…**, puis l’emplacement (hors du dossier de l’espace). L’application vérifie la
-sauvegarde aussitôt : « Sauvegarde créée et vérifiée ». La sauvegarde est **toujours chiffrée** (format POSENC,
-`docs/formats/POSENC.md`) : sans ce mot de passe le fichier est illisible et **aucune récupération n’est
+sauvegarde aussitôt : « Sauvegarde créée et vérifiée ». La sauvegarde est **toujours chiffrée** : sans ce mot de passe le fichier est illisible et **aucune récupération n’est
 possible** — il n’est gardé ni affiché nulle part.
 
 ![Sauvegarde créée et vérifiée](images/a-01-sauvegarde.webp)
@@ -284,8 +271,7 @@ complète. À ne pas confondre avec la sauvegarde `.posbackup`, toujours complè
 toujours chiffrée, qui sert à restaurer l’espace. Deux formes au choix (**Forme de l’export**) :
 
 - **Chiffré par un mot de passe (recommandé, choisi au départ)** : choisissez un **mot de passe de l’export**
-  (8 caractères minimum, confirmé), puis **Exporter les données (chiffré)…**. Le fichier `.posexport` (enveloppe
-  POSENC) est illisible sans son mot de passe : aucune récupération possible.
+  (8 caractères minimum, confirmé), puis **Exporter les données (chiffré)…**. Le fichier `.posexport` est illisible sans son mot de passe : aucune récupération possible.
 - **En clair, lisible par un autre logiciel** : **Exporter les données en clair…**, puis confirmez l’avertissement
   « Exporter en clair ? » avec **Exporter en clair**. Le fichier `.json` est lisible par quiconque l’obtient : aucun
   mot de passe ne le protège. Il contient les données de tous les comptes (cochez l’anonymisation pour remplacer leurs
@@ -470,9 +456,9 @@ Le dossier est **nominatif** : il nomme les personnes du projet et contient les 
 dans l’historique du projet.
 
 **Lecture par un tiers.** Sous Windows, clic droit sur l’archive en clair, « Extraire tout », puis ouvrez
-`index.html` dans un navigateur, sans connexion : projet, documents, versions avec leur empreinte SHA-256, état de
+`index.html` dans un navigateur, sans connexion : projet, documents, versions avec leur empreinte, état de
 chaque pièce, lignes de visa, lien « Ouvrir la pièce », lien vers `journal.csv` (à ouvrir dans un tableur). Pour
-vérifier une pièce : `certutil -hashfile <pièce> SHA256`, puis comparez avec l’empreinte de l’index. Un dossier
+vérifier une pièce, comparez son empreinte avec celle de l’index. Un dossier
 chiffré se lit dans Project OS, sur n’importe quel poste : voir « Ouvrir et vérifier un dossier » ci-dessous ; à une
 personne qui n’a pas Project OS, remettez la forme en clair. Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un
 fichier ordinaire, hors de l’index, avec le logiciel du poste du tiers.
@@ -491,8 +477,7 @@ Si une pièce change ou devient illisible pendant sa propre copie (dossier parta
 s’arrête sans rien laisser et le message nomme la pièce : recommencez.
 
 Si l’application s’arrête brutalement pendant l’écriture d’un dossier en clair, un fichier temporaire en clair dont
-le nom finit par « .project-os-tmp » peut rester dans le dossier choisi : supprimez-le. Le format est décrit dans
-`docs/formats/DOSSIER.md`.
+le nom finit par « .project-os-tmp » peut rester dans le dossier choisi : supprimez-le. 
 
 ### Ouvrir et vérifier un dossier
 
@@ -512,7 +497,7 @@ l’accueil, sous « Autres façons de commencer ».
    - **Le vérifier seulement, sans copie.**
    La copie est **en clair** : toute personne qui l’obtient lit le dossier. Elle est refusée dans le dossier d’un espace
    Project OS (ouvert ou non), et un lien n’est jamais suivi.
-3. **Ouvrir et vérifier…** : chaque pièce est contrôlée contre l’empreinte SHA-256 de `dossier.json`. Le résultat dit,
+3. **Ouvrir et vérifier…** : chaque pièce est contrôlée contre l’empreinte enregistrée dans le dossier. Le résultat dit,
    par exemple, « 12 pièces conformes, 1 altérée, 0 manquante » et nomme les pièces à vérifier : **altérée** (contenu
    différent de celui exporté) ou **manquante** (absente de l’archive). Les pièces déjà absentes à l’export sont
    rappelées (l’index les nomme) ; un fichier inattendu dans l’archive est compté, jamais extrait.

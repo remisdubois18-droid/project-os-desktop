@@ -8,7 +8,7 @@
  * chacun à ouvrir d'un clic ; rien n'est recopié dans le nouveau projet.
  */
 import { sameNameProjects } from '../../../core/domain/project-homonyms';
-import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { methodToUse } from '../../../core/studio/gallery';
@@ -74,11 +74,29 @@ export function WizardProjectField({ def, value, onChange, error }: { def: Field
   );
 }
 
-function MethodSummary({ definition }: { definition: MethodDefinition | undefined }) {
+/**
+ * ERG-08 (audit du 21/12/2026) : champ de la fiche montré d'emblée à l'étape 2 — obligatoire, personne (responsable) ou date de
+ * fin ; les autres sont repliés sous « Compléter le cadrage maintenant ».
+ */
+export function isKeyField(f: FieldDef): boolean {
+  return !!f.required || f.type === 'person' || (f.type === 'date' && /\bfin\b|_fin\b|\bend\b|_end\b/i.test(`${f.key} ${f.label}`));
+}
+
+/** NOV-09 (audit du 21/12/2026) : première phrase d'une description de méthode ; le reste va sous « Voir le détail ». */
+export function firstSentence(text: string): { head: string; rest: string } {
+  const t = text.trim();
+  const m = /^(.+?[.!?])(\s+)(?=\p{Lu})/u.exec(t);
+  return m ? { head: m[1]!, rest: t.slice(m[0].length) } : { head: t, rest: '' };
+}
+
+/** NOV-09 : sous la méthode choisie, la suite de sa description, son contenu, ses vues et ses étapes, repliés sous « Voir le détail ». */
+function MethodSummary({ definition, rest }: { definition: MethodDefinition | undefined; rest: string }) {
   if (!definition) return null;
   const d = definition;
   return (
-    <div className="method-summary">
+    <details className="method-summary" data-method-detail>
+      <summary>Voir le détail</summary>
+      {rest && <p className="muted">{rest}</p>}
       <div>
         <strong>Contenu :</strong> {d.objectTypes.map((t) => t.pluralLabel).join(', ') || 'aucun type d’élément'}
       </div>
@@ -88,7 +106,7 @@ function MethodSummary({ definition }: { definition: MethodDefinition | undefine
       <div>
         <strong>Étapes :</strong> {d.phases.length ? d.phases.map((p) => p.label).join(' → ') : 'aucune étape imposée'}
       </div>
-    </div>
+    </details>
   );
 }
 
@@ -170,7 +188,10 @@ function ClosedLessons({ methodKey }: { methodKey: string }) {
     if (versionId) requestDocument(l.projectId, l.documentId, versionId);
     nav.navigate({ kind: 'project', projectId: l.projectId, tab: 'tab:documents' });
   };
-  return <ClosedLessonsView lessons={state.key === methodKey ? state.lessons : null} failed={state.key === methodKey && state.failed} onOpen={nav ? (l) => void open(l) : undefined} />;
+  const lessons = state.key === methodKey ? state.lessons : null;
+  // NOV-09 : rien à lire (aucun projet clos, cas du premier projet) : l'encart ne s'affiche pas.
+  if (lessons !== null && lessons.length === 0 && !state.failed) return null;
+  return <ClosedLessonsView lessons={lessons} failed={state.key === methodKey && state.failed} onOpen={nav ? (l) => void open(l) : undefined} />;
 }
 
 /**
@@ -453,6 +474,8 @@ export function NewProjectWizard({
   const [code, setCode] = useState('');
   const [description, setDescription] = useState(fromRequest?.description ?? '');
   const [advanced, setAdvanced] = useState(false);
+  /** ERG-08 : bloc « Compléter le cadrage maintenant » déplié par la personne. */
+  const [moreOpen, setMoreOpen] = useState(false);
   const [fields, setFields] = useState<Record<string, FieldValue>>({});
   /** Valeurs proposées par la demande pour la méthode lue (FUN-N16) : elles ne comptent pas comme une saisie à protéger. */
   const suggested = useRef<Record<string, FieldValue>>({});
@@ -486,6 +509,9 @@ export function NewProjectWizard({
     [selectedKey, selectedVersion],
   );
   const fieldIssues = new Map((error?.issues ?? []).map((i) => [i.path, i.message]));
+  const projectFields = record.data?.definition.projectFields ?? [];
+  /** ERG-08 : un champ replié porte une erreur : le bloc se montre. */
+  const foldedError = projectFields.some((f) => !isKeyField(f) && fieldIssues.has(`fields.${f.key}`));
   // Requis exacts de la méthode choisie (UI-07) : mêmes valeurs que `projects.create` — défauts de la
   // définition puis saisie, puis formules — et même règle `missingRequired`. Prévision d'écran seulement :
   // la validation du noyau reste l'autorité à la création.
@@ -682,25 +708,29 @@ export function NewProjectWizard({
         <fieldset className="method-choices">
           <legend>Méthode du projet</legend>
           {choices.map((m) => (
-            <label key={m.key} className={m.key === selectedKey ? 'method-choice selected' : 'method-choice'}>
-              <input
-                type="radio"
-                name="method"
-                value={m.key}
-                checked={m.key === selectedKey && !libraryPick}
-                disabled={adding}
-                onChange={() => chooseMethod(m.key)}
-              />
-              <span className="method-choice-body">
-                <span className="method-choice-title">
-                  {m.name} <span className="muted">v{m.version}</span>
-                  {m.origin !== 'builtin' && <span className="muted"> · méthode de l’espace</span>}
-                  {origins.method(m.key, m.version) && <span className="muted" data-origin="extension"> · {origins.method(m.key, m.version)}</span>}
+            <Fragment key={m.key}>
+              <label className={m.key === selectedKey ? 'method-choice selected' : 'method-choice'}>
+                <input
+                  type="radio"
+                  name="method"
+                  value={m.key}
+                  checked={m.key === selectedKey && !libraryPick}
+                  disabled={adding}
+                  onChange={() => chooseMethod(m.key)}
+                />
+                <span className="method-choice-body">
+                  <span className="method-choice-title">
+                    {m.name}
+                    {m.origin !== 'builtin' && <span className="muted"> · méthode de l’espace</span>}
+                    {origins.method(m.key, m.version) && <span className="muted" data-origin="extension"> · {origins.method(m.key, m.version)}</span>}
+                  </span>
+                  {/* NOV-09 : une phrase par méthode ; la suite sous « Voir le détail » de la méthode choisie. Version : dans « Paramètres avancés ». */}
+                  <span className="muted">{firstSentence(m.description).head}</span>
                 </span>
-                <span className="muted">{m.description}</span>
-                {m.key === selectedKey && !libraryPick && <MethodSummary definition={record.data?.definition} />}
-              </span>
-            </label>
+              </label>
+              {/* Hors du libellé du bouton radio : le détail déplié n'entre pas dans son nom lu. */}
+              {m.key === selectedKey && !libraryPick && <MethodSummary definition={record.data?.definition} rest={firstSentence(m.description).rest} />}
+            </Fragment>
           ))}
         </fieldset>
       )}
@@ -712,17 +742,19 @@ export function NewProjectWizard({
           <fieldset className="method-choices">
             <legend className="sr-only">Méthodes prêtes à l’emploi, pas encore dans l’espace</legend>
             {library.map((e) => (
-              <label key={e.definition.key} className={e.definition.key === libraryPick ? 'method-choice selected' : 'method-choice'} data-library-choice={e.definition.key}>
-                <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick} disabled={adding} onChange={() => chooseLibrary(e.definition.key)} />
-                <span className="method-choice-body">
-                  <span className="method-choice-title">
-                    {e.definition.name} <span className="muted">v{e.definition.version}</span>
-                    <span className="muted"> · prête à l’emploi, pas encore dans l’espace</span>
+              <Fragment key={e.definition.key}>
+                <label className={e.definition.key === libraryPick ? 'method-choice selected' : 'method-choice'} data-library-choice={e.definition.key}>
+                  <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick} disabled={adding} onChange={() => chooseLibrary(e.definition.key)} />
+                  <span className="method-choice-body">
+                    <span className="method-choice-title">
+                      {e.definition.name}
+                      <span className="muted"> · prête à l’emploi, pas encore dans l’espace</span>
+                    </span>
+                    <span className="muted">{firstSentence(e.idea).head}</span>
                   </span>
-                  <span className="muted">{e.idea}</span>
-                  {e.definition.key === libraryPick && <MethodSummary definition={e.definition} />}
-                </span>
-              </label>
+                </label>
+                {e.definition.key === libraryPick && <MethodSummary definition={e.definition} rest={firstSentence(e.idea).rest} />}
+              </Fragment>
             ))}
           </fieldset>
         </details>
@@ -732,7 +764,7 @@ export function NewProjectWizard({
         <form id="new-project-form" onSubmit={submit}>
           <ErrorBanner error={error} />
           <p className="muted">
-            Méthode : <strong>{record.data?.name}</strong> v{selectedVersion}
+            Méthode : <strong>{record.data?.name}</strong>
             {requiredFieldsSentence(record.data) ? `. ${requiredFieldsSentence(record.data)}` : '.'}
           </p>
           <FormField label="Nom du projet" htmlFor="np-name" required error={fieldIssues.get('name')} hint={name.trim() ? undefined : 'Donnez un nom au projet pour pouvoir le créer.'}>
@@ -745,14 +777,24 @@ export function NewProjectWizard({
               avancés ») pour les distinguer dans les listes.
             </p>
           )}
-          {/* R4 (chantier U, constat 16) : champs de la fiche projet (objectif, responsable, dates…) et description
-              visibles ; seuls le code et la version de la méthode restent dans « Paramètres avancés ». */}
-          <FormField label="Description" htmlFor="np-desc">
-            <textarea id="np-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
-          </FormField>
-          {record.data?.definition.projectFields.map((f) => (
+          {/* ERG-08 (audit du 21/12/2026) : visibles, les champs obligatoires, le responsable et la date de fin ; le reste du
+              cadrage (description, objectifs, contexte…) est replié et se complète aussi plus tard dans la Fiche projet. Un champ
+              replié en erreur rouvre le bloc. Code et version de la méthode restent dans « Paramètres avancés ». */}
+          {projectFields.filter(isKeyField).map((f) => (
             <WizardProjectField key={f.key} def={f} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} error={fieldIssues.get(`fields.${f.key}`)} />
           ))}
+          <details className="wizard-more" data-wizard-more open={moreOpen || foldedError || undefined} onToggle={(e) => setMoreOpen((e.currentTarget as HTMLDetailsElement).open)}>
+            <summary>Compléter le cadrage maintenant (facultatif)</summary>
+            <p className="muted small">Vous pourrez aussi remplir ces champs plus tard, dans la Fiche projet.</p>
+            <FormField label="Description" htmlFor="np-desc">
+              <textarea id="np-desc" rows={2} value={description} onChange={(e) => setDescription(e.target.value)} />
+            </FormField>
+            {projectFields
+              .filter((f) => !isKeyField(f))
+              .map((f) => (
+                <WizardProjectField key={f.key} def={f} value={fields[f.key]} onChange={(v) => setFields({ ...fields, [f.key]: v })} error={fieldIssues.get(`fields.${f.key}`)} />
+              ))}
+          </details>
           <button type="button" className="disclosure" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
             {advanced ? '▾' : '▸'} Paramètres avancés
           </button>
