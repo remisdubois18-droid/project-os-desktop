@@ -5,7 +5,7 @@
  * (`update:keygen`, `update:sign`), réglage du poste dans `settings.json` et méthodes `shell.*`.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
-import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
+import { createHash, createPrivateKey, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,7 +19,7 @@ import type { TrustedUpdateKey } from '../../src/main/updates/trusted-keys';
 import { TRUSTED_UPDATE_KEYS, TRUSTED_WINDOWS_CERT_THUMBPRINTS } from '../../src/main/updates/trusted-keys';
 import { cannotInstallReason, NSIS_UPDATE_ARGS } from '../../src/main/updates/electron-ports';
 import { AppUpdater, sha256OfFileSync, storedUpdateSettingsOf, type StoredUpdateSettings, type UpdaterDeps } from '../../src/main/updates/updater';
-import { updateKeyIdOf, verifyUpdateManifest } from '../../src/main/updates/verify';
+import { keyExpired, updateKeyIdOf, verifyUpdateManifest } from '../../src/main/updates/verify';
 
 const tmp = (p: string) => mkdtempSync(join(tmpdir(), `pos-d338-${p}-`));
 
@@ -445,15 +445,24 @@ describe('outils de publication', () => {
   it('keygen puis sign : l’avis produit est accepté par l’application avec la clé affichée ; garde sur le nom', () => {
     const dir = tmp('publication');
     const keyFile = join(dir, 'cle', 'update-signing-key.pem');
-    const out = execFileSync(process.execPath, ['scripts/update/keygen.mjs', '--out', keyFile], { encoding: 'utf8' });
+    // EFC-12 : phrase de passe générée par l'essai, donnée par la variable (aucun clavier ici).
+    const passphrase = `essai ${randomBytes(12).toString('hex')}`;
+    const keyEnv = { ...process.env, PROJECT_OS_UPDATE_KEY_PASSPHRASE: passphrase };
+    const out = execFileSync(process.execPath, ['scripts/update/keygen.mjs', '--out', keyFile], { encoding: 'utf8', env: keyEnv });
     const id = /id: '([0-9a-f]{16})'/.exec(out)![1]!;
     const pem = JSON.parse(/publicKeyPem: (".*"),/.exec(out)![1]!) as string;
-    expect(() => execFileSync(process.execPath, ['scripts/update/keygen.mjs', '--out', keyFile], { stdio: 'pipe' })).toThrow();
+    expect(out).toMatch(/role: 'principale'/);
+    expect(out).toMatch(/expiresAt: '\d{4}-\d{2}-\d{2}'/);
+    // Clé privée chiffrée : illisible sans la phrase de passe.
+    expect(readFileSync(keyFile, 'utf8')).toContain('-----BEGIN ENCRYPTED PRIVATE KEY-----');
+    expect(() => createPrivateKey(readFileSync(keyFile))).toThrow();
+    expect(createPrivateKey({ key: readFileSync(keyFile), format: 'pem', passphrase }).asymmetricKeyType).toBe('ed25519');
+    expect(() => execFileSync(process.execPath, ['scripts/update/keygen.mjs', '--out', keyFile], { stdio: 'pipe', env: keyEnv })).toThrow();
     const installer = join(dir, 'Project-OS-Setup-0.10.0.exe');
     writeFileSync(installer, Buffer.from('installateur de test'));
     writeFileSync(join(dir, 'notes.txt'), 'Ligne 1\r\nLigne 2\r\n');
     // Sources des logiciels libres (D-361) : signature refusée sans le dossier sources-tierces à côté des installateurs.
-    const refused = spawnSync(process.execPath, ['scripts/update/sign-release.mjs', installer, '--key', keyFile, '--version', '0.10.0'], { encoding: 'utf8' });
+    const refused = spawnSync(process.execPath, ['scripts/update/sign-release.mjs', installer, '--key', keyFile, '--version', '0.10.0'], { encoding: 'utf8', env: keyEnv });
     expect(refused.status).toBe(1);
     expect(refused.stderr).toMatch(/Sources des logiciels libres incomplètes[\s\S]*dossier des sources tierces absent/);
     expect(existsSync(join(dir, UPDATE_MANIFEST_NAME))).toBe(false);
@@ -465,7 +474,15 @@ describe('outils de publication', () => {
     writeFileSync(join(sources, 'SHA256SUMS'), `${sha(Buffer.from('sources'))}  java/jdk-src.tar.gz\n`);
     const pins = join(dir, 'pins.json');
     writeFileSync(pins, JSON.stringify([{ path: 'java/jdk-src.tar.gz', sha256: sha(Buffer.from('sources')) }]));
-    const signEnv = { ...process.env, PROJECT_OS_SOURCES_TIERCES_TEST_PINS: pins };
+    const signEnv = { ...keyEnv, PROJECT_OS_SOURCES_TIERCES_TEST_PINS: pins };
+    // Phrase de passe fausse : rien n'est signé.
+    const wrong = spawnSync(process.execPath, ['scripts/update/sign-release.mjs', installer, '--key', keyFile, '--version', '0.10.0'], {
+      encoding: 'utf8',
+      env: { ...signEnv, PROJECT_OS_UPDATE_KEY_PASSPHRASE: 'pas la bonne phrase de passe' },
+    });
+    expect(wrong.status).toBe(1);
+    expect(wrong.stderr).toContain('Phrase de passe fausse');
+    expect(existsSync(join(dir, UPDATE_MANIFEST_NAME))).toBe(false);
     const signed = execFileSync(process.execPath, ['scripts/update/sign-release.mjs', installer, '--key', keyFile, '--notes', join(dir, 'notes.txt'), '--version', '0.10.0', '--date', '2026-12-15'], { encoding: 'utf8', stdio: 'pipe', env: signEnv });
     expect(signed).toMatch(/Avis de version écrit/);
     const p = verifyUpdateManifest(readFileSync(join(dir, UPDATE_MANIFEST_NAME), 'utf8'), [{ id, publicKeyPem: pem, label: 'essai' }]);
@@ -486,7 +503,47 @@ describe('outils de publication', () => {
     expect(both.installers.complet).toEqual({ file: 'Project-OS-Setup-0.10.0-complet.exe', size: readFileSync(complet).length, sha256: sha(readFileSync(complet)) });
     const wrongName = join(dir, 'Project-OS-Setup-0.8.0.exe');
     writeFileSync(wrongName, 'x');
-    expect(() => execFileSync(process.execPath, ['scripts/update/sign-release.mjs', wrongName, '--key', keyFile, '--version', '0.10.0'], { stdio: 'pipe' })).toThrow();
+    expect(() => execFileSync(process.execPath, ['scripts/update/sign-release.mjs', wrongName, '--key', keyFile, '--version', '0.10.0'], { stdio: 'pipe', env: keyEnv })).toThrow();
+  });
+
+  it('keygen (EFC-12) : phrase de passe exigée et assez longue, rôle et date de fin contrôlés, rien d’écrit en cas de refus', () => {
+    const dir = tmp('publication-refus');
+    const run = (args: string[], env: Record<string, string | undefined>) =>
+      spawnSync(process.execPath, ['scripts/update/keygen.mjs', ...args], { encoding: 'utf8', env: { ...process.env, PROJECT_OS_UPDATE_KEY_PASSPHRASE: undefined, ...env }, input: '' });
+    const keyFile = join(dir, 'cle.pem');
+    // Sans clavier ni variable : refus.
+    const noTty = run(['--out', keyFile], {});
+    expect(noTty.status).toBe(1);
+    expect(noTty.stderr).toContain('PROJECT_OS_UPDATE_KEY_PASSPHRASE');
+    expect(run(['--out', keyFile], { PROJECT_OS_UPDATE_KEY_PASSPHRASE: 'trop courte' }).stderr).toContain('Phrase de passe trop courte');
+    const long = 'girafe cartable orage velours';
+    expect(run(['--out', keyFile, '--role', 'autre'], { PROJECT_OS_UPDATE_KEY_PASSPHRASE: long }).stderr).toContain('Rôle « autre » refusé');
+    expect(run(['--out', keyFile, '--expires', '2020-01-01'], { PROJECT_OS_UPDATE_KEY_PASSPHRASE: long }).stderr).toContain('dans le futur');
+    expect(run(['--out', keyFile, '--expires', '01/01/2030'], { PROJECT_OS_UPDATE_KEY_PASSPHRASE: long }).stderr).toContain('Date de fin refusée');
+    // Un jour qui n'existe pas au calendrier (que les postes tiendraient pour périmé) : refusé.
+    expect(run(['--out', keyFile, '--expires', '2030-02-30'], { PROJECT_OS_UPDATE_KEY_PASSPHRASE: long }).stderr).toContain('un jour qui existe au calendrier');
+    expect(run(['--out', keyFile, '--expires', '2031-02-29'], { PROJECT_OS_UPDATE_KEY_PASSPHRASE: long }).stderr).toContain('un jour qui existe au calendrier');
+    expect(existsSync(keyFile)).toBe(false);
+    const secours = run(['--out', keyFile, '--role', 'secours', '--expires', '2031-06-30'], { PROJECT_OS_UPDATE_KEY_PASSPHRASE: long });
+    expect(secours.status).toBe(0);
+    expect(secours.stdout).toMatch(/role: 'secours'/);
+    expect(secours.stdout).toContain("expiresAt: '2031-06-30'");
+    expect(secours.stdout).toContain('hors ligne');
+  });
+
+  it('date de fin d’une clé de confiance (EFC-12) : le dernier jour passe, le lendemain l’avis est refusé', () => {
+    const { publicKey, privateKey } = generateKeyPairSync('ed25519');
+    const pem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
+    const id = updateKeyIdOf(publicKey);
+    const payload = JSON.stringify({ product: 'project-os', version: '0.10.0', publishedAt: '2026-12-15', notes: '', platform: 'win32-x64', installers: { leger: { file: 'Project-OS-Setup-0.10.0.exe', size: 3, sha256: sha(Buffer.from('abc')) } } });
+    const text = JSON.stringify({ format: 1, keyId: id, payload, signature: sign(null, Buffer.from(payload, 'utf8'), privateKey).toString('base64') });
+    const key: TrustedUpdateKey = { id, publicKeyPem: pem, label: 'essai', role: 'principale', expiresAt: '2027-03-31' };
+    expect(verifyUpdateManifest(text, [key], new Date(2027, 2, 31, 23, 59)).version).toBe('0.10.0');
+    expect(() => verifyUpdateManifest(text, [key], new Date(2027, 3, 1, 0, 0))).toThrow(/date de fin/);
+    // Sans date de fin (clé d'avant la règle) : acceptée ; date illisible ou impossible : tenue pour périmée.
+    expect(keyExpired({ ...key, expiresAt: undefined } as TrustedUpdateKey, new Date(2099, 0, 1))).toBe(false);
+    expect(keyExpired({ ...key, expiresAt: '2027-02-30' }, new Date(2026, 0, 1))).toBe(true);
+    expect(keyExpired({ ...key, expiresAt: 'bientôt' }, new Date(2026, 0, 1))).toBe(true);
   });
 });
 

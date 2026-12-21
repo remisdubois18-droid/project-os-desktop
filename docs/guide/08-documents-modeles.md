@@ -179,11 +179,17 @@ méthodes fournies n’a pas de champ pour la décision, sa date, les signataire
 dans le document** (voir plus bas) ou ajoutez ces champs au type « Document » dans **Studio** (sur une copie de la
 méthode). Parmi les méthodes fournies, seule « Services et changements » a un type « Mise en production ».
 
-Depuis le projet, rubrique **Documents**, **Créer un livrable…** puis **Créer ce livrable** (note de cadrage, relevé de
-décisions, procès-verbal de mise en production) : la copie du modèle fourni est ajoutée à vos modèles si elle manque,
+Depuis le projet, rubrique **Documents**, **Créer un livrable (note de cadrage…)** puis **Créer ce livrable** (note de cadrage,
+relevé de décisions, procès-verbal de mise en production) : la copie du modèle fourni est ajoutée à vos modèles si elle manque,
 associée au type Document, reliée **par le nom** (valeurs simples, puis liste et colonnes) sans jamais remplacer un lien déjà
-choisi, publiée, puis générée ; le document généré est sélectionné et **Modifier dans Project OS** permet de le compléter et
-d’enregistrer la version 2. Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
+choisi, publiée, puis générée **dans la même fenêtre** ; le document généré est sélectionné et **Modifier dans Project OS**
+permet de le compléter et d’enregistrer la version 2. Tant que le projet n’a aucun modèle prêt, ce bouton est le bouton bleu de
+la rubrique, et la fenêtre **Générer un document** propose **Créer une note de cadrage**. Avant de générer, si des rubriques de
+la **Fiche projet** reprises par le document sont vides, la fenêtre les nomme : **Remplir la fiche projet** ouvre la fiche, la
+section concernée (par exemple « Cadrage ») dépliée ; **Générer quand même** les laisse signalées à compléter dans le document.
+La fenêtre **Générer un document** ne s’ouvre que si la génération vous demande une saisie (signataires d’un procès-verbal à
+vérifier, champ obligatoire du document, champs du document que le modèle reprend, comme ceux du dossier d’exploitation de la
+Méthode simple). Une copie déjà prête dans vos modèles est reprise telle quelle si ses liens valent pour la version de
 la méthode du projet ; sinon **Créer ce livrable** s’arrête, sans rien écrire, et dit quoi faire dans **Modèles de documents**.
 
 **Le livrable et son jalon.** Quand la méthode du projet a un type « Livrable » (Méthode par phases, par exemple),

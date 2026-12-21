@@ -63,7 +63,7 @@ export function erasedCopiesSentences(v: BackupCopiesBefore): string[] {
   }
   if (v.beforeUpdate.count > 0) {
     out.push(
-      `${plural(v.beforeUpdate.count, 'sauvegarde de sécurité faite avant une mise à jour de l’espace en garde une copie', 'sauvegardes de sécurité faites avant une mise à jour de l’espace en gardent une copie')}${span(v.beforeUpdate.oldest, v.beforeUpdate.newest)}, dans le dossier de l’espace (« files/backup/auto ») : elles ne sont jamais remplacées.`,
+      `${plural(v.beforeUpdate.count, 'sauvegarde de sécurité faite avant une mise à jour de l’espace en garde une copie', 'sauvegardes de sécurité faites avant une mise à jour de l’espace en gardent une copie')}${span(v.beforeUpdate.oldest, v.beforeUpdate.newest)}, dans le dossier de l’espace (« files/backup/auto ») : les 3 plus récentes sont gardées, les plus anciennes sont effacées après chaque mise à jour réussie de l’espace ; vous pouvez aussi les supprimer dans « Sauvegarde et restauration ».`,
     );
   }
   out.push(`Les copies faites à la main restent telles quelles${v.lastManual ? ` (la dernière notée au Journal date du ${dayFr(v.lastManual)})` : ''}.`);

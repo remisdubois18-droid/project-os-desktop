@@ -37,11 +37,36 @@ test('poste sans trousseau : aucun coffre, aucun mode « sans coffre » → coff
     await expect(dialog.getByRole('button', { name: /risque/i })).toHaveCount(0);
     await expect(dialog).not.toContainText('sans chiffrement');
 
-    // Création d'un coffre applicatif à l'emplacement par défaut.
-    await dialog.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill(PW);
-    await dialog.getByRole('button', { name: 'Créer le coffre' }).click();
+    // Création d'un coffre applicatif à l'emplacement par défaut. SAP-05 (audit du 21/12/2026) : règle de l'espace, le bouton
+    // grisé dit pourquoi ; 8 caractères, acceptés avant, sont refusés.
+    const create = dialog.getByRole('button', { name: 'Créer le coffre' });
+    await expect(create).toBeDisabled();
+    await expect(dialog.getByTestId('vault-create-why')).toContainText('Saisissez et confirmez');
+    await dialog.getByLabel(/^Mot de passe du coffre/).fill('azertyui');
+    await dialog.getByLabel('Confirmer le mot de passe du coffre').fill('azertyui');
+    await expect(create).toBeDisabled();
+    await expect(dialog.getByTestId('vault-create-why')).toContainText('au moins 12 caractères');
+    await dialog.getByLabel(/^Mot de passe du coffre/).fill(PW);
+    await dialog.getByLabel('Confirmer le mot de passe du coffre').fill(PW);
+    await create.click();
     await expect(dialog).toContainText('Coffre applicatif — déverrouillé');
     await expect(banner).toHaveCount(0);
+    await expect(dialog.getByTestId('vault-weak-password')).toHaveCount(0);
+
+    // « Changer le mot de passe du coffre… » : l'actuel est vérifié, le nouveau suit la règle ; puis retour au premier.
+    const PW2 = 'girafe cartable orage velours';
+    for (const [from, to] of [
+      [PW, PW2],
+      [PW2, PW],
+    ] as const) {
+      await dialog.getByRole('button', { name: 'Changer le mot de passe du coffre…' }).click();
+      const form = dialog.getByTestId('vault-change-password');
+      await form.getByLabel('Mot de passe actuel du coffre').fill(from);
+      await form.getByLabel('Nouveau mot de passe du coffre').fill(to);
+      await form.getByLabel('Confirmer le nouveau mot de passe').fill(to);
+      await form.getByRole('button', { name: 'Changer le mot de passe' }).click();
+      await expect(form).toHaveCount(0);
+    }
     await dialog.getByRole('button', { name: 'Fermer le panneau' }).click();
 
     // Verrouillage : la bannière le dit ; le déverrouillage se fait là, au mot de passe.
@@ -103,7 +128,8 @@ test('empaqueté : trousseau du système (DPAPI) en service → coffre applicati
     await expect(dialog).toContainText('Trousseau du système');
 
     // Coffre applicatif par choix : créé à l'emplacement par défaut (réglages du poste isolé).
-    await dialog.getByLabel('Mot de passe du coffre (8 caractères au moins)').fill(PW);
+    await dialog.getByLabel(/^Mot de passe du coffre/).fill(PW);
+    await dialog.getByLabel('Confirmer le mot de passe du coffre').fill(PW);
     await dialog.getByRole('button', { name: 'Créer le coffre' }).click();
     await expect(dialog).toContainText('Coffre applicatif — déverrouillé');
     await dialog.getByRole('button', { name: 'Fermer le panneau' }).click();

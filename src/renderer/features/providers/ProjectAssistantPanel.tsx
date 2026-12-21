@@ -4,6 +4,7 @@
  * textes fixes des échecs (jamais le message du fournisseur) et des blocages. Le panneau de l'assistant Projet est
  * devenu la conversation de `AssistantConversation.tsx` (chantier ASSISTANT-IA-CLAUDE).
  */
+import { ProcessingPlace } from './ProcessingPlace';
 import type { AskPreview } from '../../../core/contracts/api/providers';
 import { AnonymizedPreview } from './AnonymizedPreview';
 import { plural } from '../../components/text';
@@ -36,6 +37,7 @@ export function PreviewView({ preview }: { preview: AskPreview }) {
         Destination : <strong>{preview.config.destination}</strong> — {preview.config.providerLabel}, modèle « {preview.config.model} ».{' '}
         {preview.config.sendsOutside ? 'Les données quittent ce poste.' : 'Les données restent sur ce poste.'}
       </p>
+      <ProcessingPlace provider={preview.config.providerLabel} sendsOutside={preview.config.sendsOutside} destination={preview.config.destination} />
       <p className="small">Classes de données autorisées : {preview.dataKinds.map((k) => k.label).join(', ')}.</p>
       <div>
         <strong className="small">Éléments qui partent</strong>

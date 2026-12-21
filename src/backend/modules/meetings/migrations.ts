@@ -274,4 +274,23 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0012_unsaved_copies',
+    description: 'Constat SAP-01 (audit du 21/12/2026) : copies de secours des saisies pas encore enregistrées, gardées dans la base chiffrée — table propre au poste',
+    up(db) {
+      // Ajout seul. Remplace la copie que l'écran gardait en clair dans le stockage du navigateur (profil du poste, hors de la
+      // base chiffrée). Table **propre au poste** (`stationTables`) : jamais répliquée, jamais exportée (`STATION_ONLY_TABLES`),
+      // gardée par la sauvegarde complète, effacée avec sa réunion (`purgeItemData`). `copy_key` : `general:<réunion>`,
+      // `notes:<point>` ou `minutes:<réunion>`. Pas de REFERENCES : liaisons contrôlées par le service.
+      db.exec(`
+        CREATE TABLE meeting_unsaved_copies (
+          copy_key TEXT PRIMARY KEY,
+          meeting_id TEXT NOT NULL,
+          value TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+        CREATE INDEX meeting_unsaved_copies_meeting ON meeting_unsaved_copies (meeting_id);
+      `);
+    },
+  },
 ];
