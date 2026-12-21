@@ -140,7 +140,8 @@ export async function runCases(root: string, input: string, record: (r: CaseResu
   try {
     await backend.call('vault.create', { password: `Synthetic-X4-${nonce}` });
     step = 'WORKSPACE_CREATE';
-    await backend.call('workspace.create', { directory: join(work, 'workspaces', 'synthetic'), name: 'X4 synthetic workspace' });
+    // SAP-07 : l'application de bureau exige le mot de passe d'un nouvel espace (valeur d'essai, propre à cette passe).
+    await backend.call('workspace.create', { directory: join(work, 'workspaces', 'synthetic'), name: 'X4 synthetic workspace', password: `Synthetic-espace-${nonce}` });
     step = 'PROJECTS_CREATE';
     projectId = (await backend.call('projects.create', { name: 'Granted synthetic project', methodKey: 'builtin.simple' })).id;
     neighbourId = (await backend.call('projects.create', { name: 'Neighbour synthetic project', methodKey: 'builtin.simple' })).id;
