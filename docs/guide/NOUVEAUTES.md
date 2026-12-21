@@ -244,6 +244,18 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Créer un livrable avec son modèle, remplacer un brouillon de modèle, diffuser une édition dans un nouveau document,
   ajouter une personne avec sa capacité, ou changer l’état d’une fiche suivie sur le tableau : en cas d’arrêt en cours
   de route, rien n’est enregistré à moitié ; on recommence simplement le geste.
+- Project OS refuse de démarrer s’il est lancé avec des options de développement qui retireraient ses protections (par
+  exemple un raccourci modifié) : un message le dit, rien n’est ouvert.
+- Un dossier choisi avec « Parcourir… » ne sert plus qu’au geste pour lequel on l’a choisi (import de documents, copie
+  de l’espace, dossier des documents…), et en lecture seule quand le geste ne fait que lire. Le dossier choisi pour créer
+  ou ouvrir un espace ne donne aucun autre accès.
+- Un fichier de projet reçu n’est lu que s’il est dans le dossier partagé du projet ou choisi par vous ; un chemin réseau
+  tapé n’est plus contacté avant d’avoir été choisi.
+- Les aperçus PDF restés dans le dossier temporaire après un arrêt brutal sont effacés au lancement suivant.
+- L’installation d’une extension qui peut lire vos données et joindre Internet affiche un avertissement qui nomme les
+  adresses jointes.
+- Project OS vérifie, avant de les charger, que son module de base de données et son moteur de transcription n’ont pas
+  été modifiés depuis l’installation.
 
 ## 0.9.0
 

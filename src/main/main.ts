@@ -23,7 +23,7 @@ import { ElectronHtmlPrinter } from './print-host';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { cleanStalePreviews } from '../backend/modules/documents/conversions';
 import { deferQuitForSecret, SecretClipboard } from './secret-clipboard';
-import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, localFileRequestAllowed, measureIpcBytes, packagedLaunchRefusal, weakeningSwitchesPresent } from './trust';
+import { devUrlOk, IPC_PARAMS_MAX_BYTES, isTrustedSender as trustedUrl, localFileRequestAllowed, measureIpcBytes, nativeModuleProblem, packagedLaunchRefusal, pageRequestRefused, weakeningSwitchesPresent } from './trust';
 import { choosePublicDisplay, describeDisplays, isMainWindowSender, parseDisplayRequest, parsePublicState, planDisplayChange, PUBLIC_KEY_EVENT, PUBLIC_SCREEN_METHODS, PUBLIC_STATE_CHANNEL, PublicScreenRelay, publicScreenMode, publicWindowKey, type DisplayChoice, type PublicPlacement } from './public-screen';
 import { toIsoDate } from '../core/domain/dates';
 import { redirectDictionaryDownloads, useBundledDictionaries } from './spellcheck';
@@ -61,6 +61,8 @@ function sqliteBindingPath(): string {
   const name = `${process.platform}-${process.arch}.node`;
   return app.isPackaged ? join(process.resourcesPath, 'sqlite', name) : join(__dirname, '..', '..', 'node_modules', 'better-sqlite3-multiple-ciphers', 'prebuilds', name);
 }
+/** Empreintes SHA-256 des modules SQLite livrés, fixées à la construction (`scripts/build.mjs`) ; absentes dans les essais directs. */
+declare const __POS_SQLITE_SHA256__: Readonly<Record<string, string | null>> | undefined;
 
 // Interface en français : formats de date et libellés natifs de Chromium.
 app.commandLine.appendSwitch('lang', 'fr');
@@ -509,8 +511,9 @@ function createWindow(): void {
   wc.on('will-frame-navigate', (e) => {
     if (!isTrustedSender(e.url)) e.preventDefault();
   });
-  // Fuites d'adresses locales par WebRTC : interface publique par défaut seulement (SEC-A-4).
-  wc.setWebRTCIPHandlingPolicy('default_public_interface_only');
+  // WebRTC : la fenêtre n'en a pas l'usage (le micro passe par getUserMedia) ; aucun échange UDP hors d'un proxy, comme
+  // l'écran public et les extensions (SEC-A-4, SAP-10).
+  wc.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
   // Écran rechargé ou tombé en plein geste (lot atomique, D-314) : le lot ouvert est annulé, l'écran rechargé n'attend pas.
   wc.on('did-start-loading', () => backend?.abortOpenBatch());
   wc.on('render-process-gone', () => backend?.abortOpenBatch());
@@ -628,7 +631,11 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     // soit la façon de lire (fetch, XMLHttpRequest, image, police, cadre). Les autres adresses ne sont pas touchées ici (la
     // règle de la page et les gestionnaires de navigation s'en chargent). Toute autre lecture de fichier passe par la partie
     // locale, qui contrôle le chemin.
-    session.defaultSession.webRequest.onBeforeRequest((details, callback) => callback({ cancel: localFileRequestAllowed(details.url, trustContext.appDir) === false }));
+    // SAP-10 : la page n'a besoin d'aucun réseau ; toute adresse http, https, ws… qu'elle demande est coupée ici aussi, pas
+    // seulement par sa règle de contenu. Les requêtes du processus principal (mises à jour) n'ont ni cadre ni origine.
+    session.defaultSession.webRequest.onBeforeRequest((details, callback) =>
+      callback({ cancel: pageRequestRefused(details.url, details.webContentsId !== undefined || details.initiatorOrigin !== undefined, trustContext) }),
+    );
     // SEC-D-5 (CH-102) : durcissement NTFS du dossier des réglages du poste **avant** la construction du
     // backend — `secrets.json`, `*.posvault`, `vault.json`, jetons et l'état initial des points héritent les
     // deux ACE (compte courant + SYSTEM) ; un coffre `.posvault` déclaré hors du dossier est durci à part.
@@ -740,6 +747,10 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     // fenêtre, les permissions, l'impression, l'hôte des extensions et le lancement des autres processus.
     // Aperçus PDF en clair laissés dans le dossier temporaire par un arrêt brutal : retirés avant la partie locale (FDP-05).
     cleanStalePreviews();
+    // Module SQLite (il reçoit la clé de l'espace) contrôlé avant tout chargement dans l'application installée (SAP-09, EFC-08).
+    const sqliteBinding = sqliteBindingPath();
+    const sqliteProblem = app.isPackaged ? nativeModuleProblem(sqliteBinding, typeof __POS_SQLITE_SHA256__ !== 'undefined' ? __POS_SQLITE_SHA256__ : undefined) : null;
+    if (sqliteProblem) throw new Error(sqliteProblem);
     const proc = forkBackendProcess();
     backendProcess = proc;
     const started = new BackendClient(proc.peer, {
@@ -765,7 +776,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
         packaged: app.isPackaged,
         // Moteur SQLite chiffré (D-315) : module natif N-API livré hors de l'archive (`resources/sqlite/`, electron-builder.yml),
         // ou pris dans node_modules en développement.
-        sqliteBinding: sqliteBindingPath(),
+        sqliteBinding,
         techLogDir: join(app.getPath('userData'), 'logs'),
         stationKey: stationKey.key,
         // Coffre à mots de passe du poste (CH-87, SEC-01, décision propriétaire) : trousseau du système (`secrets.json`, chiffré par
