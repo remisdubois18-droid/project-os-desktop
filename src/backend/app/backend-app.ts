@@ -849,8 +849,8 @@ export class BackendApp {
    * `opening` : ouverture en cours qui met l'espace à jour, pour l'écran chargé pendant la réouverture (EC-25) ;
    * `reopening` : réouverture du démarrage annoncée et pas encore terminée.
    */
-  startupStatus(): { lastWorkspace: string | null; reopenError: PosErrorData | null; opening: WorkspaceOpening | null; reopening: boolean } {
-    return { ...this.startup, opening: this.openingStatus(), reopening: this.reopening };
+  startupStatus(): { lastWorkspace: string | null; reopenError: PosErrorData | null; opening: WorkspaceOpening | null; reopening: boolean; settingsRepaired: 'copy' | 'reset' | null } {
+    return { ...this.startup, opening: this.openingStatus(), reopening: this.reopening, settingsRepaired: this.settings.repaired };
   }
 
   recent(): RecentWorkspace[] {
