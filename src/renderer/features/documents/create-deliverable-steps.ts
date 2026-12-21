@@ -98,18 +98,16 @@ export function remainingMessage(name: string, remaining: readonly string[], inM
  */
 export function otherVersionMessage(name: string, readyFor: string | null, projectVersion: string, issues: readonly string[], canWrite = true): string {
   const forWhat = readyFor ? `pour la version ${readyFor} de la méthode` : 'pour une autre version de la méthode';
-  // Relecture du chantier studio-assistant : modèle prêt pour une version **plus récente** que celle du projet (par exemple Méthode simple
-  // 1.14.0, projet resté en 1.13.0). Refaire une version du modèle casserait les projets récents : la bonne voie est de faire passer le
-  // projet à la version du modèle.
-  const newer = readyFor !== null && compareSemver(readyFor, projectVersion) > 0;
-  const how = newer
-    ? `Ce projet est encore en version ${projectVersion} de sa méthode : faites-le passer à la version ${readyFor} depuis sa « Fiche projet » (le changement dit d’avance ce qui serait retiré), puis relancez « Créer ce livrable ».`
-    : canWrite
+  const how = canWrite
     ? `${MOTS.liensFiges} Dans « Modèles de documents », sur « ${name} » : « Récupérer le fichier… », puis « Nouvelle version » ; reliez ces champs, publiez-la, puis relancez « Créer ce livrable ».`
     : 'Seul un compte qui peut modifier les modèles de documents peut en préparer une nouvelle version : demandez-le à un administrateur.';
+  // Relecture du chantier studio-assistant : modèle prêt pour une version **plus récente** que celle du projet (par exemple Méthode simple
+  // 1.14.0, projet resté en 1.13.0) : l'autre voie, souvent la plus simple, est dite en plus (la phrase d'avant est gardée telle quelle).
+  const newer = readyFor !== null && compareSemver(readyFor, projectVersion) > 0;
+  const orMigrate = newer ? ` Ou bien faites passer ce projet à la version ${readyFor} de sa méthode, depuis sa « Fiche projet » (le changement dit d’avance ce qui serait retiré) : le modèle prêt lui servira tel quel.` : '';
   return (
     `« ${name} » est déjà prêt ${forWhat}, et ses correspondances ne valent pas pour la version ${projectVersion} de ce projet : ${issues.join(' ')} ` +
-    `Rien n’a été écrit ni généré. ${how}`
+    `Rien n’a été écrit ni généré. ${how}${orMigrate}`
   );
 }
 

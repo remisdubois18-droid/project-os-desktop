@@ -93,12 +93,14 @@ describe('fenêtre « Générer un document » sans modèle prêt', async () => 
 
 describe('copie prête pour une version plus récente que celle du projet (relecture)', async () => {
   const { otherVersionMessage } = await import('../../src/renderer/features/documents/create-deliverable-steps');
-  it('propose de faire passer le projet à la version du modèle, pas de refaire le modèle', () => {
+  it('dit aussi de faire passer le projet à la version du modèle', () => {
     const m = otherVersionMessage('PV (copie)', '1.14.0', '1.13.0', ['Champ absent.']);
-    expect(m).toContain('Ce projet est encore en version 1.13.0 de sa méthode : faites-le passer à la version 1.14.0');
-    expect(m).not.toContain('Nouvelle version');
+    expect(m).toContain('« Nouvelle version »');
+    expect(m).toContain('Ou bien faites passer ce projet à la version 1.14.0 de sa méthode');
   });
-  it('modèle prêt pour une version plus ancienne : nouvelle version du modèle, comme avant', () => {
-    expect(otherVersionMessage('PV (copie)', '1.12.0', '1.13.0', ['Champ absent.'])).toContain('« Nouvelle version »');
+  it('modèle prêt pour une version plus ancienne : nouvelle version du modèle seulement, comme avant', () => {
+    const m = otherVersionMessage('PV (copie)', '1.12.0', '1.13.0', ['Champ absent.']);
+    expect(m).toContain('« Nouvelle version »');
+    expect(m).not.toContain('Ou bien');
   });
 });
