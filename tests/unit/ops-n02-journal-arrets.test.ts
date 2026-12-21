@@ -35,7 +35,9 @@ describe('journal technique utile au dépannage (OPS-N02)', () => {
     const stop = watchUncaught((e) => seen.push(e), proc as never);
     proc.emit('uncaughtExceptionMonitor', Object.assign(new Error('C:\\Users\\Jeanne\\secret.pos introuvable'), { code: 'ENOENT' }), 'uncaughtException');
     proc.emit('uncaughtExceptionMonitor', new Error('refus'), 'unhandledRejection');
-    expect(seen).toEqual([{ code: 'UNCAUGHT_EXCEPTION', systemCode: 'ENOENT' }, { code: 'UNHANDLED_REJECTION', systemCode: undefined }]);
+    // Depuis RCD-05 (audit du 21/12/2026) : la classe et les endroits du code s'ajoutent, toujours sans le message.
+    expect(seen).toMatchObject([{ code: 'UNCAUGHT_EXCEPTION', systemCode: 'ENOENT', errorName: 'Error' }, { code: 'UNHANDLED_REJECTION', systemCode: undefined, errorName: 'Error' }]);
+    expect(JSON.stringify(seen)).not.toMatch(/Jeanne|secret|refus/);
     // Écoute de surveillance seulement : aucun écouteur « uncaughtException » qui changerait l'arrêt du processus.
     expect(proc.listenerCount('uncaughtException')).toBe(0);
     stop();
@@ -55,7 +57,7 @@ describe('journal technique utile au dépannage (OPS-N02)', () => {
     app.emit('child-process-gone', {}, { type: 'Utility', name: 'C:\\Users\\Jeanne', reason: 'crashed', exitCode: 2 });
     app.emit('child-process-gone', {}, { type: 'Utility', reason: 'clean-exit', exitCode: 0 });
     proc.emit('uncaughtExceptionMonitor', Object.assign(new Error('x'), { code: 'EPERM' }), 'uncaughtException');
-    const rows = lines(dir).map(({ at: _at, ...r }) => r);
+    const rows = lines(dir).map(({ at: _at, errorName: _n, frames: _f, ...r }) => r);
     expect(rows).toEqual([
       { code: 'APP_STARTED', process: 'main', version: '0.9.1', build: 'aae33901' },
       { code: 'PROCESS_GONE', process: 'renderer', reason: 'oom', exitCode: -536870904 },

@@ -251,6 +251,10 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Quand une lecture échoue, l’écran le dit (« Impossible de lire … ») avec un bouton « Réessayer », au lieu d’afficher un
   faux « Aucun jalon à venir », « Aucune proposition » ou une fiche sans boutons de statut. Concerne pour l’instant le
   tableau de bord, la fiche d’un élément et la clôture du projet.
+- Si un écran rencontre un problème d’affichage, seul cet écran est remplacé par un message avec « Réessayer cet écran » :
+  le menu reste disponible. Si toute la fenêtre est touchée, un message propose « Recharger la fenêtre » au lieu d’une
+  fenêtre grise. Le journal technique note ces incidents et les arrêts anormaux de l’application, sans aucune donnée
+  personnelle.
 
 ## 0.9.0
 
