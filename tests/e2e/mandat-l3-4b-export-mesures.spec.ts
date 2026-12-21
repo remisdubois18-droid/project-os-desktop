@@ -112,9 +112,9 @@ test('tableau de bord exporté (PDF réel et .xlsx) : quatre mesures de l’avan
   expect(row('Reste à faire')!.slice(1, 3)).toEqual(['7 j', 'j']);
   expect(rows).toContainEqual([MEASURE_DISTINCT_TEXT]);
   expect(sheetXml(xlsx)).not.toContain('<f>');
-  // Titres : « Avancement » puis les encarts d'avant ; les indicateurs n'ont pas de titre propre.
+  // Titres : même ordre qu'à l'écran (ERG-11, audit du 21/12) ; les indicateurs n'ont pas de titre propre.
   const titles = rows.map((r) => r[0] ?? '').filter((t) => ['Avancement', 'Prochaine action', 'Prochaine réunion'].includes(t));
-  expect(titles).toEqual(['Avancement', 'Prochaine action', 'Prochaine réunion']);
+  expect(titles).toEqual(['Prochaine action', 'Prochaine réunion', 'Avancement']);
   expect(rows.map((r) => r[0])).not.toContain('Indicateurs du comité');
   await dialog.locator('[data-export-close="dashboard"]').click();
   const denied = (await api<{ seq: number; action: string }[]>(page, 'history.list', { limit: 1000 })).filter((e) => e.seq > seq && e.action === 'access.denied');

@@ -75,7 +75,8 @@ const probes = (page: Page) => page.evaluate<Probe[]>('window.__probes');
 const mark = (page: Page, root: string, on: boolean) =>
   page.evaluate(
     on
-      ? `document.documentElement.classList.add('pos-printing'); document.querySelector('[data-print-root="${root}"]').setAttribute('data-print-active', '')`
+      ? // ERG-11 (audit du 21/12) : comme `printZone`, les blocs repliés de la zone sont imprimés dépliés.
+        `document.documentElement.classList.add('pos-printing'); document.querySelector('[data-print-root="${root}"]').setAttribute('data-print-active', ''); document.querySelectorAll('[data-print-root="${root}"] details:not([open])').forEach((d) => { d.open = true; })`
       : `document.documentElement.classList.remove('pos-printing'); document.querySelector('[data-print-root="${root}"]').removeAttribute('data-print-active')`,
   );
 
