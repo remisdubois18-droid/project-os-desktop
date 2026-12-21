@@ -43,7 +43,7 @@ export async function chooseSaveTarget(
 ): Promise<SaveTarget | null> {
   const opts: SaveDialogOptions = {
     title: p?.title ?? 'Enregistrer sous',
-    ...(p?.defaultPath ? { defaultPath: p.defaultPath } : {}),
+    ...(p?.defaultPath && localDefaultPath(p.defaultPath) ? { defaultPath: p.defaultPath } : {}),
     ...(p?.filters ? { filters: p.filters } : {}),
     properties: ['showOverwriteConfirmation', 'createDirectory'],
   };
@@ -199,6 +199,14 @@ export function createConfirmPath(
   };
 }
 
+/**
+ * Chemin proposé à une fenêtre du système : un chemin réseau proposé par l'écran est retiré (SAP-02), la fenêtre l'ouvrirait
+ * et contacterait le serveur avant tout choix de la personne.
+ */
+export function localDefaultPath(path: string | undefined, platform: NodeJS.Platform = process.platform): string | undefined {
+  return path !== undefined && isNetworkPath(path, platform) ? undefined : path;
+}
+
 export const CHOSEN_HOME_REFUSAL =
   'Ce dossier contient votre dossier personnel : il est trop large. Choisissez un dossier plus précis, par exemple un sous-dossier de vos Documents. Rien n’a été lu ni écrit.';
 export const CHOSEN_SYSTEM_REFUSAL =
@@ -253,7 +261,7 @@ export function createShellHandlers(
   return {
     'shell.chooseDirectory': (p) =>
       withWindow(async (w) => {
-        const opts = { title: p?.title ?? 'Choisir un dossier', defaultPath: p?.defaultPath, properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] };
+        const opts = { title: p?.title ?? 'Choisir un dossier', defaultPath: localDefaultPath(p?.defaultPath), properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] };
         const r = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts);
         const folder = r.canceled ? null : (r.filePaths[0] ?? null);
         if (folder !== null) refuseBroadChosenFolder(folder, p?.purpose);
@@ -261,13 +269,13 @@ export function createShellHandlers(
       }),
     'shell.chooseFile': (p) =>
       withWindow(async (w) => {
-        const opts = { title: p?.title ?? 'Choisir un fichier', defaultPath: p?.defaultPath, filters: p?.filters, properties: ['openFile'] as 'openFile'[] };
+        const opts = { title: p?.title ?? 'Choisir un fichier', defaultPath: localDefaultPath(p?.defaultPath), filters: p?.filters, properties: ['openFile'] as 'openFile'[] };
         const r = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts);
         return r.canceled ? null : (r.filePaths[0] ?? null);
       }),
     'shell.chooseSaveFile': (p) =>
       withWindow(async (w) => {
-        const opts = { title: p?.title ?? 'Enregistrer sous', defaultPath: p?.defaultPath, filters: p?.filters };
+        const opts = { title: p?.title ?? 'Enregistrer sous', defaultPath: localDefaultPath(p?.defaultPath), filters: p?.filters };
         const r = w ? await dialog.showSaveDialog(w, opts) : await dialog.showSaveDialog(opts);
         return r.canceled ? null : (r.filePath ?? null);
       }),

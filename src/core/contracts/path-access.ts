@@ -51,16 +51,20 @@ const WD = 'writeDir' as const;
  * Usage d'un dossier choisi par « Parcourir… » (`shell.chooseDirectory`, paramètre `purpose` ; SAP-03, audit du 21/12/2026) :
  * l'accord donné par la fenêtre du système ne vaut que pour les paramètres de ce geste (`méthode.clé`), et seulement avec son
  * accès (lecture du contenu, ou lecture et écriture). Un dossier qui sert à créer, ouvrir ou restaurer un espace, ou à
- * déposer les mises à jour, ne donne aucun accord (ces méthodes ne passent pas par la garde). Sans `purpose`, l'accord ne
- * permet que de lire le contenu du dossier.
+ * déposer les mises à jour, ne donne aucun accord de contenu (ces méthodes ne passent pas par la garde) ; pour un espace, seul
+ * le contrôle « dossier synchronisé, dossier profond » d'un dossier réseau ainsi choisi est permis (`WORKSPACE_LOCATION_PROBE`).
+ * Sans `purpose` (ou avec un usage inconnu), aucun accord.
  */
 export const DIRECTORY_PURPOSES = {
   /** Dossier des documents de l'espace (réglage, contrôle, ouverture, restauration). */
   documentsFolder: { access: WD, uses: ['documents.setFolder.folderPath', 'documents.checkFolder.folderPath', 'workspace.open.documentsFolderPath', 'backup.restore.documentsFolderPath'] },
   /** Dossier des copies de l'espace (sauvegarde programmée, copie immédiate). */
   backupDestination: { access: WD, uses: ['backup.scheduleSet.destination', 'backup.create.destination'] },
-  /** Dossier de documents existants à importer : lu seulement. */
-  importDocuments: { access: RD, uses: ['imports.scanDocuments.directory', 'imports.recordDocuments.directory'] },
+  /** Dossier de documents existants à importer : lu seulement (relevé du dossier, puis ajout de chaque fichier). */
+  importDocuments: {
+    access: RD,
+    uses: ['imports.scanDocuments.directory', 'imports.recordDocuments.directory', 'documents.importFile.sourcePath', 'documents.importVersion.sourcePath'],
+  },
   /** Dossier qui contient un modèle de transcription : lu seulement. */
   transcriptionModel: { access: RD, uses: ['providers.localModelImport.directory'] },
   /** Dossier d'un espace à créer, ouvrir ou restaurer : aucun accord. */
@@ -69,6 +73,8 @@ export const DIRECTORY_PURPOSES = {
   updatesFolder: { access: null, uses: [] },
 } as const satisfies Readonly<Record<string, { access: 'readDir' | 'writeDir' | null; uses: readonly string[] }>>;
 export type DirectoryPurpose = keyof typeof DIRECTORY_PURPOSES;
+/** Seul usage d'un dossier choisi pour créer, ouvrir ou restaurer un espace : dire s'il est synchronisé (réseau compris). */
+export const WORKSPACE_LOCATION_PROBE: readonly string[] = ['backup.checkDirectory.path'];
 export const DIRECTORY_PURPOSE_NAMES = Object.keys(DIRECTORY_PURPOSES) as [DirectoryPurpose, ...DirectoryPurpose[]];
 
 /**
