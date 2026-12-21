@@ -1097,7 +1097,7 @@ export class ScheduleRunner {
       ev.status !== 'ready'
         ? STATUS_MESSAGES[ev.status]
         : failedSince
-          ? `La dernière tentative a échoué : ${entry.lastError!.message} Une nouvelle tentative a lieu d’elle-même ; « Sauvegarder maintenant » réessaie tout de suite.`
+          ? `La dernière tentative a échoué : ${entry.lastError!.message.replace(/[.\s]*$/, '.')} ${desktop ? 'Une nouvelle tentative a lieu d’elle-même ; « Sauvegarder maintenant » réessaie tout de suite.' : 'Ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».'}`
           : desktop
             ? null
             : 'Hors de l’application de bureau, rien ne se lance seul : ouvrez « Sauvegarde et restauration » et utilisez « Sauvegarder maintenant ».';
