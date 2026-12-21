@@ -42,7 +42,9 @@ async function setup(opts: { vault?: 'os' | 'none'; desktop?: boolean } = {}): P
   const clock = { t: new Date(2026, 9, 5, 13, 0, 0).getTime() };
   const app = env.makeApp({ vault, clock: () => new Date(clock.t), desktop: opts.desktop ?? false });
   const workspaceDir = join(env.workspacesDir, 'ws');
-  await app.call('workspace.create', { directory: workspaceDir, name: 'Espace de test' });
+  // SAP-07 (audit du 21/12/2026) : l'application de bureau exige le mot de passe d'un nouvel espace ; clé gardée sur le poste
+  // pour que la réouverture du minuteur ne le redemande pas.
+  await app.call('workspace.create', { directory: workspaceDir, name: 'Espace de test', ...(opts.desktop ? { password: 'essai-chiffrement', rememberOnStation: true } : {}) });
   const dest = join(env.root, 'cle-usb');
   mkdirSync(dest, { recursive: true });
   return { app, os, dest, clock, workspaceDir, settingsFile: join(env.settingsDir, SCHEDULE_DIR, SCHEDULE_FILE) };

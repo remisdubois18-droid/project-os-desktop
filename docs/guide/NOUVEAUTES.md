@@ -299,6 +299,14 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   cadrage est replié et se complète
   aussi plus tard dans la Fiche projet.
 - Le guide d'utilisation ne parle plus que de l'utilisation de l'application, sans références internes.
+- Mots de passe des copies de sécurité, des exports, du dossier d'un projet, de l'export du journal et du coffre des
+  secrets : même règle que celui de l'espace, 12 caractères au moins et mots de passe courants refusés (une phrase de
+  quatre mots convient bien). Les copies et coffres déjà protégés par un mot de passe plus court s'ouvrent toujours.
+- Un bouton grisé faute de mot de passe dit maintenant pourquoi, juste en dessous (« Saisissez et confirmez le mot de
+  passe… », ou la règle qui n'est pas respectée).
+- Coffre des secrets : « Changer le mot de passe du coffre… » ; si le mot de passe actuel est plus court ou plus simple que
+  celui de l'espace, l'écran propose d'en choisir un plus solide (les secrets gardés ne changent pas). La création d'un
+  coffre demande le mot de passe deux fois.
 
 ## 0.9.0
 

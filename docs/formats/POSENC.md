@@ -81,7 +81,9 @@ fin de fichier pile sur un bloc. Toute entorse, mauvaise clé ou étiquette inva
 
 ## Clés
 
-- **Mot de passe** : saisi par la personne (8 caractères minimum avec confirmation dans l'interface) ; jamais
+- **Mot de passe** : saisi par la personne, avec confirmation dans l'interface ; un nouveau fichier exige 12 caractères au moins et
+  refuse les mots de passe courants (règle de l'espace, `secretPasswordProblem`, audit du 21/12/2026, FDP-02) — avant,
+  8 caractères : ces fichiers s'ouvrent toujours, la règle ne vaut qu'à l'écriture ; jamais
   stocké, jamais journalé, jamais dans le fichier. Sans lui le contenu est irrécupérable — aucune récupération
   n'est possible. Le mot de passe saisi est normalisé en Unicode NFC à l'écriture ; à la lecture, le programme
   essaie la forme normalisée, puis la saisie d'origine (sauvegardes écrites avant cette normalisation, 2026-11-13,

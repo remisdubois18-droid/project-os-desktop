@@ -156,6 +156,44 @@ export function workspacePasswordProblem(password: string): string | null {
   return null;
 }
 
+/**
+ * Ce que protège un nouveau mot de passe autre que celui de l'espace (audit du 21/12/2026, constats FDP-02, ERG-17,
+ * SAP-05) : copie de sécurité et autres fichiers chiffrés qui quittent l'espace, ou coffre des secrets du poste.
+ */
+export type SecretPasswordUse = 'fichier' | 'coffre';
+
+/**
+ * Raison du refus d'un **nouveau** mot de passe de fichier chiffré (copie de sécurité, export, dossier d'un projet, export
+ * du journal) ou du coffre des secrets ; `null` s'il est accepté. Même règle que l'espace (douze caractères au moins,
+ * mots de passe courants refusés) : une copie de sécurité ou le coffre ouvrent autant que l'espace, ils ne doivent pas
+ * être plus faciles à deviner. Un fichier ou un coffre déjà protégé par un mot de passe plus court s'ouvre toujours.
+ */
+export function secretPasswordProblem(password: string, use: SecretPasswordUse): string | null {
+  if (password.length < WORKSPACE_PASSWORD_MIN) {
+    return use === 'coffre'
+      ? `Le mot de passe du coffre fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’espace : il est la seule protection du coffre, aucune récupération n’est possible. Une phrase de quatre mots convient bien.`
+      : `Le mot de passe fait au moins ${WORKSPACE_PASSWORD_MIN} caractères, comme celui de l’espace : sans lui le fichier est illisible, aucune récupération n’est possible. Une phrase de quatre mots convient bien.`;
+  }
+  if (isCommonPassword(password)) {
+    return 'Ce mot de passe est trop courant ou trop simple (mot connu, suite du clavier, motif répété) : il se devine en quelques essais. Choisissez plutôt une phrase de quatre mots sans lien entre eux.';
+  }
+  return null;
+}
+
+/**
+ * Pourquoi le bouton qui pose un nouveau mot de passe (fichier chiffré ou coffre) est grisé (ERG-17 : un bouton grisé dit
+ * pourquoi), en français simple ; `null` quand le mot de passe est prêt. `mismatchShown` : l'écran dit déjà sous les champs
+ * que les deux saisies diffèrent (pas de répétition).
+ */
+export function newPasswordBlocker(pw: string, pw2: string, use: SecretPasswordUse, mismatchShown = false): string | null {
+  if (pw.length === 0) return 'Saisissez et confirmez le mot de passe pour activer ce bouton.';
+  const problem = secretPasswordProblem(pw, use);
+  if (problem) return problem;
+  if (pw2.length === 0) return 'Confirmez le mot de passe pour activer ce bouton.';
+  if (pw !== pw2) return mismatchShown ? null : 'Les deux mots de passe ne correspondent pas.';
+  return null;
+}
+
 /** Robustesse estimée d'un mot de passe : `refuse` (la règle le refuse), `faible`, `moyen` ou `bon`. */
 export type PasswordStrength = 'refuse' | 'faible' | 'moyen' | 'bon';
 
