@@ -3,8 +3,9 @@
  * (« Pour information » n'arrête rien, « Obligatoire » refuse le passage tant que le point n'est pas décidé), exception justifiée
  * réglée point par point, et couleur de l'étape toujours écrite avec son nom (jamais l'échantillon seul). Sans droit d'écrire,
  * rien ne s'édite : les niveaux restent écrits. Aucune clé ni aucun identifiant à l'écran.
+ * ERG-20 : la couleur de l'étape (`StepColor`) se règle sous le nom de l'étape, plus au milieu des points de validation.
  */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PointLevel } from '../../../core/contracts/method-v2';
 import { addPoint, colorLabel, detachmentSentence, movePoint, removePoint, setPointLevel, STEP_COLORS, withStepColor } from '../../../core/studio/milestone-editing';
@@ -12,6 +13,40 @@ import { Button } from '../../components/ui';
 import { MilestoneEditor } from './MilestoneEditor';
 
 const LEVEL_LABELS: Record<PointLevel, string> = { info: 'Pour information', required: 'Obligatoire' };
+
+/**
+ * Couleur de l'étape (SM-14 ; ERG-20) : une liste de 200 points de large, sur la ligne du nom de l'étape. La couleur est toujours
+ * écrite avec son nom : dans la liste quand on peut la changer, à côté de l'échantillon sinon. Sans couleur, aucun échantillon
+ * (un carré vide se prenait pour une case à cocher).
+ */
+export function StepColor({ def, stepKey, canEdit, onChange }: { def: MethodDefinition; stepKey: string; canEdit: boolean; onChange: (def: MethodDefinition) => void }) {
+  const id = useId();
+  const step = def.phases.find((p) => p.key === stepKey);
+  if (!step) return null;
+  const color = step.color;
+  const known = STEP_COLORS.some((c) => c.value.toLowerCase() === (color ?? '').toLowerCase());
+  return (
+    <div className="studio-label studio-color" data-step-color>
+      {canEdit ? <label htmlFor={id}>Couleur de l’étape</label> : <span>Couleur de l’étape</span>}
+      <span className="studio-color-row">
+        {color && <span className="studio-swatch" aria-hidden={true} style={{ background: color }} />}
+        {canEdit ? (
+          <select id={id} value={color ?? ''} onChange={(e) => onChange(withStepColor(def, stepKey, e.target.value || null))}>
+            <option value="">Aucune</option>
+            {STEP_COLORS.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.name}
+              </option>
+            ))}
+            {color && !known && <option value={color}>{colorLabel(color)}</option>}
+          </select>
+        ) : (
+          <span className="studio-color-name">{colorLabel(color)}</span>
+        )}
+      </span>
+    </div>
+  );
+}
 
 export function StepPoints({ def, stepKey, canEdit, onChange }: { def: MethodDefinition; stepKey: string; canEdit: boolean; onChange: (def: MethodDefinition) => void }) {
   // Dernier refus ou dernière information de l'écran : il disparaît à l'action suivante.
@@ -21,8 +56,6 @@ export function StepPoints({ def, stepKey, canEdit, onChange }: { def: MethodDef
   const step = def.phases[index];
   if (!step) return null;
   const points = step.points ?? [];
-  const color = step.color;
-  const known = STEP_COLORS.some((c) => c.value.toLowerCase() === (color ?? '').toLowerCase());
   const apply = (next: MethodDefinition) => {
     setRefusal(null);
     setNotice(null);
@@ -41,23 +74,6 @@ export function StepPoints({ def, stepKey, canEdit, onChange }: { def: MethodDef
           {notice}
         </p>
       )}
-      <div className="studio-label studio-color">
-        <span>Couleur de l’étape</span>
-        <span className="studio-swatch" aria-hidden={true} style={color ? { background: color } : undefined} />
-        <span className="studio-color-name">{colorLabel(color)}</span>
-        {canEdit && (
-          <select aria-label="Couleur de l’étape" value={color ?? ''} onChange={(e) => apply(withStepColor(def, stepKey, e.target.value || null))}>
-            <option value="">Aucune</option>
-            {STEP_COLORS.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.name}
-              </option>
-            ))}
-            {color && !known && <option value={color}>{colorLabel(color)}</option>}
-          </select>
-        )}
-      </div>
-
       {points.length === 0 && <p className="muted small">Aucun autre point de validation dans cette étape.</p>}
       {points.map((pt, j) => {
         const level = pt.level;

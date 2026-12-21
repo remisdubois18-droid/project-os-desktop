@@ -7,9 +7,10 @@ import { useState, type ReactNode } from 'react';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { reconcileCriticality } from '../../../core/studio/criticality';
 import { withProjectFields } from '../../../core/studio/form-layout';
-import { addRule, duplicateRule, fieldRemovalRefusal, possibleContradictions, removeRule, rulesOf } from '../../../core/studio/rule-editing';
+import { addRule, duplicateRule, fieldRemovalRefusal, possibleContradictions, removeRule, ruleReadingField, rulesOf } from '../../../core/studio/rule-editing';
 import { RULE_TEMPLATES, ruleFromTemplate } from '../../../core/studio/rule-templates';
 import { Button } from '../../components/ui';
+import type { FieldRefusal } from './FieldsEditor';
 import { fid } from './paths';
 import { RuleSentence } from './RuleSentence';
 
@@ -113,24 +114,35 @@ export function RulesEditor({ def, canEdit, onChange }: RulesEditorProps) {
 /**
  * Le retrait d'une question sous « Champs du projet » (SM-22, §40) passe par ici ; l'éditeur des règles a son onglet (SM-29, Demande D2 de SM-22). Une question lue (ou visée)
  * par une règle de la méthode ne se retire pas : le refus nomme la règle de la méthode et reste écrit à l'écran, rien n'est retiré.
- * `children` reçoit le retrait à brancher sur la liste des questions.
+ * STU-03 : le refus est rendu à la liste des questions, qui l'affiche sous la question concernée (plus en bas de la liste, hors de
+ * l'écran) avec un lien « Aller à la règle ». `children` reçoit le retrait à brancher et le refus à montrer.
  */
-export function ProjectFieldsRules({ def, onChange, children }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void; children: (onRemoveField: (key: string) => void) => ReactNode }) {
-  const [refusal, setRefusal] = useState<string | null>(null);
+export function ProjectFieldsRules({
+  def,
+  onChange,
+  onGoToRule,
+  children,
+}: {
+  def: MethodDefinition;
+  onChange: (def: MethodDefinition) => void;
+  /** Mène à la règle en cause (chemin `conditionalRules[i]`) ; sans lui, le refus n'a pas de lien. */
+  onGoToRule?: ((path: string) => void) | undefined;
+  children: (onRemoveField: (key: string) => void, refusal: FieldRefusal | null) => ReactNode;
+}) {
+  const [refusal, setRefusal] = useState<FieldRefusal | null>(null);
   const remove = (key: string) => {
     const refused = fieldRemovalRefusal(def, key);
-    if (refused) return setRefusal(refused.refused);
+    if (refused) {
+      const rules = rulesOf(def);
+      const reading = ruleReadingField(def, key);
+      const at = reading ? rules.findIndex((r) => r.id === reading.id) : rules.findIndex((r) => r.then.some((e) => e.target.kind === 'projectField' && e.target.id === key));
+      // Objet neuf à chaque refus : un second clic sur « Retirer » redonne le focus au message.
+      return setRefusal({ key, text: refused.refused, ...(onGoToRule && at >= 0 ? { onGo: () => onGoToRule(`conditionalRules[${at}]`) } : {}) });
+    }
     setRefusal(null);
     onChange(reconcileCriticality(withProjectFields(def, def.projectFields.filter((f) => f.key !== key))));
   };
-  return (
-    <>
-      {children(remove)}
-      {refusal && (
-        <p role="alert" className="banner banner-warning">
-          {refusal}
-        </p>
-      )}
-    </>
-  );
+  // Le refus ne vaut que tant que la question existe et reste refusée (une règle modifiée entre-temps le lève).
+  const shown = refusal && def.projectFields.some((f) => f.key === refusal.key) && fieldRemovalRefusal(def, refusal.key) ? refusal : null;
+  return <>{children(remove, shown)}</>;
 }
