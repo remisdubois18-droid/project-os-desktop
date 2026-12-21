@@ -65,6 +65,13 @@ L’action reçoit une référence (A-1). Les autres types (décision, réunion,
 Cliquez sur un titre pour ouvrir la fiche, modifier, puis **Enregistrer**. Les champs calculés (par exemple une durée)
 s’affichent en lecture seule. Si un champ obligatoire d’une section repliée manque, la section s’ouvre.
 
+Le responsable et l’échéance sont juste sous le titre. La barre de mise en forme de la description apparaît quand vous
+écrivez dedans. Dans la colonne de droite, les gestes plus rares (copier l’élément, le garder comme modèle, ajouter un
+sous-élément, automatismes, répétition) sont sous **Plus d’options**. **Enregistrer** est grisé tant que rien n’a changé ;
+sous un **Créer** grisé, la raison est écrite (« Donnez un titre »). Après **Supprimer**, la notification propose
+**Annuler** (pendant au moins 10 secondes) et **Voir les éléments supprimés** ; le lien **Corbeille du projet**, sous le
+menu du projet, y mène aussi.
+
 Dans la fiche, les boutons de **Statut** restent utilisables pendant une saisie non enregistrée : ils enregistrent
 d’abord vos modifications, vérifient à nouveau les conditions, puis changent le statut, sans fermer la fiche. Pendant
 cette saisie, les raisons d’un statut refusé sont précédées de « Selon la version enregistrée : ».
@@ -706,7 +713,7 @@ l’écran, un lecteur d’écran, de grands tableaux (centaines de cartes).
 **Copier l’élément** (dans la fiche) crée un **élément neuf** à partir d’une carte du tableau ; **Choisir des cartes** permet d’agir sur plusieurs cartes d’un coup. Ni l’un ni
 l’autre ne change l’étape d’une carte, l’avancement, le tableau de bord ni la clôture : le tableau ne fait jamais avancer le projet.
 
-**Copier l’élément depuis sa fiche.** La section **Réutiliser cet élément** de la fiche (un élément supprimé, une copie reçue, un projet clôturé ou archivé n’ont pas cette section ; un élément archivé y lit « restaurez-le d’abord pour le copier »). La phrase de
+**Copier l’élément depuis sa fiche.** La section **Réutiliser cet élément** de la fiche (sous **Plus d’options**, dans la colonne de droite ; un élément supprimé, une copie reçue, un projet clôturé ou archivé n’ont pas cette section ; un élément archivé y lit « restaurez-le d’abord pour le copier »). La phrase de
 l’écran : « Copier l’élément reprend le titre, tous les champs saisis, les étiquettes et les listes à cocher avec leur titre (cases décochées, sans responsable ni échéance). Elle ne reprend ni les
 commentaires, ni les pièces jointes, ni la marque « Terminé ». L’élément d’origine ne change pas. Les dates sont reprises : changez-les si
 besoin. » Pour un type à étapes, elle ajoute : « Le nouvel élément commence au statut de départ. »
@@ -1214,6 +1221,12 @@ La phrase de tête dit le nombre de lignes de chaque cas. Les nombres sont ceux 
 Le **Tableau de bord** du projet est calculé sur les données réelles : avancement, éléments en retard, blocages,
 prochaine action, décisions attendues, prochaine réunion, prochain jalon (méthodes à étapes), propositions en
 attente, activité récente. Chaque élément cité s’ouvre d’un clic.
+
+Il tient sur un écran : en haut, les retards, les blocages, le prochain jalon, les décisions attendues, la prochaine action
+(jamais une action déjà « En retard ») et la prochaine réunion ; puis l’avancement (le détail des mesures sous **Voir le
+détail**), ce qui est à vérifier et les propositions à valider. La météo, les risques, le budget, les documents et
+l’activité récente sont sous **Voir le détail**, en bas. Un tableau composé par la méthode ou personnalisé garde sa
+disposition.
 
 ![Tableau de bord](images/09-cockpit.webp)
 

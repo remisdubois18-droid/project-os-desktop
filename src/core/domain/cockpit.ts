@@ -359,3 +359,12 @@ export function computeProgressMeasures(
   }
   return { done, unit: workload.unit, scope, loadShare, unloaded: project.unloaded, actual, remaining, notes };
 }
+
+/**
+ * Audit du 21/12/2026 (ERG-11) : action montrée dans « Prochaine action » — la première qui n'est pas déjà « En retard » quand
+ * l'encart « En retard » est montré (pas de ligne répétée), sinon la première ouverte (elle ne disparaît jamais). Règle unique de
+ * l'écran et de l'export du tableau de bord.
+ */
+export function shownNextAction(c: Pick<Cockpit, 'nextAction' | 'nextActionOnTime'>, overdueShown: boolean): CockpitEntry | null {
+  return overdueShown ? c.nextActionOnTime : c.nextAction;
+}
