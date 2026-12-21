@@ -24,6 +24,7 @@ import {
   viewCardEntries,
   type CockpitEntry,
   type ProgressMeasures,
+  shownNextAction,
 } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { formatAmount } from '../../../core/finance/format';
@@ -387,6 +388,8 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   // éditions des points ni le tableau « Temps » ne sont lus.
   const composedIds = ctx.method.definition.dashboard ? composedCardIds(ctx.method.definition.dashboard.cards) : null;
   const progressShown = (!composedIds || composedIds.includes(PROGRESS_CARD_ID)) && !(prefs?.dashboard(ctx.method.key)?.hidden.includes(PROGRESS_CARD_ID) ?? false);
+  // ERG-11 : « En retard » montré ? (composition de la méthode, puis surcouche personnelle) — règle de « Prochaine action ».
+  const overdueShown = (!composedIds || composedIds.includes('builtin:retards')) && !(prefs?.dashboard(ctx.method.key)?.hidden.includes('builtin:retards') ?? false);
   // Tranche l3-5 (D-291 Q26) : éditions diffusées des points (`report.list`, réduit par le serveur aux documents lus, lecture permise
   // seulement), retirées de l'avancement si elles ne portent aucun document attendu par la méthode (règle unique `editionsOutOfProgress`).
   // Lecture en échec : rien n'est retiré, et l'encart le dit (choix de la session, à confirmer).
@@ -501,9 +504,9 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
     'prochaine-action': () => (
       <DashboardCard title="Prochaine action" testId="prochaine-action">
         {/* ERG-11 : une action déjà « En retard » n'est pas répétée ici. */}
-        {cockpit.nextActionOnTime ? (
+        {shownNextAction(cockpit, overdueShown) ? (
           <ul className="cockpit-list">
-            <EntryLine e={cockpit.nextActionOnTime} ctx={ctx} dateLabel="échéance" />
+            <EntryLine e={shownNextAction(cockpit, overdueShown)!} ctx={ctx} dateLabel="échéance" />
           </ul>
         ) : cockpit.nextAction ? (
           <p className="muted small" data-testid="prochaine-action-en-retard">
@@ -737,7 +740,8 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
         {builtin.propositions()}
       </div>
 
-      <details className="cockpit-detail" data-testid="cockpit-voir-detail">
+      {/* Une lecture en échec dans le détail (activité récente) l'ouvre d'office : l'erreur et « Réessayer » restent visibles. */}
+      <details className="cockpit-detail" data-testid="cockpit-voir-detail" open={recent.error ? true : undefined}>
         <summary>Voir le détail ({plural(moduleCards.length + 1, 'encart de plus', 'encarts de plus')}, dont l’activité récente)</summary>
         {moduleCards.length > 0 && (
           <div className="cockpit-grid">

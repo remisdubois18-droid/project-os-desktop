@@ -549,7 +549,12 @@ export function ItemEditor({
             run: () => {
               void call('items.restore', { id: item.id, rev: deleted.rev })
                 .then((r) => toast.success(`« ${r.title} » est restauré (${r.ref})`))
-                .catch((e: unknown) => toast.error('La restauration a échoué', [toApiError(e).message]));
+                .catch(async (e: unknown) => {
+                  // Déjà restauré ailleurs (corbeille) entre-temps : c'est le résultat voulu, dit comme tel.
+                  const now = await call('items.get', { id: item.id }).catch(() => null);
+                  if (now && !now.deletedAt) toast.success(`« ${now.title} » est déjà restauré (${now.ref})`);
+                  else toast.error('La restauration a échoué', [toApiError(e).message]);
+                });
             },
           },
           ...(nav ? [{ label: 'Voir les éléments supprimés', run: () => nav.navigate({ kind: 'project', projectId, tab: 'tab:trash' }) }] : []),
@@ -563,7 +568,7 @@ export function ItemEditor({
 
   // NOV-10 point 3, ERG-03 (audit du 21/12) : champs « responsable » et « échéance » de la méthode (rôles), montrés sous le titre ;
   // les autres sections gardent leur ordre. Rien n'est masqué ni retiré.
-  const leadKeys = [type.roles?.assignee, type.roles?.due].filter((k): k is string => !!k);
+  const leadKeys = [...new Set([type.roles?.assignee, type.roles?.due].filter((k): k is string => !!k))];
   const leadFields = leadKeys.map((k) => type.fields.find((f) => f.key === k)).filter((f): f is NonNullable<typeof f> => !!f);
   const leadSet = new Set(leadFields.map((f) => f.key));
   const restSections = formSections(type)
@@ -842,15 +847,16 @@ export function ItemEditor({
             <fieldset className="item-read-only-frame" disabled={!!readOnly}>
               <ItemProgressSection key={`progress:${item.id}`} item={item} def={method.definition} items={items} />
             </fieldset>
+            {/* Relecture du 21/12 : parent et sous-éléments restent visibles (une information, pas un geste rare). */}
+            <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
             <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} />
             {/* NOV-17, ERG-03 (audit du 21/12) : gestes rares sous un seul « Plus d'options », replié — copier, garder comme modèle,
-                sous-éléments, automatismes, répétition. Archiver suit plus bas, avec « Terminé ». */}
+                automatismes, répétition. Archiver suit plus bas, avec « Terminé ». */}
             <details className="item-more" data-testid="item-more">
               <summary>Plus d’options</summary>
               <fieldset className="item-read-only-frame" disabled={!!readOnly}>
                 <CardReuse item={item} def={method.definition} projectId={projectId} items={items} dirty={dirty} onOpenItem={onOpenItem} />
               </fieldset>
-              <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
               <fieldset className="item-read-only-frame" disabled={!!readOnly}>
                 <CardAutomations key={`${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
                 <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} />
