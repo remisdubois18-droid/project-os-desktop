@@ -48,16 +48,16 @@ describe('règle unique de la composition par défaut (point 2 bis)', () => {
       'builtin:blocages',
       'builtin:prochain-jalon',
       'builtin:decisions',
-      'builtin:avancement',
       'builtin:prochaine-action',
       'builtin:prochaine-reunion',
+      'builtin:avancement',
+      'builtin:alertes',
+      'builtin:propositions',
       'module:reports',
       'module:risks',
       'module:finance',
       'module:procurement',
       'module:documents',
-      'builtin:alertes',
-      'builtin:propositions',
       'builtin:activite',
     ]);
     // Point de départ du Studio (sans projet) : même ordre.
@@ -104,8 +104,9 @@ describe('plan de l’export : la disposition choisie', () => {
     expect(plan.cards.map((c) => c.id)).toEqual(ids(projectDefaultDashboard(withoutDocuments(full), {})));
     expect(plan.omitted).toEqual([]);
     const d = doc(full, plan);
-    expect(headings(d).slice(0, 7)).toEqual(['En retard (0)', 'Blocages (0)', 'Prochain jalon', 'Décisions attendues (0)', 'Avancement', 'Prochaine action', 'Prochaine réunion']);
-    expect(headings(d).slice(-3)).toEqual(['À vérifier (0)', 'Propositions à valider', 'Dernières modifications']);
+    // ERG-11 (audit du 21/12) : même ordre qu'à l'écran.
+    expect(headings(d).slice(0, 9)).toEqual(['En retard (0)', 'Blocages (0)', 'Prochain jalon', 'Décisions attendues (0)', 'Prochaine action', 'Prochaine réunion', 'Avancement', 'À vérifier (0)', 'Propositions à valider']);
+    expect(headings(d).slice(-1)).toEqual(['Dernières modifications']);
     expect(headings(d)).not.toContain('Encarts non repris');
   });
 

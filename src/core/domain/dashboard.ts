@@ -66,18 +66,21 @@ export function moduleCardsFor(def: MethodDefinition): { key: string; label: str
 
 /**
  * Encarts fixes placés avant ceux des modules (audit du 2026-12-16, C5, UX-N06) : ce qui demande d'agir d'abord (retards,
- * blocages, prochain jalon, décisions attendues), puis l'avancement et ce qui vient.
+ * blocages, prochain jalon, décisions attendues, prochaine action, prochaine réunion), puis l'avancement, puis ce qui attend
+ * une vérification ou une validation. Audit du 21/12/2026 (ERG-11) : prochaine action et réunion sur la grille du haut,
+ * « À vérifier » et « Propositions à valider » avant les modules ; les modules et l'activité récente viennent ensuite (à l'écran,
+ * derrière « Voir le détail »).
  */
-export const DEFAULT_FIRST_CARDS: readonly DashboardBuiltinCard[] = ['retards', 'blocages', 'prochain-jalon', 'decisions', 'avancement', 'prochaine-action', 'prochaine-reunion'];
+export const DEFAULT_FIRST_CARDS: readonly DashboardBuiltinCard[] = ['retards', 'blocages', 'prochain-jalon', 'decisions', 'prochaine-action', 'prochaine-reunion', 'avancement', 'alertes', 'propositions'];
 
 /**
  * Composition par défaut, identique au tableau de bord d'une méthode qui n'en compose pas : encarts fixes, encarts des
- * modules utiles insérés avant « À vérifier ». Point de départ de l'éditeur du Studio.
+ * modules utiles, puis l'activité récente. Point de départ de l'éditeur du Studio ; même ordre à l'écran et à l'export.
  */
 export function defaultDashboard(def: MethodDefinition): DashboardCardDef[] {
   const builtin = (key: DashboardBuiltinCard): DashboardCardDef => ({ kind: 'builtin', key });
   const beforeModules = DEFAULT_FIRST_CARDS.map(builtin);
-  const afterModules = DASHBOARD_BUILTIN_CARDS.slice(DASHBOARD_BUILTIN_CARDS.indexOf('alertes')).map(builtin);
+  const afterModules = DASHBOARD_BUILTIN_CARDS.filter((k) => !DEFAULT_FIRST_CARDS.includes(k)).map(builtin);
   return [...beforeModules, ...moduleCardsFor(def).map((c): DashboardCardDef => ({ kind: 'module', key: c.key })), ...afterModules];
 }
 
