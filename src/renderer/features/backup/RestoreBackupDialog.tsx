@@ -223,13 +223,13 @@ export function RestoreBackupDialog({ initialPath, onClose }: { initialPath?: st
 
   const chooseDirectory = () =>
     run('Choix du dossier…', async () => {
-      const parent = await call('shell.chooseDirectory', { title: 'Dossier dans lequel créer l’espace restauré' });
+      const parent = await call('shell.chooseDirectory', { title: 'Dossier dans lequel créer l’espace restauré', purpose: 'workspaceLocation' });
       if (parent && inspection) setDirectory(joinPath(parent, `${inspection.workspace.name} (restauré)`.replace(/[<>:"/\\|?*]/g, ' ')));
     });
 
   const chooseDocumentsFolder = () =>
     run('Choix du dossier…', async () => {
-      const folder = await call('shell.chooseDirectory', { title: 'Dossier des documents partagé de l’entreprise' });
+      const folder = await call('shell.chooseDirectory', { title: 'Dossier des documents partagé de l’entreprise', purpose: 'documentsFolder' });
       if (folder) setDocumentsFolder(folder);
     });
 
