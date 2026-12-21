@@ -5,7 +5,9 @@
  * tout fichier local et toute origine-suffixe ; elles sont remplacées par des origines exactes parsées et par un
  * `file:` confiné au dossier applicatif.
  */
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LOCAL_STT_MAX_WAV_BYTES } from '../core/providers/localStt';
 import { WEAKENING_SWITCHES } from './extension-host/probe';
@@ -73,6 +75,55 @@ export function localFileRequestAllowed(raw: string, appDir: string): boolean | 
   }
   if (url.protocol !== 'file:') return null;
   return isAppFileUrl(raw, appDir);
+}
+
+/**
+ * Contrôle d'un module natif livré hors de l'archive avant son chargement (SAP-09, EFC-08 de l'audit du 21/12/2026) :
+ * l'installation par compte le range dans un dossier que la session peut modifier, et le module SQLite reçoit la clé de
+ * l'espace. Son empreinte SHA-256 doit être celle fixée à la construction (`pins`, par nom de fichier). Rend le motif d'un
+ * refus (à montrer avant de quitter), ou `null`.
+ */
+export function nativeModuleProblem(path: string, pins: Readonly<Record<string, string | null>> | undefined): string | null {
+  const name = basename(path);
+  const expected = pins?.[name];
+  const what = `Le module de base de données livré avec Project OS (resources/sqlite/${name})`;
+  if (!expected) return `${what} n’a pas d’empreinte de référence dans cette construction : il n’est pas chargé. Réinstallez Project OS.`;
+  let actual: string;
+  try {
+    actual = createHash('sha256').update(readFileSync(path)).digest('hex');
+  } catch {
+    return `${what} est illisible ou absent. Réinstallez Project OS.`;
+  }
+  return actual === expected ? null : `${what} a été modifié depuis l’installation : il n’est pas chargé. Réinstallez Project OS pour le remettre en état.`;
+}
+
+/** Schémas que la fenêtre principale peut demander hors des fichiers de l'interface : outils de développement, contenus en mémoire. */
+const PAGE_LOCAL_SCHEMES = new Set(['devtools:', 'chrome-devtools:', 'data:', 'blob:']);
+
+/**
+ * Filtre des requêtes de la session de la fenêtre principale (SEC-N01, SAP-10 de l'audit du 21/12/2026) : `true` pour
+ * refuser. La page n'a besoin d'aucun réseau : un fichier hors du dossier de l'interface est refusé (comme avant), et, pour
+ * une requête venue d'une page ou d'un de ses travailleurs (`fromPage` : cadre ou origine d'émission connus), toute adresse
+ * réseau ou d'un autre schéma aussi, sauf l'origine exacte du serveur de développement (hôte et port, http et ws). Une
+ * requête lancée par le processus principal lui-même (pile réseau de Chromium, recherche des mises à jour) n'a ni cadre ni
+ * origine : elle garde ses propres règles.
+ */
+export function pageRequestRefused(raw: string, fromPage: boolean, ctx: TrustContext): boolean {
+  const file = localFileRequestAllowed(raw, ctx.appDir);
+  if (file !== null) return !file;
+  if (!fromPage) return false;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return true;
+  }
+  if (PAGE_LOCAL_SCHEMES.has(url.protocol)) return false;
+  if (ctx.devOrigin !== null && ['http:', 'https:', 'ws:', 'wss:'].includes(url.protocol)) {
+    const dev = new URL(ctx.devOrigin);
+    if (url.host === dev.host && (url.protocol === dev.protocol || url.protocol === (dev.protocol === 'https:' ? 'wss:' : 'ws:'))) return false;
+  }
+  return true;
 }
 
 /** Contexte de confiance : origine exacte du serveur de développement (`null` en empaqueté) et dossier applicatif. */

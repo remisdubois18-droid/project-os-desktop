@@ -18,6 +18,7 @@ import {
   localFileRequestAllowed,
   measureIpcBytes,
   packagedLaunchRefusal,
+  pageRequestRefused,
   RECETTE_DEBUG_SWITCHES,
   weakeningSwitchesPresent,
 } from '../../src/main/trust';
@@ -183,6 +184,28 @@ describe('lancement de l’application installée avec des options affaiblissant
     expect(main).not.toMatch(/POS_DIST_RECETTE/);
     const build = readFileSync(join(__dirname, '../../scripts/build.mjs'), 'utf8');
     expect(build).toContain("__POS_RECETTE__: JSON.stringify(process.env.POS_DIST_RECETTE === '1')");
+  });
+});
+
+describe('requêtes de la fenêtre principale (SAP-10)', () => {
+  it('page installée : fichiers de l’interface seulement, aucune adresse réseau', () => {
+    expect(pageRequestRefused(fileUrl(join(appDir, 'index.html')), true, prod)).toBe(false);
+    expect(pageRequestRefused(fileUrl('/etc/passwd'), true, prod)).toBe(true);
+    for (const u of ['https://exemple.fr/x', 'http://127.0.0.1:8080/', 'ws://localhost:5173/', 'wss://exemple.fr/', 'ftp://exemple.fr/', 'pos-inconnu://x', 'pas une adresse']) {
+      expect(pageRequestRefused(u, true, prod), u).toBe(true);
+    }
+    for (const u of ['data:image/png;base64,AA==', 'blob:file:///0b3c', 'devtools://devtools/bundled/x.html']) expect(pageRequestRefused(u, true, prod), u).toBe(false);
+  });
+  it('développement : l’origine exacte du serveur local (http et ws), rien d’autre', () => {
+    expect(pageRequestRefused('http://localhost:5173/src/main.tsx', true, dev)).toBe(false);
+    expect(pageRequestRefused('ws://localhost:5173/', true, dev)).toBe(false);
+    expect(pageRequestRefused('http://localhost:5174/', true, dev)).toBe(true);
+    expect(pageRequestRefused('https://localhost:5173/', true, dev)).toBe(true);
+    expect(pageRequestRefused('https://exemple.fr/', true, dev)).toBe(true);
+  });
+  it('requête du processus principal (sans cadre ni origine) : laissée à ses règles, sauf un fichier hors de l’interface', () => {
+    expect(pageRequestRefused('https://mises-a-jour.exemple.fr/latest.json', false, prod)).toBe(false);
+    expect(pageRequestRefused(fileUrl('/etc/passwd'), false, prod)).toBe(true);
   });
 });
 
