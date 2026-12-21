@@ -1,6 +1,6 @@
 /**
  * Demande n° 149 (audit du 21/12/2026, refonte de l'éditeur de méthode) — parties pures de l'éditeur :
- * - `undo-history.ts` (STU-09) : « Défaire / Refaire », regroupement d'une frappe dans le même champ, plafond, refaire effacé ;
+ * - `undo-history.ts` (STU-09) : « Annuler / Rétablir », regroupement d'une frappe dans le même champ, plafond, refaire effacé ;
  * - `paths.ts` (ERG-01) : `targetOf` désigne aussi la fiche à ouvrir (étape, clôture, rôles, durées), la vue, le volet du type ou des
  *   champs du projet et le champ à déplier.
  * Écrans (bascule, champs repliés, panneau de l'étape) : `tests/unit-web/audit2112-studio-editeur.test.ts`.
@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import { targetOf } from '../../src/renderer/features/studio/paths';
 import { canRedo, canUndo, emptyHistory, HISTORY_LIMIT, recordChange, redoChange, TYPING_PAUSE_MS, undoChange, type History } from '../../src/renderer/features/studio/undo-history';
 
-describe('STU-09 : pile « Défaire / Refaire »', () => {
+describe('STU-09 : pile « Annuler / Rétablir »', () => {
   it('pile vide : rien à défaire ni à refaire', () => {
     const h = emptyHistory<string>();
     expect(canUndo(h)).toBe(false);
@@ -54,7 +54,7 @@ describe('STU-09 : pile « Défaire / Refaire »', () => {
     expect(h.past).toEqual(['', 'Bon', 'Bon!']);
   });
 
-  it('un clic fait toujours sa propre entrée ; après « Défaire », la frappe suivante en ouvre une nouvelle', () => {
+  it('un clic fait toujours sa propre entrée ; après « Annuler », la frappe suivante en ouvre une nouvelle', () => {
     let h = recordChange(emptyHistory<string>(), 'a', null, 1000);
     h = recordChange(h, 'b', null, 1001);
     expect(h.past).toEqual(['a', 'b']);

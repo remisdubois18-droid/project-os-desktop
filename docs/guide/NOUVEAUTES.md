@@ -251,7 +251,7 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   dans une liste à gauche ; chaque champ et chaque prérequis tient sur une ligne et s’ouvre avec « Modifier ».
 - Vue simple d’une méthode : une liste « Ce que vous pouvez adapter » mène d’un clic aux champs, aux types, aux statuts,
   aux vues et aux règles. La couleur d’une étape se choisit à côté de son nom, et ses réunions sont dans un seul bloc.
-- Brouillon d’une méthode : « Défaire » et « Refaire » (Ctrl+Z, Ctrl+Y) reviennent sur n’importe quelle modification,
+- Brouillon d’une méthode : « Annuler » et « Rétablir » (Ctrl+Z, Ctrl+Y), en haut de l’éditeur, reviennent sur n’importe quelle modification,
   y compris le retrait d’un champ, d’un statut, d’un type, d’une vue ou d’une règle.
 - Brouillon d’une méthode : « Enregistrer », « Essayer ma méthode » et « Publier… » restent en haut de l’écran quand on
   fait défiler la page.
