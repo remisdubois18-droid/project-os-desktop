@@ -30,6 +30,39 @@ const fail = (msg) => {
   process.exit(1);
 };
 
+/** Saisie au clavier sans écho (le terminal n'affiche rien). */
+async function askHidden(prompt) {
+  const { stdin, stderr } = process;
+  if (!stdin.isTTY) fail('Clé chiffrée et aucun clavier : donnez la phrase de passe par la variable PROJECT_OS_UPDATE_KEY_PASSPHRASE.');
+  stderr.write(prompt);
+  stdin.setRawMode(true);
+  stdin.resume();
+  stdin.setEncoding('utf8');
+  return await new Promise((done) => {
+    let value = '';
+    const onData = (chunk) => {
+      for (const ch of chunk) {
+        if (ch === '\r' || ch === '\n') {
+          stdin.setRawMode(false);
+          stdin.pause();
+          stdin.off('data', onData);
+          stderr.write('\n');
+          done(value);
+          return;
+        }
+        if (ch === '\u0003') {
+          stdin.setRawMode(false);
+          stderr.write('\n');
+          process.exit(130);
+        }
+        if (ch === '\u007f' || ch === '\b') value = value.slice(0, -1);
+        else value += ch;
+      }
+    };
+    stdin.on('data', onData);
+  });
+}
+
 if (positional.length === 0 || positional.length > 2) fail('Indiquez l’installateur léger, le complet, ou les deux (.exe).');
 const files = positional.map((p) => resolve(p));
 if (new Set(files.map((f) => dirname(f))).size !== 1) fail('Les deux installateurs doivent être dans le même dossier (l’avis est posé à côté).');
@@ -52,11 +85,36 @@ for (const installer of files) {
   if (installers[edition]) fail(`Deux installateurs de l’édition « ${edition} » donnés.`);
   installers[edition] = { file, size: statSync(installer).size, sha256: createHash('sha256').update(readFileSync(installer)).digest('hex') };
 }
-const privateKey = createPrivateKey(readFileSync(keyFile));
+// Clé chiffrée par une phrase de passe (EFC-12, `update:keygen` depuis l'audit du 21/12/2026) : phrase demandée au clavier,
+// sans écho, ou donnée par PROJECT_OS_UPDATE_KEY_PASSPHRASE (enchaînement sans clavier). Une clé d'avant, en clair, est encore
+// lue, avec un avertissement.
+const keyPem = readFileSync(keyFile);
+let privateKey;
+if (keyPem.includes('ENCRYPTED PRIVATE KEY')) {
+  const passphrase = process.env.PROJECT_OS_UPDATE_KEY_PASSPHRASE ?? (await askHidden('Phrase de passe de la clé de publication : '));
+  try {
+    privateKey = createPrivateKey({ key: keyPem, format: 'pem', passphrase });
+  } catch {
+    fail('Phrase de passe fausse, ou fichier de clé abîmé : rien n’a été signé.');
+  }
+} else {
+  privateKey = createPrivateKey(keyPem);
+  console.warn('ATTENTION : cette clé privée n’est pas chiffrée. Créez une clé chiffrée (npm run update:keygen) et remplacez-la (docs/exploitation/MISES_A_JOUR.md).');
+}
 if (privateKey.asymmetricKeyType !== 'ed25519') fail('La clé fournie n’est pas une clé Ed25519.');
 const publicKey = createPublicKey(privateKey);
 const keyId = createHash('sha256').update(publicKey.export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 16);
 const trusted = readFileSync(join(root, 'src', 'main', 'updates', 'trusted-keys.ts'), 'utf8');
+// Date de fin et rôle de la clé, lus dans son bloc de trusted-keys.ts (EFC-12) : une clé périmée ne signe plus ; une clé
+// qui le sera dans moins de 90 jours le fait dire ; la clé de secours signe seulement la version qui retire une clé.
+const keyBlock = new RegExp(`id: '${keyId}'[^}]*`).exec(trusted)?.[0] ?? '';
+const expiresAt = /expiresAt: '(\d{4}-\d{2}-\d{2})'/.exec(keyBlock)?.[1];
+if (expiresAt) {
+  const end = Date.parse(`${expiresAt}T23:59:59`);
+  if (end < Date.now()) fail(`La clé ${keyId} est arrivée à sa date de fin (${expiresAt}) : les postes refuseraient cet avis. Signez avec la clé suivante.`);
+  if (end - Date.now() < 90 * 86_400_000) console.warn(`ATTENTION : la clé ${keyId} arrive à sa date de fin le ${expiresAt}. Ajoutez la clé suivante dans trusted-keys.ts dès cette version.`);
+}
+if (/role: 'secours'/.test(keyBlock)) console.warn(`ATTENTION : la clé ${keyId} est la clé de secours. Elle ne sert qu’à publier la version qui retire une clé perdue ou volée (docs/exploitation/MISES_A_JOUR.md).`);
 
 const sourcesDir = resolve(opt('--sources') ?? join(dirname(files[0]), 'sources-tierces'));
 const testPins = process.env.PROJECT_OS_SOURCES_TIERCES_TEST_PINS;

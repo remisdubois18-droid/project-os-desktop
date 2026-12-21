@@ -9,6 +9,7 @@
 import { z } from 'zod';
 import type { BackupReason, BackupSummary } from '../../backup/format';
 import type { HistoryEvent } from '../entities';
+import { secretPasswordProblem } from '../../domain/workspace-password';
 import { idSchema, noParams, type ModuleApi } from './common';
 
 const filePath = z.string().min(1).max(1024);
@@ -25,8 +26,19 @@ const auditFilters = {
   text: z.string().trim().max(200).optional(),
 };
 
-/** Mot de passe d'un fichier chiffré POSENC (SEC-01) : jamais capté ni journalisé (`SECRET_PARAM`). */
-const backupPassword = z.string().min(8, 'Le mot de passe fait au moins 8 caractères : sans lui le fichier sera illisible, aucune récupération possible.').max(1024);
+/**
+ * **Nouveau** mot de passe d'un fichier chiffré POSENC (SEC-01) : jamais capté ni journalisé (`SECRET_PARAM`). Même règle
+ * que l'espace (audit du 21/12/2026, FDP-02 et ERG-17) : douze caractères au moins, mots de passe courants refusés
+ * (`secretPasswordProblem`, mêmes phrases que l'écran). Ne vaut qu'à l'écriture : un fichier déjà écrit avec un mot de
+ * passe plus court s'ouvre toujours (`backup.inspect`, `backup.restore` et les lectures gardent `min(1)`).
+ */
+const backupPassword = z
+  .string()
+  .max(1024)
+  .superRefine((value, ctx) => {
+    const problem = secretPasswordProblem(value, 'fichier');
+    if (problem) ctx.addIssue({ code: 'custom', message: problem });
+  });
 
 export const backupParams = {
   /**

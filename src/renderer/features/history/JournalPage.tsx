@@ -13,6 +13,7 @@ import { journalActionText } from '../projects/action-labels';
 import './history.css';
 import { plural } from '../../components/text';
 import { changeLabel, changeValue, type JournalMethod } from './journal-labels';
+import { WORKSPACE_PASSWORD_MIN, secretPasswordProblem } from '../../../core/domain/workspace-password';
 
 const PAGE_SIZE = 25;
 
@@ -219,7 +220,7 @@ export function JournalPage() {
             <label htmlFor="journal-export-pw2">Confirmation</label>
             <input id="journal-export-pw2" type="password" autoComplete="off" value={exportPw2} onChange={(e) => setExportPw2(e.target.value)} required />
           </div>
-          <Button size="sm" variant="primary" type="submit" disabled={exportPw.length < 8 || exportPw !== exportPw2}>
+          <Button size="sm" variant="primary" type="submit" disabled={secretPasswordProblem(exportPw, 'fichier') !== null || exportPw !== exportPw2}>
             Exporter
           </Button>
           {exportPw2.length > 0 && exportPw !== exportPw2 && (
@@ -227,7 +228,11 @@ export function JournalPage() {
               Les deux mots de passe ne correspondent pas.
             </p>
           )}
-          <p className="hint">Le CSV est toujours chiffré ; 8 caractères minimum, sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+          {exportPw.length > 0 && secretPasswordProblem(exportPw, 'fichier') && <p className="hint">{secretPasswordProblem(exportPw, 'fichier')}</p>}
+          <p className="hint">
+            Le CSV est toujours chiffré ; {WORKSPACE_PASSWORD_MIN} caractères au moins, comme le mot de passe de l’espace, mots de passe courants refusés. Sans ce mot de passe le fichier est
+            illisible, aucune récupération possible.
+          </p>
         </form>
       )}
 

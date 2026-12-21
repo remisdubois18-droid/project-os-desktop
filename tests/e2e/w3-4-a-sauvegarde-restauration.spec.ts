@@ -101,10 +101,21 @@ test('sauvegarde chiffrée, installation propre, restauration : données, relati
   await controlerEcran(page, 'Sauvegarde et restauration');
   await stubDialogs(app, { save: archive });
   const carte = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Sauvegarder cet espace' }) });
-  // Mot de passe trop court puis non confirmé : refus expliqué, aucun fichier.
+  // Bouton grisé qui dit pourquoi (ERG-17), puis mot de passe trop court, courant, non confirmé : refus expliqué, aucun fichier.
+  await expect(carte.getByRole('button', { name: 'Créer une sauvegarde…' })).toBeDisabled();
+  await expect(carte.getByTestId('backup-create-pw-why')).toHaveText('Saisissez et confirmez le mot de passe pour activer ce bouton.');
   await carte.getByLabel('Mot de passe de la sauvegarde').fill('court');
   await carte.getByLabel('Confirmation').fill('court');
   await expect(carte.getByRole('button', { name: 'Créer une sauvegarde…' })).toBeDisabled();
+  await expect(carte.getByTestId('backup-create-pw-why')).toContainText('au moins 12 caractères, comme celui de l’espace');
+  // Huit caractères ou plus, accepté avant l'audit du 21/12/2026 (FDP-02) : refusé désormais, comme pour l'espace.
+  await carte.getByLabel('Mot de passe de la sauvegarde').fill('tortuelampe');
+  await carte.getByLabel('Confirmation').fill('tortuelampe');
+  await expect(carte.getByRole('button', { name: 'Créer une sauvegarde…' })).toBeDisabled();
+  await carte.getByLabel('Mot de passe de la sauvegarde').fill('motdepasse2024');
+  await carte.getByLabel('Confirmation').fill('motdepasse2024');
+  await expect(carte.getByRole('button', { name: 'Créer une sauvegarde…' })).toBeDisabled();
+  await expect(carte.getByTestId('backup-create-pw-why')).toContainText('trop courant');
   await carte.getByLabel('Mot de passe de la sauvegarde').fill(PW);
   await carte.getByLabel('Confirmation').fill(`${PW}x`);
   await expect(carte.getByRole('button', { name: 'Créer une sauvegarde…' })).toBeDisabled();

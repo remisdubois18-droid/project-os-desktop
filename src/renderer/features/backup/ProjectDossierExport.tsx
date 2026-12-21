@@ -20,7 +20,7 @@ import { plural } from '../../components/text';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { OperationProgress, cancelledMessage, isCancelled, useBackupProgress } from './common';
-import { passwordOk } from './password';
+import { FILE_PASSWORD_RULE, passwordBlocker, passwordOk } from './password';
 
 export const DOSSIER_METHOD = 'backup.exportProjectDossier' as const;
 
@@ -33,7 +33,7 @@ export function dossierProjectChoices(list: readonly ProjectSummary[] | null | u
     .sort((a, b) => a.name.localeCompare(b.name, 'fr', { sensitivity: 'base', numeric: true }));
 }
 
-/** Mot de passe acceptable : 8 caractères au moins, confirmé à l'identique. */
+/** Mot de passe acceptable : même règle que l'espace (12 caractères, mots courants refusés), confirmé à l'identique. */
 export const dossierPasswordOk = passwordOk;
 
 /** Le bouton d'export est actif : un projet choisi, aucune opération en cours, et pour la forme chiffrée un mot de passe confirmé. */
@@ -178,11 +178,20 @@ export function ProjectDossierCard({ busy, fixed, onRunning }: { busy: boolean; 
             <input id="backup-dossier-pw2" type="password" autoComplete="off" value={pw2} onChange={(e) => setPw2(e.target.value)} disabled={active} />
           </div>
           {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-          <p className="muted small">8 caractères minimum ; sans ce mot de passe le dossier est illisible, aucune récupération possible.</p>
+          <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe le dossier est illisible, aucune récupération possible.</p>
           {/* S2 (audit de simplicité) : le bouton bleu de la page Sauvegarde est « Créer une sauvegarde… ». */}
-          <Button disabled={!dossierCanExport({ projectId, plain, pw, pw2, busy: active })} onClick={() => void run(false)}>
+          <Button
+            disabled={!dossierCanExport({ projectId, plain, pw, pw2, busy: active })}
+            onClick={() => void run(false)}
+            aria-describedby={passwordBlocker(pw, pw2) ? 'backup-dossier-pw-why' : undefined}
+          >
             Exporter le dossier…
           </Button>
+          {passwordBlocker(pw, pw2) && (
+            <p className="muted small" id="backup-dossier-pw-why" data-testid="backup-dossier-pw-why">
+              {passwordBlocker(pw, pw2)}
+            </p>
+          )}
         </>
       )}
       {plain && (

@@ -97,7 +97,7 @@ fonctionne sans réseau.
 
 La partie **Paramètres** s’ouvre sur la rubrique **Sauvegarde et restauration** : en tête, seule, la carte **Sauvegarder cet
 espace** ; les autres gestes (vérifier, restaurer, exporter, sauvegarde programmée, sauvegardes automatiques) sont sous
-**Autres gestes**, qui les déplie. Choisissez un **mot de passe de la sauvegarde** (8 caractères minimum,
+**Autres gestes**, qui les déplie. Choisissez un **mot de passe de la sauvegarde** (12 caractères au moins, comme le mot de passe de l’espace, mots de passe courants refusés,
 confirmé), **Créer une sauvegarde…**, puis l’emplacement (hors du dossier de l’espace). L’application vérifie la
 sauvegarde aussitôt : « Sauvegarde créée et vérifiée ». La sauvegarde est **toujours chiffrée** (format POSENC,
 `docs/formats/POSENC.md`) : sans ce mot de passe le fichier est illisible et **aucune récupération n’est
@@ -145,7 +145,7 @@ lance seul : l’écran le dit et propose **Sauvegarder maintenant**.
 3. **Anciennes sauvegardes** : **Tout garder (rien n’est jamais effacé)**, ou **Garder seulement les … dernières**
    (de 1 à 99). Seules les sauvegardes écrites par cette programmation peuvent être retirées. Vos sauvegardes
    manuelles et les autres fichiers du dossier ne sont jamais touchés.
-4. **Mot de passe de la programmation** (8 caractères minimum, confirmé), puis **Enregistrer la programmation**. Le mot
+4. **Mot de passe de la programmation** (12 caractères au moins, comme le mot de passe de l’espace, mots de passe courants refusés, confirmé), puis **Enregistrer la programmation**. Le mot
    de passe est gardé dans le coffre de ce PC. Sans lui, les fichiers sont illisibles : aucune récupération n’est
    possible. Notez-le ailleurs.
 
@@ -280,7 +280,7 @@ complète. À ne pas confondre avec la sauvegarde `.posbackup`, toujours complè
 toujours chiffrée, qui sert à restaurer l’espace. Deux formes au choix (**Forme de l’export**) :
 
 - **Chiffré par un mot de passe (recommandé, choisi au départ)** : choisissez un **mot de passe de l’export**
-  (8 caractères minimum, confirmé), puis **Exporter les données (chiffré)…**. Le fichier `.posexport` (enveloppe
+  (12 caractères au moins, comme le mot de passe de l’espace, mots de passe courants refusés, confirmé), puis **Exporter les données (chiffré)…**. Le fichier `.posexport` (enveloppe
   POSENC) est illisible sans son mot de passe : aucune récupération possible.
 - **En clair, lisible par un autre logiciel** : **Exporter les données en clair…**, puis confirmez l’avertissement
   « Exporter en clair ? » avec **Exporter en clair**. Le fichier `.json` est lisible par quiconque l’obtient : aucun
@@ -450,7 +450,7 @@ projet, près de « Clôturer », **Exporter le dossier du projet…** ouvre la 
    exporté, l’index le dit).
 2. **Forme du dossier** :
    - **Dossier chiffré par un mot de passe (recommandé, choisi au départ)** : saisissez le **mot de passe du dossier**
-     et confirmez-le (8 caractères minimum), puis **Exporter le dossier…**. Le fichier `.posdossier` est illisible sans
+     et confirmez-le (12 caractères au moins, comme le mot de passe de l’espace, mots de passe courants refusés), puis **Exporter le dossier…**. Le fichier `.posdossier` est illisible sans
      ce mot de passe : aucune récupération possible. Le mot de passe n’est jamais gardé.
    - **Dossier en clair, lisible sans Project OS** : **Exporter le dossier en clair…**, puis lisez l’avertissement
      « Toute personne qui obtient le fichier lit tout le dossier, documents compris. » et confirmez par **Exporter en

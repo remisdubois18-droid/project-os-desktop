@@ -4,9 +4,10 @@
  * dans l'exécutable sous Windows, fusible `enableEmbeddedAsarIntegrityValidation`) : un avis signé par une autre clé est refusé.
  *
  * **Liste vide = mises à jour désactivées** : l'écran le dit, aucune source n'est lue. Pour les activer, le propriétaire crée sa
- * clé une fois (`npm run update:keygen`, qui écrit la clé privée hors du dépôt et affiche la ligne à coller ici), puis chaque
- * version publiée est signée par `npm run update:sign`. Garder plusieurs clés permet d'en changer sans casser les postes
- * installés : la nouvelle est ajoutée une version avant que l'ancienne soit retirée. Jamais de clé privée dans ce dépôt.
+ * clé principale et sa clé de secours (`npm run update:keygen`, deux fois, qui écrit chaque clé privée chiffrée hors du dépôt et
+ * affiche la ligne à coller ici), puis chaque version publiée est signée par `npm run update:sign`. Garder plusieurs clés
+ * permet d'en changer sans casser les postes installés : la nouvelle est ajoutée une version avant que l'ancienne soit retirée
+ * ou n'arrive à sa date de fin. Jamais de clé privée dans ce dépôt.
  */
 export interface TrustedUpdateKey {
   /** Empreinte courte : 16 premiers caractères hexadécimaux du sha256 de la clé publique (forme DER « SPKI »). */
@@ -15,6 +16,18 @@ export interface TrustedUpdateKey {
   publicKeyPem: string;
   /** Pour s'y retrouver : qui la détient, depuis quand. */
   label: string;
+  /**
+   * Rôle (audit du 21/12/2026, EFC-12) : `principale` signe les versions ; `secours`, créée en même temps et gardée hors
+   * ligne, ne sert qu'à publier la version qui retire une clé perdue ou volée (`docs/exploitation/MISES_A_JOUR.md`).
+   * Absent : clé d'avant cette règle, tenue pour principale.
+   */
+  role?: 'principale' | 'secours';
+  /**
+   * Dernier jour de validité (AAAA-MM-JJ, inclus, heure du poste) : après lui, un avis signé par cette clé est refusé. Une
+   * nouvelle clé s'ajoute une version avant. Absent : sans date de fin (clé d'avant cette règle ; `update:keygen` en met
+   * toujours une).
+   */
+  expiresAt?: string;
 }
 
 export const TRUSTED_UPDATE_KEYS: readonly TrustedUpdateKey[] = [];

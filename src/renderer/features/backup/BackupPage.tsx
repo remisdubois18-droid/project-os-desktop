@@ -11,7 +11,7 @@ import { SetAsideLine } from './SetAsideLine';
 import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
 import { DocumentsReplayCard } from './RestoreDiagnostic';
-import { passwordOk } from './password';
+import { FILE_PASSWORD_RULE, passwordBlocker, passwordOk } from './password';
 import { BACKUP_FILTERS, EXPORT_EXTENSION, InspectionSummary, OperationProgress, SummaryLine, cancelledMessage, defaultBackupName, formatBytes, isCancelled, missingBackupActionsText, useBackupAccess, useBackupProgress, useMarkBackupPageShown, useScheduleAccess } from './common';
 import { BACKUP_ANCHORS } from './ReminderBanner';
 import { useAnchorFocus } from '../../components/anchor-focus';
@@ -133,7 +133,8 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
   }, [view.reload]);
 
   const needsPassword = data?.passwordSet !== true;
-  const pwOk = pw.length === 0 ? !needsPassword : pw.length >= 8 && pw === pw2;
+  const pwOk = pw.length === 0 ? !needsPassword : passwordOk(pw, pw2);
+  const pwBlocker = pw.length === 0 && !needsPassword ? null : passwordBlocker(pw, pw2);
   const canSave = destination.trim() !== '' && pwOk && !busy && data?.status !== 'newer';
 
   const act = async (label: string, fn: () => Promise<void>) => {
@@ -272,11 +273,11 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
         </div>
         {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
         <p className="muted small">
-          8 caractères minimum, gardé dans le coffre de ce PC (jamais dans le réglage). Sans ce mot de passe les fichiers sont illisibles : aucune récupération possible. Notez-le ailleurs.
+          {FILE_PASSWORD_RULE} Gardé dans le coffre de ce PC (jamais dans le réglage). Sans ce mot de passe les fichiers sont illisibles : aucune récupération possible. Notez-le ailleurs.
         </p>
         <div className="input-row">
           {/* S2 (audit de simplicité) : le bouton bleu de la page est celui de la création d'une sauvegarde. */}
-          <Button disabled={!canSave} onClick={save}>
+          <Button disabled={!canSave} onClick={save} aria-describedby={pwBlocker ? 'backup-schedule-pw-why' : undefined}>
             Enregistrer la programmation
           </Button>
           <Button disabled={busy || !settings || data?.status !== 'ready'} onClick={() => void runNow()}>
@@ -288,6 +289,11 @@ export function ScheduleCard({ busy, onRunning }: { busy: boolean; onRunning: (l
             </Button>
           )}
         </div>
+        {pwBlocker && (
+          <p className="muted small" id="backup-schedule-pw-why" data-testid="backup-schedule-pw-why">
+            {pwBlocker}
+          </p>
+        )}
       </div>
       {lowering && (
         <KeepLoweringConfirm
@@ -608,10 +614,20 @@ export function BackupPage() {
               <input id="backup-create-pw2" type="password" autoComplete="off" value={createPw2} onChange={(e) => setCreatePw2(e.target.value)} />
             </div>
             {createPw2.length > 0 && createPw !== createPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-            <p className="muted small">8 caractères minimum ; sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
-            <Button variant="primary" disabled={running || !passwordOk(createPw, createPw2)} onClick={() => void create()}>
+            <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+            <Button
+              variant="primary"
+              disabled={running || !passwordOk(createPw, createPw2)}
+              onClick={() => void create()}
+              aria-describedby={passwordBlocker(createPw, createPw2) ? 'backup-create-pw-why' : undefined}
+            >
               Créer une sauvegarde…
             </Button>
+            {passwordBlocker(createPw, createPw2) && (
+              <p className="muted small" id="backup-create-pw-why" data-testid="backup-create-pw-why">
+                {passwordBlocker(createPw, createPw2)}
+              </p>
+            )}
             {/* F1 (UX-R01) : précaution de remise dépliée à la demande, après le geste. */}
             <MoreHelp label="Ce qu’elle contient">
               <p>Comme l’export, la sauvegarde contient les données de tous les comptes : à remettre seulement à une personne ayant le droit de tout lire.</p>
@@ -692,10 +708,19 @@ export function BackupPage() {
                   <input id="backup-export-pw2" type="password" autoComplete="off" value={exportPw2} onChange={(e) => setExportPw2(e.target.value)} />
                 </div>
                 {exportPw2.length > 0 && exportPw !== exportPw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-                <p className="muted small">8 caractères minimum ; sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
-                <Button disabled={running || !passwordOk(exportPw, exportPw2)} onClick={() => void exportData(false)}>
+                <p className="muted small">{FILE_PASSWORD_RULE} Sans ce mot de passe le fichier est illisible, aucune récupération possible.</p>
+                <Button
+                  disabled={running || !passwordOk(exportPw, exportPw2)}
+                  onClick={() => void exportData(false)}
+                  aria-describedby={passwordBlocker(exportPw, exportPw2) ? 'backup-export-pw-why' : undefined}
+                >
                   Exporter les données (chiffré)…
                 </Button>
+                {passwordBlocker(exportPw, exportPw2) && (
+                  <p className="muted small" id="backup-export-pw-why" data-testid="backup-export-pw-why">
+                    {passwordBlocker(exportPw, exportPw2)}
+                  </p>
+                )}
               </>
             )}
             {exportPlain && (

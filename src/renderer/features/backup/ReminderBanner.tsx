@@ -16,6 +16,7 @@ import { plural } from '../../components/text';
 import { NavigationContext } from '../../shell/navigation';
 import { useScheduleAccess } from './common';
 import { creationPasswordFor, dropCreationPassword } from './creation-password';
+import { FILE_PASSWORD_RULE, passwordBlocker, passwordOk } from './password';
 
 /** Rythme de la copie proposée à la création : chaque semaine, le vendredi à midi (même défaut que l'écran de sauvegarde). */
 export const OFFER_RHYTHM = { kind: 'weekly', day: 5, time: '12:00' } as const;
@@ -157,7 +158,8 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
   const [busy, setBusy] = useState(false);
   const titleId = useId();
   const desktop = info.data?.desktop ?? false;
-  const password = held ?? (pw.length >= 8 && pw === pw2 ? pw : null);
+  const password = held ?? (passwordOk(pw, pw2) ? pw : null);
+  const blocker = held ? null : passwordBlocker(pw, pw2);
 
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -216,7 +218,7 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
             <input id="backup-offer-pw2" type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
           </div>
           {pw2.length > 0 && pw !== pw2 && <p className="field-error">Les deux mots de passe ne correspondent pas.</p>}
-          <p className="muted small">8 caractères minimum, gardé dans le coffre de ce PC pour les copies. Sans lui, la copie est illisible : notez-le en lieu sûr.</p>
+          <p className="muted small">{FILE_PASSWORD_RULE} Gardé dans le coffre de ce PC pour les copies. Sans lui, la copie est illisible : notez-le en lieu sûr.</p>
         </>
       )}
       <ErrorBanner error={error} title={error ? 'La copie n’a pas été programmée' : undefined} />
@@ -241,6 +243,11 @@ function CopyOffer({ onAnswered }: { onAnswered: () => void }) {
           Plus tard
         </Button>
       </div>
+      {blocker && (
+        <p className="muted small" data-testid="backup-offer-pw-why">
+          {blocker}
+        </p>
+      )}
     </section>
   );
 }
