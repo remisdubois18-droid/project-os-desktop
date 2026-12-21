@@ -1,0 +1,143 @@
+name: Fabrication de l'installateur (essai, manuel)
+
+# EFC-01 (audit du 21/12/2026) : l'installateur remis est aujourd'hui fabriqué par `npm run dist:win` sur le poste du
+# propriétaire, sans preuve d'origine. Ce flux PRÉPARE l'autre voie : fabrication sur une machine GitHub jetable, à partir
+# d'un commit de main, avec une attestation de provenance (SLSA, signée par GitHub via Sigstore) attachée à l'empreinte du
+# .exe. Il ne remplace pas `npm run dist:win` et ne pose aucune étiquette : la remise reste le geste du propriétaire. Passer
+# la remise par ce flux (déclenché par l'étiquette v<version>) est une décision du propriétaire, proposée dans la demande
+# de modification de l'audit.
+# - À la demande seulement (onglet Actions, « Run workflow »), sur main seulement. Aucun passage programmé.
+# - Composant OneNote construit sous Ubuntu et transmis par le cache d'Actions (même voie que la Recette Windows).
+# - Installateur et empreinte déposés comme artefact 7 jours (quota de stockage des artefacts : voir recette-windows.yml).
+# - Vérifier une attestation : `gh attestation verify Project-OS-Setup-<version>.exe -R <ce dépôt>`.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fabrication-installateur
+  cancel-in-progress: false
+
+env:
+  ONE_WASM_MANIFEST_SHA256: dd5c70784eba586196300027c2ff9ae3bf02d5afa35e4916945529a893161386
+  ONE_WASM_MODULE_SHA256: 90341eb0b09f9aaf0ac5bb8de7c13c7c342e1e56698c0a00c241dd14f43e81ba
+
+jobs:
+  composant-one:
+    name: Composant OneNote WebAssembly (préparé sous Ubuntu)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les autres workflows
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les autres workflows
+        with:
+          node-version: '24.24.0'
+          check-latest: false
+      - name: Construire le composant OneNote WebAssembly (Rust épinglé, empreintes vérifiées)
+        timeout-minutes: 15
+        run: bash scripts/windows/preparer-composant-one.sh "$ONE_WASM_MANIFEST_SHA256" "$ONE_WASM_MODULE_SHA256"
+      - name: Transmettre le composant (cache d'Actions, ce lancement seulement)
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # même révision que la Recette Windows
+        with:
+          key: fabrication-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
+          path: build/one/win32-x64
+          enableCrossOsArchive: true
+
+  installateur:
+    name: Installateur Windows et attestation de provenance
+    needs: composant-one
+    runs-on: windows-2022
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      # Attestation de provenance : jeton OIDC (certificat Sigstore) et écriture de l'attestation ; rien d'autre.
+      id-token: write
+      attestations: write
+    steps:
+      - name: Garder les octets du dépôt
+        shell: pwsh
+        run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # même révision que les autres workflows
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          # Historique : la date inscrite dans la construction est celle du commit (scripts/build-stamp.mjs).
+          fetch-depth: 1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # même révision que les autres workflows
+        with:
+          node-version: '24.24.0'
+          check-latest: false
+      - name: Dépendances exactes et Electron
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          npm.cmd ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node node_modules/electron/install.js
+          exit $LASTEXITCODE
+      - name: Java 21 de l'image pour les lecteurs Access et .mpp
+        shell: pwsh
+        run: |
+          $jdk = $env:JAVA_HOME_21_X64
+          if (-not $jdk -or -not (Test-Path (Join-Path $jdk 'bin\java.exe'))) { throw 'JAVA_HOME_21_X64 absent : cette image ne fournit pas Java 21.' }
+          "JAVA_HOME=$jdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "PROJECT_OS_BUILD_JAVA=$(Join-Path $jdk 'bin\java.exe')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Moteur de transcription locale (empreintes épinglées)
+        timeout-minutes: 45
+        shell: pwsh
+        run: |
+          node scripts/fetch-local-stt.mjs --source=hf
+          if ($LASTEXITCODE -eq 0) { exit 0 }
+          node scripts/fetch-local-stt.mjs
+          exit $LASTEXITCODE
+      - name: Composants livrés (Java, Access, .mpp, LibreOffice ; empreintes épinglées)
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          node scripts/prepare-composants.mjs
+          exit $LASTEXITCODE
+      - name: Composant OneNote (venu de la tâche Ubuntu)
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # même révision que la Recette Windows
+        with:
+          key: fabrication-one-win32-x64-${{ github.sha }}-${{ github.run_id }}
+          path: build/one/win32-x64
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - name: Contrôle du composant OneNote (empreintes du manifeste et du module)
+        shell: pwsh
+        run: |
+          node scripts/windows/verifier-composant-one.mjs build/one/win32-x64 $env:ONE_WASM_MANIFEST_SHA256 $env:ONE_WASM_MODULE_SHA256
+          exit $LASTEXITCODE
+      # Construction et contrôle du paquet (scripts/dist-win.mjs), sans les contrôles de remise ni l'étiquette de
+      # `npm run dist:win` : ce flux fabrique pour prouver, il ne remet rien.
+      - name: Construire l'installateur NSIS (jamais signé)
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          node scripts/dist-win.mjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $setup = Get-Item "release/Project-OS-Setup-$version.exe"
+          $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $($setup.Name)" | Out-File -FilePath "release/Project-OS-Setup-$version.exe.sha256" -Encoding ascii
+          "### Installateur fabriqué`n`n$($setup.Name) : $([math]::Round($setup.Length / 1MB)) Mo, SHA-256 ``$hash``, commit ``$env:GITHUB_SHA``" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+      - name: Attestation de provenance de l'installateur
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/Project-OS-Setup-*.exe
+      - name: Déposer l'installateur et son empreinte (7 jours)
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # même révision que la Recette Windows
+        with:
+          name: installateur-${{ github.sha }}
+          path: |
+            release/Project-OS-Setup-*.exe
+            release/Project-OS-Setup-*.exe.sha256
+          retention-days: 7
+          if-no-files-found: error
