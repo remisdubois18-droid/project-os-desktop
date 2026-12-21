@@ -15,7 +15,7 @@ import { launch, sandbox } from './app';
 import { releveContraste } from './helpers/sm29-releves';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
-import { deplierDetailBudget } from './helpers/blocs-replies';
+import { deplierDetailBudget, deplierDetailTableauDeBord } from './helpers/blocs-replies';
 
 const HOSTILE = '<img src=x onerror=alert(1)>';
 const THEME_KEY = 'projectos.ui.theme';
@@ -250,6 +250,7 @@ test('graphiques du budget, du tableau de bord et du portefeuille : à la demand
   await expect(cockpit.locator('.chart-canvas svg')).toContainText('13');
   await expect(page.locator('.cockpit-figures [data-measure="planned"]')).toContainText('13');
   await expect(cockpit.locator('[data-chart-description]')).toHaveText(/^Totaux du budget : 4 montants\. Montant prévu : 13\s000 €\. Montant commandé : 12\s500 €\. Montant payé : 0 €\. Enveloppe budgétaire : 20\s000 €\.$/);
+  await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
   await cockpit.getByText('Voir les données du graphique').click();
   await expect(cockpit.locator('table')).toContainText('Enveloppe budgétaire');
   const sombreCockpit = await releveContraste(page);
