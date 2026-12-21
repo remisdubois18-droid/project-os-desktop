@@ -160,3 +160,28 @@ export const APP_WEAKENING_SWITCHES = [
 export function weakeningSwitchesPresent(hasSwitch: (name: string) => boolean): string[] {
   return APP_WEAKENING_SWITCHES.filter((s) => hasSwitch(s));
 }
+
+/**
+ * Options de débogage gardées par le seul paquet de recette (`POS_DIST_RECETTE=1`, jamais diffusé) : Playwright lance
+ * l'application avec `--inspect=0` et `--remote-debugging-port=0`. Les options du bac à sable et `--disable-web-security`
+ * restent refusées même là.
+ */
+export const RECETTE_DEBUG_SWITCHES: readonly string[] = ['inspect', 'inspect-brk', 'inspect-publish-url', 'remote-debugging-port', 'remote-debugging-pipe'];
+
+/**
+ * Refus du lancement de l'application installée avec des options affaiblissantes (SAP-04, audit du 21/12/2026). Le débogage
+ * distant de Chromium (`--remote-debugging-port`) n'est coupé ni par le fusible de Node ni par `devTools: false` : tout
+ * programme du poste pourrait piloter la page et son pont. Rend le message à montrer avant de quitter, ou `null` (lancement
+ * permis). `recette` : vrai seulement dans le paquet de recette, fixé à la construction (jamais lu de l'environnement).
+ */
+export function packagedLaunchRefusal(present: readonly string[], recette: boolean): string | null {
+  const refused = recette ? present.filter((s) => !RECETTE_DEBUG_SWITCHES.includes(s)) : [...present];
+  if (refused.length === 0) return null;
+  return (
+    `Project OS a été lancé avec des options qui retirent ses protections : ${refused.map((s) => `--${s}`).join(', ')}.\n\n` +
+    'Ces options servent seulement au développement : elles laisseraient un autre programme du poste lire ou piloter vos données. ' +
+    'Project OS ne démarre donc pas ; rien n’a été ouvert ni modifié.\n\n' +
+    'Relancez Project OS depuis son raccourci habituel. Si ce message revient, un programme ou un raccourci modifié lance Project OS avec ces options : ' +
+    'signalez-le à la personne qui gère votre poste.'
+  );
+}

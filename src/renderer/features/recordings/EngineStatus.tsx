@@ -117,7 +117,7 @@ export function ModelInstallActions() {
   };
   const download = () => run(() => call('providers.localModelDownload'));
   const fromFolder = async () => {
-    const dir = await call('shell.chooseDirectory', { title: 'Dossier qui contient le modèle de transcription' });
+    const dir = await call('shell.chooseDirectory', { title: 'Dossier qui contient le modèle de transcription', purpose: 'transcriptionModel' });
     if (dir) await run(() => call('providers.localModelImport', { directory: dir }));
   };
 
