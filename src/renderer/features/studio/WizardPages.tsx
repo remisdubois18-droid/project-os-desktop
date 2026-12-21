@@ -15,8 +15,12 @@ import {
   type WizardTemplateKey,
 } from '../../../core/studio/wizard-model';
 import { call, toApiError, type ApiError } from '../../api/client';
+import { useQuery } from '../../api/hooks';
+import { sameNameWarning } from '../../../core/studio/gallery';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
+import { askConfirm } from '../../components/confirm-dialog';
+import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 import { uniqueMethodKey } from './CreateDialogs';
 import type { GuidedApi } from './guided-flow';
@@ -28,8 +32,30 @@ export interface CreatedWizardMethod {
   key: string;
   version: string;
   name: string;
-  /** « Créer et essayer ma méthode » : l'écran du Studio ouvre l'essai quand il sait le faire (Demande D1 de la fiche SM-25). */
-  tryNow: true;
+  /**
+   * « Créer et essayer ma méthode » : l'écran du Studio ouvre l'essai quand il sait le faire (Demande D1 de la fiche SM-25). `false` :
+   * « Préciser davantage » (STU-02), le brouillon s'ouvre dans l'éditeur, sans essai.
+   */
+  tryNow: boolean;
+}
+
+/**
+ * STU-02 (audit du 21/12/2026) : ce que « Préciser davantage » ferait perdre si le brouillon ne peut pas encore être créé (l'autre
+ * assistant ne reprend que le nom). `null` : rien de saisi au-delà du nom et du texte « À quels projets ».
+ */
+export function detailLoss(a: WizardAnswers): string | null {
+  const parts: string[] = [];
+  const steps = wizardSteps(a).length;
+  const validations = Object.keys(a.validations).length;
+  if (steps) parts.push(plural(steps, 'étape', 'étapes'));
+  if (validations) parts.push(plural(validations, 'validation', 'validations'));
+  if (a.documents.length) parts.push(plural(a.documents.length, 'document', 'documents'));
+  if (a.meetings.length) parts.push(plural(a.meetings.length, 'réunion', 'réunions'));
+  if (a.levelsText.trim()) parts.push('vos niveaux');
+  if (a.rules.length) parts.push('vos choix de la page 7');
+  if (!parts.length) return null;
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} et ${parts.at(-1)}` : parts[0]!;
+  return `Vos réponses (${list}) ne peuvent pas encore former un brouillon et seraient perdues : l’autre assistant pose d’autres questions et ne reprend que le nom. Continuer ?`;
 }
 
 /** Les appels que la création utilise (les mêmes pour les deux assistants). */
@@ -48,12 +74,23 @@ type Change = (a: WizardAnswers) => void;
 /* ------------------------------------------------------------------------------------------------------ Pages */
 
 function NamePage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
+  // STU-06 : un nom déjà porté par une autre méthode est signalé (jamais refusé), avec un nom libre proposé.
+  const methods = useQuery(() => call('methods.list', { includeDrafts: true }), []);
+  const homonym = sameNameWarning(a.name, methods.data ?? []);
   return (
     <>
       <h3>Comment s’appelle votre méthode ?</h3>
       <FormField label="Nom de la méthode" htmlFor="wz-name" required>
         <input id="wz-name" value={a.name} maxLength={120} onChange={(e) => onChange({ ...a, name: e.target.value })} data-autofocus="true" />
       </FormField>
+      {homonym && (
+        <div className="banner banner-warning small" role="status" data-studio-homonym>
+          Une méthode {homonym.origin} s’appelle déjà « {homonym.taken} » : deux méthodes porteraient le même nom.{' '}
+          <Button size="sm" onClick={() => onChange({ ...a, name: homonym.suggestion })}>
+            Nommer « {homonym.suggestion} »
+          </Button>
+        </div>
+      )}
       <FormField label="À quels projets s’applique-t-elle ? (facultatif)" htmlFor="wz-applies" hint="Ce texte aide à choisir la bonne méthode ; il ne change rien au fonctionnement des projets.">
         <textarea id="wz-applies" rows={3} value={a.appliesTo} onChange={(e) => onChange({ ...a, appliesTo: e.target.value })} />
       </FormField>
@@ -186,8 +223,21 @@ function LevelsPage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
   );
 }
 
+/**
+ * STU-16 (audit du 21/12/2026) : modèles de règles que l'assistant ne peut jamais offrir (ils lisent une question de la fiche du projet
+ * qu'il ne crée pas), reconnus par la règle du noyau elle-même : indisponibles même avec des niveaux et une validation. Ils ne sont plus
+ * montrés grisés ; une phrase dit qu'ils s'ajoutent dans l'éditeur.
+ */
+export function rulesOutsideWizard(): ReadonlySet<WizardTemplateKey> {
+  const full = availableRuleTemplates({ ...emptyWizardAnswers(), levelsText: 'Bas\nHaut', validations: { 0: 'Validation' } });
+  return new Set(full.filter((o) => !o.available).map((o) => o.key));
+}
+
 function RulesPage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
-  const offers = availableRuleTemplates(a);
+  const outside = rulesOutsideWizard();
+  const all = availableRuleTemplates(a);
+  const offers = all.filter((o) => !outside.has(o.key));
+  const later = all.filter((o) => outside.has(o.key)).map((o) => `« ${o.label} »`);
   const targets = ruleTargetChoices(a);
   const patch = (key: WizardTemplateKey, p: Partial<(typeof a.rules)[number]> | null) => {
     const others = a.rules.filter((r) => r.template !== key);
@@ -234,6 +284,11 @@ function RulesPage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
         })}
       </ul>
       {targets.length === 0 && <p className="muted">Aucun document ni aucune réunion à viser pour le moment : ajoutez-en aux pages 4 et 5.</p>}
+      {later.length > 0 && (
+        <p className="muted small" data-wizard-rules-later>
+          Dans l’éditeur, d’autres modèles ({later.length > 1 ? `${later.slice(0, -1).join(', ')} et ${later.at(-1)}` : later[0]}) s’ajoutent une fois la question correspondante posée sur la fiche du projet.
+        </p>
+      )}
     </>
   );
 }
@@ -279,7 +334,7 @@ export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => v
     setAnswers(next);
   };
   // Un seul brouillon, même au double clic : le verrou est posé avant le premier appel.
-  const create = async () => {
+  const create = async (tryNow = true) => {
     if (lock.current || cannotTry !== null) return;
     lock.current = true;
     setBusy(true);
@@ -287,13 +342,29 @@ export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => v
     try {
       const made = await createWizardMethod(GUIDED_API, answers, (name, keys) => uniqueMethodKey(name, keys.map((key) => ({ key }))));
       toast.success('Brouillon créé : rien n’est publié.');
-      onCreated({ ...made, name: answers.name.trim(), tryNow: true });
+      onCreated({ ...made, name: answers.name.trim(), tryNow });
     } catch (e) {
       setError(toApiError(e));
       lock.current = false;
     } finally {
       setBusy(false);
     }
+  };
+
+  /**
+   * STU-02 : « Préciser davantage » ne perd plus rien. Brouillon possible : il est créé avec toutes les réponses et s'ouvre dans
+   * l'éditeur, où tout se précise. Sinon, rien de saisi au-delà du nom : l'autre assistant, comme avant. Sinon : confirmation qui dit
+   * ce qui serait perdu ; « Revenir à mes réponses » ne change rien.
+   */
+  const detail = async () => {
+    if (busy) return;
+    if (page >= 1 && cannotTry === null) {
+      await create(false);
+      return;
+    }
+    const loss = detailLoss(answers);
+    if (loss && !(await askConfirm({ title: 'Changer d’assistant ?', message: loss, confirmLabel: 'Continuer sans mes réponses', cancelLabel: 'Revenir à mes réponses' }))) return;
+    onDetail(answers.name);
   };
 
   return (
@@ -309,7 +380,11 @@ export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => v
           <Button disabled={busy || page === 0} onClick={() => setPage(previousPage(page))}>
             Retour
           </Button>
-          <Button disabled={busy} onClick={() => onDetail(answers.name)}>
+          <Button
+            disabled={busy}
+            onClick={() => void detail()}
+            title={page >= 1 && cannotTry === null ? 'Crée le brouillon avec toutes vos réponses et l’ouvre dans l’éditeur, pour tout préciser.' : 'Ouvre l’assistant détaillé (il reprend le nom).'}
+          >
             Préciser davantage
           </Button>
           {page >= 1 && (

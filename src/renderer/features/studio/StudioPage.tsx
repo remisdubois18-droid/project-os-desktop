@@ -274,7 +274,8 @@ export function StudioPage() {
         setScreen({ kind: 'view', key: card.key, version: card.version });
         break;
       case 'openDraft':
-        setScreen({ kind: 'edit', key: card.key, version: card.version });
+        // STU-10 : « Reprendre le brouillon x.y.z » d'une méthode publiée vise la version du brouillon, pas celle de la carte.
+        setScreen({ kind: 'edit', key: card.key, version: action.version ?? card.version });
         break;
       case 'copy':
         if (summary) setCreate({ kind: 'copy', from: summary });
