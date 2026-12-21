@@ -15,6 +15,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { creerLivrable } from './helpers/livrable';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -64,13 +65,7 @@ test('(a) dossier d’exploitation : créé, complété, V2 remise ; accusé du 
   await projets(page);
   await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: 'Messagerie fictive' }).click();
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
-  const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
-  await choix.getByRole('button', { name: 'Créer ce livrable : Dossier d’exploitation' }).click();
-  const gen = page.getByRole('dialog', { name: 'Générer un document' });
-  await expect(gen.getByLabel('Titre du document')).toHaveValue('Dossier d’exploitation');
-  await gen.getByRole('button', { name: 'Générer', exact: true }).click();
-  await expect(gen).toBeHidden();
+  await creerLivrable(page, 'Dossier d’exploitation');
   await expect(page.locator('[data-handover-hint]')).toContainText('inscrivez son accusé comme visa reçu daté');
   const editor = page.getByTestId('native-editor');
   const read = editor.getByTestId('native-read');
@@ -151,9 +146,9 @@ test('(b) nouveau projet : enseignements des projets clos de la méthode, ouvert
   await encart.scrollIntoViewIfNeeded();
   await shot(page, 'mandat-x-e-enseignements');
 
-  // Autre méthode, sans projet clos : la phrase le dit.
+  // Autre méthode, sans projet clos : rien à lire, l'encart ne s'affiche pas (NOV-09, audit du 21/12/2026).
   await page.getByRole('radio', { name: /Services et changements/ }).first().check();
-  await expect(encart).toContainText('Aucun bilan ni retour d’expérience dans les projets clos de cette méthode que vous pouvez lire.');
+  await expect(encart).toHaveCount(0);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
   // Relance 2 : garde de sortie prouvée. Saisie commencée (étape 2) : « Ouvrir » demande d'abord ; « Continuer la saisie » garde tout.
   const assistant = page.getByRole('dialog', { name: /Nouveau projet/ });

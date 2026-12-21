@@ -167,8 +167,11 @@ describe('classement : la première règle qui s’applique l’emporte (cas nom
     expect(c.section).toBe('space');
     expect(c.lines[0]).toBe('Archivée · version 1.0.0 · Brouillon 1.1.0 en cours');
     expect(c.lines.join(' ')).not.toContain('jamais publiée');
-    expect(c.actions[0]!.name).toBe('Ouvrir la version 1.0.0 de « Méthode Atelier »');
-    expect(kinds(c)).toEqual(['open', 'restore']);
+    // STU-10 (audit du 21/12/2026) : le brouillon en cours se reprend depuis la carte, avec sa pastille.
+    expect(c.badge).toBe('Brouillon en cours');
+    expect(c.actions[0]).toMatchObject({ kind: 'openDraft', version: '1.1.0', label: 'Reprendre le brouillon 1.1.0', name: 'Reprendre le brouillon 1.1.0 de « Méthode Atelier »', menu: false });
+    expect(c.actions[1]!.name).toBe('Ouvrir la version 1.0.0 de « Méthode Atelier »');
+    expect(kinds(c)).toEqual(['openDraft', 'open', 'restore']);
   });
   it('méthode importée dont une version a été publiée dans l’espace : « Méthodes de l’espace »', () => {
     const methods = [...BUILTINS, summary({ key: 'user.mairie', name: 'Méthode Mairie', origin: 'imported' }), summary({ key: 'user.mairie', name: 'Méthode Mairie', version: '1.1.0', origin: 'user' })];

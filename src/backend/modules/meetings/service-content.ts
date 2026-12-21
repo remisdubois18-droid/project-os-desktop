@@ -4,7 +4,7 @@
 import { existsSync, statSync, unlinkSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
-import { type AgendaPoint, type Attachment, type Attendance, type MeetingAccess, type MeetingDetail, type MeetingHours, type MeetingModality, type MeetingPrivateNotes, type MeetingProposal, type Participant, type Preparation, type ProposalAlert, MEETING_MODALITY_LABELS, meetingHoursLabel, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
+import { type AgendaPoint, type Attachment, type Attendance, type MeetingAccess, type MeetingDetail, type MeetingHours, type MeetingModality, type MeetingPrivateNotes, type MeetingProposal, type MeetingRecoveryCopy, RECOVERY_KEY_PATTERN, type Participant, type Preparation, type ProposalAlert, MEETING_MODALITY_LABELS, meetingHoursLabel, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Proposal } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
@@ -269,6 +269,62 @@ export abstract class MeetingContent extends MeetingMinutesInput {
         .filter((x) => byPoint.has(x.id))
         .map((x) => ({ agendaId: x.id, text: byPoint.get(x.id)! })),
     };
+  }
+
+  /**
+   * Constat SAP-01 (audit du 21/12/2026) : réunion d'une clé de copie de secours (`general:` et `minutes:` portent la réunion,
+   * `notes:` le point de l'ordre du jour). `null` : point inconnu de cet espace.
+   */
+  private recoveryMeeting(key: string): string | null {
+    const m = RECOVERY_KEY_PATTERN.exec(key);
+    if (!m) throw new PosError('VALIDATION', 'Clé de copie de secours invalide : rien n’a été écrit.');
+    if (m[1] !== 'notes') return m[2]!;
+    return this.s.db.get<{ meeting_id: string }>('SELECT meeting_id FROM meeting_agenda WHERE id = ?', m[2]!)?.meeting_id ?? null;
+  }
+
+  /**
+   * Constat SAP-01 : copie de secours d'une saisie pas encore enregistrée (notes générales, notes d'un point, corrections du
+   * brouillon du compte rendu), gardée dans la base chiffrée de l'espace, **propre au poste** (`meeting_unsaved_copies`,
+   * `stationTables`). Méthode non captée ; aucun événement du Journal ; jamais lue par `get`, l'empreinte, la recherche ni une
+   * demande à l'IA. `value` nul : la copie est retirée (toujours permis). Écriture refusée comme une note privée : projet
+   * clôturé, archivé ou supprimé (`FORBIDDEN`), réunion annulée (`IMMUTABLE`).
+   */
+  saveRecovery(p: { key: string; value: string | null }): MeetingRecoveryCopy | null {
+    return this.s.tx(() => {
+      const meetingId = this.recoveryMeeting(p.key);
+      if (p.value === null) {
+        this.s.db.run('DELETE FROM meeting_unsaved_copies WHERE copy_key = ?', p.key);
+        return null;
+      }
+      if (meetingId === null) throw new PosError('NOT_FOUND', 'Ce point de l’ordre du jour n’existe pas dans cet espace : rien n’a été écrit.');
+      const c = this.context(meetingId);
+      const refusal = projectWriteRefusal(c.project);
+      if (refusal) throw new PosError('FORBIDDEN', refusal);
+      if (c.category === 'cancelled') throw new PosError('IMMUTABLE', 'Cette réunion est annulée : son contenu n’est plus modifiable.');
+      const at = this.s.now();
+      this.s.db.run(
+        `INSERT INTO meeting_unsaved_copies (copy_key, meeting_id, value, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT (copy_key) DO UPDATE SET meeting_id = excluded.meeting_id, value = excluded.value, updated_at = excluded.updated_at`,
+        p.key,
+        meetingId,
+        p.value,
+        at,
+      );
+      return { value: p.value, at };
+    });
+  }
+
+  /** Constat SAP-01 : lecture d'une copie de secours de ce poste ; nulle sans copie, ou pour un point qui n'existe plus (copie effacée). */
+  recovery(key: string): MeetingRecoveryCopy | null {
+    const meetingId = this.recoveryMeeting(key);
+    if (meetingId === null) {
+      // Point retiré de l'ordre du jour : sa copie, devenue sans objet, est effacée (relecture indépendante).
+      this.s.tx(() => this.s.db.run('DELETE FROM meeting_unsaved_copies WHERE copy_key = ?', key));
+      return null;
+    }
+    this.context(meetingId);
+    const row = this.s.db.get<{ value: string; updated_at: string }>('SELECT value, updated_at FROM meeting_unsaved_copies WHERE copy_key = ? AND meeting_id = ?', key, meetingId);
+    return row ? { value: row.value, at: row.updated_at } : null;
   }
 
   /* ------------------------------------------------------------ Ordre du jour */

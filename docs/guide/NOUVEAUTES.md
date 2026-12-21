@@ -279,6 +279,99 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
 - Quand une lecture échoue, l’écran le dit (« Impossible de lire … ») avec un bouton « Réessayer », au lieu d’afficher un
   faux « Aucun jalon à venir », « Aucune proposition » ou une fiche sans boutons de statut. Concerne pour l’instant le
   tableau de bord, la fiche d’un élément et la clôture du projet.
+- Si un écran rencontre un problème d’affichage, seul cet écran est remplacé par un message avec « Réessayer cet écran » :
+  le menu reste disponible. Si toute la fenêtre est touchée, un message propose « Recharger la fenêtre » au lieu d’une
+  fenêtre grise. Le journal technique note ces incidents et les arrêts anormaux de l’application, sans aucune donnée
+  personnelle.
+- Import d’un fichier de méthode : sans signature reconnue, l’auteur est dit « écrit dans le fichier, non vérifié » et le
+  code de contrôle ne passe plus pour une preuve d’origine ; ajouter une nouvelle version à une méthode déjà utilisée
+  demande d’écrire le nom de la méthode. La fiche du projet signale une version « importée d’un fichier » avant de migrer.
+- Une présentation piégée (qui annonce un contenu énorme une fois décompressée) est refusée à l’import, et l’aperçu ou
+  l’export PDF ne bloque plus la mémoire de l’ordinateur.
+- Un document produit depuis un modèle reçu de l’extérieur (par courriel, par exemple) garde sous Windows la marque
+  « venu d’Internet » du modèle : Word l’ouvre en mode protégé, ses macros restent bloquées.
+- Pièce jointe d’une carte qui peut lancer un programme : « Ouvrir » la montre dans son dossier avec un avis visible, et un
+  nom de fichier qui cache son vrai type (lettres inversées) est refusé.
+- Une aide compilée, une image disque, un complément Excel, une connexion à distance ou un paquet d’installation ne
+  peuvent plus être joints à une carte : un message explique pourquoi. Les pièces déjà jointes restent là.
+- Le texte des PDF reçus est lu dans un espace fermé, sans accès au réseau ni aux fichiers de l’ordinateur.
+- Project OS refuse de démarrer s’il est lancé avec des options de développement qui retireraient ses protections (par
+  exemple un raccourci modifié) : un message le dit, rien n’est ouvert.
+- Un dossier choisi avec « Parcourir… » ne sert plus qu’au geste pour lequel on l’a choisi (import de documents, copie
+  de l’espace, dossier des documents…), et en lecture seule quand le geste ne fait que lire. Le dossier choisi pour créer
+  ou ouvrir un espace ne donne aucun autre accès. Un dossier trop large (le disque C: entier, votre dossier personnel, un
+  dossier de Windows) est refusé avec un message : choisissez un dossier plus précis ou une clé USB.
+- Un fichier de projet reçu n’est lu que s’il est dans le dossier partagé du projet ou choisi par vous ; un chemin réseau
+  tapé n’est plus contacté avant d’avoir été choisi.
+- Les aperçus PDF restés dans le dossier temporaire après un arrêt brutal sont effacés au lancement suivant.
+- L’installation d’une extension qui peut lire vos données et joindre Internet affiche un avertissement qui nomme les
+  adresses jointes.
+- Project OS vérifie, avant de les charger, que son module de base de données et son moteur de transcription n’ont pas
+  été modifiés depuis l’installation.
+- Aide : un nouvel onglet « Comment faire… » répond pas à pas à douze questions courantes (créer un projet, ajouter une
+  tâche, préparer une réunion, faire le compte rendu, rédiger la note de cadrage, suivre le budget, sauvegarder, rouvrir
+  son espace, mot de passe oublié, corbeille, changer son nom, imprimer). Le guide complet se lit aussi dans l'Aide, et
+  l'onglet « État de vérification », destiné à l'équipe du produit, a été retiré.
+- « Rechercher ou demander » (Ctrl + K) comprend « aide », « ajouter une tâche », « budget » ou « note de cadrage » même
+  sans projet ouvert : il propose la fiche de l'Aide qui répond. Les cases « archivés » et « corbeille » sont rangées sous
+  « Plus de critères ».
+- Création de l'espace : « Votre nom » est visible ; écrivez-y votre prénom et votre nom (ils apparaissent dans
+  l'historique et dans les fichiers échangés) ; dans les listes de personnes, « Moi (votre nom) » vient en premier. Sur un
+  poste neuf, « Restaurer une sauvegarde… » est visible sous la carte, et reprend l'espace sous son nom d'origine.
+- Création de l'espace : un mot de passe refusé n'est plus expliqué deux fois. Garder un dossier synchronisé (OneDrive,
+  Dropbox…) demande de cocher une case qui rappelle le risque.
+- Réouverture : la case « Afficher le mot de passe » montre ce que vous tapez ; après un mot de passe refusé, « Mot de
+  passe oublié ? » explique ce qu'il est possible de faire.
+- « Nouveau projet » plus court : une phrase par méthode (le détail sous « Voir le détail »), plus de numéros de version ;
+  à l'étape suivante, seuls le nom, le responsable, la date de fin et les champs obligatoires sont montrés, le reste du
+  cadrage est replié et se complète
+  aussi plus tard dans la Fiche projet.
+- Le guide d'utilisation ne parle plus que de l'utilisation de l'application, sans références internes.
+- Mots de passe des copies de sécurité, des exports, du dossier d'un projet, de l'export du journal et du coffre des
+  secrets : même règle que celui de l'espace, 12 caractères au moins et mots de passe courants refusés (une phrase de
+  quatre mots convient bien). Les copies et coffres déjà protégés par un mot de passe plus court s'ouvrent toujours.
+- Un bouton grisé faute de mot de passe dit maintenant pourquoi, juste en dessous (« Saisissez et confirmez le mot de
+  passe… », ou la règle qui n'est pas respectée).
+- Coffre des secrets : « Changer le mot de passe du coffre… » ; si le mot de passe actuel est plus court ou plus simple que
+  celui de l'espace, l'écran propose d'en choisir un plus solide (les secrets gardés ne changent pas). La création d'un
+  coffre demande le mot de passe deux fois.
+- Les sauvegardes de sécurité faites avant une mise à jour de l’espace ne s’accumulent plus : les 3 plus récentes sont
+  gardées, et « Supprimer… » en retire une dans « Sauvegarde et restauration ».
+- Quand une sauvegarde programmée a été manquée (application fermée à l’heure prévue), un cadre le dit en haut de
+  l’écran avec l’âge de la dernière sauvegarde, puis un message confirme le rattrapage.
+- Quand le dossier Documents est synchronisé (OneDrive), l’accueil propose d’emblée un dossier du PC pour un nouvel espace.
+- Une nouvelle sauvegarde programmée garde par défaut les 10 dernières copies : à chaque nouvelle, la plus ancienne est
+  effacée (le nombre se change ; les réglages déjà faits ne changent pas).
+- Réunions : une note ou une correction du compte rendu tapée sans être enregistrée n’est plus copiée en clair dans les
+  fichiers du navigateur de l’application ; sa copie de secours est gardée dans l’espace chiffré et toujours proposée à la
+  reprise. Les copies laissées par une version précédente sont reprises dans l’espace puis effacées dès qu’une réunion
+  de cet espace est ouverte (sauf pour un projet clôturé ou une réunion annulée, où elles restent en attendant).
+- Envoi à une IA en ligne : les mentions de santé (« arrêt maladie », « handicap », « hospitalisation »…) et les mots de
+  passe ou clés annoncés (« mot de passe : … ») sont remplacés par des étiquettes (« Santé 1 », « Secret 1 ») avant
+  l’envoi, comptés à l’aperçu et remis en clair dans la réponse sur ce poste.
+- Services d’IA : la liste, le réglage d’une connexion, la fenêtre d’accord et chaque aperçu disent où les données sont
+  traitées (sur ce poste, Union européenne, États-Unis, Chine…) et s’il existe un contrat de sous-traitance connu.
+- Sous Windows, un lien de réunion copié comme secret n’entre plus dans l’historique du presse-papiers (Windows + V) ni
+  dans sa synchronisation entre appareils.
+- Note de cadrage : dans « Documents », le bouton bleu « Créer un livrable (note de cadrage…) » la prépare et la génère dans
+  la même fenêtre ; il prévient d’abord si des rubriques de la fiche projet qu’elle reprend sont vides et ouvre la fiche, la
+  section « Cadrage » dépliée. « Générer un document » sans modèle prêt propose « Créer une note de cadrage ».
+- Méthode simple 1.14.0 : la fiche d’un document a deux sections repliées, « Procès-verbal de mise en production » et
+  « Dossier d’exploitation » ; ce que vous y saisissez remplit ces deux modèles fournis (proposé aussi à la génération). Un
+  projet en 1.13.0 y passe sans rien perdre. Une copie de ces modèles déjà préparée avant garde ses liens : pour qu’elle
+  reprenne ces champs, préparez-en une nouvelle version dans « Modèles de documents ».
+- Méthodes : « Préciser davantage » dans l’assistant crée le brouillon avec toutes vos réponses et l’ouvre dans l’éditeur
+  (avant, les étapes, validations et documents saisis étaient perdus) ; s’il ne peut pas encore être créé, une question
+  dit ce qui serait perdu.
+- Méthodes : une méthode publiée avec un brouillon en cours propose « Reprendre le brouillon » sur sa carte ; « Adapter une
+  méthode existante » ne liste que la dernière version de chaque méthode (les anciennes derrière une case) ; un nom déjà
+  porté par une autre méthode est signalé, avec un nom libre proposé ; « Nouvelle méthode ▾ » déplie la page.
+- Modèles de documents : sur un espace sans modèle, les exemples fournis sont montrés d’office ; un modèle importé ou
+  ajouté s’affiche tout de suite à l’écran.
+- Changement de version d’une méthode : quand un statut disparaît et que plusieurs autres conviennent, aucun n’est choisi
+  d’avance, vous choisissez ; les valeurs retirées sont nommées par le nom du champ (« Coût estimé »), plus par sa clé.
+- Export d’une méthode au format 1 (méthodes fournies, leurs copies, méthodes de l’assistant) : la case « Signer » est
+  grisée, avec la raison, au lieu d’échouer à l’export.
 
 ## 0.9.0
 

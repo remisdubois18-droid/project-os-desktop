@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { noParams, type ModuleApi } from './common';
+import { DIRECTORY_PURPOSE_NAMES } from '../path-access';
 
 /**
  * Filtres d'un dialogue (SEC-D-7) : une poignée de familles de types au plus ; nom et extensions courts, comme
@@ -118,7 +119,8 @@ export interface UpdateInstallResult {
 }
 
 export const shellParams = {
-  'shell.chooseDirectory': z.strictObject({ title: dialogText, defaultPath: dialogText }).optional(),
+  /** `purpose` (SAP-03) : geste qui utilisera le dossier ; l'accord donné ne vaut que pour lui (`DIRECTORY_PURPOSES`). */
+  'shell.chooseDirectory': z.strictObject({ title: dialogText, defaultPath: dialogText, purpose: z.enum(DIRECTORY_PURPOSE_NAMES).optional() }).optional(),
   'shell.chooseFile': z
     .strictObject({ title: dialogText, defaultPath: dialogText, filters })
     .optional(),

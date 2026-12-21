@@ -11,7 +11,10 @@ import { plural } from '../../components/text';
 /** S8 (D-444) : une seule entrée pour chercher, aller à un geste ou demander à l'assistant. */
 export const SEARCH_BUTTON = 'Rechercher ou demander';
 export const SEARCH_TITLE = 'Rechercher ou demander';
-export const SEARCH_INTRO = 'Écrivez ce que vous voulez faire (« ajouter un risque », « exporter vers MS Project ») ou ce que vous cherchez.';
+/** NOV-16 (audit du 21/12/2026) : exemples dans les mots d'une personne qui débute. */
+export const SEARCH_INTRO = 'Écrivez ce que vous voulez faire (« ajouter une tâche », « budget », « aide ») ou ce que vous cherchez.';
+/** NOV-16 : cases et ordre repliés sous ce lien, après les résultats. */
+export const SEARCH_MORE_CRITERIA = 'Plus de critères';
 export const GESTURES_HEAD = 'Aller à';
 export const gesturesCountText = (n: number): string => `${plural(n, 'geste proposé', 'gestes proposés')}, aucun élément trouvé.`;
 export const ELEMENTS_HEAD = 'Éléments trouvés';
