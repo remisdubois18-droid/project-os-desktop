@@ -6,6 +6,7 @@ import { FieldInput } from '../../components/FieldInput';
 import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, FormField, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { useAnchorFocus } from '../../components/anchor-focus';
 import type { ProjectContext } from '../types';
 import { projectFormSections } from '../../../core/domain/method-model';
 import { evaluateProjectRules } from '../../../core/domain/rules';
@@ -43,6 +44,10 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
     description !== project.description ||
     method.definition.projectFields.some((f) => fieldDiffers(project.fields[f.key], fields[f.key]));
   useDirtyGuard(!readOnly && dirty);
+  // NOV-01 : ouverte par « Remplir la fiche projet » (onglet Documents), la fiche déplie la section demandée et s'y place.
+  const anchor = ctx.opening?.anchor;
+  const openSection = anchor?.startsWith('fiche-section:') ? anchor.slice('fiche-section:'.length) : undefined;
+  useAnchorFocus(openSection ? anchor : null, true, ctx.opening ?? null);
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -103,6 +108,7 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
       <FormSections
         sections={projectFormSections(method.definition)}
         hasError={(f) => issues.has(`fields.${f.key}`)}
+        openSection={openSection}
         renderField={(f) => (
           <div key={f.key} className={f.type === 'longtext' ? 'span-2' : ''}>
             <FormField label={f.label} htmlFor={`ps-f-${f.key}`} required={f.required} hint={f.description} error={issues.get(`fields.${f.key}`)}>

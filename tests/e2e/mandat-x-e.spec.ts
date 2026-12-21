@@ -15,6 +15,7 @@ import { p, writeDocx } from '../fixtures/documents/docx-builder';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { creerLivrable } from './helpers/livrable';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -64,13 +65,7 @@ test('(a) dossier d’exploitation : créé, complété, V2 remise ; accusé du 
   await projets(page);
   await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: 'Messagerie fictive' }).click();
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Créer un livrable…' }).click();
-  const choix = page.getByRole('dialog', { name: 'Créer un livrable' });
-  await choix.getByRole('button', { name: 'Créer ce livrable : Dossier d’exploitation' }).click();
-  const gen = page.getByRole('dialog', { name: 'Générer un document' });
-  await expect(gen.getByLabel('Titre du document')).toHaveValue('Dossier d’exploitation');
-  await gen.getByRole('button', { name: 'Générer', exact: true }).click();
-  await expect(gen).toBeHidden();
+  await creerLivrable(page, 'Dossier d’exploitation');
   await expect(page.locator('[data-handover-hint]')).toContainText('inscrivez son accusé comme visa reçu daté');
   const editor = page.getByTestId('native-editor');
   const read = editor.getByTestId('native-read');

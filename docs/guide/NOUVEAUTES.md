@@ -325,6 +325,25 @@ diffusion. Chaque version remise porte l'étiquette « v0.9.N » dans GitHub.
   traitées (sur ce poste, Union européenne, États-Unis, Chine…) et s’il existe un contrat de sous-traitance connu.
 - Sous Windows, un lien de réunion copié comme secret n’entre plus dans l’historique du presse-papiers (Windows + V) ni
   dans sa synchronisation entre appareils.
+- Note de cadrage : dans « Documents », le bouton bleu « Créer un livrable (note de cadrage…) » la prépare et la génère dans
+  la même fenêtre ; il prévient d’abord si des rubriques de la fiche projet qu’elle reprend sont vides et ouvre la fiche, la
+  section « Cadrage » dépliée. « Générer un document » sans modèle prêt propose « Créer une note de cadrage ».
+- Méthode simple 1.14.0 : la fiche d’un document a deux sections repliées, « Procès-verbal de mise en production » et
+  « Dossier d’exploitation » ; ce que vous y saisissez remplit ces deux modèles fournis (proposé aussi à la génération). Un
+  projet en 1.13.0 y passe sans rien perdre. Une copie de ces modèles déjà préparée avant garde ses liens : pour qu’elle
+  reprenne ces champs, préparez-en une nouvelle version dans « Modèles de documents ».
+- Méthodes : « Préciser davantage » dans l’assistant crée le brouillon avec toutes vos réponses et l’ouvre dans l’éditeur
+  (avant, les étapes, validations et documents saisis étaient perdus) ; s’il ne peut pas encore être créé, une question
+  dit ce qui serait perdu.
+- Méthodes : une méthode publiée avec un brouillon en cours propose « Reprendre le brouillon » sur sa carte ; « Adapter une
+  méthode existante » ne liste que la dernière version de chaque méthode (les anciennes derrière une case) ; un nom déjà
+  porté par une autre méthode est signalé, avec un nom libre proposé ; « Nouvelle méthode ▾ » déplie la page.
+- Modèles de documents : sur un espace sans modèle, les exemples fournis sont montrés d’office ; un modèle importé ou
+  ajouté s’affiche tout de suite à l’écran.
+- Changement de version d’une méthode : quand un statut disparaît et que plusieurs autres conviennent, aucun n’est choisi
+  d’avance, vous choisissez ; les valeurs retirées sont nommées par le nom du champ (« Coût estimé »), plus par sa clé.
+- Export d’une méthode au format 1 (méthodes fournies, leurs copies, méthodes de l’assistant) : la case « Signer » est
+  grisée, avec la raison, au lieu d’échouer à l’export.
 
 ## 0.9.0
 
