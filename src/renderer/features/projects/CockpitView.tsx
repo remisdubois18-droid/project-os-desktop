@@ -30,6 +30,7 @@ import { formatAmount } from '../../../core/finance/format';
 import { DEFAULT_VIEW_CARD_LIMIT, projectDefaultDashboard } from '../../../core/domain/dashboard';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { useQuery } from '../../api/hooks';
+import { READ_LOADING, ReadFailed } from '../../components/query-state';
 import { Button, DashboardCard, formatDateTime } from '../../components/ui';
 import { cockpitCards, projectTabs } from '../registry';
 import { applyOverlay, composedCardIds, type AppliedOverlay } from '../../../core/ui/dashboard';
@@ -402,6 +403,14 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const moduleCards = cockpitCards().filter((c) => c.isAvailable(ctx));
   const milestoneDate = phases.data?.phases.find((p) => p.key === phases.data?.current)?.plannedEnd ?? null;
   const milestoneLate = !!milestoneDate && milestoneDate < today && ctx.project.status === 'active';
+  // RCI-03 : lecture des étapes en échec (bandeau, « Réessayer ») ou en cours ; `null` : le contenu ordinaire de l'encart.
+  const milestoneNotice: ReactNode = !hasPhases
+    ? null
+    : phases.error
+      ? <ReadFailed what="les étapes du projet" error={phases.error} onRetry={phases.reload} testId="prochain-jalon-non-lu" />
+      : phases.data === undefined
+        ? <p className="muted small">{READ_LOADING}</p>
+        : null;
   // Mandat D-288, lot 3, point 7 : le tableau « Temps » (prévu, réalisé, reste) n'est lu que si la méthode suit la charge. Le service ne
   // rend que les éléments que le compte lit, avec un réalisé cumulé par élément. Lecture non permise (`null`) ou en échec (`times.error`,
   // y compris après une lecture réussie : l'ancien tableau n'est plus montré) : non lu, et dit ; jamais lu comme un zéro ni « en cours ».
@@ -509,7 +518,8 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
     ),
     'prochain-jalon': () => (
       <DashboardCard title="Prochain jalon" testId="prochain-jalon" tone={milestoneLate ? 'danger' : undefined}>
-        {hasPhases && phases.data ? (
+        {/* RCI-03 (audit du 21/12/2026) : lecture des étapes en échec ou en cours, jamais « Aucun jalon à venir ». */}
+        {milestoneNotice ?? (hasPhases && phases.data ? (
           phases.data.current ? (
             <p className="small">
               <strong>{phases.data.milestoneLabel}</strong> (fin de l’étape « {phaseLabel(phases.data.current)} »)
@@ -535,7 +545,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
           </ul>
         ) : (
           <p className="muted small">Aucun jalon à venir.</p>
-        )}
+        ))}
       </DashboardCard>
     ),
     retards: () => (
@@ -572,8 +582,10 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       </DashboardCard>
     ),
     propositions: () => (
-      <DashboardCard title="Propositions à valider" count={pending.data?.length ?? 0} testId="propositions" empty={!!pending.data && pending.data.length === 0}>
-        {pending.data && pending.data.length > 0 ? (
+      <DashboardCard title="Propositions à valider" count={pending.error || pending.data === undefined ? undefined : (pending.data?.length ?? 0)} testId="propositions" empty={!pending.error && !!pending.data && pending.data.length === 0}>
+        {pending.error ? (
+          <ReadFailed what="les propositions du projet" error={pending.error} onRetry={pending.reload} testId="propositions-non-lues" />
+        ) : pending.data && pending.data.length > 0 ? (
           <ul className="cockpit-list">
             {pending.data.slice(0, 6).map((p) => (
               <li key={p.id} className="cockpit-entry">
@@ -589,14 +601,16 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
           </ul>
         ) : (
           <p className="muted small">
-            {pending.data === null ? 'Votre compte ne lit pas les propositions de ce projet.' : 'Aucune proposition en attente de validation.'}
+            {pending.data === null ? 'Votre compte ne lit pas les propositions de ce projet.' : pending.data === undefined ? READ_LOADING : 'Aucune proposition en attente de validation.'}
           </p>
         )}
       </DashboardCard>
     ),
     activite: () => (
       <DashboardCard title="Dernières modifications" testId="activite">
-        {recent.data && recent.data.length > 0 ? (
+        {recent.error ? (
+          <ReadFailed what="l’historique du projet" error={recent.error} onRetry={recent.reload} testId="activite-non-lue" />
+        ) : recent.data && recent.data.length > 0 ? (
           <ul className="cockpit-list">
             {recent.data.map((ev) => {
               const d = describeProjectEvent(ev, ctx.method, byId);
@@ -613,7 +627,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
             })}
           </ul>
         ) : (
-          <p className="muted small">{recent.data === null ? 'Votre compte ne lit pas l’historique de ce projet.' : 'Aucune activité.'}</p>
+          <p className="muted small">{recent.data === null ? 'Votre compte ne lit pas l’historique de ce projet.' : recent.data === undefined ? READ_LOADING : 'Aucune activité.'}</p>
         )}
       </DashboardCard>
     ),
