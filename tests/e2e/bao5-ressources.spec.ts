@@ -136,7 +136,7 @@ test('fiche ressource ouverte, taux saisi, affectation à deux personnes, charge
   await expect(page.locator(`tr[data-resource="Paul Petit"] td[data-period="${W.mon}"]`)).toContainText('4 j');
 
   // 5. Étape 2 : la charge partagée du portefeuille compte par part, comme l'onglet « Charge » (et non 10 j à la personne du champ).
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Charge partagée');
   await expect(page.locator('tr[data-resource="Marie Durand"] td').last()).toContainText('6 j');
   await expect(page.locator('tr[data-resource="Paul Petit"] td').last()).toContainText('4 j');

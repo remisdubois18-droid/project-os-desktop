@@ -13,6 +13,7 @@ import { pptxAdapter } from '../../src/backend/modules/documents/pptx';
 import { launch, sandbox } from './app';
 import { pathToFileURL } from 'node:url';
 import { nouveauProjet } from './helpers/espaces';
+import { deplierDetailTableauDeBord } from './helpers/blocs-replies';
 
 async function stubSaveDialog(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, p) => {
@@ -45,6 +46,7 @@ test('diaporama de comité d’un point : écrit, relu, ouvert par LibreOffice s
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
 
+  await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
   await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
   const tab = page.getByTestId('reports-tab');
   await tab.getByRole('button', { name: 'Nouveau point' }).click();

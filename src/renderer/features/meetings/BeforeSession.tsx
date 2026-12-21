@@ -47,8 +47,9 @@ import { CAPABILITY_NOTE, CAPABILITY_STATE_LABELS, hostRequestMessage, MEETING_P
 /* ------------------------------------------------------------------ Textes (essais) */
 
 export const BEFORE_SESSION_TEXTS = {
-  title: 'Avant la séance',
-  intro: 'Tout ce qu’il faut vérifier avant d’ouvrir la séance, à un seul endroit. Ouvrir ce bloc n’enregistre rien.',
+  title: 'Horaire et lieu',
+  recordingTitle: 'Enregistrer la réunion (facultatif)',
+  intro: 'Seulement si vous enregistrez la séance ou la faites transcrire : micro, son, transcription, information des participants. Ouvrir ce bloc n’enregistre rien.',
   remote: 'La séance se tient dans l’outil du lien ; Project OS capte le micro de ce poste, et aussi le son du poste si vous choisissez « Micro et son du poste ».',
   linkPrivate: 'Le lien n’est jamais repris au compte rendu ni montré à l’écran public.',
   noLink: 'Aucun lien d’accès.',
@@ -57,8 +58,6 @@ export const BEFORE_SESSION_TEXTS = {
   toneButton: 'Jouer un son d’essai',
   tonePlayed: 'Son d’essai joué. Si vous ne l’avez pas entendu, vérifiez le volume et la sortie son du poste.',
   toneFailed: 'Le son d’essai n’a pas pu être joué : vérifiez la sortie son du poste.',
-  rehearse: '« Répéter » et le choix de l’écran de projection sont dans le Dossier de séance, ci-dessous.',
-  previousRoles: 'Pour reprendre les participants et leurs rôles de la réunion précédente : « Reprendre les participants et leurs rôles », dans le Dossier de séance, ci-dessous.',
 } as const;
 
 /** Phrase dite après « Copier le lien » (le presse-papiers est vidé ensuite : le lien peut porter un code de réunion). */
@@ -441,74 +440,63 @@ export function TestTone({ play = () => playTestTone() }: { play?: () => Promise
 
 /* ------------------------------------------------------------------ Bloc */
 
-/** Vue du bloc (pure, essais) : la lecture du mode du compte rendu et les encarts des modules sont donnés. */
+/**
+ * Vue du bloc (pure, essais) : la lecture du mode du compte rendu et les encarts des modules sont donnés.
+ *
+ * Audit du 21/12/2026 (NOV-06, ERG-02) : seul ce qui sert à toute réunion reste visible — **Horaire et lieu** (horaire,
+ * modalité, lien d'accès, plateforme). Le test du micro, le son d'essai, l'état du moteur de transcription, la notice et l'accord
+ * d'enregistrement, et le mode du compte rendu sont rangés sous un seul bloc replié « Enregistrer la réunion (facultatif) »
+ * (`data-before-recording`) : replié, son contenu reste monté (un test du micro en cours continue). Les rôles ne sont plus
+ * répétés ici : ils sont dans « Participants », juste au-dessus.
+ */
 export function BeforeSessionView({ detail, source, panels }: { detail: MeetingDetail; source: MinutesSourceInfo | null | undefined; panels: ReactNode }) {
-  const roles = detail.participants.filter((p) => p.role?.trim());
   return (
-    <section className="meetings-block before-session" aria-labelledby={`before-${detail.meeting.id}-h`} data-before-session>
-      <h3 id={`before-${detail.meeting.id}-h`}>{BEFORE_SESSION_TEXTS.title}</h3>
-      <p className="small muted">{BEFORE_SESSION_TEXTS.intro}</p>
+    <>
+      <section className="meetings-block before-session" aria-labelledby={`before-${detail.meeting.id}-h`} data-before-session>
+        <h3 id={`before-${detail.meeting.id}-h`}>{BEFORE_SESSION_TEXTS.title}</h3>
 
-      <h4>{HOURS_TEXTS.title}</h4>
-      <HoursEditor key={detail.hours ? `${detail.hours.start}|${detail.hours.end}|${detail.hours.timeZone}` : 'all-day'} detail={detail} />
+        <h4>{HOURS_TEXTS.title}</h4>
+        <HoursEditor key={detail.hours ? `${detail.hours.start}|${detail.hours.end}|${detail.hours.timeZone}` : 'all-day'} detail={detail} />
 
-      <h4>Modalité et lien d’accès</h4>
-      <AccessEditor key={`${detail.modality ?? ''}|${detail.accessLink ?? ''}`} detail={detail} />
+        <h4>Modalité et lien d’accès</h4>
+        <AccessEditor key={`${detail.modality ?? ''}|${detail.accessLink ?? ''}`} detail={detail} />
 
-      {(detail.modality === 'remote' || detail.modality === 'hybrid' || !!detail.accessLink) && (
-        <>
-          <h4>{HOST_TEXTS.title}</h4>
-          <HostPlatform detail={detail} />
-        </>
-      )}
-
-      <h4>Rôles</h4>
-      <div data-before-roles>
-        {detail.participants.length === 0 ? (
-          <p className="small muted">Aucun participant inscrit.</p>
-        ) : (
+        {(detail.modality === 'remote' || detail.modality === 'hybrid' || !!detail.accessLink) && (
           <>
-            <p className="small">
-              {plural(detail.participants.length, 'participant inscrit', 'participants inscrits')}, dont {plural(roles.length, 'avec un rôle', 'avec un rôle', 'aucun avec un rôle')}.
-            </p>
-            {roles.length > 0 && (
-              <ul className="small before-session-list">
-                {roles.map((p) => (
-                  <li key={p.id}>
-                    {p.name} — {p.role}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <h4>{HOST_TEXTS.title}</h4>
+            <HostPlatform detail={detail} />
           </>
         )}
-        <p className="small muted">{BEFORE_SESSION_TEXTS.previousRoles}</p>
-      </div>
+      </section>
 
-      {panels}
+      <details className="meetings-block meetings-fold before-session" data-before-recording>
+        <summary>
+          <h3>{BEFORE_SESSION_TEXTS.recordingTitle}</h3>
+        </summary>
+        <p className="small muted">{BEFORE_SESSION_TEXTS.intro}</p>
 
-      <h4>Son</h4>
-      <TestTone />
+        {panels}
 
-      <h4>Compte rendu</h4>
-      <ReadyList>
-        <ReadyLine
-          testId="minutes-mode"
-          ok={source === undefined || source === null ? null : source.chosenMode !== null}
-          label="Préparation du compte rendu"
-          detail={
-            source === undefined || source === null
-              ? 'état inconnu.'
-              : source.chosenMode !== null
-                ? `choisie : « ${MODE_LABELS[source.effectiveMode]} ».`
-                : `pas encore choisie pour cette réunion (par défaut : « ${MODE_LABELS[source.effectiveMode]} ») ; à choisir dans l’étape « Compte rendu ».`
-          }
-        />
-      </ReadyList>
+        <h4>Son</h4>
+        <TestTone />
 
-      <h4>Répéter</h4>
-      <p className="small muted">{BEFORE_SESSION_TEXTS.rehearse}</p>
-    </section>
+        <h4>Compte rendu</h4>
+        <ReadyList>
+          <ReadyLine
+            testId="minutes-mode"
+            ok={source === undefined || source === null ? null : source.chosenMode !== null}
+            label="Préparation du compte rendu"
+            detail={
+              source === undefined || source === null
+                ? 'état inconnu.'
+                : source.chosenMode !== null
+                  ? `choisie : « ${MODE_LABELS[source.effectiveMode]} ».`
+                  : `pas encore choisie pour cette réunion (par défaut : « ${MODE_LABELS[source.effectiveMode]} ») ; à choisir dans l’étape « Compte rendu ».`
+            }
+          />
+        </ReadyList>
+      </details>
+    </>
   );
 }
 

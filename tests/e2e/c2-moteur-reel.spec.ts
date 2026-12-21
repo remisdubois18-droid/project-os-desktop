@@ -20,6 +20,7 @@ import { encodeWavPcm16Mono } from '../../src/core/recordings/wav';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 const ENGINE = join(process.cwd(), 'build', 'engine');
 const complete = [
@@ -84,6 +85,7 @@ test('vrai moteur : silence, puis courte phrase en français si une voix de synt
     await page.getByRole('button', { name: 'Méthode simple' }).first().click();
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 / }).click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const card = page.locator(`[data-recording-panel="${m}"]`).locator(`[data-recording="${basename(file)}"]`);
     await card.getByRole('button', { name: 'Transcrire', exact: true }).click();
     await expect(card.locator('[data-transcript]').last()).toBeVisible({ timeout: 8 * 60_000 });

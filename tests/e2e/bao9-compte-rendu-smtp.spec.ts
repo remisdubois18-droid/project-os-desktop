@@ -19,6 +19,7 @@ import { startSimulatedMail } from '../helpers/simulated/mail-server';
 import { ensureTestVault, isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -53,6 +54,7 @@ async function openMeeting(page: Page, projectName: string) {
   await ouvrirProjet(page, projectName);
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   await expect(page.locator('.meetings-meeting[data-meeting-ref="R-1"]')).toBeVisible();
 }
 

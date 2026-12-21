@@ -7,3 +7,5 @@
 .project-space-button[aria-current='true'] { font-weight: 650; }
 .project-space-tabs { margin: 2px 0 6px 12px; padding-left: 6px; border-left: 2px solid var(--sidebar-hover); }
 .project-space-tab { font-size: 0.92rem; }
+/* Audit du 21/12/2026 (NOV-19) : lien « Corbeille du projet » sous le menu du projet. */
+.project-menu-trash { margin: 8px 10px 0; font-size: 0.9em; }

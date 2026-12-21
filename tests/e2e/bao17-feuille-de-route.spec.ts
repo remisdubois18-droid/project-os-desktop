@@ -54,7 +54,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   const rev = (await invoke<{ project: { rev: number } }>(page, 'projects.get', { id: clos.id })).project.rev;
   await invoke(page, 'projects.close', { id: clos.id, rev, kind: 'approved', comment: 'Clôture pour l’essai.' });
 
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await expect(page.getByRole('heading', { level: 1, name: 'Portefeuille' })).toBeVisible();
   // Les trois onglets d'avant gardent leur nom et leur ordre ; le nouveau vient après.
   // Audit de simplicité (S4, D-447) : « Projets à surveiller » d'abord, les six autres vues sous « Autres vues ».
@@ -103,7 +103,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await page.evaluate(`localStorage.setItem('projectos.ui.theme', 'sombre')`);
   await page.reload();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Feuille de route', { timeout: 30_000 });
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Feuille de route');
   await expect(page.locator('[data-roadmap-row]')).toHaveCount(3);
   expect(await page.evaluate('document.documentElement.dataset.theme')).toBe('dark');
@@ -111,7 +111,7 @@ test('feuille de route : lignes, marques, aujourd’hui, conflit, ouverture du p
   await page.evaluate(`localStorage.setItem('projectos.ui.theme', 'clair')`);
   await page.reload();
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Feuille de route', { timeout: 30_000 });
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Feuille de route');
 
   // Case commune : le projet clôturé apparaît.

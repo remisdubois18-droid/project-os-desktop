@@ -58,6 +58,7 @@ test('description mise en forme : marques, rendu, balise écrite telle quelle, p
   await card(page, 'A-1').locator('.kanban-card-open').click();
   const dialog = page.getByRole('dialog');
   const area = dialog.locator('#item-f-description');
+  await dialog.locator('#item-f-description [contenteditable="true"]').focus(); // ERG-03 (audit du 21/12) : la barre de mise en forme paraît quand on écrit dans la description.
   await expect(dialog.getByRole('toolbar', { name: 'Mise en forme de la description' })).toBeVisible();
   // EDITEUR (D-258) : la fiche s'ouvre sur l'éditeur riche ; la zone de texte de T7c est derrière ce bouton.
   await dialog.getByRole('button', { name: 'Modifier avec les signes de mise en forme' }).click();
@@ -126,6 +127,7 @@ test('description : barre et bascule au clavier seul', async () => {
   await card(page, 'A-1').locator('.kanban-card-open').click();
   const dialog = page.getByRole('dialog');
   const area = dialog.locator('#item-f-description');
+  await dialog.locator('#item-f-description [contenteditable="true"]').focus(); // ERG-03 (audit du 21/12) : la barre de mise en forme paraît quand on écrit dans la description.
   await dialog.getByRole('button', { name: 'Modifier avec les signes de mise en forme' }).click();
   await area.fill('texte');
   await area.press('Control+a');

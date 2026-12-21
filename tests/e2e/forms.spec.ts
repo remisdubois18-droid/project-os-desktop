@@ -56,9 +56,10 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
 
   await page.getByRole('button', { name: '+ Action' }).click();
   const dialog = page.getByRole('dialog');
-  const pilotage = dialog.getByRole('group', { name: 'Pilotage' });
-  await expect(pilotage.getByLabel('Responsable', { exact: true })).toBeVisible();
-  await expect(pilotage.getByLabel('Échéance')).toBeVisible();
+  // NOV-10 point 3 (audit du 21/12) : responsable et échéance (rôles de la méthode) sous le titre, hors de leur section « Pilotage ».
+  const lead = dialog.getByTestId('item-lead-fields');
+  await expect(lead.getByLabel('Responsable', { exact: true })).toBeVisible();
+  await expect(lead.getByLabel('Échéance')).toBeVisible();
   const details = dialog.locator('details[data-section="details"]');
   await expect(details).not.toHaveAttribute('open', '');
   // Depuis l'éditeur riche (EDITEUR, D-258), la description se saisit dans l'éditeur, pas dans une zone de texte (EDITEUR-D2).
@@ -68,7 +69,7 @@ test('formulaire en sections : ordre, section repliée ouverte sur erreur, autre
 
   // Champ obligatoire d'une section repliée : l'erreur ouvre la section.
   await dialog.getByLabel('Titre').fill('Préparer le comité');
-  await pickPerson(pilotage.getByLabel('Responsable', { exact: true }), 'Alex');
+  await pickPerson(lead.getByLabel('Responsable', { exact: true }), 'Alex');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(details).toHaveAttribute('open', '');
   await expect(dialog.getByTestId('rich-editor-input')).toBeVisible();

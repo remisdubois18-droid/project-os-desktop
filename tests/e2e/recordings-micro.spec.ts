@@ -18,6 +18,7 @@ import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-se
 import { cheminsChoisisEnv, choisirRacinesEssaiEmpaquete, moteurLocalAbsentEnv, sandbox, shot, type Sandbox, optionsCreation } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -121,6 +122,7 @@ test('micro simulé (fichier WAV) : capture, pause, reprise, arrêt, fichier Web
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Réunions', { exact: true });
     await page.getByRole('navigation', { name: 'Réunions du projet' }).getByRole('button', { name: /R-1 Comité de pilotage/ }).click();
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await expect(panel).toContainText('Enregistrement accordé le');
 

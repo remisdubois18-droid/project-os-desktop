@@ -14,6 +14,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { deplierOutilsReunion } from './helpers/blocs-replies';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(async ([m, p]) => {
@@ -42,6 +43,7 @@ async function preparer(page: Page, s: Sandbox): Promise<string> {
   await ouvrirProjet(page, 'Tablettes', { exact: true });
   await ongletProjet(page, 'Réunions', { exact: true });
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
+  await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await r1.getByRole('tab', { name: 'Tenue' }).click();
   await expect(r1.locator('[data-console-current]')).toHaveText('Budget');
@@ -91,6 +93,7 @@ test('r1-panne (a) : micro coupé pendant la capture → « Enregistrement inter
     const caps = () => api<Cap[]>(page, 'recordings.captures', { meetingId });
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
     const pub = await projeter(app, r1);
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meetingId}"]`);
     await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
     await expect(bandeau(pub)).toHaveText('Enregistrement en cours');
@@ -134,6 +137,7 @@ test('r1-panne (b) : panne quand l’écran public est fermé → rien ne casse 
     const meetingId = await preparer(page, s);
     const caps = () => api<Cap[]>(page, 'recordings.captures', { meetingId });
     const r1 = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+    await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meetingId}"]`);
     await panel.getByRole('button', { name: 'Démarrer l’enregistrement' }).click();
     await expect.poll(async () => (await caps()).at(-1)?.bytes ?? 0, { timeout: 20_000 }).toBeGreaterThan(0);

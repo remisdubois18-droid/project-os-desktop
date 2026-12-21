@@ -42,6 +42,11 @@ export interface Cockpit {
   overdue: CockpitEntry[];
   blocked: CockpitEntry[];
   nextAction: CockpitEntry | null;
+  /**
+   * Audit du 21/12/2026 (ERG-11) : première action ouverte qui n'est pas déjà « En retard » — l'encart « Prochaine action » du
+   * tableau de bord ne répète pas une ligne de l'encart « En retard ». `nextAction` reste inchangée (rapports, communications).
+   */
+  nextActionOnTime: CockpitEntry | null;
   pendingDecisions: CockpitEntry[];
   nextMeeting: CockpitEntry | null;
   nextMilestone: CockpitEntry | null;
@@ -248,6 +253,7 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
     overdue,
     blocked,
     nextAction: openActions[0] ?? null,
+    nextActionOnTime: openActions.find((a) => !overdue.some((o) => o.id === a.id)) ?? null,
     pendingDecisions,
     nextMeeting: upcoming('meeting'),
     nextMilestone: upcoming('milestone'),
@@ -352,4 +358,13 @@ export function computeProgressMeasures(
     if (loadShare.status === 'ok' && roundAmount(loadShare.plannedLoad) !== roundAmount(t.planned)) notes.push(measureBasisText(loadShare.plannedLoad, t.planned, t.unit));
   }
   return { done, unit: workload.unit, scope, loadShare, unloaded: project.unloaded, actual, remaining, notes };
+}
+
+/**
+ * Audit du 21/12/2026 (ERG-11) : action montrée dans « Prochaine action » — la première qui n'est pas déjà « En retard » quand
+ * l'encart « En retard » est montré (pas de ligne répétée), sinon la première ouverte (elle ne disparaît jamais). Règle unique de
+ * l'écran et de l'export du tableau de bord.
+ */
+export function shownNextAction(c: Pick<Cockpit, 'nextAction' | 'nextActionOnTime'>, overdueShown: boolean): CockpitEntry | null {
+  return overdueShown ? c.nextActionOnTime : c.nextAction;
 }

@@ -27,11 +27,17 @@ export function printZone(root: string, win: Window = window): boolean {
   const zone = [...doc.querySelectorAll<HTMLElement>('[data-print-root]')].find((el) => el.dataset.printRoot === root);
   if (!zone) return false;
   const html = doc.documentElement;
+  // Audit du 21/12/2026 (ERG-11) : un bloc replié de la zone (« Voir le détail » du tableau de bord) est imprimé déplié, puis
+  // replié de nouveau : l'impression montre tout ce que l'écran range, sans changer le choix de la personne.
+  const folded = typeof zone.querySelectorAll === 'function' ? [...zone.querySelectorAll<HTMLDetailsElement>('details:not([open])')] : [];
   const clear = () => {
     html.classList.remove(PRINTING_CLASS);
     zone.removeAttribute(PRINT_ACTIVE_ATTR);
+    for (const d of folded) d.open = false;
+    folded.length = 0;
     win.removeEventListener('afterprint', clear);
   };
+  for (const d of folded) d.open = true;
   zone.setAttribute(PRINT_ACTIVE_ATTR, '');
   html.classList.add(PRINTING_CLASS);
   win.addEventListener('afterprint', clear);

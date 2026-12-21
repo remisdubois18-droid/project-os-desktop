@@ -72,7 +72,7 @@ test('graphe des dépendances exporté en .vsdx depuis un projet et depuis le po
   // Panneau « Dépendances » du Portefeuille : un fichier existant, remplacement confirmé par la fenêtre.
   const portfolioFile = join(s.root, 'portefeuille.vsdx');
   writeFileSync(portfolioFile, 'ancien');
-  await rubrique(page, 'Portefeuille');
+  await rubrique(page, 'Vue d’ensemble');
   await vuePortefeuille(page, 'Dépendances');
   await answerSaveDialog(app, portfolioFile);
   await page.locator('[data-portfolio="export-vsdx"]').click();

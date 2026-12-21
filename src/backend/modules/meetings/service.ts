@@ -229,7 +229,7 @@ export class MeetingService extends MeetingContent {
       this.generateMinutes(meetingId);
     } catch (e) {
       const reason = e instanceof Error ? e.message : String(e);
-      this.record(c, 'minutes_generation_failed', `Le brouillon du compte rendu n’a pas pu être généré à la clôture (${reason}). Utilisez « Générer le brouillon ».`, { reason });
+      this.record(c, 'minutes_generation_failed', `Le brouillon du compte rendu n’a pas pu être généré à la clôture (${reason}). Utilisez « Commencer le compte rendu » dans l’onglet Compte rendu.`, { reason });
     }
   }
 

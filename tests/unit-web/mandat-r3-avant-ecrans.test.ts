@@ -86,7 +86,7 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
   it('à distance avec un lien : modalité dite, hôte du lien, Ouvrir et Copier ; phrase de la séance dans l’outil du lien', () => {
     const html = view();
     const text = strip(html);
-    expect(text).toContain('Avant la séance');
+    expect(text).toContain('Horaire et lieu');
     expect(text).toContain('Modalité : À distance');
     expect(text).toContain('Lien d’accès : teams.example.invalid');
     expect(html).toMatch(/<button[^>]*data-access-open[^>]*>Ouvrir le lien<\/button>/);
@@ -103,12 +103,13 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
     expect(html).toContain('data-meeting-access="unset"');
   });
 
-  it('rôles, test du micro (composant de r3-micro), son d’essai, moteur prêt, accord, notice, mode, Répéter', () => {
+  it('bloc replié « Enregistrer la réunion (facultatif) » : test du micro (composant de r3-micro), son d’essai, moteur prêt, accord, notice, mode', () => {
     const html = view();
     const text = strip(html);
-    expect(text).toContain('2 participants inscrits, dont 1 avec un rôle.');
-    expect(text).toContain('Marie Martin — Présidente');
-    expect(text).toContain('Reprendre les participants et leurs rôles');
+    // Audit du 21/12 (NOV-06, ERG-02) : rangés sous un seul bloc replié, après « Horaire et lieu » ; les rôles ne sont plus répétés.
+    expect(html).toMatch(/<details class="[^"]*meetings-fold[^"]*" data-before-recording="true"><summary><h3>Enregistrer la réunion \(facultatif\)<\/h3><\/summary>/);
+    expect(html.indexOf('data-before-recording')).toBeGreaterThan(html.indexOf('Modalité et lien d’accès'));
+    expect(text).not.toContain('Marie Martin — Présidente');
     const mic = html.slice(html.indexOf('data-before-mic'));
     expect(mic).toMatch(/<button[^>]*>Tester le micro<\/button>/);
     expect(mic).not.toMatch(/<button[^>]*disabled=""[^>]*>Tester le micro/);
@@ -119,7 +120,6 @@ describe('r3-avant — bloc « Avant la séance » (RD-1b)', () => {
     expect(html).toMatch(/data-before-ready="consent" data-ready="oui"/);
     expect(html).toMatch(/data-before-ready="minutes-mode" data-ready="oui"/);
     expect(text).toContain('choisie : « Mes notes »');
-    expect(text).toContain(BEFORE_SESSION_TEXTS.rehearse);
     expect(text).not.toContain('(s)');
     expect(text).not.toMatch(/ProjectOS|Project-OS/);
   });

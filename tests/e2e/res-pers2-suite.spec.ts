@@ -88,7 +88,7 @@ test('refus mémorisé : refuser, recharger (la proposition ne revient pas), lev
     await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('3 j');
   };
   const openShared = async () => {
-    await rubrique(nav, 'Portefeuille');
+    await rubrique(nav, 'Vue d’ensemble');
     await vuePortefeuille(page, 'Charge partagée');
     await expect(page.locator(`tr[data-resource="Jean Martin"] td[data-period="${W.mon}"]`)).toContainText('3 j');
   };

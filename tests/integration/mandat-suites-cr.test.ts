@@ -267,7 +267,7 @@ describe('Q7 — réserve levée pendant la réunion : ligne proposée au brouil
     expect(section(v1.sections, 'faits')).not.toContain('levée le');
   });
 
-  it('point sans note : la ligne seule fait apparaître le point ; brouillon d’avant la levée déclaré périmé', async () => {
+  it('point sans note : le point est repris en sous-titre (NOV-07), la ligne de levée s’y ajoute ; brouillon d’avant la levée déclaré périmé', async () => {
     const rs = await newReserve('Accès au bâtiment');
     const m = await schedule('Comité');
     await app.call('meetings.addAgendaPoint', {
@@ -277,7 +277,8 @@ describe('Q7 — réserve levée pendant la réunion : ligne proposée au brouil
     const before = await app.call('meetings.generateMinutes', {
       meetingId: m.meeting.id,
     });
-    expect(section(before.sections, 'faits')).toBe('Aucun élément.');
+    // Audit du 21/12 (NOV-07) : le point de l'ordre du jour est repris même sans note.
+    expect(section(before.sections, 'faits')).toBe('1. RS-1 — Accès au bâtiment');
     await lift(rs.id);
     expect((await app.call('meetings.get', { meetingId: m.meeting.id })).minutesDraft!.sourceChanged).toBe(true);
     const after = await app.call('meetings.generateMinutes', {
